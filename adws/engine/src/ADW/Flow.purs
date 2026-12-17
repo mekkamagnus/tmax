@@ -293,10 +293,11 @@ scopeOf given = do
     , criteria
     , docs: given.docs
     }
--- The checks a run has beside those of its recipe: a graded run has the final checks; a
--- run that documents its change has their validation.
+-- The checks a run has beside those of its recipe: a graded run has a build (a command of the
+-- operator that runs before each round; optional) and the final checks; a run that documents its
+-- change has their validation.
 extraChecks :: Boolean -> Boolean -> Array String
-extraChecks graded docs = (if graded then [ "final" ] else []) <> (if docs then [ "docs" ] else [])
+extraChecks graded docs = (if graded then [ "build", "final" ] else []) <> (if docs then [ "docs" ] else [])
 
 -- A command given belongs to a check of the recipe: a command nobody asked for is refused.
 knownChecks :: Array String -> String -> Array Check -> Either String Unit

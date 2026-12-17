@@ -277,7 +277,7 @@ phaseName (Over _ _) = "nothing: the loop is over"
 type Event =
   { seq :: Int
   , at :: Number
-  , kind :: String -- round | verify | verdict | coach | corrected | final | over
+  , kind :: String -- round | build | verify | verdict | coach | corrected | final | over
   , round :: Int
   , request :: String
   , exitCode :: Int
@@ -298,12 +298,14 @@ type Loop =
   , phase :: Phase
   , scores :: Array Int -- the score of every round that was reviewed, in order
   , verifyFails :: Int -- the checks that failed in a row
+  , built :: Int -- the round whose build ended well (-1: none): a round with a build command opens only after it
+  , buildFails :: Int -- the builds that failed in a row
   , candidate :: String -- the candidate the round pinned
   , seqOf :: Int
   }
 
 emptyLoop :: Loop
-emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, candidate: "", seqOf: -1 }
+emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, built: -1, buildFails: 0, candidate: "", seqOf: -1 }
 
 blankEvent :: Event
 blankEvent =
@@ -367,7 +369,7 @@ decodeEvent text = do
   seq <- decInt "seq" o
   at <- decNum "at" o
   kind <- decStr "kind" o
-  _ <- if elem kind [ "round", "verify", "verdict", "coach", "corrected", "final", "over" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
+  _ <- if elem kind [ "round", "build", "verify", "verdict", "coach", "corrected", "final", "over" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
   round <- decInt "round" o
   request <- decStr "request" o
   exitCode <- decInt "exitCode" o
@@ -399,6 +401,18 @@ step l e = do
       -- An unchanged candidate does not enter another round: nothing was corrected.
       else if l'.round > 0 && e.candidate == l'.candidate then Right l' { round = r, candidate = e.candidate, phase = Over "blocked" "candidate-unchanged" }
       else Right l' { round = r, candidate = e.candidate, phase = VerifyRound }
+    -- The BUILD of a round (the user, 2026-12-17: "A build step in the engine"): a command of the
+    -- operator, run in the worktree after the fix or the correction and before the round pins its
+    -- candidate — a file that is built and committed is rebuilt by it, so what is checked and
+    -- reviewed is the built tree. Once by round. It ends well: the round opens as it would have.
+    -- It fails: the round goes to a correction told by what it printed; twice in a row the loop is
+    -- over. No check and no review ran on a round whose build failed.
+    OpenRound r, "build" ->
+      if e.round /= r then unexpected (phaseName l'.phase)
+      else if l'.built == r then Left ("event " <> show e.seq <> ": a second build for round " <> show r)
+      else if e.exitCode == 0 then Right l' { built = r, buildFails = 0 }
+      else if l'.buildFails + 1 >= 2 then Right l' { round = r, phase = Over "blocked" "build-failed-twice", buildFails = l'.buildFails + 1 }
+      else Right l' { round = r, phase = CorrectRound "build-failed", buildFails = l'.buildFails + 1 }
     VerifyRound, "verify" ->
       if e.exitCode == 0 then Right l' { phase = ReviewRound, verifyFails = 0 }
       else if l'.verifyFails + 1 >= 2 then Right l' { phase = Over "blocked" "verify-failed-twice", verifyFails = l'.verifyFails + 1 }
@@ -440,6 +454,7 @@ ruleSaid rule = case rule of
   "verified" -> "the candidate was accepted and the final checks passed on it"
   "final-checks-failed" -> "the final checks failed on the candidate that was accepted"
   "verify-failed-twice" -> "the check failed twice in a row: a correction did not make it pass"
+  "build-failed-twice" -> "the build failed twice in a row: a correction did not make it pass"
   "grade-stalled" -> "the same score three rounds in a row, below the bar"
   "rounds-exhausted" -> "ten rounds without acceptance"
   "verdict-invalid" -> "the answer of the review is not a verdict that stands"

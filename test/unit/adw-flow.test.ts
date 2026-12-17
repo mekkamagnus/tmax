@@ -1164,3 +1164,72 @@ describe("adw flow, graded: a failure that main also has is allowed BY NAME (202
     expect(JSON.parse(text(join(runDir(b), "baseline-verify.1.json")))).toMatchObject({ exitCode: 1, baseline: 3, new: [], allowedByName: true });
   });
 });
+
+// -- A BUILD before each round of a graded loop (the user, 2026-12-17 at 21:24: "A build step in the engine") -------------
+//
+// A file that is BUILT and committed (in tmax: docs/tmax/tlisp.info) is rebuilt by a command of the OPERATOR: no
+// build of a model has a shell (the run of #481 was BLOCKED by a review that made "the built manual was not
+// rebuilt" its major finding). `--check-build "<command>"` runs that command in the worktree of the run after
+// the fix and after each correction, BEFORE the round pins its candidate, checks it and reviews it: what is
+// reviewed is the built tree. Without the command nothing changes.
+
+/** A stand-in for the build command of an operator: `ok` makes a file in its folder and ends well; `fail` prints
+ *  what a failed build prints and exits with 2. */
+function buildStandIn(b: Pick<Box, "folder">): string {
+  const file = join(b.folder, "build.ts");
+  writeFileSync(
+    file,
+    [
+      'import { appendFileSync } from "node:fs";',
+      'if (process.argv[2] === "fail") { console.log("make: *** [tlisp.info] Error 1"); process.exit(2); }',
+      'appendFileSync("built-by-the-operator.txt", "built\\n");',
+      'console.log("makeinfo --no-split tlisp.texinfo -o tlisp.info");',
+      "",
+    ].join("\n"),
+  );
+  return file;
+}
+
+describe("adw flow, graded: a build before each round (2026-12-17)", () => {
+  test("the command of the operator runs in the worktree before the round pins its candidate: the built file is in the tree that is checked and reviewed, and the journal and the receipts say so", 120_000, () => {
+    const s = source();
+    const build = buildStandIn(s);
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOn("true", ["--check-build", `bun ${build} ok`]));
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    // the build comes first, then the round that pins the tree WITH what it built
+    expect(journal(b).map((e) => e.kind)).toEqual(["build", "round", "verify", "verdict", "final"]);
+    expect([journal(b)[0]!.round, journal(b)[0]!.exitCode, journal(b)[0]!.request]).toEqual([1, 0, "build.1"]);
+    expect(reserved(b)).toEqual(["patch.1", "build.1", "verify.1", "review.1", "final.1"]);
+    expect(text(join(b.wt, "built-by-the-operator.txt"))).toBe("built\n"); // once: the first round is the only one
+    expect(text(join(runDir(b), "p2-task", "receipts", "build.1.log"))).toContain("makeinfo --no-split tlisp.texinfo -o tlisp.info"); // its receipt
+    expect(r.all).toContain("round 1: the build of the round");
+    expect(r.all).not.toContain("BLOCKED");
+  });
+
+  test("a build that fails sends the round to a correction told by what the build printed; a second failure BLOCKS the loop, and no check and no review ran", 120_000, () => {
+    const s = source();
+    const build = buildStandIn(s);
+    script(s, { build: versions.slice(0, 2) });
+    const { box: b, r } = startWith(s, gradedOn("true", ["--check-build", `bun ${build} fail`]));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (build-failed-twice)")]);
+    expect(journal(b).map((e) => e.kind)).toEqual(["build", "corrected", "build"]);
+    expect([journal(b)[0]!.exitCode, journal(b)[0]!.round, journal(b)[1]!.request, journal(b)[2]!.exitCode, journal(b)[2]!.round]).toEqual([2, 1, "correct.1", 2, 2]);
+    expect(asked(b).filter((x) => x.role === "review").length).toBe(0); // nothing was reviewed
+    // the correction was told what the build printed
+    const corrections = asked(b).filter((x) => x.role === "build");
+    expect(corrections.length).toBe(2); // the patch, then one correction
+    expect(String(corrections[1]!.stdin)).toContain("make: *** [tlisp.info] Error 1");
+    expect(text(join(b.wt, "built-by-the-operator.txt"))).toBe(""); // the build never ran to its end
+  });
+
+  test("a build command given to a recipe that is not graded is refused before anything is made", () => {
+    const s = source();
+    script(s, { build: versions.slice(0, 1) });
+    const r = cmd(started(s, ["--recipe", "patch", "--input", "make the change", "--check-verify", "true", "--check-build", "true", "--calls", "3", "--time-ms", "3600000"]), gradedEnv(s), ids("0f0e0d0c", "aaaaaaaa"));
+    expect(r.code).toBe(2); // refused by the rule of the checks ("a command given for a check this recipe has not"), not as an unknown word
+    expect(r.all).not.toContain("unknown argument");
+    expect(r.all).toContain("--check-build");
+    expect(existsSync(s.agents)).toBe(false);
+  });
+});

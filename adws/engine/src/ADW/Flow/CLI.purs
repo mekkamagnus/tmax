@@ -76,6 +76,10 @@ usage =
     <> "    status    [--id <workspace>] [--run <run>] [--json]   read only\n"
     <> "  --graded             the bounded loop of build, verify, review and correct (RFC-056 §3 and §4): needs\n"
     <> "                       --criterion \"<id>: <the criterion>\" (one or more) and --check-final \"<command>\"\n"
+    <> "  --check-build \"<command>\"   (graded, optional) a command of the OPERATOR, run in the worktree after the fix and after\n"
+    <> "                       each correction, BEFORE the round pins its candidate: a file that is built and committed is\n"
+    <> "                       rebuilt by it (no build of a model has a shell). Its failure goes to the correction, told by\n"
+    <> "                       what it printed; twice in a row the loop is BLOCKED (build-failed-twice)\n"
     <> "  --repo <folder>      the source checkout the worktree is made from (default: this folder; it is read, never written)\n"
     <> "  --base <rev>         the commit the worktree starts from (default HEAD): a full id, a short id, a branch\n"
     <> "  --baseline <file>    the failing tests of the baseline of main, one name by line, as the test command names\n"
@@ -138,7 +142,7 @@ valueFlags =
   , "--heavy-lock"
   ]
     <> map (\n -> "--check-" <> n) (nub (concatMap checkNames recipes))
-    <> [ "--check-final", "--check-docs" ] -- the final checks of a graded run; the validation of its documentation
+    <> [ "--check-build", "--check-final", "--check-docs" ] -- the build before each round of a graded run; its final checks; the validation of its documentation
 
 -- The flags without a value are taken out here (`--shadow`, `--retry`): the reader of
 -- flags knows `--json` only.
@@ -310,6 +314,18 @@ flowFrom base flags graded docs = do
   let
     names = checkNames r <> extraChecks graded docs
 
+  -- A command given for a check this recipe has not is refused, as the preview refuses it (a
+  -- build to a recipe without a loop, the validation of a documentation to a run without one):
+  -- it is not read, neither kept nor run.
+  _ <-
+    traverse
+      ( \name ->
+          if not (elem name names) && length (wordsOf (f ("check-" <> name) "" flags)) > 0 then
+            Left ("--check-" <> name <> " was given, and the recipe `" <> r.name <> "` has no such check")
+          else
+            Right unit
+      )
+      [ "build", "final", "docs" ]
   checks <- traverse (\name -> Right { name, argv: wordsOf (f ("check-" <> name) "" flags) }) names
   fl <- flowOf
     { recipe: bare.recipe
@@ -415,6 +431,10 @@ previewOf flags graded docs = orStop (previewOfFlags flags graded docs) \{ recip
               <> show attemptCap <> " times in a run)"
            ]
         <> (if length missing == 0 then [] else [ "not given: " <> joinWith ", " (map (\n -> if Str.startsWith (Pattern "--") n then n else "--check-" <> n) missing) ])
+        <> ( if graded && length (commandGiven "build") > 0 then
+              [ "a build before each round, after the fix and after each correction, before the candidate is pinned: `" <> joinWith " " (commandGiven "build") <> "`" ]
+            else []
+          )
         <> ( if graded && length (commandGiven "final") > 0 then
               [ "the final checks, once, on the candidate that was accepted: `" <> joinWith " " (commandGiven "final") <> "`" ]
             else []
@@ -2101,17 +2121,22 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
   -- The request the phase waits for: `launch` when the ledger does not know it, `read`
   -- into an event when it settled well, `onBad` when its answer cannot be read.
   withRequest :: L.Loop -> Task -> String -> Effect Unit -> (Attempt -> Effect (Either String L.Event)) -> (String -> Effect Unit) -> Effect Unit
-  withRequest l t rule launch read onBad = case findAttempt t (L.requestId l) of
+  withRequest l = withRequestOf (L.requestId l) l
+
+  -- The same, under the id of a request the phase does not wait for by its own name: the
+  -- BUILD of a round is asked at the opening, which waits for none.
+  withRequestOf :: String -> L.Loop -> Task -> String -> Effect Unit -> (Attempt -> Effect (Either String L.Event)) -> (String -> Effect Unit) -> Effect Unit
+  withRequestOf rid l t rule launch read onBad = case findAttempt t rid of
     Just a
       | a.state == "open" -> do
-          log ("the request `" <> L.requestId l <> "` is reserved and not settled: it is looked up, never launched again")
+          log ("the request `" <> rid <> "` is reserved and not settled: it is looked up, never launched again")
           launch
-      | a.state /= "settled" -> end l "blocked" rule ("the request `" <> L.requestId l <> "` was refused by the task controls")
+      | a.state /= "settled" -> end l "blocked" rule ("the request `" <> rid <> "` was refused by the task controls")
       -- A JOB that ended badly is an end of the loop. A CHECK is read whatever its exit
       -- code is: the code is what the rules of the loop act on (a correction, a second
       -- failure, the final checks that fail).
       | a.exitCode /= 0 && a.rkind /= "check" ->
-          end l "blocked" rule ("the request `" <> L.requestId l <> "` ended with exit code " <> show a.exitCode)
+          end l "blocked" rule ("the request `" <> rid <> "` ended with exit code " <> show a.exitCode)
       | otherwise -> do
           -- Read here by hand, not through `orStopM`: an answer that cannot be read ends
           -- the LOOP, by its rule, and is not a refusal of the command.
@@ -2122,11 +2147,19 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
               stopIt <- testStopBefore event.kind
               if stopIt then
                 stop 0
-                  [ "STOPPED BY THE TEST HOOK before `" <> event.kind <> "` (the request `" <> L.requestId l
+                  [ "STOPPED BY THE TEST HOOK before `" <> event.kind <> "` (the request `" <> rid
                       <> "` settled; its event is not in the journal): `flow resume` goes on from the journal"
                   ]
               else emitThen l event.kind (\_ -> event) pass
     Nothing -> launch
+
+  -- Whether a command of the operator builds before each round, and whether the round `n` is
+  -- to be built: once by round (the user, 2026-12-17: "A build step in the engine").
+  buildOf :: Array String
+  buildOf = commandOf fl "build"
+
+  toBuild :: L.Loop -> Int -> Boolean
+  toBuild l n = length buildOf > 0 && l.built /= n
 
   -- Nothing is reviewed, and nothing runs finally, on a candidate that changed since the
   -- round pinned it.
@@ -2139,9 +2172,15 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         )
 
   act l t = case l.phase of
-    L.OpenRound n ->
-      orStopM (candidateOf wt.path (loopIndex ctx)) \cand ->
-        emitThen l "round" (_ { kind = "round", round = n, candidate = cand }) pass
+    L.OpenRound n
+      | toBuild l n ->
+          withRequestOf ("build." <> show n) l t "build-failed"
+            (launchBuild l n)
+            (\a -> pure (Right (blankEvent { kind = "build", round = n, request = "build." <> show n, exitCode = a.exitCode })))
+            (\why -> end l "blocked" "build-failed" why)
+      | otherwise ->
+          orStopM (candidateOf wt.path (loopIndex ctx)) \cand ->
+            emitThen l "round" (_ { kind = "round", round = n, candidate = cand }) pass
     L.VerifyRound ->
       withRequest l t "verify-failed"
         (launchCheck l "verify" (commandOf fl checkName))
@@ -2263,6 +2302,36 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
       false
       argv
 
+  -- The build of a round: the command of the OPERATOR, in the worktree of the run, before the
+  -- candidate is pinned (the user, 2026-12-17: "A build step in the engine"). It is a check of
+  -- the task — a receipt, no tokens — and takes no heavy lock: it is what a fix builds (here
+  -- `make -C docs/tmax tlisp.info`), not a run of the suite.
+  launchBuild l n = case buildOf of
+    [] -> pure unit
+    argv -> do
+      log
+        ( "round " <> show n <> ": the build of the round, `" <> joinWith " " argv
+            <> "` (a command of the operator, before the candidate is pinned)"
+        )
+      out <-
+        dispatch (ctx { childCwd = wt.path })
+          (loopRequest flags fl "build" ("build." <> show n) "check" "the build of the round" Build)
+          false
+          argv
+      log (joinWith "\n" out.said)
+      -- Only a request that settled (now, or before) goes on, as for a check. A hold, a denial
+      -- or a refusal ends the command with its code: to ask again would find it again.
+      if out.kind == "settled" || out.kind == "settled-before" then pass l
+      else do
+        _ <- mirror ctx flags
+        stop (if out.code == 0 then 3 else out.code)
+          [ ( if out.kind == "held" then "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD: the request `"
+                else "the loop stops here: the request `"
+            )
+              <> "build." <> show n <> "` (" <> out.kind <> ")"
+          , joinWith "\n" out.said
+          ]
+
   -- A job of the loop: its prompt is written, then it goes through `task job`.
   launchJob l stage role title promptE = orStopM promptE \prompt -> do
     fileE <- writePrompt ctx stage l.round prompt
@@ -2282,8 +2351,8 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           )
       )
 
-  -- What a correction is given: the end of what the failed check printed, or the plan of
-  -- the coach of the round.
+  -- What a correction is given: the end of what the failed check printed, the end of what a
+  -- failed build printed, or the plan of the coach of the round.
   launchCorrect l why = do
     given <-
       if why == "verify-failed" then do
@@ -2308,6 +2377,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
                   )
                 <> "\n\n"
         pure (named <> tailPrinted)
+      else if why == "build-failed" then tailOf (ctx.dir <> "/receipts/build." <> show l.round <> ".log") -- what the build printed
       else coachAnswer l
     launchJob l "correct" Build "the correction of the round"
       (loopPrompt ctx r fl wt l "correct" Build correctInstruction ("## What this correction answers\n\n" <> given))

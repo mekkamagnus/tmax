@@ -713,6 +713,23 @@ bun $B flow start --graded --recipe patch --input "…" --criterion "C1: …" --
 
 PureScript: `Test.ADW.Baseline` (the names, the comparison). Tests: `test/unit/adw-flow.test.ts`, "a failure that main also has is allowed BY NAME" (6): verified by name with the record of the receipt; a new failure blocked and named to the correction; a baseline that cannot be read; a start refused; a run without a baseline as before; a name that begins with the number of its issue is allowed.
 
+## A build before each round — `--check-build` (RFC-056, 2026-12-17)
+
+Decided by the user on 2026-12-17 ("A build step in the engine"): a graded loop can be given **a command of the operator** that runs in the worktree of the run after the fix and after each correction, **before** the round pins its candidate, checks it and reviews it. It is for a file that is built and committed: no build of a model has a shell, so such a file is the operator's to build — in `tmax`, `docs/tmax/tlisp.info` is rebuilt by `make -C docs/tmax tlisp.info`, the binary embeds it, and its source changes with most fixes. The first run of #481 on the engine was BLOCKED by a review that made "the built manual was not rebuilt" its major finding; the coach prescribed the `make` to a build without a shell; the correction changed nothing.
+
+```sh
+bun $B flow start --graded --recipe bugfix … --check-verify "…" --check-final "…" \
+                  --check-build "make -C docs/tmax tlisp.info" …
+```
+
+- What is checked and reviewed is the **built** tree: the candidate the round pins is read after the build.
+- It is a check of the task (a receipt, `receipts/build.<round>.log`; no tokens; no heavy lock) and an event of the journal, `build`, once by round.
+- It ends well: the round opens as it would have. It fails: the round goes to a correction told by the end of what the build printed, and no check and no review ran; **twice in a row the loop is BLOCKED** (`build-failed-twice`).
+- Without `--check-build` nothing changes: every journal of every run before reads as before. A `--check-build` given to a recipe that has no loop is refused (as is now, at a start, any command given for a check its recipe has not: before, such a command was not read).
+- The command runs with no shell and a copy of the environment of the engine: its words are split on spaces.
+
+PureScript: `ADW.Flow.Loop` (`built`, `buildFails`; the event `build` at the opening of a round). Tests: `Test.ADW.Loop`; `test/unit/adw-flow.test.ts`, "a build before each round" (3): the built file is in the pinned tree; a build that fails twice blocks the loop with the correction told by what it printed; a build given to a recipe without a loop is refused.
+
 ## The documentation step — `--docs` (RFC-056, checkpoint 8) — opt-in
 
 `--docs` on a start adds one step after all the others of a recipe (after the loop of a graded run). It needs `--check-docs "<command>"`: the validation of the documentation, the operator's command, run once.

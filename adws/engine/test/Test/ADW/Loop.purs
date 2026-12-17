@@ -175,6 +175,23 @@ cases =
         -- One failure, then a pass: the run goes on to the review.
         p2 <- phaseOf [ at 0 "round" (_ { round = 1, candidate = "aaaa" }), at 1 "verify" (_ { round = 1, exitCode = 1 }), at 2 "corrected" (_ { round = 1 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }), at 4 "verify" (_ { round = 2 }) ]
         expectEq "at the review" ReviewRound p2
+    , it "the build of a round (the user, 2026-12-17: \"A build step in the engine\"): it comes before the round pins its candidate, once by round; one that fails sends the round to a correction, and twice in a row blocks the loop" do
+        -- It ends well: the round opens as it would have, and pins its candidate after it.
+        l1 <- folded [ at 0 "build" (_ { round = 1, request = "build.1" }), at 1 "round" (_ { round = 1, candidate = "aaaa" }) ]
+        expectEq "the round is pinned after its build" VerifyRound l1.phase
+        expectEq "the round that was built" 1 l1.built
+        -- The journal is refused what does not stand: a second build for one round, the build of another round.
+        expectTrue "a second build for one round" (refusedJournal [ at 0 "build" (_ { round = 1 }), at 1 "build" (_ { round = 1 }) ] "a second build")
+        expectTrue "the build of a round not being opened" (refusedJournal [ at 0 "build" (_ { round = 2 }) ] "waited for")
+        -- It fails: the round goes to a correction, and it is the round being opened.
+        l2 <- folded [ at 0 "build" (_ { round = 1, request = "build.1", exitCode = 2 }) ]
+        expectEq "the correction" (CorrectRound "build-failed") l2.phase
+        expectEq "the round is the one being opened" 1 l2.round
+        p <- phaseOf [ at 0 "build" (_ { round = 1, exitCode = 2 }), at 1 "corrected" (_ { round = 1 }), at 2 "build" (_ { round = 2, exitCode = 2 }) ]
+        expectEq "blocked" (Over "blocked" "build-failed-twice") p
+        -- It fails once, then ends well: the next round opens after its own build.
+        p2 <- phaseOf [ at 0 "build" (_ { round = 1, exitCode = 2 }), at 1 "corrected" (_ { round = 1 }), at 2 "build" (_ { round = 2 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }) ]
+        expectEq "at the check of round 2" VerifyRound p2
     , it "the same score three rounds in a row, below the bar, stalls the grade" do
         p <- phaseOf (roundBelow 0 1 8 "a" <> roundBelow 5 2 8 "b" <> [ at 10 "round" (_ { round = 3, candidate = "c" }), at 11 "verify" (_ { round = 3 }), at 12 "verdict" (_ { round = 3, score = 8, major = 1 }) ])
         expectEq "stalled" (Over "blocked" "grade-stalled") p
