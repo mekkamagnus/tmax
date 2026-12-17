@@ -12,6 +12,25 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-3 | HIGH | `bun src/server/sweep.ts -- --apply` passes the gate: `isFlagOnlyCall` stopped at `--`, the sweep's parser reads a verb anywhere | fixed `05f1146c` (this round), closed round 2 |
+| F-2 | 1 | C-3 | HIGH | `tmax --sweep --force` stops the daemon of the default socket: `runSweep` reaped a canonical candidate under `force` alone; `--force` was a free modifier | fixed `05f1146c`, closed round 2 (`--force` in `FLAG_ONLY_FLAGS`; a canonical daemon is reaped under `apply && force`; the count of a dry run says the same) |
+| F-3 | 1 | C-4 | HIGH | the bridge took `--not-private` out and judged the call without it: the bridge of a person was refused even with the flag in its config | fixed `05f1146c`, closed round 2 (the flag is read once and its answer kept; the judge is called only when there is no consent) |
+| F-4 | 1 | C-4 | MEDIUM | the bridge passed its data (source, token, third argument) to the client's option parser: a source like `--socket /x` made the gate judge a socket the bridge never dials | fixed `05f1146c`, closed round 2 (the data is opaque; the judged socket is the dialed one) |
+| F-5 | 1 | C-1, C-2 | LOW | the live rows that prove the flag also carried the three private settings: they could not establish that the flag alone admits | fixed `05f1146c`, closed round 2 (the flag rows run on `bareEnv`, the daemon named by the call's own `-s`) |
+| F-6 | 1 | C-5 | LOW | the census of SPEC-502 said 15 guarded callers; its list holds 16 (stop-embedded was not counted) | fixed `05f1146c`, closed round 2 (16, in the spec and in the row) |
+| F-7 | 1 | C-6 | MEDIUM | the row that proves the flag on stop-embedded accepted its absence (`indexOf` before `--stop` holds for -1) | fixed `05f1146c`, closed round 2 (the row reads the spawn array; it is seen to refuse a spawn without the flag) |
+| F-8 | 1 (coach) | C-3 | HIGH | the launcher's gate: a flag-only verb behind `--` was judged by the settings | fixed `05f1146c`, closed round 2 |
+| F-9 | 1 (coach) | C-3 | HIGH | the client's gate: the same, and consent is never read from the tail of `--` | fixed `05f1146c`, closed round 2 |
+| F-10 | 1 (coach) | C-3 | MEDIUM | the count of a dry run did not name a canonical daemon under `--force`, while `runSweep` (before the fix) would have acted on it | fixed `05f1146c`, closed round 2 |
+| F-11 | 1 (coach) | C-4 | HIGH | the bridge discarded its consent when a third argument named the socket | fixed `05f1146c`, closed round 2 |
+| F-12 | 1 (coach) | C-4 | MEDIUM | a short spelling in the source position would have fabricated an endpoint | fixed `05f1146c`, closed round 2 (the data is opaque; a row sends `-s` and `--socket` as sources) |
+| F-13 | 1 (coach) | C-4 | HIGH | a positional `--socket` overrode the explicit third argument during judgment alone | fixed `05f1146c`, closed round 2 (a row sends both; the judged socket is the dialed one) |
+| F-14 | 1 (coach) | C-4 | MEDIUM | a source that matched a sweep verb would have invoked sweep-only policy | fixed `05f1146c`, closed round 2 (a row sends `--apply` as a source) |
+| F-15 | 1 (coach) | C-4 | MEDIUM | an empty third argument: judgment fell back to the environment, the dial kept it empty | fixed `05f1146c`, closed round 2 (the bridge dials TMAX_SOCKET then, and the gate judges that one; rows for both) |
+| F-16 | 1 (coach) | C-1 | LOW | the launcher's real stop row also supplied both admission conditions | fixed `05f1146c`, closed round 2 |
+| F-17 | 1 (coach) | C-4 | LOW | the third-argument row of the bridge enabled both admission conditions | fixed `05f1146c`, closed round 2 (the row runs on the flag alone, no TMAX_SOCKET) |
+| F-18 | 1 (coach) | C-6 | LOW | the flag check of the lifecycle script accepted a flag in a comment or a longer word | fixed `05f1146c`, closed round 2 (a word boundary; the check is seen to refuse both shapes) |
+| F-19 | 1 (coach) | C-6 | LOW | the demo client's definition check accepted a flag only in a comment | fixed `05f1146c`, closed round 2 (the definition regex requires the flag outside a comment) |
 
 ## Measured before round 1
 
@@ -96,4 +115,24 @@ One line by measure: what was measured, by what, what was observed. The branch s
 
 ## Rounds
 
-(none yet)
+## Round 1 — 2026-12-17
+
+- **Head:** `c8740a49`, "docs(specs): SPEC-502 — the census after #505: 13 and 18 guarded verbs, 16 free flags and 16 modifiers, 15 guarded callers".
+- **Grader:** codex, at its default model (the probe answered OK).
+- **Verdict:** C-1 MET; C-2 MET; C-1 MET; C-2 MET; C-3 NOT MET; C-4 NOT MET; C-5 NOT MET; C-6 NOT MET; C-7 DEFERRED; C-8 DEFERRED. `GRADE: 1/10`.
+- **Coach:** codex (the probe answered OK). Nineteen lines: the seven findings of the grader, each with its class and the door that closes it, and twelve members of those classes the grader did not report (F-8 to F-19 in the table). Its whole answer is `GRADE/guard2/505/round-1/COACH.md`.
+- **Classes:** (1) a verb that only the flag admits is read by the guard over a SHORTER command line than the parser of the door reads (F-1, F-8, F-9): the door is `isFlagOnlyCall`, and it reads the command line whole; (2) `--force` alone authorized a destructive effect (F-2, F-10): the verb joins `FLAG_ONLY_FLAGS`, and the canonical daemon is reaped only under `apply && force`; (3) the bridge rebuilt a COMMAND LINE for the judge out of its data, and dropped its consent on the way (F-3, F-4, F-11 to F-15, F-17): the data stays opaque, the consent is read once and kept, and the judged socket is the dialed one; (4) rows whose two admission conditions are enabled together (F-5, F-16): the flag rows run on `bareEnv`; (5) census arithmetic (F-6): 16; (6) evidence that accepts what it is meant to refuse (F-7, F-18, F-19): the checks are seen to refuse.
+The fix of round 1, by class, with the files:
+- a verb that only the flag admits is read over the command line WHOLE (F-1, F-8, F-9): \`isFlagOnlyCall\` in \`src/cli/daemon-call-guard.ts\`; the rows of the table send \`--sweep -- --apply\`, \`-- --apply\` and \`-- --not-private --apply\` on both doors.
+- \`--force\` joins \`FLAG_ONLY_FLAGS\` (F-2, F-10): out of the modifiers; a canonical daemon is reaped only under \`apply && force\` (\`src/server/sweep.ts\`, \`runSweep\`); the count of a dry run says the same (\`printReport\`); the refusal names both verbs; the rows: the gate on both doors, the doors file (the recorder is not reached), the live file (\`--force\` alone through \`bin/tmax\` is refused, the dry run is free), and two rows read in the source of the sweep.
+- the data of the bridge stays opaque and its consent is kept (F-3, F-4, F-11 to F-15, F-17): the flag is read ONCE (\`takeNotPrivateFlag\`) and the judge runs only when there is no consent; the judged socket is the one the bridge dials, named as \`-s\` names it; an empty third argument dials \`TMAX_SOCKET\` and is judged as it; the rows: the table (the data opaque, the empty third argument on both environments), the shim test (a source like \`--socket\`, \`-s\`, \`--apply\`, or a socket spelling, is data, verbatim; the third-argument row runs on the flag alone, no \`TMAX_SOCKET\`).
+- the flag rows of the live file admit by the FLAG ALONE (F-5, F-16): the daemon is named by the call's own \`-s\`/\`--socket\` on a \`bareEnv\`; a negative control row: the same calls WITHOUT the flag, in the same environment, are refused and the daemon survives.
+- the census says 16 guarded callers (F-6): SPEC-502, the row of the scripts test (the count is derived from its lists).
+- the evidence is seen to refuse (F-7, F-18, F-19): the flag row of the scripts test reads the spawn ARRAY of stop-embedded (seen to refuse a spawn without the flag); the flag of the lifecycle script is matched as a word (seen to refuse a flag in a comment and a longer word); the definition of the demo client requires the flag outside a comment.
+- **Fix:** the commits of this round (the sha of each is named by its subject in `git log --grep`): the guard, the sweep and the bridge (`src/cli/daemon-call-guard.ts`, `src/server/sweep.ts`, `bin/tmax-mcp-confirmation.ts`); the rows (the three files of #505, the shim test, the scripts test, the table and the live file of #502); the census (SPEC-502, SPEC-505). The rows are written red-first where the fix is behaviour (the verb behind `--`, `--force` alone, the bridge without the flag): each was red on `c8740a49` before its fix (F-1 and F-2 in the red run of the piece; the others seen red in the run `fix2` on the tree after the first fix, before the row's fix landed).
+- **A slip in the first fix, found by the run fix2 and repaired at once:** the bridge's new import
+  named \`Either\` from \`daemon-call-guard.ts\`, which does not export it: every child of the
+  shim test died at spawn and the file timed out for two minutes by row. The import is
+  \`Either\` from \`src/utils/task-either.ts\` (where the type lives); the shim test passes whole
+  (9 pass, 0 fail) after it.
+- **Tokens (bytes / 4):** prompt 4292, spec 3410, verdict 831, coach prompt 1381, coach 2699.
