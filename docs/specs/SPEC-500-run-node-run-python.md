@@ -1,6 +1,6 @@
 # SPEC-500 — `run-node` and `run-python` take a file; `comint-run` reads the name of the buffer (#500)
 
-Status: planned
+Status: in grading, branch `issue-500`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-500-run-node-run-python.md` beside this file. This file changes only when the goal, a
@@ -18,12 +18,15 @@ code does on the head.
 
 ## Decisions of the user
 
-None yet. The three points of "Done when" of the issue are the start of the criteria.
+- 2026-12-17 at about 13:08, on Q-1: "File optional" (a dialog of the lead; written at the end of `BUG500-ORDER.md`).
+- 2026-12-17 at about 13:08, on Q-2 to Q-6: "All first options" (the same dialog).
+
+The three points of "Done when" of the issue are the start of the criteria.
 
 ## Criteria
 
-A criterion that follows the first option of a point under Open names that point: when the user decides
-otherwise, the criterion changes in a commit of its own that says why.
+A criterion names the point under Open it follows. The six points are decided, each one on its first
+option; every criterion stands as written.
 
 | ID | Criterion | Evidence |
 |---|---|---|
@@ -53,40 +56,14 @@ scripts docs`. The numbers are in the record, under "Measured before round 1".
 
 ## Open (proposals, until the user decides)
 
-A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
-text: it is put to the user before round 1. Until the lead has answered, the code stands as the first
-option of each point.
+A point under Open is not a finding. Every point is decided; each one keeps its line, and the option texts are in the history of the file (`git log -p`).
 
-- **Q-1 (asks)** What `<file>` means for the two commands. (a) The file is an optional argument:
-  `(run-node "f.js")` runs `node f.js`; `(run-node)` starts the REPL, as the commands say today, and
-  `M-x run-node` starts the REPL (no prompt). (b) `M-x run-node` asks for a file in the minibuffer, as
-  `find-file` does; Enter on an empty answer starts the REPL. (c) The commands always take a file; the
-  REPL forms are removed. Recommended: (a): the least change, and a prompt is not asked by the issue.
-  State: open.
-- **Q-2 (asks)** The name of the comint buffer of a file. (a) The name says the file: `*node:one.js*`
-  and `*python:one.py*` (the name of the file without its folder), so that a second file does not end
-  the program of the first; the REPL keeps `*node-repl*` and `*python-repl*`. (b) `*node-repl*` and
-  `*python-repl*` for both. Recommended: (a). State: open.
-- **Q-3 (asks)** The third and the fourth argument of `comint-run`. (a) The name of the buffer is an
-  optional third argument (reached by the two commands); the line that read a folder is removed, since
-  no caller gives one: a program always runs in the working folder of the editor, as the reference says
-  today. (b) The name of the buffer and a folder are optional third and fourth arguments. (c) The
-  primitive keeps exactly two arguments: both dead lines are removed, the buffer is always `*COMMAND*`
-  and the commands no longer pass a name. Recommended: (a). State: open.
-- **Q-4 (asks)** An element of the list that is not a string. (a) An error that names the primitive and
-  the place of the element (`comint-run requires a string for element 2 of its list`); nothing is
-  started. (b) The empty string, as the reference says today. Recommended: (a): a number given as an
-  empty word makes the program fail in a way that points away from the cause. State: open.
-- **Q-5 (asks)** A file that is not on the disk. (a) The command refuses before anything starts and
-  says so on the status line (`run-node: no such file: f.js`). (b) The program is started all the same
-  and its own complaint shows in the buffer. Recommended: (a): a mistyped path starts nothing.
-  State: open.
-- **Q-6 (asks)** The entry of the reference. (a) This piece changes the lines of the entry `comint-run`
-  whose claim the change makes false (the line of the arguments, the count in the error, the sentence on
-  the two commands, the sentence on an element that is not a string), and builds `tlisp.info`; the rest
-  of the reference is the manuals tab's. (b) This piece does not touch the reference: the manuals tab
-  rewrites the entry, and the test of the reference is red between the two landings. Recommended: (a):
-  the test of the reference runs every checked line of the entry against the editor. State: open.
+- Q-1 DECIDED 2026-12-17: "File optional" (it sends the reader to "Decisions of the user").
+- Q-2 DECIDED 2026-12-17: "All first options" (it sends the reader to "Decisions of the user").
+- Q-3 DECIDED 2026-12-17: "All first options" (it sends the reader to "Decisions of the user").
+- Q-4 DECIDED 2026-12-17: "All first options" (it sends the reader to "Decisions of the user").
+- Q-5 DECIDED 2026-12-17: "All first options" (it sends the reader to "Decisions of the user").
+- Q-6 DECIDED 2026-12-17: "All first options" (it sends the reader to "Decisions of the user").
 
 ## Out of this piece
 
@@ -101,11 +78,11 @@ Found on the way; for the lead to file.
   is not in `*python-repl*` until the program writes a line. Measured on 2026-12-17 by the first run of the
   rows of C-3: the buffer held the two lines of the banner of Python and no prompt after 20 s. The row of
   C-3 waits for the banner, not for the prompt.
-- `comint-eof` sends the byte 0x04 as text (`src/tlisp/core/commands/comint.tlisp:41`): a pipe has no
+- `comint-eof` sends the byte 0x04 as text (`src/tlisp/core/commands/comint.tlisp:58`): a pipe has no
   character for the end of a file, so the program receives a byte and not an end. By reading, not
   measured.
 - `docs/adrs/ADR-0197-comint-mode.md:23` and `docs/specs/SPEC-100-comint-interactive.md:86` say that the
-  two commands open a REPL and enter insert mode; `src/tlisp/core/commands/comint.tlisp:9-21` changes
+  two commands open a REPL and enter insert mode; `src/tlisp/core/commands/comint.tlisp:30-38` changes
   no mode. Documents of a spec that was not finished; not changed here.
 
 ## Where the rest is
