@@ -319,8 +319,7 @@ export const flagOnlyRefusalText = (): string => [
 export const gateDaemonCall = (argv: readonly string[], door: Door, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate => {
   const split = takeNotPrivateFlag(argv);
   if (split.notPrivate || !isGuardedCall(split.rest, door)) return { ...split, refusal: null };
-  if (isFlagOnlyCall(split.rest)) return { ...split, refusal: flagOnlyRefusalText() };
-  return judgeDaemonCall(split.rest, door, env, deps);
+  return judgeDaemonCall(argv, door, env, deps);
 };
 
 /**
@@ -335,9 +334,11 @@ export const judgeSocketCall = (socket: string, env: Readonly<Record<string, str
   judgeSettings(readSettings([], { ...env, TMAX_SOCKET: socket }, 'client'), deps.facts());
 
 /**
- * The judged part of the gate: the flag admits the call; a verb only the flag
- * admits is refused; otherwise the settings are judged as its door uses them.
- * (`gateDaemonCall` calls it once it knows the call is guarded.)
+ * The judgment of a GUARDED call, its command line WHOLE (the consent first, or nothing): the
+ * flag admits the call; a verb only the flag admits is refused, whatever its settings; otherwise
+ * the settings are judged as its door uses them. `gateDaemonCall` calls it once it knows the call
+ * is guarded and not admitted by the flag. Each rule stands here ONCE: the mutation run after
+ * round 8 found a copy of the flag's line that no door reached.
  */
 export const judgeDaemonCall = (argv: readonly string[], door: Door, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate => {
   const split = takeNotPrivateFlag(argv);

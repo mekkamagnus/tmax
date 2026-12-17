@@ -32,6 +32,7 @@ import {
   gateDaemonCall,
   isFlagOnlyCall,
   isGuardedCall,
+  judgeDaemonCall,
   judgeSocketCall,
 } from "../../src/cli/daemon-call-guard.ts";
 import { canonicalSocket, gateOfSweep, main, pidsListedByLsof, printReport, realCanonicalPids, realPs, runSweep, type PsEntry, type SweepOptions, type SweepReport, type SweepRunner } from "../../src/server/sweep.ts";
@@ -177,6 +178,27 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     expect(problems(`${T}/run/s`, { ...PRIVATE, TMPDIR: "/tmp" })).toEqual(["TMPDIR"]);
     // No setting in the environment: the socket is the value given (private), HOME and TMPDIR are not set.
     expect(problems(`${T}/run/s`, {})).toEqual(["HOME", "TMPDIR"]);
+  });
+
+  test("C-1: the judgment of a guarded call takes the command line WHOLE — the consent first admits it there too, as the gate answers; each rule of the gate stands once (the mutation run after round 8)", () => {
+    // The mutation run of the piece found a copy of this line that no door reached: the gate
+    // decided the consent before it called the judgment. Now the judgment holds the rule ONCE
+    // and the gate hands it the whole command line: taking the line out turns this row red.
+    // The environment is one only the consent could admit: the temp folder of the system.
+    const onlyTheConsent = { ...NO_ACCOUNT, HOME: `${T}/account`, TMPDIR: "/tmp" };
+    for (const door of ["launcher", "client"] as const) {
+      const judged = judgeDaemonCall(["--not-private", "--stop"], door, onlyTheConsent, DEPS);
+      expect(judged.refusal).toBeNull();
+      expect(judged.notPrivate).toBe(true);
+      expect(judged.rest).toEqual(["--stop"]);
+      // Without the consent the same judgment refuses, and names the temp folder among its lines
+      // (a socket and a home under /tmp are not private either).
+      expect(settingsNamed(judgeDaemonCall(["--stop"], door, onlyTheConsent, DEPS).refusal ?? "")).toContain("TMPDIR");
+      // And the gate answers the same as its judgment, on both sides.
+      for (const argv of [["--not-private", "--stop"], ["--stop"]]) {
+        expect(gateDaemonCall(argv, door, onlyTheConsent, DEPS)).toEqual(judgeDaemonCall(argv, door, onlyTheConsent, DEPS));
+      }
+    }
   });
 
   test("C-3: the census of the lists: 18 guarded verbs of the client, 14 free flags, 15 modifiers, two verbs that only the flag admit; no word in two lists", () => {
