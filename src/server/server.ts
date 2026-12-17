@@ -204,11 +204,12 @@ export class TmaxServer {
 	   *  A workspace registered without being applied (under `--clean`, by `workspace-load`) is
 	   *  written by no door which writes on its own. */
 	  private appliedWorkspaces: Set<string> = new Set();
-	  /** SPEC-504 (#504): the buffers which were told when this daemon brought its workspace back
-	   *  (`restoreConflicts` of the load of the start). The first frame is told their names in its
-	   *  status line. Kept here: what the editor exports drops `restoreConflicts`, and every call
-	   *  replaces the workspace of the map by what the editor exports. */
-	  private toldAtStart: { workspace: string; buffers: string[] } = { workspace: '', buffers: [] };
+	  /** SPEC-504 (#504): the buffers each workspace was told at its last load, under the ID of the
+	   *  workspace (`logWorkspaceRestoreMessages`). The first frame of a daemon is told, in its status
+	   *  line, the names of the buffers of the workspace IT shows. Kept here, by ID: what the editor
+	   *  exports drops `restoreConflicts`, every call replaces the workspace of the map by what the
+	   *  editor exports, and a rename changes the name. */
+	  private toldById: Map<string, string[]> = new Map();
 
   constructor(socketPath?: string, testMode: boolean = false, editor?: Editor, initFilePath?: string, cleanStart: boolean = false) {
     this.socketPath = socketPath || this.getDefaultSocketPath();
@@ -285,14 +286,20 @@ export class TmaxServer {
    */
   createFrameForWorkspace(clientId?: string, clientType: string = 'tui', workspaceId: string = this.activeWorkspaceId): string {
     const id = `frame-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-    // SPEC-504 (#504): the first frame of a daemon is told, in its status line, which buffers keep
-    // a text which is not in its file (the lines by buffer are in *Messages*). Set before the
+    // SPEC-504 (#504): the first frame of a daemon is told, in its status line, which buffers of
+    // the workspace IT shows keep a text which is not in its file (the lines by buffer are in
+    // *Messages*), or, under `--clean`, that the session is saved in no workspace. Set before the
     // frame is made: a frame takes the status line of the editor as it is then.
-    if (!this.frameSeen && this.toldAtStart.workspace === workspaceId && this.toldAtStart.buffers.length > 0) {
-      this.editor.applyUpdate({
-        type: "SetStatusMessage",
-        message: `Buffers that keep the text saved in the workspace, their file on disk being different: ${this.toldAtStart.buffers.map((name) => `"${name}"`).join(', ')} (the lines are in *Messages*)`,
-      });
+    if (!this.frameSeen) {
+      const told = this.toldById.get(this.workspaces.get(workspaceId)?.metadata.id ?? '') ?? [];
+      const sentence = told.length > 0
+        ? `Buffers that keep the text saved in the workspace, their file on disk being different: ${told.map((name) => `"${name}"`).join(', ')} (the lines are in *Messages*)`
+        : this.cleanStart
+          ? 'This session began with --clean: it is saved in no workspace at the exit (save to its file what matters)'
+          : '';
+      if (sentence !== '') {
+        this.editor.applyUpdate({ type: "SetStatusMessage", message: sentence });
+      }
     }
     const state = this.editor.getState();
     const frame: Frame = {
@@ -367,7 +374,6 @@ export class TmaxServer {
       if (Either.isRight(loaded)) {
         this.workspaces.set(this.activeWorkspaceId, loaded.right);
         this.logWorkspaceRestoreMessages(loaded.right);
-        this.toldAtStart = { workspace: this.activeWorkspaceId, buffers: [...(loaded.right.restoreConflicts ?? [])] };
         this.applyWorkspaceToEditor(loaded.right);
         return;
       }
@@ -415,6 +421,8 @@ export class TmaxServer {
     for (const warning of workspace.restoreWarnings ?? []) {
       this.editor.logMessage(warning, 'warn');
     }
+    // SPEC-504 (#504): the buffers told are kept under the ID of the workspace, for its first frame.
+    this.toldById.set(workspace.metadata.id, [...(workspace.restoreConflicts ?? [])]);
   }
 
   private async activateWorkspace(workspaceId: string): Promise<void> {
@@ -436,6 +444,45 @@ export class TmaxServer {
   private applyWorkspaceToEditor(workspace: WorkspaceState): void {
     this.appliedWorkspaces.add(workspace.metadata.name);
     this.editor.applyWorkspace(workspace);
+  }
+
+  /**
+   * A workspace was renamed: the state this daemon keeps under the NAME of a workspace follows
+   * under the new one (whether it was applied here, the hash and the date of its last write, and
+   * its pending debounce).
+   *
+   * SPEC-504 (#504, round 1): a name which stays behind means a workspace the daemon opened is
+   * taken for one it never opened, and no door which writes on its own writes it again; the hash
+   * and the date start over; a debounce pending fires on a name which is no longer there.
+   */
+  private moveWorkspaceKey(oldName: string, newName: string): void {
+    if (this.appliedWorkspaces.delete(oldName)) this.appliedWorkspaces.add(newName);
+    const move = <T>(keyed: Map<string, T>): void => {
+      const value = keyed.get(oldName);
+      if (value !== undefined) {
+        keyed.set(newName, value);
+        keyed.delete(oldName);
+      }
+    };
+    move(this.lastSaveHashes);
+    move(this.lastSavedAt);
+    // A debounce pending under the old name would fire on a name which is no longer there.
+    const timer = this.debouncedSaveTimers.get(oldName);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      this.debouncedSaveTimers.delete(oldName);
+      this.scheduleDirtyWorkspaceSave(newName);
+    }
+  }
+
+  /** A workspace was killed: the state kept under its name goes with it (SPEC-504, #504, round 1). */
+  private dropWorkspaceKey(name: string): void {
+    const timer = this.debouncedSaveTimers.get(name);
+    if (timer !== undefined) clearTimeout(timer);
+    this.appliedWorkspaces.delete(name);
+    this.lastSaveHashes.delete(name);
+    this.lastSavedAt.delete(name);
+    this.debouncedSaveTimers.delete(name);
   }
 
 	  private captureActiveWorkspace(): void {
@@ -1538,6 +1585,8 @@ export class TmaxServer {
       activateFrameWorkspace: (frame, id) => this.activateFrameWorkspace(frame, id),
       activateWorkspace: (id) => this.activateWorkspace(id),
       applyWorkspaceToEditor: (ws) => this.applyWorkspaceToEditor(ws),
+      moveWorkspaceKey: (oldName, newName) => this.moveWorkspaceKey(oldName, newName),
+      dropWorkspaceKey: (name) => this.dropWorkspaceKey(name),
       restoreWorkspaceAfterOverride: (override, wsId, frameId) =>
         this.restoreWorkspaceAfterOverride(override, wsId, frameId),
       captureActiveWorkspace: () => this.captureActiveWorkspace(),

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TextBufferImpl } from "../../src/core/buffer.ts";
@@ -183,7 +183,7 @@ describe("SPEC-504 C-1 to C-6: a load keeps the text that was saved", () => {
     } finally { same.release(); }
   });
 
-  test("C-5 a file that cannot be read at the load (gone; a folder in its place): the saved text is kept and nothing is said", async () => {
+  test("C-5 a file that cannot be read at the load (gone; a folder in its place; no right to read it): the saved text is kept and nothing is said", async () => {
     const gone = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
     try {
       rmSync(join(gone.home, "a.txt"));
@@ -197,22 +197,43 @@ describe("SPEC-504 C-1 to C-6: a load keeps the text that was saved", () => {
       const loaded = await load(folder.home);
       expect([textOf(loaded, "a.txt"), loaded.restoreConflicts ?? [], loaded.restoreWarnings ?? []]).toEqual(["SAVED ONLY IN THE WORKSPACE A\n", [], []]);
     } finally { folder.release(); }
+    // The third case the criterion names: a file which is there and cannot be read (not under root).
+    if (process.getuid?.() !== 0) {
+      const locked = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+      try {
+        chmodSync(join(locked.home, "a.txt"), 0o000);
+        const loaded = await load(locked.home);
+        expect([textOf(loaded, "a.txt"), loaded.restoreConflicts ?? [], loaded.restoreWarnings ?? []]).toEqual(["SAVED ONLY IN THE WORKSPACE A\n", [], []]);
+        chmodSync(join(locked.home, "a.txt"), 0o600);
+      } finally { locked.release(); }
+    }
   });
 
-  test("C-6 every save writes the date of the file of a buffer (size, mtimeMs, ino), none when the file cannot be read; the date is not part of the content hash: a file changed on disk alone makes no write", async () => {
+  test("C-6 every save writes the date of the file of a buffer (size, mtimeMs, ino), none when the file cannot be read (gone; a folder in its place; no right to read it); the date is not part of the content hash: a file changed on disk alone makes no write", async () => {
     const p = await seed([
       { name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false },
       { name: "gone.txt", disk: "GONE\n", content: "TEXT OF A FILE THAT IS GONE\n", modified: false },
+      { name: "folder.txt", disk: "FOLDER\n", content: "TEXT OF A BUFFER WHOSE FILE BECAME A FOLDER\n", modified: false },
+      { name: "locked.txt", disk: "LOCKED\n", content: "TEXT OF A BUFFER WHOSE FILE CANNOT BE READ\n", modified: false },
     ]);
     try {
+      // Root reads every file: the case of the right is one only for another account.
+      const isRoot = process.getuid?.() === 0;
+      if (isRoot) console.warn("C-6: run as root, the file without the right to read is readable: that case is not judged here");
       rmSync(join(p.home, "gone.txt"));
+      rmSync(join(p.home, "folder.txt"));
+      mkdirSync(join(p.home, "folder.txt"));
+      chmodSync(join(p.home, "locked.txt"), 0o000);
       const manager = new WorkspaceManager();
       const workspace = await load(p.home);
       const first = await manager.saveWithContentHash(workspace, { force: true }).run();
       if (Either.isLeft(first)) throw new Error(first.left);
       const stat = statSync(join(p.home, "a.txt"));
       expect(stampIn(p.file, "a.txt")).toEqual({ size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino });
-      expect(stampIn(p.file, "gone.txt")).toBeUndefined();
+      expect([stampIn(p.file, "gone.txt"), stampIn(p.file, "folder.txt")]).toEqual([undefined, undefined]);
+      // `stat` answers for a file without the right to read: the date is written only when the file can be opened.
+      expect(stampIn(p.file, "locked.txt") === undefined).toBe(!isRoot);
+      chmodSync(join(p.home, "locked.txt"), 0o600);
       writeFileSync(join(p.home, "a.txt"), "CHANGED ON DISK\n");
       const before = bytesOf(p.dir);
       const again = await manager.saveWithContentHash(await load(p.home), { lastHash: first.right.contentHash }).run();
@@ -278,7 +299,7 @@ describe("SPEC-504 C-11, C-12: the previous versions of a workspace", () => {
     } finally { p.release(); }
   });
 
-  test("C-12 load falls back to the versions in order (`~`, then `.1`, then `.2`) when the file before cannot be read or parsed; delete removes the file, `~` and the versions", async () => {
+  test("C-12 load falls back to the versions in order (`~`, then `.1`, then `.2`) when the file before cannot be read (gone) or parsed; delete removes the file, `~` and the versions", async () => {
     const p = privatePlaces();
     try {
       const manager = new WorkspaceManager();
@@ -286,6 +307,10 @@ describe("SPEC-504 C-11, C-12: the previous versions of a workspace", () => {
       const dir = join(p.home, ".config/tmax/workspaces");
       process.env.HOME = p.home;
       expect(await loadText()).toBe(`version ${N + 2}\n`);
+      // The main file is GONE: the copy `~` is read.
+      rmSync(join(dir, "default.json"));
+      expect(await loadText()).toBe(`version ${N + 1}\n`);
+      // A file which cannot be parsed counts as one which cannot be read: the next version is read.
       writeFileSync(join(dir, "default.json"), "{ not json");
       expect(await loadText()).toBe(`version ${N + 1}\n`);
       writeFileSync(join(dir, "default.json~"), "{ not json either");
@@ -371,6 +396,152 @@ describe("SPEC-504 C-9, C-10: a daemon without a frame writes nothing", () => {
         await server?.shutdown().catch(() => undefined);
         p.release();
       }
+    }
+  });
+});
+
+// ── Round 1: the state under a name, a clean session with a frame, the told buffers of any workspace ──
+
+/** A second saved workspace `name` under the home of `p`, with one buffer whose file differs from its saved text. */
+const seedTold = async (p: Seeded, name: string): Promise<void> => {
+  process.env.HOME = p.home;
+  const manager = new WorkspaceManager();
+  const created = await manager.create(name).run();
+  if (Either.isLeft(created)) throw new Error(created.left);
+  const workspace = created.right;
+  const file = join(p.home, `${name}.txt`);
+  writeFileSync(file, "DISK\n");
+  workspace.buffers.set("x.txt", TextBufferImpl.create("SAVED, NOT IN THE FILE\n"));
+  workspace.bufferMetadata.set("x.txt", { name: "x.txt", filename: file, modified: false, cursorLine: 0, cursorColumn: 0 });
+  workspace.bufferModeStates.set("x.txt", {});
+  const saved = await manager.save(workspace).run();
+  if (Either.isLeft(saved)) throw new Error(saved.left);
+  writeFileSync(file, "CHANGED ON DISK\n");
+};
+
+/** A daemon of the process on the seeded home, with a frame connected or without one. */
+const daemonOf = async (p: Seeded, clean = false, withFrame = true): Promise<{ server: TmaxServer; rpc: Rpc; frameId: string }> => {
+  const socket = join(p.tmp, "s");
+  if (socket.length > 100) throw new Error(`the socket is too long for the kernel: ${socket}`);
+  const server = new TmaxServer(socket, true, undefined, undefined, clean);
+  process.env.HOME = p.home;
+  await server.startEditor();
+  const frameId = withFrame ? server.createFrame("client-504-r1", "tui") : "";
+  return { server, rpc: rpcOf(server), frameId };
+};
+
+describe("SPEC-504, round 1: what a rename, a kill, a clean session with a frame and another workspace do", () => {
+  test("C-8 after workspace-rename of the active workspace the daemon goes on writing it under its new name: a text typed after the rename is in the file of the new name at the exit, and nothing is left under the old", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const before = bytesOf(p.dir);
+      const { rpc, server: started } = await daemonOf(p);
+      server = started;
+      writeFileSync(join(p.home, "one.txt"), "ONE\n");
+      await rpc("open", { filepath: join(p.home, "one.txt") });
+      expect(await rpc("workspace-rename", { oldName: "default", newName: "renamed" })).toMatchObject({ success: true, oldName: "default", newName: "renamed" });
+      writeFileSync(join(p.home, "two.txt"), "TWO\n");
+      await rpc("open", { filepath: join(p.home, "two.txt") });
+      await server.shutdown();
+      server = undefined;
+      expect(existsSync(join(p.dir, "default.json"))).toBe(false);
+      // The buffer of a file opened through the RPC carries the path of the file as its name.
+      const saved = readFileSync(join(p.dir, "renamed.json"), "utf8");
+      expect([contentOf(saved, join(p.home, "one.txt")), contentOf(saved, join(p.home, "two.txt"))]).toEqual(["ONE\n", "TWO\n"]);
+      expect(contentOf(saved, "a.txt")).toBe("SAVED ONLY IN THE WORKSPACE A\n");
+      // The version before the write of the exit is the file as the rename left it: no buffer of after the rename.
+      expect(contentOf(readFileSync(join(p.dir, "renamed.json~"), "utf8"), join(p.home, "two.txt"))).toBeUndefined();
+      expect(Object.keys(before).includes("default.json")).toBe(true);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-8, C-10 after workspace-kill of a workspace this daemon had opened, a workspace made again under the same name is one it never opened: with a frame, its file at the exit is what workspace-new wrote", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p);
+      server = started;
+      expect(await rpc("workspace-new", { name: "victim" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "victim" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "default" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-kill", { name: "victim", confirm: true })).toMatchObject({ success: true });
+      expect(await rpc("workspace-new", { name: "victim" })).toMatchObject({ success: true });
+      const asWritten = readFileSync(join(p.dir, "victim.json"), "utf8");
+      await server.shutdown();
+      server = undefined;
+      expect(readFileSync(join(p.dir, "victim.json"), "utf8")).toBe(asWritten);
+      expect(readdirSync(p.dir).filter((name) => name.startsWith("victim"))).toEqual(["victim.json"]);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-10, C-13 a daemon started with --clean WITH a frame: a change, then the exit: the saved workspace is not written; the first frame is told that the session is saved in no workspace", async () => {
+    const p = await seed([
+      { name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false },
+      { name: "b.txt", disk: "DISK B\n", content: "SAVED ONLY IN THE WORKSPACE B\n", modified: true },
+    ]);
+    let server: TmaxServer | undefined;
+    try {
+      const before = bytesOf(p.dir);
+      const { rpc, frameId, server: started } = await daemonOf(p, true);
+      server = started;
+      const state = (await rpc("render-state", { frameId })) as { statusMessage: string };
+      expect(state.statusMessage).toContain("--clean");
+      expect(state.statusMessage).toContain("saved in no workspace");
+      writeFileSync(join(p.home, "typed.txt"), "TYPED IN A CLEAN SESSION\n");
+      await rpc("open", { filepath: join(p.home, "typed.txt"), frameId });
+      await server.shutdown();
+      server = undefined;
+      expect(bytesOf(p.dir)).toEqual(before);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-8 the half \"asked\" of the rule: on a daemon started with --clean, with a frame, workspace-save in words writes the session (over the saved workspace, whose version before is kept)", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const before = bytesOf(p.dir);
+      const { rpc, frameId, server: started } = await daemonOf(p, true);
+      server = started;
+      writeFileSync(join(p.home, "typed.txt"), "TYPED IN A CLEAN SESSION\n");
+      await rpc("open", { filepath: join(p.home, "typed.txt"), frameId });
+      expect(await rpc("workspace-save", {})).toMatchObject({ success: true, name: "default" });
+      expect(contentOf(readFileSync(p.file, "utf8"), join(p.home, "typed.txt"))).toBe("TYPED IN A CLEAN SESSION\n");
+      expect(contentOf(readFileSync(p.file, "utf8"), "a.txt")).toBeUndefined();
+      // What was saved before is the version before: nothing of it is lost for good.
+      expect(contentOf(readFileSync(`${p.file}~`, "utf8"), "a.txt")).toBe("SAVED ONLY IN THE WORKSPACE A\n");
+      expect(bytesOf(p.dir)["default.json~"]).not.toBe(before["default.json~"]);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-13 the first frame is told the buffers of the workspace IT shows: a frame for another workspace than the one of the start, whose file has a buffer to tell, carries the sentence; a frame for a workspace with none carries no sentence", async () => {
+    const p = await seed([{ name: "c.txt", disk: "SAME C\n", content: "SAME C\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      await seedTold(p, "other");
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      expect(await rpc("workspace-load", { name: "other" })).toMatchObject({ success: true });
+      const frameId = server.createFrameForWorkspace("client-504-r1", "tui", "other");
+      const state = (await rpc("render-state", { frameId })) as { statusMessage: string };
+      expect(state.statusMessage).toContain('"x.txt"');
+      expect(state.statusMessage).toContain("the text saved in the workspace");
+      expect(state.statusMessage).not.toContain("c.txt");
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
     }
   });
 });

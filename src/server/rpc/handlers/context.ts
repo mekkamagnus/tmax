@@ -108,6 +108,10 @@ export interface ServerContext {
   /** SPEC-504 (#504): apply a workspace to the editor; the daemon remembers that it opened it
    *  (only then do the doors which write on their own write it). */
   applyWorkspaceToEditor(workspace: WorkspaceState): void;
+  /** SPEC-504 (#504): a workspace was renamed (its state under the old name follows) or killed
+   *  (the state under its name goes). Call them where the map `workspaces` loses the key. */
+  moveWorkspaceKey(oldName: string, newName: string): void;
+  dropWorkspaceKey(name: string): void;
   restoreWorkspaceAfterOverride(override: boolean, workspaceId: string, frameId: string | null): Promise<void>;
   captureActiveWorkspace(): void;
   loadWorkspace(name: string): Promise<WorkspaceState>;

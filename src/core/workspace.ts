@@ -90,6 +90,11 @@ const fileDiffersFromSaved = async (
 const stampOfFile = async (fs: typeof import('fs/promises'), filename: string): Promise<FileStamp | undefined> => {
   try {
     const stat = await fs.stat(filename);
+    // `stat` answers for a folder, and for a file which nobody may read: the question is whether
+    // the file can be READ (SPEC-504, round 1). The file is opened for reading, and closed at once.
+    if (!stat.isFile()) return undefined;
+    const opened = await fs.open(filename, 'r');
+    await opened.close();
     return { size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino };
   } catch {
     return undefined;

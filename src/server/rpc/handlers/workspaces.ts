@@ -131,6 +131,8 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
     const result = await ctx.workspaceManager.delete(name).run();
     if (Either.isLeft(result)) throw new Error(result.left);
     ctx.workspaces.delete(name);
+    // SPEC-504 (#504): what the daemon keeps under that name goes with it.
+    ctx.dropWorkspaceKey(name);
     for (const frame of ctx.frames.values()) {
       if (frame.workspaceId === name) {
         frame.workspaceId = ctx.getActiveWorkspaceId();
@@ -153,6 +155,8 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
       ctx.workspaces.delete(oldName);
       ctx.workspaces.set(newName, loaded);
     }
+    // SPEC-504 (#504): what the daemon keeps under the old name follows under the new one.
+    ctx.moveWorkspaceKey(oldName, newName);
     if (ctx.getActiveWorkspaceId() === oldName) ctx.setActiveWorkspaceId(newName);
     for (const frame of ctx.frames.values()) {
       if (frame.workspaceId === oldName) frame.workspaceId = newName;
