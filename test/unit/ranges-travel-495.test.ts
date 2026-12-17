@@ -229,7 +229,7 @@ describe("SPEC-495 C-4: the disk", () => {
     }
   });
 
-  test("C-10 a file buffer whose file changed on the DISK has no range when its buffer was not modified; the same buffer modified in the workspace keeps the text of the workspace and its ranges; a file that did not change keeps them", async () => {
+  test("C-10 a file buffer whose file changed on the DISK keeps the text of the workspace and its ranges, modified or not (#504: it took the text of the disk, and lost its ranges, when it was not modified); a file that did not change keeps them", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ranges-495-disk-"));
     try {
       const file = join(dir, "changed.txt");
@@ -252,8 +252,11 @@ describe("SPEC-495 C-4: the disk", () => {
       writeFileSync(file, "only"); // the file changes on disk; same.txt does not
       const cleanLoaded = right(await manager.load("repl-ranges-495").run());
       const dirtyLoaded = right(await manager.load("repl-ranges-495-dirty").run());
-      // not modified: the text of the disk, and no range (they were declared for the text of the workspace)
-      expect(shape(cleanLoaded.buffers.get("clean.txt"))).toEqual(["only", 0, 0, [], []]);
+      // not modified: SPEC-504 (#504) — the text of the workspace is kept, with the ranges declared for it,
+      // and the buffer is told (its file on disk differs)
+      expect(shape(cleanLoaded.buffers.get("clean.txt"))).toEqual(["one two\nthree\n", 0, 0, [[0, 0, 0, 3, "help-heading"]], [[1, 1, "lisp"]]]);
+      expect(cleanLoaded.restoreConflicts).toEqual(["clean.txt"]);
+      expect(cleanLoaded.restoreWarnings?.length).toBe(1);
       // not modified and the file is the text of the workspace: the ranges are declared for that text
       expect(shape(cleanLoaded.buffers.get("same.txt"))).toEqual(["one two\nthree\n", 0, 0, [[0, 0, 0, 3, "help-heading"]], [[1, 1, "lisp"]]]);
       // modified: the text of the workspace is kept, with the ranges declared for it
@@ -523,6 +526,8 @@ describe("SPEC-495 C-6, C-7: through the daemon", () => {
       await typeTranscript(first);
       const before = await lispRanges(first);
       expect(before).toEqual([TYPED_FACES, TYPED_LANGUAGES]); // the premise: the REPL has its colour
+      // SPEC-504 (#504): a daemon which no frame ever connected to writes no saved workspace; this daemon has its person.
+      server.createFrame("client-495-save", "tui");
       await first("workspace-save", {});
       await SHUTDOWN(server as unknown as { shutdown?: () => Promise<void> });
       // a new daemon, the same HOME: it brings the last workspace back

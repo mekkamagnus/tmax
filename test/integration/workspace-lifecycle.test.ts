@@ -745,7 +745,7 @@ test("layout-only workspace changes are persisted by debounced auto-save", async
   }
 }, WORKSPACE_TEST_TIMEOUT_MS);
 
-test("workspace restore rereads clean file buffers and reports conflicts and missing roots", async () => {
+test("workspace restore keeps the saved text of file buffers whose file changed on disk, tells it by buffer, and reports missing roots (#504: it reread the clean ones from the disk before)", async () => {
   const socketPath = `/tmp/tmax-workspace-restore-${process.pid}-${Date.now()}.sock`;
   const cleanFile = join(workspaceDir, "clean.txt");
   const conflictFile = join(workspaceDir, "conflict.txt");
@@ -788,7 +788,8 @@ test("workspace restore rereads clean file buffers and reports conflicts and mis
       expect(buffers.map((buffer: any) => buffer.name)).toContain(cleanFile);
       expect(buffers.map((buffer: any) => buffer.name)).toContain(conflictFile);
       expect(buffers.map((buffer: any) => buffer.name)).toContain(thirdFile);
-      expect(cleanBuffer.content).toBe("clean v2 from disk");
+      // SPEC-504 (#504): a buffer keeps the text that was saved when its file changed on disk, marked modified or not.
+      expect(cleanBuffer.content).toBe("clean v1");
       expect(conflictBuffer.content).toContain("workspace dirty");
       expect(thirdBuffer.content).toBe("third file");
 
@@ -798,10 +799,12 @@ test("workspace restore rereads clean file buffers and reports conflicts and mis
       const messages = await rpc(socketPath, "query", { query: "messages" });
       const messageText = messages.messages.map((entry: any) => String(entry.message ?? entry.text ?? entry)).join("\n");
       expect(messageText).toContain("Workspace project root missing");
-      expect(messageText).toContain("Workspace restore conflict prompt");
-      expect(messageText).toContain("keep disk version");
-      expect(messageText).toContain("restore workspace version");
-      expect(messageText).toContain("diff view");
+      // SPEC-504 (#504): one line by buffer whose file on disk differs, in the place of the old line which named a prompt.
+      const told = (name: string): string => `Buffer "${name}" keeps the text saved in the workspace: its file ${name} on disk is different.`;
+      expect(messageText).toContain(told(cleanFile));
+      expect(messageText).toContain(told(conflictFile));
+      expect(messageText).not.toContain(told(thirdFile));
+      expect(messageText).not.toContain("Workspace restore conflict prompt");
     } finally {
       await restarted.shutdown();
     }

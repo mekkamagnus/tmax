@@ -76,8 +76,12 @@ describe('BUG-73 last-workspace marker honors TMAX_WORKSPACE_DIR', () => {
     process.env.HOME = home;
     const server = new TmaxServer(uniqueSocket(), true);
     try {
+      // #504 (SPEC-504): a daemon which no frame ever connected to does not write the marker.
+      await (server as unknown as { updateLastWorkspace: (name: string) => Promise<void> }).updateLastWorkspace('before-any-frame');
+      expect(existsSync(join(wsDir, 'last-workspace'))).toBe(false);
       // updateLastWorkspace is private; invoke it for this white-box test of
-      // the dormant write path (server.ts:494 — writes this.lastWorkspaceFile).
+      // the write path (server.ts — writes this.lastWorkspaceFile), with a frame connected.
+      server.createFrame('client-bug-73', 'tui');
       await (server as unknown as { updateLastWorkspace: (name: string) => Promise<void> }).updateLastWorkspace('my-workspace');
 
       const marker = join(wsDir, 'last-workspace');

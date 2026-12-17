@@ -248,6 +248,9 @@ const makeSavedWorkspace = async (): Promise<void> => {
   const child = await startServer(P.maker, P.account, { TMAX_WORKSPACE_AUTOSAVE_MS: "1000" });
   try {
     const opened = await ask(P.maker, async (client) => {
+      // #504 (SPEC-504): a daemon which no frame ever connected to writes no saved workspace. The
+      // private editor this stands for has a person at a terminal: its frame is connected first.
+      await client.sendRequest("connect-frame", { clientType: "tui", clientName: "tmax-tui" });
       await client.openFile(P.file, { wait: false });
       return client.sendRequest("insert", { text: UNSAVED });
     });

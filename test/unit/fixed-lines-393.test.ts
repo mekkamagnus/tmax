@@ -780,7 +780,7 @@ describe("#393 piece 1a — 3. the number goes with the text wherever a buffer i
     }
   });
 
-  test("red first: a file buffer whose file on disk is SHORTER when the workspace is loaded: the count is at most the lines of that text", async () => {
+  test("#504 changed this row: a file buffer whose file on disk is SHORTER when the workspace is loaded keeps the text that was saved and its count (the load took the text of the disk before, and the count was cut to its lines)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "fixed-lines-disk-"));
     try {
       const file = join(dir, "short.txt");
@@ -791,11 +791,13 @@ describe("#393 piece 1a — 3. the number goes with the text wherever a buffer i
       const manager = new WorkspaceManager(dir);
       await manager.init().run();
       check((await manager.save(ws).run())._tag, "Right");
-      // The file changes on disk (unmodified in the workspace): the load takes the disk's text.
+      // The file changes on disk (unmodified in the workspace). SPEC-504 (#504): the buffer keeps
+      // the text that was saved and the count declared for it; the text of the disk never replaces it.
       writeFileSync(file, "only");
       const loaded = await manager.load("repl-fixed").run();
       expect(loaded._tag).toBe("Right");
-      check(countIn((loaded as { right: WorkspaceState }).right.buffers, "short.txt"), [1, "only"]);
+      check(countIn((loaded as { right: WorkspaceState }).right.buffers, "short.txt"), [COUNT, "one\ntwo\nthree\n"]);
+      expect((loaded as { right: WorkspaceState }).right.restoreConflicts).toEqual(["short.txt"]);
       check(countIn((loaded as { right: WorkspaceState }).right.buffers, NAME), [COUNT, TEXT]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
