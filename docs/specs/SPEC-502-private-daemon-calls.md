@@ -4,7 +4,8 @@ Status: landed, grade 9 (round 4, 2026-12-16, glm-5.4[1m]; the loop stopped at t
 landed as `9a564b7a`, pushed to main as a fast-forward from `06e79fa4`. The thirteen points under
 Open are decided by the user (2026-12-17; "Decisions of the user"): no point stays open. Eleven are
 what the code holds (each was built on the answer chosen); Q-9 was a statement and stays as built;
-Q-6 and Q-12 are their own pieces, issues #505 and #506.
+Q-6 and Q-12 are their own pieces, issues #505 and #506. The piece that wrote the decisions is
+graded 10 at its round 2 (its section is at the end of the record file).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-502-private-daemon-calls.md` beside this file. This file changes only when the
