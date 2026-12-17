@@ -82,6 +82,8 @@ Found on the way; for the lead to file.
 - By the decision on Q-2, two files with one name in two folders have ONE comint buffer (`*node:one.js*`), and
   the second ends the program of the first (`src/tlisp/core/commands/comint.tlisp:9-13` says so). A folder in
   the name of the buffer would change what the user chose.
+- The parameter `access` of `createComintOps` is read nowhere (`src/editor/api/comint-ops.ts:172`; it is so on main
+  `1c4fd690`). Named by the grader of round 2 without being counted.
 - The output of a comint program is given to the buffer a line at a time (`src/editor/api/comint-ops.ts:69-70`:
   what comes after the last end of line is held back). A prompt has no end of line: the `>>> ` of `python3 -i`
   is not in `*python-repl*` until the program writes a line. Measured on 2026-12-17 by the first run of the
