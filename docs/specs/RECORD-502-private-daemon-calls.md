@@ -308,3 +308,16 @@ D-n in the table above. No file of code is changed by it. Its criteria:
   head).
 - **Fix:** none in this round (the head is the commit of the record of round 1).
 - **Tokens (bytes / 4):** prompt 4607, spec 6095, verdict 19, coach 0.
+
+### Evidence of the piece (written once, at the end)
+
+The criteria are judged from these lines. The heavy runs were made on `77fd9498`: the tree of main
+`1a91795d` with the two files of the piece and nothing else.
+
+- **Full unit suite:** 8481 pass, 20 fail, 4 skip, 1 todo — 8506 tests across 450 files, 985 s, behind the gate (the gate waited eleven minutes for the load; 9.8 when the run started). The 20 failing rows are in 10 files: chore44-baseline-inventory (2), confirmation-mediate (8), editor-fixture-isolation (1), helpful-rich-help (1), markdown-module-boundaries (2), project-ops (1), reconnect-ladder (1), save-as-mode-detect (1), test-core-bindings-split (1), tlisp-reference-469 (2). **19 rows in 9 files are red alone on the tree of main `1a91795d` too, with the same rows by name** (each file run alone in the worktree and alone in a copy of that tree made with `git archive`; `GRADE/guard2/compare/502d/TABLE.md`). **1 row is green alone on both trees** and failed once inside the suite (reconnect-ladder, a row with a live daemon): its cause was not read. Log: `GRADE/guard2/end/full-unit-502d.log`; the rows by file: `full-unit-502d.failures.txt`.
+- **Sweep:** 62 passed, 2 failed (354 s, behind the gate, load 9.6): `playbooks/eval-27-eval-last-sexp-buffer.yaml` and `playbooks/eval-47-tabs-viewport-misc.yaml` — the two known on main (see the Evidence of the run above). Log: `GRADE/guard2/end/sweep-502d.log`.
+- **Mutations:** none. The piece changes no file of code and no test: there is nothing to mutate.
+- **Typechecks:** `bun run typecheck` exit 0 on `77fd9498` (`GRADE/guard2/end/typecheck-77fd9498.log`).
+- **The two tests that read the spec** (`test/unit/daemon-call-guard.test.ts`, `test/unit/daemon-call-guard-scripts.test.ts`): 40 pass, 0 fail on the tree of `77fd9498`. No row of the census changed.
+- **The facts script** (`GRADE/guard2/facts-1.ts`, read only): 29 OK, 0 NO on the tree of `77fd9498`.
+- **Landing:** grade 10 at round 2 (codex at its default model at both rounds; 7, 10). The push to main is a fast-forward of the head that holds this line, rebased on the main of that moment; the comment on the issue is written from this record after the push.
