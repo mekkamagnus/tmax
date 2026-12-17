@@ -60,7 +60,7 @@ type Child = ReturnType<typeof Bun.spawn>;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 /** The environment of a bare call: a private HOME and TMPDIR, NO TMAX_SOCKET, and the stand-in for the default socket. */
-const bareEnv = (): Env => ({ PATH, HOME: P.home, TMPDIR: P.tmp, ...standIn.env() });
+const bareEnv = (extra: Env = {}): Env => ({ PATH, HOME: P.home, TMPDIR: P.tmp, ...standIn.env(), ...extra });
 /** The environment of a private call: the bare one and its own socket. */
 const privateEnv = (socket: string): Env => ({ ...bareEnv(), TMAX_SOCKET: socket });
 /** The real door with the facts of the test: private folders stand for the home of the account and the temp folder of the user. */
@@ -225,9 +225,11 @@ describe("#505: --stop comes under the guard of the daemon calls", () => {
 
   test("C-1: with --not-private the daemon of the call's socket is stopped, on both doors", cleaned(async () => {
     // The flag alone admits the call. The daemon it stops is the socket of the CALL: the
-    // launcher takes TMAX_SOCKET; the client takes its `-s` (it reads no TMAX_SOCKET for the
-    // socket of its connection — C-19 of SPEC-502).
-    await stopsTheDaemon(P.s1, () => binTmax([NOT_PRIVATE_FLAG, "--stop"], privateEnv(P.s1)));
+    // The flag alone admits the call: NO private setting but a private HOME and TMPDIR is in the
+    // environment. The socket of the daemon it stops is named by the CALL: the launcher takes
+    // TMAX_SOCKET; the client takes its `-s` (it reads no TMAX_SOCKET for the socket of its
+    // connection — C-19 of SPEC-502).
+    await stopsTheDaemon(P.s1, () => binTmax([NOT_PRIVATE_FLAG, "--stop"], bareEnv({ TMAX_SOCKET: P.s1 })));
     await stopsTheDaemon(P.s2, () => binTmaxclient([NOT_PRIVATE_FLAG, "-s", P.s2, "--stop"], bareEnv()));
     await stopsTheDaemon(P.s3, () => binTmaxclient([NOT_PRIVATE_FLAG, "--socket", P.s3, "--stop"], bareEnv()));
   }), 120_000);
@@ -235,10 +237,19 @@ describe("#505: --stop comes under the guard of the daemon calls", () => {
   test("C-1: the negative control of the flag: the same calls WITHOUT --not-private, in the same environment, are refused, and the daemon survives", cleaned(async () => {
     const child = await startDaemon(P.s2);
     try {
-      for (const ran of [binTmax(["--stop"], bareEnv()), binTmaxclient(["--stop"], bareEnv())]) {
+      // Each environment of the flag rows, with the flag taken out of its command line and the
+      // HOME the fixture names as the account's (through the real door): with a private HOME and
+      // TMPDIR and a private socket, a call without the flag is the THREE-SETTINGS admission and
+      // the control could not tell consent from settings.
+      for (const ran of [
+        throughDoor("launcher", ["--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp, TMAX_SOCKET: P.s2 }),
+        throughDoor("client", ["-s", P.s2, "--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp }),
+        throughDoor("client", ["--socket", P.s2, "--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp }),
+      ]) {
         expect(ran.code).toBe(1);
+        expect(ran.stdout).toBe("");
         expect(ran.stderr).toContain("tmax: refused");
-        expect(ran.stderr).toContain(standIn.socket);
+        expect(ran.stderr).toContain("HOME");
       }
       expect(readdirSync(standIn.dir)).toEqual([]);
       expect((await ask(P.s2, (client) => client.ping()))).toEqual({ ok: true, value: true });
@@ -282,17 +293,35 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
   test("C-2: with --not-private, and with the three private settings, the workspace is made in the daemon of the call's socket", cleaned(async () => {
     const child = await startDaemon(P.s3);
     try {
-      for (const [name, ran] of [
-        ["guard505-flag", binTmaxclient([NOT_PRIVATE_FLAG, "--workspace-new", "guard505-flag"], privateEnv(P.s3))],
-        ["guard505-settings", binTmaxclient(["--workspace-new", "guard505-settings"], privateEnv(P.s3))],
-        // The flag alone admits the call: the daemon is named by the client's own -s.
-        ["guard505-flag-alone", binTmaxclient([NOT_PRIVATE_FLAG, "-s", P.s3, "--workspace-new", "guard505-flag-alone"], bareEnv())],
+      for (const [name, ran, refused] of [
+        ["guard505-flag", binTmaxclient([NOT_PRIVATE_FLAG, "--workspace-new", "guard505-flag"], privateEnv(P.s3)), false],
+        ["guard505-settings", binTmaxclient(["--workspace-new", "guard505-settings"], privateEnv(P.s3)), false],
+        // The flag alone admits the call (no private setting in the environment): the daemon is
+        // named by the client's own -s. The same command WITHOUT the flag, in the same
+        // environment, is refused and makes nothing (the socket of the call names a private
+        // daemon, but the call is a guarded verb: it needs the flag or the three settings, and
+        // its HOME and TMPDIR are private here — only the consent is missing).
+        ["guard505-flag-alone", binTmaxclient([NOT_PRIVATE_FLAG, "-s", P.s3, "--workspace-new", "guard505-flag-alone"], bareEnv()), false],
+        // The row's refusal: the HOME the fixture names as the account's, through the real door
+        // (the entries take the facts of the system; the fixture names the folder of the test).
+        // A private HOME and TMPDIR with a private -s is the three-settings admission: only the
+        // consent would be missing there, and the consent is what the flag rows prove by another
+        // door.
+        ["guard505-noflag", throughDoor("client", ["-s", P.s3, "--workspace-new", "guard505-noflag"], { PATH, HOME: P.account, TMPDIR: P.tmp }), true],
       ] as const) {
+        if (refused) {
+          expect(ran.code).toBe(1);
+          expect(ran.stderr).toContain("tmax: refused");
+          expect(ran.stderr).toContain("HOME");
+          continue;
+        }
         expect(ran.code).toBe(0);
         expect(ran.stderr).not.toContain("tmax: refused");
         const listed = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
         expect(listed.ok && listed.value.map((workspace) => workspace.name)).toContain(name);
       }
+      const listed = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
+      expect(listed.ok && listed.value.map((workspace) => workspace.name)).not.toContain("guard505-noflag");
     } finally {
       await endChild(child);
     }

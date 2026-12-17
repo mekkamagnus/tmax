@@ -250,9 +250,14 @@ describe("#505: the confirmation bridge under the guard", () => {
     return answer;
   };
 
-  test("C-4: a bridge with no flag and no private setting is refused before it dials anything: exit 1, the settings named, the private way and the flag", async () => {
+  test("C-4: a bridge with no flag and no private setting is refused before it dials anything: exit 1, each setting named by its own line, and a listener on the default socket sees no connection", async () => {
     const standIn = DefaultSocketStandIn.reserve();
     const folders = privateFolders();
+    // A listener ON the stand-in socket (the default socket): a bridge that dialed it would be
+    // connected here, and the folder-witness could not tell. It records and answers nothing.
+    let connections = 0;
+    const listener = createServer((peer) => { connections += 1; peer.destroy(); });
+    await new Promise<void>((resolve) => listener.listen(standIn.socket, () => resolve()));
     try {
       const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", "fikra", "a-token"], {
         stdin: "ignore", stdout: "pipe", stderr: "pipe",
@@ -262,12 +267,19 @@ describe("#505: the confirmation bridge under the guard", () => {
       const stderr = new Response(proc.stderr).text();
       const code = await proc.exited;
       expect(code).toBe(1);
-      expect(await stderr).toContain("tmax: refused");
-      expect(await stderr).toContain(PRIVATE_WAY);
-      expect(await stderr).toContain(NOT_PRIVATE_FLAG);
-      // The reserved folder of the stand-in was touched by nothing.
-      expect(readdirSync(standIn.dir)).toEqual([]);
+      const said = await stderr;
+      expect(said).toContain("tmax: refused");
+      expect(said).toContain(PRIVATE_WAY);
+      expect(said).toContain(NOT_PRIVATE_FLAG);
+      // Each setting is named by its own line, in the order of the guard (a substring of one
+      // cannot stand for the others). The environment names no HOME problem here (the HOME of
+      // the row is a private folder of the row): TMAX_SOCKET alone is named.
+      const named = [...said.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1]);
+      expect(named).toEqual(["TMAX_SOCKET"]);
+      // A listener was on the default socket: nothing dialed it.
+      expect(connections).toBe(0);
     } finally {
+      listener.close();
       standIn.release();
     }
   }, 30_000);
@@ -334,9 +346,10 @@ describe("#505: the confirmation bridge under the guard", () => {
     const standIn = DefaultSocketStandIn.reserve();
     let shim: ShimProc | undefined;
     try {
-      // The flag alone admits the bridge (no TMAX_SOCKET, a private HOME only): the third
-      // argument decides which daemon is asked.
-      shim = spawnShim("fikra", "tok-505", named.socketPath, { flag: true, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, ...standIn.env() } });
+      // The third argument WINS over TMAX_SOCKET: the daemon named by the argument is asked, the
+      // daemon named by the environment is not (both are real listeners; a bridge that preferred
+      // the environment would reach `other` and `named` would see nothing).
+      shim = spawnShim("fikra", "tok-505", named.socketPath, { flag: true, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: other.socketPath, ...standIn.env() } });
       const answer = askPermission(shim);
       const mediate = await waitFor(() => named.requests.find((req) => req.method === "confirmation/mediate"), 8000);
       expect(mediate).toBeTruthy();

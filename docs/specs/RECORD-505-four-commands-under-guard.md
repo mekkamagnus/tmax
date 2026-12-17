@@ -99,6 +99,7 @@ One line by measure: what was measured, by what, what was observed. The branch s
   refusal of #502 (`tmax: refused … TMAX_SOCKET is not set … scripts/run-tmax-private.ts …
   --not-private`) and exits 1. With the three private settings and no third argument — on both
   the request reached the listener on `TMAX_SOCKET` and the answer came back.
+- **F-27, the population of the search (round 2):** `OF_THE_PIECE` (the files the scripts test does not count as "outside") names the whole test family of #505 (`daemon-call-guard-505*.test.ts`), not only the files of #502; the sentence "the eleven test files outside the pieces" and the count 16 are read from that population. The two agree. (In the first writing the family test of #505 was IN the population AND named in the census row: the same file counted on both sides.)
 - **The rows of the piece green on the tree before round 1, the files one at a time, the four
   typechecks first** (`GRADE/guard2/505/files/green4/`; the counts read from the logs by
   `GRADE/guard2/summarize-run.ts green4`; typecheck exit 0): cli-launcher 8 pass, 0 fail;

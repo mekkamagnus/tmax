@@ -108,8 +108,12 @@ async function main(): Promise<void> {
     process.stderr.write('usage: tmax-mcp-confirmation [--not-private] <source> <token> [socket-path]\n');
     process.exit(2);
   }
+  // The socket the bridge will dial is built HERE, as a value — the third argument, else the
+  // TMAX_SOCKET the daemon hands its children, else the default socket. It is judged as ITSELF:
+  // an empty command line, the socket named by TMAX_SOCKET. No synthetic argument carries it,
+  // and the data of the bridge reaches no parser (round 2).
   const socketPath = socketOverride === undefined || socketOverride === '' ? process.env.TMAX_SOCKET || defaultSocketPath() : socketOverride;
-  const judged = judgeSettings(readSettings(['--socket', socketPath, source, token], { ...process.env, TMAX_SOCKET: socketPath }, 'client'), realGuardDeps().facts());
+  const judged = judgeSettings(readSettings([], { ...process.env, TMAX_SOCKET: socketPath }, 'client'), realGuardDeps().facts());
   if (!split.notPrivate && Either.isLeft(judged)) {
     process.stderr.write(`${refusalText(judged.left)}\n`);
     process.exit(1);

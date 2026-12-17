@@ -296,13 +296,17 @@ export const refusalText = (problems: readonly Problem[]): string => {
   ].join('\n');
 };
 
-/** The refusal of a verb that only the flag admits: the three private settings are not the way to it. */
+/** The refusal of a verb that only the flag admits: the three private settings are not the way to
+ *  it. It names the flag and says what each verb does, so the dry run (`--sweep --force`) is not
+ *  read as an invitation to apply (round 2, F-3: a suggested command must not change what was
+ *  asked). */
 export const flagOnlyRefusalText = (): string => [
   'tmax: refused. This command is admitted by --not-private alone: a sweep acts on every daemon',
   'of this account, whatever socket the call names. --apply signals and removes; --force makes',
   'the daemon of the default socket a target of the sweep. The three private settings do not',
   'make it private.',
-  'You are a person and mean to sweep your own daemons: tmax --not-private --sweep --apply',
+  'You are a person and mean your own daemons: type the SAME command with --not-private first',
+  '(tmax --not-private <the same arguments>).',
 ].join('\n');
 
 /**

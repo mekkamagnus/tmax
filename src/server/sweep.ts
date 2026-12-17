@@ -442,15 +442,18 @@ function printReport(report: SweepReport, opts: SweepOptions): void {
       (c) => (c.kind === 'orphan' || c.kind === 'stale-dead' || c.kind === 'stale-recycled') ||
         (c.kind === 'canonical-live' && opts.force),
     ).length;
-    console.log(`dry-run: ${targets} candidate(s) would be swept. Run with --apply to reap.`);
+    console.log(`dry-run: ${targets} candidate(s) would be swept. A sweep that acts (--apply, --force) is admitted by --not-private alone (#505): tmax --not-private --sweep --apply`);
   }
 }
 
 function printUsage(): void {
   console.log(
-    'Usage: tmax --sweep [--apply] [--force]\n' +
+    'Usage: tmax [--not-private] --sweep [--apply] [--force]\n' +
       '  --apply   Reap orphaned daemons and remove stale lock/socket files.\n' +
       '  --force   Also include the canonical daemon on /tmp/tmax-<uid>/server.\n' +
+      '#505: a sweep that acts (--apply, or --force) is admitted by --not-private alone:\n' +
+      'it touches every daemon of the account, whatever socket the call names. The three\n' +
+      'private settings do not admit it. Without them, the sweep is a dry run (a read).\n' +
       'PID-reviewed: only confirmed tmax daemons are signalled; the canonical\n' +
       'daemon is never touched without --force.',
   );

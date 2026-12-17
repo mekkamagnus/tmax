@@ -18,6 +18,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -129,14 +130,19 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     }
   });
 
-  test("C-3: the refusal of a sweep names the flag and says why the three settings do not admit it; it does not send the caller to the private way", () => {
+  test("C-3: the refusal of a sweep names the flag and says why the three settings do not admit it; it does not send the caller to the private way, and its example does not change what was asked", () => {
     const refusal = flagOnlyRefusalText();
     expect(refusal).toContain("tmax: refused");
-    expect(refusal).toContain(`${NOT_PRIVATE_FLAG} --sweep --apply`);
+    expect(refusal).toContain(NOT_PRIVATE_FLAG);
     expect(refusal).toContain("every daemon");
+    expect(refusal).toContain("the SAME command");
     expect(refusal).not.toContain(PRIVATE_WAY);
+    // The suggested command must not change a dry run into a sweep that acts (round 2, F-3):
+    // the refusal never suggests --apply when the refused call carried only --force.
+    expect(refusal).not.toContain(`--not-private --sweep --apply`);
     expect(settingsNamed(refusal)).toEqual([]);
     expect(gate(["--sweep", "--apply"], "launcher", PRIVATE)).toBe(refusal);
+    expect(gate(["--sweep", "--force"], "launcher", PRIVATE)).toBe(refusal);
   });
 
   test("C-4: the bridge carries no verb of the lists: its command line is judged by the gate of a call that is guarded by what it does", () => {
@@ -195,7 +201,7 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     expect(report).toContain("c.kind === 'canonical-live' && opts.force");
   });
 
-  test("C-3: the entry of the sweep calls the gate before anything is swept (read in its source: the gate stands before the first runSweep of main)", () => {
+  test("C-3: the entry of the sweep calls the gate before anything is swept, and its refusal STOPS the entry (a mutation that only prints would be seen)", () => {
     const source = readFileSync(join(REPO, "src", "server", "sweep.ts"), "utf8");
     const main = source.slice(source.indexOf("export async function main("));
     const body = main.slice(0, main.indexOf("\n}"));
@@ -203,5 +209,19 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     expect(body.indexOf("runSweep(")).toBeGreaterThan(body.indexOf("gateOfSweep("));
     expect(body.indexOf("if (gate.refusal")).toBeGreaterThan(body.indexOf("gateOfSweep("));
     expect(body.indexOf("runSweep(")).toBeGreaterThan(body.indexOf("if (gate.refusal"));
+    // The refusal branch RETURNS: a body that only prints would go on to the sweep.
+    const refusalBranch = body.slice(body.indexOf("if (gate.refusal"), body.indexOf("runSweep("));
+    expect(refusalBranch).toContain("return 1;");
+    // And the behaviour: the gate of the entry is called with the arguments of main — a refusal
+    // exits before runSweep. Proven by running the entry directly (no --apply, no --force: a call
+    // the gate refuses prints the refusal and exits 1 without reading or writing anything).
+    const entry = spawnSync(process.execPath, [join(REPO, "src", "server", "sweep.ts"), "--", "--force"], {
+      cwd: REPO, encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"],
+      env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: join(REPO, "GRADE", "guard2", "505", "entry-home"), TMPDIR: join(REPO, "GRADE", "guard2", "505"), TMAX_SOCKET: "" },
+    });
+    expect(entry.status).toBe(1);
+    expect(entry.stdout).toBe("");
+    expect(entry.stderr).toContain("tmax: refused");
+    expect(entry.stderr).toContain(NOT_PRIVATE_FLAG);
   });
 });
