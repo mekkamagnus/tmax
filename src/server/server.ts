@@ -207,6 +207,10 @@ export class TmaxServer {
 	  /** SPEC-504 (#504): a frame was connected to this daemon. From that moment the daemon shows
 	   *  the workspace to a person; before it, no saved workspace is written (`workspaceWriteGoes`). */
 	  private frameSeen: boolean = false;
+	  /** SPEC-504 (#504, round 3): the workspaces which have had a frame. The sentence of the status
+	   *  line belongs to the workspace of the frame, at ITS first frame: a second frame for another
+	   *  workspace must not carry the sentence of the first. `frameSeen` stays for the write gates. */
+	  private framedWorkspaces: Set<string> = new Set();
 	  /** SPEC-504 (#504): the workspaces this daemon applied to its editor (`applyWorkspaceToEditor`).
 	   *  A workspace registered without being applied (under `--clean`, by `workspace-load`) is
 	   *  written by no door which writes on its own. */
@@ -297,16 +301,16 @@ export class TmaxServer {
     // the workspace IT shows keep a text which is not in its file (the lines by buffer are in
     // *Messages*), or, under `--clean`, that the session is saved in no workspace. Set before the
     // frame is made: a frame takes the status line of the editor as it is then.
-    if (!this.frameSeen) {
+    if (!this.framedWorkspaces.has(workspaceId)) {
       const told = this.toldById.get(this.workspaces.get(workspaceId)?.metadata.id ?? '') ?? [];
       const sentence = told.length > 0
         ? `Buffers that keep the text saved in the workspace, their file on disk being different: ${told.map((name) => `"${name}"`).join(', ')} (the lines are in *Messages*)`
         : this.cleanStart && !this.appliedWorkspaces.has(workspaceId)
           ? 'This session began with --clean: it is saved in no workspace at the exit (save to its file what matters)'
           : '';
-      if (sentence !== '') {
-        this.editor.applyUpdate({ type: "SetStatusMessage", message: sentence });
-      }
+      // The sentence of THIS workspace, or none: a workspace with nothing to say must not carry
+      // the sentence of another (the status of the editor is what a frame takes as it is then).
+      this.editor.applyUpdate({ type: "SetStatusMessage", message: sentence });
     }
     const state = this.editor.getState();
     const frame: Frame = {
@@ -332,6 +336,7 @@ export class TmaxServer {
     };
     this.frames.set(id, frame);
     this.frameSeen = true;
+    this.framedWorkspaces.add(workspaceId);
     this.frameObservability.set(id, {
       id,
       clientId,

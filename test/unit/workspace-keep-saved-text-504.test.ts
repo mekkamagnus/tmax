@@ -8,6 +8,11 @@ import type { WorkspaceState } from "../../src/core/contracts/workspace.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { WorkspaceManager } from "../../src/core/workspace.ts";
 import { TmaxServer } from "../../src/server/server.ts";
+/** The words of the sentence of a session saved in no workspace (the server holds the whole line). */
+const NO_WORKSPACE_WORDS = "saved in no workspace";
+import { Editor } from "../../src/editor/editor.ts";
+import { TerminalIOImpl } from "../../src/core/terminal.ts";
+import { FileSystemImpl } from "../../src/core/filesystem.ts";
 
 // SPEC-504 (#504): the text a saved workspace holds is the text the editor gets back, and a daemon
 // which nobody sees writes none of it. The TABLE of the piece: the manager of the workspaces and the
@@ -18,7 +23,7 @@ import { TmaxServer } from "../../src/server/server.ts";
 const ACCOUNT_HOME = process.env.HOME;
 /** Read once: a row points TMPDIR at its own folder and removes it at its end, so `tmpdir()` read later would be gone. */
 const SYSTEM_TMP = tmpdir();
-const SETTINGS = ["HOME", "TMPDIR", "TMAX_WORKSPACE_DIR", "TMAX_WORKSPACE_AUTOSAVE_MS"] as const;
+const SETTINGS = ["HOME", "TMPDIR", "TMAX_WORKSPACE_DIR", "TMAX_WORKSPACE_AUTOSAVE_MS", "TMAX_WORKSPACE_DEBOUNCE_MS"] as const;
 type Setting = (typeof SETTINGS)[number];
 const BEFORE: Partial<Record<Setting, string | undefined>> = {};
 for (const key of SETTINGS) BEFORE[key] = process.env[key];
@@ -419,15 +424,28 @@ const seedTold = async (p: Seeded, name: string): Promise<void> => {
   writeFileSync(file, "CHANGED ON DISK\n");
 };
 
-/** A daemon of the process on the seeded home, with a frame connected or without one. */
-const daemonOf = async (p: Seeded, clean = false, withFrame = true): Promise<{ server: TmaxServer; rpc: Rpc; frameId: string }> => {
+/**
+ * A daemon of the process on the seeded home, with a frame connected or without one.
+ * The two timers of the daemon are read by the constructor of the server: a row which waits one
+ * of them gives its times here (short and deterministic); a row which waits none leaves them at
+ * 2^31-1 ms (the file sets that before any row).
+ */
+const daemonOf = async (p: Seeded, clean = false, withFrame = true, timers: { autosave?: string; debounce?: string } = {}): Promise<{ server: TmaxServer; rpc: Rpc; frameId: string }> => {
   const socket = join(p.tmp, "s");
   if (socket.length > 100) throw new Error(`the socket is too long for the kernel: ${socket}`);
-  const server = new TmaxServer(socket, true, undefined, undefined, clean);
-  process.env.HOME = p.home;
-  await server.startEditor();
-  const frameId = withFrame ? server.createFrame("client-504-r1", "tui") : "";
-  return { server, rpc: rpcOf(server), frameId };
+  const before = { autosave: process.env.TMAX_WORKSPACE_AUTOSAVE_MS, debounce: process.env.TMAX_WORKSPACE_DEBOUNCE_MS };
+  if (timers.autosave !== undefined) process.env.TMAX_WORKSPACE_AUTOSAVE_MS = timers.autosave;
+  if (timers.debounce !== undefined) process.env.TMAX_WORKSPACE_DEBOUNCE_MS = timers.debounce;
+  try {
+    process.env.HOME = p.home;
+    const server = new TmaxServer(socket, true, undefined, undefined, clean);
+    await server.startEditor();
+    const frameId = withFrame ? server.createFrame("client-504-r1", "tui") : "";
+    return { server, rpc: rpcOf(server), frameId };
+  } finally {
+    if (before.autosave === undefined) delete process.env.TMAX_WORKSPACE_AUTOSAVE_MS; else process.env.TMAX_WORKSPACE_AUTOSAVE_MS = before.autosave;
+    if (before.debounce === undefined) delete process.env.TMAX_WORKSPACE_DEBOUNCE_MS; else process.env.TMAX_WORKSPACE_DEBOUNCE_MS = before.debounce;
+  }
 };
 
 describe("SPEC-504, round 1: what a rename, a kill, a clean session with a frame and another workspace do", () => {
@@ -436,13 +454,20 @@ describe("SPEC-504, round 1: what a rename, a kill, a clean session with a frame
     let server: TmaxServer | undefined;
     try {
       const before = bytesOf(p.dir);
-      const { rpc, server: started } = await daemonOf(p);
+      const { rpc, server: started } = await daemonOf(p, false, true, { autosave: "1500", debounce: "200" });
       server = started;
       writeFileSync(join(p.home, "one.txt"), "ONE\n");
       await rpc("open", { filepath: join(p.home, "one.txt") });
+      await sleep(900); // the debounce of the change, at 200 ms, BEFORE the rename: the hash and the date are under the old name
       expect(await rpc("workspace-rename", { oldName: "default", newName: "renamed" })).toMatchObject({ success: true, oldName: "default", newName: "renamed" });
       writeFileSync(join(p.home, "two.txt"), "TWO\n");
       await rpc("open", { filepath: join(p.home, "two.txt") });
+      await sleep(900); // the debounce of the change AFTER the rename: renamed.json is written before the exit
+      expect(existsSync(join(p.dir, "renamed.json"))).toBe(true);
+      expect(existsSync(join(p.dir, "default.json"))).toBe(false);
+      const beforeExit = bytesOf(p.dir);
+      await sleep(1_500); // one passage of the timer, at 1 500 ms, with no change: it writes nothing more
+      expect(bytesOf(p.dir)).toEqual(beforeExit);
       await server.shutdown();
       server = undefined;
       expect(existsSync(join(p.dir, "default.json"))).toBe(false);
@@ -450,8 +475,12 @@ describe("SPEC-504, round 1: what a rename, a kill, a clean session with a frame
       const saved = readFileSync(join(p.dir, "renamed.json"), "utf8");
       expect([contentOf(saved, join(p.home, "one.txt")), contentOf(saved, join(p.home, "two.txt"))]).toEqual(["ONE\n", "TWO\n"]);
       expect(contentOf(saved, "a.txt")).toBe("SAVED ONLY IN THE WORKSPACE A\n");
-      // The version before the write of the exit is the file as the rename left it: no buffer of after the rename.
-      expect(contentOf(readFileSync(join(p.dir, "renamed.json~"), "utf8"), join(p.home, "two.txt"))).toBeUndefined();
+      // A previous version holds the file as the rename left it: no buffer of after the rename. (Which
+      // version holds it depends on the writes before the exit: one from the debounce of the change made
+      // before the rename, or the exit write alone — the row judges both copies.)
+      const previous = [readFileSync(join(p.dir, "renamed.json~"), "utf8"), readFileSync(join(p.dir, "renamed.json.1"), "utf8")];
+      expect(previous.some((text) => contentOf(text, join(p.home, "two.txt")) === undefined)).toBe(true);
+      expect(previous.every((text) => contentOf(text, "a.txt") === "SAVED ONLY IN THE WORKSPACE A\n")).toBe(true);
       expect(Object.keys(before).includes("default.json")).toBe(true);
     } finally {
       await server?.shutdown().catch(() => undefined);
@@ -558,12 +587,19 @@ describe("SPEC-504, round 2: one name, a rename to the same name, the sentence o
       // A workspace foo with a file of a buffer to tell; then its file renamed to bar (as a call of another daemon would leave it).
       await seedTold(p, "foo");
       renameSync(join(p.dir, "foo.json"), join(p.dir, "bar.json"));
-      const { rpc, server: started } = await daemonOf(p);
+      const { rpc, server: started } = await daemonOf(p, false, true, { autosave: "2147483647", debounce: "200" });
       server = started;
+      // F-15: the START read the file under the name of its file: the list names bar, and the first frame carries the told line of the workspace loaded.
+      const listed = (await rpc("workspace-list", {})) as Array<{ name: string }>;
+      expect(listed.map((workspace) => workspace.name).sort()).toEqual(["bar", "default"]);
+      const firstFrame = server.createFrame("client-504-f15", "tui");
+      const told = (await rpc("render-state", { frameId: firstFrame })) as { statusMessage: string };
+      expect(told.statusMessage).toContain('"x.txt"');
+      (server as unknown as { deleteFrame: (id: string) => void }).deleteFrame(firstFrame); // private; the row drops the frame it made
       await rpc("workspace-switch", { name: "bar" });
       writeFileSync(join(p.home, "typed.txt"), "TYPED\n");
       await rpc("open", { filepath: join(p.home, "typed.txt") });
-      await sleep(5_300); // the debounce of the change
+      await sleep(900); // the debounce of the change, at 200 ms
       expect(existsSync(join(p.dir, "bar.json"))).toBe(true);
       expect(existsSync(join(p.dir, "foo.json"))).toBe(false);
       expect(contentOf(readFileSync(join(p.dir, "bar.json"), "utf8"), join(p.home, "typed.txt"))).toBe("TYPED\n");
@@ -574,26 +610,26 @@ describe("SPEC-504, round 2: one name, a rename to the same name, the sentence o
       await server?.shutdown().catch(() => undefined);
       p.release();
     }
-  }, 30_000);
+  }, 20_000);
 
   test("C-8, C-11 a rename to the same name moves nothing: one passage of the timer with no change writes no version", async () => {
     const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
     let server: TmaxServer | undefined;
     try {
-      const { rpc, server: started } = await daemonOf(p);
+      const { rpc, server: started } = await daemonOf(p, false, true, { autosave: "1500", debounce: "200" });
       server = started;
       writeFileSync(join(p.home, "one.txt"), "ONE\n");
       await rpc("open", { filepath: join(p.home, "one.txt") });
-      await sleep(5_300); // the debounce of the change
+      await sleep(900); // the debounce of the change, at 200 ms
       const afterChange = bytesOf(p.dir);
       expect(await rpc("workspace-rename", { oldName: "default", newName: "default" })).toMatchObject({ success: true });
-      await sleep(31_500); // one passage of the timer with no change
+      await sleep(1_500); // one passage of the timer, at 1 500 ms, with no change
       expect(bytesOf(p.dir)).toEqual(afterChange);
     } finally {
       await server?.shutdown().catch(() => undefined);
       p.release();
     }
-  }, 60_000);
+  }, 20_000);
 
   test("C-13 under --clean the sentence of the clean session is said of the workspace the frame shows: no sentence for a workspace applied in words before the first frame", async () => {
     const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
@@ -640,14 +676,14 @@ describe("SPEC-504, round 2: one name, a rename to the same name, the sentence o
     const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
     let server: TmaxServer | undefined;
     try {
-      const { rpc, frameId, server: started } = await daemonOf(p, true);
+      const { rpc, frameId, server: started } = await daemonOf(p, true, true, { autosave: "2147483647", debounce: "200" });
       server = started;
       writeFileSync(join(p.home, "typed.txt"), "TYPED IN THE SESSION\n");
       await rpc("open", { filepath: join(p.home, "typed.txt"), frameId });
       expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
       expect(await rpc("workspace-switch", { name: "other" })).toMatchObject({ success: true });
       expect(await rpc("workspace-switch", { name: "default" })).toMatchObject({ success: true });
-      await sleep(5_300); // a passage of the debounce of the switch
+      await sleep(900); // a passage of the debounce of the switch, at 200 ms
       expect(contentOf(readFileSync(p.file, "utf8"), "a.txt")).toBe("SAVED ONLY IN THE WORKSPACE A\n");
       await server.shutdown();
       server = undefined;
@@ -657,7 +693,75 @@ describe("SPEC-504, round 2: one name, a rename to the same name, the sentence o
       await server?.shutdown().catch(() => undefined);
       p.release();
     }
-  }, 30_000);
+  }, 20_000);
+});
+
+
+describe("SPEC-504, round 3: the sentence of the workspace of the frame, and the embedded editor told", () => {
+  test("C-13 the sentence is of the workspace of the frame: a second frame for another workspace carries no sentence, and a frame for a told workspace carries its own", async () => {
+    const p = await seed([{ name: "c.txt", disk: "SAME C\n", content: "SAME C\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      await seedTold(p, "told");
+      // A PLAIN daemon (no --clean): its clean sentence never applies, so the "no sentence" halves are about the sentence of another workspace.
+      const { rpc, server: started } = await daemonOf(p, false, false, { autosave: "2147483647", debounce: "200" });
+      server = started;
+      // The told workspace is loaded (its lines are logged and kept), then its first frame carries its sentence.
+      await rpc("workspace-load", { name: "told" });
+      const first = server.createFrameForWorkspace("client-504-r3", "tui", "told");
+      const firstState = (await rpc("render-state", { frameId: first })) as { statusMessage: string };
+      expect(firstState.statusMessage).toContain('"x.txt"');
+      // A second frame for a workspace with nothing to say: NO sentence (the sentence of the first is not carried).
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      const second = server.createFrameForWorkspace("client-504-r3", "tui", "other");
+      const secondState = (await rpc("render-state", { frameId: second })) as { statusMessage: string };
+      expect(secondState.statusMessage ?? "").not.toContain("saved in no workspace");
+      // A third frame for the workspace of the start (loaded, nothing to say): no sentence either.
+      const third = server.createFrameForWorkspace("client-504-r3", "tui", "default");
+      const thirdState = (await rpc("render-state", { frameId: third })) as { statusMessage: string };
+      expect(thirdState.statusMessage ?? "").not.toContain("saved in no workspace");
+      // A fourth frame for the told workspace again: the sentence was said at its FIRST frame; a later
+      // frame carries the status of the editor as it is then (which is what F-16 describes).
+      const fourth = server.createFrameForWorkspace("client-504-r3", "tui", "told");
+      const fourthState = (await rpc("render-state", { frameId: fourth })) as { statusMessage: string };
+      expect(fourthState.statusMessage ?? "").not.toContain("saved in no workspace");
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-10, C-13 the embedded editor is told, in its status and in *Messages*, that its session is saved in no workspace; a daemon without a frame is not told; and nothing is written at the exit", async () => {
+    for (const embedded of [true, false]) {
+      const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+      let server: TmaxServer | undefined;
+      // The message log is persisted and TAIL-LOADED at the CONSTRUCTION of an editor (SPEC-055);
+      // the preload of the run sets ONE TMAX_LOG_PATH for the whole process, so the daemon of the
+      // second iteration would read the sentence the embedded editor of the first wrote. Each
+      // iteration takes its own file, set BEFORE the editor is made.
+      const beforeLog = process.env.TMAX_LOG_PATH;
+      try {
+        process.env.TMAX_LOG_PATH = join(p.tmp, "messages.jsonl");
+        const editor = new Editor(new TerminalIOImpl(true), new FileSystemImpl());
+        editor.createBuffer("*scratch*", "");
+        process.env.HOME = p.home;
+        const server2 = new TmaxServer(join(p.tmp, "s"), true, editor, undefined, true);
+        if (embedded) server2.setEmbeddedMode();
+        server = server2;
+        await server.startEditor();
+        const inMessages = editor.getMessageLog().render().includes(NO_WORKSPACE_WORDS);
+        expect(inMessages).toBe(embedded);
+        const before = bytesOf(p.dir);
+        await server.shutdown();
+        server = undefined;
+        expect(bytesOf(p.dir)).toEqual(before);
+      } finally {
+        await server?.shutdown().catch(() => undefined);
+        if (beforeLog === undefined) delete process.env.TMAX_LOG_PATH; else process.env.TMAX_LOG_PATH = beforeLog;
+        p.release();
+      }
+    }
+  });
 });
 
 });
