@@ -222,11 +222,14 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
   // ── C-3: without a file ──────────────────────────────────────────────────
 
   /** The pids of the programs named NAME that run as children of this process, read with `ps` (the daemon is
-   * in this process, and a comint program is a child of it). NAME is the last part of the path of the program. */
+   * in this process, and a comint program is a child of it). NAME is the last part of the path of the program.
+   * The pid and the ppid are cut from the left, and the WHOLE rest of the line is the path: on macOS `comm` is
+   * the full path, and a path can hold a space (round 3, F-9; the reading of the sweep, `src/server/sweep.ts`). */
   const pidsOfChildrenNamed = (name: string): string[] => Bun.spawnSync(["ps", "-axo", "pid=,ppid=,comm="]).stdout.toString()
-    .split("\n").map((line) => line.trim().split(/\s+/))
-    .filter((fields) => fields.length === 3 && fields[1] === String(process.pid) && (fields[2] ?? "").split("/").pop() === name)
-    .map((fields) => fields[0] ?? "");
+    .split("\n").map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
+    .filter((fields): fields is RegExpMatchArray => fields !== null && fields[2] === String(process.pid)
+      && (fields[3] ?? "").split("/").pop() === name)
+    .map((fields) => fields[1] ?? "");
   /** A program NAME started by this process since the pids BEFORE were read. */
   const startedSince = (name: string, before: string[]): boolean => pidsOfChildrenNamed(name).some((pid) => !before.includes(pid));
 
