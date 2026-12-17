@@ -116,3 +116,34 @@ that made it. The scripts and the logs are under `GRADE/473/` (not committed).
 - **Classes:** (1) the checker: a second statement on the last line of a statement on several lines, and a form added to the table (F-32, F-40); (2) what the entries leave out or say twice: the conditions of `condition-case`, the asynchronous evaluator in `while` and `let*`, the class of the forms `async-let` does not run itself, the function `make-promise` wants, the part of `json-encode` (F-33 to F-37); (3) a comment of the test of #428, two backticks of this record (F-38, F-39).
 - **Fix:** AFTER the grade, and NOT graded, as a fix that follows a 9: (1) the commit `87d397db`, `test(manuals): #473 — after round 3 (9 of 10): the row 3 sees a second statement on the last line of a statement on several lines; the row 1 asks an entry of every form of the table`; (2) the commit `dfd30901`, `docs(tlisp): #473 — after round 3 (9 of 10): nine small corrections of the twelve entries, not graded` (107 checked lines), each new sentence measured first (`GRADE/473/probe-12-async.log`, `probe-13-sync.log`); (3) the commit `51e74a16`, `test(manuals): #473 — after round 3: special-forms-428 S-3: json-encode three times on the page of and and twice on that of or; its comment in whole sentences`, and the two backticks closed in the two rows of the measures (F-39; no number changed). The statuses: every finding of C-1 and of C-2 is closed by this round, which met both.
 - **Tokens (bytes / 4):** prompt 15,027, spec 2,644, verdict 3,068, coach 0.
+
+## The rebase before the chain of the end — 2026-12-17
+
+Before the chain of the end the branch was put on `main` `baf2591e` (it began from `1a91795d`; 42 commits had come, and three of them touch `docs/tmax/tlisp.texinfo`). The rebase stopped four times, each on `docs/tmax/tlisp.info` alone: the source of the manual had merged by itself each time (no marker; the twelve entries there), and the `.info` was built again from it (`GRADE/473/rebase.log`). The head is `a0e6cdab`.
+
+A rebase renames the commits of a branch. The sha of each commit named above (the heads of the rounds and the commits of the fixes) is the sha before; here is each beside its sha now, with its subject (`GRADE/473/shas-before-rebase.txt`):
+
+- `1230bbd9` is now `61a42918` ("test(manuals): #473 — the three rows: each of the twelve special forms has its entry, its head is the signature of the table, and each checked line of its example gives what the entry says")
+- `57767622` is now `51170c78` ("docs(tlisp): #473 — the twelve special forms have their entry in the chapter Special Forms, with tlisp.info")
+- `4eb8c34d` is now `690a02db` ("test(manuals): #473 — special-forms-428: the two rows that pinned the absence of the twelve say the new truth")
+- `b391a661` is now `53f0f5c8` ("docs(specs): SPEC-473 and RECORD-473 — the twelve special forms without an entry: the spec, and the record before round 1")
+- `13873a7d` is now `724f2b64` ("docs(specs): RECORD-473 — before round 1: the measures taken after the branch was put on main 1a91795d")
+- `30bedbd9` is now `af67531d` ("docs(specs): SPEC-473 — the decisions of the user on the four questions: "All first options"; the five points under Open are DECIDED")
+- `ddcbd5d8` is now `bfaf5908` ("docs(tlisp): #473 — round 1: the twelve entries say what the code does, each case and each error named")
+- `e2689723` is now `bb677fd3` ("test(manuals): #473 — round 1: the row 3 reads strings and comments as the interpreter does, counts the checked lines of each entry, and lets only a defvar run without a checked line")
+- `019b33e2` is now `30e1f2ed` ("test(manuals): #473 — round 1: special-forms-428 S-3: the names in brackets on the pages are those the entries say now")
+- `998a61f5` is now `109de183` ("docs(specs): SPEC-473 — round 1: the census counts a call whose name ends its line, and names the files of tests")
+- `01acbf2a` is now `5b45bc94` ("docs(specs): RECORD-473 — round 1 gave 6 of 10 (codex): seventeen findings, their measures, the fix by class, the tokens")
+- `3968d119` is now `388e7b86` ("docs(tlisp): #473 — round 2: async-let says what is waited for and where the asynchronous mode holds; return-from, the default of an optional parameter; condition-case, what a clause is")
+- `b58836ca` is now `c20526e2` ("test(manuals): #473 — round 2: the row 3 pins the type of each answer and the variant of each error; the text of an entry is read before its example; two statements on one line are refused")
+- `d16a0b21` is now `81d862d8` ("test(manuals): #473 — round 2: special-forms-428 S-3: make-promise stands nine times in brackets on the page of async-let")
+- `2e9c08f7` is now `916321f2` ("docs(specs): SPEC-473 — round 2: three points said exactly (Q-2, Q-5, and the finding the census correction names)")
+- `359f88b0` is now `aa5a4e1f` ("docs(specs): RECORD-473 — round 2 gave 8 of 10 (codex): thirteen findings, the coach, their measures, the fix by class, the tokens")
+- `dfd30901` is now `5a84f4a1` ("docs(tlisp): #473 — after round 3 (9 of 10): nine small corrections of the twelve entries, not graded")
+- `87d397db` is now `230de65b` ("test(manuals): #473 — after round 3 (9 of 10): the row 3 sees a second statement on the last line of a statement on several lines; the row 1 asks an entry of every form of the table")
+- `51e74a16` is now `38eb5c6b` ("test(manuals): #473 — after round 3: special-forms-428 S-3: json-encode three times on the page of and and twice on that of or; its comment in whole sentences")
+- `1e193204` is now `a0e6cdab` ("docs(specs): RECORD-473 — round 3 gave 9 of 10 (glm-5.4[1m]): the loop stops at its first 9; nine findings fixed after the grade, not graded")
+
+**Checked on the rebased head `a0e6cdab`** (before the chain of the end ran there): `test/unit/tlisp-reference-473.test.ts` 3 pass, 0 fail and `test/unit/special-forms-428.test.ts` 19 pass, 0 fail, each alone (`GRADE/473/test-tlisp-reference-473.test.ts-rebased.log`, `test-special-forms-428.test.ts-rebased.log`); `tlisp.info` (538,710 bytes) and `tmax.info` byte for byte the build of their sources (`info-rebased.log`); nine lines holding `defun` in the manual, as on `main`.
+
+A first attempt of the chain of the end had begun on the head before the rebase (`1e193204`: its logs are those of the tag `end1`); it was stopped after its four typechecks and eighteen of the files that read the manual, because the evidence must be made on the head that lands. The chain of the end is the tag `end2`, on `a0e6cdab`.
