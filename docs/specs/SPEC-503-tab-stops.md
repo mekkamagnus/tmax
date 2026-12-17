@@ -1,6 +1,6 @@
 # SPEC-503 — A tab counts to the next tab stop in the width of a row (#503)
 
-Status: planned
+Status: in grading, branch `issue-503` (round 1 begun 2026-12-17 at about 13:20)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-503-tab-stops.md` beside this file. This file changes only when the goal, a criterion, a decision, the
@@ -17,14 +17,25 @@ A tab in a line of a buffer has a width of its own on the screen, as in Neovim 0
 the one it starts on to the next multiple of the width of a tab. Every place that measures a row — the cells of
 the row, the column of the cursor on the screen, the first visible column, the cells a highlight paints — counts
 it so, from one model in the width module that carries the map between the line and the row. The width of a tab
-is a setting of the editor, with the name and the default the user chooses (Q-1, Q-2). The three rows of the table
+is a setting of the editor, `tab-width`, 8 by default (the decisions of the user). The three rows of the table
 of #497 that hold a tab equal Neovim's answers through the real client, and the rows that wrap follow the same
 model (Q-5).
 
 ## Decisions of the user
 
-None yet. The points under Open that ask are with the lead (posted 2026-12-17: `TAB503: QUESTIONS FOR THE USER
-503`). Until an answer comes, the code stands as the FIRST option of each point.
+The labels are quoted; the place is the dialog of the lead (`/ask-user-question`), written at the end of the order
+(`TAB503-ORDER.md`).
+
+- 2026-12-17, about 13:08, the default of the width of a tab: "8, as Neovim" — the option (a) of Q-2.
+- 2026-12-17, about 13:08, the five other points: "All first options" — Q-1 one editor setting `tab-width` (the
+  Lisp variable of the same name becomes it; the indent number stays separate); Q-3 a tab is drawn as blank cells
+  the editor computes; Q-4 the cursor sits on the last cell of a tab, one cell wide; Q-5 the same rule on lines
+  that wrap; Q-6 the five old tests are rewritten to the new behaviour (a sixth was found at the build and is
+  rewritten like them).
+- 2026-12-17, about 13:12, a rule for every piece: "Recommended options at once" — a question for the user no
+  longer stops a piece: the questions are posted with their recommended options, each point under Open is written
+  as built on the recommended option, and the piece goes on at once on the recommended options (never twelve
+  hours of waiting). An answer of the user that differs is a change the lead brings.
 
 Words of the lead that rule the piece (not decisions of the user; kept here so a round reads them once):
 
@@ -32,6 +43,8 @@ Words of the lead that rule the piece (not decisions of the user; kept here so a
   a display model for tab stops in the width module, a change of the renderer outside the scroll — and #503 is
   its issue. The trial of the tab (`tab-trial.patch` in the worktree of #497, never committed) is its head start:
   read, not applied blind.
+- 2026-12-17, about 13:08 (the lead, in the pane): the user has answered the six questions (the decisions below):
+  round 1 begins now.
 - 2026-12-17, about 10:25 (the lead, in the pane): the user is not there to answer yet; the tab goes on NOW with
   steps 4 and 5 on the FIRST option of each point and pushes the branch under its own name; round 1 waits for the
   answers or begins at the deadline (about 22:10). The tmux server the tab started by accident stays as it is: the
@@ -42,7 +55,7 @@ Words of the lead that rule the piece (not decisions of the user; kept here so a
   stops in the width module (an index map between the line and the row). The cursor of a split counted from the
   start of the terminal is known and is not this piece.
 
-## The design (the first options of Open, as the code will stand)
+## The design (the decisions of the user, as the code stands)
 
 1. **ONE model, in the width module** (`src/frontend/render/width.ts`). A tab that starts on cell C covers
    `tabWidth − (C % tabWidth)` cells. The module answers two questions from it: the cells of the characters of a
@@ -61,17 +74,17 @@ Words of the lead that rule the piece (not decisions of the user; kept here so a
    `spansOfRow`, `applyHighlights`, the block) read the display text: no tab reaches them.
 3. **The spans are given in the indexes of the display text**: a span of the line is mapped by the same map
    before the row cuts it. A highlight after a tab paints the cells of its own characters.
-4. **The cursor inside a tab** (Q-4): the cells of the cursor's character are the start and the end of the tab
+4. **The cursor inside a tab** (decided, Q-4): the cells of the cursor's character are the start and the end of the tab
    (`cursorCellsOf`: `{start, end}`, as for a wide character), and the column of the cursor on the screen is its
    END — the rule of Neovim (`virtcol` and `wincol` are the last cell of a tab). The block is one cell there.
 5. **The first visible column** asks the same cells: `followLeft` with `{start, end}` of the tab; `zs` puts its
    start in the first column; `viewport-left-set` moves the cursor by `columnAtCell` (a cell inside a tab is the
    tab). `line-display-width` is the width of the line in cells, a tab counted.
-6. **The setting** (Q-1): a field of the editor config as the two of #497 (`sidescroll`, `sidescrolloff`: optional,
+6. **The setting** (decided, Q-1): a field of the editor config as the two of #497 (`sidescroll`, `sidescrolloff`: optional,
    absent in a config written before, the config travels whole on the wire and is saved with the workspace), read
    by one function (`tabWidthOf`), written and read by two primitives (`tab-width-set`, `tab-width-get`). The
    T-Lisp side goes through them: `set-tab-width` (the command `:set ts=N` reaches), `insert-tab`.
-7. **Under wrap** (Q-5): the rows of a wrapped line are rows of the display text. A break of the wrap may fall
+7. **Under wrap** (decided, Q-5): the rows of a wrapped line are rows of the display text. A break of the wrap may fall
    inside the blanks of a tab, as Neovim cuts a tab across two rows.
 
 ## Criteria
@@ -120,61 +133,16 @@ those of the order (step 2); the counts come from the searches named beside them
 
 ## Open (proposals, until the user decides)
 
-A point under Open is not a finding. "asks" marks a point whose answer changes the code or the text: it is put to
-the user before round 1. Posted 2026-12-17 (`TAB503: QUESTIONS FOR THE USER 503`).
+A point under Open is not a finding. Q-1 to Q-6 asked and are decided (2026-12-17, about 13:08: "Decisions of the
+user"): by `rules/specs.md` a point a decision closes keeps here only its line. What each point proposed and
+measured is in the record of the git history of this file (the commit before the answers) and in the record file.
 
-- **Q-1 (asks) The setting of the width of a tab: its name and its door.** Measured: two settings exist today and
-  neither moves a cell of the screen — `tabSize` of the editor config (4; the column of an indent) and `tab-width`
-  of T-Lisp (4; the spaces Tab inserts with `expand-tabs`; no getter; a variable of one module). The renderer is
-  TypeScript and reads the editor config, as it reads `sidescroll`: the setting must be a field of the config to
-  reach the screen of a client. (a) `tab-width-set` / `tab-width-get`, a field of the config, default by Q-2; the
-  T-Lisp `tab-width` becomes this setting (its `defvar` goes: `set-tab-width`, `insert-tab` and `:set ts=N` go
-  through the two primitives); `tabSize` stays the column of an indent, as `shiftwidth` in Neovim. (b) the field
-  that exists, `tabSize` (4): the cells of a tab, the spaces of Tab and the indent are ONE number
-  (`tab-size-set` / `tab-size-get`). (c) the name of Neovim: `tabstop-set` / `tabstop-get`. Recommended: (a) —
-  `tab-width` is the name tmax gives already to "columns per tab stop" (the docstring of its `defvar`), it is the
-  name of Emacs for the cells of a tab, and the indent keeps its own number. State: open.
-- **Q-2 (asks) The default of the width of a tab.** (a) 8, as Neovim (`tabstop`) and Emacs (`tab-width`): the
-  multiple of the issue. (b) 4, the number tmax has today for both settings. The three rows of the table pass
-  either way (measured: the line of the three rows has the same cells under 4 and 8, because each tab of it starts
-  on a multiple of 8). With (a) and Q-1 (a), a Tab with `expand-tabs` on inserts spaces to the next multiple of 8
-  where it went to 4 before. Recommended: (a). State: open.
-- **Q-3 (asks) A tab in a row: blanks or a character.** Today the row holds the tab character and the terminal
-  places it by ITS OWN stops, which the gutter moves. Measured in a real terminal emulator (tmux, 24 columns; the
-  record, M7): the row ` 1 │col1<TAB>col2…` draws `col2` on the columns 17 to 20 of the terminal — the cells 12 to
-  15 of the text — where the editor counts it on the cells 5 to 8 and paints its highlight there (M4: the cells 5
-  to 8). Neovim writes no tab character to the terminal (measured, the real TUI in a pseudo-terminal: no tab in
-  what it wrote). (a) the blanks the tab covers: the row is exactly the
-  width of the text area in cells, the gutter changes nothing, every mark and every highlight stands on the cell
-  the editor computed; (b) the character, as today. Recommended: (a) — the rows cannot equal Neovim's under (b).
-  State: open.
-- **Q-4 (asks) What the column of the cursor means inside a tab.** Measured in Neovim 0.11.2: `virtcol('.')` and
-  `wincol()` of a cursor on a tab are its LAST cell, and the terminal's cursor is put there (the real TUI, a tab
-  on cells 5 to 8 of the terminal: the cursor at column 8; `h` and `l` cross the tab as one character). tmax paints
-  its block itself. (a) as Neovim: the column is the LAST cell of the tab and the block is ONE cell there; (b) the
-  same column, and the block covers every cell of the tab (the block of a wide character covers both its cells,
-  #379 rule 2); (c) the FIRST cell of the tab: then `tab-zl`, `tab-zs` and `tab-g$` cannot equal Neovim's answers
-  (7, 4 and 20 on the cursor's column). Recommended: (a). State: open.
-- **Q-5 (asks) The rows of a buffer that WRAPS.** The issue says "the width of a row"; `SPEC-497` says "for the
-  rows that wrap as well as for those that do not". Measured: today a wrapped row holds the tab character, the
-  wrapper counts it 0 cells and the cursor 1; Neovim cuts a tab across two rows (`aaaaaaaa>---` then
-  `----bbbbbbbb`, with 'list' on). (a) the same model under wrap: the wrapped rows are rows of the display text, a
-  break may fall inside the blanks of a tab, the cursor, the highlights, the count of the rows of the top and the
-  count on the wire read that text; (b) only the rows that do not wrap change, and a buffer that wraps keeps
-  today's tab — a second piece. The change of (a) beyond (b) is in 9 places of the census (the class "a buffer
-  that wraps"), all behind the door the wiki transform already goes through. Recommended: (a) — under (b) a tab
-  means one thing in a buffer and another when the wrap comes on. State: open.
-- **Q-6 (asks) The six rows that pin the model of today.** The issue says "the existing tests that hold a tab
-  stay as green as before". Six rows in five files hold the model that changes (the census: "the rows that PIN"):
-  the block on the tab is its character, the cursor counts a tab as one cell, the editor writes the tab as it is.
-  (a) the six rows are REWRITTEN to the new model: each is seen red with its old assertion on the new code, each
-  is pinned again (the mutation of #497 the row of the panes file killed is killed again), and they stay in their
-  files; `stringWidth("\t")` is 0 stays as it is (C-7); every other test that holds a tab (24 files) is not
-  touched. (b) the six rows stay word for word: the new model is drawn only when the setting was written once,
-  and a config without the field keeps today's tab. Recommended: (a) — under (b) a user who never wrote the
-  setting never gets the tab stops, and the three rows of C-1 pass only after a setting was written. The sixth
-  row was found at the build (`expandtab.test.ts`): it sets the width it was written with (4), so that it stays the
-  row of `et` and `noet` it is. State: open.
+- Q-1 DECIDED 2026-12-17, about 13:08: "All first options" — "Decisions of the user".
+- Q-2 DECIDED 2026-12-17, about 13:08: "8, as Neovim" — "Decisions of the user".
+- Q-3 DECIDED 2026-12-17, about 13:08: "All first options" — "Decisions of the user".
+- Q-4 DECIDED 2026-12-17, about 13:08: "All first options" — "Decisions of the user".
+- Q-5 DECIDED 2026-12-17, about 13:08: "All first options" — "Decisions of the user".
+- Q-6 DECIDED 2026-12-17, about 13:08: "All first options" — "Decisions of the user".
 - **Q-7 `line-display-width` after the change.** Today it counts a tab as no cell; after, the width of the line in
   cells (the issue: "in the width of a row"). `gM` with the wrap on reads it (`motions.tlisp` 276 to 281): its row
   of the table (`wrap-gM`) is on a line without a tab and does not move. Recommended: as the model says. State:
@@ -183,6 +151,8 @@ the user before round 1. Posted 2026-12-17 (`TAB503: QUESTIONS FOR THE USER 503`
   leave; another piece if the user wants it. State: open, asks nothing.
 - **Q-9 The width of a tab for ONE buffer.** In Neovim 'tabstop' is local to a buffer; here it would be one
   setting of the editor, as the two of #497. Recommended: leave. State: open, asks nothing.
+
+- Q-7 to Q-9 ask nothing: the tab's choice, under the first option, stands (Q-7 as the model says; Q-8 and Q-9: leave).
 
 ## Out of this piece
 
