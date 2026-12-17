@@ -32,6 +32,10 @@ Words of the lead that rule the piece (not decisions of the user; kept here so a
   a display model for tab stops in the width module, a change of the renderer outside the scroll — and #503 is
   its issue. The trial of the tab (`tab-trial.patch` in the worktree of #497, never committed) is its head start:
   read, not applied blind.
+- 2026-12-17, about 10:25 (the lead, in the pane): the user is not there to answer yet; the tab goes on NOW with
+  steps 4 and 5 on the FIRST option of each point and pushes the branch under its own name; round 1 waits for the
+  answers or begins at the deadline (about 22:10). The tmux server the tab started by accident stays as it is: the
+  user decides.
 - 2026-12-17, about 09:30 (`TAB503-ORDER.md`): the bar is 9 and the loop stops at the first 9; ten rounds at most;
   the grader is `glm-5.4[1m]`, and below 9 a coach first (`glm-5.4[1m]`, ONE line by finding), read against the
   code; the headless verifier and coach are ALWAYS `glm-5.4[1m]`. The least change that is a display model for tab
@@ -83,7 +87,7 @@ The answers that are compared with Neovim are Neovim's, from `test/fixtures/hscr
 | C-4 | A highlight after a tab paints its own text: a span over characters after a tab is painted on the cells of those characters and on no other, with the characters of several widths before it; so are the background of the selection, a match of the search and the ghost text; on a row that is not scrolled, on a scrolled row, and on each row of a wrapped line. | `test/unit/tab-stops-503.test.ts`; the row V-6 of `selection-face-421.test.ts` rewritten (Q-6) |
 | C-5 | The setting exists under the name chosen (Q-1): `<name>-set` and `<name>-get` are primitives of the editor API; its default is the number chosen (Q-2); the multiple follows it in the row, in the cursor's column and in the first visible column; a negative number, zero and a fraction are refused and the setting keeps its value (as `sidescroll-set` refuses); `set-tab-width` and `:set ts=N` write the same setting and `insert-tab` reads it. | the rows `tab-ts4-zl`, `tab-ts4-zs`, `tab-ts4-g$`, `tab-ts4-gM` (Neovim by `set tabstop=4`) in `hscroll-497-render.test.ts`, `hscroll-497-table.test.ts` and `hscroll-497-client.test.ts`; `test/unit/tab-stops-503.test.ts`; `editor-api-registry.test.ts`, `chore44-baseline-inventory.test.ts` (the two names, by a measure) |
 | C-6 | The block cursor on a tab is ONE cell, on the last cell of the tab, and the terminal's cursor is on that cell; `l` and `h` cross a tab as one character. | `test/unit/tab-stops-503.test.ts`; `tab-zl`, `tab-zs` through the real client |
-| C-7 | What does not change: `stringWidth("\t")` is 0; a line without a tab is drawn, measured and painted as before (every row of the table of #497 without a tab passes as it did); the text of a buffer keeps its tab (nothing is written to the buffer). | `render-width-answers.test.ts`; the 142 rows without a tab of the table (145 less the 3) in the renderer file; the tests that hold a tab in the text of a buffer (`expandtab`, `t2-minor-modes`, `vim-dispatch`, `word-navigation`, `line-navigation`: not touched) |
+| C-7 | What does not change: `stringWidth("\t")` is 0; a line without a tab is drawn, measured and painted as before (every row of the table of #497 without a tab passes as it did); the text of a buffer keeps its tab (nothing is written to the buffer). | `render-width-answers.test.ts`; the 142 rows without a tab of the table (145 less the 3) in the renderer file; the tests that hold a tab in the text of a buffer (`t2-minor-modes`, `vim-dispatch`, `word-navigation`, `line-navigation`: not touched; the one row of `expandtab` that pinned the default 4 sets it now) |
 | C-8 | The names: the two primitives are in the editor API (the count of `editor-api-registry.test.ts` and the list `.chore44-baseline/api-names-static.txt`, both measured in an editor of the tree); `docs/tmax/tlisp.texinfo` has an entry for each and the entry of the setting says what it moves (the row, the cursor, the first visible column); `tlisp.info` is built again, in one file, and holds the names. | `editor-api-registry.test.ts`, `chore44-baseline-inventory.test.ts`; `rg -c -- '^ -- (Function\|Command): <name>( \|$)' docs/tmax/tlisp.info` answers 1 for each name, read as ` -- Function: NAME` or ` -- Command: NAME` (as `SPEC-497` writes it: the two bars in the search are alternations) |
 | C-9 | What the change must not break: the files that can see the change pass; those that fail are the failures of `main` by name and no other. `(record)` | the record file, "Evidence": the files of the census, the failures of `main` |
 | C-10 | The chain of the end: the three typechecks (`typecheck:src`, `typecheck:test`, plain) exit 0; the full unit suite has the failures of `main` by name and no other; the tmax-use sweep has its known failures and no other; the mutations of the piece are killed (the run is ONCE, at the first 9). `(record)` | the record file, "Evidence" |
@@ -108,11 +112,11 @@ those of the order (step 2); the counts come from the searches named beside them
 | The display text with a map of the column that exists (the door the model goes through) | 1 transform, 7 call sites | `transformWikiLine` (`rg -c 'transformWikiLine\(' src`): the list of the line above |
 | The settings of the width of a tab that exist today | 2, neither on the screen | (1) `EditorConfig.tabSize` (`src/core/contracts/editor.ts` 27; 4 by default, 1 to 8 by `Validators.editorConfig`, lines 396 to 412; read by `src/editor/api/indent-ops.ts` 130: the column of an indent). (2) `tab-width` of T-Lisp (`src/tlisp/core/commands/insert-entries.tlisp` 12: a module-local `defvar`, 4; read by `insert-tab`, line 101, for the spaces it inserts with `expand-tabs`; written by `set-tab-width`, 22, that `:set ts=N` reaches — `src/tlisp/core/commands/command-line.tlisp` 127 to 128; there is no getter) |
 | The settings of #497, the pattern of a setting | 2 | `sidescroll`, `sidescrolloff` (`src/core/contracts/editor.ts` 36 and 38; `jump-ops.ts` 731 to 741: `setSetting`; `horizontal-scroll.ts` 39 and 40: the reader of each) |
-| The files of TypeScript under `test/` and `tmax-use/` that hold a tab | 33 files | `rg -l -F '\t' test tmax-use --glob '*.ts'`: `GRADE/503/census-tests-tab-escape.txt` (not committed). They are: the 4 files with the pins, the 25 tests below, the helper `test/helpers/hscroll-497.ts`, the 2 fixtures of `test/fixtures/hscroll-497/` and one file of source, `tmax-use/src/keys.ts`. No such file holds a literal tab character (`rg -l -e $'\t' …`: nothing), and no playbook holds a tab in a line of a buffer (`rg -n -i 'tab\|\\t' tmax-use --glob '*.yaml'`: the key `<Tab>` and the tabs of a tab bar only) |
-| … of them, the rows that PIN the model of today (a tab is one cell for the cursor, the character in the row) | 5 rows, 4 files | `test/unit/render-block-cursor.test.ts` (the describe "#379 — a tab is one cell for the cursor, as before": 2 rows, lines 406 and 412), `test/unit/selection-face-421.test.ts` (V-6, line 571: "the editor writes the tab as it is"), `test/unit/hscroll-497-panes.test.ts` (line 258: the row that kills a mutation of #497), `test/unit/render-width-answers.test.ts` (line 53: `stringWidth("\t")` is 0) |
-| … of them, the tests that hold a tab in the TEXT of a buffer, a KEY or a TOKEN (not touched) | 25 files | the rest of the list: `expandtab`, `t2-minor-modes`, `vim-dispatch`, `major-mode-key-precedence`, `edit-units-typing`, `word-navigation`, `line-navigation`, `key-names-448`, `search-keys-431`, `ansi-parser`, `tokenizer`, `lisp-colours-415`, `mode-page-445`, `format-434`, `variable-page-425`, `steep-input`, `fikra-backend-ollama`, `adw-flow`, `adw-trigger`, `tlisp-reference-469`, `tmax-use/capture`, `tmax-use/keys`, `capture-meta-411`, `capture-size-411`, `help-quit` |
+| The files of TypeScript under `test/` and `tmax-use/` that hold a tab | 33 files | `rg -l -F '\t' test tmax-use --glob '*.ts'`: `GRADE/503/census-tests-tab-escape.txt` (not committed). They are: the 5 files with the pins, the 24 tests below, the helper `test/helpers/hscroll-497.ts`, the 2 fixtures of `test/fixtures/hscroll-497/` and one file of source, `tmax-use/src/keys.ts`. No such file holds a literal tab character (`rg -l -e $'\t' …`: nothing), and no playbook holds a tab in a line of a buffer (`rg -n -i 'tab\|\\t' tmax-use --glob '*.yaml'`: the key `<Tab>` and the tabs of a tab bar only) |
+| … of them, the rows that PIN the model of today (a tab is one cell for the cursor, the character in the row, 4 as the width of a tab) | 6 rows, 5 files | `test/unit/render-block-cursor.test.ts` (the describe "#379 — a tab is one cell for the cursor, as before": 2 rows, lines 406 and 412), `test/unit/selection-face-421.test.ts` (V-6, line 571: "the editor writes the tab as it is"), `test/unit/hscroll-497-panes.test.ts` (line 258: the row that kills a mutation of #497), `test/unit/render-width-answers.test.ts` (line 53: `stringWidth("\t")` is 0), `test/unit/expandtab.test.ts` (line 69, ":set et enables spaces; :set noet reverts to tab": four spaces by the default 4 of the `defvar`; found at the build, 2026-12-17 11:20: seen red with its old assertion on the new code, `GRADE/503/names-expandtab.log`) |
+| … of them, the tests that hold a tab in the TEXT of a buffer, a KEY or a TOKEN (not touched) | 24 files | the rest of the list: `t2-minor-modes`, `vim-dispatch`, `major-mode-key-precedence`, `edit-units-typing`, `word-navigation`, `line-navigation`, `key-names-448`, `search-keys-431`, `ansi-parser`, `tokenizer`, `lisp-colours-415`, `mode-page-445`, `format-434`, `variable-page-425`, `steep-input`, `fikra-backend-ollama`, `adw-flow`, `adw-trigger`, `tlisp-reference-469`, `tmax-use/capture`, `tmax-use/keys`, `capture-meta-411`, `capture-size-411`, `help-quit` |
 | The names of the editor API | 478 | `test/unit/editor-api-registry.test.ts` line 93 (`live.length`); the list `.chore44-baseline/api-names-static.txt` (476 names and lines of history: `sidescroll-set` to `sidescrolloff-get` are its last four) |
-| The files that can see the change | measured in round 1 | the files of the list of #497 (`GRADE/497/files-all.txt` in the captures of the lead) and every file under `test/unit` that holds a tab or reads a row, a cell of a cursor or a span: the count is written in the record when it is measured |
+| The files that can see the change | 161 | `GRADE/503/files-of.ts` (not committed): the 141 of the list of #497 (`GRADE/497/files-all.txt` in the captures of the lead), 20 more found by `rg` under `test/unit` and `tmax-use`: 10 that call the width module, the wrap, the wire or a measure of the scroll, or name the setting of a tab and its door (the file of the piece among them), and 13 that hold a tab in their source, 3 of them in both groups |
 
 ## Open (proposals, until the user decides)
 
@@ -160,15 +164,17 @@ the user before round 1. Posted 2026-12-17 (`TAB503: QUESTIONS FOR THE USER 503`
   today's tab — a second piece. The change of (a) beyond (b) is in 9 places of the census (the class "a buffer
   that wraps"), all behind the door the wiki transform already goes through. Recommended: (a) — under (b) a tab
   means one thing in a buffer and another when the wrap comes on. State: open.
-- **Q-6 (asks) The five rows that pin the model of today.** The issue says "the existing tests that hold a tab
-  stay as green as before". Five rows in four files hold the model that changes (the census: "the rows that PIN"):
+- **Q-6 (asks) The six rows that pin the model of today.** The issue says "the existing tests that hold a tab
+  stay as green as before". Six rows in five files hold the model that changes (the census: "the rows that PIN"):
   the block on the tab is its character, the cursor counts a tab as one cell, the editor writes the tab as it is.
-  (a) the five rows are REWRITTEN to the new model: each is seen red with its old assertion on the new code, each
+  (a) the six rows are REWRITTEN to the new model: each is seen red with its old assertion on the new code, each
   is pinned again (the mutation of #497 the row of the panes file killed is killed again), and they stay in their
-  files; `stringWidth("\t")` is 0 stays as it is (C-7); every other test that holds a tab (25 files) is not
-  touched. (b) the five rows stay word for word: the new model is drawn only when the setting was written once,
+  files; `stringWidth("\t")` is 0 stays as it is (C-7); every other test that holds a tab (24 files) is not
+  touched. (b) the six rows stay word for word: the new model is drawn only when the setting was written once,
   and a config without the field keeps today's tab. Recommended: (a) — under (b) a user who never wrote the
-  setting never gets the tab stops, and the three rows of C-1 pass only after a setting was written. State: open.
+  setting never gets the tab stops, and the three rows of C-1 pass only after a setting was written. The sixth
+  row was found at the build (`expandtab.test.ts`): it sets the width it was written with (4), so that it stays the
+  row of `et` and `noet` it is. State: open.
 - **Q-7 `line-display-width` after the change.** Today it counts a tab as no cell; after, the width of the line in
   cells (the issue: "in the width of a row"). `gM` with the wrap on reads it (`motions.tlisp` 276 to 281): its row
   of the table (`wrap-gM`) is on a line without a tab and does not move. Recommended: as the model says. State:
@@ -199,6 +205,14 @@ Found on the way; the lead files the issues. One line by point, with the place.
   wrapper (which breaks at word boundaries): from before this piece; the piece makes it read the display text.
 - **A playbook says "tabSize (default 2)"** where the config says 4 (`tmax-use/playbooks/eval-46-indent-syntax-lsp-ast.yaml:62`;
   `src/core/contracts/editor.ts:399`).
+- **A setting written on the daemon draws no new frame on a client until a key comes**: through the real client
+  the row `tab-ts4-rows` (a setting, then no key) showed the frame drawn before the setting (`GRADE/503/green6-client.log`).
+  So the client file runs the rows of the setting whose keys follow it; the row without keys runs in the editor file.
+  The same with the two settings of #497. A change of the config is not an event of repaint (`src/client/`): not this piece.
+- **A row of a pipe table is measured by the width of its CELLS** (`tableWrapBreaks`): with a tab in a cell the piece
+  counts its cells from the start of the line, but a table row wider than its pane is then cut as any text is
+  (`pieceRows` → `wrapLine` without the map of the tabs): a table with tabs, in a pane too narrow for it, can break
+  elsewhere than the rule of the table chose. Not measured; named to the lead.
 - **The status line shows the column of a CHARACTER** (`L1 C5`), as Neovim's ruler shows `col('.')`: not a cell.
 
 ## Where the rest is
