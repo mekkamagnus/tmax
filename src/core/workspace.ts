@@ -80,20 +80,28 @@ const fileDiffersFromSaved = async (
 };
 
 /**
+ * The calls on the files of the buffers which a save makes to date them (SPEC-504, round 6): three
+ * of `fs/promises`. The manager takes its own by its constructor: a test which counts them reads
+ * there what a passage of the timer and of the debounce costs (`withFileStamps`).
+ */
+export type BufferFileCalls = Pick<typeof import('fs/promises'), 'stat' | 'open' | 'readFile'>;
+
+/**
  * The date of a file for the save (SPEC-504): what `stat` gives, or nothing when the file cannot
- * be read (the field is then absent from the saved buffer).
+ * be read. Nothing is not "absent from the saved buffer": a buffer whose date is not taken here
+ * keeps the date it had (`withFileStamps`), absent when there was none.
  *
- * @param fs - The module of the files, already loaded
+ * @param files - The calls on the files, already loaded
  * @param filename - The file of the buffer
  * @returns The date, or undefined
  */
-const stampOfFile = async (fs: typeof import('fs/promises'), filename: string): Promise<FileStamp | undefined> => {
+const stampOfFile = async (files: BufferFileCalls, filename: string): Promise<FileStamp | undefined> => {
   try {
-    const stat = await fs.stat(filename);
+    const stat = await files.stat(filename);
     // `stat` answers for a folder, and for a file which nobody may read: the question is whether
     // the file can be READ (SPEC-504, round 1). The file is opened for reading, and closed at once.
     if (!stat.isFile()) return undefined;
-    const opened = await fs.open(filename, 'r');
+    const opened = await files.open(filename, 'r');
     await opened.close();
     return { size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino };
   } catch {
@@ -171,11 +179,14 @@ export class WorkspaceManager {
   private workspaceDir: string;
   private loadedWorkspaces: Map<string, WorkspaceState>;
   private saveQueues: Map<string, Promise<void>>;
+  /** The calls on the files of the buffers; the module `fs/promises` when none was given. */
+  private bufferFiles: BufferFileCalls | undefined;
 
-  constructor(workspaceDir?: string) {
+  constructor(workspaceDir?: string, bufferFiles?: BufferFileCalls) {
     this.workspaceDir = workspaceDir ?? defaultWorkspaceDir();
     this.loadedWorkspaces = new Map();
     this.saveQueues = new Map();
+    this.bufferFiles = bufferFiles;
   }
 
   /**
@@ -353,9 +364,9 @@ export class WorkspaceManager {
    * Internal save method that doesn't update lastAccessed
    */
   private saveInternal(workspace: WorkspaceState): TaskEither<WorkspaceError, void> {
-    return this.workspaceToData(workspace).flatMap((data) =>
-      this.writeWorkspaceData(workspace.metadata.name, data)
-    );
+    return this.workspaceToData(workspace)
+      .flatMap((data) => this.withFileStamps(workspace.metadata.name, data))
+      .flatMap((data) => this.writeWorkspaceData(workspace.metadata.name, data));
   }
 
   private writeWorkspaceData(workspaceName: string, data: WorkspaceData): TaskEither<WorkspaceError, void> {
@@ -862,9 +873,58 @@ export class WorkspaceManager {
       if (!options.force && options.lastHash === contentHash) {
         return TaskEither.right<WorkspaceSaveResult, WorkspaceError>({ contentHash, saved: false });
       }
-      return this.writeWorkspaceData(workspace.metadata.name, data)
+      // SPEC-504 (round 6, F-36): the files are read only now, between a hash which differs and
+      // the write. The data above was built without touching them: a passage of the timer or of
+      // the debounce which writes nothing reads no file of any buffer.
+      return this.withFileStamps(workspace.metadata.name, data)
+        .flatMap((stamped) => this.writeWorkspaceData(workspace.metadata.name, stamped))
         .map((): WorkspaceSaveResult => ({ contentHash, saved: true }));
     });
+  }
+
+  /**
+   * Put the date of its file on each buffer of `data` which has one (SPEC-504, #504): the date of
+   * the last save which matched.
+   *
+   * - The text of the buffer is the text of its file: the date is taken now.
+   * - Otherwise the date is CARRIED from the file of the workspace about to be replaced — which is
+   *   read and parsed once, whatever the number of buffers which carry — by the name of the buffer,
+   *   or by its filename when the buffer was renamed since (a rename keeps its file).
+   * - A file which cannot be read at the save keeps the date it had. The field is absent only when
+   *   there was none: no earlier save matched, or the workspace was saved before this piece.
+   *
+   * Runs only when a write goes to the disk: the dates are not part of the content hash.
+   *
+   * @param workspaceName - The name of the workspace whose file is about to be replaced
+   * @param data - The data to write, as `workspaceToData` built it (no date on any buffer)
+   * @returns The same data, each buffer with a file carrying its date
+   */
+  private withFileStamps(workspaceName: string, data: WorkspaceData): TaskEither<WorkspaceError, WorkspaceData> {
+    return TaskEither.tryCatch(
+      async () => {
+        const files = this.bufferFiles ?? (await import('fs/promises'));
+        let previous: WorkspaceData['buffers'] | undefined;
+        for (const buffer of data.buffers) {
+          if (buffer.filename === undefined) continue;
+          const now = await stampOfFile(files, buffer.filename);
+          let textOnDisk: string | undefined;
+          try { textOnDisk = await files.readFile(buffer.filename, 'utf-8'); } catch { textOnDisk = undefined; }
+          if (textOnDisk !== undefined && textOnDisk === buffer.content) {
+            if (now !== undefined) buffer.fileStamp = now;
+            continue;
+          }
+          if (previous === undefined) {
+            try {
+              previous = (JSON.parse(await files.readFile(this.getWorkspacePath(workspaceName), 'utf-8')) as WorkspaceData).buffers;
+            } catch { previous = []; }
+          }
+          const before = previous.find((saved) => saved.name === buffer.name) ?? previous.find((saved) => saved.filename === buffer.filename);
+          if (before?.fileStamp !== undefined) buffer.fileStamp = before.fileStamp;
+        }
+        return data;
+      },
+      (error) => `Failed to date the files of the workspace "${workspaceName}": ${error instanceof Error ? error.message : String(error)}`
+    );
   }
 
   /**
@@ -873,10 +933,7 @@ export class WorkspaceManager {
   private workspaceToData(workspace: WorkspaceState): TaskEither<WorkspaceError, WorkspaceData> {
     return TaskEither.tryCatch(
       async () => {
-        const fs = await import('fs/promises');
         const buffers: WorkspaceData['buffers'] = [];
-        // The dates of the last save which matched, read once (SPEC-504, round 5, F-27).
-        let carried: Map<string, FileStamp | undefined> | undefined;
 
         for (const [name, buffer] of workspace.buffers.entries()) {
           const meta = workspace.bufferMetadata.get(name);
@@ -888,33 +945,10 @@ export class WorkspaceManager {
             throw new Error(`Failed to get buffer content for ${name}: ${contentResult.left}`);
           }
 
-          // SPEC-504: the date of the file goes with the text: a load reads it to tell whether the
-          // file changed since the text was the file's. Absent when the file cannot be read, and —
-          // until a save which matches — when the text of the buffer is not the text of its file
-          // (a date beside such a text would answer "did not change" for a file which changed after
-          // the text was saved: SPEC-504, round 4).
-          let fileStamp: FileStamp | undefined;
-          if (filename !== undefined) {
-            const now = await stampOfFile(fs, filename);
-            let textOnDisk: string | undefined;
-            try { textOnDisk = await fs.readFile(filename, 'utf-8'); } catch { textOnDisk = undefined; }
-            if (textOnDisk !== undefined && textOnDisk === contentResult.right) {
-              fileStamp = now;
-            } else {
-              // The date of the last save which matched: the one the file about to be replaced
-              // holds. The file of the workspace is read and parsed ONCE by save, at the first
-              // buffer which carries (SPEC-504, round 5, F-27); the dates are kept in a map.
-              if (carried === undefined) {
-                carried = new Map<string, FileStamp | undefined>();
-                try {
-                  const dataOnDisk = JSON.parse(await fs.readFile(this.getWorkspacePath(workspace.metadata.name), 'utf-8')) as WorkspaceData;
-                  for (const b of dataOnDisk.buffers) carried.set(b.name, b.fileStamp);
-                } catch { carried = new Map(); }
-              }
-              fileStamp = carried.get(name);
-            }
-          }
-
+          // SPEC-504 (round 6, F-36): no file is read here. The date of the file of a buffer
+          // (`fileStamp`) is put on by `withFileStamps`, only when a write goes to the disk: the
+          // dates are not part of the content hash, and this conversion runs at every passage of
+          // the timer and of the debounce, with nothing changed.
           buffers.push({
             name,
             filename,
@@ -931,8 +965,6 @@ export class WorkspaceManager {
             fixedPrefixColumns: buffer.fixedPrefix?.columns ?? 0,
             // SPEC-495: the ranges go with the text; no field when the buffer has none.
             ...rangesToData(buffer),
-            // SPEC-504: no field when the file has no date (it could not be read).
-            ...(fileStamp === undefined ? {} : { fileStamp }),
           });
         }
 

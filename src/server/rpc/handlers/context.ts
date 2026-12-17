@@ -108,10 +108,10 @@ export interface ServerContext {
   /** SPEC-504 (#504): apply a workspace to the editor; the daemon remembers that it opened it
    *  (only then do the doors which write on their own write it). */
   applyWorkspaceToEditor(workspace: WorkspaceState): void;
-  /** SPEC-504 (#504, round 5): show the buffer of the workspace which tells that this file keeps
-   *  the text saved in it, and tell; answers whether it did — an open then shows the buffer as it
-   *  is, in the place of reading the disk into it. */
-  showKeptBuffer(name: string, filename: string): boolean;
+  /** SPEC-504 (#504, rounds 5 and 6): the name of the live buffer which keeps a text which is not
+   *  the text of this file on disk, or undefined — an open then shows that buffer as it is, in the
+   *  place of reading the disk into it. */
+  keptBufferForFile(filename: string): string | undefined;
   /** SPEC-504 (#504): a workspace was renamed (its state under the old name follows) or killed
    *  (the state under its name goes). Call them where the map `workspaces` loses the key. */
   moveWorkspaceKey(oldName: string, newName: string): void;

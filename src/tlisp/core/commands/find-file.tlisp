@@ -29,44 +29,51 @@ current buffer first: the buffer name and :w are unambiguous."
   (find-file-open (funcall "file-expand-path" path (funcall "buffer-default-directory"))))
 
 ;; #374, the user's decision on F9.
-;; SPEC-504 (#504): with FORCE nil, a buffer of PATH which keeps the text saved in the
-;; workspace (its file on disk being different) is SHOWN as it is and the person is told; the
-;; text of the disk does not replace it. FORCE t reads the disk: revert-buffer asks for it.
-;; workspace-show-saved-text is a builtin of the server of a workspace; an editor which has none
-;; does not know it, and the file opens as before.
+;; SPEC-504 (#504): with FORCE nil, a live buffer of PATH whose text is not the text of the file
+;; on disk is SHOWN as it is and the person is told; the text of the disk does not replace it.
+;; FORCE t reads the disk: revert-buffer asks for it.
+;; workspace-kept-buffer is a builtin of the server: it answers a FACT (the name of that buffer,
+;; or nil) and nothing else. An editor which has no server does not know it, and the file opens as
+;; before. The open here is the one of the plain path below: the switch `buffer-switch` makes (the
+;; cursor and the view at their origin), the mode of the file, the status line and *Messages*.
 (defun find-file-open (path &optional force)
   "Open PATH into a buffer, as PATH is given: only what the user types
 is resolved against the directory of the
 current buffer — the prompts' accepts do that). A relative PATH passed
 by code counts from the process working folder, as it always did.
-With FORCE nil, a buffer of PATH which keeps the text saved in the
-workspace is shown as it is and the person is told; FORCE t reads the
-disk (revert-buffer)."
-  (if (and (not force)
-           (condition-case err
-             (workspace-show-saved-text path)
-             (error (e) nil)))
-    nil
-  (let ((content (read-file-content path)))
-    (if content
+With FORCE nil, a buffer of PATH whose text is not the text of its file
+is shown as it is and the person is told; FORCE t reads the disk
+(revert-buffer)."
+  (let ((kept (and (not force)
+                   (condition-case err
+                     (workspace-kept-buffer path)
+                     (error (e) nil)))))
+    (if kept
       (progn
-        (buffer-create path)
-        (buffer-switch path)
-        (cursor-move 0 0)
-        (set-buffer-filename path)
-        (buffer-insert content)
-        (cursor-move 0 0)
-        (set-buffer-modified-p false)
+        (buffer-switch kept)
         (major-mode-auto-detect)
-        (message (concat "Opened " path)))
-      (progn
-        (buffer-create path)
-        (buffer-switch path)
-        (cursor-move 0 0)
-        (set-buffer-filename path)
-        (set-buffer-modified-p false)
-        (major-mode-auto-detect)
-        (message (concat "New file " path)))))))
+        (log-message 'warn (concat "Buffer \"" kept "\" keeps a text which is not in its file "
+                                   (buffer-filename) " on disk (revert-buffer reads the disk).")))
+      (let ((content (read-file-content path)))
+        (if content
+          (progn
+            (buffer-create path)
+            (buffer-switch path)
+            (cursor-move 0 0)
+            (set-buffer-filename path)
+            (buffer-insert content)
+            (cursor-move 0 0)
+            (set-buffer-modified-p false)
+            (major-mode-auto-detect)
+            (message (concat "Opened " path)))
+          (progn
+            (buffer-create path)
+            (buffer-switch path)
+            (cursor-move 0 0)
+            (set-buffer-filename path)
+            (set-buffer-modified-p false)
+            (major-mode-auto-detect)
+            (message (concat "New file " path))))))))
 
 ;; find-file-read-only — open a file into a read-only buffer (view without editing).
 ;; Composes find-file-open (which establishes the buffer + filename association, the

@@ -448,7 +448,7 @@ async function typeTranscript(rpc: Rpc): Promise<void> {
 }
 
 describe("SPEC-495 C-6, C-7: through the daemon", () => {
-  test("C-6 a workspace cloned in the daemon keeps the ranges of its buffers; a buffer moved to another workspace by workspace-move-window keeps them there", async () => {
+  test("C-6 a workspace cloned in the daemon keeps the ranges of its buffers; a buffer moved to another workspace by workspace-move-window, on a daemon WITH a frame, keeps them there", async () => {
     process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
     const files = mkdtempSync(join(tmpdir(), "ranges-495-files-"));
     const server = new TmaxServer(ownSocket("d495-clone"), true);
@@ -463,6 +463,9 @@ describe("SPEC-495 C-6, C-7: through the daemon", () => {
       writeFileSync(file, "ab\ncd\n");
       await rpc("eval", { code: `(progn (find-file "${file}") (switch-to-buffer "${file}") (buffer-set-face 0 0 0 2 "help-heading") (buffer-set-languages (list (list 1 1 "lisp"))) t)` });
       expect(typeof ((await rpc("workspace-new", { name: "ranges-495-moved-to" })) as { id: string }).id).toBe("string");
+      // SPEC-504 (#504): a write asked in words goes to the disk only after a frame came (Q-8). Without
+      // one the move changes the editor and writes no file, and the switch below re-reads that file.
+      server.createFrame("client-495-c6", "tui");
       expect(await rpc("workspace-move-window", { target: "ranges-495-moved-to" })).toMatchObject({ success: true, moved: file });
       await rpc("workspace-switch", { name: "ranges-495-moved-to" });
       const there = run(editor, `(progn (switch-to-buffer "${file}") (list (buffer-faces) (buffer-languages)))`);

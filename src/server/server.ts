@@ -7,7 +7,7 @@
 
 import { createServer, Server, Socket } from 'net';
 import { userInfo } from 'os';
-import { defaultSocketPath } from '../core/socket-path.ts';import { closeSync, existsSync, mkdirSync, openSync, unlinkSync, writeFileSync, readFileSync, promises as fsPromises } from 'fs';
+import { defaultSocketPath } from '../core/socket-path.ts';import { closeSync, existsSync, mkdirSync, openSync, unlinkSync, writeFileSync, readFileSync, realpathSync, promises as fsPromises } from 'fs';
 import { lockPathFor, readLockRaw } from './lock-file.ts';
 import { fileIdentity, socketInUse } from './socket-holders.ts';
 import { tlispValueToJson as tlispValueToJsonImpl } from '../tlisp/serialization.ts';
@@ -159,6 +159,23 @@ export function computeResolverKind(
  */
 export const NO_WORKSPACE_SENTENCE = 'This session is saved in no workspace at the exit (save to its file what matters)';
 
+/**
+ * What a path DENOTES (SPEC-504, #504, round 6): the real path of the file, as the system goes
+ * through links and folds `..` component by component — and, on a disk which folds the case of a
+ * letter (measured on this account's APFS volume), that case. A file which is not there has no
+ * real path: it is the path made absolute and folded as `path.resolve` spells it.
+ *
+ * @param filename - A path as typed
+ * @returns The name of what it denotes
+ */
+export const denotedFile = (filename: string): string => {
+  try {
+    return realpathSync.native(filename);
+  } catch {
+    return path.resolve(filename);
+  }
+};
+
 export class TmaxServer {
   private server: Server;
   private socketPath: string;
@@ -217,9 +234,12 @@ export class TmaxServer {
 	  private appliedWorkspaces: Set<string> = new Set();
 	  /** SPEC-504 (#504): the buffers each workspace was told at its last load, under the ID of the
 	   *  workspace (`logWorkspaceRestoreMessages`). The first frame of a daemon is told, in its status
-	   *  line, the names of the buffers of the workspace IT shows. Kept here, by ID: what the editor
+	   *  line, the names of the buffers of the workspace IT shows — of those, the
+	   *  ones which STILL keep a text which is not in their file when the frame comes
+	   *  (`keptBuffersOfEditor`). Kept here, by ID: what the editor
 	   *  exports drops `restoreConflicts`, every call replaces the workspace of the map by what the
-	   *  editor exports, and a rename changes the name. */
+	   *  editor exports, and a rename changes the name.
+	   *  The door of an open reads nothing here (round 6): it asks the editor (`keptBufferForFile`). */
 	  private toldById: Map<string, string[]> = new Map();
 
   constructor(socketPath?: string, testMode: boolean = false, editor?: Editor, initFilePath?: string, cleanStart: boolean = false) {
@@ -302,7 +322,11 @@ export class TmaxServer {
     // *Messages*), or, under `--clean`, that the session is saved in no workspace. Set before the
     // frame is made: a frame takes the status line of the editor as it is then.
     if (!this.framedWorkspaces.has(workspaceId)) {
-      const told = this.toldById.get(this.workspaces.get(workspaceId)?.metadata.id ?? '') ?? [];
+      const toldAtLoad = this.toldById.get(this.workspaces.get(workspaceId)?.metadata.id ?? '') ?? [];
+      // Round 6 (F-31): a buffer told at the load whose text is the text of its file now (`:w`
+      // before the first frame) is not named.
+      const kept = toldAtLoad.length > 0 ? this.keptBuffersOfEditor() : undefined;
+      const told = toldAtLoad.filter((name) => kept?.has(name) ?? false);
       const sentence = told.length > 0
         ? `Buffers that keep the text saved in the workspace, their file on disk being different: ${told.map((name) => `"${name}"`).join(', ')} (the lines are in *Messages*)`
         : this.cleanStart && !this.appliedWorkspaces.has(workspaceId)
@@ -450,44 +474,68 @@ export class TmaxServer {
     }
     // SPEC-504 (#504): the buffers told are kept under the ID of the workspace, for its first frame.
     // ADDITIVE (round 5): a later load of the same id with no conflicts must not erase what an
-    // earlier load told — the buffers keep their told state until their files match.
+    // earlier load told. A name which no longer keeps a text which is not in its file is left out
+    // of the sentence by `createFrameForWorkspace` (round 6).
     if ((workspace.restoreConflicts ?? []).length > 0) {
       this.toldById.set(workspace.metadata.id, [...(workspace.restoreConflicts ?? [])]);
     }
   }
 
   /**
-   * The editor's key of the buffer of the workspace `name` which tells that the file `filename`
-   * keeps the text saved in it (SPEC-504, #504, round 5), or undefined. The told set holds the
-   * NAMES of the buffers; the file is read through their metadata.
+   * The live buffers of the editor which keep a text which is NOT the text of their file on disk,
+   * with the file of each (SPEC-504, #504, round 6).
+   *
+   * THE TEXT is compared, and nothing else. The date of the file (C-6) takes no part: a text typed
+   * and kept by the workspace, never saved to its file, goes with the date of that file by design.
+   * A file which cannot be read (gone, a folder, no right) holds no text: a buffer of it which
+   * holds one keeps a text which is not in its file.
+   *
+   * Read from the EDITOR, at the moment of the question: a set of names built at a load says
+   * nothing of a buffer told or untold since (`:w` makes the text the file's; a rename changes
+   * the name; a text typed after the load was never told).
    */
-  private toldBufferKeyForFile(name: string, filename: string): string | undefined {
-    const workspace = this.workspaces.get(name);
-    if (workspace === undefined) return undefined;
-    const told = this.toldById.get(workspace.metadata.id) ?? [];
-    return told.find((bufferName) => workspace.bufferMetadata.get(bufferName)?.filename === filename);
+  private keptBuffersOfEditor(): Map<string, string> {
+    const live = this.editor.exportWorkspace();
+    const kept = new Map<string, string>();
+    for (const [name, meta] of live.bufferMetadata) {
+      const filename = meta.filename;
+      const content = live.buffers.get(name)?.getContent();
+      if (filename === undefined || content === undefined || Either.isLeft(content)) continue;
+      let onDisk: string;
+      try { onDisk = readFileSync(filename, 'utf-8'); } catch { onDisk = ''; }
+      if (content.right !== onDisk) kept.set(name, filename);
+    }
+    return kept;
   }
 
   /**
-   * Show the buffer of the workspace `name` which tells that the file `filename` keeps the text
-   * saved in it, and tell the person (SPEC-504, #504, round 5). Answers whether it did.
+   * The buffer of the editor which keeps a text which is not the text of the file `filename` on
+   * disk (SPEC-504, #504, C-16), or undefined when there is none. THE FACT the two doors of an
+   * open ask — the RPC `open`, and the T-Lisp `find-file-open` through the sync builtin
+   * `workspace-kept-buffer`. Each door then shows the buffer and tells the person in its own code.
    *
-   * THE ONE DOOR for every way a file is opened: the RPC `open` and the T-Lisp `find-file-open`
-   * (open-file, :e, the status bar) ask it before they read the disk. Reading the disk into the
-   * buffer replaced the kept text — the harm of the issue, by a door a person uses every day.
-   * `revert-buffer` does not come here: a person asks for the disk, and the date of the file
-   * follows at the next save.
+   * THE ONE DOOR for every way a file is opened: both ask it before they read the disk. Reading
+   * the disk into the buffer replaced the kept text — the harm of the issue, by a door a person
+   * uses every day. `revert-buffer` does not ask it: a person asks for the disk.
+   *
+   * The file is matched by what it DENOTES, not by its spelling (`denotedFile`): `./a.txt`, a path
+   * through `..`, a symlink, and on a disk which folds the case of a letter that case too. So
+   * `tmax a.txt` one day and `:e ./a.txt` the next are one buffer. A buffer renamed since its load
+   * is found by the file of its metadata. Of several buffers of one file, the first which keeps
+   * its text (the order of the editor) is the answer.
+   *
+   * Synchronous: a `condition-case` evaluates its body on the sync path, where an async builtin
+   * answers nil.
+   *
+   * @param filename - The file which is about to be opened
+   * @returns The name of the buffer, or undefined
    */
-  showKeptBuffer(name: string, filename: string): boolean {
-    const key = this.toldBufferKeyForFile(name, filename);
-    const buffer = key === undefined ? undefined : this.editor.getState().buffers?.get(key);
-    if (key === undefined || buffer === undefined) return false;
-    this.editor.applyUpdate({ type: "SetCurrentBuffer", buffer });
-    this.editor.applyUpdate({ type: "SetCurrentFilename", filename });
-    const message = `Buffer "${filename}" keeps the text saved in the workspace: its file on disk is different.`;
-    this.editor.applyUpdate({ type: "SetStatusMessage", message });
-    this.editor.logMessage(message, 'warn');
-    return true;
+  keptBufferForFile(filename: string): string | undefined {
+    const file = denotedFile(filename);
+    for (const [name, keptFile] of this.keptBuffersOfEditor()) {
+      if (denotedFile(keptFile) === file) return name;
+    }
+    return undefined;
   }
 
   private async activateWorkspace(workspaceId: string): Promise<void> {
@@ -554,6 +602,9 @@ export class TmaxServer {
     this.lastSaveHashes.delete(name);
     this.lastSavedAt.delete(name);
     this.debouncedSaveTimers.delete(name);
+    // Round 6: the buffers told at its load go with it (read before the entry leaves the map).
+    const id = this.workspaces.get(name)?.metadata.id;
+    if (id !== undefined) this.toldById.delete(id);
   }
 
 	  private captureActiveWorkspace(): void {
@@ -1335,13 +1386,13 @@ export class TmaxServer {
 	    asyncBuiltin('workspace-move-window', async (args) => {
 	      return asTlisp(await ws['workspace-move-window']({ target: stringArg(args, 0, 'workspace-move-window') }));
 	    });
-	    // SPEC-504 (#504, round 5): the T-Lisp door of an open (find-file-open) asks the same door as
-	    // the RPC: a buffer which keeps its saved text is shown, not read again from the disk.
-	    interpreter.defineBuiltin('workspace-show-saved-text', (args) => {
+	    // SPEC-504 (#504, rounds 5 and 6): the T-Lisp door of an open (find-file-open) asks the same
+	    // fact as the RPC: the name of the buffer which keeps a text which is not in this file, or nil.
+	    // What is shown and said is decided in find-file-open (T-Lisp owns the logic).
+	    interpreter.defineBuiltin('workspace-kept-buffer', (args) => {
 	      // SYNC: a condition-case evaluates its body on the sync path, where an async builtin answers nil.
-	      const shown = this.showKeptBuffer(this.activeWorkspaceId, stringArg(args, 0, 'workspace-show-saved-text'));
-	      if (shown) this.syncEditorToAllFrames();
-	      return Either.right(createBoolean(shown));
+	      const name = this.keptBufferForFile(stringArg(args, 0, 'workspace-kept-buffer'));
+	      return Either.right(name === undefined ? createNil() : createString(name));
 	    });
   }
 
@@ -1673,7 +1724,7 @@ export class TmaxServer {
       activateFrameWorkspace: (frame, id) => this.activateFrameWorkspace(frame, id),
       activateWorkspace: (id) => this.activateWorkspace(id),
       applyWorkspaceToEditor: (ws) => this.applyWorkspaceToEditor(ws),
-      showKeptBuffer: (name, filename) => this.showKeptBuffer(name, filename),
+      keptBufferForFile: (filename) => this.keptBufferForFile(filename),
       moveWorkspaceKey: (oldName, newName) => this.moveWorkspaceKey(oldName, newName),
       dropWorkspaceKey: (name) => this.dropWorkspaceKey(name),
       restoreWorkspaceAfterOverride: (override, wsId, frameId) =>

@@ -95,15 +95,45 @@ export function createEditingHandlers(ctx: ServerContext): {
     }
 
     return withWorkspaceOverride(params, async (frame, workspaceOverride) => {
-      // SPEC-504 (#504, round 5): a file whose buffer keeps the text saved in the workspace is
-      // SHOWN, not read: reading the disk into the buffer replaced the kept text (the harm of the
-      // issue), and the first frame still said the sentence. The buffer the workspace holds under
-      // the name is shown (the editor is switched to it if it is not the current one); the person
-      // is told. A buffer which does not keep its text opens as before.
-      if (ctx.showKeptBuffer(ctx.getActiveWorkspaceId(), filepath)) {
+      // SPEC-504 (#504, rounds 5 and 6): a file whose live buffer keeps a text which is not in the
+      // file is SHOWN, not read: reading the disk into the buffer replaced the kept text (the harm
+      // of the issue), and the debounce then wrote the loss. The open is the one of the plain path
+      // below, made on the buffer which is there instead of one read from the disk: the switch
+      // `buffer-switch` makes (the buffer, its file, the cursor and the view at their origin), the
+      // mode of the file, the status line and the line in *Messages*. The modified mark is the
+      // buffer's own. A file with no such buffer opens as before.
+      const kept = ctx.keptBufferForFile(filepath);
+      if (kept !== undefined) {
+        // Reset cursor/viewport to origin BEFORE the switch (as below before createBuffer), then
+        // again after with the filename/status.
+        const ORIGIN_CURSOR = { line: 0, column: 0 };
+        ctx.editor.setEditorState({
+          ...ctx.editor.getState(),
+          cursorPosition: ORIGIN_CURSOR,
+          viewportTop: 0,
+          viewportLeft: 0,
+        });
+        ctx.editor.switchBufferSilent(kept);
+        const shown = ctx.editor.getState();
+        // The file of the buffer as the editor knows it, not the spelling of this request.
+        const filename = shown.currentFilename ?? filepath;
+        const message = `Buffer "${kept}" keeps a text which is not in its file ${filename} on disk (revert-buffer reads the disk).`;
+        ctx.editor.setEditorState({
+          ...shown,
+          currentFilename: filename,
+          statusMessage: message,
+          cursorPosition: ORIGIN_CURSOR,
+          viewportTop: 0,
+          viewportLeft: 0,
+        });
+        ctx.editor.activateMajorModeForFile(filename);
+        ctx.logMessage(message, 'warn', undefined, ctx.getActiveFrameId() ?? undefined);
+
         ctx.captureActiveWorkspace();
+        ctx.scheduleDirtyWorkspaceSave(ctx.getActiveWorkspaceId());
         if (frame && !workspaceOverride) ctx.syncEditorToFrame(frame); else ctx.syncEditorToAllFrames();
-        return { buffer: filepath, line: 1, column: 1, opened: true, kept: true };
+        const after = ctx.editor.getState();
+        return { buffer: filepath, line: after.cursorPosition.line + 1, column: after.cursorPosition.column + 1, opened: true, kept: true };
       }
       // Load the file content
       let content = '';
