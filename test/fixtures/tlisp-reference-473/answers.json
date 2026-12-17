@@ -44,6 +44,7 @@
   "value:number",
   "value:string",
   "value:string",
+  "value:string",
   "error:ArithmeticError",
   "value:number",
   "value:list",

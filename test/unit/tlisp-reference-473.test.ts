@@ -6,7 +6,8 @@
  *
  * The manual is read from its source, `docs/tmax/tlisp.texinfo` (its `.info` is the build of it, compared by
  * the files that read the `.info`). The names come from the table of the interpreter itself,
- * `SPECIAL_FORMS`: a name added there without an entry is seen here.
+ * `SPECIAL_FORMS`: a name added there without an entry is seen here (the count of the names is pinned, and every
+ * name of the table must have an entry, save the six that have one of the kind Function).
  *
  * Rows:
  * - Row 1: the table and the manual. The twelve have an entry `@deffn Special Form NAME`, and it stands in
@@ -45,13 +46,13 @@ const THE_FIFTEEN = ["if", "let", "cond", "progn", "quote", "quasiquote", "unquo
 /** The entry the asynchronous evaluator alone runs. */
 const ASYNC_ONLY = ["async-let"];
 /** The checked lines of each of the twelve entries, by name. */
-const CHECKED: Record<string, number> = { "let*": 9, "async-let": 12, "when": 5, "unless": 3, "while": 4, "dolist": 15, "and": 7, "or": 5, "condition-case": 16, "unwind-protect": 7, "return-from": 9, "assert-type": 14 };
+const CHECKED: Record<string, number> = { "let*": 9, "async-let": 12, "when": 5, "unless": 3, "while": 4, "dolist": 15, "and": 7, "or": 5, "condition-case": 17, "unwind-protect": 7, "return-from": 9, "assert-type": 14 };
 
 type Entry = { name: string; args: string; node: string; text: string[]; example: string[] };
 
-/** What stands after the first form of a text closes (outside its strings): blank when the text holds one statement on its line. */
-function restAfterFirstForm(code: string): string {
-  let depth = 0;
+/** What stands after the form of a text closes (outside its strings), the text beginning `open` parentheses deep: blank when nothing follows the form on its line. */
+function restAfterFirstForm(code: string, open: number): string {
+  let depth = open;
   let inString = false;
   for (let i = 0; i < code.length; i++) {
     const c = code[i]!;
@@ -166,6 +167,10 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
     expect(elsewhere, `an entry of the twelve outside the node Special Forms: ${elsewhere.join(", ")}`).toEqual([]);
     const lost = THE_FIFTEEN.filter((n) => !ENTRIES.has(n));
     expect(lost, `an entry that was on main is gone: ${lost.join(", ")}`).toEqual([]);
+    // EVERY form of the table has an entry of the kind Special Form, save the six that have one of the kind Function
+    // (Q-1 of the spec, decided): a form added to the table is seen by the count above, and then, without an entry, here
+    const withoutEntry = names.filter((n) => !ENTRIES.has(n)).sort();
+    expect(withoutEntry, `a form of the table without an entry of the kind Special Form: ${withoutEntry.join(", ")}`).toEqual(["assert-error", "current-module", "featurep", "provide", "require", "setq"]);
     // each of the twelve says something before its example, and has at least one checked line, as many as CHECKED says
     const noText = THE_TWELVE.filter((n) => !ENTRIES.get(n)!.text.some((l) => l.trim() !== ""));
     expect(noText, `an entry with no text before its example: ${noText.join(", ")}`).toEqual([]);
@@ -220,11 +225,12 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
           const lines = checked >= 0 ? [...buffer.slice(0, -1), last.slice(0, checked)] : [...buffer];
           const statement = lines.join("\n").trim();
           const said = checked >= 0 ? last.slice(checked + 4).trim() : undefined;
-          // two statements on one line are refused: the interpreter would run both, and the second would escape its check
+          // two statements on one line are refused, on the last line of a statement on several lines too: the interpreter
+          // would run both, and the second would escape its check
           const codeAt = outsideStrings(last).comment;
           const code = last.slice(0, codeAt < 0 ? last.length : codeAt);
-          const rest = restAfterFirstForm(checked >= 0 ? code.slice(0, checked) : code);
-          if (buffer.length === 1 && rest.trim() !== "") wrong.push(`${name}: two statements on one line: ${last.trim().slice(0, 90)}`);
+          const rest = restAfterFirstForm(checked >= 0 ? code.slice(0, checked) : code, depthOf(buffer.slice(0, -1).join("\n")));
+          if (rest.trim() !== "") wrong.push(`${name}: two statements on one line: ${last.trim().slice(0, 90)}`);
           const gave = await evaluate(statement);
           if (said === undefined) {
             // a statement with no checked value is run and must give a value; only a `defvar` may be one
