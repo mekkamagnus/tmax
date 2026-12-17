@@ -56,7 +56,8 @@ manual on `main` `19e14709`, the base the row began from; the calls are counted 
 `main` `1a91795d`, the base the branch stands on. Every number is read by `GRADE/473/census.ts`
 (not committed) and stands in the record, under "Measured before round 1" and in the rows that
 round 1 added there. A call is `(NAME` followed by a space, a tab, `)` or the end of its line:
-the search before round 1 did not count a call whose name ends its line (finding 13 of round 1).
+the search before round 1 did not count a call whose name ends its line (the finding 13 of the
+verdict of round 1: F-14).
 
 | Class | Count | Where the list comes from |
 |---|---|---|
@@ -82,8 +83,9 @@ text: it is put to the user before round 1.
   of the chapter, by family: the bindings (`let*`, `async-let`), the conditionals (`when`,
   `unless`), the loops (`while`, `dolist`), the values of tests (`and`, `or`), the errors and the
   exits (`condition-case`, `unwind-protect`, `return-from`), the types (`assert-type`); (b) in the
-  order of the table of the interpreter. Recommended: (a) — the fifteen entries that were there
-  are not in the order of the table either. State: DECIDED 2026-12-17: "All first options".
+  order of the table of the interpreter. Recommended: (a) — the twelve entries of the kind Special
+  Form that were in the chapter before (fifteen in the whole manual, with the three of the
+  Quasiquote System) are not in the order of the table either. State: DECIDED 2026-12-17: "All first options".
 - **Q-3 (asks)** Whether `async-let` and `assert-type` are for the user or internal. (a) each
   entry says what the form does and that the core of the editor does not call it, as the census
   measures; (b) each entry says in addition that the form is internal. Recommended: (a) — nothing
@@ -93,9 +95,11 @@ State: DECIDED 2026-12-17: "All first options".
   twelve (21 forms with an entry and 12 without, the page of `when`, two names of functions in
   brackets). (a) they are changed in this row to the new truth, each change named in the record;
   (b) they are left as they are. Recommended: (a) — with (b) the suite is red. State: DECIDED 2026-12-17: "All first options".
-- **Q-5** The examples of `return-from` call a `lambda` and not a function made by `defun`: four
+- **Q-5** The examples of `return-from` call a `lambda` and not a function made by `defun`: three
   tests count the lines of the manuals that hold the word `defun` and pin the count of `main`
-  (`special-forms-428`, `eval-435`, `symbols-436`, `list-library-438`). Recommended: leave.
+  (`eval-435`, `symbols-436`, `list-library-438`), and a fourth, `special-forms-428`, compares the
+  page of the help search for `defun` with its record once the numbers of the lines are cut.
+  Recommended: leave.
 State: DECIDED 2026-12-17: "All first options" ("Q-5 changes nothing, as you wrote").
 
 ## Out of this piece
