@@ -1,6 +1,7 @@
 import { TextBufferImpl } from "../core/buffer.ts";
 import { wikiDisplayActive, transformWikiLine } from "../frontend/render/wiki-display.ts";
 import { getWrappedViewportTop, wordWrapActive } from "../frontend/render/buffer-lines.ts";
+import { displayLineOf, tabWidthOf } from "../frontend/render/width.ts";
 import { getVisibleViewportTop } from "../core/viewport.ts";
 import type { EditorState, Tab, Window } from "../core/contracts/editor.ts";
 import type { TextBuffer } from "../core/contracts/buffer.ts";
@@ -257,7 +258,8 @@ export function editorStateToJson(
               || viewportTop + i <= cursorLine + 1
               || postCursorRows < rows)
              && i < rowLimit) {
-        const text = dispText(viewportTop + i);
+        // #503: a tab has its cells here too (the blanks it covers), as in the rows the renderer wraps
+        const text = displayLineOf(dispText(viewportTop + i), tabWidthOf(state.config)).text;
         const w = Math.max(1, Math.ceil(Bun.stringWidth(text) / cw));
         wrappedRows += w;
         if (viewportTop + i >= cursorLine) postCursorRows += w;

@@ -31,6 +31,8 @@
 # (The first sessions of #497 counted one name more, 479 on this base: they registered window-text-width a second time, and that
 # registration never answered — the function of RFC-052, in api/window-ops.ts, beside this inventory, hid it.
 # Round 4 took it out: the name is not in this inventory.)
+# #503: 478 -> 480 — tab-width-set, tab-width-get (the width of a tab: a tab covers the cells to the next multiple
+# of it; the setting the renderer, set-tab-width and insert-tab read).
 
 add-hook
 append-file
@@ -510,3 +512,5 @@ sidescroll-set
 sidescroll-get
 sidescrolloff-set
 sidescrolloff-get
+tab-width-set
+tab-width-get

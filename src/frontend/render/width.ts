@@ -9,8 +9,10 @@
 //   - sliceAnsi: slices by CELL COLUMNS but rounds INTO a wide grapheme at odd
 //     boundaries (sliceAnsi("中a", 0, 1) is "中", width 2) — sliceToVisualWidth
 //     guards that so it never returns more columns than asked for.
-// Known limitation (unchanged by #242): tabs count 0 (the old model said 1);
-// neither model expands real tab stops. See SPEC-242 "Out of scope".
+// Known limitation (unchanged by #242, and kept by #503): `stringWidth` counts
+// a tab 0 — it has no place to count from. The cells of a tab on the screen are
+// the tab stops at the end of this file (#503: `displayLineOf`), which every
+// row of a buffer goes through.
 //
 // #379: `stringWidth` (through sliceToVisualWidth) is the ONE width function
 // of everything that reaches the screen: the buffer rows, the block cursor,
@@ -231,4 +233,77 @@ function cursorCells(text: string): number {
 /** How many cells a unit takes for the cursor (see cursorCells). */
 export function cursorUnitWidth(unit: RowToken): number {
   return unit.text === "\t" ? 1 : unit.width;
+}
+
+// ── #503: tab stops ────────────────────────────────────────────────────────
+// A TAB in a line has no width of its own (0 cells for `stringWidth`): its cells depend on the one it starts
+// on. THE MODEL: a tab that starts on cell C covers the cells up to the next multiple of the width of a tab
+// (`tabWidth - (C % tabWidth)`), as in Neovim ('tabstop', 8) and Emacs ('tab-width', 8). It answers through the
+// DISPLAY TEXT of a line: the line with each tab as the blanks it covers, and the map between a column of the
+// line and an index of that text. Every door that reads a line for the screen makes the display text first
+// (the rows, the cursor's place, the first visible column, the highlights); behind a door no tab is left, and
+// the functions that count cells on a tab-free text are used as they are. A line without a tab is its own
+// display text: nothing is built for it.
+
+/** The width of a tab when the config does not give one: 8, the default of Neovim and of Emacs. */
+export const TAB_WIDTH_DEFAULT = 8;
+
+/** The width of a tab of a config (`tabWidth`, #503): absent in a config written before #503, or not a whole
+ *  number above zero (a config read from a file of a workspace): the default. The primitives refuse such a value
+ *  (`tab-width-set`); this reader is what stands behind them. */
+export function tabWidthOf(config: { tabWidth?: number } | undefined): number {
+  const value = config?.tabWidth;
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : TAB_WIDTH_DEFAULT;
+}
+
+/** A line as the screen shows it (#503). */
+export interface DisplayLine {
+  /** The text with each tab as the blanks it covers. */
+  readonly text: string;
+  /** The index of `text` where the character at COLUMN of the line starts (a column past the line: the length
+   *  of `text`; a column inside a character: where that character starts). */
+  indexOf(column: number): number;
+  /** The column of the line of the character that stands at INDEX of `text`: inside the blanks of a tab, the
+   *  tab's own column (an index past the text: the length of the line). */
+  columnAt(index: number): number;
+}
+
+/** The display text of a line with a width of a tab: nothing is built for a line without a tab. */
+export function displayLineOf(line: string, tabWidth: number): DisplayLine {
+  // a line without a tab is its own display text; a column inside a character unit is still where that unit starts
+  if (!line.includes("\t")) return { text: line, indexOf: (column) => unitStartOf(line, Math.max(0, Math.min(column, line.length))), columnAt: (index) => index };
+  const width = tabWidth > 0 ? tabWidth : TAB_WIDTH_DEFAULT;
+  const units = characterUnitsOf(line);
+  // one entry by character unit: where it starts in the line, and where it starts in the text
+  const from = new Uint32Array(units.length + 1);
+  const at = new Uint32Array(units.length + 1);
+  let text = "";
+  let cell = 0;
+  units.forEach((unit, index) => {
+    from[index] = index === 0 ? 0 : from[index - 1]! + units[index - 1]!.length;
+    at[index] = text.length;
+    // the cells of a tab: from the cell it starts on to the next multiple of the width
+    const size = unit === "\t" ? width - (cell % width) : stringWidth(unit);
+    text += unit === "\t" ? " ".repeat(size) : unit;
+    cell += size;
+  });
+  from[units.length] = line.length;
+  at[units.length] = text.length;
+  /** The last unit whose place (in `from` or in `at`) is not after VALUE: the one that covers it. The entry
+   *  `units.length` is the end of the line and of the text: it is a place of the search, for a column past the line. */
+  const unitAt = (places: Uint32Array, value: number): number => {
+    let low = 0;
+    let high = units.length + 1;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (places[middle]! <= value) low = middle;
+      else high = middle;
+    }
+    return low;
+  };
+  return {
+    text,
+    indexOf: (column) => at[unitAt(from, Math.max(0, Math.min(column, line.length)))]!,
+    columnAt: (index) => from[unitAt(at, Math.max(0, Math.min(index, text.length)))]!,
+  };
 }

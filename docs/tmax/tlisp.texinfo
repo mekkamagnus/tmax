@@ -10389,6 +10389,14 @@ Set the number of screen columns kept free to the left and to the right of the c
 Return the value of @code{sidescrolloff} (by default 0).
 @end deffn
 
+@deffn Function tab-width-set n
+Set the width of a tab to @var{n} cells (the default is 8, as @code{tabstop} in Neovim and @code{tab-width} in Emacs). A tab in a line of a buffer covers the cells from the one it starts on to the next multiple of @var{n}: in the row, in the column of the cursor on the screen (the last cell of the tab), in the first visible column and under a highlight. @code{0}, a negative number and a fraction are refused and the setting keeps its value, as in Neovim. With @code{expand-tabs} on, @code{insert-tab} inserts spaces up to the next multiple of the same number. The command @code{set-tab-width} and @code{:set ts=@var{n}} write this setting.
+@end deffn
+
+@deffn Function tab-width-get
+Return the width of a tab in cells (by default 8).
+@end deffn
+
 @deffn Function edge-marks-set arg
 Turn the edge marks on in every buffer when @var{arg} is @code{t} (or a positive number), and off otherwise. With the marks on, a row of a buffer whose lines do not wrap shows @code{>} in its last column when the line goes on past it and @code{<} over its first character when text is hidden to the left; a long line that is not scrolled to the side ends in @code{..>} (the two dots of the marks of earlier versions, then the @code{>}), and the marks @code{...}, @code{«} and @code{»} of earlier versions are drawn nowhere. A wide character that an edge cuts is never drawn: @code{<} or @code{>} stands on its cell, with the marks off too. With the marks off, nothing else is drawn at either edge. The mode of one buffer is @code{edge-marks-mode} (@code{M-x edge-marks-mode} toggles it there).
 @end deffn

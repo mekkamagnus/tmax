@@ -11,10 +11,8 @@
  * A row that asks for it (`wholeRows`) is also read on every row of the text area: a rule that shows on a
  * row other than the cursor's (a short line under a scrolled one) cannot be read on the cursor's row.
  *
- * The rows with a tab are not in this issue, and are skipped with their reason: a tab has no width of its own
- * in tmax (Neovim counts it to the next multiple of 8), and giving it one is a change of the renderer outside
- * the scroll (measured 2026-12-16, by the lead's rule of 00:57). Their answers are in the table.
- * `TAB_ROWS_IN_SCOPE` turns them on.
+ * The rows with a tab were skipped in #497 (a tab had no width of its own in tmax); since #503 they run here:
+ * a tab counts to the next multiple of the width of a tab, and the setting changes the multiple (`tab-ts4-*`).
  *
  * The `g` keys (`g0`, `g^`, `gm`, `gM`, `g$`) are bound with the Neovim meanings by the word of the user
  * (2026-12-16, "Bind all five").
@@ -37,11 +35,8 @@ import { tokenizeTerminalInput } from "../../src/core/terminal.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { gutterConfigFromState, gutterDisplayWidth } from "../../src/frontend/render/gutter.ts";
-import { WRAP_KEYS, answerOf, charactersOf, givenOf, nvimColumnsOf, placeOf, readTable, rowsSay, screenOfEditor, tabRowReasonOf, type Answer, type TableRow } from "../helpers/hscroll-497.ts";
+import { WRAP_KEYS, answerOf, charactersOf, givenOf, nvimColumnsOf, placeOf, readTable, rowsSay, screenOfEditor, type Answer, type TableRow } from "../helpers/hscroll-497.ts";
 
-/** Whether the rows with a tab are in the issue. They are not (measured 2026-12-16 by the lead's rule of 00:57:
- *  `tabRowReasonOf` in the helper); this turns them on. */
-const TAB_ROWS_IN_SCOPE = false;
 const ROWS = 24;
 /** An editor is started for every row; under the load of the machine that can take more than the default. */
 const TIMEOUT = 120_000;
@@ -55,9 +50,6 @@ class SizedTerminal extends MockTerminal {
 }
 
 const text = (value: unknown): string => String((value as { value?: unknown }).value);
-
-/** Why a row of the table is not run; undefined when it runs. */
-const waitingReasonOf = (row: TableRow): string | undefined => (TAB_ROWS_IN_SCOPE ? undefined : tabRowReasonOf(row));
 
 /** Run one row of the table in an editor and read its answers (the four of every row, and the whole rows a row
  *  asks for). The terminal is as wide as the text area of the row plus the gutter the renderer gives the lines of
@@ -127,13 +119,6 @@ const expectRow = async (row: TableRow): Promise<void> => {
 
 describe("#497 — the table of Neovim in an editor: the keys of a row give Neovim's first visible column, the cursor's column on the screen, the two edge cells and the cursor's place in the text (a row whose cursor leaves the first screen row of a wrapped line: its first column and its place alone)", () => {
   for (const row of readTable()) {
-    const waiting = waitingReasonOf(row);
-    if (waiting) {
-      test.skip(`${titleOf(row)} [not run: ${waiting}]`, { timeout: TIMEOUT }, async () => {
-        await expectRow(row);
-      });
-      continue;
-    }
     test(titleOf(row), { timeout: TIMEOUT }, async () => {
       await expectRow(row);
     });
@@ -167,14 +152,16 @@ describe("#497 — the two settings refuse what Neovim refuses: a negative numbe
 });
 
 describe("#497 — the table itself: what the editor test names is read from the table", () => {
-  test("the rows that are not run are these, each with its reason", () => {
-    // Written by hand, the reasons too: when a row is added to the table or a reason changes, this says so.
-    expect(readTable().filter((row) => waitingReasonOf(row)).map((row) => [row.id, waitingReasonOf(row)]))
-      .toEqual([
-        ["tab-zl", "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll"],
-        ["tab-zs", "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll"],
-        ["tab-g$", "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll"],
-      ]);
+  test("the rows with a tab are in the table and are run here (since #503 no row is left out)", () => {
+    // The three rows were skipped while a tab had no width of its own (#497, out of that issue); #503 made them run
+    // and added the rows of the width of a tab. A row of this list that is not in the table says the table was
+    // made from an older `gen-table.ts`.
+    const ids = readTable().map((row) => row.id);
+    expect(ids.filter((id) => id.startsWith("tab-"))).toEqual([
+      "tab-zl", "tab-zs", "tab-g$",
+      "tab-rows", "tab-wrap-rows", "tab-wrap-cursor-rows",
+      "tab-ts4-rows", "tab-ts4-zl", "tab-ts4-zs", "tab-ts4-g$", "tab-ts4-gM",
+    ]);
   });
 
   test("the table answers Neovim's own width for every row (no row came from a run at another width)", () => {

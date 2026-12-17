@@ -1,0 +1,391 @@
+/**
+ * @file tab-stops-503.test.ts
+ * @description #503 — a tab counts to the next tab stop in the width of a row. One model in the width module gives
+ * a tab the cells from the one it starts on to the next multiple of the width of a tab (8 by default), and every
+ * place that measures a row reads it: the cells of the row, the column of the cursor on the screen, the first
+ * visible column and the cells a highlight paints.
+ *
+ * The rows of the table of Neovim that hold a tab are in the three files of #497 (they run since #503); this
+ * file reads what the table cannot: a highlight, the block cursor, the ghost text, the rows of a buffer that
+ * wraps, the setting and its door. Where a number here is Neovim's, the comment says so (the record of #503).
+ *
+ * THE FIRST OPTION OF EACH OPEN POINT of the spec is what is built (SPEC-503, Open): the setting is
+ * `tab-width-set` / `tab-width-get` (8 by default), a tab in a row is blanks, the column of the cursor inside a
+ * tab is its LAST cell and the block is one cell there, the rows that wrap follow the same model.
+ */
+
+import { describe, expect, test } from "bun:test";
+import { TextBufferImpl } from "../../src/core/buffer.ts";
+import type { EditorState, HighlightSpan } from "../../src/core/contracts/editor.ts";
+import { Validators } from "../../src/core/contracts/editor.ts";
+import { Either } from "../../src/utils/task-either.ts";
+import {
+  getCursorScreenOffset, getWrappedCursorColumn, getWrappedCursorRow, getWrappedViewportTop, renderBufferLines,
+} from "../../src/frontend/render/buffer-lines.ts";
+import { cursorCellsOf, columnAtCell, windowRow } from "../../src/frontend/render/horizontal-scroll.ts";
+import { displayLineOf, stringWidth } from "../../src/frontend/render/width.ts";
+import { bufferText, createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+import { MockTerminal } from "../mocks/terminal.ts";
+import { cells as cellsOf, colour, plainText } from "../helpers/terminal-screen.ts";
+
+const TABLINE = "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8";
+const TAB4LINE = "ab\tcdef\tghij\tklmn\tmnop\tqrst";
+const TABWRAP = "aaaaaaaa\tbbbbbbbbbbbb";
+const HEIGHT = 8;
+const RED = "#ff0000";
+const CURSOR_FG = "\x1b[38;5;16m";
+const CURSOR_BG = "\x1b[48;5;231m";
+const TIMEOUT = 120_000;
+
+interface Options {
+  cursor?: { line: number; column: number };
+  modes?: string[];
+  viewportLeft?: number;
+  tabWidth?: number;
+  lineNumbers?: boolean;
+  ghost?: string;
+  searchMatches?: EditorState["searchMatches"];
+}
+
+/** The state of a frame: the lines of a buffer, the cursor, and what a row reads in the config and the modes. */
+const stateOf = (lines: string[], options: Options = {}): EditorState => {
+  const cursor = options.cursor ?? { line: 0, column: 0 };
+  const state: EditorState = {
+    currentBuffer: TextBufferImpl.create(lines.join("\n")) as EditorState["currentBuffer"],
+    cursorPosition: cursor,
+    mode: "normal",
+    statusMessage: "",
+    viewportTop: 0,
+    viewportLeft: options.viewportLeft ?? 0,
+    config: {
+      theme: "dark", tabSize: 4, autoSave: false, keyBindings: {}, maxUndoLevels: 100,
+      showLineNumbers: options.lineNumbers ?? false, relativeLineNumbers: false, wordWrap: false,
+      ...(options.tabWidth === undefined ? {} : { tabWidth: options.tabWidth }),
+    },
+    commandLine: "",
+    mxCommand: "",
+    currentFilename: "case.txt",
+    currentMajorMode: "fundamental",
+    activeMinorModes: options.modes ?? [],
+  };
+  if (options.ghost !== undefined) {
+    (state as { ghostText?: string }).ghostText = options.ghost;
+    (state as { ghostAnchor?: { line: number; column: number } }).ghostAnchor = cursor;
+  }
+  if (options.searchMatches) (state as { searchMatches?: EditorState["searchMatches"] }).searchMatches = options.searchMatches;
+  return state;
+};
+
+/** The rows of the text area of a frame, without their codes and the gutter of the line numbers, padded to the width. */
+const textRows = (state: EditorState, width: number, spans?: HighlightSpan[][]): string[] => {
+  const rows = renderBufferLines(state, width, HEIGHT, spans);
+  // the gutter of the line numbers ends with its `│`; without the mode there is no gutter
+  const at = plainText(rows[0]!).indexOf("│");
+  const off = at === -1 ? 0 : at + 1;
+  return rows.map((row) => plainText(row).slice(off));
+};
+
+/** The cells of the text area of a row of a frame, by their CELL (from 0): a wide character takes two and
+ *  stands on its first. The gutter of the line numbers is taken off. */
+const textCells = (row: string): { cell: number; codes: string[] }[] => {
+  const off = plainText(row).indexOf("│") === -1 ? 0 : plainText(row).indexOf("│") + 1;
+  const out: { cell: number; codes: string[] }[] = [];
+  let cell = 0;
+  for (const unit of cellsOf(row)) {
+    if (cell >= off) out.push({ cell: cell - off, codes: unit.codes });
+    cell += stringWidth(unit.text);
+  }
+  return out;
+};
+
+/** The columns of the text area whose cells carry a FOREGROUND colour (a token, a face): the cursor's block is
+ *  not a token. */
+const tokenColumns = (state: EditorState, width: number, spans: HighlightSpan[][], row: number): number[] =>
+  textCells(renderBufferLines(state, width, HEIGHT, spans)[row]!).filter((unit) => colour({ text: "", codes: unit.codes }) && !unit.codes.includes(CURSOR_FG)).map((unit) => unit.cell);
+
+/** The columns of the text area whose cell is the block of the cursor. */
+const blockColumns = (state: EditorState, width: number): number[] =>
+  renderBufferLines(state, width, HEIGHT).flatMap((row) => textCells(row).filter((unit) => unit.codes.includes(CURSOR_FG) && unit.codes.includes(CURSOR_BG)).map((unit) => unit.cell));
+
+describe("#503 — a row: a tab covers the cells from the one it starts on to the next multiple of the width of a tab", () => {
+  test("a row holds no tab character: a tab is the blanks it covers, and the row is the width of the text area", () => {
+    for (const [line, expected] of [
+      ["col1\tcol2", "col1    col2"], // the tab starts on cell 4: four cells (Neovim: the row of `tab-rows`)
+      ["\tab\tc", "        ab      c"], // cells 0 to 7, then a tab from cell 10: six cells
+      ["中\tb", "中      b"], // a wide character before: the tab starts on cell 2
+      ["ab\tc", "ab      c"],
+    ] as const) {
+      const row = textRows(stateOf([line, "x"]), 20)[0]!;
+      // padded to the width in CELLS (a wide character is one character and two cells)
+      expect(JSON.stringify(row), line).toBe(JSON.stringify(expected + " ".repeat(20 - stringWidth(expected))));
+      expect(stringWidth(row)).toBe(20);
+    }
+  });
+
+  test("the gutter changes nothing: with the line numbers on, the text stands on the same cells as without them", () => {
+    const plain = textRows(stateOf([TABLINE, "x"]), 20)[0]!;
+    const numbered = textRows(stateOf([TABLINE, "x"], { lineNumbers: true }), 24)[0]!;
+    expect(numbered).toBe(plain);
+    expect(plainText(renderBufferLines(stateOf([TABLINE, "x"], { lineNumbers: true }), 24, HEIGHT)[0]!).startsWith(" 1 │col1    ")).toBe(true);
+  });
+
+  test("the edge marks on a row with a tab: a line that is not scrolled ends in `..>` on the cells of its characters", () => {
+    // the decision of the user for #497 ("Dots then >"): the last three cells of a row that goes on
+    expect(textRows(stateOf([TABLINE, "x"], { modes: ["edge-marks"] }), 20)[0]).toBe("col1    col2    c..>");
+  });
+
+  test("a scrolled row: the row is cut at the first visible column, a tab cut by it leaves blanks or nothing", () => {
+    for (const left of [0, 1, 4, 6, 12, 15, 19, 31, 59, 60]) {
+      const row = windowRow(displayLineOf(TABLINE, 8).text, left, 20, false).text;
+      expect(row.includes("\t"), `from ${left}`).toBe(false);
+      expect(stringWidth(row), `from ${left}`).toBe(20);
+    }
+    expect(windowRow(displayLineOf(TABLINE, 8).text, 12, 20, false).text.startsWith("    col3")).toBe(true); // the cell 12 is inside the second tab
+    expect(windowRow(displayLineOf(TABLINE, 8).text, 16, 20, false).text.startsWith("col3")).toBe(true);
+  });
+
+  test("the width of a tab set to 4: the row changes (Neovim, `set tabstop=4`: the row of `tab-ts4-rows`)", () => {
+    expect(textRows(stateOf([TAB4LINE, "x"], { tabWidth: 4 }), 20)[0]).toBe("ab  cdef    ghij    ");
+    expect(textRows(stateOf([TAB4LINE, "x"]), 20)[0]).toBe("ab      cdef    ghij");
+  });
+
+  test("a line without a tab is its own row: nothing of it changes", () => {
+    const line = "the quick brown fox jumps";
+    expect(textRows(stateOf([line, "x"]), 20)[0]).toBe("the quick brown fox ");
+  });
+});
+
+describe("#503 — the cursor's column on the screen: before a tab it is the cell of its character, on a tab the last cell of the tab", () => {
+  test("the terminal's cursor before a tab: `tab\\there`, the cursor on the h (column 4) is on cell 8, with and without the gutter", () => {
+    expect(getCursorScreenOffset(stateOf(["tab\there"], { cursor: { line: 0, column: 4 } }), HEIGHT, 20).col).toBe(8);
+    expect(getCursorScreenOffset(stateOf(["tab\there"], { cursor: { line: 0, column: 4 }, lineNumbers: true }), HEIGHT, 24).col).toBe(4 + 8);
+    expect(getCursorScreenOffset(stateOf(["tab\there"], { cursor: { line: 0, column: 5 } }), HEIGHT, 20).col).toBe(9);
+  });
+
+  test("the terminal's cursor ON a tab is its last cell (Neovim: virtcol and wincol of a tab; the real TUI puts the cursor there)", () => {
+    expect(getCursorScreenOffset(stateOf([TABLINE], { cursor: { line: 0, column: 4 } }), HEIGHT, 24).col).toBe(7);
+    expect(getCursorScreenOffset(stateOf([TABLINE], { cursor: { line: 0, column: 9 } }), HEIGHT, 24).col).toBe(15);
+    expect(getCursorScreenOffset(stateOf(["ab\tc"], { cursor: { line: 0, column: 2 } }), HEIGHT, 20).col).toBe(7);
+  });
+
+  test("the block on a tab is ONE cell, on its last cell; on a character after a tab it is that character", () => {
+    expect(blockColumns(stateOf([TABLINE], { cursor: { line: 0, column: 4 } }), 24)).toEqual([7]);
+    expect(blockColumns(stateOf([TABLINE], { cursor: { line: 0, column: 9 } }), 24)).toEqual([15]);
+    expect(blockColumns(stateOf([TABLINE], { cursor: { line: 0, column: 5 } }), 24)).toEqual([8]);
+    expect(blockColumns(stateOf([TABLINE], { cursor: { line: 0, column: 13 } }), 24)).toEqual([19]);
+  });
+
+  test("the cells of the cursor's character (the primitive `cursor-display-columns`): a tab gives its first and its last cell", () => {
+    expect(cursorCellsOf(TABLINE, 4)).toEqual({ start: 4, end: 7 });
+    expect(cursorCellsOf(TABLINE, 9)).toEqual({ start: 12, end: 15 });
+    expect(cursorCellsOf(TABLINE, 5)).toEqual({ start: 8, end: 8 }); // a character of one cell
+    expect(cursorCellsOf(TABLINE, 13)).toEqual({ start: 19, end: 19 }); // a character of one cell
+    // past the end of the line: one empty cell after its last cell (the line is 60 cells)
+    expect(cursorCellsOf(TABLINE, 39)).toEqual({ start: 60, end: 60 });
+  });
+
+  test("the character at a cell (the primitive `column-at-display-column`): a cell inside a tab is the tab", () => {
+    expect(columnAtCell(TABLINE, 5)).toBe(4);
+    expect(columnAtCell(TABLINE, 7)).toBe(4);
+    expect(columnAtCell(TABLINE, 8)).toBe(5);
+    expect(columnAtCell(TABLINE, 31)).toBe(19); // the tab before col5: the cells 28 to 31
+    expect(columnAtCell(TABLINE, 60)).toBe(38); // past the end: the last character
+  });
+
+  test("in a buffer that wraps: the cursor after a tab that the row cut is on the next row, on the cell of its character", () => {
+    // Neovim (the record, N5): `aaaaaaaa`, `    bbbbbbbb`, `bbbb`: the tab is cut across the first two rows
+    const state = stateOf([TABWRAP], { cursor: { line: 0, column: 9 }, modes: ["visual-line"] });
+    expect(textRows(state, 12).slice(0, 3)).toEqual(["aaaaaaaa    ", "    bbbbbbbb", "bbbb        "]);
+    expect(getWrappedCursorRow(state, HEIGHT, 12)).toBe(1);
+    expect(getWrappedCursorColumn(state, 12)).toBe(4);
+    // the cursor ON the tab: its last cell is the fourth cell of the second row (Neovim: `tab-wrap-cursor-rows`)
+    const onTab = stateOf([TABWRAP], { cursor: { line: 0, column: 8 }, modes: ["visual-line"] });
+    expect(getWrappedCursorRow(onTab, HEIGHT, 12)).toBe(1);
+    expect(getWrappedCursorColumn(onTab, 12)).toBe(3);
+    expect(blockColumns(onTab, 12)).toEqual([3]);
+  });
+});
+
+describe("#503 — a highlight after a tab paints the cells of its own characters", () => {
+  test("a span over `col2` (the indexes 5 to 9) paints the cells 8 to 11 and no other", () => {
+    const spans: HighlightSpan[][] = [[{ start: 5, end: 9, style: { fg: RED } }]];
+    expect(tokenColumns(stateOf([TABLINE, "x"], { cursor: { line: 1, column: 0 } }), 24, spans, 0)).toEqual([8, 9, 10, 11]);
+  });
+
+  test("after a wide character and a tab; over a tab itself (its four cells); after two tabs", () => {
+    const span = (start: number, end: number): HighlightSpan[][] => [[{ start, end, style: { fg: RED } }]];
+    expect(tokenColumns(stateOf(["中\tcol2", "x"], { cursor: { line: 1, column: 0 } }), 24, span(2, 6), 0)).toEqual([8, 9, 10, 11]);
+    expect(tokenColumns(stateOf(["col1\tcol2", "x"], { cursor: { line: 1, column: 0 } }), 24, span(4, 5), 0)).toEqual([4, 5, 6, 7]);
+    expect(tokenColumns(stateOf(["col1\tcol2\tcol3", "x"], { cursor: { line: 1, column: 0 } }), 24, span(10, 14), 0)).toEqual([16, 17, 18, 19]);
+  });
+
+  test("on a scrolled row: the span is cut to the cells the row shows, counted with the cells of the tabs", () => {
+    // the cells where each character of TABLINE starts, by its column (Neovim's row of `tab-rows`: every word is
+    // four cells and every tab goes to the next multiple of 8): col1 0, col2 8, col3 16, col4 24, col5 32, col6 40
+    const START: Record<number, number> = { 0: 0, 5: 8, 10: 16, 15: 24, 20: 32, 25: 40 };
+    // the cursor on `col5` (the column 20, the cells 32 to 35): the view follows it to the middle, the first
+    // column 32 - 10 = 22. A span over `col4` (the columns 15 to 18) stands on the cells 24 to 27, the cells 2
+    // to 5 of the row; one over `col6` (25 to 28) on the cells 40 to 43: the row ends at 41, so 18 and 19 show
+    const spans: HighlightSpan[][] = [[{ start: 15, end: 19, style: { fg: RED } }, { start: 25, end: 29, style: { fg: RED } }]];
+    expect(tokenColumns(stateOf([TABLINE], { cursor: { line: 0, column: 20 } }), 20, spans, 0))
+      .toEqual([...Array(4).keys()].map((i) => START[15]! - 22 + i).concat([START[25]! - 22, START[25]! - 22 + 1]));
+  });
+
+  test("a match of the search after a tab: its background is under the cells of its characters", () => {
+    const match = { start: { line: 0, column: 5 }, end: { line: 0, column: 9 } };
+    const rows = renderBufferLines(stateOf([TABLINE, "x"], { cursor: { line: 1, column: 0 }, searchMatches: [match] }), 24, HEIGHT);
+    // the background is one whole code of the cell (`codes` is a list of whole sequences)
+    const background = "\x1b[48;2;38;79;120m"; // #264f78
+    expect(textCells(rows[0]!).filter((unit) => unit.codes.includes(background)).map((unit) => unit.cell)).toEqual([8, 9, 10, 11]);
+  });
+
+  test("the ghost text after a tab is spliced where the cursor's character stands, and the row keeps its width", () => {
+    const row = textRows(stateOf(["\tcol2", "x"], { cursor: { line: 0, column: 1 }, ghost: "ZZZ" }), 20)[0]!;
+    // the ghost goes before the character of the cursor (`c`, on the cell 8), as on any row
+    expect(row).toBe("        ZZZcol2     ");
+    expect(stringWidth(row)).toBe(20);
+  });
+
+  test("in a buffer that wraps: each row paints its own part of the span, on the cells of its characters", () => {
+    const line = "aaaaaaaa\tbbbb\tcccc";
+    const spans: HighlightSpan[][] = [[{ start: 9, end: 13, style: { fg: RED } }, { start: 14, end: 18, style: { fg: RED } }]];
+    const state = stateOf([line], { modes: ["visual-line"] });
+    expect(textRows(state, 12).slice(0, 3)).toEqual(["aaaaaaaa    ", "    bbbb    ", "cccc        "]);
+    expect(tokenColumns(state, 12, spans, 0)).toEqual([]);
+    expect(tokenColumns(state, 12, spans, 1)).toEqual([4, 5, 6, 7]);
+    expect(tokenColumns(state, 12, spans, 2)).toEqual([0, 1, 2, 3]);
+  });
+
+  test("the top of a wrapped buffer follows the cursor across a tab (the rows are counted with the tab's cells)", () => {
+    // four lines of three rows each (Neovim's rows, the record N5), then the cursor's line (one row). In a
+    // window of four rows the top is the fourth line (its three rows and the row of the cursor); in one of
+    // seven rows the third (three rows more fit above)
+    const lines = [TABWRAP, TABWRAP, TABWRAP, TABWRAP, "x"];
+    const on = { modes: ["visual-line"] };
+    expect(getWrappedViewportTop(stateOf(lines, { ...on, cursor: { line: 4, column: 0 } }), 4, 12)).toBe(3);
+    expect(getWrappedViewportTop(stateOf(lines, { ...on, cursor: { line: 4, column: 0 } }), 7, 12)).toBe(2);
+  });
+});
+
+/** A terminal of the fixture whose size the test sets. */
+class SizedTerminal extends MockTerminal {
+  size = { width: 80, height: 24 };
+  override getSize(): { width: number; height: number } {
+    return this.size;
+  }
+}
+
+const text = (value: unknown): string => String((value as { value?: unknown }).value);
+const number = (editor: EditorFixture["editor"], expression: string): number => Number(text(executeTlisp(editor, expression)));
+
+describe("#503 — the first visible column and the setting, in an editor", () => {
+  test("the three measures on a line with tabs: `cursor-display-columns`, `column-at-display-column`, `line-display-width`", async () => {
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: TABLINE });
+    try {
+      const { editor } = fixture;
+      const cells = (): [number, number] => [number(editor, "(nth 0 (cursor-display-columns))"), number(editor, "(nth 1 (cursor-display-columns))")];
+      executeTlisp(editor, "(cursor-move 0 4)");
+      expect(cells()).toEqual([4, 7]);
+      executeTlisp(editor, "(cursor-move 0 9)");
+      expect(cells()).toEqual([12, 15]);
+      executeTlisp(editor, "(cursor-move 0 13)");
+      expect(cells()).toEqual([19, 19]);
+      expect(number(editor, "(column-at-display-column 5)")).toBe(4);
+      expect(number(editor, "(column-at-display-column 8)")).toBe(5);
+      expect(number(editor, "(column-at-display-column 31)")).toBe(19); // the tab before col5
+      expect(number(editor, "(line-display-width)")).toBe(60);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("the view follows the cursor across a tab: on the fifth word (the cell 32) of a text area of 20 columns, the first column is 22 after a key", async () => {
+    // `followLeft`: the cursor at 32 in a window of 20 from the first column 0 is outside by 13, more than half
+    // the window: it goes to the middle (32 - 10)
+    const terminal = new SizedTerminal();
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: TABLINE, terminal });
+    try {
+      const { editor } = fixture;
+      terminal.size = { width: 24, height: 24 }; // the gutter is 4 cells: the text area is 20
+      executeTlisp(editor, "(cursor-move 0 20)");
+      await editor.handleKey("j");
+      expect(number(editor, "(viewport-left-get)")).toBe(22);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("`viewport-left-set` past the start of the cursor's tab moves the cursor on to the next character", async () => {
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: TABLINE });
+    try {
+      const { editor } = fixture;
+      executeTlisp(editor, "(cursor-move 0 9)"); // the second tab: the cells 12 to 15
+      expect(number(editor, "(viewport-left-set 14)")).toBe(14);
+      expect(number(editor, "(cursor-column)")).toBe(10); // `col3`: the tab starts before the left edge
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("the setting: 8 by default; written and read by `tab-width-set` / `tab-width-get`; the row follows it", async () => {
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: TAB4LINE });
+    try {
+      const { editor } = fixture;
+      expect(number(editor, "(tab-width-get)")).toBe(8);
+      expect(text(executeTlisp(editor, "(tab-width-set 4)"))).toBe("4");
+      expect(number(editor, "(tab-width-get)")).toBe(4);
+      expect((editor.getState().config as { tabWidth?: number }).tabWidth).toBe(4);
+      // the terminal is the text area (20) plus the gutter of the line numbers (4)
+      const rows = renderBufferLines(editor.getState(), 24, HEIGHT).map(plainText);
+      expect(rows[0]!.replace(/^ *\d* *│/, "")).toBe("ab  cdef    ghij    ");
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("the setting refuses what Neovim refuses: zero, a negative number and a fraction are refused and the setting keeps its value", async () => {
+    // Neovim 0.11.2: `set tabstop=0` and `-1` answer E487 "Argument must be positive", `2.5` answers E521
+    // (GRADE/503/nvim-refuse.out)
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: "ab\tcd" });
+    try {
+      const { editor } = fixture;
+      const refused = (value: string): boolean => Either.isLeft(editor.getInterpreter().execute(`(tab-width-set ${value})`));
+      for (const value of ["0", "-1", "2.5"]) expect(refused(value), value).toBe(true);
+      expect(number(editor, "(tab-width-get)")).toBe(8);
+      executeTlisp(editor, "(tab-width-set 3)");
+      for (const value of ["0", "-1", "2.5"]) expect(refused(value), value).toBe(true);
+      expect(number(editor, "(tab-width-get)")).toBe(3);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("one door: `set-tab-width` and `:set ts=N` write the setting the screen reads, and `insert-tab` reads it", async () => {
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: "ab" });
+    try {
+      const { editor } = fixture;
+      executeTlisp(editor, '(funcall "set-tab-width" 6)');
+      expect(number(editor, "(tab-width-get)")).toBe(6);
+      executeTlisp(editor, '(editor-dispatch-command-line "set ts=2")');
+      expect(number(editor, "(tab-width-get)")).toBe(2);
+      // with expand-tabs on, Tab inserts the spaces to the next stop of the SAME width: `ab` is two cells, the
+      // next multiple of 2 is 4: two spaces
+      executeTlisp(editor, '(editor-dispatch-command-line "set ts=3")');
+      executeTlisp(editor, '(funcall "set-expand-tabs" t)');
+      executeTlisp(editor, '(cursor-move 0 2)');
+      executeTlisp(editor, '(funcall "insert-tab")');
+      expect(bufferText(editor)).toBe("ab ");
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("the config keeps the width of a tab when it is read again (the workspace, the wire)", () => {
+    const read = Validators.editorConfig(JSON.parse(JSON.stringify({ theme: "x", tabWidth: 4 })) as never);
+    expect(Either.isRight(read)).toBe(true);
+    expect(Either.isRight(read) && read.right.tabWidth).toBe(4);
+    // absent in a config written before #503: the default is read by the renderer, the field stays absent
+    const old = Validators.editorConfig(JSON.parse(JSON.stringify({ theme: "x" })) as never);
+    expect(Either.isRight(old) && old.right.tabWidth).toBeUndefined();
+  });
+});

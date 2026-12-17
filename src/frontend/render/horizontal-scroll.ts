@@ -20,14 +20,19 @@
 // The two settings live in the editor config: `sidescroll` (the least number
 // of cells a scroll moves; 0 puts the cursor in the middle) and `sidescrolloff`
 // (the cells kept free beside the cursor).
-
+//
+// #503: A TAB has cells here too. The functions below that are given a LINE and a COLUMN of the buffer make its
+// display text first (`displayLineOf`, width.ts: the tab as the blanks it covers) — `followedLeft`, `scrolledTo`,
+// `cursorCellsOf`, `columnAtCell`. Inside this module a text has no tab: `windowRow` and what it uses are given
+// the display text by the renderer, where its indexes are the indexes of the row. A tab is ONE character: its
+// cells are a start and an end (`cursorCellsOf`), and the column of the cursor on the screen is its END.
 import type { EditorConfig, HighlightSpan, LayoutNode, Window } from "../../core/contracts/editor.ts";
 import type { TextBuffer } from "../../core/contracts/buffer.ts";
 import { characterUnitsOf, unitEndAfter } from "../../core/character-units.ts";
 import { Either } from "../../utils/task-either.ts";
 import { computeLayout } from "../../core/window-layout.ts";
 import { gutterConfigFromState, gutterDisplayWidth, type GutterConfig } from "./gutter.ts";
-import { cursorCellOf, sliceToVisualWidth, stringWidth } from "./width.ts";
+import { cursorCellOf, displayLineOf, sliceToVisualWidth, stringWidth, TAB_WIDTH_DEFAULT, tabWidthOf } from "./width.ts";
 
 /** The minor mode of the edge marks (`>` in the last cell when the line goes on, `<` in the first when
  *  text is hidden to the left): drawn only while it is on. */
@@ -61,41 +66,57 @@ export function focusedPaneWidth(view: PaneView, size: { width: number; height: 
   return computeLayout([...windows], size.width, size.height, view.windowLayout)[view.currentWindowIndex ?? 0]?.width ?? size.width;
 }
 
-/** One character of a line and the cell it starts at. */
+/** One character of a text and the cell it starts at. The text has no tab (#503: a tab reaches this module
+ *  as the blanks of a display text, or the rule below is asked for it by `cursorCellOf`). */
 interface Unit { from: number; text: string; cell: number; width: number }
 
-/** The characters of a line with their cells (a tab is one cell for the cursor: the rule of `cursorCellOf`). */
-function unitsOf(line: string): Unit[] {
+function unitsOf(text: string): Unit[] {
   const units: Unit[] = [];
   let from = 0;
   let cell = 0;
-  for (const text of characterUnitsOf(line)) {
-    const width = text === "\t" ? 1 : stringWidth(text);
-    units.push({ from, text, cell, width });
-    from += text.length;
+  for (const unit of characterUnitsOf(text)) {
+    const width = unit === "\t" ? 1 : stringWidth(unit);
+    units.push({ from, text: unit, cell, width });
+    from += unit.length;
     cell += width;
   }
   return units;
 }
 
 /** The cells the cursor's character covers on its line (Neovim's getvvcol: the start and the end of the
- *  character). Past the end of the line the cursor covers one empty cell, as on an empty line. */
-export function cursorCellsOf(line: string, column: number): { start: number; end: number } {
-  const start = cursorCellOf(line, column);
+ *  character). A tab gives its first and its last cell (#503; TABWIDTH is the width of a tab). Past the end of
+ *  the line the cursor covers one empty cell, as on an empty line. */
+export function cursorCellsOf(line: string, column: number, tabWidth: number = TAB_WIDTH_DEFAULT): { start: number; end: number } {
+  const shown = displayLineOf(line, tabWidth);
+  const at = shown.indexOf(column);
+  const start = stringWidth(shown.text.slice(0, at)) + Math.max(0, column - line.length);
   if (line.length === 0 || column >= line.length) return { start, end: start };
-  return { start, end: Math.max(start, cursorCellOf(line, unitEndAfter(line, column)) - 1) };
+  // the character ends where the next one begins; a column inside a character unit is where that unit starts,
+  // so its end is the column AFTER the unit in the display text
+  const afterUnit = shown.columnAt(unitEndAfter(shown.text, at));
+  const next = shown.indexOf(Math.max(column + 1, afterUnit));
+  return { start, end: Math.max(start, start + stringWidth(shown.text.slice(at, next)) - 1) };
+}
+
+/** The column of the cursor ON THE SCREEN for the cursor's character: its first cell, and the LAST cell of a
+ *  tab (Neovim's `virtcol` and `wincol` of a tab; the terminal's cursor goes there). */
+export function cursorShownCell(line: string, column: number, tabWidth: number = TAB_WIDTH_DEFAULT): number {
+  const cells = cursorCellsOf(line, column, tabWidth);
+  return line[column] === "\t" ? cells.end : cells.start;
 }
 
 /** The character that covers CELL of LINE (Neovim's coladvance): the one whose first cell is at or before
- *  CELL; the last character when CELL lies past the end of the line; column 0 on an empty line. */
-export function columnAtCell(line: string, cell: number): number {
-  const units = unitsOf(line);
+ *  CELL; the last character when CELL lies past the end of the line; column 0 on an empty line. A cell inside
+ *  a tab is the tab (#503). */
+export function columnAtCell(line: string, cell: number, tabWidth: number = TAB_WIDTH_DEFAULT): number {
+  const shown = displayLineOf(line, tabWidth);
+  const units = unitsOf(shown.text);
   const last = units[units.length - 1];
   if (!last) return 0;
   for (const unit of units) {
-    if (unit.cell + unit.width > cell) return unit.from;
+    if (unit.cell + unit.width > cell) return shown.columnAt(unit.from);
   }
-  return last.from;
+  return shown.columnAt(last.from);
 }
 
 /**
@@ -141,8 +162,8 @@ export function leftAfterKey(
 }
 
 /** The first visible column the calculation gives for a cursor, when the editor holds LEFT. */
-export function followedLeft(line: string, column: number, left: number, width: number, config: Pick<EditorConfig, "sidescroll" | "sidescrolloff">): number {
-  return followLeft(cursorCellsOf(line, column), left, width, sidescrollOf(config), sidescrolloffOf(config));
+export function followedLeft(line: string, column: number, left: number, width: number, config: Pick<EditorConfig, "sidescroll" | "sidescrolloff"> & { tabWidth?: number }): number {
+  return followLeft(cursorCellsOf(line, column, tabWidthOf(config)), left, width, sidescrollOf(config), sidescrolloffOf(config));
 }
 
 /**
@@ -154,26 +175,28 @@ export function followedLeft(line: string, column: number, left: number, width: 
  * the cursor is cut by an edge, on to its neighbour — and when there is none (the last character of the
  * line), the window comes back to that character instead.
  */
-export function scrolledTo(line: string, column: number, left: number, asked: number, width: number, config: Pick<EditorConfig, "sidescrolloff">): { left: number; column: number } {
+export function scrolledTo(line: string, column: number, left: number, asked: number, width: number, config: Pick<EditorConfig, "sidescrolloff"> & { tabWidth?: number }): { left: number; column: number } {
   if (asked === left) return { left, column };
   const margin = sidescrolloffOf(config);
   const last = asked + width - 1;
-  const cells = cursorCellsOf(line, column);
+  const tabWidth = tabWidthOf(config);
+  const cells = cursorCellsOf(line, column, tabWidth);
   let at = column;
-  if (cells.start > last - margin) at = columnAtCell(line, last - margin);
-  else if (cells.start < asked + margin) at = columnAtCell(line, asked + margin);
-  const units = unitsOf(line);
-  const index = units.findIndex((unit) => unit.from === at);
-  const unit = units[index];
-  if (unit) {
-    if (unit.cell + unit.width - 1 > last) {
+  if (cells.start > last - margin) at = columnAtCell(line, last - margin, tabWidth);
+  else if (cells.start < asked + margin) at = columnAtCell(line, asked + margin, tabWidth);
+  // the cut rules are read on the display text (#503): the cells of the character AT are those of its unit
+  // there — a tab cut by an edge is cut like a wide character
+  const shown = displayLineOf(line, tabWidth);
+  const character = cursorCellsOf(line, at, tabWidth);
+  if (at < line.length) {
+    if (character.end > last) {
       // the character does not fit before the right edge: one back
-      at = units[index - 1]?.from ?? 0;
-    } else if (unit.cell < asked) {
+      at = shown.columnAt(Math.max(0, shown.indexOf(at) - 1));
+    } else if (character.start < asked) {
       // the character starts before the left edge: one on
-      const next = units[index + 1];
-      if (next) at = next.from;
-      else return { left: unit.cell, column: at };
+      const next = shown.indexOf(at + 1);
+      if (next < shown.text.length) at = shown.columnAt(next);
+      else return { left: character.start, column: at };
     }
   }
   return { left: asked, column: at };

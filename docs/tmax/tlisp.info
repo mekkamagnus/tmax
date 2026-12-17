@@ -9205,6 +9205,21 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
  -- Function: sidescrolloff-get
      Return the value of ‘sidescrolloff’ (by default 0).
 
+ -- Function: tab-width-set n
+     Set the width of a tab to N cells (the default is 8, as ‘tabstop’
+     in Neovim and ‘tab-width’ in Emacs).  A tab in a line of a buffer
+     covers the cells from the one it starts on to the next multiple of
+     N: in the row, in the column of the cursor on the screen (the last
+     cell of the tab), in the first visible column and under a
+     highlight.  ‘0’, a negative number and a fraction are refused and
+     the setting keeps its value, as in Neovim.  With ‘expand-tabs’ on,
+     ‘insert-tab’ inserts spaces up to the next multiple of the same
+     number.  The command ‘set-tab-width’ and ‘:set ts=N’ write this
+     setting.
+
+ -- Function: tab-width-get
+     Return the width of a tab in cells (by default 8).
+
  -- Function: edge-marks-set arg
      Turn the edge marks on in every buffer when ARG is ‘t’ (or a
      positive number), and off otherwise.  With the marks on, a row of a
@@ -9901,10 +9916,10 @@ Node: Editor API --- Miscellaneous403224
 Node: Editor API --- AST472167
 Node: Editor API --- Clipboard475039
 Node: Editor API --- Terminal & Viewport475776
-Node: Editor API --- Browse URL480780
-Node: Editor API --- Confirmations485128
-Node: Testing Framework502396
-Node: Index503775
+Node: Editor API --- Browse URL481568
+Node: Editor API --- Confirmations485916
+Node: Testing Framework503184
+Node: Index504563
 
 End Tag Table
 

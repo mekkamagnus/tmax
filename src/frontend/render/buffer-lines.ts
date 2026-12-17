@@ -2,7 +2,7 @@ import type { EditorState, FaceSpans, FoldState, HighlightSpan, Window } from ".
 import type { Range } from "../../core/contracts/primitives.ts";
 import { getVisibleViewportTop } from "../../core/viewport.ts";
 import { Either } from "../../utils/task-either.ts";
-import { cursorIndexInRow, edgeMarksOn, focusedPaneWidth, followedLeft, spansOfRow, windowRow } from "./horizontal-scroll.ts";
+import { cursorCellsOf, cursorIndexInRow, cursorShownCell, edgeMarksOn, focusedPaneWidth, followedLeft, spansOfRow, windowRow } from "./horizontal-scroll.ts";
 import { style, type AnsiColor } from "../../steep/matcha.ts";
 import {
   renderGutterLine,
@@ -19,9 +19,46 @@ import { faceSpansOf } from "../../syntax/faces.ts";
 import { mergeFlashSpans, mergeUnderSpans } from "../../render/flash-merge.ts";
 import {
   stringWidth, sliceToVisualWidth, fitToWidth, sliceFromVisualOffset, padAnsiToWidth,
-  cursorCellOf, cursorUnitWidth, firstUnitOf, isSgrReset, tokenizeRow, unitStartOf, unitEndOf,
+  cursorCellOf, cursorUnitWidth, displayLineOf, tabWidthOf, TAB_WIDTH_DEFAULT, firstUnitOf, isSgrReset, tokenizeRow, unitStartOf, unitEndOf,
   type RowToken,
 } from "./width.ts";
+// ── #503: the tab stops at the doors ──────────────────────────────────────
+// A tab covers the cells to the next multiple of the width of a tab (`displayLineOf`, width.ts). Every door
+// that reads a line of a buffer for the screen makes the display text here, after the wiki-link transform:
+// the rows, the cursor's place, the wrap and its row counts. A span given in the indexes of the line is mapped
+// by the same map before a row cuts it.
+
+/** The shape every transform of a line gives the wrap: the text, whether it differs from the raw line, and the
+ *  map of a column of the RAW line to an index of the text. */
+interface LineTransform {
+  changed: boolean;
+  text: string;
+  mapCol: (column: number) => number;
+  /** #503: whether the character at an index of TEXT is one of the blanks of a tab (absent when there is none). */
+  inTab?: (index: number) => boolean;
+}
+
+/** A line through the wiki transform (`display`, absent when the buffer has none) and then its tab stops. */
+function withTabStops(rawLine: string, display: LineTransform | undefined, tabWidth: number): LineTransform {
+  const before = display?.changed ? display.text : rawLine;
+  const shown = displayLineOf(before, tabWidth);
+  if (shown.text === before && !display?.changed) return { changed: false, text: rawLine, mapCol: (column) => column };
+  return {
+    changed: true,
+    text: shown.text,
+    mapCol: (column) => shown.indexOf(display?.changed ? display.mapCol(column) : column),
+    ...(before.includes("\t")
+      ? { inTab: (index: number) => shown.text[index] === " " && before[shown.columnAt(index)] === "\t" }
+      : {}),
+  };
+}
+
+/** Spans given in the indexes of TEXT, in the indexes of the display text of TEXT (`withTabStops`). */
+function spansThroughTabs(spans: HighlightSpan[] | undefined, transform: LineTransform, text: string): HighlightSpan[] | undefined {
+  if (!spans || spans.length === 0) return spans;
+  if (transform.text === text) return spans;
+  return spans.map((span) => ({ ...span, start: transform.mapCol(span.start), end: transform.mapCol(span.end) }));
+}
 
 function getLineCount(state: EditorState): number {
   const result = state.currentBuffer?.getLineCount();
@@ -134,7 +171,9 @@ export function makeDisplayFoldAwareRowsOf(
     (ln: number) => getLine(state, ln),
     cw,
     state.foldRanges,
-    wikiDisplayActive(state) ? (text: string) => transformWikiLine(text, undefined) : undefined,
+    // #503: the wiki transform, then the tab stops (and the width of a tab, for the cells of a table)
+    (text: string) => withTabStops(text, wikiDisplayActive(state) ? transformWikiLine(text, undefined) : undefined, tabWidthOf(state.config)),
+    tabWidthOf(state.config),
   );
 }
 
@@ -149,6 +188,7 @@ export function makeRowsOfDisplay(
   cw: number,
   foldRanges?: Map<number, number>,
   transform?: (text: string) => { changed: boolean; text: string; mapCol: (column: number) => number },
+  tabWidth: number = TAB_WIDTH_DEFAULT,
 ): (ln: number) => number {
   const hidden = new Set<number>();
   const starts = new Set<number>();
@@ -159,8 +199,9 @@ export function makeRowsOfDisplay(
     }
   }
   // SPEC-417: a table row breaks where its table breaks, as the renderer
-  // breaks it (one context for this walk).
-  const tableBreaks = makeTableWrap(getRawLine, cw);
+  // breaks it (one context for this walk). #503: a tab counts in a cell's width when `transform` is a
+  // transform with the tab stops (the breaks are mapped onto the display text by `wrapDisplayLine`).
+  const tableBreaks = makeTableWrap(getRawLine, cw, tabWidth);
   return (ln: number) => {
     if (hidden.has(ln)) return 0;
     if (starts.has(ln)) return 1; // the renderer emits ONE "... [N lines]" row
@@ -261,13 +302,14 @@ function displayLineForWrap(
  * cumulative visual widths, boundary-exact prefers the NEXT segment
  * (the renderer starts the next row there); returns [row, column].
  */
-function wrappedSegOf(segs: string[], fullLine: string, column: number): [number, number] {
+function wrappedSegOf(segs: string[], visualCol: number): [number, number] {
+  // #503: VISUALCOL is the cell of the cursor ON THE SCREEN (`wrappedCursorLine`): the first cell of its
+  // character, the last cell of a tab.
   // The LOGICAL column becomes a VISUAL offset first (codex r7: a cursor
   // after 界 is logical 1 but visual 2 — comparing logical columns against
   // terminal-cell widths picked the wrong segment/row). Boundary-exact
   // prefers the NEXT segment (the renderer starts its next row there).
   // #379 rule 2: a column inside a character unit is that unit's start.
-  const visualCol = stringWidth(fullLine.slice(0, unitStartOf(fullLine, Math.min(column, fullLine.length))));
   let acc = 0;
   for (let i = 0; i < segs.length; i++) {
     const w = stringWidth(segs[i]!);
@@ -275,6 +317,26 @@ function wrappedSegOf(segs: string[], fullLine: string, column: number): [number
     acc += w;
   }
   return [segs.length - 1, Math.max(0, visualCol - (acc - stringWidth(segs[segs.length - 1]!)))];
+}
+
+/**
+ * #321 (codex) and #503: the cursor's line under wrap, as the renderer wraps it — the display text through the
+ * wiki transform and the tab stops (`withTabStops`), its rows, and the cell of the cursor ON THE SCREEN in that
+ * text: the first cell of its character, and the LAST cell of a tab (Neovim's `virtcol`; a tab cut by a row's
+ * edge puts the cursor on the row of its last cell). CW is the width of the text area.
+ */
+function wrappedCursorLine(state: EditorState, rawLine: string, cw: number): { segs: string[]; dispLine: string; visualCol: number } {
+  const tabWidth = tabWidthOf(state.config);
+  const disp = withTabStops(rawLine, displayLineForWrap(state, rawLine), tabWidth);
+  const dispLine = disp.changed ? disp.text : rawLine;
+  const column = state.cursorPosition.column;
+  const segs = wrapDisplayLine(rawLine, disp, cw, makeTableWrap((ln: number) => getLine(state, ln), cw, tabWidth)(state.cursorPosition.line));
+  // #379 rule 2: a column inside a character unit is that unit's start; past the end of the line, one cell by
+  // one past its last
+  const at = disp.mapCol(Math.min(column, rawLine.length));
+  const start = stringWidth(dispLine.slice(0, unitStartOf(dispLine, Math.min(at, dispLine.length)))) + Math.max(0, column - rawLine.length);
+  if (column >= rawLine.length || rawLine[column] !== "\t") return { segs, dispLine, visualCol: start };
+  return { segs, dispLine, visualCol: stringWidth(dispLine.slice(0, disp.mapCol(column + 1))) - 1 };
 }
 
 /**
@@ -300,11 +362,8 @@ export function getWrappedCursorRow(
   let row = 0;
   for (let ln = top; ln < state.cursorPosition.line && ln < totalLines; ln++) row += rowsOf(ln);
   const rawLine = getLine(state, state.cursorPosition.line) ?? "";
-  const disp = displayLineForWrap(state, rawLine);
-  const dispLine = disp && disp.changed ? disp.text : rawLine;
-  const dispCol = disp && disp.changed ? disp.mapCol(state.cursorPosition.column) : state.cursorPosition.column;
-  const segs = wrapDisplayLine(rawLine, disp, cw, makeTableWrap((ln: number) => getLine(state, ln), cw)(state.cursorPosition.line));
-  row += wrappedSegOf(segs, dispLine, dispCol)[0];
+  const cursorLine = wrappedCursorLine(state, rawLine, cw);
+  row += wrappedSegOf(cursorLine.segs, cursorLine.visualCol)[0];
   return Math.max(0, Math.min(bufferHeight - 1, row));
 }
 
@@ -316,16 +375,13 @@ export function getWrappedCursorColumn(state: EditorState, width: number): numbe
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, width - gw);
   const rawLine = getLine(state, state.cursorPosition.line) ?? "";
-  const disp = displayLineForWrap(state, rawLine);
-  const dispLine = disp && disp.changed ? disp.text : rawLine;
-  const dispCol = disp && disp.changed ? disp.mapCol(state.cursorPosition.column) : state.cursorPosition.column;
-  const segs = wrapDisplayLine(rawLine, disp, cw, makeTableWrap((ln: number) => getLine(state, ln), cw)(state.cursorPosition.line));
+  const { segs, visualCol } = wrappedCursorLine(state, rawLine, cw);
   // The ABSOLUTE screen column: gutter + the within-segment VISUAL offset
   // (the rendered frame prefixes every row with the gutter; codex r3 c1).
   // #379: the cell the block is painted on in that row — on a row that is
   // exactly full, its last unit (rule 3), where before the column was one
   // past the row.
-  const [row, col] = wrappedSegOf(segs, dispLine, dispCol);
+  const [row, col] = wrappedSegOf(segs, visualCol);
   return gw + blockCellOf(fitToWidth(segs[row] ?? "", cw), col);
 }
 
@@ -389,8 +445,11 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // #382: a scrolled row may start with a mark (a `<` over a character the left edge cuts, and over the
   // first character with the marks on), which the row text has and the cell did not count:
   // `cursorIndexInRow` places the block past it.
-  const rowText = windowRow(lineText, viewportLeft, cw, edgeMarksOn(state.activeMinorModes));
-  const col = gw + blockCellOf(rowText.text, cursorIndexInRow(rowText, cursorCellOf(lineText, cursorColumn), viewportLeft));
+  // #503: a tab covers the cells to the next multiple of the width of a tab: the row is the display text of the
+  // line, and the cell of the cursor is the last cell of a tab, the first of any other character
+  const shown = displayLineOf(lineText, tabWidthOf(state.config));
+  const rowText = windowRow(shown.text, viewportLeft, cw, edgeMarksOn(state.activeMinorModes));
+  const col = gw + blockCellOf(rowText.text, cursorIndexInRow(rowText, cursorShownCell(lineText, cursorColumn, tabWidthOf(state.config)), viewportLeft));
   return { row, col };
 }
 
@@ -791,6 +850,8 @@ function renderSingleWindow(
   under?: UnderSpans,
   // #497: whether the edge marks are drawn (`edgeMarksOn` of the modes of the buffer the pane shows)
   edgeMarks?: boolean,
+  // #503: the width of a tab (the config of the editor): a tab covers the cells to the next multiple of it
+  tabWidth?: number,
 ): string[] {
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, contentWidth - gw);
@@ -855,21 +916,25 @@ function renderSingleWindow(
     let displayLine = rawLine;
     let displaySpans: HighlightSpan[] | undefined = lineSpans;
     let displayCursor = cursorColumn;
-    if (wikiDisplay && viewportLeft === 0) {
-      const t = transformWikiLine(rawLine, lineSpans);
-      if (t.changed) {
-        displayLine = t.text;
-        displaySpans = lineSpans ? t.spans : undefined;
-        displayCursor = t.mapCol(cursorColumn);
-      }
+    const wiki = wikiDisplay && viewportLeft === 0 ? transformWikiLine(rawLine, lineSpans) : undefined;
+    if (wiki?.changed) {
+      displayLine = wiki.text;
+      displaySpans = lineSpans ? wiki.spans : undefined;
+      displayCursor = wiki.mapCol(cursorColumn);
     }
-
     // #379 rule 1: the cursor's SCREEN CELL (the visible width of the text
     // before the column), then the horizontal scroll, which is in cells too.
-    // This is the cell in the UNSCROLLED row.
+    // This is the cell in the UNSCROLLED row. #503: on a tab it is the tab's LAST cell.
     const effectiveCursorCol = isCurrentLine
-      ? Math.max(0, cursorCellOf(displayLine, displayCursor))
+      ? Math.max(0, cursorShownCell(displayLine, displayCursor, tabWidth ?? TAB_WIDTH_DEFAULT))
       : -1;
+    // #503: the row is the display text of the line (each tab as the blanks it covers); the spans of the line
+    // are mapped onto it
+    const tabs = withTabStops(displayLine, undefined, tabWidth ?? TAB_WIDTH_DEFAULT);
+    if (tabs.changed) {
+      displaySpans = spansThroughTabs(displaySpans, tabs, displayLine);
+      displayLine = tabs.text;
+    }
 
     // #497: the row is the cells of the line from the first visible column on (`windowRow`): a `<` over
     // a wide character the left edge cuts and a `>` over one the right edge cuts, always; with the
@@ -936,7 +1001,7 @@ function pipeIndexes(line: string): number[] {
  * width), the count moves on by one cell all the same, and the piece of
  * that cell is cut inside it, by `wrapLine` (the spec, section 6).
  */
-function tableWrapBreaks(lines: readonly string[], pipes: readonly (readonly number[])[], cw: number): number[][] {
+function tableWrapBreaks(lines: readonly string[], pipes: readonly (readonly number[])[], cw: number, tabWidth: number): number[][] {
   const breaks = lines.map((): number[] => []);
   const cellsOf = (row: number): number => pipes[row]!.length - 1;
   let maxCells = 0;
@@ -950,7 +1015,9 @@ function tableWrapBreaks(lines: readonly string[], pipes: readonly (readonly num
       if (cellsOf(row) < pos) continue; // this row ended before this wrapped row
       const start = pos === 1 ? 0 : pipes[row]![pos - 1]!;
       const end = to < cellsOf(row) ? pipes[row]![to]! : lines[row]!.length;
-      if (stringWidth(lines[row]!.slice(start, end)) > cw) return false;
+      // #503: a tab in a cell counts to the next multiple of the width of a tab, from the start of its LINE
+      const shown = displayLineOf(lines[row]!, tabWidth);
+      if (stringWidth(shown.text.slice(shown.indexOf(start), shown.indexOf(end))) > cw) return false;
     }
     return true;
   };
@@ -975,7 +1042,7 @@ function tableWrapBreaks(lines: readonly string[], pipes: readonly (readonly num
  * walk that made it (a render, a top advance, a cursor helper): the next
  * walk sees the buffer as it is then.
  */
-function makeTableWrap(getLine: (ln: number) => string, cw: number): (ln: number) => number[] | undefined {
+function makeTableWrap(getLine: (ln: number) => string, cw: number, tabWidth: number = TAB_WIDTH_DEFAULT): (ln: number) => number[] | undefined {
   const cache = new Map<number, number[] | undefined>();
   const pipesOf = (ln: number): number[] | undefined => {
     const line = getLine(ln) ?? "";
@@ -993,7 +1060,7 @@ function makeTableWrap(getLine: (ln: number) => string, cw: number): (ln: number
       lines.push(getLine(at) ?? "");
       pipes.push(pipesHere);
     }
-    const breaks = tableWrapBreaks(lines, pipes, cw);
+    const breaks = tableWrapBreaks(lines, pipes, cw, tabWidth);
     for (let i = 0; i < breaks.length; i++) cache.set(start + i, breaks[i]);
     return cache.get(ln);
   };
@@ -1015,11 +1082,11 @@ function pieceRows(piece: string, width: number): string[] {
  */
 function wrapDisplayLine(
   rawLine: string,
-  display: { changed: boolean; text: string; mapCol: (column: number) => number } | undefined,
+  display: { changed: boolean; text: string; mapCol: (column: number) => number; inTab?: (index: number) => boolean } | undefined,
   cw: number,
   breaks: readonly number[] | undefined,
 ): string[] {
-  if (display && display.changed) return wrapLine(display.text, cw, breaks?.map(at => display.mapCol(at)));
+  if (display && display.changed) return wrapLine(display.text, cw, breaks?.map(at => display.mapCol(at)), display.inTab);
   return wrapLine(rawLine, cw, breaks);
 }
 
@@ -1035,9 +1102,11 @@ function wrapDisplayLine(
  *
  * Without BREAKS, as it always was: at the last space before the edge when
  * the cut falls inside a word, else hard at the edge; a character unit
- * takes its own row when it fits none.
+ * takes its own row when it fits none. INTAB (#503) tells the blanks of a
+ * tab by their index in RAWLINE, where the rule of the tab a row starts in
+ * applies.
  */
-function wrapLine(rawLine: string, width: number, breaks?: readonly number[]): string[] {
+function wrapLine(rawLine: string, width: number, breaks?: readonly number[], inTab?: (index: number) => boolean): string[] {
   if (width <= 0) return [""];
   if (breaks && breaks.length > 0) {
     const rows: string[] = [];
@@ -1053,14 +1122,22 @@ function wrapLine(rawLine: string, width: number, breaks?: readonly number[]): s
   if (stringWidth(rawLine) <= width) return [rawLine];
   const rows: string[] = [];
   let remaining = rawLine;
+  let at = 0; // the index of RAWLINE where REMAINING starts
   while (stringWidth(remaining) > width) {
     let chunk = sliceToVisualWidth(remaining, width);
     // Word-boundary preference (codex round 7: hard splits break words
     // mid-token): when the row cuts inside a word AND a space exists
     // earlier in the row, break at the LAST space instead. Long unbroken
     // tokens still hard-split (paths, URLs).
+    // #503: the blanks of the tab a row STARTS in are no break point: the row
+    // before cut that tab at its edge, and the text goes on after its last
+    // cell up to the edge of this row, as Neovim draws a tab it cut
+    // (`aaaaaaaa>---` then `----bbbbbbbb`).
     if (chunk.length > 0 && !/\s$/.test(chunk)) {
-      const lastSpace = chunk.lastIndexOf(" ");
+      let first = 0;
+      if (inTab) while (first < chunk.length && inTab(at + first)) first++;
+      const found = chunk.lastIndexOf(" ");
+      const lastSpace = found >= first ? found : -1;
       if (lastSpace > 0) {
         chunk = chunk.slice(0, lastSpace + 1);
       }
@@ -1076,10 +1153,13 @@ function wrapLine(rawLine: string, width: number, breaks?: readonly number[]): s
       chunk = firstUnitOf(remaining);
       rows.push(chunk);
       remaining = remaining.slice(chunk.length);
+      at += chunk.length;
       continue;
     }
     rows.push(chunk);
-    remaining = sliceFromVisualOffset(remaining, stringWidth(chunk));
+    const rest = sliceFromVisualOffset(remaining, stringWidth(chunk));
+    at += remaining.length - rest.length;
+    remaining = rest;
   }
   if (remaining.length > 0) rows.push(remaining);
   return rows.length > 0 ? rows : [""];
@@ -1101,9 +1181,12 @@ function renderSingleWindowWrapped(
   // SPEC-421, SPEC-422: the spans under the tokens of each line: the selected cells of the visual
   // mode and the matches of the search.
   under?: UnderSpans,
+  // #503: the width of a tab (the config of the editor)
+  tabWidth?: number,
 ): string[] {
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, contentWidth - gw);
+  const widthOfTab = tabWidth ?? TAB_WIDTH_DEFAULT;
   const lines: string[] = [];
   let screenRow = 0;
 
@@ -1138,14 +1221,16 @@ function renderSingleWindowWrapped(
           (ln) => getLineForBuffer(buffer, ln),
           cw,
           foldRanges,
-          wikiDisplay ? (text: string) => transformWikiLine(text, undefined) : undefined,
+          // #503: the wiki transform, then the tab stops
+          (text: string) => withTabStops(text, wikiDisplay ? transformWikiLine(text, undefined) : undefined, widthOfTab),
+          widthOfTab,
         ),
       )
     : viewportTop;
 
   // SPEC-417: the breaks of every table on the screen, one context for
   // this render.
-  const tableBreaks = makeTableWrap((ln: number) => getLineForBuffer(buffer, ln), cw);
+  const tableBreaks = makeTableWrap((ln: number) => getLineForBuffer(buffer, ln), cw, widthOfTab);
   let logicalLine = top;
   while (screenRow < visibleLines && logicalLine < totalLines) {
     if (hiddenLines.has(logicalLine)) { logicalLine++; continue; }
@@ -1180,11 +1265,29 @@ function renderSingleWindowWrapped(
     let displayLine = rawLine;
     let displaySpans: HighlightSpan[] | undefined = lineSpans;
     let displayCursorCol = cursorColumn;
-    const display = wikiDisplay ? transformWikiLine(rawLine, lineSpans) : undefined;
-    if (display?.changed) {
-      displayLine = display.text;
-      displaySpans = displaySpans ? display.spans : undefined;
-      displayCursorCol = display.mapCol(cursorColumn);
+    const wiki = wikiDisplay ? transformWikiLine(rawLine, lineSpans) : undefined;
+    if (wiki?.changed) {
+      displayLine = wiki.text;
+      displaySpans = displaySpans ? wiki.spans : undefined;
+      displayCursorCol = wiki.mapCol(cursorColumn);
+    }
+    // #503: the tabs of the display text are the blanks they cover: the rows are rows of that text, the cursor's
+    // column and the spans are mapped onto it
+    const widthOfTab = tabWidth ?? TAB_WIDTH_DEFAULT;
+    // #503: the cell of the cursor on the screen when it is ON a tab: the tab's last cell, read in the text before
+    // its tabs (any other character: its first cell, below)
+    const cursorOnTab = isCurrentLine && displayLine[displayCursorCol] === "\t" ? cursorCellsOf(displayLine, displayCursorCol, widthOfTab).end : undefined;
+    const tabs = withTabStops(displayLine, undefined, widthOfTab);
+    const display: LineTransform = {
+      changed: wiki?.changed === true || tabs.changed,
+      text: tabs.text,
+      mapCol: (column: number) => tabs.mapCol(wiki?.changed ? wiki.mapCol(column) : column),
+      ...(tabs.inTab ? { inTab: tabs.inTab } : {}),
+    };
+    if (tabs.changed) {
+      displaySpans = spansThroughTabs(displaySpans, tabs, displayLine);
+      displayLine = tabs.text;
+      displayCursorCol = tabs.mapCol(displayCursorCol);
     }
 
     // SPEC-417: a table row breaks where its table breaks — the same breaks
@@ -1208,7 +1311,7 @@ function renderSingleWindowWrapped(
     let cursorWrapCol = -1;
     if (isCurrentLine) {
       // #379 rule 2: a column inside a character unit is that unit's start.
-      const visualCursor = stringWidth(displayLine.slice(0, unitStartOf(displayLine, Math.min(displayCursorCol, displayLine.length))));
+      const visualCursor = cursorOnTab ?? stringWidth(displayLine.slice(0, unitStartOf(displayLine, Math.min(displayCursorCol, displayLine.length))));
       let accumWidth = 0;
       for (let wr = 0; wr < wrappedRows.length; wr++) {
         const rowWidth = stringWidth(wrappedRows[wr]!);
@@ -1315,6 +1418,7 @@ export function renderBufferLines(
         state.foldRanges,
         wikiDisp,
         underSpansOf(state, state.cursorPosition),
+        tabWidthOf(state.config),
       );
       spliceGhost(rows, state, width, getWrappedCursorRow(state, height, width));
       return rows;
@@ -1337,6 +1441,7 @@ export function renderBufferLines(
       wikiDisp,
       underSpansOf(state, state.cursorPosition),
       edgeMarksOn(state.activeMinorModes),
+      tabWidthOf(state.config),
     );
     spliceGhost(rows, state, width, state.cursorPosition.line - getVisibleViewportTop(state, height));
     return rows;
@@ -1395,11 +1500,13 @@ export function renderBufferLines(
           buf, cursorLine, cursorColumn, totalLines, viewportTop,
           cell.width, cell.height, gutterCfg, isFocused, paneSpans,
           undefined, isFocused && wikiDisp, paneUnder,
+          tabWidthOf(state.config),
         )
       : renderSingleWindow(
           buf, cursorLine, cursorColumn, totalLines, viewportTop,
           winViewportLeft, cell.width, cell.height, gutterCfg, isFocused, paneSpans,
           undefined, isFocused && wikiDisp, paneUnder, windowEdgeMarksActive(state, win, isFocused, edgeMarksOn(state.activeMinorModes)),
+          tabWidthOf(state.config),
         );
 
     for (let row = 0; row < cell.height && row < cellLines.length; row++) {

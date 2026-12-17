@@ -68,6 +68,9 @@ describe("#144 — expandtab (insert-tab spaces vs literal tab)", () => {
 
   test(":set et enables spaces; :set noet reverts to tab", async () => {
     const editor = await createStartedEditor("");
+    // #503: the width of a tab is one setting of the editor, 8 by default (it was 4, a variable of the module);
+    // this row is about `et` and `noet`: it sets the width it was written with
+    eval_(editor, '(editor-dispatch-command-line "set ts=4")');
     eval_(editor, '(editor-dispatch-command-line "set et")');
     eval_(editor, "(cursor-move 0 0)(insert-tab)");
     expect(bufferText(editor)).toBe("    ");

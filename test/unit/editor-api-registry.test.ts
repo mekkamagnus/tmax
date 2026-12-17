@@ -4,7 +4,7 @@
  * is composed declaratively through {@link registerContributions}:
  *
  * - AC7.1: the live `createEditorAPI()` inventory exactly equals the checked-in
- *   baseline (478 names — regenerated when features intentionally add APIs;
+ *   baseline (480 names — regenerated when features intentionally add APIs;
  *   asserted by `chore44-baseline-inventory` separately; here we assert count +
  *   a deterministic superset directly). A checked-in snapshot forces every API
  *   addition to surface as a reviewed diff in `api-names-static.txt`.
@@ -36,7 +36,7 @@ import type { EditorRuntimeCaches } from "../../src/editor/runtime/caches.ts";
 
 describe("CHORE-44 Change 7 — editor API registry", () => {
   // ── AC7.1: live inventory matches the checked-in baseline ────────────
-  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (478 names)", () => {
+  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (480 names)", () => {
     const baselinePath = join(import.meta.dir, "..", "..", ".chore44-baseline", "api-names-static.txt");
     const expected = readFileSync(baselinePath, "utf8")
       .split("\n")
@@ -90,7 +90,8 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #497: 471 -> 478 — the three facts of the side-to-side scroll in cells and its two settings. (Its first
     // sessions counted one more: they registered `window-text-width` here a second time, and that registration never
     // answered — the function of RFC-052, registered beside this inventory, hid it. Round 4 took it out.)
-    expect(live.length).toBe(478);
+    // #503: 478 -> 480 — tab-width-set / tab-width-get (the width of a tab: the setting the renderer reads).
+    expect(live.length).toBe(480);
     expect(live).toEqual(expected);
   });
 

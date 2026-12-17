@@ -568,16 +568,18 @@ describe("SPEC-421 V-6: the ways a row is drawn", () => {
     } finally { selected.dispose(); }
   });
 
-  test("V-6 a tab inside a selected line: the editor writes the tab as it is, in the run with the background; the cells the terminal skips over it are not drawn by the editor", async () => {
+  test("V-6 a tab inside a selected line (#503: the tab is the blanks it covers): every cell of the line has the background, the seven blanks of the tab among them", async () => {
     const text = "a\tb cd";
     const fixture = await createEditorFixture({ initialContent: text, bufferName: "plain.txt" });
     try {
       await press(fixture.editor, "V");
       const row = rowsOf(stateOf(fixture.editor), 20)[0]!;
       const rowCells = cells(row);
-      expect(rowCells.slice(0, text.length).map((c) => c.text).join("")).toBe(text); // the tab is not expanded
+      // the tab starts on the cell 1 and goes to the cell 8 (#503): the line is 12 cells
+      expect(rowCells.slice(0, 12).map((c) => c.text).join("")).toBe("a       b cd");
       expect(rowCells[0]!.codes.slice(-2)).toEqual([CURSOR_FG, CURSOR_BG]); // the cursor stays on the first cell
-      expect(rowCells.slice(1, text.length).every((c) => c.codes.includes(SEL))).toBe(true); // every other character of the line, the tab among them
+      expect(rowCells.slice(1, 12).every((c) => c.codes.includes(SEL))).toBe(true); // every cell of the line after it
+      expect(rowCells.slice(12).some((c) => c.codes.includes(SEL))).toBe(false); // the padding of the row has none
     } finally { fixture.dispose(); }
   });
 

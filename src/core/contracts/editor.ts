@@ -36,6 +36,9 @@ export interface EditorConfig {
   sidescroll?: number;
   /** #497: the cells kept free beside the cursor when lines do not wrap. Absent: 0 (`sidescrolloff`). */
   sidescrolloff?: number;
+  /** #503: the width of a tab: a tab covers the cells to the next multiple of it (Neovim's `tabstop`). Absent in
+   *  a config written before #503: 8, the default of Neovim and of Emacs (`tabWidth`; `tab-width-set`). */
+  tabWidth?: number;
 }
 
 /**

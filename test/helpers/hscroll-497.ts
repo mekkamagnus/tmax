@@ -9,6 +9,9 @@
  * visible column the editor holds, the cursor's column on the screen, and the characters drawn in the first and
  * the last column of the text area, on the row of the cursor. A case that asks for it (`wholeRows`) also
  * answers every row of the text area.
+ *
+ * #503: a tab in a line counts to the next multiple of the width of a tab, as in Neovim, and the rows that hold
+ * one run in the three files (they were skipped in #497, out of that issue by the rule of its lead).
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -236,12 +239,6 @@ export const placeOf = (row: TableRow): { line: number; column: number } => {
   return { line: row.answer.cursorLine - 1, column: row.answer.cursorChar };
 };
 
-/** Why a row with a tab is not run in this issue; undefined for every other row. Giving a tab a width of its
- *  own (Neovim counts it to the next multiple of 8) changes every row of a buffer that does not wrap, also the
- *  rows that are not scrolled, and the place of its highlights: a change of the renderer outside the scroll.
- *  Measured 2026-12-16 by the lead's rule (in only if the change stays inside the scroll). */
-export const tabRowReasonOf = (row: TableRow): string | undefined =>
-  row.case.lines.some((line) => line.includes("\t")) ? "not in this issue: a tab has no width of its own in tmax, and giving it one is a change of the renderer outside the scroll" : undefined;
 
 /** The whole rows of a row's answer, as a test's title says them (a row without its trailing blanks). */
 export const rowsSay = (row: TableRow): string => {
@@ -363,8 +360,9 @@ const waitSettled = async (client: PtyTuiClient, handledAt: number, what: string
 export const runTmaxCase = async (s: HscrollSession, c: Case, caseFile: string): Promise<Answer> => {
   const { client } = s;
   await client.takeKeys();
-  // a slice that fits any case width: the frame row can be cut before the tenth character
-  const head = c.lines[0]!.slice(0, 4);
+  // a slice that fits any case width: the frame row can be cut before the tenth character. #503: the text
+  // before the first tab, which the frame draws as blanks after it (the characters after a tab do not follow it)
+  const head = [...c.lines[0]!].slice(0, 4).join("").split("\t")[0]!;
   client.write(`:e ${caseFile}\r`);
   await client.waitForFrame((f) => f.text.includes(head), `the case file of ${c.id}`, client.mark(), 15_000);
   // the cursor to the case's start character: `l` is one CHARACTER per step (#333/#381)

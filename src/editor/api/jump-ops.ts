@@ -37,7 +37,7 @@ import {
 import { findFirstNonBlankColumn } from "./text-utils.ts";
 import type { EditorConfig } from "../../core/contracts/editor.ts";
 import { columnAtCell, cursorCellsOf, scrolledTo as scrollToLeft, sidescrollOf, sidescrolloffOf, textWidthOf } from "../../frontend/render/horizontal-scroll.ts";
-import { stringWidth } from "../../frontend/render/width.ts";
+import { stringWidth, displayLineOf, tabWidthOf } from "../../frontend/render/width.ts";
 
 /**
  * Get terminal height for page size calculation
@@ -710,28 +710,32 @@ export function createJumpOps(
   // `window-text-width` is not registered here: the name is RFC-052's (`api/window-ops.ts`, with an optional
   // number of lines). The piece had registered it a second time under this factory, and that registration never
   // answered — the later one hid it (#497, round 4). The keys call the function of RFC-052.
+  // #503: the three measures read the cells of a line with its tab stops (a tab covers the cells to the next
+  // multiple of the width of a tab: the setting of the config)
   api.set("cursor-display-columns", (args) => {
     const count = validateArgsCount(args, 0, "cursor-display-columns");
     if (Either.isLeft(count)) return Either.left(count.left);
-    const cells = cursorCellsOf(cursorLineText(), getCursorColumn());
+    const cells = cursorCellsOf(cursorLineText(), getCursorColumn(), tabWidthOf(config()));
     return Either.right(createList([createNumber(cells.start), createNumber(cells.end)]));
   });
   api.set("column-at-display-column", (args) => {
     const cell = numberArg(args, "column-at-display-column");
     if (typeof cell !== "number") return cell;
-    return number(columnAtCell(cursorLineText(), cell));
+    return number(columnAtCell(cursorLineText(), cell, tabWidthOf(config())));
   });
   api.set("line-display-width", (args) => {
     const count = validateArgsCount(args, 0, "line-display-width");
     if (Either.isLeft(count)) return Either.left(count.left);
-    return number(stringWidth(cursorLineText()));
+    return number(stringWidth(displayLineOf(cursorLineText(), tabWidthOf(config())).text));
   });
   /** A setting of the scroll written into the editor config: the rest of the config stays. A negative number
-   *  and a fraction are refused and the setting keeps its value, as Neovim refuses them (E487, E521). */
-  const setSetting = (args: TLispValue[], name: "sidescroll" | "sidescrolloff", primitive: string): Either<AppError, TLispValue> => {
+   *  and a fraction are refused and the setting keeps its value, as Neovim refuses them (E487, E521). LEAST is
+   *  the smallest value the setting takes: 0 for the two of the scroll, 1 for the width of a tab (#503: Neovim
+   *  answers E487 to `set tabstop=0`). */
+  const setSetting = (args: TLispValue[], name: "sidescroll" | "sidescrolloff" | "tabWidth", primitive: string, least: 0 | 1 = 0): Either<AppError, TLispValue> => {
     const value = numberArg(args, primitive);
     if (typeof value !== "number") return value;
-    if (!Number.isInteger(value) || value < 0) return Either.left(createValidationError("RangeError", `${name} must be a whole number of 0 or more`, name, value));
+    if (!Number.isInteger(value) || value < least) return Either.left(createValidationError("RangeError", `${name} must be a whole number of ${least} or more`, name, value));
     setConfig?.({ ...config(), [name]: value });
     return number(value);
   };
@@ -739,6 +743,9 @@ export function createJumpOps(
   api.set("sidescrolloff-set", (args) => setSetting(args, "sidescrolloff", "sidescrolloff-set"));
   api.set("sidescroll-get", () => number(sidescrollOf(config())));
   api.set("sidescrolloff-get", () => number(sidescrolloffOf(config())));
+  // #503: the width of a tab (the config of the editor; `insert-tab`, `set-tab-width` and the renderer read it)
+  api.set("tab-width-set", (args) => setSetting(args, "tabWidth", "tab-width-set", 1));
+  api.set("tab-width-get", () => number(tabWidthOf(config())));
 
   api.set("terminal-width-get", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const argsValidation = validateArgsCount(args, 0, "terminal-width-get");

@@ -10,8 +10,9 @@
  * that asks for it (`wholeRows`) is also read on every row of the text area: a rule that shows on a row other
  * than the cursor's (a short line under a scrolled one) cannot be read on the cursor's row.
  *
- * The rows with a tab are not in this issue and are skipped with their reason (`tabRowReasonOf` in the helper:
- * giving a tab a width of its own is a change of the renderer outside the scroll).
+ * The rows with a tab (`tab-zl`, `tab-zs`, `tab-g$` and the rows #503 added) run here since #503: a tab counts to
+ * the next multiple of the width of a tab. On a tab the column Neovim answers is the tab's LAST cell, where no
+ * character starts: there the cursor is put by the character Neovim answers (`cursorChar`).
  *
  * The marks setting is read from the modes of the buffer (`edge-marks` in `activeMinorModes`), as every
  * property of the display is that crosses the wire (#334); the row's `edge-marks-set t` means the mode is on.
@@ -22,7 +23,7 @@ import { TextBufferImpl } from "../../src/core/buffer.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
 import { stringWidth } from "../../src/frontend/render/width.ts";
 import { followedLeft } from "../../src/frontend/render/horizontal-scroll.ts";
-import { answerOf, charactersOf, givenOf, readTable, rowsSay, screenOfState, tabRowReasonOf, type Given, type TableRow } from "../helpers/hscroll-497.ts";
+import { answerOf, charactersOf, givenOf, readTable, rowsSay, screenOfState, type Given, type TableRow } from "../helpers/hscroll-497.ts";
 
 const HEIGHT = 24;
 /** The minor mode of the marks setting: `>` in the last column and `<` in the first, when they are drawn. */
@@ -63,7 +64,10 @@ const stateOf = (row: TableRow): EditorState => {
   const line = c.lines[cursorLine]!;
   const left = Number(row.answer.firstVisibleCol);
   const onScreen = Number(row.answer.cursorScreenCol);
-  const column = charAtCell(line, left + onScreen - 1);
+  // the cursor's character: the one that starts on the column Neovim answers. #503: on a line with a tab a cell is
+  // no count of characters (`charAtCell` gives a tab no cell, and the column of a cursor on a tab is its last):
+  // the character Neovim answers
+  const column = line.includes("\t") ? row.answer.cursorChar : charAtCell(line, left + onScreen - 1);
   if (column === undefined) throw new Error(`${c.id}: no character of the line starts at column ${left + onScreen - 1}`);
   const modes = [
     ...(marksOnOf(c) ? [EDGE_MARKS_MODE] : []),
@@ -81,6 +85,8 @@ const stateOf = (row: TableRow): EditorState => {
       // the two settings of the row, as the keys set them (the renderer reads them in the config)
       sidescroll: settingOf(c.settingsTmax, "sidescroll-set"),
       sidescrolloff: settingOf(c.settingsTmax, "sidescrolloff-set"),
+      // #503: the width of a tab, as the row sets it
+      tabWidth: settingOf(c.settingsTmax, "tab-width-set"),
     },
     commandLine: "",
     mxCommand: "",
@@ -109,9 +115,8 @@ describe("#497 — the table of Neovim on the renderer: a frame drawn from a fir
     // a row whose cursor leaves the first screen row of a wrapped line is read in the editor file, by the place of
     // the cursor in the text (tmax wraps at word boundaries where Neovim wraps at cells)
     const textOnly = row.case.textOnly ? "read in the editor file by the place of the cursor in the text alone (the cursor leaves the first screen row of a wrapped line)" : undefined;
-    const notInIssue = tabRowReasonOf(row) ?? textOnly;
-    if (notInIssue) {
-      test.skip(`${says(row)} [not run: ${notInIssue}]`, () => {
+    if (textOnly) {
+      test.skip(`${says(row)} [not run: ${textOnly}]`, () => {
         expect(answerOfRow(row)).toEqual(givenOf(row));
       });
       continue;
@@ -166,7 +171,7 @@ describe("#497 — the renderer draws a buffer that wraps from its first column,
   const HELD = 5;
   for (const row of readTable()) {
     const c = row.case;
-    if (!wrapsOnOf(c) || c.textOnly || tabRowReasonOf(row)) continue;
+    if (!wrapsOnOf(c) || c.textOnly) continue;
     test(`${row.id}: the wrap on and the model holding the first column ${HELD} (a scroll before the wrap came on) — Neovim's first column ${row.answer.firstVisibleCol}, cursor at column ${row.answer.cursorScreenCol}, cells [${row.answer.firstCell}] and [${row.answer.lastCell}]`, () => {
       const state: EditorState = { ...stateOf(row), viewportLeft: HELD };
       const screen = screenOfState(state, c.cols, HEIGHT);

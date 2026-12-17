@@ -389,32 +389,33 @@ describe("#379 — the hardware cursor column follows the same rule", () => {
   });
 });
 
-describe("#379 — a tab is one cell for the cursor, as before", () => {
-  // A ROW's width counts a tab as no cell (#242: tab stops are not expanded;
-  // a known limitation). For THE CURSOR a tab is one cell — the cell the
-  // buffer's column names — so the block is on the character at the column:
-  //   - on the tab at its own column, 3 (counting it as none, as the first
-  //     version of the cursor function did, put the block on the h after it,
-  //     and left the cursor one cell short past the end of the line);
-  //   - on the h of `tab\there` at column 4. Before #379 the block was on
-  //     the e: one character to the right of the column, once a tab came
-  //     before the cursor.
-  // A terminal draws a tab as a jump to the next tab stop; no version
-  // accounts for that.
+describe("#503 — a tab has the cells of its tab stop for the cursor: its last cell on a tab, the character's cell after it", () => {
+  // #503 replaced the rule of #379 for a tab. A ROW counts a tab as the blanks
+  // it covers, to the next multiple of the width of a tab (8 by default): the
+  // tab of `tab\there` starts on the cell 3 and covers the cells 3 to 7. For
+  // THE CURSOR: before a tab, the cell where the text before the column ends
+  // (the h of column 4 is on the cell 8); ON a tab, the tab's LAST cell (the
+  // rule of Neovim's `virtcol`), and the block is ONE cell there. Before #503
+  // the row held the tab character, the cursor counted it as one cell, and on
+  // a real terminal the h stood on the column 9 of the text where the editor
+  // counted 4 (RECORD-503, M7).
   const line = "tab\there";
 
-  test("the block is on the character at the column", () => {
+  test("the block is on the character at the column: after the tab on its cell, on the tab on its last cell", () => {
     expect(cursorCell(row(line, 0))?.text).toBe("t");
     expect(cursorCell(row(line, 1))?.text).toBe("a");
-    expect(cursorCell(row(line, 3))?.text).toBe("\t");
+    expect(cursorCell(row(line, 3))?.text).toBe(" ");
+    expect(cursorCell(row(line, 3))?.at).toBe(7);
     expect(cursorCell(row(line, 4))?.text).toBe("h");
     expect(cursorCell(row(line, 5))?.text).toBe("e");
     expect(cursorCell(row(line, 7))?.text).toBe("e");
   });
 
-  test("the hardware cursor column counts the tab as one cell", () => {
-    expect(getCursorScreenOffset(state(line, 5), 3, 20).col).toBe(5);
-    expect(getCursorScreenOffset(state(line, 4, { lineNumbers: true }), 3, 20).col).toBe(4 + 4);
+  test("the hardware cursor column counts the tab by its cells", () => {
+    expect(getCursorScreenOffset(state(line, 5), 3, 20).col).toBe(9);
+    expect(getCursorScreenOffset(state(line, 4), 3, 20).col).toBe(8);
+    expect(getCursorScreenOffset(state(line, 4, { lineNumbers: true }), 3, 20).col).toBe(4 + 8);
+    expect(getCursorScreenOffset(state(line, 3, { lineNumbers: true }), 3, 20).col).toBe(4 + 7);
   });
 });
 

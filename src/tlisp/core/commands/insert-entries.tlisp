@@ -4,13 +4,15 @@
 ;; insert-entries.tlisp -- Vim insert entry commands composed in T-Lisp
 
 ;; #144: expandtab support — when expand-tabs is non-nil, Tab inserts spaces.
-;; These defvars are module-local, so cross-module setters (:set et in
-;; command-line.tlisp) must go through set-expand-tabs / set-tab-width below
-;; rather than (setq expand-tabs ...) from another module env.
+;; This defvar is module-local, so cross-module setters (:set et in
+;; command-line.tlisp) must go through set-expand-tabs below rather than
+;; (setq expand-tabs ...) from another module env.
+;; #503: the width of a tab is no defvar here any more: it is ONE setting of the
+;; editor (the config), read by the screen (a tab covers the cells to the next
+;; multiple of it), written and read by the primitives tab-width-set /
+;; tab-width-get. set-tab-width and insert-tab go through them.
 (defvar expand-tabs nil
   "If non-nil, Tab inserts spaces instead of a literal tab (vim expandtab).")
-(defvar tab-width 4
-  "Number of columns per tab stop (vim tabstop).")
 
 ;; #144.
 (defun set-expand-tabs (flag)
@@ -18,11 +20,11 @@
   (interactive)
   (setq expand-tabs flag))
 
-;; #144.
+;; #144; #503: the setting the screen reads.
 (defun set-tab-width (n)
-  "Set the tab stop width in columns (the vim tabstop)."
+  "Set the width of a tab in cells (the vim tabstop): a tab covers the cells to the next multiple of it, and Tab inserts spaces up to it with expand-tabs."
   (interactive)
-  (setq tab-width n))
+  (tab-width-set n))
 
 ;; #149.
 (defun electric-pair--close-for (key)
@@ -97,8 +99,8 @@ indent-tabs-mode (per-buffer, minor-mode) takes precedence when active → liter
   (if (minor-mode-active-p "indent-tabs")
     (buffer-insert "\t")
     (if expand-tabs
-      (let ((col (cursor-column)))
-        (let ((n (- tab-width (mod col tab-width))))
+      (let ((col (cursor-column)) (ts (tab-width-get)))
+        (let ((n (- ts (mod col ts))))
           (while (> n 0)
             (buffer-insert " ")
             (setq n (- n 1)))))

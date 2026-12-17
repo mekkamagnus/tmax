@@ -13,7 +13,8 @@
  * (`rows-marks-on-short-line-below`: the rows of the text area are read from the frame the client writes), `zL`
  * by half of the whole pane (`long-zL`: the keys read the width of the pane in the scope of the client's frame),
  * and the wrap turned on by its key after a scroll, then a key (`wrap-after-scroll`: the first column is 0 after
- * the key).
+ * the key). #503: the three rows with a tab, the whole row of one, and the width of a tab set to 4 on the daemon
+ * before the keys (`tab-ts4-*`).
  *
  * The answers are Neovim's (`test/fixtures/hscroll-497/expected-table.json`); the terminal is as wide as the
  * text area of the row plus the gutter.
@@ -40,6 +41,17 @@ const RUN: readonly [id: string, what: string][] = [
   ["rows-marks-on-short-line-below", "a row that asks for whole rows: the short line under the scrolled one draws no <, and the rows are read from what the client writes"],
   ["dots-g$", "the marks on and the line not scrolled: it ends in ..> and the cursor stands on the cell of >"],
   ["wrap-after-scroll", "5zl, then the wrap turned on by its mode, then 2l: the first column is 0 after the key"],
+  // #503: a tab counts to the next multiple of the width of a tab — the three rows skipped in #497, the whole
+  // row, and the setting written on the daemon before the keys
+  ["tab-zl", "a tab: the cursor's column is the last cell of the tab"],
+  ["tab-zs", "a tab: zs puts its first cell in the first column"],
+  ["tab-g$", "a tab, the row not scrolled: the last cell of the row is the one after the third tab"],
+  ["tab-rows", "a tab: the whole row, as Neovim draws it (blanks where the tabs are)"],
+  // (`tab-ts4-rows` is not here: no key follows its setting, and a setting written on the daemon draws no new
+  // frame until a key comes — as with the two settings of #497; the rows below write it before keys that follow)
+  ["tab-ts4-zl", "the width of a tab set to 4 on the daemon before the keys: zl"],
+  ["tab-ts4-zs", "the width of a tab set to 4: zs"],
+  ["tab-ts4-g$", "the width of a tab set to 4: g$"],
 ];
 /** A daemon and a client are started for every row; under the load of the machine that can take a while. */
 const TIMEOUT = 180_000;
