@@ -10,11 +10,18 @@
  *
  * Rows:
  * - Row 1: the table and the manual. The twelve have an entry `@deffn Special Form NAME`, and it stands in
- *   the node `Special Forms`; the fifteen that had one on `main` `19e14709` still have theirs.
- * - Row 2: the head of each of the twelve is the signature the table gives (what the page of the help shows).
+ *   the node `Special Forms`; the fifteen that had one on `main` `19e14709` still have theirs. Each of the
+ *   twelve has text before its example and at least one checked line.
+ * - Row 2: the head of each of the twelve entries is the signature the table gives (what the page of the help shows).
  * - Row 3: every checked line of an example (`FORM  ; => VALUE`, or `; => error "MESSAGE"`) gives what the
- *   entry says, in a fresh editor for each entry, the lines of one example in order. The entry of `async-let`
- *   is run by the asynchronous evaluator: the other one has no such form.
+ *   entry says, in a fresh editor for each entry, the statements of one example in order. A statement goes on
+ *   while its parentheses are open outside strings; a line that begins with `;;` is prose and is not run. A
+ *   statement with no checked value is run and must give a value, and only a `defvar` may be one: any other
+ *   statement must carry its `; =>`. The NUMBER of checked lines of each entry is the table `CHECKED`: a line
+ *   that loses its `; =>` is seen. The entry of `async-let` is run by the asynchronous evaluator: the other
+ *   one has no such form. What is compared is the value as it prints and the message of an error; the
+ *   variant of an error (SyntaxError, TypeError, RuntimeError) is not compared. False and nil print alike:
+ *   an entry that needs to tell them apart shows them through `json-encode`.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -34,39 +41,86 @@ export const THE_TWELVE = ["and", "or", "when", "unless", "while", "let*", "doli
 const THE_FIFTEEN = ["if", "let", "cond", "progn", "quote", "quasiquote", "unquote", "unquote-splicing", "defmacro", "lambda", "defun", "defvar", "set!", "defmodule", "require-module"];
 /** The entry the asynchronous evaluator alone runs. */
 const ASYNC_ONLY = ["async-let"];
+/** The checked lines of each of the twelve entries, by name. */
+const CHECKED: Record<string, number> = { "let*": 9, "async-let": 10, "when": 5, "unless": 3, "while": 4, "dolist": 15, "and": 7, "or": 5, "condition-case": 16, "unwind-protect": 7, "return-from": 8, "assert-type": 14 };
 
-type Entry = { name: string; args: string; node: string; example: string[] };
+type Entry = { name: string; args: string; node: string; text: string[]; example: string[] };
 
-/** Every entry `@deffn Special Form NAME args…` of the manual, with the node it stands in and the lines of its examples. */
+/** Every entry `@deffn Special Form NAME args…` of the manual, with the node it stands in, its lines of text and the lines of its examples. */
 function specialFormEntries(): Map<string, Entry> {
   const entries = new Map<string, Entry>();
   let node = "";
   let current: Entry | undefined;
-  let inExample = false;
+  let where: "text" | "example" = "text";
   for (const line of TEXINFO.split("\n")) {
     const n = /^@node (.+)$/.exec(line);
     if (n) node = n[1]!.trim();
     const h = /^@deffn Special Form ([^ ]+)(.*)$/.exec(line);
     if (h) {
-      current = { name: h[1]!, args: h[2]!.trim(), node, example: [] };
+      current = { name: h[1]!, args: h[2]!.trim(), node, text: [], example: [] };
+      where = "text";
       continue;
     }
     if (/^@end deffn$/.test(line)) {
       if (current) entries.set(current.name, current);
       current = undefined;
-      inExample = false;
       continue;
     }
     if (!current) continue;
-    if (/^@example$/.test(line)) { inExample = true; continue; }
-    if (/^@end example$/.test(line)) { inExample = false; continue; }
-    if (inExample) current.example.push(line);
+    if (/^@example$/.test(line)) { where = "example"; continue; }
+    if (/^@end example$/.test(line)) { where = "text"; continue; }
+    (where === "example" ? current.example : current.text).push(line);
   }
   return entries;
 }
 const ENTRIES = specialFormEntries();
 
 type Answer = { _tag: "Left" | "Right"; left?: { variant: string; message: string }; right?: TLispValue };
+/** What the interpreter gave: a value as it prints, an error with its message, or a throw of the interpreter. */
+type Gave = { kind: "value"; text: string } | { kind: "error"; text: string } | { kind: "throw"; text: string };
+
+/**
+ * What a line of an example holds outside its strings: where its comment begins (the first `;`), and where
+ * its checked value begins (the first `; =>`), both `undefined` when the line has none.
+ */
+function outsideStrings(line: string): { comment: number; checked: number } {
+  let inString = false;
+  let comment = -1;
+  let checked = -1;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') { inString = true; continue; }
+    if (c === ";" && comment < 0) comment = i;
+    if (c === ";" && line.startsWith("; =>", i) && checked < 0 && comment === i) checked = i;
+  }
+  return { comment, checked };
+}
+/** The depth of the parentheses of a text, outside its strings and its comments (a `;` to the end of its line). */
+function depthOf(text: string): number {
+  let depth = 0;
+  let inString = false;
+  for (const line of text.split("\n")) {
+    const at = outsideStrings(line).comment;
+    const code = at < 0 ? line : line.slice(0, at);
+    for (let i = 0; i < code.length; i++) {
+      const c = code[i]!;
+      if (inString) {
+        if (c === "\\") i++;
+        else if (c === '"') inString = false;
+        continue;
+      }
+      if (c === '"') inString = true;
+      else if (c === "(") depth++;
+      else if (c === ")") depth--;
+    }
+  }
+  return depth;
+}
 
 describe("#473 — the T-Lisp reference: the twelve special forms without an entry", () => {
   test("the table of the interpreter has 33 special forms; the twelve have an entry of the kind Special Form in the node Special Forms, and the fifteen that had one keep it", () => {
@@ -82,8 +136,12 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
     expect(elsewhere, `an entry of the twelve outside the node Special Forms: ${elsewhere.join(", ")}`).toEqual([]);
     const lost = THE_FIFTEEN.filter((n) => !ENTRIES.has(n));
     expect(lost, `an entry that was on main is gone: ${lost.join(", ")}`).toEqual([]);
-    // each of the twelve says something before its example and has one
-    for (const name of THE_TWELVE) expect(ENTRIES.get(name)!.example.filter((l) => l.includes("; =>")).length, `${name}: no checked line`).toBeGreaterThan(0);
+    // each of the twelve says something before its example, and has at least one checked line, as many as CHECKED says
+    const noText = THE_TWELVE.filter((n) => !ENTRIES.get(n)!.text.some((l) => l.trim() !== ""));
+    expect(noText, `an entry with no text before its example: ${noText.join(", ")}`).toEqual([]);
+    expect(Object.keys(CHECKED).sort()).toEqual([...THE_TWELVE].sort());
+    const counted = Object.fromEntries(THE_TWELVE.map((n) => [n, ENTRIES.get(n)!.example.filter((l) => outsideStrings(l).checked >= 0).length]));
+    expect(counted).toEqual(CHECKED);
   });
 
   test("the head of each of the twelve entries is the signature the table gives", () => {
@@ -103,48 +161,49 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
 
   test("every checked line of an example of the twelve gives what the entry says, in a fresh editor for each entry", async () => {
     const wrong: string[] = [];
-    let checked = 0;
+    const counted: Record<string, number> = {};
     for (const name of THE_TWELVE) {
       const entry = ENTRIES.get(name);
       if (!entry) continue;
       const asynchronous = ASYNC_ONLY.includes(name);
       const fixture = await createEditorFixture();
       try {
-        const evaluate = async (form: string): Promise<string> => {
+        const evaluate = async (form: string): Promise<Gave> => {
           let answer: Answer;
           try {
             answer = (asynchronous ? await fixture.editor.getInterpreter().executeAsync(form) : fixture.editor.getInterpreter().execute(form)) as Answer;
           } catch (e) {
-            return `THROW ${(e as Error).name}: ${(e as Error).message}`;
+            return { kind: "throw", text: `${(e as Error).name}: ${(e as Error).message}` };
           }
-          return answer._tag === "Left" ? `error "${answer.left?.message ?? ""}"` : valueToString(answer.right as TLispValue);
+          return answer._tag === "Left" ? { kind: "error", text: answer.left?.message ?? "" } : { kind: "value", text: valueToString(answer.right as TLispValue) };
         };
         // a statement goes on while its parentheses are open (a definition on several lines); a line whose
-        // parentheses close ends one: with a checked value on that line, or without (a definition, a `defvar`)
-        const codeOf = (s: string): string => {
-          const at = s.indexOf(";");
-          return at < 0 ? s : s.slice(0, at);
-        };
-        const depthOf = (s: string): number => [...s].reduce((d, c) => (c === "(" ? d + 1 : c === ")" ? d - 1 : d), 0);
+        // parentheses close ends one. The line that ends it may carry the checked value after `; =>`: the
+        // statement is what stands before the mark; the said value, what stands after it
         let buffer: string[] = [];
-        const run = async (statement: string, said: string | undefined): Promise<void> => {
-          const form = said === undefined ? statement : statement.slice(0, statement.lastIndexOf("; =>"));
-          const gave = await evaluate(form.trim());
+        const run = async (): Promise<void> => {
+          const last = buffer.at(-1)!;
+          const { checked } = outsideStrings(last);
+          const lines = checked >= 0 ? [...buffer.slice(0, -1), last.slice(0, checked)] : [...buffer];
+          const statement = lines.join("\n").trim();
+          const said = checked >= 0 ? last.slice(checked + 4).trim() : undefined;
+          const gave = await evaluate(statement);
           if (said === undefined) {
-            if (gave.startsWith("error") || gave.startsWith("THROW")) wrong.push(`${name}: ${form.replace(/\s+/g, " ")} — the code gives ${gave}`);
+            // a statement with no checked value is run and must give a value; only a `defvar` may be one
+            if (!/^\(defvar\b/.test(statement)) wrong.push(`${name}: a statement with no checked line: ${statement.replace(/\s+/g, " ").slice(0, 110)}`);
+            else if (gave.kind !== "value") wrong.push(`${name}: ${statement.replace(/\s+/g, " ").slice(0, 110)} — the code gives ${gave.kind}: ${gave.text}`);
             return;
           }
-          checked++;
-          if (gave !== said) wrong.push(`${name}: ${form.replace(/\s+/g, " ")} — the entry says ${said}, the code gives ${gave}`);
+          counted[name] = (counted[name] ?? 0) + 1;
+          const asWritten = gave.kind === "value" ? gave.text : `${gave.kind} "${gave.text}"`;
+          if (asWritten !== said) wrong.push(`${name}: ${statement.replace(/\s+/g, " ").slice(0, 110)} — the entry says ${said}, the code gives ${asWritten}`);
         };
         for (const line of entry.example) {
           if (/^\s*;;/.test(line)) continue; // prose of the example
           buffer.push(line);
-          const statement = buffer.join("\n");
-          if (depthOf(codeOf(statement)) > 0) continue;
+          if (depthOf(buffer.join("\n")) > 0) continue;
+          await run();
           buffer = [];
-          const at = line.indexOf("; =>");
-          await run(statement, at < 0 ? undefined : line.slice(at + "; =>".length).trim());
         }
         if (buffer.length > 0) wrong.push(`${name}: a statement of the example does not close: ${buffer.join(" ").slice(0, 80)}`);
       } finally {
@@ -152,6 +211,6 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
       }
     }
     expect(wrong).toEqual([]);
-    expect(checked).toBeGreaterThan(40);
+    expect(counted).toEqual(CHECKED);
   }, 120_000);
 });
