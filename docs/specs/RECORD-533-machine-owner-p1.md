@@ -1,0 +1,77 @@
+# RECORD-533 — the record of the run of one owner of the machine, piece 1 (#533)
+
+The history of the rounds of `SPEC-533-machine-owner-p1.md`. A section is added after each round, and a
+line by finding in the table; nothing that is written is reworded, but for the Status of a finding,
+which each round brings up to date. A correction is a new line that says what it corrects. This
+file is never read whole in a round: a round reads the spec, the section of the round before, and the
+table of findings. Rule: `rules/specs.md`.
+
+## Findings
+
+One line by finding. A finding that is fixed stays here with the round that closed it. The Status
+names rounds, never a sha: the commits of a fix are named, by sha and subject, in the section of
+their round.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| (none before round 1) | | | | | |
+
+## Measured before round 1
+
+All on 2026-12-18, on the machine of the user (macOS, 8 cores), under the worktree `tmax.wt-533`. The
+probes are in `GRADE/533/probe/` (not committed). One line by measure.
+
+| # | What was measured | By what | What was observed |
+|---|---|---|---|
+| M-1 | RED, C-1: does Bun's own timeout end a test that loops forever inside its test? | `sh GRADE/533/probe/red.sh` (04:28): `perl -e 'alarm shift; exec @ARGV' 12 bun test --timeout 2000 <a file whose test is \`for (;;) {}\`>` | No. Bun 1.4.5 printed its banner and ran until the alarm ended it at 12.05 s (exit 142 = SIGALRM). One process; nothing left alive. |
+| M-2 | GREEN, C-1: the same file through the runner | `sh GRADE/533/probe/green.sh` (04:28): `bun scripts/run-bounded.ts --limit 3s bun test --timeout 2000 <file>` | Bun 1.4.5: exit 124 after 3.75 s; Bun 1.3.9: exit 124 after 3.85 s. One process in each receipt; nothing left alive. |
+| M-3 | What a look at the processes costs | `GRADE/533/probe/ps-variants.ts` (04:29; five calls by shape) and `/usr/bin/time -l ps …` | `ps -o pid=,lstart= -p 1`: 4 to 8 ms. The same with `-p 1,2,3` (a LIST): 1,676 to 2,056 ms. `ps -axo pid=,lstart=`: 62 to 80 ms. `ps -axo pid=,ppid=,pgid=,lstart=,args=`: 175 to 231 ms, about 0.2 s of CPU (0.06 s without `args`). The load was between 11 and 49. |
+| M-4 | Does `detached: true` give a command a process group of its own? | `GRADE/533/probe/group2.ts` (04:18) on Bun 1.4.5 and 1.3.9 | Yes on both: the group of the shell, of its child and of its grandchild is the pid of the shell. One SIGTERM to the group (`kill -TERM -- -<pid>`): none alive 400 ms after. |
+| M-5 | Where Bun puts a worker of `bun test --parallel` | a parallel run of a slow file and a passing one, through the runner (04:28, 04:36) | Bun 1.4.5: the worker (`bun test --test-worker …`) is a process of a GROUP OF ITS OWN: leader 10517 in group 10517, worker 10523 in group 10523. A signal to the group of the leader does not reach it. |
+| M-6 | The same under Bun 1.3.9 | the same command under `/usr/local/bin/bun`, with 2 files and with 8 (04:36, 04:37) | No worker process at all: the leader alone is in the receipt. Bun 1.3.9 runs a `--parallel` run in one process. |
+| M-7 | Does a process that really ignores SIGTERM stay until SIGKILL? | `GRADE/533/probe/ignore.ts` (a Bun process with a handler that does nothing, and a child like it), signalled by pid (04:21) | Yes: both alive 3 s after SIGTERM; none after SIGKILL. (`sh -c 'trap "" TERM; …'` is NOT such a process: `wait` returns at the signal and the shell ends.) |
+| M-8 | The first version of the runner against M-7 | by hand, `--limit 1s` (04:22 to 04:27) | Exit 124 and both "ended after SIGKILL", but after 131 s (Bun 1.4.5), not the 16 s the design allows. Cause, read in the code: the wait counted its sleeps (50 × 100 ms), and every turn held a `ps -p` with a list of pids (M-3: about 2.5 s). After the fix (the wait measures real time; liveness is asked of the kernel; one pid a call): 6.9 s (Bun 1.4.5), 7.5 s (Bun 1.3.9) for a limit of 1 s and a grace of 5 s. |
+| M-9 | Does a session name the processes of a command (as a group does)? | `ps -axo pid=,ppid=,pgid=,sess=,lstart=,args=` (04:35) | No: macOS prints `sess` as 0 for every process. The parent link is all there is once a process leaves the group; when its parent is gone, nothing names it. So the runner looks at the tree while the command runs. |
+| M-10 | Does Bun mark a test run in the environment? | a test that prints the names of its environment that match BUN, TEST, VITEST or JEST (06:53) | No: `BUN_INSTALL` alone. So "a test never takes the lock of the machine" is kept by one door in the test file (a row reads the source) and by a refusal in the engine under its test hooks. |
+| M-11 | The first try of the lock by hand, on a private folder | `sh GRADE/533/probe/try-lock.sh` (07:00 to 07:01), eight cases | Seven as designed. One defect: on a folder that does not exist yet (the first `take` on a machine) the holder could not be made (ENOENT). Fixed: the folder of the lock is made at the start of an acquire. |
+| M-12 | The first run of the rows of the lock | `sh GRADE/533/hr.sh` (07:02 to 07:05) | Five rows failed, four by a cascade: a helper of the rows threw on a log that did not exist yet, the row ended at once, and what it had started stayed alive with the lock. The run was ended by a signal to the runner; its receipt named seven processes (the worker of the test, two holders, a live helper, a `sleep` in a group of its own, two `ps`). After the fix (a sweep before each row; the helpers do not throw): 21 of 22, then a row caught a real defect (D-4 below). |
+| M-13 | The first run of the rows of the engine about the lock | `sh GRADE/533/engine-rows.sh` (07:19) | The guard row passed. The two others: both runs PAUSED (exit 3). Cause: `checkoutOf` in the engine dropped three names of the path of the bundle; the bundle is four names below the root (`adws/engine/bundle/<file>`). After the fix and a second build: three of three in 56 s (07:21). |
+| M-14 | Was the lock of the machine touched by any run? | `ls ~/.heavy-run` after every run of the rows (last at 07:41) | The folder does not exist. |
+| M-16 | The rows under Bun 1.3.9, after the last change | `sh GRADE/533/rows.sh /usr/local/bin/bun` (`GRADE/533/rows-bun139-pre3.log`, 07:40) | 41 of 42 in 52.7 s. The one that fails is the row that needs a worker process of `bun test --parallel`: Bun 1.3.9 starts none (M-6). Under Bun 1.4.5: 42 of 42 in 42.5 s (07:39). |
+| M-15 | The typechecks of the four projects | `sh GRADE/533/typecheck.sh` (`GRADE/533/typecheck-1.log`, after the restart of 06:55) | src, test, tmax-use, bench: exit 0 each — with the runner and its rows, BEFORE the second script was written (D-8). |
+
+## Built before round 1 (2026-12-18, 04:13 → 07:35)
+
+The order of the tab was read at 04:13; the measure of the session (the RFC, the rules, the lock of the
+engine, the two Buns) came first. The work, in its order:
+
+1. `scripts/run-bounded.ts` and `test/unit/run-bounded.test.ts` (20 rows).
+2. `scripts/heavy-run.ts` and `test/unit/heavy-run.test.ts` (22 rows).
+3. The engine: `underHeavyLock` in `adws/engine/src/ADW/Flow/CLI.purs` (the flag `--heavy-lock` becomes
+   `--heavy-lock-dir`), the bundle `adw-gate.js` built by `adws/engine/build.sh` (`purs` 0.15.16: 367
+   modules, 0 errors; the bundle `adw-replay.js` has the same bytes as before), the README of the engine,
+   and three rows in `test/unit/adw-flow.test.ts`.
+4. `rules/machine.md`, the line of RFC-060 in `docs/rfcs/index.md`, the spec and this record.
+
+Defects the rows found in what was built (each fixed before round 1; none was seen by the eye first):
+
+| ID | In | The defect | Closed by |
+|---|---|---|---|
+| D-1 | the runner | A run ended by a signal to the runner printed the exit of the command's signal (143) where the runner exits 130 for SIGINT. | `receiptOf` reads the exit of the signal to the runner |
+| D-2 | the runner | A leader that had ended by itself was listed among the processes the runner "ended". | what is gone, or is another process, leaves the list before a signal |
+| D-3 | the runner | A look at a pid that is gone (`ps` answers exit 1) was counted as a table that could not be read; the receipt warned for nothing. | only a read of the whole table is counted |
+| D-4 | the lock | `acquire --as <pid>` waited for ever after that pid died: the command line did not hand the process to the wait. | `main` gives `watch: record` to `acquireLock` |
+| D-5 | the lock | On a machine where the folder of the lock does not exist, the first take crashed (M-11). | the folder is made at the start of an acquire |
+| D-6 | the engine | The path of the checkout was three names short (M-13). | four names |
+| D-7 | the runner | The exit for a signal the runner did not send was computed from a table of three names. | the table of signals of the system (`os.constants.signals`) |
+| D-8 | the lock script and its test | The typecheck of the test project was not run again after the second script was written: 30 errors of type (a function that exits did not narrow; an assignment in a chain of `else if`; a union read without a guard). | run and fixed: `GRADE/533/typecheck-4.log`, the four projects exit 0 |
+| D-9 | the census row of the lock's test | A row that searches its own file for a word counted its own lines (three times in three forms: the search, its definition, the path it looks for). | the row searches the file BEFORE itself, and allows the one import of the functions |
+
+A hazard the reading found, that no row had shown: five seconds after SIGTERM the runner signalled
+every pid it had ever seen, by pid. A process that had died in the grace could have had its pid given
+to another process by then. From then a signal by pid goes only to a process whose start time is still
+the one that was seen (C-6).
+
+## Evidence (written once, at the end)
+
+(to be written at the end)
