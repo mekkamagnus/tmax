@@ -53,6 +53,10 @@ const RUN: readonly [id: string, what: string][] = [
   ["tab-ts4-zs", "the width of a tab set to 4: zs"],
   ["tab-ts4-g$", "the width of a tab set to 4: g$"],
   ["tab-ts4-gM", "the width of a tab set to 4: gM goes to half the line, which is another cell under 4"],
+  // #503, round 2: a tab cut by an edge of the window
+  ["tab-g$-cut", "a tab whose first cell is the last cell of the window: the cursor stays on it and the view follows"],
+  ["tab-marks-cut", "the marks on and the view scrolled into a tab: < on the first cell, > on the last"],
+  ["tab-follow-cut", "the cursor put on a tab whose last cell is outside the window, then a key: the view follows by the last cell"],
 ];
 /** A daemon and a client are started for every row; under the load of the machine that can take a while. */
 const TIMEOUT = 180_000;

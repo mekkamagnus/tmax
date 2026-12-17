@@ -26,8 +26,15 @@ const TABLINE = "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8";
 const TAB4LINE = "ab\tcdef\tghij\tklmn\tmnop\tqrst";
 /** #503: a tab that covers the cells 8 to 15 in a window of 12 columns, under 'wrap'. */
 const TABWRAP = "aaaaaaaa\tbbbbbbbbbbbb";
+/** #503: a line of 16 cells under 'wrap' in a window of 12 columns: a tab of 8, then eight characters (the first
+ *  screen row is the tab and four characters, the second the four others). */
+const TABWRAP2 = "\tabcdefgh";
 /** Neovim's marks: the characters at the edges, drawn only while 'list' is on. */
 const MARKS_ON = "set list listchars=extends:>,precedes:<";
+/** Neovim's marks on a line that holds a tab: with 'list' on Neovim draws a tab as `^I`, or as the first two
+ *  characters that 'listchars' names — never as blanks by `:set` (the spaces before the comma are dropped: E1511,
+ *  measured in GRADE/503/nvim-marks-tab.out). The setting is written by `:let`, with two spaces by `nr2char`. */
+const MARKS_ON_TABS = "set list | execute \"let &lcs = 'tab:' . nr2char(32) . nr2char(32) . ',extends:>,precedes:<'\"";
 
 /** The last three cells of a text area of 20 columns: the dots and the `>` of a long line that is not scrolled. */
 const DOTS20: Array<[number, string]> = [[18, "."], [19, "."], [20, ">"]];
@@ -317,6 +324,26 @@ const TABLE: readonly Case[] = [
   { id: "tab-ts4-zs", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "zs", keysTmax: "zs", cols: 20, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
   { id: "tab-ts4-g$", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "g$", keysTmax: "g$", cols: 20, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
   { id: "tab-ts4-gM", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "gM", keysTmax: "gM", cols: 20, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
+  // --- #503, round 2: the members of the class "a tab cut by an edge of the window" that no row read ---
+  // `2g$` with the wrap on, over a line whose tab adds cells (16 cells in two rows of 12): the screen rows of
+  // the line are counted with the cells of its tab
+  { id: "tab-wrap-count2-g$", lines: [TABWRAP2, "x"], cursorCharIdx: 0, keysNvim: "2g$", keysTmax: "2g$", cols: 12, wrap: true },
+  // the edge marks on and the view scrolled into the first tab (the cells 4 to 7): the tab drawn as blanks in
+  // Neovim too, so the whole row is compared (`< col2    col3    c>`: `<` on the first cell only)
+  { id: "tab-marks-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "6zl", keysTmax: "6zl", cols: 20, wholeRows: true, settingsNvim: MARKS_ON_TABS, settingsTmax: "(edge-marks-set t)" },
+  // `g0`, `gm` and `gM` with the left edge inside the first tab (the character at the first visible cell is the tab)
+  { id: "tab-g0-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "6zlg0", keysTmax: "6zlg0", cols: 20 },
+  { id: "tab-gm-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "6zlgm", keysTmax: "6zlgm", cols: 20 },
+  { id: "tab-gM-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "6zlgM", keysTmax: "6zlgM", cols: 20 },
+  // `g$` when the last cell of the window is the first cell of a tab that passes the right edge
+  { id: "tab-g$-cut", lines: [TABLINE], cursorCharIdx: 4, keysNvim: "zlg$", keysTmax: "zlg$", cols: 20 },
+  // `10zl`, then `12l`: after the scroll the cursor is on the `l` of col2 (the cell 10, where the window begins;
+  // measured, GRADE/503/nvim-after-zl.out) and twelve steps right bring it ONTO the tab before col5 (the cells 28
+  // to 31: its first cell is inside the window of the cells 10 to 29 and its last cell outside): the view follows
+  // by the tab's LAST cell, by the missing cells. By keys only: a cursor put there by a command on the daemon is
+  // undone by the next key of the client, which carries the cursor of its own frame (measured,
+  // GRADE/503/r2fix-client.log)
+  { id: "tab-follow-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "10zl12l", keysTmax: "10zl12l", cols: 20 },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));

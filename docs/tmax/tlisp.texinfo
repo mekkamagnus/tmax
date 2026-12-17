@@ -999,7 +999,11 @@ are not a string and a number, or another count of arguments, are the error
 
 @deffn Function string-display-width str
 Give the width @var{str} takes in a terminal, in cells, as the renderer
-counts it: a character of a wide script and an emoji count 2.
+counts it: a character of a wide script and an emoji count 2, and a tab
+covers the cells to the next multiple of the width of a tab
+(@code{tab-width-get}, 8 by default), as in a line that begins at its first
+cell. A text that begins on another cell of a row is measured behind as many
+blanks as that cell, less their width.
 An argument that is not exactly one string is the error
 @samp{string-display-width requires a string}.
 @example

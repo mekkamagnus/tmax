@@ -313,9 +313,13 @@
     (let ((last-cell (- (+ (hscroll-screen-line-start) (window-text-width)) 1)))
       (progn
         (cursor-move (cursor-line) (column-at-display-column last-cell))
-        ;; a wide character that does not fit before the right edge: one back
+        ;; a wide character that does not fit before the right edge: one back. When the lines do not wrap, a
+        ;; TAB is not stepped back (#503): Neovim keeps the cursor on it (`utf_ptr2cells` of a tab is 1) and
+        ;; the view follows by its last cell
         (let ((cells (cursor-display-columns)) (line (hscroll-line)))
-          (if (> (nth 1 cells) last-cell)
+          (if (and (> (nth 1 cells) last-cell)
+                   (or (hscroll-wraps-p)
+                       (not (string= (substring line (cursor-column) (+ (cursor-column) 1)) "\t"))))
             (cursor-move (cursor-line) (column-before-chars line (cursor-column) 1))
             nil))))
     t))

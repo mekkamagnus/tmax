@@ -32,7 +32,7 @@ import {
   valuesEqual,
 } from "./values.ts";
 import { Either } from "../utils/task-either.ts";
-import { stringWidth } from "../frontend/render/width.ts";
+import { TAB_WIDTH_DEFAULT, displayLineOf, stringWidth } from "../frontend/render/width.ts";
 import type { AppError } from "../error/types.ts";
 import { awaitPromiseValue } from "./async.ts";
 
@@ -649,11 +649,16 @@ export function registerStdlibFunctions(interpreter: TLispInterpreter): void {
   // #379: it is the render layer's ONE width function — the same answer the
   // renderer gives every row (CJK and emoji 2, an emoji sequence 2, a base
   // with its marks 1), not a table of its own.
+  // #503: a tab covers the cells to the next multiple of the width of a tab, as the renderer draws a line that
+  // begins at its first cell. An interpreter alone has no setting: the default width. In an EDITOR the entry of
+  // the API of the same name answers (`jump-ops.ts`: it reads the width of a tab of the config), and this one
+  // stays for the interpreter without an editor. A text that begins on another cell of a row is measured
+  // behind as many blanks as that cell, less their width (the tables of markdown do so).
   interpreter.defineBuiltin("string-display-width", raw((args: TLispValue[]) => {
     if (args.length !== 1 || args[0]?.type !== "string") {
       throw new Error("string-display-width requires a string");
     }
-    return createNumber(stringWidth(args[0].value as string));
+    return createNumber(stringWidth(displayLineOf(args[0].value as string, TAB_WIDTH_DEFAULT).text));
   }));
 
   interpreter.defineBuiltin("string-contains-p", raw((args: TLispValue[]) => {

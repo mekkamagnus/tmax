@@ -3746,5 +3746,167 @@
    "settingsNvim": "set tabstop=4",
    "settingsTmax": "(tab-width-set 4)"
   }
+ },
+ {
+  "id": "tab-wrap-count2-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "4",
+   "firstCell": "e",
+   "lastCell": " ",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 8
+  },
+  "case": {
+   "id": "tab-wrap-count2-g$",
+   "lines": [
+    "\tabcdefgh",
+    "x"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "2g$",
+   "keysTmax": "2g$",
+   "cols": 12,
+   "wrap": true
+  }
+ },
+ {
+  "id": "tab-marks-cut",
+  "answer": {
+   "firstVisibleCol": "6",
+   "cursorScreenCol": "3",
+   "firstCell": "<",
+   "lastCell": ">",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 5,
+   "rows": [
+    "< col2    col3    c>"
+   ]
+  },
+  "case": {
+   "id": "tab-marks-cut",
+   "lines": [
+    "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "6zl",
+   "keysTmax": "6zl",
+   "cols": 20,
+   "wholeRows": true,
+   "settingsNvim": "set list | execute \"let &lcs = 'tab:' . nr2char(32) . nr2char(32) . ',extends:>,precedes:<'\"",
+   "settingsTmax": "(edge-marks-set t)"
+  }
+ },
+ {
+  "id": "tab-g0-cut",
+  "answer": {
+   "firstVisibleCol": "4",
+   "cursorScreenCol": "4",
+   "firstCell": " ",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 4
+  },
+  "case": {
+   "id": "tab-g0-cut",
+   "lines": [
+    "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "6zlg0",
+   "keysTmax": "6zlg0",
+   "cols": 20
+  }
+ },
+ {
+  "id": "tab-gm-cut",
+  "answer": {
+   "firstVisibleCol": "6",
+   "cursorScreenCol": "11",
+   "firstCell": " ",
+   "lastCell": "o",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 10
+  },
+  "case": {
+   "id": "tab-gm-cut",
+   "lines": [
+    "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "6zlgm",
+   "keysTmax": "6zlgm",
+   "cols": 20
+  }
+ },
+ {
+  "id": "tab-gM-cut",
+  "answer": {
+   "firstVisibleCol": "12",
+   "cursorScreenCol": "20",
+   "firstCell": " ",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 19
+  },
+  "case": {
+   "id": "tab-gM-cut",
+   "lines": [
+    "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "6zlgM",
+   "keysTmax": "6zlgM",
+   "cols": 20
+  }
+ },
+ {
+  "id": "tab-g$-cut",
+  "answer": {
+   "firstVisibleCol": "4",
+   "cursorScreenCol": "20",
+   "firstCell": " ",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 14
+  },
+  "case": {
+   "id": "tab-g$-cut",
+   "lines": [
+    "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8"
+   ],
+   "cursorCharIdx": 4,
+   "keysNvim": "zlg$",
+   "keysTmax": "zlg$",
+   "cols": 20
+  }
+ },
+ {
+  "id": "tab-follow-cut",
+  "answer": {
+   "firstVisibleCol": "12",
+   "cursorScreenCol": "20",
+   "firstCell": " ",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 19
+  },
+  "case": {
+   "id": "tab-follow-cut",
+   "lines": [
+    "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "10zl12l",
+   "keysTmax": "10zl12l",
+   "cols": 20
+  }
  }
 ]

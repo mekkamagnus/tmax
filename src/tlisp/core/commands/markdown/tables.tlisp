@@ -68,10 +68,23 @@
                 "left"
                 "none")))))
 
-(defun md-table-pad-cell (cell width align)
-  "Pad trimmed CELL to terminal display WIDTH. none/left pad right, right pads left, center splits."
+(defun md-table-cell-start (indent j widths)
+  "The cell of the row where the cell J begins: after the INDENT of the row and the `| ` of the first cell, then the width and the ` | ` of every cell before it (#503: a tab in a cell covers the cells to its next stop from THERE)."
+  (let ((at (+ indent 2))
+        (k 0))
+    (while (< k j)
+      (set! at (+ at (aref widths k) 3))
+      (set! k (+ k 1)))
+    at))
+
+(defun md-table-width-at (text start)
+  "The display width of TEXT when it begins at the cell START of its row: measured behind START blanks, less their width (#503: a tab in it covers the cells to its next stop from there)."
+  (- (string-display-width (concat (make-string start 32) text)) start))
+
+(defun md-table-pad-cell (cell width align start)
+  "Pad trimmed CELL, which begins at the cell START of its row, to terminal display WIDTH. none/left pad right, right pads left, center splits."
   (let* ((c (string-trim cell))
-         (fill (- width (string-display-width c))))
+         (fill (- width (md-table-width-at c start))))
     (if (<= fill 0)
         c
         (if (equal align "right")
@@ -135,13 +148,13 @@
               (md-table-at-most target (- (nth k new-pipes) 1))
               (md-table-at-most target (length new-line)))))))
 
-(defun md-table-emit-row (cells widths aligns ncols)
-  "Render one data-row line with display-width padding; missing cells become empty cells."
+(defun md-table-emit-row (cells widths aligns ncols indent)
+  "Render one data-row line after its INDENT, with display-width padding; missing cells become empty cells."
   (let ((s "")
         (j 0))
     (while (< j ncols)
       (let ((cell (if (< j (length cells)) (nth j cells) "")))
-        (set! s (concat s "| " (md-table-pad-cell cell (aref widths j) (aref aligns j)) " ")))
+        (set! s (concat s "| " (md-table-pad-cell cell (aref widths j) (aref aligns j) (md-table-cell-start indent j widths)) " ")))
       (set! j (+ j 1)))
     (concat s "|")))
 
@@ -193,27 +206,29 @@
     aligns))
 
 ;; #229.
-(defun md-table-widths-of (rows ncols aligns)
-  "Per-column max display width over data (non-delimiter) rows; marker columns are at least 3 wide so the delimiter cell fits."
+(defun md-table-widths-of (rows ncols aligns indent)
+  "Per-column max display width over data (non-delimiter) rows, each cell measured at the cell of the row where it begins after the INDENT; marker columns are at least 3 wide so the delimiter cell fits."
+  ;; #503: column by column, from the left: a cell is measured at the cell of the row where it will begin,
+  ;; which is known once the columns before it have their width (a tab in a cell covers the cells to its
+  ;; next stop from there). Before: every cell was measured from its own first cell.
   (let ((widths (make-vector ncols 0))
-        (r 0))
-    (while (< r (length rows))
-      (if (not (md-table-separator-row-p (nth r rows)))
-          (let ((c 0))
-            (while (< c ncols)
-              (let ((w (string-display-width
+        (c 0))
+    (while (< c ncols)
+      (let ((at (md-table-cell-start indent c widths))
+            (r 0))
+        (while (< r (length rows))
+          (if (not (md-table-separator-row-p (nth r rows)))
+              (let ((w (md-table-width-at
                          (string-trim
-                           (if (< c (length (nth r rows))) (nth c (nth r rows)) "")))))
+                           (if (< c (length (nth r rows))) (nth c (nth r rows)) ""))
+                         at)))
                 (if (> w (aref widths c))
-                    (aset widths c w)))
-              (set! c (+ c 1)))))
-      (set! r (+ r 1)))
-    (let ((c2 0))
-      (while (< c2 ncols)
-        (let ((minw (if (equal (aref aligns c2) "none") 1 3)))
-          (if (< (aref widths c2) minw)
-              (aset widths c2 minw)))
-        (set! c2 (+ c2 1))))
+                    (aset widths c w))))
+          (set! r (+ r 1)))
+        (let ((minw (if (equal (aref aligns c) "none") 1 3)))
+          (if (< (aref widths c) minw)
+              (aset widths c minw))))
+      (set! c (+ c 1)))
     widths))
 
 ;; #229.
@@ -236,7 +251,9 @@
                  (rows (md-table-collect start end))
                  (ncols (md-table-ncols-of rows))
                  (aligns (md-table-aligns-of rows ncols))
-                 (widths (md-table-widths-of rows ncols aligns))
+                 ;; #503: the cells of the indent (a tab in it covers its cells)
+                 (indent (string-display-width prefix))
+                 (widths (md-table-widths-of rows ncols aligns indent))
                  (cur-line (cursor-line))
                  (cur-col (cursor-column))
                  (pre-line (buffer-get-line cur-line)))
@@ -248,7 +265,7 @@
                 (let* ((row (nth idx rows))
                        (body (if (md-table-separator-row-p row)
                                  (md-table-emit-sep widths aligns ncols)
-                                 (md-table-emit-row row widths aligns ncols)))
+                                 (md-table-emit-row row widths aligns ncols indent)))
                        (new-line (concat prefix body)))
                   (if (not (string= (buffer-get-line kk) new-line))
                       (progn

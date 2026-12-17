@@ -80,7 +80,9 @@ describe("#379 member 9 — string-display-width gives the same answer (markdown
         const literal = JSON.stringify(text);
         const result = fixture.editor.getInterpreter().execute(`(string-display-width ${literal})`);
         expect(Either.isRight(result), label).toBe(true);
-        expect((result as { right: { value: unknown } }).right.value, label).toBe(width);
+        // #503: the answer the renderer gives a tab is its cells now (8 from the first cell, the default width); the
+        // builtin `stringWidth` still counts 0 (the row above)
+        expect((result as { right: { value: unknown } }).right.value, label).toBe(label === "tab" ? 8 : width);
       }
     } finally { fixture.dispose(); }
   }, 30000);

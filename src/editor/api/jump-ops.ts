@@ -747,6 +747,20 @@ export function createJumpOps(
   api.set("sidescrolloff-set", (args) => setSetting(args, "sidescrolloff", "sidescrolloff-set"));
   api.set("sidescroll-get", () => number(sidescrollOf(config())));
   api.set("sidescrolloff-get", () => number(sidescrolloffOf(config())));
+  // #503: the cells a text takes on a row (#379 member 9: the answer the renderer gives). It is the builtin of
+  // the stdlib under the same name, with the width of a tab of the CONFIG: in an editor this entry answers, and
+  // the builtin stays for the interpreter without an editor. A tab covers the cells to the next multiple of the
+  // width of a tab, from the first cell of the text, as the renderer draws a line. A text that begins on
+  // another cell of a row is measured behind as many blanks as that cell, less their width (the tables of
+  // markdown do so).
+  api.set("string-display-width", (args) => {
+    // exactly one string: anything else is ONE error, the text the stdlib gives and the manual pins
+    // ("string-display-width requires a string"), not the message of the argument validators
+    if (args.length !== 1 || args[0]?.type !== "string") {
+      return Either.left(createValidationError("TypeError", "string-display-width requires a string", "string-display-width", args[0]));
+    }
+    return number(stringWidth(displayLineOf(args[0]!.value as string, tabWidthOf(config())).text));
+  });
   // #503: the width of a tab (the config of the editor; `insert-tab`, `set-tab-width` and the renderer read it)
   api.set("tab-width-set", (args) => setSetting(args, "tabWidth", "tab-width-set", 1, TAB_WIDTH_MAX));
   api.set("tab-width-get", () => number(tabWidthOf(config())));

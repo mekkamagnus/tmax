@@ -161,6 +161,7 @@ describe("#497 — the table itself: what the editor test names is read from the
       "tab-zl", "tab-zs", "tab-g$",
       "tab-rows", "tab-wrap-rows", "tab-wrap-cursor-rows",
       "tab-ts4-rows", "tab-ts4-zl", "tab-ts4-zs", "tab-ts4-g$", "tab-ts4-gM",
+      "tab-wrap-count2-g$", "tab-marks-cut", "tab-g0-cut", "tab-gm-cut", "tab-gM-cut", "tab-g$-cut", "tab-follow-cut",
     ]);
   });
 

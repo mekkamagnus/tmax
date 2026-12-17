@@ -19,6 +19,7 @@ import { TextBufferImpl } from "../../src/core/buffer.ts";
 import type { EditorState, HighlightSpan, Window } from "../../src/core/contracts/editor.ts";
 import { Validators } from "../../src/core/contracts/editor.ts";
 import { Either } from "../../src/utils/task-either.ts";
+import { createStandaloneInterpreter } from "../../src/tlisp/profiles/standalone.ts";
 import {
   getCursorScreenOffset, getWrappedCursorColumn, getWrappedCursorRow, getWrappedViewportTop, renderBufferLines,
 } from "../../src/frontend/render/buffer-lines.ts";
@@ -454,6 +455,87 @@ describe("#503 — the first visible column and the setting, in an editor", () =
       fixture.dispose();
     }
   }, TIMEOUT);
+
+  test("a pipe table of markdown with a tab in a cell: the padding is counted with the cells of the tab, so the pipes of the rows stand on one cell (round 2, F-1)", async () => {
+    // the second cell begins at the cell 6 of its row (`| a | `); the tab in it starts on the cell 7 and covers
+    // one cell; so `x<TAB>y` takes 3 cells and the column is 3 wide: `pq` takes two spaces of padding
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: "| a | x\ty |\n| --- | --- |\n| b | pq |", bufferName: "note.md" });
+    try {
+      const { editor } = fixture;
+      executeTlisp(editor, "(cursor-move 0 0)");
+      executeTlisp(editor, "(markdown-align-table)");
+      expect(bufferText(editor)).toBe("| a | x\ty |\n| - | --- |\n| b | pq  |");
+      const rows = textRows(editor.getState(), 24);
+      // on the screen the last pipe of the row with the tab and of the padded row is on the same cell
+      expect(rows[0]!.lastIndexOf("|")).toBe(rows[2]!.lastIndexOf("|"));
+      expect(rows[0]!.lastIndexOf("|")).toBe(10);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("string-display-width counts a tab by its cells, by the width of a tab of the editor; a text that begins on another cell is measured behind as many blanks (round 2, F-1)", async () => {
+    // #379 member 9: the answer the renderer gives. `ab` (2 cells), the tab from the cell 2 (to the next
+    // multiple of 8: 6 cells), `cd`: 10. Behind 6 blanks the tab starts on the cell 8 and covers 8: the text
+    // ends on the cell 18, so it takes 12 from the cell 6 (the way the tables of markdown measure a cell)
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: "ab\tcd" });
+    try {
+      const { editor } = fixture;
+      const width = (expression: string): number | string => {
+        const result = editor.getInterpreter().execute(expression);
+        return Either.isLeft(result) ? "ERROR" : Number((result.right as { value: number }).value);
+      };
+      expect(width("(string-display-width (buffer-line 0))")).toBe(10);
+      expect(width("(- (string-display-width (concat (make-string 6 32) (buffer-line 0))) 6)")).toBe(12);
+      executeTlisp(editor, "(tab-width-set 4)");
+      expect(width("(string-display-width (buffer-line 0))")).toBe(6); // the tab covers the cells 2 and 3
+      // behind 3 blanks (the width 4): `ab` on 3 and 4, the tab from 5 to the next multiple of 4 (8), `cd`: 7
+      expect(width("(- (string-display-width (concat (make-string 3 32) (buffer-line 0))) 3)")).toBe(7);
+      // what is not exactly one string is the error the manual pins
+      expect(width('(string-display-width "ab" "c")')).toBe("ERROR");
+      expect(width("(string-display-width 1)")).toBe("ERROR");
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("the interpreter without an editor: string-display-width counts a tab by the default width, 8, and takes one string (round 2, F-1)", () => {
+    // the builtin of the stdlib stays for the interpreter alone (in an editor the entry of the API answers, by
+    // the width of a tab of the config); a T-Lisp string writes a tab `"\t"` (the tokenizer reads the escape)
+    const alone = createStandaloneInterpreter({ allowShell: false });
+    const width = (form: string): number | "ERROR" => {
+      const result = alone.execute(form) as { _tag: "Left" | "Right"; right?: { value: unknown } };
+      return result._tag === "Left" ? "ERROR" : Number(result.right?.value);
+    };
+    expect(width('(string-display-width "a\\tb")')).toBe(9); // a, the tab (the cells 1 to 7), b
+    expect(width('(string-display-width "ab")')).toBe(2);
+    expect(width('(string-display-width "ab" "c")')).toBe("ERROR");
+    expect(width("(string-display-width 1)")).toBe("ERROR");
+  });
+
+  test("a tab cut by the left edge of a scrolled row: the cells it leaves are blanks; with the marks on, `<` on the first and `>` on the last (round 2, F-2)", () => {
+    // what Neovim 0.11.2 draws from the column 6 of TABLINE in 20 columns (GRADE/503/nvim-marks-tab.out): with
+    // 'list' off `  col2    col3    co` — the tab (the cells 4 to 7) is cut, and its two cells that are left are
+    // blanks, no `<`; with the marks on `< col2    col3    c>`
+    const shown = displayLineOf(TABLINE, 8).text;
+    expect(windowRow(shown, 6, 20, false).text).toBe("  col2    col3    co");
+    expect(windowRow(shown, 6, 20, true).text).toBe("< col2    col3    c>");
+  });
+
+  test("the cursor past the end of a line with tabs: one cell by one past its last cell, and the block on the padding at that cell (round 2, F-2)", () => {
+    // the columns are CHARACTER columns: `ab` (the columns 0 and 1, the cells 0 and 1), the tab (the column 2,
+    // the cells 2 to 7), `cd` (the columns 3 and 4, the cells 8 and 9). The line is 5 characters and 10 cells:
+    // the cursor at the column 5 is one cell past its last cell, at 7 two
+    expect(cursorCellsOf("ab\tcd", 5, 8)).toEqual({ start: 10, end: 10 });
+    expect(cursorCellsOf("ab\tcd", 7, 8)).toEqual({ start: 12, end: 12 });
+    expect(getCursorScreenOffset(stateOf(["ab\tcd"], { cursor: { line: 0, column: 4 } }), HEIGHT, 20).col).toBe(9);
+    expect(getCursorScreenOffset(stateOf(["ab\tcd"], { cursor: { line: 0, column: 5 } }), HEIGHT, 20).col).toBe(10);
+    expect(getCursorScreenOffset(stateOf(["ab\tcd"], { cursor: { line: 0, column: 7 } }), HEIGHT, 20).col).toBe(12);
+    // past the end the block is on the padding of the row, at the cell of the cursor (the rule 3 of #379: a blank
+    // when the row has padding); it is not on the last character
+    expect(blockColumns(stateOf(["ab\tcd"], { cursor: { line: 0, column: 5 } }), 20)).toEqual([10]);
+    expect(blockColumns(stateOf(["ab\tcd"], { cursor: { line: 0, column: 7 } }), 20)).toEqual([12]);
+  });
 
   test("one door: `set-tab-width` and `:set ts=N` write the setting the screen reads, and `insert-tab` reads it", async () => {
     const fixture: EditorFixture = await createEditorFixture({ initialContent: "ab" });

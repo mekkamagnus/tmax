@@ -33,6 +33,8 @@
 # Round 4 took it out: the name is not in this inventory.)
 # #503: 478 -> 480 — tab-width-set, tab-width-get (the width of a tab: a tab covers the cells to the next multiple
 # of it; the setting the renderer, set-tab-width and insert-tab read).
+# #503, round 2: 480 -> 481 — string-display-width (it was a builtin of the stdlib; in an editor the entry of the API
+# answers, with the width of a tab of the config).
 
 add-hook
 append-file
@@ -514,3 +516,4 @@ sidescrolloff-set
 sidescrolloff-get
 tab-width-set
 tab-width-get
+string-display-width
