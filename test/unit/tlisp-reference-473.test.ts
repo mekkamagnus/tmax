@@ -19,13 +19,16 @@
  *   statement with no checked value is run and must give a value, and only a `defvar` may be one: any other
  *   statement must carry its `; =>`. The NUMBER of checked lines of each entry is the table `CHECKED`: a line
  *   that loses its `; =>` is seen. The entry of `async-let` is run by the asynchronous evaluator: the other
- *   one has no such form. What is compared is the value as it prints and the message of an error; the
- *   variant of an error (SyntaxError, TypeError, RuntimeError) is not compared. False and nil print alike:
- *   an entry that needs to tell them apart shows them through `json-encode`.
+ *   one has no such form. What is compared is the value as it prints and the message of an error; and,
+ *   checked line by checked line, the TYPE of each answer: `value` with the type of the value (`nil`,
+ *   `boolean`, `number`, …), or `error` with its variant (SyntaxError, TypeError, …). The types are pinned,
+ *   by entry and in order, in `test/fixtures/tlisp-reference-473/answers.json`: false and nil print alike,
+ *   and a change from one to the other, or of the variant of an error, is seen there. An entry that must
+ *   TELL them apart to the reader shows them through `json-encode`.
  */
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEditorFixture } from "../helpers/editor-fixture.ts";
 import { SPECIAL_FORMS } from "../../src/tlisp/evaluator/special-form-dispatch.ts";
@@ -42,16 +45,35 @@ const THE_FIFTEEN = ["if", "let", "cond", "progn", "quote", "quasiquote", "unquo
 /** The entry the asynchronous evaluator alone runs. */
 const ASYNC_ONLY = ["async-let"];
 /** The checked lines of each of the twelve entries, by name. */
-const CHECKED: Record<string, number> = { "let*": 9, "async-let": 10, "when": 5, "unless": 3, "while": 4, "dolist": 15, "and": 7, "or": 5, "condition-case": 16, "unwind-protect": 7, "return-from": 8, "assert-type": 14 };
+const CHECKED: Record<string, number> = { "let*": 9, "async-let": 12, "when": 5, "unless": 3, "while": 4, "dolist": 15, "and": 7, "or": 5, "condition-case": 16, "unwind-protect": 7, "return-from": 9, "assert-type": 14 };
 
 type Entry = { name: string; args: string; node: string; text: string[]; example: string[] };
+
+/** What stands after the first form of a text closes (outside its strings): blank when the text holds one statement on its line. */
+function restAfterFirstForm(code: string): string {
+  let depth = 0;
+  let inString = false;
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i]!;
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return code.slice(i + 1);
+  }
+  return "";
+}
 
 /** Every entry `@deffn Special Form NAME args…` of the manual, with the node it stands in, its lines of text and the lines of its examples. */
 function specialFormEntries(): Map<string, Entry> {
   const entries = new Map<string, Entry>();
   let node = "";
   let current: Entry | undefined;
-  let where: "text" | "example" = "text";
+  // the text of an entry is what stands BEFORE its first example: what follows the example is not collected
+  let where: "text" | "example" | "after" = "text";
   for (const line of TEXINFO.split("\n")) {
     const n = /^@node (.+)$/.exec(line);
     if (n) node = n[1]!.trim();
@@ -68,20 +90,28 @@ function specialFormEntries(): Map<string, Entry> {
     }
     if (!current) continue;
     if (/^@example$/.test(line)) { where = "example"; continue; }
-    if (/^@end example$/.test(line)) { where = "text"; continue; }
-    (where === "example" ? current.example : current.text).push(line);
+    if (/^@end example$/.test(line)) { where = "after"; continue; }
+    if (where === "text") current.text.push(line);
+    else if (where === "example") current.example.push(line);
   }
   return entries;
 }
 const ENTRIES = specialFormEntries();
 
 type Answer = { _tag: "Left" | "Right"; left?: { variant: string; message: string }; right?: TLispValue };
-/** What the interpreter gave: a value as it prints, an error with its message, or a throw of the interpreter. */
-type Gave = { kind: "value"; text: string } | { kind: "error"; text: string } | { kind: "throw"; text: string };
+/** What the interpreter gave: a value as it prints (with its type), an error with its message (with its variant), or a throw. */
+type Gave = { kind: "value"; text: string; type: string } | { kind: "error"; text: string; variant: string } | { kind: "throw"; text: string };
+/** The type of an answer as it is pinned: `value:nil`, `value:boolean`, `error:SyntaxError`, `throw`. */
+const typedOf = (g: Gave): string => (g.kind === "value" ? `value:${g.type}` : g.kind === "error" ? `error:${g.variant}` : "throw");
+const ANSWERS_PATH = join(REPO, "test/fixtures/tlisp-reference-473/answers.json");
+/** The pinned types of the answers, by entry, in the order of its checked lines. Absent until the first run writes it. */
+const ANSWERS: Record<string, string[]> = existsSync(ANSWERS_PATH) ? (JSON.parse(readFileSync(ANSWERS_PATH, "utf8")) as Record<string, string[]>) : {};
+/** Set to write the file of the pinned types instead of comparing with it (once, each time the examples change). */
+const WRITE_ANSWERS = process.env.TMAX_473_WRITE_ANSWERS === "1";
 
 /**
  * What a line of an example holds outside its strings: where its comment begins (the first `;`), and where
- * its checked value begins (the first `; =>`), both `undefined` when the line has none.
+ * its checked value begins (the first `; =>`, when it is that first comment): each is `-1` when the line has none.
  */
 function outsideStrings(line: string): { comment: number; checked: number } {
   let inString = false;
@@ -162,6 +192,7 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
   test("every checked line of an example of the twelve gives what the entry says, in a fresh editor for each entry", async () => {
     const wrong: string[] = [];
     const counted: Record<string, number> = {};
+    const typed: Record<string, string[]> = {};
     for (const name of THE_TWELVE) {
       const entry = ENTRIES.get(name);
       if (!entry) continue;
@@ -175,7 +206,9 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
           } catch (e) {
             return { kind: "throw", text: `${(e as Error).name}: ${(e as Error).message}` };
           }
-          return answer._tag === "Left" ? { kind: "error", text: answer.left?.message ?? "" } : { kind: "value", text: valueToString(answer.right as TLispValue) };
+          return answer._tag === "Left"
+            ? { kind: "error", text: answer.left?.message ?? "", variant: answer.left?.variant ?? "?" }
+            : { kind: "value", text: valueToString(answer.right as TLispValue), type: (answer.right as TLispValue).type };
         };
         // a statement goes on while its parentheses are open (a definition on several lines); a line whose
         // parentheses close ends one. The line that ends it may carry the checked value after `; =>`: the
@@ -187,6 +220,11 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
           const lines = checked >= 0 ? [...buffer.slice(0, -1), last.slice(0, checked)] : [...buffer];
           const statement = lines.join("\n").trim();
           const said = checked >= 0 ? last.slice(checked + 4).trim() : undefined;
+          // two statements on one line are refused: the interpreter would run both, and the second would escape its check
+          const codeAt = outsideStrings(last).comment;
+          const code = last.slice(0, codeAt < 0 ? last.length : codeAt);
+          const rest = restAfterFirstForm(checked >= 0 ? code.slice(0, checked) : code);
+          if (buffer.length === 1 && rest.trim() !== "") wrong.push(`${name}: two statements on one line: ${last.trim().slice(0, 90)}`);
           const gave = await evaluate(statement);
           if (said === undefined) {
             // a statement with no checked value is run and must give a value; only a `defvar` may be one
@@ -195,6 +233,7 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
             return;
           }
           counted[name] = (counted[name] ?? 0) + 1;
+          (typed[name] ??= []).push(typedOf(gave));
           const asWritten = gave.kind === "value" ? gave.text : `${gave.kind} "${gave.text}"`;
           if (asWritten !== said) wrong.push(`${name}: ${statement.replace(/\s+/g, " ").slice(0, 110)} — the entry says ${said}, the code gives ${asWritten}`);
         };
@@ -212,5 +251,15 @@ describe("#473 — the T-Lisp reference: the twelve special forms without an ent
     }
     expect(wrong).toEqual([]);
     expect(counted).toEqual(CHECKED);
+    // the types of the answers, by entry, are those pinned (false and nil print alike; the variant of an error is not printed)
+    const types = Object.fromEntries(THE_TWELVE.map((n) => [n, typed[n] ?? []]));
+    if (WRITE_ANSWERS) {
+      writeFileSync(ANSWERS_PATH, `${JSON.stringify(types, Object.keys(types).sort(), 1)}\n`);
+      throw new Error(`the types of the answers were written to test/fixtures/tlisp-reference-473/answers.json: read them, commit them, then run without TMAX_473_WRITE_ANSWERS`);
+    }
+    expect(ANSWERS).toEqual(types);
+    // named, as the coach of round 2 asked: the value that stops `and` is the Boolean false in one line and nil in another
+    expect(typed["and"]?.[4]).toBe("value:boolean");
+    expect(typed["and"]?.[2]).toBe("value:nil");
   }, 120_000);
 });

@@ -1,0 +1,132 @@
+{
+ "and": [
+  "value:boolean",
+  "value:number",
+  "value:nil",
+  "value:nil",
+  "value:boolean",
+  "value:string",
+  "value:string"
+ ],
+ "assert-type": [
+  "value:boolean",
+  "value:boolean",
+  "value:boolean",
+  "value:boolean",
+  "value:boolean",
+  "value:boolean",
+  "value:boolean",
+  "value:boolean",
+  "value:boolean",
+  "error:RuntimeError",
+  "error:TypeError",
+  "error:TypeError",
+  "error:TypeError",
+  "error:RuntimeError"
+ ],
+ "async-let": [
+  "value:number",
+  "value:number",
+  "value:number",
+  "value:number",
+  "value:number",
+  "error:RuntimeError",
+  "error:TypeError",
+  "error:UndefinedSymbol",
+  "error:SyntaxError",
+  "error:TypeError",
+  "error:SyntaxError",
+  "error:TypeError"
+ ],
+ "condition-case": [
+  "value:string",
+  "value:number",
+  "value:number",
+  "value:string",
+  "value:string",
+  "error:ArithmeticError",
+  "value:number",
+  "value:list",
+  "value:nil",
+  "error:UndefinedSymbol",
+  "value:string",
+  "error:UndefinedSymbol",
+  "error:SyntaxError",
+  "error:SyntaxError",
+  "error:SyntaxError",
+  "error:SyntaxError"
+ ],
+ "dolist": [
+  "value:nil",
+  "value:nil",
+  "value:number",
+  "value:nil",
+  "value:nil",
+  "value:nil",
+  "value:symbol",
+  "value:nil",
+  "error:UndefinedSymbol",
+  "error:TypeError",
+  "error:TypeError",
+  "error:SyntaxError",
+  "error:SyntaxError",
+  "error:SyntaxError",
+  "error:SyntaxError"
+ ],
+ "let*": [
+  "value:list",
+  "error:UndefinedSymbol",
+  "value:number",
+  "value:number",
+  "error:SyntaxError",
+  "error:TypeError",
+  "error:SyntaxError",
+  "error:TypeError",
+  "error:TypeError"
+ ],
+ "or": [
+  "value:nil",
+  "value:number",
+  "value:boolean",
+  "value:number",
+  "value:string"
+ ],
+ "return-from": [
+  "value:number",
+  "value:number",
+  "value:number",
+  "value:nil",
+  "value:number",
+  "error:RuntimeError",
+  "error:RuntimeError",
+  "error:UndefinedSymbol",
+  "error:TypeError"
+ ],
+ "unless": [
+  "value:number",
+  "value:nil",
+  "error:SyntaxError"
+ ],
+ "unwind-protect": [
+  "value:symbol",
+  "value:list",
+  "error:UndefinedSymbol",
+  "value:list",
+  "error:ArithmeticError",
+  "error:UndefinedSymbol",
+  "error:SyntaxError"
+ ],
+ "when": [
+  "value:number",
+  "value:nil",
+  "value:nil",
+  "value:nil",
+  "error:SyntaxError"
+ ],
+ "while": [
+  "value:number",
+  "value:number",
+  "value:nil",
+  "error:SyntaxError"
+ ]
+}
