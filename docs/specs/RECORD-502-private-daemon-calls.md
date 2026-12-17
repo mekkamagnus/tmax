@@ -30,6 +30,10 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-17 | 3 | C-2, C-7 (old) | LOW | to measure: `treeOf` leaves out `Library` only (`daemon-call-guard-live.test.ts:139-151`); on Linux bun keeps its cache under `$HOME/.cache`, so row C-2 may be red on the Linux runner | `Library` and `.cache` left out in `0e5cebdf`; round 4: open, not measured on a Linux machine |
 | F-18 | 4 | C-21 | LOW | a relative `TMAX_WORKSPACE_DIR`, `TMAX_LOG_PATH` or `--init-file` is judged against the working folder of the caller (`resolvedPath`, `socket-path.ts:51`), and the daemon of the source tree reads it against the root of the repository (`exec-target.ts:43-46`): admitted from a folder outside the home, the daemon writes into the working tree of the repository; no row sends a relative name | fixed `9bf81dde` after the 9, red first on the head of round 4 (`GRADE/502/files/red-f18/`); not graded by a round |
 | F-19 | 4 | C-18 | LOW | "with the flag they are admitted" is proven for `-w NAME` only: `--workspace NAME` with the flag goes through no door, and `-w new:NAME` through none, bare or with the flag | rows in `9bf81dde` after the 9 (green before and after: rows that were missing); not graded by a round |
+| D-1 | decisions 1 | P-2 | MEDIUM | the DECIDED line of Q-12 adds a private `TMPDIR` to the decision of the user, whose label ("Private home too") and option (b) name a private `HOME` only | fixed `8f6b2b36`; round 2 judges |
+| D-2 | decisions 1 | P-3 | MEDIUM | the DECIDED line of Q-9 reads as if a call were admitted by its `HOME` alone; the guard judges each setting by its own line and admits a call only when none is named | fixed `8f6b2b36`; round 2 judges |
+| D-3 | decisions 1 | P-4 | MEDIUM | a line under "Out of this piece" puts `--workspace-new` outside the rule with the other three commands; it is one of the guarded verbs of the client (`daemon-call-guard.ts:40`), which both doors read | fixed `8f6b2b36`; round 2 judges |
+| D-4 | decisions 1 | P-1 | LOW | the heading of Open still says "proposals, until the user decides" | fixed `8f6b2b36`; round 2 judges |
 
 ## Before the rounds
 
@@ -242,3 +246,51 @@ before the commit of this section (a commit of the record alone).
 - **Not measured on a Linux machine (F-17, open):** the rows were made portable (no `/private/tmp`, no `/bin/zsh` needed, `.cache` left out); CI runs the unit suite on Linux and will tell.
 - **Two commits of this history:** `b2cbb1b6` put forty stray bytes into this file (a `perl` without `-C`); `d8edce59` repaired them. The commit check of the repository does not see such bytes: a proposal to the lead, not changed here.
 - **Landing:** grade 9 at round 4 (glm-5.4[1m] at every round; codex at its limit at every probe). The push to main is a fast-forward from `06e79fa4` of the head that holds this line; the comment on the issue is written from this record after the push.
+
+## The piece of the decisions — 2026-12-17
+
+The thirteen points under Open of this spec were decided by the user in three dialogs (2026-12-17,
+at about 00:50, 01:45 and 02:51). They are written in the spec by the tab `work-502`, on the branch
+`spec-502-decided`, from main `1a91795d`: a piece of documentation, under the lighter loop of
+`rules/specs.md` (the bar is 9, at most three rounds, no coach before round 3). Its findings are
+D-n in the table above. No file of code is changed by it. Its criteria:
+
+- P-1: no point stays open. "State: open" is nowhere in the spec, and no sentence of the spec says
+  that a point is open, asks or waits for the user.
+- P-2: each of the thirteen points carries ONE DECIDED line: the label the user chose for that
+  point, the date 2026-12-17, and what it means, in the form `rules/specs.md` asks for; the labels
+  are under "Decisions of the user", with the place where they were said.
+- P-3: each meaning that says a thing is as the code holds is true in the code.
+- P-4: Q-6 and Q-12 name issues #505 and #506 with the right label, and say the work is not in
+  this piece.
+- P-5: the Status line says that the thirteen points are decided, and every number the piece wrote
+  in the spec is counted from the spec and from the words of the user.
+- P-6: no file of code changes; the two tests that read the spec pass; no row of the census changes.
+
+- **Measured before round 1:** a script reads each fact from the code, the spec and GitHub
+  (`GRADE/guard2/facts-1.ts`, not committed): every answer the spec reads as "as built" is what
+  `src/cli/daemon-call-guard.ts` and `src/cli/daemon-call-guard-deps.ts` hold (thirteen lines, by
+  `isGuardedCall` and `judgeSettings` with facts given, and the facts a Linux system would give);
+  the spec has thirteen points, each with its DECIDED line on one line, and no "State: open"; the
+  issues #505 and #506 are open and their text carries the labels. On `0beb9966`: 24 OK, 0 NO. The
+  two tests that read the spec: 40 pass, 0 fail.
+
+### Round 1 — 2026-12-17
+
+- **Head:** `0beb9966`, "docs(specs): SPEC-502 — the thirteen points under Open are decided by the
+  user".
+- **Grader:** codex, at its default model (the probe answered OK).
+- **Verdict:** P-1 NOT MET; P-2 NOT MET; P-3 NOT MET; P-4 NOT MET; P-5 MET; P-6 MET. `GRADE: 7/10`.
+- **Coach:** none (the lighter loop: no coach before round 3).
+- **Classes:** (1) a DECIDED line says more than the user decided (D-1); (2) a sentence wider than
+  the code — a DECIDED line that reads as if a call were admitted by its `HOME` alone (D-2), and a
+  line under "Out of this piece" that puts `--workspace-new` outside the rule although it is a
+  guarded verb (D-3); (3) a word that says a point is pending: the heading of Open (D-4).
+- **Fix:** `8f6b2b36` (the spec alone), the four classes at once: Q-12 names a private `HOME` only;
+  Q-9 says that such a `HOME` is not named as the home of the account and that the other settings
+  are still judged each by its line; Q-6 and "Out of this piece" say that `--workspace-new` is one
+  of the guarded verbs and that the other three commands are outside the rule; the heading of Open
+  says that the thirteen are decided. Q-13 names its finding (F-16) instead of a round. The facts
+  script read three facts more on that head (the four commands on the two doors; the bridge, which
+  reads no guard; `9a564b7a` an ancestor of the head): 29 OK, 0 NO.
+- **Tokens (bytes / 4):** prompt 3540, spec 6016, verdict 391, coach 0.
