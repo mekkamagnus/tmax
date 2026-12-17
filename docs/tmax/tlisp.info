@@ -344,22 +344,36 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
           (let* 1 2)  ; => error "let bindings must be a list"
           (let* ((a)) a)  ; => error "let binding must have exactly 2 elements: name and value"
           (let* ((1 2)) 3)  ; => error "let binding name must be a symbol"
+          (let* (1 2) 3)  ; => error "let binding must be a list"
 
  -- Special: Form async-let bindings body...
-     Bind BINDINGS and evaluate BODY with the asynchronous evaluator.
-     Only that evaluator knows this form: in a synchronous evaluation
-     its name is not defined (‘Undefined symbol: async-let’).  Inside
-     the form the names that need the asynchronous mode work, such as
-     ‘make-promise’.  The bindings are evaluated side by side, as those
-     of ‘let’ are: a value does not see the other names.  The last form
-     of BODY gives the value.  The core of the editor does not call this
-     form.
+     Evaluate BODY with the asynchronous evaluator, in the bindings of
+     BINDINGS.  Only that evaluator knows this form: in a synchronous
+     evaluation its name is not defined (‘Undefined symbol: async-let’).
+     The values of BINDINGS are evaluated one after the other, each in
+     the environment outside the form, as ‘let’ does: a value does not
+     see the other names.  A binding is a list of two elements whose
+     first is a symbol, and the errors of the bindings carry the word
+     ‘let’.  The last form of BODY gives the value.
+
+     Inside the form, directly in its body or in a form that the
+     asynchronous evaluator runs itself (‘if’, ‘cond’, ‘let’, ‘let*’,
+     ‘progn’, ‘while’, and a ‘lambda’ applied in place), the names that
+     need the asynchronous mode work, such as ‘make-promise’.  In a form
+     that it does not run itself (‘when’, ‘unless’, ‘and’, ‘or’,
+     ‘dolist’, ‘unwind-protect’, ‘condition-case’, or a call through
+     ‘funcall’) the forms are evaluated synchronously, and those names
+     give their error.  The core of the editor does not call this form.
           (async-let ((a 1)) a)  ; => 1
           (async-let () (make-promise (lambda () (+ 1 2))))  ; => 3
+          (async-let () (if t (make-promise (lambda () (+ 1 2)))))  ; => 3
+          (async-let () (when t (make-promise (lambda () (+ 1 2)))))  ; => error "make-promise requires async evaluation; use async-let"
           (async-let () (make-promise 42))  ; => error "make-promise thunk must be a function"
           (async-let ((a 1) (b (+ a 1))) (list a b))  ; => error "Undefined symbol: a"
           (async-let ((a 1) (b (+ a 1))))  ; => error "async-let requires bindings and body"
           (async-let 1 2)  ; => error "let bindings must be a list"
+          (async-let ((a)) a)  ; => error "let binding must have exactly 2 elements: name and value"
+          (async-let ((1 2)) 3)  ; => error "let binding name must be a symbol"
 
  -- Special: Form when test body...
      Evaluate TEST.  When it gives nil or false, give ‘nil’ and evaluate
@@ -400,70 +414,101 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
  -- Special: Form dolist (var list) body...
      Evaluate LIST once.  It must be a list: ‘nil’ is not one here.  For
      each element, bind VAR to it and evaluate the forms of BODY in
-     order.  The value is always ‘nil’, and VAR is not bound after the
-     loop.
+     order.  VAR is bound for the loop alone: a name of the outside that
+     it hides is seen again after the loop, and a name bound nowhere is
+     not defined after it.  The value is always ‘nil’.  VAR must be a
+     symbol; anything after LIST in ‘(var list)’ is not evaluated.
           (dolist (x (list 1 2 3)) (message "%s" x))  ; => nil
           (defvar total-of-473 0)
-          (dolist (x (list 1 2 3 4)) (setq total-of-473 (+ total-of-473 x)))
+          (dolist (x (list 1 2 3 4)) (setq total-of-473 (+ total-of-473 x)))  ; => nil
           total-of-473  ; => 10
           (dolist (x (list 1 2 3)))  ; => nil
+          (dolist (x (list 1 2) 'ignored no-such-variable-473) x)  ; => nil
+          (defvar x-of-473 'outer)
+          (dolist (x-of-473 (list 1 2)) nil)  ; => nil
+          x-of-473  ; => outer
+          (dolist (x (list 1 2)))  ; => nil
+          x  ; => error "Undefined symbol: x"
           (dolist (x 5) x)  ; => error "dolist requires a list to iterate over"
           (dolist (x nil))  ; => error "dolist requires a list to iterate over"
-          x  ; => error "Undefined symbol: x"
+          (dolist)  ; => error "dolist requires a binding spec and optional body"
+          (dolist 1)  ; => error "dolist binding spec must be a list: (var list)"
+          (dolist (x))  ; => error "dolist binding spec requires (var list)"
+          (dolist (1 (list 2)) 3)  ; => error "dolist variable must be a symbol"
 
  -- Special: Form and expr...
      Evaluate the EXPR one after the other and stop at the first that
      gives nil or false: its value is the value, and the expressions
      after it are not evaluated.  When all give something else, the
-     value is that of the last.  ‘(and)’ gives ‘t’.
+     value is that of the last.  ‘(and)’ gives ‘t’.  The value that
+     stops the form is given as it is: the Boolean false prints as
+     ‘nil’, and is still false.
           (and)  ; => t
           (and 1 2 3)  ; => 3
           (and 1 nil 3)  ; => nil
           (and nil (error "never read"))  ; => nil
           (and false 7)  ; => nil
+          (json-encode (and false 7))  ; => "false"
+          (json-encode (and nil 7))  ; => "null"
 
  -- Special: Form or expr...
      Evaluate the EXPR one after the other and stop at the first that
      gives something other than nil or false: its value is the value,
      and the expressions after it are not evaluated.  When all give nil
-     or false, the value is the last of them.  ‘(or)’ gives ‘nil’.
+     or false, the value is the last of them, given as it is: the
+     Boolean false prints as ‘nil’, and is still false.  ‘(or)’ gives
+     ‘nil’.
           (or)  ; => nil
           (or nil false 5)  ; => 5
           (or nil false)  ; => nil
           (or 7 (error "never read"))  ; => 7
+          (json-encode (or nil false))  ; => "false"
 
  -- Special: Form condition-case var body-form (condition (var)
           handler-body...)...
      Evaluate BODY-FORM.  When it gives a value, that is the value and
-     no handler runs.  When it gives an error, the handler clauses are
-     read in order and the first whose CONDITION is ‘error’ or ‘t’ runs:
-     no other condition matches.  Each symbol of the parenthesized VAR
-     of that clause is bound to the message of the error, a string, and
-     the forms of its HANDLER-BODY give the value (the last one; none
-     gives ‘nil’).  An error in a handler is the answer.  When no clause
-     matches, the error of BODY-FORM is the answer.
+     no handler runs: the clauses are not read.  When it gives an error,
+     the handler clauses are read in order and the first that matches
+     runs.  A clause is a list whose first element is the condition, a
+     symbol or a string, and whose second is a list of parameters.  The
+     condition matches when it is ‘error’, or ‘t’, or the Boolean true:
+     no other condition matches.  Each symbol of the parameter list is
+     bound to the message of the error, a string, in an environment of
+     its own; the forms of the HANDLER-BODY are evaluated in order and
+     the last gives the value (no form: ‘nil’).  An error in a handler
+     is the answer.  When no clause matches, the error of BODY-FORM is
+     the answer.
 
-     The first VAR is not bound, a ‘return-from’ in the body is not
-     caught, and the clauses are read only when the body fails.
+     VAR is not read: neither bound nor checked.  A ‘return-from’ in the
+     body is not caught.  A clause that is not a list, or whose
+     condition is neither a symbol, a string nor the Boolean true, is a
+     syntax error.  A parameter list that is not a list, and a parameter
+     that is not a symbol, are passed over.
           (condition-case err (/ 1 0) (error (text) text))  ; => "Division by zero"
           (condition-case err (+ 1 2) (error (text) text))  ; => 3
           (condition-case err (+ 1 2) not-a-list)  ; => 3
           (condition-case err (/ 1 0) (t (text) text))  ; => "Division by zero"
+          (condition-case err (/ 1 0) ("error" (text) text))  ; => "Division by zero"
           (condition-case err (/ 1 0) (no-such-condition (text) text))  ; => error "Division by zero"
           (condition-case err (/ 1 0) (arith (text) text) (error (text) (length text)))  ; => 16
           (condition-case err (/ 1 0) (error (a b) (list a b)))  ; => ("Division by zero" "Division by zero")
           (condition-case err (/ 1 0) (error (text)))  ; => nil
           (condition-case err (/ 1 0) (error (text) (/ 1 0)))  ; => error "Division by zero"
+          (condition-case err (/ 1 0) (error (text 17) text))  ; => "Division by zero"
+          (condition-case err (/ 1 0) (error 17 text))  ; => error "Undefined symbol: text"
           (condition-case err (/ 1 0) (error))  ; => error "condition-case handler clause requires a condition name and a parameter list"
+          (condition-case err (/ 1 0) not-a-list)  ; => error "condition-case handler clause must be a list: (condition-name (var) body...)"
+          (condition-case err (/ 1 0) (17 (text) text))  ; => error "condition-case condition name must be a symbol or string"
           (condition-case err (/ 1 0))  ; => error "condition-case requires: var, body-form, and at least one handler clause"
 
  -- Special: Form unwind-protect body cleanup...
      Evaluate BODY, then every form of CLEANUP in order, whatever became
      of BODY: a value, an error, or a ‘return-from’.  A cleanup that
      gives an error does not stop the cleanups after it; one that throws
-     does.  The value is the value of BODY.  When the body failed, its
-     failure is the answer, whatever the cleanups gave; otherwise the
-     first failure of a cleanup is the answer.  The form needs its BODY.
+     does: ‘return-from’ in a cleanup ends the cleanups.  The value is
+     the value of BODY.  When the body failed, its failure is the
+     answer, whatever the cleanups gave; otherwise the first failure of
+     a cleanup is the answer.  The form needs its BODY.
           (defvar trace-of-473 (list))
           (unwind-protect
             (progn (setq trace-of-473 (cons 'body trace-of-473)) 'done)
@@ -482,8 +527,14 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      make it give VALUE, which is evaluated; without it the value is
      ‘nil’.  NAME is a symbol and is not evaluated.  Write the name of
      the function: the interpreter does not compare it, and the function
-     in front is the one that returns.  Outside every function the form
-     gives the error ‘return-from: 'NAME' has no enclosing function’.
+     in front is the one that returns.  VALUE is evaluated before the
+     form acts, so an error in it is the answer; anything after VALUE is
+     not read.
+
+     Outside every function the form gives the error ‘return-from:
+     'NAME' has no enclosing function’.  Without a name the form is a
+     syntax error.  A name that is not a symbol gives the error
+     ‘return-from: first argument must be a symbol (block name)’.
           (funcall (lambda (x) (if (> x 0) (return-from early (* x 10)) 0) 99) 3)  ; => 30
           (funcall (lambda (x) (if (> x 0) (return-from early (* x 10)) 0) 99) 0)  ; => 99
           (funcall (lambda (xs)
@@ -491,17 +542,23 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
                        (when (> x 2) (return-from find-first x))))
                    (list 1 2 3 4))  ; => 3
           (funcall (lambda () (return-from no-value) 99))  ; => nil
+          (funcall (lambda () (return-from no-value 7 8 9)))  ; => 7
           (return-from nowhere 1)  ; => error "return-from: 'nowhere' has no enclosing function"
+          (return-from nowhere no-such-variable-473)  ; => error "Undefined symbol: no-such-variable-473"
+          (return-from "name" 1)  ; => error "return-from: first argument must be a symbol (block name)"
 
  -- Special: Form assert-type value type
-     Evaluate VALUE and compare the type it has with TYPE, the name of a
-     type of a value: ‘nil’, ‘boolean’, ‘number’, ‘string’, ‘symbol’,
-     ‘list’, ‘function’, ‘macro’, ‘hashmap’ or ‘promise’.  A TYPE
+     Compare the type of VALUE with TYPE, the name of a type of a value:
+     ‘nil’, ‘boolean’, ‘number’, ‘string’, ‘symbol’, ‘list’, ‘function’,
+     ‘macro’, ‘hashmap’ or ‘promise’.  TYPE is read first.  A TYPE
      written as a symbol is taken as it is and is not looked up as a
      variable; any other expression is evaluated and must give a symbol.
-     Give ‘t’ when VALUE is of that type; otherwise the error is
-     ‘Assertion failed: expected type TYPE, but got OTHER’.  The core of
-     the editor does not call this form.
+     The symbol named ‘nil’ cannot be written as one, since ‘nil’ and
+     ‘'nil’ are the value nil: ‘(intern "nil")’ gives it.  Then VALUE is
+     evaluated.  Give ‘t’ when VALUE is of that type; otherwise the
+     error is ‘Assertion failed: expected type TYPE, but got OTHER’.
+     Anything after TYPE is not read.  The core of the editor does not
+     call this form.
           (assert-type 1 'number)  ; => t
           (assert-type 1 number)  ; => t
           (assert-type "text" 'string)  ; => t
@@ -509,8 +566,12 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
           (assert-type t 'boolean)  ; => t
           (assert-type 'name 'symbol)  ; => t
           (assert-type (lambda (x) x) 'function)  ; => t
+          (assert-type nil (intern "nil"))  ; => t
+          (assert-type 1 'number 'more "arguments")  ; => t
           (assert-type "text" 'number)  ; => error "Assertion failed: expected type number, but got string"
           (assert-type 1 "number")  ; => error "assert-type second argument must be a symbol (type name)"
+          (assert-type nil 'nil)  ; => error "assert-type second argument must be a symbol (type name)"
+          (assert-type no-such-variable-473 "number")  ; => error "assert-type second argument must be a symbol (type name)"
           (assert-type 1)  ; => error "assert-type requires exactly 2 arguments: value and type"
 
 
@@ -10080,51 +10141,51 @@ Node: Lexical Structure5017
 Node: Data Types6055
 Node: Evaluation6862
 Node: Special Forms9192
-Node: Quasiquote System23243
-Node: Standard Library23899
-Node: Macro System91606
-Node: Tail Call Optimization92389
-Node: Standalone Runtime93071
-Node: Module System110556
-Node: Editor API --- Buffer112010
-Node: Editor API --- Cursor141604
-Node: Editor API --- Text Editing147016
-Node: Editor API --- Strings and Arrays171172
-Node: Editor API --- Search177668
-Node: Editor API --- Regular Expressions186185
-Node: Editor API --- Visual197598
-Node: Editor API --- Text Objects201296
-Node: Editor API --- Kill Ring244372
-Node: Editor API --- Undo/Redo245229
-Node: Editor API --- Modes260027
-Node: Editor API --- Files261216
-Node: Editor API --- JSON277552
-Node: Editor API --- Processes282649
-Node: Editor API --- Folds324286
-Node: Editor API --- Key Bindings331739
-Node: Editor API --- Modules332105
-Node: Editor API --- Hooks338884
-Node: Editor API --- Loading339674
-Node: Editor API --- Syntax340589
-Node: Editor API --- Major Modes357775
-Node: Editor API --- Minor Modes373955
-Node: Editor API --- Plugins380066
-Node: Editor API --- Windows381035
-Node: Editor API --- Registers381830
-Node: Editor API --- LSP382629
-Node: Editor API --- Navigation384623
-Node: Editor API --- Count Prefix402614
-Node: Editor API --- Dired403067
-Node: Editor API --- Replace413777
-Node: Editor API --- Indent414597
-Node: Editor API --- Miscellaneous415222
-Node: Editor API --- AST484165
-Node: Editor API --- Clipboard487037
-Node: Editor API --- Terminal & Viewport487774
-Node: Editor API --- Browse URL493861
-Node: Editor API --- Confirmations498209
-Node: Testing Framework515477
-Node: Index516856
+Node: Quasiquote System27649
+Node: Standard Library28305
+Node: Macro System96012
+Node: Tail Call Optimization96795
+Node: Standalone Runtime97477
+Node: Module System114962
+Node: Editor API --- Buffer116416
+Node: Editor API --- Cursor146010
+Node: Editor API --- Text Editing151422
+Node: Editor API --- Strings and Arrays175578
+Node: Editor API --- Search182074
+Node: Editor API --- Regular Expressions190591
+Node: Editor API --- Visual202004
+Node: Editor API --- Text Objects205702
+Node: Editor API --- Kill Ring248778
+Node: Editor API --- Undo/Redo249635
+Node: Editor API --- Modes264433
+Node: Editor API --- Files265622
+Node: Editor API --- JSON281958
+Node: Editor API --- Processes287055
+Node: Editor API --- Folds328692
+Node: Editor API --- Key Bindings336145
+Node: Editor API --- Modules336511
+Node: Editor API --- Hooks343290
+Node: Editor API --- Loading344080
+Node: Editor API --- Syntax344995
+Node: Editor API --- Major Modes362181
+Node: Editor API --- Minor Modes378361
+Node: Editor API --- Plugins384472
+Node: Editor API --- Windows385441
+Node: Editor API --- Registers386236
+Node: Editor API --- LSP387035
+Node: Editor API --- Navigation389029
+Node: Editor API --- Count Prefix407020
+Node: Editor API --- Dired407473
+Node: Editor API --- Replace418183
+Node: Editor API --- Indent419003
+Node: Editor API --- Miscellaneous419628
+Node: Editor API --- AST488571
+Node: Editor API --- Clipboard491443
+Node: Editor API --- Terminal & Viewport492180
+Node: Editor API --- Browse URL498267
+Node: Editor API --- Confirmations502615
+Node: Testing Framework519883
+Node: Index521262
 
 End Tag Table
 
