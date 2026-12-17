@@ -184,22 +184,43 @@ afterAll(() => {
   standIn.release();
 });
 
-/** Runs `stop` against the daemon on `socket` as a call would: the daemon is gone when the call ends. */
+/** Runs `stop` against the daemon on `socket` as a call would: the daemon is gone when the call
+ *  ends — the PROCESS, not only its socket (round 3, F-30: a call that unlinks both files and
+ *  leaves the editor running must not pass). The child's own exit is awaited with a bound. */
 const stopsTheDaemon = async (socket: string, stop: () => Ran): Promise<void> => {
   let child: Child | undefined;
   try {
     child = await startDaemon(socket);
     expect(existsSync(socket)).toBe(true);
+    const pid = child.pid;
+    expect(pid).toBeGreaterThan(0);
+    const exited = child.exited.then((code) => ({ code }));
     const ran = stop();
     expect(ran.stderr).not.toContain("tmax: refused");
     expect(ran.code).toBe(0);
+    // The daemon process ends BY ITSELF (the stop sequence signals it): its exit is seen before
+    // any cleanup, within a bound; a helper that only removed the files would time out here.
+    const end = await Promise.race([exited, sleep(15_000).then(() => "still running" as const)]);
+    expect(end).not.toBe("still running");
     for (let look = 0; look < 50 && existsSync(socket); look++) await sleep(200);
     expect(existsSync(socket)).toBe(false);
     expect(existsSync(`${socket}.lock`)).toBe(false);
     expect((await ask(socket, (client) => client.ping())).ok).toBe(false);
+    // And the process is gone: signal 0 fails on it (it is not a zombie of this test either: the
+    // child was awaited above).
+    expect(alive(pid)).toBe(false);
   } finally {
     if (child !== undefined) await endChild(child);
     stopDaemonAt(socket);
+  }
+};
+/** Is the process of `pid` still there? Signal 0 answers. */
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
   }
 };
 
@@ -223,40 +244,44 @@ describe("#505: --stop comes under the guard of the daemon calls", () => {
     }
   }), 120_000);
 
-  test("C-1: with --not-private the daemon of the call's socket is stopped, on both doors", cleaned(async () => {
-    // The flag alone admits the call. The daemon it stops is the socket of the CALL: the
-    // The flag alone admits the call: NO private setting but a private HOME and TMPDIR is in the
-    // environment. The socket of the daemon it stops is named by the CALL: the launcher takes
-    // TMAX_SOCKET; the client takes its `-s` (it reads no TMAX_SOCKET for the socket of its
-    // connection — C-19 of SPEC-502).
-    await stopsTheDaemon(P.s1, () => binTmax([NOT_PRIVATE_FLAG, "--stop"], bareEnv({ TMAX_SOCKET: P.s1 })));
-    await stopsTheDaemon(P.s2, () => binTmaxclient([NOT_PRIVATE_FLAG, "-s", P.s2, "--stop"], bareEnv()));
-    await stopsTheDaemon(P.s3, () => binTmaxclient([NOT_PRIVATE_FLAG, "--socket", P.s3, "--stop"], bareEnv()));
-  }), 120_000);
-
-  test("C-1: the negative control of the flag: the same calls WITHOUT --not-private, in the same environment, are refused, and the daemon survives", cleaned(async () => {
-    const child = await startDaemon(P.s2);
-    try {
-      // Each environment of the flag rows, with the flag taken out of its command line and the
-      // HOME the fixture names as the account's (through the real door): with a private HOME and
-      // TMPDIR and a private socket, a call without the flag is the THREE-SETTINGS admission and
-      // the control could not tell consent from settings.
-      for (const ran of [
-        throughDoor("launcher", ["--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp, TMAX_SOCKET: P.s2 }),
-        throughDoor("client", ["-s", P.s2, "--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp }),
-        throughDoor("client", ["--socket", P.s2, "--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp }),
-      ]) {
-        expect(ran.code).toBe(1);
-        expect(ran.stdout).toBe("");
-        expect(ran.stderr).toContain("tmax: refused");
-        expect(ran.stderr).toContain("HOME");
+  test("C-1: ONE pair by door — the same entry, the same environment, the same socket and arguments; only --not-private changes: without it the call is refused and the daemon survives, with it the daemon stops", cleaned(async () => {
+    // Round 3, F-29: the pair is generated from ONE call. The environment is the SAME for both
+    // sides: the HOME the fixture names as the account's (so the three settings are NOT complete
+    // and nothing but the consent can admit), a private TMPDIR, and the socket of the daemon
+    // named as the door reads it. An entry that discarded the flag would fail the flagged side;
+    // one that ignored the settings would fail the control.
+    const pairs: Array<{ door: "launcher" | "client"; socket: string; call: readonly string[]; env: Env }> = [
+      { door: "launcher", socket: P.s1, call: ["--stop"], env: { TMAX_SOCKET: P.s1 } },
+      { door: "client", socket: P.s2, call: ["-s", P.s2, "--stop"], env: {} },
+      { door: "client", socket: P.s3, call: ["--socket", P.s3, "--stop"], env: {} },
+    ];
+    for (const { door, socket, call, env } of pairs) {
+      const child = await startDaemon(socket);
+      const pid = child.pid;
+      try {
+        expect(pid).toBeGreaterThan(0);
+        // The control: the same call, the flag absent.
+        const control = throughDoor(door, [...call], { PATH, HOME: P.account, TMPDIR: P.tmp, ...env });
+        expect(control.code).toBe(1);
+        expect(control.stdout).toBe("");
+        expect(control.stderr).toContain("tmax: refused");
+        expect(settingsNamed(control.stderr)).toEqual(["HOME"]);
+        expect((await ask(socket, (client) => client.ping()))).toEqual({ ok: true, value: true });
+        expect(alive(pid as number)).toBe(true);
+        // The flagged side: the flag is the only difference.
+        const exited = child.exited.then((code) => code);
+        const flagged = throughDoor(door, [NOT_PRIVATE_FLAG, ...call], { PATH, HOME: P.account, TMPDIR: P.tmp, ...env });
+        expect(flagged.stderr).not.toContain("tmax: refused");
+        const end = await Promise.race([exited, sleep(15_000).then(() => "still running" as const)]);
+        expect(end).not.toBe("still running");
+        expect(existsSync(socket)).toBe(false);
+        expect(alive(pid as number)).toBe(false);
+      } finally {
+        await endChild(child);
+        stopDaemonAt(socket);
       }
-      expect(readdirSync(standIn.dir)).toEqual([]);
-      expect((await ask(P.s2, (client) => client.ping()))).toEqual({ ok: true, value: true });
-    } finally {
-      await endChild(child);
     }
-  }), 120_000);
+  }), 180_000);
 
   test("C-1: with the three private settings the daemon is stopped, on both doors", cleaned(async () => {
     await stopsTheDaemon(P.s1, () => binTmax(["--stop"], privateEnv(P.s1)));
@@ -296,18 +321,6 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
       for (const [name, ran, refused] of [
         ["guard505-flag", binTmaxclient([NOT_PRIVATE_FLAG, "--workspace-new", "guard505-flag"], privateEnv(P.s3)), false],
         ["guard505-settings", binTmaxclient(["--workspace-new", "guard505-settings"], privateEnv(P.s3)), false],
-        // The flag alone admits the call (no private setting in the environment): the daemon is
-        // named by the client's own -s. The same command WITHOUT the flag, in the same
-        // environment, is refused and makes nothing (the socket of the call names a private
-        // daemon, but the call is a guarded verb: it needs the flag or the three settings, and
-        // its HOME and TMPDIR are private here — only the consent is missing).
-        ["guard505-flag-alone", binTmaxclient([NOT_PRIVATE_FLAG, "-s", P.s3, "--workspace-new", "guard505-flag-alone"], bareEnv()), false],
-        // The row's refusal: the HOME the fixture names as the account's, through the real door
-        // (the entries take the facts of the system; the fixture names the folder of the test).
-        // A private HOME and TMPDIR with a private -s is the three-settings admission: only the
-        // consent would be missing there, and the consent is what the flag rows prove by another
-        // door.
-        ["guard505-noflag", throughDoor("client", ["-s", P.s3, "--workspace-new", "guard505-noflag"], { PATH, HOME: P.account, TMPDIR: P.tmp }), true],
       ] as const) {
         if (refused) {
           expect(ran.code).toBe(1);
@@ -320,22 +333,64 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
         const listed = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
         expect(listed.ok && listed.value.map((workspace) => workspace.name)).toContain(name);
       }
-      const listed = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
-      expect(listed.ok && listed.value.map((workspace) => workspace.name)).not.toContain("guard505-noflag");
+      // The pair (round 3, F-29): ONE call, the SAME environment on both sides (the HOME the
+      // fixture names as the account's: the three settings are not complete, nothing but the
+      // consent can admit); only the flag changes. Without it: refused on HOME, nothing made.
+      // With it: the workspace is made.
+      const pairEnv = { PATH, HOME: P.account, TMPDIR: P.tmp };
+      const pairCall = ["-s", P.s3, "--workspace-new", "guard505-pair"] as const;
+      const control = throughDoor("client", [...pairCall], pairEnv);
+      expect(control.code).toBe(1);
+      expect(settingsNamed(control.stderr)).toEqual(["HOME"]);
+      const afterControl = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
+      expect(afterControl.ok && afterControl.value.map((workspace) => workspace.name)).not.toContain("guard505-pair");
+      const flagged = throughDoor("client", [NOT_PRIVATE_FLAG, ...pairCall], pairEnv);
+      expect(flagged.code).toBe(0);
+      expect(flagged.stderr).not.toContain("tmax: refused");
+      const afterFlag = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
+      expect(afterFlag.ok && afterFlag.value.map((workspace) => workspace.name)).toContain("guard505-pair");
     } finally {
       await endChild(child);
     }
   }), 120_000);
 
-  test("C-2: on the launcher's door the gate admits `--workspace-new` with the flag or with the settings; the launcher's own parser then stops it as a flag it has not", cleaned(async () => {
-    for (const ran of [binTmax([NOT_PRIVATE_FLAG, "--workspace-new", "guard505-launcher"], bareEnv()), binTmax(["--workspace-new", "guard505-launcher"], privateEnv(P.s1))]) {
+  test("C-2: the launcher routes no `--workspace-new`: admitted by the flag or by the settings, the launcher refuses it before its pass-through — and a diagnostic flag beside it cannot carry it to the client", cleaned(async () => {
+    // Round 3, F-31: `tmax --not-private --status --workspace-new w` used to reach the client
+    // through the diagnostic pass-through and to create the workspace. The launcher refuses the
+    // verb first now, whatever stands beside it.
+    for (const ran of [
+      binTmax([NOT_PRIVATE_FLAG, "--workspace-new", "guard505-launcher"], bareEnv()),
+      binTmax(["--workspace-new", "guard505-launcher"], privateEnv(P.s1)),
+      binTmax([NOT_PRIVATE_FLAG, "--status", "--workspace-new", "guard505-launcher"], privateEnv(P.s1)),
+      binTmax([NOT_PRIVATE_FLAG, "--ping", "--workspace-new", "guard505-launcher"], privateEnv(P.s1)),
+    ]) {
       expect(ran.code).toBe(1);
       expect(ran.stderr).not.toContain("tmax: refused");
       expect(ran.stderr).toContain("unknown flag '--workspace-new'");
     }
     expect(existsSync(P.s1)).toBe(false);
     expect(readdirSync(standIn.dir)).toEqual([]);
-  }), 60_000);
+    // The word is a FLAG to this check only where the launcher reads one. A file behind `--`, and
+    // the value of an option that takes one, are not "unknown flag": the call goes PAST this
+    // check to the gate of #502, which reads a verb wherever it stands (its C-20) and refuses the
+    // bare call there.
+    for (const ran of [throughDoor("launcher", ["--", "--workspace-new"], bareEnv()), throughDoor("launcher", ["--init-file", "--workspace-new", "-e", "(+ 1 2)"], bareEnv())]) {
+      expect(ran.code).toBe(1);
+      expect(ran.stderr).not.toContain("unknown flag");
+      expect(ran.stderr).toContain("tmax: refused");
+    }
+    // And with a daemon listening on the socket: no workspace is made by any of them.
+    const child = await startDaemon(P.s1);
+    try {
+      for (const argv of [["--not-private", "--status", "--workspace-new", "guard505-listening"], ["--status", "--workspace-new", "guard505-listening"]]) {
+        binTmax(argv, privateEnv(P.s1));
+      }
+      const listed = await ask(P.s1, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
+      expect(listed.ok && listed.value.map((workspace) => workspace.name)).not.toContain("guard505-listening");
+    } finally {
+      await endChild(child);
+    }
+  }), 120_000);
 });
 
 describe("#505: the sweep through the real entry — a dry run only", () => {

@@ -17,10 +17,11 @@
  *   `--workspace-new` are green before and after (rows that were missing).
  */
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import {
   FLAG_ONLY_FLAGS,
   FREE_FLAGS,
@@ -32,9 +33,9 @@ import {
   gateDaemonCall,
   isFlagOnlyCall,
   isGuardedCall,
-  judgeDaemonCall,
+  judgeSocketCall,
 } from "../../src/cli/daemon-call-guard.ts";
-import { gateOfSweep } from "../../src/server/sweep.ts";
+import { canonicalSocket, gateOfSweep, main, printReport, runSweep, type SweepOptions, type SweepReport, type SweepRunner } from "../../src/server/sweep.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 
@@ -130,37 +131,46 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     }
   });
 
-  test("C-3: the refusal of a sweep names the flag and says why the three settings do not admit it; it does not send the caller to the private way, and its example does not change what was asked", () => {
+  test("C-3: the refusal of a sweep names the flag and says why the three settings do not admit it; it does not send the caller to the private way, and names NO command (round 3, F-33)", () => {
     const refusal = flagOnlyRefusalText();
     expect(refusal).toContain("tmax: refused");
     expect(refusal).toContain(NOT_PRIVATE_FLAG);
     expect(refusal).toContain("every daemon");
     expect(refusal).toContain("the SAME command");
+    expect(refusal).toContain("SAME entry");
     expect(refusal).not.toContain(PRIVATE_WAY);
-    // The suggested command must not change a dry run into a sweep that acts (round 2, F-3):
-    // the refusal never suggests --apply when the refused call carried only --force.
+    // The refusal names no command at all: an example would change the executable or the
+    // operation for the sweep's own entry and the client (round 3, F-33).
+    expect(refusal).not.toContain("tmax --not-private");
     expect(refusal).not.toContain(`--not-private --sweep --apply`);
     expect(settingsNamed(refusal)).toEqual([]);
     expect(gate(["--sweep", "--apply"], "launcher", PRIVATE)).toBe(refusal);
     expect(gate(["--sweep", "--force"], "launcher", PRIVATE)).toBe(refusal);
   });
 
-  test("C-4: the bridge carries no verb of the lists: its command line is judged by the gate of a call that is guarded by what it does", () => {
-    // Bare: judged on the three settings like every guarded call; the flag and the settings admit it.
-    expect(settingsNamed(judgeDaemonCall(["fikra", "a-token"], "client", BARE, DEPS).refusal ?? "")).toEqual(["TMAX_SOCKET", "HOME", "TMPDIR"]);
-    expect(judgeDaemonCall([NOT_PRIVATE_FLAG, "fikra", "a-token"], "client", BARE, DEPS).refusal).toBeNull();
-    expect(judgeDaemonCall(["fikra", "a-token"], "client", PRIVATE, DEPS).refusal).toBeNull();
-    // The socket the gate judges is the one the bridge dials: a third argument, as -s names it.
-    expect(settingsNamed(judgeDaemonCall(["-s", FACTS.defaultSocket, "fikra", "a-token"], "client", PRIVATE, DEPS).refusal ?? "")).toEqual(["TMAX_SOCKET"]);
-    expect(judgeDaemonCall(["-s", `${T}/run/s`, "fikra", "a-token"], "client", BARE, DEPS).refusal).not.toBeNull();
-    // The data of the bridge is opaque: a value that looks like an option of a client (a source, a
-    // token, a third argument) is never read as one. What the gate judges is the socket the bridge
-    // will dial, named as -s names it, and nothing else.
-    expect(settingsNamed(judgeDaemonCall(["-s", `${T}/run/s`, "--socket", FACTS.defaultSocket, "fikra"], "client", PRIVATE, DEPS).refusal ?? "")).toEqual(["TMAX_SOCKET"]);
-    expect(judgeDaemonCall(["-s", `${T}/run/s`, "--eval", "x"], "client", PRIVATE, DEPS).refusal).toBeNull();
-    // An empty third argument: the bridge dials TMAX_SOCKET then, and the gate judges that one.
-    expect(judgeDaemonCall(["-s", "", "fikra", "a-token"], "client", PRIVATE, DEPS).refusal).toBeNull();
-    expect(settingsNamed(judgeDaemonCall(["-s", "", "fikra", "a-token"], "client", BARE, DEPS).refusal ?? "")).toEqual(["TMAX_SOCKET", "HOME", "TMPDIR"]);
+  test("C-4: the judgment the bridge uses — its socket judged as ITSELF (an empty command line), so no data can move it: the function the bridge calls, with the socket as a value", () => {
+    // Round 3, F-34: the table exercises the bridge's ACTUAL judgment (`judgeSocketCall`, the
+    // one function `bin/tmax-mcp-confirmation.ts` calls), not a synthetic client parser.
+    const problems = (socket: string, env: Record<string, string>): string[] => {
+      const judged = judgeSocketCall(socket, env, DEPS);
+      return judged._tag === "Left" ? judged.left.map((problem) => problem.setting) : [];
+    };
+    // The socket is the value given: the environment's TMAX_SOCKET is REPLACED by it (a bridge
+    // whose third argument names the default socket is refused on that socket, though its
+    // environment names a private one).
+    expect(problems(`${T}/run/s`, { ...PRIVATE, TMAX_SOCKET: `${T}/run/other` })).toEqual([]);
+    expect(problems(FACTS.defaultSocket, { ...PRIVATE, TMAX_SOCKET: `${T}/run/s` })).toEqual(["TMAX_SOCKET"]);
+    // A relative socket, a value that carries another setting, the default socket: refused by their own line.
+    expect(problems("relative", PRIVATE)).toEqual(["TMAX_SOCKET"]);
+    expect(problems(`${T}/run/s TMPDIR=/x HOME=/y`, PRIVATE)).toEqual(["TMAX_SOCKET"]);
+    // A value that looks like an option is a socket VALUE like any other: judged, never parsed.
+    expect(problems("-s", PRIVATE)).toEqual(["TMAX_SOCKET"]);
+    expect(problems("--socket", PRIVATE)).toEqual(["TMAX_SOCKET"]);
+    // The other settings are judged as everywhere: the account's HOME, the system's TMPDIR.
+    expect(problems(`${T}/run/s`, { ...PRIVATE, HOME: FACTS.accountHome })).toEqual(["HOME"]);
+    expect(problems(`${T}/run/s`, { ...PRIVATE, TMPDIR: "/tmp" })).toEqual(["TMPDIR"]);
+    // No setting in the environment: the socket is the value given (private), HOME and TMPDIR are not set.
+    expect(problems(`${T}/run/s`, {})).toEqual(["HOME", "TMPDIR"]);
   });
 
   test("C-3: the census of the lists: 18 guarded verbs of the client, 14 free flags, 15 modifiers, two verbs that only the flag admit; no word in two lists", () => {
@@ -193,35 +203,144 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     expect(sweepGate(["--sweep"], BARE)).toBeNull();
   });
 
-  test("C-3: with --apply and --force the canonical daemon is reaped only when the sweep was asked to apply; the count of a dry run says the same (read in its source)", () => {
-    const source = readFileSync(join(REPO, "src", "server", "sweep.ts"), "utf8");
-    expect(source).toContain("if (opts.apply && opts.force) await reapCandidate(c, deps, report);");
-    // The count of a dry run names what a sweep with --apply would act on, with the same condition.
-    const report = source.slice(source.indexOf("function printReport("));
-    expect(report).toContain("c.kind === 'canonical-live' && opts.force");
+  test("C-3: the apply-by-force matrix over a PLANTED canonical daemon — the daemon is signalled, and its files removed, only when the sweep was asked to apply AND --force is there; --force alone is a dry run", async () => {
+    // Round 3, F-32: a source pin cannot tell an extra unconditional reap. Here the effects are
+    // RECORDED: every signal the sweep sends, and every file it removes. The candidate is a
+    // daemon that owns the canonical socket of a uid that has no account; its lock is in a
+    // private scan root. Nothing real is read or signalled.
+    const scanRoot = mkdtempSync(join(tmpdir(), "tmax-505-matrix-"));
+    try {
+      const PID = 555001; // a pid that exists on no machine
+      const CANON = canonicalSocket(4294967000);
+      const lock = join(scanRoot, "tmax-canon", "server.lock");
+      const socketFile = join(scanRoot, "tmax-canon", "server");
+      const plant = (): void => {
+        mkdirSync(dirname(lock), { recursive: true });
+        writeFileSync(lock, JSON.stringify({ pid: PID, socketPath: socketFile, startedAt: "x", cwd: "x" }));
+        writeFileSync(socketFile, "");
+      };
+      const run = async (apply: boolean, force: boolean) => {
+        plant();
+        const signals: string[] = [];
+        let dead = false;
+        const report = await runSweep({
+          apply, force, uid: 4294967000, scanRoot,
+          deps: {
+            ps: () => [{ pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts" }],
+            canonicalPids: () => new Set<number>([PID]),
+            kill: (pid: number, sig: string | number) => {
+              if (sig === 0) {
+                if (dead) throw new Error("ESRCH");
+                return;
+              }
+              signals.push(`${pid}:${String(sig)}`);
+              dead = true;
+            },
+          },
+        });
+        return { signals, report, lockKept: existsSync(lock), socketKept: existsSync(socketFile) };
+      };
+      // The dry runs: nothing is signalled and nothing removed, whatever --force says.
+      for (const [apply, force] of [[false, false], [false, true], [true, false]] as const) {
+        const ran = await run(apply, force);
+        expect(ran.signals).toEqual([]);
+        expect(ran.report.reaped).toEqual([]);
+        expect(ran.report.kept).toBe(1);
+        expect(ran.lockKept).toBe(true);
+        expect(ran.socketKept).toBe(true);
+      }
+      // apply && force: the canonical daemon is signalled once and its files go.
+      const acting = await run(true, true);
+      expect(acting.signals).toEqual([`${PID}:SIGTERM`]);
+      expect(acting.report.reaped).toEqual([PID]);
+      expect(acting.lockKept).toBe(false);
+      expect(acting.socketKept).toBe(false);
+    } finally {
+      rmSync(scanRoot, { recursive: true, force: true });
+    }
   });
 
-  test("C-3: the entry of the sweep calls the gate before anything is swept, and its refusal STOPS the entry (a mutation that only prints would be seen)", () => {
-    const source = readFileSync(join(REPO, "src", "server", "sweep.ts"), "utf8");
-    const main = source.slice(source.indexOf("export async function main("));
-    const body = main.slice(0, main.indexOf("\n}"));
-    expect(body.indexOf("gateOfSweep(")).not.toBe(-1);
-    expect(body.indexOf("runSweep(")).toBeGreaterThan(body.indexOf("gateOfSweep("));
-    expect(body.indexOf("if (gate.refusal")).toBeGreaterThan(body.indexOf("gateOfSweep("));
-    expect(body.indexOf("runSweep(")).toBeGreaterThan(body.indexOf("if (gate.refusal"));
-    // The refusal branch RETURNS: a body that only prints would go on to the sweep.
-    const refusalBranch = body.slice(body.indexOf("if (gate.refusal"), body.indexOf("runSweep("));
-    expect(refusalBranch).toContain("return 1;");
-    // And the behaviour: the gate of the entry is called with the arguments of main — a refusal
-    // exits before runSweep. Proven by running the entry directly (no --apply, no --force: a call
-    // the gate refuses prints the refusal and exits 1 without reading or writing anything).
-    const entry = spawnSync(process.execPath, [join(REPO, "src", "server", "sweep.ts"), "--", "--force"], {
-      cwd: REPO, encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"],
-      env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: join(REPO, "GRADE", "guard2", "505", "entry-home"), TMPDIR: join(REPO, "GRADE", "guard2", "505"), TMAX_SOCKET: "" },
-    });
-    expect(entry.status).toBe(1);
-    expect(entry.stdout).toBe("");
-    expect(entry.stderr).toContain("tmax: refused");
-    expect(entry.stderr).toContain(NOT_PRIVATE_FLAG);
+  test("C-3: what the sweep PRINTS says what it did, and a dry run names the count a sweep with --apply would act on — read from the real formatter", () => {
+    // Round 3, F-43: the formatter is exercised, not pinned in the source. Its lines are
+    // captured; each says the number the same candidate matrix makes runSweep act on.
+    const PID = 555001;
+    const candidate = { pid: PID, ppid: 1, command: "bun /repo/src/server/server.ts", socketPath: undefined, lockFile: undefined, kind: "canonical-live" as const, ageMs: undefined };
+    const printed = (report: SweepReport, opts: { apply: boolean; force: boolean }): string[] => {
+      const options: SweepOptions = { ...opts, uid: 0 };
+      const lines: string[] = [];
+      const log = spyOn(console, "log").mockImplementation((line: unknown) => { lines.push(String(line)); });
+      try {
+        printReport(report, options);
+      } finally {
+        log.mockRestore();
+      }
+      return lines;
+    };
+    // A dry run with --force names the canonical daemon; without --force it does not.
+    expect(printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 1 }, { apply: false, force: true }).join("\n")).toContain("dry-run: 1 candidate(s)");
+    expect(printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 1 }, { apply: false, force: false }).join("\n")).toContain("dry-run: 0 candidate(s)");
+    // An acting sweep reports what it did: the numbers of the report, not a fixed text.
+    const acting = printed({ candidates: [candidate], reaped: [PID], removedLocks: ["/x/a.lock"], removedSockets: ["/x/a"], kept: 2 }, { apply: true, force: true }).join("\n");
+    expect(acting).toContain("reaped 1 orphan(s)");
+    expect(acting).toContain("removed 1 lock(s) + 1 socket(s)");
+    expect(acting).toContain("kept 2 (canonical/owned)");
+    // A dry run never suggests a command that acts: it says the consent, and names no --apply call.
+    const dry = printed({ candidates: [candidate], reaped: [], removedLocks: [], removedSockets: [], kept: 0 }, { apply: false, force: true }).join("\n");
+    expect(dry).toContain(NOT_PRIVATE_FLAG);
+    expect(dry).not.toContain("--not-private --sweep --apply");
+  });
+
+  test("C-3: the entry itself, with a RECORDER in place of the sweep: a refused call never reaches the sweep; an admitted one reaches it with the options the command line named", async () => {
+    // Round 3, F-44: exit status and source order do not prove that a refused entry performed
+    // no discovery or sweep. The entry is run IN THIS PROCESS with its sweep replaced by a
+    // recorder: the complete call trace is the proof. (The gate reads process.env: the settings
+    // are put there for the time of each call and put back.)
+    const BEFORE = { TMAX_SOCKET: process.env.TMAX_SOCKET, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR };
+    const setEnv = (env: Record<string, string>): void => {
+      for (const name of ["TMAX_SOCKET", "HOME", "TMPDIR"]) delete process.env[name];
+      for (const [name, value] of Object.entries(env)) process.env[name] = value;
+    };
+    const restore = (): void => {
+      setEnv({});
+      for (const [name, value] of Object.entries(BEFORE)) if (value !== undefined) process.env[name] = value;
+    };
+    const trace: Array<{ apply: boolean; force: boolean }> = [];
+    const recorder: SweepRunner = async (opts) => {
+      trace.push({ apply: opts.apply, force: opts.force });
+      return { candidates: [], reaped: [], removedLocks: [], removedSockets: [], kept: 0 };
+    };
+    const error = spyOn(console, "error").mockImplementation(() => undefined);
+    const log = spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      // Refused, with the three private settings: the recorder is not reached, the refusal is
+      // printed, and the entry returns 1.
+      setEnv(PRIVATE);
+      for (const argv of [["--apply"], ["--force"], ["--sweep", "--force"], ["--", "--apply"], ["--sweep", "--", "--force"]]) {
+        trace.length = 0;
+        expect(await main(argv, recorder)).toBe(1);
+        expect(trace).toEqual([]);
+      }
+      // Admitted by the flag: the recorder is reached once, with what the command line named.
+      for (const [argv, wanted] of [
+        [[NOT_PRIVATE_FLAG, "--apply"], { apply: true, force: false }],
+        [[NOT_PRIVATE_FLAG, "--force"], { apply: false, force: true }],
+        [[NOT_PRIVATE_FLAG, "--apply", "--force"], { apply: true, force: true }],
+        [[NOT_PRIVATE_FLAG, "--", "--force"], { apply: false, force: true }],
+      ] as const) {
+        setEnv(BARE);
+        trace.length = 0;
+        expect(await main([...argv], recorder)).toBe(0);
+        expect(trace).toEqual([wanted]);
+      }
+      // A dry run with no setting at all reaches the sweep too (it is free).
+      setEnv(BARE);
+      trace.length = 0;
+      expect(await main([], recorder)).toBe(0);
+      expect(trace).toEqual([{ apply: false, force: false }]);
+    } finally {
+      error.mockRestore();
+      log.mockRestore();
+      restore();
+    }
   });
 });

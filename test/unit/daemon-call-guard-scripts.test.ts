@@ -35,7 +35,6 @@ const TEST_FILES: Record<string, TestWay> = {
   "test/unit/capture-meta-411.test.ts": "settings",
   "test/unit/capture-size-411.test.ts": "settings",
   "test/unit/capture-tab-bar-411.test.ts": "settings",
-  "test/unit/daemon-call-guard-505-live.test.ts": "settings",
   "test/unit/daemon-capture-parity.test.ts": "settings",
   "test/unit/legacy-scaffolding-removed.test.ts": "free",
   "test/unit/server-daemon.test.ts": "settings",
@@ -43,8 +42,32 @@ const TEST_FILES: Record<string, TestWay> = {
 };
 /** An entry of a door as a string of a test (an argument of a spawn), not as a word of a sentence. */
 const ENTRY_IN_A_STRING = /['"`][^'"`]*(?:bin\/tmax|bin\/tmaxclient|src\/main\.ts|dist\/tmax)(?![\w-])['"`]|join\([^)]*, *['"](tmax|tmaxclient)['"]\)/;
-/** The files of the piece and what it starts: they are not "outside". */
-const OF_THE_PIECE = /^test\/unit\/daemon-call-guard(-live|-scripts)?\.test\.ts$|^test\/fixtures\/daemon-call-guard-entry\.ts$|^test\/helpers\/daemon-guard-census\.ts$/;
+/** The files of the pieces #502 and #505 and what they start: they are not "outside". */
+const OF_THE_PIECE = /^test\/unit\/daemon-call-guard(?:-live|-scripts|-505|-505-doors|-505-live)?\.test\.ts$|^test\/fixtures\/daemon-call-guard-entry\.ts$|^test\/helpers\/daemon-guard-census\.ts$/;
+/** The COMMAND of the call on a script line: the line up to its first comment (" #"), its first
+ *  redirection and "--", cut at its shell boundaries (";", "&&", "||"); of the commands that
+ *  makes, the one that names an entry of a door. What stands in the tail is not an argument of
+ *  the call. (ENTRY is declared below: it is read when a test calls this, not here.) */
+const commandOf = (line: string): string => {
+  const beforeTail = line.split(/\s#|\d?>|--\s/)[0] ?? line;
+  const segments = beforeTail.split(/\s(?:;|&&|\|\|)\s/).map((segment) => segment.replace(/^\s*\(\s*/, "").trim());
+  return segments.find((segment) => ENTRY.test(segment)) ?? segments[0] ?? line;
+};
+/** The flag as a WORD of a command. */
+const FLAG_AS_A_WORD = new RegExp(`(^|[\\s"'])${NOT_PRIVATE_FLAG}([\\s"']|$)`);
+/** The first argument of a command that looks like a verb: an option that is not the consent itself. */
+const FIRST_VERB = /\s(?<verb>(?!--not-private\b)--[a-z-]+|-w\b)(?=\s|"|$)/;
+/** Does the command carry the consent BEFORE its first verb? */
+const consentsBeforeTheVerb = (command: string): boolean => {
+  const flag = command.search(FLAG_AS_A_WORD);
+  if (flag === -1) return false;
+  const verb = command.match(FIRST_VERB);
+  return verb?.index === undefined ? true : flag < verb.index;
+};
+/** Do the three private settings stand at the start of the command of the call (after the head of
+ *  a shell function, if the call is its body), right before the entry of a door? */
+const suppliesTheSettings = (line: string): boolean =>
+  /^(?:[a-zA-Z_][\w]*\(\)\s*\{\s*)?TMAX_SOCKET="\$SOCK" HOME="\$PRIV\/home" TMPDIR="\$PRIV" (?:exec )?"\$REPO\/bin\/tmax(?:client)?"/.test(commandOf(line));
 /** Does a source name an entry of a door in a string, outside its comments? */
 const namesAnEntry = (source: string): boolean =>
   source.split("\n").some((line) => !/^\s*(#|\/\/|\*)/.test(line) && ENTRY_IN_A_STRING.test(line));
@@ -76,9 +99,9 @@ const GUARDED_LINES: Record<string, number> = {
  *  what a call line must show (`used`). */
 const NAME_OF: Record<string, { readonly lines: number; readonly defined: RegExp; readonly used: string }> = {
   // The demo runner drives the editor of the demo of the user, which it starts outside the doors.
-  "demos/demo-runner.py": { lines: 3, defined: /client = os\.path\.join\([^#\n]*"tmaxclient"\)[^#\n]*--not-private/, used: "{client}" },
-  // bin/trt gives the flag only when the person typed it first.
-  "bin/trt": { lines: 1, defined: /FLAG=\(--not-private\)/, used: "${FLAG[@]}" },
+  "demos/demo-runner.py": { lines: 3, defined: /^\s*client = os\.path\.join\([^#\n]*"tmaxclient"\) \+ " --not-private"$/, used: "{client}" },
+  // bin/trt gives the flag only when the person typed it first (the ACTIVE assignment: line 18 is a comment on the expansion).
+  "bin/trt": { lines: 1, defined: /^\s*if \[ .* \]; then FLAG=\(--not-private\); shift; fi\s*$/, used: "${FLAG[@]}" },
 };
 
 /** An entry of a door as a script writes it. */
@@ -165,9 +188,9 @@ describe("#502: the scripts of the repository that call a door", () => {
     const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md"), "utf8");
     const said = /^\| The callers of the repository whose call is guarded \| ([0-9]+) \|/m.exec(spec)?.[1];
     expect(said).toBeDefined();
-    // Six scripts (WAY_OF), eight tests with the three settings, one with the flag, one spawn in the harness (tmax-use/src/client.ts).
+    // Six scripts (WAY_OF), seven tests outside the pieces with the three settings, one with the flag, one spawn in the harness (tmax-use/src/client.ts).
     expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings" || way === "flag").length + 1);
-    expect(Number(said)).toBe(16);
+    expect(Number(said)).toBe(15);
     expect(Object.keys(WAY_OF).length).toBe(6);
   });
 
@@ -180,24 +203,32 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(files).toEqual(Object.keys(TEST_FILES).sort());
     // A test of the way "settings" carries a private HOME and a private TMPDIR itself.
     const withSettings = Object.entries(TEST_FILES).filter(([, way]) => way === "settings");
-    expect(withSettings.length).toBe(8);
-    for (const [file] of withSettings) {
-      const source = readFileSync(join(REPO, file), "utf8");
-      expect(source).toMatch(/\bHOME: /);
-      expect(source).toMatch(/\bTMPDIR: /);
-    }
+    expect(withSettings.length).toBe(7);
+    // The check is SEEN to refuse (round 3, F-58): a source without its HOME settings does not
+    // pass. It reads the FILE: the environment of each spawn of a TypeScript call is not read
+    // here (SPEC-505 says so under Open).
+    const carriesSettings = (source: string): boolean => /^(?!\s*(\/\/|\*)).*\bHOME: /m.test(source) && /^(?!\s*(\/\/|\*)).*\bTMPDIR: /m.test(source);
+    expect(carriesSettings('spawn("bun", ["src/main.ts", "-e", "x"], { env: { ...process.env, HOME: home, TMPDIR: tmp } });')).toBe(true);
+    expect(carriesSettings('spawn("bun", ["src/main.ts", "-e", "x"], { env: { ...process.env, TMPDIR: tmp } });')).toBe(false);
+    expect(carriesSettings('// HOME: home\nspawn("bun", ["src/main.ts", "-e", "x"], { env: { ...process.env, TMPDIR: tmp } });')).toBe(false);
+    for (const [file] of withSettings) expect(carriesSettings(readFileSync(join(REPO, file), "utf8"))).toBe(true);
     // #505: a test of the way "flag" names the real default socket (its premise is that socket): its spawn carries the flag as an argument of its own, before "--stop".
     const withFlag = Object.entries(TEST_FILES).filter(([, way]) => way === "flag");
     expect(withFlag.map(([file]) => file)).toEqual(["test/integration/stop-embedded.test.ts"]);
     for (const [file] of withFlag) {
       const source = readFileSync(join(REPO, file), "utf8");
       expect(source).toMatch(/\/tmax-\$\{userInfo\(\)\.uid\}\/server/);
-      // The spawn array carries the flag as an argument of its own, between the entry and the verb:
-      // seen to refuse a spawn without the flag, a flag only in a comment, and a longer word.
-      const spawnArray = new RegExp(`\\["[^"]*src/main\\.ts", "${NOT_PRIVATE_FLAG}", "--stop"\\]`);
-      expect(spawnArray.test(`["src/main.ts", "--stop"]`)).toBe(false);
-      expect(spawnArray.test(`["src/main.ts", "--not-private", "--stop"] // --not-private`)).toBe(true);
-      expect(source.split("\n").some((line) => spawnArray.test(line))).toBe(true);
+      // EVERY ACTIVE spawn that names the entry and the verb carries the flag between the two
+      // (round 3, F-50: a commented valid spawn beside an active unflagged one must not pass).
+      const flaggedStops = (lines: string[]): boolean => {
+        const stops = lines.filter((line) => /src\/main\.ts",/.test(commandOf(line)) && /"--stop"/.test(commandOf(line)));
+        return stops.length > 0 && stops.every((line) => commandOf(line).includes(`"${NOT_PRIVATE_FLAG}", "--stop"`));
+      };
+      // The check is SEEN to refuse: an active unflagged spawn beside a commented valid one, and a flag in a comment.
+      expect(flaggedStops(['    // const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], {});', '    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {});'])).toBe(false);
+      expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {}); // "--not-private"'])).toBe(false);
+      expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], {});'])).toBe(true);
+      expect(flaggedStops(source.split("\n"))).toBe(true);
     }
   });
 
@@ -216,11 +247,17 @@ describe("#502: the scripts of the repository that call a door", () => {
       const calls = guardedCallLines(script);
       expect(calls.length).toBeGreaterThan(0);
       for (const line of calls) {
-        expect(line).toMatch(/\bTMAX_SOCKET="\$SOCK"/);
-        expect(line).toMatch(/\bHOME="\$PRIV\/home"/);
-        expect(line).toMatch(/\bTMPDIR="\$PRIV"/);
-        expect(line).not.toContain(NOT_PRIVATE_FLAG);
+        // Round 3, F-59: the three assignments stand in the COMMAND of the call, in its LAST
+        // shell segment, right before the entry — not in an earlier command of the line, and
+        // not in a comment.
+        expect(suppliesTheSettings(line)).toBe(true);
+        expect(commandOf(line)).not.toContain(NOT_PRIVATE_FLAG);
       }
+      // The check is SEEN to refuse: an assignment in an earlier command, or in a comment.
+      expect(suppliesTheSettings('TMAX_SOCKET="$SOCK" && HOME="$PRIV/home" TMPDIR="$PRIV" exec "$REPO/bin/tmax" --daemon')).toBe(false);
+      expect(suppliesTheSettings('exec "$REPO/bin/tmax" --daemon # TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV"')).toBe(false);
+      expect(suppliesTheSettings('  TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" "$REPO/bin/tmax" -e "$1" 2>&1')).toBe(true);
+      expect(suppliesTheSettings('TMAX_SOCKET="$SOCK" HOME="$PRIV/home" TMPDIR="$PRIV" exec "$REPO/bin/tmax" --daemon > "$LIVE/daemon.log" 2>&1')).toBe(true);
       // The folder of those settings is made by the script, and removed by it.
       const text = linesOf(script).join("\n");
       expect(text).toMatch(/\nPRIV="\$\(mktemp -d \/tmp\/[a-z0-9-]+-priv-XXXXXX\)"/);
@@ -232,17 +269,19 @@ describe("#502: the scripts of the repository that call a door", () => {
   test("C-14: a script for a person, on the editor of the person, carries --not-private on every guarded call — as a word of the call line, not in a comment or a longer word", () => {
     const flagged = Object.keys(WAY_OF).filter((script) => WAY_OF[script] === "flag");
     expect(flagged).toEqual(["scripts/verify-socket-lifecycle.sh"]);
-    // The flag must stand as a WORD of the call, BEFORE the verb: a flag only in a comment, or a
-    // longer word, does not match. The lines the search reads have no comment stripped after the
-    // verb, so the position decides: the word match is tried on the part before the first verb.
-    const word = (line: string): boolean => {
-      const head = line.split(/--(stop|sweep|ping|status|help)\b/)[0] ?? line;
-      return new RegExp(`(^|[\\s"'])${NOT_PRIVATE_FLAG}([\\s"']|$)`).test(head);
-    };
-    // The check is SEEN to refuse: a flag only in a comment, and a flag that is a longer word.
+    // Round 3, F-55: the flag must stand as a WORD of the COMMAND of the call, BEFORE its first
+    // verb. The command ends at a comment, a shell boundary, a redirection and "--": a flag in
+    // the tail is not an argument of the call.
+    const word = (line: string): boolean => consentsBeforeTheVerb(commandOf(line));
+    // The check is SEEN to refuse: a flag only in a comment, after another command, a longer word.
     expect(word('"$TMAX" --stop # --not-private')).toBe(false);
     expect(word('"$TMAX" --not-private-extra --sweep --apply')).toBe(false);
+    expect(word('"$TMAX" --daemon # --not-private')).toBe(false);
+    expect(word('"$TMAXCLIENT" --eval x # --not-private')).toBe(false);
+    expect(word('"$TMAX" --status && echo --not-private')).toBe(false);
+    expect(word('"$TMAX" --stop || "$TMAX" --not-private --stop')).toBe(false);
     expect(word('"$TMAX" --not-private --stop')).toBe(true);
+    expect(word('"$TMAX" --not-private --stop>/dev/null 2>&1 || true')).toBe(true);
     for (const script of flagged) {
       const calls = guardedCallLines(script);
       expect(calls.length).toBeGreaterThan(0);
@@ -270,14 +309,27 @@ describe("#502: the scripts of the repository that call a door", () => {
     for (const script of named) {
       const name: { readonly lines: number; readonly defined: RegExp; readonly used: string } | undefined = NAME_OF[script];
       if (name === undefined) throw new Error(`${script} is of the way "name" and has no NAME_OF`);
-      const definitions = linesOf(script).filter((line) => name.defined.test(line));
+      // An ACTIVE assignment (a commented line is no definition), the flag a whole word.
+      const definitions = linesOf(script).filter((line) => !/^\s*#/.test(line) && name.defined.test(line));
       expect(definitions.length).toBe(name.lines);
-      for (const line of definitions) expect(line).toContain(NOT_PRIVATE_FLAG);
+      for (const line of definitions) expect(line).toMatch(FLAG_AS_A_WORD);
+      // The check is SEEN to refuse: a longer word, and a commented assignment.
+      expect(name.defined.test('    client = os.path.join(project_dir, "bin", "tmaxclient") + " --not-private-extra"')).toBe(false);
+      expect(name.defined.test('    # client = os.path.join(project_dir, "bin", "tmaxclient") + " --not-private"')).toBe(false);
+      expect(name.defined.test('    # FLAG=(--not-private)')).toBe(false);
       const wanted = GUARDED_LINES[script];
       if (wanted === undefined) throw new Error(`${script} is of the way "name" and has no GUARDED_LINES`);
       const calls = guardedCallLines(script);
       expect(calls.length).toBe(wanted);
-      for (const line of calls) expect(line).toContain(name.used);
+      // Round 3, F-57: the name is USED by the command of the call (not only mentioned in a
+      // comment or an unrelated string), and before the verb of the call.
+      for (const line of calls) {
+        const command = commandOf(line);
+        const at = command.indexOf(name.used);
+        expect(at).toBeGreaterThan(-1);
+        const verb = command.match(FIRST_VERB);
+        if (verb?.index !== undefined) expect(at).toBeLessThan(verb.index);
+      }
     }
   });
 });

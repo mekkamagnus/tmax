@@ -37,9 +37,10 @@ interface FakeDaemon {
   close: () => void;
 }
 
-function fakeDaemon(script: (daemon: FakeDaemon, req: { id: number; method: string; params: Record<string, unknown> }, sock: Socket) => void): Promise<FakeDaemon> {
+/** A fake daemon. It listens on `at` when a row names the socket (the stand-in of the default socket); else on a private socket of its own. */
+function fakeDaemon(script: (daemon: FakeDaemon, req: { id: number; method: string; params: Record<string, unknown> }, sock: Socket) => void, at?: string): Promise<FakeDaemon> {
   return new Promise((resolve) => {
-    const socketPath = join(dir, `daemon-${Math.floor(performance.now() * 1000)}.sock`);
+    const socketPath = at ?? join(dir, `daemon-${Math.floor(performance.now() * 1000)}.sock`);
     const daemon: FakeDaemon = {
       socketPath,
       requests: [],
@@ -268,8 +269,11 @@ describe("#505: the confirmation bridge under the guard", () => {
       const code = await proc.exited;
       expect(code).toBe(1);
       const said = await stderr;
-      expect(said).toContain("tmax: refused");
-      expect(said).toContain(PRIVATE_WAY);
+      expect(said).toContain("tmax-mcp-confirmation: refused");
+      // The recovery is the BRIDGE's (round 3, F-35): it names this program and its consent, not
+      // the private way of a launcher call.
+      expect(said).toContain("fikra-claude-write-mcp-config");
+      expect(said).not.toContain(PRIVATE_WAY);
       expect(said).toContain(NOT_PRIVATE_FLAG);
       // Each setting is named by its own line, in the order of the guard (a substring of one
       // cannot stand for the others). The environment names no HOME problem here (the HOME of
@@ -355,6 +359,123 @@ describe("#505: the confirmation bridge under the guard", () => {
       expect(mediate).toBeTruthy();
       expect(mediate!.params.token).toBe("tok-505");
       expect(other.requests).toEqual([]);
+      const result = await answer;
+      expect(result.error).toBeUndefined();
+    } finally {
+      shim?.kill();
+      standIn.release();
+    }
+  }, 30_000);
+
+  /** Runs the bridge to its end with its stdin closed, and reads its exit and its stderr. */
+  const bridgeEnds = (args: readonly string[], env: Record<string, string>): Promise<{ code: number | null; stderr: string }> => {
+    const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env });
+    procs.push({ kill: () => proc.kill(), stdin: { write: () => undefined, end: () => undefined } });
+    const stderr = new Response(proc.stderr).text();
+    return proc.exited.then(async (code) => ({ code, stderr: await stderr }));
+  };
+  /** A listener that counts its connections and answers nothing. */
+  const countingListener = async (socket: string): Promise<{ connections: () => number; close: () => void }> => {
+    let connections = 0;
+    const listener = createServer((peer) => { connections += 1; peer.destroy(); });
+    await new Promise<void>((resolve) => listener.listen(socket, () => resolve()));
+    servers.push(listener);
+    return { connections: () => connections, close: () => listener.close() };
+  };
+
+  test("C-4: an unflagged bridge with PRIVATE settings is refused when its third argument names the DEFAULT socket, and nothing dials it: the judged socket is the one it would dial", async () => {
+    // Round 3, F-34 and the grader's finding 6: a bridge that judged only the environment socket
+    // but dialed the third argument would pass every other row. Here the environment names a
+    // private socket, the third argument names the default one, and a listener sits on the
+    // default one: the refusal names TMAX_SOCKET, and the listener sees no connection.
+    const folders = privateFolders();
+    const standIn = DefaultSocketStandIn.reserve();
+    const watcher = await countingListener(standIn.socket);
+    try {
+      const ended = await bridgeEnds(["fikra", "tok-505", standIn.socket], { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: join(dir, "private.sock"), ...standIn.env() });
+      expect(ended.code).toBe(1);
+      expect(ended.stderr).toContain("tmax-mcp-confirmation: refused");
+      const named = [...ended.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1]);
+      expect(named).toEqual(["TMAX_SOCKET"]);
+      expect(watcher.connections()).toBe(0);
+    } finally {
+      watcher.close();
+      standIn.release();
+    }
+  }, 30_000);
+
+  test("C-4: ONE pair against the DEFAULT socket — explicit (a third argument) and implicit (no third argument, no TMAX_SOCKET): without the leading --not-private the bridge is refused and the daemon sees nothing; with it the request reaches the daemon", async () => {
+    // Round 3, F-48 and F-49: both sides of each pair are the same call; the flag is the only
+    // difference. A fake daemon listens on the stand-in of the default socket.
+    const folders = privateFolders();
+    const standIn = DefaultSocketStandIn.reserve();
+    const env = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, ...standIn.env() };
+    try {
+      for (const explicit of [true, false]) {
+        const daemon = await fakeDaemon((d, req) => {
+          if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
+        }, standIn.socket);
+        const third = explicit ? [standIn.socket] : [];
+        // The control: the call WITHOUT the consent.
+        const control = await bridgeEnds(["fikra", "tok-505", ...third], env);
+        expect(control.code).toBe(1);
+        expect(control.stderr).toContain("tmax-mcp-confirmation: refused");
+        const named = [...control.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1]);
+        expect(named).toEqual(["TMAX_SOCKET"]);
+        expect(daemon.requests).toEqual([]);
+        // The flagged side: the same call, the consent first.
+        const shim = spawnShim("fikra", "tok-505", explicit ? standIn.socket : undefined, { flag: true, env });
+        const answer = askPermission(shim);
+        const mediate = await waitFor(() => daemon.requests.find((req) => req.method === "confirmation/mediate"), 8000);
+        expect(mediate).toBeTruthy();
+        expect(mediate!.params.token).toBe("tok-505");
+        const result = await answer;
+        expect(result.error).toBeUndefined();
+        shim.kill();
+        daemon.close();
+      }
+    } finally {
+      standIn.release();
+    }
+  }, 40_000);
+  test("C-4: the consent is the FIRST word only — a later word that equals the flag is DATA: it reaches the daemon as the token, verbatim", async () => {
+    // Round 3, F-50: the grammar is [--not-private] <source> <token> [socket]. A token that
+    // equals the flag is a token: no consent is read from it (with private settings the call is
+    // admitted by its settings; the daemon receives the word as the token).
+    const folders = privateFolders();
+    const standIn = DefaultSocketStandIn.reserve();
+    const daemon = await fakeDaemon((d, req) => {
+      if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
+    });
+    let shim: ShimProc | undefined;
+    try {
+      shim = spawnShim("fikra", NOT_PRIVATE_FLAG, daemon.socketPath, { flag: false, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: join(dir, "other.sock"), ...standIn.env() } });
+      const answer = askPermission(shim);
+      const mediate = await waitFor(() => daemon.requests.find((req) => req.method === "confirmation/mediate"), 8000);
+      expect(mediate).toBeTruthy();
+      expect(mediate!.params.token).toBe(NOT_PRIVATE_FLAG);
+      const result = await answer;
+      expect(result.error).toBeUndefined();
+    } finally {
+      shim?.kill();
+      standIn.release();
+    }
+  }, 30_000);
+
+  test("C-4: an EMPTY third argument is no argument: the bridge dials TMAX_SOCKET (the one normalization #505 brings), and with private settings it is admitted", async () => {
+    // Round 3, F-52: the spec records the exception. An empty word where a socket could stand
+    // is taken for none.
+    const folders = privateFolders();
+    const standIn = DefaultSocketStandIn.reserve();
+    const daemon = await fakeDaemon((d, req) => {
+      if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
+    });
+    let shim: ShimProc | undefined;
+    try {
+      shim = spawnShim("fikra", "tok-505", "", { flag: false, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: daemon.socketPath, ...standIn.env() } });
+      const answer = askPermission(shim);
+      const mediate = await waitFor(() => daemon.requests.find((req) => req.method === "confirmation/mediate"), 8000);
+      expect(mediate).toBeTruthy();
       const result = await answer;
       expect(result.error).toBeUndefined();
     } finally {

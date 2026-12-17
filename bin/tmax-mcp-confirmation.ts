@@ -35,7 +35,7 @@ import { EOL } from 'os';
 // --mcp-config only needs to plant source+token; an explicit third argv
 // overrides (tests point the shim at a fake daemon).
 import { defaultSocketPath } from '../src/core/socket-path.ts';
-import { judgeSettings, readSettings, refusalText, takeNotPrivateFlag } from '../src/cli/daemon-call-guard.ts';
+import { NOT_PRIVATE_FLAG, judgeSocketCall } from '../src/cli/daemon-call-guard.ts';
 import { Either } from '../src/utils/task-either.ts';
 import { realGuardDeps } from '../src/cli/daemon-call-guard-deps.ts';
 
@@ -97,25 +97,37 @@ function toolResult(text: string, isError = false): Record<string, unknown> {
 }
 
 async function main(): Promise<void> {
-  // #505: the flag is read ONCE and its answer is kept: the consent of a person. The rest of the
-  // command line is DATA of the bridge (a source, a token, maybe a socket) and is never read as
-  // options of a client: what the gate judges is the socket the bridge will dial, and nothing
-  // else. A value of the data that carries another setting (the shape of a shell variable that
-  // was not split) is refused by the judge like any other.
-  const split = takeNotPrivateFlag(process.argv.slice(2));
-  const [source, token, socketOverride] = split.rest;
+  // #505: the grammar is `[--not-private] <source> <token> [socket-path]`. The consent is the
+  // FIRST word of the command line, or nothing: every other word is DATA of the bridge (a source,
+  // a token, maybe a socket) and is never read as an option — a later word that equals the flag
+  // is data too (round 3, F-50).
+  const argv = process.argv.slice(2);
+  const notPrivate = argv[0] === NOT_PRIVATE_FLAG;
+  const [source, token, socketOverride] = argv.slice(notPrivate ? 1 : 0);
   if (!source || !token) {
     process.stderr.write('usage: tmax-mcp-confirmation [--not-private] <source> <token> [socket-path]\n');
     process.exit(2);
   }
-  // The socket the bridge will dial is built HERE, as a value — the third argument, else the
-  // TMAX_SOCKET the daemon hands its children, else the default socket. It is judged as ITSELF:
-  // an empty command line, the socket named by TMAX_SOCKET. No synthetic argument carries it,
-  // and the data of the bridge reaches no parser (round 2).
+  // The socket the bridge will dial is built HERE, as a value — the third argument (an empty one
+  // is no argument: the bridge dials TMAX_SOCKET then), else the TMAX_SOCKET the daemon hands its
+  // children, else the default socket. It is judged as ITSELF: an empty command line, the socket
+  // named by TMAX_SOCKET. No synthetic argument carries it, and the data of the bridge reaches no
+  // parser (round 2).
   const socketPath = socketOverride === undefined || socketOverride === '' ? process.env.TMAX_SOCKET || defaultSocketPath() : socketOverride;
-  const judged = judgeSettings(readSettings([], { ...process.env, TMAX_SOCKET: socketPath }, 'client'), realGuardDeps().facts());
-  if (!split.notPrivate && Either.isLeft(judged)) {
-    process.stderr.write(`${refusalText(judged.left)}\n`);
+  const judged = judgeSocketCall(socketPath, process.env, realGuardDeps());
+  if (!notPrivate && Either.isLeft(judged)) {
+    // The problems are the bridge's; the recovery is the BRIDGE's, not the launcher's (round 3,
+    // F-35): the way back is this program, the consent first, the data unchanged.
+    const lines = judged.left.map((problem) => `  ${problem.setting} ${problem.reason}`);
+    process.stderr.write([
+      'tmax-mcp-confirmation: refused. This bridge dials a daemon, and its settings are not all private:',
+      ...lines,
+      'The private way, each setting typed in the command line itself, holds for the daemon that',
+      `  spawns this bridge (it passes its environment to it).`,
+      'You are a person and mean your own editor: this bridge runs with the consent of the daemon',
+      '  that wrote its config (--not-private, its first argument); it is written there by',
+      '  fikra-claude-write-mcp-config of the daemon.',
+    ].join('\n'));
     process.exit(1);
   }
 

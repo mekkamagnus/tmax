@@ -298,15 +298,15 @@ export const refusalText = (problems: readonly Problem[]): string => {
 
 /** The refusal of a verb that only the flag admits: the three private settings are not the way to
  *  it. It names the flag and says what each verb does, so the dry run (`--sweep --force`) is not
- *  read as an invitation to apply (round 2, F-3: a suggested command must not change what was
- *  asked). */
+ *  read as an invitation to apply (round 2, F-3), and it names NO command: whatever entry refused
+ *  the call, the way back is the consent before the same arguments (round 3, F-33). */
 export const flagOnlyRefusalText = (): string => [
   'tmax: refused. This command is admitted by --not-private alone: a sweep acts on every daemon',
   'of this account, whatever socket the call names. --apply signals and removes; --force makes',
-  'the daemon of the default socket a target of the sweep. The three private settings do not',
-  'make it private.',
-  'You are a person and mean your own daemons: type the SAME command with --not-private first',
-  '(tmax --not-private <the same arguments>).',
+  'the daemon of the default socket a target of the sweep (a dry run needs --apply too). The',
+  'three private settings do not make it private.',
+  'You are a person and mean your own daemons: type the SAME command on the SAME entry with',
+  '--not-private as its first argument.',
 ].join('\n');
 
 /**
@@ -323,11 +323,20 @@ export const gateDaemonCall = (argv: readonly string[], door: Door, env: Readonl
 };
 
 /**
- * The gate of a call that is guarded by WHAT IT DOES and carries no verb of
- * the lists (#505: the confirmation bridge, whose command line is a source,
- * a token and, maybe, a socket). The flag admits it; otherwise its settings
- * are judged like those of every guarded call. A verb only the flag admits
- * is refused like the others.
+ * The judgment of a call whose command line is DATA and carries no option: the
+ * confirmation bridge of #505 (a source, a token, maybe a socket). The ONE
+ * value the call uses is its socket, and it is judged as ITSELF — an empty
+ * command line, the socket named by TMAX_SOCKET — so nothing that looks like
+ * an option can move the judged socket away from the dialed one. The caller
+ * reads the consent itself (the first word of its command line).
+ */
+export const judgeSocketCall = (socket: string, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Either<readonly Problem[], CallSettings> =>
+  judgeSettings(readSettings([], { ...env, TMAX_SOCKET: socket }, 'client'), deps.facts());
+
+/**
+ * The judged part of the gate: the flag admits the call; a verb only the flag
+ * admits is refused; otherwise the settings are judged as its door uses them.
+ * (`gateDaemonCall` calls it once it knows the call is guarded.)
  */
 export const judgeDaemonCall = (argv: readonly string[], door: Door, env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate => {
   const split = takeNotPrivateFlag(argv);

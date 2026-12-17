@@ -324,8 +324,8 @@ function removeFile(p: string | undefined, bucket: string[]): void {
 
 async function reapCandidate(c: DaemonCandidate, deps: SweepDeps, report: SweepReport): Promise<void> {
   // Signal only a LIVE tmax daemon that should be reaped: an orphan, or a
-  // canonical daemon when runSweep passed --force (the only path that calls us
-  // for canonical-live). stale-recycled pids are NOT signalled — they belong to
+  // canonical daemon when runSweep was asked to APPLY and --force is there
+  // (#505: the only path that calls us for canonical-live). stale-recycled pids are NOT signalled — they belong to
   // an unrelated recycled process; only their stale lock/socket files go.
   if ((c.kind === 'orphan' || c.kind === 'canonical-live') && c.pid !== undefined) {
     if (await reapPid(c.pid, deps)) report.reaped.push(c.pid);
@@ -418,7 +418,7 @@ function formatAge(ms: number | undefined): string {
   return `${Math.round(m / 60)}h`;
 }
 
-function printReport(report: SweepReport, opts: SweepOptions): void {
+export function printReport(report: SweepReport, opts: SweepOptions): void {
   if (report.candidates.length === 0) {
     console.log('tmax --sweep: no tmax daemons or stale locks found.');
     return;
@@ -442,7 +442,10 @@ function printReport(report: SweepReport, opts: SweepOptions): void {
       (c) => (c.kind === 'orphan' || c.kind === 'stale-dead' || c.kind === 'stale-recycled') ||
         (c.kind === 'canonical-live' && opts.force),
     ).length;
-    console.log(`dry-run: ${targets} candidate(s) would be swept. A sweep that acts (--apply, --force) is admitted by --not-private alone (#505): tmax --not-private --sweep --apply`);
+    // #505 (round 3, F-45): a dry run names no command that acts. --force selects the canonical
+    // daemon as a target; only --apply acts, and the daemon of the default socket is reaped only
+    // when both are there.
+    console.log(`dry-run: ${targets} candidate(s) would be swept. Nothing was signalled or removed: only --apply acts. --apply and --force are each admitted by --not-private alone (#505).`);
   }
 }
 
@@ -450,10 +453,11 @@ function printUsage(): void {
   console.log(
     'Usage: tmax [--not-private] --sweep [--apply] [--force]\n' +
       '  --apply   Reap orphaned daemons and remove stale lock/socket files.\n' +
-      '  --force   Also include the canonical daemon on /tmp/tmax-<uid>/server.\n' +
-      '#505: a sweep that acts (--apply, or --force) is admitted by --not-private alone:\n' +
-      'it touches every daemon of the account, whatever socket the call names. The three\n' +
-      'private settings do not admit it. Without them, the sweep is a dry run (a read).\n' +
+      '  --force   Also include the canonical daemon on /tmp/tmax-<uid>/server as a target;\n' +
+      '            it is reaped only when --apply is given too.\n' +
+      '#505: --apply and --force are each admitted by --not-private alone: they touch every\n' +
+      'daemon of the account, whatever socket the call names. The three private settings do not\n' +
+      'admit them. Without --apply the sweep is a dry run (a read), whatever --force says.\n' +
       'PID-reviewed: only confirmed tmax daemons are signalled; the canonical\n' +
       'daemon is never touched without --force.',
   );
@@ -465,7 +469,15 @@ function printUsage(): void {
 export const gateOfSweep = (argv: readonly string[], env: Readonly<Record<string, string | undefined>>, deps: GuardDeps): Gate =>
   gateDaemonCall(argv, 'client', env, deps);
 
-export async function main(argv: string[]): Promise<number> {
+/** What the entry does with the options it read: the sweep itself (real: `runSweep`). */
+export type SweepRunner = (opts: SweepOptions) => Promise<SweepReport>;
+
+/**
+ * The sweep's own entry (`bun src/server/sweep.ts …`). `run` is the sweep it
+ * performs: a test hands a recorder, so the entry is exercised without a sweep
+ * (#505, round 3: a real sweep with `--force` must never be run by a test).
+ */
+export async function main(argv: string[], run: SweepRunner = runSweep): Promise<number> {
   // #505: a sweep is admitted by --not-private alone, before anything is swept. The command line
   // is judged WHOLE (--apply behind `--` included), and the flag is read ONCE here: the sweep's
   // own entry takes it out, and its parser reads the rest wherever it stands.
@@ -485,7 +497,7 @@ export async function main(argv: string[]): Promise<number> {
       return 0;
     }
   }
-  const report = await runSweep(opts);
+  const report = await run(opts);
   printReport(report, opts);
   return 0;
 }

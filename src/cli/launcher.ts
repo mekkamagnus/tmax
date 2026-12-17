@@ -50,7 +50,7 @@ Options:
   --ping         Check if the daemon is running (no auto-start)
   --sweep        List orphaned tmax daemons + stale sockets (dry-run)
   --sweep --apply  Reap orphans (SIGTERM→SIGKILL) + remove stale sockets/locks
-  --sweep --force  Also include the canonical daemon (off by default)
+  --sweep --force  Also include the canonical daemon as a target (reaped only with --apply too)
   --capture      Capture current frame as ANSI (colors preserved)
   --capture-html Capture current frame as standalone HTML
   --size WIDTHxHEIGHT  Size of the capture (${captureSizeLimitsText()})
@@ -60,9 +60,9 @@ Options:
   -t             Open a new terminal frame
   --not-private  With -e, --test, --capture, --stop and the other calls through a daemon: do not
                  ask for a private socket, HOME and TMPDIR (you are a person and mean your
-                 own editor). With --sweep --apply it is the ONLY way: a sweep touches every
-                 daemon of the account. An agent types the three settings instead, or uses
-                 scripts/run-tmax-private.ts
+                 own editor). With --sweep --apply and with --sweep --force it is the ONLY way:
+                 both touch every daemon of the account. An agent types the three settings
+                 instead, or uses scripts/run-tmax-private.ts
   -h, --help     Show this help message
 
 Examples:
@@ -269,6 +269,28 @@ const DIAGNOSTIC_FLAGS = new Set([
   '--frames', '--clients', '--list-buffers', '--server-info', '--capture', '--capture-html',
 ]);
 
+/** The options of the launcher that take the next word as their value. */
+const OPTIONS_WITH_A_VALUE = new Set(['-w', '--workspace', '--workspace-kill', '-e', '--init-file', '--size']);
+
+/** Does the command line carry `--workspace-new` as a FLAG — a word the launcher would read as
+ *  one, before `--`, and not the value of an option that takes one? */
+const carriesTheUnsupportedVerb = (words: readonly string[]): boolean => {
+  let valueNext = false;
+  for (const word of words) {
+    if (word === '--') return false;
+    if (valueNext) {
+      valueNext = false;
+      continue;
+    }
+    if (OPTIONS_WITH_A_VALUE.has(word)) {
+      valueNext = true;
+      continue;
+    }
+    if (word === '--workspace-new') return true;
+  }
+  return false;
+};
+
 /** Run the trt native suite on the daemon and exit with its code
  *  (0 all-pass / 1 any-fail / 2 no-tests). In-process client — no output
  *  quoting to strip, unlike the bash $(client --eval …) round-trip. */
@@ -335,7 +357,16 @@ export async function runLauncher(argv: string[], guard: GuardDeps = realGuardDe
   /** What the client's door gets: the flag goes with the call (it is judged there too). */
   const forClient = (clientArgs: string[]): string[] => (gate.notPrivate ? [NOT_PRIVATE_FLAG, ...clientArgs] : clientArgs);
 
-  // Diagnostic passthrough first, like the bash pre-parse loop.
+  // Diagnostic passthrough first, like the bash pre-parse loop. The launcher routes no
+  // `--workspace-new` (it is a verb of the client's door): a call that carries it as a FLAG is
+  // refused here, before the pass-through hands the line to the client (round 3, F-31 — `tmax
+  // --status --workspace-new w` used to create the workspace through the delegation). The word
+  // is a flag only where the launcher would read one: not the value of an option that takes one
+  // (`--init-file --workspace-new`), and not a file behind `--`.
+  if (carriesTheUnsupportedVerb(args)) {
+    console.error("Error: unknown flag '--workspace-new'. Use --help for usage.");
+    process.exit(1);
+  }
   for (const arg of args) {
     if (DIAGNOSTIC_FLAGS.has(arg)) {
       await runTmaxClient(forClient(['-s', SOCKET, ...args]), guard);
