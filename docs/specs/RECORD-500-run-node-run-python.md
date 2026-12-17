@@ -14,12 +14,14 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-10 | HIGH | Before the end, the record holds no line on the unit suite, on the sweep or on the mutations (the order places those runs at 9); and the evidence of round 1 named four logs of typecheck under names that are not those of the files (`built-1-typecheck-src.log`; the files are `built-1-typecheck:src.log`) | fixed after round 1 (the names), the runs wait for the 9 as the order says |
-| F-2 | 1 | C-1, C-2 | MEDIUM | `src/editor/tlisp-api.ts:2462`, `:2473`: the name of the buffer was put into the text of a form without an escape; a quote or a backslash in the name of a file left the buffer unmade, with the program running | fixed after round 1 |
-| F-3 | 1 | C-7 | LOW | `src/editor/api/comint-ops.ts:37-38`, `:48-49`: after the change no caller gave `cwd` or `env` to `ComintManager.run` | fixed after round 1 |
-| F-4 | 1 | C-9 | LOW | `docs/tmax/tlisp.texinfo:6817-6818`: "made when it does not exist" said less than the code: `buffer-create` replaces a buffer of that name by an empty one | fixed after round 1 |
-| F-5 | 1 | C-1 | LOW | `src/tlisp/core/commands/comint.tlisp:10-11` and the title of a row: "a second file does not end the program of the first" is false for two files with one name in two folders | fixed after round 1 |
-| F-6 | 1 | C-3 | LOW | `src/tlisp/core/commands/comint.tlisp:31` and `:28`: the docstring and the message said "REPL" for `node`, which is not one under a pipe | fixed after round 1 |
+| F-1 | 1 | C-10 | HIGH | Before the end, the record holds no line on the unit suite, on the sweep or on the mutations (the order places those runs at 9); and the evidence of round 1 named four logs of typecheck under names that are not those of the files (`built-1-typecheck-src.log`; the files are `built-1-typecheck:src.log`) | fixed after round 1 (the names), closed round 2; the runs wait for the 9 as the order says |
+| F-2 | 1 | C-1, C-2 | MEDIUM | `src/editor/tlisp-api.ts:2462`, `:2473`: the name of the buffer was put into the text of a form without an escape; a quote or a backslash in the name of a file left the buffer unmade, with the program running | fixed after round 1, closed round 2 |
+| F-3 | 1 | C-7 | LOW | `src/editor/api/comint-ops.ts:37-38`, `:48-49`: after the change no caller gave `cwd` or `env` to `ComintManager.run` | fixed after round 1, closed round 2 |
+| F-4 | 1 | C-9 | LOW | `docs/tmax/tlisp.texinfo:6817-6818`: "made when it does not exist" said less than the code: `buffer-create` replaces a buffer of that name by an empty one | fixed after round 1, closed round 2 |
+| F-5 | 1 | C-1 | LOW | `src/tlisp/core/commands/comint.tlisp:10-11` and the title of a row: "a second file does not end the program of the first" is false for two files with one name in two folders | fixed after round 1, closed round 2 |
+| F-6 | 1 | C-3 | LOW | `src/tlisp/core/commands/comint.tlisp:31` and `:28`: the docstring and the message said "REPL" for `node`, which is not one under a pipe | fixed after round 1, closed round 2 |
+| F-7 | 2 | C-4 | LOW | `test/unit/run-commands-500.test.ts:263-266`: the row of a third argument that is not a string compared `comint-list` alone; the entry promises that no buffer is made | fixed after round 2 |
+| F-8 | 2 | C-3 | LOW | `test/unit/run-commands-500.test.ts:224-228`: the title said "starts node"; the assertions hold for any program that waits on its input | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -97,6 +99,44 @@ optional file; comint-run reads its third argument".
   22/0. The three typechecks: exit 0 (`r1fix-typecheck:src.log`, `r1fix-typecheck:test.log`,
   `r1fix-typecheck.log`).
 - **Tokens (bytes / 4):** prompt 5540, spec 1942, verdict 2032, coach 1280.
+
+## Round 2 — 2026-12-17
+
+- **Head:** `02ac74f8`, "docs(specs): RECORD-500 — round 1 …". **Grader:** glm-5.4[1m], headless and read-only
+  (13:50:20 to 13:58:40; `GRADE/500/round-2/grade.md.launcher.log`). The evidence of the round:
+  `GRADE/500/round-2/evidence.md`.
+- **Verdict:** C-1 to C-7 and C-9 MET; C-8 and C-10 DEFERRED (a criterion marked `(record)` is judged once, at the
+  end); F-1 to F-6 of round 1 closed. `GRADE: 8/10`. Two findings (two LOW), `GRADE/500/round-2/grade.md`. What it
+  attacked and held: the helper `literal` against the two readers; the order of the checks in `comint-run` before the
+  buffer is made; a relative path or `~`; a second run of one file; two programs at once; the reference entry; the
+  socket, the temp folder and the home of the user.
+- **Read against the code by the tab before the coach:** the two are TRUE. The grader named one more thing without
+  counting it: the parameter `access` of `createComintOps` is read nowhere (it is so on main; the spec says so under
+  "Out of this piece" from this round on).
+- **Coach:** glm-5.4[1m], read only, with the verdict of the grader (`GRADE/500/round-2/COACH.md`, 13:59:06 to
+  14:01:33; its lines, one by finding):
+  - F-7, C-4, LOW, `run-commands-500.test.ts:263-266`: TRUE; compare `buffer-list` before and after the call. Members:
+    the row of the refusal of `run-python` (`:292-297`: no comparison of `buffer-list`); the row of the count holds
+    (the entry promises nothing of a buffer there).
+  - F-8, C-3, LOW, `run-commands-500.test.ts:224-229`: TRUE; a clause of the finding is wrong (a mutant at
+    `comint.tlisp:35` is killed by the rows with a file; the one that survives gives another program to the branch
+    without a file). The coach asked to narrow the title.
+- **Classes:** (1) a refusal that makes no buffer, not checked by the list of buffers (F-7 and a member of the
+  class under C-6); (2) a title that claims more than its assertions can tell (F-8).
+- **Fix:** `bf2b7414`. By class: (1) the two rows compare `buffer-list` before and after (the title of the row of
+  `run-python` says now what it checks: "starts nothing and makes no buffer"). (2) ONE DEPARTURE from the coach on
+  F-8: the title is not narrowed, it is PROVEN: C-3 says that the command starts `node`, and a narrowed title would
+  leave that with no row. The row reads with `ps` the pids of the children of this process named `node`, before and
+  after the call, and asks for one that was not there. The row of python keeps its proof by its banner: the name of
+  the program under `ps` is not the same on every machine (measured 2026-12-17 14:10: `python3` of this machine runs
+  as `…/Python.app/Contents/MacOS/Python`; the row with the same reading for python failed once,
+  `green-r2-fix.log`: 17 pass, 1 fail).
+- **The measures of the fix:** `GRADE/500/logs/green-r2-fix-2.log`: 18 pass, 0 fail. The sources, the reference and
+  the three other files did not change since `40351a46` (`git diff --stat 40351a46 HEAD -- src docs/tmax …` prints
+  nothing), so the logs `r1fix-*` of round 1 stand for them; `typecheck:test` after the change: exit 0
+  (`typecheck:test-r2.log`). The rows of the fix are changes of assertions and of a reading; they have no red of
+  their own before the mutation run, which holds the mutant that gives another program to the branch without a file.
+- **Tokens (bytes / 4):** prompt 8924, spec 2296, verdict 1664, coach 615.
 
 ## Evidence (written once, at the end)
 
