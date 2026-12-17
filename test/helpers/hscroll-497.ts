@@ -360,9 +360,13 @@ const waitSettled = async (client: PtyTuiClient, handledAt: number, what: string
 export const runTmaxCase = async (s: HscrollSession, c: Case, caseFile: string): Promise<Answer> => {
   const { client } = s;
   await client.takeKeys();
-  // a slice that fits any case width: the frame row can be cut before the tenth character. #503: the text
-  // before the first tab, which the frame draws as blanks after it (the characters after a tab do not follow it)
-  const head = [...c.lines[0]!].slice(0, 4).join("").split("\t")[0]!;
+  // a slice that fits any case width: the frame row can be cut before the tenth character (a case is at least
+  // 12 cells). #503: a tab is drawn as the blanks after it (the characters after a tab do not follow it), so the
+  // text is the first piece between tabs that is not empty, cut to four characters — a line that begins with a
+  // tab gives the text after it (round 1 of #503: an empty text is on every frame, so the wait would pass on the
+  // frame before `:e`)
+  const head = [...([...c.lines[0]!].slice(0, 8).join("").split("\t").find((piece) => piece !== "") ?? "")].slice(0, 4).join("");
+  if (head === "") throw new Error(`${c.id}: its first line has no character that is not a tab in its first eight; the wait for its file needs a text of its own`);
   client.write(`:e ${caseFile}\r`);
   await client.waitForFrame((f) => f.text.includes(head), `the case file of ${c.id}`, client.mark(), 15_000);
   // the cursor to the case's start character: `l` is one CHARACTER per step (#333/#381)

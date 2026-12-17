@@ -141,7 +141,7 @@ const BY_HAND: Record<string, Entry> = {
   "quote": { node: "Special Forms", text: "Return EXPR without evaluating it.\n(quote x)    ; => x\n'(1 2 3)     ; => (1 2 3)" },
   "quasiquote": { node: "Quasiquote System", text: "Template quotation -- like ‘quote’ but allows selective evaluation.\n`(a b c)              ; => (a b c)" },
   "require-module": { node: "Special Forms", text: "Load MODULE and register an import in the current scope.  With\n‘:as’, exported names are referenced as ‘alias/name’.  With\n‘:import’, selected exported names are imported unqualified.\n(require-module std/strings :as s)\n(s/join \",\" (list \"a\" \"b\"))" },
-  "setq": { node: "Standard Library", text: "Set variable NAME to VALUE in the global environment.\n(setq tab-width 4)" },
+  "setq": { node: "Standard Library", text: "Set variable NAME to VALUE in the global environment.\n(setq greeting \"hello\")" }, // #503: the example of the manual no longer names tab-width, a setting now
   "assert-error": { node: "Testing Framework", text: "Assert that FORM raises an error when evaluated." },
 };
 

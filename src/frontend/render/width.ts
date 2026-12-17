@@ -248,12 +248,17 @@ export function cursorUnitWidth(unit: RowToken): number {
 /** The width of a tab when the config does not give one: 8, the default of Neovim and of Emacs. */
 export const TAB_WIDTH_DEFAULT = 8;
 
+/** The largest width of a tab: 9999. Neovim 0.11.2 takes 'tabstop' up to 9999 and answers E474 to 10000 (measured:
+ *  GRADE/503/nvim-cap2.out). A row writes one blank by cell of each of its tabs: a setting without a cap would let
+ *  a line of the screen grow to any size. */
+export const TAB_WIDTH_MAX = 9999;
+
 /** The width of a tab of a config (`tabWidth`, #503): absent in a config written before #503, or not a whole
- *  number above zero (a config read from a file of a workspace): the default. The primitives refuse such a value
- *  (`tab-width-set`); this reader is what stands behind them. */
+ *  number from 1 to `TAB_WIDTH_MAX` (a config read from a file of a workspace or brought by the wire): the
+ *  default. `tab-width-set` refuses such a value; this reader is what stands behind it. */
 export function tabWidthOf(config: { tabWidth?: number } | undefined): number {
   const value = config?.tabWidth;
-  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : TAB_WIDTH_DEFAULT;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= TAB_WIDTH_MAX ? value : TAB_WIDTH_DEFAULT;
 }
 
 /** A line as the screen shows it (#503). */

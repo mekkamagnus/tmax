@@ -22,7 +22,7 @@
 
 ;; #144; #503: the setting the screen reads.
 (defun set-tab-width (n)
-  "Set the width of a tab in cells (the vim tabstop): a tab covers the cells to the next multiple of it, and Tab inserts spaces up to it with expand-tabs."
+  "Set the width of a tab in cells, from 1 to 9999 (the vim tabstop): a tab covers the cells to the next multiple of it, and Tab inserts spaces up to it with expand-tabs, counted in characters from the start of the line."
   (interactive)
   (tab-width-set n))
 

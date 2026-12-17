@@ -1,7 +1,8 @@
 /**
  * @file expandtab.test.ts
  * @description #144 — vim expandtab: when expand-tabs is non-nil, Tab inserts
- * spaces to the next tab-width stop; otherwise it inserts a literal \t.
+ * spaces to the next stop of the width of a tab (counted in characters from the start of the line, #503);
+ * otherwise it inserts a literal \t. The width is the setting `tab-width-set` (#503).
  * Covers the cross-module setter path (:set et/noet/ts=N in command-line.tlisp
  * → set-expand-tabs/set-tab-width in insert-entries.tlisp).
  */

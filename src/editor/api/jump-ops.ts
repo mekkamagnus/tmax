@@ -37,7 +37,7 @@ import {
 import { findFirstNonBlankColumn } from "./text-utils.ts";
 import type { EditorConfig } from "../../core/contracts/editor.ts";
 import { columnAtCell, cursorCellsOf, scrolledTo as scrollToLeft, sidescrollOf, sidescrolloffOf, textWidthOf } from "../../frontend/render/horizontal-scroll.ts";
-import { stringWidth, displayLineOf, tabWidthOf } from "../../frontend/render/width.ts";
+import { stringWidth, displayLineOf, tabWidthOf, TAB_WIDTH_MAX } from "../../frontend/render/width.ts";
 
 /**
  * Get terminal height for page size calculation
@@ -731,11 +731,15 @@ export function createJumpOps(
   /** A setting of the scroll written into the editor config: the rest of the config stays. A negative number
    *  and a fraction are refused and the setting keeps its value, as Neovim refuses them (E487, E521). LEAST is
    *  the smallest value the setting takes: 0 for the two of the scroll, 1 for the width of a tab (#503: Neovim
-   *  answers E487 to `set tabstop=0`). */
-  const setSetting = (args: TLispValue[], name: "sidescroll" | "sidescrolloff" | "tabWidth", primitive: string, least: 0 | 1 = 0): Either<AppError, TLispValue> => {
+   *  answers E487 to `set tabstop=0`); MOST, when there is one, the largest: the width of a tab has the cap of
+   *  Neovim (`TAB_WIDTH_MAX`; it answers E474 to `set tabstop=10000`). */
+  const setSetting = (args: TLispValue[], name: "sidescroll" | "sidescrolloff" | "tabWidth", primitive: string, least: 0 | 1 = 0, most?: number): Either<AppError, TLispValue> => {
     const value = numberArg(args, primitive);
     if (typeof value !== "number") return value;
-    if (!Number.isInteger(value) || value < least) return Either.left(createValidationError("RangeError", `${name} must be a whole number of ${least} or more`, name, value));
+    if (!Number.isInteger(value) || value < least || (most !== undefined && value > most)) {
+      const range = most === undefined ? `${least} or more` : `from ${least} to ${most}`;
+      return Either.left(createValidationError("RangeError", `${name} must be a whole number of ${range}`, name, value));
+    }
     setConfig?.({ ...config(), [name]: value });
     return number(value);
   };
@@ -744,7 +748,7 @@ export function createJumpOps(
   api.set("sidescroll-get", () => number(sidescrollOf(config())));
   api.set("sidescrolloff-get", () => number(sidescrolloffOf(config())));
   // #503: the width of a tab (the config of the editor; `insert-tab`, `set-tab-width` and the renderer read it)
-  api.set("tab-width-set", (args) => setSetting(args, "tabWidth", "tab-width-set", 1));
+  api.set("tab-width-set", (args) => setSetting(args, "tabWidth", "tab-width-set", 1, TAB_WIDTH_MAX));
   api.set("tab-width-get", () => number(tabWidthOf(config())));
 
   api.set("terminal-width-get", (args: TLispValue[]): Either<AppError, TLispValue> => {

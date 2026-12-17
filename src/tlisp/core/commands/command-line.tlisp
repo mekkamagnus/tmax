@@ -117,9 +117,10 @@ substitute/Dired/execute policy."
       ((string-match "^bdelete[ \t]+(.+)$" line)
        (funcall "kill-buffer" (match-string 1)))
       ;; :set et/noet (expandtab), :set ts=N (tabstop) — #144.
-      ;; expand-tabs/tab-width live in editor/commands/insert-entries (module-
-      ;; local), so go through the exported setters via funcall — direct setq
-      ;; from this module env can't see those variables.
+      ;; expand-tabs lives in editor/commands/insert-entries (module-local), so
+      ;; go through its exported setter via funcall — a direct setq from this
+      ;; module env cannot see that variable. The width of a tab is a setting
+      ;; of the editor (#503): set-tab-width writes it through its primitive.
       ((or (string= line "set et") (string= line "set expandtab"))
        (funcall "set-expand-tabs" t))
       ((or (string= line "set noet") (string= line "set noexpandtab"))

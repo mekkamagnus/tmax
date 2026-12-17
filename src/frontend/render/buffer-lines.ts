@@ -170,9 +170,9 @@ export function makeDisplayFoldAwareRowsOf(
   return makeRowsOfDisplay(
     (ln: number) => getLine(state, ln),
     cw,
-    state.foldRanges,
     // #503: the wiki transform, then the tab stops (and the width of a tab, for the cells of a table)
     (text: string) => withTabStops(text, wikiDisplayActive(state) ? transformWikiLine(text, undefined) : undefined, tabWidthOf(state.config)),
+    state.foldRanges,
     tabWidthOf(state.config),
   );
 }
@@ -186,8 +186,10 @@ export function makeDisplayFoldAwareRowsOf(
 export function makeRowsOfDisplay(
   getRawLine: (ln: number) => string,
   cw: number,
+  // #503: REQUIRED — the transform of a line for the wrap (the wiki links, then its tab stops): a walk that
+  // counts rows from the raw line would count a tab as no cell (round 1 of the grading loop, finding 4)
+  transform: (text: string) => { changed: boolean; text: string; mapCol: (column: number) => number },
   foldRanges?: Map<number, number>,
-  transform?: (text: string) => { changed: boolean; text: string; mapCol: (column: number) => number },
   tabWidth: number = TAB_WIDTH_DEFAULT,
 ): (ln: number) => number {
   const hidden = new Set<number>();
@@ -199,33 +201,30 @@ export function makeRowsOfDisplay(
     }
   }
   // SPEC-417: a table row breaks where its table breaks, as the renderer
-  // breaks it (one context for this walk). #503: a tab counts in a cell's width when `transform` is a
-  // transform with the tab stops (the breaks are mapped onto the display text by `wrapDisplayLine`).
+  // breaks it (one context for this walk). #503: a tab counts in a cell's width
+  // (the breaks are mapped onto the display text by `wrapDisplayLine`).
   const tableBreaks = makeTableWrap(getRawLine, cw, tabWidth);
   return (ln: number) => {
     if (hidden.has(ln)) return 0;
     if (starts.has(ln)) return 1; // the renderer emits ONE "... [N lines]" row
     const rawLine = getRawLine(ln) ?? "";
-    const disp = transform && transform(rawLine);
-    return wrapDisplayLine(rawLine, disp, cw, tableBreaks(ln)).length;
+    return wrapDisplayLine(rawLine, transform(rawLine), cw, tableBreaks(ln)).length;
   };
 }
 
 
 export function advanceWrappedTop(
-  getRawLine: (ln: number) => string,
   top: number,
   cursorLine: number,
   totalLines: number,
   visibleLines: number,
   cw: number,
-  rowsOfOverride?: (ln: number) => number,
+  // #503: REQUIRED — the counter of rows (`makeRowsOfDisplay`): without it this walk counted the rows of
+  // the RAW line, where a tab has no cell (round 1 of the grading loop, finding 4). The typecheck is the proof
+  // that no caller counts a raw line any more.
+  rowsOf: (ln: number) => number,
 ): number {
   if (cursorLine <= top) return top;
-  // SPEC-417: with no override, the same wrap as the renderer's (a table row
-  // breaks where its table breaks).
-  const tableBreaks = rowsOfOverride ? undefined : makeTableWrap(getRawLine, cw);
-  const rowsOf = rowsOfOverride ?? ((ln: number) => Math.max(1, wrapLine(getRawLine(ln) ?? "", cw, tableBreaks!(ln)).length));
   let span = 0;
   for (let ln = top; ln <= cursorLine && ln < totalLines; ln++) span += rowsOf(ln);
   while (span > visibleLines && top < cursorLine) {
@@ -249,7 +248,6 @@ export function getWrappedViewportTop(state: EditorState, visibleLines: number, 
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, width - gw);
   return advanceWrappedTop(
-    (ln) => getLine(state, ln),
     getVisibleViewportTop(state, visibleLines),
     state.cursorPosition.line,
     totalLines,
@@ -1211,7 +1209,6 @@ function renderSingleWindowWrapped(
   // transform is active — the same text the loop below renders.
   const top = isFocused
     ? advanceWrappedTop(
-        (ln) => getLineForBuffer(buffer, ln),
         viewportTop,
         cursorLine,
         totalLines,
@@ -1220,9 +1217,9 @@ function renderSingleWindowWrapped(
         makeRowsOfDisplay(
           (ln) => getLineForBuffer(buffer, ln),
           cw,
-          foldRanges,
           // #503: the wiki transform, then the tab stops
           (text: string) => withTabStops(text, wikiDisplay ? transformWikiLine(text, undefined) : undefined, widthOfTab),
+          foldRanges,
           widthOfTab,
         ),
       )

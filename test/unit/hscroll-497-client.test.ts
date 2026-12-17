@@ -52,6 +52,7 @@ const RUN: readonly [id: string, what: string][] = [
   ["tab-ts4-zl", "the width of a tab set to 4 on the daemon before the keys: zl"],
   ["tab-ts4-zs", "the width of a tab set to 4: zs"],
   ["tab-ts4-g$", "the width of a tab set to 4: g$"],
+  ["tab-ts4-gM", "the width of a tab set to 4: gM goes to half the line, which is another cell under 4"],
 ];
 /** A daemon and a client are started for every row; under the load of the machine that can take a while. */
 const TIMEOUT = 180_000;

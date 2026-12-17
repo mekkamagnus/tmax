@@ -303,7 +303,7 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
 
  -- Special: Form defvar name value
      Define a variable in the global environment.
-          (defvar tab-width 4)
+          (defvar greeting "hi")
 
  -- Special: Form defmodule name forms...
      Define a module with an isolated environment.  A module body may
@@ -322,7 +322,7 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
 
  -- Special: Form set! name value
      Set an existing variable's value.
-          (set! tab-width 2)
+          (set! greeting "hello")
 
 
 File: tlisp.info,  Node: Quasiquote System,  Next: Standard Library,  Prev: Special Forms,  Up: Top
@@ -1126,7 +1126,7 @@ reads as one value under ‘equal’.
 
  -- Function: setq name value
      Set variable NAME to VALUE in the global environment.
-          (setq tab-width 4)
+          (setq greeting "hello")
 
 7.14 Callable Helpers
 =====================
@@ -9206,16 +9206,20 @@ File: tlisp.info,  Node: Editor API --- Terminal & Viewport,  Next: Editor API -
      Return the value of ‘sidescrolloff’ (by default 0).
 
  -- Function: tab-width-set n
-     Set the width of a tab to N cells (the default is 8, as ‘tabstop’
-     in Neovim and ‘tab-width’ in Emacs).  A tab in a line of a buffer
-     covers the cells from the one it starts on to the next multiple of
-     N: in the row, in the column of the cursor on the screen (the last
-     cell of the tab), in the first visible column and under a
-     highlight.  ‘0’, a negative number and a fraction are refused and
-     the setting keeps its value, as in Neovim.  With ‘expand-tabs’ on,
-     ‘insert-tab’ inserts spaces up to the next multiple of the same
-     number.  The command ‘set-tab-width’ and ‘:set ts=N’ write this
-     setting.
+     Set the width of a tab to N cells, a whole number from 1 to 9999
+     (the default is 8, as ‘tabstop’ in Neovim and ‘tab-width’ in Emacs;
+     Neovim takes ‘tabstop’ up to 9999 too).  A tab in a line of a
+     buffer covers the cells from the one it starts on to the next
+     multiple of N: in the row, in the column of the cursor on the
+     screen (the last cell of the tab), in the first visible column and
+     under a highlight.  ‘0’, a negative number, a fraction and a number
+     above 9999 are refused and the setting keeps its value, as in
+     Neovim.  With ‘expand-tabs’ on, ‘insert-tab’ inserts spaces up to
+     the next multiple of the same number, counted in characters from
+     the start of the line: not in cells of the screen, so a tab or a
+     wide character before the cursor makes that count differ from the
+     column on the screen.  The command ‘set-tab-width’ and ‘:set ts=N’
+     write this setting.
 
  -- Function: tab-width-get
      Return the width of a tab in cells (by default 8).
@@ -9875,51 +9879,51 @@ Node: Lexical Structure5017
 Node: Data Types6055
 Node: Evaluation6862
 Node: Special Forms9192
-Node: Quasiquote System12390
-Node: Standard Library13046
-Node: Macro System80466
-Node: Tail Call Optimization81249
-Node: Standalone Runtime81931
-Node: Module System99416
-Node: Editor API --- Buffer100870
-Node: Editor API --- Cursor130464
-Node: Editor API --- Text Editing135876
-Node: Editor API --- Strings and Arrays160032
-Node: Editor API --- Search166528
-Node: Editor API --- Regular Expressions175045
-Node: Editor API --- Visual186458
-Node: Editor API --- Text Objects190156
-Node: Editor API --- Kill Ring233232
-Node: Editor API --- Undo/Redo234089
-Node: Editor API --- Modes248887
-Node: Editor API --- Files250076
-Node: Editor API --- JSON266412
-Node: Editor API --- Processes271509
-Node: Editor API --- Folds312288
-Node: Editor API --- Key Bindings319741
-Node: Editor API --- Modules320107
-Node: Editor API --- Hooks326886
-Node: Editor API --- Loading327676
-Node: Editor API --- Syntax328591
-Node: Editor API --- Major Modes345777
-Node: Editor API --- Minor Modes361957
-Node: Editor API --- Plugins368068
-Node: Editor API --- Windows369037
-Node: Editor API --- Registers369832
-Node: Editor API --- LSP370631
-Node: Editor API --- Navigation372625
-Node: Editor API --- Count Prefix390616
-Node: Editor API --- Dired391069
-Node: Editor API --- Replace401779
-Node: Editor API --- Indent402599
-Node: Editor API --- Miscellaneous403224
-Node: Editor API --- AST472167
-Node: Editor API --- Clipboard475039
-Node: Editor API --- Terminal & Viewport475776
-Node: Editor API --- Browse URL481568
-Node: Editor API --- Confirmations485916
-Node: Testing Framework503184
-Node: Index504563
+Node: Quasiquote System12397
+Node: Standard Library13053
+Node: Macro System80478
+Node: Tail Call Optimization81261
+Node: Standalone Runtime81943
+Node: Module System99428
+Node: Editor API --- Buffer100882
+Node: Editor API --- Cursor130476
+Node: Editor API --- Text Editing135888
+Node: Editor API --- Strings and Arrays160044
+Node: Editor API --- Search166540
+Node: Editor API --- Regular Expressions175057
+Node: Editor API --- Visual186470
+Node: Editor API --- Text Objects190168
+Node: Editor API --- Kill Ring233244
+Node: Editor API --- Undo/Redo234101
+Node: Editor API --- Modes248899
+Node: Editor API --- Files250088
+Node: Editor API --- JSON266424
+Node: Editor API --- Processes271521
+Node: Editor API --- Folds312300
+Node: Editor API --- Key Bindings319753
+Node: Editor API --- Modules320119
+Node: Editor API --- Hooks326898
+Node: Editor API --- Loading327688
+Node: Editor API --- Syntax328603
+Node: Editor API --- Major Modes345789
+Node: Editor API --- Minor Modes361969
+Node: Editor API --- Plugins368080
+Node: Editor API --- Windows369049
+Node: Editor API --- Registers369844
+Node: Editor API --- LSP370643
+Node: Editor API --- Navigation372637
+Node: Editor API --- Count Prefix390628
+Node: Editor API --- Dired391081
+Node: Editor API --- Replace401791
+Node: Editor API --- Indent402611
+Node: Editor API --- Miscellaneous403236
+Node: Editor API --- AST472179
+Node: Editor API --- Clipboard475051
+Node: Editor API --- Terminal & Viewport475788
+Node: Editor API --- Browse URL481875
+Node: Editor API --- Confirmations486223
+Node: Testing Framework503491
+Node: Index504870
 
 End Tag Table
 
