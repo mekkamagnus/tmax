@@ -60,8 +60,9 @@ Options:
   -t             Open a new terminal frame
   --not-private  With -e, --test, --capture, --stop and the other calls through a daemon: do not
                  ask for a private socket, HOME and TMPDIR (you are a person and mean your
-                 own editor). With --sweep --apply and with --sweep --force it is the ONLY way:
-                 both touch every daemon of the account. An agent types the three settings
+                 own editor). --sweep --apply and --sweep --force are each admitted by it ALONE:
+                 --apply reaps, and --force makes the daemon of the default socket a target
+                 (--force alone is a dry run). An agent types the three settings
                  instead, or uses scripts/run-tmax-private.ts
   -h, --help     Show this help message
 

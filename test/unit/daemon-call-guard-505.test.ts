@@ -18,7 +18,6 @@
  */
 
 import { describe, expect, spyOn, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -50,11 +49,13 @@ const FACTS = {
 } as const;
 const DEPS = { facts: () => FACTS };
 /** The environment of a bare call: nothing private is set. */
-const BARE = { HOME: `${T}/account`, TMPDIR: `${T}/usertmp` };
+/** The stand-in of the default socket: a uid that has no account (nothing is created for it in this file). */
+const NO_ACCOUNT = { SUDO_UID: "4294967000" } as const;
+const BARE = { ...NO_ACCOUNT, HOME: `${T}/account`, TMPDIR: `${T}/usertmp` };
 /** The refusal of the sweep's own entry (null: admitted). */
 const sweepGate = (argv: readonly string[], env: Record<string, string>): string | null => gateOfSweep(argv, env, DEPS).refusal;
 /** The three private settings, by the environment. */
-const PRIVATE = { TMAX_SOCKET: `${T}/run/s`, HOME: `${T}/run/home`, TMPDIR: `${T}/run/tmp` };
+const PRIVATE = { ...NO_ACCOUNT, TMAX_SOCKET: `${T}/run/s`, HOME: `${T}/run/home`, TMPDIR: `${T}/run/tmp` };
 const SETTINGS_NAMED = /^ {2}(TMAX_SOCKET|HOME|TMPDIR|TMAX_WORKSPACE_DIR|TMAX_LOG_PATH|--init-file) /gm;
 const settingsNamed = (text: string): string[] => [...text.matchAll(SETTINGS_NAMED)].map((match) => match[1] ?? "");
 const gate = (argv: readonly string[], door: "launcher" | "client", env: Record<string, string> = BARE): string | null =>
@@ -295,9 +296,9 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     // no discovery or sweep. The entry is run IN THIS PROCESS with its sweep replaced by a
     // recorder: the complete call trace is the proof. (The gate reads process.env: the settings
     // are put there for the time of each call and put back.)
-    const BEFORE = { TMAX_SOCKET: process.env.TMAX_SOCKET, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR };
+    const BEFORE = { TMAX_SOCKET: process.env.TMAX_SOCKET, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, SUDO_UID: process.env.SUDO_UID };
     const setEnv = (env: Record<string, string>): void => {
-      for (const name of ["TMAX_SOCKET", "HOME", "TMPDIR"]) delete process.env[name];
+      for (const name of ["TMAX_SOCKET", "HOME", "TMPDIR", "SUDO_UID"]) delete process.env[name];
       for (const [name, value] of Object.entries(env)) process.env[name] = value;
     };
     const restore = (): void => {

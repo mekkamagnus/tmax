@@ -6,17 +6,22 @@
  *   What stands for what is the user's — nothing real is used, not even as a string:
  *   - the default socket: `/tmp/tmax-<SUDO_UID>/server`, the socket of a uid that has no
  *     account (`test/helpers/default-socket-standin.ts`; the folder is reserved);
- *   - the home of the account and the temp folder of the user: private folders of this
- *     file, named to the door by `test/fixtures/daemon-call-guard-entry.ts` where a row
- *     needs them.
+ *   - the home of the account: a private folder of this file, named to the door by
+ *     `test/fixtures/daemon-call-guard-entry.ts` (`accountHome`). The temp folder of the
+ *     user is NOT named to the door by this file: the temp folder of the system (`/tmp`)
+ *     stands for "a TMPDIR that is not private" in the rows through the real entries.
  *   Every child gets an environment built here, value by value: never the environment of
- *   this process (a private HOME and TMPDIR always, so that no child reads a startup file
- *   of the account).
+ *   this process (a private HOME always and a private TMPDIR wherever a child could write,
+ *   so that no child reads a startup file of the account). The stand-in of the default
+ *   socket is in EVERY environment a child gets.
  *
- *   The sweep is NOT in this file and never will be: a sweep with `--apply` through a real
- *   entry signals every orphan daemon of the machine, even on the tree before this piece
- *   (the red run). The door's rows for the sweep are in `daemon-call-guard-505-doors.test.ts`,
- *   where the sweep is a recorder.
+ *   No sweep that ACTS is in this file: a sweep with `--apply` through a real entry signals
+ *   every orphan daemon of the machine, even on the tree before this piece (the red run).
+ *   What is here: the refusals of a sweep through `bin/tmax`, and ONE dry run with `--force`
+ *   through `bin/tmax` on the stand-in (with the consent): it reads, and signals and removes
+ *   nothing, on the tree before this piece too (the canonical daemon is the stand-in's, and
+ *   there is none). The door's rows with a recorder in place of the sweep are in
+ *   `daemon-call-guard-505-doors.test.ts` and in the table.
  */
 
 import { afterAll, describe, expect, test } from "bun:test";
@@ -63,10 +68,17 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 const bareEnv = (extra: Env = {}): Env => ({ PATH, HOME: P.home, TMPDIR: P.tmp, ...standIn.env(), ...extra });
 /** The environment of a private call: the bare one and its own socket. */
 const privateEnv = (socket: string): Env => ({ ...bareEnv(), TMAX_SOCKET: socket });
-/** The real door with the facts of the test: private folders stand for the home of the account and the temp folder of the user. */
+/** The environment of a call whose settings are NOT all private without a real folder of the
+ *  account being named: a private HOME, and the temp folder of the SYSTEM as TMPDIR (not
+ *  private). The child of these rows writes nothing (`--stop`, `--workspace-new`, a dry run):
+ *  only the consent can admit it. */
+const systemTmpEnv = (extra: Env = {}): Env => ({ PATH, HOME: P.home, TMPDIR: "/tmp", ...standIn.env(), ...extra });
+/** The real door with the facts of the test: a private folder stands for the home of the account.
+ *  The stand-in of the default socket is in the environment of EVERY call (round 4, F-42: an
+ *  environment without it leaves the real default socket as the default of the door). */
 const throughDoor = (door: "launcher" | "client", argv: readonly string[], env: Env): Ran => {
   const ran = spawnSync(process.execPath, [FIXTURE, ...argv], {
-    cwd: REPO, env: { ...env, TMAX_GUARD_FIXTURE: JSON.stringify({ door, accountHome: P.account }) }, encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"],
+    cwd: REPO, env: { ...standIn.env(), ...env, TMAX_GUARD_FIXTURE: JSON.stringify({ door, accountHome: P.account }) }, encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"],
   });
   return { code: ran.status, stdout: ran.stdout ?? "", stderr: ran.stderr ?? "" };
 };
@@ -225,20 +237,32 @@ const alive = (pid: number): boolean => {
 };
 
 describe("#505: --stop comes under the guard of the daemon calls", () => {
-  test("C-1: a bare `--stop` is refused on both doors, names the private way, and the daemon of a private socket is not touched", cleaned(async () => {
+  test("C-1: a bare `--stop` is refused on both doors through the real entries (nothing starts), and a bare call that NAMES a private daemon is refused on its HOME line: that daemon is not touched", cleaned(async () => {
+    // Round 4, F-41: the first two calls name no socket (the stand-in is the socket of the
+    // call): they prove the refusal. The daemon that survives is on the socket the CALL NAMES
+    // (through the real door, the HOME the fixture names as the account's).
+    for (const ran of [binTmax(["--stop"], bareEnv()), binTmaxclient(["--stop"], bareEnv())]) {
+      expect(ran.code).toBe(1);
+      expect(ran.stdout).toBe("");
+      expect(ran.stderr).toContain("tmax: refused");
+      expect(ran.stderr).toContain(PRIVATE_WAY);
+      expect(settingsNamed(ran.stderr)).toEqual(["TMAX_SOCKET"]);
+      expect(ran.stderr).toContain(standIn.socket);
+    }
+    expect(readdirSync(standIn.dir)).toEqual([]);
     const child = await startDaemon(P.s1);
     try {
-      for (const ran of [binTmax(["--stop"], bareEnv()), binTmaxclient(["--stop"], bareEnv())]) {
+      for (const ran of [
+        throughDoor("launcher", ["--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp, TMAX_SOCKET: P.s1 }),
+        throughDoor("client", ["-s", P.s1, "--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp }),
+        throughDoor("client", ["--socket", P.s1, "--stop"], { PATH, HOME: P.account, TMPDIR: P.tmp }),
+      ]) {
         expect(ran.code).toBe(1);
-        expect(ran.stdout).toBe("");
-        expect(ran.stderr).toContain("tmax: refused");
-        expect(ran.stderr).toContain(PRIVATE_WAY);
-        expect(settingsNamed(ran.stderr)).toEqual(["TMAX_SOCKET"]);
-        expect(ran.stderr).toContain(standIn.socket);
+        expect(settingsNamed(ran.stderr)).toEqual(["HOME"]);
       }
-      expect(readdirSync(standIn.dir)).toEqual([]);
       expect((await ask(P.s1, (client) => client.ping()))).toEqual({ ok: true, value: true });
       expect(existsSync(P.s1)).toBe(true);
+      expect(existsSync(`${P.s1}.lock`)).toBe(true);
     } finally {
       await endChild(child);
     }
@@ -249,39 +273,64 @@ describe("#505: --stop comes under the guard of the daemon calls", () => {
     // sides: the HOME the fixture names as the account's (so the three settings are NOT complete
     // and nothing but the consent can admit), a private TMPDIR, and the socket of the daemon
     // named as the door reads it. An entry that discarded the flag would fail the flagged side;
-    // one that ignored the settings would fail the control.
+    // one that ignored the settings would fail the control. (The stand-in of the default socket
+    // is in both: `throughDoor` puts it in every environment — round 4, F-42.)
     const pairs: Array<{ door: "launcher" | "client"; socket: string; call: readonly string[]; env: Env }> = [
       { door: "launcher", socket: P.s1, call: ["--stop"], env: { TMAX_SOCKET: P.s1 } },
       { door: "client", socket: P.s2, call: ["-s", P.s2, "--stop"], env: {} },
       { door: "client", socket: P.s3, call: ["--socket", P.s3, "--stop"], env: {} },
     ];
     for (const { door, socket, call, env } of pairs) {
-      const child = await startDaemon(socket);
-      const pid = child.pid;
+      // The control: the same call, the flag absent — the daemon it names survives.
+      const control = await startDaemon(socket);
+      const pid = control.pid;
       try {
         expect(pid).toBeGreaterThan(0);
-        // The control: the same call, the flag absent.
-        const control = throughDoor(door, [...call], { PATH, HOME: P.account, TMPDIR: P.tmp, ...env });
-        expect(control.code).toBe(1);
-        expect(control.stdout).toBe("");
-        expect(control.stderr).toContain("tmax: refused");
-        expect(settingsNamed(control.stderr)).toEqual(["HOME"]);
+        const refused = throughDoor(door, [...call], { PATH, HOME: P.account, TMPDIR: P.tmp, ...env });
+        expect(refused.code).toBe(1);
+        expect(refused.stdout).toBe("");
+        expect(refused.stderr).toContain("tmax: refused");
+        expect(settingsNamed(refused.stderr)).toEqual(["HOME"]);
         expect((await ask(socket, (client) => client.ping()))).toEqual({ ok: true, value: true });
         expect(alive(pid as number)).toBe(true);
-        // The flagged side: the flag is the only difference.
-        const exited = child.exited.then((code) => code);
-        const flagged = throughDoor(door, [NOT_PRIVATE_FLAG, ...call], { PATH, HOME: P.account, TMPDIR: P.tmp, ...env });
-        expect(flagged.stderr).not.toContain("tmax: refused");
-        const end = await Promise.race([exited, sleep(15_000).then(() => "still running" as const)]);
-        expect(end).not.toBe("still running");
-        expect(existsSync(socket)).toBe(false);
-        expect(alive(pid as number)).toBe(false);
       } finally {
-        await endChild(child);
+        await endChild(control);
         stopDaemonAt(socket);
       }
+      // The flagged side: the flag is the only difference. The WHOLE consequence is read
+      // (round 4, F-40): exit 0, no refusal, the process ends by itself, socket AND lock gone,
+      // no connection, the pid gone.
+      await stopsTheDaemon(socket, () => throughDoor(door, [NOT_PRIVATE_FLAG, ...call], { PATH, HOME: P.account, TMPDIR: P.tmp, ...env }));
     }
-  }), 180_000);
+  }), 240_000);
+
+  test("C-1: the flag ALONE through the real entries `bin/tmax` and `bin/tmaxclient` — the settings are not all private (TMPDIR is the temp folder of the system), nothing but the consent admits: the daemon of the call's socket stops on both doors; the same calls without the flag are refused on TMPDIR and their daemons survive", cleaned(async () => {
+    // Round 4, F-40: through the real entries the flag was not isolated from the settings. The
+    // home and the temp folder of the account are never named, not even as strings: what makes
+    // the settings incomplete here is the temp folder of the SYSTEM. These children write
+    // nothing (a stop; no daemon is started).
+    // Each pair goes through ONE entry on both sides.
+    const calls: Array<{ socket: string; entry: (argv: readonly string[], env: Env) => Ran; argv: readonly string[]; env: Env }> = [
+      { socket: P.s1, entry: binTmax, argv: ["--stop"], env: systemTmpEnv({ TMAX_SOCKET: P.s1 }) },
+      { socket: P.s2, entry: binTmaxclient, argv: ["-s", P.s2, "--stop"], env: systemTmpEnv() },
+    ];
+    for (const { socket, entry, argv, env } of calls) {
+      // The control: the same call, through the same entry, without the flag.
+      const control = await startDaemon(socket);
+      try {
+        const refused = entry([...argv], env);
+        expect(refused.code).toBe(1);
+        expect(refused.stdout).toBe("");
+        expect(settingsNamed(refused.stderr)).toEqual(["TMPDIR"]);
+        expect((await ask(socket, (client) => client.ping()))).toEqual({ ok: true, value: true });
+      } finally {
+        await endChild(control);
+        stopDaemonAt(socket);
+      }
+      // The flagged side: the flag is the only difference; the WHOLE consequence is read.
+      await stopsTheDaemon(socket, () => entry([NOT_PRIVATE_FLAG, ...argv], env));
+    }
+  }), 240_000);
 
   test("C-1: with the three private settings the daemon is stopped, on both doors", cleaned(async () => {
     await stopsTheDaemon(P.s1, () => binTmax(["--stop"], privateEnv(P.s1)));
@@ -303,11 +352,16 @@ describe("#505: --stop comes under the guard of the daemon calls", () => {
 });
 
 describe("#505: --workspace-new, a guarded verb since #502: the rows that were missing", () => {
-  test("C-2: a bare `--workspace-new NAME` is refused on both doors, and no workspace is made", cleaned(async () => {
+  test("C-2: a bare `--workspace-new NAME` is refused on both doors through the real entries, and a bare call that NAMES a daemon (the home the fixture names as the account's) makes no workspace in it", cleaned(async () => {
+    // Round 4, F-41: the first two calls name no socket. The daemon read after is on the
+    // socket the CALL NAMES, through the real door.
     const child = await startDaemon(P.s3);
     try {
       expectRefusal(binTmaxclient(["--workspace-new", "guard505-bare"], bareEnv()), ["TMAX_SOCKET"]);
       expectRefusal(binTmax(["--workspace-new", "guard505-bare"], bareEnv()), ["TMAX_SOCKET"]);
+      const named = throughDoor("client", ["-s", P.s3, "--workspace-new", "guard505-bare"], { PATH, HOME: P.account, TMPDIR: P.tmp });
+      expect(named.code).toBe(1);
+      expect(settingsNamed(named.stderr)).toEqual(["HOME"]);
       const listed = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
       expect(listed.ok && listed.value.map((workspace) => workspace.name)).not.toContain("guard505-bare");
     } finally {
@@ -349,6 +403,20 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
       expect(flagged.stderr).not.toContain("tmax: refused");
       const afterFlag = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
       expect(afterFlag.ok && afterFlag.value.map((workspace) => workspace.name)).toContain("guard505-pair");
+      // The same pair through the REAL entry `bin/tmaxclient` (round 4, F-40 and F-45): the
+      // settings are not all private (TMPDIR is the temp folder of the system); only the consent
+      // admits. Without the flag: refused on TMPDIR, nothing made. With it: made.
+      const realCall = ["-s", P.s3, "--workspace-new", "guard505-real"] as const;
+      const realControl = binTmaxclient([...realCall], systemTmpEnv());
+      expect(realControl.code).toBe(1);
+      expect(settingsNamed(realControl.stderr)).toEqual(["TMPDIR"]);
+      const afterRealControl = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
+      expect(afterRealControl.ok && afterRealControl.value.map((workspace) => workspace.name)).not.toContain("guard505-real");
+      const realFlagged = binTmaxclient([NOT_PRIVATE_FLAG, ...realCall], systemTmpEnv());
+      expect(realFlagged.code).toBe(0);
+      expect(realFlagged.stderr).not.toContain("tmax: refused");
+      const afterRealFlag = await ask(P.s3, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
+      expect(afterRealFlag.ok && afterRealFlag.value.map((workspace) => workspace.name)).toContain("guard505-real");
     } finally {
       await endChild(child);
     }
@@ -393,14 +461,27 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
   }), 120_000);
 });
 
-describe("#505: the sweep through the real entry — a dry run only", () => {
-  test("C-3: `tmax --sweep` with no setting at all is a dry run: it answers and is not refused; --force alone is refused before anything is swept", () => {
+describe("#505: the sweep through the real entry — dry runs and refusals only", () => {
+  test("C-3: `tmax --sweep` with no setting at all is a dry run and is not refused; `--sweep --force` without the consent is REFUSED (exit 1, nothing on stdout) and with the consent it is a dry run on the stand-in", () => {
+    // Round 4, F-45 and F-47: what this row tells apart is the refusal (exit 1, empty stdout, the
+    // flag named) against the dry runs (exit 0, the dry-run line). That nothing was swept is
+    // proven where the sweep is a recorder (the table, the doors file): the stand-in's folder
+    // being empty tells nothing, a dry run leaves it empty too.
     expect(binTmax(["--sweep"], bareEnv()).code).toBe(0);
-    const ran = binTmax(["--sweep", "--force"], bareEnv());
-    expect(ran.code).toBe(1);
-    expect(ran.stdout).toBe("");
-    expect(ran.stderr).toContain("tmax: refused");
-    expect(ran.stderr).toContain(NOT_PRIVATE_FLAG);
+    const refused = binTmax(["--sweep", "--force"], bareEnv());
+    expect(refused.code).toBe(1);
+    expect(refused.stdout).toBe("");
+    expect(refused.stderr).toContain("tmax: refused");
+    expect(refused.stderr).toContain(NOT_PRIVATE_FLAG);
+    // The flagged dry run with --force, through the real entry, on the stand-in: the canonical
+    // daemon is the stand-in's and there is none, so nothing is signalled or removed — on the
+    // tree before this piece too (there, --force alone reaped the CANONICAL daemon only).
+    const dry = binTmax([NOT_PRIVATE_FLAG, "--sweep", "--force"], bareEnv());
+    expect(dry.code).toBe(0);
+    expect(dry.stderr).not.toContain("tmax: refused");
+    expect(dry.stdout).toContain("dry-run:");
+    expect(dry.stdout).toContain("Nothing was signalled or removed");
+    expect(dry.stdout).not.toContain("--apply: reaped");
     expect(readdirSync(standIn.dir)).toEqual([]);
   }, 60_000);
 });

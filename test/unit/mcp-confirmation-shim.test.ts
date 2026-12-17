@@ -251,7 +251,7 @@ describe("#505: the confirmation bridge under the guard", () => {
     return answer;
   };
 
-  test("C-4: a bridge with no flag and no private setting is refused before it dials anything: exit 1, each setting named by its own line, and a listener on the default socket sees no connection", async () => {
+  test("C-4: a bridge with no flag and no TMAX_SOCKET (its HOME and TMPDIR are private folders of the row) is refused before it dials anything: exit 1, each setting named by its own line, and a listener on the default socket sees no connection", async () => {
     const standIn = DefaultSocketStandIn.reserve();
     const folders = privateFolders();
     // A listener ON the stand-in socket (the default socket): a bridge that dialed it would be
@@ -483,4 +483,45 @@ describe("#505: the confirmation bridge under the guard", () => {
       standIn.release();
     }
   }, 30_000);
+
+  test("C-4: the consent is the WHOLE first word, or nothing — a later word that equals the flag, and a first word that only begins like it, are DATA: on an environment only the consent could admit, the bridge is refused and the daemon of the default socket sees no request", async () => {
+    // Round 4, F-39 and F-44: the row tells `argv[0] === NOT_PRIVATE_FLAG` from a reader that
+    // consents to the word anywhere, and from a prefix match. The environment is NOT admitted
+    // by its settings (no TMAX_SOCKET: the call would go to the default socket), so nothing
+    // but a consent could let the bridge dial. A listener plays the daemon of the default
+    // socket and counts the requests that reach it.
+    const folders = privateFolders();
+    const standIn = DefaultSocketStandIn.reserve();
+    const watcher = await countingListener(standIn.socket);
+    const env = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, ...standIn.env() };
+    try {
+      for (const args of [
+        ["fikra", NOT_PRIVATE_FLAG],            // the flag as the TOKEN: data
+        ["fikra", "tok-505", NOT_PRIVATE_FLAG], // the flag as the SOCKET: data (the socket it names is relative: refused)
+        [`${NOT_PRIVATE_FLAG}=yes`, "tok-505"], // a first word that only begins like the flag: the SOURCE
+        ["--not-privat", "tok-505"],            // a shorter spelling: the SOURCE
+      ]) {
+        // The bridge is asked for a permission: a bridge that had taken any of these words for
+        // its consent would dial the default socket, and the listener would count a request.
+        const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", ...args], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env });
+        procs.push({ kill: () => proc.kill(), stdin: proc.stdin as unknown as ProcHandle["stdin"] });
+        const stderr = new Response(proc.stderr).text();
+        proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }) + EOL);
+        proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "permission", arguments: { tool_name: "write-file", input: {} } } }) + EOL);
+        const end = await Promise.race([proc.exited.then((code) => code), waitFor(() => undefined, 3000).then(() => "still running" as const)]);
+        try {
+          expect(end).toBe(1);
+          const said = await stderr;
+          expect(said).toContain("tmax-mcp-confirmation: refused");
+          expect([...said.matchAll(/^ {2}(TMAX_SOCKET) /gm)].length).toBe(1);
+        } finally {
+          proc.kill();
+        }
+        expect(watcher.connections()).toBe(0);
+      }
+    } finally {
+      watcher.close();
+      standIn.release();
+    }
+  }, 40_000);
 });

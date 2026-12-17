@@ -10,7 +10,8 @@
  * Discovery is PROCESS-driven + PID-reviewed: the process table is scanned for
  * tmax daemons by inspecting each pid's command line (no name-based
  * `pkill`/`killall`). A daemon is canonical if it owns /tmp/tmax-<uid>/server
- * (via lsof) → kept unless --force. A non-canonical live daemon whose parent is
+ * (via lsof) → kept, and reaped only when the sweep applies AND --force is given (#505).
+ * A non-canonical live daemon whose parent is
  * gone (reparented to init) is an orphan → reap candidate. Separately, stale
  * lock files (pid dead, or pid alive but no longer a tmax daemon) are removed
  * along with their socket files. The pure classifiers are exported for unit tests.
@@ -34,7 +35,7 @@ export interface PsEntry {
 }
 
 export type DaemonKind =
-  | 'canonical-live' // owns /tmp/tmax-<uid>/server → KEEP (unless --force)
+  | 'canonical-live' // owns /tmp/tmax-<uid>/server → KEEP (reaped only under apply && --force)
   | 'owned' // live, non-canonical, parent alive (running test/tool) → KEEP
   | 'orphan' // live, non-canonical, reparented to init → reap
   | 'stale-dead' // lock pid is not alive → remove lock + socket
@@ -225,7 +226,7 @@ export function discover(opts: { uid: number; scanRoot?: string; deps?: Partial<
   // still hold the daemon socket, and a live socket owner must never fall
   // into the stale-lock path (its lock+socket would be unlinked from under
   // it). classifyLiveDaemon maps such owners to 'canonical-live' (kept
-  // unless --force). lsof lists only the listener, not connected clients,
+  // unless the sweep applies AND --force is given). lsof lists only the listener, not connected clients,
   // so clients are never promoted to candidates.
   for (const entry of psList) {
     // #250: a compiled-binary sweep matches its OWN command line

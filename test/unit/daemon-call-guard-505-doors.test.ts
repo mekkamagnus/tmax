@@ -10,11 +10,29 @@
  *   finds under the real /tmp, whatever the socket of the call names. Here the door can reach
  *   a recorder only.
  *
+ *   Nothing real is used, not even as a string (round 4, F-48): the stand-in of the default
+ *   socket (`test/helpers/default-socket-standin.ts`) is reserved BEFORE the door is imported
+ *   and its uid is in the environment of this process, so the socket the launcher reads when
+ *   its module loads is the stand-in's, never the socket of the user's editor; and the
+ *   effects of the stop sequence (`realStopDeps`, which stats the socket it is given) are a
+ *   recorder too.
+ *
  *   The rows of `--sweep --apply` and of a bare `--stop` are red on the tree before this piece.
  */
 
-import { describe, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, describe, expect, mock, spyOn, test } from "bun:test";
 import { NOT_PRIVATE_FLAG, flagOnlyRefusalText } from "../../src/cli/daemon-call-guard.ts";
+import { DefaultSocketStandIn } from "../helpers/default-socket-standin.ts";
+
+const standIn = DefaultSocketStandIn.reserve();
+const SUDO_UID_BEFORE = process.env.SUDO_UID;
+process.env.SUDO_UID = standIn.uid;
+afterAll(() => {
+  if (SUDO_UID_BEFORE === undefined) delete process.env.SUDO_UID;
+  else process.env.SUDO_UID = SUDO_UID_BEFORE;
+  standIn.clear();
+  standIn.release();
+});
 
 /** What the door reached, in the order of the calls: `sweep` with the arguments it was given, `stop` with the socket. */
 const reached: Array<{ readonly what: "sweep" | "stop"; readonly argv: readonly string[]; readonly socket: string }> = [];
@@ -24,22 +42,26 @@ mock.module("../../src/server/sweep.ts", () => ({
     return 0;
   },
 }));
-let stopDepsSocket = "";
+mock.module("../../src/cli/stop-sequence-deps.ts", () => ({
+  // The real one stats the socket it is given: here it only hands the socket on.
+  realStopDeps: (socket: string): Record<string, unknown> => ({ socket }),
+}));
 mock.module("../../src/cli/stop-sequence.ts", () => ({
   STOP_LINES: {},
-  runStopSequence: async (): Promise<{ rows: never[]; exitCode: number }> => {
-    reached.push({ what: "stop", argv: [], socket: "" });
+  runStopSequence: async (deps: { socket: string }): Promise<{ rows: never[]; exitCode: number }> => {
+    reached.push({ what: "stop", argv: [], socket: deps.socket });
     return { rows: [], exitCode: 0 };
   },
 }));
-// The door is imported AFTER the recorders: its own imports resolve to them.
+// The door is imported AFTER the recorders and AFTER the stand-in is in the environment: its own
+// imports resolve to the recorders, and its socket is the stand-in's.
 const { runLauncher, __internals } = await import("../../src/cli/launcher.ts");
 
 /** Private folders in a folder no test makes: nothing real, nothing that exists. */
 const T = "/private/nowhere-505";
 const SOCKET = `${T}/run/s`;
 const FACTS = {
-  defaultSocket: "/tmp/tmax-4294967000/server",
+  defaultSocket: standIn.socket,
   accountHome: `${T}/account`,
   accountHomeNotKnown: "",
   userTempFolder: `${T}/usertmp`,
