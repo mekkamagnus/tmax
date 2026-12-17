@@ -377,7 +377,9 @@ environment, as @code{let} does, save that the values are evaluated one
 after the other, each in the environment where the bindings before it
 are in force: a value can use the names bound above it.  @var{bindings}
 is a list of @code{(name value)} pairs.  The last form of @var{body}
-gives the value.
+gives the value.  The asynchronous evaluator runs this form itself:
+there a binding value that is a promise is waited for (the entry of
+@code{async-let} shows it).
 
 The form needs a body; @var{bindings} must be a list; each binding must
 be a list of two elements whose first is a symbol.
@@ -403,23 +405,24 @@ evaluation takes it for the call of a function of that name, and gives
 @samp{Undefined symbol: async-let} when no function has it.  The values
 of @var{bindings} are evaluated one after the other, each in the
 environment outside the form, as @code{let} does: a value does not see
-the other names.  A value that is a promise, and the value a function
-gives when it is a promise, are waited for: what is bound, and what the
-call gives, is the resolved value.  A binding is a list of two elements
+the other names.  A promise is waited for, in a binding value and in the
+value a function gives: what is bound, and what the call gives, is the
+value the promise resolved to.  A binding is a list of two elements
 whose first is a symbol, and the errors of the bindings carry the word
 @code{let}.  The last form of @var{body} gives the value.
 
 The names that need the asynchronous mode, such as @code{make-promise},
-work directly in the body of the form and in a form that the
-asynchronous evaluator runs itself (@code{if}, @code{cond}, @code{let},
-@code{let*}, @code{progn}, @code{while}, and a @code{lambda} applied in
-place); the arguments of a call are evaluated and waited for there too.
-The body of a form that the evaluator does not run itself
-(@code{when}, @code{unless}, @code{and}, @code{or}, @code{dolist},
-@code{unwind-protect}, @code{condition-case}) is evaluated
-synchronously, and so is the function given to @code{funcall}: there
-those names give their error.  The core of the editor does not call this
-form.
+which wants a function, work directly in the body of the form and in a
+form that the asynchronous evaluator runs itself (@code{if},
+@code{cond}, @code{let}, @code{let*}, @code{progn}, @code{while}, and a
+@code{lambda} applied in place); the arguments of a call are evaluated
+and waited for there too.  The body of a form that the evaluator does
+not run itself (@code{when}, @code{unless}, @code{and}, @code{or},
+@code{dolist}, @code{unwind-protect}, @code{condition-case},
+@code{return-from}, @code{assert-type}, and every other form of the
+table) is evaluated synchronously, and so is the function given to
+@code{funcall}: there those names give their error.  The core of the
+editor does not call this form.
 @example
 (async-let ((a 1)) a)  ; => 1
 (async-let () (make-promise (lambda () (+ 1 2))))  ; => 3
@@ -467,7 +470,9 @@ While @var{test} gives something other than nil or false, evaluate the
 forms of @var{body} in order, then begin again.  The value is that of
 the last form of @var{body} in the last round, or @code{nil} when
 @var{test} is false at once.  At most 100,000 rounds are run: then the
-error is @samp{while loop exceeded maximum iterations}.
+error is @samp{while loop exceeded maximum iterations}.  The
+asynchronous evaluator runs this form itself: there a promise given by
+@var{test} is waited for.
 @example
 (let ((i 0) (total 0))
   (while (< i 5)
@@ -516,7 +521,8 @@ gives nil or false: its value is the value, and the expressions after it
 are not evaluated.  When all give something else, the value is that of
 the last.  @code{(and)} gives @code{t}.  The value that stops the form
 is given as it is: the Boolean false prints as @code{nil}, and is still
-false.
+false; @code{json-encode} writes it as @code{"false"}, and nil as
+@code{"null"}.
 @example
 (and)  ; => t
 (and 1 2 3)  ; => 3
@@ -533,7 +539,8 @@ Evaluate the @var{expr} one after the other and stop at the first that
 gives something other than nil or false: its value is the value, and the
 expressions after it are not evaluated.  When all give nil or false,
 the value is the last of them, given as it is: the Boolean false prints
-as @code{nil}, and is still false.  @code{(or)} gives @code{nil}.
+as @code{nil}, and is still false; @code{json-encode} writes it as
+@code{"false"}, and nil as @code{"null"}.  @code{(or)} gives @code{nil}.
 @example
 (or)  ; => nil
 (or nil false 5)  ; => 5
@@ -548,8 +555,8 @@ Evaluate @var{body-form}.  When it gives a value, that is the value and
 no handler runs: the clauses are not read.  When it gives an error, the
 handler clauses are read in order and the first that matches runs.  A
 clause is a list of at least two elements.  Its first is the condition,
-a symbol, a string or the Boolean true: the condition matches when it
-is @code{error}, or @code{t}, or the Boolean true, and no other
+a symbol or a string: the condition matches when it is @code{error} or
+@code{t} (@code{t} is the Boolean true in this dialect), and no other
 condition matches.  Its second must be there and is the list of
 parameters: each symbol in it is bound to the message of the error, a
 string, in one environment of the handler; a second element that is not
@@ -568,6 +575,7 @@ true, is a syntax error.
 (condition-case err (+ 1 2) not-a-list)  ; => 3
 (condition-case err (/ 1 0) (t (text) text))  ; => "Division by zero"
 (condition-case err (/ 1 0) ("error" (text) text))  ; => "Division by zero"
+(condition-case err (/ 1 0) ("t" (text) text))  ; => "Division by zero"
 (condition-case err (/ 1 0) (no-such-condition (text) text))  ; => error "Division by zero"
 (condition-case err (/ 1 0) (arith (text) text) (error (text) (length text)))  ; => 16
 (condition-case err (/ 1 0) (error (a b) (list a b)))  ; => ("Division by zero" "Division by zero")
@@ -610,8 +618,9 @@ trace-of-473  ; => (cleanup)
 Stop the function that encloses the form, named or anonymous, and make
 it give @var{value}, which is evaluated; without it the value is
 @code{nil}.  @var{name} is a symbol and is not evaluated.  Write the
-name of the function: the interpreter does not compare it, and the
-function whose body is being evaluated is the one that returns.  The
+name of the function, or any name for a @code{lambda}: the interpreter
+does not compare it, and the function whose body is being evaluated is
+the one that returns.  The
 default of an optional parameter is evaluated before the body of its
 function is entered: a return there does not stop that function, and
 goes to the function outside it, when there is one.  @var{value} is

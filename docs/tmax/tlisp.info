@@ -330,7 +330,9 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      after the other, each in the environment where the bindings before
      it are in force: a value can use the names bound above it.
      BINDINGS is a list of ‘(name value)’ pairs.  The last form of BODY
-     gives the value.
+     gives the value.  The asynchronous evaluator runs this form itself:
+     there a binding value that is a promise is waited for (the entry of
+     ‘async-let’ shows it).
 
      The form needs a body; BINDINGS must be a list; each binding must
      be a list of two elements whose first is a symbol.
@@ -353,23 +355,24 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      gives ‘Undefined symbol: async-let’ when no function has it.  The
      values of BINDINGS are evaluated one after the other, each in the
      environment outside the form, as ‘let’ does: a value does not see
-     the other names.  A value that is a promise, and the value a
-     function gives when it is a promise, are waited for: what is bound,
-     and what the call gives, is the resolved value.  A binding is a
-     list of two elements whose first is a symbol, and the errors of the
+     the other names.  A promise is waited for, in a binding value and
+     in the value a function gives: what is bound, and what the call
+     gives, is the value the promise resolved to.  A binding is a list
+     of two elements whose first is a symbol, and the errors of the
      bindings carry the word ‘let’.  The last form of BODY gives the
      value.
 
      The names that need the asynchronous mode, such as ‘make-promise’,
-     work directly in the body of the form and in a form that the
-     asynchronous evaluator runs itself (‘if’, ‘cond’, ‘let’, ‘let*’,
-     ‘progn’, ‘while’, and a ‘lambda’ applied in place); the arguments
-     of a call are evaluated and waited for there too.  The body of a
-     form that the evaluator does not run itself (‘when’, ‘unless’,
-     ‘and’, ‘or’, ‘dolist’, ‘unwind-protect’, ‘condition-case’) is
-     evaluated synchronously, and so is the function given to ‘funcall’:
-     there those names give their error.  The core of the editor does
-     not call this form.
+     which wants a function, work directly in the body of the form and
+     in a form that the asynchronous evaluator runs itself (‘if’,
+     ‘cond’, ‘let’, ‘let*’, ‘progn’, ‘while’, and a ‘lambda’ applied in
+     place); the arguments of a call are evaluated and waited for there
+     too.  The body of a form that the evaluator does not run itself
+     (‘when’, ‘unless’, ‘and’, ‘or’, ‘dolist’, ‘unwind-protect’,
+     ‘condition-case’, ‘return-from’, ‘assert-type’, and every other
+     form of the table) is evaluated synchronously, and so is the
+     function given to ‘funcall’: there those names give their error.
+     The core of the editor does not call this form.
           (async-let ((a 1)) a)  ; => 1
           (async-let () (make-promise (lambda () (+ 1 2))))  ; => 3
           (async-let () (if t (make-promise (lambda () (+ 1 2)))))  ; => 3
@@ -408,7 +411,8 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      forms of BODY in order, then begin again.  The value is that of the
      last form of BODY in the last round, or ‘nil’ when TEST is false at
      once.  At most 100,000 rounds are run: then the error is ‘while
-     loop exceeded maximum iterations’.
+     loop exceeded maximum iterations’.  The asynchronous evaluator runs
+     this form itself: there a promise given by TEST is waited for.
           (let ((i 0) (total 0))
             (while (< i 5)
               (setq total (+ total i))
@@ -450,7 +454,8 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      after it are not evaluated.  When all give something else, the
      value is that of the last.  ‘(and)’ gives ‘t’.  The value that
      stops the form is given as it is: the Boolean false prints as
-     ‘nil’, and is still false.
+     ‘nil’, and is still false; ‘json-encode’ writes it as ‘"false"’,
+     and nil as ‘"null"’.
           (and)  ; => t
           (and 1 2 3)  ; => 3
           (and 1 nil 3)  ; => nil
@@ -464,8 +469,8 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      gives something other than nil or false: its value is the value,
      and the expressions after it are not evaluated.  When all give nil
      or false, the value is the last of them, given as it is: the
-     Boolean false prints as ‘nil’, and is still false.  ‘(or)’ gives
-     ‘nil’.
+     Boolean false prints as ‘nil’, and is still false; ‘json-encode’
+     writes it as ‘"false"’, and nil as ‘"null"’.  ‘(or)’ gives ‘nil’.
           (or)  ; => nil
           (or nil false 5)  ; => 5
           (or nil false)  ; => nil
@@ -478,11 +483,11 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      no handler runs: the clauses are not read.  When it gives an error,
      the handler clauses are read in order and the first that matches
      runs.  A clause is a list of at least two elements.  Its first is
-     the condition, a symbol, a string or the Boolean true: the
-     condition matches when it is ‘error’, or ‘t’, or the Boolean true,
-     and no other condition matches.  Its second must be there and is
-     the list of parameters: each symbol in it is bound to the message
-     of the error, a string, in one environment of the handler; a second
+     the condition, a symbol or a string: the condition matches when it
+     is ‘error’ or ‘t’ (‘t’ is the Boolean true in this dialect), and no
+     other condition matches.  Its second must be there and is the list
+     of parameters: each symbol in it is bound to the message of the
+     error, a string, in one environment of the handler; a second
      element that is not a list binds nothing.  The forms of the
      HANDLER-BODY are evaluated in order and the last gives the value
      (no form: ‘nil’).  An error in a handler is the answer.  When no
@@ -497,6 +502,7 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
           (condition-case err (+ 1 2) not-a-list)  ; => 3
           (condition-case err (/ 1 0) (t (text) text))  ; => "Division by zero"
           (condition-case err (/ 1 0) ("error" (text) text))  ; => "Division by zero"
+          (condition-case err (/ 1 0) ("t" (text) text))  ; => "Division by zero"
           (condition-case err (/ 1 0) (no-such-condition (text) text))  ; => error "Division by zero"
           (condition-case err (/ 1 0) (arith (text) text) (error (text) (length text)))  ; => 16
           (condition-case err (/ 1 0) (error (a b) (list a b)))  ; => ("Division by zero" "Division by zero")
@@ -534,13 +540,13 @@ File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluat
      Stop the function that encloses the form, named or anonymous, and
      make it give VALUE, which is evaluated; without it the value is
      ‘nil’.  NAME is a symbol and is not evaluated.  Write the name of
-     the function: the interpreter does not compare it, and the function
-     whose body is being evaluated is the one that returns.  The default
-     of an optional parameter is evaluated before the body of its
-     function is entered: a return there does not stop that function,
-     and goes to the function outside it, when there is one.  VALUE is
-     evaluated before the form acts, so an error in it is the answer;
-     anything after VALUE is not read.
+     the function, or any name for a ‘lambda’: the interpreter does not
+     compare it, and the function whose body is being evaluated is the
+     one that returns.  The default of an optional parameter is
+     evaluated before the body of its function is entered: a return
+     there does not stop that function, and goes to the function outside
+     it, when there is one.  VALUE is evaluated before the form acts, so
+     an error in it is the answer; anything after VALUE is not read.
 
      Outside every function the form gives the error ‘return-from:
      'NAME' has no enclosing function’.  Without a name the form is a
@@ -10153,51 +10159,51 @@ Node: Lexical Structure5017
 Node: Data Types6055
 Node: Evaluation6862
 Node: Special Forms9192
-Node: Quasiquote System28545
-Node: Standard Library29201
-Node: Macro System96908
-Node: Tail Call Optimization97691
-Node: Standalone Runtime98373
-Node: Module System115858
-Node: Editor API --- Buffer117312
-Node: Editor API --- Cursor146906
-Node: Editor API --- Text Editing152318
-Node: Editor API --- Strings and Arrays176474
-Node: Editor API --- Search182970
-Node: Editor API --- Regular Expressions191487
-Node: Editor API --- Visual202900
-Node: Editor API --- Text Objects206598
-Node: Editor API --- Kill Ring249674
-Node: Editor API --- Undo/Redo250531
-Node: Editor API --- Modes265329
-Node: Editor API --- Files266518
-Node: Editor API --- JSON282854
-Node: Editor API --- Processes287951
-Node: Editor API --- Folds329588
-Node: Editor API --- Key Bindings337041
-Node: Editor API --- Modules337407
-Node: Editor API --- Hooks344186
-Node: Editor API --- Loading344976
-Node: Editor API --- Syntax345891
-Node: Editor API --- Major Modes363077
-Node: Editor API --- Minor Modes379257
-Node: Editor API --- Plugins385368
-Node: Editor API --- Windows386337
-Node: Editor API --- Registers387132
-Node: Editor API --- LSP387931
-Node: Editor API --- Navigation389925
-Node: Editor API --- Count Prefix407916
-Node: Editor API --- Dired408369
-Node: Editor API --- Replace419079
-Node: Editor API --- Indent419899
-Node: Editor API --- Miscellaneous420524
-Node: Editor API --- AST489467
-Node: Editor API --- Clipboard492339
-Node: Editor API --- Terminal & Viewport493076
-Node: Editor API --- Browse URL499163
-Node: Editor API --- Confirmations503511
-Node: Testing Framework520779
-Node: Index522158
+Node: Quasiquote System29168
+Node: Standard Library29824
+Node: Macro System97531
+Node: Tail Call Optimization98314
+Node: Standalone Runtime98996
+Node: Module System116481
+Node: Editor API --- Buffer117935
+Node: Editor API --- Cursor147529
+Node: Editor API --- Text Editing152941
+Node: Editor API --- Strings and Arrays177097
+Node: Editor API --- Search183593
+Node: Editor API --- Regular Expressions192110
+Node: Editor API --- Visual203523
+Node: Editor API --- Text Objects207221
+Node: Editor API --- Kill Ring250297
+Node: Editor API --- Undo/Redo251154
+Node: Editor API --- Modes265952
+Node: Editor API --- Files267141
+Node: Editor API --- JSON283477
+Node: Editor API --- Processes288574
+Node: Editor API --- Folds330211
+Node: Editor API --- Key Bindings337664
+Node: Editor API --- Modules338030
+Node: Editor API --- Hooks344809
+Node: Editor API --- Loading345599
+Node: Editor API --- Syntax346514
+Node: Editor API --- Major Modes363700
+Node: Editor API --- Minor Modes379880
+Node: Editor API --- Plugins385991
+Node: Editor API --- Windows386960
+Node: Editor API --- Registers387755
+Node: Editor API --- LSP388554
+Node: Editor API --- Navigation390548
+Node: Editor API --- Count Prefix408539
+Node: Editor API --- Dired408992
+Node: Editor API --- Replace419702
+Node: Editor API --- Indent420522
+Node: Editor API --- Miscellaneous421147
+Node: Editor API --- AST490090
+Node: Editor API --- Clipboard492962
+Node: Editor API --- Terminal & Viewport493699
+Node: Editor API --- Browse URL499786
+Node: Editor API --- Confirmations504134
+Node: Testing Framework521402
+Node: Index522781
 
 End Tag Table
 
