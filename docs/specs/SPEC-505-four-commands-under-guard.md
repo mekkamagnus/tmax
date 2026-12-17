@@ -127,10 +127,20 @@ of the user"). The points below are proposals; none is built on.
   5, 6 and 7 each found a HIGH there. Since round 7 the sweep acts only on what it can identify
   (four words, in the census). Recommended: an issue of its own for the design — by what the
   daemon of the default socket is known — with the rows of this piece as its start. State: open.
+  The verdict of round 8 (9/10) found three ways into the files of a living daemon that the
+  issue takes first (F-147 of the record): the stale path of the sweep unlinks the socket beside
+  a lock without asking the listing who owns it — a sidecar that names a dead pid while the
+  listing names a live owner; a daemon of a shape not learned, on a host where the listing is
+  silent (its lock is `stale-recycled`: an ordinary `--apply` removes its files); a process table
+  read in part (`ps` printed some lines and failed). None is a regression of this piece: the
+  stale path removed the socket beside a lock before it too. State: open at the landing.
 - **Q-10** Two behaviours of the sweep changed with round 7, on purpose. On a host where `lsof`
-  is not installed or names nobody, an orphan that has its lock is no longer reaped by an
-  ordinary `--apply`: its lock is not confirmed by a listing, so its socket is unknown, and only
-  `--force` reaches it (the report names it). And the embedded entry spelled relative
+  is not installed or names nobody, an orphan of a KNOWN shape that has its lock is no longer
+  reaped by an ordinary `--apply`: its lock is not confirmed by a listing, so its socket is
+  unknown, and only `--force` reaches it (the report names it). A daemon of a shape the sweep
+  has not learned is in the other case there: it is not a daemon to the sweep, its lock is
+  `stale-recycled`, and an ordinary `--apply` removes the lock and the socket beside it while
+  it lives (Q-9, the second way). And the embedded entry spelled relative
   (`bun src/main.ts …`, the shape the launcher of the repository uses) of ANOTHER project, with
   its parent gone, is reaped under `--force` like any orphan without a lock: its root is not
   known. Measured on this machine (macOS, 2026-12-17): `lsof` names the owner of a socket whose
