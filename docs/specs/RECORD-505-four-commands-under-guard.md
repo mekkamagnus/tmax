@@ -31,6 +31,15 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-17 | 1 (coach) | C-4 | LOW | the third-argument row of the bridge enabled both admission conditions | fixed `05f1146c`, closed round 2 (the row runs on the flag alone, no TMAX_SOCKET) |
 | F-18 | 1 (coach) | C-6 | LOW | the flag check of the lifecycle script accepted a flag in a comment or a longer word | fixed `05f1146c`, closed round 2 (a word boundary; the check is seen to refuse both shapes) |
 | F-19 | 1 (coach) | C-6 | LOW | the demo client's definition check accepted a flag only in a comment | fixed `05f1146c`, closed round 2 (the definition regex requires the flag outside a comment) |
+| F-20 | 2 | C-4 | HIGH | the bridge still passed its data to the client's option parser beside the synthetic `--socket`: a source like `-s /x/s` moved the judged socket away from the dialed one; a relative socket was admitted | fixed `3e200e34`, closed round 3 (the socket is judged as ITSELF: `readSettings([], { …env, TMAX_SOCKET: socketPath })` — no synthetic argument carries it, and the data reaches no parser) |
+| F-21 | 2 | C-1, C-2 | MEDIUM | the controls of the flag varied more than consent: the launcher's flag row ran on a private environment; the negative control removed the socket argument as well as the flag | fixed `3e200e34`, closed round 3 (each control keeps its environment and takes the flag out only; the launcher's control goes through the real door with the HOME the fixture names as the account's) |
+| F-22 | 2 | C-3, C-5 | MEDIUM | the spec's C-3 called `--sweep --force` free and C-5 called it flag-only; the refusal suggested `--not-private --sweep --apply`, which changes a dry run into a sweep that acts | fixed `3e200e34`, closed round 3 (C-3 says `--force` is a verb of the same rule (the spec, this round); the refusal says "type the SAME command with --not-private first"; the sweep's dry-run line and usage say the same) |
+| F-23 | 2 | C-3 | MEDIUM | the source-ordering proof could not tell a refusal that returns from one that only prints | fixed `3e200e34`, closed round 3 (the row runs the sweep's entry itself (`-- --force`, bare): exit 1, nothing on stdout, the refusal; and the source pins say `return 1`) |
+| F-24 | 2 | C-4 | MEDIUM | the third-argument row never let the two sockets compete (the second listener was unreachable by construction) | fixed `3e200e34`, closed round 3 (both sockets are live listeners; the daemon of TMAX_SOCKET must see nothing while the daemon of the third argument answers) |
+| F-25 | 2 | C-4 | LOW | the bridge printed the launcher's recovery lines verbatim (they send filenames to the editor) | fixed `3e200e34`, closed round 3 (the refusal now names no command: it says to type the SAME command with the flag first) |
+| F-26 | 2 | C-5 | LOW | SPEC-502's client census said ONE flag-only verb while the next row and the code hold two | fixed `3e200e34`, closed round 3 (SPEC-502 says TWO (`--apply`, `--force`)) |
+| F-27 | 2 | C-5 | LOW | the population of the scripts test counted `daemon-call-guard-505-live.test.ts` as outside the pieces AND in the census: the same file on both sides | fixed `3e200e34`, closed round 3 (`OF_THE_PIECE` names the whole #505 test family; the note is in the record) |
+| F-28 | 2 | C-6 | LOW | the strengthened checks still accepted shapes that keep the counts (a `--not-private-extra`, a flag in a comment after another verb, a commented spawn beside an active one) | fixed `3e200e34`, closed round 3 (the word check runs on the part BEFORE the first verb; the spawn check enumerates the active spawn arrays; seen to refuse each shape) |
 
 ## Measured before round 1
 
@@ -115,6 +124,16 @@ One line by measure: what was measured, by what, what was observed. The branch s
   sweep with `--apply` through a real entry (C-3 of the spec).
 
 ## Rounds
+
+## Round 2 — 2026-12-17
+
+- **Head:** `32cf6063`, "docs(specs): RECORD-505 — round 1: 1/10 by codex, its coach's nineteen lines, the fix by class".
+- **Grader:** codex, at its default model (the probe answered OK).
+- **Verdict:** C-1 NOT MET; C-2 NOT MET; C-3 NOT MET; C-4 NOT MET; C-5 NOT MET; C-6 NOT MET; C-7 DEFERRED; C-8 DEFERRED. `GRADE: 2/10`.
+- **Coach:** codex (the probe answered OK). 33 lines: the nine findings of the grader, each with its class, and twenty-four members the grader did not report. Its whole answer is `GRADE/guard2/505/round-2/COACH.md`.
+- **Classes:** (1) the judged socket was carried by a SYNTHETIC command line the data could move (F-20, F-29 to F-31); (2) the controls varied more than consent (F-21, F-32 to F-34); (3) the refusal suggested a command that changed what was asked, and C-3 contradicted C-5 (F-3, F-22, F-35 to F-37); (4) a refusal that only printed passed the source-ordering proof (F-4, F-23, F-38, F-39); (5) the third-argument row had no competition and the refusal row had no listener (F-24, F-40 to F-42); (6) the census sentences said one flag-only verb and counted a file on both sides (F-26, F-27, F-44, F-45); (7) textual shapes that keep counts (F-28, F-46 to F-52).
+- **Fix:** `3e200e34`, "fix(cli): #505 after round 2 …". By class: the judged call is `readSettings([], { …env, TMAX_SOCKET: socketPath })`; the controls vary consent alone (the account home through the door; the workspace refusal makes nothing); the refusal says "the SAME command with --not-private first" and the sweep's usage says the same; the entry is run by its row and must exit 1 with nothing on stdout; the third argument competes with a live TMAX_SOCKET and the refusal row reads a listener on the stand-in; the two census sentences; the word check before the first verb. The runs: r2fix (the typecheck refused `bareEnv`'s arity), r2fix2 (the four files of #505), r2fix3 (13 files behind the typecheck: all green).
+- **Tokens (bytes / 4):** prompt 6577, spec 3482, verdict 1271, coach prompt 2838, coach 4543.
 
 ## Round 1 — 2026-12-17
 
