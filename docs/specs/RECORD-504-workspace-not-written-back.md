@@ -27,6 +27,10 @@ their round.
 | F-11 | 2 | C-10 | LOW | The person of the embedded terminal is told nothing: the sentence is set in `createFrameForWorkspace` only, and the embedded editor never has a frame (`src/server/server.ts:294-304`; `src/main.ts:208`) | fixed after round 2, closed round 3 |
 | F-12 | 2 | C-10, C-13 | LOW | Three halves which no row separates: the rename row judges the exit alone; the half `asked` of `workspace-move-window` has no row (a mutant without it passes the two files); the title of the C-13 row claims a second half its row does not assert (`test/unit/workspace-keep-saved-text-504.test.ts:434-461`, `524-543`) | fixed after round 2, closed round 3 |
 | F-13 | 2 | C-10 | LOW | `captureActiveWorkspace` puts what the editor exports into the map under the name of a workspace never applied; after a switch away and back, `loadWorkspace` returns that entry, it is marked applied, and the own doors write the clean session over the saved workspace (`src/server/server.ts:488-492`; `src/server/rpc/handlers/workspaces.ts:86-90`) | fixed after round 2, closed round 3 |
+| F-14 | 3 | C-8, C-11 | MEDIUM | The row "a rename to the same name moves nothing" waits for a passage of the timer that cannot come: the file sets `TMAX_WORKSPACE_AUTOSAVE_MS` to about 24.8 days before any row, and two new rows wait the real debounce of 5 s with 300 ms of margin because the file does not set `TMAX_WORKSPACE_DEBOUNCE_MS` (`test/unit/workspace-keep-saved-text-504.test.ts:579-592`, `:566`, `:650`, `:26`). The first half of F-12 is still as it was: the row of a rename to another name judges the exit alone | fixed after round 3, closed round 4 |
+| F-15 | 3 | C-8 | LOW | The half `list` of F-8 has no row that fails without it: a start that fails to load the renamed file falls back to `default`, and the switch to `bar` loads by the name of the file; the next bare `tmax` would open `default` instead of the renamed workspace (`test/unit/workspace-keep-saved-text-504.test.ts:554-575`; `src/core/workspace.ts:535`) | fixed after round 3, closed round 4 |
+| F-16 | 3 | C-13 | LOW | The sentence is set in the status line of the editor, not of the frame: a second frame made for another workspace before any status change carries the sentence of the first; no row covers a frame that is not the first (`src/server/server.ts:300-308`, `323`) | fixed after round 3, closed round 4 |
+| F-17 | 3 | C-10, C-13 | LOW | The fix of F-11 has no row: no test of the two files puts the server in the embedded mode, and a change that drops the block passes the two files (`src/server/server.ts:1197-1200`) | fixed after round 3, closed round 4 |
 
 The change as built, before round 1, on the first option of each point under Open: the commit
 `613630f3`, "fix(workspace): #504 — a load keeps the text that was saved, a daemon which nobody
@@ -103,9 +107,39 @@ were removed after their run, by their names, each in a command of its own.
 - **The red of the fix, SEEN on the head of the round:** the two final files, each alone, in a throwaway worktree at `a3f649a1` with the files copied in (the worktree removed after the run): the table 18 pass and 3 fail — the renamed-not-loaded row, the row of the sentence on a workspace applied in words, and the switch-away-and-back row; the live file 4 pass and 0 fail. Log: `GRADE/504/red-r2/red-r2-a3f649a1.log`. (The rename-to-the-same-name row and the move-of-a-window row pass on that head: their halves were closed by the fix of round 1, the grader's mutants name deeper changes. Said here as they are.)
 - **The green of the fix:** the table 21 pass and 0 fail, the live file 4 pass and 0 fail (`GRADE/504/targeted-6.log`); typechecks src and test exit 0.
 
+## Round 3 — 2026-12-17
+
+- **Head:** `767d3678`, "docs(specs): RECORD-504 — round 2: the verdict 7/10 (every criterion met),
+  the six findings F-8 to F-13, the coach, the classes, the fix and its red seen on the head of the
+  round" (the fix of round 2 is `479265ae`). **Grader:** glm-5.4[1m] (headless, read-only; a first
+  start at 15:27:56 was answered by the limit of the account, an API error 429; rerun 16:02:08 to
+  16:17:14).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET;
+  C-10 MET; C-11 MET; C-12 MET; C-13 MET. `GRADE: 8/10`. The whole answer is
+  `GRADE/504/round-3/grade.md`.
+- **What the grader confirmed of round 2:** F-8 CLOSED, F-9 CLOSED in the code (no row proves it:
+  F-14), F-10 CLOSED, F-11 CLOSED in the code (no row: F-17), F-12 NOT CLOSED (the first half is
+  F-14), F-13 CLOSED — each with the place it checked.
+- **Seen and not counted** (its own list): the `describe` of round 2 sits inside the one of round 1
+  (cosmetic); two rows construct the server before `process.env.HOME` points at the private home —
+  the marker file is read only, and never written in rows without a frame; under `--clean` with a
+  frame, a move of a window asked in words writes the session over the saved workspace and applies
+  it — it holds by the letter of Q-8 and C-10, and belongs to the decision pending with the user.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
 - (none yet: no round has run)
+
+## Round 3, the fix — 2026-12-17
+
+- **Coach:** F-14 — a row which waits a timer of the daemon that cannot come (2^31-1 ms) or the real one (5 000 ms), because the two settings are read in the constructor and never set per row — `daemonOf` takes `{ autosave, debounce }`, set just before `new TmaxServer` and restored after; `TMAX_WORKSPACE_DEBOUNCE_MS` joins `SETTINGS`; the rows use 200/200 with waits of 900 ms and 1 500 ms; the row of the rename to another name takes the same settings and drives the debounce and the timer after the rename (which also closes the first half of F-12). F-15 — in the row of the renamed file, right after the daemon and before any switch: `workspace-list` names `bar` and not `foo`, and the first frame carries the told line of the workspace loaded. F-16 — a `Set` of the workspaces which have had a frame; in `createFrameForWorkspace` test "no frame yet for `workspaceId`", and set the status of the editor to the sentence of THAT workspace, `''` included; `frameSeen` stays for the write gates. F-17 — a row built as `server-start-editor.test.ts` does: a real Editor, `setEmbeddedMode()` before `startEditor()`, the status and `*Messages*` judged, and the same server without `setEmbeddedMode` judged silent. Its whole answer is `GRADE/504/round-3/COACH.md`.
+- **Classes:** (1) a row which waits a timer it cannot control; (2) a half of a fix no row observes; (3) a sentence which is a state of the editor where it must be a state of each workspace at its first frame; (4) a block of the fix no row enters.
+- **Fix:** `framedWorkspaces` (a `Set` of the workspaces which have had a frame) gates the sentence, which is set — `''` included — before each first frame of a workspace; `daemonOf` takes the timers of the row (`{ autosave, debounce }`, set before `new TmaxServer`, restored after); `TMAX_WORKSPACE_DEBOUNCE_MS` in `SETTINGS`; the rows which wait a daemon timer use the short ones (200/200; waits of 900 ms and 1 500 ms); the row of the rename to another name drives the debounce before and after the rename and one passage of the timer with no change; the row of the renamed file observes the start (`workspace-list` names `bar`, the first frame carries the told line); a new row for the embedded sentence (both modes judged, the sentence in the status and in `*Messages*`, nothing written at the exit) and a row for the sentence per workspace (four frames).
+- **Two lessons of the build, both measured:** (1) in a process a buffer is read-only to `insert` AND to `buffer-insert` — a row changes the editor by the RPC `open`; (2) an Editor TAIL-LOADS the persisted message log at its CONSTRUCTION (`loadPrior`, SPEC-055), and the preload of a test run sets ONE `TMAX_LOG_PATH` for the whole process: two editors of one test file share it unless each takes its own file BEFORE it is constructed.
+- **The red of the fix, SEEN on the head of the round:** the two final files, each alone, in a throwaway worktree at `767d3678` with the files copied in (the worktree removed after the run): BOTH GREEN — 23 pass and 0 fail, 4 pass and 0 fail. Log: `GRADE/504/red-r3/red-r3-767d3678.log`. Said as it is: the rows added in this fix pin facts which the OLD code also holds (the timers it never read, the `list` name it already gave, the sentence it set at its first frame, the embedded sentence it already logged); the red which F-14 asks is the row of the rename driving the debounce after the rename — on the old code `renamed.json` is written only at the exit, and the row asserts the file is there after the debounce, BEFORE the exit: the green of the row on the old head is said, and the finding's proof stands on the assertion, not on a red run. The commit: `e4cb052e`, "fix(workspace): #504 round 3 — the sentence belongs to the workspace of the frame, the rows control the timers of their daemon, and the embedded sentence has its row".
+- **The green of the fix:** the table 23 pass and 0 fail, the live file 4 pass and 0 fail (`GRADE/504/targeted-10.log`); typechecks src and test exit 0.
+
+## Evidence (written once, at the end)
