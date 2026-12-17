@@ -12,12 +12,15 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-2 | MEDIUM | No row draws a tab in a pane beside another: the two renderers of the multi-window path get the width of a tab (`buffer-lines.ts`), but no test proves it. | fixed after round 1 |
-| F-2 | 1 | C-6 | LOW | No row of the file the criterion names crosses a tab by `l` or by `h` (`l` onto a tab was proven only by the steps of the cursor in the client rows; `h` off a tab by no row). | fixed after round 1 |
-| F-3 | 1 | C-8 | LOW | The manual says more than the code: "insert-tab inserts spaces up to the next multiple" (it counts in characters, not cells); its examples `(defvar tab-width 4)`, `(set! tab-width 2)`, `(setq tab-width 4)` show a variable the piece removed; a comment of `command-line.tlisp` still calls it module-local. | fixed after round 1 |
-| F-4 | 1 | C-2, C-3 | LOW | `advanceWrappedTop` without its counter of rows and `makeRowsOfDisplay` without its transform read the RAW line (a tab: no cell); no caller used them so. | fixed after round 1 |
-| F-5 | 1 | C-5 | LOW | The setting has no upper bound: `(tab-width-set 100000000)` would write a line of 100 MB by tab; Neovim caps `tabstop`. | fixed after round 1 |
-| F-6 | 1 | C-1 (the helper) | LOW | The wait of the client rows is empty for a line that begins with a tab (`head` is the text before the first tab), so it is true on any frame. No row of the table starts with a tab today. | fixed after round 1 |
+| F-1 | 1 | C-2 | MEDIUM | No row draws a tab in a pane beside another: the two renderers of the multi-window path get the width of a tab (`buffer-lines.ts`), but no test proves it. | fixed after round 1, closed round 2 |
+| F-2 | 1 | C-6 | LOW | No row of the file the criterion names crosses a tab by `l` or by `h` (`l` onto a tab was proven only by the steps of the cursor in the client rows; `h` off a tab by no row). | fixed after round 1, closed round 2 |
+| F-3 | 1 | C-8 | LOW | The manual says more than the code: "insert-tab inserts spaces up to the next multiple" (it counts in characters, not cells); its examples `(defvar tab-width 4)`, `(set! tab-width 2)`, `(setq tab-width 4)` show a variable the piece removed; a comment of `command-line.tlisp` still calls it module-local. | fixed after round 1, closed round 2 |
+| F-4 | 1 | C-2, C-3 | LOW | `advanceWrappedTop` without its counter of rows and `makeRowsOfDisplay` without its transform read the RAW line (a tab: no cell); no caller used them so. | fixed after round 1, closed round 2 |
+| F-5 | 1 | C-5 | LOW | The setting has no upper bound: `(tab-width-set 100000000)` would write a line of 100 MB by tab; Neovim caps `tabstop`. | fixed after round 1, closed round 2 |
+| F-6 | 1 | C-1 (the helper) | LOW | The wait of the client rows is empty for a line that begins with a tab (`head` is the text before the first tab), so it is true on any frame. No row of the table starts with a tab today. | fixed after round 1, closed round 2 |
+| F-7 | 2 | C-3, C-2 | MEDIUM | `Ng$` with the wrap on, over a line whose tabs add cells, goes one screen row too far: the T-Lisp walk asks `string-display-width`, where a tab was 0 cells. The two readers of the tables of markdown measure a cell with the same builtin. | fixed after round 2 |
+| F-8 | 2 | C-2, C-3 | LOW | Three members of a class that no row reads: the follow by the tab's last cell at the right edge; the edge marks on a scrolled row with a tab; the cursor past the end of a line with tabs (and, by the coach: `g0`, `g^`, `gM`, `g$` on a tab cut by an edge). The row of `g$` found a defect. | fixed after round 2 |
+| F-9 | 2 | C-8 | LOW | The title of S-3 of `command-docstrings-429.test.ts` names the two names of the piece among the commands; they are callables only. | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -109,6 +112,31 @@ gives channels NaN — corrected in the script, said in its comment):
   command and not read). It says nothing about main. It left one stub server (pid 9412, started 13:18:40):
   stopped by its pid. The measure is to be made again when no test of another tab is alive and the load is
   under 10.
+- **N11, the second attempt at the ollama file on a tree of `origin/main` — no line of result either.**
+  `GRADE/503/ollama-main-2.out` (18:17:54 to 18:32:54): the same file, alone, in the worktree of `origin/main`
+  (`1c4fd690`, clean), behind the gate (the load 6.38, no heavy run of another tab), under a cap of 900
+  seconds: exit 142. It left one stub server (pid 37210, started 18:17:54): stopped by its pid. The tab stops the
+  measure alone: on the tree of main the file does not end in fifteen minutes here. The comparison BY NAME for
+  this file is the full unit suite at the end, on the piece and on main (C-9). The worktree of the measure is
+  removed (18:35).
+- **N12, the two files of the engine after the peak hours.** `GRADE/503/files-after-peak.log` (18:15 to 18:17,
+  behind the gate): `adw-flow.test.ts` 44 pass, 0 fail; `adw-trigger.test.ts` 12 pass, 0 fail. Their red in
+  `files-r2.log` (14:06 to 15:18) was the route of the peak hours of the ADW engine and nothing else.
+- **N13, what Neovim draws on a row scrolled into a tab, the marks off and on.** `GRADE/503/nvim-marks-tab.ts` →
+  `nvim-marks-tab.out` (19:03 to 19:05; the first run, `nvim-marks-tab-run1.out`, forgot 'nowrap': `zl` does
+  nothing while the line wraps). TABLINE from the column 6, 20 columns: with 'list' off `  col2    col3    co` —
+  the tab (the cells 4 to 7) is cut and the two cells it leaves are blanks, no `<`; the cursor on `col2`, its
+  column 3. With 'list' on and the tab as blanks (`:let &lcs`, for `:set listchars=tab:  ` drops the spaces and
+  answers E1511): `< col2    col3    c>` — `<` on the first cell only, `>` on the last. With 'list' on and no
+  character for a tab, `^I`; with `tab:··`, `<·col2····col3····c>`.
+- **N14, where the cursor stands after a scroll by a key that leaves it left of the window.**
+  `GRADE/503/nvim-after-zl.ts` → `nvim-after-zl.out` (19:14): TABLINE, `10zl`: the cursor on the character that
+  starts at the first visible column, the `l` of col2 (the cell 10: its column 7; the window shows
+  `l2    col3    col4  `); `10zl9l`: the `o` of col4 (the column 16); `6zl`: `col2` (the column 5, its column 3);
+  `4zl`: the cursor stays on the first tab (the column 4; with 'list' on it is `^I`); `2zl`: the `l` of col1.
+  LONG, `10zl`: the column 10. (A first arithmetic of the tab put the `l` of col2 on the column 6: the columns
+  of TABLINE are col1 0 to 3, the tab 4, col2 5 to 8, the tab 9, col3 10 to 13, the tab 14, col4 15 to 18, the
+  tab 19, col5 20 to 23.)
 
 **The code** — read on `40705f2f` (the spec, "The census of each class"): the list of every place with its line.
 The counts are those of the searches named in the table of the spec.
@@ -269,6 +297,88 @@ about 13:08 — the six decisions in the spec — and the lead said: round 1 beg
   shifted (Bun does not typecheck: the two typechecks named it). And two expectations of the two rows of the
   walk were wrong on their first writing (cells added by hand: the tab counted with the pipe, the pipe counted
   in the first piece). Lesson 5 again: a cell is computed, or read from what IS and then checked against the rule.
+
+## Round 2 — 2026-12-17
+
+- **A first attempt without a verdict.** 15:23:24 to 15:36:45, on `2f3b8097`: the session of the grader ended on
+  the usage limit of its provider (`429`, `[1308]`: five hours); three lines, no `GRADE:` line. Kept apart:
+  `GRADE/503/round-2/grade-attempt-1-no-verdict-usage-limit.md`. The prompt was not changed; the round was run
+  again after 18:00.
+- **Head:** `2f3b8097`, "docs(specs): RECORD-503 — round 1 gave 7 of 10 (one MEDIUM, five LOW): six findings,
+  the coach, the fix by class, the walk of the mutations, and two measures …". **Grader:** glm-5.4[1m]. 18:14:13
+  to 18:40:34.
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 DEFERRED; C-10
+  DEFERRED. `GRADE: 8/10` — one MEDIUM finding (F-7) and two LOW (F-8, F-9). The six findings of round 1 are
+  not named again: CLOSED.
+- **Coach:** glm-5.4[1m], 18:41:10 to 18:45:47. Its lines, with the classes:
+  - F-7: a reader that measures a row of a buffer with a builtin in which a tab is 0 cells — the spec itself
+    filed the builtin under the texts that are not a row. Change: the builtin takes a second, optional argument
+    START, written where the width of a tab is at hand; the walk reads the width of the line; the two readers of
+    the tables pass the cell of the row where each cell begins; a row of a table with a tab. Other members:
+    `fitToWidthWithScroll` (`buffer-lines.ts`, no caller); the ghost of fikra reads a line by its characters;
+    `describe.tlisp` measures names.
+  - F-8: a tab cut by an edge of the window, or a cursor past the end of a line with tabs, that no row reads.
+    Change: rows, with the expected cells from Neovim through the table. Other members: `g0` and `g^` onto a tab
+    cut by the left edge, `gM` on the same tab, `g$` when the last cell of the window falls inside a tab that
+    passes the right edge, the block on a tab cut by the left edge of a scrolled row.
+  - F-9: a title that names a piece among the commands where its names are only callables. No other member.
+  - What the grader got wrong: none. (One trace of the grader was not Neovim's: it wrote that `2g$` on
+    `<TAB>abcdefgh` in 12 columns goes one screen row down inside the line; Neovim answered the next line —
+    because the line of the first asking held a backslash and a t. With the tab, Neovim answers one screen row
+    down, the character 8: N15 below.)
+- **Read against the code by the tab before the fix:** each finding holds. One choice differs from the coach on
+  F-7: the builtin keeps ONE argument. The coach's second word breaks the guard of the reference of the
+  standalone (`tlisp-reference-469.test.ts`, piece 1 of the manuals: a call without its last word must be an error,
+  a call with one word more must not reach the function), seen when the fix was first built that way
+  (`GRADE/503/r2fix-counts.log`, 19:11: three rows red); and a tab cannot be written in an example that runs in
+  the interpreter alone (`make-string` is no builtin: "Undefined symbol"). The same cells come from measuring the
+  text behind as many blanks as the cell where it begins (`md-table-width-at`). The builtin of the stdlib stays
+  for the interpreter alone (the tab read the code: the interpreter without an editor has no API), and the entry
+  of the API of the same name answers in an editor by the width of a tab of the config. So the inventory of the
+  API is 481, and the count of the callables does not move.
+- **N15, `2g$` with the wrap on a line with a tab (the oracle, for F-7).** `GRADE/503/gen-table-503-r2f.out`:
+  `<TAB>abcdefgh` and `x`, 12 columns, 'wrap': Neovim answers the first column 0, the cursor on line 1, the
+  character 8 (`e`), its column 1 — one screen row down inside the line, as the grader had traced.
+- **Fix:** `f5ebb261` "fix(tab-stops-503): round 2 — the width of a row read by T-Lisp counts the cells of its
+  tab; three members of the class read by rows", by class: F-7 the entry `string-display-width` of the API (by
+  the config) and the builtin of the stdlib (by the default width), both on the display text; `md-table-width-at`
+  and the widths of the columns computed from the left; F-8 seven rows of the table (Neovim's answers; three
+  through the real client) and four rows of the file of the piece; F-9 the title of S-3. The row `tab-g$-cut`
+  found a defect of the piece that no round had named: `g$` stepped back one character over a tab whose first
+  cell is the last cell of the window; Neovim keeps the cursor on it and the view follows by its last cell
+  (`nv_g_dollar`: only `utf_ptr2cells` above 1 is stepped back) — fixed in `vim-g-dollar`.
+- **Seen red first:** `tab-wrap-count2-g$` and `tab-g$-cut` in the editor of #497 on the code before the fix
+  (`GRADE/503/r2red-render.log`, `r2red-table.log`, 18:55: 20 pass, 1 fail; 15 pass, 3 fail). The rows of the
+  table of markdown, of the builtin and of the cursor past the end were green on code already changed when first
+  run, so each was proved by a mutation (M23 to M27, below).
+- **The walk of the mutations on `f5ebb261`** (`GRADE/503/mutations-walk3.log`, 19:36 to 19:39): 27 mutations,
+  26 killed, 0 survived, 1 equivalent (M22, by construction). The five of this round: M23 a cell of a table
+  measured from its own first cell; M24 the builtin in an editor with a tab as no cell (killed by the file of the
+  piece and by the editor of #497); M25 the builtin ignoring the width of the config; M26 the builtin in the
+  interpreter alone with a tab as no cell; M27 `g$` stepping back over a tab.
+- **Green after the fix** (`GRADE/503/r2fix3-launcher.out`, `r2fix4-tab-stops.out`): the file of the piece 36
+  pass; the renderer of #497 180 pass, 10 skip; the editor 168; the panes 8; the files of the pins 107; the forms
+  and the tab 33; the counts 64 (the registry at 481, the reference, the list of the callables); the tables 54;
+  the real client 23; `typecheck:src` and `typecheck:test` exit 0.
+- **Tokens (bytes / 4):** prompt 2627, spec 7203, verdict 987, coach 1520; the prompt of the coach 1014.
+- **The list of the 158 files on `2f3b8097`** (`GRADE/503/files-r2.log`, 14:06:45 to 15:18:51): 156 pass, 2
+  fail — `adw-flow.test.ts` and `adw-trigger.test.ts`, red by the route of the peak hours of the ADW engine
+  (every red row names a reservation of `glm-5.3-flash` and a receipt of `glm-5.4`), not by the piece: they pass
+  again after 18:00 (N12).
+- **What was wrong on the way, told.** (a) Four of the seven rows of the table were wrong on their first asking,
+  and each was read against what Neovim answered before any of it was used: the line of `tab-wrap-count2-g$`
+  held a backslash and a t (`gen-table-503-r2.out`: Neovim answered the next line); `tab-marks-rows` asked the
+  whole row with 'list' on (Neovim drew `^I`), then a setting by `:set` that Neovim refuses (E1511), then a
+  setting by `:normal` that reads the bar as a key (`gen-table-503-r2.out`, `-r2b.out`, `-r2d.out`);
+  `tab-follow-cut` put the cursor on the tab by a command on the daemon, which the next key of the client undoes
+  (`r2fix-client.log`), then walked nine steps from a mis-added cell (`-r2g.out`, `-r2h.out`). (b) Five
+  expectations of the file of the piece were wrong on their first writing: the width of a text read as its end
+  cell (18 for 12); the columns of a line counted with the tab as two; the block past the end of a row read on
+  the last character where the rule of #379 puts it on the padding; a row with the marks read with a `<` on
+  each cell of the tab where Neovim draws blanks (`r2fix1-tab-stops.out`). (c) One parenthesis miscounted in
+  the T-Lisp of the tables ("let binding must have exactly 2 elements"), put right before anything else ran.
+  (d) The builtin was first built with the second argument the coach proposed and taken back when the guard of
+  the reference refused it.
 
 ## Evidence (written once, at the end)
 
