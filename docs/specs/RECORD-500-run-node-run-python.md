@@ -14,6 +14,12 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-10 | HIGH | Before the end, the record holds no line on the unit suite, on the sweep or on the mutations (the order places those runs at 9); and the evidence of round 1 named four logs of typecheck under names that are not those of the files (`built-1-typecheck-src.log`; the files are `built-1-typecheck:src.log`) | fixed after round 1 (the names), the runs wait for the 9 as the order says |
+| F-2 | 1 | C-1, C-2 | MEDIUM | `src/editor/tlisp-api.ts:2462`, `:2473`: the name of the buffer was put into the text of a form without an escape; a quote or a backslash in the name of a file left the buffer unmade, with the program running | fixed after round 1 |
+| F-3 | 1 | C-7 | LOW | `src/editor/api/comint-ops.ts:37-38`, `:48-49`: after the change no caller gave `cwd` or `env` to `ComintManager.run` | fixed after round 1 |
+| F-4 | 1 | C-9 | LOW | `docs/tmax/tlisp.texinfo:6817-6818`: "made when it does not exist" said less than the code: `buffer-create` replaces a buffer of that name by an empty one | fixed after round 1 |
+| F-5 | 1 | C-1 | LOW | `src/tlisp/core/commands/comint.tlisp:10-11` and the title of a row: "a second file does not end the program of the first" is false for two files with one name in two folders | fixed after round 1 |
+| F-6 | 1 | C-3 | LOW | `src/tlisp/core/commands/comint.tlisp:31` and `:28`: the docstring and the message said "REPL" for `node`, which is not one under a pipe | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -38,7 +44,59 @@ optional file; comint-run reads its third argument".
 | M-12 | The five files on the changed sources, first run | `sh GRADE/500/tests-of-the-names.sh built-1` | `run-commands-500` 13/0, `comint-mode` 7/0, `debugger-sites` 14/0, `command-docstrings-429` 22/0; `tlisp-reference-469` 29 pass, 1 fail: "no successful checked line is a call with its 2 required words and 1 of its 1 optional words". The entry held the call of three arguments under `let` alone; a plain call `(comint-run "sleep" (list "30") "*sleepy*")` was added to its example |
 | M-13 | The reference test after that line; the typecheck of the tests after the last edit of the new file | `run.ts built-2-tlisp-reference-469 …`, `run.ts built-2-typecheck-test …` (the label of the log is `built-2-typecheck:test`) | 30 pass, 0 fail (185 s); `typecheck:test` exit 0 |
 
-## Round 1 — <date>
+## Round 1 — 2026-12-17
+
+- **Head:** `0da4832d`, "docs(specs): SPEC-500 — the decisions of the user …". **Grader:** glm-5.4[1m], headless and
+  read-only (13:20:18 to 13:25:25; `GRADE/500/round-1/grade.md.launcher.log`). The evidence of the round:
+  `GRADE/500/round-1/evidence.md` (the logs of the red on the base, of the green after the change, of the five files
+  and of the three typechecks).
+- **Verdict:** C-1 to C-9 MET; C-10 NOT MET. `GRADE: 7/10`. Six findings (one HIGH, one MEDIUM, four LOW),
+  `GRADE/500/round-1/grade.md`. What it attacked and found holding: a third argument ignored; an element passed as
+  the empty string; the check of the third argument after the buffer was made; a relative path given to the
+  program; two programs at once; the text of the reference; the socket, the temp folder and the home of the user.
+- **Read against the code by the tab before the coach:** the six are TRUE. F-1 is a finding on the record, not on the
+  fix: `BUG500-ORDER.md` places the suite, the sweep and the mutations at the 9, and C-10 is marked `(record)`. The
+  four names of logs are a slip of the tab.
+- **Coach:** glm-5.4[1m], read only, with the verdict of the grader (`GRADE/500/round-1/COACH.md`, 13:26:07 to
+  13:29:08; its lines, one by finding):
+  - F-1, C-10, HIGH, `RECORD-500:18-39`: TRUE; the three runs once behind the gate at the 9, a line by measure with
+    the name of each log; the three names spelled as the files are. Members: the section Evidence, still empty.
+  - F-2, C-1 and C-2, MEDIUM, `tlisp-api.ts:2462`, `:2473`: TRUE; one helper that escapes `\` and `"` as `:2469`
+    does for the text, used at `:2462` and at both places of `:2473`; a row on `a"b.js` and one on `a\b.js`. Members:
+    the second `name` of `:2473` (after `string=`), the helpers of the rows (`:73`, `:82`, `:110`, `:240`), and any
+    third argument of `comint-run` that holds a quote.
+  - F-3, C-7, LOW, `comint-ops.ts:37-38`, `:48-49`: TRUE; drop the two parameters of `run`, the lines of the spawn
+    and the two `undefined` at each call. Members: the eight calls of `test/unit/comint-mode.test.ts`.
+  - F-4, C-9, LOW, `tlisp.texinfo:6817-6818`: TRUE; a new, empty buffer of that name at each call; rebuild the info.
+    Members: `:6823-6824` (the sentence on the two commands does not say that they show the buffer).
+  - F-5, C-1, LOW, `comint.tlisp:10-11`: TRUE; "a second file of another name"; a folder in the name is a question
+    for the user. Members: the title of the row at `:148`.
+  - F-6, C-3, LOW, `comint.tlisp:31`: TRUE; word the docstring as C-3 does. Members: the message of `:28` (" REPL: ").
+- **Classes:** (1) a value put into the TEXT of a form as if it were a word of the language (F-2); (2) what the
+  change left behind with no caller (F-3); (3) a sentence wider or narrower than the code, in a comment, a title, a
+  docstring, a message and the reference (F-4, F-5, F-6); (4) the evidence of the end asked for before the end, and
+  the names of four logs (F-1).
+- **Fix:** `40351a46` (the code, the rows and the reference) and `88903d48` (the spec). By class: (1) ONE helper,
+  `literal`, in `src/editor/tlisp-api.ts`, for the name at `buffer-create`, the two names of the form that appends,
+  and the text; four rows red on the wiring of `0da4832d` and green after (`GRADE/500/logs/red-r1-fix-wiring.log`:
+  4 fail, 14 pass; `red-r1-fix.log`: 3 fail before the helper was written; `green-r1-fix-3.log`: 18 pass, 0 fail). A
+  fact measured in the class: a backslash in a string of T-Lisp reads back only from FOUR in the source (two layers
+  read the escapes; `GRADE/500/probe-escape.ts`), so the helper writes four; the spec says so under "Out of this
+  piece". The four rows: a file of node whose name holds a quote, a backslash and an end of line (one row, three
+  files), a file of python with a quote, a third argument of `comint-run` with a quote, and the text of a program. One
+  more row pins what a second run of one file does (a row of a pin: it passes on the head of round 1, by design). (2) `cwd` and `env` gone from `ComintManager.run`,
+  the spawn and the eight calls. (3) the entry says that a new, empty buffer is made at each call and that the two
+  commands show their buffer, with `tlisp.info` built again; the comment and the title say "of another name"; the
+  docstrings and the message say what the code does. (4) the names of the logs are right in the evidence of round 2;
+  the three runs stay at the 9.
+- **On F-5 and the decision of the user:** a folder in the name of the buffer would change Q-2 ("All first options",
+  the name of the file without its folder). The spec says the limit under "Out of this piece"; the lead brings it to
+  the user.
+- **The five files on the fix:** `sh GRADE/500/tests-of-the-names.sh r1fix`: `run-commands-500` 18/0, `comint-mode`
+  7/0, `debugger-sites` 14/0, `tlisp-reference-469` 30/0 (318 s, under a load of 10 to 18), `command-docstrings-429`
+  22/0. The three typechecks: exit 0 (`r1fix-typecheck:src.log`, `r1fix-typecheck:test.log`,
+  `r1fix-typecheck.log`).
+- **Tokens (bytes / 4):** prompt 5540, spec 1942, verdict 2032, coach 1280.
 
 ## Evidence (written once, at the end)
 
