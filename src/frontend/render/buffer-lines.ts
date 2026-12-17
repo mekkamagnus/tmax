@@ -755,7 +755,9 @@ function spliceGhost(rows: string[], state: EditorState, width: number, cursorRo
       && state.ghostAnchor.line === state.cursorPosition.line
       && state.ghostAnchor.column === state.cursorPosition.column
       && cursorRow >= 0 && cursorRow < rows.length) {
-    rows[cursorRow] = renderWithGhost(rows[cursorRow]!, state.ghostText, width);
+    // #503: on a tab the ghost goes after the tab (the block sits on its last cell)
+    const onTab = getLine(state, state.cursorPosition.line)[state.cursorPosition.column] === "\t";
+    rows[cursorRow] = renderWithGhost(rows[cursorRow]!, state.ghostText, width, onTab);
   }
 }
 
@@ -791,6 +793,15 @@ function appendTokensWithin(tokens: RowToken[], width: number, pos: { cell: numb
   return out;
 }
 
+/** The SGR codes in force after the escape tokens before AT: every escape among them; a reset empties them. */
+function activeSgrOf(tokens: RowToken[], at: number): string {
+  let activeSgr = "";
+  for (const token of tokens.slice(0, at)) {
+    if (token.kind === "escape") activeSgr = isSgrReset(token) ? "" : activeSgr + token.text;
+  }
+  return activeSgr;
+}
+
 /**
  * Splice the ghost text into a rendered row at the cursor (#248, #379
  * member 6). The row carries the block cursor; the ghost goes where the
@@ -801,14 +812,35 @@ function appendTokensWithin(tokens: RowToken[], width: number, pos: { cell: numb
  * active at the cursor is opened again after the ghost (the ghost's own
  * style ends with a reset), and the row is exactly WIDTH cells. When no
  * character of the ghost fits beside the cursor's unit, the row is returned
- * as it was.
+ * as it was. On a tab (`afterUnit`, #503) the block sits on the tab's last
+ * cell: the ghost goes after the tab, where the next character starts.
  */
-function renderWithGhost(row: string, ghost: string, width: number): string {
+function renderWithGhost(row: string, ghost: string, width: number, afterUnit = false): string {
   const face = row.indexOf(CURSOR_FACE_OPEN);
   if (face === -1) return row; // no block cursor on this row: nothing to anchor the ghost
   const tokens = tokenizeRow(row);
   const cut = tokens.findIndex(token => token.index >= face);
   if (cut === -1) return row;
+  // #503: ON A TAB the block is on the tab's LAST cell, and the cell where the next character starts is the
+  // one after it: the ghost goes AFTER the tab (the whole unit of the cursor, as after a whole wide character).
+  // The cursor's escapes, its unit and the reset that ends them stay at the head of the row, before the ghost.
+  if (afterUnit) {
+    const unit = tokens[cut + 2]; // the two escapes of the cursor's face, then its unit
+    if (!unit || unit.kind !== "unit") return row;
+    let restFrom = cut + 3;
+    const reset = tokens[restFrom];
+    const resetAt = reset !== undefined && reset.kind === "escape" && isSgrReset(reset) ? reset : undefined;
+    if (resetAt !== undefined) restFrom += 1;
+    const kept = row.slice(0, resetAt !== undefined ? resetAt.index + resetAt.text.length : unit.index + unit.text.length);
+    const after = { cell: unit.cell + 1 };
+    const nextWidth = tokens.slice(restFrom).find((token) => token.kind === "unit")?.width ?? 0;
+    const room = width - after.cell - nextWidth;
+    if (room <= 0) return row;
+    const ghostPart = appendTokensWithin(tokenizeRow(style(ghost, { dim: true, italic: true })), room + after.cell, after);
+    if (ghostPart === "") return row;
+    const rest = appendTokensWithin(tokens.slice(restFrom), width, after);
+    return kept + "\x1b[0m" + ghostPart + activeSgrOf(tokens, cut) + rest + " ".repeat(Math.max(0, width - after.cell));
+  }
   // The SGR state active at the cursor: every escape before it; a reset empties it.
   let activeSgr = "";
   for (const token of tokens.slice(0, cut)) {

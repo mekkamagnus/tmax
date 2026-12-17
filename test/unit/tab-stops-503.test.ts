@@ -293,6 +293,15 @@ describe("#503 — a highlight after a tab paints the cells of its own character
     expect(stringWidth(row)).toBe(20);
   });
 
+  test("the ghost text with the cursor ON a tab goes after the tab, where the next character starts; the block stays on the tab's last cell (round 3)", () => {
+    // the tab covers the cells 4 to 7 and the block is on its last cell; the ghost is the cells 8 to 10 and
+    // `col2` follows it
+    const row = textRows(stateOf(["col1\tcol2", "x"], { cursor: { line: 0, column: 4 }, ghost: "ZZZ" }), 20)[0]!;
+    expect(row).toBe("col1    ZZZcol2     ");
+    expect(stringWidth(row)).toBe(20);
+    expect(blockColumns(stateOf(["col1\tcol2", "x"], { cursor: { line: 0, column: 4 }, ghost: "ZZZ" }), 20)).toEqual([7]);
+  });
+
   test("in a buffer that wraps: each row paints its own part of the span, on the cells of its characters", () => {
     const line = "aaaaaaaa\tbbbb\tcccc";
     const spans: HighlightSpan[][] = [[{ start: 9, end: 13, style: { fg: RED } }, { start: 14, end: 18, style: { fg: RED } }]];
@@ -469,6 +478,26 @@ describe("#503 — the first visible column and the setting, in an editor", () =
       // on the screen the last pipe of the row with the tab and of the padded row is on the same cell
       expect(rows[0]!.lastIndexOf("|")).toBe(rows[2]!.lastIndexOf("|"));
       expect(rows[0]!.lastIndexOf("|")).toBe(10);
+    } finally {
+      fixture.dispose();
+    }
+  }, TIMEOUT);
+
+  test("a pipe table of markdown whose column is aligned on the right, with a tab in a cell: the column takes the width at which the cell can end where the others end (round 3)", async () => {
+    // the second column begins at the cell 6. Its widest cell takes 10 cells. The cell `x<TAB>y` takes 3 cells at
+    // the cell 6 (the tab covers the cell 7), but behind any pad its tab runs to the next stop (the cell 16):
+    // begun at the cell 13 or later it ends on the cell 16, so in a column of 10 it could never end where the
+    // column ends. The column takes 11 cells: the cell begins at the cell 14 (a pad of 8), its tab covers the
+    // cell 15, and it ends on the cell 16, the last of the column; `abcdefghij` takes a pad of 1. In the text of
+    // the rows each cell begins with the blank after its opening pipe
+    const fixture: EditorFixture = await createEditorFixture({ initialContent: "| a | x\ty |\n| --- | ---: |\n| b | abcdefghij |", bufferName: "note.md" });
+    try {
+      const { editor } = fixture;
+      executeTlisp(editor, "(cursor-move 0 0)");
+      executeTlisp(editor, "(markdown-align-table)");
+      expect(bufferText(editor)).toBe("| a |         x\ty |\n| - | ----------: |\n| b |  abcdefghij |");
+      const rows = textRows(editor.getState(), 24);
+      expect(rows.slice(0, 3).map((row) => row.lastIndexOf("|"))).toEqual([18, 18, 18]);
     } finally {
       fixture.dispose();
     }

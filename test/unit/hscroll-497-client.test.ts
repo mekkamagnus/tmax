@@ -57,6 +57,7 @@ const RUN: readonly [id: string, what: string][] = [
   ["tab-g$-cut", "a tab whose first cell is the last cell of the window: the cursor stays on it and the view follows"],
   ["tab-marks-cut", "the marks on and the view scrolled into a tab: < on the first cell, > on the last"],
   ["tab-follow-cut", "the cursor put on a tab whose last cell is outside the window, then a key: the view follows by the last cell"],
+  ["tab-wrap-after-g$", "the cursor on a tab under wrap, the wrap turned on by its key: g$ reads the screen row where the cursor is drawn"],
 ];
 /** A daemon and a client are started for every row; under the load of the machine that can take a while. */
 const TIMEOUT = 180_000;

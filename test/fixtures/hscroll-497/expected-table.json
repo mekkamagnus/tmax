@@ -3866,6 +3866,77 @@
   }
  },
  {
+  "id": "tab-wrap-g0",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "4",
+   "firstCell": " ",
+   "lastCell": "b",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 8
+  },
+  "case": {
+   "id": "tab-wrap-g0",
+   "lines": [
+    "aaaaaaaa\tbbbbbbbbbbbb"
+   ],
+   "cursorCharIdx": 8,
+   "keysNvim": "g0",
+   "keysTmax": "g0",
+   "cols": 12,
+   "wrap": true
+  }
+ },
+ {
+  "id": "tab-wrap-gm",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "7",
+   "firstCell": " ",
+   "lastCell": "b",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 11
+  },
+  "case": {
+   "id": "tab-wrap-gm",
+   "lines": [
+    "aaaaaaaa\tbbbbbbbbbbbb"
+   ],
+   "cursorCharIdx": 8,
+   "keysNvim": "gm",
+   "keysTmax": "gm",
+   "cols": 12,
+   "wrap": true
+  }
+ },
+ {
+  "id": "tab-wrap-after-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "12",
+   "firstCell": " ",
+   "lastCell": "b",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 16
+  },
+  "case": {
+   "id": "tab-wrap-after-g$",
+   "lines": [
+    "aaaaaaaa\tbbbbbbbbbbbb"
+   ],
+   "cursorCharIdx": 8,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 12,
+   "wrapAfter": true,
+   "thenKeysNvim": "g$",
+   "thenKeysTmax": "g$"
+  }
+ },
+ {
   "id": "tab-g$-cut",
   "answer": {
    "firstVisibleCol": "4",

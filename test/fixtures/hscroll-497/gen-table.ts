@@ -335,6 +335,13 @@ const TABLE: readonly Case[] = [
   { id: "tab-g0-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "6zlg0", keysTmax: "6zlg0", cols: 20 },
   { id: "tab-gm-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "6zlgm", keysTmax: "6zlgm", cols: 20 },
   { id: "tab-gM-cut", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "6zlgM", keysTmax: "6zlgM", cols: 20 },
+  // --- #503, round 3: the cursor ON a tab under 'wrap' (the tab covers the cells 8 to 15 in a window of 12: the
+  // cursor is drawn on the second screen row, on the tab's last cell): g0, gm and g$ read THAT screen row ---
+  { id: "tab-wrap-g0", lines: [TABWRAP], cursorCharIdx: 8, keysNvim: "g0", keysTmax: "g0", cols: 12, wrap: true },
+  { id: "tab-wrap-gm", lines: [TABWRAP], cursorCharIdx: 8, keysNvim: "gm", keysTmax: "gm", cols: 12, wrap: true },
+  // `g$` after the wrap is turned on BY ITS KEY: the row runs through the real client too, where a mode comes on
+  // by a key (a call of the mode on the editor of the daemon turns it on in another buffer)
+  { id: "tab-wrap-after-g$", lines: [TABWRAP], cursorCharIdx: 8, keysNvim: "", keysTmax: "", cols: 12, wrapAfter: true, thenKeysNvim: "g$", thenKeysTmax: "g$" },
   // `g$` when the last cell of the window is the first cell of a tab that passes the right edge
   { id: "tab-g$-cut", lines: [TABLINE], cursorCharIdx: 4, keysNvim: "zlg$", keysTmax: "zlg$", cols: 20 },
   // `10zl`, then `12l`: after the scroll the cursor is on the `l` of col2 (the cell 10, where the window begins;

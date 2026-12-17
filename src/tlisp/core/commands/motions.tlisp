@@ -222,10 +222,21 @@
 
 ;; g0, g^, gm, gM, g$: the first, the first non-blank, the middle of the
 ;; window, halfway the text, and the last character of the screen line.
+;; The screen row of the cursor is found from the cell where the view DRAWS the
+;; cursor: the last cell of a tab (the renderer puts it there, as Neovim's
+;; virtcol does), the first cell of any other character. (Found from the first
+;; cell of a tab, g$ took the row above the one the cursor was drawn on.)
+(defun hscroll-cursor-cell ()
+  "The cell of the cursor on the screen: the last cell of a tab, the first cell of any other character."
+  (let ((cells (cursor-display-columns)) (line (hscroll-line)))
+    (if (string= (substring line (cursor-column) (+ (cursor-column) 1)) "\t")
+      (nth 1 cells)
+      (nth 0 cells))))
+
 (defun hscroll-screen-line-start ()
-  "The first cell of the screen line of the cursor: 0 or the first visible column when nothing wraps; when the buffer wraps, the cursor's cell less the rest of its division by the width."
+  "The first cell of the screen line of the cursor: 0 or the first visible column when nothing wraps; when the buffer wraps, the cursor's cell on the screen less the rest of its division by the width."
   (if (hscroll-wraps-p)
-    (let ((width (window-text-width)) (cell (nth 0 (cursor-display-columns))))
+    (let ((width (window-text-width)) (cell (hscroll-cursor-cell)))
       (if (>= cell width)
         (* width (floor (/ cell width)))
         0))
@@ -284,7 +295,7 @@
 (defun hscroll-screen-rows-down (n)
   "With the lines wrapping: put the cursor on the last cell of the screen row N rows down (Neovim's `nv_screengo`, forward, for `Ng$`): one row down inside the line while that cell lies before the end of the line's screen rows, else the first row of the next line; on the last line it stops where it is."
   (let ((width (window-text-width)) (line (cursor-line)) (last (- (buffer-line-count) 1)) (left n))
-    (let ((want (+ (* (floor (/ (nth 0 (cursor-display-columns)) width)) width) width (- 0 1))))
+    (let ((want (+ (* (floor (/ (hscroll-cursor-cell) width)) width) width (- 0 1))))
       (while (> left 0)
         ;; the cell after the last screen row of a line of LEN cells (Neovim: `n`)
         (let ((len (string-display-width (buffer-line line))))

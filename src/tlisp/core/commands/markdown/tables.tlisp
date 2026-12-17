@@ -81,6 +81,24 @@
   "The display width of TEXT when it begins at the cell START of its row: measured behind START blanks, less their width (a tab in it covers the cells to its next stop from there)."
   (- (string-display-width (concat (make-string start 32) text)) start))
 
+(defun md-table-left-pad (c width start want)
+  "The pad on the left of the text C in a cell of WIDTH that begins at the cell START of its row: WANT when the text fits behind it, less until it does (a tab in the text covers other cells behind a pad)."
+  (let ((lpad want))
+    (while (and (> lpad 0) (> (md-table-width-at c (+ start lpad)) (- width lpad)))
+      (set! lpad (- lpad 1)))
+    lpad))
+
+(defun md-table-right-width (c width start)
+  "The least width not under WIDTH at which the text C can END at the last cell of a column that begins at the cell START: the cells from START to the end of C when it begins P cells after it, for every P up to WIDTH (a tab in C covers other cells behind a pad)."
+  (let ((best nil)
+        (p 0))
+    (while (<= p width)
+      (let ((end (+ p (md-table-width-at c (+ start p)))))
+        (if (and (>= end width) (or (not best) (< end best)))
+            (set! best end)))
+      (set! p (+ p 1)))
+    (or best width)))
+
 (defun md-table-pad-cell (cell width align start)
   "Pad trimmed CELL, which begins at the cell START of its row, to terminal display WIDTH. none/left pad right, right pads left, center splits."
   (let* ((c (string-trim cell))
@@ -88,10 +106,11 @@
     (if (<= fill 0)
         c
         (if (equal align "right")
-            (concat (make-string fill 32) c)
+            (let ((lpad (md-table-left-pad c width start fill)))
+              (concat (make-string lpad 32) c (make-string (- width lpad (md-table-width-at c (+ start lpad))) 32)))
             (if (equal align "center")
-                (let ((lpad (floor (/ fill 2))))
-                  (concat (make-string lpad 32) c (make-string (- fill lpad) 32)))
+                (let ((lpad (md-table-left-pad c width start (floor (/ fill 2)))))
+                  (concat (make-string lpad 32) c (make-string (- width lpad (md-table-width-at c (+ start lpad))) 32)))
                 (concat c (make-string fill 32)))))))
 
 (defun md-table-sep-cell-render (width align)
@@ -227,7 +246,19 @@
           (set! r (+ r 1)))
         (let ((minw (if (equal (aref aligns c) "none") 1 3)))
           (if (< (aref widths c) minw)
-              (aset widths c minw))))
+              (aset widths c minw)))
+        ;; a column aligned on the right: every cell must be able to END at the last cell of the column (a tab
+        ;; in a cell covers other cells behind a pad), so the column takes the least width at which each can
+        (if (equal (aref aligns c) "right")
+            (let ((r2 0))
+              (while (< r2 (length rows))
+                (if (not (md-table-separator-row-p (nth r2 rows)))
+                    (aset widths c (md-table-right-width
+                                     (string-trim
+                                       (if (< c (length (nth r2 rows))) (nth c (nth r2 rows)) ""))
+                                     (aref widths c)
+                                     at)))
+                (set! r2 (+ r2 1))))))
       (set! c (+ c 1)))
     widths))
 
