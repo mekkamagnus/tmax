@@ -98,8 +98,13 @@ const OF_452 = ["undo-visit-end"];
  *  the list. */
 const OF_497 = ["column-at-display-column", "cursor-display-columns", "edge-marks-mode", "edge-marks-set", "global-edge-marks-mode", "line-display-width", "scroll-half-left", "scroll-half-right", "sidescroll-get", "sidescroll-set", "sidescrolloff-get", "sidescrolloff-set", "vim-g-caret", "vim-g-dollar", "vim-g-middle", "vim-g-text-middle", "vim-g-zero"];
 const OF_RFC054 = ["face-set-style", "face-style", "help-filter", "help-filter-run", "help-escape"];
-/** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407 and the seventeen of #497: the 1643. */
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497].sort();
+/** #503 (a tab counts to the next tab stop): two functions that are not commands enter the callables, the setting of the
+ *  width of a tab. With #503 the callables are the 1645 (measured in an editor: the list of the names of the branch that
+ *  an editor of main has not). */
+const OF_503 = ["tab-width-get", "tab-width-set"];
+/** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497 and the two
+ *  of #503: the 1645. */
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -184,7 +189,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 269 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407 and the nine of #497) and the 1643 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407 and the seventeen of #497)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 269 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407 and the nine of #497 and the two of #503) and the 1645 callables (the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497 and the two of #503)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -203,7 +208,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1643 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1645 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
