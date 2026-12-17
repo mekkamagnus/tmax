@@ -14,6 +14,12 @@ import { validateLedgerLine } from "../../scripts/ledger-schema.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const BUNDLE = join(ROOT, "adws", "engine", "bundle", "adw-gate.js");
+/** The folder of the lock of the machine for this file: a PRIVATE one. The final checks of the
+ *  engine take the lock of the machine through scripts/heavy-run.ts (RFC-060, S2), and a test
+ *  never takes the lock of the machine (`~/.heavy-run`): so this file names a folder of its own
+ *  in its environment once, and every command of the bundle it starts inherits it. */
+const HEAVY_LOCK_DIR = mkdtempSync(join(tmpdir(), "adw-heavy-"));
+process.env.TMAX_HEAVY_LOCK_DIR = HEAVY_LOCK_DIR;
 const FAKE = join(ROOT, "adws", "engine", "fixtures", "flow", "fake-model");
 // A Monday, 13:59 in Shanghai: the automatic route of GLM takes glm-5.4 there.
 const MON_1359 = 1797094740000;
@@ -797,54 +803,107 @@ describe("adw flow, graded: the corrections the pilot of #402 asked for", () => 
     expect(existsSync(join(s.agents, b.ws, `flow-${b.run}.lock`))).toBe(false); // the lock is released when a command ends
   });
 
-  test("the final checks of two runs do not overlap: the second pauses before them and goes on when the heavy lock is free", 120000, async () => {
+  // -- the lock of the machine (RFC-060, S2; #513): the final checks of the engine take the lock
+  //    of scripts/heavy-run.ts, the one the tabs take, under a folder of this file's own.
+  /** The script of the lock, run as a tab runs it. */
+  const HEAVY = join(ROOT, "scripts", "heavy-run.ts");
+  /** A stand-in for a heavy run: writes `begin <name>`, works `seconds`, writes `end <name>`. */
+  const standIn = (folder: string, name: string, seconds: number): string =>
+    shellScript(folder, `${name}.sh`, `#!/bin/sh\necho "begin ${name}" >> "$1"\nsleep ${seconds}\necho "end ${name}" >> "$1"\n`);
+  /** A run of the script, as a tab runs a suite: on the folder of the lock given, holding it while its stand-in works. */
+  const tabRun = (lockDir: string, name: string, command: string, marker: string) =>
+    Bun.spawn(["bun", HEAVY, "take", "--lock-dir", lockDir, "--label", `a run of a tab: ${name}`, "--", "sh", command, marker], { cwd: ROOT, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  /** Reads a run of the script to its end. */
+  const tabDone = async (p: ReturnType<typeof tabRun>): Promise<{ exit: number; said: string }> => {
+    const [exit, out, err] = await Promise.all([p.exited, new Response(p.stdout).text(), new Response(p.stderr).text()]);
+    return { exit, said: out + err };
+  };
+  /** Waits (twenty seconds at most) until the marker holds a line; fails the row when it never does. */
+  const untilMarked = async (marker: string, line: string): Promise<void> => {
+    for (let i = 0; i < 200 && !lines(marker).includes(line); i++) await Bun.sleep(100);
+    expect(lines(marker)).toContain(line);
+  };
+  /** A graded run of a box started under the hooks and read to its end, with its final checks and (by the flag) a folder of the lock. */
+  const gradedRun = async (x: Box, ids: string[], finalCheck: string, lockDir?: string): Promise<Run> => {
+    const flags = swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, finalCheck).concat(lockDir ? ["--heavy-lock-dir", lockDir] : []);
+    const p = Bun.spawn(["bun", BUNDLE, ...started(x, flags)], { cwd: ROOT, stdout: "pipe", stderr: "pipe", env: { ...process.env, ...GIT, ADW_TEST_HOOKS: "1", ADW_TEST_IDS: ids.join(","), ...gradedEnv(x) } });
+    const code = await p.exited;
+    const out = await new Response(p.stdout).text();
+    const err = await new Response(p.stderr).text();
+    return { code, out, err, all: out + err };
+  };
+  /** A graded box from a source, under the ids of its run. */
+  const gradedBox = (x: Omit<Box, "ws" | "run" | "wt">, ws: string, run: string): Box => ({ ...x, ws, run, wt: `${x.src}.adw-${run}` });
+  const graded = (x: Pick<Box, "answers">) => script(x, { build: versions.slice(0, 1), verdict: [V(9, "")] });
+
+  test("the final checks of two runs do not overlap: the second WAITS at the lock of the machine (the folder its flag names) and runs when it is free; no run is paused", 180000, async () => {
     const a = source();
     const b = source();
+    const lockDir = join(a.folder, "heavy-lock");
     const marker = join(a.folder, "heavy.log");
-    // A final check that takes a while and says when it is in and when it is out.
-    const heavy = shellScript(a.folder, "heavy.sh", '#!/bin/sh\nlast=$(/usr/bin/tail -n 1 "$1" 2>/dev/null)\necho "in $last" >> "$1"\nsleep 3\necho out >> "$1"\n');
-    const shared = ["--heavy-lock", join(a.folder, "heavy.lock"), "--check-final", `sh ${heavy} ${marker}`];
-    script(a, { build: versions.slice(0, 1), verdict: [V(9, "")] });
-    script(b, { build: versions.slice(0, 1), verdict: [V(9, "")] });
-    // Two workspaces from the two sources, with the ids the hook hands out, started at once.
-    const spawnFlow = (src: Box, ids: string[]) =>
-      Bun.spawn(["bun", BUNDLE, ...started(src, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, need(shared[3], "the flag of the final checks")).concat(shared.slice(0, 2)))], {
-        cwd: ROOT,
-        stdout: "pipe",
-        stderr: "pipe",
-        env: { ...process.env, ...GIT, ADW_TEST_HOOKS: "1", ADW_TEST_IDS: ids.join(","), ...gradedEnv(src) },
-      });
-    const first = { ...a, ws: "0f0e0d0c", run: "aaaaaaaa", wt: `${a.src}.adw-aaaaaaaa` };
-    const second = { ...b, ws: "11111111", run: "bbbbbbbb", wt: `${b.src}.adw-bbbbbbbb` };
-    const going = [spawnFlow(first, ["0f0e0d0c", "aaaaaaaa"]), spawnFlow(second, ["11111111", "bbbbbbbb"])];
-    const texts = await Promise.all(
-      going.map(async (p) => {
-        const code = await p.exited;
-        return { code, all: (await new Response(p.stdout).text()) + (await new Response(p.stderr).text()) };
-      }),
-    );
-    // No check began while another was in: the marker reads `in`, `out`, `in`, `out`, and each `in` says
-    // that what came before it was an `out` (or nothing). Overlapping checks would read `in`, `in`.
-    const sofar = lines(marker);
-    expect(sofar.filter((l) => l.startsWith("in ")).every((l) => l.slice(3) === "" || l.slice(3) === "out")).toBe(true);
-    expect(sofar.map((l) => l.split(" ")[0])).toEqual(sofar.length === 4 ? ["in", "out", "in", "out"] : sofar.length === 2 ? ["in", "out"] : ["in"]);
-    // One of them paused before its final checks (the lock was held), or waited the check out.
-    const paused = texts.filter((x) => x.code === 3 && x.all.includes("is PAUSED before its final checks: another heavy check holds the lock"));
-    expect(paused.length <= 1).toBe(true);
-    expect(texts.every((x) => x.all.includes("is VERIFIED") || x === paused[0])).toBe(true);
-    // The paused one goes on when the lock is free, and its checks run once.
-    for (const [box, x] of [
-      [first, texts[0]],
-      [second, texts[1]],
-    ] as const) {
-      if (x?.code === 3) expect(cmd(["flow", "resume", "--id", box.ws, "--run", box.run, "--agents-dir", box.agents], gradedEnv(box)).code).toBe(0);
+    const finalCheck = `sh ${standIn(a.folder, "final", 3)} ${marker}`;
+    graded(a);
+    graded(b);
+    const first = gradedBox(a, "0f0e0d0c", "aaaaaaaa");
+    const second = gradedBox(b, "11111111", "bbbbbbbb");
+    // Two workspaces from the two sources, started at once.
+    const texts = await Promise.all([gradedRun(first, ["0f0e0d0c", "aaaaaaaa"], finalCheck, lockDir), gradedRun(second, ["11111111", "bbbbbbbb"], finalCheck, lockDir)]);
+    expect(texts.map((x) => [x.code, x.all.includes("is VERIFIED"), x.all.includes("is PAUSED")])).toEqual([
+      [0, true, false],
+      [0, true, false],
+    ]);
+    // No check began while another was in: begin, end, begin, end.
+    expect(lines(marker)).toEqual(["begin final", "end final", "begin final", "end final"]);
+    for (const box of [first, second]) {
       expect(loopOf(box)).toMatchObject({ state: "verified", scores: [9] });
       expect(reserved(box).filter((q) => q.startsWith("final."))).toEqual(["final.1"]);
     }
-    // Two checks ran, each once, and never at the same time.
-    expect(lines(marker).map((l) => l.split(" ")[0])).toEqual(["in", "out", "in", "out"]);
-    expect(existsSync(join(a.folder, "heavy.lock"))).toBe(false);
+    expect(existsSync(join(lockDir, "holder"))).toBe(false);
   });
+
+  test("the lock of the engine and the lock of the script are ONE: a run of the script holds it, the final checks of the engine wait and begin after it; the final checks hold it, a run of the script waits", 240000, async () => {
+    const a = source();
+    const b = source();
+    const marker = join(a.folder, "one-lock.log");
+    // The folder this file names in its environment: the runs of the script below and the engine read the same lock.
+    const lockDir = HEAVY_LOCK_DIR;
+    graded(a);
+    graded(b);
+    // 1. A run of a tab holds the lock for twenty seconds.
+    const tab = tabRun(lockDir, "the suite of a tab", standIn(a.folder, "tab", 20), marker);
+    await untilMarked(marker, "begin tab");
+    const one = await gradedRun(gradedBox(a, "0f0e0d0c", "aaaaaaaa"), ["0f0e0d0c", "aaaaaaaa"], `sh ${standIn(a.folder, "final", 5)} ${marker}`);
+    const firstTab = await tabDone(tab);
+    expect([one.code, one.all.includes("is VERIFIED"), one.all.includes("heavy-run: waiting behind")]).toEqual([0, true, true]);
+    expect(firstTab.exit).toBe(0);
+    expect(lines(marker)).toEqual(["begin tab", "end tab", "begin final", "end final"]);
+    // 2. The final checks of the engine hold the lock: a run of a tab waits for it.
+    rmSync(marker, { force: true });
+    const two = gradedRun(gradedBox(b, "11111111", "bbbbbbbb"), ["11111111", "bbbbbbbb"], `sh ${standIn(b.folder, "final", 5)} ${marker}`);
+    await untilMarked(marker, "begin final");
+    const [secondRun, secondTab] = await Promise.all([two, tabDone(tabRun(lockDir, "the sweep of a tab", standIn(b.folder, "tab2", 1), marker))]);
+    expect([secondRun.code, secondRun.all.includes("is VERIFIED")]).toEqual([0, true]);
+    expect([secondTab.exit, secondTab.said.includes("heavy-run: waiting behind")]).toEqual([0, true]);
+    expect(lines(marker)).toEqual(["begin final", "end final", "begin tab2", "end tab2"]);
+    expect(existsSync(join(lockDir, "holder"))).toBe(false);
+  });
+
+  test("a test never takes the lock of the machine: under the test hooks a run that names no folder of its own is paused BEFORE its final checks, and nothing of them ran", 120000, () => {
+    const s = source();
+    const marker = join(s.folder, "no-lock.log");
+    graded(s);
+    // The environment of this file without the name of its private folder.
+    const env: Record<string, string> = { ...process.env, ...GIT, ADW_TEST_HOOKS: "1", ADW_TEST_IDS: "0f0e0d0c,aaaaaaaa", ...FAKE_ENV, FAKE_MODEL_ECHO: s.echo, FAKE_MODEL_ANSWERS: s.answers };
+    delete env.TMAX_HEAVY_LOCK_DIR;
+    const result = Bun.spawnSync(["bun", BUNDLE, ...started(s, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, `sh ${standIn(s.folder, "final", 1)} ${marker}`))], { cwd: ROOT, stdout: "pipe", stderr: "pipe", env });
+    expect(result.exitCode).toBe(3);
+    expect(result.stdout.toString() + result.stderr.toString()).toContain(
+      "is PAUSED before its final checks: the lock of the machine was not taken (a run under the test hooks gives a folder of its own for the lock",
+    );
+    expect(existsSync(marker)).toBe(false);
+    expect(reserved(gradedBox(s, "0f0e0d0c", "aaaaaaaa")).filter((q) => q.startsWith("final."))).toEqual([]);
+  });
+
 });
 
 // -- -- the documentation of what the run changed, after the acceptance (RFC-056; checkpoint 8)

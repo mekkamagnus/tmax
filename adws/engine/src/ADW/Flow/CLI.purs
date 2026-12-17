@@ -26,7 +26,7 @@ module ADW.Flow.CLI
 
 import Prelude
 
-import Data.Array ((!!), concatMap, drop, elem, filter, find, foldl, head, last, length, mapMaybe, mapWithIndex, nub, uncons)
+import Data.Array ((!!), concatMap, drop, elem, filter, find, foldl, head, init, last, length, mapMaybe, mapWithIndex, nub, uncons)
 import Data.Either (Either(..))
 import Data.Int (floor, fromString, round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
@@ -48,10 +48,10 @@ import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, coachFormat, decodeEvent,
 import ADW.Flow.Loop (blankEvent)
 import ADW.Flow.Baseline (failuresOf, fresh, isNoneGiven, namesOf, noneGiven) as B
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
-import ADW.Host (appendLine, copyFile, getEnv, gitIn, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, writePrivateExclusive)
+import ADW.Host (appendLine, copyFile, getEnv, gitIn, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, runLogged, writePrivateExclusive)
 import ADW.Json (decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
-import ADW.Ledger (releaseLock, syncRun, takeLock, withLock)
+import ADW.Ledger (releaseLock, syncRun, takeLock)
 import Data.Argonaut.Core (Json)
 import ADW.Job.Report as Report
 import ADW.Route (Role(..))
@@ -139,7 +139,7 @@ valueFlags =
   , "--glm"
   , "--criterion"
   , "--final-estimate-ms"
-  , "--heavy-lock"
+  , "--heavy-lock-dir"
   ]
     <> map (\n -> "--check-" <> n) (nub (concatMap checkNames recipes))
     <> [ "--check-build", "--check-final", "--check-docs" ] -- the build before each round of a graded run; its final checks; the validation of its documentation
@@ -231,10 +231,45 @@ underRunLock ctx act = do
       write (Just (runLockOf ctx)) held
       act
 
--- Where the heavy lock is: one final check of the machine at a time. Checkouts that
--- share one machine share it with `--heavy-lock <file>`.
-heavyLockOf :: Ctx -> Flags -> String
-heavyLockOf ctx flags = f "heavy-lock" (ctx.agents <> "/heavy-run.lock") flags
+-- Where the lock of the machine is: ONE by machine, taken through scripts/heavy-run.ts,
+-- the lock the tabs take (RFC-060, S2; #513). Nothing here means the folder of the home
+-- (`~/.heavy-run`), or the folder TMAX_HEAVY_LOCK_DIR names. A run under the test hooks
+-- gives a folder of its own with `--heavy-lock-dir <folder>`: a test never takes the lock
+-- of the machine.
+heavyLockDirOf :: Ctx -> Flags -> String
+heavyLockDirOf _ flags = f "heavy-lock-dir" "" flags
+
+-- The folder of the checkout the engine runs from: its bundle is `adws/engine/bundle/<file>` in it.
+checkoutOf :: String -> String
+checkoutOf script = joinWith "/" (foldl (\parts _ -> fromMaybe [] (init parts)) (split (Pattern "/") script) [ 1, 2, 3, 4 :: Int ])
+
+-- The final checks under the lock of the machine. `heavy-run.ts acquire` holds it for THIS
+-- process (it waits its turn in the queue of the machine: who runs is decided by the lock
+-- alone), the act runs, and `release` gives the lock back. The holder is known by the pid of
+-- the engine and its start time: an engine that dies between the two is a dead holder, and
+-- the next run takes the lock over. `Left` when the lock was not taken: nothing of the act ran.
+underHeavyLock :: forall a. Ctx -> Flags -> String -> Effect (Either String a) -> Effect (Either String a)
+underHeavyLock ctx flags label act = do
+  hooks <- getEnv "ADW_TEST_HOOKS"
+  lockEnv <- getEnv "TMAX_HEAVY_LOCK_DIR"
+  let
+    dir = heavyLockDirOf ctx flags
+    dirArgs = if dir == "" then [] else [ "--lock-dir", dir ]
+    script = checkoutOf ctx.script <> "/scripts/heavy-run.ts"
+    logPath = ctx.dir <> "/heavy-lock.log"
+  if hooks == Just "1" && dir == "" && (lockEnv == Nothing || lockEnv == Just "") then
+    pure (Left "a run under the test hooks gives a folder of its own for the lock: --heavy-lock-dir <folder> (a test never takes the lock of the machine)")
+  else do
+    code <- runLogged logPath ctx.exec ([ script, "acquire", "--as", show ctx.myPid, "--label", label ] <> dirArgs)
+    saidM <- readIfThere logPath
+    let said = fromMaybe "" saidM
+    log said
+    if code /= 0 then
+      pure (Left ("scripts/heavy-run.ts acquire exited with " <> show code <> ": " <> said))
+      else do
+        outE <- act
+        _ <- runLogged logPath ctx.exec ([ script, "release", "--as", show ctx.myPid ] <> dirArgs)
+        pure outE
 
 -- What may be refused, and what runs when it is not.
 orStop :: forall a. Either String a -> (a -> Effect Unit) -> Effect Unit
@@ -2262,20 +2297,23 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         ( "round " <> show l.round <> ": the check `" <> stage <> "`, `" <> joinWith " " argv <> "`"
             <> (if stage == "final" then " (once, on the candidate that was accepted)" else "")
         )
-      -- The final checks are a heavy run: one at a time, under the heavy lock. The lock is
-      -- taken BEFORE the reservation and released when the check settled. A live holder
-      -- pauses the loop here (nothing is launched; a resume takes the lock when it is
-      -- free); a holder that died is taken over.
+      -- The final checks are a heavy run: one at a time on the machine, under ITS lock
+      -- (RFC-060, S2). The lock is taken BEFORE the reservation of `final.1` and released
+      -- when the check settled: the wait in the queue of the machine is spent here, outside
+      -- the time of the request. A run WAITS its turn; it is paused only when the lock could
+      -- not be taken at all.
       outE <-
         if stage /= "final" then (dispatchCheck l stage argv) >>= \out -> pure (Right out)
-        else withLock (heavyLockOf ctx flags) ((dispatchCheck l stage argv) >>= \out -> pure (Right out))
+        else
+          underHeavyLock ctx flags ("adw: the final checks of run " <> ctx.run <> ", workspace " <> ctx.workspace <> ", " <> wt.path)
+            ((dispatchCheck l stage argv) >>= \out -> pure (Right out))
       case outE of
-        Left _ ->
+        Left why ->
           stop 3
-            [ "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is PAUSED before its final checks: another heavy check holds the lock ("
-                <> heavyLockOf ctx flags
+            [ "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is PAUSED before its final checks: the lock of the machine was not taken ("
+                <> why
                 <> "). Nothing was launched."
-            , "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> "` takes the lock when it is free, and goes on from the journal of the loop."
+            , "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> "` takes the lock when it can, and goes on from the journal of the loop."
             ]
         Right out -> do
           log (joinWith "\n" out.said)
