@@ -98,7 +98,19 @@ export interface WorkspaceState {
   activeMinorModes?: string[];  // Active minor modes
   activeMinorModeLighters?: string[];  // Mode line lighters
   restoreWarnings?: string[];  // Non-fatal warnings produced while loading workspace state
-  restoreConflicts?: string[];  // File-backed buffers that changed on disk while workspace content was dirty
+  /** SPEC-504 (#504): the file-backed buffers whose file on disk does not hold the text that was
+   *  saved. The buffer keeps its saved text; `restoreWarnings` holds one line by buffer. */
+  restoreConflicts?: string[];
+}
+
+/**
+ * What a file was when the workspace was saved (SPEC-504, #504): its size, its time of
+ * modification in milliseconds and its number of inode, as `stat` gives them.
+ */
+export interface FileStamp {
+  size: number;
+  mtimeMs: number;
+  ino: number;
 }
 
 /**
@@ -125,6 +137,12 @@ export interface WorkspaceData {
     faces?: FaceRange[];
     /** SPEC-495: the ranges of lines declared in a language, as plain JSON; ABSENT when it has none. */
     languages?: LanguageRange[];
+    /** SPEC-504 (#504): the file of the buffer as it was when the workspace was saved. A load
+     *  compares it with the file on disk: the same, and the file did not change since the save.
+     *  ABSENT when the file could not be read at the save, and in a workspace saved before this
+     *  field existed. Not part of the content hash: a file changed on disk alone is no change of
+     *  the workspace. */
+    fileStamp?: FileStamp;
   }>;
   windows: Array<{  // Serialized window list
     id: string;

@@ -451,7 +451,9 @@ export type WorkspaceListResult = WorkspaceListRow[];
 
 export interface WorkspaceNewResult { success: true; name: string; id: string; }
 export interface WorkspaceSwitchResult { success: true; activeWorkspaceId: string; }
-export interface WorkspaceSaveResult { success: true; name: string; }
+/** SPEC-504 (#504): `success` is false, with the reason, when nothing was written: no frame is
+ *  connected to the daemon, or the daemon never opened that workspace. */
+export type WorkspaceSaveResult = { success: true; name: string } | { success: false; name: string; message: string };
 export interface WorkspaceKillResult {
   success: boolean;
   name?: string;

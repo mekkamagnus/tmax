@@ -105,11 +105,16 @@ export interface ServerContext {
   isWorkspaceOverride(frame: Frame | undefined, requestedWorkspaceId: unknown): boolean;
   activateFrameWorkspace(frame: Frame | undefined, requestedWorkspaceId?: string): Promise<void>;
   activateWorkspace(workspaceId: string): Promise<void>;
+  /** SPEC-504 (#504): apply a workspace to the editor; the daemon remembers that it opened it
+   *  (only then do the doors which write on their own write it). */
+  applyWorkspaceToEditor(workspace: WorkspaceState): void;
   restoreWorkspaceAfterOverride(override: boolean, workspaceId: string, frameId: string | null): Promise<void>;
   captureActiveWorkspace(): void;
   loadWorkspace(name: string): Promise<WorkspaceState>;
-  saveWorkspace(name: string): Promise<void>;
-  saveWorkspaceSnapshot(workspace: WorkspaceState): Promise<void>;
+  /** SPEC-504 (#504): answers whether the write went to the disk. `asked`: the write was asked
+   *  for in words (workspace-save, workspace-move-window). */
+  saveWorkspace(name: string, asked?: boolean): Promise<boolean>;
+  saveWorkspaceSnapshot(workspace: WorkspaceState, asked?: boolean): Promise<boolean>;
   cloneWorkspace(workspace: WorkspaceState): WorkspaceState;
   scheduleDirtyWorkspaceSave(name: string): void;
   updateLastWorkspace(name: string): Promise<void>;

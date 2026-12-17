@@ -197,6 +197,18 @@ export class TmaxServer {
 	  private debounceSaveMs: number;
 	  private maxDirtyIntervalMs: number;
 	  private lastWorkspaceFile: string;
+	  /** SPEC-504 (#504): a frame was connected to this daemon. From that moment the daemon shows
+	   *  the workspace to a person; before it, no saved workspace is written (`workspaceWriteGoes`). */
+	  private frameSeen: boolean = false;
+	  /** SPEC-504 (#504): the workspaces this daemon applied to its editor (`applyWorkspaceToEditor`).
+	   *  A workspace registered without being applied (under `--clean`, by `workspace-load`) is
+	   *  written by no door which writes on its own. */
+	  private appliedWorkspaces: Set<string> = new Set();
+	  /** SPEC-504 (#504): the buffers which were told when this daemon brought its workspace back
+	   *  (`restoreConflicts` of the load of the start). The first frame is told their names in its
+	   *  status line. Kept here: what the editor exports drops `restoreConflicts`, and every call
+	   *  replaces the workspace of the map by what the editor exports. */
+	  private toldAtStart: { workspace: string; buffers: string[] } = { workspace: '', buffers: [] };
 
   constructor(socketPath?: string, testMode: boolean = false, editor?: Editor, initFilePath?: string, cleanStart: boolean = false) {
     this.socketPath = socketPath || this.getDefaultSocketPath();
@@ -273,6 +285,15 @@ export class TmaxServer {
    */
   createFrameForWorkspace(clientId?: string, clientType: string = 'tui', workspaceId: string = this.activeWorkspaceId): string {
     const id = `frame-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    // SPEC-504 (#504): the first frame of a daemon is told, in its status line, which buffers keep
+    // a text which is not in its file (the lines by buffer are in *Messages*). Set before the
+    // frame is made: a frame takes the status line of the editor as it is then.
+    if (!this.frameSeen && this.toldAtStart.workspace === workspaceId && this.toldAtStart.buffers.length > 0) {
+      this.editor.applyUpdate({
+        type: "SetStatusMessage",
+        message: `Buffers that keep the text saved in the workspace, their file on disk being different: ${this.toldAtStart.buffers.map((name) => `"${name}"`).join(', ')} (the lines are in *Messages*)`,
+      });
+    }
     const state = this.editor.getState();
     const frame: Frame = {
       id,
@@ -296,6 +317,7 @@ export class TmaxServer {
       workspaceId,
     };
     this.frames.set(id, frame);
+    this.frameSeen = true;
     this.frameObservability.set(id, {
       id,
       clientId,
@@ -345,7 +367,8 @@ export class TmaxServer {
       if (Either.isRight(loaded)) {
         this.workspaces.set(this.activeWorkspaceId, loaded.right);
         this.logWorkspaceRestoreMessages(loaded.right);
-        this.editor.applyWorkspace(loaded.right);
+        this.toldAtStart = { workspace: this.activeWorkspaceId, buffers: [...(loaded.right.restoreConflicts ?? [])] };
+        this.applyWorkspaceToEditor(loaded.right);
         return;
       }
     }
@@ -353,7 +376,7 @@ export class TmaxServer {
     const created = await this.workspaceManager.create('default').run();
     if (Either.isRight(created)) {
       this.workspaces.set('default', created.right);
-      this.editor.applyWorkspace(created.right);
+      this.applyWorkspaceToEditor(created.right);
       return;
     }
 
@@ -361,7 +384,7 @@ export class TmaxServer {
     if (Either.isRight(loaded)) {
       this.workspaces.set('default', loaded.right);
       this.logWorkspaceRestoreMessages(loaded.right);
-      this.editor.applyWorkspace(loaded.right);
+      this.applyWorkspaceToEditor(loaded.right);
       return;
     }
 
@@ -399,6 +422,19 @@ export class TmaxServer {
     this.captureActiveWorkspace();
     const workspace = await this.loadWorkspace(workspaceId);
     this.activeWorkspaceId = workspaceId;
+    this.applyWorkspaceToEditor(workspace);
+  }
+
+  /**
+   * Apply a workspace to the editor of this daemon, and remember that this daemon opened it.
+   *
+   * SPEC-504 (#504): only a workspace opened here is written by a door which writes on its own
+   * (the shutdown, the timer, the debounce, the save before a switch). A workspace registered
+   * without being applied (under `--clean`, where the saved workspace is put aside and never
+   * opened) was written over at the exit by what the editor exported in its place.
+   */
+  private applyWorkspaceToEditor(workspace: WorkspaceState): void {
+    this.appliedWorkspaces.add(workspace.metadata.name);
     this.editor.applyWorkspace(workspace);
   }
 
@@ -462,17 +498,42 @@ export class TmaxServer {
     };
   }
 
-  private async saveWorkspaceSnapshot(workspace: WorkspaceState): Promise<void> {
+  /**
+   * SPEC-504 (#504): whether a write of the workspace `name` reaches the disk.
+   *
+   * - No frame was connected to this daemon yet: never, by no door. A start is not a session: a
+   *   daemon started by a call (`tmax -e`, a capture) shows the workspace to nobody and must not
+   *   write the saved workspaces of the home. It used to write them about five seconds after the
+   *   call (the debounce), by the timer, and at its exit.
+   * - A door which writes ON ITS OWN (`asked` false: the shutdown, the timer, the debounce, the
+   *   save before a switch) writes a workspace only after this daemon applied it to its editor
+   *   (`applyWorkspaceToEditor`).
+   * - A door ASKED IN WORDS (`workspace-save`, `workspace-move-window`) writes any workspace
+   *   once a frame came.
+   *
+   * @param name - The name of the workspace
+   * @param asked - Whether the write was asked for in words
+   * @returns Whether the write goes to the disk
+   */
+  private workspaceWriteGoes(name: string, asked: boolean): boolean {
+    return this.frameSeen && (asked || this.appliedWorkspaces.has(name));
+  }
+
+  /** Write a workspace as it is given. Answers whether the write went to the disk (SPEC-504). */
+  private async saveWorkspaceSnapshot(workspace: WorkspaceState, asked: boolean = false): Promise<boolean> {
+    if (!this.workspaceWriteGoes(workspace.metadata.name, asked)) return false;
     const result = await this.workspaceManager.saveWithContentHash(workspace, { force: true }).run();
     if (Either.isLeft(result)) throw new Error(result.left);
     this.lastSaveHashes.set(workspace.metadata.name, result.right.contentHash);
     this.lastSavedAt.set(workspace.metadata.name, Date.now());
+    return true;
   }
 
-  private async saveWorkspace(name: string): Promise<void> {
+  /** Write the workspace `name` of this daemon. Answers whether the write went to the disk (SPEC-504). */
+  private async saveWorkspace(name: string, asked: boolean = false): Promise<boolean> {
     const workspace = this.workspaces.get(name);
-    if (!workspace) return;
-    await this.saveWorkspaceSnapshot(workspace);
+    if (!workspace) return false;
+    return this.saveWorkspaceSnapshot(workspace, asked);
   }
 
   private async saveAllWorkspaces(): Promise<void> {
@@ -483,6 +544,8 @@ export class TmaxServer {
   }
 
 	  private async saveDirtyWorkspace(name: string): Promise<void> {
+	    // SPEC-504: nothing is captured and nothing is written before a frame came, or for a workspace this daemon never opened.
+	    if (!this.workspaceWriteGoes(name, false)) return;
 	    if (name === this.activeWorkspaceId) this.captureActiveWorkspace();
 	    const workspace = this.workspaces.get(name);
 	    if (!workspace) return;
@@ -540,6 +603,8 @@ export class TmaxServer {
 
   // C6: persist last-active workspace name to disk
   private async updateLastWorkspace(name: string): Promise<void> {
+    // SPEC-504 (#504): a daemon which shows the workspace to nobody does not choose the workspace of the next start.
+    if (!this.frameSeen) return;
     try {
       const dir = path.dirname(this.lastWorkspaceFile);
       await fsPromises.mkdir(dir, { recursive: true });
@@ -1292,8 +1357,10 @@ export class TmaxServer {
 	              client.launchDirSet = clientCwd;
 	              this.launchDirCounts.set(clientCwd, (this.launchDirCounts.get(clientCwd) ?? 0) + 1);
 	            }
-	            if (explicitWorkspace) await this.updateLastWorkspace(requestedWorkspace);
 	            clientFrameId = this.createFrameForWorkspace(clientId, client.clientType, requestedWorkspace);
+	            // SPEC-504 (#504): after the frame is made. The marker is written by a daemon which
+	            // shows the workspace to a person, and that begins with this frame.
+	            if (explicitWorkspace) await this.updateLastWorkspace(requestedWorkspace);
             client.frameId = clientFrameId;
             if (conn.writable) {
               conn.write(JSON.stringify({
@@ -1470,12 +1537,13 @@ export class TmaxServer {
       isWorkspaceOverride: (frame, id) => this.isWorkspaceOverride(frame, id),
       activateFrameWorkspace: (frame, id) => this.activateFrameWorkspace(frame, id),
       activateWorkspace: (id) => this.activateWorkspace(id),
+      applyWorkspaceToEditor: (ws) => this.applyWorkspaceToEditor(ws),
       restoreWorkspaceAfterOverride: (override, wsId, frameId) =>
         this.restoreWorkspaceAfterOverride(override, wsId, frameId),
       captureActiveWorkspace: () => this.captureActiveWorkspace(),
       loadWorkspace: (name) => this.loadWorkspace(name),
-      saveWorkspace: (name) => this.saveWorkspace(name),
-      saveWorkspaceSnapshot: (ws) => this.saveWorkspaceSnapshot(ws),
+      saveWorkspace: (name, asked) => this.saveWorkspace(name, asked),
+      saveWorkspaceSnapshot: (ws, asked) => this.saveWorkspaceSnapshot(ws, asked),
       cloneWorkspace: (ws) => this.cloneWorkspace(ws),
       scheduleDirtyWorkspaceSave: (name) => this.scheduleDirtyWorkspaceSave(name),
       updateLastWorkspace: (name) => this.updateLastWorkspace(name),

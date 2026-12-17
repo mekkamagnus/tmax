@@ -85,10 +85,11 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
     const name = workspaceNameFromParams(ctx, params);
     // R4-9: inline the switch logic to avoid double captureActiveWorkspace
     ctx.captureActiveWorkspace();
+    // SPEC-504 (#504): the save of the workspace left is a door which writes on its own.
     await ctx.saveWorkspace(ctx.getActiveWorkspaceId());
     const workspace = await ctx.loadWorkspace(name);
     ctx.setActiveWorkspaceId(name);
-    ctx.editor.applyWorkspace(workspace);
+    ctx.applyWorkspaceToEditor(workspace);
     await ctx.updateLastWorkspace(name); // C6
     if (params?.frameId) {
       const frame = ctx.getFrame(params.frameId);
@@ -99,11 +100,15 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
   };
 
   // ── workspace-save ──────────────────────────────────────────────────────
+  // SPEC-504 (#504): what workspace-save answers when nothing was written.
+  const NOT_WRITTEN = 'The workspace was not written: this daemon shows the workspace to nobody (no frame is connected to it), or it never opened that workspace';
+
   const workspaceSave = async (params: WorkspaceSaveParams): Promise<WorkspaceSaveResult> => {
     const name = params?.name ?? ctx.getActiveWorkspaceId();
     ctx.captureActiveWorkspace();
-    await ctx.saveWorkspace(name);
-    return { success: true, name };
+    // SPEC-504 (#504): a write asked in words, and an answer which says when it did not go to the disk.
+    const written = await ctx.saveWorkspace(name, true);
+    return written ? { success: true, name } : { success: false, name, message: NOT_WRITTEN };
   };
 
   // ── workspace-kill ──────────────────────────────────────────────────────
@@ -278,8 +283,9 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
           : undefined;
       }
 
-      await ctx.saveWorkspaceSnapshot(stagedTarget);
-      await ctx.saveWorkspaceSnapshot(stagedSource);
+      // SPEC-504 (#504): writes asked in words.
+      await ctx.saveWorkspaceSnapshot(stagedTarget, true);
+      await ctx.saveWorkspaceSnapshot(stagedSource, true);
       // #452: the copy the target receives is another buffer: it inherits none of a history put aside for that
       // workspace under the name. And when the move removes the buffer from the source (no other window or tab
       // of the source shows it), its history dies with it: the source is the workspace in use, so its history
@@ -289,7 +295,7 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
       if (!bufferStillReferenced) forgetBufferHistory(ctx.editor.getModel().session.undoRedo, bufferName);
       ctx.workspaces.set(sourceName, stagedSource);
       ctx.workspaces.set(targetName, stagedTarget);
-      ctx.editor.applyWorkspace(stagedSource);
+      ctx.applyWorkspaceToEditor(stagedSource);
       if (frame && !workspaceOverride) ctx.syncEditorToFrame(frame); else ctx.syncEditorToAllFrames();
       return { success: true, source: sourceName, target: targetName, moved: bufferName };
     } finally {

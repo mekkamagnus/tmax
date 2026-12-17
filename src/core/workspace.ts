@@ -2,12 +2,14 @@
  * @file workspace.ts
  * @description Workspace persistence and management for tmax editor
  *
- * Manages workspace CRUD operations, serialization, atomic writes with backup,
+ * Manages workspace CRUD operations, serialization, atomic writes with a backup and numbered
+ * previous versions (SPEC-504),
  * format versioning, and name validation per RFC-014.
  *
  * Uses only fs, path, and crypto built-ins (no external dependencies).
  */
 
+import type { FileStamp } from './contracts/workspace.ts';
 import type {
   BufferMetadata,
   BufferModeState,
@@ -34,6 +36,65 @@ const CURRENT_FORMAT_VERSION = CURRENT_WORKSPACE_FORMAT_VERSION;
  * - No spaces, no path separators
  */
 const WORKSPACE_NAME_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
+
+/**
+ * How many previous versions of a workspace are kept beside the copy `~` (SPEC-504, #504).
+ * After a write: `<name>.json` is the workspace, `<name>.json~` the file before the write,
+ * `<name>.json.1` the one before that, and so on up to `<name>.json.N`; what was `.N` is dropped.
+ * One copy was the only safety before: a second write replaced it too.
+ */
+export const WORKSPACE_PREVIOUS_VERSIONS = 5;
+
+/**
+ * Whether the file of a saved buffer on disk does not hold the text that was saved (SPEC-504, #504).
+ *
+ * The buffer keeps its saved text in every case; this says whether the person is told. The date of
+ * the file written by the save answers first: the same size, the same time of modification and the
+ * same inode mean the file did not change since the save, whatever the buffer's flag `modified`
+ * says (the autosave of the workspace clears that flag before it writes). A file which changed, or
+ * one whose date was never kept (a workspace saved before this piece), is read: the same text, and
+ * nothing is said. A file which cannot be read is not a change: nothing is said, as before.
+ *
+ * @param fs - The module of the files, already loaded
+ * @param data - The saved buffer; it has a filename
+ * @returns Whether the file differs from the saved text
+ */
+const fileDiffersFromSaved = async (
+  fs: typeof import('fs/promises'),
+  data: WorkspaceData['buffers'][number] & { filename: string },
+): Promise<boolean> => {
+  const stamp = data.fileStamp;
+  if (stamp !== undefined) {
+    try {
+      const stat = await fs.stat(data.filename);
+      if (stat.size === stamp.size && stat.mtimeMs === stamp.mtimeMs && stat.ino === stamp.ino) return false;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    return (await fs.readFile(data.filename, 'utf-8')) !== data.content;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The date of a file for the save (SPEC-504): what `stat` gives, or nothing when the file cannot
+ * be read (the field is then absent from the saved buffer).
+ *
+ * @param fs - The module of the files, already loaded
+ * @param filename - The file of the buffer
+ * @returns The date, or undefined
+ */
+const stampOfFile = async (fs: typeof import('fs/promises'), filename: string): Promise<FileStamp | undefined> => {
+  try {
+    const stat = await fs.stat(filename);
+    return { size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino };
+  } catch {
+    return undefined;
+  }
+};
 
 /**
  * Default workspace directory
@@ -96,7 +157,7 @@ export interface WorkspaceSaveResult {
  *
  * Manages workspace persistence with:
  * - CRUD operations (create, list, load, save, delete, rename)
- * - Atomic write with one-generation backup
+ * - Atomic write with a backup (`~`) and numbered previous versions (SPEC-504)
  * - Format version checking
  * - Name validation
  * - Default workspace creation
@@ -311,6 +372,15 @@ export class WorkspaceManager {
           // Write to temporary file
           await fs.writeFile(tmpPath, jsonContent, 'utf-8');
 
+          // SPEC-504: the versions move one step back before the main file leaves: `.N-1` becomes
+          // `.N`, and the copy `~` becomes `.1`. A rename replaces what is there. A version which
+          // is not there yet (ENOENT) is fine; any other failure of a rename fails the write.
+          for (let version = WORKSPACE_PREVIOUS_VERSIONS; version >= 1; version--) {
+            await fs.rename(this.getVersionPath(workspaceName, version - 1), this.getVersionPath(workspaceName, version)).catch((error: NodeJS.ErrnoException) => {
+              if (error.code !== 'ENOENT') throw error;
+            });
+          }
+
           // If main file exists, rename it to backup
           try {
             await fs.stat(workspacePath);
@@ -340,6 +410,8 @@ export class WorkspaceManager {
     const hash = createHash('sha256');
     const buffers = [...data.buffers].sort((a, b) => a.name.localeCompare(b.name));
     for (const buffer of buffers) {
+      // SPEC-504: the date of the file (`fileStamp`) is not hashed: a file changed on disk alone
+      // is no change of the workspace, and makes no write.
       hash.update(JSON.stringify({
         name: buffer.name,
         filename: buffer.filename,
@@ -404,6 +476,25 @@ export class WorkspaceManager {
   }
 
   /**
+   * Get the path of a numbered previous version of a workspace (SPEC-504): version 0 is the copy
+   * `~`, version k is `<name>.json.k`.
+   */
+  private getVersionPath(name: string, version: number): string {
+    return version === 0
+      ? this.getBackupPath(name)
+      : path.join(this.workspaceDir, `${name}.json.${version}`);
+  }
+
+  /** The numbered versions of a workspace, from `.1` (the newest) to `.N` (the oldest). */
+  private versionPaths(name: string): string[] {
+    const paths: string[] = [];
+    for (let version = 1; version <= WORKSPACE_PREVIOUS_VERSIONS; version++) {
+      paths.push(this.getVersionPath(name, version));
+    }
+    return paths;
+  }
+
+  /**
    * List all workspaces from disk
    */
   list(): TaskEither<WorkspaceError, WorkspaceMetadata[]> {
@@ -455,8 +546,8 @@ export class WorkspaceManager {
   /**
    * Load a workspace from disk
    *
-   * - Reads workspace file
-   * - Attempts backup recovery on parse failure
+   * - Reads the workspace file; when it cannot be read or parsed, the copy `~`, then the numbered
+   *   versions (SPEC-504), the first which can be read and parsed
    * - Fills defaults for missing fields (additive schema)
    * - Refuses newer format versions
    */
@@ -469,17 +560,16 @@ export class WorkspaceManager {
     const workspacePath = this.getWorkspacePath(name);
     const backupPath = this.getBackupPath(name);
 
-    return this.loadFromFile(workspacePath, backupPath, name).tap((workspace) => {
+    return this.loadFromFile([workspacePath, backupPath, ...this.versionPaths(name)], name).tap((workspace) => {
       this.loadedWorkspaces.set(name, workspace);
     });
   }
 
   /**
-   * Load workspace from a specific file, with backup fallback
+   * Load a workspace from the first file of `candidates` which can be read and parsed
    */
   private loadFromFile(
-    filePath: string,
-    backupPath: string,
+    candidates: string[],
     workspaceName: string
   ): TaskEither<WorkspaceError, WorkspaceState> {
     const fsPromise = import('fs/promises');
@@ -488,20 +578,36 @@ export class WorkspaceManager {
       async () => {
         const fs = await fsPromise;
 
-        // Try primary file first
-        let content: string;
-        let usingBackup = false;
+        // Try the files in order: the main file first, then the previous versions
+        let content: string | undefined;
+        let data: WorkspaceData | undefined;
+        let loadedFrom: string | undefined;
+        let anyRead = false;
 
-        try {
-          content = await fs.readFile(filePath, 'utf-8');
-        } catch (error) {
-          // Primary file doesn't exist or is unreadable, try backup
+        for (const candidate of candidates) {
+          let text: string;
           try {
-            content = await fs.readFile(backupPath, 'utf-8');
-            usingBackup = true;
+            text = await fs.readFile(candidate, 'utf-8');
           } catch {
-            throw new Error(`Workspace "${workspaceName}" not found and no backup available`);
+            // This file doesn't exist or is unreadable: the next one
+            continue;
           }
+          anyRead = true;
+          try {
+            data = JSON.parse(text) as WorkspaceData;
+          } catch {
+            // This file cannot be parsed: the next one
+            continue;
+          }
+          content = text;
+          loadedFrom = candidate;
+          break;
+        }
+
+        if (content === undefined || data === undefined) {
+          throw new Error(anyRead
+            ? `Failed to parse workspace file and backup recovery failed`
+            : `Workspace "${workspaceName}" not found and no backup available`);
         }
 
         // Check file size
@@ -509,23 +615,9 @@ export class WorkspaceManager {
           throw new Error(`Workspace file exceeds maximum size of ${MAX_WORKSPACE_FILE_SIZE} bytes`);
         }
 
-        // Parse JSON
-        let data: WorkspaceData;
-        try {
-          data = JSON.parse(content) as WorkspaceData;
-        } catch (parseError) {
-          // If we weren't already using backup, try it now
-          if (!usingBackup) {
-            try {
-              content = await fs.readFile(backupPath, 'utf-8');
-              data = JSON.parse(content) as WorkspaceData;
-              usingBackup = true;
-            } catch {
-              throw new Error(`Failed to parse workspace file and backup recovery failed`);
-            }
-          } else {
-            throw new Error(`Failed to parse workspace file`);
-          }
+        // Warn if a previous version was loaded in the place of the main file
+        if (loadedFrom !== candidates[0]) {
+          console.warn(`Loaded workspace "${workspaceName}" from a previous version (${loadedFrom}) due to the main file being missing or corrupted`);
         }
 
         // Check format version
@@ -537,11 +629,6 @@ export class WorkspaceManager {
           throw new Error(
             `Workspace format version ${data.metadata.formatVersion} is newer than current version ${CURRENT_FORMAT_VERSION}. Please upgrade tmax.`
           );
-        }
-
-        // Warn if using backup
-        if (usingBackup) {
-          console.warn(`Loaded workspace "${workspaceName}" from backup file due to corrupted primary`);
         }
 
         return data;
@@ -586,27 +673,22 @@ export class WorkspaceManager {
         const buffersList = data.buffers ?? [];
 
         for (const bufferData of buffersList) {
-          let content = bufferData.content;
-          // SPEC-495: true when the text is taken from the disk and is not the text of the workspace: the
-          // ranges were declared for the text of the workspace, so that buffer has none.
-          let fromDisk = false;
+          // SPEC-504 (#504): the text of the buffer is the text that was saved, always. The text of
+          // the file on disk never replaces it (it did for a buffer whose flag `modified` was false,
+          // and the autosave of the workspace clears that flag before it writes: the text a person
+          // never saved to the file was lost at the next start). The ranges (SPEC-495) were declared
+          // for the saved text: they stay with it.
           if (bufferData.filename) {
-            try {
-              const diskContent = await fs.readFile(bufferData.filename, 'utf-8');
-              if (bufferData.modified) {
-                if (diskContent !== bufferData.content) {
-                  restoreConflicts.push(bufferData.name);
-                }
-              } else {
-                content = diskContent;
-                fromDisk = diskContent !== bufferData.content;
-              }
-            } catch {
-              // Missing/unreadable files fall back to serialized content.
+            const differs = await fileDiffersFromSaved(fs, { ...bufferData, filename: bufferData.filename });
+            if (differs) {
+              restoreConflicts.push(bufferData.name);
+              restoreWarnings.push(
+                `Buffer "${bufferData.name}" keeps the text saved in the workspace: its file ${bufferData.filename} on disk is different.`
+              );
             }
           }
 
-          const buffer = TextBufferImpl.create(content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0, fromDisk ? [] : rangesOfData(bufferData));
+          const buffer = TextBufferImpl.create(bufferData.content, bufferData.fixedLines ?? 0, bufferData.fixedPrefixColumns ?? 0, rangesOfData(bufferData));
           buffers.set(bufferData.name, buffer);
           bufferMetadata.set(bufferData.name, {
             name: bufferData.name,
@@ -736,12 +818,6 @@ export class WorkspaceManager {
           restoreConflicts,
         };
 
-        if (restoreConflicts.length > 0) {
-          restoreWarnings.push(
-            `Workspace restore conflict prompt: files changed on disk for ${restoreConflicts.join(', ')}. Choices: keep disk version, restore workspace version, diff view.`
-          );
-        }
-
         return workspace;
       },
       (error) => `Failed to reconstruct workspace: ${error instanceof Error ? error.message : String(error)}`
@@ -784,20 +860,26 @@ export class WorkspaceManager {
   private workspaceToData(workspace: WorkspaceState): TaskEither<WorkspaceError, WorkspaceData> {
     return TaskEither.tryCatch(
       async () => {
+        const fs = await import('fs/promises');
         const buffers: WorkspaceData['buffers'] = [];
 
         for (const [name, buffer] of workspace.buffers.entries()) {
           const meta = workspace.bufferMetadata.get(name);
           const modeState = workspace.bufferModeStates.get(name);
+          const filename = meta?.filename;
 
           const contentResult = buffer.getContent();
           if (Either.isLeft(contentResult)) {
             throw new Error(`Failed to get buffer content for ${name}: ${contentResult.left}`);
           }
 
+          // SPEC-504: the date of the file goes with the text: a load reads it to tell whether the
+          // file changed since this save. Absent when the file cannot be read.
+          const fileStamp = filename === undefined ? undefined : await stampOfFile(fs, filename);
+
           buffers.push({
             name,
-            filename: meta?.filename,
+            filename,
             content: contentResult.right,
             modified: meta?.modified ?? false,
             majorMode: meta?.majorMode,
@@ -810,7 +892,9 @@ export class WorkspaceManager {
             // #393: and the prefix of the line after them.
             fixedPrefixColumns: buffer.fixedPrefix?.columns ?? 0,
             // SPEC-495: the ranges go with the text; no field when the buffer has none.
-            ...rangesToData(buffer)
+            ...rangesToData(buffer),
+            // SPEC-504: no field when the file has no date (it could not be read).
+            ...(fileStamp === undefined ? {} : { fileStamp }),
           });
         }
 
@@ -910,6 +994,15 @@ export class WorkspaceManager {
           // Backup doesn't exist, that's fine
         }
 
+        // SPEC-504: remove the numbered previous versions too
+        for (const versionPath of this.versionPaths(name)) {
+          try {
+            await fs.unlink(versionPath);
+          } catch {
+            // This version doesn't exist, that's fine
+          }
+        }
+
         // Remove from loaded cache
         this.loadedWorkspaces.delete(name);
       },
@@ -920,7 +1013,7 @@ export class WorkspaceManager {
   /**
    * Rename a workspace
    *
-   * Validates new name and renames both .json and .json~ files
+   * Validates new name and renames the file, the backup `~` and the numbered previous versions
    */
   rename(oldName: string, newName: string): TaskEither<WorkspaceError, void> {
     const oldValid = this.validateName(oldName);
@@ -968,6 +1061,15 @@ export class WorkspaceManager {
             await fs.rename(oldBackup, newBackup);
           } catch {
             // Backup doesn't exist, that's fine
+          }
+
+          // SPEC-504: rename the numbered previous versions
+          for (let version = 1; version <= WORKSPACE_PREVIOUS_VERSIONS; version++) {
+            try {
+              await fs.rename(this.getVersionPath(oldName, version), this.getVersionPath(newName, version));
+            } catch {
+              // This version doesn't exist, that's fine
+            }
           }
 
           // Update loaded workspace metadata if cached
