@@ -451,8 +451,59 @@ about 13:08 — the six decisions in the spec — and the lead said: round 1 beg
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written
 `none`, with its reason in a clause.
 
-- **Full unit suite:** none yet.
-- **Sweep:** none yet.
-- **Mutations:** none yet.
-- **Typechecks:** none yet.
-- **Landing:** none yet.
+Written 2026-12-18 at 03:45, after the end script `GRADE/503/end.sh` (22:11:37 to 03:39:53). The suite and the
+sweep ran on the tree that lands: the rebase came BEFORE them (the order: "the suite once more if [main] did"),
+so each ran once. The tree before the rebase (`94c620ea`) and the tree after differ by the gain of main alone
+(`git diff --name-only 94c620ea HEAD`: the names of `git diff --name-only 40705f2f baf2591e`, `tlisp.texinfo`
+the one in both); no file of the piece under `src/` or `test/` was touched by main, so the walk of the mutations
+on `8cd40a8c` is the walk of the piece.
+
+- **Correction after the rebase (22:06, onto `baf2591e`): the shas renamed.** A commit keeps its patch; its sha
+  is another. `f47ad8c2` → `126a5010`; `e36b74fa` → `c736ec4c`; `2f3b8097` → `cc0f2efa`; `f5ebb261` →
+  `0c6175fb`; `241504b8` → `f9b14650`; `d39dc5f1` → `9b0b7a58` (the head of round 3); `8cd40a8c` → `f3290328`
+  (the fix after round 3); `94c620ea` → `39841a5a`. The sections above keep the shas they were written with.
+  The one file in conflict was `docs/tmax/tlisp.info`, a built file, at three commits: rebuilt from the merged
+  texinfo each time (`GRADE/503/rebase-resolve-info.sh`). Measured first: `makeinfo --no-split` builds a
+  committed `tlisp.info` byte for byte, on the branch and on main (the second line, which names its source
+  file, excepted).
+- **Full unit suite (C-9, C-10): MET.** On `39841a5a` (`GRADE/503/full-unit-end.log`, 23:17:17 to 23:37:39):
+  8920 pass, 10 skip, 1 todo, 16 fail; 8947 tests across 455 files (1221.54 s). On the source of main
+  `baf2591e`, in a worktree apart (`full-unit-main-end.log`, 00:48:57 to 01:14:44): 8815 pass, 16 skip, 1 todo,
+  23 fail; 8855 tests across 454 files (1546.68 s). **The 16 rows red on the branch are 16 of the 23 of main:
+  red on the branch and not on main, 0 rows** (`failures-end.txt`, `failures-main-end.txt`,
+  `failures-new-unit.txt`). The 16: eight of `#210 confirmation/mediate`; five of CHORE-44 (AC11.1, AC11.2,
+  AC12.2, and the two rows of Step 0); `Core Binding Files Loading` (the normal bindings); `Editor.saveFile` to
+  a `.md` (BUG-77); `help-source-location is nil for a TS primitive`. Red on main and not on the branch, 7 rows
+  (`failures-main-only-unit.txt`), none of the piece: three of `#374`, two of `#428`, one of `#426` (the real
+  path, a terminal client in a pseudo-terminal), `BUG-16 file-level exit regression` (150 s guard), `status
+  returns daemon metadata and no frames`, `memoryPressure clears the parse cache` — rows of sockets and of
+  time, under a load that was 25.12 when the suite of main ended. Of the three files that ran apart in the
+  rounds (`files-apart.txt`): `chore44-baseline-inventory` has its two rows of Step 0 among the 16, as on
+  main; no row of `fikra-backend-ollama` is red on either tree — and the file cannot skip (a failure of its
+  setup fails every row) — so it passes in the suite on both, which closes its comparison by name (B8, B9); no
+  row of `helpful-rich-help` is red on either tree.
+- **Sweep (C-10): MET.** On `39841a5a` (`sweep-end.log`, 00:42:37 to 00:48:57): 62 passed, 2 failed
+  (377.96 s). On main `baf2591e` (`sweep-main-end.log`, 03:31:21 to 03:39:53): 62 passed, 2 failed (509.85 s).
+  **The same two playbooks on both** (`failures-end-sweep-names.txt`, `failures-main-end-sweep-names.txt`):
+  `eval-27-eval-last-sexp-buffer.yaml` ("status line shows => 3": `3` not found) and
+  `eval-47-tabs-viewport-misc.yaml` ("the github remote resolves": `has-remote` not found) — the same step and
+  the same reason on both; they are the two of main since #497. Red on the branch and not on main: 0 rows.
+- **Mutations (C-10): MET.** The run was once, at the first 9 (`mutations-end.log`, 21:54 to 21:58; M28 alone
+  in `mutations-end-m28.log`): 30 mutations, 29 killed, 0 survived, 1 equivalent (M22, by construction: the
+  section "Round 1" says why no row can tell it apart).
+- **Typechecks (C-10): MET.** `bun run typecheck` on `39841a5a` (`end-typechecks.launcher.out`, 22:12:09):
+  `typecheck:src`, `typecheck:test`, `typecheck:tmax-use`, `typecheck:bench`, exit 0. The content check
+  (`scripts/git-hooks/check-content.ts --from origin/main --to HEAD`) exits 0 on the rebased tree.
+- **The gate.** Each heavy run waited for it inside the script (`gate-end.log`): 3860 seconds before the suite
+  (a walk of the mutations of another tab was alive), 3800 seconds before the sweep (the load 13.77), 8020
+  seconds before the sweep of main (the load 25.12). Four hours and 28 minutes in all.
+- **What the sweep left, removed:** `daily/2026-12-18.md` and `test-markdown-full.tex`, untracked, in the
+  worktree of the branch and in that of main (made at 00:47 and at 03:39); removed by their literal names. The
+  worktree of main (`tmax.wt-503-main`) is removed.
+- **Two slips of the end script, told.** (a) Its comparison of the sweep kept the time of each row in the name
+  (`eval-27 … (2.85s)` against `(4.09s)`), so its first answer was "2 rows red on the branch and not on main";
+  the names without their times are the same two (`failures-*-sweep-names.txt`). (b) It wrote lines `n=` and
+  `l=` in `gate-end.log` at every look of the gate; the cause was not looked for.
+- **Landing:** this commit is the last of the branch `issue-503`: `baf2591e` of main and the commits of the
+  piece. It is pushed as `issue-503:main` without force, with the content check before; the head of main after
+  the push is in the line `TAB503: LANDED` of the tab and in the comment on #503.
