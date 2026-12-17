@@ -722,3 +722,57 @@ head: 138 files of 138 pass, the red of main 2 + 1, the four typechecks 0 errors
 `main-red-final2.log`, `typecheck-final2.log`, 06:08:51 to 06:27:49). The full suite and the sweep were NOT run again on
 this head: no file they read changed. The head the chain ran on, with the shas this record names (`9d90646e`, `edfa50e1`,
 `228bad36`), is kept on the local branch `issue-497-end-2026-12-17` (`3f33215b`).
+
+**The third cycle (2026-12-17, 07:00 → 09:00, by the clock; ordered by the lead: `HSCROLL-ORDER.md`, "THE LAST REBASE
+AND THE LANDING").** `origin/main` had moved to `1a91795d` (64 commits past `445cf170`; 148 files, nine of them files of
+this branch). The branch was rebased on it in a fresh session: 32 commits (the same subjects, less the commit that had
+built `tlisp.info` again after the rebase before: it had no change left and was skipped); eight stops resolved by hand —
+the static list of the API and the test of its registry (twice: at the first commit of the piece and at the fix of round
+4), the built file (six times: the version of the branch, then built again with the Makefile), and the two tests that
+count the commands and the callables.
+- **The names, counted again** in an editor of each tree (`scratch-hscroll/callable-names.test.ts`, the script of the
+  second part of the end): `main` `1a91795d` has 260 commands and 1626 callables (the two and the ten of the ADW view,
+  #407, came with main); the branch 269 and 1643. The difference of the two lists is the nine commands and the seventeen
+  callables of this piece and nothing else: `COMMANDS_OF_497` and `OF_497` are as they were. The inventory of the API has
+  478 names (471 on main and the seven of the piece; its head comment says 471 -> 478). So the counts of the second part
+  of the end are now 267 -> 269, 1633 -> 1643 and 476 -> 478.
+- **Checked with git after the rebase:** the same 45 files; the 36 the branch alone touches are identical to the pushed
+  head `2f23632d`, the 139 main alone touches are identical to main; on the four sources the two share (the manual's
+  source, `editor.ts`, `tlisp-api.ts`, `normal.tlisp`) the change of the branch is line for line what it was; the four
+  files that count differ by the translation alone; the committed `tlisp.info` is identical to a fresh build.
+- **The list of the files that can see the change is 139:** `main` brought `test/unit/adw-view.test.ts`, a test that
+  records names.
+- **C-12, on `285f51e0`** (the head rebased on `1a91795d`; kept on the local branch `issue-497-cycle3-2026-12-17`).
+  `GRADE/497/cycle3.sh`, detached, every run behind the gate (`cycle3.launcher.log`):
+  - The evidence (`rows-c3.log`, 07:24:27 to 07:40:20): 139 of 139 pass; `main-red-c3.log`: 2 + 1 rows red on main too.
+  - The full unit suite on the head (`full-unit-c3.log`, 07:40:46 to 07:56:21): 8818 pass, 16 skip, 1 todo, 18 fail
+    (8853 tests, 454 files).
+  - The full unit suite on `main` `1a91795d`, in a worktree apart (`full-unit-main-c3.log`, 08:13:35 to 08:28:51):
+    8489 pass, 1 todo, 16 fail (8506 tests, 450 files).
+  - Compared BY NAME (`failures-c3.txt`, `failures-main-c3.txt`): 16 of the 18 are red on main too, and no row is red on
+    main that is green on the head. Three rows were red on the head only, and each ran alone on both sides:
+    `#290 — checkout > no ref → DETACHED at the sha` and `#374 … the daily note from a buffer in another folder`
+    (`stagehand-log`, `buffer-default-directory`: 21 and 48 rows, all green on the head and on main, 08:37 to 08:38),
+    and `embedded-save.tmax-use.ts` of the sweep (green alone on the head and on main, 08:40). The first two alone runs
+    of that file RAN NOTHING: the wrapper was given `bin/tmax-use`, a bash file, to start with Bun. They are no proof;
+    the second runs went through `tmax-use/test/cli.ts`.
+  - The row of #374 is red every day between midnight and eight on this machine (UTC+8): it looks for the note under the
+    date in UTC (`toISOString`) and `markdown-daily-note` names it by the shell's `date +%Y-%m-%d`, the local date. Red
+    in the four runs made before eight (the first chain and the last chain of the cycle before, on the head and on
+    main; the head today at 07:40), green in the runs made after eight. Not of this piece; named to the lead.
+  - The sweep on the head (`sweep-c3.log`, 07:56:22 to 08:05:41): 61 passed, 3 failed — `eval-27-eval-last-sexp-buffer`,
+    `eval-47-tabs-viewport-misc` and `embedded-save.tmax-use.ts` (a row through a real client that did not reach the
+    normal mode in 3000 ms; the sweep took 559 s against 370 s on main). On `main` (`sweep-main-c3.log`, 08:29:48 to
+    08:35:59): 62 passed, 2 failed — the same two playbooks (`failures-c3-sweep.txt`, `failures-main-c3-sweep.txt`).
+- **C-13:** the typechecks of the four projects, 0 errors (`typecheck-c3.log`). The mutation run was NOT made again: it
+  ran once, on `947bfc8e`, on the lines of this piece.
+- **Main moved once more between the chain and the push**, by one commit (`719762d3`, 07:45: five files of the ADW
+  engine and its test; none of the piece, none of the list). By the word of the lead (point 2 of the order) the branch was
+  rebased again, a pure replay (`f79fd9cb`: the same 32 subjects; between `285f51e0` and it, main's five files alone),
+  and the evidence was made again on it: 139 of 139 pass, the red of main 2 + 1, the four typechecks 0 errors
+  (`rows-c3b.log`, `main-red-c3b.log`, `typecheck-c3b.log`, 08:40:23 to 08:58:28). The whole suite, the sweep and main's
+  own run were NOT made a third time.
+- **A slip of the session, told:** at 07:07 a run of six files was started in the same command as a read of the gate that
+  said CLOSED (load 40, another tab's suite), joined with `;`. It ran 2 minutes 20 seconds beside that suite and was
+  stopped by the pid of each of its processes; its log holds no line of a file and nothing was read from it
+  (`GRADE/497/c3-targeted.log`). From then every run waits for the gate inside its own script.
