@@ -301,10 +301,11 @@ export const refusalText = (problems: readonly Problem[]): string => {
  *  read as an invitation to apply (round 2, F-3), and it names NO command: whatever entry refused
  *  the call, the way back is the consent before the same arguments (round 3, F-33). */
 export const flagOnlyRefusalText = (): string => [
-  'tmax: refused. This command is admitted by --not-private alone: a sweep acts on every daemon',
-  'of this account, whatever socket the call names. --apply signals and removes; --force makes',
-  'the daemon of the default socket a target of the sweep (a dry run needs --apply too). The',
-  'three private settings do not make it private.',
+  'tmax: refused. This command is admitted by --not-private alone: the sweep looks at every',
+  'daemon of this account, whatever socket the call names. --apply signals and removes; --force',
+  'adds the daemon of the default socket as a target. Without --apply every sweep is a dry run;',
+  'that daemon is reaped only when --apply and --force are given together. The three private',
+  'settings admit neither.',
   'You are a person and mean your own daemons: type the SAME command on the SAME entry with',
   '--not-private as its first argument.',
 ].join('\n');

@@ -139,7 +139,9 @@ const endChild = async (child: Child): Promise<void> => {
 /** Starts the server's own entry on `socket` (no door is involved), waits until it answers. */
 const startDaemon = async (socket: string): Promise<Child> => {
   const child = Bun.spawn([process.execPath, SERVER], {
-    env: { PATH, HOME: P.editorHome, TMPDIR: P.tmp, TMAX_SOCKET: socket },
+    // The stand-in is here too (round 5, F-57): the daemon's own default socket, should it ever
+    // compute one, is the stand-in's.
+    env: { PATH, HOME: P.editorHome, TMPDIR: P.tmp, TMAX_SOCKET: socket, ...standIn.env() },
     cwd: REPO, stdin: "ignore", stdout: "ignore", stderr: "ignore",
   });
   await waitUntilListening(socket);
@@ -438,23 +440,42 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
     }
     expect(existsSync(P.s1)).toBe(false);
     expect(readdirSync(standIn.dir)).toEqual([]);
-    // The word is a FLAG to this check only where the launcher reads one. A file behind `--`, and
-    // the value of an option that takes one, are not "unknown flag": the call goes PAST this
-    // check to the gate of #502, which reads a verb wherever it stands (its C-20) and refuses the
-    // bare call there.
+    // The word is a FLAG to the launcher's own check only where the launcher reads one. A file
+    // behind `--`, and the value of an option that takes one, are not "unknown flag" on a line
+    // the launcher does NOT delegate: the call goes past this check to the gate of #502, which
+    // reads a verb wherever it stands (its C-20) and refuses the bare call there.
     for (const ran of [throughDoor("launcher", ["--", "--workspace-new"], bareEnv()), throughDoor("launcher", ["--init-file", "--workspace-new", "-e", "(+ 1 2)"], bareEnv())]) {
       expect(ran.code).toBe(1);
       expect(ran.stderr).not.toContain("unknown flag");
       expect(ran.stderr).toContain("tmax: refused");
     }
-    // And with a daemon listening on the socket: no workspace is made by any of them.
+    // With a daemon listening on the socket and the CONSENT typed: no workspace is made by any
+    // shape. Round 5, F-51: on a line the launcher DELEGATES (a diagnostic flag is on it), the
+    // word is refused wherever it stands — behind `--`, and as the value of an option — because
+    // the client's parser would read it there (`--status -- --workspace-new w` created the
+    // workspace through the delegation).
     const child = await startDaemon(P.s1);
     try {
-      for (const argv of [["--not-private", "--status", "--workspace-new", "guard505-listening"], ["--status", "--workspace-new", "guard505-listening"]]) {
-        binTmax(argv, privateEnv(P.s1));
+      const shapes: Array<{ name: string; argv: readonly string[]; refusedBy: "the launcher" | "the gate" }> = [
+        { name: "guard505-delegated", argv: [NOT_PRIVATE_FLAG, "--status", "--workspace-new", "guard505-delegated"], refusedBy: "the launcher" },
+        { name: "guard505-tail", argv: [NOT_PRIVATE_FLAG, "--status", "--", "--workspace-new", "guard505-tail"], refusedBy: "the launcher" },
+        { name: "guard505-value", argv: [NOT_PRIVATE_FLAG, "--status", "--init-file", "--workspace-new", "guard505-value"], refusedBy: "the launcher" },
+        { name: "guard505-ping-tail", argv: [NOT_PRIVATE_FLAG, "--ping", "--", "--workspace-new", "guard505-ping-tail"], refusedBy: "the launcher" },
+        { name: "guard505-bare-delegated", argv: ["--status", "--workspace-new", "guard505-bare-delegated"], refusedBy: "the launcher" },
+      ];
+      for (const { argv, refusedBy } of shapes) {
+        const ran = binTmax([...argv], privateEnv(P.s1));
+        expect(ran.code).toBe(1);
+        if (refusedBy === "the launcher") {
+          expect(ran.stderr).toContain("unknown flag '--workspace-new'");
+        } else {
+          expect(ran.stderr).toContain("tmax: refused");
+        }
       }
       const listed = await ask(P.s1, (client) => client.sendRequest("workspace-list", {}) as Promise<Array<{ name: string }>>);
-      expect(listed.ok && listed.value.map((workspace) => workspace.name)).not.toContain("guard505-listening");
+      for (const { name } of shapes) expect(listed.ok && listed.value.map((workspace) => workspace.name)).not.toContain(name);
+      // The daemon is still there.
+      expect((await ask(P.s1, (client) => client.ping()))).toEqual({ ok: true, value: true });
     } finally {
       await endChild(child);
     }
@@ -467,7 +488,18 @@ describe("#505: the sweep through the real entry — dry runs and refusals only"
     // flag named) against the dry runs (exit 0, the dry-run line). That nothing was swept is
     // proven where the sweep is a recorder (the table, the doors file): the stand-in's folder
     // being empty tells nothing, a dry run leaves it empty too.
-    expect(binTmax(["--sweep"], bareEnv()).code).toBe(0);
+    // ONE assertion for both dry runs (round 5, F-52 and F-64): the sweep prints its summary
+    // whether the machine holds other daemons or none (an empty report gets its summary too).
+    const dryRun = (argv: readonly string[]): Ran => {
+      const ran = binTmax([...argv], bareEnv());
+      expect(ran.code).toBe(0);
+      expect(ran.stderr).not.toContain("tmax: refused");
+      expect(ran.stdout).toMatch(/dry-run: \d+ candidate\(s\) would be swept\./);
+      expect(ran.stdout).toContain("Nothing was signalled or removed");
+      expect(ran.stdout).not.toContain("--apply: reaped");
+      return ran;
+    };
+    dryRun(["--sweep"]);
     const refused = binTmax(["--sweep", "--force"], bareEnv());
     expect(refused.code).toBe(1);
     expect(refused.stdout).toBe("");
@@ -476,12 +508,7 @@ describe("#505: the sweep through the real entry — dry runs and refusals only"
     // The flagged dry run with --force, through the real entry, on the stand-in: the canonical
     // daemon is the stand-in's and there is none, so nothing is signalled or removed — on the
     // tree before this piece too (there, --force alone reaped the CANONICAL daemon only).
-    const dry = binTmax([NOT_PRIVATE_FLAG, "--sweep", "--force"], bareEnv());
-    expect(dry.code).toBe(0);
-    expect(dry.stderr).not.toContain("tmax: refused");
-    expect(dry.stdout).toContain("dry-run:");
-    expect(dry.stdout).toContain("Nothing was signalled or removed");
-    expect(dry.stdout).not.toContain("--apply: reaped");
+    dryRun([NOT_PRIVATE_FLAG, "--sweep", "--force"]);
     expect(readdirSync(standIn.dir)).toEqual([]);
   }, 60_000);
 });

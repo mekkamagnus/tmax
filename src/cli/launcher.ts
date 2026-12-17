@@ -60,10 +60,11 @@ Options:
   -t             Open a new terminal frame
   --not-private  With -e, --test, --capture, --stop and the other calls through a daemon: do not
                  ask for a private socket, HOME and TMPDIR (you are a person and mean your
-                 own editor). --sweep --apply and --sweep --force are each admitted by it ALONE:
-                 --apply reaps, and --force makes the daemon of the default socket a target
-                 (--force alone is a dry run). An agent types the three settings
-                 instead, or uses scripts/run-tmax-private.ts
+                 own editor). For those calls an agent types the three settings instead, or
+                 uses scripts/run-tmax-private.ts.
+                 --sweep --apply and --sweep --force are different: each is admitted by
+                 --not-private ALONE (the three settings admit neither). --apply reaps; --force
+                 adds the daemon of the default socket as a target (alone it is a dry run).
   -h, --help     Show this help message
 
 Examples:
@@ -365,6 +366,15 @@ export async function runLauncher(argv: string[], guard: GuardDeps = realGuardDe
   // is a flag only where the launcher would read one: not the value of an option that takes one
   // (`--init-file --workspace-new`), and not a file behind `--`.
   if (carriesTheUnsupportedVerb(args)) {
+    console.error("Error: unknown flag '--workspace-new'. Use --help for usage.");
+    process.exit(1);
+  }
+  // A line the launcher DELEGATES to the client is read by the client's parser, which reads a
+  // verb wherever it stands: so, on such a line, the word is refused wherever it stands too —
+  // as the value of an option and behind `--` (round 5, F-51: `tmax --not-private --status --
+  // --workspace-new w` created the workspace through the delegation).
+  const unsupportedOnDelegation = (words: readonly string[]): boolean => words.some((word) => DIAGNOSTIC_FLAGS.has(word)) && words.includes('--workspace-new');
+  if (unsupportedOnDelegation(args)) {
     console.error("Error: unknown flag '--workspace-new'. Use --help for usage.");
     process.exit(1);
   }

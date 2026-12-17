@@ -18,7 +18,7 @@
  */
 import { spawnSync } from 'child_process';
 import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from 'fs';
-import { resolveUid } from '../core/socket-path.ts';
+import { namesSamePath, resolveUid } from '../core/socket-path.ts';
 import { readLockRaw } from './lock-file.ts';
 import { gateDaemonCall, type Gate, type GuardDeps } from '../cli/daemon-call-guard.ts';
 import { realGuardDeps } from '../cli/daemon-call-guard-deps.ts';
@@ -217,6 +217,19 @@ export function discover(opts: { uid: number; scanRoot?: string; deps?: Partial<
     allLocks.push({ entry, mtime });
   }
 
+  // #505 (round 5, F-50): a FAILED or empty answer from the process that lists the
+  // owners of the canonical socket is not a proof that nobody owns it (lsof
+  // answers nothing for a live listener whose socket path is long, and can
+  // fail). The lock that names the canonical socket is a second witness: a
+  // daemon it names owns the socket. An owner known by either witness is
+  // never an orphan, and his lock is never a stale one.
+  const canonicalSocketOfThisUid = canonicalSocket(opts.uid);
+  for (const { entry } of allLocks) {
+    if (entry.pid !== undefined && entry.socketPath !== undefined && namesSamePath(entry.socketPath, canonicalSocketOfThisUid)) {
+      canonical.add(entry.pid);
+    }
+  }
+
   const out: DaemonCandidate[] = [];
   const livePids = new Set<number>();
 
@@ -247,9 +260,10 @@ export function discover(opts: { uid: number; scanRoot?: string; deps?: Partial<
     });
   }
 
-  // 2. Stale locks whose pid is not a tracked live daemon.
+  // 2. Stale locks whose pid is not a tracked live daemon — and not an owner known
+  // by a witness (the process table may have failed while lsof named him: #505).
   for (const { entry, mtime } of allLocks) {
-    if (entry.pid !== undefined && livePids.has(entry.pid)) continue; // covered by a live daemon
+    if (entry.pid !== undefined && (livePids.has(entry.pid) || canonical.has(entry.pid))) continue; // covered by a live daemon, or owned
     const kind = classifyStaleLock(entry, psMap);
     out.push({
       pid: entry.pid,
@@ -323,13 +337,28 @@ function removeFile(p: string | undefined, bucket: string[]): void {
   }
 }
 
-async function reapCandidate(c: DaemonCandidate, deps: SweepDeps, report: SweepReport): Promise<void> {
+async function reapCandidate(c: DaemonCandidate, deps: SweepDeps, report: SweepReport, canonical: string, mayTakeTheCanonicalFiles: boolean): Promise<void> {
+  // #505 (round 5, F-59, F-60): the files of the canonical socket — the socket
+  // of the default socket's daemon, or the lock that names it — are removed by
+  // an authorized canonical reap only (the sweep applies AND --force is given).
+  // A stale lock that happens to name the canonical socket is left where it is.
+  if (!mayTakeTheCanonicalFiles) {
+    if ((c.socketPath !== undefined && namesSamePath(c.socketPath, canonical)) || (c.lockFile !== undefined && namesSamePath(c.lockFile, `${canonical}.lock`))) {
+      report.kept++;
+      return;
+    }
+  }
   // Signal only a LIVE tmax daemon that should be reaped: an orphan, or a
   // canonical daemon when runSweep was asked to APPLY and --force is there
   // (#505: the only path that calls us for canonical-live). stale-recycled pids are NOT signalled — they belong to
   // an unrelated recycled process; only their stale lock/socket files go.
   if ((c.kind === 'orphan' || c.kind === 'canonical-live') && c.pid !== undefined) {
-    if (await reapPid(c.pid, deps)) report.reaped.push(c.pid);
+    // #505 (round 5, F-69): the end of the daemon is CONFIRMED by the probe. A daemon
+    // that survived the signals keeps its files: the sweep never disconnects a living
+    // daemon from its socket and lock, and does not count it as reaped.
+    const gone = await reapPid(c.pid, deps);
+    if (!gone) return;
+    report.reaped.push(c.pid);
   }
   removeFile(c.socketPath, report.removedSockets);
   removeFile(c.lockFile, report.removedLocks);
@@ -350,7 +379,7 @@ export async function runSweep(opts: SweepOptions): Promise<SweepReport> {
       // #505: a canonical daemon is reaped only when the sweep was asked to APPLY: --force alone
       // is a dry run (it lists the canonical daemon as a candidate; it signals and removes
       // nothing), like every other dry run.
-      if (opts.apply && opts.force) await reapCandidate(c, deps, report);
+      if (opts.apply && opts.force) await reapCandidate(c, deps, report, canonicalSocket(opts.uid), true);
       else report.kept++;
       continue;
     }
@@ -358,7 +387,7 @@ export async function runSweep(opts: SweepOptions): Promise<SweepReport> {
       report.kept++;
       continue;
     }
-    if (opts.apply) await reapCandidate(c, deps, report);
+    if (opts.apply) await reapCandidate(c, deps, report, canonicalSocket(opts.uid), false);
   }
   return report;
 }
@@ -420,10 +449,10 @@ function formatAge(ms: number | undefined): string {
 }
 
 export function printReport(report: SweepReport, opts: SweepOptions): void {
-  if (report.candidates.length === 0) {
-    console.log('tmax --sweep: no tmax daemons or stale locks found.');
-    return;
-  }
+  // #505 (round 5, F-52): an empty report gets its SUMMARY too (zero targets), not
+  // the "nothing found" line alone: what the sweep says of itself does not depend
+  // on what else runs on the machine.
+  if (report.candidates.length === 0) console.log('tmax --sweep: no tmax daemons or stale locks found.');
   for (const c of report.candidates) {
     const pid = c.pid ?? '-';
     const sock = c.socketPath ?? '(no lock)';
@@ -431,10 +460,12 @@ export function printReport(report: SweepReport, opts: SweepOptions): void {
     console.log(`pid ${pid}\tkind=${c.kind}${flag}\tage=${formatAge(c.ageMs)}\tsocket=${sock}`);
   }
   if (opts.apply) {
+    // #505 (round 5, F-54): the count says what was reaped — daemons, the canonical
+    // one among them when --force was given — not a narrower name.
     console.log(
-      `--apply: reaped ${report.reaped.length} orphan(s), ` +
+      `--apply: reaped ${report.reaped.length} daemon(s), ` +
         `removed ${report.removedLocks.length} lock(s) + ${report.removedSockets.length} socket(s), ` +
-        `kept ${report.kept} (canonical/owned).`,
+        `kept ${report.kept} (canonical/owned, and the files of the canonical socket without --force).`,
     );
   } else {
     // #505: the count of a dry run names what a sweep with --apply would ACT ON, with the same
@@ -454,13 +485,14 @@ function printUsage(): void {
   console.log(
     'Usage: tmax [--not-private] --sweep [--apply] [--force]\n' +
       '  --apply   Reap orphaned daemons and remove stale lock/socket files.\n' +
-      '  --force   Also include the canonical daemon on /tmp/tmax-<uid>/server as a target;\n' +
-      '            it is reaped only when --apply is given too.\n' +
-      '#505: --apply and --force are each admitted by --not-private alone: they touch every\n' +
-      'daemon of the account, whatever socket the call names. The three private settings do not\n' +
-      'admit them. Without --apply the sweep is a dry run (a read), whatever --force says.\n' +
+      '  --force   Also include the canonical daemon on /tmp/tmax-<uid>/server as a target.\n' +
+      '            It is reaped only when --apply is given too; alone it changes nothing.\n' +
+      '#505: the sweep looks at every daemon of the account, whatever socket the call names.\n' +
+      '--apply acts on them; --force only adds the canonical daemon as a target. Each of the\n' +
+      'two is admitted by --not-private alone; the three private settings admit neither.\n' +
+      'Without --apply the sweep is a dry run (a read), whatever --force says.\n' +
       'PID-reviewed: only confirmed tmax daemons are signalled; the canonical\n' +
-      'daemon is never touched without --force.',
+      'daemon is never touched without --apply and --force together.',
   );
 }
 

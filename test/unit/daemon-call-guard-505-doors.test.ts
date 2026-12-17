@@ -54,8 +54,14 @@ mock.module("../../src/cli/stop-sequence.ts", () => ({
   },
 }));
 // The door is imported AFTER the recorders and AFTER the stand-in is in the environment: its own
-// imports resolve to the recorders, and its socket is the stand-in's.
+// imports resolve to the recorders, and its socket is the stand-in's. Round 5, F-84: an ambient
+// TMAX_SOCKET would defeat the stand-in (the launcher reads its socket when its module loads), so
+// it is taken away for the import and put back at once.
+const TMAX_SOCKET_BEFORE = process.env.TMAX_SOCKET;
+delete process.env.TMAX_SOCKET;
 const { runLauncher, __internals } = await import("../../src/cli/launcher.ts");
+if (TMAX_SOCKET_BEFORE === undefined) delete process.env.TMAX_SOCKET;
+else process.env.TMAX_SOCKET = TMAX_SOCKET_BEFORE;
 
 /** Private folders in a folder no test makes: nothing real, nothing that exists. */
 const T = "/private/nowhere-505";
@@ -70,8 +76,9 @@ const FACTS = {
 /** The environment of a bare call: no socket is set. */
 const BARE = { HOME: `${T}/account`, TMPDIR: `${T}/usertmp` };
 const PRIVATE = { TMAX_SOCKET: SOCKET, HOME: `${T}/run/home`, TMPDIR: `${T}/run/tmp` };
-/** The socket the launcher read when its module was loaded: it is fixed there, and it is the one the stop sequence is given. */
+/** The socket the launcher read when its module was loaded: it is fixed there, and it is the one the stop sequence is given. It is the stand-in's: never the socket of the user's editor. */
 const LAUNCHER_SOCKET: string = __internals.SOCKET;
+if (LAUNCHER_SOCKET !== standIn.socket) throw new Error(`the launcher's own socket is ${LAUNCHER_SOCKET}, not the stand-in's ${standIn.socket}`);
 
 class Exited extends Error {
   constructor(readonly code: number) {

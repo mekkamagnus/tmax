@@ -48,11 +48,19 @@ const OF_THE_PIECE = /^test\/unit\/daemon-call-guard(?:-live|-scripts|-505|-505-
  *  redirection and "--", cut at its shell boundaries (";", "&&", "||"); of the commands that
  *  makes, the one that names an entry of a door. What stands in the tail is not an argument of
  *  the call. (ENTRY is declared below: it is read when a test calls this, not here.) */
-const commandOf = (line: string): string => {
+const commandsOf = (line: string): string[] => {
   const beforeTail = line.split(/\s#|\d?>|--\s/)[0] ?? line;
-  const segments = beforeTail.split(/\s(?:;|&&|\|\|)\s/).map((segment) => segment.replace(/^\s*\(\s*/, "").trim());
-  return segments.find((segment) => ENTRY.test(segment)) ?? segments[0] ?? line;
+  // Round 5, F-74: a shell operator is a boundary with or without spaces around it: ";" is one
+  // wherever it stands; "&&", "||", a pipeline "|" and a background "&" need a space on one of
+  // their sides (so that a word is not cut in two).
+  const segments = beforeTail.split(/;|(?:^|\s)(?:&&|\|\||\||&)(?=\s|$)|(?<=\s)(?:&&|\|\||\||&)/).map((segment) => segment.replace(/^\s*\(\s*/, "").trim()).filter((segment) => segment !== "");
+  const naming = segments.filter((segment) => ENTRY.test(segment));
+  return naming.length > 0 ? naming : [segments[0] ?? line];
 };
+const commandOf = (line: string): string => commandsOf(line)[0] ?? line;
+/** The code of a line of TypeScript: its comment is taken out (a `//` that stands alone or
+ *  follows a space, and what follows a `/*`), so a word in a comment is never read as code. */
+const tsCode = (line: string): string => line.split(/(?:^|\s)\/\/|\/\*/)[0] ?? line;
 /** The flag as a WORD of a command. */
 const FLAG_AS_A_WORD = new RegExp(`(^|[\\s"'])${NOT_PRIVATE_FLAG}([\\s"']|$)`);
 /** The first argument of a command that looks like a verb: an option that is not the consent itself. */
@@ -68,9 +76,10 @@ const consentsBeforeTheVerb = (command: string): boolean => {
  *  a shell function, if the call is its body), right before the entry of a door? */
 const suppliesTheSettings = (line: string): boolean =>
   /^(?:[a-zA-Z_][\w]*\(\)\s*\{\s*)?TMAX_SOCKET="\$SOCK" HOME="\$PRIV\/home" TMPDIR="\$PRIV" (?:exec )?"\$REPO\/bin\/tmax(?:client)?"/.test(commandOf(line));
-/** Does a source name an entry of a door in a string, outside its comments? */
+/** Does a source name an entry of a door in a string, outside its comments? (Round 5, F-83: the
+ *  comment of a line is taken out first.) */
 const namesAnEntry = (source: string): boolean =>
-  source.split("\n").some((line) => !/^\s*(#|\/\/|\*)/.test(line) && ENTRY_IN_A_STRING.test(line));
+  source.split("\n").some((line) => !/^\s*(#|\/\*|\*)/.test(line) && ENTRY_IN_A_STRING.test(tsCode(line)));
 const slash = (path: string): string => path.replaceAll("\\", "/");
 
 const REPO = join(import.meta.dir, "..", "..");
@@ -207,7 +216,7 @@ describe("#502: the scripts of the repository that call a door", () => {
     // The check is SEEN to refuse (round 3, F-58): a source without its HOME settings does not
     // pass. It reads the FILE: the environment of each spawn of a TypeScript call is not read
     // here (SPEC-505 says so under Open).
-    const carriesSettings = (source: string): boolean => /^(?!\s*(\/\/|\*)).*\bHOME: /m.test(source) && /^(?!\s*(\/\/|\*)).*\bTMPDIR: /m.test(source);
+    const carriesSettings = (source: string): boolean => source.split("\n").some(tsCodeNotEmpty => /^\s*[^/*].*\bHOME: /.test(tsCode(tsCodeNotEmpty))) && source.split("\n").some((line) => /^\s*[^/*].*\bTMPDIR: /.test(tsCode(line)));
     expect(carriesSettings('spawn("bun", ["src/main.ts", "-e", "x"], { env: { ...process.env, HOME: home, TMPDIR: tmp } });')).toBe(true);
     expect(carriesSettings('spawn("bun", ["src/main.ts", "-e", "x"], { env: { ...process.env, TMPDIR: tmp } });')).toBe(false);
     expect(carriesSettings('// HOME: home\nspawn("bun", ["src/main.ts", "-e", "x"], { env: { ...process.env, TMPDIR: tmp } });')).toBe(false);
@@ -221,12 +230,15 @@ describe("#502: the scripts of the repository that call a door", () => {
       // EVERY ACTIVE spawn that names the entry and the verb carries the flag between the two
       // (round 3, F-50: a commented valid spawn beside an active unflagged one must not pass).
       const flaggedStops = (lines: string[]): boolean => {
-        const stops = lines.filter((line) => /src\/main\.ts",/.test(commandOf(line)) && /"--stop"/.test(commandOf(line)));
-        return stops.length > 0 && stops.every((line) => commandOf(line).includes(`"${NOT_PRIVATE_FLAG}", "--stop"`));
+        // Round 5, F-56 and F-83: a word in a TypeScript COMMENT is not code.
+        const stops = lines.map(tsCode).filter((line) => /src\/main\.ts",/.test(line) && /"--stop"/.test(line));
+        return stops.length > 0 && stops.every((line) => line.includes(`"${NOT_PRIVATE_FLAG}", "--stop"`));
       };
-      // The check is SEEN to refuse: an active unflagged spawn beside a commented valid one, and a flag in a comment.
+      // The check is SEEN to refuse: an active unflagged spawn beside a commented valid one, and
+      // a flag in a comment — after the call, and in the words that follow it.
       expect(flaggedStops(['    // const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], {});', '    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {});'])).toBe(false);
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {}); // "--not-private"'])).toBe(false);
+      expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {}); // "--not-private", "--stop"'])).toBe(false);
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], {});'])).toBe(true);
       expect(flaggedStops(source.split("\n"))).toBe(true);
     }
@@ -247,11 +259,13 @@ describe("#502: the scripts of the repository that call a door", () => {
       const calls = guardedCallLines(script);
       expect(calls.length).toBeGreaterThan(0);
       for (const line of calls) {
-        // Round 3, F-59: the three assignments stand in the COMMAND of the call, in its LAST
-        // shell segment, right before the entry — not in an earlier command of the line, and
-        // not in a comment.
-        expect(suppliesTheSettings(line)).toBe(true);
-        expect(commandOf(line)).not.toContain(NOT_PRIVATE_FLAG);
+        // Round 3, F-59: the three assignments stand in the COMMAND of the call, right before
+        // the entry — not in an earlier command of the line, and not in a comment. Round 5,
+        // F-78: EVERY call of the line carries them.
+        for (const command of commandsOf(line)) {
+          expect(suppliesTheSettings(command)).toBe(true);
+          expect(command).not.toContain(NOT_PRIVATE_FLAG);
+        }
       }
       // The check is SEEN to refuse: an assignment in an earlier command, or in a comment.
       expect(suppliesTheSettings('TMAX_SOCKET="$SOCK" && HOME="$PRIV/home" TMPDIR="$PRIV" exec "$REPO/bin/tmax" --daemon')).toBe(false);
@@ -272,16 +286,25 @@ describe("#502: the scripts of the repository that call a door", () => {
     // Round 3, F-55: the flag must stand as a WORD of the COMMAND of the call, BEFORE its first
     // verb. The command ends at a comment, a shell boundary, a redirection and "--": a flag in
     // the tail is not an argument of the call.
-    const word = (line: string): boolean => consentsBeforeTheVerb(commandOf(line));
-    // The check is SEEN to refuse: a flag only in a comment, after another command, a longer word.
+    // Round 5, F-75: EVERY call of the line must carry it (a consent on the first call does not
+    // cover a second one on the same line).
+    const word = (line: string): boolean => commandsOf(line).every(consentsBeforeTheVerb);
+    // The check is SEEN to refuse: a flag only in a comment, after another command (with or
+    // without a space before the separator), in another pipeline branch, a longer word, and on
+    // the first call only.
     expect(word('"$TMAX" --stop # --not-private')).toBe(false);
     expect(word('"$TMAX" --not-private-extra --sweep --apply')).toBe(false);
     expect(word('"$TMAX" --daemon # --not-private')).toBe(false);
     expect(word('"$TMAXCLIENT" --eval x # --not-private')).toBe(false);
     expect(word('"$TMAX" --status && echo --not-private')).toBe(false);
+    expect(word('echo --not-private ok;"$TMAX" --stop')).toBe(false);
+    expect(word('echo --not-private ok; "$TMAX" --stop')).toBe(false);
+    expect(word('echo --not-private | "$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop & "$TMAX" --stop')).toBe(false);
     expect(word('"$TMAX" --stop || "$TMAX" --not-private --stop')).toBe(false);
     expect(word('"$TMAX" --not-private --stop')).toBe(true);
     expect(word('"$TMAX" --not-private --stop>/dev/null 2>&1 || true')).toBe(true);
+    expect(word('"$TMAX" --not-private --stop; "$TMAX" --not-private --ping')).toBe(true);
     for (const script of flagged) {
       const calls = guardedCallLines(script);
       expect(calls.length).toBeGreaterThan(0);
@@ -324,11 +347,12 @@ describe("#502: the scripts of the repository that call a door", () => {
       // Round 3, F-57: the name is USED by the command of the call (not only mentioned in a
       // comment or an unrelated string), and before the verb of the call.
       for (const line of calls) {
-        const command = commandOf(line);
-        const at = command.indexOf(name.used);
-        expect(at).toBeGreaterThan(-1);
-        const verb = command.match(FIRST_VERB);
-        if (verb?.index !== undefined) expect(at).toBeLessThan(verb.index);
+        for (const command of commandsOf(line)) {
+          const at = command.indexOf(name.used);
+          expect(at).toBeGreaterThan(-1);
+          const verb = command.match(FIRST_VERB);
+          if (verb?.index !== undefined) expect(at).toBeLessThan(verb.index);
+        }
       }
     }
   });
