@@ -96,6 +96,11 @@ Found on the way; for the lead to file.
   it when the input ends: `M-x run-node` will show an empty buffer after this piece. Measured outside
   tmax on 2026-12-17: `(sleep 3; echo "1+1") | node` writes nothing and exits 0; `python3 -i` under the
   same pipe answers `>>> 2`. `src/editor/api/comint-ops.ts:44` (`stdin: "pipe"`).
+- The output of a comint program is given to the buffer a line at a time (`src/editor/api/comint-ops.ts:72-73`:
+  what comes after the last end of line is held back). A prompt has no end of line: the `>>> ` of `python3 -i`
+  is not in `*python-repl*` until the program writes a line. Measured on 2026-12-17 by the first run of the
+  rows of C-3: the buffer held the two lines of the banner of Python and no prompt after 20 s. The row of
+  C-3 waits for the banner, not for the prompt.
 - `comint-eof` sends the byte 0x04 as text (`src/tlisp/core/commands/comint.tlisp:41`): a pipe has no
   character for the end of a file, so the program receives a byte and not an end. By reading, not
   measured.
