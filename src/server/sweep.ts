@@ -39,7 +39,8 @@ export type DaemonKind =
   | 'owned' // live, non-canonical, parent alive (running test/tool) → KEEP
   | 'orphan' // live, non-canonical, reparented to init → reap
   | 'stale-dead' // lock pid is not alive → remove lock + socket
-  | 'stale-recycled'; // lock pid is alive but no longer a tmax daemon → remove lock + socket
+  | 'stale-recycled' // lock pid is alive but no longer a tmax daemon → remove lock + socket
+  | 'stale-unknown'; // #505 (round 7, F-107): the lock names no pid (unreadable) → only --force removes it
 
 export interface LockEntry {
   lockFile: string;
@@ -61,8 +62,13 @@ export interface DaemonCandidate {
 }
 
 export interface SweepDeps {
-  ps: () => PsEntry[];
+  /** The process table; `null` when it could not be read (#505, round 7, F-118): a failed call
+   *  is not an empty table. */
+  ps: () => PsEntry[] | null;
   canonicalPids: () => Set<number>; // pids owning /tmp/tmax-<uid>/server (lsof)
+  /** The pids the listing names as owners of a socket (#505, round 7, F-108): a lock is a live
+   *  daemon's on that word alone, never on the pid its TEXT names. */
+  ownersOf: (socket: string) => Set<number>;
   /** `sig` is a signal name or the numeric 0 liveness probe (#251: Bun
    *  rejects the STRING '0' — the probe must pass a number). */
   kill: (pid: number, sig: string | number) => void;
@@ -88,6 +94,9 @@ export interface SweepReport {
   /** #505 (round 6, F-104): the daemons the sweep tried to reap and could not end: they
    *  keep their files, and the report says so instead of leaving them out. */
   survived: number[];
+  /** #505 (round 7, F-118): the process table could not be read, so no daemon could be told
+   *  from a stale lock: the sweep signalled and removed nothing, and says so. */
+  tableUnreadable: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,20 +105,45 @@ export interface SweepReport {
 
 /**
  * Matches a tmax *daemon* command line: source form `bun …/src/server/server.ts`,
- * installed-binary form `bun …/bin/tmax`, the embedded-Steep path
- * `bun …/src/main.ts <file>` (#246 — one process binding + serving the daemon
- * socket), or the #244 compiled binary `…/dist/tmax …` (no `bun` prefix at
- * all). Excludes `tmaxclient` (`bin/tmaxclient`/`dist/tmaxclient` have no
- * word boundary after `tmax`), the bash launcher (not run under `bun`), and
- * suffixed lookalikes (`src/main.tsx`, `dist/tmax.test.ts`, `src/main.ts.bak` — `main.ts` is a
- * stock Bun entrypoint name, and this regex decides SIGNALING, so the
- * entrypoint alternatives end in a `(?![\w.])` boundary).
- * This is the only place process identity is decided.
+ * installed form `bun …/bin/tmax` (a script named `tmax` run by bun), the #244 compiled
+ * binary (the program itself is named `tmax`: `…/dist/tmax …`), or the embedded-Steep path
+ * `bun <the root of this code>/src/main.ts <file>` (#246 — one process binding + serving the
+ * daemon socket).
+ * The shape must be the OPERAND of the interpreter (#505, round 7, F-109, F-120, F-121):
+ * the script of `bun` after its options and `run`, the program itself for the compiled
+ * binary — never a word behind it. So `bun …/bin/tmax-mcp-confirmation.ts` (a neighbor of the
+ * name), `bun run build --entry src/main.ts` and `bun scripts/x.ts bin/tmax` (the shape as an
+ * argument) are not daemons; and `src/main.ts` counts only under the root THIS code runs
+ * from: it is a stock Bun entrypoint name, `bun /elsewhere/src/main.ts` is another project's.
+ * A daemon whose shape is not known here is still found by its lock, on the word of the
+ * listing (`discover`).
+ * This is the only place process identity is decided by the command line.
  */
-const TMAX_DAEMON_RE = /(?:\bbun\b.*(?:src\/server\/server\.ts(?![\w.])|src\/main\.ts(?![\w.])|bin\/tmax\b))|\bdist\/tmax(?![\w.])/;
+const CODE_ROOT = path.resolve(import.meta.dir, "..", "..");
+const EMBEDDED_ENTRY = path.join(CODE_ROOT, "src", "main.ts");
+/** The same entry as the launcher of the repository spells it (`bin/tmax <file>` runs `bun src/main.ts <file>` from the root). */
+const EMBEDDED_ENTRY_RELATIVE = "src/main.ts";
+/** Is `operand` the file `entry` — at a root of its own (`/repo/src/server/server.ts`), or relative (`src/server/server.ts`)? */
+const isEntry = (operand: string, entry: string): boolean => operand === entry || operand.endsWith(`/${entry}`);
 
 export function isTmaxDaemonCommand(command: string | undefined): boolean {
-  return !!command && TMAX_DAEMON_RE.test(command);
+  if (!command) return false;
+  const tokens = command.trim().split(/\s+/);
+  const program = tokens[0] ?? "";
+  // The compiled binary: no `bun` in the command line at all. A client of the same family
+  // (`tmaxclient`) has another name.
+  if (path.basename(program) === "tmax") return true;
+  if (path.basename(program) !== "bun") return false;
+  let at = 1;
+  if (tokens[at] === "run") at++;
+  while (tokens[at]?.startsWith("-")) at++;
+  const operand = tokens[at];
+  if (operand === undefined) return false;
+  if (isEntry(operand, "src/server/server.ts") || path.basename(operand) === "tmax") return true;
+  // The embedded entry: an absolute path counts only under the root this code runs from. A
+  // relative one is the shape the launcher of the repository spells; its root is not known here
+  // (never the working directory of the sweep: that would make identity depend on where it ran).
+  return path.isAbsolute(operand) ? namesSamePath(operand, EMBEDDED_ENTRY) : operand === EMBEDDED_ENTRY_RELATIVE;
 }
 
 export function canonicalSocket(uid: number): string {
@@ -193,7 +227,9 @@ export function classifyLiveDaemon(entry: PsEntry, psMap: Map<number, PsEntry>, 
 /** Classify a LOCK whose pid is NOT a tracked live daemon. */
 export function classifyStaleLock(lock: LockEntry, psMap: Map<number, PsEntry>): DaemonKind {
   const pid = lock.pid;
-  if (pid === undefined || !Number.isFinite(pid)) return 'stale-dead';
+  // #505 (round 7, F-107): a lock the sweep could not read names nobody — the daemon that
+  // wrote it may live. The sweep does not act on what it could not identify.
+  if (pid === undefined || !Number.isFinite(pid)) return 'stale-unknown';
   return psMap.has(pid) ? 'stale-recycled' : 'stale-dead';
 }
 
@@ -223,16 +259,18 @@ function sidecarPid(uid: number, scanRoot: string): number | undefined {
 export function discover(opts: { uid: number; scanRoot?: string; deps?: Partial<SweepDeps> }): DaemonCandidate[] {
   const deps = withDefaults(opts.deps, opts.uid);
   const scanRoot = opts.scanRoot ?? '/tmp';
-  const psList = deps.ps();
+  // #505 (round 7, F-118): a table that could not be read holds nobody; the sweep that asked
+  // knows it (its report says so) and acts on nothing.
+  const psList = deps.ps() ?? [];
   const psMap = new Map(psList.map((e) => [e.pid, e]));
   const now = deps.now();
 
-  // pid → lock, for socket/lock lookup when reaping live daemons.
-  const lockByPid = new Map<number, LockEntry>();
+  // pid → the locks naming it, for socket/lock lookup when reaping live daemons.
+  const lockByPid = new Map<number, LockEntry[]>();
   const allLocks: { entry: LockEntry; mtime: number }[] = [];
   for (const lockFile of findLocks(scanRoot)) {
     const entry = readLock(lockFile);
-    if (entry.pid !== undefined) lockByPid.set(entry.pid, entry);
+    if (entry.pid !== undefined) lockByPid.set(entry.pid, [...(lockByPid.get(entry.pid) ?? []), entry]);
     let mtime = now;
     try {
       mtime = statSync(lockFile).mtimeMs;
@@ -245,10 +283,12 @@ export function discover(opts: { uid: number; scanRoot?: string; deps?: Partial<
   // #505 (rounds 5 and 6): the canonical daemon is known by witnesses, and a witness
   // is evidence for PROTECTION, never authority to signal.
   //  - `confirmedOwners` (lsof): the only witness that authorizes a canonical reap.
-  //  - the sidecar's pid: when lsof answers nothing (it fails, or names nobody for a
-  //    long socket path), the daemon that wrote the sidecar — alive in the process
+  //  - the sidecar's pid: when lsof answers nothing (it is not installed, it fails, or
+  //    it names nobody), the daemon that wrote the sidecar — alive in the process
   //    table, with a daemon's command line — is still the canonical daemon: never an
-  //    orphan, never signalled without lsof's word.
+  //    orphan, never signalled without lsof's word. (Measured 2026-12-17, macOS:
+  //    `lsof -t -a -U <socket>` names the owner of a socket whose path is 101 bytes
+  //    long; a path past 104 bytes cannot be bound. A long path is no known cause.)
   //  - a daemon with no lock at all may be the canonical one whose sidecar is
   //    unreadable: it is an orphan whose socket is UNKNOWN, and such an orphan is
   //    reaped only under --force (the sweep does not act on what it could not identify).
@@ -257,25 +297,46 @@ export function discover(opts: { uid: number; scanRoot?: string; deps?: Partial<
   const canonicalSet = new Set<number>(confirmedOwners);
   if (sidecar !== undefined && psMap.has(sidecar) && isTmaxDaemonCommand(psMap.get(sidecar)?.command)) canonicalSet.add(sidecar);
 
+  // #505 (round 7, F-108, F-119): a lock is a live daemon's on the word of the LISTING only —
+  // the listing names the pid as an owner of the socket beside that lock. The pid a lock's TEXT
+  // names is no identity: a stale lock of a previous occupant of the pid must not give a daemon
+  // without a lock a "known" socket (that took the rule of F-88 away), and of two locks that
+  // name one pid the first the listing confirms is its lock, not the last scanned.
+  const listed = new Map<string, Set<number>>();
+  const lockOf = (pid: number): LockEntry | undefined => {
+    for (const lock of lockByPid.get(pid) ?? []) {
+      const socket = socketBeside(lock.lockFile);
+      if (socket === undefined) continue;
+      if (!listed.has(socket)) listed.set(socket, deps.ownersOf(socket));
+      if (listed.get(socket)?.has(pid)) return lock;
+    }
+    return undefined;
+  };
+
   const out: DaemonCandidate[] = [];
   const livePids = new Set<number>();
 
   // 1. Live tmax daemons (process-driven, PID-reviewed). Identity is the
-  // command shape OR owning the canonical socket (#246): launch paths the RE
-  // has not learned — embedded Steep, compiled binary, future entrypoints —
-  // still hold the daemon socket, and a live socket owner must never fall
-  // into the stale-lock path (its lock+socket would be unlinked from under
-  // it). classifyLiveDaemon maps such owners to 'canonical-live' (kept
+  // command shape, owning the canonical socket (#246), or a lock the listing
+  // confirms as the daemon's (#505, round 7): launch paths the shapes have
+  // not learned — another checkout's embedded entry, future entrypoints —
+  // still hold their socket, and a live socket owner must never fall into the
+  // stale-lock path (its lock+socket would be unlinked from under it).
+  // classifyLiveDaemon maps owners of the canonical socket to 'canonical-live' (kept
   // unless the sweep applies AND --force is given). lsof lists only the listener, not connected clients,
   // so clients are never promoted to candidates.
   for (const entry of psList) {
     // #250: a compiled-binary sweep matches its OWN command line
     // (`dist/tmax --sweep`); never classify or signal ourselves.
     if (entry.pid === process.pid) continue;
-    if (!isTmaxDaemonCommand(entry.command) && !confirmedOwners.has(entry.pid)) continue;
+    const byShape = isTmaxDaemonCommand(entry.command);
+    const byCanonical = confirmedOwners.has(entry.pid);
+    // Only a process a lock names can be found by its lock: no listing is asked of the others.
+    if (!byShape && !byCanonical && !lockByPid.has(entry.pid)) continue;
+    const lock = lockOf(entry.pid);
+    if (!byShape && !byCanonical && lock === undefined) continue;
     livePids.add(entry.pid);
     const kind = classifyLiveDaemon(entry, psMap, canonicalSet);
-    const lock = lockByPid.get(entry.pid);
     out.push({
       pid: entry.pid,
       ppid: entry.ppid,
@@ -292,9 +353,11 @@ export function discover(opts: { uid: number; scanRoot?: string; deps?: Partial<
   // 2. Stale locks whose pid is not a tracked live daemon — and not an owner lsof
   // named (the process table may have failed while lsof named him: #505). A lock
   // whose daemon is gone, the sidecar of a killed daemon among them, is a stale
-  // lock: an ordinary --apply removes it.
+  // lock: an ordinary --apply removes it. A lock that names nobody is `stale-unknown`:
+  // only --force removes it (F-107).
   for (const { entry, mtime } of allLocks) {
-    if (entry.pid !== undefined && (livePids.has(entry.pid) || confirmedOwners.has(entry.pid))) continue; // covered by a live daemon, or owned
+    // Covered by a live daemon, or owned.
+    if (entry.pid !== undefined && (livePids.has(entry.pid) || confirmedOwners.has(entry.pid))) continue;
     const kind = classifyStaleLock(entry, psMap);
     out.push({
       pid: entry.pid,
@@ -369,19 +432,38 @@ function removeFile(p: string | undefined, bucket: string[]): void {
   }
 }
 
-/** Does a sweep with these options ACT on the candidate? The ONE rule: the sweep and
- *  its report share it (#505, round 6, F-90). */
-function isTarget(c: DaemonCandidate, opts: { apply: boolean; force: boolean }): boolean {
-  if (!opts.apply || c.kind === 'owned') return false;
+/** What a sweep with these options was given. `tableUnreadable`: the process table could not
+ *  be read, so no daemon could be told from a stale lock (#505, round 7, F-118). */
+export interface SweepRule {
+  apply: boolean;
+  force: boolean;
+  tableUnreadable: boolean;
+}
+
+/** Why the sweep does NOT act on a candidate; `undefined` when the candidate is a target. The ONE
+ *  rule: the sweep and its report share it (#505, round 6, F-90), and what the report says of
+ *  what was kept is COUNTED here, candidate by candidate (#505, round 7, F-112) — never written
+ *  by hand. */
+export function keptReason(c: DaemonCandidate, opts: SweepRule): string | undefined {
+  if (!opts.apply) return "nothing is applied: a dry run";
+  if (opts.tableUnreadable) return "the process table could not be read";
+  if (c.kind === "owned") return "owned daemon(s) (their parent is alive)";
   // The canonical daemon: only under --force, and only on lsof's word (the sidecar's
   // pid protects it, and never authorizes a signal).
-  if (c.kind === 'canonical-live') return opts.force && c.confirmed;
+  if (c.kind === "canonical-live") {
+    if (opts.force && c.confirmed) return undefined;
+    return c.confirmed ? "canonical daemon(s) without --force" : "canonical daemon(s) the owner lookup (lsof) did not name";
+  }
   // An orphan with no lock: its socket is UNKNOWN, and it may be the canonical daemon
   // whose sidecar is unreadable. Only --force (the consent to sweep everything) reaches it.
-  if (c.kind === 'orphan') return c.lockFile !== undefined || opts.force;
+  if (c.kind === "orphan") return c.lockFile === undefined && !opts.force ? "orphan(s) whose socket is unknown (no lock the listing confirms)" : undefined;
+  // A lock that names nobody: the daemon that wrote it may live. Only --force removes it.
+  if (c.kind === "stale-unknown") return opts.force ? undefined : "lock(s) that name no pid (unreadable)";
   // A stale lock (its daemon is gone, or its pid now belongs to another program).
-  return true;
+  return undefined;
 }
+
+const isTarget = (c: DaemonCandidate, opts: SweepRule): boolean => keptReason(c, opts) === undefined;
 
 /** Does a path name the canonical socket or its sidecar? */
 const namesCanonicalFiles = (candidate: DaemonCandidate, canonical: string): boolean =>
@@ -413,8 +495,14 @@ async function reapCandidate(c: DaemonCandidate, deps: SweepDeps, report: SweepR
 }
 
 export async function runSweep(opts: SweepOptions): Promise<SweepReport> {
-  const deps = withDefaults(opts.deps, opts.uid);
-  const candidates = discover({ uid: opts.uid, scanRoot: opts.scanRoot, deps: opts.deps });
+  // The table is read ONCE (#505, round 7, F-118): `null` when it could not be read, and then
+  // nothing is a target — not under --force either: the sweep acts only on what it can identify.
+  const defaults = withDefaults(opts.deps, opts.uid);
+  const table = defaults.ps();
+  const deps: SweepDeps = { ...defaults, ps: () => table };
+  const candidates = discover({ uid: opts.uid, scanRoot: opts.scanRoot, deps });
+  const tableUnreadable = table === null;
+  const rule: SweepRule = { apply: opts.apply, force: opts.force, tableUnreadable };
   const report: SweepReport = {
     candidates,
     reaped: [],
@@ -422,12 +510,13 @@ export async function runSweep(opts: SweepOptions): Promise<SweepReport> {
     removedSockets: [],
     kept: 0,
     survived: [],
+    tableUnreadable,
   };
   // #505: what the sweep acts on is ONE rule (isTarget), shared with its report.
   // --force alone is a dry run; a canonical daemon is reaped only when the sweep
   // applies AND --force is there, on lsof's word.
   for (const c of candidates) {
-    if (!isTarget(c, opts)) {
+    if (!isTarget(c, rule)) {
       report.kept++;
       continue;
     }
@@ -440,28 +529,50 @@ export async function runSweep(opts: SweepOptions): Promise<SweepReport> {
 // Deps defaults (real ps / lsof / process.kill)
 // ---------------------------------------------------------------------------
 
-function realPs(): PsEntry[] {
-  const res = spawnSync('ps', ['-Ao', 'pid=,ppid=,command='], { encoding: 'utf8' });
-  if (res.error || res.status !== 0 || !res.stdout) return [];
-  const out: PsEntry[] = [];
-  for (const line of res.stdout.split('\n')) {
-    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
-    if (m) out.push({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] ?? '' });
-  }
-  return out;
+/** What a call of a listing holds: the facts of its result, whoever made it. */
+export interface ListingCall {
+  error?: Error | undefined;
+  status: number | null;
+  stdout?: string | undefined;
 }
 
-function realCanonicalPids(uid: number): Set<number> {
-  // macOS lsof ORs selectors by default: `-U <path>` returns every process
-  // holding ANY unix socket (~170 pids), not just the one at <path>. The `-a`
-  // flag ANDs them: (unix socket) AND (at this path) — so only the canonical
-  // daemon's pid is returned. Without -a, classifyLiveDaemon mislabels every
-  // live tmax daemon as 'canonical-live', and sweep fails to reap orphans.
-  // #57 / BUG-46.
-  const res = spawnSync('lsof', ['-t', '-a', '-U', canonicalSocket(uid)], { encoding: 'utf8' });
-  // #505 (round 6, F-101): the pids lsof PRINTED are its evidence, whatever its exit
-  // status — a non-zero exit with names on the stream must not discard them.
-  return pidsListedByLsof(res.stdout ?? '');
+const callPs = (): ListingCall => spawnSync("ps", ["-Ao", "pid=,ppid=,command="], { encoding: "utf8" });
+
+/** The process table from what `ps` PRINTED, whatever its exit status (the rule of F-101). A call
+ *  that failed and printed nothing is not a table: `null` (#505, round 7, F-118) — an empty
+ *  table would make every lock stale and hand an ordinary --apply the files of living daemons.
+ *  `call`: the call of ps (the real one by default), so a row can hand a result of its own. */
+export function realPs(call: () => ListingCall = callPs): PsEntry[] | null {
+  const res = call();
+  const out: PsEntry[] = [];
+  for (const line of (res.stdout ?? "").split("\n")) {
+    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/);
+    if (m) out.push({ pid: Number(m[1]), ppid: Number(m[2]), command: m[3] ?? "" });
+  }
+  if (out.length > 0) return out;
+  return res.error !== undefined || res.status !== 0 ? null : [];
+}
+
+/** The pids the listing (lsof) names as owners of a socket, from what it PRINTED, whatever its
+ *  exit status. `call`: the call of lsof (the real one by default). */
+export function realOwnersOf(socket: string, call: () => ListingCall = () => callLsof(socket)): Set<number> {
+  return pidsListedByLsof(call().stdout ?? "");
+}
+
+const callLsof = (socket: string): ListingCall => spawnSync('lsof', ['-t', '-a', '-U', socket], { encoding: 'utf8' });
+
+/** The pids owning the canonical socket (/tmp/tmax-<uid>/server), by lsof.
+ *  macOS lsof ORs selectors by default: `-U <path>` returns every process holding ANY unix
+ *  socket (~170 pids), not just the one at <path>. The `-a` flag ANDs them: (unix socket) AND
+ *  (at this path) — so only the canonical daemon's pid is returned. Without -a,
+ *  classifyLiveDaemon mislabels every live tmax daemon as 'canonical-live', and sweep fails to
+ *  reap orphans. #57 / BUG-46.
+ *  #505 (round 6, F-101): the pids lsof PRINTED are its evidence, whatever its exit status —
+ *  a non-zero exit with names on the stream must not discard them.
+ *  #505 (round 7, F-111): `call` is the call of lsof (the real one by default), so a row can
+ *  prove the CALLER's reading of a result — not a pure helper beside it. */
+export function realCanonicalPids(uid: number, call: () => ListingCall = () => callLsof(canonicalSocket(uid))): Set<number> {
+  return pidsListedByLsof(call().stdout ?? '');
 }
 
 /** The pids lsof printed (`-t`), or an empty set when it printed none. */
@@ -478,6 +589,7 @@ function withDefaults(d: Partial<SweepDeps> | undefined, uid: number): SweepDeps
   return {
     ps: d?.ps ?? realPs,
     canonicalPids: d?.canonicalPids ?? (() => realCanonicalPids(uid)),
+    ownersOf: d?.ownersOf ?? ((socket) => realOwnersOf(socket)),
     kill: d?.kill ?? ((pid, sig) => process.kill(pid, sig as NodeJS.Signals)), // number 0 passes through the cast
     now: d?.now ?? Date.now,
     sleep: d?.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))),
@@ -509,13 +621,27 @@ export function printReport(report: SweepReport, opts: SweepOptions): void {
     const flag = c.kind === 'canonical-live' ? ' (canonical)' : c.kind === 'owned' ? ' (owned)' : '';
     console.log(`pid ${pid}\tkind=${c.kind}${flag}\tage=${formatAge(c.ageMs)}\tsocket=${sock}`);
   }
+  // #505 (round 7, F-112, F-123): what was kept is COUNTED from the candidates, by the one rule,
+  // each with its reason — never an explanation written by hand.
+  const rule: SweepRule = { apply: true, force: opts.force, tableUnreadable: report.tableUnreadable };
+  const reasons = report.candidates.map((c) => keptReason(c, rule));
+  const targets = reasons.filter((reason) => reason === undefined).length;
+  const byReason = new Map<string, number>();
+  // A table that could not be read has its own line above: the reason is not repeated for each candidate.
+  for (const reason of reasons) if (reason !== undefined && !report.tableUnreadable) byReason.set(reason, (byReason.get(reason) ?? 0) + 1);
+  const ofEach = [...byReason].map(([reason, count]) => `${count} ${reason}`).join('; ');
+  const ofTheKept = ofEach.length === 0 ? '' : ` ${ofEach}.`;
+  if (report.tableUnreadable) {
+    // #505 (round 7, F-118): nothing could be identified, so nothing was acted on.
+    console.log('tmax --sweep: the process table could not be read. Nothing was signalled or removed: the sweep acts only on what it can identify.');
+  }
   if (opts.apply) {
     // #505 (round 5, F-54): the count says what was reaped — daemons, the canonical
     // one among them when --force was given — not a narrower name.
     console.log(
       `--apply: reaped ${report.reaped.length} daemon(s), ` +
         `removed ${report.removedLocks.length} lock(s) + ${report.removedSockets.length} socket(s), ` +
-        `kept ${report.kept} (canonical/owned, and the files of the canonical socket without --force).` +
+        `kept ${reasons.length - targets}.` + (ofEach.length === 0 ? '' : ` Kept: ${ofTheKept.trim()}`) +
         (report.survived.length > 0 ? ` SURVIVED (still running, files kept): ${report.survived.join(' ')}.` : ''),
     );
   } else {
@@ -523,11 +649,10 @@ export function printReport(report: SweepReport, opts: SweepOptions): void {
     // condition as runSweep: a canonical daemon only when --force is there too.
     // #505 (round 6, F-90): the count is what a sweep with --apply would act on, by the
     // ONE rule the sweep follows (isTarget) — not a second guess at it.
-    const targets = report.candidates.filter((c) => isTarget(c, { apply: true, force: opts.force })).length;
     // #505 (round 3, F-45): a dry run names no command that acts. --force selects the canonical
     // daemon as a target; only --apply acts, and the daemon of the default socket is reaped only
     // when both are there.
-    console.log(`dry-run: ${targets} candidate(s) would be swept. Nothing was signalled or removed: only --apply acts. --apply and --force are each admitted by --not-private alone (#505).`);
+    console.log(`dry-run: ${targets} candidate(s) would be swept. Nothing was signalled or removed: only --apply acts. --apply and --force are each admitted by --not-private alone (#505).` + (ofEach.length === 0 ? '' : ` Not swept under --apply: ${ofTheKept.trim()}`));
   }
 }
 
@@ -582,7 +707,9 @@ export async function main(argv: string[], run: SweepRunner = runSweep): Promise
   }
   const report = await run(opts);
   printReport(report, opts);
-  return 0;
+  // #505 (round 7, F-118): a sweep that could not read the process table did nothing: the entry
+  // says so by its status too.
+  return report.tableUnreadable ? 1 : 0;
 }
 
 if (import.meta.main) {

@@ -269,15 +269,10 @@ describe("#505: the confirmation bridge under the guard", () => {
     const listener = createServer((peer) => { connections += 1; peer.destroy(); });
     await new Promise<void>((resolve) => listener.listen(standIn.socket, () => resolve()));
     try {
-      const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", "fikra", "a-token"], {
-        stdin: "ignore", stdout: "pipe", stderr: "pipe",
-        env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, ...standIn.env() },
-      });
-      procs.push({ kill: () => proc.kill(), stdin: { write: () => undefined, end: () => undefined } });
-      const stderr = new Response(proc.stderr).text();
-      const code = await proc.exited;
-      expect(code).toBe(1);
-      const said = await stderr;
+      // Round 7 (F-124): the request is written to a stdin that stays open.
+      const ended = await bridgeEnds(["fikra", "a-token"], { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, ...standIn.env() });
+      expect(ended).toMatchObject(REFUSED);
+      const said = ended.stderr;
       expect(said).toContain("tmax-mcp-confirmation: refused");
       // The recovery is the BRIDGE's (round 3, F-35): it names this program and its consent, not
       // the private way of a launcher call.
@@ -376,13 +371,28 @@ describe("#505: the confirmation bridge under the guard", () => {
     }
   }, 30_000);
 
-  /** Runs the bridge to its end with its stdin closed, and reads its exit and its stderr. */
-  const bridgeEnds = (args: readonly string[], env: Record<string, string>): Promise<{ code: number | null; stderr: string }> => {
-    const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", ...args], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env });
-    procs.push({ kill: () => proc.kill(), stdin: { write: () => undefined, end: () => undefined } });
+  /** Runs the bridge to its end and reads its exit, its stdout and its stderr. Its stdin is a pipe
+   *  that STAYS OPEN, after ONE permission request was written (round 7, F-113, F-124): the
+   *  refusal must come BEFORE the end of the input. A bridge that judged only at the end of its
+   *  input, or only when a message came and then answered it, would stay here and answer — the
+   *  row fails by its watch, not by a refusal. */
+  const bridgeEnds = (args: readonly string[], env: Record<string, string>): Promise<{ code: number | null; stdout: string; stderr: string }> => {
+    const proc = Bun.spawn(["bun", "bin/tmax-mcp-confirmation.ts", ...args], { stdin: "pipe", stdout: "pipe", stderr: "pipe", env });
+    procs.push({ kill: () => proc.kill(), stdin: proc.stdin as unknown as ProcHandle["stdin"] });
+    const stdout = new Response(proc.stdout).text();
     const stderr = new Response(proc.stderr).text();
-    return proc.exited.then(async (code) => ({ code, stderr: await stderr }));
+    proc.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "permission", arguments: { tool_name: "write-file", input: { path: "src/x.ts" } } } }) + EOL);
+    const watch = new Promise<never>((_resolve, reject) => {
+      const timer = setTimeout(() => {
+        proc.kill();
+        reject(new Error("the bridge did not refuse before the end of its stdin: it stayed for the next message, or answered"));
+      }, 15_000);
+      timer.unref?.();
+    });
+    return Promise.race([proc.exited, watch]).then(async (code) => ({ code, stdout: await stdout, stderr: await stderr }));
   };
+  /** What every real refusal of this file holds: exit 1, and NO result on stdout (the request written to stdin got no answer). */
+  const REFUSED = { code: 1, stdout: "" } as const;
   /** A listener that counts its connections and answers nothing. */
   const countingListener = async (socket: string): Promise<{ connections: () => number; close: () => void }> => {
     let connections = 0;
@@ -402,7 +412,7 @@ describe("#505: the confirmation bridge under the guard", () => {
     const watcher = await countingListener(standIn.socket);
     try {
       const ended = await bridgeEnds(["fikra", "tok-505", standIn.socket], { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: join(dir, "private.sock"), ...standIn.env() });
-      expect(ended.code).toBe(1);
+      expect(ended).toMatchObject(REFUSED);
       expect(ended.stderr).toContain("tmax-mcp-confirmation: refused");
       const named = [...ended.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1]);
       expect(named).toEqual(["TMAX_SOCKET"]);
@@ -427,7 +437,7 @@ describe("#505: the confirmation bridge under the guard", () => {
         const third = explicit ? [standIn.socket] : [];
         // The control: the call WITHOUT the consent.
         const control = await bridgeEnds(["fikra", "tok-505", ...third], env);
-        expect(control.code).toBe(1);
+        expect(control).toMatchObject(REFUSED);
         expect(control.stderr).toContain("tmax-mcp-confirmation: refused");
         const named = [...control.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1]);
         expect(named).toEqual(["TMAX_SOCKET"]);
@@ -630,15 +640,15 @@ describe("#505: the confirmation bridge under the guard", () => {
     try {
       // No HOME (a daemon started without one looks for its files elsewhere): HOME alone.
       const noHome = await bridgeEnds(["fikra", "tok-505", daemon.socketPath], { ...base, TMPDIR: folders.tmp });
-      expect(noHome.code).toBe(1);
+      expect(noHome).toMatchObject(REFUSED);
       expect([...noHome.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1])).toEqual(["HOME"]);
       // The temp folder of the system: TMPDIR alone.
       const systemTmp = await bridgeEnds(["fikra", "tok-505", daemon.socketPath], { ...base, HOME: folders.home, TMPDIR: "/tmp" });
-      expect(systemTmp.code).toBe(1);
+      expect(systemTmp).toMatchObject(REFUSED);
       expect([...systemTmp.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) /gm)].map((m) => m[1])).toEqual(["TMPDIR"]);
       // Both: two lines, each its own, in the order of the judge.
       const both = await bridgeEnds(["fikra", "tok-505", daemon.socketPath], base);
-      expect(both.code).toBe(1);
+      expect(both).toMatchObject(REFUSED);
       const lines = [...both.stderr.matchAll(/^ {2}(TMAX_SOCKET|HOME|TMPDIR) ([^\n]*)/gm)].map((m) => `${m[1]}: ${m[2]}`);
       expect(lines.map((line) => line.split(":")[0])).toEqual(["HOME", "TMPDIR"]);
       expect(lines[1]).toContain("/tmp");

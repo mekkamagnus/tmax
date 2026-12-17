@@ -49,7 +49,14 @@ describe('sweep — isTmaxDaemonCommand (BUG-29)', () => {
     // bin/tmax <file> execs `bun src/main.ts <file>` — one process that binds
     // and serves the daemon socket.
     expect(isTmaxDaemonCommand('bun src/main.ts /tmp/tmax-play.md')).toBe(true);
-    expect(isTmaxDaemonCommand('bun /repo/src/main.ts')).toBe(true);
+    expect(isTmaxDaemonCommand(`bun ${join(import.meta.dir, '..', '..', 'src/main.ts')}`)).toBe(true);
+    // #505 (round 7, F-121): an ABSOLUTE `src/main.ts` counts only under the root THIS code runs
+    // from — `main.ts` is a stock Bun entrypoint name, and `/repo/src/main.ts` blessed any
+    // project's. A daemon of another root is found by its lock, on the word of the listing
+    // (test/unit/daemon-call-guard-505.test.ts).
+    expect(isTmaxDaemonCommand('bun /repo/src/main.ts')).toBe(false);
+    expect(isTmaxDaemonCommand('bun /elsewhere/src/main.ts note.md')).toBe(false);
+    expect(isTmaxDaemonCommand('/elsewhere/src/main.ts note.md')).toBe(false);
     // #244 single binary: no `bun` in the command line at all.
     expect(isTmaxDaemonCommand('/repo/dist/tmax /tmp/f.md')).toBe(true);
     expect(isTmaxDaemonCommand('./dist/tmax')).toBe(true);
@@ -94,8 +101,10 @@ describe('sweep — classifyStaleLock (BUG-29)', () => {
   test('stale-recycled: pid is alive but no longer a tmax daemon', () => {
     expect(classifyStaleLock(lock(500), psMap([{ pid: 500, ppid: 1, command: 'other' }]))).toBe('stale-recycled');
   });
-  test('stale-dead: pid-less / unreadable lock', () => {
-    expect(classifyStaleLock(lock(undefined), psMap([]))).toBe('stale-dead');
+  test('#505 round 7, F-117: a pid-less / unreadable lock is stale-UNKNOWN — never a dead daemon\'s', () => {
+    // The pin of round 6 expected `stale-dead` here: it blessed the defect of F-107 (an ordinary
+    // --apply removed the sidecar and the socket of a daemon that lives).
+    expect(classifyStaleLock(lock(undefined), psMap([]))).toBe('stale-unknown');
   });
 });
 
@@ -193,6 +202,8 @@ describe('sweep — runSweep (BUG-29)', () => {
     const deps = {
       ps: () => [daemon(777, 1)], // reparented to init → orphan
       canonicalPids: () => new Set<number>(),
+      // #505 (round 7, F-108): the lock is the orphan's on the word of the listing.
+      ownersOf: (socket: string) => new Set<number>(socket === join(tmp, 'tmax-orphan/server') ? [777] : []),
       kill: (_pid: number, sig: string | number) => {
         if (sig === 0) { // #251: the probe is numeric (Bun rejects the string '0')
           if (killed) throw new Error('ESRCH'); // signal-0 liveness probe
@@ -218,7 +229,8 @@ describe('sweep — runSweep (BUG-29)', () => {
   test('--force reaps the canonical daemon too', async () => {
     const PID = 900000; // a non-existent pid (avoids touching any real process)
     plantLock('tmax-canon/server.lock', { pid: PID, socketPath: CANONICAL, startedAt: 'x', cwd: 'x' });
-    const deps = { ps: () => [daemon(PID, 1)], canonicalPids: () => new Set([PID]) };
+    // #505 (round 7, F-108): the lock is the daemon's on the word of the listing.
+    const deps = { ps: () => [daemon(PID, 1)], canonicalPids: () => new Set([PID]), ownersOf: () => new Set([PID]) };
 
     const report = await runSweep({ apply: true, force: true, uid: UID, scanRoot: tmp, deps });
 

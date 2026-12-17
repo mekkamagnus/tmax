@@ -48,13 +48,32 @@ const OF_THE_PIECE = /^test\/unit\/daemon-call-guard(?:-live|-scripts|-505|-505-
  *  redirection and "--", cut at its shell boundaries (";", "&&", "||"); of the commands that
  *  makes, the one that names an entry of a door. What stands in the tail is not an argument of
  *  the call. (ENTRY is declared below: it is read when a test calls this, not here.) */
+/** A redirection is its OPERATOR and ONE target: a quoted string, or a word that stops at a
+ *  space, at an operator ("&", "|", "<", ">"), at ";" and at ")". Round 7, F-115: the expression
+ *  of round 6 ate the operators beside the target and the command that followed them, so
+ *  `>/dev/null&&"$TMAX" --stop` read as ONE command with one consent. */
+const REDIRECT_OPERATOR = /\d?>>?&?/;
+const REDIRECT_TARGET = /"[^"]*"|'[^']*'|[^;\s&|)<>]+/;
+const withoutRedirects = (line: string): string => {
+  let out = "";
+  let rest = line;
+  for (;;) {
+    const at = rest.search(REDIRECT_OPERATOR);
+    if (at < 0) return out + rest;
+    const operator = REDIRECT_OPERATOR.exec(rest)![0]!;
+    out += rest.slice(0, at);
+    const after = rest.slice(at + operator.length).replace(/^[ \t]+/, "");
+    const target = REDIRECT_TARGET.exec(after)?.[0] ?? "";
+    rest = after.slice(target.length);
+  }
+};
 const commandsOf = (line: string): string[] => {
   // Round 6, F-94: a comment ends the commands of the line; the REDIRECTIONS are taken out
   // first (a line does not END at its first redirection, and `2>&1` is no operator), then the
   // line is cut at every shell operator, with or without spaces around it (";", "&&", "||", a
   // pipeline "|", a background "&").
   const noComment = line.split(/\s#/)[0] ?? line;
-  const noRedirects = noComment.replace(/\d?>>?&?\s*[^;\s]*/g, " ");
+  const noRedirects = withoutRedirects(noComment);
   const segments = noRedirects.split(/&&|\|\||[;|&]/).map((segment) => segment.replace(/^\s*\(\s*/, "").trim()).filter((segment) => segment !== "");
   const naming = segments.filter((segment) => ENTRY.test(segment));
   return naming.length > 0 ? naming : [segments[0] ?? line];
@@ -67,9 +86,12 @@ const tsCode = (line: string): string => line.split(/(?:^|\s)\/\/|\/\*/)[0] ?? l
 const FLAG_AS_A_WORD = new RegExp(`(^|[\\s"'])${NOT_PRIVATE_FLAG}([\\s"']|$)`);
 /** The first argument of a command that looks like a verb: an option that is not the consent itself. */
 const FIRST_VERB = /\s(?<verb>(?!--not-private\b)--[a-z-]+|-w\b)(?=\s|"|$)/;
-/** Does the command carry the consent BEFORE its first verb? */
+/** Does the command carry the consent BEFORE its first verb? Round 7, F-114: the consent is read
+ *  in the part of the command BEFORE the word `--`; the verb is read in the WHOLE command — the
+ *  guard reads a verb behind `--` and never a consent there. */
 const consentsBeforeTheVerb = (command: string): boolean => {
-  const flag = command.search(FLAG_AS_A_WORD);
+  const head = command.split(/\s--(?:\s|$)/)[0] ?? command;
+  const flag = head.search(FLAG_AS_A_WORD);
   if (flag === -1) return false;
   const verb = command.match(FIRST_VERB);
   return verb?.index === undefined ? true : flag < verb.index;
@@ -116,7 +138,12 @@ const NAME_OF: Record<string, { readonly lines: number; readonly defined: RegExp
 };
 
 /** An entry of a door as a script writes it. */
-const ENTRY = /bin\/tmax(?![\w-])|\$TMAX(?![\w])|tmaxclient|\$TMAXCLIENT|\{client\}|src\/main\.ts/;
+// Round 7, F-125: the spellings `${TMAX}` and `${TMAXCLIENT}` are entries too, and an entry on
+// the PATH is an entry — but only as the HEAD of a command (first word, after the assignments of
+// its settings, `exec`, `if`, `!`, `then`, `do`): a call the reader does not SEE is a call not
+// checked, and a word inside a message (`pass "1c tmax --stop …"`) is not a call.
+const ENTRY = /bin\/tmax(?![\w-])|\$\{?TMAX\}?(?![\w-])|tmaxclient|\$\{?TMAXCLIENT\}?(?![\w-])|\{client\}|src\/main\.ts/;
+const PATH_ENTRY_AT_HEAD = /(?:^|[;|&]|\b(?:then|do|else|if|elif)\s+|(?:^|\s)!\s+)(?:(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s;|&]+)\s+)*(?:exec\s+)?)(?<![\w/$.-])(?<entry>tmaxclient|tmax)(?![\w-])(?=\s|$)/;
 /** The entry of the client's door on a line. */
 const CLIENT_ENTRY = /tmaxclient|\$TMAXCLIENT|\{client\}/;
 const escape = (flag: string): string => flag.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
@@ -126,8 +153,12 @@ const CLIENT_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS, ...FLAG_ONLY_
 const LAUNCHER_VERB = new RegExp(`(?<![\\w-])(?:${[...GUARDED_FLAGS, ...LAUNCHER_GUARDED_FLAGS, ...FLAG_ONLY_FLAGS].map(escape).join("|")})(?![\\w-])`);
 
 /** Is `line` a call of a door with a guarded verb? (The line of a comment is not a call: `#`, `//`, or the `*` of a block of documentation.) */
-const isGuardedCallLine = (line: string): boolean =>
-  !/^\s*(#|\/\/|\*)/.test(line) && ENTRY.test(line) && (CLIENT_ENTRY.test(line) ? CLIENT_VERB : LAUNCHER_VERB).test(line);
+const isGuardedCallLine = (line: string): boolean => {
+  if (/^\s*(#|\/\/|\*)/.test(line)) return false;
+  const onThePath = PATH_ENTRY_AT_HEAD.exec(line)?.groups?.entry;
+  if (!ENTRY.test(line) && onThePath === undefined) return false;
+  return (CLIENT_ENTRY.test(line) || onThePath === "tmaxclient" ? CLIENT_VERB : LAUNCHER_VERB).test(line);
+};
 
 const linesOf = (script: string): string[] => readFileSync(join(REPO, script), "utf8").split("\n");
 /** The lines of `script` that call a door with a guarded verb. */
@@ -234,8 +265,86 @@ describe("#502: the scripts of the repository that call a door", () => {
       const flaggedStops = (lines: string[]): boolean => {
         // Round 5, F-56 and F-83: a word in a TypeScript COMMENT is not code. Round 6, F-95:
         // each STATEMENT is read on its own — two spawns on one line are two calls.
-        const stops = lines.map(tsCode).flatMap((line) => line.split(/;\s*(?=[a-zA-Z_])/)).filter((statement) => /src\/main\.ts",/.test(statement) && /"--stop"/.test(statement));
-        return stops.length > 0 && stops.every((statement) => statement.includes(`"${NOT_PRIVATE_FLAG}", "--stop"`));
+        // Round 7, F-126: EVERY spawn whose arguments name the entry is a stop, through an array
+        // or through a NAME: a spread (`...base`) and a spawn whose arguments are a bare name
+        // are followed to the array that builds them, and the arguments are read as ONE list. A
+        // name the file does not build in sight is not followed, so not admitted. A "--stop"
+        // that does not stand right behind the flag is an unflagged stop, wherever it came from.
+        const statements = lines.map(tsCode).flatMap((line) => line.split(/;\s*(?=[a-zA-Z_])/));
+        /** The statement that builds the array a name stands for, when the file shows it. */
+        const arrayBuiltAs = (name: string): string | undefined =>
+          statements.find((statement) => new RegExp(`(?:const |let |var |[^\\w.])${name}\\s*=\\s*\\[`).test(statement));
+        /** A spawn whose ARGUMENTS are a bare name (not an array written there): the names. */
+        const SPAWN_OF_A_NAME = /\bspawn\w*\(\s*(?:"[^"]*"|'[^']*'|`[^`]*`|[^,()[\]]+)\s*,\s*([A-Za-z_]\w*)\s*[,)]/g;
+        /** The ELEMENTS of the first array of a text, in order, with the arrays it spreads put
+         *  in line; `undefined` when a spread names an array the file does not build in sight (not
+         *  followed), or when there is no array to read. */
+        const elementsOfArray = (text: string, depth: number): string[] | undefined => {
+          const open = text.indexOf("[");
+          if (open < 0 || depth > 4) return undefined;
+          const elements: string[] = [];
+          let level = 0;
+          let quote = "";
+          let part = "";
+          let closed = false;
+          for (let at = open + 1; at < text.length; at++) {
+            const ch = text[at];
+            if (quote !== "") {
+              part += ch;
+              if (ch === quote) quote = "";
+            } else if (ch === '"' || ch === "'" || ch === "`") {
+              quote = ch;
+              part += ch;
+            } else if (ch === "[") {
+              level += 1;
+              part += ch;
+            } else if (ch === "]") {
+              if (level === 0) {
+                closed = true;
+                elements.push(part);
+                break;
+              }
+              level -= 1;
+              part += ch;
+            } else if (ch === "," && level === 0) {
+              elements.push(part);
+              part = "";
+            } else part += ch;
+          }
+          if (!closed) return undefined;
+          const out: string[] = [];
+          for (const element of elements) {
+            const piece = element.trim();
+            if (piece === "") continue;
+            const spread = /^\.\.\.([A-Za-z_]\w*)$/.exec(piece);
+            if (spread === null) {
+              out.push(piece);
+              continue;
+            }
+            const array = arrayBuiltAs(spread[1]!);
+            const inlined = array === undefined ? undefined : elementsOfArray(array, depth + 1);
+            if (inlined === undefined) return undefined;
+            out.push(...inlined);
+          }
+          return out;
+        };
+        /** The ARGUMENTS of a spawn, as a list: its array, or the array of the NAME it passes. */
+        const argumentsOf = (statement: string): string[] | undefined => {
+          const ofAName = [...statement.matchAll(SPAWN_OF_A_NAME)].map((m) => m[1]!);
+          return ofAName.length > 0 ? elementsOfArray(arrayBuiltAs(ofAName[0]!) ?? "", 1) : elementsOfArray(statement, 0);
+        };
+        // A spawn is a STOP when its arguments name the entry — written there, or in the array of
+        // the name it passes — and also when they CANNOT be read: the file does not have to show
+        // that they do.
+        const stops = statements.filter((statement) => /\bspawn\w*\(/.test(statement)).filter((statement) => {
+          const arguments_ = argumentsOf(statement);
+          return arguments_ === undefined || arguments_.some((argument) => argument.includes("src/main.ts"));
+        });
+        return stops.length > 0 && stops.every((statement) => {
+          const arguments_ = argumentsOf(statement);
+          // Every stop stands right behind the flag, one argument after the other.
+          return arguments_ !== undefined && arguments_.every((argument, at) => argument !== '"--stop"' || arguments_[at - 1] === `"${NOT_PRIVATE_FLAG}"`);
+        });
       };
       // The check is SEEN to refuse: an active unflagged spawn beside a commented valid one, a
       // flag in a comment, and a second unflagged spawn on the same line.
@@ -243,6 +352,15 @@ describe("#502: the scripts of the repository that call a door", () => {
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {}); // "--not-private"'])).toBe(false);
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--stop"], {}); // "--not-private", "--stop"'])).toBe(false);
       expect(flaggedStops(['    spawnSync("bun", ["src/main.ts", "--not-private", "--stop"]); spawnSync("bun", ["src/main.ts", "--stop"]);'])).toBe(false);
+      // Round 7, F-126: a stop whose arguments come from a NAME is a stop too, and is followed.
+      expect(flaggedStops(['    spawnSync("bun", ["src/main.ts", "--not-private", "--stop"]);', '    spawnSync("bun", [...base, "--stop"]);'])).toBe(false);
+      expect(flaggedStops(['    const args = ["src/main.ts", "--stop"]; spawnSync("bun", args);'])).toBe(false);
+      expect(flaggedStops(['    const args = ["src/main.ts"]; spawnSync("bun", [...args, "--stop"]);'])).toBe(false);
+      expect(flaggedStops(['    const args = ["src/main.ts", "--not-private"]; spawnSync("bun", [...args, "--stop"]);'])).toBe(true);
+      expect(flaggedStops(['    const base = ["--not-private"]; const args = ["src/main.ts", ...base, "--stop"]; spawnSync("bun", args);'])).toBe(true);
+      expect(flaggedStops(['    const base = ["--stop"]; const args = ["src/main.ts", "--not-private", ...base]; spawnSync("bun", args);'])).toBe(true);
+      expect(flaggedStops(['    const base = ["--not-private", ...rest]; const args = ["src/main.ts", ...base]; spawnSync("bun", args);'])).toBe(false);
+      expect(flaggedStops(['    const args = ["src/main.ts", "--not-private", "--stop"]; spawnSync("bun", args); spawnSync("bun", ["src/main.ts", "--stop"]);'])).toBe(false);
       expect(flaggedStops(['    const stop = spawnSync("bun", ["src/main.ts", "--not-private", "--stop"], {});'])).toBe(true);
       expect(flaggedStops(source.split("\n"))).toBe(true);
     }
@@ -301,10 +419,32 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(word('"$TMAX" --daemon # --not-private')).toBe(false);
     expect(word('"$TMAXCLIENT" --eval x # --not-private')).toBe(false);
     expect(word('"$TMAX" --status && echo --not-private')).toBe(false);
+    // Round 7, F-114: the guard reads a verb behind `--` and never a consent there.
+    expect(word('"$TMAX" -- --not-private --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private -- --stop')).toBe(true);
+    expect(word('"$TMAX" -- --not-private --sweep --apply; "$TMAX" --not-private --ping')).toBe(false);
+    // Round 7, F-125: an entry on the PATH and the spelling of a name are entries.
+    expect(isGuardedCallLine('tmax --stop')).toBe(true);
+    expect(isGuardedCallLine('"${TMAX}" --stop')).toBe(true);
+    expect(isGuardedCallLine('tmaxclient --ping --eval "(+ 1 2)"')).toBe(true);
+    expect(isGuardedCallLine('echo tmax --stop is a call')).toBe(false);
+    expect(word('tmax --stop')).toBe(false);
+    expect(word('tmax --not-private --stop')).toBe(true);
+    expect(word('"${TMAX}" --stop')).toBe(false);
+    expect(word('"${TMAX}" --not-private --stop')).toBe(true);
     // Round 6, F-94: a second call AFTER a redirection, and an operator with no space around it.
     expect(word('"$TMAX" --not-private --stop >/dev/null; "$TMAX" --stop')).toBe(false);
     expect(word('"$TMAX" --not-private --stop&&"$TMAX" --stop')).toBe(false);
     expect(word('"$TMAX" --not-private --stop 2>&1 | tee log; "$TMAX" --stop')).toBe(false);
+    // Round 7, F-115: the operators beside a redirection, glued to its target, cut the line as
+    // operators do — the command that follows is another command, and needs its own consent.
+    expect(word('"$TMAX" --not-private --stop >/dev/null&&"$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop>/dev/null|"$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop>/dev/null&"$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop>/dev/null;"$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop>"$LOG" && "$TMAX" --not-private --stop')).toBe(true);
+    expect(word('"$TMAX" --not-private --stop>"$LOG" && "$TMAX" --stop')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop > "/a folder/log 1.txt" 2>&1 && "$TMAX" --stop')).toBe(false);
     expect(word('"$TMAX" --not-private --stop; "$TMAX" --not-private --ping 2>&1')).toBe(true);
     expect(word('echo --not-private ok;"$TMAX" --stop')).toBe(false);
     expect(word('echo --not-private ok; "$TMAX" --stop')).toBe(false);
