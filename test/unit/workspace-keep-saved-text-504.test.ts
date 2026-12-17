@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TextBufferImpl } from "../../src/core/buffer.ts";
@@ -526,7 +526,7 @@ describe("SPEC-504, round 1: what a rename, a kill, a clean session with a frame
     }
   });
 
-  test("C-13 the first frame is told the buffers of the workspace IT shows: a frame for another workspace than the one of the start, whose file has a buffer to tell, carries the sentence; a frame for a workspace with none carries no sentence", async () => {
+  test("C-13 the first frame is told the buffers of the workspace IT shows: a frame for another workspace than the one of the start, whose file has a buffer to tell, carries the sentence", async () => {
     const p = await seed([{ name: "c.txt", disk: "SAME C\n", content: "SAME C\n", modified: false }]);
     let server: TmaxServer | undefined;
     try {
@@ -544,4 +544,120 @@ describe("SPEC-504, round 1: what a rename, a kill, a clean session with a frame
       p.release();
     }
   });
+
+// ── Round 2: one name for a workspace, a rename to the same name, the sentence of the workspace shown, the doors asked in words, an entry never applied ──
+
+/** One wait of a row (the debounce of the daemon is five seconds in a process; a row drives a write by a change and this wait). */
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe("SPEC-504, round 2: one name, a rename to the same name, the sentence of the workspace shown, the doors asked in words, an entry never applied", () => {
+  test("C-8, C-10 a workspace renamed on its file while it is not loaded, then loaded: the daemon writes it under the name of its file, and the old file is not born again", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      // A workspace foo with a file of a buffer to tell; then its file renamed to bar (as a call of another daemon would leave it).
+      await seedTold(p, "foo");
+      renameSync(join(p.dir, "foo.json"), join(p.dir, "bar.json"));
+      const { rpc, server: started } = await daemonOf(p);
+      server = started;
+      await rpc("workspace-switch", { name: "bar" });
+      writeFileSync(join(p.home, "typed.txt"), "TYPED\n");
+      await rpc("open", { filepath: join(p.home, "typed.txt") });
+      await sleep(5_300); // the debounce of the change
+      expect(existsSync(join(p.dir, "bar.json"))).toBe(true);
+      expect(existsSync(join(p.dir, "foo.json"))).toBe(false);
+      expect(contentOf(readFileSync(join(p.dir, "bar.json"), "utf8"), join(p.home, "typed.txt"))).toBe("TYPED\n");
+      await server.shutdown();
+      server = undefined;
+      expect(existsSync(join(p.dir, "foo.json"))).toBe(false);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  }, 30_000);
+
+  test("C-8, C-11 a rename to the same name moves nothing: one passage of the timer with no change writes no version", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p);
+      server = started;
+      writeFileSync(join(p.home, "one.txt"), "ONE\n");
+      await rpc("open", { filepath: join(p.home, "one.txt") });
+      await sleep(5_300); // the debounce of the change
+      const afterChange = bytesOf(p.dir);
+      expect(await rpc("workspace-rename", { oldName: "default", newName: "default" })).toMatchObject({ success: true });
+      await sleep(31_500); // one passage of the timer with no change
+      expect(bytesOf(p.dir)).toEqual(afterChange);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  }, 60_000);
+
+  test("C-13 under --clean the sentence of the clean session is said of the workspace the frame shows: no sentence for a workspace applied in words before the first frame", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const server2 = new TmaxServer(join(p.tmp, "s"), true, undefined, undefined, true);
+      process.env.HOME = p.home;
+      await server2.startEditor();
+      server = server2;
+      const rpc = rpcOf(server);
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "other" })).toMatchObject({ success: true });
+      const frameId = server.createFrame("client-504-r2", "tui");
+      const state = (await rpc("render-state", { frameId })) as { statusMessage: string };
+      expect(state.statusMessage ?? "").not.toContain("saved in no workspace");
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-8, C-10 the doors asked in words of the move of a window: with a frame, the buffer moves and both files are written", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, frameId, server: started } = await daemonOf(p);
+      server = started;
+      writeFileSync(join(p.home, "moved.txt"), "TO BE MOVED\n");
+      expect(await rpc("open", { filepath: join(p.home, "moved.txt"), frameId })).toMatchObject({ opened: true });
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      const before = bytesOf(p.dir);
+      expect(await rpc("workspace-move-window", { target: "other" })).toMatchObject({ success: true, moved: join(p.home, "moved.txt") });
+      const after = bytesOf(p.dir);
+      expect(after["other.json"]).toBeDefined();
+      expect(contentOf(after["other.json"] as string, join(p.home, "moved.txt"))).toBe("TO BE MOVED\n");
+      expect(after["default.json"]).not.toBe(before["default.json"]);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-10, C-13 under --clean with a frame, a switch away and back: the saved workspace is what comes back, and the exit writes it, not the session", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, frameId, server: started } = await daemonOf(p, true);
+      server = started;
+      writeFileSync(join(p.home, "typed.txt"), "TYPED IN THE SESSION\n");
+      await rpc("open", { filepath: join(p.home, "typed.txt"), frameId });
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "other" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "default" })).toMatchObject({ success: true });
+      await sleep(5_300); // a passage of the debounce of the switch
+      expect(contentOf(readFileSync(p.file, "utf8"), "a.txt")).toBe("SAVED ONLY IN THE WORKSPACE A\n");
+      await server.shutdown();
+      server = undefined;
+      expect(contentOf(readFileSync(p.file, "utf8"), "a.txt")).toBe("SAVED ONLY IN THE WORKSPACE A\n");
+      expect(contentOf(readFileSync(p.file, "utf8"), join(p.home, "typed.txt"))).toBeUndefined();
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  }, 30_000);
+});
+
 });

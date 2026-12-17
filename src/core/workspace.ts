@@ -530,7 +530,9 @@ export class WorkspaceManager {
             const data = JSON.parse(content) as WorkspaceData;
 
             if (data.metadata && typeof data.metadata === 'object') {
-              workspaces.push(data.metadata);
+              // SPEC-504 (round 2): the name of the file is the name of the workspace (the start
+              // chooses a workspace by what the list gives, and loads it by that name).
+              workspaces.push({ ...data.metadata, name: entry.replace(/\.json$/, '') });
             }
           } catch (error) {
             console.error(`Failed to read workspace ${entry}:`, error);
@@ -629,6 +631,12 @@ export class WorkspaceManager {
         if (data.metadata?.formatVersion === undefined || data.metadata?.formatVersion === null) {
           throw new Error('Workspace file missing format version');
         }
+
+        // SPEC-504 (round 2): the daemon knows a workspace under ONE name, the name of its file.
+        // The name written inside the file follows it (it differed for a file renamed on disk but
+        // not rewritten: the rule which refuses a workspace the daemon never opened then asked by
+        // two names, and the write went to the old name).
+        data.metadata = { ...data.metadata, name: workspaceName };
 
         if (data.metadata.formatVersion > CURRENT_FORMAT_VERSION) {
           throw new Error(

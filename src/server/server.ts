@@ -152,6 +152,13 @@ export function computeResolverKind(
   return current;
 }
 
+/**
+ * What a person is told whose editor saves its session in no workspace (SPEC-504, #504): the
+ * embedded editor (a terminal which is no frame), and, through the first frame, the session of a
+ * daemon started with --clean which was never applied to a workspace.
+ */
+const NO_WORKSPACE_SENTENCE = 'This session is saved in no workspace at the exit (save to its file what matters)';
+
 export class TmaxServer {
   private server: Server;
   private socketPath: string;
@@ -294,7 +301,7 @@ export class TmaxServer {
       const told = this.toldById.get(this.workspaces.get(workspaceId)?.metadata.id ?? '') ?? [];
       const sentence = told.length > 0
         ? `Buffers that keep the text saved in the workspace, their file on disk being different: ${told.map((name) => `"${name}"`).join(', ')} (the lines are in *Messages*)`
-        : this.cleanStart
+        : this.cleanStart && !this.appliedWorkspaces.has(workspaceId)
           ? 'This session began with --clean: it is saved in no workspace at the exit (save to its file what matters)'
           : '';
       if (sentence !== '') {
@@ -398,8 +405,11 @@ export class TmaxServer {
   }
 
   private async loadWorkspace(name: string): Promise<WorkspaceState> {
+    // SPEC-504 (round 2): an entry which is in the map but which this daemon never opened is not
+    // the workspace: it is what the editor exported into it while another workspace was applied
+    // (a switch away under --clean). It is read again from its file.
     const existing = this.workspaces.get(name);
-    if (existing) return existing;
+    if (existing && this.appliedWorkspaces.has(name)) return existing;
 
     const loaded = await this.workspaceManager.load(name).run();
     if (Either.isRight(loaded)) {
@@ -456,6 +466,9 @@ export class TmaxServer {
    * and the date start over; a debounce pending fires on a name which is no longer there.
    */
   private moveWorkspaceKey(oldName: string, newName: string): void {
+    // SPEC-504 (round 2): a rename to the same name moves nothing (the manager answers Right for
+    // it, and a move under one name deleted what it kept).
+    if (oldName === newName) return;
     if (this.appliedWorkspaces.delete(oldName)) this.appliedWorkspaces.add(newName);
     const move = <T>(keyed: Map<string, T>): void => {
       const value = keyed.get(oldName);
@@ -1176,6 +1189,15 @@ export class TmaxServer {
 
     // Show splash screen in *scratch* if it's empty (no file opened).
     this.editor.showSplashIfEmpty();
+
+    // SPEC-504 (round 2, F-11): the editor of a terminal which is no frame (the embedded editor)
+    // never gets the sentence of the first frame. Its session is saved in no workspace — with or
+    // without --clean (an embedded editor brings no workspace back, src/main.ts). Said once, where
+    // such a session begins, in the status line and in *Messages*.
+    if (this.serverMode === "embedded") {
+      this.editor.applyUpdate({ type: "SetStatusMessage", message: NO_WORKSPACE_SENTENCE });
+      this.editor.logMessage(NO_WORKSPACE_SENTENCE, 'warn');
+    }
 
     // I1: auto-save timer — save dirty workspaces every 30s
 	    this.autoSaveTimer = setInterval(async () => {
