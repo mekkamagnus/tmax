@@ -1,6 +1,6 @@
 # SPEC-504 — a daemon that did not open the workspace must not write it back (#504)
 
-Status: in grading, branch `issue-504` (built on the FIRST option of each point under Open; no round has run: round 1 waits for the answers of the user)
+Status: in grading, branch `issue-504`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-504-workspace-not-written-back.md` beside this file. This file changes only when
@@ -19,8 +19,13 @@ workspace, not one. Each point is proven by a test with a real private home fold
 
 ## Decisions of the user
 
-- (none yet: no decision has been given for this issue. The "Done when" of the issue is the start
-  of the criteria.)
+- 2026-12-17: "Keep saved text" (dialog `/ask-user-question` of the lead, about 13:08): on Q-7, the
+  saved text is kept and the user is told once.
+- 2026-12-17: "All first options" (the same dialog): on Q-1 to Q-6 and Q-8, the first option of each.
+- 2026-12-17: "Recommended options at once" (a dialog `/ask-user-question` of the lead, about
+  13:12): a question for the user no longer stops a piece. The questions are posted with their
+  recommended options and the piece goes on at once on them; an answer which differs is a change the
+  lead brings.
 
 ## Criteria
 
@@ -91,41 +96,42 @@ Read from the code at main `1c4fd690`. One line by path: who, when, and from wha
 
 ## Open (proposals, until the user decides)
 
-A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
-text: it is put to the user before round 1. Until the user decides, the code stands as the FIRST
-option of each point, and the point stays here.
+A point under Open is not a finding. "asks" marked a point whose answer changes the code or the
+text: it was put to the user before round 1. The eight which ask are decided: the code stands as
+built on the option the user chose; each keeps its line here, which sends the reader to "Decisions of
+the user". The three which ask nothing stand as built on what they recommend.
 
 - **Q-1 (asks)** How many previous versions of a workspace are kept beside the copy `~`. (a) five
   numbered versions (`<name>.json.1` to `<name>.json.5`): six previous versions in all; (b) two;
-  (c) ten. Recommended: (a).
+  (c) ten. Recommended: (a). State: DECIDED 2026-12-17: "All first options".
 - **Q-2 (asks)** What a person is told when the text of a buffer is not the text of its file after
   a load. (a) one line by buffer in `*Messages*` at warn, and the status line of the first frame
   of the daemon carries one sentence which names the buffers; the buffer is not marked modified;
-  (b) the lines in `*Messages*` alone; (c) (a) and the buffer is marked modified. Recommended: (a).
+  (b) the lines in `*Messages*` alone; (c) (a) and the buffer is marked modified. Recommended: (a). State: DECIDED 2026-12-17: "All first options".
 - **Q-3 (asks)** What "a daemon which shows the workspace to a person" is. From the code:
   `tmax file.txt` with a daemon running attaches the TUI, which makes a frame (`connect-frame`,
   `src/editor/remote-editor.ts:68`); with no daemon it is the embedded editor, which brings no
   workspace back (`src/main.ts:203-208`). (a) a daemon shows the workspace from its FIRST FRAME,
   whoever sits behind it; (b) only a frame which declares `clientKind: "human"` (the TUI of today
-  declares nothing: it would have to). Recommended: (a).
+  declares nothing: it would have to). Recommended: (a). State: DECIDED 2026-12-17: "All first options".
 - **Q-4 (asks)** The marker `last-workspace` (which workspace the next bare `tmax` opens, W-7).
-  (a) a daemon without a frame does not write it: the same rule; (b) left as it is. Recommended: (a).
+  (a) a daemon without a frame does not write it: the same rule; (b) left as it is. Recommended: (a). State: DECIDED 2026-12-17: "All first options".
 - **Q-5 (asks)** `messages.log` (W-8). A daemon without a frame appends its lines to the log of
   the home (13 lines after four calls: M1). (a) left: a line of a log is not data of the user, and
   the log is how a daemon is seen; (b) a daemon without a frame writes no line (its log stays in
-  memory until a frame comes). Recommended: (a).
+  memory until a frame comes). Recommended: (a). State: DECIDED 2026-12-17: "All first options".
 - **Q-6 (asks)** A workspace registered without being applied (`--clean`, `server.ts:318-335`; the
   embedded editor). At its exit the daemon writes its own editor over the saved workspace: every
   buffer of the saved one is gone (M3). (a) such a workspace is written by no door until it is
-  applied to the editor; (b) left as it is. Recommended: (a).
+  applied to the editor; (b) left as it is. Recommended: (a). State: DECIDED 2026-12-17: "All first options".
 - **Q-7 (asks)** A workspace saved before this piece has no date for its files. When the saved text
   of a buffer is not the text of its file (one buffer of the account today: M4): (a) the saved text
   is kept and the person is told, once by buffer at the first load; after the first save the dates
   are there; (b) for a buffer marked unmodified the text of the disk is taken, as before.
-  Recommended: (a).
+  Recommended: (a). State: DECIDED 2026-12-17: "Keep saved text".
 - **Q-8 (asks)** `workspace-save` asked in words on a daemon without a frame. (a) not written, and
   the answer says so (`success: false`, with the reason): ONE rule, no door before the first frame;
-  (b) written: the call asked for it. Recommended: (a).
+  (b) written: the call asked for it. Recommended: (a). State: DECIDED 2026-12-17: "All first options".
 - **Q-9** `workspace-new`, `workspace-rename` and `workspace-kill` by a call on a daemon without a
   frame: a request in words which names a workspace, and `workspace-new` never replaces a file.
   Recommended: leave. State: open.
