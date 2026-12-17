@@ -30,7 +30,12 @@ their round.
 | F-14 | 3 | C-8, C-11 | MEDIUM | The row "a rename to the same name moves nothing" waits for a passage of the timer that cannot come: the file sets `TMAX_WORKSPACE_AUTOSAVE_MS` to about 24.8 days before any row, and two new rows wait the real debounce of 5 s with 300 ms of margin because the file does not set `TMAX_WORKSPACE_DEBOUNCE_MS` (`test/unit/workspace-keep-saved-text-504.test.ts:579-592`, `:566`, `:650`, `:26`). The first half of F-12 is still as it was: the row of a rename to another name judges the exit alone | fixed after round 3, closed round 4 |
 | F-15 | 3 | C-8 | LOW | The half `list` of F-8 has no row that fails without it: a start that fails to load the renamed file falls back to `default`, and the switch to `bar` loads by the name of the file; the next bare `tmax` would open `default` instead of the renamed workspace (`test/unit/workspace-keep-saved-text-504.test.ts:554-575`; `src/core/workspace.ts:535`) | fixed after round 3, closed round 4 |
 | F-16 | 3 | C-13 | LOW | The sentence is set in the status line of the editor, not of the frame: a second frame made for another workspace before any status change carries the sentence of the first; no row covers a frame that is not the first (`src/server/server.ts:300-308`, `323`) | fixed after round 3, closed round 4 |
-| F-17 | 3 | C-10, C-13 | LOW | The fix of F-11 has no row: no test of the two files puts the server in the embedded mode, and a change that drops the block passes the two files (`src/server/server.ts:1197-1200`) | fixed after round 3, closed round 4 |
+| F-17 | 3 | C-10, C-13 | LOW | The fix of F-11 has no row: no test of the two files puts the server in the embedded mode, and a change that drops the block passes the two files (`src/server/server.ts:1197-1200`) | fixed after round 3, closed round 4 (its title: F-19) |
+| F-18 | 4 | C-13 | LOW | The row of F-16 cannot fail for the reason F-16 names: its second, third and fourth frames are judged by `not.toContain("saved in no workspace")`, and the sentence they would wrongly carry is the told sentence, which does not hold those words; a gate put back to `!this.frameSeen` passes the row. The assertion asked: `not.toContain('"x.txt"')` (`test/unit/workspace-keep-saved-text-504.test.ts:718, 722, 727`; `src/server/server.ts:306, 304`) | open |
+| F-19 | 4 | C-13, C-10 | LOW | The title of the embedded row says "in its status and in `*Messages*`"; the row judges `*Messages*` only: a change which drops the status line and keeps the log passes (`test/unit/workspace-keep-saved-text-504.test.ts:752`; `src/server/server.ts:1203-1204`) | open |
+| F-20 | 4 | C-13 | LOW | `framedWorkspaces` is a third map keyed by the name of a workspace, and neither `moveWorkspaceKey` nor `dropWorkspaceKey` moves or drops it: after a rename of a workspace which had a frame, its next frame says its sentence a second time (`src/server/server.ts:213`, `473-494`, `497`) | open |
+| F-21 | 4 | C-9 | LOW | `loadWorkspace` ends in `workspaceManager.create(name)` when the load fails, and `create` writes a new file: `workspace-switch` to a name with no file, `workspace-load`, and `workspace-kill` of a name with no file write into the folder of the home without a frame (`src/server/server.ts:426`; `src/core/workspace.ts:337`) | open |
+| F-22 | 4 | C-2 | LOW | Every save stamps the file of a buffer as the file is then, with no look at its text: the file changes on disk between two saves of the workspace, and the next save writes the new date beside the old saved text — at the next load nothing is said, and the person is told zero times (`src/core/workspace.ts:891`, `67-70`) | open |
 
 The change as built, before round 1, on the first option of each point under Open: the commit
 `613630f3`, "fix(workspace): #504 — a load keeps the text that was saved, a daemon which nobody
@@ -126,12 +131,25 @@ were removed after their run, by their names, each in a command of its own.
   frame, a move of a window asked in words writes the session over the saved workspace and applies
   it — it holds by the letter of Q-8 and C-10, and belongs to the decision pending with the user.
 
-## Evidence (written once, at the end)
+## Round 4 — 2026-12-17
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
-
-- (none yet: no round has run)
+- **Head:** `2825d8b1`, "docs(specs): RECORD-504 — round 3 (the verdict 8/10, the four findings,
+  the coach) and the fix of round 3 with its lessons" (the fix of round 3 is `e4cb052e`).
+  **Grader:** glm-5.4[1m] (headless, read-only; 17:00:39 to 17:11:01).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET;
+  C-10 MET; C-11 MET; C-12 MET; C-13 MET. `GRADE: 8/10`. The whole answer is
+  `GRADE/504/round-4/grade.md`.
+- **What the grader confirmed of round 3:** F-14 CLOSED, F-12 first half CLOSED, F-15 CLOSED,
+  F-16 CLOSED in the code (its row: F-18), F-17 CLOSED in the code (its title: F-19) — each with
+  the place it checked.
+- **Seen and not counted** (its own list): the timers are not a flake which fails (a late passage
+  makes a false green, never a false red); the `''` at the gate is right for a person (the frame
+  keeps its own status and gives it back at its next key); `framedWorkspaces` is one by daemon;
+  `TMAX_LOG_PATH` is set before the editor is made and restored before `p.release()`; `create
+  ('default')` at a start with no workspace writes a new file with no frame — it is at main.
+- **Its correction of my record** (belongs to C-14): the claim that `renamed.json` "is written
+  only at the exit" on the head of round 3 is not so — the debounce after a rename is the fix of
+  round 1. The record holds the sentence as written; this line corrects it.
 
 ## Round 3, the fix — 2026-12-17
 
