@@ -29,11 +29,24 @@ current buffer first: the buffer name and :w are unambiguous."
   (find-file-open (funcall "file-expand-path" path (funcall "buffer-default-directory"))))
 
 ;; #374, the user's decision on F9.
-(defun find-file-open (path)
+;; SPEC-504 (#504): with FORCE nil, a buffer of PATH which keeps the text saved in the
+;; workspace (its file on disk being different) is SHOWN as it is and the person is told; the
+;; text of the disk does not replace it. FORCE t reads the disk: revert-buffer asks for it.
+;; workspace-show-saved-text is a builtin of the server of a workspace; an editor which has none
+;; does not know it, and the file opens as before.
+(defun find-file-open (path &optional force)
   "Open PATH into a buffer, as PATH is given: only what the user types
 is resolved against the directory of the
 current buffer — the prompts' accepts do that). A relative PATH passed
-by code counts from the process working folder, as it always did."
+by code counts from the process working folder, as it always did.
+With FORCE nil, a buffer of PATH which keeps the text saved in the
+workspace is shown as it is and the person is told; FORCE t reads the
+disk (revert-buffer)."
+  (if (and (not force)
+           (condition-case err
+             (workspace-show-saved-text path)
+             (error (e) nil)))
+    nil
   (let ((content (read-file-content path)))
     (if content
       (progn
@@ -53,7 +66,7 @@ by code counts from the process working folder, as it always did."
         (set-buffer-filename path)
         (set-buffer-modified-p false)
         (major-mode-auto-detect)
-        (message (concat "New file " path))))))
+        (message (concat "New file " path)))))))
 
 ;; find-file-read-only — open a file into a read-only buffer (view without editing).
 ;; Composes find-file-open (which establishes the buffer + filename association, the

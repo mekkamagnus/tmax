@@ -427,7 +427,12 @@ export class TmaxServer {
     // load: `create` writes a new file, and C-9 says no file is written before a frame came. The
     // switch, the load, the kill and the move of a window reach this place by name.
     if (!this.frameSeen) {
-      throw new Error(`Workspace "${name}" does not exist, and this daemon shows the workspace to nobody: no workspace is made for it`);
+      // SPEC-504 (round 5): the words follow the mode — an embedded editor never shows a workspace,
+      // and a person sits at its terminal.
+      const whose = this.serverMode === "embedded"
+        ? "and this editor brings no workspace back: nothing is made for it"
+        : "and this daemon shows the workspace to nobody: no workspace is made for it";
+      throw new Error(`Workspace "${name}" does not exist, ${whose}`);
     }
 
     const created = await this.workspaceManager.create(name).run();
@@ -444,7 +449,45 @@ export class TmaxServer {
       this.editor.logMessage(warning, 'warn');
     }
     // SPEC-504 (#504): the buffers told are kept under the ID of the workspace, for its first frame.
-    this.toldById.set(workspace.metadata.id, [...(workspace.restoreConflicts ?? [])]);
+    // ADDITIVE (round 5): a later load of the same id with no conflicts must not erase what an
+    // earlier load told — the buffers keep their told state until their files match.
+    if ((workspace.restoreConflicts ?? []).length > 0) {
+      this.toldById.set(workspace.metadata.id, [...(workspace.restoreConflicts ?? [])]);
+    }
+  }
+
+  /**
+   * The editor's key of the buffer of the workspace `name` which tells that the file `filename`
+   * keeps the text saved in it (SPEC-504, #504, round 5), or undefined. The told set holds the
+   * NAMES of the buffers; the file is read through their metadata.
+   */
+  private toldBufferKeyForFile(name: string, filename: string): string | undefined {
+    const workspace = this.workspaces.get(name);
+    if (workspace === undefined) return undefined;
+    const told = this.toldById.get(workspace.metadata.id) ?? [];
+    return told.find((bufferName) => workspace.bufferMetadata.get(bufferName)?.filename === filename);
+  }
+
+  /**
+   * Show the buffer of the workspace `name` which tells that the file `filename` keeps the text
+   * saved in it, and tell the person (SPEC-504, #504, round 5). Answers whether it did.
+   *
+   * THE ONE DOOR for every way a file is opened: the RPC `open` and the T-Lisp `find-file-open`
+   * (open-file, :e, the status bar) ask it before they read the disk. Reading the disk into the
+   * buffer replaced the kept text — the harm of the issue, by a door a person uses every day.
+   * `revert-buffer` does not come here: a person asks for the disk, and the date of the file
+   * follows at the next save.
+   */
+  showKeptBuffer(name: string, filename: string): boolean {
+    const key = this.toldBufferKeyForFile(name, filename);
+    const buffer = key === undefined ? undefined : this.editor.getState().buffers?.get(key);
+    if (key === undefined || buffer === undefined) return false;
+    this.editor.applyUpdate({ type: "SetCurrentBuffer", buffer });
+    this.editor.applyUpdate({ type: "SetCurrentFilename", filename });
+    const message = `Buffer "${filename}" keeps the text saved in the workspace: its file on disk is different.`;
+    this.editor.applyUpdate({ type: "SetStatusMessage", message });
+    this.editor.logMessage(message, 'warn');
+    return true;
   }
 
   private async activateWorkspace(workspaceId: string): Promise<void> {
@@ -1292,6 +1335,14 @@ export class TmaxServer {
 	    asyncBuiltin('workspace-move-window', async (args) => {
 	      return asTlisp(await ws['workspace-move-window']({ target: stringArg(args, 0, 'workspace-move-window') }));
 	    });
+	    // SPEC-504 (#504, round 5): the T-Lisp door of an open (find-file-open) asks the same door as
+	    // the RPC: a buffer which keeps its saved text is shown, not read again from the disk.
+	    interpreter.defineBuiltin('workspace-show-saved-text', (args) => {
+	      // SYNC: a condition-case evaluates its body on the sync path, where an async builtin answers nil.
+	      const shown = this.showKeptBuffer(this.activeWorkspaceId, stringArg(args, 0, 'workspace-show-saved-text'));
+	      if (shown) this.syncEditorToAllFrames();
+	      return Either.right(createBoolean(shown));
+	    });
   }
 
   /**
@@ -1622,6 +1673,7 @@ export class TmaxServer {
       activateFrameWorkspace: (frame, id) => this.activateFrameWorkspace(frame, id),
       activateWorkspace: (id) => this.activateWorkspace(id),
       applyWorkspaceToEditor: (ws) => this.applyWorkspaceToEditor(ws),
+      showKeptBuffer: (name, filename) => this.showKeptBuffer(name, filename),
       moveWorkspaceKey: (oldName, newName) => this.moveWorkspaceKey(oldName, newName),
       dropWorkspaceKey: (name) => this.dropWorkspaceKey(name),
       restoreWorkspaceAfterOverride: (override, wsId, frameId) =>

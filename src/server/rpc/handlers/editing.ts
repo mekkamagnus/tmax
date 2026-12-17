@@ -95,6 +95,16 @@ export function createEditingHandlers(ctx: ServerContext): {
     }
 
     return withWorkspaceOverride(params, async (frame, workspaceOverride) => {
+      // SPEC-504 (#504, round 5): a file whose buffer keeps the text saved in the workspace is
+      // SHOWN, not read: reading the disk into the buffer replaced the kept text (the harm of the
+      // issue), and the first frame still said the sentence. The buffer the workspace holds under
+      // the name is shown (the editor is switched to it if it is not the current one); the person
+      // is told. A buffer which does not keep its text opens as before.
+      if (ctx.showKeptBuffer(ctx.getActiveWorkspaceId(), filepath)) {
+        ctx.captureActiveWorkspace();
+        if (frame && !workspaceOverride) ctx.syncEditorToFrame(frame); else ctx.syncEditorToAllFrames();
+        return { buffer: filepath, line: 1, column: 1, opened: true, kept: true };
+      }
       // Load the file content
       let content = '';
       try {

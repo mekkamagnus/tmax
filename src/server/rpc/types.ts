@@ -143,6 +143,9 @@ export interface OpenResult {
   line: number;
   column: number;
   opened: boolean;
+  /** SPEC-504 (#504, round 5): the buffer keeps the text saved in the workspace; the file on
+   *  disk was not read into it. */
+  kept?: boolean;
 }
 
 /**

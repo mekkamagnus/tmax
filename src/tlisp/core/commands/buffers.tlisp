@@ -125,7 +125,8 @@ list recomputed each call would ping-pong between the two most-recent buffers
   (interactive)
   (let ((fn (buffer-filename)))
     (if fn
-      (find-file-open fn)
+      ;; SPEC-504 (#504): a person asks for the disk; the buffer which keeps its saved text is read again.
+      (find-file-open fn t)
       (message "Buffer has no associated file"))))
 
 ;; SPEC-087.

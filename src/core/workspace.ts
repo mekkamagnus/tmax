@@ -875,6 +875,8 @@ export class WorkspaceManager {
       async () => {
         const fs = await import('fs/promises');
         const buffers: WorkspaceData['buffers'] = [];
+        // The dates of the last save which matched, read once (SPEC-504, round 5, F-27).
+        let carried: Map<string, FileStamp | undefined> | undefined;
 
         for (const [name, buffer] of workspace.buffers.entries()) {
           const meta = workspace.bufferMetadata.get(name);
@@ -899,11 +901,17 @@ export class WorkspaceManager {
             if (textOnDisk !== undefined && textOnDisk === contentResult.right) {
               fileStamp = now;
             } else {
-              // The date of the last save which matched: the one the file about to be replaced holds.
-              try {
-                const dataOnDisk = JSON.parse(await fs.readFile(this.getWorkspacePath(workspace.metadata.name), 'utf-8')) as WorkspaceData;
-                fileStamp = dataOnDisk.buffers.find((b) => b.name === name)?.fileStamp;
-              } catch { fileStamp = undefined; }
+              // The date of the last save which matched: the one the file about to be replaced
+              // holds. The file of the workspace is read and parsed ONCE by save, at the first
+              // buffer which carries (SPEC-504, round 5, F-27); the dates are kept in a map.
+              if (carried === undefined) {
+                carried = new Map<string, FileStamp | undefined>();
+                try {
+                  const dataOnDisk = JSON.parse(await fs.readFile(this.getWorkspacePath(workspace.metadata.name), 'utf-8')) as WorkspaceData;
+                  for (const b of dataOnDisk.buffers) carried.set(b.name, b.fileStamp);
+                } catch { carried = new Map(); }
+              }
+              fileStamp = carried.get(name);
             }
           }
 

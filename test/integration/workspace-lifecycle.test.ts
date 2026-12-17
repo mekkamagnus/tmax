@@ -188,16 +188,22 @@ test("workspace lifecycle isolates buffers and persists through daemon restart",
 test("corrupt workspace file recovers from backup", async () => {
   const socketPath = `/tmp/tmax-workspace-recover-${process.pid}-${Date.now()}.sock`;
   const server = new TmaxServer(socketPath, true);
+  const frameSockets: Socket[] = [];
 
   try {
     await server.start();
     await rpc(socketPath, "workspace-new", { name: "recover_me" });
+    // SPEC-504 (#504): a save asked in words is written only once a frame came (Q-8): the file and
+    // its backup must exist for the load to recover from the corrupt file.
+    const frame = await connectFrame(socketPath, "recover_me");
+    frameSockets.push(frame.socket);
     await rpc(socketPath, "workspace-save", { name: "recover_me" });
     await writeFile(join(workspaceDir, "recover_me.json"), "not-json", "utf8");
 
     const result = await rpc(socketPath, "workspace-load", { name: "recover_me" });
     expect(result.success).toBe(true);
   } finally {
+    for (const socket of frameSockets) socket.destroy();
     await server.shutdown();
   }
 }, WORKSPACE_TEST_TIMEOUT_MS);
