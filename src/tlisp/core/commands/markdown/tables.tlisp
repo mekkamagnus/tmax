@@ -69,7 +69,7 @@
                 "none")))))
 
 (defun md-table-cell-start (indent j widths)
-  "The cell of the row where the cell J begins: after the INDENT of the row and the `| ` of the first cell, then the width and the ` | ` of every cell before it (#503: a tab in a cell covers the cells to its next stop from THERE)."
+  "The cell of the row where the cell J begins: after the INDENT of the row and the `| ` of the first cell, then the width and the ` | ` of every cell before it (a tab in a cell covers the cells to its next stop from THERE)."
   (let ((at (+ indent 2))
         (k 0))
     (while (< k j)
@@ -78,7 +78,7 @@
     at))
 
 (defun md-table-width-at (text start)
-  "The display width of TEXT when it begins at the cell START of its row: measured behind START blanks, less their width (#503: a tab in it covers the cells to its next stop from there)."
+  "The display width of TEXT when it begins at the cell START of its row: measured behind START blanks, less their width (a tab in it covers the cells to its next stop from there)."
   (- (string-display-width (concat (make-string start 32) text)) start))
 
 (defun md-table-pad-cell (cell width align start)
