@@ -1,6 +1,6 @@
 # SPEC-504 — a daemon that did not open the workspace must not write it back (#504)
 
-Status: planned
+Status: in grading, branch `issue-504` (built on the FIRST option of each point under Open; no round has run: round 1 waits for the answers of the user)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-504-workspace-not-written-back.md` beside this file. This file changes only when
