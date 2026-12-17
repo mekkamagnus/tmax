@@ -118,6 +118,10 @@ export interface FileStamp {
  * Buffer contents are stored as strings, not `TextBuffer` instances.
  */
 export interface WorkspaceData {
+  /** SPEC-504 (#504, round 7, F-39): the hash of the TEXTS of the buffers (name, file, text), carried
+   *  by the file so that a write which changes no text replaces it in place and moves no version.
+   *  ABSENT in a file saved before this field existed: the next write moves the versions once. */
+  textHash?: string;
   metadata: WorkspaceMetadata;
   buffers: Array<{  // Serialized buffer list
     name: string;

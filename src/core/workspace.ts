@@ -26,6 +26,7 @@ import { createHash } from 'crypto';
 // N9: single source of truth for format version (defined in types.ts)
 import { CURRENT_WORKSPACE_FORMAT_VERSION } from './types.ts';
 import { rangesOfData, rangesToData } from './contracts/workspace.ts';
+import { textOfFileBytes } from './file-text.ts';
 export { CURRENT_WORKSPACE_FORMAT_VERSION };
 const CURRENT_FORMAT_VERSION = CURRENT_WORKSPACE_FORMAT_VERSION;
 
@@ -42,6 +43,11 @@ const WORKSPACE_NAME_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
  * After a write: `<name>.json` is the workspace, `<name>.json~` the file before the write,
  * `<name>.json.1` the one before that, and so on up to `<name>.json.N`; what was `.N` is dropped.
  * One copy was the only safety before: a second write replaced it too.
+ *
+ * The versions move for a write which changes a TEXT (round 7, F-39): the file carries the hash of
+ * the texts of its buffers (`textHash`), and a write whose texts are those of the file replaces it
+ * in place. The timer of a daemon forces a write every two minutes with nothing changed; each such
+ * write used to push the versions back, until the six of them were copies of the same text.
  */
 export const WORKSPACE_PREVIOUS_VERSIONS = 5;
 
@@ -73,7 +79,8 @@ const fileDiffersFromSaved = async (
     }
   }
   try {
-    return (await fs.readFile(data.filename, 'utf-8')) !== data.content;
+    // A file which is not a text holds no text (SPEC-504, round 7, F-40): the empty buffer of such a file is not told.
+    return (textOfFileBytes(await fs.readFile(data.filename)) ?? '') !== data.content;
   } catch {
     return false;
   }
@@ -107,6 +114,22 @@ const stampOfFile = async (files: BufferFileCalls, filename: string): Promise<Fi
   } catch {
     return undefined;
   }
+};
+
+/**
+ * The hash of the TEXTS of the buffers — name, file, text — carried in the file as `textHash`
+ * (SPEC-504, round 7, F-39). It is what tells a write which changes no text from one which does:
+ * the content hash of a save holds the cursor and the view too, and a scroll must not cost a version.
+ *
+ * @param data - The data of the workspace to write
+ * @returns The hash, as hex
+ */
+const workspaceTextsHash = (data: WorkspaceData): string => {
+  const hash = createHash('sha256');
+  for (const buffer of [...data.buffers].sort((a, b) => a.name.localeCompare(b.name))) {
+    hash.update(JSON.stringify({ name: buffer.name, filename: buffer.filename, content: buffer.content }));
+  }
+  return hash.digest('hex');
 };
 
 /**
@@ -380,13 +403,25 @@ export class WorkspaceManager {
           const tmpPath = `${workspacePath}.tmp`;
           const backupPath = this.getBackupPath(workspaceName);
 
-          // Serialize to JSON
+          // Serialize to JSON, with the hash of the texts which tells this write from the one before
+          data.textHash = workspaceTextsHash(data);
           const jsonContent = JSON.stringify(data, null, 2);
 
           await fs.mkdir(this.workspaceDir, { recursive: true });
 
+          // SPEC-504 (round 7, F-39): a write whose texts are those of the main file replaces it in
+          // place and moves no version. A file which carries no hash (saved before), or which cannot
+          // be read or parsed, moves the versions once.
+          let carried: string | undefined;
+          try { carried = (JSON.parse(await fs.readFile(workspacePath, 'utf-8')) as WorkspaceData).textHash; } catch { carried = undefined; }
+
           // Write to temporary file
           await fs.writeFile(tmpPath, jsonContent, 'utf-8');
+
+          if (carried !== undefined && carried === data.textHash) {
+            await fs.rename(tmpPath, workspacePath);
+            return;
+          }
 
           // SPEC-504: the versions move one step back before the main file leaves: `.N-1` becomes
           // `.N`, and the copy `~` becomes `.1`. A rename replaces what is there. A version which
@@ -908,7 +943,7 @@ export class WorkspaceManager {
           if (buffer.filename === undefined) continue;
           const now = await stampOfFile(files, buffer.filename);
           let textOnDisk: string | undefined;
-          try { textOnDisk = await files.readFile(buffer.filename, 'utf-8'); } catch { textOnDisk = undefined; }
+          try { textOnDisk = textOfFileBytes(await files.readFile(buffer.filename)) ?? ''; } catch { textOnDisk = undefined; }
           if (textOnDisk !== undefined && textOnDisk === buffer.content) {
             if (now !== undefined) buffer.fileStamp = now;
             continue;

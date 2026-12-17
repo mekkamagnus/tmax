@@ -112,6 +112,9 @@ export interface ServerContext {
    *  the text of this file on disk, or undefined — an open then shows that buffer as it is, in the
    *  place of reading the disk into it. */
   keptBufferForFile(filename: string): string | undefined;
+  /** SPEC-504 (#504, round 7, F-40): whether the file is THERE and is not a text (its bytes are not valid
+   *  UTF-8) — such a file holds no text, as `read-file-content` reads it. */
+  fileIsNotText(filename: string): boolean;
   /** SPEC-504 (#504): a workspace was renamed (its state under the old name follows) or killed
    *  (the state under its name goes). Call them where the map `workspaces` loses the key. */
   moveWorkspaceKey(oldName: string, newName: string): void;

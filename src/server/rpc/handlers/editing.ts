@@ -31,6 +31,16 @@ import { withTerminalOfFrame } from "../../frame-terminal.ts";
 import { Either } from "../../../utils/task-either.ts";
 import { runInScope } from "../../../tlisp/evaluation-scope.ts";
 import type { EvalError } from "../../../error/types.ts";
+/**
+ * A string for the reader of T-Lisp (SPEC-504, #504, round 7). The reader takes the escapes `\n`,
+ * `\t`, `\r`, `\e`, `\\` and `\\"`, and reads any other `\x` as `x`: `JSON.stringify` is no
+ * quoting for it.
+ */
+const tlispStringOf = (text: string): string => {
+  const escapes: Record<string, string> = { "\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\t": "\\t", "\r": "\\r", "\x1b": "\\e" };
+  return `"${text.replace(/[\\\n\t\r"\x1b]/g, (char) => escapes[char] ?? char)}"`;
+};
+
 /** Build the editing-domain handlers bound to a `ServerContext`. */
 export function createEditingHandlers(ctx: ServerContext): {
   open: (params: OpenParams) => Promise<OpenResult>;
@@ -95,45 +105,36 @@ export function createEditingHandlers(ctx: ServerContext): {
     }
 
     return withWorkspaceOverride(params, async (frame, workspaceOverride) => {
-      // SPEC-504 (#504, rounds 5 and 6): a file whose live buffer keeps a text which is not in the
+      // SPEC-504 (#504, rounds 5 to 7): a file whose live buffer keeps a text which is not in the
       // file is SHOWN, not read: reading the disk into the buffer replaced the kept text (the harm
-      // of the issue), and the debounce then wrote the loss. The open is the one of the plain path
-      // below, made on the buffer which is there instead of one read from the disk: the switch
-      // `buffer-switch` makes (the buffer, its file, the cursor and the view at their origin), the
-      // mode of the file, the status line and the line in *Messages*. The modified mark is the
-      // buffer's own. A file with no such buffer opens as before.
+      // of the issue), and the debounce then wrote the loss. The kept open is made ONCE, in T-Lisp
+      // (`find-file-show-kept`, the function `find-file-open` calls): the switch a plain open makes
+      // on that buffer, the mode of its file, the sentence on the status line and in *Messages*. It
+      // runs here as an eval runs, in the scope of this request. A file with no such buffer opens as
+      // before, by the code below.
       const kept = ctx.keptBufferForFile(filepath);
       if (kept !== undefined) {
-        // Reset cursor/viewport to origin BEFORE the switch (as below before createBuffer), then
-        // again after with the filename/status.
-        const ORIGIN_CURSOR = { line: 0, column: 0 };
-        ctx.editor.setEditorState({
-          ...ctx.editor.getState(),
-          cursorPosition: ORIGIN_CURSOR,
-          viewportTop: 0,
-          viewportLeft: 0,
-        });
-        ctx.editor.switchBufferSilent(kept);
-        const shown = ctx.editor.getState();
-        // The file of the buffer as the editor knows it, not the spelling of this request.
-        const filename = shown.currentFilename ?? filepath;
-        const message = `Buffer "${kept}" keeps a text which is not in its file ${filename} on disk (revert-buffer reads the disk).`;
-        ctx.editor.setEditorState({
-          ...shown,
-          currentFilename: filename,
-          statusMessage: message,
-          cursorPosition: ORIGIN_CURSOR,
-          viewportTop: 0,
-          viewportLeft: 0,
-        });
-        ctx.editor.activateMajorModeForFile(filename);
-        ctx.logMessage(message, 'warn', undefined, ctx.getActiveFrameId() ?? undefined);
-
+        // The frame shows a place in the buffer which is left: it goes to the editor first, as
+        // before an eval, so that the capture of the workspace keeps it.
+        if (frame && !workspaceOverride) ctx.syncFrameToEditor(frame);
+        const interpreter = ctx.editor.getInterpreter();
+        const scope = { origin: "eval" as const, owner: frame?.id };
+        const code = `(find-file-show-kept ${tlispStringOf(kept)})`;
+        const shown = interpreter.executeAsync
+          ? await runInScope(scope, () => interpreter.executeAsync!(code))
+          : runInScope(scope, () => interpreter.execute(code));
+        // A function which did not run fails the request: `kept: true` is said of a buffer which is shown.
+        if (Either.isLeft(shown)) {
+          const failure = shown.left as { message?: string };
+          throw new Error(`The buffer "${kept}" keeps its text and was not shown: ${failure.message ?? String(shown.left)}`);
+        }
         ctx.captureActiveWorkspace();
         ctx.scheduleDirtyWorkspaceSave(ctx.getActiveWorkspaceId());
         if (frame && !workspaceOverride) ctx.syncEditorToFrame(frame); else ctx.syncEditorToAllFrames();
         const after = ctx.editor.getState();
-        return { buffer: filepath, line: after.cursorPosition.line + 1, column: after.cursorPosition.column + 1, opened: true, kept: true };
+        // `buffer` is the NAME of the buffer shown, which may be another than the spelling of the
+        // request (a buffer renamed).
+        return { buffer: kept, line: after.cursorPosition.line + 1, column: after.cursorPosition.column + 1, opened: true, kept: true };
       }
       // Load the file content
       let content = '';
@@ -143,6 +144,10 @@ export function createEditingHandlers(ctx: ServerContext): {
         // File doesn't exist, create empty buffer
         content = '';
       }
+      // SPEC-504 (round 7, F-40): a file which is not a text holds no text, as `read-file-content`
+      // reads it. Decoded as UTF-8 its bytes come back as U+FFFD, and the buffer which holds them
+      // would be told at each later open to keep a text which is not in its file.
+      if (content !== '' && ctx.fileIsNotText(filepath)) content = '';
 
       // Reset cursor/viewport to origin BEFORE createBuffer so createBuffer's
       // window-sync copies the origin cursor (not the stale prior-buffer one),

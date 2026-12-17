@@ -210,11 +210,14 @@ describe("WorkspaceManager", () => {
    * Atomic write verification tests
    */
   describe("atomic write", () => {
-    test("should create both .json and .json~ files after save", async () => {
+    test("should create both .json and .json~ files after a save which changes a text", async () => {
       const createResult = await manager.create("atomic-test").run();
       expect(createResult._tag).toBe("Right");
       const workspace = unwrapRight(createResult);
 
+      // SPEC-504 (#504, C-11): a write which changes no text replaces the file in place and leaves no
+      // copy. The save below changes a text, so it leaves one.
+      workspace.buffers.set("*scratch*", TextBufferImpl.create("changed after the create\n"));
       await manager.save(workspace).run();
 
       // Check both files exist
@@ -264,7 +267,7 @@ describe("WorkspaceManager", () => {
       expect(getContentCount).toBe(1);
     });
 
-    test("should backup previous file on second save", async () => {
+    test("should backup previous file on a second save which changes a text", async () => {
       const createResult = await manager.create("backup-test").run();
       expect(createResult._tag).toBe("Right");
       const workspace = unwrapRight(createResult);
@@ -272,8 +275,9 @@ describe("WorkspaceManager", () => {
       // First save
       await manager.save(workspace).run();
 
-      // Modify workspace
+      // Modify workspace: a text (the date of access alone is no change of a text: SPEC-504, C-11)
       workspace.metadata.lastAccessed = new Date().toISOString();
+      workspace.buffers.set("*scratch*", TextBufferImpl.create("changed before the second save\n"));
 
       // Second save
       await manager.save(workspace).run();
@@ -291,7 +295,8 @@ describe("WorkspaceManager", () => {
       expect(createResult._tag).toBe("Right");
       const workspace = unwrapRight(createResult);
 
-      // Save workspace
+      // Save workspace (a text changes: the copy which the recovery reads is made — SPEC-504, C-11)
+      workspace.buffers.set("*scratch*", TextBufferImpl.create("a text, so that the copy is made\n"));
       await manager.save(workspace).run();
 
       // Corrupt the main file

@@ -1,5 +1,5 @@
 (defmodule editor/commands/find-file
-  (export find-file-accept find-file find-file-open
+  (export find-file-accept find-file find-file-open find-file-show-kept kept-open-sentence
           find-file-read-only find-file-read-only-accept
           insert-file insert-file-accept insert-file-do)
 
@@ -36,6 +36,25 @@ current buffer first: the buffer name and :w are unambiguous."
 ;; or nil) and nothing else. An editor which has no server does not know it, and the file opens as
 ;; before. The open here is the one of the plain path below: the switch `buffer-switch` makes (the
 ;; cursor and the view at their origin), the mode of the file, the status line and *Messages*.
+;;
+;; Round 7 (F-38, F-43): the kept open is made ONCE, by `find-file-show-kept`. The RPC `open` of
+;; the daemon asks the same fact and runs that function: it used to make its own open, with another
+;; switch and its own words, and the first frame wiped its sentence.
+(defun kept-open-sentence ()
+  "The sentence which tells that the CURRENT buffer keeps a text which is not
+in its file. The server asks for it too, to know a sentence of a kept open
+which is on the status line when the first frame comes."
+  (concat "Buffer \"" (buffer-current) "\" keeps a text which is not in its file "
+          (buffer-filename) " on disk (revert-buffer reads the disk)."))
+
+(defun find-file-show-kept (name)
+  "Show the buffer NAME, which keeps a text which is not in its file: the
+open a plain open makes on that buffer (the switch, the cursor and the view
+at their origin, the mode of its file) and the sentence which tells it, on
+the status line and in *Messages*."
+  (buffer-switch name)
+  (major-mode-auto-detect)
+  (log-message 'warn (kept-open-sentence)))
 (defun find-file-open (path &optional force)
   "Open PATH into a buffer, as PATH is given: only what the user types
 is resolved against the directory of the
@@ -49,11 +68,7 @@ is shown as it is and the person is told; FORCE t reads the disk
                      (workspace-kept-buffer path)
                      (error (e) nil)))))
     (if kept
-      (progn
-        (buffer-switch kept)
-        (major-mode-auto-detect)
-        (log-message 'warn (concat "Buffer \"" kept "\" keeps a text which is not in its file "
-                                   (buffer-filename) " on disk (revert-buffer reads the disk).")))
+      (find-file-show-kept kept)
       (let ((content (read-file-content path)))
         (if content
           (progn
