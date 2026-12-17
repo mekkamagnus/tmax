@@ -189,7 +189,68 @@ optional file; comint-run reads its third argument".
 - **Fix:** none. The loop stops at the first 9, as the order says.
 - **Tokens (bytes / 4):** prompt 8270, spec 2343, verdict 2330, coach 0.
 
+## The rebase — 2026-12-18 at 06:58
+
+Main had moved by 22 commits (to `b2d85d64`). The branch was rebased onto it BEFORE the heavy runs of the end, so
+each runs once, on the tree that lands. A commit keeps its patch; its sha is another:
+
+| Was | Is | The subject of the commit |
+|---|---|---|
+| `9d0d0b85` | `484ebca7` | docs(specs): SPEC-500 and RECORD-500 — the spec of the piece, the census and the measures before round 1 |
+| `200d6a02` | `7b898978` | fix(comint): #500 — run-node and run-python take an optional file; comint-run reads its third argument |
+| `48a53475` | `b782eb69` | docs(specs): SPEC-500 and RECORD-500 — the measures of the build before round 1; a point out of the piece |
+| `0da4832d` | `68b2976c` | docs(specs): SPEC-500 — the decisions of the user |
+| `40351a46` | `5f53e0fc` | fix(comint): #500 — round 1: a name or a text reaches its buffer as it is; the dead parameters of the manager go |
+| `88903d48` | `1c1371d5` | docs(specs): SPEC-500 — after round 1 |
+| `02ac74f8` | `c559ec62` | docs(specs): RECORD-500 — round 1 |
+| `bf2b7414` | `00f1df05` | test(comint): #500 — round 2: a refusal is proven by the list of buffers; the program of the REPL row of node is read among the children |
+| `e00d5ecf` | `27d65247` | docs(specs): SPEC-500 — a parameter read nowhere goes under "Out of this piece" |
+| `33961660` | `2466744f` | docs(specs): RECORD-500 — round 2 |
+| `df04e7d4` | `39d3effd` | test(comint): #500 — round 3: the reading of the children cuts the pid and the ppid from the left |
+| `cd0cdcd7` | `8dfa944c` | docs(specs): RECORD-500 — round 3 |
+| `7cee129a` | `b1963a4b` | docs(specs): RECORD-500 — round 4 |
+
+The sections above keep the shas they were written with. One file was in conflict, `docs/tmax/tlisp.info`, a built
+file, at the two commits that build it: rebuilt from the merged texinfo each time. Measured: `makeinfo --no-split`
+builds the committed `tlisp.info` byte for byte (its first line, which names its output file, excepted).
+
+What ran after the rebase, on `b1963a4b`:
+
+- The three typechecks: exit 0 (`GRADE/500/logs/rebased-typecheck:src.log`, `rebased-typecheck:test.log`,
+  `rebased-typecheck.log`, the last over the four projects).
+- Four of the five files, one by one: `run-commands-500` 18/0, `comint-mode` 7/0, `debugger-sites` 14/0,
+  `command-docstrings-429` 22/0 (`rebased-<file>.log`).
+- The fifth, `tlisp-reference-469`, alone at 07:06 while the load of one minute was 162: a row timed out after
+  300 s. The tab stopped that run by its pid. It is not evidence about the code
+  (`GRADE/500/logs/load162-tlisp-reference-469.log`); the file runs alone at the turn of the tab.
+- The content check of the commits, `scripts/git-hooks/check-content.ts --from origin/main --to HEAD`: exit 0
+  (`GRADE/500/logs/rebased-check-content.log`).
+
+The stopped run of 2026-12-17 at 14:47 (`GRADE/500/end/suite-when-quiet.sh`) left nothing: it was still at its
+gate when the system stopped the background commands of every tab for low memory at about 04:48; no suite had
+started.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
+
+Written in two times: the mutations and the typechecks on 2026-12-18 at 07:25; the suite and the sweep when the
+turn of the tab came.
+
+- **Mutations:** the run was once, at the first 9 (2026-12-17, 14:30:07 to 14:42:21; `GRADE/500/end/mutate.ts`; the
+  logs `GRADE/500/logs/mutate-end-m1.log` to `m9.log`): nine mutants of the piece, one line each, each run against
+  the 18 rows through a private environment. **Eight killed** — m1 the count accepts one argument (1 row red), m2 an
+  element that is not a string passed as nil (1), m3 no check of the type of the third argument (1), m5 the helper
+  `literal` gone (5), m6 a backslash written twice instead of four (2), m7 another program in the branch without a
+  file (2), m8 the name of the buffer not built from the file (8), m9 the refusal of a missing file gone (2). **One
+  survived: the first m4** (the buffer made before the checks), 18 pass, 0 fail. Its construction is not accounted
+  for by the tab, and its answer is not read as evidence that a row is blind: the same defect, written again as m4-2
+  (`GRADE/500/end/mutate-m4-2.ts`, 14:44:28 to 14:45:32, `mutate-end-m4-2.log`), is KILLED, by the row of F-7 (the
+  list of buffers holds `"5"` after the call; `test/unit/run-commands-500.test.ts:286`). The whole account:
+  `GRADE/500/end/why-m4-survived.md`. The runs were made on the tree of `df04e7d4`: the five files of the code and of
+  the rows are the same on the head after the rebase (main touched none of them:
+  `git diff --name-only 1c4fd690 b2d85d64 -- <the five files>` prints nothing). The mutants of F-7 and F-8 that the
+  section of round 2 held for this run are m4-2 and m7.
+- **Typechecks:** `typecheck:src`, `typecheck:test` and `typecheck` (the four projects): exit 0 on `b1963a4b`
+  (`GRADE/500/logs/rebased-typecheck:src.log`, `rebased-typecheck:test.log`, `rebased-typecheck.log`).
