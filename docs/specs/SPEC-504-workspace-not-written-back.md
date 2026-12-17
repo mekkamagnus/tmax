@@ -1,0 +1,159 @@
+# SPEC-504 — a daemon that did not open the workspace must not write it back (#504)
+
+Status: planned
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-504-workspace-not-written-back.md` beside this file. This file changes only when
+the goal, a criterion, a decision, the census, a point under Open, a point under "Out of this piece"
+or "Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
+
+## Goal
+
+When the piece is landed, a daemon that brings a saved workspace back gives its editor the text of
+each buffer as it was saved: the text of the file on disk never replaces it. When the file of a
+buffer is not the text that was saved, the person is told, and the buffer keeps its saved text. A
+daemon that nobody sees (started by a call, never with a frame) writes none of the saved workspaces
+of the home, by none of its doors. A workspace that a daemon registered without applying to its
+editor is not written either. The folder of the workspaces keeps several previous versions of each
+workspace, not one. Each point is proven by a test with a real private home folder.
+
+## Decisions of the user
+
+- (none yet: no decision has been given for this issue. The "Done when" of the issue is the start
+  of the criteria.)
+
+## Criteria
+
+The two files of the piece: the table `test/unit/workspace-keep-saved-text-504.test.ts` (the manager,
+in a process; every row has its own real private home folder) and the live file
+`test/unit/workspace-not-written-back-504.test.ts` (the real entry `bin/tmax` with a real private
+home folder, a private temp folder and a private socket).
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | A load keeps the saved text of every buffer. A buffer with a filename whose saved text is not the text of its file keeps it, whatever its flag `modified`, when its file did not change since the save (the date of the file written by the save is the date of the file at the load). The ranges of the buffer (SPEC-495) are kept with the text | table, rows "C-1" |
+| C-2 | When the file of a buffer changed since the save and does not hold the saved text, the buffer keeps its saved text and the workspace says so: the name of the buffer is in `restoreConflicts`, and `restoreWarnings` holds ONE line by buffer with the name of the buffer and the path of its file. The daemon writes each line in `*Messages*` at warn | table, rows "C-2"; live, row "C-2" |
+| C-3 | A file that changed since the save and holds the saved text says nothing: no name, no line | table, rows "C-3" |
+| C-4 | A workspace saved before this piece has no date for its files. Its buffers keep their saved text; a line when the file differs from the saved text, none when it is the same | table, rows "C-4" |
+| C-5 | A file that cannot be read at the load (gone, a folder, no right): the saved text is kept and nothing is said, as before | table, rows "C-5" |
+| C-6 | Every save writes the date of the file of each buffer with a filename: its size, its time of modification in ms and its number of inode, in the field `fileStamp` of the buffer; the field is absent when the file cannot be read. The date is NOT part of the content hash: a file that changed on disk alone makes no write | table, rows "C-6" |
+| C-7 | A daemon started by a call, that never had a frame, writes nothing of the saved workspace: after `tmax -e`, the debounce of a change, the timer of the autosave and `tmax --stop`, the file of the workspace and every previous version hold the same bytes as before the start | live, rows "C-7" |
+| C-8 | From its first frame a daemon writes as before: a change made through its frame is in the file of the workspace after `tmax --stop`, with the saved text of the other buffers kept | live, rows "C-8" |
+| C-9 | Without a frame, the other doors write nothing: `workspace-save` answers `success: false` with the reason and writes nothing; `workspace-switch` and `workspace-move-window` change the editor and write no file; the marker `last-workspace` is not written | live, rows "C-9"; table, rows "C-9" (in a process) |
+| C-10 | A workspace that a daemon registered without applying it to its editor (`--clean`; the embedded editor) is written by no door at the exit of the daemon | table, rows "C-10" (in a process) |
+| C-11 | The previous versions. A write moves the file of the workspace and the versions that are there one step back: `~` is the file before the last write, `<name>.json.1` the one before that, and so on up to `<name>.json.N`; a version past N is dropped. After N + 2 writes from nothing, each of the N + 1 previous versions holds the text of its own write | table, rows "C-11" |
+| C-12 | The four paths that know the name of a version: `list` counts no version; `delete` removes the versions with the file and `~`; `rename` renames them; `load` falls back to them in order (`~`, then `.1`, …) when the file before cannot be read or parsed | table, rows "C-12" |
+| C-13 | The status line: the first frame connected to a daemon whose active workspace has buffers told (C-2, C-4) carries ONE sentence that names those buffers; a frame of a workspace with none carries no such sentence | live, rows "C-13" |
+| C-14 | The tests of the piece are seen RED on the code they replace: each file run alone on the commit before the change, its failures recorded by name | `GRADE/504/red-*.log` (record) |
+| C-15 | The full unit suite, the sweep, the mutations and the typechecks at the end; the failures compared with those of `origin/main` by name | the record, Evidence (record) |
+
+Every criterion has one ID that no round changes. A criterion that must change is changed in a
+commit of its own that says why.
+
+## The census
+
+### The paths by which a daemon reads or writes the saved workspace
+
+Read from the code at main `1c4fd690`. One line by path: who, when, and from what text.
+
+**Reads**
+
+- **R-1 `list`** (`src/core/workspace.ts:409-453`, the read at 433). Reads WHOLE every file of the folder whose name ends in `.json`, keeps `metadata` only. At the start of a daemon that is not `--clean` (`src/server/server.ts:337`) and at each `workspace-list` (`src/server/rpc/handlers/workspaces.ts:59`; `tmax --workspaces`).
+- **R-2 `load` → `loadFromFile`** (`workspace.ts:463-551`, the reads at 496, 500, 520). Reads the main file; the backup `~` when the main cannot be read, and again when it cannot be parsed. At the start of a daemon (not `--clean`: `server.ts:344`, `360`; `--clean`: `329`), and by `loadWorkspace` (`server.ts:375`) from `workspace-switch`, `workspace-load`, `workspace-kill` and `workspace-move-window`.
+- **R-3 `dataToWorkspace`** (`workspace.ts:558-749`, the read at 595-607). Reads the FILE of every buffer that has a filename. A buffer with `modified: true` keeps its saved text and its name goes to `restoreConflicts` when the file differs (596-599). A buffer with `modified: false` gets the text of the DISK in the place of its saved text (601-602) and loses its ranges (609). **This is the line of the loss.**
+- **R-4 the marker `last-workspace`** (`server.ts:553-560`). Read at the start (340) and at each `connect-frame` that names no workspace (1278).
+- **R-5 the files of the buffers by other doors**: the `open` RPC and the T-Lisp command `find-file-open` read a file when a person or a call OPENS it (`src/server/rpc/handlers/editing.ts:101`, `src/tlisp/core/commands/find-file.tlisp:33`). Not a read of the workspace; listed to say that the disk text enters a buffer only there after this piece.
+
+**Writes**
+
+- **W-1 `writeWorkspaceData`** (`workspace.ts:295-337`): the ONE place a file of a workspace is written. The text is the JSON of the `WorkspaceData` it is given: the tmp file is written (312), the main file becomes `~` (317), the tmp file becomes the main (323). Reached by `save` and by `create` (through `saveInternal`, 289) and by `saveWithContentHash` (776).
+- **W-2 `saveWorkspaceSnapshot`** (`server.ts:465-470`), always forced. From the SHUTDOWN of the daemon: `saveAllWorkspaces` (1791 → 478-483) writes every workspace of the map, each replaced before by what the editor exports (`captureActiveWorkspace`, 479 → 405-409). From `workspace-switch` (the workspace left: `workspaces.ts:88`), `workspace-save` (105) and `workspace-move-window` (281-282).
+- **W-3 `saveDirtyWorkspace`** (`server.ts:485-520`). From the TIMER of the autosave, every 30 s (1069-1071 → 523-528), and from the DEBOUNCE of 5 s that follows each call which changes the editor (`scheduleDirtyWorkspaceSave`, 530-539; called at `editing.ts:137, 187, 224, 262, 282, 323`: open, eval, insert, keypress, kill-buffer). A daemon which has not written yet has no last hash: its first passage writes (490, 497-500). Before the write it CLEARS the flags `modified` of the buffers (496 → 411-420).
+- **W-4 `create`** (`workspace.ts:193-284`): a NEW file, under a name that has none (it refuses a name that exists). From `workspace-new` (`workspaces.ts:76`) and from the start when there is no workspace (353) or under `--clean` (325).
+- **W-5 `delete`** (`workspace.ts:886-918`): the main file and `~`, by `workspace-kill` (`workspaces.ts:126`).
+- **W-6 `rename`** (`workspace.ts:925-985`): the main file and `~`, by `workspace-rename` (`workspaces.ts:143`).
+- **W-7 the marker `last-workspace`** (`server.ts:542-550`): by `workspace-switch` (`workspaces.ts:92`) and by a `connect-frame` that names a workspace (`server.ts:1295`).
+- **W-8 `messages.log`** (`src/editor/log-persist.ts`, the path at 25-29): every message of the editor of the daemon, line by line, among them `client-connected` and `client-disconnected`.
+
+**The other facts of the census**
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| The reads of a file of the folder in `src/core/workspace.ts` | 4 | `rg -n "readFile\(" src/core/workspace.ts`: 433, 496, 500, 520 |
+| The reads of the file of a buffer | 1 | the same search: 595 |
+| The calls which write, rename or remove a file of the folder | 7 | `rg -n "writeFile\(\|fs\.rename\(\|fs\.unlink\(" src/core/workspace.ts`: 312, 317, 323, 901, 908, 961, 968 |
+| The doors of the server which write | 2 | `saveWorkspaceSnapshot` (`server.ts:465`), `saveDirtyWorkspace` (`server.ts:485`) |
+| The callers which ask the debounce after a change | 6 | `rg -n "scheduleDirtyWorkspaceSave\(" src`: `editing.ts:137, 187, 224, 262, 282, 323` |
+| The places which know the name of the backup | 4 | `getBackupPath`: the write (304), the load (470), the delete (897), the rename (956) |
+| The places which make a frame | 1 | `createFrameForWorkspace` (`server.ts:274`), from `connect-frame` (1296) and from the public `createFrame` (267-268) |
+| The files of the folder of the configuration written by a daemon | 3 kinds | a file of a workspace and its versions (W-1, W-4, W-5, W-6), the marker (W-7), the log (W-8) |
+| The settings which name a place for a daemon | 5 | the type `Setting` of `src/cli/daemon-call-guard.ts:163`: `TMAX_SOCKET`, `HOME`, `TMPDIR`, `TMAX_WORKSPACE_DIR`, `TMAX_LOG_PATH` |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
+text: it is put to the user before round 1. Until the user decides, the code stands as the FIRST
+option of each point, and the point stays here.
+
+- **Q-1 (asks)** How many previous versions of a workspace are kept beside the copy `~`. (a) five
+  numbered versions (`<name>.json.1` to `<name>.json.5`): six previous versions in all; (b) two;
+  (c) ten. Recommended: (a).
+- **Q-2 (asks)** What a person is told when the text of a buffer is not the text of its file after
+  a load. (a) one line by buffer in `*Messages*` at warn, and the status line of the first frame
+  of the daemon carries one sentence which names the buffers; the buffer is not marked modified;
+  (b) the lines in `*Messages*` alone; (c) (a) and the buffer is marked modified. Recommended: (a).
+- **Q-3 (asks)** What "a daemon which shows the workspace to a person" is. From the code:
+  `tmax file.txt` with a daemon running attaches the TUI, which makes a frame (`connect-frame`,
+  `src/editor/remote-editor.ts:68`); with no daemon it is the embedded editor, which brings no
+  workspace back (`src/main.ts:203-208`). (a) a daemon shows the workspace from its FIRST FRAME,
+  whoever sits behind it; (b) only a frame which declares `clientKind: "human"` (the TUI of today
+  declares nothing: it would have to). Recommended: (a).
+- **Q-4 (asks)** The marker `last-workspace` (which workspace the next bare `tmax` opens, W-7).
+  (a) a daemon without a frame does not write it: the same rule; (b) left as it is. Recommended: (a).
+- **Q-5 (asks)** `messages.log` (W-8). A daemon without a frame appends its lines to the log of
+  the home (13 lines after four calls: M1). (a) left: a line of a log is not data of the user, and
+  the log is how a daemon is seen; (b) a daemon without a frame writes no line (its log stays in
+  memory until a frame comes). Recommended: (a).
+- **Q-6 (asks)** A workspace registered without being applied (`--clean`, `server.ts:318-335`; the
+  embedded editor). At its exit the daemon writes its own editor over the saved workspace: every
+  buffer of the saved one is gone (M3). (a) such a workspace is written by no door until it is
+  applied to the editor; (b) left as it is. Recommended: (a).
+- **Q-7 (asks)** A workspace saved before this piece has no date for its files. When the saved text
+  of a buffer is not the text of its file (one buffer of the account today: M4): (a) the saved text
+  is kept and the person is told, once by buffer at the first load; after the first save the dates
+  are there; (b) for a buffer marked unmodified the text of the disk is taken, as before.
+  Recommended: (a).
+- **Q-8 (asks)** `workspace-save` asked in words on a daemon without a frame. (a) not written, and
+  the answer says so (`success: false`, with the reason): ONE rule, no door before the first frame;
+  (b) written: the call asked for it. Recommended: (a).
+- **Q-9** `workspace-new`, `workspace-rename` and `workspace-kill` by a call on a daemon without a
+  frame: a request in words which names a workspace, and `workspace-new` never replaces a file.
+  Recommended: leave. State: open.
+- **Q-10** A file which cannot be read at the load (gone, a folder, no right): the saved text is
+  kept and nothing is said, as today (`workspace.ts:604-606`). Recommended: leave. State: open.
+- **Q-11** The autosave of the workspace clears the flag `modified` of a buffer before it writes
+  (`server.ts:496`), so a file of the workspace says `modified: false` beside a text which is not
+  in its file (M2). After this piece the load reads that flag for nothing. Whether the editor
+  should show such a buffer as modified: under "Out of this piece". Recommended: leave. State: open.
+
+## Out of this piece
+
+- The autosave of the workspace clears the flags `modified` of the buffers (`src/server/server.ts:496`
+  and `411-420`) while their files are not saved: in the editor of the user a buffer typed into and
+  left five seconds shows as unmodified, and its saved text was replaced by the text of the disk at
+  the next start (M2). The second half is closed by this piece; the first is a behaviour to decide.
+- The buffer `*daemon*` (the events of connection, SPEC-047) is saved in the workspace with the
+  others (`src/core/workspace.ts:789-815` takes every buffer; the hash at 339-390 counts it): each
+  connection of a client changes the hash, so the next passage of the timer writes the workspace
+  for a line of a log (M2: the buffer is in the file written by the debounce). `*Messages*` is left
+  out (`workspace.ts:644-646`); `*daemon*` is not.
+- The old line of a conflict names a prompt and three choices which do not exist
+  (`src/core/workspace.ts:739-743`): replaced by the line of C-2 in this piece; nothing to file.
+- The lesson 13 of `docs/learnings.md` (RFC-057) says the mechanism was "inferred from the times
+  and the sizes, not read in the code". It is read now: R-3 and W-3 above.
+
+## Where the rest is
+
+- The record of the run: `RECORD-504-workspace-not-written-back.md`.
+- The order of the tab: `BUG504-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches): `GRADE/504/` (not committed).
