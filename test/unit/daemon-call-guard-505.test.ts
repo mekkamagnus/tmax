@@ -91,18 +91,29 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     }
   });
 
-  test("C-3: --apply is guarded on both doors wherever it stands; --sweep alone and --force alone are free (a dry run)", () => {
+  test("C-3: --apply and --force are the verbs only the flag admits, read EVERYWHERE in the command line; --sweep alone is free (a dry run)", () => {
     for (const door of ["launcher", "client"] as const) {
       expect(isGuardedCall(["--sweep", "--apply"], door)).toBe(true);
       expect(isGuardedCall(["--apply", "--sweep"], door)).toBe(true);
       expect(isGuardedCall(["--sweep", "--apply", "--force"], door)).toBe(true);
+      // --force is read everywhere: behind -- too (the sweep's own parser reads it there).
+      expect(isGuardedCall(["--sweep", "--force"], door)).toBe(true);
+      expect(isGuardedCall(["--sweep", "--", "--force"], door)).toBe(true);
+      expect(isGuardedCall(["--force"], door)).toBe(true);
       expect(isGuardedCall(["--sweep"], door)).toBe(false);
-      expect(isGuardedCall(["--sweep", "--force"], door)).toBe(false);
     }
     expect(MODIFIER_FLAGS.has("--apply")).toBe(false);
-    expect([...FLAG_ONLY_FLAGS]).toEqual(["--apply"]);
+    expect(MODIFIER_FLAGS.has("--force")).toBe(false);
+    expect([...FLAG_ONLY_FLAGS].sort()).toEqual(["--apply", "--force"]);
     expect(isFlagOnlyCall(["--sweep", "--apply"])).toBe(true);
     expect(isFlagOnlyCall(["--sweep"])).toBe(false);
+    // The flag admits them wherever the verb stands; the settings do not admit them anywhere.
+    for (const argv of [["--sweep", "--force"], ["--sweep", "--", "--apply"], ["--", "--apply"], ["--force"]]) {
+      for (const door of ["launcher", "client"] as const) {
+        expect(gate(argv, door, PRIVATE)).toBe(flagOnlyRefusalText());
+        expect(gate([NOT_PRIVATE_FLAG, ...argv], door, BARE)).toBeNull();
+      }
+    }
   });
 
   test("C-3: a sweep with --apply is admitted by the flag ALONE: bare, and with the three private settings, it is refused", () => {
@@ -136,13 +147,21 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     // The socket the gate judges is the one the bridge dials: a third argument, as -s names it.
     expect(settingsNamed(judgeDaemonCall(["-s", FACTS.defaultSocket, "fikra", "a-token"], "client", PRIVATE, DEPS).refusal ?? "")).toEqual(["TMAX_SOCKET"]);
     expect(judgeDaemonCall(["-s", `${T}/run/s`, "fikra", "a-token"], "client", BARE, DEPS).refusal).not.toBeNull();
+    // The data of the bridge is opaque: a value that looks like an option of a client (a source, a
+    // token, a third argument) is never read as one. What the gate judges is the socket the bridge
+    // will dial, named as -s names it, and nothing else.
+    expect(settingsNamed(judgeDaemonCall(["-s", `${T}/run/s`, "--socket", FACTS.defaultSocket, "fikra"], "client", PRIVATE, DEPS).refusal ?? "")).toEqual(["TMAX_SOCKET"]);
+    expect(judgeDaemonCall(["-s", `${T}/run/s`, "--eval", "x"], "client", PRIVATE, DEPS).refusal).toBeNull();
+    // An empty third argument: the bridge dials TMAX_SOCKET then, and the gate judges that one.
+    expect(judgeDaemonCall(["-s", "", "fikra", "a-token"], "client", PRIVATE, DEPS).refusal).toBeNull();
+    expect(settingsNamed(judgeDaemonCall(["-s", "", "fikra", "a-token"], "client", BARE, DEPS).refusal ?? "")).toEqual(["TMAX_SOCKET", "HOME", "TMPDIR"]);
   });
 
-  test("C-3: the census of the lists: 18 guarded verbs of the client, 14 free flags, 16 modifiers, one verb that only the flag admits; no word in two lists", () => {
+  test("C-3: the census of the lists: 18 guarded verbs of the client, 14 free flags, 15 modifiers, two verbs that only the flag admit; no word in two lists", () => {
     expect(GUARDED_FLAGS.size).toBe(18);
     expect(FREE_FLAGS.size).toBe(14);
-    expect(MODIFIER_FLAGS.size).toBe(16);
-    expect(FLAG_ONLY_FLAGS.size).toBe(1);
+    expect(MODIFIER_FLAGS.size).toBe(15);
+    expect(FLAG_ONLY_FLAGS.size).toBe(2);
     const LISTS = { guarded: GUARDED_FLAGS, free: FREE_FLAGS, modifier: MODIFIER_FLAGS, "flag-only": FLAG_ONLY_FLAGS } as const;
     const inTwoLists = Object.entries(LISTS).flatMap(([name, list]) =>
       [...list]
@@ -157,8 +176,23 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     expect(sweepGate(["--apply"], PRIVATE)).toBe(flagOnlyRefusalText());
     expect(sweepGate([NOT_PRIVATE_FLAG, "--apply"], BARE)).toBeNull();
     expect(sweepGate(["--apply", "--force"], BARE)).toBe(flagOnlyRefusalText());
+    // --force alone: admitted by the flag alone, refused with the settings (it makes the canonical daemon a target).
+    expect(sweepGate(["--force"], BARE)).toBe(flagOnlyRefusalText());
+    expect(sweepGate(["--force"], PRIVATE)).toBe(flagOnlyRefusalText());
+    expect(sweepGate([NOT_PRIVATE_FLAG, "--force"], BARE)).toBeNull();
+    // The command line is judged whole: --apply behind -- too.
+    expect(sweepGate(["--", "--apply"], PRIVATE)).toBe(flagOnlyRefusalText());
+    expect(sweepGate(["--sweep", "--", "--force"], BARE)).toBe(flagOnlyRefusalText());
     expect(sweepGate([], BARE)).toBeNull();
-    expect(sweepGate(["--force"], BARE)).toBeNull();
+    expect(sweepGate(["--sweep"], BARE)).toBeNull();
+  });
+
+  test("C-3: with --apply and --force the canonical daemon is reaped only when the sweep was asked to apply; the count of a dry run says the same (read in its source)", () => {
+    const source = readFileSync(join(REPO, "src", "server", "sweep.ts"), "utf8");
+    expect(source).toContain("if (opts.apply && opts.force) await reapCandidate(c, deps, report);");
+    // The count of a dry run names what a sweep with --apply would act on, with the same condition.
+    const report = source.slice(source.indexOf("function printReport("));
+    expect(report).toContain("c.kind === 'canonical-live' && opts.force");
   });
 
   test("C-3: the entry of the sweep calls the gate before anything is swept (read in its source: the gate stands before the first runSweep of main)", () => {

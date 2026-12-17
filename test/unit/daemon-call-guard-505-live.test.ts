@@ -224,8 +224,27 @@ describe("#505: --stop comes under the guard of the daemon calls", () => {
   }), 120_000);
 
   test("C-1: with --not-private the daemon of the call's socket is stopped, on both doors", cleaned(async () => {
+    // The flag alone admits the call. The daemon it stops is the socket of the CALL: the
+    // launcher takes TMAX_SOCKET; the client takes its `-s` (it reads no TMAX_SOCKET for the
+    // socket of its connection — C-19 of SPEC-502).
     await stopsTheDaemon(P.s1, () => binTmax([NOT_PRIVATE_FLAG, "--stop"], privateEnv(P.s1)));
-    await stopsTheDaemon(P.s2, () => binTmaxclient([NOT_PRIVATE_FLAG, "--stop"], privateEnv(P.s2)));
+    await stopsTheDaemon(P.s2, () => binTmaxclient([NOT_PRIVATE_FLAG, "-s", P.s2, "--stop"], bareEnv()));
+    await stopsTheDaemon(P.s3, () => binTmaxclient([NOT_PRIVATE_FLAG, "--socket", P.s3, "--stop"], bareEnv()));
+  }), 120_000);
+
+  test("C-1: the negative control of the flag: the same calls WITHOUT --not-private, in the same environment, are refused, and the daemon survives", cleaned(async () => {
+    const child = await startDaemon(P.s2);
+    try {
+      for (const ran of [binTmax(["--stop"], bareEnv()), binTmaxclient(["--stop"], bareEnv())]) {
+        expect(ran.code).toBe(1);
+        expect(ran.stderr).toContain("tmax: refused");
+        expect(ran.stderr).toContain(standIn.socket);
+      }
+      expect(readdirSync(standIn.dir)).toEqual([]);
+      expect((await ask(P.s2, (client) => client.ping()))).toEqual({ ok: true, value: true });
+    } finally {
+      await endChild(child);
+    }
   }), 120_000);
 
   test("C-1: with the three private settings the daemon is stopped, on both doors", cleaned(async () => {
@@ -266,6 +285,8 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
       for (const [name, ran] of [
         ["guard505-flag", binTmaxclient([NOT_PRIVATE_FLAG, "--workspace-new", "guard505-flag"], privateEnv(P.s3))],
         ["guard505-settings", binTmaxclient(["--workspace-new", "guard505-settings"], privateEnv(P.s3))],
+        // The flag alone admits the call: the daemon is named by the client's own -s.
+        ["guard505-flag-alone", binTmaxclient([NOT_PRIVATE_FLAG, "-s", P.s3, "--workspace-new", "guard505-flag-alone"], bareEnv())],
       ] as const) {
         expect(ran.code).toBe(0);
         expect(ran.stderr).not.toContain("tmax: refused");
@@ -289,11 +310,13 @@ describe("#505: --workspace-new, a guarded verb since #502: the rows that were m
 });
 
 describe("#505: the sweep through the real entry — a dry run only", () => {
-  test("C-3: `tmax --sweep` with no setting at all is a dry run: it answers and is not refused", () => {
-    const ran = binTmax(["--sweep"], bareEnv());
-    expect(ran.code).toBe(0);
-    expect(ran.stdout).not.toBe("");
-    expect(ran.stderr).not.toContain("tmax: refused");
+  test("C-3: `tmax --sweep` with no setting at all is a dry run: it answers and is not refused; --force alone is refused before anything is swept", () => {
+    expect(binTmax(["--sweep"], bareEnv()).code).toBe(0);
+    const ran = binTmax(["--sweep", "--force"], bareEnv());
+    expect(ran.code).toBe(1);
+    expect(ran.stdout).toBe("");
+    expect(ran.stderr).toContain("tmax: refused");
+    expect(ran.stderr).toContain(NOT_PRIVATE_FLAG);
     expect(readdirSync(standIn.dir)).toEqual([]);
   }, 60_000);
 });

@@ -71,11 +71,12 @@ const GUARDED_LINES: Record<string, number> = {
   "scripts/verify-socket-lifecycle.sh": 9,
   "demos/demo-runner.py": 8,
 };
-/** For the scripts of the way "name": the lines that make the name (`defined`: how many,
- *  each carries the flag) and what a call line must show (`used`). */
+/** For the scripts of the way "name": the lines that make the name (`defined`: how many, each
+ *  makes the flag as a WORD of the line it builds — a comment on the line does not count), and
+ *  what a call line must show (`used`). */
 const NAME_OF: Record<string, { readonly lines: number; readonly defined: RegExp; readonly used: string }> = {
   // The demo runner drives the editor of the demo of the user, which it starts outside the doors.
-  "demos/demo-runner.py": { lines: 3, defined: /client = os\.path\.join\(.*"tmaxclient"/, used: "{client}" },
+  "demos/demo-runner.py": { lines: 3, defined: /client = os\.path\.join\([^#\n]*"tmaxclient"\)[^#\n]*--not-private/, used: "{client}" },
   // bin/trt gives the flag only when the person typed it first.
   "bin/trt": { lines: 1, defined: /FLAG=\(--not-private\)/, used: "${FLAG[@]}" },
 };
@@ -164,9 +165,9 @@ describe("#502: the scripts of the repository that call a door", () => {
     const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md"), "utf8");
     const said = /^\| The callers of the repository whose call is guarded \| ([0-9]+) \|/m.exec(spec)?.[1];
     expect(said).toBeDefined();
-    // Six scripts (WAY_OF), eight tests with the three settings, one spawn in the harness (tmax-use/src/client.ts).
-    expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings").length + 1);
-    expect(Number(said)).toBe(15);
+    // Six scripts (WAY_OF), eight tests with the three settings, one with the flag, one spawn in the harness (tmax-use/src/client.ts).
+    expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings" || way === "flag").length + 1);
+    expect(Number(said)).toBe(16);
     expect(Object.keys(WAY_OF).length).toBe(6);
   });
 
@@ -185,15 +186,18 @@ describe("#502: the scripts of the repository that call a door", () => {
       expect(source).toMatch(/\bHOME: /);
       expect(source).toMatch(/\bTMPDIR: /);
     }
-    // #505: a test of the way "flag" names the real default socket (its premise is that socket): its call of --stop carries the flag.
+    // #505: a test of the way "flag" names the real default socket (its premise is that socket): its spawn carries the flag as an argument of its own, before "--stop".
     const withFlag = Object.entries(TEST_FILES).filter(([, way]) => way === "flag");
     expect(withFlag.map(([file]) => file)).toEqual(["test/integration/stop-embedded.test.ts"]);
     for (const [file] of withFlag) {
       const source = readFileSync(join(REPO, file), "utf8");
       expect(source).toMatch(/\/tmax-\$\{userInfo\(\)\.uid\}\/server/);
-      const calls = source.split("\n").filter((line) => line.includes('"--stop"'));
-      expect(calls.length).toBe(1);
-      for (const line of calls) expect(line.indexOf(NOT_PRIVATE_FLAG)).toBeLessThan(line.indexOf('"--stop"'));
+      // The spawn array carries the flag as an argument of its own, between the entry and the verb:
+      // seen to refuse a spawn without the flag, a flag only in a comment, and a longer word.
+      const spawnArray = new RegExp(`\\["[^"]*src/main\\.ts", "${NOT_PRIVATE_FLAG}", "--stop"\\]`);
+      expect(spawnArray.test(`["src/main.ts", "--stop"]`)).toBe(false);
+      expect(spawnArray.test(`["src/main.ts", "--not-private", "--stop"] // --not-private`)).toBe(true);
+      expect(source.split("\n").some((line) => spawnArray.test(line))).toBe(true);
     }
   });
 
@@ -225,13 +229,24 @@ describe("#502: the scripts of the repository that call a door", () => {
     }
   });
 
-  test("C-14: a script for a person, on the editor of the person, carries --not-private on every guarded call", () => {
+  test("C-14: a script for a person, on the editor of the person, carries --not-private on every guarded call — as a word of the call line, not in a comment or a longer word", () => {
     const flagged = Object.keys(WAY_OF).filter((script) => WAY_OF[script] === "flag");
     expect(flagged).toEqual(["scripts/verify-socket-lifecycle.sh"]);
+    // The flag must stand as a WORD of the call, BEFORE the verb: a flag only in a comment, or a
+    // longer word, does not match. The lines the search reads have no comment stripped after the
+    // verb, so the position decides: the word match is tried on the part before the first verb.
+    const word = (line: string): boolean => {
+      const head = line.split(/--(stop|sweep|ping|status|help)\b/)[0] ?? line;
+      return new RegExp(`(^|[\\s"'])${NOT_PRIVATE_FLAG}([\\s"']|$)`).test(head);
+    };
+    // The check is SEEN to refuse: a flag only in a comment, and a flag that is a longer word.
+    expect(word('"$TMAX" --stop # --not-private')).toBe(false);
+    expect(word('"$TMAX" --not-private-extra --sweep --apply')).toBe(false);
+    expect(word('"$TMAX" --not-private --stop')).toBe(true);
     for (const script of flagged) {
       const calls = guardedCallLines(script);
       expect(calls.length).toBeGreaterThan(0);
-      for (const line of calls) expect(line).toContain(NOT_PRIVATE_FLAG);
+      for (const line of calls) expect(word(line)).toBe(true);
     }
   });
 

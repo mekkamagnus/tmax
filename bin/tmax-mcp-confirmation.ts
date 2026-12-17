@@ -35,7 +35,8 @@ import { EOL } from 'os';
 // --mcp-config only needs to plant source+token; an explicit third argv
 // overrides (tests point the shim at a fake daemon).
 import { defaultSocketPath } from '../src/core/socket-path.ts';
-import { judgeDaemonCall, takeNotPrivateFlag } from '../src/cli/daemon-call-guard.ts';
+import { judgeSettings, readSettings, refusalText, takeNotPrivateFlag } from '../src/cli/daemon-call-guard.ts';
+import { Either } from '../src/utils/task-either.ts';
 import { realGuardDeps } from '../src/cli/daemon-call-guard-deps.ts';
 
 interface JSONRPCMessage {
@@ -96,21 +97,23 @@ function toolResult(text: string, isError = false): Record<string, unknown> {
 }
 
 async function main(): Promise<void> {
-  const [source, token, socketOverride] = takeNotPrivateFlag(process.argv.slice(2)).rest;
+  // #505: the flag is read ONCE and its answer is kept: the consent of a person. The rest of the
+  // command line is DATA of the bridge (a source, a token, maybe a socket) and is never read as
+  // options of a client: what the gate judges is the socket the bridge will dial, and nothing
+  // else. A value of the data that carries another setting (the shape of a shell variable that
+  // was not split) is refused by the judge like any other.
+  const split = takeNotPrivateFlag(process.argv.slice(2));
+  const [source, token, socketOverride] = split.rest;
   if (!source || !token) {
     process.stderr.write('usage: tmax-mcp-confirmation [--not-private] <source> <token> [socket-path]\n');
     process.exit(2);
   }
-  // #505: the gate of the daemon calls, before anything is dialed. The command line carries no
-  // verb of the guard: the bridge is guarded by what it does. A third argument names the socket
-  // the way -s names it on a client's command line; without one, the socket the gate judges is
-  // TMAX_SOCKET, else the default socket.
-  const gate = judgeDaemonCall(socketOverride === undefined ? [source, token] : ['-s', socketOverride, source, token], 'client', process.env, realGuardDeps());
-  if (gate.refusal !== null) {
-    process.stderr.write(`${gate.refusal}\n`);
+  const socketPath = socketOverride === undefined || socketOverride === '' ? process.env.TMAX_SOCKET || defaultSocketPath() : socketOverride;
+  const judged = judgeSettings(readSettings(['--socket', socketPath, source, token], { ...process.env, TMAX_SOCKET: socketPath }, 'client'), realGuardDeps().facts());
+  if (!split.notPrivate && Either.isLeft(judged)) {
+    process.stderr.write(`${refusalText(judged.left)}\n`);
     process.exit(1);
   }
-  const socketPath = socketOverride ?? defaultSocketPath();
 
   let buffer = '';
   process.stdin.setEncoding('utf8');

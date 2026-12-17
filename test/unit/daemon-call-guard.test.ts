@@ -223,10 +223,11 @@ describe("#502: what a command line is", () => {
     for (const flag of MODIFIER_FLAGS) {
       expect(isGuardedCall([flag, "value"], "client")).toBe(false);
     }
-    // #505: --stop left the free flags for the guarded verbs; --apply left the modifiers (it is the verb only the flag admits).
+    // #505: --stop left the free flags for the guarded verbs; --apply and --force left the
+    // modifiers (they are the verbs only the flag admits).
     expect(FREE_FLAGS.size).toBe(14);
-    expect(MODIFIER_FLAGS.size).toBe(16);
-    expect(FLAG_ONLY_FLAGS.size).toBe(1);
+    expect(MODIFIER_FLAGS.size).toBe(15);
+    expect(FLAG_ONLY_FLAGS.size).toBe(2);
   });
 
   test("C-11: a long flag that neither list names is guarded (the call fails closed), a short one is left to the parser", () => {

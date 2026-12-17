@@ -57,30 +57,36 @@ export const FREE_FLAGS: ReadonlySet<string> = new Set([
 
 /** The options that only modify another verb. */
 export const MODIFIER_FLAGS: ReadonlySet<string> = new Set([
-  '-s', '--socket', '--frame', '--workspace', '--json', '-n', '-c', '-nw', '--force',
+  '-s', '--socket', '--frame', '--workspace', '--json', '-n', '-c', '-nw',
   '--init-file', '--clean', '--tab-bar', '--dev', '--no-tty', '--size', '--no-wait',
 ]);
 
 /**
  * The verbs the three private settings do not make private: only `--not-private` admits
  * them (#505). `--apply` makes the sweep act, and a sweep acts on every daemon of the
- * account whatever socket the call names: it signals each daemon whose parent is gone and
- * removes each stale lock it finds, and with `--force` it stops the daemon of the default
- * socket too. The user, 2026-12-17: "Only --not-private". The dry run (`--sweep` alone)
- * is free: it reads and changes nothing.
+ * account whatever socket the call names: it signals each daemon whose parent is gone
+ * and removes each stale lock it finds, and with `--force` it stops the daemon of the
+ * default socket too. `--force` is in the set for the same reason: on its own it makes
+ * the sweep of the default socket the target of the dry run's count, and with `--apply`
+ * (which alone does not touch a canonical daemon) it stops the daemon of the default
+ * socket. The user, 2026-12-17: "Only --not-private". The dry run (`--sweep` alone)
+ * is free: it acts on nothing.
  */
-export const FLAG_ONLY_FLAGS: ReadonlySet<string> = new Set(['--apply']);
+export const FLAG_ONLY_FLAGS: ReadonlySet<string> = new Set(['--apply', '--force']);
 
 /** A value that carries another setting: what a shell variable that was not split leaves. */
 const ANOTHER_SETTING = /\s[A-Za-z_][A-Za-z0-9_]*=/;
 
 export type Door = 'launcher' | 'client';
 
-/** Does the command line carry a verb that only the flag admits? Read wherever it stands before `--`. */
-export const isFlagOnlyCall = (argv: readonly string[]): boolean => {
-  const end = argv.indexOf('--');
-  return (end === -1 ? argv : argv.slice(0, end)).some((arg) => FLAG_ONLY_FLAGS.has(arg));
-};
+/**
+ * Does the command line carry a verb that only the flag admits? Read EVERYWHERE in the command
+ * line: a parser of a door may read a verb behind `--` (the sweep's own entry does, and the
+ * guard of #502 judged a verb behind `--` on both doors for the same reason). What the tail is
+ * allowed to answer is decided by the caller of this function, not here.
+ */
+export const isFlagOnlyCall = (argv: readonly string[]): boolean =>
+  argv.some((arg) => FLAG_ONLY_FLAGS.has(arg));
 
 /** A command line with the flag taken out. */
 export interface Split {
@@ -293,8 +299,9 @@ export const refusalText = (problems: readonly Problem[]): string => {
 /** The refusal of a verb that only the flag admits: the three private settings are not the way to it. */
 export const flagOnlyRefusalText = (): string => [
   'tmax: refused. This command is admitted by --not-private alone: a sweep acts on every daemon',
-  'of this account, whatever socket the call names (with --force, on the daemon of the default',
-  'socket too). The three private settings do not make it private.',
+  'of this account, whatever socket the call names. --apply signals and removes; --force makes',
+  'the daemon of the default socket a target of the sweep. The three private settings do not',
+  'make it private.',
   'You are a person and mean to sweep your own daemons: tmax --not-private --sweep --apply',
 ].join('\n');
 

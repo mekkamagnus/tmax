@@ -346,7 +346,10 @@ export async function runSweep(opts: SweepOptions): Promise<SweepReport> {
   };
   for (const c of candidates) {
     if (c.kind === 'canonical-live') {
-      if (opts.force) await reapCandidate(c, deps, report);
+      // #505: a canonical daemon is reaped only when the sweep was asked to APPLY: --force alone
+      // is a dry run (it lists the canonical daemon as a candidate; it signals and removes
+      // nothing), like every other dry run.
+      if (opts.apply && opts.force) await reapCandidate(c, deps, report);
       else report.kept++;
       continue;
     }
@@ -433,8 +436,11 @@ function printReport(report: SweepReport, opts: SweepOptions): void {
         `kept ${report.kept} (canonical/owned).`,
     );
   } else {
+    // #505: the count of a dry run names what a sweep with --apply would ACT ON, with the same
+    // condition as runSweep: a canonical daemon only when --force is there too.
     const targets = report.candidates.filter(
-      (c) => c.kind === 'orphan' || c.kind === 'stale-dead' || c.kind === 'stale-recycled',
+      (c) => (c.kind === 'orphan' || c.kind === 'stale-dead' || c.kind === 'stale-recycled') ||
+        (c.kind === 'canonical-live' && opts.force),
     ).length;
     console.log(`dry-run: ${targets} candidate(s) would be swept. Run with --apply to reap.`);
   }
@@ -457,7 +463,9 @@ export const gateOfSweep = (argv: readonly string[], env: Readonly<Record<string
   gateDaemonCall(argv, 'client', env, deps);
 
 export async function main(argv: string[]): Promise<number> {
-  // #505: a sweep with --apply is admitted by --not-private alone, before anything is swept.
+  // #505: a sweep is admitted by --not-private alone, before anything is swept. The command line
+  // is judged WHOLE (--apply behind `--` included), and the flag is read ONCE here: the sweep's
+  // own entry takes it out, and its parser reads the rest wherever it stands.
   const gate = gateOfSweep(argv, process.env, realGuardDeps());
   if (gate.refusal !== null) {
     console.error(gate.refusal);

@@ -142,13 +142,23 @@ describe("#505: the launcher's door for --sweep --apply, in this process (the sw
     expect(swept()).toEqual([[NOT_PRIVATE_FLAG, "--apply"]]);
     expect(await run(["--sweep", "--apply", "--force", NOT_PRIVATE_FLAG], BARE)).toEqual({ exit: 0, stderr: "" });
     expect(swept()).toEqual([[NOT_PRIVATE_FLAG, "--apply", "--force"]]);
+    // --force alone with the flag: the sweep is reached, with the flag, and --force in its arguments.
+    expect(await run([NOT_PRIVATE_FLAG, "--sweep", "--force"], BARE)).toEqual({ exit: 0, stderr: "" });
+    expect(swept()).toEqual([[NOT_PRIVATE_FLAG, "--force"]]);
+    // The refusal follows a verb behind -- too (F-8): the recorder proves the sweep is not reached.
+    const behind = await run(["--sweep", "--", "--apply"], PRIVATE);
+    expect(behind.exit).toBe(1);
+    expect(behind.stderr).toBe(flagOnlyRefusalText());
+    expect(swept()).toEqual([]);
   });
 
-  test("C-3: a dry run is free: `--sweep` and `--sweep --force` reach the sweep with no setting at all, and --apply is guarded wherever it stands", async () => {
+  test("C-3: a dry run is free: `--sweep` reaches the sweep with no setting at all; --force is a verb only the flag admits, wherever it stands", async () => {
     expect(await run(["--sweep"], BARE)).toEqual({ exit: 0, stderr: "" });
     expect(swept()).toEqual([[]]);
-    expect(await run(["--sweep", "--force"], BARE)).toEqual({ exit: 0, stderr: "" });
-    expect(swept()).toEqual([["--force"]]);
+    const forced = await run(["--sweep", "--force"], BARE);
+    expect(forced.exit).toBe(1);
+    expect(forced.stderr).toBe(flagOnlyRefusalText());
+    expect(swept()).toEqual([]);
     const swapped = await run(["--apply", "--sweep"], BARE);
     expect(swapped.exit).toBe(1);
     expect(swept()).toEqual([]);

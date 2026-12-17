@@ -296,6 +296,35 @@ describe("#505: the confirmation bridge under the guard", () => {
     }
   }, 30_000);
 
+  test("C-4: the data of the bridge is opaque: a source, a token or a third argument is never read as an option of a client", async () => {
+    const daemon = await fakeDaemon((d, req) => {
+      if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
+    });
+    const folders = privateFolders();
+    const standIn = DefaultSocketStandIn.reserve();
+    let shim: ShimProc | undefined;
+    try {
+      // The SOURCE looks like an option, a verb, or a short spelling: it is data. The daemon of
+      // TMAX_SOCKET receives it verbatim (the stand-in of the default socket is in the
+      // environment: what is dialed is TMAX_SOCKET, never the default socket).
+      for (const source of ["--socket", "-s", "--apply", `--socket ${standIn.socket}`]) {
+        shim = spawnShim(source, "tok-505", undefined, { flag: false, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: daemon.socketPath, ...standIn.env() } });
+        const answer = askPermission(shim);
+        const mediate = await waitFor(() => daemon.requests.find((req) => req.method === "confirmation/mediate" && String((req.params as { token?: string }).token) === "tok-505"), 8000);
+        expect(mediate).toBeTruthy();
+        expect(mediate!.params.source).toBe(source);
+        const result = await answer;
+        expect(result.error).toBeUndefined();
+        shim.kill();
+        shim = undefined;
+        daemon.requests.length = 0;
+      }
+    } finally {
+      shim?.kill();
+      standIn.release();
+    }
+  }, 40_000);
+
   test("C-4: a third argument names the daemon and wins over TMAX_SOCKET", async () => {
     const named = await fakeDaemon((d, req) => {
       if (req.method === "confirmation/mediate") d.respond({ result: { decision: "allow", scope: "fikra/main/1" } });
@@ -305,7 +334,9 @@ describe("#505: the confirmation bridge under the guard", () => {
     const standIn = DefaultSocketStandIn.reserve();
     let shim: ShimProc | undefined;
     try {
-      shim = spawnShim("fikra", "tok-505", named.socketPath, { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, TMAX_SOCKET: other.socketPath, ...standIn.env() } });
+      // The flag alone admits the bridge (no TMAX_SOCKET, a private HOME only): the third
+      // argument decides which daemon is asked.
+      shim = spawnShim("fikra", "tok-505", named.socketPath, { flag: true, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: folders.home, TMPDIR: folders.tmp, ...standIn.env() } });
       const answer = askPermission(shim);
       const mediate = await waitFor(() => named.requests.find((req) => req.method === "confirmation/mediate"), 8000);
       expect(mediate).toBeTruthy();
