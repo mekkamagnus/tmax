@@ -12,7 +12,12 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none: no round has run) | | | | | |
+| F-1 | 1 | C-2 | MEDIUM | No row draws a tab in a pane beside another: the two renderers of the multi-window path get the width of a tab (`buffer-lines.ts`), but no test proves it. | fixed after round 1 |
+| F-2 | 1 | C-6 | LOW | No row of the file the criterion names crosses a tab by `l` or by `h` (`l` onto a tab was proven only by the steps of the cursor in the client rows; `h` off a tab by no row). | fixed after round 1 |
+| F-3 | 1 | C-8 | LOW | The manual says more than the code: "insert-tab inserts spaces up to the next multiple" (it counts in characters, not cells); its examples `(defvar tab-width 4)`, `(set! tab-width 2)`, `(setq tab-width 4)` show a variable the piece removed; a comment of `command-line.tlisp` still calls it module-local. | fixed after round 1 |
+| F-4 | 1 | C-2, C-3 | LOW | `advanceWrappedTop` without its counter of rows and `makeRowsOfDisplay` without its transform read the RAW line (a tab: no cell); no caller used them so. | fixed after round 1 |
+| F-5 | 1 | C-5 | LOW | The setting has no upper bound: `(tab-width-set 100000000)` would write a line of 100 MB by tab; Neovim caps `tabstop`. | fixed after round 1 |
+| F-6 | 1 | C-1 (the helper) | LOW | The wait of the client rows is empty for a line that begins with a tab (`head` is the text before the first tab), so it is true on any frame. No row of the table starts with a tab today. | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -91,6 +96,19 @@ gives channels NaN — corrected in the script, said in its comment):
 - **N7, the source of Neovim for N6** (read, not measured: the three files of Neovim under `scratch-hscroll/nvim-src/`
   in the worktree of #497): `setcursor_mayforce` puts the terminal's cursor on `wp->w_wcol` (`drawscreen.c`, line
   853), which is `w_virtcol` less the first visible column (`move.c`, lines 812, 821 and 905).
+  **Correction of the place (2026-12-17, 13:25):** the worktree of #497 is removed; the three files are in the
+  captures of the lead, `…/tmax-lead-captures/grading-scripts-of-wt-hscroll-2026-12-17/scratch-hscroll/nvim-src/`.
+- **N9, the largest 'tabstop' Neovim takes** — `GRADE/503/nvim-cap.ts` and `nvim-cap2.ts` →
+  `GRADE/503/nvim-cap.out`, `nvim-cap2.out` (13:36 to 13:39, for the fix of round 1): 1 is taken; 9999 is taken;
+  10000, 10001, 100000, 2^31 − 1 and 2^31 answer `E474: Invalid argument` and the option keeps 8. The boundary
+  was searched between 1 and 10000 (the largest taken: 9999; 9998 and 9999 taken, 10000 and 10001 refused).
+- **N10, the ollama file on a tree of `origin/main` — NOT measured.** `GRADE/503/ollama-main-1.out` (13:18:39 to
+  13:33:40): the file `fikra-backend-ollama.test.ts` alone, in a worktree of `origin/main` (`1c4fd690`), under a
+  cap of 900 seconds, hit the cap (exit 142) with no line of result. The load of the minute was 60.32 when it
+  began: the tab started that run without reading the load (a slip, told: the gate was printed in the same
+  command and not read). It says nothing about main. It left one stub server (pid 9412, started 13:18:40):
+  stopped by its pid. The measure is to be made again when no test of another tab is alive and the load is
+  under 10.
 
 **The code** — read on `40705f2f` (the spec, "The census of each class"): the list of every place with its line.
 The counts are those of the searches named in the table of the spec.
@@ -197,11 +215,60 @@ local (the wrapper writes UTC in the first line of a log: eight hours less).
   then a source file edited while it ran); a script inside a command line, three times. The lessons are in the
   handoff of the tab.
 
-## Round 1
+## Round 1 — 2026-12-17
 
-Not run: the questions for the user are with the lead (the spec, Open), and round 1 begins when the lead has
-answered, or twelve hours after the post (the order, step 3). The piece is built on the first option of each
-point and pushed (`issue-503`).
+(Before the round this section said: not run, the questions for the user are with the lead. The user answered at
+about 13:08 — the six decisions in the spec — and the lead said: round 1 begins now.)
+
+- **Head:** `b30af5b4`, "docs(specs): SPEC-503 — the answers of the user: the default is 8 as Neovim, and the five
+  other points are the first options; round 1 begins". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 DEFERRED; C-10
+  DEFERRED. `GRADE: 7/10` — one MEDIUM finding (F-1) and five LOW (F-2 to F-6). The
+  grader adds a note for C-9, not counted: `GRADE/503/ollama-main-1.out` holds no line of result, so the red of
+  `fikra-backend-ollama.test.ts` is not shown to be the red of main (N10 says why). 13:19:32 to 13:34:00.
+- **Coach:** glm-5.4[1m], 13:34:28 to 13:42:30. Its lines are the rows of the table above, with these classes:
+  - F-1: a place a criterion names that has no row in the file the criterion names. Other members: the spec
+    named `tab-ts4-gM` in the client file and its RUN did not hold it (added); it named `tab-ts4-rows` there too,
+    which cannot run in it (the line of C-5 is narrowed).
+  - F-2: the same class for the clause "`l` and `h` cross a tab as one character". No other member.
+  - F-3: two classes — a sentence of the manual or a docstring wider than the code; a text that still speaks of
+    the removed variable as a thing to write. Other members: `special-forms-428.test.ts` pins the example of
+    `setq` (it follows the manual); the comment of `expandtab.test.ts`.
+  - F-4: a door of the design that reads the raw line when an optional argument is absent. Other members:
+    `makeRowsOfDisplay` without its transform (closed with it); `pieceRows`, which the spec holds out of the
+    piece (it stays there).
+  - F-5: a setting whose reader trusts any number the writer, the wire or a file brings. Other members: the two
+    settings of #497 have no upper bound, and `Validators.editorConfig` bounds none of the three: out of the
+    piece (the spec says so now).
+  - F-6: a wait of the client whose text is on any frame. No other member.
+  - What the grader got wrong: none. One imprecision: `advanceWrappedTop` is exported, so a row could call it
+    without its counter; the fix makes the argument required instead (the typecheck is the proof).
+- **Read against the code by the tab before the fix:** each line of the coach holds. One choice differs from
+  the coach: F-6 is closed by a wait that has a text for a line that begins with a tab (the first piece between
+  tabs, cut to four characters) and throws when there is none, not by the throw alone. The cap of F-5 is 9999:
+  the coach left it to the measure (N9).
+- **Fix:** `e36b74fa` "fix(tab-stops-503): round 1 — the cap of the width of a tab, two doors that can no longer
+  read a raw line, and the manual at the width of the code" and `5047d595` "test(tab-stops-503): the row of a
+  pipe table with a tab takes two rows of the table …", by class: F-1 a row of two panes, the rows that do not
+  wrap and those that wrap, and `tab-ts4-gM` in the client file; F-2 a row by the keys; F-3 the manual, the
+  docstring, the examples, the comment, `tlisp.info`; F-4 two arguments required; F-5 `TAB_WIDTH_MAX` (9999) in
+  the reader and in the primitive; F-6 the helper. The spec: the lines of C-5, C-6 and C-8, the design, the note
+  of the lead of 13:25, two points out of the piece.
+- **Seen red first:** the two rows of the cap on the code before the fix (`GRADE/503/r1fix-red-tab-stops.log`:
+  28 pass, 2 fail). The rows of F-1 and F-2 were green on code that was right, so each was proved by a mutation:
+  the walk of the mutations on `e36b74fa` (`GRADE/503/mutations-walk1.log`) — 20 killed, 1 survived, 1
+  equivalent; the one that survived (M19: a cell of a pipe table measured without the cells of its tab) got its
+  row (`5047d595`) and was seen killed (`mutations-walk2.log`). M22 (the rows on the wire) is EQUIVALENT by
+  construction: the LINES on the wire are `max(area, i)` and every line takes at least one row.
+- **Green after the fix** (`GRADE/503/r1fix-launcher.out`, `r1fix2-client.out`, `r1fix6-tab-stops.out`): the
+  file of the piece 31 pass; the renderer of #497 172 pass, 10 skip; the editor 161; the panes 8; the files of
+  the pins 107; the forms and the tab 33; the real client 20; `typecheck:src` and `typecheck:test` exit 0.
+- **Tokens (bytes / 4):** prompt 1935, spec 6727, verdict 1094, coach 1972; the prompt of the coach 831.
+- **A slip of the fix, told:** the first run after the fix had 28 rows of the renderer red: one caller of
+  `advanceWrappedTop` still passed the argument that was removed, and Bun ran the file with its arguments
+  shifted (Bun does not typecheck: the two typechecks named it). And two expectations of the two rows of the
+  walk were wrong on their first writing (cells added by hand: the tab counted with the pipe, the pipe counted
+  in the first piece). Lesson 5 again: a cell is computed, or read from what IS and then checked against the rule.
 
 ## Evidence (written once, at the end)
 
