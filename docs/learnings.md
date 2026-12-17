@@ -435,3 +435,11 @@ The row "Never call `tmax` without a private socket and private `TMPDIR`/`HOME`"
 15. **`tmax --ping` is the one call of tmax that starts nothing** (measured: exit 1, no socket file, no daemon). `-e`, `--capture` and the other reads start a daemon when their own ping gets no answer. Against a listener that never answers, `tmax -e` waits without starting one (measured, two minutes), so stop such a call by its pid.
 
 **Rule:** the environment of a call of tmax is written out in the command itself, three words in front of the program; a script that must not find it takes an option, not a removed variable; and the answer of a check names the buffer it read, because that is the only thing it knows.
+
+## A waiter must not match its own name (RFC-056, the tab `work-adw-056`, 2026-12-17)
+
+A waiter that ends when another script is gone looked for `piece-build.sh` among the commands of the machine. Its own name was `wait-piece-build.sh`, which contains that word: it matched itself and never ended. The chain it waited for had ended at 23:12:55; the lead saw the waiter still alive and named the cause.
+
+16. **A waiter matches the process it waits for by a path its own command line cannot contain**: the folder and the file with a leading slash (`/GRADE/056/trial-stop/piece-build.sh`), or the pid read before the wait. A bare file name is never the pattern: one script of a tab is often named after the one it waits for. The waiter is tried against its own command line before it is left running (`ps -o command= -p $$`), and when it ends it prints the tail of what it read, so that an end is seen and not assumed.
+
+**Rule:** before a waiter is left in the background, read the pattern against `ps -o command= -p $$`; and when a waiter has run longer than the work it waits for, read its pattern before anything else.
