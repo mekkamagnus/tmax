@@ -93,7 +93,7 @@ folder of the user" are private folders the test names to the entry through its 
 | The callers with free calls only (no change) | 5 | `test/integration/stop-embedded.test.ts` (a file, `--stop`), `test/unit/legacy-scaffolding-removed.test.ts` (`--version`), `tmax-use/test/headed.ts` (`--frames`, `--tui`), `tmax-use/src/embedded-instance.ts` (the embedded editor), `test/unit/server-daemon.test.ts` for its `--help` |
 | The sources of "the user's" values, which do not read the environment | 4 | the default socket: `canonicalSocketPath()`; the home of the account: `dscacheutil -q user -a uid <uid>` (macOS, 9 ms) or `getent passwd <uid>` (Linux); the temp folder of the user: `getconf DARWIN_USER_TEMP_DIR` (macOS, 5 ms); the temp folder of the system: `/tmp` |
 
-## Open (proposals, until the user decides)
+## Open (the proposals; the thirteen are decided)
 
 A point under Open is not a finding. "asks" marks a point that was put to the user before round 1
 because its answer changes the code or the text. The thirteen points were decided by the user on
@@ -129,7 +129,8 @@ its `DECIDED` line says the label the user chose and what it means.
   the editor of the user too. They are not in the rule as the user wrote it. Recommended: leave;
   a proposal for another issue. DECIDED 2026-12-17: "Guard them" — not "leave": the four commands
   come under the rule of this spec, refused without the three private settings and free with
-  `--not-private`. Not in this piece: issue #505.
+  `--not-private`. At the landing of the code, `--workspace-new` was in the guarded verbs already
+  and the other three outside the rule. Not in this piece: issue #505.
 - **Q-7 (asks)** When the system cannot name the home of the account (`dscacheutil` or `getent`
   absent or failing): (a) refuse, and say so; (b) let the call go. Recommended: (a): what is not
   known is not private. DECIDED 2026-12-17: "Refuse" — (a): the call is refused and the refusal
@@ -140,8 +141,9 @@ its `DECIDED` line says the label the user chose and what it means.
   Recommended: (a). DECIDED 2026-12-17: "As built" — (a); (b) is not built.
 - **Q-9** A `HOME` that a shell profile sets somewhere else than the home of the account is taken
   for private. Recommended: leave; written in the goal. DECIDED 2026-12-17: "Keep as built" — a
-  call whose `HOME` points somewhere else than the home folder of the account is taken as private
-  (the private folders the tests make are of this kind).
+  `HOME` that points somewhere else than the home folder of the account is not named as the home
+  of the account; the other settings are judged each by its own line, as before (the private
+  folders the tests make are of this kind).
 - **Q-10 (asks)** `tmax -w NAME` opens a workspace; with no daemon on the socket it starts one
   there with the `HOME` of the caller, as `--daemon` does (round 1, F-1). (a) guarded like
   `--daemon`: a person types `tmax --not-private -w NAME`; (b) free as the opening of the editor.
@@ -159,13 +161,14 @@ its `DECIDED` line says the label the user chose and what it means.
   and CI has no account of a person; (b) the harness gives its daemon a private `HOME` too.
   Recommended: (a), and (b) as its own piece: it changes what the sweep's daemon loads.
   DECIDED 2026-12-17: "Private home too" — (b), as its own piece: the harness gives its daemon
-  a private `HOME` and `TMPDIR`. Not in this piece: issue #506.
+  a private `HOME` too. Not in this piece: issue #506.
 - **Q-13 (asks)** `--init-file FILE` is a sixth setting that names a place: the launcher hands
   it to the daemon it starts, and the daemon runs it as it is given, whatever its `HOME`. The
   rule of the user named three settings; this argument widens it (round 3, F-16). (a) judged
   like the other two: refused inside the home of the account; (b) not judged: it is typed on
-  purpose. Recommended: (a). DECIDED 2026-12-17: "Keep it refused" — (a), on which round 3 was
-  fixed: judged like the other two and refused inside the home of the account (C-21).
+  purpose. Recommended: (a). DECIDED 2026-12-17: "Keep it refused" — (a), as fixed after the
+  finding of round 3 (F-16): judged like the other two and refused inside the home of the
+  account (C-21).
 
 ## Out of this piece
 
@@ -174,10 +177,11 @@ its `DECIDED` line says the label the user chose and what it means.
 - The unit-test wrapper gives its children a private `TMPDIR` and socket, not a private `HOME`:
   the callers that need one now carry it; the wrapper is not changed.
 - `tmax-use` starts its daemon with the `HOME` of the caller: the sweep is run with typed private
-  settings by the standing rule; the daemon's `HOME` is not changed in this piece. Q-12 is
-  decided "Private home too": issue #506.
-- `--stop`, `--workspace-new`, `--sweep --apply` and the confirmation bridge are outside the rule
-  as this piece landed. Q-6 is decided "Guard them": issue #505.
+  settings by the standing rule; the daemon's `HOME` was not changed by the piece that landed
+  (`9a564b7a`). Q-12 is decided "Private home too": issue #506.
+- `--stop`, `--sweep --apply` and the confirmation bridge are outside the rule the code landed
+  with; `--workspace-new` is in it (it is one of the guarded verbs, and both doors read that
+  list). Q-6 is decided "Guard them": issue #505.
 - The script `scripts/verify-socket-lifecycle.sh` works on the real default socket by design and
   runs `--sweep --apply` there: a script for a person; an agent must not run it.
 - The three `scripts/fikra-*-live*.sh` were changed to type the three settings and were not run:
