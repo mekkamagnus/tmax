@@ -137,11 +137,12 @@ export interface WorkspaceData {
     faces?: FaceRange[];
     /** SPEC-495: the ranges of lines declared in a language, as plain JSON; ABSENT when it has none. */
     languages?: LanguageRange[];
-    /** SPEC-504 (#504): the file of the buffer as it was when the workspace was saved. A load
-     *  compares it with the file on disk: the same, and the file did not change since the save.
-     *  ABSENT when the file could not be read at the save, and in a workspace saved before this
-     *  field existed. Not part of the content hash: a file changed on disk alone is no change of
-     *  the workspace. */
+    /** SPEC-504 (#504): the file of the buffer as it was when its saved text was the text of that
+     *  file (the date of the last save which matched). A load compares it with the file on disk: the
+     *  same, and the file did not change since then. ABSENT when the file could not be read at the
+     *  save, when the saved text is not the text of the file and no earlier save matched, and in a
+     *  workspace saved before this field existed. Not part of the content hash: a file changed on
+     *  disk alone is no change of the workspace. */
     fileStamp?: FileStamp;
   }>;
   windows: Array<{  // Serialized window list

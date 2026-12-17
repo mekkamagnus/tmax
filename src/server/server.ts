@@ -157,7 +157,7 @@ export function computeResolverKind(
  * embedded editor (a terminal which is no frame), and, through the first frame, the session of a
  * daemon started with --clean which was never applied to a workspace.
  */
-const NO_WORKSPACE_SENTENCE = 'This session is saved in no workspace at the exit (save to its file what matters)';
+export const NO_WORKSPACE_SENTENCE = 'This session is saved in no workspace at the exit (save to its file what matters)';
 
 export class TmaxServer {
   private server: Server;
@@ -423,6 +423,13 @@ export class TmaxServer {
       return loaded.right;
     }
 
+    // SPEC-504 (round 4): a workspace this daemon never shows to a person is not MADE on a failed
+    // load: `create` writes a new file, and C-9 says no file is written before a frame came. The
+    // switch, the load, the kill and the move of a window reach this place by name.
+    if (!this.frameSeen) {
+      throw new Error(`Workspace "${name}" does not exist, and this daemon shows the workspace to nobody: no workspace is made for it`);
+    }
+
     const created = await this.workspaceManager.create(name).run();
     if (Either.isRight(created)) {
       this.workspaces.set(name, created.right);
@@ -475,6 +482,8 @@ export class TmaxServer {
     // it, and a move under one name deleted what it kept).
     if (oldName === newName) return;
     if (this.appliedWorkspaces.delete(oldName)) this.appliedWorkspaces.add(newName);
+    // SPEC-504 (round 4): the workspaces which have had a frame are state under the name too.
+    if (this.framedWorkspaces.delete(oldName)) this.framedWorkspaces.add(newName);
     const move = <T>(keyed: Map<string, T>): void => {
       const value = keyed.get(oldName);
       if (value !== undefined) {
@@ -497,6 +506,7 @@ export class TmaxServer {
   private dropWorkspaceKey(name: string): void {
     const timer = this.debouncedSaveTimers.get(name);
     if (timer !== undefined) clearTimeout(timer);
+    this.framedWorkspaces.delete(name);
     this.appliedWorkspaces.delete(name);
     this.lastSaveHashes.delete(name);
     this.lastSavedAt.delete(name);

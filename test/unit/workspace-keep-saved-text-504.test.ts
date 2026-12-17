@@ -7,7 +7,7 @@ import { facesOf, type FaceRange } from "../../src/core/contracts/buffer.ts";
 import type { WorkspaceState } from "../../src/core/contracts/workspace.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { WorkspaceManager } from "../../src/core/workspace.ts";
-import { TmaxServer } from "../../src/server/server.ts";
+import { TmaxServer, NO_WORKSPACE_SENTENCE } from "../../src/server/server.ts";
 /** The words of the sentence of a session saved in no workspace (the server holds the whole line). */
 const NO_WORKSPACE_WORDS = "saved in no workspace";
 import { Editor } from "../../src/editor/editor.ts";
@@ -143,7 +143,11 @@ describe("SPEC-504 C-1 to C-6: a load keeps the text that was saved", () => {
       expect([textOf(loaded, "a.txt"), textOf(loaded, "b.txt"), textOf(loaded, "c.txt")])
         .toEqual(["SAVED ONLY IN THE WORKSPACE A\n", "SAVED ONLY IN THE WORKSPACE B\n", "SAME C\n"]);
       expect(facesOf(loaded.buffers.get("a.txt")!)).toEqual([face]);
-      expect([loaded.restoreConflicts ?? [], loaded.restoreWarnings ?? []]).toEqual([[], []]);
+      // The files of a.txt and b.txt never held their saved texts and the seed's save is the first
+      // (no date of an earlier save which matched to carry): the load reads the files and TELLS
+      // (Q-7, "Keep saved text"). c.txt matches: silent.
+      expect(loaded.restoreConflicts ?? []).toEqual(["a.txt", "b.txt"]);
+      expect(loaded.restoreWarnings?.length).toBe(2);
     } finally { p.release(); }
   });
 
@@ -220,6 +224,8 @@ describe("SPEC-504 C-1 to C-6: a load keeps the text that was saved", () => {
       { name: "gone.txt", disk: "GONE\n", content: "TEXT OF A FILE THAT IS GONE\n", modified: false },
       { name: "folder.txt", disk: "FOLDER\n", content: "TEXT OF A BUFFER WHOSE FILE BECAME A FOLDER\n", modified: false },
       { name: "locked.txt", disk: "LOCKED\n", content: "TEXT OF A BUFFER WHOSE FILE CANNOT BE READ\n", modified: false },
+      // One buffer whose text matches its file, for the date which a matching save takes.
+      { name: "c.txt", disk: "SAME C\n", content: "SAME C\n", modified: false },
     ]);
     try {
       // Root reads every file: the case of the right is one only for another account.
@@ -233,13 +239,16 @@ describe("SPEC-504 C-1 to C-6: a load keeps the text that was saved", () => {
       const workspace = await load(p.home);
       const first = await manager.saveWithContentHash(workspace, { force: true }).run();
       if (Either.isLeft(first)) throw new Error(first.left);
-      const stat = statSync(join(p.home, "a.txt"));
-      expect(stampIn(p.file, "a.txt")).toEqual({ size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino });
+      // The text of c.txt matches its file: its date is taken. The texts of a.txt and b.txt do not
+      // match and no earlier save matched: their date is carried from no file — absent.
+      const stat = statSync(join(p.home, "c.txt"));
+      expect(stampIn(p.file, "c.txt")).toEqual({ size: stat.size, mtimeMs: stat.mtimeMs, ino: stat.ino });
+      expect(stampIn(p.file, "a.txt")).toBeUndefined();
       expect([stampIn(p.file, "gone.txt"), stampIn(p.file, "folder.txt")]).toEqual([undefined, undefined]);
       // `stat` answers for a file without the right to read: the date is written only when the file can be opened.
       expect(stampIn(p.file, "locked.txt") === undefined).toBe(!isRoot);
       chmodSync(join(p.home, "locked.txt"), 0o600);
-      writeFileSync(join(p.home, "a.txt"), "CHANGED ON DISK\n");
+      writeFileSync(join(p.home, "c.txt"), "CHANGED ON DISK\n");
       const before = bytesOf(p.dir);
       const again = await manager.saveWithContentHash(await load(p.home), { lastHash: first.right.contentHash }).run();
       if (Either.isLeft(again)) throw new Error(again.left);
@@ -698,6 +707,40 @@ describe("SPEC-504, round 2: one name, a rename to the same name, the sentence o
 
 
 describe("SPEC-504, round 3: the sentence of the workspace of the frame, and the embedded editor told", () => {
+  test("C-2, C-6 a file that changes on disk BETWEEN two saves of the workspace: the second save keeps the date of the save which matched, and the load tells (F-22 of round 4); a save where the text matches moves the date forward", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "DISK A\n", modified: false }]);
+    try {
+      process.env.HOME = p.home;
+      const manager = new WorkspaceManager();
+      // The first save: the text matches the file, the date is taken.
+      const first = await manager.load("default").run();
+      if (Either.isLeft(first)) throw new Error(first.left);
+      expect((await manager.save(first.right).run())._tag).toBe("Right");
+      const stampAtSave = stampIn(p.file, "a.txt");
+      expect(stampAtSave).toBeDefined();
+      // The file changes on disk; the buffer still holds the OLD saved text; a second save for another change (the scratch buffer).
+      writeFileSync(join(p.home, "a.txt"), "CHANGED ON DISK AFTER THE SAVE\n");
+      const second = await manager.load("default").run();
+      if (Either.isLeft(second)) throw new Error(second.left);
+      second.right.buffers.set("*scratch*", TextBufferImpl.create("another change\n"));
+      expect((await manager.save(second.right).run())._tag).toBe("Right");
+      // The date beside the OLD text of a.txt is the one of the save which matched, not the one of the file now.
+      const stampKept = stampIn(p.file, "a.txt");
+      expect(stampKept).toEqual(stampAtSave);
+      // The load: the file differs from the saved text → the buffer is told.
+      const loaded = await manager.load("default").run();
+      if (Either.isLeft(loaded)) throw new Error(loaded.left);
+      expect(loaded.right.restoreConflicts).toEqual(["a.txt"]);
+      // A save where the text matches the file moves the date forward.
+      loaded.right.buffers.set("a.txt", TextBufferImpl.create("CHANGED ON DISK AFTER THE SAVE\n"));
+      expect((await manager.save(loaded.right).run())._tag).toBe("Right");
+      const moved = stampIn(p.file, "a.txt");
+      expect(moved).toBeDefined();
+      expect(moved === undefined || stampAtSave === undefined || moved.ino === stampAtSave.ino).toBe(true);
+      expect(moved).not.toEqual(stampAtSave);
+    } finally { p.release(); }
+  });
+
   test("C-13 the sentence is of the workspace of the frame: a second frame for another workspace carries no sentence, and a frame for a told workspace carries its own", async () => {
     const p = await seed([{ name: "c.txt", disk: "SAME C\n", content: "SAME C\n", modified: false }]);
     let server: TmaxServer | undefined;
@@ -715,23 +758,23 @@ describe("SPEC-504, round 3: the sentence of the workspace of the frame, and the
       expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
       const second = server.createFrameForWorkspace("client-504-r3", "tui", "other");
       const secondState = (await rpc("render-state", { frameId: second })) as { statusMessage: string };
-      expect(secondState.statusMessage ?? "").not.toContain("saved in no workspace");
+      expect(secondState.statusMessage ?? "").not.toContain('their file on disk being different: "x.txt"');
       // A third frame for the workspace of the start (loaded, nothing to say): no sentence either.
       const third = server.createFrameForWorkspace("client-504-r3", "tui", "default");
       const thirdState = (await rpc("render-state", { frameId: third })) as { statusMessage: string };
-      expect(thirdState.statusMessage ?? "").not.toContain("saved in no workspace");
+      expect(thirdState.statusMessage ?? "").not.toContain('their file on disk being different: "x.txt"');
       // A fourth frame for the told workspace again: the sentence was said at its FIRST frame; a later
       // frame carries the status of the editor as it is then (which is what F-16 describes).
       const fourth = server.createFrameForWorkspace("client-504-r3", "tui", "told");
       const fourthState = (await rpc("render-state", { frameId: fourth })) as { statusMessage: string };
-      expect(fourthState.statusMessage ?? "").not.toContain("saved in no workspace");
+      expect(fourthState.statusMessage ?? "").not.toContain('their file on disk being different: "x.txt"');
     } finally {
       await server?.shutdown().catch(() => undefined);
       p.release();
     }
   });
 
-  test("C-10, C-13 the embedded editor is told, in its status and in *Messages*, that its session is saved in no workspace; a daemon without a frame is not told; and nothing is written at the exit", async () => {
+  test("C-10, C-13 the embedded editor is told, in its status line and in *Messages*, that its session is saved in no workspace; a daemon without a frame is not told; and nothing is written at the exit", async () => {
     for (const embedded of [true, false]) {
       const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
       let server: TmaxServer | undefined;
@@ -751,6 +794,9 @@ describe("SPEC-504, round 3: the sentence of the workspace of the frame, and the
         await server.startEditor();
         const inMessages = editor.getMessageLog().render().includes(NO_WORKSPACE_WORDS);
         expect(inMessages).toBe(embedded);
+        // The status line of the embedded editor carries the whole sentence (the other sentence of
+        // a clean daemon holds the same words, so the whole line is compared).
+        expect(editor.getState().statusMessage === NO_WORKSPACE_SENTENCE).toBe(embedded);
         const before = bytesOf(p.dir);
         await server.shutdown();
         server = undefined;
@@ -764,4 +810,62 @@ describe("SPEC-504, round 3: the sentence of the workspace of the frame, and the
   });
 });
 
+});
+
+// ── Round 4: the sentence follows the name of the workspace, and no file is made without a frame ──
+
+describe("SPEC-504, round 4: the state under a name follows a rename, and no file is made without a frame", () => {
+  test("C-13 a framed workspace renamed says its sentence once: a frame for the new name reads no sentence a second time; killed and made again, it reads its sentence again", async () => {
+    const p = await seed([{ name: "c.txt", disk: "SAME C\n", content: "SAME C\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p, true, false, { autosave: "2147483647", debounce: "200" });
+      server = started;
+      // A first frame for the clean session: the sentence.
+      const first = server.createFrameForWorkspace("client-504-r4", "tui", "default");
+      const firstState = (await rpc("render-state", { frameId: first })) as { statusMessage: string };
+      expect(firstState.statusMessage).toContain("saved in no workspace");
+      // Renamed: the sentence is said NO SECOND TIME (the state under the name followed).
+      expect(await rpc("workspace-rename", { oldName: "default", newName: "renamed" })).toMatchObject({ success: true });
+      const second = server.createFrameForWorkspace("client-504-r4", "tui", "renamed");
+      const secondState = (await rpc("render-state", { frameId: second })) as { statusMessage: string };
+      expect(secondState.statusMessage ?? "").not.toBe(NO_WORKSPACE_SENTENCE);
+      // Killed and made again under the first name: a workspace which never had a frame here — its sentence.
+      expect(await rpc("workspace-new", { name: "hold" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "hold" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-kill", { name: "renamed", confirm: true })).toMatchObject({ success: true });
+      expect(await rpc("workspace-new", { name: "default" })).toMatchObject({ success: true });
+      const third = server.createFrameForWorkspace("client-504-r4", "tui", "default");
+      const thirdState = (await rpc("render-state", { frameId: third })) as { statusMessage: string };
+      expect(thirdState.statusMessage).toContain("saved in no workspace");
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-9, C-10 without a frame, a switch, a load or a kill of a name with no file makes no file: the answer names the workspace; with a frame, the switch makes it as before", async () => {
+    const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const before = bytesOf(p.dir);
+      const { rpc, server: started } = await daemonOf(p, false, false, { autosave: "2147483647", debounce: "200" });
+      server = started;
+      const switched = await rpc("workspace-switch", { name: "typo" }).then(() => "ok", (error: Error) => error.message);
+      expect(switched).toContain("typo");
+      expect(switched).toContain("nobody");
+      const loaded = await rpc("workspace-load", { name: "typo" }).then(() => "ok", (error: Error) => error.message);
+      expect(loaded).toContain("typo");
+      const killed = await rpc("workspace-kill", { name: "typo", confirm: true }).then(() => "ok", (error: Error) => error.message);
+      expect(killed).toContain("typo");
+      expect(bytesOf(p.dir)).toEqual(before);
+      // With a frame, the switch makes the file as before (C-8).
+      server.createFrame("client-504-r4", "tui");
+      expect(await rpc("workspace-switch", { name: "typo" })).toMatchObject({ success: true });
+      expect(existsSync(join(p.dir, "typo.json"))).toBe(true);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
 });

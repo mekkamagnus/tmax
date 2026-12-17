@@ -887,8 +887,25 @@ export class WorkspaceManager {
           }
 
           // SPEC-504: the date of the file goes with the text: a load reads it to tell whether the
-          // file changed since this save. Absent when the file cannot be read.
-          const fileStamp = filename === undefined ? undefined : await stampOfFile(fs, filename);
+          // file changed since the text was the file's. Absent when the file cannot be read, and —
+          // until a save which matches — when the text of the buffer is not the text of its file
+          // (a date beside such a text would answer "did not change" for a file which changed after
+          // the text was saved: SPEC-504, round 4).
+          let fileStamp: FileStamp | undefined;
+          if (filename !== undefined) {
+            const now = await stampOfFile(fs, filename);
+            let textOnDisk: string | undefined;
+            try { textOnDisk = await fs.readFile(filename, 'utf-8'); } catch { textOnDisk = undefined; }
+            if (textOnDisk !== undefined && textOnDisk === contentResult.right) {
+              fileStamp = now;
+            } else {
+              // The date of the last save which matched: the one the file about to be replaced holds.
+              try {
+                const dataOnDisk = JSON.parse(await fs.readFile(this.getWorkspacePath(workspace.metadata.name), 'utf-8')) as WorkspaceData;
+                fileStamp = dataOnDisk.buffers.find((b) => b.name === name)?.fileStamp;
+              } catch { fileStamp = undefined; }
+            }
+          }
 
           buffers.push({
             name,
