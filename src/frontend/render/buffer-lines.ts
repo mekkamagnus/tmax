@@ -331,10 +331,10 @@ function wrappedCursorLine(state: EditorState, rawLine: string, cw: number): { s
   const dispLine = disp.changed ? disp.text : rawLine;
   const column = state.cursorPosition.column;
   const segs = wrapDisplayLine(rawLine, disp, cw, makeTableWrap((ln: number) => getLine(state, ln), cw, tabWidth)(state.cursorPosition.line));
-  // #379 rule 2: a column inside a character unit is that unit's start; past the end of the line, one cell by
-  // one past its last
+  // #379 rule 2: a column inside a character unit is that unit's start; a column past the end of the line is
+  // clamped to the end of the line (as it always was under wrap)
   const at = disp.mapCol(Math.min(column, rawLine.length));
-  const start = stringWidth(dispLine.slice(0, unitStartOf(dispLine, Math.min(at, dispLine.length)))) + Math.max(0, column - rawLine.length);
+  const start = stringWidth(dispLine.slice(0, unitStartOf(dispLine, Math.min(at, dispLine.length))));
   if (column >= rawLine.length || rawLine[column] !== "\t") return { segs, dispLine, visualCol: start };
   return { segs, dispLine, visualCol: stringWidth(dispLine.slice(0, disp.mapCol(column + 1))) - 1 };
 }
