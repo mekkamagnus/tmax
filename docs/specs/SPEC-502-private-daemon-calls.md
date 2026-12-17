@@ -1,8 +1,10 @@
 # SPEC-502 — tmax refuses a daemon call without private settings (#502)
 
-Status: landed, grade 9 (round 4, 2026-12-16, glm-5.4[1m]; the loop stopped at the first 9). The head
-that lands is the commit of this line, pushed to main as a fast-forward from `06e79fa4`. The thirteen
-points under Open stay open until the user answers; each is built on its first option.
+Status: landed, grade 9 (round 4, 2026-12-16, glm-5.4[1m]; the loop stopped at the first 9). The code
+landed as `9a564b7a`, pushed to main as a fast-forward from `06e79fa4`. The thirteen points under
+Open are decided by the user (2026-12-17; "Decisions of the user"): no point stays open. Eleven are
+what the code holds (each was built on the answer chosen); Q-9 was a statement and stays as built;
+Q-6 and Q-12 are their own pieces, issues #505 and #506.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-502-private-daemon-calls.md` beside this file. This file changes only when the
@@ -36,6 +38,12 @@ all, the second has a garbage socket and the `HOME` and `TMPDIR` of the account.
 - 2026-12-16, at about 13:15: "Widen issue 502" (dialog). The rule as this spec states it, and: how
   tmax tells a private setting from an inherited one is the first thing to measure.
 - 2026-12-16, at about 13:15: "No second check" (dialog): the commit check runs before the push.
+- 2026-12-17, at about 00:50: "Keep it as built", on the guard of this piece as built (dialog).
+- 2026-12-17, at about 01:45, on twelve points under Open (dialog; each label is the answer):
+  Q-1 and Q-4 "One word"; Q-2, Q-3, Q-5 and Q-10 "As built"; Q-6 "Guard them" (issue #505); Q-12
+  "Private home too" (issue #506); Q-13 "Keep it refused"; Q-11 "Keep the word"; Q-7 "Refuse";
+  Q-8 "As built".
+- 2026-12-17, at about 02:51, on Q-9 (dialog): "Keep as built".
 
 ## Criteria
 
@@ -87,8 +95,10 @@ folder of the user" are private folders the test names to the entry through its 
 
 ## Open (proposals, until the user decides)
 
-A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
-text: it is put to the user before round 1.
+A point under Open is not a finding. "asks" marks a point that was put to the user before round 1
+because its answer changes the code or the text. The thirteen points were decided by the user on
+2026-12-17 ("Decisions of the user"): no point is open. Each point keeps the text it was put with;
+its `DECIDED` line says the label the user chose and what it means.
 
 - **Q-1 (asks)** How tmax tells a person from an agent. The order's first option: an environment
   marker that the wrapper and the orders set, and a refusal that a person switches off once by a
@@ -97,52 +107,65 @@ text: it is put to the user before round 1.
   judged it refuses nothing more. (a) the flag alone, with the three values judged: `--not-private`
   is how a person says "my own editor"; (b) a marker too (`TMAX_PRIVATE=1`), required beside the
   three values; (c) refuse only where a tool leaves its mark in the environment (`CLAUDECODE`, …),
-  or only outside a terminal. Recommended: (a). State: open. **Round 1 is built on (a); (b) is one
-  condition away.**
+  or only outside a terminal. Recommended: (a). DECIDED 2026-12-17: "One word" — (a), on which
+  round 1 was built: `--not-private` alone; no marker (b) and no list of tools (c).
 - **Q-2 (asks)** Opening a file: `tmax file.txt` on the default socket keeps working; the refusal
   concerns evaluation, keys and captures. (a) yes; (b) refuse bare `tmax` too. Recommended: (a).
-  State: open.
+  DECIDED 2026-12-17: "As built" — (a): opening a file is free (C-8).
 - **Q-3 (asks)** A socket nobody holds. (a) refuse too, unless the three settings are there;
-  (b) refuse only when an editor owns the socket. Recommended: (a). State: open.
+  (b) refuse only when an editor owns the socket. Recommended: (a).
+  DECIDED 2026-12-17: "As built" — (a): a bare call on a socket nobody holds is refused too,
+  and nothing starts (C-2).
 - **Q-4 (asks)** The name of the flag. (a) `--not-private`; (b) `--my-editor`. Recommended: (a):
   a script of the repository may use a private socket with the real home on purpose, and then it is
-  the home that is not private, not "my editor". State: open.
+  the home that is not private, not "my editor". DECIDED 2026-12-17: "One word" — (a):
+  `--not-private`.
 - **Q-5 (asks)** `tmax --daemon` is guarded too: a daemon started by a one-line command reads the
   home it is given the same way (the proof of step a, third call), and with no socket it is the
   ghost daemon itself. The three words of the user ("evaluates, sends keys or captures") do not
-  name it. (a) guarded; (b) free. Recommended: (a). State: open.
+  name it. (a) guarded; (b) free. Recommended: (a). DECIDED 2026-12-17: "As built" — (a):
+  `--daemon` is guarded.
 - **Q-6** `--stop`, `--workspace-new`, `--sweep --apply` and the confirmation bridge reach or change
   the editor of the user too. They are not in the rule as the user wrote it. Recommended: leave;
-  a proposal for another issue. State: open.
+  a proposal for another issue. DECIDED 2026-12-17: "Guard them" — not "leave": the four commands
+  come under the rule of this spec, refused without the three private settings and free with
+  `--not-private`. Not in this piece: issue #505.
 - **Q-7 (asks)** When the system cannot name the home of the account (`dscacheutil` or `getent`
   absent or failing): (a) refuse, and say so; (b) let the call go. Recommended: (a): what is not
-  known is not private. State: open.
+  known is not private. DECIDED 2026-12-17: "Refuse" — (a): the call is refused and the refusal
+  says so (C-13).
 - **Q-8 (asks)** On Linux the temp folder of the user is not known to tmax (no `getconf` name for
   it): a `TMPDIR` that is missing or is `/tmp` is refused, any other folder is taken for private.
   (a) that; (b) also refuse the folders under `/run/user/<uid>` and `/tmp/systemd-private-*`.
-  Recommended: (a). State: open.
+  Recommended: (a). DECIDED 2026-12-17: "As built" — (a); (b) is not built.
 - **Q-9** A `HOME` that a shell profile sets somewhere else than the home of the account is taken
-  for private. Recommended: leave; written in the goal. State: open.
+  for private. Recommended: leave; written in the goal. DECIDED 2026-12-17: "Keep as built" — a
+  call whose `HOME` points somewhere else than the home folder of the account is taken as private
+  (the private folders the tests make are of this kind).
 - **Q-10 (asks)** `tmax -w NAME` opens a workspace; with no daemon on the socket it starts one
   there with the `HOME` of the caller, as `--daemon` does (round 1, F-1). (a) guarded like
   `--daemon`: a person types `tmax --not-private -w NAME`; (b) free as the opening of the editor.
-  Recommended: (a). State: open.
+  Recommended: (a). DECIDED 2026-12-17: "As built" — (a): guarded like `--daemon` (C-18).
 - **Q-11 (asks)** `demos/demo-runner.py` drives the editor of the demo of the user, which it starts
   outside the two doors with the `HOME` of the shell; its client calls carry the flag (round 1, F-6).
   (a) the flag stays: the demo shows the configuration of the user; (b) the demo editor gets a
-  private `HOME` too. Recommended: (a). State: open.
+  private `HOME` too. Recommended: (a). DECIDED 2026-12-17: "Keep the word" — (a): the flag stays
+  on the calls of the runner of the demo.
 - **Q-12 (asks)** The harness of the sweep (`tmax-use/src/instance.ts`) starts its daemon by the
-- **Q-13 (asks)** `--init-file FILE` is a sixth setting that names a place: the launcher hands
-  it to the daemon it starts, and the daemon runs it as it is given, whatever its `HOME`. The
-  rule of the user named three settings; this argument widens it (round 3, F-16). (a) judged
-  like the other two: refused inside the home of the account; (b) not judged: it is typed on
-  purpose. Recommended: (a). State: open. **Built on (a).**
   server's own entry, not through a door, with the `HOME` of the caller: in a run without typed
   settings (CI) that daemon reads the init file and the saved workspace of the account and writes
   the workspace back. The client it spawns now gets a private `HOME` and `TMPDIR`; the daemon does
   not. (a) leave: the standing rule types the three settings for a sweep on the machine of the user,
   and CI has no account of a person; (b) the harness gives its daemon a private `HOME` too.
-  Recommended: (a), and (b) as its own piece: it changes what the sweep's daemon loads. State: open.
+  Recommended: (a), and (b) as its own piece: it changes what the sweep's daemon loads.
+  DECIDED 2026-12-17: "Private home too" — (b), as its own piece: the harness gives its daemon
+  a private `HOME` and `TMPDIR`. Not in this piece: issue #506.
+- **Q-13 (asks)** `--init-file FILE` is a sixth setting that names a place: the launcher hands
+  it to the daemon it starts, and the daemon runs it as it is given, whatever its `HOME`. The
+  rule of the user named three settings; this argument widens it (round 3, F-16). (a) judged
+  like the other two: refused inside the home of the account; (b) not judged: it is typed on
+  purpose. Recommended: (a). DECIDED 2026-12-17: "Keep it refused" — (a), on which round 3 was
+  fixed: judged like the other two and refused inside the home of the account (C-21).
 
 ## Out of this piece
 
@@ -151,7 +174,10 @@ text: it is put to the user before round 1.
 - The unit-test wrapper gives its children a private `TMPDIR` and socket, not a private `HOME`:
   the callers that need one now carry it; the wrapper is not changed.
 - `tmax-use` starts its daemon with the `HOME` of the caller: the sweep is run with typed private
-  settings by the standing rule; the daemon's `HOME` is not changed here (Q-12 asks).
+  settings by the standing rule; the daemon's `HOME` is not changed in this piece. Q-12 is
+  decided "Private home too": issue #506.
+- `--stop`, `--workspace-new`, `--sweep --apply` and the confirmation bridge are outside the rule
+  as this piece landed. Q-6 is decided "Guard them": issue #505.
 - The script `scripts/verify-socket-lifecycle.sh` works on the real default socket by design and
   runs `--sweep --apply` there: a script for a person; an agent must not run it.
 - The three `scripts/fikra-*-live*.sh` were changed to type the three settings and were not run:
