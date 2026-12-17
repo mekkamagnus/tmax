@@ -22,6 +22,10 @@ const LONG = "the quick brown fox jumps over the lazy dog and keeps running far 
 const WORD = "supercalifragilisticexpialidociousandthensomemorelettersafterthatforever";
 const CJK = "中文文本很宽确实每一行都超过窗口的宽度很多字符";
 const TABLINE = "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8";
+/** #503: a line whose tabs do not all start on a multiple of 8, so that 'tabstop' 4 and 8 give it other cells. */
+const TAB4LINE = "ab\tcdef\tghij\tklmn\tmnop\tqrst";
+/** #503: a tab that covers the cells 8 to 15 in a window of 12 columns, under 'wrap'. */
+const TABWRAP = "aaaaaaaa\tbbbbbbbbbbbb";
 /** Neovim's marks: the characters at the edges, drawn only while 'list' is on. */
 const MARKS_ON = "set list listchars=extends:>,precedes:<";
 
@@ -298,6 +302,21 @@ const TABLE: readonly Case[] = [
   // `5g$` on two wrapped lines: four screen rows down is the FIRST row of the second line, and the cursor goes to
   // the last cell of that row (read by the place)
   { id: "wrap-count5-g$-two-lines", lines: [LONG, THRICE[1]!], cursorCharIdx: 3, keysNvim: "5g$", keysTmax: "5g$", cols: 20, wrap: true, textOnly: true },
+
+  // --- #503: a tab has a width of its own (to the next multiple of the width of a tab; Neovim's 'tabstop') ---
+  // The three rows above with a tab (`tab-zl`, `tab-zs`, `tab-g$`) run since #503. Every tab of TABLINE starts on a
+  // multiple of 8, so that line has the same cells under 'tabstop' 4 and 8 (measured: RECORD-503, N3): the rows of
+  // the setting are on TAB4LINE, whose first tab starts on cell 2.
+  { id: "tab-rows", lines: [TABLINE], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 20, wholeRows: true },
+  // a tab under 'wrap': it covers the cells 8 to 15 and the row is 12 columns — Neovim cuts it across two rows
+  { id: "tab-wrap-rows", lines: [TABWRAP], cursorCharIdx: 0, keysNvim: "", keysTmax: "", cols: 12, wrap: true, wholeRows: true },
+  { id: "tab-wrap-cursor-rows", lines: [TABWRAP], cursorCharIdx: 8, keysNvim: "", keysTmax: "", cols: 12, wrap: true, wholeRows: true },
+  // the width of a tab is 4: the first tab covers the cells 2 and 3, the second the cells 8 to 11
+  { id: "tab-ts4-rows", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "", keysTmax: "", cols: 20, wholeRows: true, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
+  { id: "tab-ts4-zl", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "zl", keysTmax: "zl", cols: 20, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
+  { id: "tab-ts4-zs", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "zs", keysTmax: "zs", cols: 20, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
+  { id: "tab-ts4-g$", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "g$", keysTmax: "g$", cols: 20, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
+  { id: "tab-ts4-gM", lines: [TAB4LINE], cursorCharIdx: 2, keysNvim: "gM", keysTmax: "gM", cols: 20, settingsNvim: "set tabstop=4", settingsTmax: "(tab-width-set 4)" },
 ];
 
 const work = mkdtempSync(join(tmpdir(), "hscroll-gentable-"));

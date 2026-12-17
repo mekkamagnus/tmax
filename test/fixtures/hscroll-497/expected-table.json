@@ -3542,5 +3542,209 @@
    "wrap": true,
    "textOnly": true
   }
+ },
+ {
+  "id": "tab-rows",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "c",
+   "lastCell": "3",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 0,
+   "rows": [
+    "col1    col2    col3"
+   ]
+  },
+  "case": {
+   "id": "tab-rows",
+   "lines": [
+    "col1\tcol2\tcol3\tcol4\tcol5\tcol6\tcol7\tcol8"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 20,
+   "wholeRows": true
+  }
+ },
+ {
+  "id": "tab-wrap-rows",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "1",
+   "firstCell": "a",
+   "lastCell": " ",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 0,
+   "rows": [
+    "aaaaaaaa    "
+   ]
+  },
+  "case": {
+   "id": "tab-wrap-rows",
+   "lines": [
+    "aaaaaaaa\tbbbbbbbbbbbb"
+   ],
+   "cursorCharIdx": 0,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 12,
+   "wrap": true,
+   "wholeRows": true
+  }
+ },
+ {
+  "id": "tab-wrap-cursor-rows",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "4",
+   "firstCell": " ",
+   "lastCell": "b",
+   "width": 12,
+   "cursorLine": 1,
+   "cursorChar": 8,
+   "rows": [
+    "aaaaaaaa    "
+   ]
+  },
+  "case": {
+   "id": "tab-wrap-cursor-rows",
+   "lines": [
+    "aaaaaaaa\tbbbbbbbbbbbb"
+   ],
+   "cursorCharIdx": 8,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 12,
+   "wrap": true,
+   "wholeRows": true
+  }
+ },
+ {
+  "id": "tab-ts4-rows",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "4",
+   "firstCell": "a",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 2,
+   "rows": [
+    "ab  cdef    ghij    "
+   ]
+  },
+  "case": {
+   "id": "tab-ts4-rows",
+   "lines": [
+    "ab\tcdef\tghij\tklmn\tmnop\tqrst"
+   ],
+   "cursorCharIdx": 2,
+   "keysNvim": "",
+   "keysTmax": "",
+   "cols": 20,
+   "wholeRows": true,
+   "settingsNvim": "set tabstop=4",
+   "settingsTmax": "(tab-width-set 4)"
+  }
+ },
+ {
+  "id": "tab-ts4-zl",
+  "answer": {
+   "firstVisibleCol": "1",
+   "cursorScreenCol": "3",
+   "firstCell": "b",
+   "lastCell": "k",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 2
+  },
+  "case": {
+   "id": "tab-ts4-zl",
+   "lines": [
+    "ab\tcdef\tghij\tklmn\tmnop\tqrst"
+   ],
+   "cursorCharIdx": 2,
+   "keysNvim": "zl",
+   "keysTmax": "zl",
+   "cols": 20,
+   "settingsNvim": "set tabstop=4",
+   "settingsTmax": "(tab-width-set 4)"
+  }
+ },
+ {
+  "id": "tab-ts4-zs",
+  "answer": {
+   "firstVisibleCol": "2",
+   "cursorScreenCol": "2",
+   "firstCell": " ",
+   "lastCell": "l",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 2
+  },
+  "case": {
+   "id": "tab-ts4-zs",
+   "lines": [
+    "ab\tcdef\tghij\tklmn\tmnop\tqrst"
+   ],
+   "cursorCharIdx": 2,
+   "keysNvim": "zs",
+   "keysTmax": "zs",
+   "cols": 20,
+   "settingsNvim": "set tabstop=4",
+   "settingsTmax": "(tab-width-set 4)"
+  }
+ },
+ {
+  "id": "tab-ts4-g$",
+  "answer": {
+   "firstVisibleCol": "0",
+   "cursorScreenCol": "20",
+   "firstCell": "a",
+   "lastCell": " ",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 12
+  },
+  "case": {
+   "id": "tab-ts4-g$",
+   "lines": [
+    "ab\tcdef\tghij\tklmn\tmnop\tqrst"
+   ],
+   "cursorCharIdx": 2,
+   "keysNvim": "g$",
+   "keysTmax": "g$",
+   "cols": 20,
+   "settingsNvim": "set tabstop=4",
+   "settingsTmax": "(tab-width-set 4)"
+  }
+ },
+ {
+  "id": "tab-ts4-gM",
+  "answer": {
+   "firstVisibleCol": "1",
+   "cursorScreenCol": "20",
+   "firstCell": "b",
+   "lastCell": "k",
+   "width": 20,
+   "cursorLine": 1,
+   "cursorChar": 13
+  },
+  "case": {
+   "id": "tab-ts4-gM",
+   "lines": [
+    "ab\tcdef\tghij\tklmn\tmnop\tqrst"
+   ],
+   "cursorCharIdx": 2,
+   "keysNvim": "gM",
+   "keysTmax": "gM",
+   "cols": 20,
+   "settingsNvim": "set tabstop=4",
+   "settingsTmax": "(tab-width-set 4)"
+  }
  }
 ]
