@@ -15,9 +15,12 @@ for each of the twelve special forms of the interpreter that had none: `and`, `o
 `async-let` and `assert-type`. Each entry says its arguments, what it evaluates and what it does
 not evaluate, its value and its errors, and has an example whose checked lines give what the entry
 says on this head. A unit test reads the table of the special forms of the interpreter and fails
-when one of the twelve has no entry, and fails when a checked line of an example no longer agrees
-with the interpreter. `tlisp.info` is the build of its source and is committed with it. The rows
-of the test of #428 that pinned the absence of the twelve say the new truth.
+when one of the twelve has no entry — and since round 3, when any form of the table has none, save
+the six that have one of the kind Function — and fails when a checked line of an example no longer
+agrees with the interpreter. `tlisp.info` is the build of its source and is committed with it. The
+rows of the tests that pinned the absence of the twelve say the new truth: two of the test of
+#428, and one of the test of #423 (the faces of the page of the help), which took `when` for a
+form without an entry.
 
 ## Decisions of the user
 
