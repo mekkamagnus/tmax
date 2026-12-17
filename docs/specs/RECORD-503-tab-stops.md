@@ -19,7 +19,8 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 Every measure was taken on `main` `40705f2f` (the first commit of the branch `issue-503`), on 2026-12-17 in the
 morning, by a script under `GRADE/503/` (not committed) run through `GRADE/503/private-run.sh` (a private socket, a
 private temp folder and a private HOME, typed in the command line). A clock in a log is UTC (`…Z`); the local
-time is that plus nine hours. A row that a round measures joins this table and names its round. `TABLINE` is the
+time is that plus EIGHT hours (a first writing of this sentence said nine: the head of `measure-before.out`,
+01:49:55Z, was read at 09:50 on the clock). A row that a round measures joins this table and names its round. `TABLINE` is the
 line of the three rows of the table of #497: `col1<TAB>col2<TAB>…<TAB>col8` (39 characters; Neovim draws it on
 60 cells).
 
@@ -108,10 +109,99 @@ step 4 of the order).
 
 **The first run of each probe is kept** beside the last, and what was wrong in it is said above.
 
+**Corrections and additions of the build (2026-12-17, 11:00 to 12:30).** The lines above are not reworded.
+
+- **N8, what Neovim answers to a 'tabstop' that is not valid** — `GRADE/503/nvim-refuse.ts` →
+  `GRADE/503/nvim-refuse.out` (10:26): `set tabstop=0` and `set tabstop=-1` answer `E487: Argument must be
+  positive`, `set tabstop=2.5` answers `E521: Number required after =`; in each the option keeps 8. `set tabstop=4`
+  and `set tabstop=1000` are taken.
+- **The two "not measured" are measured:** the files that can see the change are 161 (`GRADE/503/files-of.ts`,
+  11:21: the list of #497 and 20 more); the refusal of Neovim is N8.
+- **C3 said five rows in four files; there are six rows in five files** (`expandtab.test.ts`, found at 11:20: the
+  default of the T-Lisp `tab-width` was 4 and its row expects four spaces), and two tests COUNT the names of the
+  editor (`command-docstrings-429.test.ts`, `tlisp-repl-393.test.ts`: 1643): the two names of the piece make
+  1645 (12:14). A census of what pins a model must search for its counts too.
+
+## Built before round 1 (2026-12-17, 10:25 → 12:30)
+
+By the word of the lead at 10:25: steps 4 and 5 on the FIRST option of each point of Open. The clocks here are
+local (the wrapper writes UTC in the first line of a log: eight hours less).
+
+- **B1, the table of Neovim** (`cf9a9574`): made again by Neovim (`GRADE/503/gen-table-503.out`, 10:26:33):
+  153 rows. The 145 that were there are identical, case and answers, in the same order
+  (`GRADE/503/diff-tables.ts`: 145 common, 0 differing, 0 gone, the order kept). The eight new ones: `tab-rows`,
+  `tab-wrap-rows`, `tab-wrap-cursor-rows`, `tab-ts4-rows`, `tab-ts4-zl`, `tab-ts4-zs`, `tab-ts4-g$`,
+  `tab-ts4-gM`. `wholeRows` answers the LOGICAL rows of Neovim: under wrap it gives one row, so the wrapped rows
+  are not compared through the table (they are in the file of the piece, against N5).
+- **B2, seen red on the code of main** (`GRADE/503/run-red.sh red`, 10:32:41 to 10:33:20, on the tree of
+  `13077417` with the rows uncommitted): the file of the piece 2 pass, 24 fail (`red-tab-stops.log`: the two that
+  pass read a line without a tab and the config); the renderer of #497 159 pass, 10 skip, 13 fail; the editor of
+  #497 (`-t tab-`) 0 pass, 11 fail; the real client (`-t tab-`) 0 pass, 8 fail. The panes file and the files of
+  the pins were green (8; 107): their old assertions are the old model.
+- **B3, the change** (`f47ad8c2`), as the design of the spec says: the model (`displayLineOf` in `width.ts`), the
+  scroll, the doors of `buffer-lines.ts` and `serialize.ts`, the field of the config, the two primitives, the
+  T-Lisp side, the manual and its `.info`, the names.
+- **B4, green after the change** (`GRADE/503/run-green.sh green13`, 11:43:57 to 11:45:17): the file of the piece
+  26 pass; the renderer of #497 172 pass, 10 skip (the rows of #497 read by the place of the cursor), 0 fail; the
+  editor of #497 161 pass; the panes 8; the three files of the pins 107; the real client 19. The typechecks are B10 (the tree of
+  the fix differs from that commit by one line under wrap).
+- **B5, the six rows that pinned the model of today** (Q-6, first option): red with their OLD assertion on the NEW
+  code — `GRADE/503/pins-red-old-assertions-on-new-code.log` (3 fail: two of `render-block-cursor`, V-6 of
+  `selection-face-421`), `panes-red-old-assertion-on-new-code.log` (1), `names-expandtab.log` (1) — then
+  rewritten (B4 shows them green). `render-width-answers.test.ts` is not touched.
+- **B6, what was wrong on the way, told.** (a) The first writing of `test/unit/tab-stops-503.test.ts` held twelve
+  wrong EXPECTED values and no defect of the code: cells added by hand (a tab before a word taken for four cells
+  or for eight; `col('.')` read as 0-based; the width of a row with its gutter; a padding by characters where a
+  wide character takes two cells; `Array.includes` against a string). The scrolled row now takes its cells from a
+  table written once (`START`), and the helper `textCells` counts cells. (b) Three faults of the CODE that the
+  rows found: the display text of a line WITHOUT a tab gave a column inside a character unit its own index (28
+  rows of `render-block-cursor` red, `green4-pins.log`); under wrap the block on a tab was on its first cell
+  (`green4-tab-stops.log`); the binary search of the rewritten `displayLineOf` did not reach its last entry
+  (`green10-*.log`: 3, 1, 1 and 1 fail). (c) ONE parenthesis too many in `insert-entries.tlisp` after an edit
+  made the module unloadable: every editor test went down (`green12-table.log`: 3 pass, 158 fail). (d) The
+  helper of the real client waited for the text before the first tab WITH the tab (`green4-client.log`).
+- **B7, the names:** the inventory of the editor API is 480 (`editor-api-registry.test.ts` 12 pass with the list,
+  `names-registry.log`); the tests that count the callables name the two that came (`files-branch1/*.out`) and
+  say 1645 after the change (`a49fccd1`; `GRADE/503/fix1-counts.log`: 47 pass). `tlisp-reference-469` 30 pass,
+  `symbols-436` 26, `docstring-reader-448` 10, `description-rules-447` 15, `help-text-424` 28, `interactive` 9,
+  `idioms-437` 34 (`names-*.log`).
+- **B8, the list of the 161 files on `08d29c0d`** (`GRADE/503/files-branch1.log`, 11:46:40 to 12:14:46, one file
+  at a time behind the gate, a cap of 600 seconds by file): 155 pass, 6 fail, 0 not run. The six: (1)
+  `render-table-wrap.test.ts`, 36 pass, 1 fail — a defect of the piece: under wrap a cursor past the end of a line
+  answered a column past it (three columns past 40 answered 43); fixed in `db71fb36` (the clamp that always was
+  is back; `GRADE/503/fix1-tablewrap.log`: 37 pass); (2) `command-docstrings-429.test.ts`, 20 pass, 2 fail, and
+  (3) `tlisp-repl-393.test.ts`, 24 pass, 1 fail — the count of the callables (B7; `a49fccd1`); (4)
+  `fikra-backend-ollama.test.ts` hit the cap (exit 142, no line of result): alone under a cap of 900 seconds
+  (`GRADE/503/ollama-alone-1.out`, 12:18 to 12:27) it ends in 581 seconds: 179 pass, 8 fail, 1 error, in the rows
+  of the checkpoints of git (`Command failed: git add -A`) and of the plumbing of the stub — not compared with
+  main by name yet (that is made once, at the end); it left one stub server alive (pid 96440, started 11:51:51
+  under the temp folder of the run): stopped by its pid; (5) `chore44-baseline-inventory.test.ts`, 5 pass, 2
+  fail, and (6) `helpful-rich-help.test.ts`, 9 pass, 1 fail — the two files whose red the record of #497 says is
+  the red of main too: not compared by name here either.
+- **B9, the list on the head of the fix** (`a49fccd1`; `GRADE/503/files-branch2.log`, 12:29:36 to 12:57:30, as B8
+  ran it): 158 pass, 3 fail, 0 not run. The three: `chore44-baseline-inventory.test.ts` (5 pass, 2 fail) and
+  `helpful-rich-help.test.ts` (9 pass, 1 fail), the two files of B8 whose red is said to be the red of main; and
+  `fikra-backend-ollama.test.ts`, which hit the cap of 600 seconds again (exit 142, no line of result) and left one
+  stub server alive (pid 13287, started 12:34:37 under the temp folder of the run): stopped by its pid. The three
+  are compared with the failures of `origin/main` BY NAME once, with the full suite at the end (C-9, C-10); until
+  then they are NOT called the red of main. The five files B8 named as the piece's own are green here: the list
+  was run again whole because a line under `src/` had changed.
+- **B10, the typechecks on the tree of `a49fccd1`:** the four exit 0, 0 errors
+  (`GRADE/503/typechecks-3.launcher.out`).
+- **B11, through the real client a setting written on the daemon draws no new frame until a key comes**
+  (`green6-client.log`, the row `tab-ts4-rows`): the row is out of the client file and in the editor file; a
+  point under "Out of this piece" of the spec.
+- **B12, the slips of the tab in the build:** the private folders of twenty-one runs were left an hour on the
+  machine and found again from the logs (all removed by their literal names; the wrapper writes them down since
+  10:55); the run of the list was begun twice and stopped twice (a gate that subtracted two different counts;
+  then a source file edited while it ran); a script inside a command line, three times. The lessons are in the
+  handoff of the tab.
+
 ## Round 1
 
 Not run: the questions for the user are with the lead (the spec, Open), and round 1 begins when the lead has
-answered, or twelve hours after the post (the order, step 3).
+answered, or twelve hours after the post (the order, step 3). The piece is built on the first option of each
+point and pushed (`issue-503`).
 
 ## Evidence (written once, at the end)
 
