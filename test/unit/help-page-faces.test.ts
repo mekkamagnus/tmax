@@ -120,7 +120,8 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     ["a function of TypeScript (key-bind)", (editor) => executeTlisp(editor, '(editor/commands/describe/describe-function "key-bind")')],
     ["a variable", (editor) => executeTlisp(editor, '(editor/commands/describe/describe-variable "help-buffer-name")')],
     ["a special form the manual has an entry for (defun)", (editor) => executeTlisp(editor, '(editor/commands/describe/describe-function "defun")')],
-    ["a special form the manual has no entry for (when)", (editor) => executeTlisp(editor, '(editor/commands/describe/describe-function "when")')],
+    // #473 gave `when` its entry: before, this was the page of a special form the manual had no entry for
+    ["a special form whose entry is long and holds examples (when)", (editor) => executeTlisp(editor, '(editor/commands/describe/describe-function "when")')],
   ];
   for (const [page, show] of PAGES) {
   test(`F1-10 every span of the page of ${page} is a title, the title of a line that goes on, the path of the Source line or a name in brackets`, async () => {
@@ -217,7 +218,7 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     expect(styleAt(spansOf(editor), 0, 10)).toEqual(HEADING);
   });
 
-  test("F1-10 (SPEC-428) the line of the manual has its title bold and the rest of the line plain; the page of a form without an entry has one span, the title of the page", async () => {
+  test("F1-10 (SPEC-428) the line of the manual has its title bold and the rest of the line plain", async () => {
     const editor = await openHelp("defun");
     const spans = spansOf(editor);
     // SPEC-434: the entry of defun in the manual ends with one line more ("Its parameters are those of the
@@ -233,16 +234,8 @@ describe("SPEC-423 F1-10: the help page sets its faces", () => {
     expect(spans[manual]!.length).toBe(1);
     // the signature, the text, the example and the last line of the entry have no face
     for (const n of [2, 4, 5, 6, 7, 9, 10]) expect(spans[n] ?? []).toEqual([]);
-    executeTlisp(editor, '(editor/commands/describe/describe-function "when")');
-    const after = spansOf(editor);
-    expect(line(editor, 0)).toBe("Special form: when");
-    expect(line(editor, 4)).toBe("The T-Lisp manual has no entry for this form yet.");
-    expect(styleAt(after, 4, 0)).toBeUndefined();
-    expect(styleAt(after, 0, 0)).toEqual(HEADING);
-    // one span on the whole page: the title
-    expect(count(editor)).toBe(5);
-    const everySpan = Object.entries(after).flatMap(([n, spans]) => spans.map((span) => ({ line: Number(n), ...span })));
-    expect(everySpan).toEqual([{ line: 0, start: 0, end: line(editor, 0).length, face: "help-heading", style: HEADING }]);
+    // #473: no special form is without an entry in the manual any more, so the second half of this row is gone: it
+    // showed the page of `when`, then the one line of a form without an entry, with one span, the title of the page
   });
 
   test("F1-10 (SPEC-428) a line that begins with a title and goes on after two cells has its title bold; three lines that look like one have no face", async () => {
