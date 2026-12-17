@@ -22,7 +22,7 @@ their round.
 | F-6 | 1 | C-3 | LOW | `src/tlisp/core/commands/comint.tlisp:31` and `:28`: the docstring and the message said "REPL" for `node`, which is not one under a pipe | fixed after round 1, closed round 2 |
 | F-7 | 2 | C-4 | LOW | `test/unit/run-commands-500.test.ts:263-266`: the row of a third argument that is not a string compared `comint-list` alone; the entry promises that no buffer is made | fixed after round 2 |
 | F-8 | 2 | C-3 | LOW | `test/unit/run-commands-500.test.ts:224-228`: the title said "starts node"; the assertions hold for any program that waits on its input | fixed after round 2, closed round 3 |
-| F-9 | 3 | C-3 | LOW | `test/unit/run-commands-500.test.ts:226-228`: the reading of the children split each line on whitespace and kept it only at three fields; on macOS `comm` is the whole path, so a path with a space dropped the line and the row went red with no defect | fixed after round 3 |
+| F-9 | 3 | C-3 | LOW | `test/unit/run-commands-500.test.ts:226-228`: the reading of the children split each line on whitespace and kept it only at three fields; on macOS `comm` is the whole path, so a path with a space dropped the line and the row went red with no defect | fixed after round 3, closed round 4 |
 
 ## Measured before round 1
 
@@ -168,6 +168,26 @@ optional file; comint-run reads its third argument".
   fixed sources (`GRADE/500/logs/green-r3-fix.log`: 18 pass, 0 fail; `typecheck:test-r3.log`: exit 0). The change is
   one reading; the mutant it serves (the branch without a file starts another program) is held for the mutation run.
 - **Tokens (bytes / 4):** prompt 8504, spec 2352, verdict 1532, coach 372.
+
+## Round 4 — 2026-12-17
+
+- **Head:** `cd0cdcd7`, "docs(specs): RECORD-500 — round 3 …" (the launcher log names it: the record of round 3 was
+  committed while the grader read; the sources, the rows and the reference are those of `df04e7d4`, the fix of round 3,
+  and the verdict says it checked that). **Grader:** glm-5.4[1m], headless and read-only (14:22:48 to 14:29:21;
+  `GRADE/500/round-4/grade.md.launcher.log`). The evidence of the round: `GRADE/500/round-4/evidence.md`.
+- **Verdict:** C-1 to C-7 and C-9 MET; C-8 and C-10 DEFERRED; F-1 to F-9 closed. `GRADE: 9/10`. No finding,
+  `GRADE/500/round-4/grade.md`. What it attacked and held: the helper `literal` against the two readers (an odd count
+  of backslashes, four then `n`, four then a quote, one at the end of a name, backslash and `e`, a raw tab, a raw
+  carriage return); the order of the checks in `comint-run`, every refusal before the buffer and the program; a
+  refusal after the start; the removal of `cwd` and `env` from the spawn; `file-realpath` on the path of the daemon,
+  with `~` and with the empty string; a wrong implementation of each row (the file passed raw, the text appended to an
+  old buffer, one buffer for every file, a non-string element passed as the empty string, another program in the
+  branch without a file); the reading under `ps`; the margins of time of two rows; the entry line by line with the
+  `.info` beside it; the socket, the temp folder and the home of the user; that the logs are of the committed rows.
+- **Coach:** none (a round at the bar has none).
+- **Classes:** none open.
+- **Fix:** none. The loop stops at the first 9, as the order says.
+- **Tokens (bytes / 4):** prompt 8270, spec 2343, verdict 2330, coach 0.
 
 ## Evidence (written once, at the end)
 
