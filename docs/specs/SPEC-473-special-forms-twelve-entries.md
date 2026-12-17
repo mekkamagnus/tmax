@@ -25,6 +25,14 @@ of the test of #428 that pinned the absence of the twelve say the new truth.
   piece has at most three rounds, the coach after round 2 only, the mutation run once at the end.
 - 2026-12-17: "Land at 8" (a dialog of the lead; word 23 of `MANUALS-ORDER.md`): a documentation row
   at 8 after its three rounds lands at 8 with a note; a row below 8 asks.
+- 2026-12-17: "All first options" (a dialog of the lead; word 25 of `MANUALS-ORDER.md`), on the
+  four questions of this row: Q-1 the six names with an entry of the kind Function are left as they
+  are; Q-2 the twelve are at the end of the chapter, by family; Q-3 the entries of `async-let` and
+  `assert-type` say what the form does and that the core of the editor does not call it, not
+  "internal"; Q-4 the two rows of the test of #428 that pinned their absence are changed to the new
+  truth. Q-5 changes nothing.
+- 2026-12-17: "Recommended options at once" (the same dialog; word 26): a question for the user no
+  longer stops a row; the text is built on the recommended options and the row goes on at once.
 
 ## Criteria
 
@@ -66,26 +74,26 @@ text: it is put to the user before round 1.
   the interpreter treats them as special forms. (a) this row leaves them: the issue names twelve;
   (b) this row also changes their kind to Special Form and moves them to the chapter. Recommended:
   (a) — the pages of six more forms are pinned by the test of #428, and the text of each entry
-  was graded by its own issue. State: open.
+  was graded by its own issue. State: DECIDED 2026-12-17: "All first options".
 - **Q-2 (asks)** The order of the twelve in the chapter. (a) after the entry of `set!`, at the end
   of the chapter, by family: the bindings (`let*`, `async-let`), the conditionals (`when`,
   `unless`), the loops (`while`, `dolist`), the values of tests (`and`, `or`), the errors and the
   exits (`condition-case`, `unwind-protect`, `return-from`), the types (`assert-type`); (b) in the
   order of the table of the interpreter. Recommended: (a) — the fifteen entries that were there
-  are not in the order of the table either. State: open.
+  are not in the order of the table either. State: DECIDED 2026-12-17: "All first options".
 - **Q-3 (asks)** Whether `async-let` and `assert-type` are for the user or internal. (a) each
   entry says what the form does and that the core of the editor does not call it, as the census
   measures; (b) each entry says in addition that the form is internal. Recommended: (a) — nothing
   in the code keeps a program from calling them, and the tests of the promises call `async-let`.
-  State: open.
+State: DECIDED 2026-12-17: "All first options".
 - **Q-4 (asks)** Two rows of `test/unit/special-forms-428.test.ts` pinned the absence of the
   twelve (21 forms with an entry and 12 without, the page of `when`, two names of functions in
   brackets). (a) they are changed in this row to the new truth, each change named in the record;
-  (b) they are left as they are. Recommended: (a) — with (b) the suite is red. State: open.
+  (b) they are left as they are. Recommended: (a) — with (b) the suite is red. State: DECIDED 2026-12-17: "All first options".
 - **Q-5** The examples of `return-from` call a `lambda` and not a function made by `defun`: four
   tests count the lines of the manuals that hold the word `defun` and pin the count of `main`
   (`special-forms-428`, `eval-435`, `symbols-436`, `list-library-438`). Recommended: leave.
-  State: open.
+State: DECIDED 2026-12-17: "All first options" ("Q-5 changes nothing, as you wrote").
 
 ## Out of this piece
 
