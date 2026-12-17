@@ -51,7 +51,7 @@ home folder, a private temp folder and a private socket).
 | C-13 | The status line: the first frame connected to a daemon whose active workspace has buffers told (C-2, C-4) carries ONE sentence that names those buffers; a frame of a workspace with none carries no such sentence | live, rows "C-13" |
 | C-14 | The tests of the piece are seen RED on the code they replace: each file run alone on the commit before the change, its failures recorded by name | `GRADE/504/red-*.log` (record) |
 | C-15 | The full unit suite, the sweep, the mutations and the typechecks at the end; the failures compared with those of `origin/main` by name | the record, Evidence (record) |
-| C-16 | The door of an open. An open of a file whose buffer keeps the text saved in the workspace — by the RPC `open` (`tmax file` on a running daemon sends it before the TUI attaches) and by the T-Lisp `find-file-open` (`open-file`, `:e`, the status bar) — shows that buffer as it is and tells the person, in the status line and in `*Messages*`: the text of the disk does not replace the saved text. The RPC answers `kept: true`. `revert-buffer` reads the disk again: a person asks for it. A buffer whose text is the text of its file opens as before. (Added after round 5: the door R-5 of the census was named and held by no criterion — F-23.) | table, rows "C-1, C-13 an open, by RPC" and "C-1, C-13 the T-Lisp door" |
+| C-16 | The door of an open. An open of a file whose live buffer keeps a text which is not the text of that file on disk — by the RPC `open` (`tmax file` on a running daemon sends it before the TUI attaches) and by the T-Lisp `find-file-open` (`open-file`, `:e`, the status bar) — shows that buffer as it is and tells the person, in the status line and in `*Messages*`, in the same words by the two doors: the text of the disk does not replace the kept text. The RPC answers `kept: true`. The open is the one a plain open makes, on the buffer which is there: the buffer is current, the cursor and the view are at their origin, the file is the one the editor knows for that buffer, the mode is the one of that file, the modified mark is the buffer's own, and no buffer is made. The fact is asked of the EDITOR at the time of the open and by the TEXT alone: the file is matched by what it denotes (`./`, a path through `..`, a link, the case of a letter on a disk which folds it), and what a load told takes no part. A buffer whose text is the text of its file opens as before. A file which cannot be read holds no text: a buffer of it which holds one is shown. `revert-buffer` reads the disk again: a person asks for it. (Added after round 5: the door R-5 of the census was named and held by no criterion — F-23. Changed after round 6, in a commit of its own: the criterion said "a file whose buffer keeps the text saved in the workspace", and the first door read that as the buffers TOLD at a load — a buffer of the everyday case was read over (F-30), a buffer saved since stayed kept (F-31), and the buffer was found by its spelling (F-33). The words of the telling no longer say "saved in the workspace": the fact is true of a buffer of any session, saved in a workspace or not (Q-14).) | table, rows "C-1, C-16 the EVERYDAY case" (by RPC, by the T-Lisp door), "C-16 a buffer which kept its text and whose text is now its file's", "C-16 the file is matched by what it DENOTES", "C-5, C-16 a file which cannot be read at the open" |
 
 Every criterion has one ID that no round changes. A criterion that must change is changed in a
 commit of its own that says why.
@@ -102,7 +102,7 @@ A point under Open is not a finding. "asks" marked a point whose answer changes 
 text: it was put to the user before round 1. The eight which ask are decided: the code stands as
 built on the option the user chose; each keeps its line here, which sends the reader to "Decisions of
 the user".
-Q-12 and Q-13, found in rounds 5 and 4, ask and are OPEN: the code stands on their recommended
+Q-12, Q-13 and Q-14, found in rounds 5, 4 and 6, ask and are OPEN: the code stands on their recommended
 options, and an answer which differs is a change the lead brings. The three which ask nothing
 stand as built on what they recommend.
 
@@ -148,6 +148,14 @@ stand as built on what they recommend.
   should show such a buffer as modified: under "Out of this piece". Recommended: leave. State: open.
 - **Q-12 (asks)** A buffer whose saved text was never the text of its file (the one buffer of the account: M4) gets no date at any save, and is told at EVERY load — a line in `*Messages*` and the sentence of the first frame, at each start. Q-7 said "told once; after the first save the dates are there": for these buffers the dates never come. (a) keep the telling at each load, and the words of Q-7 (a) read "told by buffer at each load, until a save whose text is the text of the file": the line is true, and it is the only telling which protects that text; (b) write a date beside a text which is not its file's, so that the buffer is told once: that date answers "did not change" for a file which changed after the text was saved. Recommended: (a). State: open (the code stands on (a)). Found in round 5 (F-28).
 - **Q-13 (asks)** `workspace-kill` of a name with no file, on a daemon without a frame: (a) answers an error and makes nothing (before this piece: a file was written and removed, and `success: true` was answered) — the one rule of C-9, "no file without a frame"; (b) answers `success: true` as before, writing and removing a file. Recommended: (a). State: open (the code stands on (a)). Found in round 4 (F-21) and named by its coach.
+- **Q-14 (asks)** An open of a file whose buffer holds a text which is not in its file, in a session
+  which saves no workspace (the embedded editor; a daemon started with `--clean` whose workspace was
+  never applied): the fact of C-16 is asked of the editor there too, since the fix of round 6 (it was
+  asked of the buffers told at a load, which such a session has none of). (a) the same rule as C-16: the
+  buffer is shown and the person is told, in the same words — which are true in every session, since
+  they do not say that the text is saved in a workspace; the disk comes back by `revert-buffer` alone;
+  (b) as before the piece: the open reads the disk into the buffer and the text which was never saved
+  is lost. Recommended: (a). State: open (the code stands on (a)). Found in round 6 (the fix of F-30).
 
 
 ## Out of this piece
@@ -168,6 +176,17 @@ stand as built on what they recommend.
 - `create('default')` at a start which finds no workspace (`src/server/server.ts`, `initializeWorkspaces`) writes a new file with no frame: a new file, not a saved workspace, and it is on main. Named in rounds 3 and 4, "seen and not counted".
 - A frame attached to the socket of the embedded editor meets the sentence of `--clean` in the place of the sentence of the embedded editor (`src/server/server.ts`, `createFrameForWorkspace`): the embedded editor has no frame by design. Named in round 4, "seen and not counted".
 - The errors of the handlers of the workspaces which say "daemon" or "frame" to a person at the terminal of the embedded editor, other than the one of the guard (`src/server/rpc/handlers/workspaces.ts`): not searched. Named by the coach of round 5.
+- `revert-buffer` (`src/tlisp/core/commands/buffers.tlisp:123-130`) on a buffer which is NOT named by the
+  path of its file (renamed; a buffer of a workspace saved under another name): `find-file-open` with
+  force opens the disk under a NEW buffer named by the path, beside the first — two buffers for one file
+  afterwards, and the first still keeps a text which is not in its file (an open of the file shows it).
+  Older than this piece; the prompt of round 6 put it to its grader, which did not count it. Measured
+  in the fix of round 6 (the row of `:w` and of revert seeds its buffers named by their path).
+- `workspace-move-window` asked on a daemon WITHOUT a frame (`src/server/rpc/handlers/workspaces.ts`): it answers
+  `success: true` and moves the buffer in the editor and in the map, and writes no file (C-9); a switch to
+  that workspace then re-reads its file (`loadWorkspace`), and the buffer is not there. The answer does not
+  say so. The row of SPEC-495 which pinned the write without a frame now connects a frame (round 6).
+  Whether the answer of a move without a frame should be `success: false`, as the save is (Q-8): for the lead.
 
 
 ## Where the rest is
