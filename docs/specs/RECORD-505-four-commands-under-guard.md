@@ -40,6 +40,16 @@ One line by finding. A finding that is fixed stays here with the round that clos
 | F-26 | 2 | C-5 | LOW | SPEC-502's client census said ONE flag-only verb while the next row and the code hold two | fixed `3e200e34`, closed round 3 (SPEC-502 says TWO (`--apply`, `--force`)) |
 | F-27 | 2 | C-5 | LOW | the population of the scripts test counted `daemon-call-guard-505-live.test.ts` as outside the pieces AND in the census: the same file on both sides | fixed `3e200e34`, closed round 3 (`OF_THE_PIECE` names the whole #505 test family; the note is in the record) |
 | F-28 | 2 | C-6 | LOW | the strengthened checks still accepted shapes that keep the counts (a `--not-private-extra`, a flag in a comment after another verb, a commented spawn beside an active one) | fixed `3e200e34`, closed round 3 (the word check runs on the part BEFORE the first verb; the spawn check enumerates the active spawn arrays; seen to refuse each shape) |
+| F-29 | 3 | C-1, C-2 | MEDIUM | the flag rows of the live file run with private HOME and TMPDIR (the three settings complete there) and the negative controls switch environments: an entry that discarded the flag at the real client would pass both | fixed in the fix of round 3 (each pair is generated from ONE entry, environment, socket and argument vector; only the flag changes) |
+| F-30 | 3 | C-1 | MEDIUM | stopsTheDaemon proves the socket and lock disappear and a connection fails; it never proves the daemon EXITED — a call that unlinks both and leaves the editor running passes | fixed in the fix of round 3 (the helper awaits the original child's exited promise (bounded) before its own cleanup, keeping the file and connection assertions) |
+| F-31 | 3 | C-2 | LOW | the launcher's diagnostic pass-through admits `--status --workspace-new w` with a listening daemon: an admitted --workspace-new is not always rejected as an unsupported launcher verb | fixed in the fix of round 3 (the unsupported workspace verb is rejected after admission and before diagnostic delegation or argument consumption) |
+| F-32 | 3 | C-3 | MEDIUM | the canonical protection under force-only is pinned by source fragments; an unconditional reap under opts.force would keep both fragments green | fixed in the fix of round 3 (the apply-by-force matrix over a planted canonical candidate, private scanRoot, a fake uid and recorded effects (all four combinations)) |
+| F-33 | 3 | C-3 | LOW | the refusal's example (`tmax --not-private <the same arguments>`) changes the executable or the operation for the sweep's own entry and the client | fixed in the fix of round 3 (the example is gone: the refusal says to insert the consent before the same arguments on the same entry) |
+| F-34 | 3 | C-4 | MEDIUM | the table exercises judgeDaemonCall with synthetic client arguments; the bridge judges judgeSettings(readSettings([], …)): a bridge that judged only the environment socket but dialed the third argument would pass | fixed in the fix of round 3 (the REAL bridge is exercised with competing endpoints and no consent, the selected endpoint unchanged between judgment and dialing) |
+| F-35 | 3 | C-4 | MEDIUM | the bridge prints the launcher's recovery lines (they send the source and token to the editor as filenames); neither suggested command retries the bridge | fixed in the fix of round 3 (the problem lines are shared and the recovery is rendered for the actual entry: the bridge's refusal describes its own leading consent and private settings) |
+| F-36 | 3 | C-4 | LOW | the spec's census names judgeDaemonCall as the bridge's gate and says the socket expression is unchanged; neither holds on this head | fixed in the fix of round 3 (the census names the actual judge and the missing/empty/explicit precedence explicitly) |
+| F-37 | 3 | C-5 | LOW | the population counted a file of #505 on both sides (OF_THE_PIECE did not exclude the #505 family while TEST_FILES listed it) | fixed in the fix of round 3 (the complete #502 and #505 test families are excluded; ten external test files, seven settings tests and fifteen guarded callers are derived) |
+| F-38 | 3 | C-6 | MEDIUM | the caller checks still accept a commented valid spawn beside an active unflagged one, a flag in a comment after another verb, and a --not-private-extra definition | fixed in the fix of round 3 (active calls and definitions are enumerated; the exact consent argument is validated within each command before its verb; every occurrence must pass) |
 
 ## Measured before round 1
 
@@ -124,6 +134,16 @@ One line by measure: what was measured, by what, what was observed. The branch s
   sweep with `--apply` through a real entry (C-3 of the spec).
 
 ## Rounds
+
+## Round 3 — 2026-12-17
+
+- **Head:** `3e200e34`, "fix(cli): #505 after round 2 — the judge judges the socket itself; the controls vary consent alone".
+- **Grader:** codex, at its default model (the probe answered OK).
+- **Verdict:** C-1 NOT MET; C-2 NOT MET; C-3 NOT MET; C-4 NOT MET; C-5 NOT MET; C-6 NOT MET; C-7 DEFERRED; C-8 DEFERRED. `GRADE: 2/10`.
+- **Coach:** codex (ended 15:28). 31 lines: the ten findings of the grader and 21 members. Its whole answer is `GRADE/guard2/505/round-3/COACH.md`.
+- **Classes:** THE SAME THREE as rounds 1 and 2, plus the census: (1) the live rows confound consent with settings (F-29, F-39, F-40); (2) source pins and exit codes stand where behaviour must be observed (F-30, F-32, F-43, F-44); (3) sentences and census rows drift from the code (F-31, F-33, F-35, F-36, F-37, F-45 to F-54); (4) the caller checks still accept shapes that keep counts (F-38, F-55 to F-59).
+- **The tab's judgement, written before round 4:** the loop is at its cap of ten; grades 1, 2, 2. The grader is consistent; the classes are real. The remaining work is rows (same-environment pairs; the exit witness; the dry-run count through the real formatter; the caller checks made executable) and text (the refusal per caller; the census). If rounds 4 and 5 hold at 2 or below with NO new class, the piece goes to the lead (a stuck grade is the user's).
+- **Tokens (bytes / 4):** prompt 7896, spec 3482, verdict 1204, coach prompt 3516, coach 4753.
 
 ## Round 2 — 2026-12-17
 
