@@ -54,6 +54,7 @@ their round.
 | F-38 | 3 | C-1 | LOW | The comment of the row S-3 of the test of #428 was cut in the middle of a sentence. | fixed after round 3, not graded |
 | F-39 | 3 | C-1 | LOW | Two rows of the measures of this record opened a backtick before `(NAME` and never closed it (the sentence came from the script of the census). | fixed after round 3, not graded |
 | F-40 | 3 | C-2 | LOW | The overview of the test said that a name added to the table without an entry is seen: it was seen by the pinned count 33 alone. The row 1 now asks an entry of every name of the table, save the six that have one of the kind Function. | fixed after round 3, not graded |
+| F-41 | the chain of the end | C-5 | MEDIUM | The row "F1-10 (SPEC-428) … the page of a form without an entry has one span, the title of the page" of `test/unit/help-page-faces.test.ts` (the test of #423) took `when` for a form the manual has no entry for: it failed in the full unit suite of the chain, by name against `main`. Found by the suite, not by a round. | fixed before the Evidence, not graded |
 
 A correction (round 1, F-18): the commit `b391a661` named above is `docs(specs): SPEC-473 and RECORD-473 — the twelve special forms without an entry: the spec, and the record before round 1`.
 
@@ -147,3 +148,10 @@ A rebase renames the commits of a branch. The sha of each commit named above (th
 **Checked on the rebased head `a0e6cdab`** (before the chain of the end ran there): `test/unit/tlisp-reference-473.test.ts` 3 pass, 0 fail and `test/unit/special-forms-428.test.ts` 19 pass, 0 fail, each alone (`GRADE/473/test-tlisp-reference-473.test.ts-rebased.log`, `test-special-forms-428.test.ts-rebased.log`); `tlisp.info` (538,710 bytes) and `tmax.info` byte for byte the build of their sources (`info-rebased.log`); nine lines holding `defun` in the manual, as on `main`.
 
 A first attempt of the chain of the end had begun on the head before the rebase (`1e193204`: its logs are those of the tag `end1`); it was stopped after its four typechecks and eighteen of the files that read the manual, because the evidence must be made on the head that lands. The chain of the end is the tag `end2`, on `a0e6cdab`.
+
+## The chain of the end — 2026-12-18
+
+The chain of the end ran on `c841de8d` (the tag `end2`): its runs are told in the Evidence. Its full unit suite failed, **by name against the suite of the tree of `main`, three rows that `main` does not fail**: the row F1-10 of the test of #423 (F-41: this row's doing), and two rows of `Server observability` ("connect-frame registers TUI client and frame metadata", "status returns daemon metadata and no frames before TUI connects"). The two files were run ALONE behind the gate (`alone-help-page-faces-end2.log`, `alone-server-observability-end2.log`, 2026-12-18 at 01:16): the faces 16 pass, 0 fail with the fix; the server 5 pass, 0 fail in 2.73 s.
+
+- **Fix of F-41:** the commit `4ed0d60f`, `test(manuals): #473 — help-page-faces: no form is without an entry any more: the second half of the row F1-10 of SPEC-428 is gone`; the Goal of the spec names that third row: the commit `5236a92e`, `docs(specs): SPEC-473 — the Goal says what the test asks since round 3, and the third row of a test that pinned the absence of the twelve`. Not graded: the loop had stopped at its 9.
+- **What follows:** the head that lands differs from `c841de8d` by that one test file and by `docs/specs/`. So the typecheck of the tests and the full unit suite are made AGAIN on the head that lands (the tag `end3`); the runs that file cannot touch stay those of `end2`.
