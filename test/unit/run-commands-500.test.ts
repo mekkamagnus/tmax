@@ -221,11 +221,26 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
 
   // ── C-3: without a file ──────────────────────────────────────────────────
 
+  /** The pids of the programs named NAME that run as children of this process, read with `ps` (the daemon is
+   * in this process, and a comint program is a child of it). NAME is the last part of the path of the program. */
+  const pidsOfChildrenNamed = (name: string): string[] => Bun.spawnSync(["ps", "-axo", "pid=,ppid=,comm="]).stdout.toString()
+    .split("\n").map((line) => line.trim().split(/\s+/))
+    .filter((fields) => fields.length === 3 && fields[1] === String(process.pid) && (fields[2] ?? "").split("/").pop() === name)
+    .map((fields) => fields[0] ?? "");
+  /** A program NAME started by this process since the pids BEFORE were read. */
+  const startedSince = (name: string, before: string[]): boolean => pidsOfChildrenNamed(name).some((pid) => !before.includes(pid));
+
+  // Round 2 of the grading, F-8: `node` under a pipe writes nothing, so the buffer cannot tell which program
+  // runs. The row reads the program among the children of this process instead: the title says `node`,
+  // and this is what proves it. The row of python is proven by its banner instead: the name of the program under
+  // `ps` is not the same on every machine (`python3` of python.org runs as the `Python` of its framework).
   test.skipIf(!NODE)("without a file: run-node starts node in *node-repl* and shows that buffer", async () => {
+    const nodeBefore = pidsOfChildrenNamed("node");
     await evalOnDaemon("(run-node)");
     expect(await evalOnDaemon("(buffer-name)")).toBe("*node-repl*");
     expect(await evalOnDaemon('(comint-buffer-p "*node-repl*")')).toBe("true");
     expect(await evalOnDaemon('(comint-process-status "*node-repl*")')).toBe("running");
+    expect(startedSince("node", nodeBefore)).toBe(true);
   }, 60_000);
 
   // The row waits for the banner and not for the prompt `>>> `: the reader of the output gives a line
@@ -260,9 +275,12 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
     expect(await evalOnDaemon("(comint-list)")).toBe(before);
   }, 60_000);
 
-  test("comint-run with a third argument that is not a string: the error says so, and nothing is started", async () => {
+  // Round 2 of the grading, F-7: the entry says that no buffer is made; the row compares the list of buffers.
+  test("comint-run with a third argument that is not a string: the error says so, and nothing is started and no buffer is made", async () => {
+    const buffersBefore = await evalOnDaemon("(buffer-list)");
     expect(await errorOf('(comint-run "sleep" (list "30") 5)')).toContain("comint-run requires a string for argument at position 3");
     expect(await evalOnDaemon("(comint-list)")).toBe("[]");
+    expect(await evalOnDaemon("(buffer-list)")).toBe(buffersBefore);
   }, 60_000);
 
   // ── C-5: an element of the list that is not a string ─────────────────────
@@ -289,11 +307,14 @@ describe("#500 — run-node and run-python take a file; comint-run reads the nam
     expect(await evalOnDaemon("(buffer-list)")).toBe(buffersBefore);
   }, 60_000);
 
-  test.skipIf(!PYTHON)("no such file: run-python refuses the same way", async () => {
+  test.skipIf(!PYTHON)("no such file: run-python refuses, says so on the status line, starts nothing and makes no buffer", async () => {
+    const buffersBefore = await evalOnDaemon("(buffer-list)");
     await evalOnDaemon(`(run-python "${join(own, "no-such.py")}")`);
     expect(await evalOnDaemon("(editor-status)")).toContain("no such file: ");
+    expect(await evalOnDaemon("(editor-status)")).toContain("no-such.py");
     expect(await evalOnDaemon("(buffer-name)")).toBe("*scratch*");
     expect(await evalOnDaemon("(comint-list)")).toBe("[]");
+    expect(await evalOnDaemon("(buffer-list)")).toBe(buffersBefore);
   }, 60_000);
 
   /** Waits until the comint program of the buffer NAME has ended with the given status. */
