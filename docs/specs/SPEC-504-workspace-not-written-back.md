@@ -186,7 +186,12 @@ stand as built on what they recommend.
   `success: true` and moves the buffer in the editor and in the map, and writes no file (C-9); a switch to
   that workspace then re-reads its file (`loadWorkspace`), and the buffer is not there. The answer does not
   say so. The row of SPEC-495 which pinned the write without a frame now connects a frame (round 6).
-  Whether the answer of a move without a frame should be `success: false`, as the save is (Q-8): for the lead.
+  The row U-4 of #452 ("the real path", `test/unit/undo-per-buffer-452.test.ts:1363`) pins the behaviour
+  of before this piece and is RED on the branch for THIS reason (named at round 11: its daemon makes bare
+  RPC calls and attaches no TUI, so `frameSeen` stays false — the write of the move is refused, and the
+  re-read of the switch takes the `*scratch*`-only file of `workspace-new`; measured, and bisected to the
+  commit of round 2, `479265ae`). It is read again at step 7 by name. Whether the answer of a move
+  without a frame should be `success: false`, as the save is (Q-8): for the lead.
 - The forced write of the timer (`src/server/server.ts`, `saveDirtyWorkspace`): `lastSavedAt` is moved at EVERY
   passage which ends well, at one which writes nothing too. So the time since "the last save" is always
   shorter than the forced interval while the timer is faster than it (30 s against 120 s by default), and
