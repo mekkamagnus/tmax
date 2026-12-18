@@ -348,6 +348,21 @@ describe("run-bounded: what ends at the limit", () => {
     }
   });
 
+  test("a tree of mixed honour: the child that honours SIGTERM is said SIGTERM, the ignorer SIGKILL, the leader SIGKILL", { timeout: 60_000 }, async () => {
+    const ran = await runScript(["--limit", "2s", process.execPath, KEEPS_MIXED], 40_000);
+    const lines = receiptLines(ran.stderr);
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
+    const honouring = lines.find((line) => line.command.includes("honours-sigterm"));
+    const ignoring = lines.filter((line) => line.command.includes("setInterval"));
+    const leader = lines.find((line) => line.command.includes("keeps-mixed"));
+    expect(honouring?.ended).toBe("ended after SIGTERM"); // it was alive at SIGTERM and died in the grace
+    expect(ignoring.length).toBe(1);
+    expect(ignoring[0]!.ended).toBe("ended after SIGKILL");
+    expect(leader?.ended).toBe("ended after SIGKILL");
+    expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
   test("a signal to the runner ends the run: exit 143, the receipt names the signal, the command is ended", { timeout: 60_000 }, async () => {
     const startedAt = Date.now();
     const proc = Bun.spawn([process.execPath, SCRIPT, "--limit", "60s", process.execPath, "-e", "setInterval(() => {}, 1000)"], { cwd: DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
