@@ -195,23 +195,63 @@ export const denotedFile = (filename: string): string => {
  * The real path of a file which may not be there yet (SPEC-504, round 9, F-52): the links of the part of
  * its path which IS there are followed, and the rest is as typed. A file typed and never saved under
  * `/tmp/p/new.md` and the same file asked by `/private/tmp/p/new.md` are one file on a disk where `/tmp`
- * is a link. A link whose target is not there yet (`ln -s new.md link.md`) is read and followed once.
+ * is a link. A link whose target is not there yet (`ln -s new.md link.md`) is read and followed.
  * The case of a letter of the LAST name, which is not there, cannot be folded: no entry names it.
+ *
+ * A CYCLE of links leads nowhere (round 11, F-53; `ln -s b a; ln -s a b`): the system answers ELOOP
+ * for it, and a walk which follows link after link has no end. The links followed are counted, and a
+ * link met the second time ends the walk. What such a cycle denotes is ONE name by each of its doors:
+ * the least of the links of its cycle, on the real path of its folder. A link which leads INTO the
+ * cycle denotes the same.
  */
 const realPathOf = (file: string): string => {
-  try {
-    return realpathSync.native(file);
-  } catch {
-    // A link which leads nowhere: what it names is where it leads, relative to its folder.
+  // The links met since `file`, in the order of the walk: the first of them closes the cycle.
+  const followed: string[] = [];
+  let current = path.resolve(file);
+  for (;;) {
     try {
-      if (lstatSync(file).isSymbolicLink()) return realPathOf(path.resolve(path.dirname(file), readlinkSync(file)));
+      return realpathSync.native(current);
     } catch {
-      // Not there at all: the walk goes up.
+      // Read below: a link, or a path which is not there.
     }
-    const parent = path.dirname(file);
-    return parent === file ? file : path.join(realPathOf(parent), path.basename(file));
+    let target: string | undefined;
+    try {
+      if (lstatSync(current).isSymbolicLink()) target = path.resolve(path.dirname(current), readlinkSync(current));
+    } catch {
+      // Not there at all, or a cycle among its ancestors (ELOOP): the walk goes up.
+    }
+    if (target === undefined) {
+      const parent = path.dirname(current);
+      return parent === current ? current : path.join(realPathOf(parent), path.basename(current));
+    }
+    const first = followed.indexOf(target);
+    if (first !== -1) {
+      // The links of the cycle: those met from the one met again, and the one which leads back to it.
+      const least = [...followed.slice(first), current].reduce((one, other) => (other < one ? other : one));
+      return path.join(realPathOf(path.dirname(least)), path.basename(least));
+    }
+    followed.push(current);
+    current = target;
   }
 };
+
+/**
+ * A sentence of THIS piece which the status line holds, and the workspace it is about (SPEC-504,
+ * round 11, F-54), by its kind:
+ *
+ * - `kept-open`: what a kept open says about the buffer the editor shows (C-16);
+ * - `told`: what the first frame of a workspace says of the buffers told at its load (C-2, C-13), with their names;
+ * - `clean`: what the first frame says of a session begun with `--clean` which was never applied to a workspace (C-13).
+ *
+ * The status line holds ONE of them at a time. Every one follows the workspace it is about.
+ */
+type SentenceOfPiece =
+  | { kind: "kept-open"; workspace: string; sentence: string; buffer: string; file: string }
+  | { kind: "told"; workspace: string; sentence: string; names: string[] }
+  | { kind: "clean"; workspace: string; sentence: string };
+
+/** A sentence of the piece which left the status line when the editor was shown another workspace, kept to be given back (round 9, F-49; round 11, F-54). The sentence of the clean session is never kept: see `setAsideSentenceOfPiece`. */
+type SentenceAside = Extract<SentenceOfPiece, { kind: "kept-open" | "told" }>;
 
 export class TmaxServer {
   private server: Server;
@@ -280,10 +320,16 @@ export class TmaxServer {
 	  private toldById: Map<string, string[]> = new Map();
   /** SPEC-504 (round 9, F-49): the workspace the editor shows. Set where the editor is shown one. */
   private workspaceShown: string | undefined;
-  /** SPEC-504 (round 9, F-49): the sentence of a kept open which left the status line when the editor was
-   *  shown another workspace, under the NAME of the workspace it is about — with the buffer and the file
-   *  it names, so that it can be judged true or stale when that workspace is shown again. */
-  private keptOpenSentences: Map<string, { sentence: string; buffer: string; file: string }> = new Map();
+  /** SPEC-504 (round 9, F-49; round 11, F-54): a sentence of the piece which left the status line when the
+   *  editor was shown another workspace, under the NAME of the workspace it is about — with what it
+   *  names (a buffer and its file; the buffers told), so that it can be judged true or stale when that
+   *  workspace is shown again. */
+  private sentencesAside: Map<string, SentenceAside> = new Map();
+  /** SPEC-504 (round 11, F-54): the sentence of the piece which the server itself put on the status line
+   *  last — by the first frame of a workspace (the buffers told at the load; the clean session) or by
+   *  the giving-back at a switch — with the workspace it is about and the buffers it names. No other
+   *  door puts such words, so it is known by them: it is on the line while the line holds them. */
+  private frameSentence: SentenceOfPiece | undefined;
   /** How the fact of an open reads the text of a file (SPEC-504, round 7, F-41): the file itself by default; a test
    *  which counts the files read gives its own, as it gives the manager its calls on the files. */
   private readTextOf: ((filename: string) => string | undefined) | undefined;
@@ -382,14 +428,31 @@ export class TmaxServer {
       // not wipe it when it has nothing to say. The sentence is kept while it is the one of the buffer
       // the editor shows and that buffer still keeps its text. A workspace with nothing to say must
       // not carry the sentence of another: the frame says its own sentence, or none.
+      // Round 11 (F-54): what this frame says is a sentence of the piece about THIS workspace; it is
+      // remembered with what it names, to follow the workspace at a switch and to be judged when it
+      // is shown again.
+      const said: SentenceOfPiece | undefined = own === ''
+        ? undefined
+        : told.length > 0
+          ? { kind: 'told', workspace: workspaceId, sentence: own, names: told }
+          : { kind: 'clean', workspace: workspaceId, sentence: own };
       const setStatus = (message: string): void => {
+        // Round 11 (F-54): the sentence of the buffers TOLD which a first frame put on the line, and which
+        // leaves it now, goes to ITS workspace; its copies in the frames leave with it. The sentence of a
+        // kept open which leaves it here is dropped, as round 8 says (F-46): it was said, once, in *Messages*.
+        const leaving = this.frameSentence;
+        if (leaving !== undefined && leaving.sentence !== message) {
+          if (leaving.kind === 'told') this.sentencesAside.set(leaving.workspace, leaving);
+          this.emptyTheLineOf(leaving.sentence);
+        }
+        this.frameSentence = message === own ? said : undefined;
         this.editor.applyUpdate({ type: "SetStatusMessage", message });
       };
       if (!this.statusHoldsKeptOpenSentence() || workspaceId !== this.workspaceShown) {
         // Nothing is on the line, or the frame is of another workspace than the one the editor shows,
         // made without a switch (no door of a person makes one: round 9, F-49): that frame must not
-        // carry the sentence of the workspace shown.
-        if (workspaceId !== this.workspaceShown) this.setAsideKeptOpenSentence();
+        // carry the sentence of the workspace shown — nor of any other (round 11, F-54).
+        if (workspaceId !== this.workspaceShown) this.setAsideSentenceOfPiece();
         setStatus(own);
       } else if (own !== '') {
         // Round 8 (F-46): the sentence of the FRAME has the status line when it has one — the buffers
@@ -668,45 +731,124 @@ export class TmaxServer {
    * opened) was written over at the exit by what the editor exported in its place.
    */
   private applyWorkspaceToEditor(workspace: WorkspaceState): void {
-    // SPEC-504 (round 9, F-49): THE place where the editor is shown a workspace, by whichever door it is
-    // asked for (the activation of a frame, the switch, the move of a window, the restoring after an
-    // override, the start). A sentence of a kept open which is on the status line is about a buffer of
-    // the workspace shown: it goes with that workspace, the line is made empty, and the sentence is not
-    // carried into the next one. When a workspace is shown again, its sentence comes back if the buffer
-    // it names still keeps its text.
-    if (this.workspaceShown !== workspace.metadata.name) {
-      this.setAsideKeptOpenSentence();
-      this.appliedWorkspaces.add(workspace.metadata.name);
-      this.editor.applyWorkspace(workspace);
-      this.workspaceShown = workspace.metadata.name;
-      this.giveBackKeptOpenSentence();
-      return;
-    }
+    // SPEC-504 (round 9, F-49; round 11, F-54): THE place where the editor is shown a workspace, by
+    // whichever door it is asked for (the activation of a frame, the switch, the move of a window, the
+    // restoring after an override, the start). A sentence of the piece which is on the status line is
+    // about a buffer, or the buffers, of a workspace: it follows that workspace.
+    const another = this.workspaceShown !== workspace.metadata.name;
+    // BEFORE. Another workspace comes: the sentence on the line goes to its own workspace and the line
+    // is made empty, so that it is not carried into the next one. The same workspace comes again, with
+    // other buffers (a move of a window took one away): the sentence on the line is read to be judged.
+    let held: SentenceOfPiece | undefined;
+    if (another) this.setAsideSentenceOfPiece();
+    else held = this.sentenceOfPieceOnLine();
     this.appliedWorkspaces.add(workspace.metadata.name);
     this.editor.applyWorkspace(workspace);
+    this.workspaceShown = workspace.metadata.name;
+    // AFTER. The sentence on the line, if it is about the workspace shown, is judged against what the
+    // workspace shows now: gone when it is no longer true, saying what is true when it is true of fewer
+    // buffers. When the line holds no sentence of the piece about the workspace shown, one kept for
+    // that workspace comes back if it is still true.
+    if (held !== undefined && held.workspace === workspace.metadata.name) {
+      const trueNow = this.sentenceStillTrue(held);
+      if (trueNow === undefined) this.emptyTheLineOf(held.sentence);
+      else if (trueNow.sentence !== held.sentence) this.sayOnTheLine(trueNow);
+    } else if (held === undefined) {
+      this.giveBackSentenceOfPiece();
+    }
   }
 
-  /** The editor is about to be shown another workspace: the sentence of a kept open on its status line, if one is there, is kept for the workspace shown now (round 9, F-49). */
-  private setAsideKeptOpenSentence(): void {
-    const state = this.editor.getState();
-    const shown = this.workspaceShown;
-    const sentence = state.statusMessage;
-    const buffer = this.currentBufferName(state);
-    if (shown === undefined || !sentence || buffer === null || !this.statusHoldsKeptOpenSentence(sentence)) return;
-    const file = this.editor.exportWorkspace().bufferMetadata.get(buffer)?.filename;
-    if (file === undefined) return;
-    this.keptOpenSentences.set(shown, { sentence, buffer, file });
-    this.editor.applyUpdate({ type: "SetStatusMessage", message: '' });
+  /**
+   * The sentence of THIS piece which is on the status line, and the workspace it is about (round 11,
+   * F-54), or undefined when the line holds none: the one a first frame put there, known by its words
+   * (`frameSentence`); or the sentence of a kept open, which is the one built for the buffer the editor
+   * shows while that buffer still keeps its text (`statusHoldsKeptOpenSentence`).
+   */
+  private sentenceOfPieceOnLine(): SentenceOfPiece | undefined {
+    const sentence = this.editor.getState().statusMessage;
+    if (!sentence) return undefined;
+    const frame = this.frameSentence;
+    if (frame !== undefined && frame.sentence === sentence) return frame;
+    const workspace = this.workspaceShown;
+    if (workspace === undefined || !this.statusHoldsKeptOpenSentence(sentence)) return undefined;
+    const buffer = this.currentBufferName(this.editor.getState());
+    const file = buffer === null ? undefined : this.editor.exportWorkspace().bufferMetadata.get(buffer)?.filename;
+    if (buffer === null || file === undefined) return undefined;
+    return { kind: 'kept-open', workspace, sentence, buffer, file };
   }
 
-  /** A workspace is shown: the sentence kept for it comes back on the status line if its buffer still keeps its text, and is dropped otherwise (round 9, F-49). */
-  private giveBackKeptOpenSentence(): void {
+  /**
+   * The editor is about to be shown another workspace, or the line is about to say something else
+   * (round 9, F-49; round 11, F-54): the sentence of the piece which is on the status line, if one is
+   * there, is kept for the workspace it is about, and the line is made empty.
+   *
+   * The sentence of the clean session is not kept: it is true of a workspace only while that workspace
+   * was never applied to the editor, and it is applied when it is shown.
+   */
+  private setAsideSentenceOfPiece(): void {
+    const held = this.sentenceOfPieceOnLine();
+    if (held === undefined) return;
+    if (held.kind !== 'clean') this.sentencesAside.set(held.workspace, held);
+    this.emptyTheLineOf(held.sentence);
+  }
+
+  /** A workspace is shown: the sentence kept for it comes back on the status line if it is still true, and is dropped otherwise (round 9, F-49; round 11, F-54). */
+  private giveBackSentenceOfPiece(): void {
     const shown = this.workspaceShown;
-    const kept = shown === undefined ? undefined : this.keptOpenSentences.get(shown);
-    if (shown === undefined || kept === undefined) return;
-    this.keptOpenSentences.delete(shown);
-    if (this.bufferKeepsItsText(this.editor.exportWorkspace(), kept.buffer, kept.file)) {
-      this.editor.applyUpdate({ type: "SetStatusMessage", message: kept.sentence });
+    const aside = shown === undefined ? undefined : this.sentencesAside.get(shown);
+    if (shown === undefined || aside === undefined) return;
+    this.sentencesAside.delete(shown);
+    const trueNow = this.sentenceStillTrue(aside);
+    if (trueNow !== undefined) this.sayOnTheLine(trueNow);
+  }
+
+  /**
+   * The server itself puts a sentence of the piece on the status line (round 11, F-54): on the line of
+   * the editor, and on the line of every frame of its workspace which has nothing to say — a frame
+   * gives its own line back to the editor at its next sync, so one which holds no message must not
+   * take this one away. It is known by its words from now on (`frameSentence`).
+   */
+  private sayOnTheLine(sentence: SentenceOfPiece): void {
+    this.editor.applyUpdate({ type: "SetStatusMessage", message: sentence.sentence });
+    for (const frame of this.frames.values()) {
+      if (frame.workspaceId === sentence.workspace && frame.statusMessage === '') frame.statusMessage = sentence.sentence;
+    }
+    this.frameSentence = sentence;
+  }
+
+  /**
+   * Whether a sentence of the piece is STILL true of the workspace the editor shows, and its words then
+   * (round 9, F-49; round 11, F-54): a kept open, while its buffer keeps its text; the buffers told,
+   * naming those which still keep theirs, and saying nothing when none does; the clean session, while
+   * its workspace was never applied.
+   *
+   * @param sentence - The sentence as it was on the line, or as it was set aside
+   * @returns The sentence as it is true now, or undefined when it is no longer true
+   */
+  private sentenceStillTrue(sentence: SentenceOfPiece): SentenceOfPiece | undefined {
+    if (sentence.kind === 'clean') return this.cleanStart && !this.appliedWorkspaces.has(sentence.workspace) ? sentence : undefined;
+    const live = this.editor.exportWorkspace();
+    if (sentence.kind === 'kept-open') return this.bufferKeepsItsText(live, sentence.buffer, sentence.file) ? sentence : undefined;
+    const names = sentence.names.filter((name) => {
+      const file = live.bufferMetadata.get(name)?.filename;
+      return file !== undefined && this.bufferKeepsItsText(live, name, file);
+    });
+    return names.length === 0 ? undefined : { ...sentence, names, sentence: toldSentenceOf(names) };
+  }
+
+  /**
+   * A sentence of the piece leaves the status line (round 11, F-54): the line of the editor is made
+   * empty when it holds that sentence, and so is the line of every frame which holds a copy of it (a
+   * frame gives its line back to the editor at its next sync: a copy left in a frame would come back);
+   * the record of the server no longer names it.
+   *
+   * @param sentence - The sentence which is on the line, or was
+   */
+  private emptyTheLineOf(sentence: string): void {
+    if (this.frameSentence !== undefined && this.frameSentence.sentence === sentence) this.frameSentence = undefined;
+    if (this.editor.getState().statusMessage === sentence) this.editor.applyUpdate({ type: "SetStatusMessage", message: '' });
+    for (const frame of this.frames.values()) {
+      if (frame.statusMessage === sentence) frame.statusMessage = '';
     }
   }
 
@@ -723,12 +865,6 @@ export class TmaxServer {
     // SPEC-504 (round 2): a rename to the same name moves nothing (the manager answers Right for
     // it, and a move under one name deleted what it kept).
     if (oldName === newName) return;
-    // Round 9 (F-49): a sentence kept for the workspace follows its name.
-    const kept = this.keptOpenSentences.get(oldName);
-    if (kept !== undefined) {
-      this.keptOpenSentences.set(newName, kept);
-      this.keptOpenSentences.delete(oldName);
-    }
     if (this.workspaceShown === oldName) this.workspaceShown = newName;
     if (this.appliedWorkspaces.delete(oldName)) this.appliedWorkspaces.add(newName);
     // SPEC-504 (round 4): the workspaces which have had a frame are state under the name too.
@@ -742,6 +878,9 @@ export class TmaxServer {
     };
     move(this.lastSaveHashes);
     move(this.lastSavedAt);
+    // Round 9 (F-49), round 11 (F-54): the sentences kept for the workspace follow its name.
+    move(this.sentencesAside);
+    if (this.frameSentence?.workspace === oldName) this.frameSentence.workspace = newName;
     // A debounce pending under the old name would fire on a name which is no longer there.
     const timer = this.debouncedSaveTimers.get(oldName);
     if (timer !== undefined) {
@@ -763,8 +902,10 @@ export class TmaxServer {
     // Round 6: the buffers told at its load go with it (read before the entry leaves the map).
     const id = this.workspaces.get(name)?.metadata.id;
     if (id !== undefined) this.toldById.delete(id);
-    // Round 9 (F-49): the sentence kept for it goes too.
-    this.keptOpenSentences.delete(name);
+    // Round 9 (F-49), round 11 (F-54): the sentences kept for it go too; one still on the status line
+    // names buffers of a workspace which is no more (round 11).
+    this.sentencesAside.delete(name);
+    if (this.frameSentence?.workspace === name) this.emptyTheLineOf(this.frameSentence.sentence);
   }
 
 	  private captureActiveWorkspace(): void {

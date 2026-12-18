@@ -121,6 +121,28 @@ const stampOfFile = async (files: BufferFileCalls, filename: string): Promise<Fi
   }
 };
 
+type SavedBuffer = WorkspaceData['buffers'][number];
+
+/**
+ * The entry of the file about to be replaced whose date a buffer carries (SPEC-504, round 11, F-56): the
+ * one under its name; else, for a RENAME alone, the one under its file whose name is no more the name of
+ * a buffer of that file — when there is one such entry and one such buffer, so that a second buffer of
+ * the file never takes a date no save of its own matched.
+ *
+ * @param previous - The buffers of the workspace file about to be replaced
+ * @param buffers - The buffers of the workspace to write
+ * @param buffer - The buffer whose date is looked for
+ * @returns The entry, or undefined
+ */
+const entryOfTheBuffer = (previous: SavedBuffer[], buffers: SavedBuffer[], buffer: SavedBuffer): SavedBuffer | undefined => {
+  const ofTheFile = (entry: SavedBuffer): boolean => entry.filename === buffer.filename;
+  const byName = previous.find((saved) => saved.name === buffer.name && ofTheFile(saved));
+  if (byName !== undefined) return byName;
+  const withoutAnEntry = buffers.filter((other) => ofTheFile(other) && !previous.some((saved) => saved.name === other.name && ofTheFile(saved)));
+  const withoutABuffer = previous.filter((saved) => ofTheFile(saved) && !buffers.some((other) => other.name === saved.name && ofTheFile(other)));
+  return withoutAnEntry.length === 1 && withoutABuffer.length === 1 ? withoutABuffer[0] : undefined;
+};
+
 /**
  * Whether a buffer is the editor's own: between stars, but `*scratch*` (SPEC-504, round 9, F-51). Such a
  * buffer holds what the editor writes — the events of the connections, the output of a command — not the
@@ -940,7 +962,11 @@ export class WorkspaceManager {
    * - The text of the buffer is the text of its file: the date is taken now.
    * - Otherwise the date is CARRIED from the file of the workspace about to be replaced — which is
    *   read and parsed once, whatever the number of buffers which carry — by the name of the buffer,
-   *   or by its filename when the buffer was renamed since (a rename keeps its file).
+   *   or by its filename when the buffer was renamed since (a rename keeps its file). By the file ONLY
+   *   for a rename (round 11, F-56): the entry of that file whose name is no more the name of a buffer
+   *   of that file, when there is ONE such entry and ONE buffer of that file without an entry. A second
+   *   buffer of a file, which no save matched, carries no date; two buffers of one file renamed at once
+   *   carry none (which entry was which cannot be known).
    * - A file which cannot be read at the save keeps the date it had. The field is absent only when
    *   there was none: no earlier save matched, or the workspace was saved before this piece.
    *
@@ -973,7 +999,7 @@ export class WorkspaceManager {
               previous = (JSON.parse(await files.readFile(this.getWorkspacePath(workspaceName), 'utf-8')) as WorkspaceData).buffers;
             } catch { previous = []; }
           }
-          const before = previous.find((saved) => saved.name === buffer.name) ?? previous.find((saved) => saved.filename === buffer.filename);
+          const before = entryOfTheBuffer(previous, data.buffers, buffer);
           if (before?.fileStamp !== undefined) buffer.fileStamp = before.fileStamp;
         }
         return data;

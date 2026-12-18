@@ -2053,3 +2053,247 @@ describe("SPEC-504, round 9: the sentence of a kept open follows its workspace; 
     }
   });
 });
+
+// ── Round 11: every sentence of the piece follows its workspace (F-54, F-55); a cycle of links (F-53); two buffers of one file in the dates (F-56) ──
+
+describe("SPEC-504, round 11: every sentence of the piece follows its workspace; a cycle of links; two buffers of one file", () => {
+  /** The words of the sentence of a kept open, the same by the two doors. */
+  const SENTENCE_WORDS = "keeps a text which is not in its file";
+  const sentenceOf = (name: string, filename: string): string =>
+    `Buffer "${name}" ${SENTENCE_WORDS} ${filename} on disk (revert-buffer reads the disk).`;
+  const q = (text: string): string => JSON.stringify(text);
+  const statusOf = async (rpc: Rpc, frameId: string): Promise<string> => ((await rpc("render-state", { frameId })) as { statusMessage: string }).statusMessage;
+  const evalOf = (rpc: Rpc): ((code: string) => Promise<unknown>) => async (code) => rpc("eval", { code });
+  /** A buffer of the workspace shown which keeps a text: its file holds another text (`disk`), or is not there. */
+  const typedBuffer = async (ask: (code: string) => Promise<unknown>, name: string, file: string, disk: string | undefined, text: string): Promise<void> => {
+    if (disk !== undefined) writeFileSync(file, disk);
+    await ask(`(progn (buffer-create ${q(name)}) (buffer-switch ${q(name)}) (set-buffer-filename ${q(file)}) (buffer-insert ${q(text)}))`);
+  };
+  /** The everyday seed: a.txt typed after a matched save, told by nobody at a load. */
+  const everyday = async (): Promise<{ p: Seeded; file: string }> => {
+    const p = await seedEveryday([{ name: "a.txt", disk: "SAME A\n", content: "SAME A\n", typed: "TYPED, NEVER SAVED TO THE FILE\n" }]);
+    return { p, file: join(p.home, "a.txt") };
+  };
+  /** The seed of a workspace with ONE buffer told at its load: a.txt, whose file differs from its saved text. */
+  const TOLD = [{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }];
+  const told = (): string => toldSentenceOf(["a.txt"]);
+
+  test("C-16 a CYCLE of links which leads nowhere (`ln -s b a; ln -s a b`): a buffer made through one link of the cycle keeps its text, and an open by the other link, and by a link which leads INTO the cycle, shows that buffer by the RPC and by open-file — one name for the cycle by each door; no second buffer is made", async () => {
+    const p = await seed([{ name: "a.txt", disk: "SAME A\n", content: "SAME A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, frameId, server: started } = await daemonOf(p, false, true, { autosave: "2147483647", debounce: "200" });
+      server = started;
+      const ask = evalOf(rpc);
+      const a = join(p.home, "loop-a");
+      const b = join(p.home, "loop-b");
+      const into = join(p.home, "into");
+      symlinkSync("loop-b", a);
+      symlinkSync("loop-a", b);
+      symlinkSync("loop-a", into);
+      await typedBuffer(ask, "loop-a", a, undefined, "TYPED THROUGH A LINK OF A CYCLE\n");
+      const buffersBefore = await ask("(buffer-count)");
+      expect([await ask("(buffer-current)"), await ask("(buffer-text)")]).toEqual(["loop-a", "TYPED THROUGH A LINK OF A CYCLE\n"]);
+      const doors: Array<[string, () => Promise<unknown>]> = [
+        ["the RPC, by the other link", () => rpc("open", { filepath: b, frameId })],
+        ["the RPC, by a link into the cycle", () => rpc("open", { filepath: into, frameId })],
+        ["open-file, by the other link", () => ask(`(open-file ${q(b)})`)],
+        ["open-file, by a link into the cycle", () => ask(`(open-file ${q(into)})`)],
+      ];
+      for (const [door, open] of doors) {
+        // Another buffer is current before each open.
+        await ask('(buffer-switch "*scratch*")');
+        expect([door, await ask("(buffer-current)")]).toEqual([door, "*scratch*"]);
+        const answer = await open().then((value) => value, (error: Error) => `ERROR: ${error.message}`);
+        expect([door, answer, await ask("(buffer-current)"), await ask("(buffer-text)"), await ask("(buffer-count)")])
+          .toEqual([door, expect.anything(), "loop-a", "TYPED THROUGH A LINK OF A CYCLE\n", buffersBefore]);
+      }
+      // The open by the RPC answers as a kept open; the file of the buffer is the link it was made by.
+      expect(await rpc("open", { filepath: b, frameId })).toMatchObject({ kept: true, buffer: "loop-a" });
+      expect(await ask("(buffer-filename)")).toBe(a);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  }, 120_000);
+
+  test("C-13 the sentence of the buffers TOLD follows its workspace at a switch, as the sentence of an open does: after a switch with a `frameId` to a workspace already framed, that frame and a frame made after carry no word of it; shown again, the workspace of the sentence has it back while its buffer keeps its text, and no more once the file holds the saved text", async () => {
+    const p = await seed(TOLD);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      const other = server.createFrameForWorkspace("client-504-r11a", "tui", "other");
+      expect(await statusOf(rpc, server.createFrame("client-504-r11a0", "tui"))).toBe(told());
+      expect(await rpc("workspace-switch", { name: "other", frameId: other })).toMatchObject({ success: true });
+      expect([await statusOf(rpc, other), await statusOf(rpc, server.createFrameForWorkspace("client-504-r11a1", "tui", "other"))]).toEqual(["", ""]);
+      expect(await rpc("workspace-switch", { name: "default" })).toMatchObject({ success: true });
+      expect(await statusOf(rpc, server.createFrame("client-504-r11a2", "tui"))).toBe(told());
+      // The buffer no longer keeps a text which is not in its file.
+      writeFileSync(join(p.home, "a.txt"), "SAVED ONLY IN THE WORKSPACE A\n");
+      expect(await rpc("workspace-switch", { name: "other" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "default" })).toMatchObject({ success: true });
+      expect(await statusOf(rpc, server.createFrame("client-504-r11a3", "tui"))).toBe("");
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  for (const [toldAtLoad, which] of [[false, "the sentence of a kept open"], [true, "the sentence of the buffers told"]] as const) {
+    test(`C-13 a sentence of the piece whose buffer LEAVES the workspace shown by a move of its window is dropped: ${which}, on the line, says nothing of the buffer after the move`, async () => {
+      const p = toldAtLoad ? await seed(TOLD) : (await everyday()).p;
+      const file = join(p.home, "a.txt");
+      let server: TmaxServer | undefined;
+      try {
+        const { rpc, frameId, server: started } = await daemonOf(p, false, true, { autosave: "2147483647", debounce: "200" });
+        server = started;
+        // The sentence is on the line of the frame which will ask the move, and the buffer it names is the one that frame shows.
+        if (!toldAtLoad) expect(await rpc("open", { filepath: file, frameId })).toMatchObject({ kept: true, buffer: "a.txt" });
+        else expect(await rpc("eval", { code: '(buffer-switch "a.txt")', frameId })).toBe("a.txt");
+        expect(await statusOf(rpc, frameId)).toBe(toldAtLoad ? told() : sentenceOf("a.txt", file));
+        expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+        expect(await rpc("workspace-move-window", { target: "other", frameId })).toMatchObject({ success: true, moved: "a.txt" });
+        // The buffer is gone from the workspace shown: the line of the same frame says nothing of it.
+        expect([await evalOf(rpc)("(buffer-current)"), await statusOf(rpc, frameId)]).toEqual(["*scratch*", ""]);
+      } finally {
+        await server?.shutdown().catch(() => undefined);
+        p.release();
+      }
+    });
+  }
+
+  test("C-13 the line is EMPTY between a switch and any frame: a kept open, then a switch with a `frameId` to a workspace already framed — that frame, and a frame made after, carry no word of the sentence; back in the workspace of the open, the sentence is on the line again", async () => {
+    const { p, file } = await everyday();
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      const other = server.createFrameForWorkspace("client-504-r11c", "tui", "other");
+      expect(await statusOf(rpc, other)).toBe("");
+      // A request without a frame goes to the frame made last: one of the workspace of the open is made, so that the open is made there.
+      await rpc("render-state", { frameId: server.createFrame("client-504-r11c0", "tui") });
+      expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "a.txt" });
+      expect(await rpc("workspace-switch", { name: "other", frameId: other })).toMatchObject({ success: true });
+      expect([await statusOf(rpc, other), await statusOf(rpc, server.createFrameForWorkspace("client-504-r11c1", "tui", "other"))]).toEqual(["", ""]);
+      expect(await rpc("workspace-switch", { name: "default" })).toMatchObject({ success: true });
+      expect(await statusOf(rpc, server.createFrame("client-504-r11c2", "tui"))).toBe(sentenceOf("a.txt", file));
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-13 TWO frames on one workspace: a sentence of the piece which leaves the status line leaves the line of the other frame too — a frame gives its line back to the editor at its next sync — and a sentence given back is on the line of both", async () => {
+    const { p, file } = await everyday();
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, frameId, server: started } = await daemonOf(p, false, true);
+      server = started;
+      expect(await rpc("open", { filepath: file, frameId })).toMatchObject({ kept: true, buffer: "a.txt" });
+      // A second frame of the same workspace, as a second terminal attached to it: it takes the line as it is then.
+      const second = server.createFrame("client-504-r11e", "tui");
+      expect([await statusOf(rpc, frameId), await statusOf(rpc, second)]).toEqual([sentenceOf("a.txt", file), sentenceOf("a.txt", file)]);
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "other", frameId })).toMatchObject({ success: true });
+      expect([await statusOf(rpc, frameId), await statusOf(rpc, second)]).toEqual(["", ""]);
+      expect(await rpc("workspace-switch", { name: "default", frameId })).toMatchObject({ success: true });
+      expect([await statusOf(rpc, frameId), await statusOf(rpc, second)]).toEqual([sentenceOf("a.txt", file), sentenceOf("a.txt", file)]);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-13 a workspace KILLED while the sentence of its kept open is kept, then made again under that name with a buffer of the same name and file which keeps its text: no sentence comes back at the switch — the sentence of the open died with the workspace", async () => {
+    const { p, file } = await everyday();
+    // What the workspace held at the start: a.txt typed, its file never touched.
+    const saved = readFileSync(p.file, "utf8");
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "a.txt" });
+      expect(await rpc("workspace-new", { name: "third" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "third" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-rename", { oldName: "default", newName: "renamed" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-switch", { name: "renamed" })).toMatchObject({ success: true });
+      expect(await statusOf(rpc, server.createFrame("client-504-r11d", "tui"))).toBe(sentenceOf("a.txt", file));
+      expect(await rpc("workspace-switch", { name: "third" })).toMatchObject({ success: true });
+      expect(await rpc("workspace-kill", { name: "renamed", confirm: true })).toMatchObject({ success: true });
+      // The workspace is back under that name, as another daemon would have left it: its file of the start, under another ID.
+      const again = JSON.parse(saved) as { metadata: { id: string; name: string } };
+      again.metadata.id = "made-again-under-the-same-name";
+      again.metadata.name = "renamed";
+      writeFileSync(join(p.dir, "renamed.json"), JSON.stringify(again, null, 2));
+      expect(await rpc("workspace-load", { name: "renamed" })).toMatchObject({ success: true });
+      const framed = server.createFrameForWorkspace("client-504-r11d1", "tui", "renamed");
+      expect(await rpc("workspace-switch", { name: "renamed", frameId: framed })).toMatchObject({ success: true });
+      expect(await statusOf(rpc, framed)).toBe("");
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-6 two buffers of ONE file in the dates: a buffer renamed since the last save carries its OWN date (the entry of that file whose name is no more a buffer); a SECOND buffer of that file, which no save matched, carries none and the load tells it; two buffers of that file renamed at once carry none (which was which cannot be known)", async () => {
+    const one = "{home}/one.txt";
+    const p = await seed([{ name: "a.txt", asSpelled: one, content: "ONE\n" }, { name: "b.txt", asSpelled: one, content: "ONE\n" }]);
+    try {
+      const file = join(p.home, "one.txt");
+      writeFileSync(file, "ONE\n");
+      const now = statSync(file);
+      const real = { size: now.size, mtimeMs: now.mtimeMs, ino: now.ino };
+      const other = { size: real.size + 1, mtimeMs: real.mtimeMs + 1, ino: real.ino };
+      // The file of the workspace as two matched saves leave it when the file moved between them (written by hand: the two dates differ).
+      const data = JSON.parse(readFileSync(p.file, "utf8")) as { buffers: Array<{ name: string; fileStamp?: Stamp }> };
+      const entryOf = (name: string): { name: string; fileStamp?: Stamp } => {
+        const entry = data.buffers.find((buffer) => buffer.name === name);
+        if (!entry) throw new Error(`no buffer ${name} in the file of the workspace`);
+        return entry;
+      };
+      entryOf("a.txt").fileStamp = real;
+      entryOf("b.txt").fileStamp = other;
+      writeFileSync(p.file, JSON.stringify(data, null, 2));
+      process.env.HOME = p.home;
+      const manager = new WorkspaceManager();
+      const run = async (workspace: WorkspaceState): Promise<void> => {
+        const saved = await manager.save(workspace).run();
+        if (Either.isLeft(saved)) throw new Error(saved.left);
+      };
+      const rekey = <T>(map: Map<string, T>, from: string, to: string): Map<string, T> => new Map([...map].map(([key, value]) => [key === from ? to : key, value]));
+      const rename = (workspace: WorkspaceState, from: string, to: string, text: string): void => {
+        workspace.buffers = new Map([...rekey(workspace.buffers, from, to)].map(([key, value]) => [key, key === to ? TextBufferImpl.create(text) : value]));
+        workspace.bufferMetadata = rekey(workspace.bufferMetadata, from, to);
+        workspace.bufferModeStates = rekey(workspace.bufferModeStates, from, to);
+      };
+      const second = await manager.load("default").run();
+      if (Either.isLeft(second)) throw new Error(second.left);
+      // (1) b.txt is renamed and edited. The entry of a.txt, with the other date, comes first in the file.
+      rename(second.right, "b.txt", "notes", "EDITED IN THE BUFFER, UNDER ANOTHER NAME\n");
+      await run(second.right);
+      expect([stampIn(p.file, "notes"), stampIn(p.file, "a.txt")]).toEqual([other, real]);
+      // (2) A second buffer of the same file, typed and never saved to it.
+      const third = await manager.load("default").run();
+      if (Either.isLeft(third)) throw new Error(third.left);
+      third.right.buffers.set("second.txt", TextBufferImpl.create("TYPED IN A SECOND BUFFER OF THE SAME FILE\n"));
+      third.right.bufferMetadata.set("second.txt", { name: "second.txt", filename: file, modified: true, cursorLine: 0, cursorColumn: 0 });
+      third.right.bufferModeStates.set("second.txt", {});
+      await run(third.right);
+      expect([stampIn(p.file, "second.txt"), stampIn(p.file, "notes")]).toEqual([undefined, other]);
+      const fourth = await manager.load("default").run();
+      if (Either.isLeft(fourth)) throw new Error(fourth.left);
+      expect([...(fourth.right.restoreConflicts ?? [])].sort()).toEqual(["notes", "second.txt"]);
+      // (3) Two buffers of that file renamed at once: which entry was which cannot be known; both are told at the load.
+      rename(fourth.right, "a.txt", "p.txt", "EDITED IN P\n");
+      rename(fourth.right, "notes", "q.txt", "EDITED IN THE BUFFER, UNDER ANOTHER NAME\n");
+      await run(fourth.right);
+      expect([stampIn(p.file, "p.txt"), stampIn(p.file, "q.txt"), stampIn(p.file, "second.txt")]).toEqual([undefined, undefined, undefined]);
+      const fifth = await manager.load("default").run();
+      if (Either.isLeft(fifth)) throw new Error(fifth.left);
+      expect([...(fifth.right.restoreConflicts ?? [])].sort()).toEqual(["p.txt", "q.txt", "second.txt"]);
+    } finally { p.release(); }
+  });
+});

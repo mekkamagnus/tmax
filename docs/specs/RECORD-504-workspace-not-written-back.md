@@ -66,10 +66,10 @@ their round.
 | F-50 | 9 | C-6 (the follow-up of F-45) | LOW | The dates still read a file which is not a regular file: `withFileStamps` reads the file of every buffer with one, after `stampOfFile` answered nothing for it; a folder is right by the accident of a read which fails (EISDIR), the phrase removed from the load; a pipe is worse: the save opens it and waits for a writer (`src/core/workspace.ts:952`, `:118`) | fixed after round 9, closed round 10 |
 | F-51 | 9 | C-11 | LOW | A rename moves the versions, and the row titled "the versions move for a TEXT alone" pins it: the hash of the texts holds the name and the file of each buffer, so a write which changes neither text moves the versions and drops the last one — a buffer renamed, its file renamed, an empty buffer made or killed. C-11 says that a write which changes no text moves no version (`src/core/workspace.ts:139`; `test/unit/workspace-keep-saved-text-504.test.ts:1815`, `:1835-1855`) | fixed after round 9, closed round 10 |
 | F-52 | 9 | C-16 | LOW | A link in the path of a file which is NOT there is not followed: `denotedFile` answers the real path when the file is there and `path.resolve` when it is not. A buffer made by `:e /tmp/p/new.md` (typed, never saved) and an open of the same file by `/private/tmp/p/new.md` are two names: the fact answers nothing, a second empty buffer is made, and the person is told nothing. On this account `/tmp`, `/var` and `/etc` are links (`src/server/server.ts:191-196`) | fixed after round 9, closed round 10 |
-| F-53 | 10 | C-16 | LOW | A cycle of links which lead nowhere (`ln -s b a; ln -s a b`, or `ln -s a a`): `realPathOf` follows the link without an end — the comment says "followed once" — until the stack overflows, and a `RangeError` leaves `denotedFile`. One buffer named by such a link breaks each later open: by the RPC the request fails; by the T-Lisp door the `condition-case` takes the error for "no buffer keeps its text" and the plain open reads the disk into the buffer — the harm of the issue, silently. No row makes a cycle. Read from the code, not run (`src/server/server.ts:207`) | open |
-| F-54 | 10 | C-13 | LOW | The sentence of the buffers TOLD is carried into the next workspace by the switch, and so is the sentence of a kept open whose buffer left by a move of a window: `setAsideKeptOpenSentence` returns without emptying the line when the status does not hold the sentence of a kept open. A frame of the next workspace which is not its first carries a sentence which names buffers which are not in it. No row switches away from a told workspace (`src/server/server.ts:690-693`, `:1066`; `src/server/rpc/handlers/workspaces.ts:83-95`, `:177-294`) | open |
-| F-55 | 10 | C-13, the rows | LOW | "The status line is made empty" at the switch is seen by no row: the mutant which keeps the sentence in the map and does not empty the line passes, because the first frame of the other workspace empties the line there. To a person, `workspace-switch` with a `frameId` to a workspace already framed shows the sentence of the workspace left. A second instance, harmless: the half "killed while its sentence is kept" passes without the line which drops the sentence (`test/unit/workspace-keep-saved-text-504.test.ts:1884-1887`, `:1965-1973`) | open |
-| F-56 | 10 | C-6 | LOW | A renamed buffer takes the date of ANOTHER buffer's file: the carry falls back from the name of the buffer to its file, and finds the first entry with that file, whoever the buffer. With two buffers of one file, the one renamed since the last save carries the other's date, though none of its own saves matched; at the load it is told no more. Its text is kept all the same. No row has two buffers of one file in the dates (`src/core/workspace.ts:976`) | open |
+| F-53 | 10 | C-16 | LOW | A cycle of links which lead nowhere (`ln -s b a; ln -s a b`, or `ln -s a a`): `realPathOf` follows the link without an end — the comment says "followed once" — until the stack overflows, and a `RangeError` leaves `denotedFile`. One buffer named by such a link breaks each later open: by the RPC the request fails; by the T-Lisp door the `condition-case` takes the error for "no buffer keeps its text" and the plain open reads the disk into the buffer — the harm of the issue, silently. No row makes a cycle. Read from the code, not run (`src/server/server.ts:207`) | read against the code 2026-12-18 (the walk had no end seen; a probe measured the throw and the answers), fixed round 11 |
+| F-54 | 10 | C-13 | LOW | The sentence of the buffers TOLD is carried into the next workspace by the switch, and so is the sentence of a kept open whose buffer left by a move of a window: `setAsideKeptOpenSentence` returns without emptying the line when the status does not hold the sentence of a kept open. A frame of the next workspace which is not its first carries a sentence which names buffers which are not in it. No row switches away from a told workspace (`src/server/server.ts:690-693`, `:1066`; `src/server/rpc/handlers/workspaces.ts:83-95`, `:177-294`) | read against the code 2026-12-18 (the early return is at `server.ts:695`; the told sentence is never set aside), fixed round 11 |
+| F-55 | 10 | C-13, the rows | LOW | "The status line is made empty" at the switch is seen by no row: the mutant which keeps the sentence in the map and does not empty the line passes, because the first frame of the other workspace empties the line there. To a person, `workspace-switch` with a `frameId` to a workspace already framed shows the sentence of the workspace left. A second instance, harmless: the half "killed while its sentence is kept" passes without the line which drops the sentence (`test/unit/workspace-keep-saved-text-504.test.ts:1884-1887`, `:1965-1973`) | its rows written round 11 (the switch with a `frameId` to a framed workspace; the kill made again under the name; the two frames), the mutants seen to fail round 11 |
+| F-56 | 10 | C-6 | LOW | A renamed buffer takes the date of ANOTHER buffer's file: the carry falls back from the name of the buffer to its file, and finds the first entry with that file, whoever the buffer. With two buffers of one file, the one renamed since the last save carries the other's date, though none of its own saves matched; at the load it is told no more. Its text is kept all the same. No row has two buffers of one file in the dates (`src/core/workspace.ts:976`) | read against the code 2026-12-18 (the fallback found the first entry by the file), fixed round 11 |
 
 The change as built, before round 1, on the first option of each point under Open: the commit
 `613630f3`, "fix(workspace): #504 — a load keeps the text that was saved, a daemon which nobody
@@ -309,5 +309,102 @@ were removed after their run, by their names, each in a command of its own.
 - **What it did not read** (its own list): the rows of C-1 to C-5 and of C-7 to C-10 and C-12; the record and the diff of the spec; most of `server.ts`; the editor beyond `applyWorkspace`; the T-Lisp beyond `find-file-open`; the logs beyond their summary lines. It ran nothing.
 - **Tokens (bytes / 4):** prompt 10292, verdict 1986.
 - **THE CAP OF TEN IS REACHED WITHOUT A 9.** The rounds: 5, 7, 8, 8, 6, 2, 6, 7, 8, 8. By the order of the tab: `BUG504: STUCK 8` — the decision is the user's. The four findings of round 10 are OPEN, not read against the code by the tab and not fixed: they are small (one bound on a recursion; a line made empty at the switch for every sentence of the piece; two rows; a carry which finds a date by the name alone). Steps 7 and 8 of the order (the mutation run, the full suite, the sweep, the landing) were NOT made: the piece is not landed.
+
+## Round 11 — 2026-12-18 (beyond the cap, by the word of the lead of 13:23, the user resting)
+
+- The lead took the FIRST option as an interim choice and put the question to the user: one round more;
+  read each of the four LOW findings against the code first, close the ones that hold, then grade once
+  with glm-5.4[1m]. At 9 the piece goes to the heavy runs (step 7 of the order) in the line of the lead;
+  below 9 it stops at its grade, and nothing is landed without the user.
+- **Each of the four was read against the code, and each holds.**
+  - F-53: the word at `realPathOf` (`server.ts:207` before the fix) calls the function again on what the
+    link names, with no end seen: for `ln -s b a; ln -s a b` every round has one more link to follow.
+    MEASURED, not only read: a probe on the code of the head (`GRADE/504/probe-r11-cycle-before.log`) made
+    every door of a cycle answer its own link (`denoted a => …/d/b`, `denoted b => …/d/b` — never the
+    same), and one row of the red run held the daemon at a full core for sixteen and a half seconds
+    (16.5 s, the row's own answer in the log), the open by the RPC never coming back.
+  - F-54: the early return of `setAsideKeptOpenSentence` (`server.ts:695` before the fix) leaves the line
+    as it is when it holds no sentence of a kept open — the told sentence among them; and the line which a
+    move of a window leaves is the one the map holds nothing for. Read at the code of the head.
+  - F-55: the rows it asks for did not exist; the mutants below were made to fail.
+  - F-56: the fallback `previous.find((saved) => saved.filename === buffer.filename)` finds the FIRST entry
+    with that file, whoever the buffer (`workspace.ts:976` before the fix). Read at the code of the head.
+- **The fix, by class.**
+  - The class of F-53 (C-16): a walk which counts the links it follows, and a link met the second time
+    ends the walk — the cycle denotes the least of the links of the cycle, on the real path of its
+    folder (`realPathOf`, `src/server/server.ts`); a link which leads into the cycle denotes the same.
+    MEASURED on the probe after the fix (`GRADE/504/probe-r11-cycle-after.log`): every door of a cycle
+    answers the same name (`denoted a => …/d/a`, `denoted b => …/d/a`, `denoted into => …/d/a`), a chain
+    of 40 links still denotes its file, and no door throws.
+  - The class of F-54 and F-55 (C-13): a sentence of the piece is a value of THREE kinds (a kept open;
+    the buffers told, with their names; the clean session), and the server knows it wherever it is —
+    `sentencesAside` holds the ones which left the line, `frameSentence` names the one the server itself
+    put there last, and `sentenceOfPieceOnLine` reads the line by the words of each. One function is THE
+    place (`applyWorkspaceToEditor`): before, the sentence on the line goes to its workspace (`clean`
+    never kept: it is true of a workspace only while that workspace was never applied); after, the
+    sentence on the line is judged against what the workspace shows now (`sentenceStillTrue`), gone when
+    no longer true, saying what is true when true of fewer buffers; when the line holds no sentence of
+    the workspace shown, one kept for it comes back if still true. What the server says, it says on the
+    line of the editor AND of every frame of the workspace which has nothing to say (`sayOnTheLine`);
+    what it makes empty, it makes empty in the frames too (`emptyTheLineOf`) — a frame gives its own line
+    back to the editor at its next sync, so a copy left in a frame would bring the sentence back. A
+    sentence kept for a workspace follows a rename (`moveWorkspaceKey` moves the map and the name of the
+    one on the line) and dies with a kill (`dropWorkspaceKey` empties the line too). `src/core/workspace.ts`
+    untouched by this half.
+  - The class of F-56 (C-6): the entry whose date a buffer carries is `entryOfTheBuffer`
+    (`src/core/workspace.ts`) — the one under its name; else, for a RENAME alone, the one under its file
+    whose name is no more the name of a buffer of that file, and only when there is ONE such entry and
+    ONE such buffer; two buffers of one file renamed at once carry none, which entry was which cannot be
+    known.
+- **The rows:** seven in the table (`test/unit/workspace-keep-saved-text-504.test.ts`, the describe of
+  round 11 — the cycle by the two doors; the told sentence at a switch with a `frameId` and at a frame
+  after; the move of a window, one row by kind of sentence; the line empty between a switch and any
+  frame; the two frames of one workspace; the kill made again under the name), one in the live file
+  (`test/unit/workspace-not-written-back-504.test.ts`: the switch WITH ITS FRAME to a workspace already
+  framed, and back with the same frame, through the socket of a real daemon). The row of round 9 which
+  holds the kill now has its proving half measured: the made-again workspace, SHOWN, holds the buffer
+  `a.txt` with its typed text and `modified: false` (a probe, `GRADE/504/probe-killed-final.log`, made on
+  a copy of the row and taken out) — the buffer keeps its text there, so a sentence which comes back
+  would be TRUE, and the row's red is the red of the drop.
+- **The mutants (six, each found ONCE in the source and put back byte for byte;
+  `GRADE/504/mutants-r11.log`):** without a mutant the eight rows pass (8 pass, 0 fail; the live row
+  1 pass, 0 fail). A — the line never made empty, in the editor nor in a frame: the table 3 pass and
+  5 FAIL, the live file 0 pass and 1 FAIL (F-55's mutant, seen to fail). B — the sentence kept for a
+  killed workspace stays: 8 pass and 0 fail — the row of the kill does not see it, BECAUSE the buffer of
+  the made-again workspace keeps its text there, so the drop the row asks for is the drop of the
+  SENTENCE, which is what the fix does; the mutant is recorded, and its not-failing is the reason the
+  row judges the words and not the map. C — the copies of the sentence in the frames stay: 7 pass and
+  1 FAIL (the two frames). D — a sentence given back is not said on the line of the other frames: 7 pass
+  and 1 FAIL (the two frames). E — a sentence put by a first frame is not remembered: 6 pass and
+  2 FAIL (the told sentence at a switch; the move of a window, told half). F — a link met again is
+  followed again (the cycle not recognised): its test of the table did not come back — the daemon held
+  the open at a full core for twenty minutes, past its own cap of four minutes, and was stopped by its
+  verified pid (start time read first, 13:55:22; the rule of 2026-12-18 01:00); its live section ran and
+  passed (the live row holds no cycle); MEASURED separately, in a capped probe against the mutant
+  (written into the tree by its script, put back byte for byte, compared): the denotation of a cycle
+  did not come back in twenty seconds — the mutant is the defect, unbounded.
+- **A test which will not come back is stopped, once, by its verified pid** (the rule of 2026-12-18
+  01:00): the run of mutant F's table held one core from 13:55 to 14:15 at a load near 80 (its own cap
+  was four minutes; the machine carried other tabs' loads too). It was stopped by pid 66095, its start
+  time read first; the runner went on and put the fix back; nothing else was touched.
+- **The red of the fix, SEEN on the head of the round** (`c578a829`, the throwaway worktree
+  `tmax.wt-504-red` moved there, the final table and the final live file copied in, by hand):
+  `GRADE/504/red-r6/red-r11-c578a829.log` — the table 2 pass and 5 FAIL (the cycle; the told sentence at
+  a switch; the move of a window, kept-open half; the two frames; the dates), and one row which could not
+  end on the old code: the cycle held the open of the RPC at a full core until the row's own cap (the
+  defect itself, red as the defect is red; MEASURED again on the fix's probe of the mutant: twenty
+  seconds of a capped denotation, no answer). The rows which pass on the old head,
+  as they should: the line empty between a switch and any frame (the old code empties it at the first
+  frame, and the row judges that); the live row of the switch with a frame (the old code empties the
+  line at the first frame, and the frame was there before the switch). The red log of the live row:
+  `GRADE/504/red-r6/red-r11-c578a829-live.log`.
+- **The green of the fix:** the rows of round 11 of the table 8 pass and 0 fail, alone, by hand
+  (`GRADE/504/green-r11-rows-3.log`). The rest of the green (the whole table, the whole live file, the
+  files of other pieces) runs before the grade.
+- **Typecheck:** `bun run typecheck` (src, test, tmax-use, bench) exit 0 on the tree of the fix, before
+  its commit.
+- **What the round has still to do:** the whole green, the commit check, the commits, the push, the
+  grade (glm-5.4[1m], once), and — at 9 — step 7 of the order behind the line of the lead; below 9,
+  stop at the grade.
 
 ## Evidence (written once, at the end)

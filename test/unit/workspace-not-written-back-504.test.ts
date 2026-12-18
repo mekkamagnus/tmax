@@ -327,4 +327,26 @@ describe("SPEC-504 round 9: a kept open and the frames of two workspaces", () =>
       }
     }, "a sentence grown stale is not given back");
   }, 60_000);
+
+  test("C-13 live: a kept open, then a switch WITH ITS FRAME to a workspace already framed: that frame carries no word of the sentence between the switch and what comes next; back with the same frame, it carries the sentence", async () => {
+    await withDaemon([{ name: "plain.txt", disk: "PLAIN\n", content: "PLAIN\n" }], async (p) => {
+      const session = await Session.open(p);
+      try {
+        expect(await session.request("workspace-new", { name: "other" })).toMatchObject({ success: true });
+        const other = await attach(session, "other");
+        const file = join(p.home, "kept.txt");
+        await typeInto(session, "kept.txt", file, "TYPED IN THE DAEMON, NEVER SAVED TO ITS FILE\n");
+        // What the client of `tmax kept.txt` sends before its TUI attaches, behind the frame already there.
+        expect(await session.request("open", { filepath: file, frameId: other })).toMatchObject({ kept: true, buffer: "kept.txt" });
+        expect(await statusOf(session, other)).toBe(sentenceOf("kept.txt", file));
+        expect(await session.request("workspace-new", { name: "third" })).toMatchObject({ success: true });
+        expect(await session.request("workspace-switch", { name: "third", frameId: other })).toMatchObject({ success: true });
+        expect(await statusOf(session, other)).toBe("");
+        expect(await session.request("workspace-switch", { name: "other", frameId: other })).toMatchObject({ success: true });
+        expect(await statusOf(session, other)).toBe(sentenceOf("kept.txt", file));
+      } finally {
+        session.close();
+      }
+    }, "the line is empty between a switch and the next frame");
+  }, 60_000);
 });
