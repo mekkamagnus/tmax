@@ -7,7 +7,7 @@ import { facesOf, type FaceRange } from "../../src/core/contracts/buffer.ts";
 import type { WorkspaceState } from "../../src/core/contracts/workspace.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { WorkspaceManager, type BufferFileCalls } from "../../src/core/workspace.ts";
-import { TmaxServer, NO_WORKSPACE_SENTENCE } from "../../src/server/server.ts";
+import { CLEAN_SESSION_SENTENCE, TmaxServer, NO_WORKSPACE_SENTENCE, toldSentenceOf } from "../../src/server/server.ts";
 /** The words of the sentence of a session saved in no workspace (the server holds the whole line). */
 const NO_WORKSPACE_WORDS = "saved in no workspace";
 import { Editor } from "../../src/editor/editor.ts";
@@ -61,7 +61,9 @@ const privatePlaces = (): { home: string; tmp: string; release: () => void } => 
 
 // `typed` (round 6): the text the buffer is given after a first save which matched its file.
 // `diskBytes` (round 7): the bytes of the file, when they are not a text.
-interface SavedBuffer { name: string; disk?: string; diskBytes?: Uint8Array; content: string; modified?: boolean; face?: FaceRange; typed?: string }
+// `asSpelled` (round 8): the file of the buffer, spelled otherwise than by its name under the home: `~/a.txt`;
+// `{home}`, the home itself (a folder: the listing of dired carries its absolute path).
+interface SavedBuffer { name: string; disk?: string; diskBytes?: Uint8Array; asSpelled?: string; content: string; modified?: boolean; face?: FaceRange; typed?: string }
 
 interface Seeded { home: string; tmp: string; dir: string; file: string; release: () => void }
 
@@ -79,8 +81,10 @@ const seed = async (buffers: SavedBuffer[], oldShape = false, namedByPath = fals
   if (Either.isLeft(created)) throw new Error(created.left);
   const workspace = created.right;
   for (const b of buffers) {
-    const filename = b.disk === undefined ? undefined : join(p.home, b.name);
-    if (b.disk !== undefined && filename !== undefined) writeFileSync(filename, b.diskBytes ?? b.disk);
+    const filename = b.asSpelled?.replace("{home}", p.home) ?? (b.disk === undefined ? undefined : join(p.home, b.name));
+    // The file on disk: under the home, named like the buffer, or where a ~ leads.
+    const onDisk = b.asSpelled?.startsWith("~") ? `${p.home}${b.asSpelled.slice(1)}` : join(p.home, b.name);
+    if (b.disk !== undefined) writeFileSync(onDisk, b.diskBytes ?? b.disk);
     const key = namedByPath ? filename : b.name;
     if (key === undefined) throw new Error(`the buffer ${b.name} has no file to be named by`);
     workspace.buffers.set(key, TextBufferImpl.create(b.content, 0, 0, b.face ? [b.face] : []));
@@ -919,6 +923,30 @@ describe("SPEC-504, round 4: the state under a name follows a rename, and no fil
   });
 });
 
+/**
+ * The EVERYDAY case from its matched save: the buffers given are saved with the text of their
+ * file (the date is taken), then their text is replaced by `typed` and the workspace is saved
+ * once more (the date is carried, C-6). A text typed, kept by the workspace, its file never
+ * touched: the load which follows says nothing, so no door is told the buffer's name.
+ */
+const seedEveryday = async (buffers: SavedBuffer[]): Promise<Seeded> => {
+  const p = await seed(buffers);
+  process.env.HOME = p.home;
+  const manager = new WorkspaceManager();
+  const first = await manager.load("default").run();
+  if (Either.isLeft(first)) throw new Error(first.left);
+  for (const b of buffers) {
+    first.right.buffers.set(b.name, TextBufferImpl.create(b.typed ?? ""));
+    const meta = first.right.bufferMetadata.get(b.name);
+    if (!meta) throw new Error(`no buffer ${b.name}`);
+    first.right.bufferMetadata.set(b.name, { ...meta, modified: true });
+  }
+  const second = await manager.save(first.right).run();
+  if (Either.isLeft(second)) throw new Error(second.left);
+  for (const b of buffers) expect(stampIn(p.file, b.name)).toBeDefined();
+  return p;
+};
+
 /** One wait of a row of round 6 (the `sleep` of the rounds before is a const inside their suite). */
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -939,30 +967,6 @@ describe("SPEC-504, round 6: the door of an open asks the editor", () => {
     ask('(progn (buffer-switch "*Messages*") (buffer-text))') as Promise<string>;
   /** The lines of ONE sentence in *Messages*. The path is part of it: a daemon TAIL-LOADS the message log of the process, which holds the lines of the daemons of the rows before. */
   const linesOf = (messages: string, sentence: string): number => messages.split(sentence).length - 1;
-
-  /**
-   * The EVERYDAY case from its matched save: the buffers given are saved with the text of their
-   * file (the date is taken), then their text is replaced by `typed` and the workspace is saved
-   * once more (the date is carried, C-6). A text typed, kept by the workspace, its file never
-   * touched: the load which follows says nothing, so no door is told the buffer's name.
-   */
-  const seedEveryday = async (buffers: SavedBuffer[]): Promise<Seeded> => {
-    const p = await seed(buffers);
-    process.env.HOME = p.home;
-    const manager = new WorkspaceManager();
-    const first = await manager.load("default").run();
-    if (Either.isLeft(first)) throw new Error(first.left);
-    for (const b of buffers) {
-      first.right.buffers.set(b.name, TextBufferImpl.create(b.typed ?? ""));
-      const meta = first.right.bufferMetadata.get(b.name);
-      if (!meta) throw new Error(`no buffer ${b.name}`);
-      first.right.bufferMetadata.set(b.name, { ...meta, modified: true });
-    }
-    const second = await manager.save(first.right).run();
-    if (Either.isLeft(second)) throw new Error(second.left);
-    for (const b of buffers) expect(stampIn(p.file, b.name)).toBeDefined();
-    return p;
-  };
 
   /** What the editor shows, read through the daemon: the current buffer, its text, where the cursor and the view are, the mode, the modified mark, how many buffers. */
   const shown = async (ask: Ask): Promise<Record<string, unknown>> => ({
@@ -1167,6 +1171,9 @@ describe("SPEC-504, round 6: the door of an open asks the editor", () => {
         ["a symlink to the file", () => rpc("open", { filepath: join(p.home, "link.txt"), frameId })],
         ["a relative path", () => rpc("open", { filepath: relative(process.cwd(), file), frameId })],
         ["open-file, through ..", () => ask(`(open-file ${q(join(p.home, "sub", "..", "a.txt"))})`)],
+        // Round 8 (F-44): the buffer was named by the path of its file, and is asked by the path spelled with ~.
+        ["a path spelled with ~", () => rpc("open", { filepath: "~/a.txt", frameId })],
+        ["open-file, by the path spelled with ~", () => ask('(open-file "~/a.txt")')],
         [":e of a path typed against the folder of the current buffer", () => ask('(find-file-accept "link.txt")')],
       ];
       if (foldsCase) spellings.push(["the case of a letter", () => rpc("open", { filepath: join(p.home, "A.TXT"), frameId })]);
@@ -1417,7 +1424,7 @@ describe("SPEC-504, round 7: the kept open made once, and what it reads", () => 
   const statusOf = async (rpc: Rpc, frameId: string): Promise<string> => ((await rpc("render-state", { frameId })) as { statusMessage: string }).statusMessage;
   const told = [{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }];
 
-  test("C-13, C-16 a kept open made BEFORE the first frame of its workspace (`tmax file` on a running daemon): the frame keeps its sentence on the status line, and says in *Messages* the sentence it had for the buffers told at the load", async () => {
+  test("C-13, C-16 a kept open made BEFORE the first frame of its workspace (`tmax file` on a running daemon), on a buffer TOLD at the load: the status line carries the sentence of the buffers told, which names it, and the sentence of the open is in *Messages*, once", async () => {
     const p = await seed(told);
     let server: TmaxServer | undefined;
     try {
@@ -1427,9 +1434,9 @@ describe("SPEC-504, round 7: the kept open made once, and what it reads", () => 
       const file = join(p.home, "a.txt");
       expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "a.txt" });
       const frameId = server.createFrame("client-504-r7", "tui");
-      expect(await statusOf(rpc, frameId)).toBe(sentenceOf("a.txt", file));
-      // The frame had a sentence of its own (the buffer was told at the load): it is said, not lost.
-      expect((await messagesOf(rpc)).includes("Buffers that keep the text saved in the workspace")).toBe(true);
+      // Round 8 (F-46): the sentence of the FRAME has the status line; the sentence of the open stays where the open put it.
+      expect(await statusOf(rpc, frameId)).toBe(toldSentenceOf(["a.txt"]));
+      expect((await messagesOf(rpc)).split(sentenceOf("a.txt", file)).length - 1).toBe(1);
     } finally {
       await server?.shutdown().catch(() => undefined);
       p.release();
@@ -1483,7 +1490,7 @@ describe("SPEC-504, round 7: the kept open made once, and what it reads", () => 
     }
   });
 
-  test("C-16 an open reads the file of ONE buffer, the one asked for; the first frame reads the files of the buffers told at the load, and no other", async () => {
+  test("C-16 an open, by EITHER door, reads the file of ONE buffer, the one asked for; the first frame reads the files of the buffers told at the load, and no other", async () => {
     const p = await seed(["a.txt", "b.txt", "c.txt"].map((name) => ({ name, disk: `DISK ${name}\n`, content: `SAVED ONLY IN THE WORKSPACE ${name}\n`, modified: false })));
     let server: TmaxServer | undefined;
     const asked: string[] = [];
@@ -1496,8 +1503,13 @@ describe("SPEC-504, round 7: the kept open made once, and what it reads", () => 
       const { rpc, server: started } = await daemonOf(p, false, false, {}, undefined, readTextOf);
       server = started;
       const fileOf = (name: string): string => join(p.home, name);
+      const buffersBefore = await rpc("eval", { code: "(buffer-count)" });
       expect(await rpc("open", { filepath: fileOf("b.txt") })).toMatchObject({ kept: true, buffer: "b.txt" });
       expect(asked).toEqual([fileOf("b.txt")]);
+      // Round 8 (F-48): the other door reads one file too, the one asked for, and makes no buffer.
+      asked.length = 0;
+      await rpc("eval", { code: `(open-file ${q(fileOf("b.txt"))})` });
+      expect([asked, await rpc("eval", { code: "(buffer-current)" }), await rpc("eval", { code: "(buffer-count)" })]).toEqual([[fileOf("b.txt")], "b.txt", buffersBefore]);
       // Not on the buffer of the kept open when the frame comes: the frame asks about the buffer it shows.
       await rpc("eval", { code: '(buffer-switch "*scratch*")' });
       asked.length = 0;
@@ -1582,13 +1594,274 @@ describe("SPEC-504, round 7: the kept open made once, and what it reads", () => 
       expect(Object.keys(after).sort()).toEqual(["default.json.1", "default.json.2", "default.json~"]);
       // The versions moved once: `~` is the main file before the change (the typed file, not the new one).
       expect([contentOf(after["default.json~"]!, again), contentOf(after["default.json~"]!, typed), contentOf(after["default.json.1"]!, typed)]).toEqual([undefined, "TYPED\n", undefined]);
+      // Round 8 (F-47): the cursor moved and the view scrolled, and nothing else. A file of four lines is opened
+      // first (one change more, written by the debounce); then the cursor goes to its third line and the view
+      // scrolls, and two passages of the timer at least go by (each a forced write): the versions keep their
+      // bytes, and the main file holds the new place.
+      writeFileSync(join(p.home, "scroll.txt"), "one\ntwo\nthree\nfour\n");
+      await rpc("open", { filepath: join(p.home, "scroll.txt"), frameId });
+      await wait(1_000);
+      const beforeTheScroll = versionsOf(p.dir);
+      await rpc("eval", { code: "(progn (cursor-move 2 0) (viewport-top-set 1))" });
+      await wait(1_500);
+      const place = (JSON.parse(readFileSync(p.file, "utf8")) as { cursorState: { line: number; column: number }; viewportState: { top: number; left: number } });
+      expect([versionsOf(p.dir), place.cursorState, place.viewportState]).toEqual([beforeTheScroll, { line: 2, column: 0 }, { top: 1, left: 0 }]);
       // The exit, with no change: they keep their bytes.
       await server.shutdown();
       server = undefined;
-      expect(versionsOf(p.dir)).toEqual(after);
+      expect(versionsOf(p.dir)).toEqual(beforeTheScroll);
     } finally {
       await server?.shutdown().catch(() => undefined);
       p.release();
     }
   }, 20_000);
+});
+
+// ── Round 8: the rules of the editor at the door of an open (F-44: a path spelled `~`; F-45: a file which is not a regular file), the status line of the first frame after a kept open (F-46), the versions move for a text alone (F-47) ──
+
+describe("SPEC-504, round 8: the rules of the editor at the door, and the status line of the first frame", () => {
+  /** The words of the sentence of a kept open, the same by the two doors. */
+  const SENTENCE_WORDS = "keeps a text which is not in its file";
+  const sentenceOf = (name: string, filename: string): string =>
+    `Buffer "${name}" ${SENTENCE_WORDS} ${filename} on disk (revert-buffer reads the disk).`;
+  const q = (text: string): string => JSON.stringify(text);
+  const count = (text: string, part: string): number => text.split(part).length - 1;
+  const messagesOf = async (rpc: Rpc): Promise<string> => rpc("eval", { code: '(progn (buffer-switch "*Messages*") (buffer-text))' }) as Promise<string>;
+  const statusOf = async (rpc: Rpc, frameId: string): Promise<string> => ((await rpc("render-state", { frameId })) as { statusMessage: string }).statusMessage;
+  const toldA = { name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false };
+  type Main = { cursorState: unknown; viewportState: unknown; buffers: Array<{ name: string; filename?: string; cursorLine: number; majorMode?: string; modified: boolean }> };
+
+  test("C-13, C-16 a kept open made before the first frame of a workspace which has NOTHING to say (its buffer was never told: the everyday case): the sentence of the open stays on the status line, and is in *Messages* once", async () => {
+    const p = await seedEveryday([{ name: "a.txt", disk: "SAME A\n", content: "SAME A\n", typed: "TYPED, NEVER SAVED TO THE FILE\n" }]);
+    let server: TmaxServer | undefined;
+    try {
+      // No frame: the open comes first, as the client of `tmax file` sends it before the TUI attaches.
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      const file = join(p.home, "a.txt");
+      expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "a.txt" });
+      const frameId = server.createFrame("client-504-r8a", "tui");
+      expect(await statusOf(rpc, frameId)).toBe(sentenceOf("a.txt", file));
+      expect(count(await messagesOf(rpc), sentenceOf("a.txt", file))).toBe(1);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-13 a kept open made before the first frame, on a workspace with TWO buffers told: the status line names both (the sentence of the frame), and the sentence of the open is in *Messages* once", async () => {
+    const p = await seed([toldA, { name: "b.txt", disk: "DISK B\n", content: "SAVED ONLY IN THE WORKSPACE B\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      const file = join(p.home, "a.txt");
+      expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "a.txt" });
+      const frameId = server.createFrame("client-504-r8b", "tui");
+      expect(await statusOf(rpc, frameId)).toBe(toldSentenceOf(["a.txt", "b.txt"]));
+      const messages = await messagesOf(rpc);
+      // The sentence of the open is where the open put it; the sentence of the frame is not said twice.
+      expect([count(messages, sentenceOf("a.txt", file)), count(messages, "Buffers that keep the text saved in the workspace")]).toEqual([1, 0]);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-16 a kept open made before the first frame of ANOTHER workspace: that frame carries no sentence of the first, and the first frame of the workspace of the open carries it", async () => {
+    const p = await seed([toldA]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      const file = join(p.home, "a.txt");
+      expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "a.txt" });
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      expect(await statusOf(rpc, server.createFrameForWorkspace("client-504-r8c", "tui", "other"))).toBe("");
+      expect(await statusOf(rpc, server.createFrame("client-504-r8c2", "tui"))).toBe(sentenceOf("a.txt", file));
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-16 the same, when the buffer was made the text of its file before the last frame: the sentence set aside is not true any more, and that frame carries none", async () => {
+    const p = await seed([toldA]);
+    let server: TmaxServer | undefined;
+    try {
+      const { rpc, server: started } = await daemonOf(p, false, false);
+      server = started;
+      const file = join(p.home, "a.txt");
+      expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "a.txt" });
+      expect(await rpc("workspace-new", { name: "other" })).toMatchObject({ success: true });
+      expect(await statusOf(rpc, server.createFrameForWorkspace("client-504-r8d", "tui", "other"))).toBe("");
+      // The file now holds the text of the buffer: the buffer keeps nothing which is not in its file.
+      writeFileSync(file, "SAVED ONLY IN THE WORKSPACE A\n");
+      expect(await statusOf(rpc, server.createFrame("client-504-r8d2", "tui"))).toBe("");
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-13 a daemon under --clean with a kept open made before its first frame: the status line says that the session is saved in no workspace, and the sentence of the open is in *Messages*", async () => {
+    const p = await seed([toldA]);
+    let server: TmaxServer | undefined;
+    try {
+      const server2 = new TmaxServer(join(p.tmp, "s"), true, undefined, undefined, true);
+      server = server2;
+      process.env.HOME = p.home;
+      await server2.startEditor();
+      const rpc = rpcOf(server2);
+      const file = join(p.home, "typed.txt");
+      writeFileSync(file, "DISK\n");
+      // A buffer which keeps a text, made before any frame (as a text typed by a call would be).
+      await rpc("eval", { code: `(progn (buffer-create "typed.txt") (buffer-switch "typed.txt") (set-buffer-filename ${q(file)}) (buffer-insert "TYPED BY A CALL\\n"))` });
+      expect(await rpc("open", { filepath: file })).toMatchObject({ kept: true, buffer: "typed.txt" });
+      const frameId = server2.createFrame("client-504-r8e", "tui");
+      expect(await statusOf(rpc, frameId)).toBe(CLEAN_SESSION_SENTENCE);
+      expect(count(await messagesOf(rpc), sentenceOf("typed.txt", file))).toBe(1);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-16 a buffer whose file is spelled with ~ (made by :e ~/a.txt): when its text is the text of its file, an open by the absolute path and by the ~ path is a plain open, and the file is read under its absolute name alone", async () => {
+    const p = await seed([{ name: "~/a.txt", asSpelled: "~/a.txt", disk: "SAME A\n", content: "SAME A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    const asked: string[] = [];
+    const readTextOf = (filename: string): string | undefined => {
+      asked.push(filename);
+      try { return readFileSync(filename, "utf-8"); } catch { return undefined; }
+    };
+    try {
+      const { rpc, frameId, server: started } = await daemonOf(p, false, true, { autosave: "2147483647", debounce: "200" }, undefined, readTextOf);
+      server = started;
+      const absolute = join(p.home, "a.txt");
+      for (const spelling of [absolute, "~/a.txt"]) {
+        asked.length = 0;
+        expect(await rpc("open", { filepath: spelling, frameId })).not.toMatchObject({ kept: true });
+        // Read at the fact and at the check of the plain open: under the ABSOLUTE name every time, never under the ~.
+        expect([...new Set(asked)]).toEqual([absolute]);
+        expect(((await rpc("render-state", { frameId })) as { statusMessage: string }).statusMessage.includes(SENTENCE_WORDS)).toBe(false);
+      }
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-2, C-6, C-16 a buffer whose file is spelled with ~ and keeps a text which is not in it: the load tells it and a save writes the date of its file; an open by the absolute path, then by the ~ path, shows ONE buffer and tells, by the RPC and by open-file", async () => {
+    const p = await seed([{ name: "~/a.txt", asSpelled: "~/a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+    let server: TmaxServer | undefined;
+    try {
+      process.env.HOME = p.home;
+      // The load reads the file under the name the editor reads it by: told, as any buffer which keeps a text.
+      const loaded = await new WorkspaceManager().load("default").run();
+      if (Either.isLeft(loaded)) throw new Error(loaded.left);
+      expect(loaded.right.restoreConflicts).toEqual(["~/a.txt"]);
+      // And the date of its file is written at a save which matches.
+      loaded.right.buffers.set("~/a.txt", TextBufferImpl.create("DISK A\n"));
+      expect((await new WorkspaceManager().save(loaded.right).run())._tag).toBe("Right");
+      expect(stampIn(p.file, "~/a.txt")).toBeDefined();
+      const p2 = await seed([{ name: "~/a.txt", asSpelled: "~/a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
+      try {
+        const { rpc, frameId, server: started } = await daemonOf(p2, false, true, { autosave: "2147483647", debounce: "200" });
+        server = started;
+        const absolute = join(p2.home, "a.txt");
+        const buffersBefore = await rpc("eval", { code: "(buffer-count)" });
+        expect(await rpc("open", { filepath: absolute, frameId })).toMatchObject({ kept: true, buffer: "~/a.txt" });
+        expect(await rpc("open", { filepath: "~/a.txt", frameId })).toMatchObject({ kept: true, buffer: "~/a.txt" });
+        await rpc("eval", { code: '(open-file "~/a.txt")' });
+        const shown = [await rpc("eval", { code: "(buffer-current)" }), await rpc("eval", { code: "(buffer-text)" }), await rpc("eval", { code: "(buffer-count)" })];
+        expect(shown).toEqual(["~/a.txt", "SAVED ONLY IN THE WORKSPACE A\n", buffersBefore]);
+        expect(((await rpc("render-state", { frameId })) as { statusMessage: string }).statusMessage).toBe(sentenceOf("~/a.txt", "~/a.txt"));
+      } finally {
+        await server?.shutdown().catch(() => undefined);
+        p2.release();
+        server = undefined;
+      }
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-5, C-16 a buffer whose file is a FOLDER (the listing of dired carries its folder): the load says nothing; an open of that folder, by the RPC and by open-file, is not kept and tells nothing, and the listing keeps its mode", async () => {
+    // As dired names it: the absolute path of the folder (`set-buffer-filename real`).
+    const p = await seed([{ name: "*Dired*", asSpelled: "{home}", content: "a listing of the home\n" }]);
+    let server: TmaxServer | undefined;
+    try {
+      process.env.HOME = p.home;
+      const loaded = await new WorkspaceManager().load("default").run();
+      if (Either.isLeft(loaded)) throw new Error(loaded.left);
+      expect([loaded.right.restoreConflicts ?? [], loaded.right.restoreWarnings ?? []]).toEqual([[], []]);
+      const { rpc, frameId, server: started } = await daemonOf(p, false, true, { autosave: "2147483647", debounce: "200" });
+      server = started;
+      const modeBefore = await rpc("eval", { code: '(progn (buffer-switch "*Dired*") (major-mode-get))' });
+      expect(await rpc("open", { filepath: p.home, frameId })).not.toMatchObject({ kept: true });
+      expect(((await rpc("render-state", { frameId })) as { statusMessage: string }).statusMessage.includes(SENTENCE_WORDS)).toBe(false);
+      await rpc("eval", { code: `(open-file ${q(p.home)})` });
+      const after = [await rpc("eval", { code: "(buffer-current)" }), ((await rpc("render-state", { frameId })) as { statusMessage: string }).statusMessage.includes(SENTENCE_WORDS), await rpc("eval", { code: '(progn (buffer-switch "*Dired*") (major-mode-get))' })];
+      // Not the listing is shown, no sentence is said, and the listing has the mode it had.
+      expect(after).toEqual([expect.not.stringMatching(/^\*Dired\*$/), false, modeBefore]);
+    } finally {
+      await server?.shutdown().catch(() => undefined);
+      p.release();
+    }
+  });
+
+  test("C-11 the versions move for a TEXT alone: the cursor, the view, the cursor of a buffer, a mode and the modified mark alone move none (the file is written all the same); a buffer renamed, or its file renamed, moves them once", async () => {
+    const p = await seed([{ name: "a.txt", disk: "SAME A\n", content: "SAME A\n", modified: false }]);
+    try {
+      process.env.HOME = p.home;
+      const manager = new WorkspaceManager();
+      const workspace = await new WorkspaceManager().load("default").run();
+      if (Either.isLeft(workspace)) throw new Error(workspace.left);
+      const ws = workspace.right;
+      expect((await manager.save(ws).run())._tag).toBe("Right");
+      const versions = versionsOf(p.dir);
+      const main = (): Main => JSON.parse(readFileSync(p.file, "utf8")) as Main;
+      const save = async (): Promise<void> => { expect((await manager.save(ws).run())._tag).toBe("Right"); };
+      const a = ws.bufferMetadata.get("a.txt")!;
+      // (1) the cursor alone: written (the main file holds it), and no version moves.
+      ws.cursorState = { line: 0, column: 1 };
+      await save();
+      expect([versionsOf(p.dir), main().cursorState]).toEqual([versions, { line: 0, column: 1 }]);
+      // (2) the view alone.
+      ws.viewportState = { top: 1 };
+      await save();
+      expect([versionsOf(p.dir), main().viewportState]).toEqual([versions, { top: 1 }]);
+      // (3) the cursor of a buffer alone.
+      ws.bufferMetadata.set("a.txt", { ...a, cursorLine: 1 });
+      await save();
+      expect([versionsOf(p.dir), main().buffers.find((buffer) => buffer.name === "a.txt")!.cursorLine]).toEqual([versions, 1]);
+      // (6) a mode alone, then the modified mark alone.
+      ws.bufferMetadata.set("a.txt", { ...a, cursorLine: 1, majorMode: "text-mode" });
+      await save();
+      expect([versionsOf(p.dir), main().buffers.find((buffer) => buffer.name === "a.txt")!.majorMode]).toEqual([versions, "text-mode"]);
+      ws.bufferMetadata.set("a.txt", { ...a, cursorLine: 1, majorMode: "text-mode", modified: true });
+      await save();
+      expect([versionsOf(p.dir), main().buffers.find((buffer) => buffer.name === "a.txt")!.modified]).toEqual([versions, true]);
+      // (4) a buffer renamed (its file and its text the same): the versions move once.
+      const rekey = <T>(map: Map<string, T>): Map<string, T> => new Map([...map].map(([key, value]) => [key === "a.txt" ? "notes" : key, value]));
+      ws.buffers = rekey(ws.buffers);
+      ws.bufferMetadata = rekey(ws.bufferMetadata);
+      ws.bufferModeStates = rekey(ws.bufferModeStates);
+      await save();
+      const renamed = versionsOf(p.dir);
+      expect([Object.keys(renamed).sort(), contentOf(renamed["default.json~"]!, "a.txt"), contentOf(renamed["default.json~"]!, "notes")]).toEqual([["default.json.1", "default.json~"], "SAME A\n", undefined]);
+      // (5) its file renamed (another file of the same text): once more.
+      const moved = join(p.home, "moved.txt");
+      writeFileSync(moved, "SAME A\n");
+      ws.bufferMetadata.set("notes", { ...ws.bufferMetadata.get("notes")!, filename: moved });
+      await save();
+      const movedVersions = versionsOf(p.dir);
+      expect([Object.keys(movedVersions).sort(), contentOf(movedVersions["default.json~"]!, "notes"), main().buffers.find((buffer) => buffer.name === "notes")!.filename])
+        .toEqual([["default.json.1", "default.json.2", "default.json~"], "SAME A\n", moved]);
+      // The file before the rename of the file named the file before it.
+      expect((JSON.parse(movedVersions["default.json~"]!) as Main).buffers.find((buffer) => buffer.name === "notes")!.filename).toBe(join(p.home, "a.txt"));
+    } finally { p.release(); }
+  });
 });

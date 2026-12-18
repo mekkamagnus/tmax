@@ -50,7 +50,7 @@ import type { TextBuffer } from '../core/contracts/buffer.ts';
 import type { EditorState } from '../core/contracts/editor.ts';
 import type { Frame, WorkspaceState } from '../core/contracts/workspace.ts';
 import { WorkspaceManager, resolveLastWorkspaceFile } from '../core/workspace.ts';
-import { textOfFileBytes } from '../core/file-text.ts';
+import { expandHomePath, isThereAndNotARegularFile, textOfFileBytes } from '../core/file-text.ts';
 import { Either } from '../utils/task-either.ts';
 import { loadTrtFrameworkSync } from '../tlisp/trt/bootstrap.ts';
 import { cloneJsonValue } from '../tlisp/serialization.ts';
@@ -167,10 +167,10 @@ export const CLEAN_SESSION_SENTENCE = 'This session began with --clean: it is sa
 export const toldSentenceOf = (names: string[]): string =>
   `Buffers that keep the text saved in the workspace, their file on disk being different: ${names.map((name) => `"${name}"`).join(', ')} (the lines are in *Messages*)`;
 
-/** The text of a file, read at once, or nothing when it cannot be read or is not a text (SPEC-504, round 7, F-40). */
+/** The text of a file, read at once under the name the editor reads it by, or nothing when it cannot be read or is not a text (SPEC-504, round 7, F-40; round 8, F-44). */
 const syncTextOfFile = (filename: string): string | undefined => {
   try {
-    return textOfFileBytes(readFileSync(filename));
+    return textOfFileBytes(readFileSync(expandHomePath(filename)));
   } catch {
     return undefined;
   }
@@ -186,10 +186,13 @@ const syncTextOfFile = (filename: string): string | undefined => {
  * @returns The name of what it denotes
  */
 export const denotedFile = (filename: string): string => {
+  // A path spelled with `~` leads to the home, as the editor reads it (round 8, F-44): so a buffer
+  // made by `:e ~/notes/a.txt` and a file asked by its absolute path are one file.
+  const file = expandHomePath(filename);
   try {
-    return realpathSync.native(filename);
+    return realpathSync.native(file);
   } catch {
-    return path.resolve(filename);
+    return path.resolve(file);
   }
 };
 
@@ -258,6 +261,10 @@ export class TmaxServer {
 	   *  editor exports, and a rename changes the name.
 	   *  The door of an open reads nothing here (round 6): it asks the editor (`keptBufferForFile`). */
 	  private toldById: Map<string, string[]> = new Map();
+  /** SPEC-504 (round 8, F-46): the sentence of a kept open which the first frame of ANOTHER workspace
+   *  wrote over. Given back to the status line at the first frame of the workspace of the editor, if
+   *  it is still true; dropped otherwise. */
+  private keptOpenSentenceSetAside: string | undefined;
   /** How the fact of an open reads the text of a file (SPEC-504, round 7, F-41): the file itself by default; a test
    *  which counts the files read gives its own, as it gives the manager its calls on the files. */
   private readTextOf: ((filename: string) => string | undefined) | undefined;
@@ -353,15 +360,32 @@ export class TmaxServer {
         : this.cleanStart && !this.appliedWorkspaces.has(workspaceId) ? CLEAN_SESSION_SENTENCE : '';
       // Round 7 (F-38): a kept open made BEFORE this frame came (`tmax file` on a running daemon
       // sends `open` before the TUI attaches) put its sentence on the status line: the frame must
-      // not wipe it. It is kept while the editor shows the workspace of this frame, the sentence is
-      // the one of the buffer it shows, and that buffer still keeps its text. The sentence of the
-      // frame is then said in *Messages*, so that it is not lost. Otherwise the frame says its own
-      // sentence, or none: a workspace with nothing to say must not carry the sentence of another.
-      const saidBefore = workspaceId === this.activeWorkspaceId && this.statusHoldsKeptOpenSentence();
-      if (!saidBefore) {
-        this.editor.applyUpdate({ type: "SetStatusMessage", message: own });
-      } else if (own !== '') {
-        this.editor.logMessage(own, 'warn');
+      // not wipe it when it has nothing to say. The sentence is kept while it is the one of the buffer
+      // the editor shows and that buffer still keeps its text. A workspace with nothing to say must
+      // not carry the sentence of another: the frame says its own sentence, or none.
+      const setStatus = (message: string): void => {
+        this.editor.applyUpdate({ type: "SetStatusMessage", message });
+      };
+      if (this.statusHoldsKeptOpenSentence()) {
+        // Round 8 (F-46): the sentence of the FRAME has the status line when it has one — the buffers
+        // told at the load (C-13), the clean session — and the sentence of the open stays where the
+        // open put it, once, in *Messages*. When the frame has nothing to say, the sentence of the
+        // open stays (F-38). The first frame of ANOTHER workspace must not carry it: it is set aside,
+        // and given back at the first frame of the workspace of the editor if it is still true.
+        if (workspaceId !== this.activeWorkspaceId) {
+          this.keptOpenSentenceSetAside = this.editor.getState().statusMessage;
+          setStatus(own);
+        } else if (own !== '') {
+          setStatus(own);
+        }
+      } else {
+        const setAside = workspaceId === this.activeWorkspaceId ? this.keptOpenSentenceSetAside : undefined;
+        if (setAside !== undefined) {
+          this.keptOpenSentenceSetAside = undefined;
+          setStatus(this.statusHoldsKeptOpenSentence(setAside) ? setAside : own);
+        } else {
+          setStatus(own);
+        }
       }
     }
     const state = this.editor.getState();
@@ -511,12 +535,13 @@ export class TmaxServer {
 
   /** Whether the file is THERE and is not a text (SPEC-504, round 7, F-40): it holds no text. */
   fileIsNotText(filename: string): boolean {
-    return existsSync(filename) && this.textOfFile(filename) === undefined;
+    return existsSync(expandHomePath(filename)) && this.textOfFile(filename) === undefined;
   }
 
   /** The text of a file on disk, or nothing when it cannot be read or is not a text: through what the server was given, or the file itself. */
   private textOfFile(filename: string): string | undefined {
-    return this.readTextOf ? this.readTextOf(filename) : syncTextOfFile(filename);
+    const file = expandHomePath(filename);
+    return this.readTextOf ? this.readTextOf(file) : syncTextOfFile(file);
   }
 
   /**
@@ -525,15 +550,18 @@ export class TmaxServer {
    *
    * THE TEXT is compared, and nothing else. The date of the file (C-6) takes no part: a text typed
    * and kept by the workspace, never saved to its file, goes with the date of that file by design.
-   * A file which cannot be read (gone, a folder, no right) or which is not a text (bytes which are
-   * not UTF-8, round 7, F-40) holds NO text: a buffer of it which holds one keeps a text which is
-   * not in its file; an empty one keeps nothing and is told nothing.
+   * A file which cannot be read (gone, no right) or which is not a text (bytes which are not UTF-8,
+   * round 7, F-40) holds NO text: a buffer of it which holds one keeps a text which is not in its
+   * file; an empty one keeps nothing and is told nothing. A file which is THERE and is not a regular
+   * file (a folder: the listing of dired carries its folder for its file) is not the file of a text at
+   * all (round 8, F-45): the buffer keeps nothing to compare.
    *
    * Read from the EDITOR, at the moment of the question: a set of names built at a load says
    * nothing of a buffer told or untold since (`:w` makes the text the file's; a rename changes
    * the name; a text typed after the load was never told).
    */
   private bufferKeepsItsText(live: WorkspaceState, name: string, filename: string): boolean {
+    if (isThereAndNotARegularFile(filename)) return false;
     const content = live.buffers.get(name)?.getContent();
     if (content === undefined || Either.isLeft(content)) return false;
     return content.right !== (this.textOfFile(filename) ?? '');
@@ -593,19 +621,20 @@ export class TmaxServer {
   }
 
   /**
-   * Whether the status line of the editor holds, now, the sentence of a kept open about the buffer
-   * it shows, and that buffer still keeps its text (SPEC-504, #504, round 7, F-38).
+   * Whether a SENTENCE is, now, the sentence of a kept open about the buffer the editor shows, and
+   * that buffer still keeps its text (SPEC-504, #504, round 7, F-38; round 8, F-46). The sentence is
+   * the one on the status line of the editor by default; it is another one when a sentence set aside
+   * is judged.
    *
    * The sentence is the one `kept-open-sentence` builds for the current buffer: no word of it sits
-   * in TypeScript. A sentence grown stale (the buffer was saved since) is not kept.
+   * in TypeScript, and none is parsed. A sentence grown stale (the buffer was saved since) is not kept.
    */
-  private statusHoldsKeptOpenSentence(): boolean {
+  private statusHoldsKeptOpenSentence(sentence: string | undefined = this.editor.getState().statusMessage): boolean {
     const state = this.editor.getState();
-    const said = state.statusMessage;
     const shown = this.currentBufferName(state);
-    if (!said || shown === null) return false;
+    if (!sentence || shown === null) return false;
     const built = this.editor.getInterpreter().execute("(kept-open-sentence)");
-    if (!Either.isRight(built) || built.right.type !== "string" || built.right.value !== said) return false;
+    if (!Either.isRight(built) || built.right.type !== "string" || built.right.value !== sentence) return false;
     const live = this.editor.exportWorkspace();
     const filename = live.bufferMetadata.get(shown)?.filename;
     return filename !== undefined && this.bufferKeepsItsText(live, shown, filename);

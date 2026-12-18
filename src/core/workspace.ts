@@ -26,7 +26,7 @@ import { createHash } from 'crypto';
 // N9: single source of truth for format version (defined in types.ts)
 import { CURRENT_WORKSPACE_FORMAT_VERSION } from './types.ts';
 import { rangesOfData, rangesToData } from './contracts/workspace.ts';
-import { textOfFileBytes } from './file-text.ts';
+import { expandHomePath, isThereAndNotARegularFile, textOfFileBytes } from './file-text.ts';
 export { CURRENT_WORKSPACE_FORMAT_VERSION };
 const CURRENT_FORMAT_VERSION = CURRENT_WORKSPACE_FORMAT_VERSION;
 
@@ -69,18 +69,23 @@ const fileDiffersFromSaved = async (
   fs: typeof import('fs/promises'),
   data: WorkspaceData['buffers'][number] & { filename: string },
 ): Promise<boolean> => {
+  // The file is read under the name the editor reads it by: a path spelled with `~` leads to the home (round 8, F-44).
+  const file = expandHomePath(data.filename);
   const stamp = data.fileStamp;
   if (stamp !== undefined) {
     try {
-      const stat = await fs.stat(data.filename);
+      const stat = await fs.stat(file);
       if (stat.size === stamp.size && stat.mtimeMs === stamp.mtimeMs && stat.ino === stamp.ino) return false;
     } catch {
       return false;
     }
   }
+  // A file which is there and is not a regular file (a folder) is not a change (C-5, round 8, F-45):
+  // said by a rule, no longer by the accident of a read which fails.
+  if (isThereAndNotARegularFile(file)) return false;
   try {
     // A file which is not a text holds no text (SPEC-504, round 7, F-40): the empty buffer of such a file is not told.
-    return (textOfFileBytes(await fs.readFile(data.filename)) ?? '') !== data.content;
+    return (textOfFileBytes(await fs.readFile(file)) ?? '') !== data.content;
   } catch {
     return false;
   }
@@ -941,9 +946,10 @@ export class WorkspaceManager {
         let previous: WorkspaceData['buffers'] | undefined;
         for (const buffer of data.buffers) {
           if (buffer.filename === undefined) continue;
-          const now = await stampOfFile(files, buffer.filename);
+          const file = expandHomePath(buffer.filename); // read under the name the editor reads it by (round 8, F-44)
+          const now = await stampOfFile(files, file);
           let textOnDisk: string | undefined;
-          try { textOnDisk = textOfFileBytes(await files.readFile(buffer.filename)) ?? ''; } catch { textOnDisk = undefined; }
+          try { textOnDisk = textOfFileBytes(await files.readFile(file)) ?? ''; } catch { textOnDisk = undefined; }
           if (textOnDisk !== undefined && textOnDisk === buffer.content) {
             if (now !== undefined) buffer.fileStamp = now;
             continue;

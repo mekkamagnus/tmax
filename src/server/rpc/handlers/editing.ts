@@ -30,6 +30,7 @@ import { editorStateToJson, renderHeightForTerminalSize, withTransientRevision }
 import { withTerminalOfFrame } from "../../frame-terminal.ts";
 import { Either } from "../../../utils/task-either.ts";
 import { runInScope } from "../../../tlisp/evaluation-scope.ts";
+import { expandHomePath } from "../../../core/file-text.ts";
 import type { EvalError } from "../../../error/types.ts";
 /**
  * A string for the reader of T-Lisp (SPEC-504, #504, round 7). The reader takes the escapes `\n`,
@@ -139,7 +140,10 @@ export function createEditingHandlers(ctx: ServerContext): {
       // Load the file content
       let content = '';
       try {
-        content = await ctx.editor.getFilesystem().readFile(filepath);
+        // Under the name the editor reads it by: the client sends the path as typed, and a leading `~`
+        // leads to the home (SPEC-504, round 8, F-44): an empty buffer named `~/…` would be told to keep a
+        // text at the next open.
+        content = await ctx.editor.getFilesystem().readFile(expandHomePath(filepath));
       } catch {
         // File doesn't exist, create empty buffer
         content = '';

@@ -602,9 +602,8 @@ export function residueMessage(residue: string[]): string {
   return `file-copy: the copy failed and could not be removed — left behind: ${residue.join(", ")}`;
 }
 
-function expandHomePath(path: string): string {
-  return path.replace(/^~/, process.env.HOME ?? '~');
-}
+// SPEC-504 (#504, round 8): the rule of `~` lives in the core (`src/core/file-text.ts`); the editor takes it from there.
+import { expandHomePath } from '../../core/file-text.ts';
 export { expandHomePath };
 
 /**
