@@ -1,6 +1,6 @@
 # SPEC-473 — The twelve special forms without an entry in the T-Lisp reference (#473)
 
-Status: in grading, branch `docs-473`
+Status: landed, grade 9 at round 3 (glm-5.4[1m]; the loop stops at its first 9)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-473-special-forms-twelve-entries.md` beside this file. This file changes only
