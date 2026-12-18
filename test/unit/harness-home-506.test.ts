@@ -17,6 +17,7 @@
  *   its fix): `GRADE/guard2/506/files/red-1/`.
  */
 import { EventEmitter } from "node:events";
+import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
@@ -345,37 +346,176 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
     }
   }, 30_000);
 
-  test("C-1: a daemon that does NOT exit is said to be still there: the teardown answers it, and nothing of the instance is removed from under the daemon", async () => {
+  test("C-1: a daemon that does NOT exit is said to be still there: the teardown answers it, and the daemon's folders — with what was planted in them — are kept byte for byte (round 2, F-16)", async () => {
     const socketPath = inTheRun("c1-stuck");
     const privateFolder = `${socketPath}-env`;
     const workspaceFolder = `${socketPath}-ws`;
+    const launched = await TmaxInstance.launch(
+      { socketPath },
+      {
+        spawnDaemon: () => {
+          mkdirSync(workspaceFolder, { recursive: true });
+          mkdirSync(join(privateFolder, "home"), { recursive: true });
+          writeFileSync(socketPath, "");
+          // What a daemon that runs leaves in its folders: the seed the row reads back.
+          writeFileSync(join(workspaceFolder, "default.json"), "the workspace of a living daemon\n");
+          writeFileSync(join(privateFolder, "home", "sweep-506.log"), "the log of a living daemon\n");
+          return TaskEither.right(childDouble("never"));
+        },
+        makeClient: () => clientSaying("2"),
+      },
+    ).run();
+    if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+    // The daemon did not close its socket (the double has no close): everything it holds is kept.
+    const closed = await launched.right.close().run();
+    expect(Either.isLeft(closed)).toBe(true);
+    if (Either.isRight(closed)) throw new Error("unreachable");
+    if (closed.left._tag !== "DaemonNotResponsive") throw new Error(`another error: ${JSON.stringify(closed.left)}`);
+    expect(closed.left.daemonStillRunning).toBe(true);
+    // Kept, with their contents: the socket, the private folder and the workspace folder.
+    expect(existsSync(socketPath)).toBe(true);
+    expect(readFileSync(join(workspaceFolder, "default.json"), "utf8")).toBe("the workspace of a living daemon\n");
+    expect(readFileSync(join(privateFolder, "home", "sweep-506.log"), "utf8")).toBe("the log of a living daemon\n");
+    // F-14 and F-19: a SECOND launch on this socket refuses: a daemon answers on it. A child
+    // double cannot be pinged (a file at the path answers nothing, and rightly so), so the row
+    // plants a REAL listener at the path: what the sweep-up's ping is for.
+    // The double wrote a FILE at the path; a listener binds a socket there, so the file goes
+    // first. The listener SPEAKS THE PROTOCOL: a plain listener accepts the connection and then
+    // says nothing, and the probe's ping times out and answers false (measured, 3 s: a false
+    // "nothing is there" on exactly the case the row is about).
+    rmSync(socketPath, { force: true });
+    const listener = createServer((peer) => {
+      peer.setEncoding("utf8");
+      let buffered = "";
+      peer.on("data", (chunk: string) => {
+        buffered += chunk;
+        let eol: number;
+        while ((eol = buffered.indexOf("\n")) !== -1) {
+          const line = buffered.slice(0, eol);
+          buffered = buffered.slice(eol + 1);
+          if (!line.includes('"ping"')) continue;
+          let id: unknown = null;
+          try { id = (JSON.parse(line) as { id?: unknown }).id ?? null; } catch { /* not JSON: nothing to answer */ }
+          peer.write(JSON.stringify({ jsonrpc: "2.0", id, result: { status: "running", server: "tmax" } }) + "\n");
+        }
+      });
+    });
+    await new Promise<void>((resolve) => listener.listen(socketPath, () => resolve()));
+    const second = await TmaxInstance.launch({ socketPath }, { makeClient: () => clientSaying("2") }).run();
+    listener.close();
+    expect(Either.isLeft(second)).toBe(true);
+    if (Either.isRight(second)) throw new Error("unreachable");
+    if (second.left._tag !== "DaemonNotResponsive") throw new Error(`another error: ${JSON.stringify(second.left)}`);
+    expect(second.left.daemonStillRunning).toBe(true);
+    // The refusal happened BEFORE the folders: the daemon's work is read back, byte for byte.
+    expect(existsSync(workspaceFolder)).toBe(true);
+    expect(readFileSync(join(workspaceFolder, "default.json"), "utf8")).toBe("the workspace of a living daemon\n");
+    expect(readFileSync(join(privateFolder, "home", "sweep-506.log"), "utf8")).toBe("the log of a living daemon\n");
+    // F-20: the SECOND close of the same handle answers what the first said, and stops nobody
+    // again: a successor on this socket is never sent a quit by a handle whose daemon is gone.
+    const again = await launched.right.close().run();
+    expect(again).toEqual(closed);
+    // The row ends: what it planted goes only here, AFTER the assertions.
+    try { listener.close(); } catch { /* already closed */ }
+    rmSync(socketPath, { force: true });
+    rmSync(privateFolder, { recursive: true, force: true });
+    rmSync(workspaceFolder, { recursive: true, force: true });
+  }, 60_000);
+
+  test("C-1: a handle whose daemon is GONE never stops a successor on the same socket (round 2, F-20): the second close answers the first and sends no quit", async () => {
+    const socketPath = inTheRun("f20");
+    const quits: number[] = [];
     try {
-      const launched = await TmaxInstance.launch(
+      // A: a daemon that ends on a kill. Its handle is closed; then a successor B takes the socket.
+      const a = await TmaxInstance.launch(
         { socketPath },
         {
           spawnDaemon: () => {
-            mkdirSync(workspaceFolder, { recursive: true });
             writeFileSync(socketPath, "");
-            return TaskEither.right(childDouble("never"));
+            return TaskEither.right(childDouble("exits-on-kill"));
           },
           makeClient: () => clientSaying("2"),
         },
       ).run();
-      if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
-      // The daemon did not close its socket (the double has no close): everything it holds is kept.
-      const closed = await launched.right.close().run();
-      expect(Either.isLeft(closed)).toBe(true);
-      if (Either.isRight(closed)) throw new Error("unreachable");
-      if (closed.left._tag !== "DaemonNotResponsive") throw new Error(`another error: ${JSON.stringify(closed.left)}`);
-      expect(closed.left.daemonStillRunning).toBe(true);
-      // Kept: the socket, the private folder and the workspace folder. Nothing is removed from under a living daemon.
-      expect(existsSync(socketPath)).toBe(true);
+      if (Either.isLeft(a)) throw new Error(`A did not start: ${JSON.stringify(a.left)}`);
+      expect(Either.isRight(await a.right.close().run())).toBe(true);
+      // B: a successor on the same path, whose quit is counted.
+      const b = await TmaxInstance.launch(
+        { socketPath },
+        {
+          spawnDaemon: () => {
+            writeFileSync(socketPath, "");
+            return TaskEither.right(childDouble("already-exited"));
+          },
+          stopDaemon: (child) => {
+            if (child !== null) quits.push(1);
+            return TaskEither.right(undefined);
+          },
+          makeClient: () => clientSaying("2"),
+        },
+      ).run();
+      if (Either.isLeft(b)) throw new Error(`B did not start: ${JSON.stringify(b.left)}`);
+      // A is closed a second time: it answers what its first close said, and stops nobody.
+      const second = await a.right.close().run();
+      expect(Either.isRight(second)).toBe(true);
+      expect(quits).toEqual([]); // B was not touched
+      expect(existsSync(socketPath)).toBe(true); // B's socket stands
+      await b.right.close().run();
     } finally {
       rmSync(socketPath, { force: true });
-      rmSync(privateFolder, { recursive: true, force: true });
-      rmSync(workspaceFolder, { recursive: true, force: true });
+      rmSync(`${socketPath}-env`, { recursive: true, force: true });
+      rmSync(`${socketPath}-ws`, { recursive: true, force: true });
     }
   }, 30_000);
+
+  test("C-1: the sweep-up of a launch refuses a socket a daemon still ANSWERS on, through the REAL teardown (round 2, F-14): the ping decides, nothing is removed", async () => {
+    // A REAL daemon answers on the socket; a launch on the same path must refuse, and its
+    // sweep-up must leave the daemon's folders — the private home of the account is the stand-in,
+    // so what the daemon wrote there is the account's to lose: the refusal keeps it.
+    const socketPath = inTheRun("f14-real");
+    const homeOfTheRun = process.env.HOME;
+    let instance: TmaxInstance | undefined;
+    try {
+      process.env.HOME = account;
+      const launched = await TmaxInstance.launch({ socketPath }).run();
+      if (Either.isLeft(launched)) throw new Error(`the first daemon did not start: ${JSON.stringify(launched.left)}`);
+      instance = launched.right;
+      const sentinel = join(`${socketPath}-ws`, "default.json");
+      expect(existsSync(sentinel)).toBe(true);
+      const before = readFileSync(sentinel, "utf8");
+      // A launch on the same socket: the sweep-up finds a daemon that answers and refuses.
+      const second = await TmaxInstance.launch({ socketPath }, { makeClient: () => clientSaying("2") }).run();
+      expect(Either.isLeft(second)).toBe(true);
+      if (Either.isRight(second)) throw new Error("unreachable");
+      if (second.left._tag !== "DaemonNotResponsive") throw new Error(`another error: ${JSON.stringify(second.left)}`);
+      expect(second.left.daemonStillRunning).toBe(true);
+      expect(second.left.message).toContain("still running");
+      // The daemon of the first instance stands: its workspace is what it was.
+      expect(readFileSync(sentinel, "utf8")).toBe(before);
+      expect(existsSync(`${socketPath}-env`)).toBe(true);
+    } finally {
+      putBack("HOME", homeOfTheRun);
+      if (instance !== undefined) await instance.close().run();
+    }
+  }, 90_000);
+
+  test("C-1: the sweep-up of a launch removes the remains of a daemon that is GONE (a socket whose path is a file answers nothing): the launch goes on and succeeds (round 2, F-14, the other side)", async () => {
+    const socketPath = inTheRun("f14-gone");
+    // A leftover SOCKET FILE with no listener: a request on it fails to connect, so nothing answers.
+    mkdirSync(dirname(socketPath), { recursive: true });
+    writeFileSync(`${socketPath}-ws`, "the workspace folder of a dead daemon\n");
+    writeFileSync(socketPath, "not a socket: a file\n");
+    const launched = await TmaxInstance.launch({ socketPath }, { makeClient: () => clientSaying("2") }).run();
+    try {
+      expect(Either.isRight(launched)).toBe(true);
+      if (Either.isLeft(launched)) throw new Error(`the launch did not go on: ${JSON.stringify(launched.left)}`);
+      // The launch made its own workspace folder (the planted FILE of a dead daemon is gone).
+      expect(existsSync(join(`${socketPath}-ws`, "default.json"))).toBe(true);
+      expect(statSync(`${socketPath}-ws`).isDirectory()).toBe(true);
+    } finally {
+      if (Either.isRight(launched)) await launched.right.close().run();
+    }
+  }, 60_000);
 });
 
 describe("#506: a launch keeps what it made only when it succeeds", () => {
@@ -410,7 +550,11 @@ describe("#506: a launch keeps what it made only when it succeeds", () => {
         {
           spawnDaemon: () => {
             double = childDouble("already-exited");
-            if (ready !== undefined) writeFileSync(socketPath, ""); // the socket comes; the answer is wrong
+            if (ready !== undefined) {
+              mkdirSync(join(privateFolder, "home"), { recursive: true });
+              writeFileSync(join(privateFolder, "home", "sweep-506.log"), "planted\n");
+              writeFileSync(socketPath, ""); // the socket comes; the answer is wrong
+            }
             return TaskEither.right(double);
           },
           stopDaemon: (child) => { if (child !== null) stops.push(child); return TaskEither.right(undefined); },
@@ -423,12 +567,20 @@ describe("#506: a launch keeps what it made only when it succeeds", () => {
       expect(launched.left._tag).toBe("DaemonNotResponsive");
       expect(launched.left.message).toContain(ready === undefined ? "socket not yet present" : "(+ 1 1) returned");
       expect(stops).toEqual([double]);
+      // The rollback of the launch is read BEFORE anything else on this socket: what was acquired
+      // is gone (the launch removes the folders through its own rollback, whatever the stop said).
+      expect(existsSync(privateFolder)).toBe(false);
+      expect(existsSync(`${socketPath}-ws`)).toBe(false);
       // The same launch with the REAL teardown: the folders go with the daemon that was stopped.
       const again = await TmaxInstance.launch(
         { socketPath },
         {
           spawnDaemon: () => {
-            if (ready !== undefined) writeFileSync(socketPath, "");
+            if (ready !== undefined) {
+              mkdirSync(join(privateFolder, "home"), { recursive: true });
+              writeFileSync(join(privateFolder, "home", "sweep-506.log"), "planted again\n");
+              writeFileSync(socketPath, "");
+            }
             return TaskEither.right(childDouble("already-exited"));
           },
           makeClient: () => clientSaying(ready ?? "2"),
@@ -436,8 +588,11 @@ describe("#506: a launch keeps what it made only when it succeeds", () => {
         },
       ).run();
       expect(Either.isLeft(again)).toBe(true);
-      expect(existsSync(privateFolder)).toBe(false);
-      expect(existsSync(`${socketPath}-ws`)).toBe(false);
+      if (Either.isLeft(again) && ready !== undefined) {
+        // ITS rollback is read as well (round 2, F-25): the folders the second spawn acquired are gone.
+        expect(existsSync(privateFolder)).toBe(false);
+        expect(existsSync(`${socketPath}-ws`)).toBe(false);
+      }
       expect(existsSync(socketPath)).toBe(false);
     }
   }, 60_000);
@@ -450,10 +605,13 @@ describe("#506: a launch keeps what it made only when it succeeds", () => {
       const socketPath = inTheRun(name === "the client cannot be made" ? "l-client" : "l-wait");
       const stops: unknown[] = [];
       let double: ChildDouble | undefined;
+      const privateFolder = `${socketPath}-env`;
       const launched = await TmaxInstance.launch(
         { socketPath },
         {
           spawnDaemon: () => {
+            mkdirSync(join(privateFolder, "home"), { recursive: true });
+            writeFileSync(join(privateFolder, "home", "sweep-506.log"), "planted\n");
             writeFileSync(socketPath, "");
             double = childDouble("already-exited");
             return TaskEither.right(double);
@@ -468,8 +626,10 @@ describe("#506: a launch keeps what it made only when it succeeds", () => {
       expect(launched.left._tag).toBe("DaemonNotResponsive");
       expect(launched.left.message).toContain("the launch failed");
       expect(stops).toEqual([double]);
+      // The rollback removed what was acquired: the folder is GONE, and its seed with it — said before any cleanup of the row.
+      expect(existsSync(privateFolder)).toBe(false);
       rmSync(socketPath, { force: true });
-      rmSync(`${socketPath}-env`, { recursive: true, force: true });
+      rmSync(privateFolder, { recursive: true, force: true });
     }
   }, 30_000);
 

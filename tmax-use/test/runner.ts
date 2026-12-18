@@ -663,7 +663,10 @@ function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<Tm
       await cleanup(ctx).run();
       const closed = await instance.close().run();
       if (closed._tag === 'Left') {
-        // #506: a daemon that did not exit keeps its folder; the failure is said beside the first one.
+        // #506: a daemon that did not exit keeps its folder; the failure is said BESIDE the first
+        // one (round 2, F-17): the caller learns that a daemon survived even when the playbook
+        // failed — as its own step, so every reporter carries it.
+        stepResults.push({ name: 'the daemon did not exit', passed: false, details: [describeTmaxUseError(closed.left)], durationMs: 0 });
         if (failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
       }
       // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
@@ -792,7 +795,11 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
   }
 
   const closed = await instance.close().run();
-  if (closed._tag === 'Left' && failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
+  if (closed._tag === 'Left') {
+    // #506: the survival is said as its own step (round 2, F-17), beside the first failure.
+    stepResults.push({ name: 'the daemon did not exit', passed: false, details: [describeTmaxUseError(closed.left)], durationMs: 0 });
+    if (failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
+  }
   // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
   await finishRun(instance.socketPath, !opts.socketPath, closed);
 

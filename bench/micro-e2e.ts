@@ -133,14 +133,21 @@ export async function runE2EBench(size: BenchSize): Promise<BenchResult> {
       floorMs: FLOORS_MS[size],
     });
   } finally {
-    // Always tear down the daemon we spawned, even on failure. Idempotent.
+    // Always tear down the daemon we spawned, even on failure (#506: the instance owns the
+    // socket and its folders — nothing is unlinked here, and the answer of the close is READ:
+    // a daemon that did not exit keeps its folders, and the benchmark says so).
+    let closed: unknown;
     try {
-      await instance.close().run();
-    } catch { /* best-effort */ }
-    try {
-      if (existsSync(socketPath)) await fs.unlink(socketPath);
-    } catch { /* fine */ }
-    if (ownDir) {
+      closed = (await instance.close().run()) as { _tag: string; left?: { message?: string } };
+    } catch (error) {
+      closed = { _tag: "Left", left: { message: error instanceof Error ? error.message : String(error) } };
+    }
+    const stillRunning = typeof closed === "object" && closed !== null && (closed as { _tag?: string })._tag === "Left" &&
+      String((closed as { left?: { message?: string } }).left?.message ?? "").includes("still running");
+    if (stillRunning) {
+      process.stderr.write(`bench e2e: the daemon is still running on ${socketPath}; its folders are kept`);
+      if (ownDir) (globalThis as { __tmaxBenchE2eLeftBehind?: string }).__tmaxBenchE2eLeftBehind = ownDir;
+    } else if (ownDir) {
       try { rmSync(ownDir, { recursive: true, force: true }); } catch { /* best-effort */ }
     }
   }
