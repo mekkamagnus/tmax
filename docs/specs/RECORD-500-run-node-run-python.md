@@ -365,3 +365,8 @@ on the head that lands.
   `tlisp-reference-469` 30/0 (`end-tlisp-reference-469.log`, 18:31:39 to 18:36:06, on `8835ffdd`; its inputs, the
   reference and the sources, did not change after).
 - **What the runs left, removed by their literal names:** named in the two sections above.
+- **Landing:** main `88c715c6` (the branch `issue-500` pushed as `issue-500:main` without force at 23:34 on 2026-12-18,
+  a fast-forward of `8207b55a`; the content check `--from origin/main --to HEAD` exit 0 on that tree,
+  `GRADE/500/logs/push-check-content.log`), grade 9 at round 4. The comment on the issue:
+  https://github.com/mekkamagnus/tmax/issues/500#issuecomment-7844914032. This line is the one commit after it
+  (`docs/specs/` alone), pushed the same way.
