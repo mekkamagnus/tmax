@@ -176,6 +176,20 @@ export async function removeRunFolder(socketPath: string): Promise<void> {
   try { await fs.rm(dirname(socketPath), { recursive: true, force: true }); } catch { /* fine */ }
 }
 
+/** #506: did the harness say its daemon is STILL THERE (it did not exit)? Then nothing removes
+ *  the folder of a run from under it: the folder is kept, and the failure is said. */
+const daemonLeftBehind = (result: { readonly _tag: 'Left'; readonly left: TmaxUseError } | { readonly _tag: 'Right' }): boolean =>
+  result._tag === 'Left' && result.left._tag === 'DaemonNotResponsive' && result.left.daemonStillRunning === true;
+
+/** What the runner does with the folder of a run once the harness answered (#506, round 1, F-10):
+ *  the folder is REMOVED when the socket was the sweep's own (`autoSocket`) and the daemon is
+ *  gone; it is KEPT when the harness said the daemon is still there — nothing is removed from
+ *  under a living daemon — and always when the caller gave the socket (`--socket`: its folder is
+ *  the caller's). The answer of the harness is handed back unchanged. */
+export async function finishRun(socketPath: string, autoSocket: boolean, answer: Either<TmaxUseError, unknown>): Promise<void> {
+  if (autoSocket && !daemonLeftBehind(answer)) await removeRunFolder(socketPath);
+}
+
 /**
  * Resolve the socket path for a launch:
  *   - explicit `opts.socketPath` wins (caller owns lifecycle)
@@ -529,7 +543,8 @@ function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<Tm
     const launched = await TmaxInstance.launch(instanceOpts).run();
     if (Either.isLeft(launched)) {
       // #380: the per-run folder was made before the launch; a launch that failed must not leave it behind.
-      if (!opts.socketPath) await removeRunFolder(instanceOpts.socketPath!);
+      // #506: unless the daemon that failed to answer is still there (its folders are kept).
+      await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
       return Either.left<TmaxUseError, TestResult>(launched.left);
     }
     const instance = launched.right;
@@ -646,11 +661,13 @@ function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<Tm
         try { await cleanupHeadedSession(headedSession, headedSessionIsExisting).run(); } catch { /* fine */ }
       }
       await cleanup(ctx).run();
-      await instance.close().run();
-      // BUG-28: remove the isolated daemon home dir (socket's parent). Only when
-      // auto-isolated — a caller-provided opts.socketPath owns its own lifecycle
-      // (launchSocketOpts). Best-effort; must not mask the real failure above.
-      if (!opts.socketPath) await removeRunFolder(instance.socketPath);
+      const closed = await instance.close().run();
+      if (closed._tag === 'Left') {
+        // #506: a daemon that did not exit keeps its folder; the failure is said beside the first one.
+        if (failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
+      }
+      // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
+      await finishRun(instance.socketPath, !opts.socketPath, closed);
     }
 
     const passed = failureMessage === undefined && stepResults.every((s) => s.passed);
@@ -736,7 +753,8 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
   const launched = await TmaxInstance.launch(instanceOpts).run();
   if (Either.isLeft(launched)) {
     // #380: the per-run folder was made before the launch; a launch that failed must not leave it behind.
-    if (!opts.socketPath) await removeRunFolder(instanceOpts.socketPath!);
+    // #506: unless the daemon that failed to answer is still there (its folders are kept).
+    await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
     return {
       name: testPath,
       source: testPath,
@@ -773,10 +791,10 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
     }
   }
 
-  await instance.close().run();
-  // BUG-28: remove the isolated daemon home dir (socket's parent). Only when
-  // auto-isolated — a caller-provided opts.socketPath owns its own lifecycle.
-  if (!opts.socketPath) await removeRunFolder(instance.socketPath);
+  const closed = await instance.close().run();
+  if (closed._tag === 'Left' && failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
+  // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
+  await finishRun(instance.socketPath, !opts.socketPath, closed);
 
   return {
     name: testPath,

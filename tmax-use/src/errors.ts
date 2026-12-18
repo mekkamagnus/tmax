@@ -7,7 +7,9 @@
  */
 
 export type TmaxUseError =
-  | { readonly _tag: 'DaemonNotResponsive'; readonly message: string; readonly socketPath: string }
+  /** `daemonStillRunning` (#506): the daemon this harness started did not exit. What is its — its
+   *  folders, the folder of a run — is KEPT: nobody removes it from under a living daemon. */
+  | { readonly _tag: 'DaemonNotResponsive'; readonly message: string; readonly socketPath: string; readonly daemonStillRunning?: true }
   | { readonly _tag: 'CaptureFailed'; readonly message: string; readonly cause?: unknown }
   | { readonly _tag: 'KeySendFailed'; readonly message: string; readonly sequence?: string }
   | { readonly _tag: 'EvalError'; readonly message: string; readonly expression?: string }
@@ -19,6 +21,13 @@ export type TmaxUseError =
   | { readonly _tag: 'Timeout'; readonly message: string; readonly timeoutMs: number };
 
 export const TmaxUseError = {
+  /** #506: the daemon is still there. A caller that removes the folder of a run must not. */
+  daemonLeftBehind: (socketPath: string, detail = ''): TmaxUseError => ({
+    _tag: 'DaemonNotResponsive',
+    socketPath,
+    daemonStillRunning: true,
+    message: `daemon still running on ${socketPath}${detail ? `: ${detail}` : ''} — its folders are kept`,
+  }),
   daemonNotResponsive: (socketPath: string, detail = ''): TmaxUseError => ({
     _tag: 'DaemonNotResponsive',
     socketPath,
