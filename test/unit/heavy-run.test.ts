@@ -20,7 +20,7 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 /** A process of the script, started by the door: its output and its error output are pipes. */
 type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isAlive, readProcessTable, startTimeOf, treeOf } from "../../scripts/run-bounded.ts";
@@ -39,6 +39,7 @@ import {
   readRecord,
   removeRecordDir,
   statusLines,
+  takeOver,
   worktreeOf,
 } from "../../scripts/heavy-run.ts";
 
@@ -193,6 +194,61 @@ describe("heavy-run: one lock, one queue", () => {
     expect(log()).toEqual(["start first", "end first", "start second", "end second", "start third", "end third"]);
     // The second said where it stood.
     expect(answers[1]!.stderr).toContain("place 1 of 1 in the queue");
+  });
+
+  test("a run that arrives does not pass a waiter: the lock is free, a live waiter is first in the queue, and the newcomer waits behind it", { timeout: 60_000 }, async () => {
+    // The first of the queue is this test itself, alive, written by hand: it never takes the lock.
+    const first = join(LOCK, "queue", `00000001-${process.pid}`);
+    mkdirSync(first, { recursive: true });
+    for (const [name, text] of [["pid", String(process.pid)], ["started", startTimeOf(process.pid)!], ["label", "the first"], ["worktree", DIR], ["since", new Date().toISOString()]] as const)
+      writeFileSync(join(first, name), text);
+    const arrived = heavy(["take", "--label", "the newcomer", "--", "/bin/sh", "-c", "exit 0"]);
+    let said = "";
+    await until("the newcomer is second", async () => {
+      said = await status();
+      return said.includes("holder: none") && said.includes("queue: 2 waiting");
+    });
+    expect(said.indexOf('1. "the first"')).toBeGreaterThan(-1);
+    expect(said.indexOf('2. "the newcomer"')).toBeGreaterThan(said.indexOf('1. "the first"'));
+    arrived.kill();
+    expect((await settled(arrived)).exit).toBe(143);
+  });
+
+  test("two takers of one dead lock at once: one takes it, the other runs after it, and neither overlaps the other", { timeout: 60_000 }, async () => {
+    writeHolder(999995, "Thu Jan  1 00:00:00 1970", "dead by hand");
+    const runs = ["taker one", "taker two"].map((name) => heavy(["take", "--label", name, "--", "/bin/sh", STAND_IN, LOG, name]));
+    const answers = await Promise.all(runs.map(settled));
+    expect(answers.map((a) => a.exit)).toEqual([0, 0]);
+    const lines = log();
+    expect(lines.filter((l) => l.startsWith("start ")).length).toBe(2);
+    expect(lines.length).toBe(4);
+    expect(lines.every((l, i) => l.split(" ")[0] === (i % 2 === 0 ? "start" : "end"))).toBe(true);
+    expect(answers.filter((a) => a.stderr.includes("taken over")).length).toBeGreaterThanOrEqual(1);
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("a holder folder whose writer never wrote: less than five seconds old it is waited for; after five seconds it is taken over, with a warning", { timeout: 60_000 }, async () => {
+    const holder = join(LOCK, "holder");
+    const past = new Date(Date.now() - WRITTEN_GRACE_MS - 5_000);
+    mkdirSync(holder, { recursive: true });
+    utimesSync(holder, past, past);
+    const next = await run(["take", "--", "/bin/sh", "-c", "exit 0"]);
+    expect(next.exit).toBe(0);
+    expect(next.stderr).toContain("WARNING: the lock was held by a folder whose writer never wrote: taken over");
+    expect(await status()).toContain("holder: none");
+    // Young: a run waits behind it, and takes it over once the grace is over.
+    rmSync(LOG, { force: true });
+    mkdirSync(holder, { recursive: true });
+    const patient = heavy(["take", "--label", "behind a lock being taken", "--", "/bin/sh", "-c", "exit 0"]);
+    await until("the run waits behind the folder being written", async () => {
+      const said = await status();
+      return said.includes("holder: being taken") && said.includes('1. "behind a lock being taken"');
+    });
+    const answer = await settled(patient);
+    expect(answer.exit).toBe(0);
+    expect(answer.stderr).toContain("waiting behind a lock being taken");
+    expect(answer.stderr).toContain("whose writer never wrote: taken over");
+    expect(await status()).toContain("holder: none");
   });
 
   test("the lock of a killed holder is taken over, with a warning that names the dead holder", { timeout: 90_000 }, async () => {
@@ -462,6 +518,30 @@ describe("heavy-run: the parts, by the function", () => {
     expect(lines[2]).toBe("heavy-run: queue: 2 waiting");
     expect(lines[3]).toBe('heavy-run:   1. "first" — pid 333, waiting since 08:00:00 (1m30s ago) — worktree /w/b — DEAD');
     expect(lines[4]).toBe('heavy-run:   2. "second" — pid 222, waiting since 08:00:00 (1m30s ago) — worktree /w/b — DEAD');
+  });
+
+  test("a taker removes only the dead holder it saw: a holder that is another one now stays, and the answer is `alive`", () => {
+    writeHolder(999994, "Thu Jan  1 00:00:00 1970", "the dead one");
+    const seen = readHolder(LOCK);
+    if (seen.kind !== "read") throw new Error("the holder was not read");
+    writeHolder(process.pid, startTimeOf(process.pid)!, "a live one, there now");
+    expect(takeOver(LOCK, seen)).toBe("alive");
+    expect(statusLines(LOCK).join("\n")).toContain('holder: "a live one, there now" — pid ' + process.pid);
+    expect(existsSync(join(LOCK, "holder.takeover"))).toBe(false);
+  });
+
+  test("the guard is one taker's alone: a guard held by a live process stops another taker, and nothing is removed", () => {
+    writeHolder(999994, "Thu Jan  1 00:00:00 1970", "the dead one");
+    const seen = readHolder(LOCK);
+    if (seen.kind !== "read") throw new Error("the holder was not read");
+    const guard = join(LOCK, "holder.takeover");
+    mkdirSync(guard, { recursive: true });
+    for (const [name, text] of [["pid", String(process.pid)], ["started", startTimeOf(process.pid)!]] as const) writeFileSync(join(guard, name), text);
+    expect(takeOver(LOCK, seen)).toBe("guard");
+    const said = statusLines(LOCK).join("\n");
+    expect(said).toContain('"the dead one" — pid 999994');
+    expect(said).toContain("DEAD");
+    expect(existsSync(guard)).toBe(true);
   });
 
   test("the worktree of a working folder: what git says inside a repository, the folder itself outside", () => {

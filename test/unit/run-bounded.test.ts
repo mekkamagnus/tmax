@@ -477,6 +477,59 @@ describe("run-bounded: the parts, by the function", () => {
     expect(treeOf(99, table)).toEqual([]);
   });
 
+  test("a pid whose start time is not the one that was seen is not signalled: this test stands in as the other process", { timeout: 30_000 }, async () => {
+    const leader = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
+    const leaderPid = leader.pid!;
+    try {
+      // A process "seen" with the pid of THIS test and another start time: what a pid given to another process since looks like.
+      const other: ProcRow = { pid: process.pid, ppid: 1, pgid: process.pid, started: "Thu Jan  1 00:00:00 1970", command: "bun test (this row)" };
+      const ended = await endTree(leader, 300, [other]);
+      expect(isAlive(leaderPid)).toBe(false);
+      // Only the leader is ended (by its group); the other is neither signalled (this row is still
+      // running) nor said to have been ended.
+      expect(ended.map((endedProcess) => [endedProcess.pid, endedProcess.endedBy])).toEqual([[leaderPid, "SIGTERM"]]);
+      expect(isAlive(process.pid)).toBe(true);
+    } finally {
+      try {
+        process.kill(leader.pid!, "SIGKILL");
+      } catch {
+        // gone already
+      }
+    }
+  });
+
+  test("between SIGTERM and SIGKILL: a process whose pid now reads as another's does not get SIGKILL by its pid", { timeout: 30_000 }, async () => {
+    // The leader dies at SIGTERM. The worker ignores SIGTERM: it is still there when SIGKILL goes.
+    const leader = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
+    const worker = spawn(process.execPath, ["-e", 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)'], { detached: true, stdio: "ignore" });
+    const leaderPid = leader.pid!;
+    try {
+      const workerPid = worker.pid!;
+      const workerStarted = startTimeOf(workerPid)!;
+      const workerRow: ProcRow = { pid: workerPid, ppid: leaderPid, pgid: workerPid, started: workerStarted, command: "a worker that ignores SIGTERM" };
+      // What the runner asks about the worker's pid, in order: its start at the first look, before SIGTERM,
+      // at the end of the grace; then, as if the pid had been given to another process, another start time.
+      let asks = 0;
+      const ended = await endTree(leader, 300, [workerRow], (args) => {
+        if (args.at(-1) === String(workerPid) && ++asks > 3) return `${workerPid} Thu Jan  1 00:00:00 1970`;
+        return psOf(args);
+      });
+      expect(asks).toBeGreaterThanOrEqual(4); // the runner did ask again before SIGKILL
+      // It was signalled at SIGTERM (it was itself then) and not at SIGKILL: it is still there.
+      expect(isAlive(workerPid) && startTimeOf(workerPid) === workerStarted).toBe(true);
+      // The record keeps it: it was seen and signalled at SIGTERM (it was itself then).
+      expect(ended.map((process) => process.pid)).toEqual([leaderPid, workerPid]);
+    } finally {
+      for (const pid of [leader.pid!, worker.pid!]) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // gone already
+        }
+      }
+    }
+  });
+
   test("alive and started: this process is alive with a start time; a process that was reaped is not alive", { timeout: 30_000 }, async () => {
     expect(isAlive(process.pid)).toBe(true);
     expect(startTimeOf(process.pid)).toMatch(/^\w{3} \w{3}\s+\d+ \d\d:\d\d:\d\d \d{4}$/);

@@ -260,7 +260,7 @@ const removeDeadWaiters = (lockDir: string): number => {
  * by a dead taker is removed here; the next look takes it). `alive`: the holder is not
  * gone after all.
  */
-const takeOver = (lockDir: string, dead: HolderFound): "taken" | "guard" | "alive" => {
+export const takeOver = (lockDir: string, dead: HolderFound): "taken" | "guard" | "alive" => {
   const guardDir = join(lockDir, TAKEOVER_GUARD);
   const me: LockRecord = { pid: process.pid, started: startTimeOf(process.pid) ?? "", label: "takeover", worktree: "", since: new Date().toISOString() };
   if (!makeRecordDir(guardDir, me)) {
