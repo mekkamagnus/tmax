@@ -10,6 +10,13 @@
  *   bound on the leader did not end a worker of `bun test --parallel`, which Bun starts in
  *   a process group of its own.
  *
+ *   Seen on the machine on 2026-12-18 at 07:47, at a load of 290: the system refused to start
+ *   `ps` (EAGAIN), a look threw, the runner crashed, and the command it bounded stayed alive
+ *   with its parent gone. Three rows pin what the runner does since: a look that cannot be made
+ *   is counted and tolerated; when the start time of a process cannot be read it is not
+ *   signalled by its pid and the receipt says it may be alive; when the runner itself fails the
+ *   tree is ended all the same and the receipt says what failed (exit 70).
+ *
  *   Every row starts only processes of its own, in a private folder, and proves at its end
  *   that none of them is alive (by pid AND start time: a pid that was given to another
  *   process is not one of ours). If the runner itself does not end, the row ends the runner's
@@ -18,7 +25,7 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -26,7 +33,9 @@ import {
   KILL_GRACE_MS,
   LIMIT_MS,
   codeOfSignal,
+  endTree,
   formatDuration,
+  psOf,
   isAlive,
   parseDuration,
   parseProcessRows,
@@ -223,7 +232,7 @@ describe("run-bounded: what ends at the limit", () => {
     expect(lines.length).toBeGreaterThanOrEqual(1);
     expect(lines.filter(stillOurs)).toEqual([]);
     if (child) expect(isAlive(child.pid) && startTimeOf(child.pid) === child.started).toBe(false);
-    expect(Date.now() - startedAt).toBeLessThan(20_000);
+    expect(Date.now() - startedAt).toBeLessThan(60_000);
   });
 });
 
@@ -298,6 +307,90 @@ describe("run-bounded: the other ways out", () => {
     expect(suite.stderr).toContain("exit 0");
     const other = await runScript(["--limit", "30s", "/bin/sh", "-c", "exit 0"], 20_000);
     expect(other.stderr).toContain("limit 30s (one file)");
+  });
+});
+
+describe("run-bounded: when the runner itself is in trouble", () => {
+  /** A command that writes the pids of its two processes to a file, then stays. */
+  const twoProcesses = (pids: string): string[] => ["/bin/sh", "-c", `echo $$ > ${pids}; sleep 30 & echo $! >> ${pids}; wait`];
+  /** The pids a command wrote, and those of them that are alive. */
+  const written = (pids: string): number[] => readFileSync(pids, "utf8").split("\n").filter(Boolean).map(Number);
+
+  test("a look at the processes that cannot be made does not end the run: it is counted, said in the receipt, and the group is ended all the same", { timeout: 60_000 }, async () => {
+    const pids = join(DIR, "pids-unread");
+    const ran = await runBounded({
+      command: twoProcesses(pids),
+      limitMs: 1500,
+      kind: "file",
+      lookEveryMs: 200,
+      cwd: DIR,
+      askPs: () => {
+        throw new Error("EAGAIN: resource temporarily unavailable, posix_spawn '/bin/ps'");
+      },
+    });
+    expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
+    expect(ran.end.by).toBe("limit");
+    expect(ran.end.unreadLooks).toBeGreaterThan(0);
+    expect(ran.end.ended).toEqual([]); // nothing could be seen
+    const receipt = receiptOf(ran.end, 1500, "file");
+    expect(receipt).toContain("ended BY THE LIMIT");
+    expect(receipt).toContain("the table of processes could not be read");
+    expect(written(pids).length).toBe(2);
+    expect(written(pids).filter(isAlive)).toEqual([]);
+  });
+
+  test("when the start time of a process cannot be read, it is not signalled by its pid: it is handed back unchecked, and the receipt says it may be alive", { timeout: 60_000 }, async () => {
+    // Two processes in a group of their own each, as a leader and a worker of bun test --parallel are.
+    const leader = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
+    const worker = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
+    try {
+      const workerPid = worker.pid!;
+      const workerStarted = startTimeOf(workerPid)!;
+      const workerRow: ProcRow = { pid: workerPid, ppid: leader.pid!, pgid: workerPid, started: workerStarted, command: "/bin/sleep 30" };
+      // No look can be made from here: the system refuses `ps`.
+      const ended = await endTree(leader, 300, [workerRow], () => {
+        throw new Error("EAGAIN: resource temporarily unavailable, posix_spawn '/bin/ps'");
+      });
+      // The group of the leader was signalled all the same; the leader itself could not be seen.
+      expect(isAlive(leader.pid!)).toBe(false);
+      // The worker was not signalled: a pid alone is not a process.
+      expect(ended).toEqual([{ ...workerRow, endedBy: "unchecked" }]);
+      expect(isAlive(workerPid) && startTimeOf(workerPid) === workerStarted).toBe(true);
+      const receipt = receiptOf({ by: "limit", code: null, signal: null, runnerSignal: null, elapsedMs: 2500, ended, unreadLooks: 4, failure: null, command: ["bun", "test"] }, 2500, "file");
+      expect(receipt).toContain("the table of processes could not be read 4 times: a process may have stayed unseen; WARNING: 1 process was not signalled by pid (their start time could not be read) and may be alive");
+      expect(receipt).toContain(`run-bounded: ended 1 process:\n  pid ${workerPid} (parent ${leader.pid}, group ${workerPid}, started ${workerStarted}) /bin/sleep 30 — NOT VERIFIED: its start time could not be read, so it was not signalled by its pid — it may be alive\n`);
+    } finally {
+      // The row ends what the runner could not.
+      for (const pid of [leader.pid!, worker.pid!]) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // gone already
+        }
+      }
+    }
+  });
+
+  test("when the runner itself fails, the tree of the command is ended and the receipt says what failed: exit 70", { timeout: 60_000 }, async () => {
+    const pids = join(DIR, "pids-failure");
+    // The real script, with the hook of the tests: it fails by itself once its command runs.
+    const proc = Bun.spawn([process.execPath, SCRIPT, ...twoProcesses(pids)], {
+      cwd: DIR,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, RUN_BOUNDED_TEST_FAIL_AFTER: "800" },
+    });
+    // If the runner does not end in 20 s, its tree is ended here and the row fails below.
+    const watchdog = setTimeout(() => endTheRunner(proc.pid), 20_000);
+    const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    clearTimeout(watchdog);
+    expect(exit).toBe(70);
+    expect(stderr).toContain("THE RUNNER FAILED (a failure of the runner itself (the hook of a test)): it ended the tree of the command as well as it could");
+    expect(stderr).toContain("exit 70");
+    expect(stderr).toContain("ended after SIGTERM");
+    expect(written(pids).length).toBe(2);
+    expect(written(pids).filter(isAlive)).toEqual([]);
   });
 });
 
@@ -384,7 +477,7 @@ describe("run-bounded: the parts, by the function", () => {
     expect(treeOf(99, table)).toEqual([]);
   });
 
-  test("alive and started: this process is alive with a start time; a process that was reaped is not alive", async () => {
+  test("alive and started: this process is alive with a start time; a process that was reaped is not alive", { timeout: 30_000 }, async () => {
     expect(isAlive(process.pid)).toBe(true);
     expect(startTimeOf(process.pid)).toMatch(/^\w{3} \w{3}\s+\d+ \d\d:\d\d:\d\d \d{4}$/);
     const child = spawn("/bin/sh", ["-c", "exit 0"]);
@@ -394,7 +487,7 @@ describe("run-bounded: the parts, by the function", () => {
   });
 
   test("the receipt: the limit and the kind, how it ended, the exit, a process that stayed alive, a look that could not be read", () => {
-    const base: BoundedEnd = { by: "limit", code: null, signal: "SIGTERM", runnerSignal: null, elapsedMs: 4000, ended: [], unreadLooks: 0, command: ["bun", "test"] };
+    const base: BoundedEnd = { by: "limit", code: null, signal: "SIGTERM", runnerSignal: null, elapsedMs: 4000, ended: [], unreadLooks: 0, failure: null, command: ["bun", "test"] };
     const byLimit = receiptOf(base, 240_000, "file");
     expect(byLimit).toContain("limit 4m (one file)");
     expect(byLimit).toContain("the leader ran 4s");
