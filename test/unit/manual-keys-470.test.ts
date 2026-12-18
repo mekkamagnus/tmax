@@ -11,7 +11,9 @@
  *
  * A key is NAMED when it is an item of a table of the manual: a line `@item KEY` or `@itemx KEY`, the key alone
  * on the line or followed by a space and its description (inside `@kbd{…}` or not). A key named in prose only
- * is not named.
+ * is not named. The source spells three characters of a key as texinfo asks: `@@` is `@`, `@{` is `{`, `@}` is
+ * `}` (they build to exactly those characters in the `.info`); the test reads them back. Every other character of a
+ * key (`"`, `'`, `` ` ``, `~`, …) is spelled as it is.
  *
  * Rows:
  * - Row 1: the search finds the bindings (the row cannot pass on nothing).
@@ -194,12 +196,16 @@ function bindings(): Binding[] {
   return out;
 }
 
+/** The spelling of texinfo read back: `@@` is `@`, `@{` is `{`, `@}` is `}`. */
+const fromTexinfo = (s: string): string => s.replace(/@([@{}])/g, "$1");
+
 /** The keys of a table of the manual: what stands after `@item` or `@itemx` on a line, up to its first space. */
 const ITEMS = MANUAL_LINES.flatMap((l) => {
   const m = l.match(/^@itemx?\s+(.*)$/);
   if (!m) return [];
   const rest = (m[1] ?? "").trim().replace(/^@kbd\{([^}]*)\}.*$/, "$1");
-  const key = rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
+  const spelled = rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
+  const key = fromTexinfo(spelled);
   return key === "" ? [] : [key];
 });
 
