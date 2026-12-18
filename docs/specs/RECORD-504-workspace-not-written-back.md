@@ -494,4 +494,45 @@ were removed after their run, by their names, each in a command of its own.
   line of the lead; the targeted list is not run again (the files of other pieces changed by the 72 commits
   of main are the full suite's to judge, by name, at step 7).
 
+## The refusal of a move without a frame — 2026-12-18 23:55 to 2026-12-19 00:25 (two notes of the lead)
+
+- **The first note (23:55):** to the question the tab posted at 23:45 (the frameless `workspace-move-window`
+  breaks the row U-4 of #452 on the branch; green on main): REFUSE the move without a frame, as the save is
+  (`success: false`) — the rule of the piece itself. No test of another piece changed; the row U-4 alone
+  on the branch must be green; the mutation run counts the new branch once.
+- **Built** (`9a64b536`, on `72869ad8`): `workspace-move-window` on a daemon which had no frame answers
+  `success: false` with the reason and moves nothing (`src/server/rpc/handlers/workspaces.ts`; the ctx
+  gives the handlers `aFrameCame`, the one fact every door of the piece asks; `message` joins the type of
+  the answer). The rows first: the C-9 row of the table and of the live file ask for the refusal — RED on the
+  code before it (`GRADE/504/red-refusal-72869ad8.log`: the move answered `success: true`), GREEN with it
+  (`GRADE/504/green-refusal.log`).
+- **The row U-4 of #452 alone on the branch was RED with the refusal** (`GRADE/504/u4-after-refusal.log`):
+  the tab stopped and posted `BUG504: WAITING FOR THE LEAD` at 00:02. TWO rows of #452 (lines 1363 and 1403)
+  ask the move with bare clients and no TUI and expect `success: true`; U-4 was ALREADY red on the branch
+  before the refusal (the frameless move lost the buffer at the switch). The two asks of the note could not
+  both hold; the tab gave three options and recommended the first.
+- **The second note (00:12):** the first option — KEEP the refusal and adapt the two rows of #452 so that
+  they connect a frame before the move; the precedent of round 6 holds; the change is its own commit.
+- **The adaptation** (`a6ade3b5`): a frame is connected before each move (`createFrame`, as the row of
+  SPEC-495 does since round 6); it takes the editor as it is then, so the move asks it of nothing else; in
+  the first row a second frame is connected in the target before the buffer is moved back. The two titles
+  say "on a daemon WITH a frame". Seen: the rows alone 3 pass and 0 fail, the whole file 58 pass and 0 fail
+  (`GRADE/504/u4-after-adaptation.log`) — as on main (58 pass, measured at the rebase).
+- **The spec** (`0f1d7b42`, a commit of its own): C-9 says the move is refused with the reason and moves
+  nothing, with its why; the line under "Out of this piece" is closed in the piece and stays as history.
+- **The mutant of the refusal, counted once** (`GRADE/504/mutant-refusal.log`): the refusal removed
+  (`if (false)`) — the C-9 row of the table 0 pass and 1 FAIL, the C-9 row of the live file 0 pass and 1
+  FAIL; without the mutant 1 pass and 1 pass. The source put back byte for byte.
+- **The files which move a window, on the final tree** (`0f1d7b42`), each alone by hand: the table 64 pass
+  and 0 fail, the live file 7 pass and 0 fail, `undo-per-buffer-452` 58 pass and 0 fail,
+  `workspace-lifecycle` 17 pass and 0 fail (at a load under 10) (`GRADE/504/green-refusal-whole.log`);
+  in a FRESH private home: `ranges-travel-495` 18 pass, `fixed-lines-393` 39 pass,
+  `scheduler-owner` 27 pass, `server-rpc-router` 38 pass (`GRADE/504/green-refusal-fresh-home.log`).
+- **A lesson measured on the way:** the first run of the two last files was RED in the private home the tab
+  had used since the morning ("Workspace ranges-495-moved-to already exists"; faces of a link the REPL never
+  had): the rows which move a window WRITE the workspace of the target into the HOME they run under, and a
+  home shared by runs keeps it. Not the refusal: a fresh home, the same files, all green. **A private home
+  is for ONE run of a file which writes there**; the full suite makes its own.
+- **Typecheck** (`bun run typecheck`: src, test, tmax-use, bench): exit 0 on the tree of the refusal.
+
 ## Evidence (written once, at the end)
