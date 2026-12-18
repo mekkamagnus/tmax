@@ -77,13 +77,26 @@ function spawnDaemonReal(spec: SpawnSpec): TaskEither<TmaxUseError, ChildProcess
   });
 }
 
-/** #502: the folder a client this harness spawns gets as its private HOME and TMPDIR
- *  (`tmaxclient --eval` and the others are refused without them): one by instance, beside
- *  its workspace (`<socket>-env`), removed with it, and made only when a client is really
- *  spawned. The daemon itself keeps the environment it is given. */
+/** #502, #506: the private folder of an instance, beside its workspace (`<socket>-env`): what
+ *  its client gets as its private HOME and TMPDIR (`tmaxclient --eval` and the others are
+ *  refused without them), and what its DAEMON gets too (the daemon of a sweep ran the init file
+ *  of the account and wrote its messages into the log of the account). The daemon's home is
+ *  `home` under it. The folder is made before the daemon is spawned (`launch`), and removed
+ *  with the instance (`stopDaemonReal`); a client makes the `home` itself when it is spawned. */
 const clientHomeFolderOf = (socketPath: string): string => `${socketPath}-env`;
 
-/** Real teardown: send `(editor-quit)`, poll the socket away, SIGKILL fallback. */
+/** Has the child exited — now, or within `ms`? */
+function exitedWithin(child: ChildProcessWithoutNullStreams, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) { resolve(true); return; }
+    const watch = setTimeout(() => resolve(false), ms);
+    child.once('exit', () => { clearTimeout(watch); resolve(true); });
+  });
+}
+
+/** Real teardown: send `(editor-quit)`, poll the socket away, SIGKILL fallback. The workspace
+ *  folder of the instance and its private folder go in both ways (#506: the daemon's home is in
+ *  the private folder now, so it is not left behind after a clean quit either). */
 function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath: string): TaskEither<TmaxUseError, void> {
   return TaskEither.from(async () => {
     if (child) {
@@ -93,19 +106,17 @@ function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath
         await runClientReal({ socketPath, cwd: PROJECT_ROOT, clientHomeFolder: clientHomeFolderOf(socketPath) })(['--eval', '(editor-quit)']).run();
       } catch { /* daemon may already be down */ }
     }
-    // Poll for the socket file to disappear (up to 3s).
-    for (let i = 0; i < 30; i++) {
-      if (!existsSync(socketPath)) {
-        if (child && !child.killed) {
-          try { child.kill('SIGKILL'); } catch { /* noop */ }
-        }
-        return rightE<void>(undefined);
-      }
-      await new Promise((r) => setTimeout(r, 100));
+    // Poll for the socket file to disappear (up to 3s). The daemon closes its socket before
+    // it exits: its folders are removed once it has (it writes its workspace as it goes), or
+    // once it is made to.
+    let gone = false;
+    for (let i = 0; i < 30 && !gone; i++) {
+      gone = !existsSync(socketPath);
+      if (!gone) await new Promise((r) => setTimeout(r, 100));
     }
-    // Force-kill any orphan we spawned.
-    if (child && !child.killed) {
+    if (child && !(await exitedWithin(child, gone ? 3000 : 0))) {
       try { child.kill('SIGKILL'); } catch { /* noop */ }
+      await exitedWithin(child, 1000);
     }
     try { unlinkSync(socketPath); } catch { /* already gone */ }
     // BUG-61: best-effort remove the isolated workspace dir we created.
@@ -142,7 +153,13 @@ export class TmaxInstance {
     //    honors TMAX_WORKSPACE_DIR over the HOME-based default. Derived from
     //    the unique socketPath so it pairs with the socket (+ cleanup).
     const workspaceDir = `${socketPath}-ws`;
-    const env = { TMAX_WORKSPACE_DIR: workspaceDir, ...opts.env };
+    // #506: the daemon runs under a private HOME and TMPDIR too — the private folder of its
+    // client — whatever the environment of the harness process holds, and whatever an
+    // environment given here names (the user, 2026-12-17: "Private home too"). In a sweep
+    // without typed settings the daemon used to run the init file of the account and to write
+    // its messages into the log of the account.
+    const privateFolder = clientHomeFolderOf(socketPath);
+    const env = { TMAX_WORKSPACE_DIR: workspaceDir, ...opts.env, HOME: `${privateFolder}/home`, TMPDIR: privateFolder };
     const fullDeps: InstanceDeps = {
       spawnDaemon: deps?.spawnDaemon ?? spawnDaemonReal,
       stopDaemon: deps?.stopDaemon ?? stopDaemonReal,
@@ -159,6 +176,9 @@ export class TmaxInstance {
       // BUG-61: remove a lingering isolated workspace dir from a prior run.
       try { await fs.rm(`${socketPath}-ws`, { recursive: true, force: true }); } catch { /* fine */ }
       try { await fs.rm(`${socketPath}-env`, { recursive: true, force: true }); } catch { /* fine */ }
+      // #506: the home of the daemon is made before the daemon is spawned (its log and its
+      // configuration folder are written under it while it starts).
+      try { await fs.mkdir(`${clientHomeFolderOf(socketPath)}/home`, { recursive: true }); } catch { /* the launch fails on its own */ }
       return rightE<void>(undefined);
     });
 
