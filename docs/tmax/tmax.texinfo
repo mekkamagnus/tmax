@@ -987,6 +987,411 @@ Go to line 10.
 Quit the editor (single-file mode, no daemon).
 @end table
 
+@subsection Other Single Keys
+
+@table @kbd
+@item #
+Search backward for the previous occurrence of the word under the
+cursor.  The word becomes the last search pattern, so @kbd{n} and
+@kbd{N} go on with it.  With no word under the cursor the status line
+says @samp{No word under cursor}; when the word is found nowhere else,
+it says that the word is not found.
+@item %
+Move to the bracket that matches the one under the cursor: @samp{(},
+@samp{)}, @samp{[}, @samp{]}, @samp{@{} or @samp{@}}, by the pairs
+that open and close from the cursor to the end or the start of the
+buffer.  When the cursor is not on one of these brackets, or the
+matching one is not found, the status line says @samp{No target}.
+@item '
+Jump to a mark: the next key is the name of the mark, and the cursor
+goes to the first non-blank character of its line.  A mark is set with
+@kbd{m}.  When the mark is not set, the status line says
+@samp{Mark not set:} and its name.
+@item (
+Move COUNT sentences backward (1 by default).
+@item )
+Move COUNT sentences forward (1 by default).
+@item ,
+Repeat the last find (@kbd{f}, @kbd{F}, @kbd{t} or @kbd{T}) in the
+direction opposite to its last one, with COUNT as the find takes it.
+When there was no find yet, the status line says @samp{No previous
+find}.
+@item -
+Move COUNT lines up (1 by default), to the first non-blank character
+of the line.
+@item .
+Repeat the last change (a deletion, a paste, a join@dots{}).  A count
+typed before it replaces the count the change was made with, and the
+next @kbd{.} repeats the change with that count again.  When there was
+no change yet, the status line says @samp{Nothing to repeat}.
+@item ;
+Repeat the last find in the direction of its last one, with COUNT as
+the find takes it (after @kbd{t} or @kbd{T} it counts one occurrence
+more, so that the cursor moves).  When there was no find yet, the
+status line says @samp{No previous find}.
+@item @@
+Play a recorded macro: the next key is the register it was recorded in
+(@kbd{a} to @kbd{z}, @kbd{0} to @kbd{9}), or @kbd{@@} to play again the
+macro played last (Macro Recording and Playback, in @ref{Configuration}).  Any other
+key cancels, and the status line says @samp{Macro play cancelled}.
+@item Down
+Move the cursor one line down, to the same column.
+@item Left
+Move the cursor one character to the left (a whole
+character, see What Is One Character in @ref{Editing Modes}), past the columns that the display of a
+wiki link hides.
+@item Right
+Move the cursor one character to the right (a whole character), past
+the columns that the display of a wiki link hides.
+@item Up
+Move the cursor one line up, to the same column.
+@item "
+Begin a register prefix: the next key names a register (a letter, a
+digit, @kbd{"}, @kbd{*} or @kbd{+}).  The operator that follows (yank,
+delete or change) then also writes its text into that register, and
+@kbd{p} or @kbd{P} pastes from it.  A count typed before @kbd{"} is
+kept.  @kbd{Escape} or @kbd{C-g} cancels; any other key cancels too,
+and the status line says @samp{Register prefix cancelled}.
+@item ^
+Move to the first non-blank character of the line.
+@item _
+Move to the first non-blank character of the line, as @kbd{^} does.  A
+count typed before it is cleared.
+@item `
+Jump to a mark, as the apostrophe key does, to the exact line and
+column where the mark was set.
+@item a
+Enter insert mode after the cursor, which is moved behind the whole
+character under it (What Is One Character, in
+@ref{Editing Modes}).  A count typed before
+it is cleared.
+@item f
+Find a character on the current line: the next key is the character,
+and the cursor goes to its COUNTth occurrence after the cursor (the
+first by default), with a count typed before @kbd{f}.  When the line has no such occurrence, the status line says
+@samp{Char not found:} and the character.  After an operator (@kbd{d},
+@kbd{y} or @kbd{c}), the operator acts on the text from the cursor to
+that character.
+@item gT
+Go to the tab before the current one (to the last tab when the current
+one is the first).  A tab of the editor shows a buffer of its own.
+@item gt
+Go to the tab after the current one (to the first tab when the current
+one is the last).
+@item m
+Set a mark: the next key is its name, and the mark remembers the line
+and the column of the cursor.  The apostrophe key and the backquote key
+jump to it.  In a buffer of the major mode @code{info}, @kbd{m} prompts
+for an item of the menu of the current node and shows that node
+(@code{info-menu}) instead.
+@item o
+Open a new line below the current one and enter insert mode on it.  A
+count typed before it is cleared.  In a buffer of the major mode
+@code{tlisp-repl-mode}, @kbd{o} goes instead to the prompt of the
+REPL, in the insert mode (@code{tlisp-repl-resume}).
+@item s
+Delete COUNT characters at the cursor (1 by default) and enter insert
+mode: the deletion and what is typed then are one change of the history
+of the undo.  In a buffer of the major mode @code{man}, @kbd{s} prompts
+for a string and moves to its next occurrence in the page
+(@code{man-search}); in a buffer of the major mode @code{help}, it opens
+the source of the function of the page (@code{help-view-source}).
+@item t
+Find a character on the current line, as @kbd{f} does, and stop one
+character before the occurrence.  In a buffer of the major mode
+@code{info}, @kbd{t} goes instead to the Top node of the manual
+(@code{info-top}).
+@item @{
+Move to the nearest blank line above the cursor, column 0 (to the
+first line of the buffer when there is none).  In a buffer of the major
+mode @code{man}, @kbd{@{} goes instead to the previous section header
+of the page (@code{man-prev-section}).
+@item @}
+Move to the nearest blank line below the cursor, column 0 (to the last
+line of the buffer when there is none).  In a buffer of the major mode
+@code{man}, @kbd{@}} goes instead to the next section header of the
+page (@code{man-next-section}).
+@item ~
+Toggle the case of COUNT characters from the cursor on (1 by default);
+the cursor stops on the last character changed.
+@end table
+
+@subsection The Capital Letters
+
+@table @kbd
+@item A
+Enter insert mode at the end of the line.  A count typed before it is
+cleared.  In a buffer of the major mode @code{tlisp-repl-mode}, @kbd{A}
+goes instead to the prompt of the REPL, in the insert mode
+(@code{tlisp-repl-resume}).
+@item B
+Move COUNT WORDs backward (1 by default), to the start of each.  A
+WORD is a run of characters with no space in it: punctuation belongs to
+the WORD (@kbd{b} moves by words).
+@item D
+Delete from the cursor to the end of the line, into the unnamed
+register.  A count typed before it is cleared.
+@item E
+Move to the end of the COUNTth WORD forward (1 by default).
+@item F
+Find a character on the current line, as @kbd{f} does, backward: the
+cursor goes to its COUNTth occurrence before the cursor (1 by
+default).  The next key is the character; a count is typed before
+@kbd{F}.
+@item H
+Go to the line of the viewport COUNT minus one lines below its first
+line (so @kbd{H} is its first line and @kbd{2H} its second), at its
+first non-blank character.
+@item I
+Enter insert mode at the first non-blank character of the line.  A
+count typed before it is cleared.
+@item J
+Join the current line and the next one with one space between them; the
+cursor stands on that space.  A count typed before it is cleared.  On
+the last line of the buffer nothing is joined and the status line says
+@samp{No next line}.
+@item K
+Show the man page of the word under the cursor in the buffer
+@samp{*Man*}.  When there is no page for that word, the message
+@samp{No manual entry for} and the word is shown, and the current
+buffer does not change.
+@item L
+Go to the line of the viewport COUNT lines above its bottom line (COUNT
+is 1 by default), not below the last line of the buffer, at its first
+non-blank character.
+@item M
+Go to the middle line of the viewport (its first line plus half the
+height of the terminal), not below the last line of the buffer, at its
+first non-blank character.  A count typed before it is cleared.
+@item N
+Repeat the last search in the direction opposite to its last one
+(backward after @kbd{n} searched forward).  When there was no search
+yet, nothing moves.
+@item O
+Open a new line above the current one and enter insert mode on it.  A
+count typed before it is cleared.
+@item S
+Change COUNT lines (1 by default): their text goes into the unnamed
+register, one empty line stays in its place, and the editor is in
+insert mode on that line.  In a buffer that is read-only the change is
+refused with the error @samp{Buffer is read-only}.
+@item T
+Find a character on the current line, as @kbd{F} does, and stop one
+character after the occurrence.  The next key is the character; a
+count is typed before @kbd{T}.
+@item W
+Move COUNT WORDs forward (1 by default), to the start of each
+(@kbd{w} moves by words).
+@item X
+Delete the character before the cursor, into the unnamed register.  In
+the first column of the line it does nothing.  A count typed before it
+is not used.
+@item Y
+Copy from the cursor to the end of the line into the unnamed register
+(to the end of the line, not the whole line).  A count typed before it
+is cleared.
+@end table
+
+@subsection The Control Keys
+
+The keys of this table are one character with @kbd{C-}.  The two
+prefixes @kbd{C-h} and @kbd{C-w} have a table of their own below.
+
+@table @kbd
+@item C-a
+Find the number at or after the cursor on the current line and add
+COUNT to it (1 by default).  The cursor lands on the last digit of the
+new number.  When the line has no number, the status line says
+@samp{No number on line}.
+@item C-b
+Go one page up: the cursor goes up by the height of the terminal, no
+further than the first line, to the first non-blank character of the
+line it reaches.  A count typed before it is cleared.
+@item C-d
+Go half a page down (half the height of the terminal), as @kbd{C-f}
+goes a whole page.  A count typed before it is cleared.
+@item C-e
+Scroll the viewport down by COUNT lines (1 by default).  When the
+cursor is above the first line of the viewport after that, it is moved
+to that first line.
+@item C-f
+Go one page down: the cursor goes down by the height of the terminal,
+no further than the last line, to the first non-blank character of the
+line it reaches.  A count typed before it is cleared.
+@item C-i
+Go to the next position in the jump list; the status line says
+@samp{No newer jump position} when there is none.  On this head no
+command of the core puts a position in the jump list: a function does
+so with @code{vim-jump-record} before a jump, and no file under
+@file{src} calls it, so the list stays empty until a module of your own
+fills it.
+@item C-o
+Go to the previous position in the jump list; the status line says
+@samp{No older jump position} when there is none.  The jump list is
+filled as @kbd{C-i} says: on this head nothing under @file{src} fills
+it.
+@item C-t
+Transpose the character before the cursor with the one under it, and
+put the cursor after the two.  In the first column of a line that is
+not the first, the last character of the line above is transposed with
+the first character of the current line; at the end of a line, its last
+two characters are.  The same key is bound in insert mode.
+@item C-u
+Go half a page up (half the height of the terminal), as @kbd{C-b} goes
+a whole page.  A count typed before it is cleared.  In insert mode the
+key deletes up to the beginning of the line.
+@item C-x
+Find the number at or after the cursor on the current line and subtract
+COUNT from it (1 by default), as @kbd{C-a} adds.  The cursor lands on
+the last digit of the new number.  When the line has no number, the
+status line says @samp{No number on line}.
+@item C-y
+Scroll the viewport up by COUNT lines (1 by default).  When the cursor
+is below the last line of the viewport after that, it is moved to that
+last line.
+@end table
+
+@subsection The Prefix C-c
+
+@kbd{C-c} is a prefix: the key that follows it makes the command.  One
+key of the core starts with it.
+
+@table @kbd
+@item @kbd{C-c '}
+Open the fenced code block at the cursor in a buffer named
+@code{*Src-Edit:}@var{language}@code{*}, with the major mode of that
+language.  In that buffer @kbd{C-c C-c} writes the text back into the
+block, and @kbd{C-c C-k} or @kbd{C-g} leaves it without writing.  When
+the cursor is not in a block, the status line says
+@samp{not in a source block}.
+@end table
+
+@subsection The Prefix C-h
+
+@kbd{C-h} is a prefix: the key that follows it makes the command.  These
+keys show what the editor holds: its help pages and the buffers where
+it writes what it does.
+
+@table @kbd
+@item @kbd{C-h A}
+Prompt for a regular expression (@samp{Apropos doc (regex): }) and
+list in @samp{*Help*} the functions whose documentation matches it.
+@item @kbd{C-h a}
+Show the buffer @samp{*Async Output*}, the cursor on its last line.
+@item @kbd{C-h e}
+Show the buffer @samp{*Messages*}, the cursor on its last line.
+@item @kbd{C-h f}
+Prompt for the name of a function, with completion, and show its page
+in @samp{*Help*}.
+@item @kbd{C-h k}
+Ask for a key: the status line says @samp{Describe key: press a key}.
+On this head the key pressed then acts in the buffer as any key does
+and no page opens; the command @code{describe-key}, given the key as
+its argument, shows the page.
+@item @kbd{C-h m}
+Show in @samp{*Help*} the page of the mode of the current buffer: its
+major mode with its documentation, each minor mode that is on, and one
+row for each key that acts in the buffer.  On that page @kbd{v} shows
+the list of the other major modes and hides it again.
+@item @kbd{C-h s}
+Show the buffer @samp{*Shell Output*}, the cursor on its last line.
+@item @kbd{C-h t}
+Show the buffer @samp{*Tests*}, the cursor on its last line.
+@item @kbd{C-h v}
+Prompt for the name of a variable, with completion, and show its page
+in @samp{*Help*}.
+@end table
+
+@subsection The Prefix C-w
+
+@kbd{C-w} is a prefix: the key that follows it makes the command.  These
+keys work on the windows of the frame.
+
+@table @kbd
+@item @kbd{C-w +}
+Make the focused window taller by one step (in the nearest split of one
+window above the other that holds it).
+@item @kbd{C-w -}
+Make the focused window shorter by one step, as @kbd{C-w +} makes it
+taller.
+@item @kbd{C-w <}
+Make the focused window narrower by one step (in the nearest split of
+one window beside the other that holds it).
+@item @kbd{C-w =}
+Give all the windows the same size: the same height to the windows of
+a split one above the other, the same width to the windows of a split
+one beside the other.  With one window it does nothing.
+@item @kbd{C-w >}
+Make the focused window wider by one step, as @kbd{C-w <} makes it
+narrower.
+@item @kbd{C-w W}
+Go to the window before the focused one (to the last window when the
+focused one is the first).
+@item @kbd{C-w h}
+Focus the nearest window to the left that shares an edge with the
+focused one.  When there is none, nothing changes.
+@item @kbd{C-w j}
+Focus the nearest window below that shares an edge with the focused
+one.  When there is none, nothing changes.
+@item @kbd{C-w k}
+Focus the nearest window above that shares an edge with the focused
+one.  When there is none, nothing changes.
+@item @kbd{C-w l}
+Focus the nearest window to the right that shares an edge with the
+focused one.  When there is none, nothing changes.
+@item @kbd{C-w o}
+Keep the focused window only: the other windows are closed.
+@item @kbd{C-w q}
+Close the focused window.  When it is the only window, nothing changes.
+@item @kbd{C-w r}
+Exchange the content of the focused window with that of the next
+window (the first when the focused one is the last); the focused
+window stays the same.
+@item @kbd{C-w s}
+Split the focused window in two windows one above the other.
+@item @kbd{C-w v}
+Split the focused window in two windows one beside the other.
+@item @kbd{C-w w}
+Go to the next window (to the first window when the focused one is the
+last).
+@end table
+
+@subsection The Meta Keys
+
+@table @kbd
+@item M-:
+Read a T-Lisp form in the minibuffer and evaluate it.  The result, or
+the error, is written to the buffer @samp{*Messages*} and shown on the
+status line.  @kbd{M-p} and @kbd{M-n} bring back the forms evaluated
+before.
+@item M-;
+Comment the current line, or uncomment it when it is commented, with
+the comment syntax of the major mode of the buffer (@samp{;} in Lisp,
+@samp{//} in TypeScript, @samp{#} in Python).  The same key is bound in
+visual mode, for the selected lines.
+@item M-c
+Capitalize the word at the cursor: its first letter in upper case and
+the other letters in lower case.  When the cursor is not on a word, the
+next word forward is taken.  The cursor lands after the word, so the
+key pressed again goes on with the next word.  The same key is bound in
+insert mode.
+@item M-l
+Put the word at the cursor in lower case (the next word forward when
+the cursor is not on a word); the cursor lands after the word.  The
+same key is bound in insert mode.
+@item M-u
+Put the word at the cursor in upper case (the next word forward when
+the cursor is not on a word); the cursor lands after the word.  The
+same key is bound in insert mode.
+@item M-y
+Replace the text pasted by the last @kbd{p} or @kbd{P} with the entry
+before it in the kill ring; pressed again, it goes one entry further
+back (Yank-Pop, in @ref{Kill Ring}).  On this head no function of the editor calls
+@code{yank-pop-reset}, which ends this sequence: @kbd{M-y} typed long
+after the paste still replaces the text that stands at the place of
+that paste.
+@end table
+
 @section Insert Mode Key Bindings
 
 @table @kbd
@@ -998,6 +1403,38 @@ Delete the character before the cursor.
 Insert a newline.
 @item @var{char}
 Insert the character at cursor position.
+@end table
+
+@subsection Control Keys in Insert Mode
+
+@table @kbd
+@item C-n
+When an inline completion (the ghost text) is shown after the cursor,
+insert its first word; the rest stays as the completion.  When the
+cursor has left the place of the completion, the completion is
+dismissed and nothing is inserted.
+@item C-t
+Transpose the character before the cursor with the one under it, as @kbd{C-t}
+does in normal mode; the cursor lands after the two characters.
+@item C-u
+Delete from the cursor to the beginning of the line.  In the first
+column of the line nothing is deleted.  In normal mode the key goes
+half a page up.
+@end table
+
+@subsection Meta Keys in Insert Mode
+
+@table @kbd
+@item M-c
+Capitalize the word at the cursor, as @kbd{M-c} does in normal mode:
+its first letter in upper case, the other letters in lower case; the
+cursor lands after the word.
+@item M-l
+Put the word at the cursor in lower case, as @kbd{M-l} does in
+normal mode; the cursor lands after the word.
+@item M-u
+Put the word at the cursor in upper case, as @kbd{M-u} does in
+normal mode; the cursor lands after the word.
 @end table
 
 @section Visual Mode Key Bindings
@@ -1013,6 +1450,75 @@ Convert selection to lowercase.
 Convert selection to uppercase.
 @item Escape
 Cancel selection and return to normal mode.
+@end table
+
+@subsection Indent and Outdent in Visual Mode
+
+@table @kbd
+@item <
+Remove one shiftwidth of spaces at the start of each line of the
+selection (not below column 0), then return to normal mode with the
+cursor on the first line of the selection, column 0.  The shiftwidth
+is 2 by default; @code{(vim-shiftwidth-set @var{n})} changes it.
+@item >
+Add one shiftwidth of spaces at the start of each line of the
+selection, then return to normal mode with the cursor on the first line
+of the selection, column 0.
+@end table
+
+@subsection The WORD Keys in Visual Mode
+
+@table @kbd
+@item B
+Move backward to the start of a WORD and extend the selection to the
+cursor.  A WORD is a run of characters with no space in it: punctuation
+belongs to the WORD (@kbd{b} moves by words).
+@item E
+Move forward to the end of a WORD and extend the selection to the
+cursor.
+@item W
+Move forward to the start of a WORD and extend the selection to the
+cursor (@kbd{w} moves by words).
+@end table
+
+@subsection The Meta Key in Visual Mode
+
+@table @kbd
+@item M-;
+Comment every selected line with the comment syntax of the major mode
+of the buffer, or uncomment them when they are all commented; then
+return to normal mode.
+@end table
+
+@subsection Other Keys in Visual Mode
+
+@table @kbd
+@item _
+Move to the first non-blank character of the line and extend the
+selection to the cursor.
+@item a
+Select a text object around the cursor: the next key names the class
+of the object (a word, a quoted string, a pair of parentheses, braces,
+brackets or angle brackets, or a tag; Text Objects, in
+@ref{Operators and Text Objects}), and the
+selection becomes that object.  While the key is waited for, the status
+line says @samp{visual a}.  A class the editor does not know leaves the
+selection as it was; the status line says
+@samp{Unsupported visual text-object:} and the key.
+@item o
+Exchange the two ends of the selection: the cursor goes to the end
+where the selection began, and the selected text is the same.
+@item @{
+Move to the nearest blank line above the cursor, column 0 (to the first
+line of the buffer when there is none), and extend the selection to
+the cursor.
+@item @}
+Move to the nearest blank line below the cursor, column 0 (to the last
+line of the buffer when there is none), and extend the selection to
+the cursor.
+@item ~
+Toggle the case of every character of the selection, then return to
+normal mode with the cursor on the first line of the selection.
 @end table
 
 @section Command Mode Key Bindings
