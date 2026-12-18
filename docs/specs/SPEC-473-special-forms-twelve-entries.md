@@ -124,6 +124,23 @@ State: DECIDED 2026-12-17: "All first options" ("Q-5 changes nothing, as you wro
 - The wrapper of a private run (`GRADE/common/private-run.sh`, not committed) leaves its three
   folders in the temp folder of the system; more than 600 stand there from the nights of this tab.
   For the lead.
+- `test/unit/adw-flow.test.ts` is in the list of the files whose text names a file of the manuals (five lines: a
+  comment, the strings of a fake build and two assertions on them), and it reads no content of the manual. Alone on
+  this branch it failed 4 of its 47 rows in a first pass on 2026-12-18 and 6 of 47 at 08:57 UTC that day (a Friday):
+  three lines of that log say "peak hours: Monday to Friday 14:00 to 18:00 Asia/Shanghai", and seven say that a
+  receipt names `glm-5.4` where the reservation names `glm-5.3-flash`. At 14:32 UTC on the tree of `main`
+  `200263b4` and at 14:36 UTC on this branch it gave 47 pass, 0 fail. A run between 14:00 and 18:00 on the tree of
+  `main` was not made. The test depends on the clock. For the lead. No issue.
+- `test/unit/helpful-rich-help.test.ts`: the row "help-source-location is nil for a TS primitive (no .tlisp
+  source)" fails ALONE on the tree of `main` `200263b4` (9 pass, 1 fail, at 14:32 UTC on 2026-12-18) and alone on
+  this branch (9 pass, 1 fail), with the same diagnostic: expected "nil", received "found" for `cursor-move`. The
+  row reads no manual, and this piece does not change the file: it is the exception C-5 names. For the lead. No
+  issue.
+- `test/unit/special-forms-428-real.test.ts` and `test/unit/definition-source-426-real.test.ts` (rows in a
+  pseudo-terminal of 80 by 24) failed alone on this branch on 2026-12-18, at 09:27 UTC and at 10:40 UTC (0 pass,
+  2 fail each, past waits inside their rows), and passed alone between 14:34 and 14:36 UTC on both trees, the tree
+  of `main` `200263b4` and this branch (2 pass, 0 fail each: 11.26 s and 10.94 s for the first, 8.75 s and 8.33 s
+  for the second). Why they failed in the evening is not established. For the lead. No issue.
 
 ## Where the rest is
 
