@@ -10,10 +10,13 @@
  * bindings all name a major mode belongs to that mode: the piece that writes the sections of the modes takes it.
  *
  * A key is NAMED when it is an item of a table of the manual: a line `@item KEY` or `@itemx KEY`, the key alone
- * on the line or followed by a space and its description (inside `@kbd{…}` or not). A key named in prose only
- * is not named. The source spells three characters of a key as texinfo asks: `@@` is `@`, `@{` is `{`, `@}` is
- * `}` (they build to exactly those characters in the `.info`); the test reads them back. Every other character of a
- * key (`"`, `'`, `` ` ``, `~`, …) is spelled as it is.
+ * on the line or followed by a space and its description. A key that holds a space (`C-w +`, `C-h a`, `SPC ;`)
+ * is written with the whole item between braces, `@item @kbd{C-w +}`: there the key is what the braces hold,
+ * spaces included (without the braces, the first word alone is the key: `@item C-w +` names `C-w`). A key named
+ * in prose only is not named. The source spells three characters of a key as texinfo asks: `@@` is `@`, `@{` is
+ * `{`, `@}` is `}` (they build to exactly those characters in the `.info`); the test reads them back. Every other
+ * character of a key (`"`, `'`, `` ` ``, `~`, …) is spelled as it is. A key that the code spells with a backslash
+ * (`"\""` is the key `"`) is read as the key it names.
  *
  * Rows:
  * - Row 1: the search finds the bindings (the row cannot pass on nothing).
@@ -190,7 +193,7 @@ function bindings(): Binding[] {
   const out: Binding[] = [];
   for (const file of walk("src/tlisp/core").filter((f) => f.endsWith(".tlisp"))) {
     for (const m of withoutComments(file).matchAll(/\(key-bind "((?:[^"\\]|\\.)*)"\s+"((?:[^"\\]|\\.)*)"(?:\s+"([^"]*)")?(?:\s+"([^"]*)")?/g)) {
-      out.push({ key: m[1] ?? "", form: m[2] ?? "", state: m[2] === undefined ? "" : (m[3] ?? ""), majorMode: m[4] ?? "" });
+      out.push({ key: fromSource(m[1] ?? ""), form: m[2] ?? "", state: m[2] === undefined ? "" : (m[3] ?? ""), majorMode: m[4] ?? "" });
     }
   }
   return out;
@@ -199,12 +202,19 @@ function bindings(): Binding[] {
 /** The spelling of texinfo read back: `@@` is `@`, `@{` is `{`, `@}` is `}`. */
 const fromTexinfo = (s: string): string => s.replace(/@([@{}])/g, "$1");
 
-/** The keys of a table of the manual: what stands after `@item` or `@itemx` on a line, up to its first space. */
+/** The spelling of the source read back: a backslash-escaped character in the string of a binding is that character. */
+const fromSource = (s: string): string => s.replace(/\\(.)/g, "$1");
+
+/**
+ * The keys of a table of the manual: what stands after `@item` or `@itemx` on a line. The whole item between
+ * `@kbd{…}` is the key, spaces included; otherwise the key is the first word (a description may follow it).
+ */
 const ITEMS = MANUAL_LINES.flatMap((l) => {
   const m = l.match(/^@itemx?\s+(.*)$/);
   if (!m) return [];
-  const rest = (m[1] ?? "").trim().replace(/^@kbd\{([^}]*)\}.*$/, "$1");
-  const spelled = rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
+  const rest = (m[1] ?? "").trim();
+  const braced = rest.match(/^@kbd\{([^}]*)\}$/);
+  const spelled = braced ? (braced[1] ?? "") : rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
   const key = fromTexinfo(spelled);
   return key === "" ? [] : [key];
 });
