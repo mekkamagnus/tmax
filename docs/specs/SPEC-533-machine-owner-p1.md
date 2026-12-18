@@ -16,7 +16,7 @@ the record, under "Measured before round 1"; where a number is not measured it s
 
 A test command that hangs ENDS: every test command, sweep and mutation walk of a tab runs through
 `scripts/run-bounded.ts`, which starts the command in a process group of its own and ends the whole tree of
-the command at a limit (SIGTERM, SIGKILL five seconds later, exit 124, a receipt that names every process it
+the command at a limit (SIGTERM, SIGKILL five seconds later at the least, exit 124, a receipt that names every process it
 ended and says the limit). Who makes a heavy run is decided by ONE lock, one by machine, taken through
 `scripts/heavy-run.ts`: the waiters are served in order of arrival, a holder that died is taken over, and the
 load of the machine is no longer a signal. The final checks of the ADW engine take the same lock, before the
@@ -43,17 +43,21 @@ the RFC and at the end of the order.
 **S1, `scripts/run-bounded.ts`.** `bun scripts/run-bounded.ts [--kind file|suite] [--limit <duration>] <command>`.
 The command is started `detached`: a process group of its own. The limit of one test file is 4 minutes, of a
 suite, a sweep or a mutation walk 40; `--limit` gives another. At the limit SIGTERM goes to the GROUP; five
-seconds later SIGKILL goes to what is left; the runner exits 124. The runner reads the TREE of the command (the
+seconds later at the least SIGKILL goes to what is left (the looks at the processes in between are bounded: 20
+seconds for the whole table, 5 by process); the runner exits 124. The runner reads the TREE of the command (the
 group and every descendant), because Bun starts every worker of `bun test --parallel` in a process group of its
-own (measured: record, M-5). While the command runs the runner looks at its tree once a second after the start,
-then every 15 seconds, and remembers every descendant: a worker that loses its parent before the leader ends can
-be found no other way. On every way out the tree is empty when the runner exits. A signal by pid goes only to a
+own (measured: record, M-5). While the command runs the runner looks at its tree a fraction of a second after the
+start, then every 15 seconds, and remembers every descendant: a worker that loses its parent before the leader ends can
+be found no other way. On every way out the tree is empty when the runner exits, save what no look saw: a
+descendant in a group of its own whose parent was gone before a look could see it (the first look is a fraction of
+a second after the start, then one every 15 seconds), as the usage text of the script says. A signal by pid goes only to a
 process whose start time is still the one that was seen; a process whose start time cannot be read is not
 signalled by its pid, and the receipt names it and says it may be alive. The tree is looked at BEFORE any
 signal (once the group is signalled its processes are gone, and what no look saw can be neither ended nor
-named), and a look is bounded at 20 seconds. A look that cannot be made is counted and said; it never ends the
+named), and a look is bounded (20 seconds for the whole table, 5 for a question about one process). A look that cannot be made is counted and said; it never ends the
 run. Whatever fails in the runner itself, the tree of the command is ended all the same and the receipt says
-what failed (exit 70). The receipt (stderr, at every end) says the limit and its kind, how long the leader ran,
+what failed (exit 70). The signals of the runner (SIGINT, SIGTERM, SIGHUP: a pane closed) are handled until the
+tree is ended. The receipt (stderr, at every end) says the limit and its kind, how long the leader ran,
 how the run ended, the exit, and every process the runner ended or could not verify.
 
 A hook of the tests: with `RUN_BOUNDED_TEST_FAIL_AFTER=<ms>` in its environment the runner fails by itself once
@@ -84,23 +88,23 @@ launched) only when the lock could not be taken at all. The flag `--heavy-lock` 
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | A test file that loops forever inside its own test ends at its limit: exit 124, in the seconds of the limit, and nothing of it is alive (red first: without the runner Bun's own `--timeout` does not end it) | `test/unit/run-bounded.test.ts`, "a test file that loops forever ends at its limit"; the red: record, M-1 |
-| C-2 | A child that ignores SIGTERM ends by SIGKILL, five seconds after SIGTERM; every process of the tree says so | `run-bounded.test.ts`, "a child that ignores SIGTERM ends by SIGKILL" |
-| C-3 | A worker of `bun test --parallel`, in a process group of its own, ends with its leader; so does a child that lost its parent before the leader ended | `run-bounded.test.ts`, "a worker of bun test --parallel …" and "a child in a group of its own whose parent is gone …" |
+| C-2 | A child that ignores SIGTERM ends by SIGKILL, five seconds after SIGTERM at the least (the looks in between can make it longer); every process of the tree says so | `run-bounded.test.ts`, "a child that ignores SIGTERM ends by SIGKILL …", "a second signal to the runner in the grace …", "SIGHUP to the runner …" |
+| C-3 | A worker of `bun test --parallel`, in a process group of its own, ends with its leader; so does a child that lost its parent before the leader ended | `run-bounded.test.ts`, "a worker of bun test --parallel …" "a child in a group of its own whose parent is gone …" and "a child born after the first look at the tree …" |
 | C-4 | The exit: 124 at the limit; the exit of the command when it ends by itself; 128 + the number of a signal; 127 when the command cannot be started; 143 or 130 when a signal ends the runner | `run-bounded.test.ts`, "the other ways out" |
-| C-5 | The receipt, at every end, says the limit and its kind (4 minutes a file, 40 a suite); when the runner ended something it names each process with pid, parent, group, start and command | `run-bounded.test.ts`, "the receipt writes the tree of the pids …", "the limit by kind in the receipt …", "the receipt: the limit and the kind …" |
+| C-5 | The receipt, at every end, says the limit and its kind (4 minutes a file, 40 a suite); when the runner ended something it names each process with pid, parent, group, start and command | `run-bounded.test.ts`, "the receipt writes the tree of the pids …", "the limit by kind in the receipt …", "the receipt: the limit and the kind …", "a command that cannot be started …" |
 | C-6 | A process is signalled by its pid only when its start time is the one that was seen; a wait is measured in real time; a read of the table that fails is said in the receipt | `run-bounded.test.ts`, "a pid whose start time is not the one that was seen is not signalled …" (this test stands in as the other process), "between SIGTERM and SIGKILL …", "alive and started …", "the receipt: …"; the code `endTree`, `waitGone`; record M-3 |
 | C-7 | The lock is a directory made alone that holds the pid, the start time, the label and the worktree of its holder; one by machine in `~/.heavy-run`; another folder by `--lock-dir` or by `TMAX_HEAVY_LOCK_DIR` | `test/unit/heavy-run.test.ts`, "the folder of the lock …", "what a folder holds …", "status: …" |
 | C-8 | Two runs started together run one after the other, in order of arrival: at no moment do two overlap (a stand-in under the lock writes its start and its end; the rows read them) | `heavy-run.test.ts`, "at no moment do two heavy runs overlap …", "in order of arrival …", "a run that arrives does not pass a waiter …" |
-| C-9 | The lock of a killed holder is taken over, with a warning; the same pid with another start time is dead; a holder that lives holds; `status` marks what is dead | `heavy-run.test.ts`, "the lock of a killed holder …", "a holder that lives holds …", "the same pid with another start time …", "two takers of one dead lock at once …", "a holder folder whose writer never wrote …", "a taker removes only the dead holder it saw …", "the guard is one taker's alone …" |
+| C-9 | The lock of a killed holder is taken over, with a warning; the same pid with another start time is dead; a holder that lives holds; `status` marks what is dead; a record is read only whole (its pid is written last) | `heavy-run.test.ts`, "the lock of a killed holder …", "a holder that lives holds …", "the same pid with another start time …", "two takers of one dead lock at once …", "a holder folder whose writer never wrote …", "a taker removes only the dead holder it saw …", "the guard is one taker's alone …", "a record is read only whole …", "a record is written whole before it can be read …" |
 | C-10 | `status` says the holder and the queue in order; `release` frees a holder that is gone and refuses one that lives; the holder frees the lock on every way out (by itself, by the limit, by a signal) | `heavy-run.test.ts`, "the holder frees the lock …" (three rows), "release frees the lock of a holder that is gone …" |
 | C-11 | The engine's lock and the script's lock are ONE: a run of the script holds it, the final checks of the engine wait and begin after it; the final checks hold it, a run of the script waits. Two runs of the engine do not overlap and the second waits, not pauses. That closes #513 | `test/unit/adw-flow.test.ts`, "the lock of the engine and the lock of the script are ONE …", "the final checks of two runs do not overlap …" |
 | C-12 | A test never takes the lock of the machine: the script is started in one door of its test file, and a row keeps it so; the engine, under its test hooks, pauses a run that names no folder of its own before its final checks | `heavy-run.test.ts`, "a test never takes the lock of the machine …"; `adw-flow.test.ts`, "a test never takes the lock of the machine: …" |
-| C-13 | `acquire --as <pid>` holds the lock for another process and gives up when that process is gone; `release --as` frees it, and removes nothing for another pid | `heavy-run.test.ts`, "acquire and release" (three rows) |
+| C-13 | `acquire --as <pid>` holds the lock for another process and gives up only when that process is KNOWN to be dead (a look that cannot say keeps the wait); `release --as` frees it, and removes nothing for another pid | `heavy-run.test.ts`, "acquire and release" (three rows), "the wait of acquire ends only when the process it is for is KNOWN to be dead …", "live, dead, unknown …" |
 | C-14 | The rule is in a file: one heavy run at a time; a heavy run goes through `heavy-run.ts take`; a test command goes through `run-bounded.ts`; and in the usage text of the two scripts | `rules/machine.md`; the usage text of the two scripts; the README of the engine names the lock of the machine |
 | C-15 | The two scripts run under Bun 1.3.9, the Bun of the panes of the engine | record, M-6 `(record)` |
 | C-16 | The typechecks of the repository pass with the scripts and their tests; the bundle of the engine is built by `adws/engine/build.sh` with `purs` 0.15.16; the tests of the engine pass | record, Evidence `(record)` |
 | C-17 | A replay of the mutation M06 of #505 (a test of `bun test --parallel` that loops, under the limit of one file) ends in four minutes, by the runner | record, M-2 `(record)` |
-| C-18 | The runner is never what leaves a process behind: a look at the processes that cannot be made does not end the run (it is counted and said, and the group is ended all the same); when the start time of a process cannot be read it is not signalled by its pid and the receipt names it; when the runner itself fails, the tree of the command is ended and the receipt says what failed (exit 70) | `run-bounded.test.ts`, "when the runner itself is in trouble" (three rows); record, M-17 |
+| C-18 | The runner is never what leaves a process behind: a look at the processes that cannot be made does not end the run (it is counted and said, and the group is ended all the same); when the start time of a process cannot be read it is not signalled by its pid and the receipt names it; when the runner itself fails, the tree of the command is ended and the receipt says what failed (exit 70), also when the failure comes while the tree is being ended | `run-bounded.test.ts`, "when the runner itself is in trouble" (four rows); record, M-17 |
 
 ## The census of each class
 
@@ -110,7 +114,7 @@ launched) only when the lock could not be taken at all. The flag `--heavy-lock` 
 | The places the engine took its own heavy lock | 1, replaced: `launchCheck`, stage `final` (`adws/engine/src/ADW/Flow/CLI.purs`) | `rg -n "heavyLock\|underHeavyLock\|heavy-lock" adws/engine/src` |
 | The tests that name the engine's heavy lock | 3 rows in `test/unit/adw-flow.test.ts` | `rg -n "heavy" test/unit/adw-*.test.ts` |
 | The gates of the tabs that read the load (they go when the lead tells the five tabs to take the lock) | 5, outside this piece: `GRADE/500/end/suite-when-quiet.sh`, `GRADE/503/end.sh`, `GRADE/504/gate.sh`, `GRADE/guard2/quiet-then.ts`, the engine's `run-suite.ts` | RFC-060, "Problem", 2; none is a file of this repository |
-| The rows of the two test files | 25 + 27 | `bun test test/unit/run-bounded.test.ts test/unit/heavy-run.test.ts` |
+| The rows of the two test files | 29 + 30 | `bun test test/unit/run-bounded.test.ts test/unit/heavy-run.test.ts` |
 | The places the runner signals a process by its pid | 2, both behind a check of the start time: `signalTree` and `endFast` | `rg -n "signalPid\\(" scripts/run-bounded.ts` |
 
 ## Open (proposals, until the user decides)
