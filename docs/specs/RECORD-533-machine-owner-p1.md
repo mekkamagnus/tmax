@@ -26,6 +26,10 @@ their round.
 | F-10 | 2 | C-5 | LOW | One receipt (a failure while the tree is being ended) names a process without its parent and group. | fixed after round 2, to be closed by round 3 |
 | F-11 | 2 | C-9, C-8 | LOW | A writer that stalls past the grace is taken for dead; and a taker can steal the folder of a live writer, whose last writes then land in the thief's folder: two holders. | fixed after round 2, to be closed by round 3 |
 | F-12 | 2 | C-13 | LOW | The spec cites a row by a name it does not have; the walk gave a mutant the old name of a row and counted a run with no row as a kill; the census command of the spec is grep syntax and finds nothing under `rg`. | fixed after round 2, to be closed by round 3 |
+| F-13 | 3 | C-10, C-9 | LOW | A waiter's takeover reads a run whose look cannot say as "nothing to end" and takes the lock while the run may live; and `endTreeOfPid` reads a table that cannot be read as "nothing there", sends no signal, and the warning says the run was ended. | fixed after round 3, to be closed by round 4 |
+| F-14 | 3 | C-10, C-18 | LOW | `endTreeOfPid` says "SIGKILL" of rows it never signalled (gone before the look, a pid read as another's, a group signal that threw). | fixed after round 3, to be closed by round 4 |
+| F-15 | 3 | C-5, C-2 | LOW | The set of a group signal is filled from the table's rows, dead ones included: a child that honours SIGTERM and dies in the grace is said "ended after SIGKILL". | fixed after round 3, to be closed by round 4 |
+| F-16 | 3 | C-6 | LOW | The census names two places the runner signals by pid; the code has three (plus two signals to a GROUP by the pid of its leader). | fixed after round 3, to be closed by round 4 |
 
 ## Measured before round 1
 
@@ -181,6 +185,30 @@ the one that was seen (C-6).
   walk 24 of 24 (`mutations-6.log`, six mutants more). Two rows were made sharper by the walk: M-S's guard lives in `release` (the row
   now reads its refusal), and M-T is killed only by a thief that stalls BEFORE its pid (a complete thief made the mutant equivalent).
 - **Tokens (bytes / 4):** prompt 1759, spec 4,662 (18,650 bytes), verdict 1687, coach 1,533.
+
+## Round 3 — 2026-12-18
+
+- **Head:** `0946b06e`, "docs(specs): RECORD-533 — round 2 gave 7 of 10 …". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET; C-13 MET; C-14 MET; C-15 DEFERRED; C-16 DEFERRED; C-17 DEFERRED; C-18 MET. `GRADE: 8/10` (four LOW).
+- **Coach:** glm-5.4[1m]; its whole answer is `GRADE/533/round-3/COACH.md`. One line by finding:
+  - F-13: one rule at each door — what is not known dead is neither dead nor live. The takeover says so and does NOT take the lock; `endTreeOfPid` still ends the GROUP (its pid and start time are known) and answers the leader as one unchecked row.
+  - F-14: a set of what `endTreeOfPid` actually signalled; "SIGKILL" only of those; the rest NOT VERIFIED.
+  - F-15: the set of a group signal is filled from the rows ALIVE at the signal, not from the table.
+  - F-16: the census says three places (each behind a check of the start time) and two group signals, with a command that sees them; the group signal of `signalTree` gets the same check made right before it.
+  - What the grader got wrong: one place only (the refusal of `release` is at `heavy-run.ts:634-637`); the finding stands.
+- **Classes:** (1) a look that cannot say, read as an answer, at the two doors of a takeover (F-13 — the class of F-1 and F-7); (2) a record that claims a signal that was not given (F-14, the class of F-9); (3) a signal counted for rows that were not there to receive it (F-15); (4) a census row whose command cannot see all that it counts (F-16).
+- **Fix:** `034d4179`, "fix(machine-533): round 3 — four findings closed by class", and `0fe19242`, "docs(specs): SPEC-533 — the census names
+  three places and two group signals; the rows count 31 + 14". By class: (1) F-13 the takeover answers `alive` and leaves the holder
+  when the run cannot be asked about; `endTreeOfPid` ends the group on an unread table and answers the leader as one unchecked row;
+  (2) F-14 a set of what `endTreeOfPid` signalled; (3) F-15 the receivers of a group signal are taken BEFORE the signal goes;
+  (4) F-16 the census and its command.
+- **After the fix (not graded):** the rows 45 of 45 (`GRADE/533/rows-r3f.log`: the runner 31, the lock 14 — six rows of the lock that
+  fought the design were merged into three that say what it does); the four typechecks exit 0 (`typecheck-26.log`); the walk 27 of
+  27 (`mutations-7.log`). One real defect was found by the old rows while the fix was made (the receivers were taken after the
+  signal, so the members dying at it were missed), and one row written along the way was dangerous (it rewrote the parent column of
+  the whole process table): it was replaced before it ran in the suite. The machine killed two runs of the rows from outside (load
+  30 to 50, the swap in use): the files were then run alone, in the foreground, through the runner.
+- **Tokens (bytes / 4):** prompt 1,838, spec 4,832 (19,329 bytes), verdict 1,264, coach 1,537.
 
 ## Evidence (written once, at the end)
 
