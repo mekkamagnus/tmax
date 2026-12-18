@@ -111,6 +111,11 @@ function exitedWithin(child: ChildProcessWithoutNullStreams, ms: number): Promis
   });
 }
 
+/** Is the child still running? */
+async function childAlive(child: ChildProcessWithoutNullStreams): Promise<boolean> {
+  return !(await exitedWithin(child, 0));
+}
+
 /** Remove what the instance owns once its daemon is gone: the workspace folder (BUG-61) and the
  *  private folder (#506). Only absence is tolerated: a folder that stays is said (#506, round 1,
  *  F-9), and each folder is tried INDEPENDENTLY (round 2, F-24): a folder that fails does not
@@ -129,17 +134,18 @@ async function removeFoldersOf(socketPath: string): Promise<Either<TmaxUseError,
     : leftE<void>(TmaxUseError.daemonNotResponsive(socketPath, `the daemon is gone and these folders of the instance are left behind: ${left.join(', ')}`));
 }
 
-/** The failures of a launch, kept beside each other (round 2, F-15): the FIRST error is the
- *  error of the launch; every failure of the rollback is appended, with what stayed behind. */
-function combine(launch: TmaxUseError, rollback: Either<TmaxUseError, void>): TmaxUseError {
+/** The failures of a launch, kept beside each other (round 2, F-15; round 3, F-46): the FIRST
+ *  error is the error of the launch; the failure of the rollback is appended, with what stayed
+ *  behind. A daemon the rollback found STILL THERE keeps its MARK (`daemonStillRunning`: the
+ *  caller must not remove the folder of a run) and its socket; a rollback that failed otherwise
+ *  is said as what it is. */
+function combine(socketPath: string, launch: TmaxUseError, rollback: Either<TmaxUseError, void>): TmaxUseError {
   if (Either.isRight(rollback)) return launch;
-  const kept = rollback.left._tag === 'DaemonNotResponsive' && rollback.left.daemonStillRunning === true
-    ? 'the daemon is STILL THERE and its files are kept'
-    : 'these folders of the instance are left behind';
-  return TmaxUseError.daemonNotResponsive(
-    launch._tag === 'DaemonNotResponsive' ? launch.socketPath : '',
-    `${launch.message}; the rollback: ${kept}${rollback.left.message === undefined ? '' : ` (${rollback.left.message.replace(/^daemon not responsive on [^:]*: /, '')})`}`,
-  );
+  const stillThere = rollback.left._tag === 'DaemonNotResponsive' && rollback.left.daemonStillRunning === true;
+  const cause = rollback.left.message.replace(/^daemon (?:not responsive|still running) on [^:]*: /, '');
+  return stillThere
+    ? TmaxUseError.daemonLeftBehind(socketPath, `${launch.message}; the rollback: the daemon is still there and its files are kept (${cause})`)
+    : TmaxUseError.daemonNotResponsive(socketPath, `${launch.message}; the rollback: ${cause}`);
 }
 
 /** Real teardown: send `(editor-quit)`, poll the socket away, SIGKILL fallback. The workspace
@@ -177,22 +183,53 @@ function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath
         }
       }
     } else {
-      // Preparation. A request that is ANSWERED means a daemon is still there: it is said, and
-      // its files are not touched. A request that is not answered (no listener, an error, three
-      // seconds) means nobody is there to defend the files (round 2, F-14).
-      const { TmaxClient } = await import(`file://${join(PROJECT_ROOT, 'src/client/rpc-client.ts')}`);
-      const probe = new TmaxClient(socketPath);
-      const answered = await probe.connect()
-        .then(() => probe.ping())
-        .catch(() => false); // a socket with no listener does not connect
-      probe.close();
-      if (answered) return leftE<void>(TmaxUseError.daemonLeftBehind(socketPath, 'a daemon answers on the socket and no child of this instance is known for it'));
+      // Preparation (#506, round 3, F-32): the sweep-up acts only on a PROOF that nothing
+      // listens there (`nobodyListens`: connect refused, or no socket at the path). EVERYTHING
+      // else — a connection that is accepted and says nothing, a connect that times out, any
+      // other error — is a daemon whose exit nobody established: it is said to be still there,
+      // and NOTHING of the path is removed. (Measured round 2: a plain listener that accepts and
+      // says nothing makes a ping time out into false — silence is not absence.)
+      const free = await nobodyListens(socketPath);
+      if (!free) return leftE<void>(TmaxUseError.daemonLeftBehind(socketPath, 'nothing proves that nobody listens on the socket: whatever is there is kept'));
     }
-    try { unlinkSync(socketPath); } catch (error) {
-      if (!isAbsent(error)) return leftE<void>(TmaxUseError.daemonNotResponsive(socketPath, `the socket file is left behind: ${why(error)}`));
-    }
-    return removeFoldersOf(socketPath);
+    // After the proof of exit (or of absence): the socket and BOTH folders are tried
+    // INDEPENDENTLY (round 3, F-35) — a socket that cannot be unlinked does not stop the folders
+    // from going — and every failure is said, each with what stayed.
+    return releasePath(socketPath);
   });
+}
+
+/** Remove everything the instance owns at its socket, each on its own, and say what stayed. */
+async function releasePath(socketPath: string): Promise<Either<TmaxUseError, void>> {
+  const left: string[] = [];
+  try { unlinkSync(socketPath); } catch (error) {
+    if (!isAbsent(error)) left.push(`the socket file (${why(error)})`);
+  }
+  const folders = await removeFoldersOf(socketPath);
+  if (Either.isLeft(folders)) left.push(folders.left.message.replace(/^daemon not responsive on [^:]*: /, ''));
+  return left.length === 0
+    ? rightE<void>(undefined)
+    : leftE<void>(TmaxUseError.daemonNotResponsive(socketPath, `left behind after the daemon was gone: ${left.join('; ')}`));
+}
+
+/** PROOF that nothing listens at `socketPath` (round 3, F-32): true only on a connect that is
+ *  REFUSED (ECONNREFUSED: a stale socket file of a daemon that was killed), or that finds NO
+ *  SOCKET (ENOENT: no file; ENOTSOCK: a regular file or a folder — a unix socket cannot be bound
+ *  over either). MEASURED (macOS, `GRADE/guard2/506/probe-codes.ts`): no file → ENOENT; a regular
+ *  file → ENOTSOCK; a folder → ENOTSOCK. A connection that is ACCEPTED (something is there), a
+ *  connect that times out, any other error: false — not proof, so nothing is acted on. */
+async function nobodyListens(socketPath: string): Promise<boolean> {
+  const { TmaxClient } = await import(`file://${join(PROJECT_ROOT, 'src/client/rpc-client.ts')}`);
+  const probe = new TmaxClient(socketPath);
+  try {
+    await probe.connect();
+    return false; // something accepted the connection: it is there
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    return code === 'ECONNREFUSED' || code === 'ENOENT' || code === 'ENOTSOCK';
+  } finally {
+    probe.close();
+  }
 }
 
 /**
@@ -252,7 +289,15 @@ export class TmaxInstance {
       //    The stale sweep-up has a child of nobody: it refuses a socket a daemon still answers
       //    (round 2, F-14) and says so. Only absence is tolerated on the rest: a daemon spawned
       //    over what an old folder holds would run its init file and write its log.
-      const swept = await fullDeps.stopDaemon(null, socketPath).run().catch((): Either<TmaxUseError, void> => Either.left<TmaxUseError, void>(notReady('the sweep-up of the socket could not run')));
+      // A sweep-up that cannot even be built, or that throws while it runs, settles nothing: it is
+      // a daemon whose state nobody established (round 3, F-45).
+      const swept = await ((): Promise<Either<TmaxUseError, void>> => {
+        try {
+          return fullDeps.stopDaemon(null, socketPath).run().catch((error: unknown): Either<TmaxUseError, void> => Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(socketPath, `the sweep-up of the socket threw: ${why(error)}`)));
+        } catch (error) {
+          return Promise.resolve(Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(socketPath, `the sweep-up of the socket could not be built: ${why(error)}`)));
+        }
+      })();
       if (Either.isLeft(swept)) return leftE<TmaxInstance>(swept.left);
       try { await fs.unlink(socketPath); } catch (error) {
         if (!isAbsent(error)) return leftE<TmaxInstance>(notReady(`the old socket file could not be removed: ${why(error)}`));
@@ -264,7 +309,7 @@ export class TmaxInstance {
         await fs.mkdir(`${privateFolder}/home`, { recursive: true });
         homeReady = true;
       } catch (error) {
-        return leftE<TmaxInstance>(combine(notReady(`the folders of the instance could not be made ready: ${why(error)}`), await removeFoldersOf(socketPath)));
+        return leftE<TmaxInstance>(combine(socketPath, notReady(`the folders of the instance could not be made ready: ${why(error)}`), await removeFoldersOf(socketPath)));
       }
       // 2. The daemon is started. A spawn that fails — thrown or answered Left (round 2, F-22) —
       //    unwinds the folders; the failure of the unwind is said beside the spawn's.
@@ -275,7 +320,7 @@ export class TmaxInstance {
         spawned = Either.left<TmaxUseError, ChildProcessWithoutNullStreams>(notReady(`the spawn could not be started: ${why(error)}`));
       }
       if (Either.isLeft(spawned)) {
-        return leftE<TmaxInstance>(combine(spawned.left, await removeFoldersOf(socketPath)));
+        return leftE<TmaxInstance>(combine(socketPath, spawned.left, await removeFoldersOf(socketPath)));
       }
       const child = spawned.right;
       // 3. It is waited for: the socket file (#138: a daemon takes ~6 s under load), then `(+ 1 1)`.
@@ -302,20 +347,27 @@ export class TmaxInstance {
         ready = Either.left<TmaxUseError, void>(notReady(`the launch failed: ${why(error)}`));
       }
       // 4. It did not answer: it is stopped, and its folders go with it. The error of the launch
-      //    is kept; every failure of the stop is said beside it (round 2, F-15, F-23): a stop
-      //    that THREW is a daemon whose exit nobody confirmed, so it is said to be still there.
-      let stopped: Either<TmaxUseError, void>;
-      try {
-        stopped = await fullDeps.stopDaemon(child, socketPath).run();
-      } catch (error) {
-        stopped = Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(socketPath, `the stop could not run: ${why(error)}`));
-      }
+      //    is kept; every failure of the stop is said beside it (round 2, F-15, F-23; round 3,
+      //    F-45): a stop that cannot be built, that throws or rejects, is a daemon whose exit
+      //    nobody confirmed — said to be still there.
+      const stopped = await (async (): Promise<Either<TmaxUseError, void>> => {
+        try {
+          return await fullDeps.stopDaemon(child, socketPath).run();
+        } catch (error) {
+          return Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(socketPath, `the stop could not run: ${why(error)}`));
+        }
+      })();
       const daemonStillRunning = Either.isLeft(stopped) && stopped.left._tag === 'DaemonNotResponsive' && stopped.left.daemonStillRunning === true;
       const failure = ready._tag === 'Left' ? ready.left : notReady('it did not answer');
       if (daemonStillRunning) return leftE<TmaxInstance>(TmaxUseError.daemonLeftBehind(socketPath, `it did not answer (${failure.message})`));
-      // The launch owns what it acquired (round 2, F-15): its rollback removes the folders itself,
-      // beside whatever the stop did or did not do.
-      return leftE<TmaxInstance>(combine(failure, Either.isLeft(stopped) ? stopped : await removeFoldersOf(socketPath)));
+      // The launch owns what it acquired (round 2, F-15; round 3, F-35): its rollback removes the
+      // folders itself, on EVERY stop that did not say the daemon is still there — a stop that
+      // answered Left for another reason (a folder it could not remove) does not skip them. The
+      // stop's own cause is kept beside the launch's (round 3, F-46): a rollback that then
+      // succeeds does not erase what the stop said.
+      const released = await releasePath(socketPath);
+      const rollback = Either.isLeft(stopped) ? stopped : released;
+      return leftE<TmaxInstance>(combine(socketPath, failure, rollback));
     });
   }
 
@@ -348,7 +400,13 @@ export class TmaxInstance {
 
   /** Tear down the daemon (only if we spawned it). Idempotent (round 2, F-20): the second
    *  `close` answers what the first said, and stops nobody again — a successor on the same
-   *  socket is never sent a quit by a handle whose daemon is already gone. */
+   *  socket is never sent a quit by a handle whose daemon is already gone.
+   *  A FIRST-AND-LATE close (round 3, F-33): a daemon that exited by itself may have been
+   *  followed by a successor on the same path. A handle whose child is ALIVE owns the path (it
+   *  holds the process); a handle whose child is GONE proves the path free BEFORE it sends a
+   *  quit or removes anything (`nobodyListens`: connect refused, or no socket at the path —
+   *  a regular file or a folder can hold no listener). Something that accepts the connection —
+   *  a successor — is said to be still there, and nothing of the path is touched. */
   close(): TaskEither<TmaxUseError, void> {
     if (this.attached || this.spawnedChild === null) {
       // We attached; do not kill the daemon the caller owns.
@@ -358,7 +416,25 @@ export class TmaxInstance {
       // The memo holds the run's PROMISE: a second close answers the first close's result, and
       // runs the stop nobody's second time (a TaskEither run twice runs twice).
       if (this.closed === undefined) {
-        this.closed = this.deps.stopDaemon(this.spawnedChild, this.socketPath).run();
+        // F-33: before any quit or removal, the path must prove itself free of a LIVE owner.
+        // A child that is gone proves nothing about what listens on the path now.
+        const child = this.spawnedChild;
+        if (child !== null && !(await childAlive(child)) && !(await nobodyListens(this.socketPath))) {
+          this.closed = Promise.resolve(
+            Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(this.socketPath, 'this handle\'s daemon is gone and something listens on the socket now (a successor?): nothing is touched')),
+          );
+          return this.closed;
+        }
+        // The stop settles inside one boundary (round 3, F-45): a stop that cannot be BUILT,
+        // that is no task, that THROWS or REJECTS while it runs — each is an exit nobody
+        // confirmed, said as a daemon still there, and its folders are kept.
+        this.closed = (async (): Promise<Either<TmaxUseError, void>> => {
+          try {
+            return await this.deps.stopDaemon(child, this.socketPath).run();
+          } catch (error) {
+            return Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(this.socketPath, `the stop could not run: ${why(error)}`));
+          }
+        })();
       }
       return this.closed;
     };

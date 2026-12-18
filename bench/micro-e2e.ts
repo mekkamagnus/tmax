@@ -12,10 +12,12 @@
  * `bin/tmax --stop` because we use an isolated socket path.
  */
 
-import { promises as fs, existsSync, mkdtempSync, rmSync } from "fs";
+import { mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { TmaxInstance } from "../tmax-use/src/instance.ts";
+import { finishRun } from "../tmax-use/test/runner.ts";
+import { TmaxUseError } from "../tmax-use/src/errors.ts";
 import { TaskEither, Either } from "../src/utils/task-either.ts";
 import { fixturePath } from "./fixtures/generate.ts";
 import { assertFloor, type BenchResult, type BenchSize } from "./output.ts";
@@ -92,10 +94,14 @@ export async function runE2EBench(size: BenchSize): Promise<BenchResult> {
   const fixture = await fixturePath(size);
   const { socketPath, ownDir } = isolatedSocketPath();
 
-  const instance = await unwrap(
-    TmaxInstance.launch({ socketPath }),
-    "TmaxInstance.launch",
-  );
+  // #506, round 3, F-56: the launch is inside the ownership boundary — a launch that fails
+  // (or a daemon that is left there by it) finalizes its run folder like the close below does.
+  const launched = await TmaxInstance.launch({ socketPath }).run();
+  if (Either.isLeft(launched)) {
+    await finishRun(socketPath, ownDir !== null, launched);
+    throw new Error(`TmaxInstance.launch failed: ${JSON.stringify(launched.left)}`);
+  }
+  const instance = launched.right;
 
   let reportsOpened = 0;
   try {
@@ -133,22 +139,25 @@ export async function runE2EBench(size: BenchSize): Promise<BenchResult> {
       floorMs: FLOORS_MS[size],
     });
   } finally {
-    // Always tear down the daemon we spawned, even on failure (#506: the instance owns the
-    // socket and its folders — nothing is unlinked here, and the answer of the close is READ:
-    // a daemon that did not exit keeps its folders, and the benchmark says so).
-    let closed: unknown;
+    // Always tear down the daemon we spawned, even on failure. The instance owns the socket and
+    // its folders: nothing is unlinked here. The answer of the close is READ by its TYPE
+    // (#506, round 3, F-55 — never by the text of a message): a daemon still there, or a close
+    // that THREW (an exit nobody confirmed), keeps the folder of the run and is said; any other
+    // failure of the teardown is said too, and the folder goes (the daemon is gone).
+    let closed: Either<TmaxUseError, void>;
     try {
-      closed = (await instance.close().run()) as { _tag: string; left?: { message?: string } };
+      closed = await instance.close().run();
     } catch (error) {
-      closed = { _tag: "Left", left: { message: error instanceof Error ? error.message : String(error) } };
+      closed = Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(socketPath, `the close threw: ${error instanceof Error ? error.message : String(error)}`));
     }
-    const stillRunning = typeof closed === "object" && closed !== null && (closed as { _tag?: string })._tag === "Left" &&
-      String((closed as { left?: { message?: string } }).left?.message ?? "").includes("still running");
-    if (stillRunning) {
-      process.stderr.write(`bench e2e: the daemon is still running on ${socketPath}; its folders are kept`);
-      if (ownDir) (globalThis as { __tmaxBenchE2eLeftBehind?: string }).__tmaxBenchE2eLeftBehind = ownDir;
-    } else if (ownDir) {
-      try { rmSync(ownDir, { recursive: true, force: true }); } catch { /* best-effort */ }
+    if (closed._tag === "Left") {
+      const stillThere = closed.left._tag === "DaemonNotResponsive" && closed.left.daemonStillRunning === true;
+      process.stderr.write(stillThere
+        ? `bench e2e: the daemon is still running on ${socketPath}; its folders are kept`
+        : `bench e2e: the teardown of the daemon failed: ${closed.left.message}`);
+      if (stillThere && ownDir) (globalThis as { __tmaxBenchE2eLeftBehind?: string }).__tmaxBenchE2eLeftBehind = ownDir;
     }
+    // The folder of the run goes when it is the benchmark's own and the daemon is gone.
+    await finishRun(socketPath, ownDir !== null, closed);
   }
 }

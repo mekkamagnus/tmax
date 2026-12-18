@@ -172,8 +172,14 @@ export function isolatedSocketPath(root: string = socketRoot()): string {
  * owns its folder, and the callers of this function leave it alone.
  * Best-effort.
  */
-export async function removeRunFolder(socketPath: string): Promise<void> {
-  try { await fs.rm(dirname(socketPath), { recursive: true, force: true }); } catch { /* fine */ }
+export async function removeRunFolder(socketPath: string): Promise<string | undefined> {
+  try {
+    await fs.rm(dirname(socketPath), { recursive: true, force: true });
+    return undefined;
+  } catch (error) {
+    // #506, round 3, F-28: a folder that could not be removed is SAID, with its path.
+    return `the folder of the run could not be removed (${error instanceof Error ? error.message : String(error)}): ${dirname(socketPath)}`;
+  }
 }
 
 /** #506: did the harness say its daemon is STILL THERE (it did not exit)? Then nothing removes
@@ -185,9 +191,15 @@ const daemonLeftBehind = (result: { readonly _tag: 'Left'; readonly left: TmaxUs
  *  the folder is REMOVED when the socket was the sweep's own (`autoSocket`) and the daemon is
  *  gone; it is KEPT when the harness said the daemon is still there — nothing is removed from
  *  under a living daemon — and always when the caller gave the socket (`--socket`: its folder is
- *  the caller's). The answer of the harness is handed back unchanged. */
-export async function finishRun(socketPath: string, autoSocket: boolean, answer: Either<TmaxUseError, unknown>): Promise<void> {
-  if (autoSocket && !daemonLeftBehind(answer)) await removeRunFolder(socketPath);
+ *  the caller's). The answer of the harness is handed back unchanged. Answers `undefined`, or
+ *  the failure to remove the folder (#506, round 3, F-28): the caller says it. */
+export async function finishRun(socketPath: string, autoSocket: boolean, answer: Either<TmaxUseError, unknown>): Promise<string | undefined> {
+  return autoSocket && !daemonLeftBehind(answer) ? await removeRunFolder(socketPath) : undefined;
+}
+
+/** The failed step of a folder of a run that could not be removed (round 3, F-28). */
+export function runFolderStepOf(failure: string): StepResult {
+  return { name: 'the folder of the run could not be removed', passed: false, details: [failure], durationMs: 0 };
 }
 
 /**
@@ -197,6 +209,15 @@ export async function finishRun(socketPath: string, autoSocket: boolean, answer:
  */
 function launchSocketOpts(opts: RunnerOptions): InstanceOptions {
   return opts.socketPath ? { socketPath: opts.socketPath } : { socketPath: isolatedSocketPath() };
+}
+
+/** The failed step the runner adds when the teardown of a daemon failed (#506, round 3, F-17,
+ *  F-48): NAMED by what happened. A daemon that did not exit is one thing (its folders are
+ *  kept); a teardown that failed otherwise (a folder it could not remove) is another — the
+ *  second is never dressed up as the first. */
+export function teardownStepOf(left: TmaxUseError): StepResult {
+  const stillThere = left._tag === 'DaemonNotResponsive' && left.daemonStillRunning === true;
+  return { name: stillThere ? 'the daemon did not exit' : 'the teardown of the daemon failed', passed: false, details: [describeTmaxUseError(left)], durationMs: 0 };
 }
 
 // ---------------------------------------------------------------------------
@@ -543,9 +564,10 @@ function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<Tm
     const launched = await TmaxInstance.launch(instanceOpts).run();
     if (Either.isLeft(launched)) {
       // #380: the per-run folder was made before the launch; a launch that failed must not leave it behind.
-      // #506: unless the daemon that failed to answer is still there (its folders are kept).
-      await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
-      return Either.left<TmaxUseError, TestResult>(launched.left);
+      // #506: unless the daemon that failed to answer is still there (its folders are kept). A
+      // folder that could not be removed is said beside the launch's error (round 3, F-28).
+      const leftover = await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
+      return Either.left<TmaxUseError, TestResult>(leftover === undefined ? launched.left : { ...launched.left, message: `${launched.left.message}; ${leftover}` });
     }
     const instance = launched.right;
     const { width, height } = resolveDimensions(playbook, opts);
@@ -569,19 +591,30 @@ function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<Tm
     let headedSessionIsExisting = false;
 
     try {
-      // 2. Write setup files.
+      // 2. Write setup files. A failure here is a failed STEP (#506, round 3, F-36): it used to
+      //    be a pending return, and the `finally` below — which says a daemon that survived —
+      //    could not reach it. The dependent work is skipped; the one result is built after
+      //    the teardown.
       const write = await writeSetupFiles(ctx).run();
-      if (Either.isLeft(write)) return Either.left<TmaxUseError, TestResult>(write.left);
+      if (Either.isLeft(write)) {
+        failureMessage = describeTmaxUseError(write.left);
+        stepResults.push({ name: 'setup: write the setup files', passed: false, details: [failureMessage], durationMs: 0 });
+      }
 
       // 3. Open first setup file.
-      const open = await openFirstSetupFile(ctx).run();
-      if (Either.isLeft(open)) return Either.left<TmaxUseError, TestResult>(open.left);
+      if (!failureMessage) {
+        const open = await openFirstSetupFile(ctx).run();
+        if (Either.isLeft(open)) {
+          failureMessage = describeTmaxUseError(open.left);
+          stepResults.push({ name: 'setup: open the first setup file', passed: false, details: [failureMessage], durationMs: 0 });
+        }
+      }
 
       // 3a. If headed mode is requested AND any step opts in, launch a tmux
       //     session bound to the daemon socket. The session is shared by all
       //     headed steps in this playbook and torn down in `finally`.
       //     When --session is specified, all steps are promoted to headed.
-      const wantsHeaded = !!opts.headed && (opts.session || playbook.steps.some((s) => s.headed));
+      const wantsHeaded = !failureMessage && !!opts.headed && (opts.session || playbook.steps.some((s) => s.headed));
       if (wantsHeaded) {
         const decision = resolveHeadedMode(true, opts.headedStrict ?? false);
         if (decision.kind === 'fail') {
@@ -660,17 +693,29 @@ function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<Tm
       if (headedSession) {
         try { await cleanupHeadedSession(headedSession, headedSessionIsExisting).run(); } catch { /* fine */ }
       }
-      await cleanup(ctx).run();
-      const closed = await instance.close().run();
+      // #506, round 3, F-47: a cleanup that throws must not keep the daemon un-closed.
+      try { await cleanup(ctx).run(); } catch { /* said by the close, or nothing to say */ }
+      let closed: Either<TmaxUseError, void>;
+      try {
+        closed = await instance.close().run();
+      } catch (error) {
+        closed = Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(instance.socketPath, `the close threw: ${error instanceof Error ? error.message : String(error)}`));
+      }
       if (closed._tag === 'Left') {
         // #506: a daemon that did not exit keeps its folder; the failure is said BESIDE the first
         // one (round 2, F-17): the caller learns that a daemon survived even when the playbook
-        // failed — as its own step, so every reporter carries it.
-        stepResults.push({ name: 'the daemon did not exit', passed: false, details: [describeTmaxUseError(closed.left)], durationMs: 0 });
+        // failed — as its own step, so every reporter carries it. The step is NAMED by what
+        // happened (round 3, F-48): a daemon still there, or a teardown that failed otherwise.
+        stepResults.push(teardownStepOf(closed.left));
         if (failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
       }
       // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
-      await finishRun(instance.socketPath, !opts.socketPath, closed);
+      const leftover = await finishRun(instance.socketPath, !opts.socketPath, closed);
+      if (leftover !== undefined) {
+        // #506, round 3, F-28: a folder that could not be removed is its own failed step.
+        stepResults.push(runFolderStepOf(leftover));
+        if (failureMessage === undefined) failureMessage = leftover;
+      }
     }
 
     const passed = failureMessage === undefined && stepResults.every((s) => s.passed);
@@ -756,14 +801,15 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
   const launched = await TmaxInstance.launch(instanceOpts).run();
   if (Either.isLeft(launched)) {
     // #380: the per-run folder was made before the launch; a launch that failed must not leave it behind.
-    // #506: unless the daemon that failed to answer is still there (its folders are kept).
-    await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
+    // #506: unless the daemon that failed to answer is still there (its folders are kept). A
+    // folder that could not be removed is said beside the launch's error (round 3, F-28).
+    const leftover = await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
     return {
       name: testPath,
       source: testPath,
       passed: false,
-      steps: [],
-      failureMessage: describeTmaxUseError(launched.left),
+      steps: leftover === undefined ? [] : [runFolderStepOf(leftover)],
+      failureMessage: describeTmaxUseError(launched.left) + (leftover === undefined ? '' : `; ${leftover}`),
       durationMs: Date.now() - start,
     };
   }
@@ -794,19 +840,32 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
     }
   }
 
-  const closed = await instance.close().run();
+  let closed: Either<TmaxUseError, void>;
+  try {
+    closed = await instance.close().run();
+  } catch (error) {
+    // #506, round 3, F-47: a close that throws is a daemon whose exit nobody confirmed.
+    closed = Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(instance.socketPath, `the close threw: ${error instanceof Error ? error.message : String(error)}`));
+  }
   if (closed._tag === 'Left') {
-    // #506: the survival is said as its own step (round 2, F-17), beside the first failure.
-    stepResults.push({ name: 'the daemon did not exit', passed: false, details: [describeTmaxUseError(closed.left)], durationMs: 0 });
+    // #506: the survival is said as its own step (round 2, F-17), beside the first failure —
+    // and NAMED by what happened (round 3, F-48).
+    stepResults.push(teardownStepOf(closed.left));
     if (failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
   }
   // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
-  await finishRun(instance.socketPath, !opts.socketPath, closed);
+  const leftover = await finishRun(instance.socketPath, !opts.socketPath, closed);
+  if (leftover !== undefined) {
+    // #506, round 3, F-28: a folder that could not be removed is its own failed step.
+    stepResults.push(runFolderStepOf(leftover));
+    if (failureMessage === undefined) failureMessage = leftover;
+  }
 
+  const passed = failureMessage === undefined && stepResults.every((s) => s.passed);
   return {
     name: testPath,
     source: testPath,
-    passed: failureMessage === undefined,
+    passed,
     steps: stepResults,
     failureMessage,
     durationMs: Date.now() - start,
