@@ -113,7 +113,9 @@ function sweepStaleRunDirs(): void {
         // ESRCH: dead owner — stale, remove below
       }
     }
-    if (removeOwnedDir(join(tmpdir(), entry)) === "kept") sayRetained(join(tmpdir(), entry), "a stale run directory");
+    const gone = removeOwnedDir(join(tmpdir(), entry));
+    if (gone === "kept") sayRetained(join(tmpdir(), entry), "a stale run directory");
+    else if (gone !== "removed") process.stdout.write(`run-unit-tests: a stale run directory could not be removed: ${gone.failed}\n`);
   }
 }
 
@@ -139,15 +141,6 @@ const refuseDefaultSocket = (): void => {
     );
     process.exit(1);
   }
-};
-
-/** A private TMAX_SOCKET for every child when the caller set none. Named
- *  like a run directory, so the stale sweep above removes it when a killed
- *  wrapper leaves it behind. */
-const privateSocketDir = (): string => {
-  const dir = mkdtempSync(join(tmpdir(), `${RUN_DIR_PREFIX}${process.pid}-socket-`));
-  process.env.TMAX_SOCKET = join(dir, "s");
-  return dir;
 };
 
 /** Exit with `code`, or 1 when the default socket changed during the run. */
@@ -181,9 +174,12 @@ function disposeRunDir(runDir: string, label: string): void {
   }
   // #506, round 4 (F-75): a claimed run directory is kept — never removed from under what a test
   // left alive there.
-  if (removeOwnedDir(runDir) === "kept") {
+  const gone = removeOwnedDir(runDir);
+  if (gone === "kept") {
     if (left >= 0) process.stdout.write(`run-unit-tests: ${label} left ${left} temp ${left === 1 ? "entry" : "entries"} in its run directory\n`);
     sayRetained(runDir, `the run directory of ${label}`);
+  } else if (gone !== "removed") {
+    process.stdout.write(`run-unit-tests: ${gone.failed}\n`);
   } else if (left >= 0) {
     process.stdout.write(`run-unit-tests: ${label} left ${left} temp ${left === 1 ? "entry" : "entries"} in its run directory (removed)\n`);
   }
@@ -293,7 +289,10 @@ function runBatch(args: string[], index: number, total: number): Promise<number>
       stdio: ["ignore", "pipe", "pipe"],
       // #506, round 4 (F-75): the run directory is NAMED to the child, so a test that keeps
       // something alive under it can claim retention of it.
-      env: { ...process.env, TMPDIR: runDir, [RUN_DIR_VARIABLE]: runDir },
+      // #380, #506 round 5 (F-92): a run without TMAX_SOCKET gets its private socket INSIDE the
+      // run directory of its batch. The runner puts its run folders beside the socket, so a daemon
+      // of the runner lives under THIS directory — the one a claim covers. One folder by batch.
+      env: { ...process.env, TMPDIR: runDir, [RUN_DIR_VARIABLE]: runDir, TMAX_SOCKET: process.env.TMAX_SOCKET ?? join(runDir, "s") },
     });
     let combined = "";
     let sawSummary = false;
@@ -363,13 +362,9 @@ function runBatch(args: string[], index: number, total: number): Promise<number>
 // failure instead of stopping at the first (so the sweep sees the whole cluster).
 const CONTINUE = process.env.TMAX_UNIT_CONTINUE === "1" || process.argv.includes("--continue");
 
-// #380: a run without TMAX_SOCKET gets a private socket here, so no child
-// of this wrapper can reach the default socket, whichever file it runs.
+// #380: a run without TMAX_SOCKET gets a private socket in the run directory of each batch
+// (`runBatch`), so no child of this wrapper can reach the default socket, whichever file it runs.
 refuseDefaultSocket();
-const madeSocketDir = process.env.TMAX_SOCKET ? undefined : privateSocketDir();
-process.on("exit", () => {
-  if (madeSocketDir) removeOwnedDir(madeSocketDir);
-});
 
 const batches = buildTestBatches();
 const failedBatches: number[] = [];

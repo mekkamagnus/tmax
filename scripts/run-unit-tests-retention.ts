@@ -43,12 +43,14 @@ export const runDirOfTheWrapper = (): string | undefined => {
 /** The path of the claim in a run directory. */
 export const retentionFileOf = (runDir: string): string => join(runDir, RETENTION_FILE);
 
-/** Does this directory carry a claim? Only a regular file counts. */
+/** Does this directory carry a claim? Only a regular file counts. A claim that cannot be INSPECTED
+ *  (a folder nobody may search, an error of the disk) is not "no claim" (#506, round 5, F-120):
+ *  nothing is removed over a look that could not be made. */
 export function isRetained(dir: string): boolean {
   try {
     return statSync(retentionFileOf(dir)).isFile();
-  } catch {
-    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException | undefined)?.code !== "ENOENT";
   }
 }
 
@@ -58,22 +60,25 @@ export function claimRetention(runDir: string, what: string): void {
   appendFileSync(retentionFileOf(runDir), `${new Date().toISOString()} ${what}\n`);
 }
 
-/** Release the claim: everything the test acquired is settled. A claim that is not there is not an error. */
-export function releaseRetention(runDir: string): void {
+/** Release the claim: everything the test acquired is settled. A claim that is not there is not an
+ *  error. Answers whether the claim is gone: a release that FAILED is not a success (#506, round 5, F-121). */
+export function releaseRetention(runDir: string): boolean {
   try {
     unlinkSync(retentionFileOf(runDir));
-  } catch {
-    // no claim: nothing to release
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
   }
 }
 
-/** Remove a directory the wrapper owns — UNLESS it carries a claim (#506, round 4, F-75). */
-export function removeOwnedDir(dir: string): "removed" | "kept" {
+/** Remove a directory the wrapper owns — UNLESS it carries a claim (#506, round 4, F-75). A removal
+ *  that FAILED is said as what it is, with its cause (#506, round 5, F-121): never as "removed". */
+export function removeOwnedDir(dir: string): "removed" | "kept" | { readonly failed: string } {
   if (isRetained(dir)) return "kept";
   try {
     rmSync(dir, { recursive: true, force: true });
-  } catch {
-    // best-effort only
+  } catch (error) {
+    return { failed: `${dir} could not be removed: ${error instanceof Error ? error.message : String(error)}` };
   }
   return "removed";
 }

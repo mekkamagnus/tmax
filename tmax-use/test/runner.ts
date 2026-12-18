@@ -22,7 +22,7 @@ import { join, dirname, isAbsolute, resolve as pathResolve } from 'path';
 import { pathToFileURL } from 'url';
 import { isInDefaultSocketFolder } from '../../src/core/socket-path.ts';
 import { TaskEither, Either, TaskEitherUtils } from '../../src/utils/task-either.ts';
-import { TmaxUseError, rightT, leftT, rightE, leftE, describeTmaxUseError, describeTeardownFailure, isDaemonStillThere } from '../src/errors.ts';
+import { TmaxUseError, rightT, leftT, rightE, leftE, describeTmaxUseError, describeTeardownFailure, isDaemonStillThere, type TeardownFailure } from '../src/errors.ts';
 import { Frame, CaptureResult } from '../src/frame.ts';
 import { TmaxInstance, InstanceOptions } from '../src/instance.ts';
 import {
@@ -173,6 +173,15 @@ export function isolatedSocketPath(root: string = socketRoot()): string {
  * Best-effort.
  */
 export async function removeRunFolder(socketPath: string): Promise<string | undefined> {
+  // #506, round 5 (the incident of 2026-12-19 at 04:03): a folder of a run is named by an ABSOLUTE
+  // socket path under a folder that is a folder of a run. An EMPTY path names `.` — the working
+  // directory: a row of round 5 removed the worktree of the tab with it. A relative path names a
+  // folder by where the process stands; the root is nobody's folder of a run. Such a path is
+  // REFUSED and said — never removed, whatever the caller decided.
+  const folder = dirname(socketPath);
+  if (!isAbsolute(socketPath) || folder === '/' || folder === '.' || folder === socketPath) {
+    return `the folder of the run was not removed: the socket ${JSON.stringify(socketPath)} names no folder of a run`;
+  }
   try {
     await fs.rm(dirname(socketPath), { recursive: true, force: true });
     return undefined;
@@ -204,14 +213,36 @@ export function runFolderStepOf(failure: string): StepResult {
 
 const whyOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
+/** Is this error of the file system the absence of what was named? */
+const isAbsent = (error: unknown): boolean => {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+};
+
+/** A launch of the runner, settled: the socket the options named (`undefined`: they could not be
+ *  made) and ALWAYS an Either (#506, round 4, F-85). */
+interface LaunchAttempt {
+  readonly socketPath: string | undefined;
+  readonly answer: Either<TmaxUseError, TmaxInstance>;
+}
+
 /** Launch the daemon of a run. ALWAYS an Either (#506, round 4, F-85): a launch that threw or
  *  rejected is answered as a daemon whose state nobody established — its mark keeps the folder of
  *  the run — never as an exception past the runner. */
-async function launchSettled(instanceOpts: InstanceOptions): Promise<Either<TmaxUseError, TmaxInstance>> {
+async function launchSettled(opts: RunnerOptions, makeOptions: (opts: RunnerOptions) => InstanceOptions = launchSocketOpts): Promise<LaunchAttempt> {
+  // #506, round 5 (F-95, F-108): the OPTIONS of the launch are made inside the boundary too. A run
+  // folder that cannot be made used to throw past both entry points; it is a failed result now,
+  // and there is no socket and no folder of a run to decide.
+  let instanceOpts: InstanceOptions;
   try {
-    return await TmaxInstance.launch(instanceOpts).run();
+    instanceOpts = makeOptions(opts);
   } catch (error) {
-    return Either.left<TmaxUseError, TmaxInstance>(TmaxUseError.daemonLeftBehind(instanceOpts.socketPath ?? '', `the launch threw: ${whyOf(error)}`));
+    return { socketPath: undefined, answer: Either.left<TmaxUseError, TmaxInstance>(TmaxUseError.daemonNotResponsive('', `the socket of the run could not be made: ${whyOf(error)}`)) };
+  }
+  try {
+    return { socketPath: instanceOpts.socketPath, answer: await TmaxInstance.launch(instanceOpts).run() };
+  } catch (error) {
+    return { socketPath: instanceOpts.socketPath, answer: Either.left<TmaxUseError, TmaxInstance>(TmaxUseError.daemonLeftBehind(instanceOpts.socketPath ?? '', `the launch threw: ${whyOf(error)}`)) };
   }
 }
 
@@ -221,9 +252,12 @@ async function launchSettled(instanceOpts: InstanceOptions): Promise<Either<Tmax
  *   - otherwise generate a fresh isolated path per launch
  */
 function launchSocketOpts(opts: RunnerOptions): InstanceOptions {
-  // #506, round 4: a socket the caller gave is ANCHORED here, once — the runner removes the folder
-  // of the run by this path (`finishRun`), so it must be the absolute name the instance uses.
-  return opts.socketPath ? { socketPath: pathResolve(opts.socketPath) } : { socketPath: isolatedSocketPath() };
+  // #506, round 5 (F-93): the socket of the caller is handed over AS IT WAS GIVEN. The instance
+  // anchors a relative one and guards an absolute one as the kernel reads it; a `resolve` here
+  // would fold a `..` on the written characters first and hand over ANOTHER path. An EMPTY one is
+  // handed over too: the instance refuses it (a falsy test here used to put an automatic socket in
+  // its place).
+  return opts.socketPath !== undefined ? { socketPath: opts.socketPath } : { socketPath: isolatedSocketPath() };
 }
 
 /** The failed step the runner adds when the teardown of a daemon failed (#506, round 2, F-17;
@@ -241,7 +275,12 @@ export function teardownStepOf(left: TmaxUseError): StepResult {
  *  error that carries no typed failure is one step, named by its mark. */
 export function teardownStepsOf(error: TmaxUseError): StepResult[] {
   const failures = error.leftBehind ?? [];
-  if (failures.length === 0) return [teardownStepOf(error)];
+  // An error that settled without its typed list: the mark alone says a daemon may be there.
+  return failures.length === 0 ? [teardownStepOf(error)] : stepsOf(failures);
+}
+
+/** One failed step by typed failure, named for what it is. */
+function stepsOf(failures: readonly TeardownFailure[]): StepResult[] {
   return failures.map((failure) => ({
     name: failure.kind === 'daemonStillThere' ? 'the daemon did not exit' : 'the teardown of the daemon failed',
     passed: false,
@@ -256,9 +295,13 @@ export function teardownStepsOf(error: TmaxUseError): StepResult[] {
  *  these steps, in both entry points of the runner; it is never a bare `Left` that became
  *  `steps: []`. */
 function failedLaunchStepsOf(error: TmaxUseError, leftover: string | undefined): StepResult[] {
+  const failures = error.leftBehind ?? [];
   return [
     { name: 'launch: start the daemon', passed: false, details: [describeTmaxUseError(error.first ?? error)], durationMs: 0 },
-    ...teardownStepsOf(error),
+    // #506, round 5 (F-96): a failure the rollback did NOT have is not invented. After a clean
+    // rollback the failure of the launch is the only step; the mark alone (a sweep-up that refused)
+    // is one step of a daemon still there; each typed failure is its own.
+    ...(failures.length > 0 ? stepsOf(failures) : isDaemonStillThere(error) ? [teardownStepOf(error)] : []),
     ...(leftover === undefined ? [] : [runFolderStepOf(leftover)]),
   ];
 }
@@ -266,9 +309,9 @@ function failedLaunchStepsOf(error: TmaxUseError, leftover: string | undefined):
 /** The result of a run whose daemon could not be launched (#506, round 4, F-63): the folder of
  *  the run is decided by `finishRun` on what the harness typed — it stays over a daemon that is
  *  still there — and the first failure is the failure of the launch. */
-async function failedLaunch(name: string, source: string, socketPath: string, autoSocket: boolean, launched: TmaxUseError, start: number): Promise<TestResult> {
-  const answer = Either.left<TmaxUseError, never>(launched);
-  const leftover = await finishRun(socketPath, autoSocket, answer);
+async function failedLaunch(name: string, source: string, socketPath: string | undefined, autoSocket: boolean, launched: TmaxUseError, start: number): Promise<TestResult> {
+  // No socket, no folder of a run (the options of the launch could not even be made).
+  const leftover = socketPath === undefined ? undefined : await finishRun(socketPath, autoSocket, Either.left<TmaxUseError, never>(launched));
   return {
     name,
     source,
@@ -605,8 +648,11 @@ async function preliminaryTeardown(ctx: PlaybookContext): Promise<string[]> {
     try {
       await fs.unlink(file);
     } catch (error) {
-      // A file that is not there was never written (a setup write that failed) or is gone: nothing stayed.
-      if (!existsSync(file)) continue;
+      // A file that is not there was never written (a setup write that failed) or is gone: nothing
+      // stayed. Absence is read from the ERROR (#506, round 5, F-98): ENOENT, or ENOTDIR (a path
+      // through a regular file names nothing). `existsSync` says false under a folder nobody may
+      // search, where the file is very much there.
+      if (isAbsent(error)) continue;
       said.push(`the temporary file ${file} could not be removed: ${whyOf(error)}`);
     }
   }
@@ -667,14 +713,13 @@ function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<Un
       return Either.left<UnreadablePlaybook, TestResult>({ step: { name: 'parse: read the playbook', passed: false, details: [whyOf(error)], durationMs: 0 }, durationMs: Date.now() - start });
     }
     // 2. Launch daemon (fresh, isolated per playbook).
-    const instanceOpts = launchSocketOpts(opts);
-    const launched = await launchSettled(instanceOpts);
-    if (Either.isLeft(launched)) {
+    const launched = await launchSettled(opts);
+    if (Either.isLeft(launched.answer)) {
       // #380: the per-run folder was made before the launch; a launch that failed must not leave it
       // behind. #506: unless the daemon that failed to answer is still there (its folders are kept).
-      return Either.right<TestResult, UnreadablePlaybook>(await failedLaunch(playbook.name, playbookPath, instanceOpts.socketPath!, !opts.socketPath, launched.left, start));
+      return Either.right<TestResult, UnreadablePlaybook>(await failedLaunch(playbook.name, playbookPath, launched.socketPath, opts.socketPath === undefined, launched.answer.left, start));
     }
-    return Either.right<TestResult, UnreadablePlaybook>(await runPlaybookOn(playbook, playbookPath, opts, launched.right, instanceOpts.socketPath!, start));
+    return Either.right<TestResult, UnreadablePlaybook>(await runPlaybookOn(playbook, playbookPath, opts, launched.answer.right, launched.socketPath ?? '', start));
   });
 }
 
@@ -766,7 +811,7 @@ async function runPlaybookOn(playbook: Playbook, playbookPath: string, opts: Run
     if (failureMessage === undefined && playbook.mode) {
       const m = await frame.majorMode().run();
       if (Either.isLeft(m) || m.right !== playbook.mode) {
-        failed('setup: check the major mode', `expected mode ${JSON.stringify(playbook.mode)}, got ${Either.isRight(m) ? JSON.stringify(m.right) : 'error'}`);
+        failed('setup: check the major mode', `expected mode ${JSON.stringify(playbook.mode)}, got ${Either.isRight(m) ? JSON.stringify(m.right) : `an error: ${describeTmaxUseError(m.left)}`}`);
       }
     }
 
@@ -814,7 +859,7 @@ async function runPlaybookOn(playbook: Playbook, playbookPath: string, opts: Run
     }
     // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is
     // gone (#506: finishRun).
-    const leftover = await finishRun(socketPath, !opts.socketPath, closed);
+    const leftover = await finishRun(socketPath, opts.socketPath === undefined, closed);
     if (leftover !== undefined) note(runFolderStepOf(leftover));
   }
 
@@ -879,7 +924,8 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
       name: testPath,
       source: testPath,
       passed: false,
-      steps: [],
+      // #506, round 5 (F-109): a named failed step, as every other failure of a run.
+      steps: [{ name: 'setup: import the test file', passed: false, details: [`failed to import test file: ${e instanceof Error ? e.message : String(e)}`], durationMs: 0 }],
       failureMessage: `failed to import test file: ${e instanceof Error ? e.message : String(e)}`,
       durationMs: Date.now() - start,
     };
@@ -892,20 +938,19 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
       name: testPath,
       source: testPath,
       passed: false,
-      steps: [],
+      steps: [{ name: 'setup: register the tests', passed: false, details: ['no tmax-use tests registered — did you import { test } from "../test/index.ts" instead of bun:test?'], durationMs: 0 }],
       failureMessage: 'no tmax-use tests registered — did you import { test } from "../test/index.ts" instead of bun:test?',
       durationMs: Date.now() - start,
     };
   }
 
-  const instanceOpts = launchSocketOpts(opts);
-  const launched = await launchSettled(instanceOpts);
-  if (Either.isLeft(launched)) {
+  const launched = await launchSettled(opts);
+  if (Either.isLeft(launched.answer)) {
     // #380: the per-run folder was made before the launch; a launch that failed must not leave it
     // behind. #506: unless the daemon that failed to answer is still there (its folders are kept).
-    return failedLaunch(testPath, testPath, instanceOpts.socketPath!, !opts.socketPath, launched.left, start);
+    return failedLaunch(testPath, testPath, launched.socketPath, opts.socketPath === undefined, launched.answer.left, start);
   }
-  return runRegisteredTests(local, testPath, opts, launched.right, instanceOpts.socketPath!, start);
+  return runRegisteredTests(local, testPath, opts, launched.answer.right, launched.socketPath ?? '', start);
 }
 
 /** The tests a file registered, on their launched daemon (#506, round 4, F-83): the work that
@@ -965,7 +1010,7 @@ async function runRegisteredTests(local: readonly RegisteredTest[], testPath: st
       for (const step of teardownStepsOf(closed.left)) note(step);
     }
     // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
-    const leftover = await finishRun(socketPath, !opts.socketPath, closed);
+    const leftover = await finishRun(socketPath, opts.socketPath === undefined, closed);
     if (leftover !== undefined) note(runFolderStepOf(leftover));
   }
 

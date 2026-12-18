@@ -20,7 +20,7 @@ import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -38,7 +38,7 @@ import { TmaxUseError as ErrorOf } from "../../tmax-use/src/errors.ts";
 import { Frame } from "../../tmax-use/src/frame.ts";
 import { createRealClient, type ClientOptions, type TmaxClient } from "../../tmax-use/src/client.ts";
 import { TmaxInstance, type InstanceDeps, type InstanceOptions } from "../../tmax-use/src/instance.ts";
-import { finishRun, runFolderStepOf, runPlaybook, runTestFile, teardownStepOf, __runnerInternals } from "../../tmax-use/test/runner.ts";
+import { finishRun, removeRunFolder, runFolderStepOf, runPlaybook, runTestFile, teardownStepOf, __runnerInternals } from "../../tmax-use/test/runner.ts";
 import { renderTest as renderInTerminal } from "../../tmax-use/test/reporter-term.ts";
 import { renderHtmlReport } from "../../tmax-use/test/reporter-html.ts";
 import { renderJUnit } from "../../tmax-use/test/reporter-junit.ts";
@@ -219,7 +219,9 @@ function claim(socketPath: string): void {
  *  cannot lose it. A launch that did not answer an instance is an error of the row. */
 async function launchReal(socketPath: string, opts: InstanceOptions = { socketPath }, deps: Partial<InstanceDeps> | undefined = undefined, where: Ledger = ledger): Promise<TmaxInstance> {
   claim(socketPath);
-  const { answer, said } = await settled(socketPath, "launch", () => TmaxInstance.launch({ ...opts, socketPath }, deps).run(), where);
+  // Round 5, F-94: the socket a row GIVES in `opts` is the one the launch gets — a relative one
+  // on purpose in the row of F-58 — while the ledger knows it by its absolute name.
+  const { answer, said } = await settled(socketPath, "launch", () => TmaxInstance.launch(opts.socketPath === undefined ? { ...opts, socketPath } : opts, deps).run(), where);
   if (answer === undefined || Either.isLeft(answer)) {
     throw new Error(`the daemon of the harness did not start: ${said ?? describeTmaxUseError((answer as { left: TmaxUseError }).left)}`);
   }
@@ -239,7 +241,9 @@ async function closeReal(instance: TmaxInstance | undefined, where: Ledger = led
  *  and a failure no row judged fails the file (the daemons are gone there). */
 function endOfFile(where: Ledger, rootOfTheRun: string, remove: (root: string) => void): void {
   if (where.survivors.length > 0) {
-    throw new Error(`daemons of these rows may still be running; their folders are kept under ${rootOfTheRun}: ${[...new Set(where.survivors)].join(", ")}`);
+    // Round 5 (F-116): what else was seen is said WITH them — a survivor hides no failure.
+    const seen = where.failures.length > 0 ? `; and these failures were seen: ${where.failures.join(" | ")}` : "";
+    throw new Error(`daemons of these rows may still be running; their folders are kept under ${rootOfTheRun}: ${[...new Set(where.survivors)].join(", ")}${seen}`);
   }
   remove(rootOfTheRun);
   if (where.failures.length > 0) throw new Error(where.failures.join("\n"));
@@ -269,7 +273,7 @@ beforeAll(() => {
   }
   // The sentinels of the stand-in: what the home of an account holds.
   writeFileSync(join(account, ".config", "tmax", "init.tlisp"), `(defun ${FROM_INIT} () 42)\n`);
-  writeFileSync(join(account, ".config", "tmax", "workspaces", "default.json"), "not json: a sentinel — an error if it is read");
+  writeFileSync(join(account, ".config", "tmax", "workspaces", "default.json"), "not json: a sentinel — a change of its bytes would be seen (a read would not: round 5, F-126)");
   writeFileSync(join(account, ".config", "tmax", "snippets", "sweep-506.txt"), "sentinel\n");
   writeFileSync(join(account, ".config", "tmax", "messages.log"), "the log of the account\n");
   writeFileSync(join(account, MARKER), "the account\n");
@@ -1156,12 +1160,13 @@ describe("#506, round 3: the proof, the cleanup after exit, and the stop that ca
       expect(result.steps.map((s) => s.name)).toEqual(["setup: write the setup files"]);
       expect(result.steps[0]!.passed).toBe(false);
       expect(result.steps[0]!.details[0]).toContain("setup_file not-a-folder/x.txt");
-      // The first failure is the message of the result; the daemon was closed and nothing of it says otherwise.
-      expect(result.failureMessage).toBe(result.steps[0]!.details[0]);
-      // The socket is the runner's own (the row never sees it): a survival goes on the ledger by what the step says.
+      // The socket is the runner's own (the row never sees it): a survival goes on the ledger by
+      // what the step says — BEFORE any assertion of this row can fail (round 5, F-92).
       for (const step of result.steps) {
         if (step.name === "the daemon did not exit") ledger.survivors.push(step.details[0] ?? "a daemon of the runner");
       }
+      // The first failure is the message of the result; the daemon was closed and nothing of it says otherwise.
+      expect(result.failureMessage).toBe(result.steps[0]!.details[0]);
       expect(ledger.survivors).toEqual([]);
     } finally {
       putBack("HOME", homeOfTheRun);
@@ -1301,11 +1306,13 @@ describe("#506, round 4: one identity for the socket", () => {
             readiness: { socketAttempts: 4, evalAttempts: 3, stepMs: 20 },
           },
         ).run();
+        // ONE socket, ONE name: the relative one is resolved at the door, and everything of the
+        // instance is derived from that name (round 5, F-58 and F-103: the lexical destination).
         expect(seen.socketPath).toBe(absolute);
         expect(seen.home).toBe(`${absolute}-env/home`);
         expect(seen.tmpdir).toBe(`${absolute}-env`);
-        expect(seen.client?.socketPath).toBe(absolute);
-        expect(seen.client?.clientHomeFolder).toBe(`${absolute}-env`);
+        expect(seen.client?.socketPath).toBe(seen.socketPath);
+        expect(seen.client?.clientHomeFolder).toBe(seen.tmpdir);
         // The harness made ITS folder (the home of the daemon) BEFORE the spawn, and not the one
         // beside the relative name in the working directory of the daemon (read at the spawn: a
         // launch that failed has unwound its own by the time the row reads again).
@@ -1328,7 +1335,6 @@ describe("#506, round 4: one identity for the socket", () => {
       }
     } finally {
       for (const undo of cleanups.reverse()) undo();
-      for (const stale of staleBy) rmSync(dirname(stale), { recursive: true, force: true });
     }
   }, 30_000);
 
@@ -1372,7 +1378,6 @@ describe("#506, round 4: one identity for the socket", () => {
     } finally {
       putBack("HOME", homeOfTheRun);
       await closeReal(instance);
-      rmSync(dirname(stale), { recursive: true, force: true });
     }
   }, 120_000);
 
@@ -2026,6 +2031,19 @@ describe("#506, round 4: the callers act on what the harness typed", () => {
       expect(said).toHaveLength(2);
       expect(said[0]).toBe("the buffer of the playbook could not be killed: eval failed: no buffer");
       expect(said[1]).toMatch(/^the temporary file .*there\.txt could not be removed: E[A-Z]+: /);
+      // (2b) Under a folder nobody may SEARCH the file is very much there (round 5, F-98):
+      //      `existsSync` says false there; the error of the unlink does not.
+      const dark = folderOf("r84-dark");
+      writeFileSync(join(dark, "there.txt"), "there\n");
+      chmodSync(dark, 0o000);
+      try {
+        const unsaid = await __runnerInternals.preliminaryTeardown(contextOf(() => TaskEither.right<string, TmaxUseError>("t"), [join(dark, "there.txt")]));
+        expect(unsaid).toHaveLength(1);
+        expect(unsaid[0]).toMatch(/^the temporary file .*dark\/there\.txt could not be removed: E[A-Z]+: /);
+      } finally {
+        chmodSync(dark, 0o700);
+      }
+      expect(readFileSync(join(dark, "there.txt"), "utf8")).toBe("there\n"); // the file is very much there
       // (3) An eval that throws is caught and said — the daemon is closed all the same after it.
       const thrown = await __runnerInternals.preliminaryTeardown(contextOf((): never => { throw new Error("the client broke"); }, []));
       expect(thrown).toEqual(["the buffer of the playbook could not be killed: eval failed: the client broke"]);
@@ -2162,4 +2180,470 @@ describe("#506, round 4: the callers act on what the harness typed", () => {
     expect(inOrder.slice(0, 2)).toEqual(["the launch failed: X", "the benchmark failed: Y"]);
     expect(inOrder[2]).toContain("the teardown of the daemon failed");
   }, 60_000);
+});
+describe("#506, round 5: one folder by a batch; the socket as it was given; nothing invented", () => {
+  test("C-1, C-4: the wrapper of the unit suite has ONE folder by a batch (round 5, F-92): the private socket of a batch is made INSIDE its run directory, which the claim covers — through the REAL wrapper, a test file that claims keeps its run directory (with the folder the socket lives in), and one that does not loses it", async () => {
+    // No TMAX_SOCKET is given to the wrapper: it makes a private one for the batch. Everything the
+    // wrapper makes is under a folder of this row (its TMPDIR), which goes with the root of the file.
+    const batch = folderOf("r5-wrapper");
+    const temp = join(batch, "tmp");
+    mkdirSync(temp, { recursive: true });
+    const repo = join(import.meta.dir, "..", "..");
+    const fixture = (name: string, claims: boolean): string => {
+      const file = join(batch, name);
+      writeFileSync(file, [
+        'import { afterAll, test } from "bun:test";',
+        'import { expect } from "bun:test";',
+        'import { join } from "node:path";',
+        `import { claimRetention, runDirOfTheWrapper } from ${JSON.stringify(join(repo, "scripts", "run-unit-tests-retention.ts"))};`,
+        "test(\"the batch\", () => {",
+        "  const runDir = runDirOfTheWrapper();",
+        "  console.log(`WRAP runDir=${runDir} socket=${process.env.TMAX_SOCKET} tmpdir=${process.env.TMPDIR}`);",
+        "  expect(runDir).toBeDefined();",
+        "  expect(process.env.TMPDIR).toBe(runDir);",
+        "  // The socket of the batch is INSIDE its run directory: what a claim covers.",
+        "  expect(process.env.TMAX_SOCKET).toBe(join(runDir!, \"s\"));",
+        "});",
+        claims ? "afterAll(() => { claimRetention(runDirOfTheWrapper()!, \"a daemon the fixture keeps\"); });" : "",
+        "",
+      ].join("\n"));
+      return file;
+    };
+    const run = (file: string): { stdout: string; runDir: string } => {
+      const env: Record<string, string | undefined> = { ...process.env, TMPDIR: temp };
+      delete env.TMAX_SOCKET;
+      delete env.TMAX_UNIT_RUN_DIR;
+      const child = Bun.spawnSync(["/Users/mekael/.bun/bin/bun", "scripts/run-unit-tests.ts", file], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+      const stdout = new TextDecoder().decode(child.stdout);
+      // The wrapper streams the STDERR of the batch to its own stderr: bun prints its summary there.
+      const all = `${stdout}${new TextDecoder().decode(child.stderr)}`;
+      const runDir = /WRAP runDir=(\S+) socket=/.exec(stdout)?.[1];
+      if (runDir === undefined) throw new Error(`the wrapper did not run the batch as expected:\n${all.slice(-1500)}`);
+      return { stdout: all, runDir };
+    };
+    // (1) A file that claims: the run directory is KEPT — the folder of the socket with it.
+    const kept = run(fixture("claims.test.ts", true));
+    expect(kept.runDir.startsWith(temp + "/")).toBe(true); // everything under the folder of the row
+    expect(kept.stdout).toMatch(/1 pass/);
+    expect(kept.stdout).toContain(`is KEPT: ${kept.runDir} carries DAEMON-KEPT`);
+    expect(existsSync(kept.runDir)).toBe(true);
+    expect(existsSync(join(kept.runDir, "s"))).toBe(false); // no daemon was started: the socket file was never bound
+    // The claim was the fixture's: released here, and the folder goes with the root of the file.
+    releaseRetention(kept.runDir);
+    expect(removeOwnedDir(kept.runDir)).toBe("removed");
+    // (2) A file that does not claim: the run directory goes, as before.
+    const plain = run(fixture("plain.test.ts", false));
+    expect(plain.stdout).toMatch(/1 pass/);
+    expect(plain.stdout).toContain("in its run directory (removed)");
+    expect(plain.stdout).not.toContain("is KEPT");
+    expect(existsSync(plain.runDir)).toBe(false);
+    // No folder of the wrapper's own for a socket is left under the temp folder of the row.
+    expect(readdirSync(temp).some((name) => name.includes("-socket-"))).toBe(false);
+  }, 120_000);
+
+  test("C-4: the runner hands the socket of the caller over AS IT WAS GIVEN (round 5, F-93): a relative one reaches the instance, which anchors it; an EMPTY one is not replaced by an automatic socket — the instance refuses it, and no daemon starts", async () => {
+    const projectRoot = folderOf("r5-given");
+    const playbook = join(projectRoot, "p.yaml");
+    writeFileSync(playbook, ["name: never-launched", "steps:", "  - name: never reached", "    eval: '(+ 1 1)'", ""].join("\n"));
+    // MEASURED (round 4): a test file imported a second time in one process registers no test —
+    // one file by run of the TypeScript entry point.
+    let files = 0;
+    const testFile = (): string => {
+      const file = join(projectRoot, `t${++files}.tmax-use.ts`);
+      writeFileSync(file, `import { test } from ${JSON.stringify(join(import.meta.dir, "..", "..", "tmax-use", "test", "index.ts"))};\ntest("never reached", async () => { throw new Error("a test ran without its daemon"); });\n`);
+      return file;
+    };
+    const entryPoints = [
+      ["a playbook", (socketPath: string) => runPlaybook(playbook, { socketPath, projectRoot })],
+      ["a TypeScript test file", (socketPath: string) => runTestFile(testFile(), { socketPath, projectRoot })],
+    ] as const;
+    writeFileSync(join(root, "a-file-r5"), "a file where the folder of a socket should be\n");
+    const absolute = join(join(root, "a-file-r5"), "s");
+    const relativeSocket = relative(process.cwd(), absolute);
+    expect(isAbsolute(relativeSocket)).toBe(false);
+    // (1a) The runner hands the RELATIVE socket over AS WRITTEN — pinned on the one line that makes
+    //      the options of a launch: it resolves nothing (round 4 put a `pathResolve` there, which
+    //      folded `<a link>/../s` to another path before the instance guarded it). The INSTANCE
+    //      resolves it once: what stayed is named by the absolute name, and by no other spelling.
+    const runnerSource = readFileSync(join(import.meta.dir, "..", "..", "tmax-use", "test", "runner.ts"), "utf8");
+    expect(runnerSource).toContain("return opts.socketPath !== undefined ? { socketPath: opts.socketPath } : { socketPath: isolatedSocketPath() };");
+    expect(runnerSource).not.toContain("pathResolve(opts.socketPath)");
+    expect(runnerSource).not.toContain("!opts.socketPath"); // "was a socket given" is never a falsy test
+    for (const [what, run] of entryPoints) {
+      const result = await run(relativeSocket);
+      expect(result.passed).toBe(false);
+      expect(result.steps[0]?.name).toBe("launch: start the daemon");
+      expect(result.steps.slice(1).some((step) => step.details[0]?.includes(`the socket file ${absolute}`))).toBe(true);
+      void what;
+    }
+    // (1b) The ABSOLUTE socket: the same, by its own name.
+    for (const [what, run] of entryPoints) {
+      const result = await run(absolute);
+      expect(result.passed).toBe(false);
+      expect(result.steps[0]?.name).toBe("launch: start the daemon");
+      expect(result.steps.length).toBeGreaterThan(1);
+      expect(result.steps.slice(1).every((step) => step.name === "the teardown of the daemon failed")).toBe(true);
+      expect(result.steps.slice(1).some((step) => step.details[0]?.includes(`the socket file ${absolute}`))).toBe(true);
+      void what;
+    }
+    // (2) An EMPTY socket: refused by the instance; the runner puts no automatic socket in its
+    //     place, and decides no folder of a run for it. (Before round 5 this path removed the
+    //     WORKING DIRECTORY of the test: see the row of the guard, after this one.) THE GUARD IS
+    //     PINNED BEFORE this part runs (above): without it, these calls remove the working directory.
+    expect(runnerSource).toContain("names no folder of a run"); // the refusal of `removeRunFolder`
+    for (const [what, run] of entryPoints) {
+      const result = await run("");
+      expect(result.passed).toBe(false);
+      expect(result.steps.map((step) => step.name)).toEqual(["launch: start the daemon"]);
+      expect(result.steps[0]?.details[0]).toContain("socket path is empty");
+      expect(result.failureMessage).toBe(result.steps[0]?.details[0]);
+      void what;
+    }
+    // Nothing was made beside an empty name in the working directory of the harness, and the
+    // working directory is whole.
+    expect(existsSync("-env")).toBe(false);
+    expect(existsSync("-ws")).toBe(false);
+    expect(existsSync("package.json")).toBe(true);
+  }, 120_000);
+
+  test("C-4: a failed launch whose rollback was CLEAN has ONE step (round 5, F-96): through both entry points, a launch that cannot make the home of its daemon says the launch and nothing else; the mark alone is the step of a daemon still there; the options of a launch that cannot be made are a failed result too, not a rejection (F-95)", async () => {
+    if (process.getuid?.() === 0) return; // root may write anywhere: the locked folder cannot be made
+    const projectRoot = folderOf("r5-clean");
+    const playbook = join(projectRoot, "p.yaml");
+    writeFileSync(playbook, ["name: never-launched", "steps:", "  - name: never reached", "    eval: '(+ 1 1)'", ""].join("\n"));
+    let files = 0;
+    const testFile = (): string => {
+      const file = join(projectRoot, `t${++files}.tmax-use.ts`);
+      writeFileSync(file, `import { test } from ${JSON.stringify(join(import.meta.dir, "..", "..", "tmax-use", "test", "index.ts"))};\ntest("never reached", async () => { throw new Error("a test ran without its daemon"); });\n`);
+      return file;
+    };
+    const entryPoints = [
+      ["a playbook", (socketPath: string) => runPlaybook(playbook, { socketPath, projectRoot })],
+      ["a TypeScript test file", (socketPath: string) => runTestFile(testFile(), { socketPath, projectRoot })],
+    ] as const;
+    // The folder of the socket is there and can be swept (nothing is in it), and nobody may write
+    // in it: the home of the daemon cannot be made — AFTER the sweep-up succeeded. The rollback
+    // then releases a path that holds nothing: clean.
+    const locked = folderOf("r5-clean-locked");
+    chmodSync(locked, 0o500);
+    try {
+      for (const [what, run] of entryPoints) {
+        const result = await run(join(locked, "s"));
+        expect(result.passed).toBe(false);
+        expect(result.steps.map((step) => step.name)).toEqual(["launch: start the daemon"]);
+        expect(result.steps[0]?.details[0]).toContain("could not be made ready");
+        expect(result.failureMessage).toBe(result.steps[0]?.details[0]);
+        void what;
+      }
+      expect(readdirSync(locked)).toEqual([]); // nothing was left behind in it
+    } finally {
+      chmodSync(locked, 0o700);
+    }
+    // The builder itself: an ordinary failure without typed failures is ONE step; the mark alone
+    // (a sweep-up that refused) is a daemon still there; typed failures are one step each.
+    const plain = __runnerInternals.failedLaunchStepsOf(ErrorOf.daemonNotResponsive("x", "spawn failed"), undefined);
+    expect(plain.map((step) => step.name)).toEqual(["launch: start the daemon"]);
+    expect(plain[0]?.details[0]).toBe("daemon not responsive on x: spawn failed");
+    const marked = __runnerInternals.failedLaunchStepsOf(ErrorOf.daemonLeftBehind("x", "nothing proves that nobody listens"), undefined);
+    expect(marked.map((step) => step.name)).toEqual(["launch: start the daemon", "the daemon did not exit"]);
+    const typed = __runnerInternals.failedLaunchStepsOf({ ...ErrorOf.daemonLeftBehind("x", "wrapped"), first: ErrorOf.subprocessFailed("the spawn failed"), leftBehind: [{ kind: "stopFailed", error: ordinaryLeft("x") }] }, undefined);
+    expect(typed.map((step) => step.name)).toEqual(["launch: start the daemon", "the teardown of the daemon failed"]);
+    expect(typed[0]?.details[0]).toBe("the spawn failed");
+    // (F-95) The OPTIONS of a launch that cannot be made: settled, with no socket, and the failed
+    // result says it — never a rejection past the runner.
+    const attempt = await __runnerInternals.launchSettled({ projectRoot }, (): InstanceOptions => { throw new Error("no folder was found for a socket"); });
+    expect(attempt.socketPath).toBeUndefined();
+    expect(Either.isLeft(attempt.answer)).toBe(true);
+    const notMade = __runnerInternals.failedLaunchStepsOf((attempt.answer as { left: TmaxUseError }).left, undefined);
+    expect(notMade.map((step) => step.name)).toEqual(["launch: start the daemon"]);
+    expect(notMade[0]?.details[0]).toContain("the socket of the run could not be made: no folder was found for a socket");
+  }, 60_000);
+
+  test("C-1: the REAL stop keeps the causes of its own way (round 5, F-97): a quit that did not go through and a SIGKILL that was not delivered are SAID beside the fact that the daemon did not exit — not only the generic sentence", async () => {
+    const socketPath = inTheRun("r5-stop-causes");
+    const privateFolder = `${socketPath}-env`;
+    const workspaceFolder = `${socketPath}-ws`;
+    // A child that cannot be killed: `kill()` says so, and it never exits. No daemon answers on the
+    // socket (there is none): the quit does not go through.
+    const immortal = {
+      exitCode: null,
+      signalCode: null as string | null,
+      kill: (): boolean => false,
+      on: () => undefined,
+      once: () => undefined,
+    } as unknown as ChildProcessWithoutNullStreams;
+    try {
+      const launched = await TmaxInstance.launch(
+        { socketPath },
+        {
+          spawnDaemon: () => {
+            mkdirSync(workspaceFolder, { recursive: true });
+            writeFileSync(socketPath, "");
+            return TaskEither.right(immortal);
+          },
+          makeClient: () => clientSaying("2"),
+        },
+      ).run();
+      if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+      rmSync(socketPath, { force: true }); // the daemon closed its socket and is on its way out — but it does not exit
+      const closed = await launched.right.close().run();
+      expect(Either.isLeft(closed)).toBe(true);
+      if (Either.isRight(closed)) throw new Error("unreachable");
+      expect(isDaemonStillThere(closed.left)).toBe(true);
+      expect(closed.left.message).toContain("it did not exit after SIGKILL");
+      expect(closed.left.message).toContain("SIGKILL was not delivered");
+      expect(closed.left.message).toContain("the quit did not go through");
+      // Nothing is released over it.
+      expect(existsSync(privateFolder)).toBe(true);
+      expect(existsSync(workspaceFolder)).toBe(true);
+    } finally {
+      rmSync(socketPath, { force: true });
+      rmSync(privateFolder, { recursive: true, force: true });
+      rmSync(workspaceFolder, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+describe("#506, round 5: the members of the coach, in the code the piece owns", () => {
+  // THIS ROW WAS SEEN RED ONCE, BY ACCIDENT, on 2026-12-19 at 04:03: on the tree without the guard
+  // `removeRunFolder("")` removed `.` — the working directory of the test, the worktree of the tab,
+  // with the evidence of five rounds in it. It is never run on a tree without the guard, and the
+  // file of the piece is run from a disposable copy of the tree (docs/learnings.md).
+  test("C-4: the folder of a run is removed only for a socket that NAMES one (round 5, the incident): an empty path, `.`, a relative path, a socket at the root — each is refused and said, and the working directory loses nothing", async () => {
+    const before = readdirSync(".").sort();
+    for (const socketPath of ["", ".", "relative/s", "/s", "/"]) {
+      const said = await removeRunFolder(socketPath);
+      expect(said).toMatch(/names no folder of a run/);
+    }
+    // `finishRun` hands the refusal on, whatever the caller decided.
+    expect(await finishRun("", true, Either.right<unknown, TmaxUseError>(undefined))).toContain("names no folder of a run");
+    expect(await finishRun(".", true, Either.right<unknown, TmaxUseError>(undefined))).toContain("names no folder of a run");
+    // The working directory is whole.
+    expect(readdirSync(".").sort()).toEqual(before);
+    expect(existsSync("package.json")).toBe(true);
+  }, 30_000);
+
+  test("C-1: a relative socket is RESOLVED ONCE at the door, on the written characters, and that one name is the whole instance (round 5, F-103 — the policy, decided on a measure): a relative `link/../s` names the LEXICAL destination for the spawn, the client, both folders and the release; the physical destination (what the kernel reads: the link first) is never touched", async () => {
+    if (process.getuid?.() === 0) return;
+    const here = folderOf("f103");
+    const target = join(here, "target", "deep");
+    mkdirSync(target, { recursive: true });
+    symlinkSync(target, join(here, "linkdir"));
+    // The two destinations: what the written characters name (`linkdir/..` is `here`) …
+    const lexical = join(here, "s");
+    // … and what the kernel names when it reads the path as written (the link first: `target/deep/..` is `target`).
+    const up = Array(process.cwd().split("/").filter(Boolean).length).fill("..").join("/");
+    const relativeSocket = `${up}/${here.slice(1)}/linkdir/../s`;
+    expect(isAbsolute(relativeSocket)).toBe(false);
+    // The setup is what it claims: here the kernel and the written characters disagree.
+    writeFileSync(join(here, "target", "probe"), "");
+    expect(existsSync(`${here}/linkdir/../probe`)).toBe(true);
+    expect(existsSync(join(here, "probe"))).toBe(false);
+    // What stands at the PHYSICAL destination is somebody else's: a stale home.
+    mkdirSync(join(here, "target", "s-env", "home"), { recursive: true });
+    writeFileSync(join(here, "target", "s-env", "home", "stale.txt"), "somebody else's\n");
+    const seen: { socketPath?: string; home?: string } = {};
+    const launched = await TmaxInstance.launch(
+      { socketPath: relativeSocket },
+      {
+        spawnDaemon: (spec) => {
+          seen.socketPath = spec.socketPath;
+          seen.home = spec.env.HOME;
+          mkdirSync(`${lexical}-ws`, { recursive: true });
+          writeFileSync(spec.socketPath, "");
+          return TaskEither.right(childDouble("exits-on-kill", [], spec.socketPath));
+        },
+        makeClient: () => clientSaying("2"),
+      },
+    ).run();
+    if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+    // ONE name: resolved, absolute, the lexical destination — for the spawn and its home.
+    expect(seen.socketPath).toBe(lexical);
+    expect(seen.home).toBe(`${lexical}-env/home`);
+    expect(launched.right.socketPath).toBe(lexical);
+    // The harness made its folders at the lexical place.
+    expect(existsSync(`${lexical}-env/home`)).toBe(true);
+    expect(Either.isRight(await launched.right.close().run())).toBe(true);
+    expect(existsSync(`${lexical}-env`)).toBe(false);
+    expect(existsSync(`${lexical}-ws`)).toBe(false);
+    // The physical destination was never touched: what stood there still stands.
+    expect(readFileSync(join(here, "target", "s-env", "home", "stale.txt"), "utf8")).toBe("somebody else's\n");
+    expect(existsSync(join(here, "target", "probe"))).toBe(true);
+  }, 30_000);
+
+  test("C-1: a probe that is no proof says HOW it ended (round 5, F-113): a connect that could not look (a folder nobody may search) and a connection that was accepted are named in the refusal; neither reaches a spawn", async () => {
+    if (process.getuid?.() === 0) return; // root searches anywhere
+    const dark = folderOf("f113-dark");
+    chmodSync(dark, 0o000);
+    const spawn = { attempts: 0 };
+    try {
+      const unsearchable = await TmaxInstance.launch({ socketPath: join(dark, "s") }, { spawnDaemon: cannotSpawn(spawn), makeClient: () => clientSaying("2") }).run();
+      expect(Either.isLeft(unsearchable)).toBe(true);
+      if (Either.isRight(unsearchable)) throw new Error("unreachable");
+      expect(isDaemonStillThere(unsearchable.left)).toBe(true);
+      expect(unsearchable.left.message).toMatch(/nothing proves that nobody listens on the socket \(the connect ended with E[A-Z]+\)/);
+      expect(existsSync(dark)).toBe(true);
+    } finally {
+      chmodSync(dark, 0o700);
+    }
+    // A connection that is accepted is named as what it is.
+    const wedged = inTheRun("f113-accepted");
+    const silent = createServer((peer) => { peer.on("error", () => undefined); });
+    await new Promise<void>((ready) => silent.listen(wedged, () => ready()));
+    try {
+      const accepted = await TmaxInstance.launch({ socketPath: wedged }, { spawnDaemon: cannotSpawn(spawn), makeClient: () => clientSaying("2") }).run();
+      expect(Either.isLeft(accepted)).toBe(true);
+      if (Either.isRight(accepted)) throw new Error("unreachable");
+      expect(accepted.left.message).toContain("nothing proves that nobody listens on the socket (a connection was accepted)");
+    } finally {
+      silent.close();
+    }
+    expect(spawn.attempts).toBe(0);
+  }, 30_000);
+
+  test("C-1: a stop that answers typed failures of its own keeps them as they are (round 5, F-114): two failures stay two, in order — not one generic failure of a stop", async () => {
+    const socketPath = inTheRun("f114");
+    const workspaceFolder = `${socketPath}-ws`;
+    const typed: TmaxUseError = {
+      ...ErrorOf.daemonNotResponsive(socketPath, "the stop failed on its way"),
+      first: ErrorOf.subprocessFailed("the first"),
+      leftBehind: [
+        { kind: "stopFailed", error: ErrorOf.subprocessFailed("the quit did not go through") },
+        { kind: "leftBehind", path: "/a/folder/of/nobody", why: "EACCES: permission denied" },
+      ],
+    };
+    try {
+      const launched = await TmaxInstance.launch(
+        { socketPath },
+        {
+          spawnDaemon: () => {
+            mkdirSync(workspaceFolder, { recursive: true });
+            writeFileSync(socketPath, "");
+            return TaskEither.right(childDouble("already-exited"));
+          },
+          stopDaemon: (child) => (child === null ? TaskEither.right(undefined) : TaskEither.left(typed)),
+          makeClient: () => clientSaying("2"),
+        },
+      ).run();
+      if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+      rmSync(socketPath, { force: true });
+      const closed = await launched.right.close().run();
+      expect(Either.isLeft(closed)).toBe(true);
+      if (Either.isRight(closed)) throw new Error("unreachable");
+      expect(closed.left.leftBehind?.map((failure) => (failure.kind === "leftBehind" ? `${failure.kind}:${failure.path}` : failure.kind))).toEqual(["stopFailed", "leftBehind:/a/folder/of/nobody"]);
+      expect(closed.left.message).toContain("the quit did not go through");
+      expect(closed.left.message).toContain("/a/folder/of/nobody");
+      expect(existsSync(workspaceFolder)).toBe(false); // the daemon is gone: the release ran
+    } finally {
+      rmSync(socketPath, { force: true });
+      rmSync(workspaceFolder, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test("C-4: a test file that cannot be imported, or that registers no test, is a named failed STEP (round 5, F-109): one step by failure, the first failure for the message; no daemon is launched for either", async () => {
+    const projectRoot = folderOf("f109");
+    const throwing = join(projectRoot, "throws.tmax-use.ts");
+    writeFileSync(throwing, 'throw new Error("the import failed");\n');
+    const notImported = await runTestFile(throwing, { socketPath: inTheRun("f109-unused-a"), projectRoot });
+    expect(notImported.passed).toBe(false);
+    expect(notImported.steps.map((step) => step.name)).toEqual(["setup: import the test file"]);
+    expect(notImported.steps[0]?.details[0] ?? "").toContain("the import failed");
+    expect(notImported.failureMessage).toBe(notImported.steps[0]?.details[0] ?? "");
+    const empty = join(projectRoot, "empty.tmax-use.ts");
+    writeFileSync(empty, "export {};\n");
+    const none = await runTestFile(empty, { socketPath: inTheRun("f109-unused-b"), projectRoot });
+    expect(none.steps.map((step) => step.name)).toEqual(["setup: register the tests"]);
+    expect(none.failureMessage).toBe(none.steps[0]?.details[0] ?? "");
+    // The sockets were never used: no daemon was launched on them.
+    expect(existsSync(inTheRun("f109-unused-a"))).toBe(false);
+    expect(existsSync(inTheRun("f109-unused-b"))).toBe(false);
+  }, 30_000);
+
+  test("C-1, C-4: a claim that cannot be INSPECTED is no absence of a claim; a removal or a release that fails is not a success (round 5, F-120, F-121)", () => {
+    if (process.getuid?.() === 0) return; // root may search anywhere
+    // A claim in a folder nobody may search: the look cannot be made, so nothing is removed.
+    const dark = folderOf("f120-dark");
+    writeFileSync(retentionFileOf(dark), "a daemon\n");
+    chmodSync(dark, 0o000);
+    try {
+      expect(isRetained(dark)).toBe(true);
+      expect(removeOwnedDir(dark)).toBe("kept");
+    } finally {
+      chmodSync(dark, 0o700);
+    }
+    expect(readFileSync(retentionFileOf(dark), "utf8")).toBe("a daemon\n");
+    // No claim at all: absence, and a release that finds nothing to release went well.
+    const empty = folderOf("f120-empty");
+    expect(isRetained(empty)).toBe(false);
+    expect(releaseRetention(empty)).toBe(true);
+    expect(removeOwnedDir(empty)).toBe("removed");
+    // A removal that FAILS is said, with its path and cause — never "removed".
+    const stuck = folderOf("f121-stuck");
+    mkdirSync(join(stuck, "child"), { recursive: true });
+    writeFileSync(join(stuck, "child", "x"), "x\n");
+    chmodSync(join(stuck, "child"), 0o500);
+    const failed = removeOwnedDir(stuck);
+    expect(typeof failed === "object" ? failed.failed : String(failed)).toMatch(new RegExp(`^${stuck.replaceAll(".", "\\.")} could not be removed: E[A-Z]+: `));
+    expect(readFileSync(join(stuck, "child", "x"), "utf8")).toBe("x\n");
+    chmodSync(join(stuck, "child"), 0o700);
+    // A release that FAILS is not a success: the claim still stands.
+    const held = folderOf("f121-held");
+    writeFileSync(retentionFileOf(held), "a daemon\n");
+    chmodSync(held, 0o500);
+    try {
+      expect(releaseRetention(held)).toBe(false);
+      expect(isRetained(held)).toBe(true);
+    } finally {
+      chmodSync(held, 0o700);
+    }
+  }, 30_000);
+
+  test("C-4: the benchmark FINALIZES a launch that failed too (round 5, F-112): the folder of the run goes when nothing is kept, is said when it cannot go, and is nobody's when the caller gave the socket; no measure, no close", async () => {
+    const bench = folderOf("bench-r5");
+    const never = async (): Promise<never> => { throw new Error("called without a daemon"); };
+    const said = (promise: Promise<unknown>): Promise<string> => promise.then(() => "RESOLVED", (error: unknown) => whyText(error));
+    // (1) An ordinary failure: the cause of the launch, and the folder of the run goes.
+    const own = join(bench, "own");
+    mkdirSync(own, { recursive: true });
+    const socketOfOwn = join(own, "server");
+    const failure = await said(runE2EBenchThrough<undefined>(socketOfOwn, own, { launch: () => Promise.resolve(Either.left<TmaxUseError, undefined>(ErrorOf.daemonNotResponsive(socketOfOwn, "spawn failed"))), measure: never, close: never }));
+    expect(failure).toBe("bench e2e: TmaxInstance.launch failed: daemon not responsive on " + socketOfOwn + ": spawn failed");
+    expect(existsSync(own)).toBe(false);
+    // (2) A folder of the run that cannot be removed: said after the launch, with its path.
+    if (process.getuid?.() !== 0) {
+      const denied = join(bench, "denied");
+      mkdirSync(join(denied, "run"), { recursive: true });
+      chmodSync(denied, 0o500);
+      try {
+        const socketOfRun = join(denied, "run", "server");
+        const both = await said(runE2EBenchThrough<undefined>(socketOfRun, join(denied, "run"), { launch: () => Promise.resolve(Either.left<TmaxUseError, undefined>(ErrorOf.daemonNotResponsive(socketOfRun, "spawn failed"))), measure: never, close: never }));
+        chmodSync(denied, 0o700);
+        expect(both.startsWith("bench e2e: TmaxInstance.launch failed: ")).toBe(true);
+        expect(both).toContain("; the folder of the run could not be removed");
+        expect(both).toContain(join(denied, "run"));
+      } finally {
+        chmodSync(denied, 0o700);
+      }
+    }
+    // (3) The socket of the caller: no folder of the benchmark's, nothing to decide.
+    const callers = join(bench, "caller-owned");
+    mkdirSync(callers, { recursive: true });
+    const socketOfTheCaller = join(callers, "server");
+    const failureOfTheCaller = await said(runE2EBenchThrough<undefined>(socketOfTheCaller, null, { launch: () => Promise.resolve(Either.left<TmaxUseError, undefined>(ErrorOf.daemonNotResponsive(socketOfTheCaller, "spawn failed"))), measure: never, close: never }));
+    expect(failureOfTheCaller).toBe("bench e2e: TmaxInstance.launch failed: daemon not responsive on " + socketOfTheCaller + ": spawn failed");
+    expect(existsSync(callers)).toBe(true);
+  }, 30_000);
+
+  test("C-1: the end of the file says the survivors AND what else it saw (round 5, F-116): a survivor hides no failure, and nothing is removed then", () => {
+    const where: Ledger = { survivors: ["/x/a-daemon"], failures: ["a failure seen beside it"] };
+    const removed: string[] = [];
+    let said = "";
+    try {
+      endOfFile(where, root, (theRoot) => removed.push(theRoot));
+    } catch (error) {
+      said = whyText(error);
+    }
+    expect(said).toContain("/x/a-daemon");
+    expect(said).toContain("a failure seen beside it");
+    expect(removed).toEqual([]);
+  });
 });

@@ -179,21 +179,22 @@ function withTeardownFailures(socketPath: string, first: TmaxUseError, failures:
     : { ...first, message: `${first.message}; ${said}`, ...typed };
 }
 
-/** PROOF that nothing listens at `socketPath` (round 3, F-32): true only on a connect that is
+/** PROOF that nothing listens at `socketPath` (round 3, F-32): `true` only on a connect that is
  *  REFUSED (ECONNREFUSED: a stale socket file of a daemon that was killed), or that finds NO
  *  SOCKET (ENOENT: no file; ENOTSOCK: a regular file or a folder — a unix socket cannot be bound
  *  over either). MEASURED (macOS, `GRADE/guard2/506/probe-codes.ts`): no file → ENOENT; a regular
  *  file → ENOTSOCK; a folder → ENOTSOCK. A connection that is ACCEPTED (something is there), a
- *  connect that times out, any other error: false — not proof, so nothing is acted on. */
-async function nobodyListens(socketPath: string): Promise<boolean> {
+ *  connect that times out, any other error: NOT proof — the answer says WHY (round 5, F-113: an
+ *  inconclusive probe keeps its cause): "a connection was accepted", or how the connect ended. */
+async function nobodyListens(socketPath: string): Promise<true | string> {
   const { TmaxClient } = await import(`file://${join(PROJECT_ROOT, 'src/client/rpc-client.ts')}`);
   const probe = new TmaxClient(socketPath);
   try {
     await probe.connect();
-    return false; // something accepted the connection: it is there
+    return 'a connection was accepted'; // something is there
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | undefined)?.code;
-    return code === 'ECONNREFUSED' || code === 'ENOENT' || code === 'ENOTSOCK';
+    return code === 'ECONNREFUSED' || code === 'ENOENT' || code === 'ENOTSOCK' ? true : `the connect ended with ${code ?? why(error)}`;
   } finally {
     probe.close();
   }
@@ -211,14 +212,20 @@ function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath
   return TaskEither.from(async () => {
     if (child === null) {
       const free = await nobodyListens(socketPath);
-      if (!free) return leftE<void>(kept(socketPath, 'nothing proves that nobody listens on the socket: whatever is there is kept'));
+      if (free !== true) return leftE<void>(kept(socketPath, `nothing proves that nobody listens on the socket (${free}): whatever is there is kept`));
       return released(socketPath, await releasePath(socketPath));
     }
-    // Best-effort: send editor-quit via the CLI. Swallow all errors.
+    // What this stop could not do on its way is KEPT (#506, round 5, F-97): it is said when
+    // — and only when — the daemon did not exit. Best-effort: send editor-quit via the CLI. A
+    // daemon that is gone already makes the quit fail; that is no finding while it exits.
+    const said: string[] = [];
     try {
       const { runClientReal } = await import('./client.ts');
-      await runClientReal({ socketPath, cwd: PROJECT_ROOT, clientHomeFolder: clientHomeFolderOf(socketPath) })(['--eval', '(editor-quit)']).run();
-    } catch { /* daemon may already be down */ }
+      const quit = await runClientReal({ socketPath, cwd: PROJECT_ROOT, clientHomeFolder: clientHomeFolderOf(socketPath) })(['--eval', '(editor-quit)']).run();
+      if (Either.isLeft(quit)) said.push(`the quit did not go through (${why(quit.left)})`);
+    } catch (error) {
+      said.push(`the quit threw: ${why(error)}`);
+    }
     // Poll for the socket file to disappear (up to 3s): the daemon closes its socket before it exits.
     let gone = false;
     for (let i = 0; i < 30 && !gone; i++) {
@@ -227,9 +234,13 @@ function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath
     }
     if (!(await exitedWithin(child, gone ? 3000 : 0))) {
       // It did not go by itself: it is made to, and its exit is waited for.
-      try { child.kill('SIGKILL'); } catch { /* noop */ }
+      try {
+        if (!child.kill('SIGKILL')) said.push('SIGKILL was not delivered');
+      } catch (error) {
+        said.push(`SIGKILL threw: ${why(error)}`);
+      }
       if (!(await exitedWithin(child, 1000))) {
-        return leftE<void>(kept(socketPath, 'it did not exit after SIGKILL'));
+        return leftE<void>(kept(socketPath, ['it did not exit after SIGKILL', ...said].join('; ')));
       }
     }
     return rightE<void>(undefined);
@@ -258,8 +269,11 @@ async function settled(run: () => TaskEither<TmaxUseError, void>, socketPath: st
  *  check that throws settles as a daemon still there, with its cause — never as a rejection. */
 async function stopChecked(socketPath: string, child: ChildProcessWithoutNullStreams, stop: InstanceDeps['stopDaemon']): Promise<Either<TmaxUseError, void>> {
   try {
-    if ((await exitedWithin(child, 0)) && !(await nobodyListens(socketPath))) {
-      return leftE<void>(kept(socketPath, 'the daemon that was started is gone and something listens on the socket now (a successor?): nothing is touched'));
+    if (await exitedWithin(child, 0)) {
+      const listens = await nobodyListens(socketPath);
+      if (listens !== true) {
+        return leftE<void>(kept(socketPath, `the daemon that was started is gone and something listens on the socket now (${listens}; a successor?): nothing is touched`));
+      }
     }
     return await settled(() => stop(child, socketPath), socketPath, (cause) => `the stop could not be established: ${cause}`);
   } catch (error) {
@@ -275,7 +289,8 @@ async function stopChecked(socketPath: string, child: ChildProcessWithoutNullStr
 async function stopAndRelease(socketPath: string, child: ChildProcessWithoutNullStreams, stop: InstanceDeps['stopDaemon']): Promise<Either<TmaxUseError, void>> {
   const stopped = await stopChecked(socketPath, child, stop);
   if (Either.isLeft(stopped) && isDaemonStillThere(stopped.left)) return stopped;
-  const ofTheStop: readonly TeardownFailure[] = Either.isLeft(stopped) ? [{ kind: 'stopFailed', error: stopped.left }] : [];
+  // A stop that answers typed failures of its own keeps them as they are (round 5, F-114).
+  const ofTheStop: readonly TeardownFailure[] = Either.isLeft(stopped) ? (stopped.left.leftBehind ?? [{ kind: 'stopFailed', error: stopped.left }]) : [];
   return released(socketPath, [...ofTheStop, ...(await releasePath(socketPath))]);
 }
 
@@ -482,11 +497,16 @@ function instanceSocketPath(opts: InstanceOptions): Either<TmaxUseError, string>
       TmaxUseError.daemonNotResponsive(opts.socketPath, 'refused: the socket path is empty — pass a path or set TMAX_SOCKET'),
     );
   }
-  // A RELATIVE path is anchored here, and only one: an ABSOLUTE path stays as it is written. It
-  // is guarded (`namesCanonicalSocket`) as the kernel reads it — one component at a time, every
-  // link before a later `..` — and `resolve` would fold that `..` on the written characters first,
-  // sending `<a link>/../server` to another place than the one it names (measured by the rows of
-  // #380 in test/unit/tmax-use/instance.test.ts).
+  // A RELATIVE path is RESOLVED here, once, against the working directory of the harness; an
+  // ABSOLUTE path stays as it is written. The one name the instance gets is the one it uses
+  // everywhere (the spawn, the client, both folders, the release), and the guard is asked about
+  // THAT name. An absolute path is guarded (`namesCanonicalSocket`) as the kernel reads it — one
+  // component at a time, every link before a later `..` — and a `resolve` here would fold that `..`
+  // on the written characters first, sending `<a link>/../server` to another place than the one it
+  // names (measured by the rows of #380 in test/unit/tmax-use/instance.test.ts). A RELATIVE path is
+  // folded on the written characters, on purpose (round 5, F-103, withdrawn on a measure): an
+  // unfolded spelling gives one instance two identities — the launcher resolves with `path.resolve`
+  // — so `link/../s` names the lexical destination, and that is the one the guard is asked about.
   const asked = opts.socketPath ?? defaultSocketPath();
   const socketPath = isAbsolute(asked) ? asked : resolve(asked);
   if (!namesCanonicalSocket(socketPath) || process.env.TMAX_SOCKET === socketPath) {

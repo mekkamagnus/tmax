@@ -170,9 +170,10 @@ export async function runE2EBenchThrough<I>(socketPath: string, ownDir: string |
   const launched = await settled(lifecycle.launch, "the launch");
   const causes: string[] = [];
   if (Either.isLeft(launched)) {
-    causes.push(isDaemonStillThere(launched.left)
-      ? saidOfWhatIsKept(socketPath, ownDir, launched.left)
-      : `TmaxInstance.launch failed: ${describeTmaxUseError(launched.left)}`);
+    // #506, round 5 (F-112): a launch that failed is FINALIZED too — the folder of the run goes
+    // when nothing is kept, and is said when it cannot go; it never stays unsaid.
+    const stillThere = isDaemonStillThere(launched.left);
+    causes.push(...(await finalizeE2E(socketPath, ownDir, stillThere ? [] : [`TmaxInstance.launch failed: ${describeTmaxUseError(launched.left)}`], stillThere ? (launched as Either<TmaxUseError, void>) : Either.right<void, TmaxUseError>(undefined))));
   }
   let result: BenchResult | undefined;
   if (Either.isRight(launched)) {
