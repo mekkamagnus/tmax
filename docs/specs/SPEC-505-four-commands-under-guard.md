@@ -134,6 +134,15 @@ of the user"). The points below are proposals; none is built on.
   silent (its lock is `stale-recycled`: an ordinary `--apply` removes its files); a process table
   read in part (`ps` printed some lines and failed). None is a regression of this piece: the
   stale path removed the socket beside a lock before it too. State: open at the landing.
+  The mutation run of the landing found a fourth thing for that issue (M23 of the record): the
+  guard of round 6 that keeps the canonical socket and its sidecar when an ORPHAN's lock points
+  at them has no row that reaches it — since round 7 an orphan holds that sidecar only when two
+  listings disagree, and a private scan root cannot make a lock name the canonical path. It is
+  a protection without a proof. Recommended: give it its row, or take it out, in that issue.
+- **Q-11** The bridge builds the socket it dials with `process.env.TMAX_SOCKET ||
+  defaultSocketPath()`; `defaultSocketPath()` reads `TMAX_SOCKET` first, so the first operand
+  does nothing (the mutation run: an equivalent mutant, M27). Recommended: a simplification in
+  a change of its own. State: open.
 - **Q-10** Two behaviours of the sweep changed with round 7, on purpose. On a host where `lsof`
   is not installed or names nobody, an orphan of a KNOWN shape that has its lock is no longer
   reaped by an ordinary `--apply`: its lock is not confirmed by a listing, so its socket is
