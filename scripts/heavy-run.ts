@@ -92,16 +92,21 @@ export interface LockRecord {
   since: string;
 }
 
+/** The file of the holder's folder in which what is not known to be ended is kept (F-19). */
+const UNVERIFIED = "unverified";
+
 /** What a holder runs: the leader of its command, and when it started (written by `take` at the first look). */
 export interface RunOf {
   pid: number;
   started: string;
 }
 
-/** A holder: a record, the limit of its run, and the run it lets live. */
+/** A holder: a record, the limit of its run, the run it lets live, and what of it is not known to be ended. */
 export interface Holder extends LockRecord {
   limitMs: number;
   run?: RunOf;
+  /** Processes of what the holder ran that a takeover could not verify as ended; ended by their pid at the next look. */
+  unverified?: RunOf[];
 }
 
 /** What the folder of the holder holds. */
@@ -174,7 +179,44 @@ export const readHolder = (lockDir: string): HolderFound => {
   const runText = textOf(join(lockDir, HOLDER, "run"));
   const [runPid, runStarted] = (runText ?? "").split("\n");
   const run = /^\d+$/.test(runPid ?? "") && runStarted ? { pid: Number(runPid), started: runStarted } : undefined;
-  return { kind: "read", record: { ...found.record, limitMs: Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_HOLD_MS, run } };
+  const unverified = readUnverified(lockDir);
+  return { kind: "read", record: { ...found.record, limitMs: Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_HOLD_MS, run, ...(unverified.length > 0 ? { unverified } : {}) } };
+};
+
+/**
+ * What the folder of a holder keeps of what is not known to be ended (F-19). Nothing when the
+ * file is not there; a file that cannot be read or understood keeps the lock where it is: the
+ * caller reads that as ONE row of a pid that was never there (nothing can be known dead of it).
+ */
+const readUnverified = (lockDir: string): RunOf[] => {
+  try {
+    const text = textOf(join(lockDir, HOLDER, UNVERIFIED));
+    if (text === undefined) return [];
+    const rows: unknown = JSON.parse(text);
+    if (!Array.isArray(rows) || !rows.every((row) => typeof row === "object" && row !== null && Number.isInteger((row as RunOf).pid) && typeof (row as RunOf).started === "string")) throw new Error("a shape that is not ours");
+    return rows as RunOf[];
+  } catch {
+    return [{ pid: -1, started: "" }];
+  }
+};
+
+/** Keeps what is not known to be ended in the folder of the holder. `false` when it could not be written. */
+const writeUnverified = (lockDir: string, rows: RunOf[]): boolean => {
+  try {
+    writeFileSync(join(lockDir, HOLDER, UNVERIFIED), JSON.stringify(rows));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Removes what was kept; nothing is there to remove when the file is not there. */
+const removeUnverified = (lockDir: string): void => {
+  try {
+    unlinkSync(join(lockDir, HOLDER, UNVERIFIED));
+  } catch (error) {
+    if (!isErrno(error, "ENOENT")) throw error;
+  }
 };
 
 /**
@@ -203,6 +245,7 @@ export const holderIsGone = (holder: HolderFound, ask?: (args: string[]) => stri
   if (holder.kind !== "read") return isGone(holder, ask);
   if (livenessOf(holder.record, ask) !== "dead") return false;
   if (holder.record.run && livenessOf(holder.record.run, ask) !== "dead") return false;
+  if ((holder.record.unverified ?? []).length > 0) return false;
   return true;
 };
 
@@ -220,7 +263,7 @@ export const readQueue = (lockDir: string): Waiter[] => {
  * something else is in it: nothing more is removed and the caller is told.
  */
 export const removeRecordDir = (dir: string): boolean => {
-  for (const name of ["pid", "started", "label", "worktree", "since", "limitMs", "writer", "run"]) {
+  for (const name of ["pid", "started", "label", "worktree", "since", "limitMs", "writer", "run", UNVERIFIED]) {
     try {
       unlinkSync(join(dir, name));
     } catch (error) {
@@ -321,7 +364,12 @@ const removeDeadWaiters = (lockDir: string): number => {
  * Takes over the lock of a holder that is gone, under a guard that one taker makes alone.
  * `taken`: the dead holder is removed. `guard`: another taker holds the guard (one left
  * by a dead taker is removed here; the next look takes it). `alive`: the holder is not
- * gone after all.
+ * gone after all — or what it RAN is not KNOWN to be ended: then nothing is removed.
+ *
+ * A LIMIT that is named: a tree is found by its leader. When the table of processes cannot be
+ * read at the look that ends the leader, only its group is signalled; a process of the run that
+ * was in a group of its own was neither seen nor ended, and once the leader is gone nothing
+ * names it. What WAS seen is kept (F-19) and ended by its pid and the start time that was read.
  */
 export const takeOver = async (lockDir: string, dead: HolderFound, ask?: (args: string[]) => string | undefined, say: (line: string) => void = (line) => process.stderr.write(`${line}\n`)): Promise<"taken" | "guard" | "alive"> => {
   const guardDir = join(lockDir, TAKEOVER_GUARD);
@@ -338,24 +386,61 @@ export const takeOver = async (lockDir: string, dead: HolderFound, ask?: (args: 
   if (sameGone) {
     // What the dead holder RAN is ended with it, so no orphan holds a heavy run beside the next (F-8).
     const run = again.kind === "read" ? again.record.run : undefined;
-    if (run) {
-      // What it runs cannot be asked about: the lock is NOT taken over — what is not known dead is
-      // neither dead nor live (F-13).
-      const state = livenessOf(run, ask);
-      if (state === "unknown") {
-        say(`heavy-run: WARNING: the holder is dead but its run (pid ${run.pid}) cannot be asked about: the lock is NOT taken over.`);
-        removeRecordDir(guardDir);
-        return "alive";
-      }
-      if (state === "live") {
-        const ended = await endTreeOfPid(run.pid, run.started, ask);
-        say(`heavy-run: WARNING: the run of the dead holder was ended: pid ${run.pid}, ${ended.length} ${ended.length === 1 ? "process" : "processes"} (SIGKILL; ${ended.filter((p) => p.endedBy === "unchecked").length} not verified)`);
-      }
+    const kept = again.kind === "read" ? (again.record.unverified ?? []).filter((row) => row.pid !== run?.pid) : [];
+    // The lock is taken only when all of it is KNOWN to be ended: what is not known dead is neither
+    // dead nor live, at this door as at the first (F-13, F-19).
+    const { left, ended } = await endRunOf([...kept, ...(run ? [run] : [])], ask);
+    if (left.length > 0) {
+      // What is said of each is what the function that ended saw: no signal went to what could not be asked about.
+      const unknown = left.filter((one) => one.unknown).length;
+      const parts = [
+        ...(unknown > 0 ? [`${unknown} cannot be asked about`] : []),
+        ...(left.length - unknown > 0 ? [`${left.length - unknown} not verified as ended after SIGKILL`] : []),
+      ];
+      const keptAnyway = writeUnverified(lockDir, left.map((one) => one.row));
+      const pids = left.filter((one) => one.row.pid !== -1).map((one) => one.row.pid).join(", ");
+      say(
+        `heavy-run: WARNING: the holder is dead, but what it ran is not known to be ended${pids ? `: pid ${pids}` : ""} (${parts.join(", ")}): the lock is NOT taken over.${keptAnyway ? "" : " It could not be written in the folder of the holder: the next look will not know of it."}`,
+      );
+      removeRecordDir(guardDir);
+      return "alive";
     }
+    removeUnverified(lockDir);
+    if (run && ended > 0) say(`heavy-run: WARNING: the run of the dead holder was ended: pid ${run.pid}, ${ended} ${ended === 1 ? "process" : "processes"} (SIGKILL).`);
     removeRecordDir(join(lockDir, HOLDER));
   }
   removeRecordDir(guardDir);
   return sameGone ? "taken" : "alive";
+};
+
+/** A process of what a dead holder ran that is not known to be ended, and WHY: nothing could be asked about it, or SIGKILL was sent and it is still there. */
+interface NotEnded {
+  row: RunOf;
+  unknown: boolean;
+}
+
+/**
+ * Ends what a dead holder ran, each process by its pid and the start time that was seen, and
+ * answers those NOT KNOWN to be ended: one that cannot be asked about (`unknown`: no signal was
+ * sent to it), one still ours after SIGKILL, one that got no signal. `ended`: how many were
+ * ended by SIGKILL here.
+ */
+const endRunOf = async (rows: RunOf[], ask: (args: string[]) => string | undefined = psOf): Promise<{ left: NotEnded[]; ended: number }> => {
+  const left: NotEnded[] = [];
+  let ended = 0;
+  for (const row of rows) {
+    const state = row.pid === -1 ? "unknown" : livenessOf(row, ask);
+    if (state === "dead") continue;
+    if (state !== "live") {
+      left.push({ row, unknown: true });
+      continue;
+    }
+    for (const process of await endTreeOfPid(row.pid, row.started, ask)) {
+      if (process.endedBy === "SIGKILL") ended++;
+      else if (isAlive(process.pid)) left.push({ row: { pid: process.pid, started: process.started }, unknown: false });
+    }
+  }
+  return { left, ended };
 };
 
 /** Does anything in the queue still wait: a live waiter, or one being written. */
@@ -376,16 +461,16 @@ export const worktreeOf = (cwd: string): string => {
   }
 };
 
-/** A moment for a person: the time of day of an ISO text, or the text as it is. */
-const clockOf = (iso: string): string => (/\dT/.test(iso) ? iso.slice(11, 19) : iso);
+/** A moment for a person: the time of day of an ISO moment in the zone given (that of the machine when none is), or the text as it is. */
+const clockOf = (iso: string, timeZone?: string): string => (/\dT/.test(iso) ? new Date(iso).toLocaleTimeString("en-GB", { hourCycle: "h23", timeZone }) : iso);
 
 /** How long ago an ISO moment was. */
 const agoOf = (iso: string, now: number): string => (Number.isFinite(Date.parse(iso)) ? formatDuration(Math.max(0, now - Date.parse(iso))) : "an unknown time");
 
 /** One line for a holder or a waiter. */
-const lineOf = (record: LockRecord, what: string, now: number): string => {
+const lineOf = (record: LockRecord, what: string, now: number, timeZone?: string): string => {
   const extra = "limitMs" in record ? `, limit ${formatDuration((record as Holder).limitMs)}` : "";
-  return `"${record.label}" — pid ${record.pid}, ${what} ${clockOf(record.since)} (${agoOf(record.since, now)} ago)${extra} — worktree ${record.worktree}`;
+  return `"${record.label}" — pid ${record.pid}, ${what} ${clockOf(record.since, timeZone)} (${agoOf(record.since, now)} ago)${extra} — worktree ${record.worktree}`;
 };
 
 /** The mark of a record whose process is dead. */
@@ -395,23 +480,26 @@ const holderDeadMark = (holder: { kind: string; record?: Holder }): string => {
   if (!(holder.kind === "read" && holder.record && livenessOf(holder.record) === "dead")) return "";
   if (!holder.record.run) return " — DEAD";
   const state = livenessOf(holder.record.run);
-  return state === "unknown" ? " — its pid is DEAD, its run cannot be asked about" : state === "live" ? " — its pid is DEAD, its run lives" : " — DEAD";
+  if (state === "unknown") return " — its pid is DEAD, its run cannot be asked about";
+  if (state === "live") return " — its pid is DEAD, its run lives";
+  const left = (holder.record.unverified ?? []).length;
+  return left > 0 ? ` — its pid is DEAD, ${left} of what it ran not known to be ended` : " — DEAD";
 };
 
-/** What `status` says: the folder, the holder, the queue in order. */
-export const statusLines = (lockDir: string, now: number = Date.now()): string[] => {
+/** What `status` says: the folder, the holder, the queue in order. The hours are those of the machine (`timeZone` names another: the rows do). */
+export const statusLines = (lockDir: string, now: number = Date.now(), timeZone?: string): string[] => {
   const holder = readHolder(lockDir);
   const who =
     holder.kind === "none"
       ? "heavy-run: holder: none (the lock is free)"
       : holder.kind === "written"
         ? `heavy-run: holder: being taken (${Math.round(holder.ageMs / 1000)} s)`
-        : `heavy-run: holder: ${lineOf(holder.record, "taken", now)}${holderDeadMark(holder)}`;
+        : `heavy-run: holder: ${lineOf(holder.record, "taken", now, timeZone)}${holderDeadMark(holder)}`;
   const queue = readQueue(lockDir);
   if (queue.length === 0) return [`heavy-run: lock: ${lockDir}`, who, "heavy-run: queue: none"];
   const lines = queue.map((waiter, i) =>
     waiter.found.kind === "read"
-      ? `heavy-run:   ${i + 1}. ${lineOf(waiter.found.record, "waiting since", now)}${deadMark(waiter.found.record)}`
+      ? `heavy-run:   ${i + 1}. ${lineOf(waiter.found.record, "waiting since", now, timeZone)}${deadMark(waiter.found.record)}`
       : `heavy-run:   ${i + 1}. being written (${waiter.name})`,
   );
   return [`heavy-run: lock: ${lockDir}`, who, `heavy-run: queue: ${queue.length} waiting`, ...lines];

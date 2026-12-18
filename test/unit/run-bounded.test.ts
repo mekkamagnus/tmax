@@ -179,9 +179,9 @@ interface Ran {
  * its tree is ended here (SIGKILL by pid, to the processes a look sees now) and the run
  * answers as a failure that says so.
  */
-const runScript = async (args: string[], watchdogMs: number): Promise<Ran> => {
+const runScript = async (args: string[], watchdogMs: number, env: Record<string, string> = {}): Promise<Ran> => {
   const startedAt = Date.now();
-  const proc = Bun.spawn([process.execPath, SCRIPT, ...args], { cwd: DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args], { cwd: DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, ...env } });
   const watchdog = { fired: false };
   const watchdogTimer = setTimeout(() => {
     watchdog.fired = true;
@@ -345,6 +345,77 @@ describe("run-bounded: what ends at the limit", () => {
           // gone already
         }
       }
+    }
+  });
+
+  test("endTreeOfPid never says SIGKILL of a row that was not there to receive the signal of the group: one gone before the look, one whose pid reads as another's, both written in the group of the leader", {
+    timeout: 30_000,
+  }, async () => {
+    // A leader in a group of its own, with a child in its group: it receives the signal of the group.
+    const leader = spawn("/bin/sh", ["-c", "sleep 30 & wait"], { detached: true, stdio: "ignore" });
+    // A process gone BEFORE the look: its pid and start time are written in the table by hand, as a child of the leader.
+    const gone = spawn("/bin/sleep", ["0.1"], { stdio: "ignore" });
+    const gonePid = gone.pid!;
+    const goneStarted = startTimeOf(gonePid)!;
+    await new Promise<void>((resolve) => gone.once("exit", () => resolve()));
+    // A process alive that is not of this tree (a child of this test): written in the group of the leader with ANOTHER start time.
+    const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    try {
+      expect(stranger.pid).not.toBe(gonePid); // the pid of the gone process was not given to the stranger
+      const leaderPid = leader.pid!;
+      const started = startTimeOf(leaderPid)!;
+      const ask = (args: string[]): string | undefined => {
+        if (args[0] === "-axo") {
+          const real = psOf(args);
+          if (real === undefined) return undefined;
+          // ONE line of the real table is changed (the stranger's); one is added (the gone process).
+          const lines = real.split("\n").map((line) => {
+            const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+            if (!m || Number(m[1]) !== stranger.pid) return line;
+            return ` ${m[1]} ${leaderPid} ${leaderPid} Thu Jan  1 00:00:00 1970 a stranger written in the group of the leader`;
+          });
+          return [` ${gonePid} ${leaderPid} ${leaderPid} ${goneStarted} gone before the look`, ...lines].join("\n");
+        }
+        return psOf(args);
+      };
+      const ended = await endTreeOfPid(leaderPid, started, ask);
+      // The leader and its child received the signal of the group: SIGKILL is said of them, and of nobody else.
+      expect(ended.find((row) => row.pid === leaderPid)?.endedBy).toBe("SIGKILL");
+      expect(ended.find((row) => row.pid === gonePid)?.endedBy).toBe("unchecked");
+      expect(ended.find((row) => row.pid === stranger.pid)?.endedBy).toBe("unchecked");
+      expect(isAlive(leaderPid)).toBe(false);
+      expect(isAlive(stranger.pid!)).toBe(true); // never signalled: its pid reads as another's
+    } finally {
+      for (const pid of [leader.pid!, stranger.pid!]) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // gone already
+        }
+      }
+    }
+  });
+
+  test("endTreeOfPid ends a leader that does not lead its group by its pid, and signals no group: a SIGKILL to a group of another process would reach what is not of this tree", { timeout: 30_000 }, async () => {
+    // The leader is in the group of THIS test (it is not started detached), with a child in the same group.
+    const leader = spawn("/bin/sh", ["-c", "sleep 30 & wait"], { stdio: "ignore" });
+    const leaderPid = leader.pid!;
+    try {
+      const started = startTimeOf(leaderPid)!;
+      let tree: ProcRow[] = [];
+      for (let i = 0; i < 100 && tree.length < 2; i++) {
+        tree = treeOf(leaderPid, readProcessTable() ?? []);
+        if (tree.length < 2) await Bun.sleep(100);
+      }
+      expect(tree.length).toBe(2); // the leader and its child, `sleep 30`
+      const ended = await endTreeOfPid(leaderPid, started);
+      const pids = (rows: { pid: number }[]): number[] => rows.map((row) => row.pid).sort((a, b) => a - b);
+      expect(pids(ended)).toEqual(pids(tree)); // the leader and its child, and nobody else
+      expect(ended.every((row) => row.endedBy === "SIGKILL")).toBe(true);
+      expect(isAlive(leaderPid)).toBe(false);
+      expect(tree.filter((row) => isAlive(row.pid) && startTimeOf(row.pid) === row.started)).toEqual([]);
+    } finally {
+      endTheRunner(leaderPid);
     }
   });
 
@@ -548,8 +619,9 @@ describe("run-bounded: when the runner itself is in trouble", () => {
       expect(ended).toEqual([{ ...workerRow, endedBy: "unchecked" }]);
       expect(isAlive(workerPid) && startTimeOf(workerPid) === workerStarted).toBe(true);
       const receipt = receiptOf({ by: "limit", code: null, signal: null, runnerSignal: null, elapsedMs: 2500, ended, unreadLooks: 4, failure: null, command: ["bun", "test"] }, 2500, "file");
-      expect(receipt).toContain("the table of processes could not be read 4 times: a process may have stayed unseen; WARNING: 1 process was not signalled by pid (their start time could not be read) and may be alive");
-      expect(receipt).toContain(`run-bounded: ended 1 process:\n  pid ${workerPid} (parent ${leaderPid}, group ${workerPid}, started ${workerStarted}) /bin/sleep 30 — NOT VERIFIED: it was not signalled by its pid (its start time could not be read, or was read as another's) — it may be alive\n`);
+      // The words say every way of what is not verified (the round of F-21): in this row it is the start time that could not be read.
+      expect(receipt).toContain("the table of processes could not be read 4 times: a process may have stayed unseen; WARNING: 1 process was not signalled by pid and may be alive");
+      expect(receipt).toContain(`run-bounded: ended 1 process:\n  pid ${workerPid} (parent ${leaderPid}, group ${workerPid}, started ${workerStarted}) /bin/sleep 30 — NOT VERIFIED: it was not signalled by its pid (it was gone before the look, or its start time could not be read, or was read as another's, or its signal threw) — it may be alive\n`);
     } finally {
       // The row ends what the runner could not.
       for (const pid of [leader.pid!, worker.pid!]) {
@@ -607,8 +679,12 @@ describe("run-bounded: when the runner itself is in trouble", () => {
     const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
     clearTimeout(watchdog);
     expect(exit).toBe(70);
-    expect(stderr).toContain("THE RUNNER FAILED while it was ending the tree of the command (a failure of the runner itself (the hook of a test))");
+    // A receipt at this end as at every other: the limit and its kind, how long the leader ran, what failed (F-21).
+    expect(stderr).toMatch(/^run-bounded: receipt: limit 4m \(one file\); the leader ran [0-9.]+m?s; THE RUNNER FAILED \(a failure of the runner itself \(the hook of a test\)\)/m);
+    expect(stderr).toContain("the failure came while the tree of the command was being ended");
+    expect(stderr).toContain("the group of the leader was not signalled"); // the leader had ended by itself: no group was signalled
     expect(stderr).toContain("SIGKILL by pid, not verified");
+    expect(stderr).not.toContain("SIGKILL to the group of the leader");
     const named = [...stderr.matchAll(/^ {2}pid (\d+) \(parent (\d+), group (\d+), started ([^)]+)\) (.*) — SIGKILL by pid, not verified$/gm)];
     if (!named.some((m) => m[5]!.includes("setInterval"))) {
       throw new Error(`the ignorer is not among the named: ${JSON.stringify(named.map((m) => [m[1], m[5]]))}\nthe stderr was:\n${stderr}`);
@@ -616,6 +692,25 @@ describe("run-bounded: when the runner itself is in trouble", () => {
     expect(named.every((m) => Number(m[3]) === Number(m[1]))).toBe(true); // each in a group of its own
     // What it named is not alive (by pid and start time).
     expect(named.filter((m) => isAlive(Number(m[1])) && startTimeOf(Number(m[1])) === m[4])).toEqual([]); // m[4] is the start time here
+  });
+
+  test("a failure of the runner while it is ending the tree, the leader still alive in the grace of the limit: the receipt is written at that end, and says the group of the leader was signalled", { timeout: 60_000 }, async () => {
+    // The real script, with the hook of the tests. The leader ignores SIGTERM and keeps a child that ignores it too, in
+    // its group: at the limit the runner sends SIGTERM and waits its grace of five seconds on them — and fails at 2.5 s,
+    // inside that grace, with the leader alive.
+    const ran = await runScript(["--limit", "1s", process.execPath, IGNORER], 40_000, { RUN_BOUNDED_TEST_FAIL_AFTER: "2500" });
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(70);
+    // The receipt, with the head it has at every other end: the limit and its kind, how long the leader ran, what failed.
+    expect(ran.stderr).toMatch(/^run-bounded: receipt: limit 1s \(one file\); the leader ran [0-9.]+m?s; THE RUNNER FAILED \(a failure of the runner itself \(the hook of a test\)\)/m);
+    expect(ran.stderr).toContain("the failure came while the tree of the command was being ended");
+    expect(ran.stderr).toContain("SIGKILL went to the group of the leader");
+    expect(ran.stderr).not.toContain("SIGKILL by pid"); // both processes were in the group of the leader
+    const toGroup = [...ran.stderr.matchAll(/^ {2}pid (\d+) \(parent (\d+), group (\d+), started ([^)]+)\) (.*) — SIGKILL to the group of the leader, not verified$/gm)];
+    expect(toGroup.length).toBe(2);
+    expect(toGroup.map((m) => m[5]!.includes("ignorer.ts")).sort()).toEqual([false, true]); // the child and the leader
+    expect(toGroup.every((m) => Number(m[3]) === Number(toGroup[0]![1]))).toBe(true); // both in the group of the leader
+    expect(toGroup.filter((m) => isAlive(Number(m[1])) && startTimeOf(Number(m[1])) === m[4])).toEqual([]);
   });
 
 describe("run-bounded: the parts, by the function", () => {

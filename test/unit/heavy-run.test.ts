@@ -20,6 +20,7 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 /** A process of the script, started by the door: its output and its error output are pipes. */
 type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 type LockRecord = import("../../scripts/heavy-run.ts").LockRecord;
+type ProcRow = import("../../scripts/run-bounded.ts").ProcRow;
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,6 +66,10 @@ writeFileSync(STAND_IN, '#!/bin/sh\necho "start $2" >> "$1"\nsleep 1.2\necho "en
 /** A stand-in that does not end by itself: it is for the rows that end it another way. */
 const LONG = join(DIR, "long.sh");
 writeFileSync(LONG, '#!/bin/sh\necho "start $2" >> "$1"\nsleep 60\necho "end $2" >> "$1"\n');
+
+/** A leader that keeps a worker in a group of its own: the run of a take, for the rows of a takeover. */
+const WITH_WORKER = join(DIR, "with-worker.ts");
+writeFileSync(WITH_WORKER, ['import { spawn } from "node:child_process";', 'spawn(process.execPath, ["-e", \'void "the-worker"; setInterval(() => {}, 1000)\'], { detached: true, stdio: "ignore" });', "setInterval(() => {}, 1000)", ""].join("\n"));
 
 /** Every process of the script this file started. */
 const STARTED: Subprocess[] = [];
@@ -673,7 +678,14 @@ describe("heavy-run: the parts, by the function", () => {
     expect(readFileSync(join(dir, "stranger.txt"), "utf8")).toBe("not ours");
   });
 
-  test("status: the folder, the holder with its label, pid, limit and worktree, and the queue in order", () => {
+  test("status: the folder, the holder with its label, pid, limit and worktree, and the queue in order; the hour is that of the machine", () => {
+    // The zone is given by the row: `bun test` runs at UTC whatever the zone of the machine is (record, M-20).
+    // The hour of the moment in that zone, and in UTC: the ISO text of the moment carries the hour of UTC alone.
+    const hourOf = (ms: number, timeZone: string): string => new Date(ms).toLocaleTimeString("en-GB", { hourCycle: "h23", timeZone });
+    const clock = hourOf(1_800_000_000_000, "Asia/Shanghai");
+    const utc = hourOf(1_800_000_000_000, "UTC");
+    expect(clock).toMatch(/^\d\d:\d\d:\d\d$/);
+    expect(clock).not.toBe(utc); // the two zones are not one: the row would see nothing if they were
     const lock = join(DIR, "status-lock");
     mkdirSync(lock, { recursive: true });
     const since = new Date(1_800_000_000_000).toISOString();
@@ -685,12 +697,14 @@ describe("heavy-run: the parts, by the function", () => {
       for (const [name, text] of [["pid", pid], ["started", "Thu Jan  1 00:00:00 1970"], ["label", label], ["worktree", "/w/b"], ["since", since]] as const)
         writeFileSync(join(lock, "queue", `${n}-${pid}`, name), text);
     }
-    const lines = statusLines(lock, 1_800_000_000_000 + 90_000);
+    const lines = statusLines(lock, 1_800_000_000_000 + 90_000, "Asia/Shanghai");
     expect(lines[0]).toBe(`heavy-run: lock: ${lock}`);
-    expect(lines[1]).toBe('heavy-run: holder: "the suite" — pid 111, taken 08:00:00 (1m30s ago), limit 4m — worktree /w/a — DEAD');
+    expect(lines[1]).toBe(`heavy-run: holder: "the suite" — pid 111, taken ${clock} (1m30s ago), limit 4m — worktree /w/a — DEAD`);
     expect(lines[2]).toBe("heavy-run: queue: 2 waiting");
-    expect(lines[3]).toBe('heavy-run:   1. "first" — pid 333, waiting since 08:00:00 (1m30s ago) — worktree /w/b — DEAD');
-    expect(lines[4]).toBe('heavy-run:   2. "second" — pid 222, waiting since 08:00:00 (1m30s ago) — worktree /w/b — DEAD');
+    expect(lines[3]).toBe(`heavy-run:   1. "first" — pid 333, waiting since ${clock} (1m30s ago) — worktree /w/b — DEAD`);
+    expect(lines[4]).toBe(`heavy-run:   2. "second" — pid 222, waiting since ${clock} (1m30s ago) — worktree /w/b — DEAD`);
+    // Another zone gives another hour of the same moment.
+    expect(statusLines(lock, 1_800_000_000_000 + 90_000, "UTC")[1]).toContain(`taken ${utc} (1m30s ago)`);
   });
 
   test("a taker removes only the dead holder it saw: a holder that is another one now stays, and the answer is `alive`", async () => {
@@ -739,6 +753,62 @@ describe("heavy-run: the parts, by the function", () => {
     expect(written.at(-1)).toBe("pid");
   });
 
+  test("a takeover takes the lock only when what the dead holder ran is KNOWN to be ended: a process whose start time cannot be read keeps the lock, is written in the folder of the holder, and is ended by its pid at the look that can read it", { timeout: 60_000 }, async () => {
+    writeHolder(999996, "Thu Jan  1 00:00:00 1970", "the dead holder");
+    // The run of the dead holder: a leader that keeps a worker in a group of its own.
+    const subject = Bun.spawn([process.execPath, WITH_WORKER], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+    // What the wait is for: the row ends it when the wait must end.
+    const keeper = liveProcess();
+    try {
+      const started = startTimeOf(subject.pid)!;
+      let worker: ProcRow | undefined;
+      for (let i = 0; i < 100 && worker === undefined; i++) {
+        worker = treeOf(subject.pid, readProcessTable() ?? []).find((row) => row.command.includes("the-worker"));
+        if (worker === undefined) await Bun.sleep(100);
+      }
+      if (worker === undefined) throw new Error("the worker was never seen in the tree of the subject");
+      const workerPid = worker.pid;
+      writeFileSync(join(LOCK, "holder", "run"), `${subject.pid}\n${started}`);
+      // The question about the WORKER's pid alone gets no answer; everything else is asked for real.
+      let silent: number | undefined = workerPid;
+      const said: string[] = [];
+      const taken = acquireLock(LOCK, { pid: process.pid, started: startTimeOf(process.pid)!, label: "the waiter", worktree: DIR, since: new Date().toISOString() }, {
+        limitMs: 60_000,
+        pollMs: 100,
+        say: (line) => said.push(line),
+        watch: { pid: keeper.pid!, started: startTimeOf(keeper.pid!)!, label: "", worktree: "", since: "" },
+        askPs: (args) => (args.at(-1) === String(silent) ? undefined : psOf(args)),
+      }).then((held) => (held ? "held" : "gone"));
+      // The first looks: the leader is ended (its pid and start time are known); the worker gets no signal, so the lock stays.
+      expect(await Promise.race([taken, Bun.sleep(1500).then(() => "still waiting")])).toBe("still waiting");
+      expect(isAlive(subject.pid!)).toBe(false);
+      expect(isAlive(workerPid)).toBe(true);
+      const held = readHolder(LOCK);
+      if (held.kind !== "read") throw new Error("the holder was not read");
+      expect(held.record.pid).toBe(999996); // the folder of the dead holder stays
+      expect(held.record.unverified).toEqual([{ pid: workerPid, started: worker.started }]);
+      expect(said.some((line) => line.includes("not known to be ended") && line.includes("the lock is NOT taken over"))).toBe(true);
+      expect(await status()).toContain("1 of what it ran not known to be ended");
+      // While one of them is not known to be ended, the holder is not gone for `release` either.
+      const refused = await run(["release"]);
+      expect(refused.exit).toBe(1);
+      expect(refused.stderr).toContain("held by a LIVE process");
+      // The look that can read the start time of the worker ends it by its pid: then, and only then, the lock is taken over.
+      silent = undefined;
+      expect(await taken).toBe("held");
+      expect(isAlive(workerPid) && startTimeOf(workerPid) === worker.started).toBe(false);
+      const now = readHolder(LOCK);
+      expect(now.kind === "read" && now.record.pid).toBe(process.pid); // the waiter holds the lock now
+      expect(existsSync(join(LOCK, "holder", "unverified"))).toBe(false);
+      expect(said.some((line) => line.includes("the lock was held by a dead process and is taken over"))).toBe(true);
+      expect(releaseHolder(LOCK, { pid: process.pid, started: startTimeOf(process.pid)! })).toBe(true);
+    } finally {
+      killTree(subject.pid!);
+      keeper.kill();
+      await keeper.exited;
+    }
+  });
+
   test("a takeover of a holder whose run is gone ends nothing: the warning says so, and the holder is taken", { timeout: 60_000 }, async () => {
     writeHolder(999996, "Thu Jan  1 00:00:00 1970", "the dead holder");
     writeFileSync(join(LOCK, "holder", "run"), "999995\nThu Jan  1 00:00:00 1970"); // a run that is gone too
@@ -747,6 +817,29 @@ describe("heavy-run: the parts, by the function", () => {
     expect(next.stderr).toContain("the lock was held by a dead process and is taken over");
     expect(next.stderr).not.toContain("the run of the dead holder was ended");
     expect(await status()).toContain("holder: none");
+  });
+
+  test("every row the spec cites as evidence is in the tree: each name quoted in the column of the evidence begins a row or a suite of the file it names", () => {
+    const spec = readFileSync(join(REPO, "docs/specs/SPEC-533-machine-owner-p1.md"), "utf8");
+    const files = ["test/unit/run-bounded.test.ts", "test/unit/heavy-run.test.ts", "test/unit/adw-flow.test.ts"];
+    const titles = new Map(files.map((file) => [file, readFileSync(join(REPO, file), "utf8").split("\n").filter((line) => /^\s*(test|describe)\(/.test(line))]));
+    const criteria = spec.split("\n").filter((line) => /^\| C-\d+ \|/.test(line));
+    expect(criteria.length).toBe(18); // the spec has eighteen criteria: the row reads every one of them
+    let cited = 0;
+    const missing: string[] = [];
+    for (const line of criteria) {
+      const [id, , evidence] = line.split(" | ");
+      const file = files.find((name) => evidence!.includes(name.split("/").at(-1)!));
+      if (!file) continue; // the evidence names code, a record or a rule file: no row to find
+      for (const quoted of evidence!.matchAll(/"([^"]+)"/g)) {
+        // A citation that ends with " …" is the START of a title.
+        const name = quoted[1]!.replace(/ …$/, "").trim();
+        cited++;
+        if (!titles.get(file)!.some((title) => title.includes(name))) missing.push(`${id}: "${name}"`);
+      }
+    }
+    expect(cited).toBeGreaterThanOrEqual(40); // the row saw the citations, not an empty column
+    expect(missing).toEqual([]);
   });
 
   test("the worktree of a working folder: what git says inside a repository, the folder itself outside", () => {
