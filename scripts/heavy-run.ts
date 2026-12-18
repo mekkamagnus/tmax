@@ -338,9 +338,19 @@ export const takeOver = async (lockDir: string, dead: HolderFound, ask?: (args: 
   if (sameGone) {
     // What the dead holder RAN is ended with it, so no orphan holds a heavy run beside the next (F-8).
     const run = again.kind === "read" ? again.record.run : undefined;
-    if (run && livenessOf(run, ask) === "live") {
-      const ended = await endTreeOfPid(run.pid, run.started, ask);
-      say(`heavy-run: WARNING: the run of the dead holder was ended: pid ${run.pid}, ${ended.length} ${ended.length === 1 ? "process" : "processes"} (SIGKILL; ${ended.filter((p) => p.endedBy === "unchecked").length} not verified)`);
+    if (run) {
+      // What it runs cannot be asked about: the lock is NOT taken over — what is not known dead is
+      // neither dead nor live (F-13).
+      const state = livenessOf(run, ask);
+      if (state === "unknown") {
+        say(`heavy-run: WARNING: the holder is dead but its run (pid ${run.pid}) cannot be asked about: the lock is NOT taken over.`);
+        removeRecordDir(guardDir);
+        return "alive";
+      }
+      if (state === "live") {
+        const ended = await endTreeOfPid(run.pid, run.started, ask);
+        say(`heavy-run: WARNING: the run of the dead holder was ended: pid ${run.pid}, ${ended.length} ${ended.length === 1 ? "process" : "processes"} (SIGKILL; ${ended.filter((p) => p.endedBy === "unchecked").length} not verified)`);
+      }
     }
     removeRecordDir(join(lockDir, HOLDER));
   }
@@ -381,8 +391,12 @@ const lineOf = (record: LockRecord, what: string, now: number): string => {
 /** The mark of a record whose process is dead. */
 const deadMark = (record: LockRecord): string => (livenessOf(record) === "dead" ? " — DEAD" : "");
 /** The mark of a holder whose pid is dead: DEAD only when what it runs is dead too. */
-const holderDeadMark = (holder: { kind: string; record?: Holder }): string =>
-  holder.kind === "read" && holder.record && livenessOf(holder.record) === "dead" ? (holder.record.run && livenessOf(holder.record.run) !== "dead" ? " — its pid is DEAD, its run lives" : " — DEAD") : "";
+const holderDeadMark = (holder: { kind: string; record?: Holder }): string => {
+  if (!(holder.kind === "read" && holder.record && livenessOf(holder.record) === "dead")) return "";
+  if (!holder.record.run) return " — DEAD";
+  const state = livenessOf(holder.record.run);
+  return state === "unknown" ? " — its pid is DEAD, its run cannot be asked about" : state === "live" ? " — its pid is DEAD, its run lives" : " — DEAD";
+};
 
 /** What `status` says: the folder, the holder, the queue in order. */
 export const statusLines = (lockDir: string, now: number = Date.now()): string[] => {

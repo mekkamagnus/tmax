@@ -29,6 +29,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  endTreeOfPid,
   EXIT_ENDED_BY_LIMIT,
   KILL_GRACE_MS,
   LIMIT_MS,
@@ -72,6 +73,20 @@ writeFileSync(
     'import { spawn } from "node:child_process";',
     'process.on("SIGTERM", () => {});',
     'spawn(process.execPath, ["-e", \'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)\'], { stdio: "ignore" });',
+    "setInterval(() => {}, 1000);",
+    "",
+  ].join("\n"),
+);
+
+/** A leader that keeps TWO children: one that honours SIGTERM (in its group), one that ignores it (in a group of its own). */
+const KEEPS_MIXED = join(DIR, "keeps-mixed.ts");
+writeFileSync(
+  KEEPS_MIXED,
+  [
+    'import { spawn } from "node:child_process";',
+    'spawn(process.execPath, ["-e", \'void "honours-sigterm"; setTimeout(() => process.exit(0), 20000)\'], { stdio: "ignore" });',
+    'spawn(process.execPath, ["-e", \'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)\'], { detached: true, stdio: "ignore" });',
+    'process.on("SIGTERM", () => {});',
     "setInterval(() => {}, 1000);",
     "",
   ].join("\n"),
@@ -243,7 +258,9 @@ describe("run-bounded: what ends at the limit", () => {
     expect(lines.length).toBe(3);
     expect(children.every((child) => child.ppid === leader!.pid && child.pgid === leader!.pgid)).toBe(true);
     expect(children.every((child) => child.started.length > 0)).toBe(true);
-    expect(lines.every((line) => line.ended === "ended after SIGTERM")).toBe(true);
+    // The two children honour SIGTERM and die in the grace: each is said ended by the signal it
+    // received (the truth of F-15); the leader ignores nothing and ends with them.
+    expect(lines.map((line) => line.ended)).toEqual(["ended after SIGTERM", "ended after SIGTERM", "ended after SIGTERM"]);
     expect(lines.filter(stillOurs)).toEqual([]);
   });
 
@@ -259,6 +276,76 @@ describe("run-bounded: what ends at the limit", () => {
     expect(child[0]!.pgid).toBe(child[0]!.pid); // in a group of its own
     expect(child[0]!.ended).toBe("ended after SIGTERM");
     expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
+  test("endTreeOfPid with a table that cannot be read ends the GROUP (its pid and start are known) and claims nothing else", { timeout: 30_000 }, async () => {
+    // The leader, in a group of its own, with a child in its group.
+    const leader = spawn("/bin/sh", ["-c", "trap '' TERM; sleep 30 & wait"], { detached: true, stdio: "ignore" });
+    const leaderPid = leader.pid!;
+    const started = startTimeOf(leaderPid)!;
+    try {
+      // Only the whole table is refused; a question about one pid is answered.
+      const ask = (args: string[]): string | undefined => (args[0] === "-axo" ? undefined : psOf(args));
+      const ended = await endTreeOfPid(leaderPid, started, ask);
+      expect(ended.map((row) => [row.pid, row.endedBy])).toEqual([[leaderPid, "unchecked"]]);
+      expect(ended[0]!.command).toContain("the table could not be read");
+      expect(isAlive(leaderPid)).toBe(false); // the group was ended all the same
+      await Bun.sleep(300);
+      expect((readProcessTable() ?? []).filter((row) => row.pgid === leaderPid)).toEqual([]); // and its whole group with it
+    } finally {
+      try {
+        process.kill(-leaderPid, "SIGKILL");
+      } catch {
+        // gone already
+      }
+    }
+  });
+
+  test("endTreeOfPid says NOT VERIFIED, never SIGKILL, of a row it did not signal: one whose pid reads as another's", {
+    timeout: 30_000,
+  }, async () => {
+    // A leader in a group of its own, and a worker in a group of its own — as the tree of a take is.
+    const leader = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
+    const worker = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
+    const leaderPid = leader.pid!;
+    const workerPid = worker.pid!;
+    const workerStarted = startTimeOf(workerPid)!;
+    try {
+      const started = startTimeOf(leaderPid)!;
+      // The table is the real one, with ONE change: the worker is a child of the leader (so it is of
+      // the tree). A question about the WORKER's pid says another process has it now.
+      const ask = (args: string[]): string | undefined => {
+        if (args[0] === "-axo") {
+          const real = psOf(args);
+          if (real === undefined) return undefined;
+          // One look of the real table, changed in the parent column of the worker alone.
+          return real
+            .split("\n")
+            .map((line) => {
+              const m = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
+              return m && Number(m[1]) === workerPid ? ` ${m[1]} ${leaderPid} ${m[3]}` : line;
+            })
+            .join("\n");
+        }
+        if (args.at(-1) === String(workerPid)) return `${workerPid} Thu Jan  1 00:00:00 1970`;
+        return psOf(args);
+      };
+      const ended = await endTreeOfPid(leaderPid, started, ask);
+      // The leader: its group was signalled — SIGKILL is said of it.
+      expect(ended.find((row) => row.pid === leaderPid)?.endedBy).toBe("SIGKILL");
+      expect(isAlive(leaderPid)).toBe(false);
+      // The worker: its pid read as another's, so it was NOT signalled by its pid — never SIGKILL.
+      expect(ended.find((row) => row.pid === workerPid)?.endedBy).toBe("unchecked");
+      expect(isAlive(workerPid) && startTimeOf(workerPid) === workerStarted).toBe(true);
+    } finally {
+      for (const pid of [leader.pid!, worker.pid!]) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // gone already
+        }
+      }
+    }
   });
 
   test("a signal to the runner ends the run: exit 143, the receipt names the signal, the command is ended", { timeout: 60_000 }, async () => {
