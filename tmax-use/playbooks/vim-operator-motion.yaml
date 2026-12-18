@@ -22,9 +22,11 @@ setup:
       second paragraph
 
 steps:
+  # Each reload asks for the DISK (revert-buffer): since #504 an open of a buffer whose text is not its
+  # file's shows the buffer as it is — the text a person did not save is never replaced by an open.
   # ---- de: forward char-inclusive word-end ----
   - name: reload for de
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: "hello world foo"
   - name: de deletes through end of first word
@@ -38,7 +40,7 @@ steps:
 
   # ---- db: backward char-exclusive ----
   - name: reload for db
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: "hello world foo"
   - name: db deletes back to previous word start
@@ -51,7 +53,7 @@ steps:
 
   # ---- dj: linewise (two whole lines) ----
   - name: reload for dj
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: "hello world foo"
   - name: dj deletes current + next line
@@ -64,7 +66,7 @@ steps:
 
   # ---- d%: inclusive bracket match ----
   - name: reload for d%
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: "(bar) baz"
   - name: d% deletes through matching paren
@@ -77,7 +79,7 @@ steps:
 
   # ---- yiw: yank inner word (buffer unchanged) ----
   - name: reload for yiw
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: "hello world foo"
   - name: yiw yanks the word without mutating
@@ -90,7 +92,7 @@ steps:
 
   # ---- yi": yank inner double-quote (buffer unchanged) ----
   - name: reload for yi"
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: 'say "hi" pal'
   - name: yi" yanks inside the quotes without mutating
@@ -104,7 +106,7 @@ steps:
 
   # ---- s: substitute char + typed replacement ----
   - name: reload for s
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: "hello world foo"
   - name: s deletes one char and enters insert; type X
@@ -118,7 +120,7 @@ steps:
 
   # ---- 2db: count composition (operator count × backward motion) ----
   - name: reload for 2db
-    eval: '(progn (find-file "${FILE}") (editor-set-mode "normal"))'
+    eval: '(progn (find-file "${FILE}") (revert-buffer) (editor-set-mode "normal"))'
     expect:
       buffer_contains: "aa bb cc dd"
   - name: 2db deletes back two words
