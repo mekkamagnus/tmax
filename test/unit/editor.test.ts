@@ -265,4 +265,42 @@ describe("Editor Implementation", () => {
     expect(state.cursorPosition.line).toBe(2);
     expect(state.cursorPosition.column).toBe(0);
   });
+
+  // #481: a name of the folds turns its argument into a number without looking at its type;
+  // before, (fold-close "a" "b") put a range of two NaN in the folds and gave nil.
+  test("fold names give a TypeError for an argument that is not a number", async () => {
+    await setup();
+    const interpreter = editor.getInterpreter();
+
+    for (const call of [
+      '(fold-toggle "a")',
+      '(fold-open "a")',
+      '(fold-close "a" 2)',
+      '(fold-close 0 "b")',
+      '(fold-by-level "a")',
+      '(fold-is-collapsed "a")',
+    ]) {
+      const result = interpreter.execute(call);
+      expect(Either.isLeft(result), call).toBe(true);
+      if (Either.isLeft(result)) {
+        expect(result.left.variant, call).toBe("TypeError");
+      }
+    }
+
+    // nothing of the refused calls stays in the folds
+    const ranges = interpreter.execute("(fold-get-ranges)");
+    expect(ranges).toEqual(Either.right({ type: "list", value: [] }));
+  });
+
+  test("fold names still take numbers", async () => {
+    await setup();
+    const interpreter = editor.getInterpreter();
+
+    const ranges = interpreter.execute("(progn (fold-close 0 2) (fold-get-ranges))");
+    expect(ranges).toEqual(Either.right({
+      type: "list",
+      value: [{ type: "list", value: [{ type: "number", value: 0 }, { type: "number", value: 2 }] }],
+    }));
+    expect(interpreter.execute("(fold-is-collapsed 0)")).toEqual(Either.right({ type: "boolean", value: true }));
+  });
 });

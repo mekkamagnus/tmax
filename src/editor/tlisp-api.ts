@@ -1274,6 +1274,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
 
         ops.set('fold-toggle', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length < 1) return Either.left(createValidationError('FormatError', 'fold-toggle requires a line number'));
+          if (args[0]!.type !== 'number') return Either.left(createValidationError('TypeError', 'fold-toggle line must be a number'));
           const line = Number(args[0]!.value);
           const headingRanges = findHeadingRanges(getBufferLine, getBufferLineCount());
           const editorState = { foldRanges: getModel().foldRanges };
@@ -1284,6 +1285,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
 
         ops.set('fold-open', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length < 1) return Either.left(createValidationError('FormatError', 'fold-open requires a line number'));
+          if (args[0]!.type !== 'number') return Either.left(createValidationError('TypeError', 'fold-open line must be a number'));
           const line = Number(args[0]!.value);
           const editorState = { foldRanges: getModel().foldRanges };
           const result = foldOpen(editorState, line);
@@ -1293,6 +1295,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
 
         ops.set('fold-close', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length < 2) return Either.left(createValidationError('FormatError', 'fold-close requires start and end line numbers'));
+          if (args[0]!.type !== 'number') return Either.left(createValidationError('TypeError', 'fold-close start must be a number'));
+          if (args[1]!.type !== 'number') return Either.left(createValidationError('TypeError', 'fold-close end must be a number'));
           const startLine = Number(args[0]!.value);
           const endLine = Number(args[1]!.value);
           const editorState = { foldRanges: getModel().foldRanges };
@@ -1318,6 +1322,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
 
         ops.set('fold-by-level', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length < 1) return Either.left(createValidationError('FormatError', 'fold-by-level requires a max level'));
+          if (args[0]!.type !== 'number') return Either.left(createValidationError('TypeError', 'fold-by-level max-level must be a number'));
           const maxLevel = Number(args[0]!.value);
           const headingRanges = findHeadingRanges(getBufferLine, getBufferLineCount());
           const editorState = { foldRanges: getModel().foldRanges };
@@ -1328,6 +1333,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
 
         ops.set('fold-is-collapsed', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length < 1) return Either.left(createValidationError('FormatError', 'fold-is-collapsed requires a line number'));
+          if (args[0]!.type !== 'number') return Either.left(createValidationError('TypeError', 'fold-is-collapsed line must be a number'));
           const line = Number(args[0]!.value);
           const editorState = { foldRanges: getModel().foldRanges };
           return Either.right(createBoolean(foldIsCollapsed(editorState, line)));
