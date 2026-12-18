@@ -14,6 +14,9 @@
  *   bun scripts/heavy-run.ts acquire --as <pid> --label "<text>" [--worktree <folder>]
  *   bun scripts/heavy-run.ts release --as <pid>
  *
+ * The lock is given back on every exit of `take`, even a failure of the runner inside it; and a
+ * holder that died is taken over by the next, so nothing is held for ever.
+ *
  *   take     waits its turn, runs the command under the lock through scripts/run-bounded.ts
  *            (a limit of 6h by default: at the limit the run is ENDED and the lock is given
  *            back), then frees the lock. Exits with the exit of the command: 124 when the
@@ -282,9 +285,14 @@ const firstOfQueue = (lockDir: string, myName: string): boolean => readQueue(loc
 
 /** The worktree of a working folder: what git says, else the folder itself. */
 export const worktreeOf = (cwd: string): string => {
-  const out = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"], { cwd, stdout: "pipe", stderr: "ignore" });
-  const top = out.exitCode === 0 ? new TextDecoder().decode(out.stdout).trim() : "";
-  return top || cwd;
+  // On a machine at its limit the system can refuse the process (`EAGAIN`, seen 2026-12-18): then the folder itself is said.
+  try {
+    const out = Bun.spawnSync(["git", "rev-parse", "--show-toplevel"], { cwd, stdout: "pipe", stderr: "ignore" });
+    const top = out.exitCode === 0 ? new TextDecoder().decode(out.stdout).trim() : "";
+    return top || cwd;
+  } catch {
+    return cwd;
+  }
 };
 
 /** A moment for a person: the time of day of an ISO text, or the text as it is. */
@@ -556,6 +564,11 @@ const main = async (): Promise<never> => {
   const record = recordOf(process.pid, label, worktree);
   const limitMs = parsed.timeoutMs ?? DEFAULT_HOLD_MS;
   if (!(await acquireLock(lockDir, record, { limitMs, say }))) process.exit(EXIT_AS_GONE);
+  // The lock is given back on EVERY exit of this process from here, even one nobody planned (a
+  // failure of the runner inside it): an exit hook, beside the release after the run.
+  process.on("exit", () => {
+    releaseHolder(lockDir, record);
+  });
   say(`heavy-run: the lock is taken for "${label}" (pid ${record.pid}, limit ${formatDuration(limitMs)}).`);
   const { exit, end } = await runBounded({ command: parsed.command, limitMs, kind: "suite", name: "heavy-run" });
   process.stderr.write(receiptOf(end, limitMs, "suite", "heavy-run"));
