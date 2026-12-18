@@ -31,8 +31,8 @@ keys of `KEYS_NOT_LANDED`. `tmax.info` is the build of its source and is committ
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | Every key bound in every buffer of the normal, insert, visual and command states is an item of a table of the chapter "Key Bindings", in the section of its state; the 91 keys that are not are those of `KEYS_NOT_LANDED` | `test/unit/manual-keys-470.test.ts`, row 2; the place of each item is read by the grader |
-| C-2 | Each of the 93 keys of the piece has its line: the command it runs (read from its binding) and what that command does on this head, in no sentence wider than the code; a key that runs different commands (in another state, or in another file) is told so | one independent read of the lines against `src/tlisp/core` |
-| C-3 | The test is red before the text and fails again when an item of the piece is removed, when a key of the piece is spelled otherwise, and when a key of `KEYS_NOT_LANDED` gains its item without leaving the list `(record)` | the mutation run of the record, judged once at the end |
+| C-2 | Each of the 119 distinct keys of the piece has its line in each state where it is bound (135 items): the command it runs (read from its binding, named in the item) and what that command does on this head, in no sentence wider than the code; a key that runs different commands (in another state, or in another file) is told so | one independent read of the lines against `src/tlisp/core` |
+| C-3 | The test is red before the text and fails again when an item of the piece is removed, when a key of the piece is spelled otherwise, when the item of a key bound in two states is removed from the section of one, and when a key of `KEYS_NOT_LANDED` gains its item without leaving the list `(record)` | the mutation run of the record, judged once at the end |
 | C-4 | `tmax.info` is the build of `tmax.texinfo` by the recipe of `docs/tmax/Makefile`, committed in the same commit as its source `(record)` | the comparison of the record, judged once at the end |
 | C-5 | The other files of `test/` that read a manual pass, each alone — save a reader, in a file this piece does not change, that fails the same rows alone on `main` and on the head alike: it is named in the record, and its failure is not a failure of this piece `(record)` | the files that read a manual, each alone, in the record |
 | C-6 | The four typechecks pass `(record)` | `typecheck:src`, `typecheck:test`, `typecheck:tmax-use`, `typecheck:bench` in the record |
@@ -47,20 +47,22 @@ Every member is found by a search of the code on `main` `00075f52`. A binding is
 `(key-bind "KEY" "FORM" "STATE" "MAJOR-MODE")` in a file `*.tlisp` under `src/tlisp/core`. A key is
 counted once by its spelling, in each state. A key is bound IN EVERY BUFFER when one of its
 bindings in that state names no major mode. A key is an ITEM of the manual when a line `@item KEY`
-or `@itemx KEY` stands in it (the key alone, or followed by a space and its description, inside
-`@kbd{…}` or not). The numbers are read by `GRADE/470/census.ts` (a key spelled anywhere in the
-manual) and `GRADE/470/piece1.ts` (a key that is an item: the rule of the test), not committed.
+or `@itemx KEY` stands in the section of its state of the chapter "Key Bindings" (the key alone,
+or followed by a space and its description; a key that holds a space is written whole between
+`@kbd{…}`). The numbers are read by `GRADE/470/check-spec-3.ts` (the rule of the test after
+round 1), not committed. A first reading took an item anywhere in the manual: it counted 33, 1,
+22 and 3 keys named and gave 108 keys to this piece by state (the record; `GRADE/470/piece1.ts`).
 
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The calls of `key-bind` in the core, the lines of comment removed | 370, in 39 files | `git grep -c "(key-bind" -- src/tlisp/core`; `GRADE/470/piece1.ts` |
 | The keys bound in every buffer: normal, insert, visual, command | 214, 7, 34, 3 | the same |
 | The keys bound in one major mode only: normal, insert | 81, 6 (12 modes name a binding) | the same; they go with the piece of the modes |
-| The keys in every buffer that are an item of the manual: normal, insert, visual, command | 33 of 214, 1 of 7, 22 of 34, 3 of 3 | `test/unit/manual-keys-470.test.ts`, row 2, with an empty list; `GRADE/470/check-spec-2.ts` |
-| The keys in every buffer that are not an item of the manual: normal, insert, visual, command | 181, 6, 12, 0 (199 by state; 184 distinct keys) | the same |
-| Of them, the keys of this piece | 90, 6, 12, 0 (108 by state; 93 distinct keys) | the list below |
+| The keys in every buffer that are an item of the section of their state: normal, insert, visual, command | 24 of 214, 1 of 7, 5 of 34, 2 of 3 | `GRADE/470/check-spec-3.ts` on the manual of `main`; the test with an empty list |
+| The keys in every buffer that are not an item of the section of their state: normal, insert, visual, command | 190, 6, 29, 1 (226 by state; 210 distinct keys) | the same |
+| Of them, the keys of this piece | 99, 6, 29, 1 (135 by state; 119 distinct keys) | the list below |
 | Of them, the keys with a prefix (`SPC`, `g`, `z`, `[`, `]`, `<`, `>`): `KEYS_NOT_LANDED` | 91 | `GRADE/470/piece1-not-landed.txt`; the list of the test |
-| The keys spelled in the manual but not as an item: normal, visual | 23, 7 | `GRADE/470/piece1.md` |
+| The keys that the first reading named by an item of another section or chapter: normal, visual, command | 9, 17, 1 (27 by state; 26 distinct) | `GRADE/470/census-sections-on-main.txt`; they belong to this piece |
 | The major modes registered and not named in the manual | 12 of 38 | `GRADE/470/census.md`; `MODES_NOT_LANDED` |
 | The minor modes defined and not named in the manual | 20 of 24 | `GRADE/470/census.md`; `MINOR_MODES_NOT_LANDED` |
 
@@ -71,9 +73,11 @@ test asks of a mode; the section of each mode is still the work of piece 3.
 The keys of this piece, by state and family:
 
 - `normal`, a single key: `#`, `%`, `'`, `(`, `)`, `,`, `-`, `.`, `;`, `@`, `Down`, `Left`, `Right`,
-  `Up`, `"`, `^`, `_`, `` ` ``, `a`, `f`, `gT`, `gt`, `m`, `o`, `s`, `t`, `{`, `}`, `~`
+  `Up`, `"`, `^`, `_`, `` ` ``, `a`, `f`, `gT`, `gt`, `m`, `o`, `s`, `t`, `{`, `}`, `~`, and the
+  keys the first reading named by an item of another section: `*`, `+`, `RET`
+- `normal`, the operators and the replace: `c`, `d`, `r`, `y`
 - `normal`, a capital letter: `A`, `B`, `D`, `E`, `F`, `H`, `I`, `J`, `K`, `L`, `M`, `N`, `O`, `S`,
-  `T`, `W`, `X`, `Y`
+  `T`, `W`, `X`, `Y`, and `C`, `R`
 - `normal`, `C-`: `C-a`, `C-b`, `C-d`, `C-e`, `C-f`, `C-i`, `C-o`, `C-t`, `C-u`, `C-x`, `C-y`
 - `normal`, `C-c`: `C-c '`
 - `normal`, `C-h`: `C-h A`, `C-h a`, `C-h e`, `C-h f`, `C-h k`, `C-h m`, `C-h s`, `C-h t`, `C-h v`
@@ -85,10 +89,15 @@ The keys of this piece, by state and family:
 - `visual`, a key of two signs: `<`, `>`
 - `visual`, a capital letter: `B`, `E`, `W`
 - `visual`, `M-`: `M-;`
-- `visual`, a single key: `_`, `a`, `o`, `{`, `}`, `~`
+- `visual`, a single key: `_`, `a`, `o`, `{`, `}`, `~`, and the keys the first reading named by an
+  item of the normal section: `c`, `i`, `p`, `v`, `x`
+- `visual`, the movement and the other keys the first reading named by an item of the normal
+  section: `$`, `0`, `G`, `P`, `V`, `b`, `e`, `h`, `j`, `k`, `l`, `w`
+- `command`: `q`
 
-The keys of the pieces that follow are in `KEYS_NOT_LANDED` of the test, and `GRADE/470/piece1.md`
-gives, by key, the command it runs and the file that binds it.
+Every key bound in every buffer of the visual state is a key of this piece; `c` is in the normal
+and in the visual state. The keys of the pieces that follow are in `KEYS_NOT_LANDED` of the test,
+and `GRADE/470/piece1.md` gives, by key, the command it runs and the file that binds it.
 
 ## Open (proposals, until the user decides)
 
@@ -125,26 +134,34 @@ text: it is put to the user before round 1. The questions were reported to the u
   item between braces, `@item @kbd{C-w +}`, since the test reads the first word of an item otherwise
   (so `@item SPC ;` of the manual of today names `SPC` alone). Recommended: leave: the braces build
   to the same text as the item without them. State: open; built so.
+- **Q-8** The 27 keys (by state; 26 distinct) that the first reading of the test named by an item
+  of another section or chapter (the operators `c`, `d`, `r`, `y`, seventeen keys of the visual
+  state, `q` of the command state): in this piece, with an item in the section of their state, or
+  left to a piece of their own? (a) in this piece: C-1 asks an item in the section of the state,
+  and the test cannot protect an item it does not ask for; (b) a piece of their own. Recommended:
+  (a). State: open; built on (a) after the verdict of round 1 (found 2026-12-19 at 05:25).
 
 ## Out of this piece
 
 - The keys bound in one major mode only (81 in the normal state, 6 in the insert state, in twelve
   modes) are not items of the manual: they go with the piece of the major modes, where each mode
   tells its own keys (#470).
-- The major modes `backtrace`, `grep`, `help-source`, `helpgrep`, `man`, `stagehand-commit`,
-  `stagehand-diff`, `stagehand-log`, `stagehand-show`, `stagehand-stash`, `stagehand-status` and
-  `tlisp-repl-mode` are not named in the manual (#470, piece 3). The minor modes `abbrev`,
+- The major modes `backtrace`, `grep`, `help-source`, `helpgrep`, `stagehand-commit`,
+  `stagehand-diff`, `stagehand-log`, `stagehand-show`, `stagehand-stash` and `stagehand-status` are
+  not named in the manual (#470, piece 3). `man` and `tlisp-repl-mode` are named as words by the
+  items of this piece that say in which mode a key runs another command; their sections are still
+  the work of piece 3. The minor modes `abbrev`,
   `auto-fill`, `edge-marks`, `electric-indent`, `electric-pair`, `fikra`, `flymake`, `font-lock`,
   `highlight-changes`, `indent-tabs`, `line-numbers`, `overwrite`, `relative-line-numbers`,
   `show-paren`, `snippet`, `subword`, `truncate-lines`, `visual-line`, `wiki-link-complete` and
   `wiki-link-display` are not named (#470, piece 4).
-- For the lead, seen while the 108 lines were read against the code (2026-12-19). The lines of the
-  piece say what the code does; nothing of the code is changed here:
+- For the lead, seen while the lines of the piece were read against the code (2026-12-19). The
+  lines of the piece say what the code does; nothing of the code is changed here:
   - The item `q` of the table "Other" of the normal state says "Quit the editor (single-file mode,
     no daemon)"; `src/tlisp/core/commands/macros.tlisp` binds `q` in the normal state to
     `macro-handle-q` (a recording is begun or ended), as the section "Macro Recording and
-    Playback" of the same manual says. The item is not one of the 93 keys of this piece and is not
-    changed by it.
+    Playback" of the same manual says. The item `q` of the normal state is not a key without an
+    item and is not changed by this piece.
   - The jump list has no writer: nothing under `src` calls `vim-jump-record`, so `C-i` and `C-o`
     always say that there is no position.
   - `yank-pop` (`M-y`) is never ended: nothing under `src` calls `yank-pop-reset`, so `M-y` typed
