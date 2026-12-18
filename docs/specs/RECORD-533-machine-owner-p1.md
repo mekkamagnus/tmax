@@ -20,6 +20,12 @@ their round.
 | F-4 | 1 | C-9 | LOW | A record is written `pid` first: a taker can read it before its start time is there and take a live holder over. | fixed after round 1, to be closed by round 2 |
 | F-5 | 1 | C-3, C-18 | LOW | The spec says "on every way out the tree is empty", wider than the code (what no look saw); the same for "five seconds" and "the receipt says what failed". | fixed after round 1, to be closed by round 2 |
 | F-6 | 1 | C-2, C-10 | LOW | The handlers of the signals of the runner are removed before the tree is ended; SIGHUP is not handled; `startTimesOf` is used by nothing; a bound of time that says nothing. | fixed after round 1, to be closed by round 2 |
+| F-7 | 2 | C-13 | MEDIUM | The FIRST look of `acquire --as` (`recordOf`) gives up when `ps` cannot answer: the engine pauses a run that could take the lock. The fix of F-1 covered the wait, not the look before it. | fixed after round 2, to be closed by round 3 |
+| F-8 | 2 | C-8, C-10 | LOW | A `take` whose own pid is killed alone leaves its command alive with no runner and no end; the lock is taken over at once, and the next run overlaps the orphan. The row hid it: it killed the whole tree. | fixed after round 2, to be closed by round 3 |
+| F-9 | 2 | C-18, C-6 | LOW | The receipt says "ended after SIGKILL" of a process that was not signalled at SIGKILL (its pid read as another's), and that is still alive. | fixed after round 2, to be closed by round 3 |
+| F-10 | 2 | C-5 | LOW | One receipt (a failure while the tree is being ended) names a process without its parent and group. | fixed after round 2, to be closed by round 3 |
+| F-11 | 2 | C-9, C-8 | LOW | A writer that stalls past the grace is taken for dead; and a taker can steal the folder of a live writer, whose last writes then land in the thief's folder: two holders. | fixed after round 2, to be closed by round 3 |
+| F-12 | 2 | C-13 | LOW | The spec cites a row by a name it does not have; the walk gave a mutant the old name of a row and counted a run with no row as a kill; the census command of the spec is grep syntax and finds nothing under `rg`. | fixed after round 2, to be closed by round 3 |
 
 ## Measured before round 1
 
@@ -151,6 +157,30 @@ the one that was seen (C-6).
   the walk of the mutants 20 of 20 (`mutations-5.log`: six mutants more for the six classes, and the first look at 300 ms made
   M-B equivalent until the row of a child born after the first look met it).
 - **Tokens (bytes / 4):** prompt 1637, spec 3964 (15,856 bytes), verdict 1428, coach 1483.
+
+## Round 2 — 2026-12-18
+
+- **Head:** `eaab1731`, "docs(specs): RECORD-533 — round 1 gave 7 of 10 …". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET; C-13 MET; C-14 MET; C-15 DEFERRED; C-16 DEFERRED; C-17 DEFERRED; C-18 MET. `GRADE: 7/10` (one MEDIUM, five LOW).
+- **Coach:** glm-5.4[1m]; its whole answer is `GRADE/533/round-2/COACH.md`. One line by finding:
+  - F-7: the first look tells "gone" from "a look that cannot say" — a live pid is asked about again while it lives, up to the caller's timeout; the row for "gone" says so alone.
+  - F-8: the folder of the holder names what it runs; the taker ends that run and says so; `release` refuses while the run lives; the row kills the holder's pid alone.
+  - F-9: the runner keeps the pids it actually signalled; "ended after" is said only of those; the rest is NOT VERIFIED.
+  - F-10: the whole shape (pid, parent, group, start, command) in the failure's own lines.
+  - F-11: the folder's inode is compared before every write; the pid is made alone; the record is read back. A thief that stalls before its pid names no holder.
+  - F-12: the citations carry the titles as they are; the walk counts a kill only when a row RAN and failed (a mutant that kills the test process is a kill); the census command under rg.
+  - What the grader got wrong: none.
+- **Classes:** (1) a look that cannot say, read as an answer, at ONE more door (F-7 — the same class as F-1); (2) a holder whose pid dies while its work lives (F-8); (3) a record that claims what the runner no longer knows (F-9); (4) a receipt line that does not carry the whole shape (F-10); (5) a folder read for gone while its writer lives, and a write that lands in another's folder (F-11); (6) a citation that names a thing by a name it does not have (F-12).
+- **Fix:** `d47bdba2`, "fix(machine-533): round 2 — six findings closed by class", and `20212ed7`, "docs(specs): SPEC-533 — the evidence
+  carries the titles as they are; C-10 says what a taker ends (round 2, F-8 and F-12)". By class: (1) F-7 `recordOf` waits while the pid
+  lives, with the reader as a seam; (2) F-8 the `run` file of the holder, `endTreeOfPid`, `holderIsGone` for release, the marker in
+  `status`, the row that kills the holder alone; (3) F-9 the sets of signalled pids and the truthful `endedAfter`; (4) F-10 the whole
+  shape in the failure's lines; (5) F-11 the guarded maker and its two rows; (6) F-12 the citations, the walk's count from rows, the
+  census under rg.
+- **After the fix (not graded):** the rows 62 of 62 (`GRADE/533/rows-r2j.log`); the four typechecks exit 0 (`typecheck-22.log`); the
+  walk 24 of 24 (`mutations-6.log`, six mutants more). Two rows were made sharper by the walk: M-S's guard lives in `release` (the row
+  now reads its refusal), and M-T is killed only by a thief that stalls BEFORE its pid (a complete thief made the mutant equivalent).
+- **Tokens (bytes / 4):** prompt 1759, spec 4,662 (18,650 bytes), verdict 1687, coach 1,533.
 
 ## Evidence (written once, at the end)
 
