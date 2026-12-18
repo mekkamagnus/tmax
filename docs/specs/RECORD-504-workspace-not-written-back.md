@@ -536,3 +536,45 @@ were removed after their run, by their names, each in a command of its own.
 - **Typecheck** (`bun run typecheck`: src, test, tmax-use, bench): exit 0 on the tree of the refusal.
 
 ## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec (C-14 and C-15) are judged from these lines. A run this piece
+does not make is written `none`, with its reason in a clause. Every number below was read from its log by
+the script which wrote this section (`GRADE/504/end/record-evidence.ts`); the logs are under
+`GRADE/504/end/`. Written on 2026-12-19 at about 05:30, the day of the landing.
+
+- **The second rebase (02:58), by the line of the lead of 2026-12-19 02:58.** Main was `00075f52` (the landing
+  of #473: docs, three test files and a fixture; nothing under `src`, `bin`, `scripts` or `tmax-use`):
+  no conflict. The shas are renamed again; on the head that lands the commits the record names most are:
+  the build before round 1 `40ba2f57`; the fixes of rounds 1 to 11
+  `57cc4378`, `f48bfb7d`, `aaa18e81`,
+  `45999165`, `19468b18`, `8ffd46fc`,
+  `3af46b77`, `737963ac`, `c9178af2`,
+  `c98192d2`; the refusal of a move without a frame `272de384`;
+  the two rows of #452 `75772fb0`; the head the heavy runs were made on
+  `aa727998`; the guard's table `83d88c15`; the playbook `6e73516d`.
+  Find any other by its subject (`git log --grep "#504"`). The head that lands differs from `aa727998` in
+  those last two commits and in the commits of the spec and the record after them.
+- **C-14 — the tests RED on the code they replace:** each round's fix was seen red on the head of its round
+  before it was green on the fix; the logs are named in the section of each round (`red-final`, `red-r1` to
+  `red-r6`, `red-r9-20492382.log`, `red-r11-c578a829.log`, `red-refusal-72869ad8.log`). MET.
+- **C-15 — the mutation run:** ONCE, on `aa727998` (`GRADE/504/end/mutate.ts`, `mutate.log`,
+  `mutations.table`; 03:07 to 03:40): a witness with no mutant first (in `mutate.log`: 64 pass and 0 fail; the live file 7 pass and 0 fail), then **23 mutants, one line of the piece's code each, 23 KILLED and 0 survived.** Fifteen of the server and of the handler (every write goes with no frame; a workspace never applied is written; the first frame writes over the sentence of a kept open; a buffer told and saved since is named; a folder taken for the file of a text; the file matched by its spelling; a stale sentence comes back; the told sentence names a buffer which keeps no more; a rename to the same name moves the state; a renamed workspace taken for one never opened; a file not there denoted without its links; a path with ~ not led home; the move not refused without a frame; the copies of a sentence stay in the frames; a switch does not show the workspace) and eight of the manager (a buffer not marked modified loses its text; a buffer whose file differs is told never; the date says nothing; one version fewer; the hash holds the name; a file without a date is read; a date carried by file whoever the buffer; the versions move for no text). Each was run against the two files of the piece in a private environment, and the three sources were put back from git byte for byte (compared). The mutants of the rounds which are not in this run: the cycle of links (round 11, F — the defect unbounded: it did not come back in twenty seconds), the sentence which empties the line (A, killed), the copies in the frames (C, D, killed), the first frame's record (E, killed), and B — which passes, and why it passes is the correction of the section of the verdict of round 11. MET.
+- **C-15 — the typechecks:** `bun run typecheck` (src, test, tmax-use, bench) exit 0 on `aa727998`
+  (`light-checks-landing.log`), on the tree with the refusal (the section of the refusal), and
+  `typecheck:test` exit 0 on the tree of the guard's table (`83d88c15`). The content check
+  `scripts/git-hooks/check-content.ts --from origin/main --to HEAD`: exit 0 on `aa727998` and on the head that
+  lands (the section of the landing).
+- **C-15 — the full unit suite:** ONCE on `aa727998` (`full-suite-branch.log`, 03:43:33 to 04:18:39): **9057 pass, 29 fail, 10 skip, 1 todo; Ran 9097 tests across 462 files in 2106.05 s.** ONCE on main `00075f52` (the throwaway worktree, the same private settings; `full-suite-main.log`, 04:26:10 to 04:56:24): **8987 pass, 28 fail, 10 skip, 1 todo; Ran 9026 tests across 460 files in 1812.99 s.**
+  - **By name** (`compare-end.ts`, `compare-summary.md`; the lists `failures-branch.txt`,
+    `failures-main.txt`, `failures-head-only.txt`, `failures-main-only.txt`, `failures-both.txt`):
+    29 names on the head, 28 on main. **Red on both: 22. Red on the head and not on main: 7. Red on main and not on the head: 6.**
+  - **The 7 names red on the head alone are in 7 files; each ran ALONE on the head** (`alone-head7.log`, 05:03 to 05:06, at a load near 12): **7 of 7 at exit 0** — `read-only-operators` 85 pass, `hscroll-497-client` 24 pass, `daemon-call-guard-scripts` 11 pass, `languages` 37 pass, `key-names-448` 14 pass, `test-suite-contracts` 2 pass, `frame-terminal-size` 11 pass. One of the seven was the piece's: the guard of #502 classes the test files which name an entry of a door, and the LIVE file of #504 was not in its table — it is since `83d88c15` (its way: the three settings; the census of SPEC-502 counts it: the callers 15 → 16). **A name red ALONE on the head and not on main: none.**
+  - **The 6 names red on main alone** (`failures-main-only.txt`): three rows of the client of #497, the guard of BUG-16, a row of the observability of the server, a row of the memory pressure — rows of time under a load which went from 4 at the start of the suite of the head to about 140 in its middle and back to 12: the set changes from one run to the next.
+  - **NOT made: a second suite on the head that lands — `none`, by the word of the lead of 2026-12-19 05:18:** "NO second suite (the one commit the suite cares about ran alone: 11 pass; typecheck of the tests exit 0; the Evidence says so in as many words, with the 29 by name and the seven alone)". The head that lands differs from `aa727998` in a table of the guard (a test file: alone, 11 pass), the census row of SPEC-502, a playbook of the sweep, and the spec and the record.
+  - **So C-15 on the suite:** MET under the rule of the lead ("a name red ALONE on the head and not on main stops the landing").
+- **C-15 — the sweep:** ONCE on `aa727998` (`sweep-branch.log`, 04:18:39 to 04:26:10): **61 passed, 3 failed (450.04s).** ONCE on main `00075f52` (`sweep-main.log`, 04:56:24 to 05:03:16): **61 passed, 3 failed (411.62s).** By name: on the head `eval-27-eval-last-sexp-buffer.yaml`, `eval-47-tabs-viewport-misc.yaml`, `vim-operator-motion.yaml`; on main `embedded-save.tmax-use.ts`, `eval-27-eval-last-sexp-buffer.yaml`, `eval-47-tabs-viewport-misc.yaml`.
+  - **Red on the head and not on main: `vim-operator-motion` — and RED ALONE on the head too** (the ORIGINAL playbook — the file of main, byte for byte — alone against the code of the head: `playbook-original-head.log`, 0 passed, 1 failed, its step "reload for db"; the first run of that red, at 05:08, was overwritten under the name of the green run; on main alone: `playbook-vim-operator-motion-main.log`, 1 passed). It was the rule of the piece at work: the playbook "reloads" its fixture eight times by an OPEN of the file after editing the buffer in the editor, and relied on an open reading the disk over unsaved edits; since the piece an open of a buffer whose text is not its file's shows the buffer as it is (C-16), and `revert-buffer` asks for the disk. The tab stopped and posted `BUG504: WAITING FOR THE LEAD` at 05:12; by the word of the lead of 05:18 the playbook asks for the disk by `revert-buffer` at its eight reloads (`6e73516d`; the precedent of the two rows of #452 and of the row of SPEC-495); alone on the head with the change: 1 passed (`playbook-vim-operator-motion-head.log` of 05:09).
+  - **Red on main and not on the head: `embedded-save`** (the known red of main).
+  - **ONCE MORE on the head that lands `6e73516d`**, by the same word ("the sweep ONCE more on the head that lands"; `sweep-landing.log`, started 05:16:18 to 05:23:11): **62 passed, 2 failed (413.06s)**; red: `eval-27-eval-last-sexp-buffer.yaml`, `eval-47-tabs-viewport-misc.yaml`. **Red on the head that lands and not on main: 0.**
+  - **So C-15 on the sweep:** MET under the rule of the lead.
+- **Two things the tab did on the way, told to the lead and by the lead to the user:** for twenty seconds (04:57:18 to 04:57:40) one light file of a list of this tab ran beside the first seconds of the sweep of main (the list was stopped by its pid; the sweep of main shows the two known playbooks and `embedded-save`, nothing odd); and a `zsh -x` on a script of the tab printed the exports of the account's `.zshenv` into the tool output of the session (nothing was written to a file).
