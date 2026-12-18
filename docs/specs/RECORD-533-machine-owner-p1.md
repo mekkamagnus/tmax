@@ -73,10 +73,41 @@ Defects the rows found in what was built (each fixed before round 1; none was se
 | D-11 | the runner | The fix of D-10 first signalled the group BEFORE the first look. The group died at once, no look could see it any more: the receipt named nobody, and a worker in a group of its own, never seen, was not ended. Two rows caught it ("the receipt writes the tree of the pids", "a worker of bun test --parallel"). | the tree is looked at first, under a bound of 20 seconds (M-19), then signalled |
 | D-12 | the runner | In the rewrite the two last cases of "after which signal a process ended" were inverted: a process gone after SIGTERM was written "SIGKILL", and the reverse. | the order of the cases; the rows "a child that ignores SIGTERM" and "a child in a group of its own …" |
 | D-13 | the receipt | The exit of a signal to the runner printed 143 for SIGINT (a branch dropped in the rewrite). | `receiptOf` reads the signal to the runner |
+| D-15 | the rows | A walk of the mutants before round 1 found four wrong lines no row refused: a signal by pid without the check of the start time; a newcomer that passes a waiter; the guard of a taker and the identity of the dead holder it removes; a holder folder whose writer never wrote (at the level of the script). | seven rows (the runner: 2; the lock: 5); `takeOver` is exported for two of them; the second walk kills 14 of 14 |
 | D-14 | the rows of the runner | A seam of a row threw where the real reader of `ps` cannot throw (it catches): the row tested a thing that cannot happen, and took the failure path for it. | the seam throws INSIDE the reader, as the system does; the row of a start time that cannot be read calls `endTree` itself, with no timing in it |
 
 After the first five commits (`c326bbfb` to `7ae8e131`, 07:43) the evidence of round 1 was started at 07:42; the machine
 at its limit broke the runner at 07:47 (M-17). The second commit of the runner holds D-10 to D-14.
+
+### The walk of the mutants before round 1 (`GRADE/533/mutations.ts`)
+
+One wrong line at a time in the two scripts, the rows that should refuse it, the right line back whatever
+happens; a mutant is killed when its rows do not exit 0. The control (no mutant) exits 0 first.
+
+- First walk (`GRADE/533/mutations-1.log`, 12:12 to 12:16, load about 6): **11 of 12**. M-A (a signal by pid
+  without the check of the start time) lived: the classification at the start of `endTree` drops such a
+  process first, which made the mutant EQUIVALENT. The check before SIGKILL is its own guard (a process can
+  die in the grace and its pid be given to another): a row now sees it alone, through the reader of `ps`
+  that `endTree` takes ("between SIGTERM and SIGKILL").
+- Second walk (`GRADE/533/mutations-2.log`, 12:18): **14 of 14** (the tree as it stands on `8ff13474`, before
+  the commit of the rows).
+
+| Mutant | The wrong line | Killed by the row |
+|---|---|---|
+| M-A1 | the classification keeps a process of another start time | "a pid whose start time is not the one that was seen …" |
+| M-A2 | a signal by pid without the check of the start time | "between SIGTERM and SIGKILL …" |
+| M-A3 | both | the two (the test process itself was signalled: the run ended with no exit) |
+| M-B | no look before the signal | "the receipt writes the tree of the pids …" |
+| M-C | no grace between SIGTERM and SIGKILL | "a child that ignores SIGTERM …" |
+| M-D | a process not verified is said alive | "when the start time of a process cannot be read …" |
+| M-E | a newcomer does not see the queue | "a run that arrives does not pass a waiter …" |
+| M-F | every waiter counts as the first | "in order of arrival …" and the row before |
+| M-G | a taker removes any holder | "a taker removes only the dead holder it saw …" |
+| M-H | no guard of the taker | "the guard is one taker's alone …" |
+| M-I | a folder being written counts as dead at once | "a holder folder whose writer never wrote …" |
+| M-J | a holder is dead only when its pid is gone | "the same pid with another start time …" |
+| M-K | dead waiters are not removed | "release frees the lock of a holder that is gone …" |
+| M-L | no signal to the group | "the receipt writes the tree of the pids …" |
 
 A hazard the reading found, that no row had shown: five seconds after SIGTERM the runner signalled
 every pid it had ever seen, by pid. A process that had died in the grace could have had its pid given
