@@ -122,17 +122,28 @@ const stampOfFile = async (files: BufferFileCalls, filename: string): Promise<Fi
 };
 
 /**
- * The hash of the TEXTS of the buffers — name, file, text — carried in the file as `textHash`
- * (SPEC-504, round 7, F-39). It is what tells a write which changes no text from one which does:
- * the content hash of a save holds the cursor and the view too, and a scroll must not cost a version.
+ * Whether a buffer is the editor's own: between stars, but `*scratch*` (SPEC-504, round 9, F-51). Such a
+ * buffer holds what the editor writes — the events of the connections, the output of a command — not the
+ * text of a person: its changes cost no version of the workspace.
+ */
+const isOfTheEditor = (name: string): boolean => name !== '*scratch*' && name.startsWith('*') && name.endsWith('*');
+
+/**
+ * The hash of the TEXTS of the buffers, carried in the file as `textHash` (SPEC-504, round 7, F-39;
+ * round 9, F-51). It is what tells a write which changes no text from one which does. A text is the
+ * text, not empty, of a buffer of a person: the buffers between stars are the editor's own (the log of
+ * the daemon changes at each connection), but `*scratch*`, which is where a person types. A buffer
+ * renamed, its file renamed, an empty buffer made or killed change no text, and cost no version; a text
+ * added, changed or lost moves the versions. The name of the buffer and the file are not part of it, nor
+ * the cursor, the view, a mode or a date; the texts are sorted, so that no name orders the hash.
  *
  * @param data - The data of the workspace to write
  * @returns The hash, as hex
  */
 const workspaceTextsHash = (data: WorkspaceData): string => {
   const hash = createHash('sha256');
-  for (const buffer of [...data.buffers].sort((a, b) => a.name.localeCompare(b.name))) {
-    hash.update(JSON.stringify({ name: buffer.name, filename: buffer.filename, content: buffer.content }));
+  for (const text of data.buffers.filter((buffer) => buffer.content !== '' && !isOfTheEditor(buffer.name)).map((buffer) => buffer.content).sort()) {
+    hash.update(JSON.stringify(text));
   }
   return hash.digest('hex');
 };
@@ -949,7 +960,10 @@ export class WorkspaceManager {
           const file = expandHomePath(buffer.filename); // read under the name the editor reads it by (round 8, F-44)
           const now = await stampOfFile(files, file);
           let textOnDisk: string | undefined;
-          try { textOnDisk = textOfFileBytes(await files.readFile(file)) ?? ''; } catch { textOnDisk = undefined; }
+          // The text is read only when the file has a date (round 9, F-50): a file which is not a regular
+          // one, not there or not readable is not opened at all — a folder answered nothing by accident,
+          // and a pipe would wait for a writer. Such a file carries its date, by the road below.
+          try { textOnDisk = now === undefined ? undefined : textOfFileBytes(await files.readFile(file)) ?? ''; } catch { textOnDisk = undefined; }
           if (textOnDisk !== undefined && textOnDisk === buffer.content) {
             if (now !== undefined) buffer.fileStamp = now;
             continue;

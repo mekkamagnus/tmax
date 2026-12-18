@@ -14,6 +14,7 @@ import { AppError } from "../../error/types.ts";
 import { isAsyncMode } from "../../tlisp/async.ts";
 import { runModel, setModelField, type EditorModelAccess } from "./state-context.ts";
 import { withoutLoneHalves } from "../../core/character-units.ts";
+import { expandHomePath } from '../../core/file-text.ts';
 
 /**
  * T-Lisp function implementation that returns Either for error handling
@@ -602,8 +603,7 @@ export function residueMessage(residue: string[]): string {
   return `file-copy: the copy failed and could not be removed — left behind: ${residue.join(", ")}`;
 }
 
-// SPEC-504 (#504, round 8): the rule of `~` lives in the core (`src/core/file-text.ts`); the editor takes it from there.
-import { expandHomePath } from '../../core/file-text.ts';
+/** SPEC-504 (#504, round 8): the rule of `~` lives in the core (`src/core/file-text.ts`); the editor takes it from there. */
 export { expandHomePath };
 
 /**

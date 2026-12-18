@@ -275,3 +275,56 @@ describe("SPEC-504: a daemon through the real entry, with a real private home", 
     }, "C-13");
   }, 60_000);
 });
+
+// ── Round 9: the sentence of a kept open follows its workspace, through the socket of a real daemon (F-49). The
+// door which makes a frame for a person (`connect-frame`) lives in the handling of a connection: a row in a process
+// cannot reach it. ──
+
+describe("SPEC-504 round 9: a kept open and the frames of two workspaces", () => {
+  const sentenceOf = (name: string, file: string): string =>
+    `Buffer "${name}" keeps a text which is not in its file ${file} on disk (revert-buffer reads the disk).`;
+  /** A buffer which keeps a text, made in the daemon by a call, as a text typed would be; its file holds another text. */
+  const typeInto = async (session: Session, name: string, file: string, text: string): Promise<void> => {
+    writeFileSync(file, "ANOTHER TEXT\n");
+    await session.request("eval", { code: `(progn (buffer-create "${name}") (buffer-switch "${name}") (set-buffer-filename "${file}") (buffer-insert ${JSON.stringify(text)}))` });
+  };
+  const statusOf = async (session: Session, frameId: string): Promise<string> => ((await session.request("render-state", { frameId })) as { statusMessage: string }).statusMessage;
+  /** A TUI attaches to a workspace: the door which makes a frame for a person. */
+  const attach = async (session: Session, workspaceId: string): Promise<string> =>
+    ((await session.request("connect-frame", { clientType: "tui", clientName: "tmax-tui", workspaceId })) as { frameId: string }).frameId;
+
+  test("C-13 live: a kept open on a running daemon, then a TUI which attaches to ANOTHER workspace and one which attaches to the workspace of the open: the first frame of the other carries no sentence, and the first frame of the workspace of the open carries the sentence of the open", async () => {
+    await withDaemon([{ name: "plain.txt", disk: "PLAIN\n", content: "PLAIN\n" }], async (p) => {
+      const session = await Session.open(p);
+      try {
+        const file = join(p.home, "kept.txt");
+        await typeInto(session, "kept.txt", file, "TYPED IN THE DAEMON, NEVER SAVED TO ITS FILE\n");
+        // What the client of `tmax kept.txt` sends before its TUI attaches.
+        expect(await session.request("open", { filepath: file })).toMatchObject({ kept: true, buffer: "kept.txt" });
+        expect(await session.request("workspace-new", { name: "other" })).toMatchObject({ success: true });
+        expect(await statusOf(session, await attach(session, "other"))).toBe("");
+        expect(await statusOf(session, await attach(session, "default"))).toBe(sentenceOf("kept.txt", file));
+      } finally {
+        session.close();
+      }
+    }, "the sentence of a kept open follows its workspace");
+  }, 60_000);
+
+  test("C-13 live: the same, when the file of the buffer was made its text before the TUI of its workspace attached: no sentence comes back", async () => {
+    await withDaemon([{ name: "plain.txt", disk: "PLAIN\n", content: "PLAIN\n" }], async (p) => {
+      const session = await Session.open(p);
+      try {
+        const file = join(p.home, "kept.txt");
+        await typeInto(session, "kept.txt", file, "TYPED IN THE DAEMON, NEVER SAVED TO ITS FILE\n");
+        expect(await session.request("open", { filepath: file })).toMatchObject({ kept: true, buffer: "kept.txt" });
+        expect(await session.request("workspace-new", { name: "other" })).toMatchObject({ success: true });
+        expect(await statusOf(session, await attach(session, "other"))).toBe("");
+        // The buffer no longer keeps a text which is not in its file.
+        writeFileSync(file, "TYPED IN THE DAEMON, NEVER SAVED TO ITS FILE\n");
+        expect(await statusOf(session, await attach(session, "default"))).toBe("");
+      } finally {
+        session.close();
+      }
+    }, "a sentence grown stale is not given back");
+  }, 60_000);
+});
