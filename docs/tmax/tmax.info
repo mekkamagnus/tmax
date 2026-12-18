@@ -867,263 +867,401 @@ before the command to repeat it:
 -----------------------
 
 ‘#’
-     Search backward for the previous occurrence of the word under the
-     cursor.  The word becomes the last search pattern, in the backward
-     direction: ‘n’ goes on backward and ‘N’ forward.  With no word
-     under the cursor the status line says ‘No word under cursor’; when
-     the word is found nowhere else, it says that the word is not found.
+     Search backward for the occurrence before the cursor of the word
+     under the cursor (‘word-under-cursor-previous’).  The search goes
+     around the buffer: when the word stands once, the cursor goes to
+     its start.  The word becomes the last search pattern, in the
+     backward direction: ‘n’ goes on backward and ‘N’ forward.  With no
+     word under the cursor the status line says ‘No word under cursor’;
+     when the word is found nowhere, it names the word and says that it
+     is not found.
 ‘%’
-     Move to the bracket that matches the one under the cursor: ‘(’,
-     ‘)’, ‘[’, ‘]’, ‘{’ or ‘}’, by the pairs that open and close from
-     the cursor to the end or the start of the buffer.  When the cursor
-     is not on one of these brackets, or the matching one is not found,
-     the status line says ‘No target’.
+     Move to the bracket that matches the one under the cursor
+     (‘vim-match-bracket’): ‘(’, ‘)’, ‘[’, ‘]’, ‘{’ or ‘}’, by the pairs
+     that open and close from the cursor to the end or the start of the
+     buffer.  When the cursor is not on one of these brackets, or the
+     matching one is not found, the status line says ‘No target’ and the
+     cursor does not move.
+‘*’
+     Search forward for the occurrence after the cursor of the word
+     under the cursor (‘word-under-cursor-next’), as ‘#’ searches
+     backward: the search goes around the buffer, and the word becomes
+     the last search pattern, in the forward direction (‘n’ forward, ‘N’
+     backward).  With no word under the cursor the status line says ‘No
+     word under cursor’; when the word is found nowhere, it names the
+     word and says that it is not found.
+‘+’
+     Move COUNT lines down (1 by default), to the first non-blank
+     character of the line (‘line-next’), as ‘-’ moves up.
 ‘'’
-     Jump to a mark: the next key is the name of the mark, and the
-     cursor goes to the first non-blank character of its line.  A mark
-     is set with ‘m’.  When the mark is not set, the status line says
-     ‘Mark not set:’ and its name.
+     Jump to a mark (‘vim-mark-begin-jump-line’): the next key is the
+     name of the mark, and the cursor goes to the first non-blank
+     character of its line.  A mark is set with ‘m’.  When the mark is
+     not set, the status line says ‘Mark not set:’ and its name.
 ‘(’
-     Move COUNT sentences backward (1 by default).
+     Move COUNT sentences backward (1 by default)
+     (‘vim-sentence-previous’).  When no sentence boundary is found, the
+     cursor does not move.
 ‘)’
-     Move COUNT sentences forward (1 by default).
+     Move COUNT sentences forward (1 by default) (‘vim-sentence-next’).
+     When no sentence boundary is found, the cursor does not move.
 ‘,’
      Repeat the last find (‘f’, ‘F’, ‘t’ or ‘T’) in the direction
-     opposite to its last one, with COUNT as the find takes it.  When
-     there was no find yet, the status line says ‘No previous find’.
+     opposite to its last one, with COUNT as the find takes it
+     (‘vim-repeat-find-reverse’).  When there was no find yet, the
+     status line says ‘No previous find’.
 ‘-’
      Move COUNT lines up (1 by default), to the first non-blank
-     character of the line.
+     character of the line (‘line-previous’).
 ‘.’
-     Repeat the last change (a deletion, a paste, a join...).  A count
-     typed before it replaces the count the change was made with, and
-     the next ‘.’ repeats the change with that count again.  When there
-     was no change yet, the status line says ‘Nothing to repeat’.
+     Repeat the last change that a command of the normal mode recorded
+     (‘vim-repeat-last-change’): ‘x’, ‘X’, ‘s’ (as the deletion of its
+     characters, without the insert mode), ‘D’, ‘C’, ‘J’, ‘p’, ‘P’, ‘~’,
+     ‘C-a’, ‘C-x’, ‘r’, and a deletion or a change followed by a motion
+     or a text object.  A count typed before ‘.’ replaces the count of
+     the change, and the next ‘.’ keeps it; ‘D’ and ‘J’ are repeated
+     once whatever the count.  A change that enters insert mode (‘C’,
+     ‘cw’, ‘c’ with a text object) is repeated with the insert mode
+     open.  What is typed in insert mode is not recorded, nor are ‘S’, a
+     yank, or an operator followed by a found character (‘df’, ‘cf’):
+     after them ‘.’ repeats the change recorded before.  When there was
+     no change yet, the status line says ‘Nothing to repeat’.
 ‘;’
      Repeat the last find in the direction of its last one, with COUNT
-     as the find takes it (after ‘t’ or ‘T’ it counts one occurrence
-     more, so that the cursor moves).  When there was no find yet, the
-     status line says ‘No previous find’.
+     as the find takes it; after ‘t’ or ‘T’ it counts one occurrence
+     more, so that the cursor moves (‘vim-repeat-find’).  When there was
+     no find yet, the status line says ‘No previous find’.
 ‘@’
-     Play a recorded macro: the next key is the register it was recorded
-     in (‘a’ to ‘z’, ‘0’ to ‘9’), or ‘@’ to play again the macro played
-     last (Macro Recording and Playback, in *note Configuration::).  Any
-     other key cancels, and the status line says ‘Macro play cancelled’.
+     Play a recorded macro (‘macro-handle-at’): the next key is the
+     register it was recorded in (‘a’ to ‘z’, ‘0’ to ‘9’), or ‘@’ to
+     play again the macro played last (Macro Recording and Playback, in
+     *note Configuration::).  When the register holds no macro, or no
+     macro was played yet, the editor answers so and nothing is played.
+     Any other key cancels, and the status line says ‘Macro play
+     cancelled’.
 ‘Down’
-     Move the cursor one line down, to the same column.
+     Move the cursor one line down (‘cursor-move’), to the same column
+     or to the end of the line when that line is shorter; on the last
+     line nothing moves.  In insert mode, in a buffer of the major mode
+     ‘tlisp-repl-mode’, ‘Down’ recalls instead the input after the one
+     shown, on the last line of the REPL (‘tlisp-repl-arrow’); on an
+     earlier line of a draft of several lines it moves the cursor one
+     line down.
 ‘Left’
-     Move the cursor one character to the left (a whole character, see
-     What Is One Character in *note Editing Modes::), past the columns
-     that the display of a wiki link hides.
+     Move the cursor one character to the left, a whole character (What
+     Is One Character, in *note Editing Modes::), and past the columns
+     that the display of a wiki link hides (‘cursor-step-column’,
+     ‘cursor-skip-hidden’).  In the first column nothing moves.
 ‘Right’
-     Move the cursor one character to the right (a whole character),
-     past the columns that the display of a wiki link hides.
+     Move the cursor one character to the right, a whole character, and
+     past the columns that the display of a wiki link hides
+     (‘cursor-step-column’, ‘cursor-skip-hidden’).  At the end of the
+     line nothing moves.
+‘RET’
+     In the buffer ‘*Occur*’, go back to the buffer where the search was
+     made, to the line of the match shown on the current line
+     (‘occur-jump’).  In any other buffer, or on a line without its
+     number, nothing happens.
 ‘Up’
-     Move the cursor one line up, to the same column.
+     Move the cursor one line up (‘cursor-move’), to the same column or
+     to the end of the line when that line is shorter; on the first line
+     nothing moves.  In insert mode, in a buffer of the major mode
+     ‘tlisp-repl-mode’, ‘Up’ recalls instead the input before the one
+     shown, on the last line of the REPL (‘tlisp-repl-arrow’); on an
+     earlier line of a draft of several lines it moves the cursor one
+     line up.
 ‘"’
-     Begin a register prefix: the next key names a register (a letter, a
-     digit, ‘"’, ‘*’ or ‘+’).  The operator that follows (yank, delete
-     or change) then also writes its text into that register, and ‘p’ or
-     ‘P’ pastes from it.  A count typed before ‘"’ is kept.  ‘Escape’ or
-     ‘C-g’ cancels; any other key cancels too, and the status line says
-     ‘Register prefix cancelled’.
+     Begin a register prefix (‘vim-begin-register-prefix’): the next key
+     names a register (a letter, a digit, ‘"’, ‘*’ or ‘+’).  The
+     operator that follows then also puts its text into that register
+     (‘vim-maybe-apply-register’): a yank, a deletion or a change
+     followed by a motion or a text object; and ‘p’ or ‘P’ pastes from
+     it.  A change up to a found character (‘cf’) is not written to the
+     register on this head.  A count typed before ‘"’ is kept.  ‘Escape’
+     or ‘C-g’ cancels; any other key cancels too, and the status line
+     says ‘Register prefix cancelled’.
 ‘^’
-     Move to the first non-blank character of the line.
+     Move to the first non-blank character of the line
+     (‘line-first-non-blank’).  A count typed before it is not used.
 ‘_’
-     Move to the first non-blank character of the line, as ‘^’ does.  A
-     count typed before it is cleared.
+     Move to the first non-blank character of the line
+     (‘line-first-non-blank’), as ‘^’ does.  A count typed before it is
+     cleared.  In visual mode, ‘_’ extends the selection to there.
 ‘`’
-     Jump to a mark, as the apostrophe key does, to the exact line and
-     column where the mark was set.
+     Jump to a mark (‘vim-mark-begin-jump-exact’), as the apostrophe key
+     does, to the exact line and column where the mark was set.
 ‘a’
      Enter insert mode after the cursor, which is moved behind the whole
-     character under it (What Is One Character, in *note Editing
-     Modes::).  A count typed before it is cleared.
+     character under it (‘insert-append’).  A count typed before it is
+     cleared.  In visual mode, ‘a’ selects a text object instead.
 ‘f’
-     Find a character on the current line: the next key is the
-     character, and the cursor goes to its COUNTth occurrence after the
-     cursor (the first by default), with a count typed before ‘f’.  When
-     the line has no such occurrence, the status line says ‘Char not
-     found:’ and the character.  After an operator (‘d’, ‘y’ or ‘c’),
-     the operator acts on the text from the cursor to that character.
+     Find a character on the current line (‘vim-begin-find’): the next
+     key is the character, and the cursor goes to its COUNTth occurrence
+     after the cursor (the first by default), with a count typed before
+     ‘f’ (‘vim-find-target-with’).  When the line has no such
+     occurrence, the status line says ‘Char not found:’ and the
+     character.  After an operator (‘d’, ‘y’ or ‘c’), the operator acts
+     on the text from the cursor to that character, the character
+     included (‘vim-operator-apply-find’).
 ‘gT’
-     Go to the tab before the current one (to the last tab when the
-     current one is the first).  A tab of the editor shows a buffer of
-     its own.
+     Go to the tab before the current one, to the last tab when the
+     current one is the first (‘tab-prev’).  A tab of the editor shows a
+     buffer of its own.
 ‘gt’
-     Go to the tab after the current one (to the first tab when the
-     current one is the last).
+     Go to the tab after the current one, to the first tab when the
+     current one is the last (‘tab-next’).
 ‘m’
-     Set a mark: the next key is its name, and the mark remembers the
-     line and the column of the cursor.  The apostrophe key and the
-     backquote key jump to it.  In a buffer of the major mode ‘info’,
-     ‘m’ prompts for an item of the menu of the current node and shows
-     that node (‘info-menu’) instead.
+     Set a mark (‘vim-mark-begin-set’): the next key is its name, and
+     the mark remembers the line and the column of the cursor.  The
+     apostrophe key and the backquote key jump to it.  In a buffer of
+     the major mode ‘info’, ‘m’ prompts instead for an item of the menu
+     of the current node and shows that node (‘info-menu’); when there
+     is no current node, or no item in its menu, a message says so.
 ‘o’
-     Open a new line below the current one and enter insert mode on it.
-     A count typed before it is cleared.  In a buffer of the major mode
-     ‘tlisp-repl-mode’, ‘o’ goes instead to the prompt of the REPL, in
-     the insert mode (‘tlisp-repl-resume’).
+     Open a new line below the current one and enter insert mode on it
+     (‘open-line-below’).  A count typed before it is cleared.  In
+     visual mode, ‘o’ goes to the other end of the selection.  In a
+     buffer of the major mode ‘tlisp-repl-mode’, ‘o’ goes instead to the
+     prompt of the REPL, in the insert mode (‘tlisp-repl-resume’).
 ‘s’
      Delete COUNT characters at the cursor (1 by default) and enter
-     insert mode: the deletion and what is typed then are one change of
-     the history of the undo.  In a buffer of the major mode ‘man’, ‘s’
-     prompts for a string and moves to its next occurrence in the page
-     (‘man-search’); in a buffer of the major mode ‘help’, it opens the
-     source of the function of the page (‘help-view-source’).
+     insert mode (‘vim-change-char’): the deletion and what is typed
+     then are one change of the history of the undo.  In a buffer of the
+     major mode ‘man’, ‘s’ prompts instead for a string and moves to the
+     first line, from the line of the cursor on, that holds it, column 0
+     (‘man-search’); when no line holds it, the message names the string
+     and says that it is not found; an empty answer moves nothing.  In a
+     buffer of the major mode ‘help’, on the page of a function, ‘s’
+     opens instead a read-only buffer with the text that was loaded and
+     puts the cursor on the definition (‘help-view-source’); on another
+     page, for a function of TypeScript, or when the editor kept no
+     definition, a message says so and no buffer opens.
 ‘t’
-     Find a character on the current line, as ‘f’ does, and stop one
-     character before the occurrence.  In a buffer of the major mode
-     ‘info’, ‘t’ goes instead to the Top node of the manual
-     (‘info-top’).
+     Find a character on the current line, as ‘f’ does
+     (‘vim-begin-find’), and stop one character before the occurrence.
+     In a buffer of the major mode ‘info’, ‘t’ goes instead to the Top
+     node of the manual (‘info-top’).
 ‘{’
      Move to the nearest blank line above the cursor, column 0 (to the
-     first line of the buffer when there is none).  In a buffer of the
-     major mode ‘man’, ‘{’ goes instead to the previous section header
-     of the page (‘man-prev-section’).
+     first line of the buffer when there is none)
+     (‘paragraph-previous’).  In visual mode, ‘{’ extends the selection
+     to there.  In a buffer of the major mode ‘man’, ‘{’ goes instead to
+     the previous section header of the page (‘man-prev-section’); when
+     there is none, the message says ‘No previous section’.
 ‘}’
      Move to the nearest blank line below the cursor, column 0 (to the
-     last line of the buffer when there is none).  In a buffer of the
-     major mode ‘man’, ‘}’ goes instead to the next section header of
-     the page (‘man-next-section’).
+     last line of the buffer when there is none) (‘paragraph-next’).  In
+     visual mode, ‘}’ extends the selection to there.  In a buffer of
+     the major mode ‘man’, ‘}’ goes instead to the next section header
+     of the page (‘man-next-section’); when there is none, the message
+     says ‘No next section’.
 ‘~’
      Toggle the case of COUNT characters from the cursor on (1 by
-     default); the cursor stops on the last character changed.
+     default) (‘vim-toggle-case-char’); the cursor stops after the last
+     character changed, or on the last character of the line.  The
+     change is one change of the history of the undo, and ‘.’ repeats
+     it.  In visual mode, ‘~’ changes the case of the selection instead.
 
-7.1.8 The Capital Letters
+7.1.8 The Operators and the Replace
+-----------------------------------
+
+‘d’
+     Delete: an operator (‘vim-begin-operator’).  Press ‘d’, then a
+     motion or a text object: the text it covers is deleted into the
+     unnamed register (‘dw’, ‘dd’; Operators and Text Objects, in *note
+     Operators and Text Objects::).  A count may be typed before ‘d’ or
+     before the motion (‘2dw’).  While the motion is waited for, the
+     status line says ‘d operator’; ‘Escape’ cancels.  The deletion is
+     one change of the history of the undo, recorded for ‘.’.  In visual
+     mode, ‘d’ deletes the selection.
+‘y’
+     Yank: an operator (‘vim-begin-operator’), as ‘d’ deletes: the text
+     that the motion or the text object covers is copied into the
+     unnamed register, and the buffer does not change.  A count may be
+     typed before ‘y’ or before the motion.  While the motion is waited
+     for, the status line says ‘y operator’; ‘Escape’ cancels.  In
+     visual mode, ‘y’ copies the selection.
+‘c’
+     Change: an operator (‘vim-begin-operator’), as ‘d’ deletes: the
+     text that the motion or the text object covers is deleted and the
+     editor is in insert mode; the change and what is typed then are one
+     change of the history of the undo, and ‘.’ repeats it with the
+     insert mode open.  A count may be typed before ‘c’ or before the
+     motion.  While the motion is waited for, the status line says ‘c
+     operator’; ‘Escape’ cancels.  In visual mode, ‘c’ changes the
+     selection.
+‘r’
+     Replace the character under the cursor by the next key pressed,
+     COUNT characters with a count (1 by default); the cursor stops on
+     the last character replaced (‘vim-replace-begin’).  The replacement
+     is one change of the history of the undo, recorded for ‘.’.  In a
+     buffer of the major mode ‘info’ or ‘help’, ‘r’ goes instead to the
+     next node or the next page (‘info-forward’, ‘help-forward’).
+
+7.1.9 The Capital Letters
 -------------------------
 
 ‘A’
-     Enter insert mode at the end of the line.  A count typed before it
-     is cleared.  In a buffer of the major mode ‘tlisp-repl-mode’, ‘A’
-     goes instead to the prompt of the REPL, in the insert mode
-     (‘tlisp-repl-resume’).
+     Enter insert mode at the end of the line (‘insert-append-line’).  A
+     count typed before it is cleared.  In a buffer of the major mode
+     ‘tlisp-repl-mode’, ‘A’ goes instead to the prompt of the REPL, in
+     the insert mode (‘tlisp-repl-resume’).
 ‘B’
-     Move COUNT WORDs backward (1 by default), to the start of each.  A
-     WORD is a run of characters with no space in it: punctuation
-     belongs to the WORD (‘b’ moves by words).
+     Move COUNT WORDs backward (1 by default), to the start of each
+     (‘word-previous-WORD’).  A WORD is a run of characters with no
+     whitespace in it: punctuation belongs to the WORD (‘b’ moves by
+     words).  In visual mode, ‘B’ moves one WORD backward and extends
+     the selection.
+‘C’
+     Change to the end of the line (‘vim-change-to-line-end’): delete
+     from the cursor to the end of the line and enter insert mode; the
+     change and what is typed then are one change of the history of the
+     undo, and ‘.’ repeats it with the insert mode open.  A count typed
+     before it is cleared.
 ‘D’
      Delete from the cursor to the end of the line, into the unnamed
-     register.  A count typed before it is cleared.
+     register (‘vim-delete-to-line-end’).  A count typed before it is
+     cleared, and ‘.’ repeats the deletion once.
 ‘E’
-     Move to the end of the COUNTth WORD forward (1 by default).
+     Move to the end of the COUNTth WORD forward (1 by default)
+     (‘word-end-WORD’).  In visual mode, ‘E’ moves to the end of one
+     WORD forward and extends the selection.
 ‘F’
-     Find a character on the current line, as ‘f’ does, backward: the
-     cursor goes to its COUNTth occurrence before the cursor (1 by
-     default).  The next key is the character; a count is typed before
-     ‘F’.
+     Find a character on the current line (‘vim-begin-find’), as ‘f’
+     does, backward: the next key is the character, and the cursor goes
+     to its COUNTth occurrence before the cursor (the first by default),
+     with a count typed before ‘F’ (‘vim-find-target-with’).  When the
+     line has no such occurrence, the status line says ‘Char not found:’
+     and the character.
 ‘H’
      Go to the line of the viewport COUNT minus one lines below its
-     first line (so ‘H’ is its first line and ‘2H’ its second), at its
-     first non-blank character.
+     first line (so ‘H’ is its first line and ‘2H’ its second), not
+     below the last line of the buffer, at its first non-blank character
+     (‘vim-window-top’).
 ‘I’
-     Enter insert mode at the first non-blank character of the line.  A
-     count typed before it is cleared.
+     Enter insert mode at the first non-blank character of the line
+     (‘insert-line-start’).  A count typed before it is cleared.
 ‘J’
-     Join the current line and the next one with one space between them;
-     the cursor stands on that space.  A count typed before it is
-     cleared.  On the last line of the buffer nothing is joined and the
-     status line says ‘No next line’.
+     Join the current line and the next one with one space between them
+     and put the cursor on that space (‘vim-join-lines’).  A count typed
+     before it is cleared.  On the last line of the buffer nothing is
+     joined and the status line says ‘No next line’.
 ‘K’
      Show the man page of the word under the cursor in the buffer
-     ‘*Man*’.  When there is no page for that word, the message ‘No
-     manual entry for’ and the word is shown, and the current buffer
+     ‘*Man*’ (‘man’).  When there is no page for that word, the message
+     ‘No manual entry for’ and the word is shown, and the current buffer
      does not change.
 ‘L’
      Go to the line of the viewport COUNT lines above its bottom line
      (COUNT is 1 by default), not below the last line of the buffer, at
-     its first non-blank character.
+     its first non-blank character (‘vim-window-bottom’).
 ‘M’
      Go to the middle line of the viewport (its first line plus half the
      height of the terminal), not below the last line of the buffer, at
-     its first non-blank character.  A count typed before it is cleared.
+     its first non-blank character (‘vim-window-middle’).  A count typed
+     before it is cleared.
 ‘N’
      Repeat the last search in the direction opposite to its last one
-     (backward after ‘n’ searched forward).  When there was no search
-     yet, nothing moves.
+     (backward after ‘n’ searched forward) (‘search-previous’).  When
+     there was no search yet, the error ‘No previous search pattern’ is
+     given and nothing moves.
 ‘O’
-     Open a new line above the current one and enter insert mode on it.
-     A count typed before it is cleared.
+     Open a new line above the current one and enter insert mode on it
+     (‘open-line-above’).  A count typed before it is cleared.
+‘R’
+     Enter the replace mode (‘vim-replace-mode-enter’): each character
+     typed replaces the one under the cursor, and ‘Escape’ returns to
+     the normal mode.  What is replaced is one change of the history of
+     the undo.  A count typed before it is cleared.
 ‘S’
-     Change COUNT lines (1 by default): their text goes into the unnamed
-     register, one empty line stays in its place, and the editor is in
-     insert mode on that line.  In a buffer that is read-only the change
-     is refused with the error ‘Buffer is read-only’.
+     Change COUNT lines (1 by default) (‘vim-change-line-range’): their
+     text goes into the unnamed register, one empty line stays in its
+     place, and the editor is in insert mode on that line.  In a buffer
+     that is read-only the change is refused with the error ‘Buffer is
+     read-only’.  ‘S’ records nothing for ‘.’.
 ‘T’
-     Find a character on the current line, as ‘F’ does, and stop one
-     character after the occurrence.  The next key is the character; a
-     count is typed before ‘T’.
+     Find a character on the current line (‘vim-begin-find’), as ‘F’
+     does, and stop one character after the occurrence.  The next key is
+     the character; a count is typed before ‘T’.
 ‘W’
-     Move COUNT WORDs forward (1 by default), to the start of each (‘w’
-     moves by words).
+     Move COUNT WORDs forward (1 by default), to the start of each
+     (‘word-next-WORD’).  In visual mode, ‘W’ moves one WORD forward and
+     extends the selection.
 ‘X’
-     Delete the character before the cursor, into the unnamed register.
-     In the first column of the line it does nothing.  A count typed
-     before it is not used.
+     Delete the character before the cursor, into the unnamed register
+     (‘vim-delete-char’).  In the first column of the line it does
+     nothing.  A count typed before it is not used.
 ‘Y’
      Copy from the cursor to the end of the line into the unnamed
-     register (to the end of the line, not the whole line).  A count
-     typed before it is cleared.
+     register, without moving the cursor (‘vim-yank-to-line-end’): to
+     the end of the line, not the whole line.  A count typed before it
+     is cleared.
 
-7.1.9 The Control Keys
-----------------------
+7.1.10 The Control Keys
+-----------------------
 
-The keys of this table are one character with ‘C-’.  The two prefixes
-‘C-h’ and ‘C-w’ have a table of their own below.
+The keys of this table are one character with ‘C-’.  Three prefixes have
+a table of their own below: ‘C-c’, ‘C-h’ and ‘C-w’.
 
 ‘C-a’
      Find the number at or after the cursor on the current line and add
-     COUNT to it (1 by default).  The cursor lands on the last digit of
-     the new number.  When the line has no number, the status line says
-     ‘No number on line’.
-‘C-b’
-     Go one page up: the cursor goes up by the height of the terminal,
-     no further than the first line, to the first non-blank character of
-     the line it reaches.  A count typed before it is cleared.
-‘C-d’
-     Go half a page down (half the height of the terminal), as ‘C-f’
-     goes a whole page.  A count typed before it is cleared.
-‘C-e’
-     Scroll the viewport down by COUNT lines (1 by default).  When the
-     cursor is above the first line of the viewport after that, it is
-     moved to that first line.
-‘C-f’
-     Go one page down: the cursor goes down by the height of the
-     terminal, no further than the last line, to the first non-blank
-     character of the line it reaches.  A count typed before it is
-     cleared.
-‘C-i’
-     Go to the next position in the jump list; the status line says ‘No
-     newer jump position’ when there is none.  On this head no command
-     of the core puts a position in the jump list: a function does so
-     with ‘vim-jump-record’ before a jump, and no file under ‘src’ calls
-     it, so the list stays empty until a module of your own fills it.
-‘C-o’
-     Go to the previous position in the jump list; the status line says
-     ‘No older jump position’ when there is none.  The jump list is
-     filled as ‘C-i’ says: on this head nothing under ‘src’ fills it.
-‘C-t’
-     Transpose the character before the cursor with the one under it,
-     and put the cursor after the two.  In the first column of a line
-     that is not the first, the last character of the line above is
-     transposed with the first character of the current line; at the end
-     of a line, its last two characters are.  The same key is bound in
-     insert mode.
-‘C-u’
-     Go half a page up (half the height of the terminal), as ‘C-b’ goes
-     a whole page.  A count typed before it is cleared.  In insert mode
-     the key deletes up to the beginning of the line.
-‘C-x’
-     Find the number at or after the cursor on the current line and
-     subtract COUNT from it (1 by default), as ‘C-a’ adds.  The cursor
+     COUNT to it (1 by default) (‘vim-increment-number’).  The cursor
      lands on the last digit of the new number.  When the line has no
      number, the status line says ‘No number on line’.
+‘C-b’
+     Go one page up (‘page-up’): the cursor goes up by the height of the
+     terminal, no further than the first line, to the first non-blank
+     character of the line it reaches.  A count typed before it is
+     cleared.
+‘C-d’
+     Go half a page down (‘half-page-down’), half the height of the
+     terminal, as ‘C-f’ goes a whole page.  A count typed before it is
+     cleared.
+‘C-e’
+     Scroll the viewport down by COUNT lines (1 by default)
+     (‘vim-scroll-line-down’).  When the cursor is above the first line
+     of the viewport after that, it is moved to that first line.
+‘C-f’
+     Go one page down (‘page-down’): the cursor goes down by the height
+     of the terminal, no further than the last line, to the first
+     non-blank character of the line it reaches.  A count typed before
+     it is cleared.
+‘C-i’
+     Go to the next position in the jump list (‘vim-jump-forward’); the
+     status line says ‘No newer jump position’ when there is none.  On
+     this head no command of the core puts a position in the jump list:
+     a function does so with ‘vim-jump-record’ before a jump, and no
+     file under ‘src’ calls it, so the list stays empty until a module
+     of your own fills it.
+‘C-o’
+     Go to the previous position in the jump list (‘vim-jump-back’); the
+     status line says ‘No older jump position’ when there is none.  The
+     jump list is filled as for ‘C-i’: on this head nothing under ‘src’
+     fills it.
+‘C-t’
+     Transpose the character before the cursor with the one under it,
+     and put the cursor after the two (‘transpose-chars’).  At the end
+     of a line, its last two characters are transposed.  In the first
+     column of a line nothing is transposed: on this head the line above
+     is not taken.  In a buffer with less than two characters nothing
+     changes.  The same key is bound in insert mode.
+‘C-u’
+     Go half a page up (‘half-page-up’), half the height of the
+     terminal, as ‘C-b’ goes a whole page.  A count typed before it is
+     cleared.  In insert mode the key deletes up to the beginning of the
+     line.
+‘C-x’
+     Find the number at or after the cursor on the current line and
+     subtract COUNT from it (1 by default), as ‘C-a’ adds
+     (‘vim-decrement-number’).  The cursor lands on the last digit of
+     the new number.  When the line has no number, the status line says
+     ‘No number on line’.
 ‘C-y’
-     Scroll the viewport up by COUNT lines (1 by default).  When the
-     cursor is below the last line of the viewport after that, it is
-     moved to that last line.
+     Scroll the viewport up by COUNT lines (1 by default)
+     (‘vim-scroll-line-up’).  When the cursor is below the last line of
+     the viewport after that, it is moved to that last line.
 
-7.1.10 The Prefix C-c
+7.1.11 The Prefix C-c
 ---------------------
 
 ‘C-c’ is a prefix: the key that follows it makes the command.  One key
@@ -1131,12 +1269,16 @@ of the core starts with it.
 
 ‘C-c '’
      Open the fenced code block at the cursor in a buffer named
-     ‘*Src-Edit:’LANGUAGE‘*’, with the major mode of that language.  In
-     that buffer ‘C-c C-c’ writes the text back into the block, and ‘C-c
-     C-k’ or ‘C-g’ leaves it without writing.  When the cursor is not in
-     a block, the status line says ‘not in a source block’.
+     ‘*Src-Edit:’LANGUAGE‘*’ (‘markdown-edit-src’): the language of the
+     block, or ‘text’ when it names none, gives the buffer its name and
+     its major mode; a language with no major mode mapped to it gives
+     ‘fundamental’.  In that buffer ‘C-c C-c’ writes the text back into
+     the block, and ‘C-c C-k’ or ‘C-g’ leaves it without writing.  When
+     another block is still being edited, that edit is abandoned first
+     and its text goes to ‘*Messages*’.  When the cursor is not in a
+     block, the status line says ‘not in a source block’.
 
-7.1.11 The Prefix C-h
+7.1.12 The Prefix C-h
 ---------------------
 
 ‘C-h’ is a prefix: the key that follows it makes the command.  These
@@ -1145,120 +1287,153 @@ writes what it does.
 
 ‘C-h A’
      Prompt for a regular expression (‘Apropos doc (regex): ’) and list
-     in ‘*Help*’ the functions whose documentation matches it.
+     in ‘*Help*’ the functions whose documentation matches it
+     (‘apropos-documentation’); when none does, the page says ‘No
+     matches.’.
 ‘C-h a’
-     Show the buffer ‘*Async Output*’, the cursor on its last line.
+     Show the buffer ‘*Async Output*’, the cursor on its last line
+     (‘view-async-output’).
 ‘C-h e’
-     Show the buffer ‘*Messages*’, the cursor on its last line.
+     Show the buffer ‘*Messages*’, the cursor on its last line
+     (‘view-messages’).
 ‘C-h f’
      Prompt for the name of a function, with completion, and show its
-     page in ‘*Help*’.
+     page in ‘*Help*’ (‘describe-function-at-point’).
 ‘C-h k’
-     Ask for a key: the status line says ‘Describe key: press a key’.
-     On this head the key pressed then acts in the buffer as any key
-     does and no page opens; the command ‘describe-key’, given the key
-     as its argument, shows the page.
+     Ask for a key (‘describe-key-at-point’): the status line says
+     ‘Describe key: press a key’.  On this head the key pressed then
+     acts in the buffer as any key does and no page opens; the command
+     ‘describe-key’, given the key as its argument, shows the page.
 ‘C-h m’
-     Show in ‘*Help*’ the page of the mode of the current buffer: its
-     major mode with its documentation, each minor mode that is on, and
-     one row for each key that acts in the buffer.  On that page ‘v’
-     shows the list of the other major modes and hides it again.
+     Show in ‘*Help*’ the page of the mode of the current buffer
+     (‘describe-mode’): its major mode with its documentation, each
+     minor mode that is on, and one row for each key that acts in the
+     buffer.  On that page ‘v’ shows the list of the other major modes
+     and hides it again.
 ‘C-h s’
-     Show the buffer ‘*Shell Output*’, the cursor on its last line.
+     Show the buffer ‘*Shell Output*’, the cursor on its last line
+     (‘view-shell-output’).
 ‘C-h t’
-     Show the buffer ‘*Tests*’, the cursor on its last line.
+     Show the buffer ‘*Tests*’, the cursor on its last line
+     (‘view-tests’).
 ‘C-h v’
      Prompt for the name of a variable, with completion, and show its
-     page in ‘*Help*’.
+     page in ‘*Help*’ (‘describe-variable-at-point’).
 
-7.1.12 The Prefix C-w
+7.1.13 The Prefix C-w
 ---------------------
 
 ‘C-w’ is a prefix: the key that follows it makes the command.  These
 keys work on the windows of the frame.
 
 ‘C-w +’
-     Make the focused window taller by one step (in the nearest split of
-     one window above the other that holds it).
+     Make the focused window one row taller (‘window-resize-height’):
+     the nearest split of one window above the other that holds it is
+     moved by one row, and no pane is made smaller than three rows.
+     When no such split holds the window, nothing changes.
 ‘C-w -’
-     Make the focused window shorter by one step, as ‘C-w +’ makes it
-     taller.
+     Make the focused window one row shorter (‘window-resize-height’),
+     as ‘C-w +’ makes it taller.
 ‘C-w <’
-     Make the focused window narrower by one step (in the nearest split
-     of one window beside the other that holds it).
+     Make the focused window one column narrower
+     (‘window-resize-width’): the nearest split of one window beside the
+     other that holds it is moved by one column, and no pane is made
+     smaller than ten columns.  When no such split holds the window,
+     nothing changes.
 ‘C-w =’
-     Give all the windows the same size: the same height to the windows
-     of a split one above the other, the same width to the windows of a
-     split one beside the other.  With one window it does nothing.
+     Divide every split in two equal parts (‘balance-windows’): each
+     pane of a split gets half of the room of that split, so a split
+     inside a split keeps half of the share of its parent.  With one
+     window it does nothing.
 ‘C-w >’
-     Make the focused window wider by one step, as ‘C-w <’ makes it
-     narrower.
+     Make the focused window one column wider (‘window-resize-width’),
+     as ‘C-w <’ makes it narrower.
 ‘C-w W’
-     Go to the window before the focused one (to the last window when
-     the focused one is the first).
+     Go to the window before the focused one, to the last window when
+     the focused one is the first (‘other-window-reverse’).
 ‘C-w h’
      Focus the nearest window to the left that shares an edge with the
-     focused one.  When there is none, nothing changes.
+     focused one (‘windmove-left’).  When there is none, nothing
+     changes.
 ‘C-w j’
      Focus the nearest window below that shares an edge with the focused
-     one.  When there is none, nothing changes.
+     one (‘windmove-down’).  When there is none, nothing changes.
 ‘C-w k’
      Focus the nearest window above that shares an edge with the focused
-     one.  When there is none, nothing changes.
+     one (‘windmove-up’).  When there is none, nothing changes.
 ‘C-w l’
      Focus the nearest window to the right that shares an edge with the
-     focused one.  When there is none, nothing changes.
-‘C-w o’
-     Keep the focused window only: the other windows are closed.
-‘C-w q’
-     Close the focused window.  When it is the only window, nothing
+     focused one (‘windmove-right’).  When there is none, nothing
      changes.
+‘C-w o’
+     Keep the focused window only: the other windows are closed
+     (‘delete-other-windows’).
+‘C-w q’
+     Close the focused window (‘delete-window’).  When it is the only
+     window, nothing changes.
 ‘C-w r’
      Exchange the content of the focused window with that of the next
-     window (the first when the focused one is the last); the focused
-     window stays the same.
+     window, the first when the focused one is the last; the focused
+     window stays the same (‘rotate-windows’).
 ‘C-w s’
-     Split the focused window in two windows one above the other.
+     Split the focused window in two windows one above the other, both
+     showing the buffer of the focused window (‘split-window-below’).
+     The split is refused when the window has fewer than six rows: the
+     error says that the pane is too small to split.
 ‘C-w v’
-     Split the focused window in two windows one beside the other.
+     Split the focused window in two windows one beside the other, both
+     showing the buffer of the focused window (‘split-window-right’).
+     The split is refused when the window has fewer than twenty columns:
+     the error says that the pane is too small to split.
 ‘C-w w’
-     Go to the next window (to the first window when the focused one is
-     the last).
+     Go to the next window, to the first window when the focused one is
+     the last (‘other-window’).
 
-7.1.13 The Meta Keys
+7.1.14 The Meta Keys
 --------------------
 
 ‘M-:’
-     Read a T-Lisp form in the minibuffer and evaluate it.  The result,
-     or the error, is written to the buffer ‘*Messages*’ and shown on
-     the status line.  ‘M-p’ and ‘M-n’ bring back the forms evaluated
-     before.
+     Read a T-Lisp form in the minibuffer and evaluate it
+     (‘eval-expression’).  The result, or the error, is written to the
+     buffer ‘*Messages*’ and shown on the status line.  ‘M-p’ and ‘M-n’
+     bring back the forms evaluated before.
 ‘M-;’
      Comment the current line, or uncomment it when it is commented,
-     with the comment syntax of the major mode of the buffer (‘;’ in
-     Lisp, ‘//’ in TypeScript, ‘#’ in Python).  The same key is bound in
-     visual mode, for the selected lines.
+     with the comment syntax of the major mode of the buffer
+     (‘comment-dwim’; for one ‘;’ in Lisp, ‘//’ in TypeScript, ‘#’ in
+     Python).  When the major mode has no comment syntax (for one
+     ‘fundamental’), a message says so and no text changes.  The same
+     key is bound in visual mode, for the selected lines.
 ‘M-c’
-     Capitalize the word at the cursor: its first letter in upper case
-     and the other letters in lower case.  When the cursor is not on a
-     word, the next word forward is taken.  The cursor lands after the
-     word, so the key pressed again goes on with the next word.  The
-     same key is bound in insert mode.
+     Capitalize the rest of the word from the cursor
+     (‘capitalize-word’): its first letter in upper case and its other
+     letters in lower case.  When the cursor is not on a word character,
+     the next word forward on the line is taken, whole; when there is
+     none on the line, nothing changes.  The cursor lands after the
+     changed letters, so the key pressed again goes on with the next
+     word.  The same key is bound in insert mode.
 ‘M-l’
-     Put the word at the cursor in lower case (the next word forward
-     when the cursor is not on a word); the cursor lands after the word.
-     The same key is bound in insert mode.
+     Put the rest of the word from the cursor in lower case
+     (‘downcase-word’), or the next word forward on the line when the
+     cursor is not on a word character; the cursor lands after the
+     changed letters.  When there is no word forward on the line,
+     nothing changes.  The same key is bound in insert mode.
 ‘M-u’
-     Put the word at the cursor in upper case (the next word forward
-     when the cursor is not on a word); the cursor lands after the word.
-     The same key is bound in insert mode.
+     Put the rest of the word from the cursor in upper case
+     (‘upcase-word’), or the next word forward on the line when the
+     cursor is not on a word character; the cursor lands after the
+     changed letters.  When there is no word forward on the line,
+     nothing changes.  The same key is bound in insert mode.
 ‘M-y’
      Replace the text pasted by the last ‘p’ or ‘P’ with the entry
      before it in the kill ring; pressed again, it goes one entry
-     further back (Yank-Pop, in *note Kill Ring::).  On this head no
-     function of the editor calls ‘yank-pop-reset’, which ends this
-     sequence: ‘M-y’ typed long after the paste still replaces the text
-     that stands at the place of that paste.
+     further back (‘yank-pop’; Yank-Pop, in *note Kill Ring::).  When no
+     paste was made in this editor, or when that entry is empty, nothing
+     changes.  The place of the paste is read in the buffer that is
+     current.  On this head no function of the editor calls
+     ‘yank-pop-reset’, which ends this sequence: ‘M-y’ typed long after
+     the paste still replaces the text that stands at the place of that
+     paste.
 
 7.2 Insert Mode Key Bindings
 ============================
@@ -1277,31 +1452,38 @@ keys work on the windows of the frame.
 
 ‘C-n’
      When an inline completion (the ghost text) is shown after the
-     cursor, insert its first word; the rest stays as the completion.
-     When the cursor has left the place of the completion, the
-     completion is dismissed and nothing is inserted.
+     cursor, insert its first word with the spaces around it
+     (‘fikra-ghost-accept-word’, of the module ‘fikra/ghost’); the rest
+     stays as the completion.  When the cursor has left the place of the
+     completion, the completion is dismissed and nothing is inserted.
 ‘C-t’
      Transpose the character before the cursor with the one under it, as
-     ‘C-t’ does in normal mode; the cursor lands after the two
-     characters.
+     ‘C-t’ does in normal mode (‘transpose-chars’); the cursor lands
+     after the two characters.
 ‘C-u’
-     Delete from the cursor to the beginning of the line.  In the first
-     column of the line nothing is deleted.  In normal mode the key goes
-     half a page up.
+     Delete from the cursor to the beginning of the line
+     (‘insert-delete-to-bol’).  In the first column of the line nothing
+     is deleted.  In normal mode the key goes half a page up.
 
 7.2.2 Meta Keys in Insert Mode
 ------------------------------
 
 ‘M-c’
-     Capitalize the word at the cursor, as ‘M-c’ does in normal mode:
-     its first letter in upper case, the other letters in lower case;
-     the cursor lands after the word.
+     Capitalize the rest of the word from the cursor, as ‘M-c’ does in
+     normal mode (‘capitalize-word’): its first letter in upper case,
+     its other letters in lower case, or the next word forward on the
+     line when the cursor is not on a word character; the cursor lands
+     after the changed letters.
 ‘M-l’
-     Put the word at the cursor in lower case, as ‘M-l’ does in normal
-     mode; the cursor lands after the word.
+     Put the rest of the word from the cursor in lower case, as ‘M-l’
+     does in normal mode (‘downcase-word’), or the next word forward on
+     the line when the cursor is not on a word character; the cursor
+     lands after the changed letters.
 ‘M-u’
-     Put the word at the cursor in upper case, as ‘M-u’ does in normal
-     mode; the cursor lands after the word.
+     Put the rest of the word from the cursor in upper case, as ‘M-u’
+     does in normal mode (‘upcase-word’), or the next word forward on
+     the line when the cursor is not on a word character; the cursor
+     lands after the changed letters.
 
 7.3 Visual Mode Key Bindings
 ============================
@@ -1317,70 +1499,185 @@ keys work on the windows of the frame.
 ‘Escape’
      Cancel selection and return to normal mode.
 
-7.3.1 Indent and Outdent in Visual Mode
+7.3.1 Movement in Visual Mode
+-----------------------------
+
+Each key moves the cursor and extends the selection to it.
+
+‘h’
+     Move the cursor one character to the left, a whole character, and
+     past the columns that the display of a wiki link hides
+     (‘cursor-step-column’, ‘cursor-skip-hidden’, ‘visual-update-end’),
+     as ‘h’ moves in normal mode.
+‘j’
+     Move the cursor one line down, to the same column or to the end of
+     the line when that line is shorter, and extend the selection
+     (‘cursor-move’, ‘visual-update-end’).
+‘k’
+     Move the cursor one line up, to the same column or to the end of
+     the line when that line is shorter, and extend the selection
+     (‘cursor-move’, ‘visual-update-end’).
+‘l’
+     Move the cursor one character to the right, a whole character, and
+     past the columns that the display of a wiki link hides
+     (‘cursor-step-column’, ‘cursor-skip-hidden’, ‘visual-update-end’),
+     as ‘l’ moves in normal mode.
+‘w’
+     Move one word forward, to the beginning of the next word, and
+     extend the selection (‘word-next’, ‘visual-update-end’).  In normal
+     mode, ‘w’ moves COUNT words forward.
+‘b’
+     Move one word backward, to the beginning of the previous word, and
+     extend the selection (‘word-previous’, ‘visual-update-end’).  In
+     normal mode, ‘b’ moves COUNT words backward.
+‘e’
+     Move to the end of the word forward and extend the selection
+     (‘word-end’, ‘visual-update-end’).  In normal mode, ‘e’ moves to
+     the end of the COUNTth word forward.
+‘0’
+     Move the cursor to the first column of the line and extend the
+     selection (‘line-first-column’, ‘visual-update-end’).  In normal
+     mode, ‘0’ moves to the beginning of the line.
+‘$’
+     Move the cursor to the last character of the line and extend the
+     selection (‘line-last-column’, ‘visual-update-end’).  In normal
+     mode, ‘$’ moves to the end of the line.
+‘G’
+     Move the cursor to the last line of the buffer, or to line COUNT
+     with a count typed before the visual mode was entered, and extend
+     the selection (‘vim-G’, ‘visual-update-end’).  In normal mode, ‘G’
+     goes to the last line of the file, or to line COUNT.
+
+7.3.2 Indent and Outdent in Visual Mode
 ---------------------------------------
 
 ‘<’
      Remove one shiftwidth of spaces at the start of each line of the
-     selection (not below column 0), then return to normal mode with the
-     cursor on the first line of the selection, column 0.  The
-     shiftwidth is 2 by default; ‘(vim-shiftwidth-set N)’ changes it.
+     selection, not below column 0, then return to normal mode with the
+     cursor on the first line of the selection, column 0
+     (‘vim-visual-outdent’).  The shiftwidth is 2 by default;
+     ‘(vim-shiftwidth-set N)’ changes it.  With no selection, the
+     message ‘visual-outdent: no selection’ is shown and the visual mode
+     stays.
 ‘>’
      Add one shiftwidth of spaces at the start of each line of the
      selection, then return to normal mode with the cursor on the first
-     line of the selection, column 0.
+     line of the selection, column 0 (‘vim-visual-indent’).  With no
+     selection, the message ‘visual-indent: no selection’ is shown and
+     the visual mode stays.
 
-7.3.2 The WORD Keys in Visual Mode
+7.3.3 The WORD Keys in Visual Mode
 ----------------------------------
 
 ‘B’
      Move backward to the start of a WORD and extend the selection to
-     the cursor.  A WORD is a run of characters with no space in it:
-     punctuation belongs to the WORD (‘b’ moves by words).
+     the cursor (‘word-previous-WORD’).  A WORD is a run of characters
+     with no whitespace in it: punctuation belongs to the WORD (‘b’
+     moves by words).  In normal mode, ‘B’ moves COUNT WORDs backward.
 ‘E’
      Move forward to the end of a WORD and extend the selection to the
-     cursor.
+     cursor (‘word-end-WORD’).  In normal mode, ‘E’ moves to the end of
+     the COUNTth WORD forward.
 ‘W’
      Move forward to the start of a WORD and extend the selection to the
-     cursor (‘w’ moves by words).
+     cursor (‘word-next-WORD’).  In normal mode, ‘W’ moves COUNT WORDs
+     forward.
 
-7.3.3 The Meta Key in Visual Mode
+7.3.4 The Meta Key in Visual Mode
 ---------------------------------
 
 ‘M-;’
      Comment every selected line with the comment syntax of the major
      mode of the buffer, or uncomment them when they are all commented;
-     then return to normal mode.
+     then return to normal mode (‘comment-dwim’).  When the major mode
+     has no comment syntax, a message says so, no text changes and the
+     visual mode stays.  In normal mode the key comments or uncomments
+     the current line.
 
-7.3.4 Other Keys in Visual Mode
+7.3.5 Other Keys in Visual Mode
 -------------------------------
 
 ‘_’
      Move to the first non-blank character of the line and extend the
-     selection to the cursor.
+     selection to the cursor (‘line-first-non-blank’,
+     ‘visual-update-end’).  In normal mode, ‘_’ moves there without a
+     selection.
 ‘a’
-     Select a text object around the cursor: the next key names the
-     class of the object (a word, a quoted string, a pair of
-     parentheses, braces, brackets or angle brackets, or a tag; Text
-     Objects, in *note Operators and Text Objects::), and the selection
-     becomes that object.  While the key is waited for, the status line
-     says ‘visual a’.  A class the editor does not know leaves the
-     selection as it was; the status line says ‘Unsupported visual
-     text-object:’ and the key.
+     Select a text object around the cursor
+     (‘visual-begin-text-object’): press ‘a’, then the class of the
+     object: ‘w’ for a word, ‘'’ or ‘"’ for a quoted string, either
+     delimiter of a pair (‘(’, ‘)’, ‘{’, ‘}’, ‘[’, ‘]’, ‘<’ or ‘>’) for
+     what the pair holds, or ‘t’ for a tag (Text Objects, in *note
+     Operators and Text Objects::).  The selection becomes that object.
+     A count typed before the visual mode was entered is passed to the
+     object (‘3vaw’ takes three words); digits typed in visual mode are
+     not a count.  While the key is waited for, the status line says
+     ‘visual a’.  A class the editor does not know, or an object of the
+     class that is not found around the cursor, leaves the selection as
+     it was; the status line says ‘Unsupported visual text-object:’ and
+     the key.  In normal mode, ‘a’ enters insert mode after the cursor.
+‘c’
+     Delete the selection and enter insert mode (‘visual-change’): the
+     change and what is typed then are one change of the history of the
+     undo.  In normal mode, ‘c’ is the operator of change.
+‘i’
+     Select a text object inside the cursor
+     (‘visual-begin-text-object’), as ‘a’ selects it around: press ‘i’,
+     then the class of the object, and the selection becomes the object
+     without what surrounds it (the word alone, the content of the
+     quotes without them).  In normal mode, ‘i’ enters insert mode.
 ‘o’
-     Exchange the two ends of the selection: the cursor goes to the end
-     where the selection began, and the selected text is the same.
+     Exchange the two ends of the selection (‘visual-swap-anchor’): the
+     cursor goes to the end where the selection began, and the selected
+     text is the same.  In normal mode, ‘o’ opens a line below.
+‘p’
+     Replace the selection with the text of the unnamed register
+     (‘vim-visual-paste’): the replaced text goes into the unnamed
+     register, the editor returns to normal mode, and the cursor is on
+     the last character pasted, or on the first non-blank character of
+     the first line pasted after a selection by lines.  With no
+     selection, the status line says ‘No visual selection’.  In normal
+     mode, ‘p’ pastes after the cursor.
+‘P’
+     Replace the selection with the text of the unnamed register, as ‘p’
+     does in visual mode (‘vim-visual-paste’).  In normal mode, ‘P’
+     pastes before the cursor.
+‘v’
+     Leave the visual mode and return to normal mode; the selection is
+     dropped (‘visual-exit’).  In normal mode, ‘v’ enters the
+     character-wise visual mode.
+‘V’
+     Leave the visual mode and return to normal mode; the selection is
+     dropped (‘visual-exit’).  In normal mode, ‘V’ enters the line-wise
+     visual mode.
+‘x’
+     Delete the selected text (‘vim-visual-delete-flash’), as ‘d’ does
+     in visual mode; the deletion is one change of the history of the
+     undo.  In normal mode, ‘x’ deletes the character under the cursor.
 ‘{’
      Move to the nearest blank line above the cursor, column 0 (to the
      first line of the buffer when there is none), and extend the
-     selection to the cursor.
+     selection to the cursor (‘paragraph-previous’).  In normal mode,
+     ‘{’ moves there without a selection.
 ‘}’
      Move to the nearest blank line below the cursor, column 0 (to the
      last line of the buffer when there is none), and extend the
-     selection to the cursor.
+     selection to the cursor (‘paragraph-next’).  In normal mode, ‘}’
+     moves there without a selection.
 ‘~’
-     Toggle the case of every character of the selection, then return to
-     normal mode with the cursor on the first line of the selection.
+     Toggle the case of the selection and return to normal mode with the
+     cursor on the first line of the selection
+     (‘vim-visual-toggle-case’).  On one line the case changes from the
+     column where the selection was begun to the column where it ended;
+     on several lines, on the first line from the column where it was
+     begun to the end of the line, on the last line from the start of
+     the line to the column where it ended, and on the lines between
+     whole.  So a selection made backward on one line (its end before
+     its beginning) is left unchanged, and a selection by lines (‘V’) of
+     one line changes one character only.  With no selection, the
+     message ‘visual-toggle-case: no selection’ is shown and the visual
+     mode stays.  In normal mode, ‘~’ changes the case of COUNT
+     characters.
 
 7.4 Command Mode Key Bindings
 =============================
@@ -1393,6 +1690,8 @@ keys work on the windows of the frame.
      Delete the last character.
 ‘Escape’
      Cancel and return to normal mode.
+‘q’
+     Quit the editor (‘editor-quit’).
 
 7.5 Custom Key Bindings
 =======================
@@ -2679,7 +2978,7 @@ Index
                                                               (line  79)
 * creating plugins:                      Plugin System.       (line  54)
 * custom init file:                      Configuration.       (line  42)
-* custom key bindings:                   Key Bindings.        (line 645)
+* custom key bindings:                   Key Bindings.        (line 944)
 * customization:                         Configuration.       (line   6)
 * cycling the kill ring:                 Kill Ring.           (line  41)
 * daemon:                                Daemon/Client Architecture.
@@ -2746,7 +3045,7 @@ Index
                                                               (line  88)
 * key bindings:                          Key Bindings.        (line   6)
 * key bindings, not working:             Troubleshooting.     (line  23)
-* key-bind:                              Key Bindings.        (line 645)
+* key-bind:                              Key Bindings.        (line 944)
 * keymaps:                               Key Bindings.        (line   6)
 * kill ring:                             Introduction.        (line  38)
 * kill ring <1>:                         Kill Ring.           (line   6)
@@ -2789,7 +3088,7 @@ Index
 * plugin management:                     Plugin System.       (line  13)
 * plugin system:                         Introduction.        (line  44)
 * plugins:                               Plugin System.       (line   6)
-* prefix keys:                           Key Bindings.        (line 665)
+* prefix keys:                           Key Bindings.        (line 964)
 * prerequisites:                         Installation.        (line   9)
 * problems:                              Troubleshooting.     (line   6)
 * progn:                                 Configuration.       (line 252)
@@ -2860,7 +3159,7 @@ Index
 * visual mode operations:                Visual Mode.         (line  17)
 * which-key:                             Introduction.        (line  41)
 * which-key <1>:                         Minor Modes.         (line  10)
-* which-key <2>:                         Key Bindings.        (line 665)
+* which-key <2>:                         Key Bindings.        (line 964)
 * write-file:                            Mode Detection.      (line  38)
 * yank:                                  Kill Ring.           (line   6)
 * yank operator:                         Operators and Text Objects.
@@ -2888,18 +3187,18 @@ Node: Built-in Major Modes21768
 Node: Mode Detection24057
 Node: Minor Modes26953
 Node: Key Bindings28147
-Node: Operators and Text Objects54740
-Node: Search and Replace57062
-Node: Kill Ring58656
-Node: Buffer Management60427
-Node: Dired62899
-Node: The ADW View65460
-Node: Configuration70165
-Node: Plugin System77500
-Node: Frontends79700
-Node: Troubleshooting81774
-Node: Command Reference84243
-Node: Index90857
+Node: Operators and Text Objects73280
+Node: Search and Replace75602
+Node: Kill Ring77196
+Node: Buffer Management78967
+Node: Dired81439
+Node: The ADW View84000
+Node: Configuration88705
+Node: Plugin System96040
+Node: Frontends98240
+Node: Troubleshooting100314
+Node: Command Reference102783
+Node: Index109397
 
 End Tag Table
 
