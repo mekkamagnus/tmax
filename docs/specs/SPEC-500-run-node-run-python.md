@@ -1,6 +1,6 @@
 # SPEC-500 — `run-node` and `run-python` take a file; `comint-run` reads the name of the buffer (#500)
 
-Status: in grading, branch `issue-500`
+Status: landed on main, grade 9 at round 4 (the sha of main after the landing is in the comment of the issue #500 and in the record, under Evidence)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-500-run-node-run-python.md` beside this file. This file changes only when the goal, a
