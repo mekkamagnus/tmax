@@ -143,6 +143,15 @@ const refuseDefaultSocket = (): void => {
   }
 };
 
+/** The socket the children of a batch are given (#380; #506, round 5, F-92): the caller's when it
+ *  names one, else the private one of the batch, INSIDE its run directory — the folder a claim covers.
+ *  An EMPTY setting names no socket: it is as if none was set (#506, round 6, F-128). On main the
+ *  empty value was falsy, and a private socket was made; the fix of round 5 handed it to every
+ *  child with `??`, and each put the default socket of the account in its place
+ *  (`defaultSocketPath`: `TMAX_SOCKET || canonicalSocketPath()`). */
+const socketOfTheBatch = (runDir: string): string =>
+  process.env.TMAX_SOCKET === undefined || process.env.TMAX_SOCKET === "" ? join(runDir, "s") : process.env.TMAX_SOCKET;
+
 /** Exit with `code`, or 1 when the default socket changed during the run. */
 const exitGuarded = (code: number): never => {
   const change = describeSocketFileChange(DEFAULT_SOCKET, defaultSocketBefore, readSocketFileState(DEFAULT_SOCKET));
@@ -292,7 +301,7 @@ function runBatch(args: string[], index: number, total: number): Promise<number>
       // #380, #506 round 5 (F-92): a run without TMAX_SOCKET gets its private socket INSIDE the
       // run directory of its batch. The runner puts its run folders beside the socket, so a daemon
       // of the runner lives under THIS directory — the one a claim covers. One folder by batch.
-      env: { ...process.env, TMPDIR: runDir, [RUN_DIR_VARIABLE]: runDir, TMAX_SOCKET: process.env.TMAX_SOCKET ?? join(runDir, "s") },
+      env: { ...process.env, TMPDIR: runDir, [RUN_DIR_VARIABLE]: runDir, TMAX_SOCKET: socketOfTheBatch(runDir) },
     });
     let combined = "";
     let sawSummary = false;

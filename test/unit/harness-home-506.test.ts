@@ -19,9 +19,9 @@
 import { EventEmitter } from "node:events";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcess, ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { promises as fsPromises } from "node:fs";
@@ -39,6 +39,7 @@ import { Frame } from "../../tmax-use/src/frame.ts";
 import { createRealClient, type ClientOptions, type TmaxClient } from "../../tmax-use/src/client.ts";
 import { TmaxInstance, type InstanceDeps, type InstanceOptions } from "../../tmax-use/src/instance.ts";
 import { finishRun, removeRunFolder, runFolderStepOf, runPlaybook, runTestFile, teardownStepOf, __runnerInternals } from "../../tmax-use/test/runner.ts";
+import type { RunnerOptions } from "../../tmax-use/test/runner.ts";
 import { renderTest as renderInTerminal } from "../../tmax-use/test/reporter-term.ts";
 import { renderHtmlReport } from "../../tmax-use/test/reporter-html.ts";
 import { renderJUnit } from "../../tmax-use/test/reporter-junit.ts";
@@ -46,6 +47,36 @@ import * as microE2E from "../../bench/micro-e2e.ts";
 /** Read from the module by name, for the same reason (undefined on a tree before the fix). */
 const { finalizeE2E, runE2EBenchThrough } = microE2E;
 import { claimRetention, isRetained, releaseRetention, removeOwnedDir, retentionFileOf, runDirOfTheWrapper } from "../../scripts/run-unit-tests-retention.ts";
+import { closeSaturated, saturatedListener, type SaturatedListener } from "../helpers/saturated-listener.ts";
+import { lsofReadsName } from "../../src/server/socket-holders.ts";
+import * as headedReal from "../../tmax-use/test/headed.ts";
+import type { TmuxSession } from "../../tmax-use/test/headed.ts";
+import * as instanceOf from "../../tmax-use/src/instance.ts";
+/** The REAL spawn and the REAL stop, read from the module BY NAME (round 6): a row that must see
+ *  the child a real launch started wraps the real one (they are `undefined` on a tree before
+ *  round 6, and the row that needs them fails there). */
+const realSpawn: ((spec: instanceOf.SpawnSpec) => TaskEither<TmaxUseError, ChildProcessWithoutNullStreams>) | undefined = instanceOf.spawnDaemonReal;
+const realStop: ((child: ChildProcessWithoutNullStreams | null, socketPath: string) => TaskEither<TmaxUseError, void>) | undefined = instanceOf.stopDaemonReal;
+
+/** Round 6 (the coach, MEMBER-7): the headed module is DOUBLED for this file. The real one opens a
+ *  window in a tmux session — in a session of the USER when a caller names one: no row may ever
+ *  reach it. What the row of the runner needs is which session the cleanup was aimed at, and
+ *  whether it took the caller's for its own. The rest of the module is the real one, untouched. */
+const headedSeen: { readonly started: string[]; readonly cleaned: { readonly session: string; readonly ofTheCaller: boolean }[]; attach: () => Promise<Either<TmaxUseError, void>> } = { started: [], cleaned: [], attach: () => Promise.resolve(Either.right<void, TmaxUseError>(undefined)) };
+mock.module("../../tmax-use/test/headed.ts", () => ({
+  ...headedReal,
+  resolveHeadedMode: () => ({ kind: "launch" }),
+  startHeadedSession: (opts: { readonly sessionName: string; readonly existingSession?: string }) => {
+    const session: TmuxSession = { sessionName: opts.existingSession ?? opts.sessionName, windowName: "the-window-of-the-runner", paneId: "%0" };
+    headedSeen.started.push(session.sessionName);
+    return TaskEither.right<TmuxSession, TmaxUseError>(session);
+  },
+  waitForAttachedFrame: (): TaskEither<TmaxUseError, void> => TaskEither.from(() => headedSeen.attach()),
+  cleanupHeadedSession: (session: TmuxSession, isExisting: boolean) => {
+    headedSeen.cleaned.push({ session: session.sessionName, ofTheCaller: isExisting });
+    return TaskEither.right<void, TmaxUseError>(undefined);
+  },
+}));
 
 /** Everything private, under the temp folder of the run. */
 let root: string;
@@ -96,6 +127,35 @@ const clientSaying = (toReady: string): TmaxClient => ({
   eval: (expr: string): TaskEither<TmaxUseError, string> =>
     TaskEither.right<string, TmaxUseError>(expr.trim() === "(+ 1 1)" ? toReady : ""),
 } as unknown as TmaxClient);
+
+/** Round 6 (F-132): the REAL spawn, with the child it started handed to a watcher the moment it
+ *  is there — before readiness, before the stop. The real spawn is read from the module by name:
+ *  on a tree that does not export it the row fails HERE, outside the ledger. */
+const spawnWatched = (watch: (child: ChildProcessWithoutNullStreams) => void): InstanceDeps["spawnDaemon"] => {
+  if (realSpawn === undefined) throw new Error("this tree does not export the real spawn (round 6): the row cannot watch the child it starts");
+  const spawn = realSpawn;
+  return (spec) => TaskEither.from(async () => {
+    const got = await spawn(spec).run();
+    if (Either.isRight(got)) watch(got.right);
+    return got;
+  });
+};
+
+/** Round 6 (F-130; the coach's MEMBER-5): what the REAL stop answers for a DOUBLE — a child with
+ *  no daemon behind it, so the quit cannot go through and the kill ends it. The daemon is gone
+ *  (no mark: no survival), what the stop could not do is said TYPED as a failure of the stop, and
+ *  nothing else is said. A row that judges something else reads the answer so — it never expects
+ *  a clean Right over a quit that was not delivered. A clean Right is the answer of a REAL daemon
+ *  that was asked to quit (the rows of the real rows, and `endedByTheQuit`). */
+const stoppedByTheKill = (closed: Answer | undefined): boolean =>
+  closed !== undefined && Either.isLeft(closed) && !isDaemonStillThere(closed.left)
+  && (closed.left.leftBehind ?? []).length > 0 && (closed.left.leftBehind ?? []).every((failure) => failure.kind === "stopFailed");
+
+/** MEASURED on 2026-12-19 (a real daemon of the harness, macOS, Bun 1.4.5; the close answered in
+ *  213 ms): after `(editor-quit)` the child ends with code 0 and NO signal. A daemon that was killed
+ *  ends with a signal, and one whose quit was never delivered has no exit to show for the quit. */
+const endedByTheQuit = (exit: readonly { readonly code: number | null; readonly signal: string | null }[]): boolean =>
+  exit.length === 1 && exit[0]!.code === 0 && exit[0]!.signal === null;
 
 type ChildDouble = ChildProcessWithoutNullStreams & { readonly seenAtExit: () => boolean[] };
 
@@ -175,9 +235,24 @@ type Answer = Either<TmaxUseError, unknown>;
 interface Ledger {
   readonly survivors: string[];
   readonly failures: string[];
+  /** Round 6 (F-131): what may own a daemon NOW. An entry is written BEFORE the thing begins — a
+   *  launch, a close, a holder, a run of the real runner — and leaves only when an answer that
+   *  SETTLED establishes the disposal. A handle a row acquired and never closed is on it too. */
+  readonly unresolved: string[];
+  /** Round 6 (the coach, MEMBER-3): what a marked answer SAID, beside the socket it keeps. */
+  readonly said: string[];
 }
-/** The ledger of the file. The end of it removes nothing over a survivor, and fails on a failure. */
-const ledger: Ledger = { survivors: [], failures: [] };
+const newLedger = (): Ledger => ({ survivors: [], failures: [], unresolved: [], said: [] });
+/** The ledger of the file. The end of it removes nothing over a survivor or over anything unresolved, and fails on a failure. */
+const ledger: Ledger = newLedger();
+const drop = (from: string[], entry: string): void => {
+  const at = from.indexOf(entry);
+  if (at >= 0) from.splice(at, 1);
+};
+/** Every entry a predicate names leaves the list — for a row that disposed of what they stood for. */
+const dropWhere = (from: string[], named: (entry: string) => boolean): void => {
+  for (let at = from.length - 1; at >= 0; at--) if (named(from[at]!)) from.splice(at, 1);
+};
 
 const whyText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 const sleep = (ms: number): Promise<void> => new Promise((wait) => setTimeout(wait, ms));
@@ -189,17 +264,29 @@ const sleep = (ms: number): Promise<void> => new Promise((wait) => setTimeout(wa
  *  file asks for, is written down, and the end of the file fails on it; a LAUNCH that failed is
  *  the row's to judge (`launchReal` tells it). The caller reads the answer itself. */
 async function settled(socketPath: string, what: "launch" | "close", answer: () => Promise<Answer>, where: Ledger = ledger): Promise<{ readonly answer: Answer | undefined; readonly said: string | undefined }> {
+  // Round 6, F-131: the call is on the ledger BEFORE it begins. A file that ends while it is still
+  // in flight — a row killed by its limit of time — finds it there, and removes nothing.
+  const inFlight = `the ${what} on ${socketPath}, still in flight`;
+  where.unresolved.push(inFlight);
   let got: Answer;
   try {
     got = await answer();
   } catch (error) {
     const said = `the ${what} on ${socketPath} rejected: ${whyText(error)}`;
     where.survivors.push(socketPath);
+    where.said.push(said);
     where.failures.push(said);
     return { answer: undefined, said };
+  } finally {
+    drop(where.unresolved, inFlight);
   }
   if (Either.isLeft(got)) {
-    if (isDaemonStillThere(got.left)) where.survivors.push(socketPath);
+    if (isDaemonStillThere(got.left)) {
+      where.survivors.push(socketPath);
+      // Round 6 (MEMBER-3): what the mark came with is kept too — a row that clears its handle in a
+      // `finally` never reads this answer; the end of the file says it.
+      where.said.push(`the ${what} on ${socketPath} says its daemon is still there: ${describeTmaxUseError(got.left)}`);
+    }
     // A CLOSE that failed ordinarily is the fixture's to say: no row of this file asks for one.
     // A LAUNCH that failed is the row's to judge — `launchReal` tells it.
     else if (what === "close") where.failures.push(`the close on ${socketPath} failed and no row judged it: ${describeTmaxUseError(got.left)}`);
@@ -225,32 +312,91 @@ async function launchReal(socketPath: string, opts: InstanceOptions = { socketPa
   if (answer === undefined || Either.isLeft(answer)) {
     throw new Error(`the daemon of the harness did not start: ${said ?? describeTmaxUseError((answer as { left: TmaxUseError }).left)}`);
   }
+  // Round 6, F-131: from here a daemon is there behind a handle. It is on the ledger until the
+  // answer of its close settles — a row that never closes it, or is killed before it does, leaves
+  // it there, and the end of the file removes nothing and releases no claim.
+  where.unresolved.push(handleOf(socketPath));
   return answer.right as TmaxInstance;
 }
+
+/** How the ledger names a handle a row acquired and has not closed. */
+const handleOf = (socketPath: string): string => `the daemon launched on ${socketPath}, behind a handle nobody has closed`;
 
 /** Close a real instance of a row and answer what the close said (round 3, F-26, F-43; round 4,
  *  F-73): `undefined` when there was no instance. The answer is on the ledger before the row
  *  reads it, so a row that clears its handle first loses nothing. */
 async function closeReal(instance: TmaxInstance | undefined, where: Ledger = ledger): Promise<Answer | undefined> {
   if (instance === undefined) return undefined;
-  return (await settled(instance.socketPath, "close", () => instance.close().run(), where)).answer;
+  try {
+    return (await settled(instance.socketPath, "close", () => instance.close().run(), where)).answer;
+  } finally {
+    // The close settled (a survivor is on the ledger by its mark; a rejection by its error).
+    drop(where.unresolved, handleOf(instance.socketPath));
+  }
 }
 
 /** What the end of the file does with its root (#506, round 3, F-26; round 4, F-61): nothing is
  *  removed over a survivor — it is said, with its sockets; with no survivor the root is removed,
- *  and a failure no row judged fails the file (the daemons are gone there). */
-function endOfFile(where: Ledger, rootOfTheRun: string, remove: (root: string) => void): void {
-  if (where.survivors.length > 0) {
+ *  and a failure no row judged fails the file (the daemons are gone there). Round 6: nothing is
+ *  removed and no claim is released while ANYTHING is unresolved (F-131); what a marked answer
+ *  said is said with them (MEMBER-3); a claim of the run directory of the wrapper that cannot be
+ *  released is said too (MEMBER-4). */
+function endOfFile(where: Ledger, rootOfTheRun: string, remove: (root: string) => void, runDir?: string): void {
+  const mayBeThere = [...new Set([...where.survivors, ...where.unresolved])];
+  if (mayBeThere.length > 0) {
     // Round 5 (F-116): what else was seen is said WITH them — a survivor hides no failure.
-    const seen = where.failures.length > 0 ? `; and these failures were seen: ${where.failures.join(" | ")}` : "";
-    throw new Error(`daemons of these rows may still be running; their folders are kept under ${rootOfTheRun}: ${[...new Set(where.survivors)].join(", ")}${seen}`);
+    const seen = [...where.said, ...where.failures];
+    const withThem = seen.length > 0 ? `; and these were seen: ${[...new Set(seen)].join(" | ")}` : "";
+    throw new Error(`daemons of these rows may still be running, or nobody knows what became of them; their folders are kept under ${rootOfTheRun}: ${mayBeThere.join(", ")}${withThem}`);
   }
   remove(rootOfTheRun);
-  if (where.failures.length > 0) throw new Error(where.failures.join("\n"));
+  // What is said after the removal: a claim that could not be released FIRST, then every failure
+  // no row judged — the one beside the others, none replacing another.
+  const saidAfter = [
+    ...(runDir !== undefined && !releaseRetention(runDir)
+      ? [`the claim of retention could not be released: ${runDir} still carries ${retentionFileOf(runDir)} (the file names it; remove it by hand once nothing runs there)`]
+      : []),
+    ...where.failures,
+  ];
+  if (saidAfter.length > 0) throw new Error(saidAfter.join("\n"));
 }
 
 /** How long the end of a stale-socket holder is waited for (round 4, F-74). */
 const HOLDER_EXIT_MS = 5000;
+
+/** A listener that holds a socket file (round 6, the coach, MEMBER-2): on the ledger BEFORE it is
+ *  spawned, and until its exit is CONFIRMED — or until it could not start at all. Its wait for the
+ *  bind and the wait for its exit were both uncovered: a file that ended in either found no entry. */
+function staleSocketHolder(socketPath: string, where: Ledger = ledger): { readonly child: ChildProcess; readonly exited: Promise<void> } {
+  const entry = `the holder of the socket ${socketPath}`;
+  where.unresolved.push(entry);
+  const child = spawn("bun", ["-e", `require("node:net").createServer(() => {}).listen(${JSON.stringify(socketPath)}, () => process.stdout.write("up\\n")); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "ignore"] });
+  // Round 4, F-74: its exit is registered at the SPAWN.
+  const exited = new Promise<void>((done) => child.once("exit", () => { drop(where.unresolved, entry); done(); }));
+  child.once("error", () => drop(where.unresolved, entry));
+  return { child, exited };
+}
+
+/** Round 6 (F-127, MEMBER-1): a run through the REAL runner is on the ledger before it begins,
+ *  and leaves it when its result SETTLED says no daemon survived. The socket of such a run is the
+ *  runner's own: a survival is read from the step that says it, BEFORE any assertion of the row
+ *  can fail; a run that rejects leaves its entry where it is. */
+async function throughTheRunner<T extends { readonly steps: readonly { readonly name: string; readonly details: readonly string[] }[] }>(run: () => Promise<T>): Promise<T> {
+  const entry = "a run of the real runner (its socket is the runner's own)";
+  ledger.unresolved.push(entry);
+  let result: T;
+  try {
+    result = await run();
+  } catch (error) {
+    ledger.failures.push(`the run of the real runner rejected: ${whyText(error)}`);
+    throw error;
+  }
+  drop(ledger.unresolved, entry);
+  for (const step of result.steps) {
+    if (step.name === "the daemon did not exit") ledger.survivors.push(`a daemon of the real runner, which did not exit (${step.details.join(" ")})`);
+  }
+  return result;
+}
 
 /** Ask the holder of a stale socket to die and WAIT for its confirmed exit (round 4, F-74). A
  *  request to kill is not an exit: `exited` is the promise of its `exit` event, registered when
@@ -286,14 +432,11 @@ beforeAll(() => {
 
 afterAll(() => {
   if (root === undefined) return;
-  try {
-    endOfFile(ledger, root, (rootOfTheRun) => rmSync(rootOfTheRun, { recursive: true, force: true }));
-  } finally {
-    // #506, round 3, F-26; round 4, F-61, F-75: a survivor keeps its folders — and, with them,
-    // the run directory of the wrapper that holds them.
-    const runDir = runDirOfTheWrapper();
-    if (runDir !== undefined && ledger.survivors.length === 0) releaseRetention(runDir);
-  }
+  // #506, round 3, F-26; round 4, F-61, F-75; round 6, F-131, MEMBER-4: a survivor — or anything
+  // unresolved — keeps its folders, and with them the run directory of the wrapper that holds
+  // them: the claim is released only when nothing may be there, and a release that fails is said.
+  // A failure of the end at either of those two steps leaves the claim standing as it was.
+  endOfFile(ledger, root, (rootOfTheRun) => rmSync(rootOfTheRun, { recursive: true, force: true }), runDirOfTheWrapper());
 });
 
 describe("#506: the daemon of the harness runs under a private HOME and TMPDIR", () => {
@@ -443,7 +586,9 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
       expect(folderAtTheSpawn).toBe(true);
       // The real teardown: it waits for the exit of the daemon, and the folders go only then.
       const closed = await launched.right.close().run();
-      expect(Either.isRight(closed)).toBe(true);
+      // Round 6 (F-130, the coach's MEMBER-5): behind a DOUBLE there is no daemon, so the quit
+      // cannot go through — the real stop says so, typed; the daemon is gone and the kill is not a survival.
+      expect(stoppedByTheKill(closed)).toBe(true);
       expect(double!.seenAtExit()).toEqual([true, true]);
       expect(existsSync(socketPath)).toBe(false);
       expect(existsSync(privateFolder)).toBe(false);
@@ -476,7 +621,10 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
       // The daemon closed its socket and is on its way out: it ends when the wait begins.
       rmSync(socketPath);
       const closed = await launched.right.close().run();
-      expect(Either.isRight(closed)).toBe(true);
+      // Round 6 (the coach's MEMBER-5): this row used to expect a clean Right over a quit that
+      // could not go through (nothing listens behind the double). The real stop keeps that failure
+      // typed now; what THIS row judges is the wait for the exit and the folders after it.
+      expect(stoppedByTheKill(closed)).toBe(true);
       expect(double!.seenAtExit()).toEqual([true, true]);
       expect(existsSync(privateFolder)).toBe(false);
       expect(existsSync(workspaceFolder)).toBe(false);
@@ -595,7 +743,8 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
         },
       ).run();
       if (Either.isLeft(a)) throw new Error(`A did not start: ${JSON.stringify(a.left)}`);
-      expect(Either.isRight(await a.right.close().run())).toBe(true);
+      const first = await a.right.close().run();
+      expect(stoppedByTheKill(first)).toBe(true); // round 6: a double, so the quit is said failed, typed
       // B: a successor on the same path, whose quit is counted.
       const b = await TmaxInstance.launch(
         { socketPath },
@@ -614,7 +763,8 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
       if (Either.isLeft(b)) throw new Error(`B did not start: ${JSON.stringify(b.left)}`);
       // A is closed a second time: it answers what its first close said, and stops nobody.
       const second = await a.right.close().run();
-      expect(Either.isRight(second)).toBe(true);
+      // Round 6: the answer is the one the FIRST close gave — the same typed answer, whatever it was.
+      expect(second).toEqual(first);
       expect(quits).toEqual([]); // B was not touched
       expect(existsSync(socketPath)).toBe(true); // B's socket stands
       await b.right.close().run();
@@ -967,18 +1117,18 @@ describe("#506, round 3: the proof, the cleanup after exit, and the stop that ca
     // and never answers is not a proof of anything but presence.
     const killed = inTheRun("p-killed");
     mkdirSync(dirname(killed), { recursive: true });
-    const holder = spawn("bun", ["-e", `require("node:net").createServer(() => {}).listen(${JSON.stringify(killed)}, () => process.stdout.write("up\\n")); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "ignore"] });
-    // Round 4, F-74: its exit is registered at the SPAWN.
-    const exitedOfTheHolder = new Promise<void>((done) => holder.once("exit", () => done()));
+    // Round 6 (the coach, MEMBER-2): the holder is on the ledger from before it is spawned, until its exit is confirmed.
+    const holder = staleSocketHolder(killed);
+    const { child, exited: exitedOfTheHolder } = holder;
     try {
       await new Promise<void>((resolve, reject) => {
         const watch = setTimeout(() => reject(new Error("the holder never bound its socket")), 15000);
-        holder.stdout!.once("data", () => { clearTimeout(watch); resolve(); });
-        holder.once("exit", () => { clearTimeout(watch); reject(new Error("the holder exited before it bound")); });
+        child.stdout!.once("data", () => { clearTimeout(watch); resolve(); });
+        child.once("exit", () => { clearTimeout(watch); reject(new Error("the holder exited before it bound")); });
       });
       // Killed -9: it leaves its socket file behind (the lifecycle of a daemon that crashed).
       // Round 4, F-74: the exit is WAITED for and confirmed; a holder still there keeps its socket.
-      expect(await stopHolder(holder, exitedOfTheHolder, killed, (socket) => ledger.survivors.push(socket))).toBe(true);
+      expect(await stopHolder(child, exitedOfTheHolder, killed, (socket) => ledger.survivors.push(socket))).toBe(true);
       expect(existsSync(killed)).toBe(true);
       writeFileSync(`${killed}-ws`, "the remains of a daemon that was killed\n");
       const swept = await TmaxInstance.launch({ socketPath: killed }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
@@ -988,7 +1138,7 @@ describe("#506, round 3: the proof, the cleanup after exit, and the stop that ca
       expect(swept.left.message).toContain("was to be refused before any spawn");
       expect(existsSync(`${killed}-ws`)).toBe(false);
     } finally {
-      await stopHolder(holder, exitedOfTheHolder, killed, (socket) => ledger.survivors.push(socket));
+      await stopHolder(child, exitedOfTheHolder, killed, (socket) => ledger.survivors.push(socket));
     }
     // A regular FILE at the path: no socket can be bound over it — nothing can listen there.
     const filed = inTheRun("p-filed");
@@ -1155,16 +1305,15 @@ describe("#506, round 3: the proof, the cleanup after exit, and the stop that ca
     const homeOfTheRun = process.env.HOME;
     try {
       process.env.HOME = account;
-      const result = await runPlaybook(playbook, { projectRoot });
+      // The socket is the runner's own (the row never sees it): the run is on the ledger BEFORE it
+      // begins, and a survival goes on it from what the steps say — BEFORE any assertion of this
+      // row can fail (round 5, F-92; round 6, F-127: the assertion on the list of steps used to
+      // stand first, and a survival step made it throw before the ledger saw anything).
+      const result = await throughTheRunner(() => runPlaybook(playbook, { projectRoot }));
       expect(result.passed).toBe(false);
       expect(result.steps.map((s) => s.name)).toEqual(["setup: write the setup files"]);
       expect(result.steps[0]!.passed).toBe(false);
       expect(result.steps[0]!.details[0]).toContain("setup_file not-a-folder/x.txt");
-      // The socket is the runner's own (the row never sees it): a survival goes on the ledger by
-      // what the step says — BEFORE any assertion of this row can fail (round 5, F-92).
-      for (const step of result.steps) {
-        if (step.name === "the daemon did not exit") ledger.survivors.push(step.details[0] ?? "a daemon of the runner");
-      }
       // The first failure is the message of the result; the daemon was closed and nothing of it says otherwise.
       expect(result.failureMessage).toBe(result.steps[0]!.details[0]);
       expect(ledger.survivors).toEqual([]);
@@ -1323,7 +1472,7 @@ describe("#506, round 4: one identity for the socket", () => {
           expect(Either.isRight(launched)).toBe(true);
           if (Either.isLeft(launched)) throw new Error(JSON.stringify(launched.left));
           expect(launched.right.socketPath).toBe(absolute);
-          expect(Either.isRight(await launched.right.close().run())).toBe(true);
+          expect(stoppedByTheKill(await launched.right.close().run())).toBe(true); // round 6: a double, so the quit is said failed, typed
         } else {
           expect(Either.isLeft(launched)).toBe(true);
         }
@@ -1346,9 +1495,16 @@ describe("#506, round 4: one identity for the socket", () => {
     const before = tree(daemonCwd);
     const homeOfTheRun = process.env.HOME;
     let instance: TmaxInstance | undefined;
+    // Round 6 (F-106, F-132): the exit of the child the launch starts is WATCHED from the spawn on.
+    // A close that answers Right and folders that are gone do not say that the quit reached the
+    // daemon: a failed quit followed by a `SIGKILL` gave the same. The exit does.
+    const exit: { code: number | null; signal: string | null }[] = [];
     try {
       process.env.HOME = account;
-      instance = await launchReal(absolute, { socketPath: relativeSocket, cwd: daemonCwd }, { readiness: { socketAttempts: 60, evalAttempts: 10, stepMs: 100 } });
+      instance = await launchReal(absolute, { socketPath: relativeSocket, cwd: daemonCwd }, {
+        readiness: { socketAttempts: 60, evalAttempts: 10, stepMs: 100 },
+        spawnDaemon: spawnWatched((child) => child.once("exit", (code, signal) => exit.push({ code, signal }))),
+      });
       const ask = answerOf(instance);
       // The stale home beside the relative name, as the daemon would resolve it: not its HOME.
       expect(await ask("(file-exists-p \"~/sweep-506-stale.txt\")")).toBe("false");
@@ -1371,6 +1527,8 @@ describe("#506, round 4: one identity for the socket", () => {
       const closed = await closeReal(instance);
       instance = undefined;
       expect(closed !== undefined && Either.isRight(closed)).toBe(true);
+      // …and it ENDED BY THE QUIT (round 6, F-132): one exit, code 0, no signal — not a kill.
+      expect(endedByTheQuit(exit)).toBe(true);
       expect(existsSync(absolute)).toBe(false);
       expect(existsSync(`${absolute}-env`)).toBe(false);
       // The daemon ran with its working directory `daemonCwd`: the stale home there is as it was.
@@ -1741,7 +1899,7 @@ describe("#506, round 4: one boundary, one release; the fixtures and their owner
   }, 30_000);
 
   test("C-1: the fixtures of a real daemon decide a removal on the ANSWER of the lifecycle (round 4, F-61, F-72, F-73): a launch or a close that carries the mark, or that rejects, puts its socket on the ledger before the row is told; a close that failed otherwise is written down; the end of the file removes nothing over a survivor", async () => {
-    const where: Ledger = { survivors: [], failures: [] };
+    const where = newLedger();
     const socket = join(folderOf("f61"), "s");
     // A launch that answers with the mark: on the ledger BEFORE the row is told it did not start.
     await settled(socket, "launch", () => Promise.resolve(Either.left<TmaxUseError, unknown>(ErrorOf.daemonLeftBehind(socket, "a successor"))), where);
@@ -1784,12 +1942,13 @@ describe("#506, round 4: one boundary, one release; the fixtures and their owner
     }
     expect(where.survivors).toEqual([socket, socket, socket, wedged]);
     // With no survivor: the root goes, and a failure no row judged fails the file.
-    const failed: Ledger = { survivors: [], failures: ["a failure"] };
+    const failed = newLedger();
+    failed.failures.push("a failure");
     removed.length = 0;
     expect(() => endOfFile(failed, root, (theRoot) => removed.push(theRoot))).toThrow("a failure");
     expect(removed).toEqual([root]);
     removed.length = 0;
-    endOfFile({ survivors: [], failures: [] }, root, (theRoot) => removed.push(theRoot));
+    endOfFile(newLedger(), root, (theRoot) => removed.push(theRoot));
     expect(removed).toEqual([root]);
   }, 30_000);
 
@@ -1895,8 +2054,8 @@ describe("#506, round 4: the callers act on what the harness typed", () => {
     const testFileAgain = join(projectRoot, "t2.tmax-use.ts");
     writeFileSync(testFileAgain, registered(testFileAgain));
     const entryPoints = [
-      ["a playbook", (socketPath: string, testFileOfThePart: string) => runPlaybook(playbook, { socketPath, projectRoot })],
-      ["a TypeScript test file", (socketPath: string, testFileOfThePart: string) => runTestFile(testFileOfThePart, { socketPath, projectRoot })],
+      ["a playbook", (socketPath: string, testFileOfThePart: string) => throughTheRunner(() => runPlaybook(playbook, { socketPath, projectRoot }))],
+      ["a TypeScript test file", (socketPath: string, testFileOfThePart: string) => throughTheRunner(() => runTestFile(testFileOfThePart, { socketPath, projectRoot }))],
     ] as const;
     const say = (result: { readonly steps: readonly { readonly name: string }[] }): string => result.steps.map((step) => step.name).join(" | ");
 
@@ -1944,6 +2103,9 @@ describe("#506, round 4: the callers act on what the harness typed", () => {
       }
     } finally {
       silent.close();
+      // Round 6: the listener was THIS row's, and it is gone now. What the recorder planted for it
+      // — a daemon of the real runner, "which did not exit" — is released with it.
+      dropWhere(ledger.survivors, (entry) => entry.includes(wedged));
     }
     // (3) The typed failures of a launch, with a folder of the run that stayed: the steps, in order.
     const typed = ErrorOf.daemonLeftBehind("x", "it did not answer (not ready); the daemon did not exit (it did not exit after SIGKILL)");
@@ -2186,7 +2348,9 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     // No TMAX_SOCKET is given to the wrapper: it makes a private one for the batch. Everything the
     // wrapper makes is under a folder of this row (its TMPDIR), which goes with the root of the file.
     const batch = folderOf("r5-wrapper");
-    const temp = join(batch, "tmp");
+    // Round 6 (the coach, MEMBER-9): a space in the name of the temp folder — a name a match on
+    // "anything but a space" used to cut, and the evidence of the row with it.
+    const temp = join(batch, "tmp with a space");
     mkdirSync(temp, { recursive: true });
     const repo = join(import.meta.dir, "..", "..");
     const fixture = (name: string, claims: boolean): string => {
@@ -2198,7 +2362,8 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
         `import { claimRetention, runDirOfTheWrapper } from ${JSON.stringify(join(repo, "scripts", "run-unit-tests-retention.ts"))};`,
         "test(\"the batch\", () => {",
         "  const runDir = runDirOfTheWrapper();",
-        "  console.log(`WRAP runDir=${runDir} socket=${process.env.TMAX_SOCKET} tmpdir=${process.env.TMPDIR}`);",
+        // The record of the child, as one JSON value: the row reads exact paths, never a cut of a line.
+        "  console.log(`WRAP ${JSON.stringify({ runDir, socket: process.env.TMAX_SOCKET })}`);",
         "  expect(runDir).toBeDefined();",
         "  expect(process.env.TMPDIR).toBe(runDir);",
         "  // The socket of the batch is INSIDE its run directory: what a claim covers.",
@@ -2209,34 +2374,49 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
       ].join("\n"));
       return file;
     };
-    const run = (file: string): { stdout: string; runDir: string } => {
-      const env: Record<string, string | undefined> = { ...process.env, TMPDIR: temp };
+    // Round 6 (F-134): the wrapper runs under the binary that runs THIS file (`process.execPath`),
+    // and its batch finds that same binary first on the PATH — never a path typed for one account.
+    const run = (file: string, socket: string | undefined = undefined): { stdout: string; record: { runDir: string; socket: string } } => {
+      // The default socket of the wrapper is that of a uid that has NO account (#380): on a tree
+      // where an empty setting reaches a child, that child names a socket that is nobody's.
+      const env: Record<string, string | undefined> = { ...process.env, TMPDIR: temp, PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}`, SUDO_UID: "4294967294" };
       delete env.TMAX_SOCKET;
       delete env.TMAX_UNIT_RUN_DIR;
-      const child = Bun.spawnSync(["/Users/mekael/.bun/bin/bun", "scripts/run-unit-tests.ts", file], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+      if (socket !== undefined) env.TMAX_SOCKET = socket;
+      const child = Bun.spawnSync([process.execPath, "scripts/run-unit-tests.ts", file], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
       const stdout = new TextDecoder().decode(child.stdout);
       // The wrapper streams the STDERR of the batch to its own stderr: bun prints its summary there.
       const all = `${stdout}${new TextDecoder().decode(child.stderr)}`;
-      const runDir = /WRAP runDir=(\S+) socket=/.exec(stdout)?.[1];
-      if (runDir === undefined) throw new Error(`the wrapper did not run the batch as expected:\n${all.slice(-1500)}`);
-      return { stdout: all, runDir };
+      const record = /WRAP (\{.*\})/.exec(stdout)?.[1];
+      if (record === undefined) throw new Error(`the wrapper did not run the batch as expected:\n${all.slice(-1500)}`);
+      return { stdout: all, record: JSON.parse(record) as { runDir: string; socket: string } };
     };
     // (1) A file that claims: the run directory is KEPT — the folder of the socket with it.
     const kept = run(fixture("claims.test.ts", true));
-    expect(kept.runDir.startsWith(temp + "/")).toBe(true); // everything under the folder of the row
+    const keptDir = kept.record.runDir;
+    expect(keptDir.startsWith(temp + "/")).toBe(true); // everything under the folder of the row
+    expect(kept.record.socket).toBe(join(keptDir, "s"));
     expect(kept.stdout).toMatch(/1 pass/);
-    expect(kept.stdout).toContain(`is KEPT: ${kept.runDir} carries DAEMON-KEPT`);
-    expect(existsSync(kept.runDir)).toBe(true);
-    expect(existsSync(join(kept.runDir, "s"))).toBe(false); // no daemon was started: the socket file was never bound
+    expect(kept.stdout).toContain(`is KEPT: ${keptDir} carries DAEMON-KEPT`);
+    expect(existsSync(keptDir)).toBe(true);
+    expect(existsSync(join(keptDir, "s"))).toBe(false); // no daemon was started: the socket file was never bound
     // The claim was the fixture's: released here, and the folder goes with the root of the file.
-    releaseRetention(kept.runDir);
-    expect(removeOwnedDir(kept.runDir)).toBe("removed");
+    releaseRetention(keptDir);
+    expect(removeOwnedDir(keptDir)).toBe("removed");
     // (2) A file that does not claim: the run directory goes, as before.
     const plain = run(fixture("plain.test.ts", false));
+    expect(plain.record.socket).toBe(join(plain.record.runDir, "s"));
     expect(plain.stdout).toMatch(/1 pass/);
     expect(plain.stdout).toContain("in its run directory (removed)");
     expect(plain.stdout).not.toContain("is KEPT");
-    expect(existsSync(plain.runDir)).toBe(false);
+    expect(existsSync(plain.record.runDir)).toBe(false);
+    // (3) Round 6 (F-128): an EMPTY `TMAX_SOCKET` is a setting that names no socket. The wrapper
+    //     gives the batch its private one, as when none was set — never the empty value, which
+    //     every child would trade for the default socket of the account (`defaultSocketPath`).
+    const empty = run(fixture("empty.test.ts", false), "");
+    expect(empty.record.socket).toBe(join(empty.record.runDir, "s"));
+    expect(empty.stdout).toMatch(/1 pass/);
+    expect(existsSync(empty.record.runDir)).toBe(false);
     // No folder of the wrapper's own for a socket is left under the temp folder of the row.
     expect(readdirSync(temp).some((name) => name.includes("-socket-"))).toBe(false);
   }, 120_000);
@@ -2254,8 +2434,8 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
       return file;
     };
     const entryPoints = [
-      ["a playbook", (socketPath: string) => runPlaybook(playbook, { socketPath, projectRoot })],
-      ["a TypeScript test file", (socketPath: string) => runTestFile(testFile(), { socketPath, projectRoot })],
+      ["a playbook", (socketPath: string) => throughTheRunner(() => runPlaybook(playbook, { socketPath, projectRoot }))],
+      ["a TypeScript test file", (socketPath: string) => throughTheRunner(() => runTestFile(testFile(), { socketPath, projectRoot }))],
     ] as const;
     writeFileSync(join(root, "a-file-r5"), "a file where the folder of a socket should be\n");
     const absolute = join(join(root, "a-file-r5"), "s");
@@ -2266,7 +2446,13 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     //      folded `<a link>/../s` to another path before the instance guarded it). The INSTANCE
     //      resolves it once: what stayed is named by the absolute name, and by no other spelling.
     const runnerSource = readFileSync(join(import.meta.dir, "..", "..", "tmax-use", "test", "runner.ts"), "utf8");
-    expect(runnerSource).toContain("return opts.socketPath !== undefined ? { socketPath: opts.socketPath } : { socketPath: isolatedSocketPath() };");
+    // Round 6 (F-133): the same line, written on ONE predicate — the question "did the caller give
+    // the socket?" is asked of the options at the acquisition only (here and in `launchSettled`),
+    // and the answer travels on the launch. The finalizations never read the options again.
+    expect(runnerSource).toContain("const socketIsTheCallers = (opts: RunnerOptions): boolean => opts.socketPath !== undefined;");
+    expect(runnerSource).toContain("return socketIsTheCallers(opts) ? { socketPath: opts.socketPath } : { socketPath: isolatedSocketPath() };");
+    expect(runnerSource).not.toContain("opts.socketPath === undefined"); // the old read, at the end of a run
+    expect(runnerSource).toContain("const own = !socketIsTheCallers(opts);");
     expect(runnerSource).not.toContain("pathResolve(opts.socketPath)");
     expect(runnerSource).not.toContain("!opts.socketPath"); // "was a socket given" is never a falsy test
     for (const [what, run] of entryPoints) {
@@ -2318,8 +2504,8 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
       return file;
     };
     const entryPoints = [
-      ["a playbook", (socketPath: string) => runPlaybook(playbook, { socketPath, projectRoot })],
-      ["a TypeScript test file", (socketPath: string) => runTestFile(testFile(), { socketPath, projectRoot })],
+      ["a playbook", (socketPath: string) => throughTheRunner(() => runPlaybook(playbook, { socketPath, projectRoot }))],
+      ["a TypeScript test file", (socketPath: string) => throughTheRunner(() => runTestFile(testFile(), { socketPath, projectRoot }))],
     ] as const;
     // The folder of the socket is there and can be swept (nothing is in it), and nobody may write
     // in it: the home of the daemon cannot be made — AFTER the sweep-up succeeded. The rollback
@@ -2393,6 +2579,9 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
       expect(closed.left.message).toContain("it did not exit after SIGKILL");
       expect(closed.left.message).toContain("SIGKILL was not delivered");
       expect(closed.left.message).toContain("the quit did not go through");
+      // Round 6 (F-130): the diagnostic of the client itself is kept, not the text of an object.
+      expect(closed.left.message).toContain("Error connecting to tmax server");
+      expect(closed.left.message).not.toContain("[object Object]");
       // Nothing is released over it.
       expect(existsSync(privateFolder)).toBe(true);
       expect(existsSync(workspaceFolder)).toBe(true);
@@ -2462,7 +2651,7 @@ describe("#506, round 5: the members of the coach, in the code the piece owns", 
     expect(launched.right.socketPath).toBe(lexical);
     // The harness made its folders at the lexical place.
     expect(existsSync(`${lexical}-env/home`)).toBe(true);
-    expect(Either.isRight(await launched.right.close().run())).toBe(true);
+    expect(stoppedByTheKill(await launched.right.close().run())).toBe(true); // round 6: a double, so the quit is said failed, typed
     expect(existsSync(`${lexical}-env`)).toBe(false);
     expect(existsSync(`${lexical}-ws`)).toBe(false);
     // The physical destination was never touched: what stood there still stands.
@@ -2543,14 +2732,14 @@ describe("#506, round 5: the members of the coach, in the code the piece owns", 
     const projectRoot = folderOf("f109");
     const throwing = join(projectRoot, "throws.tmax-use.ts");
     writeFileSync(throwing, 'throw new Error("the import failed");\n');
-    const notImported = await runTestFile(throwing, { socketPath: inTheRun("f109-unused-a"), projectRoot });
+    const notImported = await throughTheRunner(() => runTestFile(throwing, { socketPath: inTheRun("f109-unused-a"), projectRoot }));
     expect(notImported.passed).toBe(false);
     expect(notImported.steps.map((step) => step.name)).toEqual(["setup: import the test file"]);
     expect(notImported.steps[0]?.details[0] ?? "").toContain("the import failed");
     expect(notImported.failureMessage).toBe(notImported.steps[0]?.details[0] ?? "");
     const empty = join(projectRoot, "empty.tmax-use.ts");
     writeFileSync(empty, "export {};\n");
-    const none = await runTestFile(empty, { socketPath: inTheRun("f109-unused-b"), projectRoot });
+    const none = await throughTheRunner(() => runTestFile(empty, { socketPath: inTheRun("f109-unused-b"), projectRoot }));
     expect(none.steps.map((step) => step.name)).toEqual(["setup: register the tests"]);
     expect(none.failureMessage).toBe(none.steps[0]?.details[0] ?? "");
     // The sockets were never used: no daemon was launched on them.
@@ -2634,7 +2823,9 @@ describe("#506, round 5: the members of the coach, in the code the piece owns", 
   }, 30_000);
 
   test("C-1: the end of the file says the survivors AND what else it saw (round 5, F-116): a survivor hides no failure, and nothing is removed then", () => {
-    const where: Ledger = { survivors: ["/x/a-daemon"], failures: ["a failure seen beside it"] };
+    const where = newLedger();
+    where.survivors.push("/x/a-daemon");
+    where.failures.push("a failure seen beside it");
     const removed: string[] = [];
     let said = "";
     try {
@@ -2646,4 +2837,309 @@ describe("#506, round 5: the members of the coach, in the code the piece owns", 
     expect(said).toContain("a failure seen beside it");
     expect(removed).toEqual([]);
   });
+});
+
+describe("#506, round 6: a refusal is no proof; what the stop could not do; who owns a folder; what the ledger knows", () => {
+  const { runPlaybookOn, runRegisteredTests } = __runnerInternals;
+  /** A double of a launched daemon for the rows of the runner of this round (the one of round 4
+   *  stands inside its own block). `whenFramed` runs each time the runner asks for its frame:
+   *  a row makes the CALLER change its options there, while the run is in flight. */
+  function doubleOf(socketPath: string, closeAnswer: () => Promise<Answer> = () => Promise.resolve(Either.right<void, TmaxUseError>(undefined)), whenFramed: () => void = () => undefined): { readonly instance: TmaxInstance; readonly closes: () => number } {
+    let closes = 0;
+    const client = { eval: (): TaskEither<TmaxUseError, string> => TaskEither.right<string, TmaxUseError>("") } as unknown as TmaxClient;
+    const made = {
+      socketPath,
+      client,
+      frame: (): Frame => { whenFramed(); return new Frame(client, "double", { width: 80, height: 24 }); },
+      close: (): TaskEither<TmaxUseError, void> => TaskEither.from(async () => { closes += 1; return (await closeAnswer()) as Either<TmaxUseError, void>; }),
+    };
+    return { instance: made as unknown as TmaxInstance, closes: () => closes };
+  }
+  const nothing = (): void => undefined;
+
+  test("C-1: a REFUSED connect is no proof while a holder is there (round 6, F-129): a live listener whose accept queue is full refuses the next connection (MEASURED by #380) — the sweep-up keeps its socket and both of its folders, starts nothing and says why; a handle whose child is gone touches nothing of it either; once that listener is gone, its stale socket is swept as before", async () => {
+    const full = inTheRun("f129-full");
+    // lsof reads at most 103 bytes of the name of a socket (#380): past that it is not asked, and
+    // a listener that wrote no lock is not seen. The row needs the state it can see, or it is no row.
+    if (!lsofReadsName(full)) throw new Error(`the name of the socket is too long for lsof (${Buffer.byteLength(full)} bytes): the row cannot be made under this temp folder`);
+    const wedged = inTheRun("f129-late");
+    let saturated: SaturatedListener | undefined;
+    let late: SaturatedListener | undefined;
+    try {
+      saturated = await saturatedListener(full, "f129-listener.ts");
+      // Only macOS is known to refuse the next connection. "refused" is the state this row needs:
+      // a timeout or another error is NOT that state.
+      expect(saturated.outcome).toBe("refused");
+      mkdirSync(`${full}-env/home`, { recursive: true });
+      writeFileSync(`${full}-env/home/kept.txt`, "the home of a living daemon\n");
+      writeFileSync(`${full}-ws`, "what a living daemon keeps in its workspace\n");
+      const attempts = { attempts: 0 };
+      const swept = await TmaxInstance.launch({ socketPath: full }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn(attempts) }).run();
+      // Refused, with the mark: nothing was started, and what the living listener had is byte for byte there.
+      expect(Either.isLeft(swept)).toBe(true);
+      if (Either.isLeft(swept)) {
+        expect(isDaemonStillThere(swept.left)).toBe(true);
+        expect(swept.left.message).toContain("refused");
+        expect(swept.left.message).toContain("holds the socket");
+      }
+      expect(attempts.attempts).toBe(0);
+      expect(existsSync(full)).toBe(true);
+      expect(readFileSync(`${full}-env/home/kept.txt`, "utf8")).toBe("the home of a living daemon\n");
+      expect(readFileSync(`${full}-ws`, "utf8")).toBe("what a living daemon keeps in its workspace\n");
+      // A handle whose child is GONE and a listener that took the path: the late close sends it
+      // no quit and touches nothing of the path — refused or not.
+      const launched = await TmaxInstance.launch({ socketPath: wedged }, {
+        // A daemon that was started, answered, and is over by the time its handle is closed.
+        spawnDaemon: () => { writeFileSync(wedged, ""); return TaskEither.right<ChildProcessWithoutNullStreams, TmaxUseError>(childDouble("already-exited")); },
+        makeClient: () => clientSaying("2"),
+      }).run();
+      if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+      rmSync(wedged); // a listener binds a path where no file stands
+      late = await saturatedListener(wedged, "f129-late-listener.ts");
+      expect(late.outcome).toBe("refused");
+      const closed = await launched.right.close().run();
+      expect(Either.isLeft(closed)).toBe(true);
+      if (Either.isRight(closed)) throw new Error("unreachable");
+      expect(isDaemonStillThere(closed.left)).toBe(true);
+      expect(existsSync(wedged)).toBe(true);
+    } finally {
+      // The listeners are this row's: stopped by the helper, and their exits are its to wait for.
+      if (late !== undefined) closeSaturated(late);
+      if (saturated !== undefined) closeSaturated(saturated);
+    }
+    // The control: the listener is gone and its socket file stayed behind (it was killed): the
+    // refused connect is a proof now — nobody holds the socket — and the stale path is swept.
+    expect(existsSync(full)).toBe(true);
+    const control = await TmaxInstance.launch({ socketPath: full }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
+    expect(Either.isLeft(control)).toBe(true);
+    if (Either.isLeft(control)) expect(control.left.message).toContain("was to be refused before any spawn");
+    expect(existsSync(full)).toBe(false);
+    expect(existsSync(`${full}-env`)).toBe(false);
+  }, 90_000);
+
+  test("C-1: the REAL stop keeps what it could not do, typed and with the diagnostic of the client, when the daemon exits all the same (round 6, F-130): a quit that did not go through, then a kill that ended the daemon", async () => {
+    const socketPath = inTheRun("f130-quit");
+    const launched = await TmaxInstance.launch({ socketPath }, {
+      // The socket file is there and nobody listens on it (a daemon that lost its listener): the
+      // real client of the quit cannot connect.
+      spawnDaemon: () => { writeFileSync(socketPath, ""); return TaskEither.right<ChildProcessWithoutNullStreams, TmaxUseError>(childDouble("exits-on-kill", [], socketPath)); },
+      makeClient: () => clientSaying("2"),
+    }).run();
+    if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+    const closed = await launched.right.close().run();
+    expect(Either.isLeft(closed)).toBe(true);
+    if (Either.isRight(closed)) throw new Error("unreachable");
+    // The daemon is GONE: no mark, the folders went with it.
+    expect(isDaemonStillThere(closed.left)).toBe(false);
+    expect(existsSync(`${socketPath}-env`)).toBe(false);
+    expect(existsSync(`${socketPath}-ws`)).toBe(false);
+    // What the stop could not do is kept TYPED, with what the client said — not a text of an object.
+    expect(closed.left.leftBehind?.map((failure) => failure.kind)).toEqual(["stopFailed"]);
+    const said = closed.left.leftBehind!.map(errorsOf.describeTeardownFailure).join(" ");
+    expect(said).toContain("the quit did not go through");
+    expect(said).toContain("Error connecting to tmax server");
+    expect(said).not.toContain("[object Object]");
+  }, 30_000);
+
+  test("C-1, C-4: the mark survives the composition of a rollback (round 6, the coach, MEMBER-6): a stop that answers the mark with a typed list of its own — the launch answers the mark AND every cause, and the folder of the run stays", async () => {
+    const socketPath = inTheRun("f-mark-composed");
+    const quitFailure = ErrorOf.subprocessFailed("the quit did not go through (Error connecting to tmax server)", "tmaxclient");
+    const marked = { ...ErrorOf.daemonLeftBehind(socketPath, "it did not exit after SIGKILL"), leftBehind: [{ kind: "stopFailed", error: quitFailure }] } as TmaxUseError;
+    const launched = await TmaxInstance.launch({ socketPath }, {
+      spawnDaemon: () => { writeFileSync(socketPath, ""); return TaskEither.right<ChildProcessWithoutNullStreams, TmaxUseError>(childDouble("never")); },
+      // The sweep-up (a child of nobody) is free; the rollback is answered by a stop that carries the mark and a cause.
+      stopDaemon: (child) => child === null ? TaskEither.right<void, TmaxUseError>(undefined) : TaskEither.left<TmaxUseError, void>(marked),
+      makeClient: () => clientSaying("no"),
+    }).run();
+    expect(Either.isLeft(launched)).toBe(true);
+    if (Either.isRight(launched)) throw new Error("unreachable");
+    expect(isDaemonStillThere(launched.left)).toBe(true);
+    expect([...(launched.left.leftBehind ?? [])].map((failure) => failure.kind).sort()).toEqual(["daemonStillThere", "stopFailed"]);
+    expect(launched.left.leftBehind!.map(errorsOf.describeTeardownFailure).join(" ")).toContain("Error connecting to tmax server");
+    // And so the runner keeps the folder of the run.
+    const runFolder = folderOf("f-mark-composed-run");
+    const sentinel = join(runFolder, "the-run.txt");
+    writeFileSync(sentinel, "the run\n");
+    const socketOfTheRun = join(runFolder, "server");
+    const composed = { ...launched.left, socketPath: socketOfTheRun } as TmaxUseError;
+    expect(await finishRun(socketOfTheRun, true, Either.left<TmaxUseError, unknown>(composed))).toBeUndefined();
+    expect(existsSync(sentinel)).toBe(true);
+  }, 30_000);
+
+  test("C-4: WHO OWNS the socket is decided ONCE, at the acquisition (round 6, F-133): a caller that clears its own option while the run is in flight does not turn its socket into the sweep's — the folder of the caller stays, in both bodies of the runner", async () => {
+    for (const entry of ["a playbook", "a TypeScript test file"] as const) {
+      // (1) The caller's socket: the caller clears the property when the runner asks for its frame.
+      const parent = folderOf(`f133-${entry === "a playbook" ? "playbook" : "tests"}`);
+      const socketPath = join(parent, "s");
+      const sentinel = join(parent, "the-caller-s.txt");
+      writeFileSync(sentinel, "the caller's\n");
+      const opts: RunnerOptions & { socketPath?: string } = { socketPath, projectRoot: root };
+      const double = doubleOf(socketPath, undefined, () => { delete opts.socketPath; });
+      const result = entry === "a playbook"
+        ? await runPlaybookOn({ name: "f133", steps: [] } as unknown as Parameters<typeof runPlaybookOn>[0], "f133.yaml", opts, double.instance, socketPath, Date.now(), false)
+        : await runRegisteredTests([], "t.tmax-use.ts", opts, double.instance, socketPath, Date.now(), false);
+      expect(result.passed, entry).toBe(true);
+      expect(existsSync(sentinel), entry).toBe(true);
+      expect(double.closes(), entry).toBe(1);
+      // (2) The sweep's own socket: the folder of the run goes, as before.
+      const own = folderOf(`f133-own-${entry === "a playbook" ? "playbook" : "tests"}`);
+      const socketOfTheRun = join(own, "server");
+      const ownDouble = doubleOf(socketOfTheRun);
+      const ownOpts: RunnerOptions = { projectRoot: root };
+      const ownResult = entry === "a playbook"
+        ? await runPlaybookOn({ name: "f133", steps: [] } as unknown as Parameters<typeof runPlaybookOn>[0], "f133.yaml", ownOpts, ownDouble.instance, socketOfTheRun, Date.now(), true)
+        : await runRegisteredTests([], "t.tmax-use.ts", ownOpts, ownDouble.instance, socketOfTheRun, Date.now(), true);
+      expect(ownResult.passed, entry).toBe(true);
+      expect(existsSync(own), entry).toBe(false);
+    }
+  }, 30_000);
+
+  test("C-4: through the REAL entry points, the folder of a socket the CALLER gave is never removed (round 6, F-133): the caller's option is cleared after the launch selected its socket, in a playbook and in a file of tests with one failing test", async () => {
+    const projectRoot = folderOf("f133-real");
+    const playbook = join(projectRoot, "p.yaml");
+    writeFileSync(playbook, ["name: f133", "steps:", "  - name: a step", "    eval: '(+ 1 1)'", "    expect:", '      result_contains: "2"', ""].join("\n"));
+    // A file that registers one failing test: the daemon is LAUNCHED, the test fails, and the run
+    // ends in a failed step — the finalization decides the folder of the run on that path too. (A
+    // file that cannot be imported, or that registers nothing, is answered BEFORE any launch:
+    // there would be no premise to clear.)
+    const broken = join(projectRoot, "failing.tmax-use.ts");
+    writeFileSync(broken, `import { test } from ${JSON.stringify(join(import.meta.dir, "..", "..", "tmax-use", "test", "index.ts"))};\ntest("a test that fails", async () => { throw new Error("the test failed"); });\n`);
+    for (const entry of ["a playbook", "a TypeScript test file"] as const) {
+      const parent = folderOf(`f133-real-${entry === "a playbook" ? "playbook" : "tests"}`);
+      const socketPath = join(parent, "s");
+      const sentinel = join(parent, "the-caller-s.txt");
+      writeFileSync(sentinel, "the caller's\n");
+      const opts: RunnerOptions & { socketPath?: string } = { socketPath, projectRoot };
+      // The private folder of the instance appears when the launch has its socket and made the home
+      // of its daemon: the selection is over. The caller clears its property then, while the daemon starts.
+      const watch = setInterval(() => { if (existsSync(`${socketPath}-env`)) delete opts.socketPath; }, 20);
+      try {
+        const result = await throughTheRunner(() => entry === "a playbook" ? runPlaybook(playbook, opts) : runTestFile(broken, opts));
+        expect(result.steps.map((step) => step.name).some((name) => /folder of the run/.test(name)), entry).toBe(false);
+        if (entry === "a playbook") expect(result.passed).toBe(true);
+        else expect(result.steps.map((step) => step.name)).toEqual(["a test that fails"]);
+      } finally {
+        clearInterval(watch);
+      }
+      expect(opts.socketPath, `${entry}: the premise of the row`).toBeUndefined();
+      expect(existsSync(sentinel), entry).toBe(true);
+      expect(existsSync(`${socketPath}-env`), entry).toBe(false); // what was the instance's went with its daemon
+      expect(existsSync(`${socketPath}-ws`), entry).toBe(false);
+    }
+  }, 180_000);
+
+  test("C-4: a headed session that BELONGS TO THE CALLER is never taken for the runner's (round 6, the coach, MEMBER-7): the wait for the attachment throws after the session was acquired — the cleanup takes the window the runner made and leaves the session", async () => {
+    const socket = inTheRun("f-headed");
+    const double = doubleOf(socket);
+    headedSeen.cleaned.length = 0;
+    headedSeen.started.length = 0;
+    headedSeen.attach = () => Promise.reject(new Error("the wait for the attachment threw"));
+    const result = await runPlaybookOn(
+      { name: "f-headed", steps: [] } as unknown as Parameters<typeof runPlaybookOn>[0],
+      "f-headed.yaml", { socketPath: socket, projectRoot: root, headed: true, session: "the-session-of-the-caller" }, double.instance, socket, Date.now(), false,
+    );
+    expect(headedSeen.started).toEqual(["the-session-of-the-caller"]);
+    expect(result.steps.map((step) => step.name)).toEqual(["the playbook threw"]);
+    expect(double.closes()).toBe(1);
+    // The cleanup was told whose session it is: only the window of the runner goes.
+    expect(headedSeen.cleaned).toEqual([{ session: "the-session-of-the-caller", ofTheCaller: true }]);
+    headedSeen.attach = () => Promise.resolve(Either.right<void, TmaxUseError>(undefined));
+  }, 30_000);
+
+  test("C-4: the benchmark removes the folder IT OWNS, never the folder of the socket (round 6, the coach, MEMBER-8): two different folders — the one of the caller stays, and the mismatch is said", async () => {
+    const own = folderOf("f-own-dir");
+    const elsewhere = folderOf("f-other-dir");
+    const sentinel = join(elsewhere, "the-caller.txt");
+    writeFileSync(sentinel, "the caller's\n");
+    const causes = await finalizeE2E(join(elsewhere, "s"), own, [], Either.right<void, TmaxUseError>(undefined));
+    expect(existsSync(sentinel)).toBe(true);
+    expect(causes.length).toBe(1);
+    expect(causes[0]).toContain("the folder of the run was not removed");
+    expect(causes[0]).toContain(own);
+    // The same folder for both: it goes, and nothing is said.
+    const same = folderOf("f-same-dir");
+    expect(await finalizeE2E(join(same, "s"), same, [], Either.right<void, TmaxUseError>(undefined))).toEqual([]);
+    expect(existsSync(same)).toBe(false);
+  }, 30_000);
+
+  test("C-1: what the LEDGER knows before an answer settles (round 6, F-131; the coach, MEMBER-1, MEMBER-2, MEMBER-3): a launch or a close in flight, a handle nobody closed, a holder before its exit, a run of the real runner — each is on it, and the end of the file removes nothing and releases no claim while one is", async () => {
+    // (1) A launch in flight: on the ledger before the call, gone when it settles.
+    const inFlight = newLedger();
+    let release: (answer: Answer) => void = nothing as unknown as (answer: Answer) => void;
+    const pending = settled("/x/pending", "launch", () => new Promise<Answer>((done) => { release = done; }), inFlight);
+    expect(inFlight.unresolved).toEqual(["the launch on /x/pending, still in flight"]);
+    release(Either.right<unknown, TmaxUseError>({}));
+    await pending;
+    expect(inFlight.unresolved).toEqual([]);
+    // (2) A handle acquired and never closed: on the ledger until the answer of its close settles.
+    const held = newLedger();
+    held.unresolved.push(handleOf("/x/held"));
+    const fake = { socketPath: "/x/held", close: () => TaskEither.right<void, TmaxUseError>(undefined) } as unknown as TmaxInstance;
+    await closeReal(fake, held);
+    expect(held.unresolved).toEqual([]);
+    // (3) A marked close: what it said is kept beside its socket, for a row that never reads it.
+    const marked = newLedger();
+    await settled("/x/marked", "close", async () => Either.left<TmaxUseError, unknown>(ErrorOf.daemonLeftBehind("/x/marked", "it did not exit after SIGKILL; the quit did not go through (x)")), marked);
+    expect(marked.survivors).toEqual(["/x/marked"]);
+    expect(marked.said.join(" ")).toContain("the quit did not go through (x)");
+    // (4) A holder: on the ledger from before it is spawned, until its exit is confirmed.
+    const holders = newLedger();
+    const path = join(folderOf("f131-holder"), "s");
+    const holder = staleSocketHolder(path, holders);
+    expect(holders.unresolved).toEqual([`the holder of the socket ${path}`]); // before it bound anything
+    holder.child.kill("SIGKILL");
+    await holder.exited;
+    expect(holders.unresolved).toEqual([]);
+    // (5) The end of the file, with any one of them on the ledger: nothing is removed, no claim is released.
+    const rootOfTheEnd = folderOf("f131-end");
+    const claimed = join(rootOfTheEnd, "run-dir");
+    mkdirSync(claimed);
+    claimRetention(claimed, "a row of the ledger");
+    const removed: string[] = [];
+    for (const entry of ["the launch on /x/s, still in flight", "the close on /x/s, still in flight", handleOf("/x/s"), "the holder of the socket /x/s", "a run of the real runner (its socket is the runner's own)"]) {
+      const where = newLedger();
+      where.unresolved.push(entry);
+      let said = "";
+      try { endOfFile(where, rootOfTheEnd, (theRoot) => removed.push(theRoot), claimed); } catch (error) { said = whyText(error); }
+      expect(said, entry).toContain(entry);
+    }
+    expect(removed).toEqual([]);
+    expect(isRetained(claimed)).toBe(true);
+    expect(releaseRetention(claimed)).toBe(true);
+    // (6) A claim that cannot be released is said — beside an older failure of the ledger, not instead of it. Not under root.
+    if (process.getuid?.() !== 0) {
+      // The claim sits in a folder nobody may write in: its file cannot be unlinked.
+      const denied = folderOf("f-release-denied/run");
+      claimRetention(denied, "a row of the ledger");
+      const where = newLedger();
+      where.failures.push("an older failure, seen by no row");
+      chmodSync(denied, 0o500);
+      let said = "";
+      try { endOfFile(where, folderOf("f-release-denied-root"), nothing, denied); } catch (error) { said = whyText(error); } finally { chmodSync(denied, 0o700); }
+      expect(said).toContain("the claim of retention could not be released");
+      expect(said).toContain("an older failure, seen by no row");
+      expect(isRetained(denied)).toBe(true);
+    }
+  }, 30_000);
+
+  test("C-1: a run through the real runner is on the ledger before it begins; a survival goes on it from the steps, a rejection leaves it there (round 6, F-127, MEMBER-1); one exit by the quit (F-132)", async () => {
+    const survivorsBefore = ledger.survivors.length;
+    const failuresBefore = ledger.failures.length;
+    const withASurvival = await throughTheRunner(async () => ({ name: "x", source: "x", passed: false, failureMessage: "it", durationMs: 0, steps: [{ name: "setup: write the setup files", passed: false, details: ["the setup write failed"], durationMs: 0 }, { name: "the daemon did not exit", passed: false, details: ["it did not exit after SIGKILL"], durationMs: 0 }] }));
+    expect(withASurvival.passed).toBe(false);
+    expect(ledger.survivors.length).toBe(survivorsBefore + 1);
+    expect(ledger.survivors.at(-1)).toContain("it did not exit after SIGKILL");
+    drop(ledger.survivors, ledger.survivors.at(-1)!); // the entry was this row's to plant
+    const entry = "a run of the real runner (its socket is the runner's own)";
+    await expect(throughTheRunner(async (): Promise<{ name: string; source: string; passed: boolean; failureMessage?: string; durationMs: number; steps: [] }> => { throw new Error("the runner rejected"); })).rejects.toThrow("the runner rejected");
+    expect(ledger.unresolved).toContain(entry);
+    drop(ledger.unresolved, entry);
+    expect(ledger.failures.at(-1)).toContain("the run of the real runner rejected");
+    ledger.failures.length = failuresBefore; // the entries were this row's to plant
+    // MEASURED on 2026-12-19: code 0 and no signal is the exit of a daemon that was asked to quit.
+    expect(endedByTheQuit([{ code: 0, signal: null }])).toBe(true);
+    expect(endedByTheQuit([{ code: null, signal: "SIGKILL" }])).toBe(false);
+    expect(endedByTheQuit([{ code: 0, signal: null }, { code: null, signal: "SIGKILL" }])).toBe(false);
+    expect(endedByTheQuit([])).toBe(false);
+  }, 30_000);
 });

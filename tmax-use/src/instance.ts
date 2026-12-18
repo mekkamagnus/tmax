@@ -24,6 +24,7 @@ import {
 } from './errors.ts';
 import { Frame } from './frame.ts';
 import { createRealClient, TmaxClient, ClientOptions } from './client.ts';
+import { socketInUse } from '../../src/server/socket-holders.ts';
 
 const PROJECT_ROOT = realpathSync(join(new URL('..', import.meta.url).pathname, '..'));
 
@@ -85,7 +86,7 @@ export interface SpawnSpec {
  *  SETTLES (#506, round 1, F-6): the answer comes when the process is spawned, or when the spawn
  *  itself fails (no such program, no such folder) — a failure that used to surface forty seconds
  *  later as a daemon "not responsive", with no process and no way to tell. */
-function spawnDaemonReal(spec: SpawnSpec): TaskEither<TmaxUseError, ChildProcessWithoutNullStreams> {
+export function spawnDaemonReal(spec: SpawnSpec): TaskEither<TmaxUseError, ChildProcessWithoutNullStreams> {
   return TaskEither.from(async () => {
     let child: ChildProcessWithoutNullStreams;
     try {
@@ -174,18 +175,23 @@ function withTeardownFailures(socketPath: string, first: TmaxUseError, failures:
   if (failures.length === 0) return first;
   const said = failures.map(describeTeardownFailure).join('; ');
   const typed = { first, leftBehind: failures };
-  return failures.some((failure) => failure.kind === 'daemonStillThere')
+  // Round 6 (the coach, MEMBER-6): the mark is kept when the FIRST error carries it too — a list
+  // of its own that holds no survival was enough to lose it.
+  return isDaemonStillThere(first) || failures.some((failure) => failure.kind === 'daemonStillThere')
     ? { ...kept(socketPath, `${first.message}; ${said}`), ...typed }
     : { ...first, message: `${first.message}; ${said}`, ...typed };
 }
 
-/** PROOF that nothing listens at `socketPath` (round 3, F-32): `true` only on a connect that is
- *  REFUSED (ECONNREFUSED: a stale socket file of a daemon that was killed), or that finds NO
- *  SOCKET (ENOENT: no file; ENOTSOCK: a regular file or a folder — a unix socket cannot be bound
- *  over either). MEASURED (macOS, `GRADE/guard2/506/probe-codes.ts`): no file → ENOENT; a regular
- *  file → ENOTSOCK; a folder → ENOTSOCK. A connection that is ACCEPTED (something is there), a
- *  connect that times out, any other error: NOT proof — the answer says WHY (round 5, F-113: an
- *  inconclusive probe keeps its cause): "a connection was accepted", or how the connect ended. */
+/** PROOF that nothing listens at `socketPath` (round 3, F-32; round 6, F-129): `true` only on
+ *  a connect that finds NO SOCKET (ENOENT: no file; ENOTSOCK: a regular file or a folder — a unix
+ *  socket cannot be bound over either; MEASURED on macOS, `GRADE/guard2/506/probe-codes.ts`), or
+ *  on a connect that is REFUSED while the two witnesses of #380 say that NOBODY HOLDS the socket
+ *  (`src/server/socket-holders.ts`: lsof, then the lock beside the socket). A refusal alone is no
+ *  proof: on macOS a live listener whose accept queue is full REFUSES the next connection (MEASURED
+ *  by #380, `docs/learnings.md`; a row of this piece makes that listener). Rounds 3 to 5 took every
+ *  refusal for absence, and the sweep-up removed the socket and both folders of a living daemon.
+ *  A connection that is ACCEPTED (something is there), a connect that times out, any other error,
+ *  a refusal whose holder is seen or not known: NOT proof — the answer says WHY (round 5, F-113). */
 async function nobodyListens(socketPath: string): Promise<true | string> {
   const { TmaxClient } = await import(`file://${join(PROJECT_ROOT, 'src/client/rpc-client.ts')}`);
   const probe = new TmaxClient(socketPath);
@@ -194,7 +200,12 @@ async function nobodyListens(socketPath: string): Promise<true | string> {
     return 'a connection was accepted'; // something is there
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | undefined)?.code;
-    return code === 'ECONNREFUSED' || code === 'ENOENT' || code === 'ENOTSOCK' ? true : `the connect ended with ${code ?? why(error)}`;
+    if (code === 'ENOENT' || code === 'ENOTSOCK') return true;
+    if (code === 'ECONNREFUSED') {
+      const holders = socketInUse(socketPath);
+      return holders.inUse ? `the connect was refused, and the socket is not known to be free (${holders.detail})` : true;
+    }
+    return `the connect ended with ${code ?? why(error)}`;
   } finally {
     probe.close();
   }
@@ -208,23 +219,26 @@ async function nobodyListens(socketPath: string): Promise<true | string> {
  *  nothing listens there (`nobodyListens`). Silence is not absence: something that accepts the
  *  connection and says nothing is a daemon whose exit nobody established — it is said to be still
  *  there, and NOTHING of the path is removed. */
-function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath: string): TaskEither<TmaxUseError, void> {
+export function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath: string): TaskEither<TmaxUseError, void> {
   return TaskEither.from(async () => {
     if (child === null) {
       const free = await nobodyListens(socketPath);
       if (free !== true) return leftE<void>(kept(socketPath, `nothing proves that nobody listens on the socket (${free}): whatever is there is kept`));
       return released(socketPath, await releasePath(socketPath));
     }
-    // What this stop could not do on its way is KEPT (#506, round 5, F-97): it is said when
-    // — and only when — the daemon did not exit. Best-effort: send editor-quit via the CLI. A
-    // daemon that is gone already makes the quit fail; that is no finding while it exits.
-    const said: string[] = [];
-    try {
-      const { runClientReal } = await import('./client.ts');
-      const quit = await runClientReal({ socketPath, cwd: PROJECT_ROOT, clientHomeFolder: clientHomeFolderOf(socketPath) })(['--eval', '(editor-quit)']).run();
-      if (Either.isLeft(quit)) said.push(`the quit did not go through (${why(quit.left)})`);
-    } catch (error) {
-      said.push(`the quit threw: ${why(error)}`);
+    // What this stop could not do on its way is KEPT (#506, round 5, F-97; round 6, F-130): each
+    // failure TYPED, with what the client said — whether or not the daemon exited. A daemon that is
+    // gone already is sent no quit: a quit that could only fail says nothing.
+    const failed: TeardownFailure[] = [];
+    const couldNot = (detail: string): void => { failed.push({ kind: 'stopFailed', error: TmaxUseError.subprocessFailed(detail, 'tmaxclient') }); };
+    if (!(await exitedWithin(child, 0))) {
+      try {
+        const { runClientReal } = await import('./client.ts');
+        const quit = await runClientReal({ socketPath, cwd: PROJECT_ROOT, clientHomeFolder: clientHomeFolderOf(socketPath) })(['--eval', '(editor-quit)']).run();
+        if (Either.isLeft(quit)) couldNot(`the quit did not go through (${describeTmaxUseError(quit.left)})`);
+      } catch (error) {
+        couldNot(`the quit threw: ${why(error)}`);
+      }
     }
     // Poll for the socket file to disappear (up to 3s): the daemon closes its socket before it exits.
     let gone = false;
@@ -235,15 +249,19 @@ function stopDaemonReal(child: ChildProcessWithoutNullStreams | null, socketPath
     if (!(await exitedWithin(child, gone ? 3000 : 0))) {
       // It did not go by itself: it is made to, and its exit is waited for.
       try {
-        if (!child.kill('SIGKILL')) said.push('SIGKILL was not delivered');
+        if (!child.kill('SIGKILL')) failed.push({ kind: 'stopFailed', error: TmaxUseError.daemonNotResponsive(socketPath, 'SIGKILL was not delivered') });
       } catch (error) {
-        said.push(`SIGKILL threw: ${why(error)}`);
+        failed.push({ kind: 'stopFailed', error: TmaxUseError.daemonNotResponsive(socketPath, `SIGKILL threw: ${why(error)}`) });
       }
       if (!(await exitedWithin(child, 1000))) {
-        return leftE<void>(kept(socketPath, ['it did not exit after SIGKILL', ...said].join('; ')));
+        return leftE<void>(withTeardownFailures(socketPath, kept(socketPath, 'it did not exit after SIGKILL'), failed));
       }
     }
-    return rightE<void>(undefined);
+    // The daemon is gone and its path may be released; what the stop could not do is answered
+    // beside a failure of the stop, typed — the caller reads the kinds (round 6, F-130).
+    return failed.length === 0
+      ? rightE<void>(undefined)
+      : leftE<void>(withTeardownFailures(socketPath, TmaxUseError.subprocessFailed('the daemon was stopped, but not as it should have been', 'tmaxclient'), failed));
   });
 }
 
@@ -414,11 +432,17 @@ export class TmaxInstance {
         : await stopAndRelease(socketPath, child, fullDeps.stopDaemon);
       // A failure the rollback answers without its typed list is one it settled itself: the mark
       // on it says a daemon may be there (kept); anything else is a stop that failed.
-      const failures = Either.isRight(rolled)
-        ? []
-        : rolled.left.leftBehind ?? [isDaemonStillThere(rolled.left)
-          ? { kind: 'daemonStillThere', why: describeTmaxUseError(rolled.left) }
-          : { kind: 'stopFailed', error: rolled.left }];
+      // Round 6 (the coach, MEMBER-6): a stop that answers the MARK WITH a typed list of its own
+      // keeps the mark — the list is carried as it came, and the survival is one failure of it, once.
+      const marked = Either.isLeft(rolled) && isDaemonStillThere(rolled.left);
+      const typed: readonly TeardownFailure[] = Either.isRight(rolled) ? [] : rolled.left.leftBehind ?? [];
+      const failures: readonly TeardownFailure[] = Either.isRight(rolled) ? [] : [
+        ...typed,
+        ...(marked && !typed.some((failure) => failure.kind === 'daemonStillThere')
+          ? [{ kind: 'daemonStillThere' as const, why: describeTmaxUseError(rolled.left) }]
+          : []),
+        ...(marked || typed.length > 0 ? [] : [{ kind: 'stopFailed' as const, error: rolled.left }]),
+      ];
       return leftE<TmaxInstance>(failures.length === 0 ? first : withTeardownFailures(socketPath, first, failures));
     });
   }

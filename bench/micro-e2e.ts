@@ -14,7 +14,7 @@
 
 import { mkdtempSync } from "fs";
 import { tmpdir } from "os";
-import { join } from "path";
+import { dirname, join } from "path";
 import { TmaxInstance } from "../tmax-use/src/instance.ts";
 import { finishRun } from "../tmax-use/test/runner.ts";
 import { describeTmaxUseError, isDaemonStillThere, TmaxUseError } from "../tmax-use/src/errors.ts";
@@ -140,7 +140,12 @@ export async function finalizeE2E(socketPath: string, ownDir: string | null, ear
       ? saidOfWhatIsKept(socketPath, ownDir, closed.left)
       : `the teardown of the daemon failed: ${describeTmaxUseError(closed.left)}`);
   }
-  const leftover = await finishRun(socketPath, ownDir !== null, closed);
+  // #506, round 6 (the coach, MEMBER-8): the folder that goes is the one the benchmark OWNS
+  // (`ownDir`). `finishRun` removes the folder OF THE SOCKET: when the two are not one folder it
+  // is not called — the folder of the caller stays, and the mismatch is said.
+  const leftover = ownDir === null ? undefined
+    : dirname(socketPath) === ownDir ? await finishRun(socketPath, true, closed)
+    : `the folder of the run was not removed: the benchmark owns ${ownDir}, and the socket names ${dirname(socketPath)}`;
   if (leftover !== undefined) causes.push(leftover);
   return causes;
 }
