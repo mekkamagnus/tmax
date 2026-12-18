@@ -1,6 +1,6 @@
 # SPEC-506 — the harness of the sweep gives its daemon a private HOME (#506)
 
-Status: in grading, branch `issue-506`, from main `200263b4`.
+Status: in grading, branch `issue-506`, from main `200263b4`; REBASED onto main `00075f52` on 2026-12-19 (pushed as `issue-506-rebased`: the branch is never pushed with force).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-506-private-home-for-the-harness-daemon.md` beside this file. This file
