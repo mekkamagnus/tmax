@@ -30,12 +30,12 @@
       (message (concat label ": " buf)))))
 
 (defun run-node (&optional file)
-  "Run a JavaScript file with Node.js in a comint buffer, or start Node.js without a file."
+  "Start Node.js with a file in a comint buffer, or start Node.js without a file."
   (interactive)
   (comint-run-program "node" "node" (list) "*node-repl*" file))
 
 (defun run-python (&optional file)
-  "Run a Python file with python3 in a comint buffer, or start a Python REPL without a file."
+  "Start python3 with a file in a comint buffer, or start a Python REPL without a file."
   (interactive)
   (comint-run-program "python" "python3" (list "-i") "*python-repl*" file))
 
