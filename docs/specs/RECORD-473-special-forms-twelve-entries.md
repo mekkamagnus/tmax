@@ -328,3 +328,50 @@ So the two last are second runs of the tree of the BRANCH (on `c01606ea` and on 
 - `3efa4acd` is now `432af169` ("docs(specs): SPEC-473 — C-5 amended a second time: the exception is for a reader, in")
 
 **Checked on `432af169`** (each alone, `GRADE/473/test-<file>.test.ts-rebased5.log`; `info-rebased5.log`): `tlisp-reference-473` 3 pass, 0 fail; `special-forms-428` 19 pass, 0 fail; `help-page-faces` 16 pass, 0 fail; `tlisp.info` and `tmax.info` byte for byte the build of their sources. **Not made on `432af169`:** the four typechecks, the mutation run, the files that read a manual each alone, the full unit suite, the sweep, and the suite of the tree of `main` `8207b55a` — all the runs of the chain of the end, which by the rule of the order are made again on the head that lands. They wait for the word of the lead (RFC-060: the lead is the lock).
+
+## The sixth rebase, and the lighter set of the lead — 2026-12-18
+
+**`main` moved from `8207b55a` to `446a6fd7`** (9 files changed, 963 insertions(+), 89 deletions(-); the last push at 2026-12-18 23:28:38): the landing of #500, which changes code — under `src/`: `src/editor/api/comint-ops.ts` (+33/−12), `src/editor/tlisp-api.ts` (+10/−3), `src/tlisp/core/commands/comint.tlisp` (+29/−10); tests: `test/unit/comint-mode.test.ts` (+8/−8), `test/unit/run-commands-500.test.ts` (+333/−0); and the manual: `docs/tmax/tlisp.texinfo` (+21/−11) with its `.info`. The branch was rebased a sixth time. It stopped 4 times, each on `docs/tmax/tlisp.info` alone: the source had merged by itself, with no marker and the twelve entries (`GRADE/473/rebase-6.log`), and the `.info` was built again from it. The head is `aa85d5e0`; the branch changes since `main` what it changed before: 8 files changed, 1533 insertions(+), 69 deletions(-) now, 8 files changed, 1533 insertions(+), 69 deletions(-) before the rebase. The sha of each commit before beside its sha now (`GRADE/473/shas-before-rebase-6.txt`):
+
+- `0506fbc2` is now `be367f89` ("test(manuals): #473 — the three rows: each of the twelve special forms has its entry")
+- `a9439ece` is now `3b17ad69` ("docs(tlisp): #473 — the twelve special forms have their entry in the chapter Special")
+- `f6c79632` is now `9d4f8aa6` ("test(manuals): #473 — special-forms-428: the two rows that pinned the absence of the")
+- `0c696cb0` is now `2ba59099` ("docs(specs): SPEC-473 and RECORD-473 — the twelve special forms without an entry: th")
+- `ecfc0cc0` is now `5a331aba` ("docs(specs): RECORD-473 — before round 1: the measures taken after the branch was pu")
+- `7c023324` is now `c1b321a3` ("docs(specs): SPEC-473 — the decisions of the user on the four questions: "All first ")
+- `95ecb2c3` is now `bc5b4006` ("docs(tlisp): #473 — round 1: the twelve entries say what the code does, each case an")
+- `ee7206b3` is now `d9e77dd7` ("test(manuals): #473 — round 1: the row 3 reads strings and comments as the interpret")
+- `5da1a916` is now `7961d36d` ("test(manuals): #473 — round 1: special-forms-428 S-3: the names in brackets on the p")
+- `4fe0dbdd` is now `7e674afa` ("docs(specs): SPEC-473 — round 1: the census counts a call whose name ends its line, ")
+- `56a62145` is now `36b4ef1e` ("docs(specs): RECORD-473 — round 1 gave 6 of 10 (codex): seventeen findings, their me")
+- `ad6a5b29` is now `97d1ad5b` ("docs(tlisp): #473 — round 2: async-let says what is waited for and where the asynchr")
+- `77fc859d` is now `f447b322` ("test(manuals): #473 — round 2: the row 3 pins the type of each answer and the varian")
+- `16651b03` is now `5f2e539e` ("test(manuals): #473 — round 2: special-forms-428 S-3: make-promise stands nine times")
+- `f00bd229` is now `89a7b733` ("docs(specs): SPEC-473 — round 2: three points said exactly (Q-2, Q-5, and the findin")
+- `cbe0d9c5` is now `b3c69a38` ("docs(specs): RECORD-473 — round 2 gave 8 of 10 (codex): thirteen findings, the coach")
+- `aefe4e52` is now `d42c009d` ("docs(tlisp): #473 — after round 3 (9 of 10): nine small corrections of the twelve en")
+- `28bf5b2b` is now `0df48309` ("test(manuals): #473 — after round 3 (9 of 10): the row 3 sees a second statement on ")
+- `b1e353b3` is now `b2c79c9d` ("test(manuals): #473 — after round 3: special-forms-428 S-3: json-encode three times ")
+- `5a7940cf` is now `d5fcdd85` ("docs(specs): RECORD-473 — round 3 gave 9 of 10 (glm-5.4[1m]): the loop stops at its ")
+- `e5775bee` is now `529d8287` ("docs(specs): RECORD-473 — the rebase before the chain of the end: the twenty commits")
+- `7f0bce8a` is now `da683f2a` ("test(manuals): #473 — help-page-faces: no form is without an entry any more: the sec")
+- `120d0790` is now `4f47aa56` ("docs(specs): SPEC-473 — the Goal says what the test asks since round 3, and the thir")
+- `17ff94cb` is now `5595aca3` ("docs(specs): RECORD-473 — the chain of the end: the suite showed three rows new by n")
+- `1775f475` is now `b71a651c` ("docs(specs): RECORD-473 — the second rebase before the chain of the end made again: ")
+- `7a2b3590` is now `a656a4e5` ("docs(specs): RECORD-473 — the chain end4 is not landed on (a suite and a sweep under")
+- `e2a51831` is now `4118c467` ("docs(specs): RECORD-473 — the fourth chain (end5: all green but a suite under the lo")
+- `c7ca12d1` is now `59e15e8a` ("docs(specs): SPEC-473 — C-5 amended: a real-terminal reader that fails the same rows")
+- `432af169` is now `e83f6fc5` ("docs(specs): SPEC-473 — C-5 amended a second time: the exception is for a reader, in")
+- `b98e9511` is now `67dbabfd` ("docs(specs): SPEC-473 — three points under "Out of this piece", measured in the even")
+- `a7636b00` is now `aa85d5e0` ("docs(specs): RECORD-473 — the runs called "of main" ran on the tree of the branch (a")
+
+**The lighter set of the lead (word 28 of the order, 2026-12-18 at 23:26; and its line of 23:33: the machine was the tab's for the sweep).** The order says that the full unit suite is made once more when `main` moves with code; `main` moved six times under this row, and the lead eased the rule for this landing (a decision of the lead, reported to the user). **Not made on `aa85d5e0`: the full unit suite and the suite of the tree of `main`.** Made on it:
+
+- the four typechecks: `typecheck:src` exit 0, 0 line of error; `typecheck:test` exit 0, 0 line of error; `typecheck:tmax-use` exit 0, 0 line of error; `typecheck:bench` exit 0, 0 line of error (`typecheck-<project>-end7.log`);
+- the mutation run, once more (the file of the manual changed on `main`): **EVERY MUTATION WAS KILLED, 6 of 6** (`mutations-end7.log`);
+- each committed `.info` byte for byte the build of its source: tlisp.info: byte for byte the build of tlisp.texinfo (540945 bytes); tmax.info: byte for byte the build of tmax.texinfo (86994 bytes) (`info-end7.log`);
+- 81 files EACH ALONE, one after the other, with no gate (`word28.sh`, the list `word28-to-run-6.list`: the 22 files whose text names a file of the manuals, every file whose text reads the manual, the reference or the docstrings of the API, and the test files that `main` touched since `200263b4`; the table `alone-word28-end7.table`): begun at 23:32:53 and ended at 23:56:47, the load of the machine being 24.40 and 31.01; **80 green (1,701 tests, 1,701 pass), 1 not:** `test/unit/helpful-rich-help.test.ts` 9 pass, 1 fail (begun at 15:41:28 UTC): its row "help-source-location is nil for a TS primitive (no .tlisp source)" is a name of the baseline of `main`. Among them: `tlisp-reference-473` 3 pass, 0 fail; `special-forms-428` 19 pass, 0 fail; `tlisp-reference-469` 30 pass, 0 fail; `help-page-faces` 16 pass, 0 fail; `help-text-424` 28 pass, 0 fail; `special-forms-428-real` 2 pass, 0 fail; `definition-source-426-real` 2 pass, 0 fail; `adw-flow` 47 pass, 0 fail; `editor` 16 pass, 0 fail; `comint-mode` 7 pass, 0 fail; `run-commands-500` 18 pass, 0 fail. A file red alone whose rows are not names of the baseline of `main` would have stopped the landing (word 28, point 5): there is none. `helpful-rich-help` alone on the tree of `main` `446a6fd7` gives 9 pass, 1 fail: the same row (`alone-helpful-rich-help-main-446a6fd7.log`, whose second line names the worktree of `main`);
+- the five files of the rows of the suite of `end6` that are not names of the baseline of `main` `8207b55a`, each alone on `aa85d5e0`: `fikra-replay` 10 pass, 0 fail; `hscroll-497-client` 24 pass, 0 fail; `server-observability` 5 pass, 0 fail; `server-memory-pressure` 3 pass, 0 fail; `test-suite-contracts` 2 pass, 0 fail (`alone-<name>-end7b.log`);
+- the sweep, once: 62 passed, 2 failed (433.26 s): eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml — the two known (`sweep-end7.log`; begun at 00:00:15, ended at 00:07:29, the load of the machine being 45.98).
+
+The Evidence, the section after this one, is written from these logs.
