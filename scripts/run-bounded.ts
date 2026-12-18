@@ -28,13 +28,14 @@
  * behind is ended too and named in the receipt.
  *
  * What is NOT seen: a descendant that made a group of its own AND lost its parent between
- * two looks of the runner (one a second after the start, then one every 15 seconds): once
+ * two looks of the runner (the first a fraction of a second after the start, then one every 15
+ * seconds): once
  * its parent is gone nothing names it. A process that lives is seen; one that is born and
  * orphaned inside the same interval is not.
  *
  * Exits: the exit of the command when it ends by itself (128 + the number of a signal that
  * ended it); 124 when the limit ended the run; 127 when the command could not be started;
- * 130 or 143 when a signal to the runner ended the run; 70 when the runner ITSELF failed (the
+ * 129, 130 or 143 when a signal to the runner ended it (SIGHUP, SIGINT, SIGTERM); 70 when the runner ITSELF failed (the
  * tree of the command is ended all the same, and the receipt says what failed); 2 for a usage
  * that does not stand.
  *
@@ -64,6 +65,9 @@ export const KILL_GRACE_MS = 5_000;
 
 /** How often the tree of a running command is looked at, so that what it started is known before its leader ends. */
 export const LOOK_EVERY_MS = 15_000;
+
+/** When the first look at the tree is made after the start of the command. */
+export const FIRST_LOOK_MS = 300;
 
 /** A process of the machine, as `ps` says it. `started` tells a reused pid from the one seen. */
 export interface ProcRow {
@@ -143,10 +147,18 @@ const splitPsLine = (line: string): { numbers: number[]; started: string; rest: 
 /**
  * `ps` started and read: the real one. It THROWS when the system refuses the process (`EAGAIN`,
  * seen on 2026-12-18 at a load of 290), and answers nothing when `ps` does not answer.
+ * Bounded: the whole table may take `LOOK_TIMEOUT_MS`, a question about one pid `START_TIMEOUT_MS`.
  */
 const spawnPs = (args: string[]): string | undefined => {
-  // Bounded: a look may not hold the end of a run for ever.
-  const out = Bun.spawnSync(["ps", ...args], { env: C_LOCALE_ENV(), stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: LOOK_TIMEOUT_MS, killSignal: "SIGKILL" });
+  const whole = args[0] === "-axo";
+  const out = Bun.spawnSync(["ps", ...args], {
+    env: C_LOCALE_ENV(),
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "ignore",
+    timeout: whole ? LOOK_TIMEOUT_MS : START_TIMEOUT_MS,
+    killSignal: "SIGKILL",
+  });
   return out.exitCode === 0 ? new TextDecoder().decode(out.stdout) : undefined;
 };
 
@@ -202,24 +214,6 @@ export const parseStartTime = (text: string): string | undefined => splitPsLine(
 export const startTimeOf = (pid: number): string | undefined => {
   const text = psOf(["-o", "pid=,lstart=", "-p", String(pid)]);
   return text === undefined ? undefined : parseStartTime(text);
-};
-
-/**
- * The start time of each of these processes that is alive: a process that is gone is not in
- * the answer. The whole table is read once and filtered (about 75 milliseconds, whatever
- * the count), never `ps -p` with a list.
- */
-export const startTimesOf = (pids: number[]): Map<number, string> => {
-  const answer = new Map<number, string>();
-  if (pids.length === 0) return answer;
-  const wanted = new Set(pids);
-  const text = askTable("pid=,lstart=");
-  if (text === undefined) return answer;
-  for (const line of text.split("\n")) {
-    const parts = splitPsLine(line);
-    if (parts && wanted.has(parts.numbers[0]!)) answer.set(parts.numbers[0]!, parts.started);
-  }
-  return answer;
 };
 
 /** Is a process with that pid alive? Asked of the kernel, so it costs nothing. A process not yet reaped is alive. */
@@ -293,6 +287,9 @@ const signalPid = (pid: number, signal: NodeJS.Signals): boolean => {
 
 /** How long a look at the processes may take. On a machine at its limit `ps` took fifteen seconds (2026-12-18); a look must not hold the end of a run for ever. */
 export const LOOK_TIMEOUT_MS = 20_000;
+
+/** How long a question about ONE process may take (five milliseconds on a machine that is not at its limit). */
+export const START_TIMEOUT_MS = 5_000;
 
 /**
  * Ends the tree of a run and says after which signal each process ended. Answers nothing
@@ -437,12 +434,15 @@ const exitOf = (leader: ChildProcess, ms: number): Promise<{ code: number | null
  *
  * Returns the exit of the runner and the end of the run. The limit is measured from the
  * start of the command; ending the tree takes its own time (five seconds of grace at most,
- * twice).
+ * twice, and the looks in between: each is bounded).
  *
  * THE RUNNER MUST NEVER BE WHAT LEAVES A PROCESS BEHIND. Whatever fails in the runner itself
  * (seen on 2026-12-18: a look at the processes threw when the system refused a new process),
  * the tree of the command is ended all the same, the receipt says what failed, and the exit
- * is 70.
+ * is 70 — also when the failure comes while the tree is already being ended.
+ *
+ * The signals of the runner (SIGINT, SIGTERM, SIGHUP: a pane closed) are handled from before
+ * the command starts until the tree is ended: a second signal in the grace changes nothing.
  *
  * Two seams are for the rows: `askPs` (how `ps` is asked) and `afterStart` (called once the
  * command runs and watched).
@@ -464,11 +464,12 @@ export const runBounded = async (options: BoundedOptions): Promise<{ exit: numbe
 
   const spawnError = new Promise<NodeJS.ErrnoException>((resolve) => child.once("error", resolve));
   const exited = new Promise<{ code: number | null; signal: string | null }>((resolve) => child.once("exit", (code, signal) => resolve({ code, signal })));
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
   let onRunnerSignal: ((signal: string) => void) | undefined;
   const runnerSignalled = new Promise<string>((resolve) => {
-    onRunnerSignal = resolve;
-    process.on("SIGINT", onRunnerSignal!);
-    process.on("SIGTERM", onRunnerSignal!);
+    // Once the run is ended a signal resolves a promise nobody waits for any more: it changes nothing.
+    onRunnerSignal = (signal: string) => resolve(signal);
+    for (const signal of signals) process.on(signal, onRunnerSignal);
   });
   let limitTimer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<"limit">((resolve) => {
@@ -487,7 +488,7 @@ export const runBounded = async (options: BoundedOptions): Promise<{ exit: numbe
       unreadLooks++;
     }
   };
-  const lookTimers = [setTimeout(look, 1000), setInterval(look, options.lookEveryMs ?? LOOK_EVERY_MS)];
+  const lookTimers = [setTimeout(look, FIRST_LOOK_MS), setInterval(look, options.lookEveryMs ?? LOOK_EVERY_MS)];
 
   // Whatever fails in the runner from here on, the tree of the command is ended.
   let failure: { error: unknown } | undefined;
@@ -496,26 +497,36 @@ export const runBounded = async (options: BoundedOptions): Promise<{ exit: numbe
   const failed = new Promise<void>((resolve) => {
     tellFailure = resolve;
   });
-  /** The fastest end there is, for a failure while the tree is already being ended: SIGKILL, no wait. */
-  const endFast = (): void => {
+  /**
+   * The fastest end there is, for a failure while the tree is already being ended: SIGKILL to
+   * the group and by pid to what was seen, no wait. Answers what it signalled by pid.
+   */
+  const endFast = (): ProcRow[] => {
+    const signalled: ProcRow[] = [];
     try {
       if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) signalGroup(child.pid, "SIGKILL");
-      for (const row of seenWhileItRan.values()) if (isAlive(row.pid) && startTimeOf(row.pid) === row.started) signalPid(row.pid, "SIGKILL");
+      for (const row of seenWhileItRan.values()) {
+        if (isAlive(row.pid) && startTimeOf(row.pid) === row.started && signalPid(row.pid, "SIGKILL")) signalled.push(row);
+      }
     } catch {
       // nothing more can be done: the receipt says what was not verified
     }
+    return signalled;
   };
   const onFailure = (error: unknown): void => {
     if (failure !== undefined) return;
     failure = { error };
     if (settled) {
-      endFast();
+      const signalled = endFast();
+      const named = signalled.map((row) => `  pid ${row.pid} (started ${row.started}) ${row.command} — SIGKILL by pid, not verified\n`).join("");
+      process.stderr.write(
+        `${name}: THE RUNNER FAILED while it was ending the tree of the command (${String((error as { message?: unknown } | undefined)?.message ?? error)}): SIGKILL went to the group of the leader and by pid to what the runner had seen. Exit 70.\n${named}`,
+      );
       process.exit(70);
     }
     tellFailure();
   };
-  process.on("uncaughtException", onFailure);
-  process.on("unhandledRejection", onFailure);
+  for (const event of ["uncaughtException", "unhandledRejection"] as const) process.on(event, onFailure);
 
   try {
     try {
@@ -533,8 +544,6 @@ export const runBounded = async (options: BoundedOptions): Promise<{ exit: numbe
     settled = true;
     for (const timer of lookTimers) clearTimeout(timer);
     clearTimeout(limitTimer);
-    process.off("SIGINT", onRunnerSignal!);
-    process.off("SIGTERM", onRunnerSignal!);
 
     if (first.by === "spawn-error") {
       process.stderr.write(`${name}: the command could not be started: ${first.error.message}\n`);
@@ -546,8 +555,10 @@ export const runBounded = async (options: BoundedOptions): Promise<{ exit: numbe
     try {
       ended = await endTree(child, options.graceMs ?? KILL_GRACE_MS, [...seenWhileItRan.values()]);
     } catch (error) {
+      // A net: every look and every signal inside `endTree` catches its own failure. If something else
+      // throws there, what was seen is ended at once and named as not verified.
       failure ??= { error };
-      endFast();
+      for (const row of endFast()) seenWhileItRan.set(row.pid, row);
       ended = [...seenWhileItRan.values()].map((row) => ({ ...row, endedBy: "unchecked" as const }));
     }
     const exit = (await exitOf(child, KILL_GRACE_MS)) ?? { code: null, signal: null };
@@ -561,11 +572,12 @@ export const runBounded = async (options: BoundedOptions): Promise<{ exit: numbe
     const code = exit.code ?? (exit.signal ? codeOfSignal(exit.signal) : 1);
     return { exit: code, end: { ...base, by: "itself", runnerSignal: null, failure: null } };
   } finally {
-    process.off("uncaughtException", onFailure);
-    process.off("unhandledRejection", onFailure);
+    for (const event of ["uncaughtException", "unhandledRejection"] as const) process.off(event, onFailure);
+    for (const signal of signals) process.off(signal, onRunnerSignal!);
     asking = spawnPs;
   }
 };
+
 /** How a process the runner tried to end is named in the receipt. */
 const saidOf = (process: EndedProcess): string =>
   process.endedBy === "unchecked" ? "NOT VERIFIED: its start time could not be read, so it was not signalled by its pid — it may be alive" : process.endedBy === "alive" ? "ALIVE after SIGKILL" : `ended after ${process.endedBy}`;
@@ -581,7 +593,9 @@ export const receiptOf = (end: BoundedEnd, limitMs: number, kind: BoundedKind, n
           ? `ended by a signal to the runner (${end.runnerSignal})`
           : end.ended.length > 0
             ? "ended by itself; its leader left processes behind, the runner ended them"
-            : "ended by itself";
+            : end.code === 127
+              ? "the command could not be started"
+              : "ended by itself";
   const exit =
     end.by === "failure" ? 70 : end.by === "limit" ? EXIT_ENDED_BY_LIMIT : end.by === "signal" ? codeOfSignal(end.runnerSignal!) : end.code ?? (end.signal ? codeOfSignal(end.signal) : 1);
   const unread =
@@ -601,7 +615,8 @@ export const USAGE = `Usage: bun scripts/run-bounded.ts [--kind file|suite] [--l
   --limit  another limit: 30, 30s, 4m, 6h, 1500ms
 
 The command starts in a process group of its own. At the limit SIGTERM goes to the group and
-SIGKILL five seconds later; the runner exits 124 and writes the tree of the pids it ended.
+SIGKILL five seconds later (the looks at the processes in between are bounded: 20 seconds, and
+5 seconds by process, at the most); the runner exits 124 and writes the tree of the pids it ended.
 The limit is said in the receipt, so a test that is only slow is seen.
 
 One heavy run at a time (rules/machine.md): a suite, a sweep or a mutation walk goes through

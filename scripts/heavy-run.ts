@@ -43,7 +43,8 @@
  * - The waiters register under the queue, in order of arrival. Only the first of the queue
  *   takes the lock when it is free; a newcomer registers behind those that wait.
  * - A waiter that is stopped leaves the queue. A look that cannot say (`ps` does not
- *   answer) keeps the lock where it is: what is not known is not taken over.
+ *   answer) keeps the lock where it is, and keeps the wait of `acquire --as`: what is not
+ *   known is neither taken over nor given up.
  *
  * One rule (rules/machine.md): one heavy run at a time; a heavy run goes through
  * `heavy-run.ts take`; a test command goes through `scripts/run-bounded.ts`.
@@ -52,7 +53,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { codeOfSignal, formatDuration, isAlive, parseDuration, receiptOf, runBounded, startTimeOf } from "./run-bounded.ts";
+import { codeOfSignal, formatDuration, isAlive, parseDuration, parseStartTime, psOf, receiptOf, runBounded, startTimeOf } from "./run-bounded.ts";
 
 /** The name in the environment that gives the folder of the lock (for the tests). */
 export const LOCK_DIR_ENV = "TMAX_HEAVY_LOCK_DIR";
@@ -170,15 +171,18 @@ export const readHolder = (lockDir: string): HolderFound => {
  * Is the process of a record alive, and the one that was seen? `unknown` when `ps` does
  * not answer: the lock is never taken over on an unknown.
  */
-export const livenessOf = (record: LockRecord): "live" | "dead" | "unknown" => {
+export const livenessOf = (record: LockRecord, ask: (args: string[]) => string | undefined = psOf): "live" | "dead" | "unknown" => {
   if (!isAlive(record.pid)) return "dead";
-  const started = startTimeOf(record.pid);
+  // A record with no start time cannot be told from another process that has its pid now: it holds while its pid lives.
+  if (record.started === "") return "unknown";
+  const text = ask(["-o", "pid=,lstart=", "-p", String(record.pid)]);
+  const started = text === undefined ? undefined : parseStartTime(text);
   return started === undefined ? "unknown" : started === record.started ? "live" : "dead";
 };
 
 /** May what a folder holds be taken for gone: nothing there, a writer that never wrote, or a dead process. */
-export const isGone = (found: Found): boolean =>
-  found.kind === "none" || (found.kind === "written" ? found.ageMs > WRITTEN_GRACE_MS : livenessOf(found.record) === "dead");
+export const isGone = (found: Found, ask?: (args: string[]) => string | undefined): boolean =>
+  found.kind === "none" || (found.kind === "written" ? found.ageMs > WRITTEN_GRACE_MS : livenessOf(found.record, ask) === "dead");
 
 /** The queue, in order of arrival. */
 export const readQueue = (lockDir: string): Waiter[] => {
@@ -211,14 +215,18 @@ export const removeRecordDir = (dir: string): boolean => {
   return true;
 };
 
-/** Writes the record of a holder or a waiter in its files. */
-const writeRecord = (dir: string, record: LockRecord, limitMs?: number): void => {
-  writeFileSync(join(dir, "pid"), String(record.pid));
-  writeFileSync(join(dir, "started"), record.started);
-  writeFileSync(join(dir, "label"), record.label);
-  writeFileSync(join(dir, "worktree"), record.worktree);
-  writeFileSync(join(dir, "since"), record.since);
-  if (limitMs !== undefined) writeFileSync(join(dir, "limitMs"), String(limitMs));
+/**
+ * Writes the record of a holder or a waiter in its files. `pid` is written LAST: a folder
+ * counts as a record only once its pid is there, so no reader sees a record before its start
+ * time is (a holder read without one was taken for dead, and taken over while it lived).
+ */
+export const writeRecord = (dir: string, record: LockRecord, limitMs?: number, write: (path: string, data: string) => unknown = writeFileSync): void => {
+  write(join(dir, "started"), record.started);
+  write(join(dir, "label"), record.label);
+  write(join(dir, "worktree"), record.worktree);
+  write(join(dir, "since"), record.since);
+  if (limitMs !== undefined) write(join(dir, "limitMs"), String(limitMs));
+  write(join(dir, "pid"), String(record.pid));
 };
 
 /** Makes a directory alone and writes a record in it. `false` when the directory is there already. */
@@ -339,6 +347,8 @@ export interface AcquireOptions {
   say?: (line: string) => void;
   /** The process the lock is for, when the wait must end with it: its pid and start time. */
   watch?: LockRecord;
+  /** FOR THE ROWS: how `ps` is asked about that process (the real one when not given). */
+  askPs?: (args: string[]) => string | undefined;
 }
 
 /**
@@ -371,7 +381,8 @@ export const acquireLock = async (lockDir: string, record: LockRecord, options: 
   process.on("SIGINT", onInt);
   try {
     for (;;) {
-      if (options.watch && livenessOf(options.watch) !== "live") {
+      // Only a process KNOWN to be dead ends the wait: a look that cannot say keeps it, as it keeps the lock.
+      if (options.watch && livenessOf(options.watch, options.askPs) === "dead") {
         leaveQueue();
         say(`heavy-run: the process the lock was for (pid ${options.watch.pid}) is gone: nothing is held.`);
         return false;

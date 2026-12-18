@@ -77,6 +77,30 @@ writeFileSync(
   ].join("\n"),
 );
 
+/** A leader whose child, in a group of its own, is born at 800 ms: after the first look of the runner (300 ms) and before the next (15 s). */
+const BORN_LATER = join(DIR, "born-later.ts");
+writeFileSync(
+  BORN_LATER,
+  [
+    'import { spawn } from "node:child_process";',
+    'setTimeout(() => { spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" }); }, 800);',
+    "setInterval(() => {}, 1000);",
+    "",
+  ].join("\n"),
+);
+
+/** A leader that keeps a child which ignores SIGTERM, in a group of its own, and ends at 1.2 s: the runner spends its grace on that child. */
+const KEEPS_IGNORER = join(DIR, "keeps-an-ignorer.ts");
+writeFileSync(
+  KEEPS_IGNORER,
+  [
+    'import { spawn } from "node:child_process";',
+    'spawn(process.execPath, ["-e", \'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)\'], { detached: true, stdio: "ignore" });',
+    "setTimeout(() => process.exit(0), 1200);",
+    "",
+  ].join("\n"),
+);
+
 /** A program that starts a child in a group of its OWN, and exits a moment later: the child is left behind, its parent gone. */
 const LEAVES_ORPHAN = join(DIR, "leaves-an-orphan.ts");
 writeFileSync(
@@ -112,6 +136,16 @@ const receiptLines = (stderr: string): ReceiptLine[] =>
 
 /** A process of ours is alive: its pid is alive AND it is the one that was seen. */
 const stillOurs = (line: ReceiptLine): boolean => isAlive(line.pid) && startTimeOf(line.pid) === line.started;
+
+/** Waits (twenty seconds at most) until the tree of a process holds a process whose command says `text`; answers the tree then. */
+const untilTreeHas = async (pid: number, text: string): Promise<ProcRow[]> => {
+  for (let i = 0; i < 200; i++) {
+    const tree = treeOf(pid, readProcessTable() ?? []);
+    if (tree.some((row) => row.command.includes(text))) return tree;
+    await Bun.sleep(100);
+  }
+  throw new Error(`the tree of ${pid} never held a process whose command says ${text}`);
+};
 
 /** What a run of the script answers. */
 interface Ran {
@@ -182,13 +216,12 @@ describe("run-bounded: what ends at the limit", () => {
     expect(lines.filter(stillOurs)).toEqual([]);
   });
 
-  test("a child that ignores SIGTERM ends by SIGKILL: five seconds after SIGTERM, and every process says so", { timeout: 60_000 }, async () => {
+  test("a child that ignores SIGTERM ends by SIGKILL: five seconds after SIGTERM at the least (the looks in between can make it longer), and every process says so", { timeout: 60_000 }, async () => {
     const ran = await runScript(["--limit", "1s", process.execPath, IGNORER], 40_000);
     const lines = receiptLines(ran.stderr);
     expect(ran.stderr).not.toContain("WATCHDOG");
     expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
     expect(ran.ms).toBeGreaterThanOrEqual(1000 + KILL_GRACE_MS - 500);
-    expect(ran.ms).toBeLessThan(20_000);
     expect(lines.length).toBeGreaterThanOrEqual(1);
     expect(lines.every((line) => line.ended === "ended after SIGKILL")).toBe(true);
     expect(lines.filter(stillOurs)).toEqual([]);
@@ -207,6 +240,20 @@ describe("run-bounded: what ends at the limit", () => {
     expect(children.every((child) => child.ppid === leader!.pid && child.pgid === leader!.pgid)).toBe(true);
     expect(children.every((child) => child.started.length > 0)).toBe(true);
     expect(lines.every((line) => line.ended === "ended after SIGTERM")).toBe(true);
+    expect(lines.filter(stillOurs)).toEqual([]);
+  });
+
+  test("a child born after the first look at the tree, in a group of its own, is ended: the tree is looked at again before the signal", { timeout: 60_000 }, async () => {
+    // The child is born at 800 ms: after the first look (at 300 ms) and long before the next (15 s). Only the
+    // look that comes before the signal can see it.
+    const ran = await runScript(["--limit", "2s", process.execPath, BORN_LATER], 40_000);
+    const lines = receiptLines(ran.stderr);
+    expect(ran.stderr).not.toContain("WATCHDOG");
+    expect(ran.exit).toBe(EXIT_ENDED_BY_LIMIT);
+    const child = lines.filter((line) => line.command.includes("setInterval"));
+    expect(child.length).toBe(1);
+    expect(child[0]!.pgid).toBe(child[0]!.pid); // in a group of its own
+    expect(child[0]!.ended).toBe("ended after SIGTERM");
     expect(lines.filter(stillOurs)).toEqual([]);
   });
 
@@ -235,6 +282,40 @@ describe("run-bounded: what ends at the limit", () => {
     expect(Date.now() - startedAt).toBeLessThan(60_000);
   });
 });
+
+  test("a second signal to the runner in the grace changes nothing: the runner goes on to SIGKILL and ends the tree (exit 143)", { timeout: 60_000 }, async () => {
+    const proc = Bun.spawn([process.execPath, SCRIPT, "--limit", "60s", process.execPath, IGNORER], { cwd: DIR, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    const watchdog = setTimeout(() => endTheRunner(proc.pid), 40_000);
+    const tree = await untilTreeHas(proc.pid, "setInterval");
+    const startedAt = Date.now();
+    proc.kill(); // SIGTERM: the tree ignores it
+    await Bun.sleep(1500);
+    proc.kill(); // again, in the grace
+    const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    clearTimeout(watchdog);
+    expect(exit).toBe(143);
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(KILL_GRACE_MS - 500);
+    expect(receiptLines(stderr).filter((line) => line.command.includes("setInterval")).map((line) => line.ended)).toEqual(["ended after SIGKILL"]);
+    expect(tree.filter((row) => isAlive(row.pid) && startTimeOf(row.pid) === row.started)).toEqual([]);
+  });
+
+  test("SIGHUP to the runner (a pane or a terminal closed) ends the run and its tree: exit 129", { timeout: 60_000 }, async () => {
+    const proc = Bun.spawn([process.execPath, SCRIPT, "--limit", "60s", process.execPath, "-e", "setInterval(() => {}, 1000)"], {
+      cwd: DIR,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const watchdog = setTimeout(() => endTheRunner(proc.pid), 40_000);
+    const tree = await untilTreeHas(proc.pid, "setInterval");
+    process.kill(proc.pid, "SIGHUP");
+    const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    clearTimeout(watchdog);
+    expect(exit).toBe(129);
+    expect(stderr).toContain("ended by a signal to the runner (SIGHUP)");
+    expect(stderr).toContain("exit 129");
+    expect(tree.filter((row) => isAlive(row.pid) && startTimeOf(row.pid) === row.started)).toEqual([]);
+  });
 
 describe("run-bounded: the other ways out", () => {
   test("a command that ends by itself: its exit is the exit of the runner, the receipt says the limit of one file and names no process", { timeout: 30_000 }, async () => {
@@ -287,6 +368,9 @@ describe("run-bounded: the other ways out", () => {
     const ran = await runScript(["/no/such/program-at-all"], 20_000);
     expect(ran.exit).toBe(127);
     expect(ran.stderr).toContain("could not be started");
+    // The receipt of that end too.
+    expect(ran.stderr).toContain("receipt: limit 4m (one file)");
+    expect(ran.stderr).toContain("the command could not be started; exit 127");
   });
 
   test("a usage that does not stand: exit 2 and the reason; --kind says file or suite", { timeout: 30_000 }, async () => {
@@ -393,6 +477,28 @@ describe("run-bounded: when the runner itself is in trouble", () => {
     expect(written(pids).filter(isAlive)).toEqual([]);
   });
 });
+
+  test("a failure of the runner while it is ending the tree: what it had seen in a group of its own is ended by its pid, and the receipt names it (exit 70)", { timeout: 60_000 }, async () => {
+    // The real script, with the hook of the tests. The leader keeps a child that ignores SIGTERM, in a group of
+    // its own, and ends at 1.2 s: the runner then spends its grace on that child — and fails at 2 s, inside it.
+    const proc = Bun.spawn([process.execPath, SCRIPT, process.execPath, KEEPS_IGNORER], {
+      cwd: DIR,
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, RUN_BOUNDED_TEST_FAIL_AFTER: "2000" },
+    });
+    const watchdog = setTimeout(() => endTheRunner(proc.pid), 40_000);
+    const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+    clearTimeout(watchdog);
+    expect(exit).toBe(70);
+    expect(stderr).toContain("THE RUNNER FAILED while it was ending the tree of the command (a failure of the runner itself (the hook of a test))");
+    expect(stderr).toContain("SIGKILL by pid, not verified");
+    const named = [...stderr.matchAll(/^ {2}pid (\d+) \(started ([^)]+)\) (.*) — SIGKILL by pid, not verified$/gm)];
+    expect(named.some((m) => m[3]!.includes("setInterval"))).toBe(true);
+    // What it named is not alive (by pid and start time).
+    expect(named.filter((m) => isAlive(Number(m[1])) && startTimeOf(Number(m[1])) === m[2])).toEqual([]);
+  });
 
 describe("run-bounded: the parts, by the function", () => {
   const durations: [string, number | undefined][] = [

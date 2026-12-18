@@ -23,7 +23,7 @@ type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isAlive, readProcessTable, startTimeOf, treeOf } from "../../scripts/run-bounded.ts";
+import { isAlive, psOf, readProcessTable, startTimeOf, treeOf } from "../../scripts/run-bounded.ts";
 import {
   DEFAULT_HOLD_MS,
   EXIT_AS_GONE,
@@ -38,9 +38,12 @@ import {
   readQueue,
   readRecord,
   removeRecordDir,
+  acquireLock,
+  releaseHolder,
   statusLines,
   takeOver,
   worktreeOf,
+  writeRecord,
 } from "../../scripts/heavy-run.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
@@ -249,6 +252,34 @@ describe("heavy-run: one lock, one queue", () => {
     expect(answer.stderr).toContain("waiting behind a lock being taken");
     expect(answer.stderr).toContain("whose writer never wrote: taken over");
     expect(await status()).toContain("holder: none");
+  });
+
+  test("the wait of acquire does not give the lock up while the process it is for is not KNOWN to be dead: a look that cannot say is not a death", { timeout: 60_000 }, async () => {
+    writeHolder(process.pid, startTimeOf(process.pid)!, "a live holder by hand");
+    const subject = liveProcess();
+    try {
+      const watch = { pid: subject.pid!, started: startTimeOf(subject.pid)!, label: "", worktree: "", since: "" };
+      const me = { pid: process.pid, started: startTimeOf(process.pid)!, label: "the waiter", worktree: DIR, since: new Date().toISOString() };
+      // While `ps` is silent the runner asks it through this door.
+      let silent = true;
+      let done: boolean | undefined;
+      const waiting = acquireLock(LOCK, me, { limitMs: 60_000, watch, pollMs: 100, askPs: (args) => (silent ? undefined : psOf(args)) }).then((held) => {
+        done = held;
+        return held;
+      });
+      // The holder lives, and a look cannot say whether the subject does: the wait goes on. (A wait that takes
+      // "unknown" for "gone" answers FALSE at once.)
+      await Bun.sleep(700);
+      expect(done).toBeUndefined();
+      // The lock is freed while `ps` is still silent: the subject is not known to be dead, so the lock is taken.
+      expect(removeRecordDir(join(LOCK, "holder"))).toBe(true);
+      expect(await waiting).toBe(true);
+      expect(await status()).toContain(`holder: "the waiter" — pid ${process.pid}`);
+      expect(releaseHolder(LOCK, me)).toBe(true);
+    } finally {
+      subject.kill();
+      await subject.exited;
+    }
   });
 
   test("the lock of a killed holder is taken over, with a warning that names the dead holder", { timeout: 90_000 }, async () => {
@@ -462,6 +493,10 @@ describe("heavy-run: the parts, by the function", () => {
   });
 
   test("gone: nothing, a writer that never wrote (after the grace), or a dead process; alive is not gone, and unknown is not gone", () => {
+    const seenNow = { kind: "read", record: { pid: process.pid, started: startTimeOf(process.pid)!, label: "", worktree: "", since: "" } } as const;
+    // A look that cannot say: not gone.
+    expect(isGone(seenNow, () => undefined)).toBe(false);
+    expect(isGone({ kind: "read", record: { ...seenNow.record, started: "" } })).toBe(false);
     expect(isGone({ kind: "none" })).toBe(true);
     expect(isGone({ kind: "written", ageMs: WRITTEN_GRACE_MS - 1 })).toBe(false);
     expect(isGone({ kind: "written", ageMs: WRITTEN_GRACE_MS + 1 })).toBe(true);
@@ -470,9 +505,13 @@ describe("heavy-run: the parts, by the function", () => {
     expect(isGone({ kind: "read", record: { pid: process.pid, started: "another start", label: "", worktree: "", since: "" } })).toBe(true);
   });
 
-  test("live, dead, unknown: this process with its start time; the same pid with another start time; a pid that is gone", () => {
+  test("live, dead, unknown: this process with its start time; the same pid with another start time; a pid that is gone; a look that cannot say", () => {
     const me = { pid: process.pid, started: startTimeOf(process.pid)!, label: "", worktree: "", since: "" };
     expect(livenessOf(me)).toBe("live");
+    // Unknown: `ps` does not answer, or the record has no start time. Never dead.
+    expect(livenessOf(me, () => undefined)).toBe("unknown");
+    expect(livenessOf({ ...me, started: "" })).toBe("unknown");
+    expect(livenessOf({ ...me, started: "" }, () => undefined)).toBe("unknown");
     expect(livenessOf({ ...me, started: "Fri Dec 18 00:00:00 1900" })).toBe("dead");
     expect(livenessOf({ ...me, pid: 999999 })).toBe("dead");
   });
@@ -542,6 +581,27 @@ describe("heavy-run: the parts, by the function", () => {
     expect(said).toContain('"the dead one" — pid 999994');
     expect(said).toContain("DEAD");
     expect(existsSync(guard)).toBe(true);
+  });
+
+  test("a record is read only whole: a folder with every file of a holder but its pid is a folder being written", () => {
+    const dir = join(LOCK, "holder");
+    mkdirSync(dir, { recursive: true });
+    const since = "2026-12-18T00:00:00.000Z";
+    for (const [name, text] of [["started", "Thu Jan  1 00:00:00 1970"], ["label", "x"], ["worktree", "/w"], ["since", since], ["limitMs", "1000"]] as const)
+      writeFileSync(join(dir, name), text);
+    expect(readRecord(dir).kind).toBe("written");
+    expect(readHolder(LOCK).kind).toBe("written");
+    writeFileSync(join(dir, "pid"), "123");
+    expect(readHolder(LOCK)).toEqual({ kind: "read", record: { pid: 123, started: "Thu Jan  1 00:00:00 1970", label: "x", worktree: "/w", since, limitMs: 1000 } });
+  });
+
+  test("a record is written whole before it can be read: the pid is the last file written", () => {
+    const written: string[] = [];
+    writeRecord(join(DIR, "a-record-to-write"), { pid: 7, started: "s", label: "l", worktree: "w", since: "now" }, 1000, (path) => {
+      written.push(path.split("/").at(-1)!);
+    });
+    expect(written.slice(0, -1)).toEqual(["started", "label", "worktree", "since", "limitMs"]);
+    expect(written.at(-1)).toBe("pid");
   });
 
   test("the worktree of a working folder: what git says inside a repository, the folder itself outside", () => {
