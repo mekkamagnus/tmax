@@ -14,7 +14,12 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-13, C-11 | MEDIUM | The wait of `acquire --as` ends when a look cannot say (`unknown`): the engine pauses a run that could take the lock. No row proves `unknown`. | fixed after round 1, to be closed by round 2 |
+| F-2 | 1 | C-18 | LOW | The by-pid ending of the failure path is run by no row, and the failure while the tree is being ended writes no receipt. | fixed after round 1, to be closed by round 2 |
+| F-3 | 1 | C-5 | LOW | The receipt at the end where the command could not be started is asserted by no row. | fixed after round 1, to be closed by round 2 |
+| F-4 | 1 | C-9 | LOW | A record is written `pid` first: a taker can read it before its start time is there and take a live holder over. | fixed after round 1, to be closed by round 2 |
+| F-5 | 1 | C-3, C-18 | LOW | The spec says "on every way out the tree is empty", wider than the code (what no look saw); the same for "five seconds" and "the receipt says what failed". | fixed after round 1, to be closed by round 2 |
+| F-6 | 1 | C-2, C-10 | LOW | The handlers of the signals of the runner are removed before the tree is ended; SIGHUP is not handled; `startTimesOf` is used by nothing; a bound of time that says nothing. | fixed after round 1, to be closed by round 2 |
 
 ## Measured before round 1
 
@@ -113,6 +118,39 @@ A hazard the reading found, that no row had shown: five seconds after SIGTERM th
 every pid it had ever seen, by pid. A process that had died in the grace could have had its pid given
 to another process by then. From then a signal by pid goes only to a process whose start time is still
 the one that was seen (C-6).
+
+## Round 1 — 2026-12-18
+
+- **Head:** `4f8d1a9f`, "docs(specs): RECORD-533 and SPEC-533 — the walk of the mutants before round 1". **Grader:** glm-5.4[1m] (headless, read-only; `GRADE/533/GLM-VERIFIER.sh`).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET; C-13 MET; C-14 MET; C-15 DEFERRED; C-16 DEFERRED; C-17 DEFERRED; C-18 MET. `GRADE: 7/10` (one MEDIUM, five LOW).
+- **Coach:** glm-5.4[1m]; its whole answer is `GRADE/533/round-1/COACH.md`. One line by finding:
+  - F-1: a look that cannot say, read as an answer — compare with `dead`, not against `live`; a record with no start time is read as dead too (`livenessOf`).
+  - F-2: a way of the failure path that no row runs — a row through the real script with the hook, the failure in the grace.
+  - F-3: a receipt at one end that no row reads — assert the receipt at the 127 end.
+  - F-4: a record made of many writes and read while it is made — write `pid` last.
+  - F-5: a sentence in the spec wider than the code — narrow it; the same for "five seconds" and for "the receipt says what failed".
+  - F-6: a signal to the runner handled over a shorter time than its tree lives — keep the handlers to the end, handle SIGHUP; `startTimesOf` is used by nothing.
+  - What the grader got wrong: none (three places off by a line).
+- **Classes:** (1) a look that cannot say, read as an answer (F-1); (2) a way out that writes no receipt and that no row runs (F-2, with the third member of F-5); (3) a claim that no row reads: the receipt at an end, a title that promises `unknown` (F-3, F-1); (4) a record read before it is whole (F-4); (5) a sentence wider than the code (F-5, the "five seconds" of F-6); (6) a signal to the runner that outlives its handlers, and a signal not handled (F-6).
+- **Fix:** `22127d76`, "fix(machine-533): round 1 — six findings closed by class", and `91c6f945`, "docs(specs): SPEC-533 — five
+  sentences say what the code does (round 1, F-5 and the texts of F-6)". By class:
+  1. (F-1) `acquireLock` ends the wait only on `dead`; a record with no start time is `unknown`; `livenessOf` and `isGone` take
+     the reader of `ps` as a parameter. Row: "the wait of acquire does not give the lock up while the process it is for is not
+     KNOWN to be dead …". The two titles the coach would narrow keep their word and assert it now.
+  2. (F-2, the third member of F-5) a failure while the tree is being ended writes what it signalled by pid; the catch around
+     `endTree` stays as a net (no row can make it fire: every look and every signal inside catches its own failure). Row: "a
+     failure of the runner while it is ending the tree …".
+  3. (F-3) the row of the 127 end asserts the receipt, which says "the command could not be started".
+  4. (F-4) `pid` is written last; the writer takes the write as a parameter. Rows: "a record is read only whole …", "a record is
+     written whole before it can be read …".
+  5. (F-5, the "five seconds" of F-6) the goal, the design, C-2, C-18, C-3, C-5, C-9 and C-13 say what the code does; the first
+     look is at 300 ms. Row: "a child born after the first look at the tree …".
+  6. (F-6) SIGINT, SIGTERM and SIGHUP are handled until the tree is ended; `startTimesOf` is gone; a question about one
+     process is bounded at 5 s. Rows: "a second signal to the runner in the grace …", "SIGHUP to the runner …".
+- **After the fix (not graded):** the rows 59 of 59 (`GRADE/533/rows-r1e.log`); the four typechecks exit 0 (`typecheck-14.log`);
+  the walk of the mutants 20 of 20 (`mutations-5.log`: six mutants more for the six classes, and the first look at 300 ms made
+  M-B equivalent until the row of a child born after the first look met it).
+- **Tokens (bytes / 4):** prompt 1637, spec 3964 (15,856 bytes), verdict 1428, coach 1483.
 
 ## Evidence (written once, at the end)
 
