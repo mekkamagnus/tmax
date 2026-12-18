@@ -230,6 +230,66 @@ The stopped run of 2026-12-17 at 14:47 (`GRADE/500/end/suite-when-quiet.sh`) lef
 gate when the system stopped the background commands of every tab for low memory at about 04:48; no suite had
 started.
 
+## The second rebase and the runs of the end — 2026-12-18
+
+- **The turn of the tab on the machine** came at 18:29 (the lead; RFC-060: no condition of the load, one heavy run
+  at a time, from one script: `GRADE/500/end/tonight.sh`).
+- **The second rebase (18:30).** Main had moved again, by 33 commits, to `200263b4`, and touched no file of the piece.
+  The branch was rebased onto it before the runs, so that each ran once on the tree of the landing. No conflict; the
+  built `tlisp.info` builds byte for byte from the merged source. Every commit keeps its patch; the shas of that
+  moment: the fourteen commits of the table above became, from the first to the last, `a322a848`, `1d5c084f`,
+  `721f8b2e`, `034f900e`, `d18583e9`, `d23e6c1e`, `292b9d88`, `17c31357`, `330237ab`, `9899de7d`, `9c5c3591`,
+  `b3027c8e`, `bd57f5a0`, and the record of the first rebase `068d51b8` became `8835ffdd`. On `8835ffdd`: the three
+  typechecks exit 0 (`end-typecheck:src.log`, `end-typecheck:test.log`, `end-typecheck.log`), and the content check
+  `--from origin/main --to HEAD` exits 0 (`end-check-content.log`).
+- **The runs (18:31 to 19:40, each through `GRADE/500/run.ts`):**
+
+| Run | On | Result | Log |
+|---|---|---|---|
+| The reference test alone | `8835ffdd` | 30 pass, 0 fail (18:31:39 to 18:36:06) | `end-tlisp-reference-469.log` |
+| The full unit suite | `8835ffdd` | 8979 pass, 10 skip, 1 todo, 31 fail; 9021 tests across 459 files (1967.67 s; 18:36:07 to 19:08:54) | `full-suite.log` |
+| The full unit suite | main `200263b4`, a `git archive` in a folder of its own | 8970 pass, 10 skip, 1 todo, 22 fail; 9003 tests across 458 files (1173.32 s; 19:08:56 to 19:28:29) | `full-suite-main.log` |
+| The sweep | `8835ffdd` | 62 passed, 2 failed (354.96 s; 19:28:29 to 19:34:26) | `sweep.log` |
+| The sweep | main `200263b4` | 62 passed, 2 failed (354.46 s; 19:34:26 to 19:40:21) | `sweep-main.log` |
+
+- **The sweep by name:** the same two playbooks on both trees, `eval-27-eval-last-sexp-buffer.yaml` ("status line
+  shows => 3": `3` not found) and `eval-47-tabs-viewport-misc.yaml` ("the github remote resolves": `has-remote`
+  not found). Red on the head and not on main: 0.
+- **The suite by name** (`GRADE/500/end/compare.sh`; the lists `failures-end.txt`, `failures-main-end.txt`,
+  `failures-new-unit.txt`, `failures-main-only-unit.txt` under `GRADE/500/end/`): 31 names red on the head, 22 on
+  main; 12 red on the head and not on main; 3 red on main and not on the head (three rows of `#497`: `tab-g$`,
+  `tab-wrap-after-g$`, `tab-zl`).
+- **The 12, each file ALONE on the head** (`GRADE/500/end/alone.sh`, 21:59 to 22:25; the load of one minute was
+  read at 31 and at 44, of five minutes at 77):
+  - Six files green alone: `test-suite-contracts` 2/0, `key-names-448` 14/0, `languages` 37/0,
+    `server-test-exit-regression` 2/0, `process-ops` 5/0, `alt-chord-399` 40/0. Seven names of the suite. Those
+    whose line was read in its log are waits that ended under its load (a timeout at 15 s, one at 30 s, one at 60 s).
+  - Three files of the real client in a pseudo-terminal stayed red alone THEN, every failure a wait that ended
+    ("the client of the test never took a key", "timed out waiting for the page"): `definition-source-426-real` 0/2,
+    `special-forms-428-real` 0/2, `hscroll-497-client` 20/4. Four names of the suite. **Run alone again at 22:27 to
+    22:30, under a load of one minute from 18 to 26, all green on the head**: `special-forms-428-real` 2/0,
+    `definition-source-426-real` 2/0, `hscroll-497-client` 24/0, `alt-chord-399` 40/0 (`again-<file>.log`). And
+    alone on a CLEAN TREE of main at 22:26 to 22:27, under a load of one minute read at 40 and at 30, the same
+    three green: 2/0, 2/0, 24/0 (`GRADE/500/end/alone-on-main.sh`, `main-alone-<file>.log`). So a name red alone on
+    the head and not on main: none, once the loads were alike.
+- **The twelfth is a failure of the piece, found by the suite alone**: `description-rules-447`, the row "D5 R1: every
+  command has a first sentence, and it begins with an act" (1978 ms in the suite: no wait). The row keeps a list of
+  first words a reader accepted; the docstrings written in the fix of round 1 began with "Run", which is not in it
+  (`alone-description-rules-447.log`: 14 pass, 1 fail on the head; the copy of the file in the folder of main ran
+  beside it and passed, 15/0). None of the five files of the census holds this rule: it holds every command, and the
+  full suite was the first run that met it. **The fix `7e02544a`**: the two docstrings begin with "Start", as they
+  did on main, and say what the commands do now ("Start Node.js with a file in a comint buffer, or start Node.js
+  without a file"; "Start python3 with a file in a comint buffer, or start a Python REPL without a file"). After it,
+  alone: `description-rules-447` 15/0, `command-docstrings-429` 22/0, `run-commands-500` 18/0, `comint-mode` 7/0
+  (`fix447-<file>.log`). The spec says the rule in its census.
+- **The word of the lead (22:26)** to the question of the tab: "THE SUITE ONCE MORE on the head that lands (the
+  evidence is made on the tree that lands)". The rerun waits in the line of the machine; its lines are written under
+  Evidence when it has run.
+- **What the runs left, removed by their literal names:** `daily/2026-12-18.md`, `test-markdown-full.tex` and the
+  empty folder `daily/` in the worktree (made by the sweep at 19:33); the folder `GRADE/500/main-tree` (made twice:
+  for the suite and the sweep of main, and again for the three files alone on main; its logs copied beside the
+  others first).
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
