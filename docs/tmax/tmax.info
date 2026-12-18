@@ -868,10 +868,10 @@ before the command to repeat it:
 
 ‘#’
      Search backward for the previous occurrence of the word under the
-     cursor.  The word becomes the last search pattern, so ‘n’ and ‘N’
-     go on with it.  With no word under the cursor the status line says
-     ‘No word under cursor’; when the word is found nowhere else, it
-     says that the word is not found.
+     cursor.  The word becomes the last search pattern, in the backward
+     direction: ‘n’ goes on backward and ‘N’ forward.  With no word
+     under the cursor the status line says ‘No word under cursor’; when
+     the word is found nowhere else, it says that the word is not found.
 ‘%’
      Move to the bracket that matches the one under the cursor: ‘(’,
      ‘)’, ‘[’, ‘]’, ‘{’ or ‘}’, by the pairs that open and close from
@@ -2888,18 +2888,18 @@ Node: Built-in Major Modes21768
 Node: Mode Detection24057
 Node: Minor Modes26953
 Node: Key Bindings28147
-Node: Operators and Text Objects54705
-Node: Search and Replace57027
-Node: Kill Ring58621
-Node: Buffer Management60392
-Node: Dired62864
-Node: The ADW View65425
-Node: Configuration70130
-Node: Plugin System77465
-Node: Frontends79665
-Node: Troubleshooting81739
-Node: Command Reference84208
-Node: Index90822
+Node: Operators and Text Objects54740
+Node: Search and Replace57062
+Node: Kill Ring58656
+Node: Buffer Management60427
+Node: Dired62899
+Node: The ADW View65460
+Node: Configuration70165
+Node: Plugin System77500
+Node: Frontends79700
+Node: Troubleshooting81774
+Node: Command Reference84243
+Node: Index90857
 
 End Tag Table
 
