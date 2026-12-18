@@ -295,8 +295,13 @@ started.
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-Written in two times: the mutations and the typechecks on 2026-12-18 at 07:25; the suite and the sweep when the
-turn of the tab came.
+Written on 2026-12-18: the mutations and the typechecks at 07:25; the suite and the sweep at 23:30, after the rerun
+on the head that lands.
+
+- **The third rebase (22:42).** Main had one commit more (`8207b55a`, #481); the branch was rebased onto it before
+  the rerun: no conflict, no file of the piece. The shas are renamed again; the landing names each commit by its
+  subject, and `git log origin/main..HEAD` at the landing holds them. The fix of the docstrings is `29f372c4` at the
+  landing (written `7e02544a` above); the suite of the landing ran on `6431aa76`, the head of that moment.
 
 - **Mutations:** the run was once, at the first 9 (2026-12-17, 14:30:07 to 14:42:21; `GRADE/500/end/mutate.ts`; the
   logs `GRADE/500/logs/mutate-end-m1.log` to `m9.log`): nine mutants of the piece, one line each, each run against
@@ -313,4 +318,50 @@ turn of the tab came.
   `git diff --name-only 1c4fd690 b2d85d64 -- <the five files>` prints nothing). The mutants of F-7 and F-8 that the
   section of round 2 held for this run are m4-2 and m7.
 - **Typechecks:** `typecheck:src`, `typecheck:test` and `typecheck` (the four projects): exit 0 on `b1963a4b`
-  (`GRADE/500/logs/rebased-typecheck:src.log`, `rebased-typecheck:test.log`, `rebased-typecheck.log`).
+  (`GRADE/500/logs/rebased-typecheck:src.log`, `rebased-typecheck:test.log`, `rebased-typecheck.log`), on
+  `8835ffdd` (`end-typecheck:src.log`, `end-typecheck:test.log`, `end-typecheck.log`) and on the head that lands
+  `6431aa76` (`landing-typecheck:src.log`, `landing-typecheck:test.log`, `landing-typecheck.log`). The content check
+  `scripts/git-hooks/check-content.ts --from origin/main --to HEAD`: exit 0 on each of the three
+  (`rebased-check-content.log`, `end-check-content.log`, `landing-check-content.log`).
+- **Full unit suite:** by the word of the lead (22:26), "THE SUITE ONCE MORE on the head that lands (the evidence is
+  made on the tree that lands)".
+  - **On the head that lands** (`6431aa76`; the commits after it change this record alone): `GRADE/500/logs/
+    full-suite-landing.log`, 22:43:48 to 23:19:01 (2113.06 s; the load of one minute read at 21 at the start, the
+    averages of five and of fifteen minutes at 57 and 88 under it): **8977 pass, 10 skip, 1 todo, 35 fail; 9023 tests
+    across 459 files.**
+  - **On main `200263b4`**, a `git archive` of it in a folder of its own: `full-suite-main.log`, 19:08:56 to 19:28:29
+    (1173.32 s): **8970 pass, 10 skip, 1 todo, 22 fail; 9003 tests across 458 files.** Main moved by one commit after
+    that run (#481, `8207b55a`), which was not run again.
+  - **By name** (`GRADE/500/end/compare-landing.sh`; the lists `failures-landing.txt`, `failures-landing-new.txt`,
+    `failures-landing-main-only.txt`): 35 names on the head, 22 on main. **Red on main and not on the head: 2**
+    (`#497` `tab-g$`, `tab-zl`). **Red on the head and not on main: 15.** In the log six say it themselves, in the
+    line under the name (a row that timed out after 20 s, 30 s or 60 s; a hook that timed out); the others are the
+    real client in a pseudo-terminal and the guard of a call of the daemon. The set is not the set of the first run
+    (twelve names then, another set): a set that changes from one run to the next is the mark of rows of time under
+    a load.
+  - **The rule of the lead: "a name red ALONE on the head and not on main stops the landing."** Each of the eleven
+    files ran alone on the head that lands, one after the other (`GRADE/500/end/alone-landing.sh`, 23:20 to 23:24;
+    the load of one minute from 21 down to 11): `vim-dispatch` 24/0, `key-names-448` 14/0, `server-observability`
+    6 tests 5 pass 0 fail, `server-memory-pressure` 3/0, `server-test-exit-regression` 2/0, `fikra-capture` 10/0,
+    `reconnect-tui` 19/0, `daemon-call-guard-live` 25/0, `definition-source-426-real` 2/0, `special-forms-428-real`
+    2/0, `hscroll-497-client` 24/0 (`landing-alone-<file>.log`). **A name red alone on the head and not on main:
+    none.**
+  - **The first run**, on `8835ffdd` (before the fix of the docstrings; `full-suite.log`, 18:36:07 to 19:08:54,
+    1967.67 s): 8979 pass, 10 skip, 1 todo, 31 fail; 9021 tests across 459 files. By name 31 against the 22 of
+    main: 12 new, 3 the other way; eleven are green alone (the section above) and the twelfth was the failure of the
+    piece, the rule of the docstrings, fixed since and gone from the run on the head that lands.
+  - **So C-10 on the suite:** MET under the rule of the lead. Stated plainly: the suite on the head has 15 names red
+    that the suite on main has not, in a run that took 2113 s against 1173 s; every one of them is green when its
+    file runs alone on the head, and three of their files are green alone on a clean tree of main too.
+- **Sweep:** on `8835ffdd` (`GRADE/500/logs/sweep.log`, 19:28:29 to 19:34:26, 354.96 s): **62 passed, 2 failed.** On
+  main `200263b4` (`sweep-main.log`, 19:34:26 to 19:40:21, 354.46 s): **62 passed, 2 failed.** The same two
+  playbooks on both, by name without their times: `eval-27-eval-last-sexp-buffer.yaml` and
+  `eval-47-tabs-viewport-misc.yaml`. Red on the head and not on main: 0. **On the head that lands the sweep was not
+  run again: `none`**, because the line of the lead for the rerun named the suite alone and nothing heavy was to
+  start after it; between `8835ffdd` and the landing the code changed by the two docstrings of the commands alone
+  (`29f372c4`), and main by what it gained.
+- **The five files on the head that lands**, alone: `description-rules-447` 15/0, `command-docstrings-429` 22/0,
+  `run-commands-500` 18/0, `comint-mode` 7/0 (`fix447-<file>.log`, on the tree of the fix), and
+  `tlisp-reference-469` 30/0 (`end-tlisp-reference-469.log`, 18:31:39 to 18:36:06, on `8835ffdd`; its inputs, the
+  reference and the sources, did not change after).
+- **What the runs left, removed by their literal names:** named in the two sections above.
