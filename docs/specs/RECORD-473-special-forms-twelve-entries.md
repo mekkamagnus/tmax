@@ -190,3 +190,37 @@ The sha of each commit before this second rebase beside its sha now, with its su
 **Checked on the rebased head `7c8c2217`** before the chain of the end ran there: `tlisp-reference-473` 3 pass, 0 fail; `special-forms-428` 19 pass, 0 fail; `help-page-faces` 16 pass, 0 fail, each alone (`GRADE/473/test-<file>.test.ts-rebased2.log`); `tlisp.info` (540,087 bytes) and `tmax.info` byte for byte the build of their sources (`info-rebased2.log`); nine lines holding `defun` in the manual.
 
 **So the chain of the end is made AGAIN on `7c8c2217`** (the label `end4`): its four typechecks, the files that read a manual each alone, the full unit suite, the sweep and the check of the `.info`; the mutation run once more on it; and the suite of the tree of `main` `b2d85d64` once, for the comparison by name. The runs of the labels `end2` and `end3` stay told above and in the record of the chain: they were made on heads that do not land.
+
+## The third rebase, and the chain made again on a quiet machine — 2026-12-18
+
+**The third chain (the label `end4`) is not landed on.** It ran on `c01606ea` while other tabs loaded the machine (a load of 319 at its start). Its single files were all green (the 21 files of the list: 406 pass, 0 fail; the faces: 16 pass, 0 fail), its typechecks and its mutation run too, and each `.info` byte for byte the build of its source. But its full unit suite took 1769.36 s where the suite of the tree of `main` `b2d85d64`, run at 10:15 on a quiet machine, took 1037.90 s; by name it had 11 rows that `main` did not fail (rows of the real TUI client and of the server: `GRADE/473/new-by-name-end4.txt`), five of them past a limit of time and six not; and its sweep had a third failure, `embedded-save.tmax-use.ts` ("did not reach normal mode within 3000ms"), which passed in the two sweeps before. A suite and a sweep made under such a load are not the evidence of a landing.
+
+**The third rebase.** `main` had moved from `b2d85d64` to `9e177c44` (two commits of the engine tab: `adws/engine`, `docs/` and one test of the engine; nothing under `src/`, `tmax-use/`, `bin/`, `bench/` or `docs/tmax/`). The rebase stopped at nothing (`GRADE/473/rebase-3.log`). The head is `2fe5abed`; the branch changes since `main` what it changed before, to a line (8 files changed, 1378 insertions(+), 69 deletions(-)). The sha of each commit before beside its sha now (`GRADE/473/shas-before-rebase-3.txt`):
+
+- `a717b483` is now `6b672f3e` ("test(manuals): #473 — the three rows: each of the twelve special forms has its entry, its head is th")
+- `ea008aee` is now `b7fa0044` ("docs(tlisp): #473 — the twelve special forms have their entry in the chapter Special Forms, with tli")
+- `cd3e4043` is now `df0f4d43` ("test(manuals): #473 — special-forms-428: the two rows that pinned the absence of the twelve say the ")
+- `5318f81b` is now `92d9429c` ("docs(specs): SPEC-473 and RECORD-473 — the twelve special forms without an entry: the spec, and the ")
+- `20279a0a` is now `45a41597` ("docs(specs): RECORD-473 — before round 1: the measures taken after the branch was put on main 1a9179")
+- `eb205b12` is now `1f4741e0` ("docs(specs): SPEC-473 — the decisions of the user on the four questions: "All first options"; the fi")
+- `323d8029` is now `1e12d847` ("docs(tlisp): #473 — round 1: the twelve entries say what the code does, each case and each error nam")
+- `2360d52e` is now `fbac8dc2` ("test(manuals): #473 — round 1: the row 3 reads strings and comments as the interpreter does, counts ")
+- `eb9ecfa5` is now `1a56cf45` ("test(manuals): #473 — round 1: special-forms-428 S-3: the names in brackets on the pages are those t")
+- `80478dc4` is now `f5dc5793` ("docs(specs): SPEC-473 — round 1: the census counts a call whose name ends its line, and names the fi")
+- `9c6e17ea` is now `3daf49b0` ("docs(specs): RECORD-473 — round 1 gave 6 of 10 (codex): seventeen findings, their measures, the fix ")
+- `ce9617b5` is now `b87324dd` ("docs(tlisp): #473 — round 2: async-let says what is waited for and where the asynchronous mode holds")
+- `3b851af5` is now `356da135` ("test(manuals): #473 — round 2: the row 3 pins the type of each answer and the variant of each error;")
+- `5f3f32ab` is now `7f9b1bc5` ("test(manuals): #473 — round 2: special-forms-428 S-3: make-promise stands nine times in brackets on ")
+- `f15042c6` is now `b2cfbdd7` ("docs(specs): SPEC-473 — round 2: three points said exactly (Q-2, Q-5, and the finding the census cor")
+- `69d6a0bd` is now `794cded4` ("docs(specs): RECORD-473 — round 2 gave 8 of 10 (codex): thirteen findings, the coach, their measures")
+- `15043d5d` is now `d618230b` ("docs(tlisp): #473 — after round 3 (9 of 10): nine small corrections of the twelve entries, not grade")
+- `b2f93ea8` is now `cd2ca618` ("test(manuals): #473 — after round 3 (9 of 10): the row 3 sees a second statement on the last line of")
+- `ff7853a2` is now `f99f9cb6` ("test(manuals): #473 — after round 3: special-forms-428 S-3: json-encode three times on the page of a")
+- `b4fe28e6` is now `7cf1994c` ("docs(specs): RECORD-473 — round 3 gave 9 of 10 (glm-5.4[1m]): the loop stops at its first 9; nine fi")
+- `d3caf2dc` is now `a877920a` ("docs(specs): RECORD-473 — the rebase before the chain of the end: the twenty commits renamed, and th")
+- `b2c046a0` is now `28881931` ("test(manuals): #473 — help-page-faces: no form is without an entry any more: the second half of the ")
+- `23b0ac53` is now `12c58fa2` ("docs(specs): SPEC-473 — the Goal says what the test asks since round 3, and the third row of a test ")
+- `7c8c2217` is now `f2e97e73` ("docs(specs): RECORD-473 — the chain of the end: the suite showed three rows new by name; one was thi")
+- `c01606ea` is now `2fe5abed` ("docs(specs): RECORD-473 — the second rebase before the chain of the end made again: main b2d85d64 (t")
+
+**So the chain is made a fourth time, on `2fe5abed` (the label `end5`), on a quiet machine, every run in one label:** the four typechecks, the mutation run, the files that read a manual each alone and the faces alone, the full unit suite, the sweep, the check of the `.info`, and the suite of the tree of `main` `9e177c44` once. Only its runs go into the Evidence.
