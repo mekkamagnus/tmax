@@ -19,7 +19,7 @@ keys of `KEYS_NOT_LANDED`. `tmax.info` is the build of its source and is committ
 
 ## Decisions of the user
 
-- 2026-12-15: "Lighter loop for docs" (a dialog of the lead; `MANUALS-ORDER.md`): a documentation
+- 2026-12-15: "Lighter loop for docs" (a dialog of the lead; word 13 of `MANUALS-ORDER.md`): a documentation
   piece has at most three rounds, the coach after round 2 only, the mutation run once at the end.
 - 2026-12-17: "Land at 8" (a dialog of the lead; word 23 of `MANUALS-ORDER.md`): a documentation row
   at 8 after its three rounds lands at 8 with a note; a row below 8 asks.
@@ -148,13 +148,13 @@ text: it is put to the user before round 1. The questions were reported to the u
   tells its own keys (#470).
 - The major modes `backtrace`, `grep`, `help-source`, `helpgrep`, `stagehand-commit`,
   `stagehand-diff`, `stagehand-log`, `stagehand-show`, `stagehand-stash` and `stagehand-status` are
-  not named in the manual (#470, piece 3). `man` and `tlisp-repl-mode` are named as words by the
-  items of this piece that say in which mode a key runs another command; their sections are still
-  the work of piece 3. The minor modes `abbrev`,
-  `auto-fill`, `edge-marks`, `electric-indent`, `electric-pair`, `fikra`, `flymake`, `font-lock`,
-  `highlight-changes`, `indent-tabs`, `line-numbers`, `overwrite`, `relative-line-numbers`,
-  `show-paren`, `snippet`, `subword`, `truncate-lines`, `visual-line`, `wiki-link-complete` and
-  `wiki-link-display` are not named (#470, piece 4).
+  not named in the manual (#470, piece 3).
+- `man` and `tlisp-repl-mode` are named as words by the items of this piece that say in which mode
+  a key runs another command; their sections are still the work of piece 3 (#470).
+- The minor modes `abbrev`, `auto-fill`, `edge-marks`, `electric-indent`, `electric-pair`, `fikra`,
+  `flymake`, `font-lock`, `highlight-changes`, `indent-tabs`, `line-numbers`, `overwrite`,
+  `relative-line-numbers`, `show-paren`, `snippet`, `subword`, `truncate-lines`, `visual-line`,
+  `wiki-link-complete` and `wiki-link-display` are not named (#470, piece 4).
 - For the lead, seen while the lines of the piece were read against the code (2026-12-19). The
   lines of the piece say what the code does; nothing of the code is changed here:
   - The item `q` of the table "Other" of the normal state says "Quit the editor (single-file mode,
@@ -169,6 +169,11 @@ text: it is put to the user before round 1. The questions were reported to the u
   - `C-h k` (`describe-key-at-point`) sets a flag that nothing reads: the key pressed acts in the
     buffer and no page opens (its docstring says so).
   - The sentence "The history of the undo is one a buffer" of the item `u` reads wrong.
+  - Seen in round 2 (2026-12-19): `C-a` and `C-x` record their change under the same name, `C-a`, and `.` cannot
+    repeat either (`src/tlisp/core/commands/repeat.tlisp` has no branch for it); `X` and `^` leave a count active for
+    the key that follows, as eight other keys do; the item `@item SPC ;` of the manual builds as the key `SPC` alone,
+    and the four items of the table "Count Prefix" are read by the test as the keys `3j`, `5dd`, `2yy` and `10G`
+    (the fifth row of the test names these twelve items of `main` and refuses any other).
 - The state `mx` has one key bound in every buffer that the manual does not spell: `C-g`. The
   issue names four states and not `mx`. For the lead. No issue.
 
