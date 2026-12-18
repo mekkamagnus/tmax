@@ -1360,7 +1360,7 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: A, status: "Undid: dd" });
   }, 60_000);
 
-  test("U-4 THE REAL PATH: a buffer moved to another workspace by workspace-move-window takes its history with it: a buffer made again under its name in the source has nothing to undo; and its copy inherits none in the target", async () => {
+  test("U-4 THE REAL PATH: a buffer moved to another workspace by workspace-move-window, on a daemon WITH a frame, takes its history with it: a buffer made again under its name in the source has nothing to undo; and its copy inherits none in the target", async () => {
     const editor = (server as unknown as { editor: Editor }).editor;
     const file = join(files, "a.txt");
     /** One RPC on a client that opens no frame. */
@@ -1381,6 +1381,10 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
       items: [{ description: "stale", buffer: TextBufferImpl.create("STALE\n"), before: TextBufferImpl.create("stale before\n") }], index: 0, initial: null,
     }]]));
     // the buffer leaves the source: its copy is another buffer in the target
+    // #504 (the note of the lead of 2026-12-19): a move of a window is refused on a daemon which had no frame —
+    // nothing of a workspace is written there. A frame is connected before the move, as for a move a person sees
+    // in a window; it takes the editor as it is then (the buffer under the cursor), so the move asks it of nothing else.
+    (server as unknown as { createFrame: (clientId?: string, clientType?: string) => string }).createFrame("client-452-u4-source", "tui");
     expect(await rpc("workspace-move-window", { target: "u452-moved-to" })).toMatchObject({ success: true, moved: file });
     // in the target: the copy has the text of the buffer that left, and nothing to undo (none of its history, none of the one put aside)
     expect(await rpc("workspace-switch", { name: "u452-moved-to" })).toMatchObject({ success: true, activeWorkspaceId: "u452-moved-to" });
@@ -1391,6 +1395,11 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     // a different buffer under the same name in the target (its text is replaced outside the bookends), moved back into the source
     executeTlisp(editor, `(progn (switch-to-buffer "${file}") (buffer-delete-range 0 0 (- (buffer-line-count) 1) 100000) (buffer-insert-at-position 0 0 "different\n") nil)`);
     expect(textOf(editor, file)).toBe("different\n");
+    // moved back: the frame is connected in the target, the workspace shown then
+    // #504 (the note of the lead of 2026-12-19): a move of a window is refused on a daemon which had no frame —
+    // nothing of a workspace is written there. A frame is connected before the move, as for a move a person sees
+    // in a window; it takes the editor as it is then (the buffer under the cursor), so the move asks it of nothing else.
+    (server as unknown as { createFrame: (clientId?: string, clientType?: string) => string }).createFrame("client-452-u4-target", "tui");
     expect(await rpc("workspace-move-window", { target: sourceName })).toMatchObject({ success: true, moved: file });
     expect(await rpc("workspace-switch", { name: sourceName })).toMatchObject({ success: true, activeWorkspaceId: sourceName }); // the move leaves the editor in the workspace the buffer left
     // in the source: the buffer under that name is the copy of a different buffer; nothing of the buffer that left can be undone in it
@@ -1400,7 +1409,7 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
     expect({ text: textOf(editor, file), status: ev(editor, "(undo-get-status)") }).toEqual({ text: "different\n", status: "Already at oldest change" });
   }, 120_000);
 
-  test("U-4 THE REAL PATH: a buffer moved away leaves no history under its name in the source: the name made again there (buffer-create, the file opened again) has nothing to undo", async () => {
+  test("U-4 THE REAL PATH: a buffer moved away by workspace-move-window, on a daemon WITH a frame, leaves no history under its name in the source: the name made again there (buffer-create, the file opened again) has nothing to undo", async () => {
     const editor = (server as unknown as { editor: Editor }).editor;
     const file = join(files, "a.txt");
     const rpc = async (method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> => {
@@ -1415,6 +1424,10 @@ describe("#452 — the real path: the terminal client in a pseudo-terminal of 80
       executeTlisp(editor, `(progn (find-file "${file}") (switch-to-buffer "${file}") (cursor-move 1 0) (message "") nil)`);
       await press(editor, "d", "d"); // an edit of the buffer in the source
       expect(textOf(editor, file)).toBe("a1\na3\n");
+    // #504 (the note of the lead of 2026-12-19): a move of a window is refused on a daemon which had no frame —
+    // nothing of a workspace is written there. A frame is connected before the move, as for a move a person sees
+    // in a window; it takes the editor as it is then (the buffer under the cursor), so the move asks it of nothing else.
+    (server as unknown as { createFrame: (clientId?: string, clientType?: string) => string }).createFrame("client-452-u4-away", "tui");
       expect(await rpc("workspace-move-window", { target })).toMatchObject({ success: true, moved: file });
       expect(ev(editor, `(member "${file}" (buffer-list))`)).toBe(null); // the source has no buffer under the name
     };
