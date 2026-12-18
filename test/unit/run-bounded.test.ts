@@ -419,6 +419,28 @@ describe("run-bounded: what ends at the limit", () => {
     }
   });
 
+  test("endTreeOfPid signals neither a group nor a pid of a leader whose pid reads as another's: nothing is sent to a process that is not of this tree", { timeout: 30_000 }, async () => {
+    // A leader in a group of its own, with a child in its group. A question about the LEADER's pid says another process has it now.
+    const leader = spawn("/bin/sh", ["-c", "sleep 30 & wait"], { detached: true, stdio: "ignore" });
+    const leaderPid = leader.pid!;
+    try {
+      const started = startTimeOf(leaderPid)!;
+      const ask = (args: string[]): string | undefined => (args.at(-1) === String(leaderPid) ? `${leaderPid} Thu Jan  1 00:00:00 1970` : psOf(args));
+      const ended = await endTreeOfPid(leaderPid, started, ask);
+      // The leader: its group was not signalled (it would be the group of another process), nor its pid.
+      expect(ended.find((row) => row.pid === leaderPid)?.endedBy).toBe("unchecked");
+      expect(isAlive(leaderPid) && startTimeOf(leaderPid) === started).toBe(true);
+      // The child is of the tree as the table tells it, and its own start time was read here: it was ended by its pid.
+      expect(ended.filter((row) => row.pid !== leaderPid).map((row) => row.endedBy)).toEqual(["SIGKILL"]);
+    } finally {
+      try {
+        process.kill(-leaderPid, "SIGKILL");
+      } catch {
+        // gone already
+      }
+    }
+  });
+
   test("a tree of mixed honour: the child that honours SIGTERM is said SIGTERM, the ignorer SIGKILL, the leader SIGKILL", { timeout: 60_000 }, async () => {
     const ran = await runScript(["--limit", "2s", process.execPath, KEEPS_MIXED], 40_000);
     const lines = receiptLines(ran.stderr);
