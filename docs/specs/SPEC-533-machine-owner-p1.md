@@ -45,11 +45,19 @@ The command is started `detached`: a process group of its own. The limit of one 
 suite, a sweep or a mutation walk 40; `--limit` gives another. At the limit SIGTERM goes to the GROUP; five
 seconds later SIGKILL goes to what is left; the runner exits 124. The runner reads the TREE of the command (the
 group and every descendant), because Bun starts every worker of `bun test --parallel` in a process group of its
-own (measured: record, M-4). While the command runs the runner looks at its tree once a second after the start,
+own (measured: record, M-5). While the command runs the runner looks at its tree once a second after the start,
 then every 15 seconds, and remembers every descendant: a worker that loses its parent before the leader ends can
 be found no other way. On every way out the tree is empty when the runner exits. A signal by pid goes only to a
-process whose start time is still the one that was seen. The receipt (stderr, at every end) says the limit and
-its kind, how long the leader ran, how the run ended, the exit, and every process the runner ended.
+process whose start time is still the one that was seen; a process whose start time cannot be read is not
+signalled by its pid, and the receipt names it and says it may be alive. The tree is looked at BEFORE any
+signal (once the group is signalled its processes are gone, and what no look saw can be neither ended nor
+named), and a look is bounded at 20 seconds. A look that cannot be made is counted and said; it never ends the
+run. Whatever fails in the runner itself, the tree of the command is ended all the same and the receipt says
+what failed (exit 70). The receipt (stderr, at every end) says the limit and its kind, how long the leader ran,
+how the run ended, the exit, and every process the runner ended or could not verify.
+
+A hook of the tests: with `RUN_BOUNDED_TEST_FAIL_AFTER=<ms>` in its environment the runner fails by itself once
+its command runs; it is how a row proves the paragraph above through the real script.
 
 **S2, `scripts/heavy-run.ts`.** `take --label "…" --timeout 6h -- <command>` waits its turn, runs the command
 through the runner, and frees the lock. `status` says the holder and the queue. `release` frees the lock of a
@@ -92,6 +100,7 @@ launched) only when the lock could not be taken at all. The flag `--heavy-lock` 
 | C-15 | The two scripts run under Bun 1.3.9, the Bun of the panes of the engine | record, M-6 `(record)` |
 | C-16 | The typechecks of the repository pass with the scripts and their tests; the bundle of the engine is built by `adws/engine/build.sh` with `purs` 0.15.16; the tests of the engine pass | record, Evidence `(record)` |
 | C-17 | A replay of the mutation M06 of #505 (a test of `bun test --parallel` that loops, under the limit of one file) ends in four minutes, by the runner | record, M-2 `(record)` |
+| C-18 | The runner is never what leaves a process behind: a look at the processes that cannot be made does not end the run (it is counted and said, and the group is ended all the same); when the start time of a process cannot be read it is not signalled by its pid and the receipt names it; when the runner itself fails, the tree of the command is ended and the receipt says what failed (exit 70) | `run-bounded.test.ts`, "when the runner itself is in trouble" (three rows); record, M-17 |
 
 ## The census of each class
 
@@ -101,7 +110,8 @@ launched) only when the lock could not be taken at all. The flag `--heavy-lock` 
 | The places the engine took its own heavy lock | 1, replaced: `launchCheck`, stage `final` (`adws/engine/src/ADW/Flow/CLI.purs`) | `rg -n "heavyLock\|underHeavyLock\|heavy-lock" adws/engine/src` |
 | The tests that name the engine's heavy lock | 3 rows in `test/unit/adw-flow.test.ts` | `rg -n "heavy" test/unit/adw-*.test.ts` |
 | The gates of the tabs that read the load (they go when the lead tells the five tabs to take the lock) | 5, outside this piece: `GRADE/500/end/suite-when-quiet.sh`, `GRADE/503/end.sh`, `GRADE/504/gate.sh`, `GRADE/guard2/quiet-then.ts`, the engine's `run-suite.ts` | RFC-060, "Problem", 2; none is a file of this repository |
-| The rows of the two test files | 22 + 20 | `bun test test/unit/run-bounded.test.ts test/unit/heavy-run.test.ts` |
+| The rows of the two test files | 23 + 22 | `bun test test/unit/run-bounded.test.ts test/unit/heavy-run.test.ts` |
+| The places the runner signals a process by its pid | 2, both behind a check of the start time: `signalTree` and `endFast` | `rg -n "signalPid\\(" scripts/run-bounded.ts` |
 
 ## Open (proposals, until the user decides)
 

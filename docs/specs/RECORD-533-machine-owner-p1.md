@@ -37,15 +37,18 @@ probes are in `GRADE/533/probe/` (not committed). One line by measure.
 | M-12 | The first run of the rows of the lock | `sh GRADE/533/hr.sh` (07:02 to 07:05) | Five rows failed, four by a cascade: a helper of the rows threw on a log that did not exist yet, the row ended at once, and what it had started stayed alive with the lock. The run was ended by a signal to the runner; its receipt named seven processes (the worker of the test, two holders, a live helper, a `sleep` in a group of its own, two `ps`). After the fix (a sweep before each row; the helpers do not throw): 21 of 22, then a row caught a real defect (D-4 below). |
 | M-13 | The first run of the rows of the engine about the lock | `sh GRADE/533/engine-rows.sh` (07:19) | The guard row passed. The two others: both runs PAUSED (exit 3). Cause: `checkoutOf` in the engine dropped three names of the path of the bundle; the bundle is four names below the root (`adws/engine/bundle/<file>`). After the fix and a second build: three of three in 56 s (07:21). |
 | M-14 | Was the lock of the machine touched by any run? | `ls ~/.heavy-run` after every run of the rows (last at 07:41) | The folder does not exist. |
+| M-17 | The machine at its limit, and the first runner in it | the evidence of round 1, `GRADE/533/evidence/m06.log` (07:47:09) | The load read 290. The system refused to start `ps` (`EAGAIN: resource temporarily unavailable, posix_spawn '/bin/ps'`). The look threw inside the runner; the runner CRASHED (exit 1, a stack on stderr); its command stayed alive with its parent gone: `bun test --dots --parallel …` (pid 97344, started 07:47:09) and its worker (pid 97347, started 07:47:10, in a group of its own). Both were ended by hand at 07:54 (`kill -KILL 97347 97344`). The runner was the thing that left a process behind. |
+| M-18 | The same hour | `uptime`; a shell of the tab (08:00) | Load 225 to 293; swap 6.3 of 7 GB used; the shell of the tab itself could not start a process (`fork failed: resource temporarily unavailable`). The cause is not of this tab (whole suites of other tabs: workers started 06:58:40 and 07:41:18). A row of two seconds took 22 to 28 s under that load (`GRADE/533/rb-trouble-3.log`, `-4.log`): each look at the processes took seconds. |
+| M-19 | A bounded `ps` on both Buns | `GRADE/533/probe/timeout.ts` (08:08) | `Bun.spawnSync` with `timeout` ends what it started: 806 ms (Bun 1.4.5) and 828 ms (Bun 1.3.9) for a bound of 800 ms; signal SIGTERM. |
 | M-16 | The rows under Bun 1.3.9, after the last change | `sh GRADE/533/rows.sh /usr/local/bin/bun` (`GRADE/533/rows-bun139-pre3.log`, 07:40) | 41 of 42 in 52.7 s. The one that fails is the row that needs a worker process of `bun test --parallel`: Bun 1.3.9 starts none (M-6). Under Bun 1.4.5: 42 of 42 in 42.5 s (07:39). |
 | M-15 | The typechecks of the four projects | `sh GRADE/533/typecheck.sh` (`GRADE/533/typecheck-1.log`, after the restart of 06:55) | src, test, tmax-use, bench: exit 0 each — with the runner and its rows, BEFORE the second script was written (D-8). |
 
-## Built before round 1 (2026-12-18, 04:13 → 07:35)
+## Built before round 1 (2026-12-18, 04:13 → 08:30)
 
 The order of the tab was read at 04:13; the measure of the session (the RFC, the rules, the lock of the
 engine, the two Buns) came first. The work, in its order:
 
-1. `scripts/run-bounded.ts` and `test/unit/run-bounded.test.ts` (20 rows).
+1. `scripts/run-bounded.ts` and `test/unit/run-bounded.test.ts` (23 rows: 20 before the first commit, 3 after M-17).
 2. `scripts/heavy-run.ts` and `test/unit/heavy-run.test.ts` (22 rows).
 3. The engine: `underHeavyLock` in `adws/engine/src/ADW/Flow/CLI.purs` (the flag `--heavy-lock` becomes
    `--heavy-lock-dir`), the bundle `adw-gate.js` built by `adws/engine/build.sh` (`purs` 0.15.16: 367
@@ -66,6 +69,14 @@ Defects the rows found in what was built (each fixed before round 1; none was se
 | D-7 | the runner | The exit for a signal the runner did not send was computed from a table of three names. | the table of signals of the system (`os.constants.signals`) |
 | D-8 | the lock script and its test | The typecheck of the test project was not run again after the second script was written: 30 errors of type (a function that exits did not narrow; an assignment in a chain of `else if`; a union read without a guard). | run and fixed: `GRADE/533/typecheck-4.log`, the four projects exit 0 |
 | D-9 | the census row of the lock's test | A row that searches its own file for a word counted its own lines (three times in three forms: the search, its definition, the path it looks for). | the row searches the file BEFORE itself, and allows the one import of the functions |
+| D-10 | the runner | A look at the processes that threw ended the runner, and the command stayed alive (M-17: found by the machine, not by a row; no row could make it). | every ask of `ps` is made under one catch; a look that cannot be made is counted and said; whatever fails in the runner, the tree is ended and the receipt says what failed (exit 70); a hook of the tests (`RUN_BOUNDED_TEST_FAIL_AFTER`) lets a row make the runner fail through the real script (C-18) |
+| D-11 | the runner | The fix of D-10 first signalled the group BEFORE the first look. The group died at once, no look could see it any more: the receipt named nobody, and a worker in a group of its own, never seen, was not ended. Two rows caught it ("the receipt writes the tree of the pids", "a worker of bun test --parallel"). | the tree is looked at first, under a bound of 20 seconds (M-19), then signalled |
+| D-12 | the runner | In the rewrite the two last cases of "after which signal a process ended" were inverted: a process gone after SIGTERM was written "SIGKILL", and the reverse. | the order of the cases; the rows "a child that ignores SIGTERM" and "a child in a group of its own …" |
+| D-13 | the receipt | The exit of a signal to the runner printed 143 for SIGINT (a branch dropped in the rewrite). | `receiptOf` reads the signal to the runner |
+| D-14 | the rows of the runner | A seam of a row threw where the real reader of `ps` cannot throw (it catches): the row tested a thing that cannot happen, and took the failure path for it. | the seam throws INSIDE the reader, as the system does; the row of a start time that cannot be read calls `endTree` itself, with no timing in it |
+
+After the first five commits (`c326bbfb` to `7ae8e131`, 07:43) the evidence of round 1 was started at 07:42; the machine
+at its limit broke the runner at 07:47 (M-17). The second commit of the runner holds D-10 to D-14.
 
 A hazard the reading found, that no row had shown: five seconds after SIGTERM the runner signalled
 every pid it had ever seen, by pid. A process that had died in the grace could have had its pid given
