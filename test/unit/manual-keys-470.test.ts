@@ -140,14 +140,12 @@ const MODES_NOT_LANDED: string[] = [
   "grep",
   "help-source",
   "helpgrep",
-  "man",
   "stagehand-commit",
   "stagehand-diff",
   "stagehand-log",
   "stagehand-show",
   "stagehand-stash",
   "stagehand-status",
-  "tlisp-repl-mode",
 ];
 /** The minor modes of the piece of the row that is not landed: they alone may miss a name. */
 const MINOR_MODES_NOT_LANDED: string[] = [
