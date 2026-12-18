@@ -403,8 +403,21 @@ were removed after their run, by their names, each in a command of its own.
   files of other pieces) runs before the grade.
 - **Typecheck:** `bun run typecheck` (src, test, tmax-use, bench) exit 0 on the tree of the fix, before
   its commit.
-- **What the round has still to do:** the whole green, the commit check, the commits, the push, the
-  grade (glm-5.4[1m], once), and — at 9 — step 7 of the order behind the line of the lead; below 9,
-  stop at the grade.
+- **What the round has still to do:** the targeted list of the files of other pieces (running), and —
+  the bar being met — step 7 of the order behind the line of the lead (the mutation run, the full unit
+  suite once, the sweep once, the failures compared with those of `origin/main` BY NAME, the criteria of
+  the evidence read once there), then step 8, the landing. The whole green, the commit check, the commit
+  (`1bbbc4ff`), the push and the grade came before. **The tab posts `BUG504: READY FOR THE MACHINE` and
+  waits for the line of the lead (FOURTH: the manuals tab, the machine queue tab, #500, then this one).**
+
+## Round 11, the verdict — 2026-12-18
+
+- **Head:** `1bbbc4ff`, "fix(workspace): #504 round 11 — a cycle of links denotes one name; every sentence of the piece follows its workspace; the dates carry for a rename alone" (the record of the round and the spec after it are in the same commit). **Grader:** glm-5.4[1m] (headless, read-only; 14:24:48 to 14:38).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET; C-13 NOT MET; C-14 MET; C-15 MET; C-16 NOT MET. `GRADE: 9/10`. **THE BAR IS MET. THE LOOP STOPS.** The whole answer is `GRADE/504/round-11/grade.md`.
+- **What the grader confirmed of round 10:** F-53 CLOSED (the walk traced by hand: a cycle of two and of three, a link into the cycle, a link to itself, a case-folded door, a file under the cycle — one name by every door); F-54 CLOSED; F-55 CLOSED (the rows and mutant A); F-56 CLOSED (the three steps of the row).
+- **Its two findings:** F-57 LOW (C-16: `path.resolve` folds `..` by the word before the system is asked — a `..` directly after a link is folded by the name of the link; the head of round 10 asked the system first, so the fold is a change of round 11) and F-58 LOW (C-13: a sentence of the piece is known by the line of the editor alone; a copy of it in another frame is neither set aside nor emptied when the line of the editor moved first). Both open; none is fixed — the bar is met and the loop stops at the first 9.
+- **Seen and not counted:** "the least of the links" (a mutant which takes the greatest link passes the cycle row — the criterion asks ONE name by each door, not a named one); an older fold of the same class as F-57 for the TARGET of a link whose folder is itself a link (`server.ts:222`, of round 9, not of this round).
+- **Tokens (bytes / 4):** prompt 10690, verdict 2133.
+- **CORRECTION (a new line that says what it corrects).** The sentence of round 11, "B — the sentence kept for a killed workspace stays: … its not-failing is the reason the row judges the words and not the map", is NOT supported, as the grader of round 11 saw. Mutant B was run AGAIN on the final head (`1bbbc4ff`), by hand (`GRADE/504/mutants-r11-b.log`): 8 pass and 0 fail — it passes for a DIFFERENT reason, and the reason is a fact of the FIX, not of the mutant. MEASURED by reading the row against the code: the sentence kept for `default` is set aside under the map key `default`; the rename moves the KEY to `renamed` (`moveWorkspaceKey` moves the map), but the entry's `workspace` FIELD stays `default`; the sentence is given back from that entry and set aside again BY ITS FIELD — under `default`, a name which is no more. At the kill of `renamed`, the entry sits under `default` in the fix and in the mutant alike: there is nothing under `renamed` to drop, the made-again switch finds nothing, and the row's `""` passes in both. The drop the row asks for never happened; the row sees a misplacement, not the drop. **What follows for the fix:** an entry whose `workspace` FIELD was left behind by a rename is keyed by a name which no longer exists; if a workspace is made again under THAT name and shown, the sentence of the killed workspace would be judged and could come back there (`giveBackSentenceOfPiece` reads by the key). Not seen by any row. **What follows for the class:** the record of the server (`frameSentence`, the entry's field) and the line can disagree — the same class as F-58 of the grader. For the lead to file with F-57 and F-58.
 
 ## Evidence (written once, at the end)
