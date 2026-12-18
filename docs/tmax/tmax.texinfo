@@ -1222,9 +1222,9 @@ Replace the character under the cursor by the next key pressed, COUNT
 characters with a count (1 by default); the cursor stops on the last
 character replaced (@code{vim-replace-begin}).  The replacement is
 one change of the history of the undo, recorded for @kbd{.}.  In a
-buffer of the major mode @code{info} or @code{help}, @kbd{r} goes
-instead to the next node or the next page (@code{info-forward},
-@code{help-forward}).
+buffer of the major mode @code{info}, @kbd{r} goes instead one node
+forward in the history (@code{info-forward}); in a buffer of the major
+mode @code{help}, to the next page of the history (@code{help-forward}).
 @end table
 
 @subsection The Capital Letters
