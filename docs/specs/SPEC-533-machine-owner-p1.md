@@ -114,8 +114,8 @@ launched) only when the lock could not be taken at all. The flag `--heavy-lock` 
 | The places the engine took its own heavy lock | 1, replaced: `launchCheck`, stage `final` (`adws/engine/src/ADW/Flow/CLI.purs`) | `rg -n "heavyLock|underHeavyLock|heavy-lock" adws/engine/src` |
 | The tests that name the engine's heavy lock | 3 rows in `test/unit/adw-flow.test.ts` | `rg -n "heavy" test/unit/adw-*.test.ts` |
 | The gates of the tabs that read the load (they go when the lead tells the five tabs to take the lock) | 5, outside this piece: `GRADE/500/end/suite-when-quiet.sh`, `GRADE/503/end.sh`, `GRADE/504/gate.sh`, `GRADE/guard2/quiet-then.ts`, the engine's `run-suite.ts` | RFC-060, "Problem", 2; none is a file of this repository |
-| The rows of the two test files | 29 + 33 | `bun test test/unit/run-bounded.test.ts test/unit/heavy-run.test.ts` |
-| The places the runner signals a process by its pid | 2, both behind a check of the start time: `signalTree` and `endFast` | `rg -n "signalPid\\(" scripts/run-bounded.ts` |
+| The rows of the two test files | 31 + 14 | `bun test test/unit/run-bounded.test.ts test/unit/heavy-run.test.ts` |
+| The places the runner signals a process by its pid | 3, each behind a check of the start time: `signalTree`, `endFast`, `endTreeOfPid`. The group signals of `signalTree` and `endTreeOfPid` go to the pid of the leader — the runner's own unreaped child in the first case (the kernel does not reuse its pid), the pid-and-start pair of the holder's record in the second | `rg -n "process\\.kill\\(" scripts/run-bounded.ts` |
 
 ## Open (proposals, until the user decides)
 
