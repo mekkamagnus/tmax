@@ -89,14 +89,18 @@ writeFileSync(
   ].join("\n"),
 );
 
-/** A leader that keeps a child which ignores SIGTERM, in a group of its own, and ends at 1.2 s: the runner spends its grace on that child. */
+/** A leader that keeps a child which ignores SIGTERM, in a group of its own, and exits when the file named by its argument appears: the row decides when, never a timer. */
 const KEEPS_IGNORER = join(DIR, "keeps-an-ignorer.ts");
 writeFileSync(
   KEEPS_IGNORER,
   [
+    'import { existsSync } from "node:fs";',
     'import { spawn } from "node:child_process";',
     'spawn(process.execPath, ["-e", \'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)\'], { detached: true, stdio: "ignore" });',
-    "setTimeout(() => process.exit(0), 1200);",
+    "const iv = setInterval(() => {",
+    '  if (existsSync(process.argv[2])) process.exit(0);',
+    "}, 50);",
+    "void iv;",
     "",
   ].join("\n"),
 );
@@ -427,6 +431,7 @@ describe("run-bounded: when the runner itself is in trouble", () => {
     // Two processes in a group of their own each, as a leader and a worker of bun test --parallel are.
     const leader = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
     const worker = spawn("/bin/sleep", ["30"], { detached: true, stdio: "ignore" });
+    const leaderPid = leader.pid!;
     try {
       const workerPid = worker.pid!;
       const workerStarted = startTimeOf(workerPid)!;
@@ -442,7 +447,7 @@ describe("run-bounded: when the runner itself is in trouble", () => {
       expect(isAlive(workerPid) && startTimeOf(workerPid) === workerStarted).toBe(true);
       const receipt = receiptOf({ by: "limit", code: null, signal: null, runnerSignal: null, elapsedMs: 2500, ended, unreadLooks: 4, failure: null, command: ["bun", "test"] }, 2500, "file");
       expect(receipt).toContain("the table of processes could not be read 4 times: a process may have stayed unseen; WARNING: 1 process was not signalled by pid (their start time could not be read) and may be alive");
-      expect(receipt).toContain(`run-bounded: ended 1 process:\n  pid ${workerPid} (parent ${leader.pid}, group ${workerPid}, started ${workerStarted}) /bin/sleep 30 — NOT VERIFIED: its start time could not be read, so it was not signalled by its pid — it may be alive\n`);
+      expect(receipt).toContain(`run-bounded: ended 1 process:\n  pid ${workerPid} (parent ${leaderPid}, group ${workerPid}, started ${workerStarted}) /bin/sleep 30 — NOT VERIFIED: it was not signalled by its pid (its start time could not be read, or was read as another's) — it may be alive\n`);
     } finally {
       // The row ends what the runner could not.
       for (const pid of [leader.pid!, worker.pid!]) {
@@ -481,23 +486,34 @@ describe("run-bounded: when the runner itself is in trouble", () => {
   test("a failure of the runner while it is ending the tree: what it had seen in a group of its own is ended by its pid, and the receipt names it (exit 70)", { timeout: 60_000 }, async () => {
     // The real script, with the hook of the tests. The leader keeps a child that ignores SIGTERM, in a group of
     // its own, and ends at 1.2 s: the runner then spends its grace on that child — and fails at 2 s, inside it.
-    const proc = Bun.spawn([process.execPath, SCRIPT, process.execPath, KEEPS_IGNORER], {
+    const dieFile = join(DIR, "now-die");
+    const startedAt = Date.now();
+    const proc = Bun.spawn([process.execPath, SCRIPT, process.execPath, KEEPS_IGNORER, dieFile], {
       cwd: DIR,
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
-      env: { ...process.env, RUN_BOUNDED_TEST_FAIL_AFTER: "2000" },
+      env: { ...process.env, RUN_BOUNDED_TEST_FAIL_AFTER: "2500" },
     });
+    // The leader and its child are SEEN first — by the RUNNER too: its first look is at 300 ms
+    // (FIRST_LOOK_MS), so the leader must live past that. Then the leader ends, and the runner
+    // spends its grace on the child; the failure at 2.5 s lands inside that grace.
+    await untilTreeHas(proc.pid, "setInterval");
+    await Bun.sleep(Math.max(0, 500 - (Date.now() - startedAt)));
+    writeFileSync(dieFile, "now");
     const watchdog = setTimeout(() => endTheRunner(proc.pid), 40_000);
     const [exit, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
     clearTimeout(watchdog);
     expect(exit).toBe(70);
     expect(stderr).toContain("THE RUNNER FAILED while it was ending the tree of the command (a failure of the runner itself (the hook of a test))");
     expect(stderr).toContain("SIGKILL by pid, not verified");
-    const named = [...stderr.matchAll(/^ {2}pid (\d+) \(started ([^)]+)\) (.*) — SIGKILL by pid, not verified$/gm)];
-    expect(named.some((m) => m[3]!.includes("setInterval"))).toBe(true);
+    const named = [...stderr.matchAll(/^ {2}pid (\d+) \(parent (\d+), group (\d+), started ([^)]+)\) (.*) — SIGKILL by pid, not verified$/gm)];
+    if (!named.some((m) => m[5]!.includes("setInterval"))) {
+      throw new Error(`the ignorer is not among the named: ${JSON.stringify(named.map((m) => [m[1], m[5]]))}\nthe stderr was:\n${stderr}`);
+    }
+    expect(named.every((m) => Number(m[3]) === Number(m[1]))).toBe(true); // each in a group of its own
     // What it named is not alive (by pid and start time).
-    expect(named.filter((m) => isAlive(Number(m[1])) && startTimeOf(Number(m[1])) === m[2])).toEqual([]);
+    expect(named.filter((m) => isAlive(Number(m[1])) && startTimeOf(Number(m[1])) === m[4])).toEqual([]); // m[4] is the start time here
   });
 
 describe("run-bounded: the parts, by the function", () => {
@@ -623,8 +639,10 @@ describe("run-bounded: the parts, by the function", () => {
       expect(asks).toBeGreaterThanOrEqual(4); // the runner did ask again before SIGKILL
       // It was signalled at SIGTERM (it was itself then) and not at SIGKILL: it is still there.
       expect(isAlive(workerPid) && startTimeOf(workerPid) === workerStarted).toBe(true);
-      // The record keeps it: it was seen and signalled at SIGTERM (it was itself then).
+      // The record keeps it, and tells the truth: it was signalled at SIGTERM, but whether it ended is NOT
+      // known (its pid reads as another's): NOT VERIFIED.
       expect(ended.map((process) => process.pid)).toEqual([leaderPid, workerPid]);
+      expect(ended.find((process) => process.pid === workerPid)?.endedBy).toBe("unchecked");
     } finally {
       for (const pid of [leader.pid!, worker.pid!]) {
         try {

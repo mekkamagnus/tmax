@@ -53,7 +53,7 @@
 import { mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { codeOfSignal, formatDuration, isAlive, parseDuration, parseStartTime, psOf, receiptOf, runBounded, startTimeOf } from "./run-bounded.ts";
+import { codeOfSignal, endTreeOfPid, formatDuration, isAlive, parseDuration, parseStartTime, psOf, receiptOf, runBounded, startTimeOf } from "./run-bounded.ts";
 
 /** The name in the environment that gives the folder of the lock (for the tests). */
 export const LOCK_DIR_ENV = "TMAX_HEAVY_LOCK_DIR";
@@ -92,9 +92,16 @@ export interface LockRecord {
   since: string;
 }
 
-/** A holder: a record and the limit of its run. */
+/** What a holder runs: the leader of its command, and when it started (written by `take` at the first look). */
+export interface RunOf {
+  pid: number;
+  started: string;
+}
+
+/** A holder: a record, the limit of its run, and the run it lets live. */
 export interface Holder extends LockRecord {
   limitMs: number;
+  run?: RunOf;
 }
 
 /** What the folder of the holder holds. */
@@ -164,14 +171,17 @@ export const readHolder = (lockDir: string): HolderFound => {
   const found = readRecord(join(lockDir, HOLDER));
   if (found.kind !== "read") return found;
   const limit = Number(textOf(join(lockDir, HOLDER, "limitMs")));
-  return { kind: "read", record: { ...found.record, limitMs: Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_HOLD_MS } };
+  const runText = textOf(join(lockDir, HOLDER, "run"));
+  const [runPid, runStarted] = (runText ?? "").split("\n");
+  const run = /^\d+$/.test(runPid ?? "") && runStarted ? { pid: Number(runPid), started: runStarted } : undefined;
+  return { kind: "read", record: { ...found.record, limitMs: Number.isFinite(limit) && limit > 0 ? limit : DEFAULT_HOLD_MS, run } };
 };
 
 /**
  * Is the process of a record alive, and the one that was seen? `unknown` when `ps` does
  * not answer: the lock is never taken over on an unknown.
  */
-export const livenessOf = (record: LockRecord, ask: (args: string[]) => string | undefined = psOf): "live" | "dead" | "unknown" => {
+export const livenessOf = (record: Pick<LockRecord, "pid" | "started">, ask: (args: string[]) => string | undefined = psOf): "live" | "dead" | "unknown" => {
   if (!isAlive(record.pid)) return "dead";
   // A record with no start time cannot be told from another process that has its pid now: it holds while its pid lives.
   if (record.started === "") return "unknown";
@@ -183,6 +193,18 @@ export const livenessOf = (record: LockRecord, ask: (args: string[]) => string |
 /** May what a folder holds be taken for gone: nothing there, a writer that never wrote, or a dead process. */
 export const isGone = (found: Found, ask?: (args: string[]) => string | undefined): boolean =>
   found.kind === "none" || (found.kind === "written" ? found.ageMs > WRITTEN_GRACE_MS : livenessOf(found.record, ask) === "dead");
+
+/**
+ * May a HOLDER be taken for gone: its pid dead AND what it runs dead (a `take` whose own pid
+ * was killed alone leaves its command alive: the lock holds while that command lives, and the
+ * taker ends it — F-8).
+ */
+export const holderIsGone = (holder: HolderFound, ask?: (args: string[]) => string | undefined): boolean => {
+  if (holder.kind !== "read") return isGone(holder, ask);
+  if (livenessOf(holder.record, ask) !== "dead") return false;
+  if (holder.record.run && livenessOf(holder.record.run, ask) !== "dead") return false;
+  return true;
+};
 
 /** The queue, in order of arrival. */
 export const readQueue = (lockDir: string): Waiter[] => {
@@ -198,7 +220,7 @@ export const readQueue = (lockDir: string): Waiter[] => {
  * something else is in it: nothing more is removed and the caller is told.
  */
 export const removeRecordDir = (dir: string): boolean => {
-  for (const name of ["pid", "started", "label", "worktree", "since", "limitMs"]) {
+  for (const name of ["pid", "started", "label", "worktree", "since", "limitMs", "writer", "run"]) {
     try {
       unlinkSync(join(dir, name));
     } catch (error) {
@@ -216,11 +238,12 @@ export const removeRecordDir = (dir: string): boolean => {
 };
 
 /**
- * Writes the record of a holder or a waiter in its files. `pid` is written LAST: a folder
- * counts as a record only once its pid is there, so no reader sees a record before its start
- * time is (a holder read without one was taken for dead, and taken over while it lived).
+ * Writes the record of a holder or a waiter in its files. `writer` (the pid of who is
+ * writing) comes FIRST, so a folder being written can name its writer before anything can be
+ * read of it; `pid` comes LAST, so a folder counts as a record only once its pid is there.
  */
 export const writeRecord = (dir: string, record: LockRecord, limitMs?: number, write: (path: string, data: string) => unknown = writeFileSync): void => {
+  write(join(dir, "writer"), String(record.pid));
   write(join(dir, "started"), record.started);
   write(join(dir, "label"), record.label);
   write(join(dir, "worktree"), record.worktree);
@@ -229,16 +252,48 @@ export const writeRecord = (dir: string, record: LockRecord, limitMs?: number, w
   write(join(dir, "pid"), String(record.pid));
 };
 
-/** Makes a directory alone and writes a record in it. `false` when the directory is there already. */
-const makeRecordDir = (dir: string, record: LockRecord, limitMs?: number): boolean => {
+/**
+ * Makes a directory alone and writes a record in it, GUARDED: the folder is the one made
+ * (its inode is compared before every write), the pid is made alone (`wx`: a pid already
+ * there is another's), and the folder is read back at the end. `false` when the directory is
+ * there already, or the folder was another's while it was being written, or it does not read
+ * back as what was written: the caller then holds nothing (F-11: two holders).
+ */
+export const makeRecordDir = (dir: string, record: LockRecord, limitMs?: number, write?: (path: string, data: string) => unknown): boolean => {
   try {
     mkdirSync(dir);
   } catch (error) {
     if (isErrno(error, "EEXIST")) return false;
     throw error;
   }
-  writeRecord(dir, record, limitMs);
-  return true;
+  const ino = statSync(dir).ino;
+  let ours = true;
+  const guarded = (path: string, data: string): void => {
+    if (!ours) return;
+    try {
+      if (statSync(dir).ino !== ino) {
+        ours = false;
+        return;
+      }
+    } catch {
+      ours = false;
+      return;
+    }
+    if (path.endsWith("/pid")) {
+      try {
+        writeFileSync(path, data, { flag: "wx" });
+      } catch {
+        ours = false;
+      }
+      return;
+    }
+    if (write) write(path, data);
+    else writeFileSync(path, data);
+  };
+  writeRecord(dir, record, limitMs, guarded);
+  if (!ours) return false;
+  const read = readRecord(dir);
+  return read.kind === "read" && read.record.pid === record.pid;
 };
 
 /** The number an entry of the queue is named by; 0 for a name of another shape. */
@@ -268,7 +323,7 @@ const removeDeadWaiters = (lockDir: string): number => {
  * by a dead taker is removed here; the next look takes it). `alive`: the holder is not
  * gone after all.
  */
-export const takeOver = (lockDir: string, dead: HolderFound): "taken" | "guard" | "alive" => {
+export const takeOver = async (lockDir: string, dead: HolderFound, ask?: (args: string[]) => string | undefined, say: (line: string) => void = (line) => process.stderr.write(`${line}\n`)): Promise<"taken" | "guard" | "alive"> => {
   const guardDir = join(lockDir, TAKEOVER_GUARD);
   const me: LockRecord = { pid: process.pid, started: startTimeOf(process.pid) ?? "", label: "takeover", worktree: "", since: new Date().toISOString() };
   if (!makeRecordDir(guardDir, me)) {
@@ -280,7 +335,15 @@ export const takeOver = (lockDir: string, dead: HolderFound): "taken" | "guard" 
     again.kind === "written"
       ? dead.kind === "written" && isGone(again)
       : dead.kind === "read" && again.kind === "read" && again.record.pid === dead.record.pid && again.record.started === dead.record.started && isGone(again);
-  if (sameGone) removeRecordDir(join(lockDir, HOLDER));
+  if (sameGone) {
+    // What the dead holder RAN is ended with it, so no orphan holds a heavy run beside the next (F-8).
+    const run = again.kind === "read" ? again.record.run : undefined;
+    if (run && livenessOf(run, ask) === "live") {
+      const ended = await endTreeOfPid(run.pid, run.started, ask);
+      say(`heavy-run: WARNING: the run of the dead holder was ended: pid ${run.pid}, ${ended.length} ${ended.length === 1 ? "process" : "processes"} (SIGKILL; ${ended.filter((p) => p.endedBy === "unchecked").length} not verified)`);
+    }
+    removeRecordDir(join(lockDir, HOLDER));
+  }
   removeRecordDir(guardDir);
   return sameGone ? "taken" : "alive";
 };
@@ -317,6 +380,9 @@ const lineOf = (record: LockRecord, what: string, now: number): string => {
 
 /** The mark of a record whose process is dead. */
 const deadMark = (record: LockRecord): string => (livenessOf(record) === "dead" ? " — DEAD" : "");
+/** The mark of a holder whose pid is dead: DEAD only when what it runs is dead too. */
+const holderDeadMark = (holder: { kind: string; record?: Holder }): string =>
+  holder.kind === "read" && holder.record && livenessOf(holder.record) === "dead" ? (holder.record.run && livenessOf(holder.record.run) !== "dead" ? " — its pid is DEAD, its run lives" : " — DEAD") : "";
 
 /** What `status` says: the folder, the holder, the queue in order. */
 export const statusLines = (lockDir: string, now: number = Date.now()): string[] => {
@@ -326,7 +392,7 @@ export const statusLines = (lockDir: string, now: number = Date.now()): string[]
       ? "heavy-run: holder: none (the lock is free)"
       : holder.kind === "written"
         ? `heavy-run: holder: being taken (${Math.round(holder.ageMs / 1000)} s)`
-        : `heavy-run: holder: ${lineOf(holder.record, "taken", now)}${deadMark(holder.record)}`;
+        : `heavy-run: holder: ${lineOf(holder.record, "taken", now)}${holderDeadMark(holder)}`;
   const queue = readQueue(lockDir);
   if (queue.length === 0) return [`heavy-run: lock: ${lockDir}`, who, "heavy-run: queue: none"];
   const lines = queue.map((waiter, i) =>
@@ -398,8 +464,8 @@ export const acquireLock = async (lockDir: string, record: LockRecord, options: 
             return true;
           }
         }
-      } else if (isGone(holder)) {
-        const over = takeOver(lockDir, holder);
+      } else if (isGone(holder, options.askPs)) {
+        const over = await takeOver(lockDir, holder, options.askPs, say);
         if (over === "taken") {
           say(
             holder.kind === "read"
@@ -511,18 +577,35 @@ function stopWith(code: number, ...lines: string[]): never {
   process.exit(code);
 }
 
-/** This process, or the one named by `--as`, as a record. Stops when its start time cannot be read. */
-const recordOf = (pid: number, label: string, worktree: string): LockRecord => {
-  const started = startTimeOf(pid);
-  if (started === undefined) {
-    stopWith(
-      pid === process.pid ? 2 : EXIT_AS_GONE,
-      pid === process.pid
-        ? "heavy-run: the start time of this process cannot be read: the lock is not taken."
-        : `heavy-run: process ${pid}, the one the lock was asked for, is gone or its start time cannot be read: the lock is not taken.`,
-    );
+/**
+ * This process, or the one named by `--as`, as a record. A pid that is NOT alive is gone at
+ * once. A live pid whose start time `ps` does not give is ASKED ABOUT AGAIN while it lives,
+ * up to `waitMs` (F-7: a look that cannot say is not a death); only then is the lock
+ * refused. The rows hold `ask`.
+ */
+export const recordOf = async (
+  pid: number,
+  label: string,
+  worktree: string,
+  waitMs: number,
+  ask: (args: string[]) => string | undefined = psOf,
+): Promise<{ reason: string; gone: boolean } | LockRecord> => {
+  const until = Date.now() + waitMs;
+  for (;;) {
+    if (!isAlive(pid)) {
+      return { reason: `heavy-run: process ${pid}${pid === process.pid ? " (this process)" : ", the one the lock was asked for,"} is gone: the lock is not taken.`, gone: true };
+    }
+    const text = ask(["-o", "pid=,lstart=", "-p", String(pid)]);
+    const started = text === undefined ? undefined : parseStartTime(text);
+    if (started !== undefined) return { pid, started, label, worktree, since: new Date().toISOString() };
+    if (Date.now() >= until) {
+      return {
+        reason: `heavy-run: the start time of process ${pid}${pid === process.pid ? " (this process)" : ", the one the lock was asked for,"} could not be read in ${formatDuration(waitMs)}: the lock is not taken.`,
+        gone: false,
+      };
+    }
+    await Bun.sleep(POLL_MS);
   }
-  return { pid, started, label, worktree, since: new Date().toISOString() };
 };
 
 /** The command line of the script. */
@@ -548,14 +631,14 @@ const main = async (): Promise<never> => {
     }
     const holder = readHolder(lockDir);
     if (holder.kind === "none") stopWith(0, "heavy-run: the lock is free; nothing was done.");
-    if (!isGone(holder)) {
+    if (!holderIsGone(holder)) {
       stopWith(
         1,
         `heavy-run: the lock is held by a LIVE process; nothing was done: ${holder.kind === "read" ? lineOf(holder.record, "taken", Date.now()) : "it is being taken"}`,
         "heavy-run: to free it, stop that process by its pid: it frees the lock as it ends. Nothing of another process is stopped here.",
       );
     }
-    const over = takeOver(lockDir, holder);
+    const over = await takeOver(lockDir, holder, undefined, say);
     const left = removeDeadWaiters(lockDir);
     say(over === "taken" ? "heavy-run: freed: its holder was gone." : "heavy-run: another process is taking the lock over now; look again in a moment.");
     if (left > 0) say(`heavy-run: ${left} dead ${left === 1 ? "waiter was" : "waiters were"} left in the queue: a folder of ${left === 1 ? "it" : "one of them"} could not be removed.`);
@@ -564,16 +647,17 @@ const main = async (): Promise<never> => {
 
   const worktree = parsed.worktree ?? worktreeOf(process.cwd());
   if (parsed.verb === "acquire") {
-    const record = recordOf(parsed.as!, parsed.label ?? "", worktree);
-    // The wait ends with the process the lock is for: an engine that died waits for nothing.
-    const held = await acquireLock(lockDir, record, { limitMs: parsed.timeoutMs ?? DEFAULT_HOLD_MS, say, watch: record });
+    const read = await recordOf(parsed.as!, parsed.label ?? "", worktree, parsed.timeoutMs ?? DEFAULT_HOLD_MS);
+    if ("reason" in read) stopWith(EXIT_AS_GONE, read.reason);
+    const held = await acquireLock(lockDir, read, { limitMs: parsed.timeoutMs ?? DEFAULT_HOLD_MS, say, watch: read });
     process.exit(held ? 0 : EXIT_AS_GONE);
   }
 
   // take
   const label = parsed.label ?? parsed.command.join(" ");
-  const record = recordOf(process.pid, label, worktree);
   const limitMs = parsed.timeoutMs ?? DEFAULT_HOLD_MS;
+  const record = await recordOf(process.pid, label, worktree, limitMs);
+  if ("reason" in record) stopWith(2, record.reason);
   if (!(await acquireLock(lockDir, record, { limitMs, say }))) process.exit(EXIT_AS_GONE);
   // The lock is given back on EVERY exit of this process from here, even one nobody planned (a
   // failure of the runner inside it): an exit hook, beside the release after the run.
@@ -581,7 +665,21 @@ const main = async (): Promise<never> => {
     releaseHolder(lockDir, record);
   });
   say(`heavy-run: the lock is taken for "${label}" (pid ${record.pid}, limit ${formatDuration(limitMs)}).`);
-  const { exit, end } = await runBounded({ command: parsed.command, limitMs, kind: "suite", name: "heavy-run" });
+  // What this take RUNS is written in its holder's folder at the first look at the tree: a take
+  // whose own pid is killed alone leaves its command named, and the next taker ends it (F-8).
+  const { exit, end } = await runBounded({
+    command: parsed.command,
+    limitMs,
+    kind: "suite",
+    name: "heavy-run",
+    onLeader: (leader) => {
+      try {
+        writeFileSync(join(lockDir, HOLDER, "run"), `${leader.pid}\n${leader.started}`);
+      } catch {
+        // the folder is gone (the lock was taken over): nothing to name
+      }
+    },
+  });
   process.stderr.write(receiptOf(end, limitMs, "suite", "heavy-run"));
   if (!releaseHolder(lockDir, record)) say("heavy-run: WARNING: the lock is held by another process now; nothing was freed.");
   process.exit(exit);
