@@ -444,4 +444,54 @@ were removed after their run, by their names, each in a command of its own.
 - **Tokens (bytes / 4):** prompt 10690, verdict 2133.
 - **CORRECTION (a new line that says what it corrects).** The sentence of round 11, "B — the sentence kept for a killed workspace stays: … its not-failing is the reason the row judges the words and not the map", is NOT supported, as the grader of round 11 saw. Mutant B was run AGAIN on the final head (`1bbbc4ff`), by hand (`GRADE/504/mutants-r11-b.log`): 8 pass and 0 fail — it passes for a DIFFERENT reason, and the reason is a fact of the FIX, not of the mutant. MEASURED by reading the row against the code: the sentence kept for `default` is set aside under the map key `default`; the rename moves the KEY to `renamed` (`moveWorkspaceKey` moves the map), but the entry's `workspace` FIELD stays `default`; the sentence is given back from that entry and set aside again BY ITS FIELD — under `default`, a name which is no more. At the kill of `renamed`, the entry sits under `default` in the fix and in the mutant alike: there is nothing under `renamed` to drop, the made-again switch finds nothing, and the row's `""` passes in both. The drop the row asks for never happened; the row sees a misplacement, not the drop. **What follows for the fix:** an entry whose `workspace` FIELD was left behind by a rename is keyed by a name which no longer exists; if a workspace is made again under THAT name and shown, the sentence of the killed workspace would be judged and could come back there (`giveBackSentenceOfPiece` reads by the key). Not seen by any row. **What follows for the class:** the record of the server (`frameSentence`, the entry's field) and the line can disagree — the same class as F-58 of the grader. For the lead to file with F-57 and F-58.
 
+## After the rebase — 2026-12-18, 23:33 to 23:50 (the light steps, by the order of the lead)
+
+- **The lead (23:33):** #500 landed, the engine landed #481; main is `446a6fd7`; this tab is NEXT for the
+  machine after the manuals tab. Fetch and rebase now; post `BUG504: READY FOR THE MACHINE` again when the
+  head is rebased.
+- **The rebase:** `issue-504` was main `1c4fd690` + 39 at `91a83be4`; it is main `446a6fd7` + 39 at
+  `f579087f`. ONE conflict, at the commit of round 8: the two files which pin the callables
+  (`test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`). Main carries the two of
+  #503 and the piece its own two, and each piece had counted the 1645 on its own. MEASURED in an editor of
+  the rebased tree (`GRADE/504/measure-callables-order.test.ts`): the 1647, the list sorted (`.sort()` at
+  the end of `ALL`). Resolved by a script which proves each hunk before it writes
+  (`GRADE/504/resolve-callables-rebase.ts`): both groups in `ALL`, the 1647 in the four places, the title
+  of S-3 carrying the two of #503 AND the two of #504. `git rebase --continue` runs no pre-commit hook: the
+  commit check of the range stands for it.
+- **The shas renamed.** A rebase renames the commits of a branch: the record keeps the shas it was written
+  with; this table translates the ones it names most. Find any other by its subject
+  (`git log --grep "#504"`).
+
+| Before | After | Subject (the start) |
+|---|---|---|
+| `613630f3` | `570f9040` | fix(workspace): #504 — a load keeps the text that was saved, a daemon which nobody sees writes n… |
+| `1bbbc4ff` | `36186806` | fix(workspace): #504 round 11 — a cycle of links denotes one name; every sentence of the piece f… |
+| `e918e514` | `bf5db9d8` | docs(specs): RECORD-504 — round 11, the verdict 9/10 (THE BAR IS MET; the loop stops): F-53 to F… |
+| `769143da` | `f81c6359` | docs(specs): RECORD-504 — the targeted list of round 11: 122 files, two reds read (workspace-lif… |
+| `91a83be4` | `f579087f` | docs(specs): #504 — the targeted list of round 11 finished (116 of 122 green): the six reds read… |
+| `ce7c2c03` | `86ab5f83` | test: #504 — the guardian of the editor fixture carries the piece's own file on its allow-list |
+| `c578a829` | `ec20401c` | docs(specs): RECORD-504 — round 10 (the last of ten): the verdict 8/10 (C-6, C-13 and C-16 NOT M… |
+| `5f8e0699` | `fa1d4edd` | docs(specs): RECORD-504 — the fix of round 9 (the coach, the four classes, the fix, five measure… |
+| `e3f36390` | `ad45d74a` | docs(specs): SPEC-504 — after round 9: C-6, C-11, C-13 and C-16 made exact, each with its why, a… |
+| `b3837179` | `01add48b` | fix(workspace): #504 round 9 — the sentence of a kept open follows its workspace at every switch… |
+| `20492382` | `5500ec82` | docs(specs): RECORD-504 — round 9: the verdict 8/10 (C-11, C-13 and C-16 NOT MET, the others MET… |
+| `bf17487f` | `3f5e9216` | fix(workspace): #504 round 8 — a file is read under the name the editor reads it by (a path spel… |
+| `b8a6bb3f` | `673ccc81` | fix(workspace): #504 round 7 — the kept open is made once, in T-Lisp; the first frame keeps a se… |
+| `0837f8d4` | `00e0218e` | fix(workspace): #504 round 6 — the door of an open asks the editor at the time of the open, the … |
+| `41e20010` | `fe0653f9` | fix(workspace): #504 round 5 — the door of an open, the workspace file read once by save, the wo… |
+| `479265ae` | `f0d2ba8e` | fix(workspace): #504 round 2 — one name for a workspace, a rename to the same name moves nothing… |
+| `1c9c1882` | `7b55c96e` | test: five rows of landed pieces which pinned what #504 changes, or which wrote without a frame |
+
+- **The checks on the rebased tree** (`f579087f`): `bun run typecheck` (src, test, tmax-use, bench)
+  exit 0; `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` exit 0
+  (`GRADE/504/rebase-commit-check.log`); the two files of the callables 25 pass and 0 fail, 22 pass and
+  0 fail; the whole table 64 pass and 0 fail and the whole live file 7 pass and 0 fail, each alone by hand
+  (`GRADE/504/green-r11-rebased-1.log`).
+- **Measured on the new main `446a6fd7` itself** (the throwaway worktree, detached): the guardian's AC12.2
+  is red there too (not of this branch); `undo-per-buffer-452` is green there (58 pass and 0 fail) and red
+  on the branch, as the line under "Out of this piece" says.
+- **Not made at the rebase:** the heavy runs (the mutation run, the full suite, the sweep) wait for the
+  line of the lead; the targeted list is not run again (the files of other pieces changed by the 72 commits
+  of main are the full suite's to judge, by name, at step 7).
+
 ## Evidence (written once, at the end)
