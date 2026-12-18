@@ -80,7 +80,9 @@ function spawnDaemonReal(spec: SpawnSpec): TaskEither<TmaxUseError, ChildProcess
       child = spawn('bun', [spec.serverPath], {
         cwd: spec.cwd,
         stdio: 'ignore',
-        env: { ...process.env, TMAX_SOCKET: spec.socketPath, ...spec.env },
+        // The socket of the daemon is the one this launch owns: it wins over any `TMAX_SOCKET` an
+        // environment given to `launch` (or the harness process) may carry (round 3, F-42).
+        env: { ...process.env, ...spec.env, TMAX_SOCKET: spec.socketPath },
       }) as ChildProcessWithoutNullStreams;
     } catch (err) {
       return leftE<ChildProcessWithoutNullStreams>(TmaxUseError.daemonNotResponsive(spec.socketPath, `spawn failed: ${why(err)}`));
@@ -299,15 +301,11 @@ export class TmaxInstance {
         }
       })();
       if (Either.isLeft(swept)) return leftE<TmaxInstance>(swept.left);
-      try { await fs.unlink(socketPath); } catch (error) {
-        if (!isAbsent(error)) return leftE<TmaxInstance>(notReady(`the old socket file could not be removed: ${why(error)}`));
-      }
-      let homeReady = false;
+      // The sweep-up released the path — the socket and both folders — on its proof. There is
+      // ONE destructive preparation (round 3, F-40): a second unlink and a second sweep after
+      // the proof would act on a word the proof no longer vouches for. What remains is the home.
       try {
-        await fs.rm(`${socketPath}-ws`, { recursive: true, force: true });
-        await fs.rm(privateFolder, { recursive: true, force: true });
         await fs.mkdir(`${privateFolder}/home`, { recursive: true });
-        homeReady = true;
       } catch (error) {
         return leftE<TmaxInstance>(combine(socketPath, notReady(`the folders of the instance could not be made ready: ${why(error)}`), await removeFoldersOf(socketPath)));
       }
@@ -350,6 +348,12 @@ export class TmaxInstance {
       //    is kept; every failure of the stop is said beside it (round 2, F-15, F-23; round 3,
       //    F-45): a stop that cannot be built, that throws or rejects, is a daemon whose exit
       //    nobody confirmed — said to be still there.
+      //    The SAME ownership check as a close (round 3, F-41): the child that was started is
+      //    GONE and something listens on the path — a successor, not the daemon of this launch:
+      //    no quit is sent to it and nothing of the path is touched.
+      if (!(await childAlive(child)) && !(await nobodyListens(socketPath))) {
+        return leftE<TmaxInstance>(TmaxUseError.daemonLeftBehind(socketPath, `it did not answer (${ready._tag === 'Left' ? ready.left.message : 'unknown reason'}); and the child that was started is gone while something listens on the socket (a successor?): nothing is touched`));
+      }
       const stopped = await (async (): Promise<Either<TmaxUseError, void>> => {
         try {
           return await fullDeps.stopDaemon(child, socketPath).run();

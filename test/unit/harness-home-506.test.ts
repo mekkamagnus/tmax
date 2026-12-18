@@ -784,17 +784,19 @@ describe("#506: a launch keeps what it made only when it succeeds", () => {
     try {
       for (const socketPath of [join(notAFolder, "s"), socketOfADirectory, socketOfAStuckFolder]) {
         let spawns = 0;
+        // The REAL sweep-up judges each case (no recorder for the stop): the proof lets it act,
+        // and what it cannot release is said — never spawned over.
         const launched = await TmaxInstance.launch(
           { socketPath },
           {
             spawnDaemon: () => { spawns += 1; return TaskEither.left<TmaxUseError, ChildProcessWithoutNullStreams>(ErrorOf.subprocessFailed("never reached", "recorder")); },
-            stopDaemon: () => TaskEither.right(undefined),
             makeClient: () => clientSaying("2"),
           },
         ).run();
         expect(Either.isLeft(launched)).toBe(true);
         if (Either.isRight(launched)) throw new Error("unreachable");
-        expect(launched.left.message).toMatch(/could not be (removed|made ready)/);
+        expect(launched.left.message).toMatch(/could not be (removed|made ready)|left behind/);
+        expect(launched.left.message).not.toContain("never reached");
         expect(spawns).toBe(0);
       }
     } finally {
@@ -1109,7 +1111,8 @@ describe("#506: the runner keeps the folder of a run over a daemon that is still
     expect(embedded).toContain('"HOME=${sh(home)} TMAX_SOCKET=${sh(socketPath)} bun ${sh(EMBEDDED_ENTRY)} ${sh(ed.file)}"');
     expect(embedded).toMatch(/const socketPath = join\(home, 'editor\.sock'\)/);
     // The environment of the daemon: what the harness process holds, the socket, and what `launch` hands.
-    expect(source("tmax-use/src/instance.ts")).toContain("env: { ...process.env, TMAX_SOCKET: spec.socketPath, ...spec.env },");
+    // Round 3, F-42: the socket of the daemon is the one the launch owns — it wins over any TMAX_SOCKET.
+    expect(source("tmax-use/src/instance.ts")).toContain("env: { ...process.env, ...spec.env, TMAX_SOCKET: spec.socketPath },");
   });
 });
 
