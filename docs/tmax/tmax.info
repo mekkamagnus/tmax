@@ -881,7 +881,8 @@ before the command to repeat it:
      that open and close from the cursor to the end or the start of the
      buffer.  When the cursor is not on one of these brackets, or the
      matching one is not found, the status line says ‘No target’ and the
-     cursor does not move.
+     cursor does not move.  A count typed before it is not used and is
+     not cleared: it stays for the key that follows.
 ‘*’
      Search forward for the occurrence after the cursor of the word
      under the cursor (‘word-under-cursor-next’), as ‘#’ searches
@@ -897,7 +898,9 @@ before the command to repeat it:
      Jump to a mark (‘vim-mark-begin-jump-line’): the next key is the
      name of the mark, and the cursor goes to the first non-blank
      character of its line.  A mark is set with ‘m’.  When the mark is
-     not set, the status line says ‘Mark not set:’ and its name.
+     not set, the status line says ‘Mark not set:’ and its name.  A
+     count typed before it is not used and is not cleared: it stays for
+     the key that follows.
 ‘(’
      Move COUNT sentences backward (1 by default)
      (‘vim-sentence-previous’).  When no sentence boundary is found, the
@@ -917,15 +920,17 @@ before the command to repeat it:
      Repeat the last change that a command of the normal mode recorded
      (‘vim-repeat-last-change’): ‘x’, ‘X’, ‘s’ (as the deletion of its
      characters, without the insert mode), ‘D’, ‘C’, ‘J’, ‘p’, ‘P’, ‘~’,
-     ‘C-a’, ‘C-x’, ‘r’, and a deletion or a change followed by a motion
-     or a text object.  A count typed before ‘.’ replaces the count of
-     the change, and the next ‘.’ keeps it; ‘D’ and ‘J’ are repeated
-     once whatever the count.  A change that enters insert mode (‘C’,
-     ‘cw’, ‘c’ with a text object) is repeated with the insert mode
-     open.  What is typed in insert mode is not recorded, nor are ‘S’, a
-     yank, or an operator followed by a found character (‘df’, ‘cf’):
-     after them ‘.’ repeats the change recorded before.  When there was
-     no change yet, the status line says ‘Nothing to repeat’.
+     ‘r’, and a deletion or a change followed by a motion or a text
+     object.  A count typed before ‘.’ replaces the count of the change,
+     and the next ‘.’ keeps it; ‘D’ and ‘J’ are repeated once whatever
+     the count.  A change that enters insert mode (‘C’, ‘cw’, ‘c’ with a
+     text object) is repeated with the insert mode open.  What is typed
+     in insert mode is not recorded, nor are ‘S’, a yank, or an operator
+     followed by a found character (‘df’, ‘cf’): after them ‘.’ repeats
+     the change recorded before.  When there was no change yet, the
+     status line says ‘Nothing to repeat’.  ‘C-a’ and ‘C-x’ record a
+     change that ‘.’ cannot repeat: after either, the status line says
+     ‘Cannot repeat: C-a’ and ‘.’ no longer repeats the change before.
 ‘;’
      Repeat the last find in the direction of its last one, with COUNT
      as the find takes it; after ‘t’ or ‘T’ it counts one occurrence
@@ -938,58 +943,71 @@ before the command to repeat it:
      *note Configuration::).  When the register holds no macro, or no
      macro was played yet, the editor answers so and nothing is played.
      Any other key cancels, and the status line says ‘Macro play
-     cancelled’.
+     cancelled’.  With a count typed before ‘@’, the macro is played
+     that many times.
 ‘Down’
      Move the cursor one line down (‘cursor-move’), to the same column
      or to the end of the line when that line is shorter; on the last
-     line nothing moves.  In insert mode, in a buffer of the major mode
-     ‘tlisp-repl-mode’, ‘Down’ recalls instead the input after the one
-     shown, on the last line of the REPL (‘tlisp-repl-arrow’); on an
-     earlier line of a draft of several lines it moves the cursor one
-     line down.
+     line nothing moves.  A count typed before it is not used and is not
+     cleared: it stays for the key that follows.  In insert mode, in a
+     buffer of the major mode ‘tlisp-repl-mode’, ‘Down’ recalls instead
+     the input after the one shown, on the last line of the REPL
+     (‘tlisp-repl-arrow’); on an earlier line of a draft of several
+     lines it moves the cursor one line down.
 ‘Left’
      Move the cursor one character to the left, a whole character (What
-     Is One Character, in *note Editing Modes::), and past the columns
-     that the display of a wiki link hides (‘cursor-step-column’,
-     ‘cursor-skip-hidden’).  In the first column nothing moves.
+     Is One Character, in *note Characters::), and past the columns that
+     the display of a wiki link hides (‘cursor-step-column’,
+     ‘cursor-skip-hidden’).  In the first column nothing moves.  A count
+     typed before it is not used and is not cleared: it stays for the
+     key that follows.
 ‘Right’
      Move the cursor one character to the right, a whole character, and
      past the columns that the display of a wiki link hides
      (‘cursor-step-column’, ‘cursor-skip-hidden’).  At the end of the
-     line nothing moves.
+     line nothing moves.  A count typed before it is not used and is not
+     cleared: it stays for the key that follows.
 ‘RET’
      In the buffer ‘*Occur*’, go back to the buffer where the search was
      made, to the line of the match shown on the current line
-     (‘occur-jump’).  In any other buffer, or on a line without its
-     number, nothing happens.
+     (‘occur-jump’).  In any other buffer nothing happens; on a line
+     without its number, or when no source buffer was recorded, a
+     message says so.  A count typed before it is not used and is not
+     cleared: it stays for the key that follows.
 ‘Up’
      Move the cursor one line up (‘cursor-move’), to the same column or
      to the end of the line when that line is shorter; on the first line
-     nothing moves.  In insert mode, in a buffer of the major mode
-     ‘tlisp-repl-mode’, ‘Up’ recalls instead the input before the one
-     shown, on the last line of the REPL (‘tlisp-repl-arrow’); on an
-     earlier line of a draft of several lines it moves the cursor one
-     line up.
+     nothing moves.  A count typed before it is not used and is not
+     cleared: it stays for the key that follows.  In insert mode, in a
+     buffer of the major mode ‘tlisp-repl-mode’, ‘Up’ recalls instead
+     the input before the one shown, on the last line of the REPL
+     (‘tlisp-repl-arrow’); on an earlier line of a draft of several
+     lines it moves the cursor one line up.
 ‘"’
      Begin a register prefix (‘vim-begin-register-prefix’): the next key
-     names a register (a letter, a digit, ‘"’, ‘*’ or ‘+’).  The
-     operator that follows then also puts its text into that register
-     (‘vim-maybe-apply-register’): a yank, a deletion or a change
-     followed by a motion or a text object; and ‘p’ or ‘P’ pastes from
-     it.  A change up to a found character (‘cf’) is not written to the
-     register on this head.  A count typed before ‘"’ is kept.  ‘Escape’
-     or ‘C-g’ cancels; any other key cancels too, and the status line
-     says ‘Register prefix cancelled’.
+     names a register (a letter, a digit, ‘"’, ‘*’ or ‘+’; a capital
+     letter is the register of the small letter, and the operator
+     appends its text to it).  The status line then says ‘register:’ and
+     its name.  The operator that follows then also puts its text into
+     that register (‘vim-maybe-apply-register’): a yank, a deletion or a
+     change followed by a motion or a text object; and ‘p’ or ‘P’ pastes
+     from it.  A change up to a found character (‘cf’) is not written to
+     the register on this head.  A count typed before ‘"’ is kept.
+     ‘Escape’ or ‘C-g’ cancels; any other key cancels too, and the
+     status line says ‘Register prefix cancelled’.
 ‘^’
      Move to the first non-blank character of the line
-     (‘line-first-non-blank’).  A count typed before it is not used.
+     (‘line-first-non-blank’).  A count typed before it is not used and
+     is not cleared: it stays for the key that follows.
 ‘_’
      Move to the first non-blank character of the line
      (‘line-first-non-blank’), as ‘^’ does.  A count typed before it is
      cleared.  In visual mode, ‘_’ extends the selection to there.
 ‘`’
      Jump to a mark (‘vim-mark-begin-jump-exact’), as the apostrophe key
-     does, to the exact line and column where the mark was set.
+     does, to the exact line and column where the mark was set.  A count
+     typed before it is not used and is not cleared: it stays for the
+     key that follows.
 ‘a’
      Enter insert mode after the cursor, which is moved behind the whole
      character under it (‘insert-append’).  A count typed before it is
@@ -1012,11 +1030,13 @@ before the command to repeat it:
      current one is the last (‘tab-next’).
 ‘m’
      Set a mark (‘vim-mark-begin-set’): the next key is its name, and
-     the mark remembers the line and the column of the cursor.  The
-     apostrophe key and the backquote key jump to it.  In a buffer of
-     the major mode ‘info’, ‘m’ prompts instead for an item of the menu
-     of the current node and shows that node (‘info-menu’); when there
-     is no current node, or no item in its menu, a message says so.
+     the mark remembers the line and the column of the cursor.  A count
+     typed before it is not used and is not cleared: it stays for the
+     key that follows.  The apostrophe key and the backquote key jump to
+     it.  In a buffer of the major mode ‘info’, ‘m’ prompts instead for
+     an item of the menu of the current node and shows that node
+     (‘info-menu’); when there is no current node, or no item in its
+     menu, a message says so.
 ‘o’
      Open a new line below the current one and enter insert mode on it
      (‘open-line-below’).  A count typed before it is cleared.  In
@@ -1039,8 +1059,10 @@ before the command to repeat it:
 ‘t’
      Find a character on the current line, as ‘f’ does
      (‘vim-begin-find’), and stop one character before the occurrence.
-     In a buffer of the major mode ‘info’, ‘t’ goes instead to the Top
-     node of the manual (‘info-top’).
+     After an operator, the operator acts on the text up to that
+     character, which is left (‘vim-operator-apply-find’).  In a buffer
+     of the major mode ‘info’, ‘t’ goes instead to the Top node of the
+     manual (‘info-top’).
 ‘{’
      Move to the nearest blank line above the cursor, column 0 (to the
      first line of the buffer when there is none)
@@ -1072,7 +1094,9 @@ before the command to repeat it:
      Operators and Text Objects::).  A count may be typed before ‘d’ or
      before the motion (‘2dw’).  While the motion is waited for, the
      status line says ‘d operator’; ‘Escape’ cancels.  The deletion is
-     one change of the history of the undo, recorded for ‘.’.  In visual
+     one change of the history of the undo, recorded for ‘.’.  In a
+     buffer of the major mode ‘info’, ‘d’ asks instead which manual to
+     open, and opens it at its Top node (‘info-open-manual’).  In visual
      mode, ‘d’ deletes the selection.
 ‘y’
      Yank: an operator (‘vim-begin-operator’), as ‘d’ deletes: the text
@@ -1093,11 +1117,17 @@ before the command to repeat it:
 ‘r’
      Replace the character under the cursor by the next key pressed,
      COUNT characters with a count (1 by default); the cursor stops on
-     the last character replaced (‘vim-replace-begin’).  The replacement
-     is one change of the history of the undo, recorded for ‘.’.  In a
-     buffer of the major mode ‘info’, ‘r’ goes instead one node forward
-     in the history (‘info-forward’); in a buffer of the major mode
-     ‘help’, to the next page of the history (‘help-forward’).
+     the last character replaced (‘vim-replace-begin’).  COUNT is cut to
+     the characters left on the line after the cursor, and at the end of
+     the line nothing changes; ‘Escape’ or ‘C-g’ instead of the
+     character cancels; ‘r’ followed by ‘Enter’ replaces one character
+     by a newline and puts the cursor on the start of the next line.
+     The replacement is one change of the history of the undo, recorded
+     for ‘.’.  In a buffer of the major mode ‘info’, ‘r’ goes instead
+     one node forward in the history (‘info-forward’); in a buffer of
+     the major mode ‘help’, to the next page of the history
+     (‘help-forward’); in a buffer of the major mode ‘adw’, it turns the
+     follow on or off (‘adw-toggle-follow’).
 
 7.1.9 The Capital Letters
 -------------------------
@@ -1133,7 +1163,9 @@ before the command to repeat it:
      to its COUNTth occurrence before the cursor (the first by default),
      with a count typed before ‘F’ (‘vim-find-target-with’).  When the
      line has no such occurrence, the status line says ‘Char not found:’
-     and the character.
+     and the character.  After an operator, the operator acts on the
+     text back to that character, the character included
+     (‘vim-operator-apply-find’).
 ‘H’
      Go to the line of the viewport COUNT minus one lines below its
      first line (so ‘H’ is its first line and ‘2H’ its second), not
@@ -1171,9 +1203,10 @@ before the command to repeat it:
      (‘open-line-above’).  A count typed before it is cleared.
 ‘R’
      Enter the replace mode (‘vim-replace-mode-enter’): each character
-     typed replaces the one under the cursor, and ‘Escape’ returns to
-     the normal mode.  What is replaced is one change of the history of
-     the undo.  A count typed before it is cleared.
+     typed replaces the one under the cursor, or is appended at the end
+     of the line, and ‘Escape’ returns to the normal mode.  What is
+     replaced is one change of the history of the undo.  A count typed
+     before it is cleared.
 ‘S’
      Change COUNT lines (1 by default) (‘vim-change-line-range’): their
      text goes into the unnamed register, one empty line stays in its
@@ -1183,7 +1216,9 @@ before the command to repeat it:
 ‘T’
      Find a character on the current line (‘vim-begin-find’), as ‘F’
      does, and stop one character after the occurrence.  The next key is
-     the character; a count is typed before ‘T’.
+     the character; a count is typed before ‘T’.  After an operator, the
+     operator acts on the text back to that character, which is left
+     (‘vim-operator-apply-find’).
 ‘W’
      Move COUNT WORDs forward (1 by default), to the start of each
      (‘word-next-WORD’).  In visual mode, ‘W’ moves one WORD forward and
@@ -1191,7 +1226,8 @@ before the command to repeat it:
 ‘X’
      Delete the character before the cursor, into the unnamed register
      (‘vim-delete-char’).  In the first column of the line it does
-     nothing.  A count typed before it is not used.
+     nothing.  A count typed before it is not used and is not cleared:
+     it stays for the key that follows.
 ‘Y’
      Copy from the cursor to the end of the line into the unnamed
      register, without moving the cursor (‘vim-yank-to-line-end’): to
@@ -1208,7 +1244,8 @@ a table of their own below: ‘C-c’, ‘C-h’ and ‘C-w’.
      Find the number at or after the cursor on the current line and add
      COUNT to it (1 by default) (‘vim-increment-number’).  The cursor
      lands on the last digit of the new number.  When the line has no
-     number, the status line says ‘No number on line’.
+     number, the status line says ‘No number on line’.  The change is
+     recorded for ‘.’, which cannot repeat it on this head.
 ‘C-b’
      Go one page up (‘page-up’): the cursor goes up by the height of the
      terminal, no further than the first line, to the first non-blank
@@ -1256,7 +1293,8 @@ a table of their own below: ‘C-c’, ‘C-h’ and ‘C-w’.
      subtract COUNT from it (1 by default), as ‘C-a’ adds
      (‘vim-decrement-number’).  The cursor lands on the last digit of
      the new number.  When the line has no number, the status line says
-     ‘No number on line’.
+     ‘No number on line’.  The change is recorded for ‘.’, which cannot
+     repeat it on this head.
 ‘C-y’
      Scroll the viewport up by COUNT lines (1 by default)
      (‘vim-scroll-line-up’).  When the cursor is below the last line of
@@ -1513,16 +1551,25 @@ Each key moves the cursor and extends the selection to it.
 ‘j’
      Move the cursor one line down, to the same column or to the end of
      the line when that line is shorter, and extend the selection
-     (‘cursor-move’, ‘visual-update-end’).
+     (‘cursor-move’, ‘visual-update-end’).  In normal mode, ‘j’ moves
+     COUNT lines down (1 by default), to the same column or to the end
+     of the line when that line is shorter; on the last line nothing
+     moves.
 ‘k’
      Move the cursor one line up, to the same column or to the end of
      the line when that line is shorter, and extend the selection
-     (‘cursor-move’, ‘visual-update-end’).
+     (‘cursor-move’, ‘visual-update-end’).  In normal mode, ‘k’ moves
+     COUNT lines up (1 by default), to the same column or to the end of
+     the line when that line is shorter; on the first line nothing
+     moves.
 ‘l’
      Move the cursor one character to the right, a whole character, and
      past the columns that the display of a wiki link hides
      (‘cursor-step-column’, ‘cursor-skip-hidden’, ‘visual-update-end’),
-     as ‘l’ moves in normal mode.
+     as ‘l’ moves in normal mode; there, in a buffer of the major mode
+     ‘help’, ‘l’ goes instead to the previous page of the history
+     (‘help-back’), and in a buffer of the major mode ‘info’, one node
+     back in the history (‘info-back’).
 ‘w’
      Move one word forward, to the beginning of the next word, and
      extend the selection (‘word-next’, ‘visual-update-end’).  In normal
@@ -1557,9 +1604,9 @@ Each key moves the cursor and extends the selection to it.
      selection, not below column 0, then return to normal mode with the
      cursor on the first line of the selection, column 0
      (‘vim-visual-outdent’).  The shiftwidth is 2 by default;
-     ‘(vim-shiftwidth-set N)’ changes it.  With no selection, the
-     message ‘visual-outdent: no selection’ is shown and the visual mode
-     stays.
+     ‘(vim-shiftwidth-set N)’, a form to evaluate with ‘M-:’ or to put
+     in the init file, changes it.  With no selection, the message
+     ‘visual-outdent: no selection’ is shown and the visual mode stays.
 ‘>’
      Add one shiftwidth of spaces at the start of each line of the
      selection, then return to normal mode with the cursor on the first
@@ -1626,19 +1673,26 @@ Each key moves the cursor and extends the selection to it.
      (‘visual-begin-text-object’), as ‘a’ selects it around: press ‘i’,
      then the class of the object, and the selection becomes the object
      without what surrounds it (the word alone, the content of the
-     quotes without them).  In normal mode, ‘i’ enters insert mode.
+     quotes without them).  In normal mode, ‘i’ enters insert mode; in a
+     buffer of the major mode ‘info’, ‘i’ prompts instead for a node of
+     the manual and shows it (‘info-goto-node’).
 ‘o’
      Exchange the two ends of the selection (‘visual-swap-anchor’): the
      cursor goes to the end where the selection began, and the selected
-     text is the same.  In normal mode, ‘o’ opens a line below.
+     text is the same.  In normal mode, ‘o’ opens a line below; in a
+     buffer of the major mode ‘tlisp-repl-mode’, it goes to the prompt
+     of the REPL, in the insert mode (‘tlisp-repl-resume’).
 ‘p’
      Replace the selection with the text of the unnamed register
      (‘vim-visual-paste’): the replaced text goes into the unnamed
      register, the editor returns to normal mode, and the cursor is on
      the last character pasted, or on the first non-blank character of
      the first line pasted after a selection by lines.  With no
-     selection, the status line says ‘No visual selection’.  In normal
-     mode, ‘p’ pastes after the cursor.
+     selection, the status line says ‘No visual selection’; when the
+     register is empty, it says ‘Nothing to paste’: nothing is deleted,
+     and the selection and the visual mode stay.  In normal mode, ‘p’
+     pastes after the cursor; in a buffer of the major mode ‘info’, ‘p’
+     goes instead to the Previous node of the same level (‘info-prev’).
 ‘P’
      Replace the selection with the text of the unnamed register, as ‘p’
      does in visual mode (‘vim-visual-paste’).  In normal mode, ‘P’
@@ -1646,7 +1700,9 @@ Each key moves the cursor and extends the selection to it.
 ‘v’
      Leave the visual mode and return to normal mode; the selection is
      dropped (‘visual-exit’).  In normal mode, ‘v’ enters the
-     character-wise visual mode.
+     character-wise visual mode; in a buffer of the major mode ‘help’,
+     it puts instead the value of the variable of the page on one line,
+     or breaks it again (‘help-value-toggle’).
 ‘V’
      Leave the visual mode and return to normal mode; the selection is
      dropped (‘visual-exit’).  In normal mode, ‘V’ enters the line-wise
@@ -2925,249 +2981,249 @@ Index
  [index ]
 * Menu:
 
-* --init-file:                           Configuration.       (line  42)
-* ::                                     Command Mode.        (line   6)
-* :e:                                    Buffer Management.   (line  13)
-* :q:                                    Basic Usage.         (line  31)
-* :w:                                    Basic Usage.         (line  29)
-* :wq:                                   Basic Usage.         (line  33)
-* ?:                                     Search and Replace.  (line   9)
-* *Messages* buffer:                     Basic Usage.         (line  72)
-* /:                                     Search and Replace.  (line   9)
-* ~/.config/tmax/init.tlisp:             Configuration.       (line  13)
-* ~/.config/tmax/tlpa/:                  Plugin System.       (line  29)
-* ADW view:                              The ADW View.        (line   6)
-* agent workflows, browsing:             The ADW View.        (line   6)
-* ANSI terminal:                         Frontends.           (line  14)
-* API categories:                        Command Reference.   (line  13)
-* apropos-command:                       Troubleshooting.     (line  68)
-* architecture:                          Introduction.        (line  11)
+* --init-file:                           Configuration.      (line   42)
+* ::                                     Command Mode.       (line    6)
+* :e:                                    Buffer Management.  (line   13)
+* :q:                                    Basic Usage.        (line   31)
+* :w:                                    Basic Usage.        (line   29)
+* :wq:                                   Basic Usage.        (line   33)
+* ?:                                     Search and Replace. (line    9)
+* *Messages* buffer:                     Basic Usage.        (line   72)
+* /:                                     Search and Replace. (line    9)
+* ~/.config/tmax/init.tlisp:             Configuration.      (line   13)
+* ~/.config/tmax/tlpa/:                  Plugin System.      (line   29)
+* ADW view:                              The ADW View.       (line    6)
+* agent workflows, browsing:             The ADW View.       (line    6)
+* ANSI terminal:                         Frontends.          (line   14)
+* API categories:                        Command Reference.  (line   13)
+* apropos-command:                       Troubleshooting.    (line   68)
+* architecture:                          Introduction.       (line   11)
 * architecture, daemon/client:           Daemon/Client Architecture.
-                                                              (line   6)
+                                                             (line    6)
 * auto-daemon-start:                     Daemon/Client Architecture.
-                                                              (line  21)
-* auto-mode:                             Mode Detection.      (line   6)
-* basic usage:                           Basic Usage.         (line   6)
-* bindings, troubleshooting:             Troubleshooting.     (line  23)
-* block-wise selection:                  Visual Mode.         (line  15)
-* buffer management:                     Buffer Management.   (line   6)
-* buffer-switch:                         Buffer Management.   (line  25)
-* buffers:                               Buffer Management.   (line   6)
-* building from source:                  Installation.        (line  21)
-* built-in functions:                    Configuration.       (line 122)
+                                                             (line   21)
+* auto-mode:                             Mode Detection.     (line    6)
+* basic usage:                           Basic Usage.        (line    6)
+* bindings, troubleshooting:             Troubleshooting.    (line   23)
+* block-wise selection:                  Visual Mode.        (line   15)
+* buffer management:                     Buffer Management.  (line    6)
+* buffer-switch:                         Buffer Management.  (line   25)
+* buffers:                               Buffer Management.  (line    6)
+* building from source:                  Installation.       (line   21)
+* built-in functions:                    Configuration.      (line  122)
 * built-in major modes:                  Built-in Major Modes.
-                                                              (line   6)
-* Bun runtime:                           Installation.        (line   9)
+                                                             (line    6)
+* Bun runtime:                           Installation.       (line    9)
 * change operator:                       Operators and Text Objects.
-                                                              (line  21)
-* character:                             Characters.          (line   6)
-* character-wise selection:              Visual Mode.         (line  10)
+                                                             (line   21)
+* character:                             Characters.         (line    6)
+* character-wise selection:              Visual Mode.        (line   10)
 * client:                                Daemon/Client Architecture.
-                                                              (line   6)
+                                                             (line    6)
 * client commands:                       Daemon/Client Architecture.
-                                                              (line  54)
-* clipboard:                             Kill Ring.           (line   6)
-* comint-mode:                           Minor Modes.         (line  19)
-* command mode:                          Command Mode.        (line   6)
-* command mode commands:                 Command Mode.        (line  11)
-* command reference:                     Command Reference.   (line   6)
-* cond:                                  Configuration.       (line 254)
-* configuration:                         Configuration.       (line   6)
-* configuration variables:               Configuration.       (line  84)
-* count prefix:                          Key Bindings.        (line  93)
+                                                             (line   54)
+* clipboard:                             Kill Ring.          (line    6)
+* comint-mode:                           Minor Modes.        (line   19)
+* command mode:                          Command Mode.       (line    6)
+* command mode commands:                 Command Mode.       (line   11)
+* command reference:                     Command Reference.  (line    6)
+* cond:                                  Configuration.      (line  254)
+* configuration:                         Configuration.      (line    6)
+* configuration variables:               Configuration.      (line   84)
+* count prefix:                          Key Bindings.       (line   93)
 * count prefix, operators:               Operators and Text Objects.
-                                                              (line  79)
-* creating plugins:                      Plugin System.       (line  54)
-* custom init file:                      Configuration.       (line  42)
-* custom key bindings:                   Key Bindings.        (line 945)
-* customization:                         Configuration.       (line   6)
-* cycling the kill ring:                 Kill Ring.           (line  41)
+                                                             (line   79)
+* creating plugins:                      Plugin System.      (line   54)
+* custom init file:                      Configuration.      (line   42)
+* custom key bindings:                   Key Bindings.       (line 1001)
+* customization:                         Configuration.      (line    6)
+* cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
-                                                              (line   6)
-* daemon, won't start:                   Troubleshooting.     (line   9)
-* daemon/client:                         Introduction.        (line  33)
-* defmacro:                              Configuration.       (line 250)
-* defun:                                 Configuration.       (line 248)
+                                                             (line    6)
+* daemon, won't start:                   Troubleshooting.    (line    9)
+* daemon/client:                         Introduction.       (line   33)
+* defmacro:                              Configuration.      (line  250)
+* defun:                                 Configuration.      (line  248)
 * delete operator:                       Operators and Text Objects.
-                                                              (line  13)
-* describe-function:                     Troubleshooting.     (line  68)
-* describe-key:                          Troubleshooting.     (line  68)
-* describe-mode:                         Mode Detection.      (line  47)
-* design philosophy:                     Introduction.        (line  52)
-* development scripts:                   Installation.        (line  61)
-* directory editor:                      Dired.               (line   6)
-* dired:                                 Dired.               (line   6)
-* editing modes:                         Introduction.        (line  27)
-* editing modes <1>:                     Editing Modes.       (line   6)
-* editing workflow:                      Basic Usage.         (line  38)
-* editor API:                            Introduction.        (line  31)
-* editor freezes:                        Troubleshooting.     (line  36)
-* editor settings:                       Configuration.       (line  84)
-* emoji:                                 Characters.          (line   6)
-* encoding:                              Troubleshooting.     (line  47)
-* entering command mode:                 Command Mode.        (line   9)
-* entering insert mode:                  Insert Mode.         (line   9)
-* entering M-x mode:                     M-x Mode.            (line  12)
-* entering normal mode:                  Normal Mode.         (line  11)
-* eval-buffer:                           Configuration.       (line  64)
-* eval-init-file:                        Configuration.       (line  53)
-* evaluating buffer contents:            Configuration.       (line  64)
-* ex commands:                           Command Mode.        (line   6)
-* exiting insert mode:                   Insert Mode.         (line  11)
-* FAQ:                                   Troubleshooting.     (line   6)
-* file-local variables:                  Mode Detection.      (line   6)
-* first steps:                           Basic Usage.         (line  24)
+                                                             (line   13)
+* describe-function:                     Troubleshooting.    (line   68)
+* describe-key:                          Troubleshooting.    (line   68)
+* describe-mode:                         Mode Detection.     (line   47)
+* design philosophy:                     Introduction.       (line   52)
+* development scripts:                   Installation.       (line   61)
+* directory editor:                      Dired.              (line    6)
+* dired:                                 Dired.              (line    6)
+* editing modes:                         Introduction.       (line   27)
+* editing modes <1>:                     Editing Modes.      (line    6)
+* editing workflow:                      Basic Usage.        (line   38)
+* editor API:                            Introduction.       (line   31)
+* editor freezes:                        Troubleshooting.    (line   36)
+* editor settings:                       Configuration.      (line   84)
+* emoji:                                 Characters.         (line    6)
+* encoding:                              Troubleshooting.    (line   47)
+* entering command mode:                 Command Mode.       (line    9)
+* entering insert mode:                  Insert Mode.        (line    9)
+* entering M-x mode:                     M-x Mode.           (line   12)
+* entering normal mode:                  Normal Mode.        (line   11)
+* eval-buffer:                           Configuration.      (line   64)
+* eval-init-file:                        Configuration.      (line   53)
+* evaluating buffer contents:            Configuration.      (line   64)
+* ex commands:                           Command Mode.       (line    6)
+* exiting insert mode:                   Insert Mode.        (line   11)
+* FAQ:                                   Troubleshooting.    (line    6)
+* file-local variables:                  Mode Detection.     (line    6)
+* first steps:                           Basic Usage.        (line   24)
 * Frame:                                 Daemon/Client Architecture.
-                                                              (line 112)
+                                                             (line  112)
 * frames:                                Daemon/Client Architecture.
-                                                              (line 112)
-* frontends:                             Introduction.        (line  36)
-* frontends <1>:                         Frontends.           (line   6)
-* gap buffer:                            Buffer Management.   (line  76)
-* git clone:                             Installation.        (line  21)
-* help:                                  Troubleshooting.     (line  68)
-* help system:                           Introduction.        (line  39)
-* i:                                     Insert Mode.         (line   9)
-* if:                                    Configuration.       (line 242)
-* implementation, buffer:                Buffer Management.   (line  76)
-* incremental search:                    Search and Replace.  (line   9)
-* init file:                             Configuration.       (line   6)
-* init file <1>:                         Configuration.       (line  13)
-* init file errors:                      Troubleshooting.     (line  56)
-* init.tlisp:                            Configuration.       (line  13)
-* Ink frontend:                          Frontends.           (line  35)
-* insert mode:                           Insert Mode.         (line   6)
-* insert mode, entering:                 Basic Usage.         (line  27)
-* installation:                          Installation.        (line   6)
-* interactive evaluation:                Command Reference.   (line 179)
-* interchangeable frontends:             Frontends.           (line   6)
-* introduction:                          Introduction.        (line   6)
+                                                             (line  112)
+* frontends:                             Introduction.       (line   36)
+* frontends <1>:                         Frontends.          (line    6)
+* gap buffer:                            Buffer Management.  (line   76)
+* git clone:                             Installation.       (line   21)
+* help:                                  Troubleshooting.    (line   68)
+* help system:                           Introduction.       (line   39)
+* i:                                     Insert Mode.        (line    9)
+* if:                                    Configuration.      (line  242)
+* implementation, buffer:                Buffer Management.  (line   76)
+* incremental search:                    Search and Replace. (line    9)
+* init file:                             Configuration.      (line    6)
+* init file <1>:                         Configuration.      (line   13)
+* init file errors:                      Troubleshooting.    (line   56)
+* init.tlisp:                            Configuration.      (line   13)
+* Ink frontend:                          Frontends.          (line   35)
+* insert mode:                           Insert Mode.        (line    6)
+* insert mode, entering:                 Basic Usage.        (line   27)
+* installation:                          Installation.       (line    6)
+* interactive evaluation:                Command Reference.  (line  179)
+* interchangeable frontends:             Frontends.          (line    6)
+* introduction:                          Introduction.       (line    6)
 * JSON-RPC:                              Daemon/Client Architecture.
-                                                              (line  88)
-* key bindings:                          Key Bindings.        (line   6)
-* key bindings, not working:             Troubleshooting.     (line  23)
-* key-bind:                              Key Bindings.        (line 945)
-* keymaps:                               Key Bindings.        (line   6)
-* kill ring:                             Introduction.        (line  38)
-* kill ring <1>:                         Kill Ring.           (line   6)
-* lambda:                                Configuration.       (line 246)
-* language modes:                        Major Modes.         (line   6)
-* launcher scripts:                      Installation.        (line  36)
-* let:                                   Configuration.       (line 244)
-* line-wise selection:                   Visual Mode.         (line  13)
-* LSP diagnostics:                       Introduction.        (line  46)
-* M-x examples:                          M-x Mode.            (line  15)
-* M-x mode:                              M-x Mode.            (line   6)
-* macro recording:                       Introduction.        (line  45)
-* macro recording <1>:                   Configuration.       (line 100)
-* macros, keyboard:                      Configuration.       (line 100)
-* magic mode detection:                  Mode Detection.      (line   6)
-* major modes:                           Major Modes.         (line   6)
-* Messages buffer:                       Introduction.        (line  47)
-* messages buffer:                       Basic Usage.         (line  72)
-* minor modes:                           Minor Modes.         (line   6)
-* modal editing:                         Introduction.        (line  25)
-* mode detection:                        Major Modes.         (line   6)
-* mode detection <1>:                    Mode Detection.      (line   6)
-* modes:                                 Editing Modes.       (line   6)
+                                                             (line   88)
+* key bindings:                          Key Bindings.       (line    6)
+* key bindings, not working:             Troubleshooting.    (line   23)
+* key-bind:                              Key Bindings.       (line 1001)
+* keymaps:                               Key Bindings.       (line    6)
+* kill ring:                             Introduction.       (line   38)
+* kill ring <1>:                         Kill Ring.          (line    6)
+* lambda:                                Configuration.      (line  246)
+* language modes:                        Major Modes.        (line    6)
+* launcher scripts:                      Installation.       (line   36)
+* let:                                   Configuration.      (line  244)
+* line-wise selection:                   Visual Mode.        (line   13)
+* LSP diagnostics:                       Introduction.       (line   46)
+* M-x examples:                          M-x Mode.           (line   15)
+* M-x mode:                              M-x Mode.           (line    6)
+* macro recording:                       Introduction.       (line   45)
+* macro recording <1>:                   Configuration.      (line  100)
+* macros, keyboard:                      Configuration.      (line  100)
+* magic mode detection:                  Mode Detection.     (line    6)
+* major modes:                           Major Modes.        (line    6)
+* Messages buffer:                       Introduction.       (line   47)
+* messages buffer:                       Basic Usage.        (line   72)
+* minor modes:                           Minor Modes.        (line    6)
+* modal editing:                         Introduction.       (line   25)
+* mode detection:                        Major Modes.        (line    6)
+* mode detection <1>:                    Mode Detection.     (line    6)
+* modes:                                 Editing Modes.      (line    6)
 * multi-client:                          Daemon/Client Architecture.
-                                                              (line 112)
-* n:                                     Search and Replace.  (line   9)
-* normal mode:                           Normal Mode.         (line   6)
-* normal mode key bindings:              Key Bindings.        (line   9)
-* normal mode, returning to:             Basic Usage.         (line  28)
-* numeric prefix:                        Key Bindings.        (line  93)
-* observability:                         Basic Usage.         (line  72)
-* opening buffers:                       Buffer Management.   (line  13)
+                                                             (line  112)
+* n:                                     Search and Replace. (line    9)
+* normal mode:                           Normal Mode.        (line    6)
+* normal mode key bindings:              Key Bindings.       (line    9)
+* normal mode, returning to:             Basic Usage.        (line   28)
+* numeric prefix:                        Key Bindings.       (line   93)
+* observability:                         Basic Usage.        (line   72)
+* opening buffers:                       Buffer Management.  (line   13)
 * operators:                             Operators and Text Objects.
-                                                              (line   6)
+                                                             (line    6)
 * operators <1>:                         Operators and Text Objects.
-                                                              (line   9)
-* package archive:                       Plugin System.       (line   6)
-* PATH:                                  Installation.        (line  36)
-* plugin directory:                      Plugin System.       (line  29)
-* plugin management:                     Plugin System.       (line  13)
-* plugin system:                         Introduction.        (line  44)
-* plugins:                               Plugin System.       (line   6)
-* prefix keys:                           Key Bindings.        (line 965)
-* prerequisites:                         Installation.        (line   9)
-* problems:                              Troubleshooting.     (line   6)
-* progn:                                 Configuration.       (line 252)
+                                                             (line    9)
+* package archive:                       Plugin System.      (line    6)
+* PATH:                                  Installation.       (line   36)
+* plugin directory:                      Plugin System.      (line   29)
+* plugin management:                     Plugin System.      (line   13)
+* plugin system:                         Introduction.       (line   44)
+* plugins:                               Plugin System.      (line    6)
+* prefix keys:                           Key Bindings.       (line 1021)
+* prerequisites:                         Installation.       (line    9)
+* problems:                              Troubleshooting.    (line    6)
+* progn:                                 Configuration.      (line  252)
 * protocol:                              Daemon/Client Architecture.
-                                                              (line  88)
-* q:                                     Configuration.       (line 100)
-* quasiquote:                            Configuration.       (line 260)
-* query-replace:                         Search and Replace.  (line  27)
-* quitting:                              Basic Usage.         (line  31)
-* quote:                                 Configuration.       (line 240)
-* React frontend:                        Frontends.           (line  35)
-* reference:                             Command Reference.   (line   6)
-* REGISTER:                              Configuration.       (line 100)
-* reloading configuration:               Configuration.       (line  53)
-* REPL:                                  Command Reference.   (line 179)
-* replace:                               Search and Replace.  (line   6)
-* replace <1>:                           Search and Replace.  (line  27)
-* replace-yes:                           Search and Replace.  (line  27)
-* save-as mode detection:                Mode Detection.      (line  38)
-* saving:                                Basic Usage.         (line  29)
-* search:                                Search and Replace.  (line   6)
+                                                             (line   88)
+* q:                                     Configuration.      (line  100)
+* quasiquote:                            Configuration.      (line  260)
+* query-replace:                         Search and Replace. (line   27)
+* quitting:                              Basic Usage.        (line   31)
+* quote:                                 Configuration.      (line  240)
+* React frontend:                        Frontends.          (line   35)
+* reference:                             Command Reference.  (line    6)
+* REGISTER:                              Configuration.      (line  100)
+* reloading configuration:               Configuration.      (line   53)
+* REPL:                                  Command Reference.  (line  179)
+* replace:                               Search and Replace. (line    6)
+* replace <1>:                           Search and Replace. (line   27)
+* replace-yes:                           Search and Replace. (line   27)
+* save-as mode detection:                Mode Detection.     (line   38)
+* saving:                                Basic Usage.        (line   29)
+* search:                                Search and Replace. (line    6)
 * server:                                Daemon/Client Architecture.
-                                                              (line   6)
-* snippet-mode:                          Minor Modes.         (line  14)
+                                                             (line    6)
+* snippet-mode:                          Minor Modes.        (line   14)
 * socket:                                Daemon/Client Architecture.
-                                                              (line  88)
-* SPC ;:                                 M-x Mode.            (line   6)
-* special buffers:                       Buffer Management.   (line  36)
-* standard library:                      Configuration.       (line 122)
+                                                             (line   88)
+* SPC ;:                                 M-x Mode.           (line    6)
+* special buffers:                       Buffer Management.  (line   36)
+* standard library:                      Configuration.      (line  122)
 * starting daemon:                       Daemon/Client Architecture.
-                                                              (line  15)
-* starting tmax:                         Basic Usage.         (line   9)
-* status line:                           Basic Usage.         (line  53)
-* Steep frontend:                        Frontends.           (line  46)
-* submitting plugins:                    Plugin System.       (line  71)
-* switching buffers:                     Buffer Management.   (line  25)
-* T-Lisp:                                Introduction.        (line  11)
-* T-Lisp interpreter:                    Introduction.        (line  28)
-* T-Lisp testing:                        Command Reference.   (line 151)
-* terminal frontend:                     Frontends.           (line  14)
-* testing framework:                     Command Reference.   (line 151)
+                                                             (line   15)
+* starting tmax:                         Basic Usage.        (line    9)
+* status line:                           Basic Usage.        (line   53)
+* Steep frontend:                        Frontends.          (line   46)
+* submitting plugins:                    Plugin System.      (line   71)
+* switching buffers:                     Buffer Management.  (line   25)
+* T-Lisp:                                Introduction.       (line   11)
+* T-Lisp interpreter:                    Introduction.       (line   28)
+* T-Lisp testing:                        Command Reference.  (line  151)
+* terminal frontend:                     Frontends.          (line   14)
+* testing framework:                     Command Reference.  (line  151)
 * text objects:                          Operators and Text Objects.
-                                                              (line   6)
+                                                             (line    6)
 * text objects <1>:                      Operators and Text Objects.
-                                                              (line  27)
-* TLPA:                                  Plugin System.       (line   6)
+                                                             (line   27)
+* TLPA:                                  Plugin System.      (line    6)
 * tmax --daemon:                         Daemon/Client Architecture.
-                                                              (line  15)
+                                                             (line   15)
 * tmax command:                          Daemon/Client Architecture.
-                                                              (line  30)
+                                                             (line   30)
 * tmaxclient command:                    Daemon/Client Architecture.
-                                                              (line  54)
-* troubleshooting:                       Troubleshooting.     (line   6)
-* TUI frontend:                          Frontends.           (line  14)
-* tutorial:                              Basic Usage.         (line  24)
-* TypeScript core:                       Introduction.        (line  11)
-* Unicode:                               Characters.          (line   6)
+                                                             (line   54)
+* troubleshooting:                       Troubleshooting.    (line    6)
+* TUI frontend:                          Frontends.          (line   14)
+* tutorial:                              Basic Usage.        (line   24)
+* TypeScript core:                       Introduction.       (line   11)
+* Unicode:                               Characters.         (line    6)
 * unified CLI:                           Daemon/Client Architecture.
-                                                              (line  30)
-* unquote:                               Configuration.       (line 263)
-* unquote-splicing:                      Configuration.       (line 265)
-* unresponsive:                          Troubleshooting.     (line  36)
-* UTF-8:                                 Troubleshooting.     (line  47)
-* verification:                          Installation.        (line  47)
-* vim key bindings:                      Introduction.        (line  25)
-* visual mode:                           Visual Mode.         (line   6)
-* visual mode IS IMPLEMENTED:            Visual Mode.         (line   6)
-* visual mode operations:                Visual Mode.         (line  17)
-* which-key:                             Introduction.        (line  41)
-* which-key <1>:                         Minor Modes.         (line  10)
-* which-key <2>:                         Key Bindings.        (line 965)
-* write-file:                            Mode Detection.      (line  38)
-* yank:                                  Kill Ring.           (line   6)
+                                                             (line   30)
+* unquote:                               Configuration.      (line  263)
+* unquote-splicing:                      Configuration.      (line  265)
+* unresponsive:                          Troubleshooting.    (line   36)
+* UTF-8:                                 Troubleshooting.    (line   47)
+* verification:                          Installation.       (line   47)
+* vim key bindings:                      Introduction.       (line   25)
+* visual mode:                           Visual Mode.        (line    6)
+* visual mode IS IMPLEMENTED:            Visual Mode.        (line    6)
+* visual mode operations:                Visual Mode.        (line   17)
+* which-key:                             Introduction.       (line   41)
+* which-key <1>:                         Minor Modes.        (line   10)
+* which-key <2>:                         Key Bindings.       (line 1021)
+* write-file:                            Mode Detection.     (line   38)
+* yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
-                                                              (line  17)
-* yank-pop:                              Kill Ring.           (line  41)
-* yasnippet:                             Minor Modes.         (line  14)
-* zero dependencies:                     Introduction.        (line  19)
+                                                             (line   17)
+* yank-pop:                              Kill Ring.          (line   41)
+* yasnippet:                             Minor Modes.        (line   14)
+* zero dependencies:                     Introduction.       (line   19)
 
 
 Tag Table:
@@ -3188,18 +3244,18 @@ Node: Built-in Major Modes21768
 Node: Mode Detection24057
 Node: Minor Modes26953
 Node: Key Bindings28147
-Node: Operators and Text Objects73345
-Node: Search and Replace75667
-Node: Kill Ring77261
-Node: Buffer Management79032
-Node: Dired81504
-Node: The ADW View84065
-Node: Configuration88770
-Node: Plugin System96105
-Node: Frontends98305
-Node: Troubleshooting100379
-Node: Command Reference102848
-Node: Index109462
+Node: Operators and Text Objects77356
+Node: Search and Replace79678
+Node: Kill Ring81272
+Node: Buffer Management83043
+Node: Dired85515
+Node: The ADW View88076
+Node: Configuration92781
+Node: Plugin System100116
+Node: Frontends102316
+Node: Troubleshooting104390
+Node: Command Reference106859
+Node: Index113473
 
 End Tag Table
 

@@ -32,6 +32,10 @@
  *   `MODES_NOT_LANDED`.
  * - Row 4: every minor mode defined (`define-minor-mode "NAME"`) is named in the manual, save those of
  *   `MINOR_MODES_NOT_LANDED`.
+ * - Row 5: no item of a section of the four states names a word that is no key bound in that state, save the items of the
+ *   manual of `main` that stand for keys run by the handlers of TypeScript, for examples of a count, or for `SPC ;`
+ *   (`ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE`): so a table that is not a table of keys cannot name a key of the
+ *   piece.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -235,6 +239,29 @@ const ITEMS: { state: string; key: string }[] = (() => {
 
 /** A key is named in a state when it is an item of a table of the section of that state. */
 const keyNamed = (state: string, key: string): boolean => ITEMS.some((i) => i.state === state && i.key === key);
+
+/**
+ * The items of the four sections, in the manual of `main`, that name no key bound by a `key-bind` of the core in their
+ * state: the keys the handlers of TypeScript run themselves (`dd`, `yy`, `dw`, `cw`, `gg` in the normal state, where the
+ * operator and its motion are read; `Backspace` in the insert and command states), the examples of a count in the table
+ * "Count Prefix" (`3j`, `10G`, `2yy`, `5dd`), and the item `@item SPC ;` of `main`, read as `SPC` alone (Q-7 of the spec: the
+ * piece of the keys that follow a leader writes it between braces, and `SPC` leaves this list). Any other such item would
+ * name a key of the piece without being one: row 5 refuses it.
+ */
+const ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE: string[] = [
+  "command Backspace",
+  "insert Backspace",
+  "normal 10G",
+  "normal 2yy",
+  "normal 3j",
+  "normal 5dd",
+  "normal SPC",
+  "normal cw",
+  "normal dd",
+  "normal dw",
+  "normal gg",
+  "normal yy",
+];
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A name is named when the manual holds it as a word (between marks that are not characters of a name). */
 const wordIn = (name: string): boolean => new RegExp(`(^|[^a-zA-Z0-9_!?*<>=+/-])${escapeRe(name)}([^a-zA-Z0-9_!?*<>=+/-]|$)`).test(MANUAL_LINES.join("\n"));
@@ -274,5 +301,12 @@ describe("#470 — the manual of the editor names every key that is bound and ev
     expect(modes.length).toBeGreaterThan(10);
     expect(modes.filter((m) => !wordIn(m)), "minor modes not named in the manual").toEqual(MINOR_MODES_NOT_LANDED);
     expect(MINOR_MODES_NOT_LANDED.filter(wordIn), "modes of MINOR_MODES_NOT_LANDED that are named: the list is to be emptied").toEqual([]);
+  });
+
+  test("row 5: no item of a section of the four states names a word that is no key bound in that state, save the tables of main", () => {
+    const all = bindings();
+    const notAKey = ITEMS.filter((i) => (STATES as readonly string[]).includes(i.state) && !all.some((b) => b.state === i.state && b.key === i.key))
+      .map((i) => `${i.state} ${i.key}`).sort();
+    expect(notAKey, "items of the four sections that name no key bound in their state").toEqual(ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE);
   });
 });
