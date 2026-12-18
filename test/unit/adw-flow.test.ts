@@ -1292,3 +1292,54 @@ describe("adw flow, graded: a build before each round (2026-12-17)", () => {
     expect(existsSync(s.agents)).toBe(false);
   });
 });
+
+// -- THE CHECKS OF A ROUND ARE TOLD to the review, the coach and the correction (2026-12-18) ---------------------------
+//
+// No step of a model has a shell. The review of the second run of #481 scored 5 because "nothing was run", and
+// marked its three criteria not met, while the check of its round had just run the tests and the typechecks,
+// green (its receipt: 233 pass, 0 fail; typecheck:src exit 0; typecheck:test exit 0). The prompts of the loop
+// carry now each check of the round as it ended: its command, its exit code, the end of what it printed.
+
+/** A stand-in for the check of an operator that ends well and says what it ran. */
+function checkSaysStandIn(b: Pick<Box, "folder">): string {
+  const file = join(b.folder, "check-says.ts");
+  writeFileSync(file, ['console.log("CHECK-MARK: 233 pass, 0 fail; typecheck:src exit 0");', "process.exit(0);", ""].join("\n"));
+  return file;
+}
+
+describe("adw flow, graded: the checks of the round are told to the review, the coach and the correction (2026-12-18)", () => {
+  test("the prompt of the review, of the coach and of the correction names the check of the round: its command, its exit code, and the end of what it printed", 120_000, () => {
+    const s = source();
+    const checkFile = checkSaysStandIn(s);
+    // 8 in round 1 (a coach and a correction are asked), 9 in round 2
+    script(s, { build: versions.slice(0, 2), verdict: [V(8, "minor"), V(9, "minor")], coach: [PLAN] });
+    const { box: b, r } = startWith(s, gradedOn(`bun ${checkFile}`));
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    const prompts = asked(b);
+    const reviews = prompts.filter((x) => x.role === "verdict"); // the stand-in calls the role of a review `verdict`
+    const coaches = prompts.filter((x) => x.role === "coach");
+    const builds = prompts.filter((x) => x.role === "build");
+    expect([reviews.length, coaches.length, builds.length]).toEqual([2, 1, 2]); // two reviews, one coach, the patch and one correction
+    const section = (p: unknown, request: string): string => {
+      const text = String(p);
+      const at = text.indexOf("## The checks of this round");
+      return at < 0 ? "" : text.slice(at, at + 1600);
+    };
+    for (const [who, prompt, request] of [
+      ["the review of round 1", reviews[0]!.stdin, "verify.1"],
+      ["the coach of round 1", coaches[0]!.stdin, "verify.1"],
+      ["the correction of round 1", builds[1]!.stdin, "verify.1"],
+      ["the review of round 2", reviews[1]!.stdin, "verify.2"],
+    ] as const) {
+      const text = section(prompt, request);
+      expect(text === "" ? `${who}: THE SECTION IS NOT THERE` : `${who}: the section is there`).toBe(`${who}: the section is there`);
+      expect(text).toContain(`\`${request}\``); // the check of THIS round
+      expect(text).toContain(`bun ${checkFile}`); // its command
+      expect(text).toContain("exit code 0"); // its exit code
+      expect(text).toContain("CHECK-MARK: 233 pass, 0 fail; typecheck:src exit 0"); // the end of what it printed
+    }
+    // a review is told the check of ITS round, not of the round before
+    expect(section(reviews[1]!.stdin, "verify.2")).not.toContain("`verify.1`");
+    expect(section(reviews[0]!.stdin, "verify.1")).not.toContain("`verify.2`");
+  });
+});

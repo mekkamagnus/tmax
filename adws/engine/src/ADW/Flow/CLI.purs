@@ -49,7 +49,7 @@ import ADW.Flow.Loop (blankEvent)
 import ADW.Flow.Baseline (failuresOf, fresh, isNoneGiven, namesOf, noneGiven) as B
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
 import ADW.Host (appendLine, copyFile, getEnv, gitIn, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, runLogged, writePrivateExclusive)
-import ADW.Json (decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
+import ADW.Json (decInt, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
 import ADW.Ledger (releaseLock, syncRun, takeLock)
 import Data.Argonaut.Core (Json)
@@ -2084,12 +2084,79 @@ loopPrompt ctx r fl wt l stage role instruction more = do
     Left why -> pure (Left why)
     Right t -> do
       before <- beforeOf ctx r t
+      checks <- checksOfRound ctx fl l.round
       let
         step = { name: stage, title: instruction, kind: Model role instruction }
 
         framing =
           { workspace: ctx.workspace, run: ctx.run, worktree: wt.path, branch: wt.branch }
-      pure (Right (promptText framing fl r step ("round " <> show l.round) before <> "\n\n" <> more))
+      pure (Right (promptText framing fl r step ("round " <> show l.round) before <> "\n\n" <> checks <> more))
+
+-- What the checks of a round RAN, told to the review, the coach and the correction (2026-12-18; the question 3
+-- of the tab work-adw-056, built on its recommended option). No step of a model has a shell: a review that is
+-- not told judges "nothing was run". The review of the second run of #481 scored 5 and marked its three criteria
+-- not met, while the check of its round had just run the tests and the typechecks (233 pass, 0 fail; both
+-- typechecks exit 0). Each check of the round is given as it ended: its command, its exit code, what the loop
+-- made of it (a failure allowed by name says so), and the end of what it printed. Nothing is summed and
+-- nothing is judged here: the receipt is given as it is.
+checksOfRound :: Ctx -> Flow -> Int -> Effect String
+checksOfRound ctx fl round = do
+  -- The build of the operator (when one was given) and the check of the round; a check that left no receipt
+  -- is not spoken of.
+  parts <- mapMaybe identity <$> traverse one [ "build", "verify" ]
+  pure
+    if length parts == 0 then ""
+    else
+      joinWith "\n"
+        [ "## The checks of this round, as they ended"
+        , ""
+        , "Commands of the OPERATOR, run in this checkout before you were asked. Their exit code and what they printed are facts of this round: a criterion that asks whether a test or a typecheck passes is read in them. What they did not run is still to be said."
+        , ""
+        , joinWith "\n\n" parts
+        , ""
+        ]
+  where
+  one name = case commandOf fl name of
+    [] -> pure Nothing
+    argv -> do
+      let
+        request = name <> "." <> show round
+
+        base = ctx.dir <> "/receipts/" <> request
+      codeM <- readIfThere (base <> ".json")
+      journalM <- readIfThere (runDir ctx.agents ctx.workspace ctx.run <> "/loop.jsonl")
+      printed <- tailOf (base <> ".log")
+      let
+        code = case codeM of
+          Nothing -> "not kept"
+          Just text -> case Json.parse text >>= decObj "the receipt" >>= \o -> decInt "exitCode" o of
+            Right c -> show c
+            Left _ -> "not read"
+
+        -- What the loop made of it (its event of the journal): a failure allowed by name against the baseline
+        -- of main says so beside the exit code of the command.
+        saidOf = case journalM of
+          Nothing -> ""
+          Just text ->
+            case
+              last
+                ( mapMaybe
+                    (\line -> case L.decodeEvent line of
+                      Left _ -> Nothing
+                      Right e -> Just e
+                    )
+                    (filter (\x -> x /= "") (split (Pattern "\n") text))
+                ) of
+              Just e | e.request == request && e.why /= "" -> " — " <> e.why
+              _ -> ""
+      pure
+        ( Just
+            ( "### `" <> request <> "` — `" <> joinWith " " argv <> "` — exit code " <> code <> saidOf
+                <> "\n\nThe end of what it printed:\n\n```\n"
+                <> printed
+                <> "\n```"
+            )
+        )
 
 -- The answer of a job, by its stage and its attempt ("" when it left none).
 answerAt :: Ctx -> String -> Int -> Effect String

@@ -730,6 +730,16 @@ bun $B flow start --graded --recipe bugfix … --check-verify "…" --check-fina
 
 PureScript: `ADW.Flow.Loop` (`built`, `buildFails`; the event `build` at the opening of a round). Tests: `Test.ADW.Loop`; `test/unit/adw-flow.test.ts`, "a build before each round" (3): the built file is in the pinned tree; a build that fails twice blocks the loop with the correction told by what it printed; a build given to a recipe without a loop is refused.
 
+## The checks of the round are told to the review, the coach and the correction (RFC-056, 2026-12-18)
+
+No step of a model has a shell. A review that is told nothing of the check of its round judges "nothing was run": in the pilot, the review of the second run of #481 scored 5 and marked its three criteria not met, while the check of its round had just run seven test files (233 pass, 0 fail) and both typechecks — its single finding was "no run backs the candidate … the score stands for that, not for a defect I observed". The same loop would have said it again each round.
+
+The prompts of the loop — the review, the coach and the correction — carry now a section, **"The checks of this round, as they ended"**: for the build of the operator (when one was given) and the check of the round, their command, their exit code, what the loop made of them (a failure allowed by name against the baseline says so), and the end of what they printed (the last 60 lines of the receipt). Nothing is summed and nothing is judged there: the receipt is given as it is. A review is told the checks of **its** round only.
+
+Built on the recommended option of the question the tab `work-adw-056` posted on 2026-12-18 (a question no longer stops a tab: the lead, 13:12 the day before); the user has not decided it yet (RFC-056, section 7).
+
+Tests: `test/unit/adw-flow.test.ts`, "the checks of the round are told to the review, the coach and the correction" (1): the section is in the four prompts, with the command, `exit code 0` and what the check printed; a review is not told the check of the round before. Red on the bundle of the commit before.
+
 ## The documentation step — `--docs` (RFC-056, checkpoint 8) — opt-in
 
 `--docs` on a start adds one step after all the others of a recipe (after the loop of a graded run). It needs `--check-docs "<command>"`: the validation of the documentation, the operator's command, run once.
