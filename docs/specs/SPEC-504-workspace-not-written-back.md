@@ -1,6 +1,6 @@
 # SPEC-504 — a daemon that did not open the workspace must not write it back (#504)
 
-Status: in a round beyond the cap, by the word of the lead of 2026-12-18 13:23 (the user resting): round 11. Round 10 was the cap of ten at 8/10 (C-6, C-13 and C-16 not met by four LOW findings, F-53 to F-56); the four were read against the code, held, and are fixed in round 11. If the round gives 9 the piece goes to the heavy runs (step 7); if not it stops at its grade, and nothing is landed without the user. Branch `issue-504`
+Status: **landed on 2026-12-19, grade 9 at round 11** (glm-5.4[1m]; the rounds: 5, 7, 8, 8, 6, 2, 6, 7, 8, 8, 9). Round 11 was beyond the cap of ten by the interim word of the lead of 2026-12-18 13:23, reported to the user. Two LOW findings of round 11 are open and not fixed at the bar: F-57 (the fold of `..` after a link) and F-58 (a copy of a sentence in a frame when the editor's line moved first); with the correction about a rename (the field `workspace` left behind) and the lines under "Out of this piece", they are for the lead to file. Branch `issue-504`, on main `00075f52`; the history is in the record
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-504-workspace-not-written-back.md` beside this file. This file changes only when
