@@ -9,21 +9,25 @@
  * one of its bindings in that state names no major mode: it is bound in every buffer of that state. A key whose
  * bindings all name a major mode belongs to that mode: the piece that writes the sections of the modes takes it.
  *
- * A key is NAMED when it is an item of a table of the manual: a line `@item KEY` or `@itemx KEY`, the key alone
- * on the line or followed by a space and its description. A key that holds a space (`C-w +`, `C-h a`, `SPC ;`)
- * is written with the whole item between braces, `@item @kbd{C-w +}`: there the key is what the braces hold,
- * spaces included (without the braces, the first word alone is the key: `@item C-w +` names `C-w`). A key named
- * in prose only is not named. The source spells three characters of a key as texinfo asks: `@@` is `@`, `@{` is
- * `{`, `@}` is `}` (they build to exactly those characters in the `.info`); the test reads them back. Every other
- * character of a key (`"`, `'`, `` ` ``, `~`, …) is spelled as it is. A key that the code spells with a backslash
- * (`"\""` is the key `"`) is read as the key it names.
+ * A key is NAMED in a state when it is an item of a table of the SECTION OF THAT STATE of the chapter "Key
+ * Bindings" (`@section Normal Mode Key Bindings`, … Insert …, … Visual …, … Command …): a line `@item KEY` or
+ * `@itemx KEY`, the key alone on the line or followed by a space and its description. A key bound in two states
+ * keeps an item in each: the item of one state does not name the key in the other. A key that holds a space
+ * (`C-w +`, `C-h a`, `SPC ;`) is written with the whole key between braces, `@item @kbd{C-w +}` (a description
+ * may follow the closing brace): there the key is what the braces hold, spaces included (without the braces, the
+ * first word alone is the key: `@item C-w +` names `C-w`). A key named in prose, or in an item of another
+ * chapter, is not named. The source spells three characters of a key as texinfo asks: `@@` is `@`, `@{` is `{`,
+ * `@}` is `}` (they build to exactly those characters in the `.info`); the test reads them back, and an item
+ * whose at sign spells no character (`@item @`, which the build warns of) names no key. Every other character of
+ * a key (`"`, `'`, `` ` ``, `~`, …) is spelled as it is. A key that the code spells with a backslash (`"\""` is
+ * the key `"`) is read as the key it names.
  *
  * Rows:
- * - Row 1: the search finds the bindings (the row cannot pass on nothing).
+ * - Row 1: the search finds the bindings and the four sections (the row cannot pass on nothing).
  * - Row 2: every key bound in the normal, insert, visual and command states, in every buffer (global), is an
- *   item of the manual, save the keys of the pieces of the row that are not landed: `KEYS_NOT_LANDED` names
- *   them, they alone may miss an item, and each of them still misses one (a key of the list that gains its
- *   item is seen: the list is to be emptied, piece by piece).
+ *   item of the section of its state, save the keys of the pieces of the row that are not landed:
+ *   `KEYS_NOT_LANDED` names them, they alone may miss an item, and each of them still misses one (a key of the
+ *   list that gains its item is seen: the list is to be emptied, piece by piece).
  * - Row 3: every major mode registered (`(major-mode-register "NAME"`) is named in the manual, save those of
  *   `MODES_NOT_LANDED`.
  * - Row 4: every minor mode defined (`define-minor-mode "NAME"`) is named in the manual, save those of
@@ -204,21 +208,33 @@ const fromTexinfo = (s: string): string => s.replace(/@([@{}])/g, "$1");
 const fromSource = (s: string): string => s.replace(/\\(.)/g, "$1");
 
 /**
- * The keys of a table of the manual: what stands after `@item` or `@itemx` on a line. The whole item between
- * `@kbd{…}` is the key, spaces included; otherwise the key is the first word (a description may follow it).
+ * The items of the tables of the manual, each with the STATE whose section of the chapter "Key Bindings" holds it ("" for an
+ * item that stands anywhere else): what stands after `@item` or `@itemx` on a line. The whole item between `@kbd{…}` is the
+ * key, spaces included (a description may follow the closing brace); otherwise the key is the first word (a description may
+ * follow it). An item with an at sign that spells no character of texinfo (`@item @`, which the build warns of) names no key.
  */
-const ITEMS = MANUAL_LINES.flatMap((l) => {
-  const m = l.match(/^@itemx?\s+(.*)$/);
-  if (!m) return [];
-  const rest = (m[1] ?? "").trim();
-  const braced = rest.match(/^@kbd\{([^}]*)\}$/);
-  const spelled = braced ? (braced[1] ?? "") : rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
-  const key = fromTexinfo(spelled);
-  return key === "" ? [] : [key];
-});
+const ITEMS: { state: string; key: string }[] = (() => {
+  const out: { state: string; key: string }[] = [];
+  let state = "";
+  for (const l of MANUAL_LINES) {
+    if (/^@(chapter|section) /.test(l)) {
+      const m = l.match(/^@section (Normal|Insert|Visual|Command) Mode Key Bindings$/);
+      state = m ? (m[1] ?? "").toLowerCase() : "";
+    }
+    const m = l.match(/^@itemx?\s+(.*)$/);
+    if (!m) continue;
+    const rest = (m[1] ?? "").trim();
+    const braced = rest.match(/^@kbd\{((?:@.|[^}])*)\}(\s.*)?$/);
+    const spelled = braced ? (braced[1] ?? "") : rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
+    // an at sign that spells no character is one left after the three spellings are read
+    if (spelled === "" || spelled.replace(/@[@{}]/g, "").includes("@")) continue;
+    out.push({ state, key: fromTexinfo(spelled) });
+  }
+  return out;
+})();
 
-/** A key is named when it is an item of a table. */
-const keyNamed = (key: string): boolean => ITEMS.includes(key);
+/** A key is named in a state when it is an item of a table of the section of that state. */
+const keyNamed = (state: string, key: string): boolean => ITEMS.some((i) => i.state === state && i.key === key);
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A name is named when the manual holds it as a word (between marks that are not characters of a name). */
 const wordIn = (name: string): boolean => new RegExp(`(^|[^a-zA-Z0-9_!?*<>=+/-])${escapeRe(name)}([^a-zA-Z0-9_!?*<>=+/-]|$)`).test(MANUAL_LINES.join("\n"));
@@ -230,16 +246,18 @@ describe("#470 — the manual of the editor names every key that is bound and ev
     for (const state of STATES) expect(all.filter((b) => b.state === state).length, state).toBeGreaterThan(0);
     expect(all.some((b) => b.majorMode !== ""), "a binding that names a major mode").toBe(true);
     expect(ITEMS.length).toBeGreaterThan(80);
+    for (const state of STATES) expect(ITEMS.filter((i) => i.state === state).length, `items in the section of the ${state} state`).toBeGreaterThan(0);
   });
 
-  test("row 2: every key bound in every buffer of the four states is an item of the manual, save the keys of the pieces not landed", () => {
+  test("row 2: every key bound in every buffer of the four states is an item of a table of the section of its state, save the keys of the pieces not landed", () => {
     const all = bindings();
-    const globalKeys = [...new Set(all.filter((b) => (STATES as readonly string[]).includes(b.state)).map((b) => `${b.state}\u0000${b.key}`))]
-      .filter((id) => all.some((b) => `${b.state}\u0000${b.key}` === id && b.majorMode === ""))
-      .map((id) => id.slice(id.indexOf("\u0000") + 1));
-    const missing = [...new Set(globalKeys)].filter((key) => !keyNamed(key)).sort();
-    expect(missing, "keys bound in every buffer that are not an item of the manual").toEqual(KEYS_NOT_LANDED);
-    expect(KEYS_NOT_LANDED.filter(keyNamed), "keys of KEYS_NOT_LANDED that have an item: the list is to be emptied").toEqual([]);
+    const global = [...new Set(all.filter((b) => (STATES as readonly string[]).includes(b.state) && b.majorMode === "").map((b) => `${b.state}\u0000${b.key}`))]
+      .map((id) => ({ state: id.slice(0, id.indexOf("\u0000")), key: id.slice(id.indexOf("\u0000") + 1) }));
+    const missing = global.filter((k) => !keyNamed(k.state, k.key)).map((k) => `${k.state} ${k.key}`).sort();
+    expect(missing, "keys bound in every buffer that are not an item of the section of their state").toEqual(
+      [...new Set(KEYS_NOT_LANDED)].flatMap((key) => global.filter((k) => k.key === key).map((k) => `${k.state} ${key}`)).sort(),
+    );
+    expect(KEYS_NOT_LANDED.filter((key) => ITEMS.some((i) => i.key === key)), "keys of KEYS_NOT_LANDED that have an item: the list is to be emptied").toEqual([]);
   });
 
   test("row 3: every major mode registered is named in the manual, save the modes of the piece not landed", () => {
