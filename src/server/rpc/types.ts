@@ -472,6 +472,8 @@ export interface WorkspaceMoveWindowResult {
   target?: string;
   moved?: string;
   noop?: boolean;
+  /** SPEC-504 (the note of the lead of 2026-12-18 23:55): why the window was not moved. */
+  message?: string;
 }
 
 /**

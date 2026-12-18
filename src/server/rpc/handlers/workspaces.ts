@@ -181,6 +181,16 @@ export function createWorkspaceHandlers(ctx: ServerContext): {
     if (typeof targetName !== 'string' || targetName.length === 0) {
       throw new Error('workspace-move-window target is required');
     }
+    // SPEC-504 (#504, the note of the lead of 2026-12-18 23:55): a daemon which shows the workspace to
+    // nobody does not move a window either, as it writes nothing (C-9). The move writes the two
+    // workspaces; without a frame nothing was written, the switch which followed read the target again
+    // from its file, and the buffer was gone. One rule for every door: nothing before the first frame.
+    if (!ctx.aFrameCame()) {
+      const whose = ctx.getServerMode() === 'embedded'
+        ? 'this editor brings no workspace back: nothing of a workspace is saved without a frame'
+        : 'this daemon shows the workspace to nobody: no frame is connected to it';
+      return { success: false, target: targetName, message: `The window was not moved: ${whose}` };
+    }
     const frame = ctx.resolveFrameOptional(params);
     const sourceWorkspaceId = typeof params?.sourceWorkspaceId === 'string' ? params.sourceWorkspaceId : undefined;
     const previousWorkspaceId = ctx.getActiveWorkspaceId();

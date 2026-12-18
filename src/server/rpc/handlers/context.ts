@@ -89,6 +89,9 @@ export interface ServerContext {
   /** #276: the process's serving mode — 'daemon' | 'embedded' (the
    *  identity RPC answers it; --stop refuses to signal embedded). */
   getServerMode(): "daemon" | "embedded";
+  /** SPEC-504 (#504): whether a frame was ever connected to this daemon — the rule of every door which
+   *  writes or moves something of a workspace: nothing before the first frame. */
+  aFrameCame(): boolean;
   /** Daemon start time (for uptime). */
   getStartedAt(): Date;
   /** Socket path (for status output). */

@@ -2012,6 +2012,7 @@ export class TmaxServer {
       workspaceManager: this.workspaceManager,
       isDaemonRunning: () => this.isRunning,
       getServerMode: () => this.serverMode,
+      aFrameCame: () => this.frameSeen,
       getStartedAt: () => this.startedAt,
       getSocketPath: () => this.socketPath,
 

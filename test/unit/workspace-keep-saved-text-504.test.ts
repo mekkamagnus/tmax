@@ -371,7 +371,7 @@ const rpcOf = (server: TmaxServer): Rpc => async (method, params = {}) => {
 const markerOf = (home: string): string => join(home, ".config/tmax/last-workspace");
 
 describe("SPEC-504 C-9, C-10: a daemon without a frame writes nothing", () => {
-  test("C-9 without a frame: workspace-save answers success false and writes nothing; workspace-switch and workspace-move-window change the editor and write no file; the marker is not written; the shutdown writes nothing", async () => {
+  test("C-9 without a frame: workspace-save answers success false and writes nothing; workspace-switch changes the editor and writes no file; workspace-move-window answers success false with the reason and moves nothing (the buffer is still in the workspace shown); the marker is not written; the shutdown writes nothing", async () => {
     const p = await seed([{ name: "a.txt", disk: "DISK A\n", content: "SAVED ONLY IN THE WORKSPACE A\n", modified: false }]);
     let server: TmaxServer | undefined;
     try {
@@ -392,7 +392,10 @@ describe("SPEC-504 C-9, C-10: a daemon without a frame writes nothing", () => {
       expect(await rpc("workspace-new", { name: "third" })).toMatchObject({ success: true });
       const withNew = bytesOf(p.dir);
       expect(Object.keys(withNew).filter((name) => !(name in before))).toEqual(["other.json", "third.json"]);
-      expect(await rpc("workspace-move-window", { target: "third" })).toMatchObject({ success: true, moved: join(p.home, "moved.txt") });
+      const moved = await rpc("workspace-move-window", { target: "third" }) as { success: boolean; message?: string };
+      expect([moved.success, moved.message ?? ""]).toEqual([false, expect.stringContaining("no frame")]);
+      // Nothing moved: the buffer is still in the workspace shown, and no file was written.
+      expect([await rpc("eval", { code: '(buffer-current)' }), await rpc("eval", { code: '(buffer-text)' })]).toEqual([join(p.home, "moved.txt"), "TO BE MOVED\n"]);
       expect(bytesOf(p.dir)).toEqual(withNew);
       await server.shutdown();
       server = undefined;

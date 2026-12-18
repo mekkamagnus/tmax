@@ -211,16 +211,19 @@ describe("SPEC-504: a daemon through the real entry, with a real private home", 
     }, "C-7");
   }, 60_000);
 
-  test("C-9 without a frame the calls which ask in words write nothing: workspace-save, workspace-switch and workspace-move-window through -e; the marker is not written", async () => {
+  test("C-9 without a frame the calls which ask in words write nothing: workspace-save and workspace-switch go through -e, and workspace-move-window answers through -e that it was not made (no frame came); the marker is not written", async () => {
     await withDaemon([{ name: "a.txt", disk: "DISK A\n", content: A_SAVED, modified: false }, { name: "*scratch*", content: "" }], async (p, seeded) => {
       const before = bytesOf(seeded.dir);
       const saved = tmax(p, ["-e", "(workspace-save)"]);
       expect(saved.code).toBe(0);
       expect(saved.out).toContain("false");
-      // A file is opened in `other` (a workspace made by workspace-new holds *scratch* only, and a target which has the buffer refuses it), then moved to `third`.
+      // A file is opened in `other` (a workspace made by workspace-new holds *scratch* only, and a target which has the buffer refuses it); the move to `third` is asked apart.
       writeFileSync(join(p.home, "moved.txt"), "TO BE MOVED\n");
-      const made = tmax(p, ["-e", `(progn (workspace-new "other") (workspace-switch "other") (find-file-open "${join(p.home, "moved.txt")}") (workspace-new "third") (workspace-move-window "third") (workspace-switch "default") (+ 1 2))`]);
+      const made = tmax(p, ["-e", `(progn (workspace-new "other") (workspace-switch "other") (find-file-open "${join(p.home, "moved.txt")}") (workspace-new "third") (workspace-switch "default") (+ 1 2))`]);
       expect([made.code, made.out.trim()]).toEqual([0, "3"]);
+      // The move asked in words, by the door of T-Lisp: the answer says it was not made, and why.
+      const moved = tmax(p, ["-e", '(workspace-move-window "third")']);
+      expect([moved.code, moved.out.includes("false"), moved.out.includes("no frame")]).toEqual([0, true, true]);
       const names = readdirSync(seeded.dir).sort();
       expect(names.filter((name) => !(name in before))).toEqual(["other.json", "third.json"]);
       const third = readFileSync(join(seeded.dir, "third.json"), "utf8");
