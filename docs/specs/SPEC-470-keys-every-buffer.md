@@ -64,6 +64,10 @@ manual) and `GRADE/470/piece1.ts` (a key that is an item: the rule of the test),
 | The major modes registered and not named in the manual | 12 of 38 | `GRADE/470/census.md`; `MODES_NOT_LANDED` |
 | The minor modes defined and not named in the manual | 20 of 24 | `GRADE/470/census.md`; `MINOR_MODES_NOT_LANDED` |
 
+After the text of piece 1, the manual holds `man` and `tlisp-repl-mode` as words (the lines of seven keys say
+in which mode the key runs another command): `MODES_NOT_LANDED` holds the other ten names. A word is what the
+test asks of a mode; the section of each mode is still the work of piece 3.
+
 The keys of this piece, by state and family:
 
 - `normal`, a single key: `#`, `%`, `'`, `(`, `)`, `,`, `-`, `.`, `;`, `@`, `Down`, `Left`, `Right`,
@@ -115,7 +119,12 @@ text: it is put to the user before round 1. The questions were reported to the u
   modes; (b) the keys in two pieces of about a hundred by state. Recommended: (a). State: open;
   built so.
 - **Q-6** Where the new tables stand: in the section of their state of the chapter "Key Bindings",
-  after the tables of today, by family in the order of the census. Recommended: leave. State: open.
+  after the tables of today, by family in the order of the census. Recommended: leave. State: open;
+  built so.
+- **Q-7** How the item of a key that holds a space (`C-w +`, `C-h a`, `SPC ;`) is written: the whole
+  item between braces, `@item @kbd{C-w +}`, since the test reads the first word of an item otherwise
+  (so `@item SPC ;` of the manual of today names `SPC` alone). Recommended: leave: the braces build
+  to the same text as the item without them. State: open; built so.
 
 ## Out of this piece
 
@@ -129,6 +138,20 @@ text: it is put to the user before round 1. The questions were reported to the u
   `highlight-changes`, `indent-tabs`, `line-numbers`, `overwrite`, `relative-line-numbers`,
   `show-paren`, `snippet`, `subword`, `truncate-lines`, `visual-line`, `wiki-link-complete` and
   `wiki-link-display` are not named (#470, piece 4).
+- For the lead, seen while the 108 lines were read against the code (2026-12-19). The lines of the
+  piece say what the code does; nothing of the code is changed here:
+  - The item `q` of the table "Other" of the normal state says "Quit the editor (single-file mode,
+    no daemon)"; `src/tlisp/core/commands/macros.tlisp` binds `q` in the normal state to
+    `macro-handle-q` (a recording is begun or ended), as the section "Macro Recording and
+    Playback" of the same manual says. The item is not one of the 93 keys of this piece and is not
+    changed by it.
+  - The jump list has no writer: nothing under `src` calls `vim-jump-record`, so `C-i` and `C-o`
+    always say that there is no position.
+  - `yank-pop` (`M-y`) is never ended: nothing under `src` calls `yank-pop-reset`, so `M-y` typed
+    long after a paste still replaces the text at the place of that paste.
+  - `C-h k` (`describe-key-at-point`) sets a flag that nothing reads: the key pressed acts in the
+    buffer and no page opens (its docstring says so).
+  - The sentence "The history of the undo is one a buffer" of the item `u` reads wrong.
 - The state `mx` has one key bound in every buffer that the manual does not spell: `C-g`. The
   issue names four states and not `mx`. For the lead. No issue.
 
