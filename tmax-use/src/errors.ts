@@ -6,10 +6,34 @@
  * variants. Use `matchTmaxUseError` to switch on the variant safely.
  */
 
-export type TmaxUseError =
-  /** `daemonStillRunning` (#506): the daemon this harness started did not exit. What is its — its
-   *  folders, the folder of a run — is KEPT: nobody removes it from under a living daemon. */
-  | { readonly _tag: 'DaemonNotResponsive'; readonly message: string; readonly socketPath: string; readonly daemonStillRunning?: true }
+/** What stayed, or what could not be established, when the daemon of an instance was stopped or a
+ *  launch was rolled back (#506, round 4, F-60, F-69, F-86). EVERY failure is kept, each with its
+ *  cause: a caller reads them by their kind, never in the text of a message. */
+export type TeardownFailure =
+  /** The exit of the daemon was NOT established: its socket and both of its folders are kept. */
+  | { readonly kind: 'daemonStillThere'; readonly why: string }
+  /** The daemon is gone (or was never started), and the stop said something on its way. */
+  | { readonly kind: 'stopFailed'; readonly error: TmaxUseError }
+  /** The daemon is gone, and this of its path could not be removed. */
+  | { readonly kind: 'leftBehind'; readonly path: string; readonly why: string };
+
+/** One line by failure of a teardown, as a report says it. */
+export function describeTeardownFailure(failure: TeardownFailure): string {
+  switch (failure.kind) {
+    case 'daemonStillThere': return `the daemon did not exit (${failure.why}); its socket and both folders are kept`;
+    case 'stopFailed': return `the stop of the daemon failed: ${describeTmaxUseError(failure.error)}`;
+    case 'leftBehind': return `left behind after the daemon was gone: ${failure.path} (${failure.why})`;
+  }
+}
+
+/** Every failure that crosses the public TaskEither boundary is one of these variants. Use
+ *  `matchTmaxUseError` to switch on the variant safely. */
+export type TmaxUseError = (
+  | {
+    /** `daemonStillRunning` (#506): the daemon this harness started did not exit. What is its — its
+     *  folders, the folder of a run — is KEPT: nobody removes it from under a living daemon. */
+    readonly _tag: 'DaemonNotResponsive'; readonly message: string; readonly socketPath: string; readonly daemonStillRunning?: true;
+  }
   | { readonly _tag: 'CaptureFailed'; readonly message: string; readonly cause?: unknown }
   | { readonly _tag: 'KeySendFailed'; readonly message: string; readonly sequence?: string }
   | { readonly _tag: 'EvalError'; readonly message: string; readonly expression?: string }
@@ -18,7 +42,19 @@ export type TmaxUseError =
   | { readonly _tag: 'BaselineMissing'; readonly message: string; readonly baselinePath: string }
   | { readonly _tag: 'PlaybookParseFailed'; readonly message: string; readonly path: string; readonly issues: readonly string[] }
   | { readonly _tag: 'SubprocessFailed'; readonly message: string; readonly command?: string; readonly stderr?: string }
-  | { readonly _tag: 'Timeout'; readonly message: string; readonly timeoutMs: number };
+  | { readonly _tag: 'Timeout'; readonly message: string; readonly timeoutMs: number }
+) & {
+  /** #506, round 4: what the teardown or the rollback failed to do, when anything. `first` is the
+   *  error these failures came beside (the error of a launch that a rollback unwound): the error
+   *  answered carries the mark and says them in its message, but keeps its own tag only when no
+   *  daemon was left behind. */
+  readonly leftBehind?: readonly TeardownFailure[];
+  readonly first?: TmaxUseError;
+};
+
+/** #506: did the harness say its daemon is STILL THERE? Then nothing removes what is its. */
+export const isDaemonStillThere = (error: TmaxUseError): boolean =>
+  error._tag === 'DaemonNotResponsive' && error.daemonStillRunning === true;
 
 export const TmaxUseError = {
   /** #506: the daemon is still there. A caller that removes the folder of a run must not. */

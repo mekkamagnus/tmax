@@ -22,7 +22,7 @@ import { join, dirname, isAbsolute, resolve as pathResolve } from 'path';
 import { pathToFileURL } from 'url';
 import { isInDefaultSocketFolder } from '../../src/core/socket-path.ts';
 import { TaskEither, Either, TaskEitherUtils } from '../../src/utils/task-either.ts';
-import { TmaxUseError, rightT, leftT, rightE, leftE, describeTmaxUseError } from '../src/errors.ts';
+import { TmaxUseError, rightT, leftT, rightE, leftE, describeTmaxUseError, describeTeardownFailure, isDaemonStillThere } from '../src/errors.ts';
 import { Frame, CaptureResult } from '../src/frame.ts';
 import { TmaxInstance, InstanceOptions } from '../src/instance.ts';
 import {
@@ -202,23 +202,86 @@ export function runFolderStepOf(failure: string): StepResult {
   return { name: 'the folder of the run could not be removed', passed: false, details: [failure], durationMs: 0 };
 }
 
+const whyOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** Launch the daemon of a run. ALWAYS an Either (#506, round 4, F-85): a launch that threw or
+ *  rejected is answered as a daemon whose state nobody established — its mark keeps the folder of
+ *  the run — never as an exception past the runner. */
+async function launchSettled(instanceOpts: InstanceOptions): Promise<Either<TmaxUseError, TmaxInstance>> {
+  try {
+    return await TmaxInstance.launch(instanceOpts).run();
+  } catch (error) {
+    return Either.left<TmaxUseError, TmaxInstance>(TmaxUseError.daemonLeftBehind(instanceOpts.socketPath ?? '', `the launch threw: ${whyOf(error)}`));
+  }
+}
+
 /**
  * Resolve the socket path for a launch:
  *   - explicit `opts.socketPath` wins (caller owns lifecycle)
  *   - otherwise generate a fresh isolated path per launch
  */
 function launchSocketOpts(opts: RunnerOptions): InstanceOptions {
-  return opts.socketPath ? { socketPath: opts.socketPath } : { socketPath: isolatedSocketPath() };
+  // #506, round 4: a socket the caller gave is ANCHORED here, once — the runner removes the folder
+  // of the run by this path (`finishRun`), so it must be the absolute name the instance uses.
+  return opts.socketPath ? { socketPath: pathResolve(opts.socketPath) } : { socketPath: isolatedSocketPath() };
 }
 
-/** The failed step the runner adds when the teardown of a daemon failed (#506, round 3, F-17,
- *  F-48): NAMED by what happened. A daemon that did not exit is one thing (its folders are
- *  kept); a teardown that failed otherwise (a folder it could not remove) is another — the
- *  second is never dressed up as the first. */
+/** The failed step the runner adds when the teardown of a daemon failed (#506, round 2, F-17;
+ *  round 3, F-48): NAMED by what happened. A daemon that did not exit is one thing (its folders
+ *  are kept); a teardown that failed otherwise (a folder it could not remove) is another — the
+ *  second is never dressed up as the first. The name comes from the MARK of the error, never
+ *  from the text of its message. */
 export function teardownStepOf(left: TmaxUseError): StepResult {
-  const stillThere = left._tag === 'DaemonNotResponsive' && left.daemonStillRunning === true;
-  return { name: stillThere ? 'the daemon did not exit' : 'the teardown of the daemon failed', passed: false, details: [describeTmaxUseError(left)], durationMs: 0 };
+  return { name: isDaemonStillThere(left) ? 'the daemon did not exit' : 'the teardown of the daemon failed', passed: false, details: [describeTmaxUseError(left)], durationMs: 0 };
 }
+
+/** The failed steps of what a teardown left behind (#506, round 4, F-63, F-86): one by TYPED
+ *  failure the error carries — a daemon that did not exit is a step of its own, so every reporter
+ *  carries the survival; a stop that failed and a path that stayed are teardown failures. An
+ *  error that carries no typed failure is one step, named by its mark. */
+export function teardownStepsOf(error: TmaxUseError): StepResult[] {
+  const failures = error.leftBehind ?? [];
+  if (failures.length === 0) return [teardownStepOf(error)];
+  return failures.map((failure) => ({
+    name: failure.kind === 'daemonStillThere' ? 'the daemon did not exit' : 'the teardown of the daemon failed',
+    passed: false,
+    details: [describeTeardownFailure(failure)],
+    durationMs: 0,
+  }));
+}
+
+/** The failed steps of a daemon that could NOT be launched (#506, round 4, F-63): the failure of
+ *  the launch — the FIRST failure, as the harness typed it — then every typed failure of its
+ *  rollback, then the folder of the run that stayed. A failed launch is a failed RESULT with
+ *  these steps, in both entry points of the runner; it is never a bare `Left` that became
+ *  `steps: []`. */
+function failedLaunchStepsOf(error: TmaxUseError, leftover: string | undefined): StepResult[] {
+  return [
+    { name: 'launch: start the daemon', passed: false, details: [describeTmaxUseError(error.first ?? error)], durationMs: 0 },
+    ...teardownStepsOf(error),
+    ...(leftover === undefined ? [] : [runFolderStepOf(leftover)]),
+  ];
+}
+
+/** The result of a run whose daemon could not be launched (#506, round 4, F-63): the folder of
+ *  the run is decided by `finishRun` on what the harness typed — it stays over a daemon that is
+ *  still there — and the first failure is the failure of the launch. */
+async function failedLaunch(name: string, source: string, socketPath: string, autoSocket: boolean, launched: TmaxUseError, start: number): Promise<TestResult> {
+  const answer = Either.left<TmaxUseError, never>(launched);
+  const leftover = await finishRun(socketPath, autoSocket, answer);
+  return {
+    name,
+    source,
+    passed: false,
+    steps: failedLaunchStepsOf(launched, leftover),
+    failureMessage: describeTmaxUseError(launched.first ?? launched),
+    durationMs: Date.now() - start,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Playbook execution
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Playbook execution
@@ -524,15 +587,41 @@ function evaluateExpect(expect: PlaybookAssert, evalResult: string, ctx: Playboo
   return chain.map(() => outcomes);
 }
 
-/** Tear down: kill buffer, delete temp files. Always succeeds (errors swallowed). */
-function cleanup(ctx: PlaybookContext): TaskEither<TmaxUseError, void> {
-  return TaskEither.from(async () => {
-    try { await ctx.frame.eval('(kill-buffer)').run(); } catch { /* fine */ }
-    for (const f of ctx.tempFiles) {
-      try { await fs.unlink(f); } catch { /* fine */ }
+/** The preliminary teardown of a playbook (#506, round 4, F-84): the buffer is killed and the
+ *  temporary files go. It used to answer "always succeeds": a buffer that could not be killed and
+ *  a file that stayed were dropped before the daemon was finalized. It answers what failed, each
+ *  with its cause, and throws nothing — so nothing of it keeps the daemon from being closed. A
+ *  file that is gone already stayed nowhere: absence is not a failure. */
+async function preliminaryTeardown(ctx: PlaybookContext): Promise<string[]> {
+  const said: string[] = [];
+  let killed: Either<TmaxUseError, string>;
+  try {
+    killed = await ctx.frame.eval('(kill-buffer)').run();
+  } catch (error) {
+    killed = Either.left<TmaxUseError, string>(TmaxUseError.evalError(whyOf(error)));
+  }
+  if (Either.isLeft(killed)) said.push(`the buffer of the playbook could not be killed: ${describeTmaxUseError(killed.left)}`);
+  for (const file of ctx.tempFiles) {
+    try {
+      await fs.unlink(file);
+    } catch (error) {
+      // A file that is not there was never written (a setup write that failed) or is gone: nothing stayed.
+      if (!existsSync(file)) continue;
+      said.push(`the temporary file ${file} could not be removed: ${whyOf(error)}`);
     }
-    return rightE<void>(undefined);
-  });
+  }
+  return said;
+}
+
+/** Bring a launched daemon down and ALWAYS answer an Either (#506, round 3, F-47; round 4, F-73):
+ *  a close that throws or rejects is a daemon whose exit nobody confirmed — the mark, never an
+ *  exception past the runner. */
+async function closeSettled(instance: TmaxInstance): Promise<Either<TmaxUseError, void>> {
+  try {
+    return await instance.close().run();
+  } catch (error) {
+    return Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(instance.socketPath, `the close threw: ${whyOf(error)}`));
+  }
 }
 
 /** Open the first setup file (typical entry point). */
@@ -542,192 +631,202 @@ function openFirstSetupFile(ctx: PlaybookContext): TaskEither<TmaxUseError, void
   return ctx.frame.openFile(firstFile).flatMap(() => TaskEitherUtils.delay(400) as unknown as TaskEither<TmaxUseError, void>);
 }
 
-/** Execute a single playbook end-to-end. */
+/** Execute a single playbook end-to-end. ALWAYS a result (#506, round 4, F-63, F-82): a daemon
+ *  that could not be launched, a playbook that cannot be read, an exception anywhere in the run —
+ *  each is a failed step of the one result, built after the teardown. */
 export function runPlaybook(playbookPath: string, opts: RunnerOptions): Promise<TestResult> {
-  return runPlaybookTE(playbookPath, opts).run().then((r) =>
-    Either.isLeft(r)
-      ? { name: playbookPath, source: playbookPath, passed: false, steps: [], failureMessage: describeTmaxUseError(r.left), durationMs: 0 }
+  return runPlaybookTE(playbookPath, opts).run().then(
+    (r) => Either.isLeft(r)
+      ? { name: playbookPath, source: playbookPath, passed: false, steps: [r.left.step], failureMessage: r.left.step.details[0], durationMs: r.left.durationMs }
       : r.right,
+    (error: unknown): TestResult => ({
+      name: playbookPath, source: playbookPath, passed: false,
+      steps: [{ name: 'the playbook threw', passed: false, details: [whyOf(error)], durationMs: 0 }],
+      failureMessage: whyOf(error), durationMs: 0,
+    }),
   );
 }
 
-function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<TmaxUseError, TestResult> {
-  const start = Date.now();
-  return TaskEither.from(async () => {
-    const content = await fs.readFile(playbookPath, 'utf-8');
-    const parsed = parsePlaybook(content, playbookPath);
-    if (Either.isLeft(parsed)) return Either.left<TmaxUseError, TestResult>(parsed.left);
-    const playbook = parsed.right;
+/** A playbook that cannot be read or parsed: its failed step, carried as a Left. */
+interface UnreadablePlaybook { readonly step: StepResult; readonly durationMs: number }
 
-    // 1. Launch daemon (fresh, isolated per playbook).
-    const instanceOpts: InstanceOptions = launchSocketOpts(opts);
-    const launched = await TmaxInstance.launch(instanceOpts).run();
-    if (Either.isLeft(launched)) {
-      // #380: the per-run folder was made before the launch; a launch that failed must not leave it behind.
-      // #506: unless the daemon that failed to answer is still there (its folders are kept). A
-      // folder that could not be removed is said beside the launch's error (round 3, F-28).
-      const leftover = await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
-      return Either.left<TmaxUseError, TestResult>(leftover === undefined ? launched.left : { ...launched.left, message: `${launched.left.message}; ${leftover}` });
+function runPlaybookTE(playbookPath: string, opts: RunnerOptions): TaskEither<UnreadablePlaybook, TestResult> {
+  return TaskEither.from(async () => {
+    const start = Date.now();
+    // 1. Read and parse (#506, round 4, F-82): a file that cannot be read is a failed step, as a
+    //    file that cannot be parsed always was — never a rejection past the runner.
+    let playbook: Playbook;
+    try {
+      const content = await fs.readFile(playbookPath, 'utf-8');
+      const parsed = parsePlaybook(content, playbookPath);
+      if (Either.isLeft(parsed)) {
+        return Either.left<UnreadablePlaybook, TestResult>({ step: { name: 'parse: read the playbook', passed: false, details: [describeTmaxUseError(parsed.left)], durationMs: 0 }, durationMs: Date.now() - start });
+      }
+      playbook = parsed.right;
+    } catch (error) {
+      return Either.left<UnreadablePlaybook, TestResult>({ step: { name: 'parse: read the playbook', passed: false, details: [whyOf(error)], durationMs: 0 }, durationMs: Date.now() - start });
     }
-    const instance = launched.right;
+    // 2. Launch daemon (fresh, isolated per playbook).
+    const instanceOpts = launchSocketOpts(opts);
+    const launched = await launchSettled(instanceOpts);
+    if (Either.isLeft(launched)) {
+      // #380: the per-run folder was made before the launch; a launch that failed must not leave it
+      // behind. #506: unless the daemon that failed to answer is still there (its folders are kept).
+      return Either.right<TestResult, UnreadablePlaybook>(await failedLaunch(playbook.name, playbookPath, instanceOpts.socketPath!, !opts.socketPath, launched.left, start));
+    }
+    return Either.right<TestResult, UnreadablePlaybook>(await runPlaybookOn(playbook, playbookPath, opts, launched.right, instanceOpts.socketPath!, start));
+  });
+}
+
+/** The body of a playbook on its launched daemon (#506, round 4, F-81 to F-84): everything after
+ *  the acquisition is inside ONE protected region. Every failure on the way is a named failed
+ *  step — the setup write, the first open, the headed session, the mode, a step, an exception —
+ *  and the FIRST of them is the message of the result. The teardown runs in `finally`: what it
+ *  failed to do are steps BESIDE the others (the failure of the test is never displaced), and
+ *  the one result is built after it. `socketPath` is the socket the folder of the run holds. */
+async function runPlaybookOn(playbook: Playbook, playbookPath: string, opts: RunnerOptions, instance: TmaxInstance, socketPath: string, start: number): Promise<TestResult> {
+  const stepResults: StepResult[] = [];
+  let failureMessage: string | undefined;
+  /** A failed step said by the runner: the first of them is the failure of the result. */
+  const note = (step: StepResult): void => {
+    stepResults.push(step);
+    failureMessage ??= step.details[0] ?? step.name;
+  };
+  const failed = (name: string, detail: string): void => note({ name, passed: false, details: [detail], durationMs: 0 });
+  let ctx: PlaybookContext | undefined;
+  let headedSession: TmuxSession | undefined;
+  let headedSessionIsExisting = false;
+  try {
     const { width, height } = resolveDimensions(playbook, opts);
     const frame = instance.frame(playbook.name, { width, height });
+    ctx = { playbook, tempFiles: [], vars: new Map(), options: opts, instance, frame, artifacts: [], width, height };
 
-    const ctx: PlaybookContext = {
-      playbook,
-      tempFiles: [],
-      vars: new Map(),
-      options: opts,
-      instance,
-      frame,
-      artifacts: [],
-      width,
-      height,
-    };
+    // 3. Write setup files. A failure here is a failed STEP (#506, round 3, F-36): the dependent
+    //    work is skipped; the one result is built after the teardown.
+    const write = await writeSetupFiles(ctx).run();
+    if (Either.isLeft(write)) failed('setup: write the setup files', describeTmaxUseError(write.left));
 
-    const stepResults: StepResult[] = [];
-    let failureMessage: string | undefined;
-    let headedSession: TmuxSession | undefined;
-    let headedSessionIsExisting = false;
+    // 4. Open first setup file.
+    if (failureMessage === undefined) {
+      const open = await openFirstSetupFile(ctx).run();
+      if (Either.isLeft(open)) failed('setup: open the first setup file', describeTmaxUseError(open.left));
+    }
 
-    try {
-      // 2. Write setup files. A failure here is a failed STEP (#506, round 3, F-36): it used to
-      //    be a pending return, and the `finally` below — which says a daemon that survived —
-      //    could not reach it. The dependent work is skipped; the one result is built after
-      //    the teardown.
-      const write = await writeSetupFiles(ctx).run();
-      if (Either.isLeft(write)) {
-        failureMessage = describeTmaxUseError(write.left);
-        stepResults.push({ name: 'setup: write the setup files', passed: false, details: [failureMessage], durationMs: 0 });
-      }
-
-      // 3. Open first setup file.
-      if (!failureMessage) {
-        const open = await openFirstSetupFile(ctx).run();
-        if (Either.isLeft(open)) {
-          failureMessage = describeTmaxUseError(open.left);
-          stepResults.push({ name: 'setup: open the first setup file', passed: false, details: [failureMessage], durationMs: 0 });
-        }
-      }
-
-      // 3a. If headed mode is requested AND any step opts in, launch a tmux
-      //     session bound to the daemon socket. The session is shared by all
-      //     headed steps in this playbook and torn down in `finally`.
-      //     When --session is specified, all steps are promoted to headed.
-      const wantsHeaded = !failureMessage && !!opts.headed && (opts.session || playbook.steps.some((s) => s.headed));
-      if (wantsHeaded) {
-        const decision = resolveHeadedMode(true, opts.headedStrict ?? false);
-        if (decision.kind === 'fail') {
-          failureMessage = `--headed failed: ${decision.reason}`;
-        } else if (decision.kind === 'skip') {
-          process.stderr.write(`tmax-use: skipping headed steps for ${playbook.name} — ${decision.reason}\n`);
-        } else if (decision.kind === 'fallback') {
-          process.stderr.write(`tmax-use: warning for ${playbook.name} — ${decision.reason}; running headed steps headlessly\n`);
+    // 4a. If headed mode is requested AND any step opts in, launch a tmux
+    //     session bound to the daemon socket. The session is shared by all
+    //     headed steps in this playbook and torn down in `finally`.
+    //     When --session is specified, all steps are promoted to headed.
+    const wantsHeaded = failureMessage === undefined && !!opts.headed && (opts.session || playbook.steps.some((s) => s.headed));
+    if (wantsHeaded) {
+      const decision = resolveHeadedMode(true, opts.headedStrict ?? false);
+      if (decision.kind === 'fail') {
+        // #506, round 4, F-81: a fatal headed decision is a failed STEP, not a message alone.
+        failed('setup: start the headed session', `--headed failed: ${decision.reason}`);
+      } else if (decision.kind === 'skip') {
+        process.stderr.write(`tmax-use: skipping headed steps for ${playbook.name} — ${decision.reason}\n`);
+      } else if (decision.kind === 'fallback') {
+        process.stderr.write(`tmax-use: warning for ${playbook.name} — ${decision.reason}; running headed steps headlessly\n`);
+      } else {
+        // launch: spawn tmux session (or window in existing session), then
+        // wait for the TUI client to attach.
+        const isExisting = !!opts.session;
+        const sessionName = isExisting ? opts.session! : `tmax-use-${process.pid}-${Date.now()}`;
+        const windowName = isExisting ? `tmax-use-${Date.now()}` : 'tmax';
+        const started = await startHeadedSession({
+          sessionName,
+          windowName,
+          socketPath: instance.socketPath,
+          width,
+          height,
+          existingSession: isExisting ? opts.session : undefined,
+        }).run();
+        if (Either.isLeft(started)) {
+          failed('setup: start the headed session', `headed session failed to start: ${describeTmaxUseError(started.left)}`);
         } else {
-          // launch: spawn tmux session (or window in existing session), then
-          // wait for the TUI client to attach.
-          const isExisting = !!opts.session;
-          const sessionName = isExisting ? opts.session! : `tmax-use-${process.pid}-${Date.now()}`;
-          const windowName = isExisting ? `tmax-use-${Date.now()}` : 'tmax';
-          const started = await startHeadedSession({
-            sessionName,
-            windowName,
-            socketPath: instance.socketPath,
-            width,
-            height,
-            existingSession: isExisting ? opts.session : undefined,
-          }).run();
-          if (Either.isLeft(started)) {
-            failureMessage = `headed session failed to start: ${describeTmaxUseError(started.left)}`;
-          } else {
-            headedSession = started.right;
-            ctx.headedSession = headedSession;
-            ctx.forceHeaded = !!opts.session;
-            // Wait for the TUI client to attach to the daemon so subsequent
-            // `tmux send-keys` calls land on a real rendering surface.
-            const attached = await waitForAttachedFrame(instance.socketPath, 30).run();
-            if (Either.isLeft(attached)) {
-              // Don't fail the whole playbook — just warn and continue. The
-              // pane still has a shell; the next capture will surface empty
-              // frames which the test author can interpret.
-              process.stderr.write(
-                `tmax-use: warning — TUI client did not attach within timeout (${describeTmaxUseError(attached.left)}); headed captures may be empty\n`,
-              );
-            }
-            // Track whether we're in an existing session so cleanup uses
-            // kill-window instead of kill-session.
-            headedSessionIsExisting = isExisting;
+          headedSession = started.right;
+          ctx.headedSession = headedSession;
+          ctx.forceHeaded = !!opts.session;
+          // Wait for the TUI client to attach to the daemon so subsequent
+          // `tmux send-keys` calls land on a real rendering surface.
+          const attached = await waitForAttachedFrame(instance.socketPath, 30).run();
+          if (Either.isLeft(attached)) {
+            // Don't fail the whole playbook — just warn and continue. The
+            // pane still has a shell; the next capture will surface empty
+            // frames which the test author can interpret.
+            process.stderr.write(
+              `tmax-use: warning — TUI client did not attach within timeout (${describeTmaxUseError(attached.left)}); headed captures may be empty\n`,
+            );
           }
+          headedSessionIsExisting = isExisting;
         }
-      }
-
-      // 4. (Optional) major-mode verification.
-      if (!failureMessage && playbook.mode) {
-        const m = await frame.majorMode().run();
-        if (Either.isLeft(m) || m.right !== playbook.mode) {
-          failureMessage = `expected mode ${JSON.stringify(playbook.mode)}, got ${Either.isRight(m) ? JSON.stringify(m.right) : 'error'}`;
-        }
-      }
-
-      // 5. Execute steps.
-      if (!failureMessage) {
-        for (let i = 0; i < playbook.steps.length; i++) {
-          const step = playbook.steps[i]!;
-          const r = await runStep(step, i, ctx).run();
-          if (Either.isLeft(r)) {
-            failureMessage = describeTmaxUseError(r.left);
-            stepResults.push({ name: step.name ?? `step ${i + 1}`, passed: false, details: [failureMessage], durationMs: 0 });
-            break;
-          }
-          stepResults.push(r.right);
-          if (!r.right.passed) {
-            failureMessage = `step "${r.right.name}" failed: ${r.right.details.join('; ')}`;
-            break;
-          }
-        }
-      }
-    } finally {
-      // Tear down tmux session first so the TUI client exits cleanly, then
-      // kill the daemon. Best-effort: an error here must not mask the real
-      // failure message above.
-      if (headedSession) {
-        try { await cleanupHeadedSession(headedSession, headedSessionIsExisting).run(); } catch { /* fine */ }
-      }
-      // #506, round 3, F-47: a cleanup that throws must not keep the daemon un-closed.
-      try { await cleanup(ctx).run(); } catch { /* said by the close, or nothing to say */ }
-      let closed: Either<TmaxUseError, void>;
-      try {
-        closed = await instance.close().run();
-      } catch (error) {
-        closed = Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(instance.socketPath, `the close threw: ${error instanceof Error ? error.message : String(error)}`));
-      }
-      if (closed._tag === 'Left') {
-        // #506: a daemon that did not exit keeps its folder; the failure is said BESIDE the first
-        // one (round 2, F-17): the caller learns that a daemon survived even when the playbook
-        // failed — as its own step, so every reporter carries it. The step is NAMED by what
-        // happened (round 3, F-48): a daemon still there, or a teardown that failed otherwise.
-        stepResults.push(teardownStepOf(closed.left));
-        if (failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
-      }
-      // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
-      const leftover = await finishRun(instance.socketPath, !opts.socketPath, closed);
-      if (leftover !== undefined) {
-        // #506, round 3, F-28: a folder that could not be removed is its own failed step.
-        stepResults.push(runFolderStepOf(leftover));
-        if (failureMessage === undefined) failureMessage = leftover;
       }
     }
 
-    const passed = failureMessage === undefined && stepResults.every((s) => s.passed);
-    return rightE<TestResult>({
-      name: playbook.name,
-      source: playbookPath,
-      passed,
-      steps: stepResults,
-      failureMessage,
-      durationMs: Date.now() - start,
-    });
-  });
+    // 5. (Optional) major-mode verification (#506, round 4, F-81: a failed step).
+    if (failureMessage === undefined && playbook.mode) {
+      const m = await frame.majorMode().run();
+      if (Either.isLeft(m) || m.right !== playbook.mode) {
+        failed('setup: check the major mode', `expected mode ${JSON.stringify(playbook.mode)}, got ${Either.isRight(m) ? JSON.stringify(m.right) : 'error'}`);
+      }
+    }
+
+    // 6. Execute steps.
+    if (failureMessage === undefined) {
+      for (let i = 0; i < playbook.steps.length; i++) {
+        const step = playbook.steps[i]!;
+        const r = await runStep(step, i, ctx).run();
+        if (Either.isLeft(r)) {
+          failed(step.name ?? `step ${i + 1}`, describeTmaxUseError(r.left));
+          break;
+        }
+        stepResults.push(r.right);
+        if (!r.right.passed) {
+          failureMessage = `step "${r.right.name}" failed: ${r.right.details.join('; ')}`;
+          break;
+        }
+      }
+    }
+  } catch (error) {
+    // #506, round 4, F-82: an exception before or inside the body is a failed step of the same
+    // result; the finalization below runs all the same.
+    failed('the playbook threw', whyOf(error));
+  } finally {
+    // 7. Tear down: the headed session first, so the TUI client exits cleanly; then the buffer and
+    // the temporary files; then the daemon. What the first two failed to do are said (#506, round
+    // 4, F-84) and stop nothing: the daemon is closed and its folder decided on every path.
+    if (headedSession) {
+      try {
+        const cleaned = await cleanupHeadedSession(headedSession, headedSessionIsExisting).run();
+        if (Either.isLeft(cleaned)) note({ name: 'the teardown of the headed session failed', passed: false, details: [describeTmaxUseError(cleaned.left)], durationMs: 0 });
+      } catch (error) {
+        note({ name: 'the teardown of the headed session failed', passed: false, details: [`the cleanup of the headed session threw: ${whyOf(error)}`], durationMs: 0 });
+      }
+    }
+    if (ctx !== undefined) {
+      for (const said of await preliminaryTeardown(ctx)) note({ name: 'the teardown of the playbook failed', passed: false, details: [said], durationMs: 0 });
+    }
+    const closed = await closeSettled(instance);
+    if (Either.isLeft(closed)) {
+      // #506: a daemon that did not exit keeps its folder; the failure is said BESIDE the first
+      // one (round 2, F-17): the caller learns that a daemon survived even when the playbook
+      // failed — as its own step, so every reporter carries it (round 4, F-63).
+      for (const step of teardownStepsOf(closed.left)) note(step);
+    }
+    // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is
+    // gone (#506: finishRun).
+    const leftover = await finishRun(socketPath, !opts.socketPath, closed);
+    if (leftover !== undefined) note(runFolderStepOf(leftover));
+  }
+
+  const passed = failureMessage === undefined && stepResults.every((s) => s.passed);
+  return {
+    name: playbook.name,
+    source: playbookPath,
+    passed,
+    steps: stepResults,
+    failureMessage,
+    durationMs: Date.now() - start,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -761,7 +860,9 @@ export function registerTest(name: string, fn: (ctx: TmaxUseTestContext) => Prom
   activeRegistry.push({ name, fn });
 }
 
-/** Execute a single `*.tmax-use.ts` file under a fresh daemon + isolated registry. */
+/** Execute a single `*.tmax-use.ts` file under a fresh daemon + isolated registry. ALWAYS a
+ *  result (#506, round 4, F-63, F-83): a daemon that could not be launched, a folder that could
+ *  not be made, an exception — each is a failed step of the one result. */
 export async function runTestFile(testPath: string, opts: RunnerOptions): Promise<TestResult> {
   const start = Date.now();
   const runId = `${process.pid}-${Date.now()}`;
@@ -797,68 +898,75 @@ export async function runTestFile(testPath: string, opts: RunnerOptions): Promis
     };
   }
 
-  const instanceOpts: InstanceOptions = launchSocketOpts(opts);
-  const launched = await TmaxInstance.launch(instanceOpts).run();
+  const instanceOpts = launchSocketOpts(opts);
+  const launched = await launchSettled(instanceOpts);
   if (Either.isLeft(launched)) {
-    // #380: the per-run folder was made before the launch; a launch that failed must not leave it behind.
-    // #506: unless the daemon that failed to answer is still there (its folders are kept). A
-    // folder that could not be removed is said beside the launch's error (round 3, F-28).
-    const leftover = await finishRun(instanceOpts.socketPath!, !opts.socketPath, launched);
-    return {
-      name: testPath,
-      source: testPath,
-      passed: false,
-      steps: leftover === undefined ? [] : [runFolderStepOf(leftover)],
-      failureMessage: describeTmaxUseError(launched.left) + (leftover === undefined ? '' : `; ${leftover}`),
-      durationMs: Date.now() - start,
-    };
+    // #380: the per-run folder was made before the launch; a launch that failed must not leave it
+    // behind. #506: unless the daemon that failed to answer is still there (its folders are kept).
+    return failedLaunch(testPath, testPath, instanceOpts.socketPath!, !opts.socketPath, launched.left, start);
   }
-  const instance = launched.right;
-  const width = opts.width ?? DEFAULT_WIDTH;
-  const height = opts.height ?? DEFAULT_HEIGHT;
-  const frame = instance.frame(testPath, { width, height });
-  const tmpDir = opts.outputDir ? join(opts.outputDir, `tmp-${runId}`) : `/tmp/tmax-use-${runId}`;
-  const artifactsDir = opts.outputDir ? join(opts.outputDir, `artifacts-${runId}`) : `/tmp/tmax-use-artifacts-${runId}`;
-  try {
-    await fs.mkdir(tmpDir, { recursive: true });
-    await fs.mkdir(artifactsDir, { recursive: true });
-  } catch { /* fine */ }
+  return runRegisteredTests(local, testPath, opts, launched.right, instanceOpts.socketPath!, start);
+}
 
+/** The tests a file registered, on their launched daemon (#506, round 4, F-83): the work that
+ *  follows the launch is inside ONE protected region. A frame that cannot be made and a folder
+ *  that cannot be created are failed STEPS (they were accepted in silence), and no test runs
+ *  after either; an exception is a failed step too. The daemon is closed and its folder decided
+ *  on every path, and the one result is built after that. */
+async function runRegisteredTests(local: readonly RegisteredTest[], testPath: string, opts: RunnerOptions, instance: TmaxInstance, socketPath: string, start: number): Promise<TestResult> {
+  const runId = `${process.pid}-${start}`;
   const stepResults: StepResult[] = [];
   let failureMessage: string | undefined;
-
-  for (const t of local) {
-    const stepStart = Date.now();
-    const ctx: TmaxUseTestContext = { instance, frame: new PromiseFrame(frame), tmpDir, artifactsDir };
-    try {
-      await t.fn(ctx);
-      stepResults.push({ name: t.name, passed: true, details: [], durationMs: Date.now() - stepStart });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      stepResults.push({ name: t.name, passed: false, details: [msg], durationMs: Date.now() - stepStart });
-      if (!failureMessage) failureMessage = `test "${t.name}" failed: ${msg}`;
-    }
-  }
-
-  let closed: Either<TmaxUseError, void>;
+  /** A failed step said by the runner: the first of them is the failure of the result. */
+  const note = (step: StepResult): void => {
+    stepResults.push(step);
+    failureMessage ??= step.details[0] ?? step.name;
+  };
   try {
-    closed = await instance.close().run();
+    const width = opts.width ?? DEFAULT_WIDTH;
+    const height = opts.height ?? DEFAULT_HEIGHT;
+    const frame = ((): Frame | undefined => {
+      try {
+        return instance.frame(testPath, { width, height });
+      } catch (error) {
+        note({ name: 'setup: make the frame of the run', passed: false, details: [whyOf(error)], durationMs: 0 });
+        return undefined;
+      }
+    })();
+    const tmpDir = opts.outputDir ? join(opts.outputDir, `tmp-${runId}`) : `/tmp/tmax-use-${runId}`;
+    const artifactsDir = opts.outputDir ? join(opts.outputDir, `artifacts-${runId}`) : `/tmp/tmax-use-artifacts-${runId}`;
+    for (const dir of frame === undefined ? [] : [tmpDir, artifactsDir]) {
+      try {
+        await fs.mkdir(dir, { recursive: true });
+      } catch (error) {
+        note({ name: 'setup: make the folders of the run', passed: false, details: [`${dir} could not be made: ${whyOf(error)}`], durationMs: 0 });
+      }
+    }
+    if (frame !== undefined && failureMessage === undefined) {
+      const promiseFrame = new PromiseFrame(frame);
+      for (const t of local) {
+        const stepStart = Date.now();
+        const ctx: TmaxUseTestContext = { instance, frame: promiseFrame, tmpDir, artifactsDir };
+        try {
+          await t.fn(ctx);
+          stepResults.push({ name: t.name, passed: true, details: [], durationMs: Date.now() - stepStart });
+        } catch (e) {
+          note({ name: t.name, passed: false, details: [e instanceof Error ? e.message : String(e)], durationMs: Date.now() - stepStart });
+        }
+      }
+    }
   } catch (error) {
-    // #506, round 3, F-47: a close that throws is a daemon whose exit nobody confirmed.
-    closed = Either.left<TmaxUseError, void>(TmaxUseError.daemonLeftBehind(instance.socketPath, `the close threw: ${error instanceof Error ? error.message : String(error)}`));
-  }
-  if (closed._tag === 'Left') {
-    // #506: the survival is said as its own step (round 2, F-17), beside the first failure —
-    // and NAMED by what happened (round 3, F-48).
-    stepResults.push(teardownStepOf(closed.left));
-    if (failureMessage === undefined) failureMessage = describeTmaxUseError(closed.left);
-  }
-  // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
-  const leftover = await finishRun(instance.socketPath, !opts.socketPath, closed);
-  if (leftover !== undefined) {
-    // #506, round 3, F-28: a folder that could not be removed is its own failed step.
-    stepResults.push(runFolderStepOf(leftover));
-    if (failureMessage === undefined) failureMessage = leftover;
+    note({ name: 'the test file threw', passed: false, details: [whyOf(error)], durationMs: 0 });
+  } finally {
+    const closed = await closeSettled(instance);
+    if (Either.isLeft(closed)) {
+      // #506: the failure of the teardown is said as its own step, beside the first failure —
+      // and NAMED by what happened (round 2, F-17; round 3, F-48; round 4, F-63).
+      for (const step of teardownStepsOf(closed.left)) note(step);
+    }
+    // BUG-28: the folder of the run goes when the socket was the sweep's own and the daemon is gone (#506: finishRun).
+    const leftover = await finishRun(socketPath, !opts.socketPath, closed);
+    if (leftover !== undefined) note(runFolderStepOf(leftover));
   }
 
   const passed = failureMessage === undefined && stepResults.every((s) => s.passed);
@@ -982,4 +1090,8 @@ export async function runAll(patterns: readonly string[], opts: RunnerOptions): 
 }
 
 // Test-only exports.
-export const __runnerInternals = { runStep, evaluateExpect, writeSetupFiles, resolveVars, rightE, leftE };
+export const __runnerInternals = {
+  runStep, evaluateExpect, writeSetupFiles, resolveVars, rightE, leftE,
+  // #506, round 4: the body of a run on a launched daemon, so a row can hand it a double.
+  runPlaybookOn, runRegisteredTests, failedLaunchStepsOf, preliminaryTeardown, launchSettled, closeSettled,
+};

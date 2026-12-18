@@ -42,9 +42,10 @@ const INACTIVITY_TIMEOUT_MS = 120_000;
 // EXCLUDING adw-* tests (they spawn real LLM subprocesses and belong in
 // test:integration, not test:unit — they block the suite under concurrent
 // pipeline load; see BUG-16 scope-closure docs).
-import { readdirSync, mkdtempSync, rmSync } from "fs";
+import { readdirSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { removeOwnedDir, RETENTION_FILE, RUN_DIR_VARIABLE } from "./run-unit-tests-retention.ts";
 import { canonicalSocketPath, namesCanonicalSocket } from "../src/core/socket-path.ts";
 import { describeSocketFileChange, readSocketFileState, type SocketFileState } from "../test/fixtures/default-socket-guard.ts";
 
@@ -78,6 +79,20 @@ const MAX_CONCURRENCY = process.env.TMAX_UNIT_MAX_CONCURRENCY;
 // i276d-*/a.sock at ≤91 chars even on the longest macOS TMPDIR.
 const RUN_DIR_PREFIX = "tmax-ur-";
 
+// #506, round 4 (F-75): a run directory that carries a claim is never removed. A test file that
+// keeps something alive under it (a daemon that did not exit) claims retention BEFORE it acquires
+// it, and releases the claim when everything is settled: the protocol is in
+// `run-unit-tests-retention.ts`. Every recursive disposal of a directory this wrapper owns goes
+// through `removeOwnedDir`.
+
+/** Say that a run directory was KEPT, and why. */
+function sayRetained(runDir: string, what: string): void {
+  process.stdout.write(
+    `run-unit-tests: ${what} is KEPT: ${runDir} carries ${RETENTION_FILE} — a test left something under it that may still be running (the file names it). ` +
+    `Remove the folder by hand once that is gone.\n`,
+  );
+}
+
 /** Remove run directories left by earlier KILLED wrapper runs (RFC-039 §2.4). */
 function sweepStaleRunDirs(): void {
   let entries: string[];
@@ -98,11 +113,7 @@ function sweepStaleRunDirs(): void {
         // ESRCH: dead owner — stale, remove below
       }
     }
-    try {
-      rmSync(join(tmpdir(), entry), { recursive: true, force: true });
-    } catch {
-      // best-effort only
-    }
+    if (removeOwnedDir(join(tmpdir(), entry)) === "kept") sayRetained(join(tmpdir(), entry), "a stale run directory");
   }
 }
 
@@ -168,13 +179,13 @@ function disposeRunDir(runDir: string, label: string): void {
   } catch {
     // already gone (child removed its own temp, or the fs dropped it)
   }
-  if (left >= 0) {
+  // #506, round 4 (F-75): a claimed run directory is kept — never removed from under what a test
+  // left alive there.
+  if (removeOwnedDir(runDir) === "kept") {
+    if (left >= 0) process.stdout.write(`run-unit-tests: ${label} left ${left} temp ${left === 1 ? "entry" : "entries"} in its run directory\n`);
+    sayRetained(runDir, `the run directory of ${label}`);
+  } else if (left >= 0) {
     process.stdout.write(`run-unit-tests: ${label} left ${left} temp ${left === 1 ? "entry" : "entries"} in its run directory (removed)\n`);
-  }
-  try {
-    rmSync(runDir, { recursive: true, force: true });
-  } catch {
-    // best-effort only
   }
   if (currentRunDir === runDir) currentRunDir = undefined;
 }
@@ -280,7 +291,9 @@ function runBatch(args: string[], index: number, total: number): Promise<number>
     const runDir = makeRunDir();
     const child = spawn("bun", args, {
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, TMPDIR: runDir },
+      // #506, round 4 (F-75): the run directory is NAMED to the child, so a test that keeps
+      // something alive under it can claim retention of it.
+      env: { ...process.env, TMPDIR: runDir, [RUN_DIR_VARIABLE]: runDir },
     });
     let combined = "";
     let sawSummary = false;
@@ -355,7 +368,7 @@ const CONTINUE = process.env.TMAX_UNIT_CONTINUE === "1" || process.argv.includes
 refuseDefaultSocket();
 const madeSocketDir = process.env.TMAX_SOCKET ? undefined : privateSocketDir();
 process.on("exit", () => {
-  if (madeSocketDir) rmSync(madeSocketDir, { recursive: true, force: true });
+  if (madeSocketDir) removeOwnedDir(madeSocketDir);
 });
 
 const batches = buildTestBatches();

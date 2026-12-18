@@ -36,6 +36,8 @@ const TEST_FILES: Record<string, TestWay> = {
   "test/unit/capture-size-411.test.ts": "settings",
   "test/unit/capture-tab-bar-411.test.ts": "settings",
   "test/unit/daemon-capture-parity.test.ts": "settings",
+  // #506: a folder of a configuration named `tmax` in a `join` — nothing is started.
+  "test/unit/harness-home-506.test.ts": "mention",
   "test/unit/legacy-scaffolding-removed.test.ts": "free",
   "test/unit/server-daemon.test.ts": "settings",
   "test/unit/server-sweep.test.ts": "mention",
