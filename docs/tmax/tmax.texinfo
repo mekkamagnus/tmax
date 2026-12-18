@@ -992,10 +992,11 @@ Quit the editor (single-file mode, no daemon).
 @table @kbd
 @item #
 Search backward for the previous occurrence of the word under the
-cursor.  The word becomes the last search pattern, so @kbd{n} and
-@kbd{N} go on with it.  With no word under the cursor the status line
-says @samp{No word under cursor}; when the word is found nowhere else,
-it says that the word is not found.
+cursor.  The word becomes the last search pattern, in the backward
+direction: @kbd{n} goes on backward and @kbd{N} forward.  With no word
+under the cursor the status line says @samp{No word under cursor};
+when the word is found nowhere else, it says that the word is not
+found.
 @item %
 Move to the bracket that matches the one under the cursor: @samp{(},
 @samp{)}, @samp{[}, @samp{]}, @samp{@{} or @samp{@}}, by the pairs
