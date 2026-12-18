@@ -12,7 +12,6 @@ One line by finding. A finding that is fixed stays here with the round that clos
 
 | ID | Round | Criterion | Severity | The finding | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | (none before round 1) | — |
 
 ## Measured before round 1
 
@@ -43,4 +42,28 @@ account.
 
 ## Rounds
 
-(none yet)
+| F-1 | 1 | C-1 | HIGH | a failed launch had no teardown: a spawn that failed left the private folder behind; a daemon that never answered kept running with no handle; a fixed socket got no cleanup at all | fixed `b4cfa403`, to judge in round 2 (the launch is ONE acquisition: every failure unwinds — the child stopped exactly once, the folders removed, the error kept) |
+| F-2 | 1 | C-1 | MEDIUM | the launch ignored a failure to remove the old folders or to make the home, and spawned anyway: a daemon could run over what an old folder holds | fixed `b4cfa403`, to judge in round 2 (only absence is tolerated; everything else fails the launch before anything is spawned; a row with three ways) |
+| F-3 | 1 | C-1 | MEDIUM | the teardown removed the folders without the exit of the daemon confirmed | fixed `b4cfa403`, to judge in round 2 (the folders go after the exit; a daemon that does not exit is SAID (`daemonStillRunning`) and its folders are kept; rows with a child double: clean quit, exits on kill, never) |
+| F-4 | 1 | C-2 | MEDIUM | the row said the workspace is written but checked only that the folder exists: an implementation that wrote nothing would pass | fixed `b4cfa403`, to judge in round 2 (a `workspace-save` through the real daemon; the file in the folder is read and holds the buffer that was opened) |
+| F-5 | 1 | C-4 | LOW | no row gave `TMAX_WORKSPACE_DIR` in an environment: the caller's precedence was not proven | fixed `b4cfa403`, to judge in round 2 (the real-spawn row names it; the workspace is saved in the caller's folder, not in the derived one) |
+| F-6 | 1 (coach) | C-1 | HIGH | an asynchronous spawn failure was read as a successful acquisition: the error came forty seconds later as "not responsive"; the old rows could not see it (a recorder that always answers) | fixed `b4cfa403`, to judge in round 2 (the spawn settles on its `spawn` event or on its own typed error; a row through the REAL spawn with a folder that does not exist) |
+| F-7 | 1 (coach) | C-1 | HIGH | a failure thrown after the daemon was started (the client cannot be made, the wait throws) bypassed the rollback | fixed `b4cfa403`, to judge in round 2 (the wait and the client are inside the boundary; two rows: a client that throws, a wait that throws; the child stopped exactly once) |
+| F-8 | 1 (coach) | C-1 | MEDIUM | a stale socket or a stale folder that could not be removed let a daemon reuse a former instance's state | closed with F-2 |
+| F-9 | 1 (coach) | C-1 | MEDIUM | a folder that could not be removed was reported as a successful teardown | fixed `b4cfa403`, to judge in round 2 (the folder that stays is NAMED in the error; the other folder still goes; the row) |
+| F-10 | 1 (coach) | C-1 | HIGH | the runner removed the folder of a run whatever the harness answered: over a daemon that is still there, the folder of a living daemon was erased | fixed `b4cfa403`, to judge in round 2 (the four places go through ONE `finishRun`: the folder goes when the daemon is gone and the socket was the sweep's; a row for every case, and a pin that counts the places) |
+| F-11 | 1 (coach) | C-2 | LOW | the log of the messages was proven by its existence: an empty log passed | fixed `b4cfa403`, to judge in round 2 (the log is read: it holds the file the daemon opened) |
+| F-12 | 1 (coach) | C-2 | MEDIUM | a call that failed on its way satisfied the negative proofs: a transport failure was read as isolation | fixed `b4cfa403`, to judge in round 2 (the two proofs are functions that refuse everything but the exact answer of a daemon that answered; a row of what they accept and refuse) |
+| F-13 | 1 (coach) | C-2 | LOW | the snapshot of the stand-in saw neither a change of content at the same size, nor a folder that appeared; the promised log of the account was not planted | fixed `b4cfa403`, to judge in round 2 (the snapshot carries the hash of the bytes and the folders; the log of the account is planted in `beforeAll`; a row proves the snapshot sees both) |
+## Round 1 — 2026-12-18
+
+- **Head:** `4a71ad5a`, "docs(specs): SPEC-506 — the file of the rows is test/unit/harness-home-506.test.ts (a name that begins with tmax- is ignored by .gitignore)".
+- **Grader:** codex, at its default model (its limit lifted).
+- **Verdict:** C-1 NOT MET; C-2 NOT MET; C-3 MET; C-4 NOT MET; C-5 DEFERRED; C-6 DEFERRED. `GRADE: 5/10`.
+- **Coach:** codex. 13 lines: the five findings of the grader and eight members. Its whole answer is `GRADE/guard2/506/round-1/COACH.md`.
+- **Classes:** (1) a launch that loses what it acquired on any failure (F-1, F-6, F-7: HIGH); (2) a failure of preparation read as success (F-2, F-8); (3) a teardown that acts without the exit of the daemon (F-3, F-9), and a runner that removes a folder over a daemon still there (F-10: HIGH); (4) a row that proves a folder, not a write (F-4, F-11) and one that proves precedence by nothing (F-5); (5) a row whose negative proofs a transport failure satisfies (F-12) and whose snapshot misses a change of content (F-13).
+- **THE RULE of the fix (`b4cfa403`):** nothing is removed from under a living daemon, and a launch keeps what it made only when it succeeds. The launch is ONE acquisition; the spawn settles; the teardown waits for the exit; a daemon that does not exit is SAID, and its folders — and the folder of a run — are kept.
+- **Red first:** the lifecycle rows were written against the tree BEFORE the fix and were SEEN red on what they judge (`GRADE/guard2/506/files/red-1/`).
+- **Not changed, and why:** the rows of `test/unit/tmax-use/instance.test.ts` and `client.test.ts` that are red alone on `main` (Q-3 of the spec: of no suite, and red before this piece).
+- **Tokens (bytes / 4):** prompt 3048, spec 5240, verdict 1341, coach prompt 1159, coach 2473.
+
