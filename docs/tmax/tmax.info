@@ -1095,8 +1095,9 @@ before the command to repeat it:
      COUNT characters with a count (1 by default); the cursor stops on
      the last character replaced (‘vim-replace-begin’).  The replacement
      is one change of the history of the undo, recorded for ‘.’.  In a
-     buffer of the major mode ‘info’ or ‘help’, ‘r’ goes instead to the
-     next node or the next page (‘info-forward’, ‘help-forward’).
+     buffer of the major mode ‘info’, ‘r’ goes instead one node forward
+     in the history (‘info-forward’); in a buffer of the major mode
+     ‘help’, to the next page of the history (‘help-forward’).
 
 7.1.9 The Capital Letters
 -------------------------
@@ -2978,7 +2979,7 @@ Index
                                                               (line  79)
 * creating plugins:                      Plugin System.       (line  54)
 * custom init file:                      Configuration.       (line  42)
-* custom key bindings:                   Key Bindings.        (line 944)
+* custom key bindings:                   Key Bindings.        (line 945)
 * customization:                         Configuration.       (line   6)
 * cycling the kill ring:                 Kill Ring.           (line  41)
 * daemon:                                Daemon/Client Architecture.
@@ -3045,7 +3046,7 @@ Index
                                                               (line  88)
 * key bindings:                          Key Bindings.        (line   6)
 * key bindings, not working:             Troubleshooting.     (line  23)
-* key-bind:                              Key Bindings.        (line 944)
+* key-bind:                              Key Bindings.        (line 945)
 * keymaps:                               Key Bindings.        (line   6)
 * kill ring:                             Introduction.        (line  38)
 * kill ring <1>:                         Kill Ring.           (line   6)
@@ -3088,7 +3089,7 @@ Index
 * plugin management:                     Plugin System.       (line  13)
 * plugin system:                         Introduction.        (line  44)
 * plugins:                               Plugin System.       (line   6)
-* prefix keys:                           Key Bindings.        (line 964)
+* prefix keys:                           Key Bindings.        (line 965)
 * prerequisites:                         Installation.        (line   9)
 * problems:                              Troubleshooting.     (line   6)
 * progn:                                 Configuration.       (line 252)
@@ -3159,7 +3160,7 @@ Index
 * visual mode operations:                Visual Mode.         (line  17)
 * which-key:                             Introduction.        (line  41)
 * which-key <1>:                         Minor Modes.         (line  10)
-* which-key <2>:                         Key Bindings.        (line 964)
+* which-key <2>:                         Key Bindings.        (line 965)
 * write-file:                            Mode Detection.      (line  38)
 * yank:                                  Kill Ring.           (line   6)
 * yank operator:                         Operators and Text Objects.
@@ -3187,18 +3188,18 @@ Node: Built-in Major Modes21768
 Node: Mode Detection24057
 Node: Minor Modes26953
 Node: Key Bindings28147
-Node: Operators and Text Objects73280
-Node: Search and Replace75602
-Node: Kill Ring77196
-Node: Buffer Management78967
-Node: Dired81439
-Node: The ADW View84000
-Node: Configuration88705
-Node: Plugin System96040
-Node: Frontends98240
-Node: Troubleshooting100314
-Node: Command Reference102783
-Node: Index109397
+Node: Operators and Text Objects73345
+Node: Search and Replace75667
+Node: Kill Ring77261
+Node: Buffer Management79032
+Node: Dired81504
+Node: The ADW View84065
+Node: Configuration88770
+Node: Plugin System96105
+Node: Frontends98305
+Node: Troubleshooting100379
+Node: Command Reference102848
+Node: Index109462
 
 End Tag Table
 
