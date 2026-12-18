@@ -1,6 +1,6 @@
 # SPEC-504 — a daemon that did not open the workspace must not write it back (#504)
 
-Status: in grading, branch `issue-504`
+Status: blocked — the cap of ten rounds is reached at 8/10 (round 10, 2026-12-18: C-6, C-13 and C-16 not met by four LOW findings, F-53 to F-56); the decision is with the user. Not landed. Branch `issue-504`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-504-workspace-not-written-back.md` beside this file. This file changes only when
