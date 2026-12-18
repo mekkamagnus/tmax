@@ -259,3 +259,72 @@ The sha of each commit before this second rebase beside its sha now, with its su
 - `052743dc` is now `d6f8353c` ("docs(specs): RECORD-473 — the chain end4 is not landed on (a suite and a sweep under a loa")
 
 **Checked on `d6f8353c`** (each alone, `GRADE/473/test-<file>.test.ts-rebased4.log`; `info-rebased4.log`): `tlisp-reference-473` 3 pass, 0 fail; `special-forms-428` 19 pass, 0 fail; `help-page-faces` 16 pass, 0 fail; `tlisp.info` and `tmax.info` byte for byte the build of their sources. **Not made on `d6f8353c`:** the full unit suite, the sweep and the suite of the tree of `main` `200263b4` — by the rule of the order they are made once more when `main` moves with code, and the lead said that nothing heavy starts after the sweep of this tab (the machine goes to the tab of #533). The decision is put to the lead.
+
+## The runs called "of main" — a correction — 2026-12-18
+
+**What was wrong.** Two suites of this record were called "the suite of the tree of `main`" and were not made on that tree, and four runs alone were called "on `main`". The wrapper of `main` (`GRADE/473/private-run-main.sh`, not committed) did not change folder: its tests ran where its caller stood. The suite of the second chain was run by `main-suite.sh`, which changes folder itself: it is true. That of the fifth chain was run by `queue3.sh`, which stands in the worktree of the tab; which script launched that of the third chain is not established tonight, and its log names the worktree of the tab in 25 lines. The four runs alone stood there too. The first line of each of those logs named the head of the worktree of `main`, because the wrapper reads it there with `git -C`: that line told the head of another folder, and nothing told the tree the tests ran on.
+
+**Measured, from the logs.** A suite of the tree of `main` has one test file fewer than the branch (the tree of `main` `200263b4` holds 547 files `*.test.ts` under `test/`, the tree of the branch 548: the one the branch adds is `test/unit/tlisp-reference-473.test.ts`), and its lines that name a file name the worktree of `main`. Read so:
+
+| Log (its name now) | First line: head, begun | Tests, files | Pass, fail | Lines naming the tab’s worktree, the worktree of `main` |
+|---|---|---|---|---|
+| `full-unit-main-end2.log` (the second chain) | `baf2591e`, 2026-12-17T16:09:01Z | 8,855, 454 (the branch: 455) | 8,814, 24 | 0, 38 |
+| `full-unit-BRANCH-TREE-called-main-end4.log` (once `full-unit-main-end4.log`) | `b2d85d64`, 2026-12-18T02:15:59Z | 8,950, 456 (the branch: 456) | 8,922, 17 | 25, 0 |
+| `full-unit-BRANCH-TREE-called-main-end6.log` (once `full-unit-main-end6.log`) | `200263b4`, 2026-12-18T06:59:45Z | 9,004, 459 (the branch: 459) | 8,935, 58 | 128, 0 |
+
+So the two last are second runs of the tree of the BRANCH (on `c01606ea` and on `6f2ab554`), and the first is what it says.
+
+**What the sections before this said on them.** The section of the third chain says: "where the suite of the tree of `main` `b2d85d64`, run at 10:15 on a quiet machine, took 1037.90 s; by name it had 11 rows that `main` did not fail." That suite was the second run of the tree of the branch: `main` was not measured. The section of the fourth chain says: "**By name against the suite of the tree of `main` `b2d85d64`** (the label `end4`, made on a quiet machine in 1037.90 s; the suite of `main` `9e177c44` was not made". The comparison was against that second run. The fifth chain (`end6`) has no section: before this correction its comparison had been told only in the handoff of the tab (not committed) — 9 rows "new by name" and 33 "no longer failing" against a run that was the branch's own tree, at a load of 105.24 when it began (4139.38 s). **So for the chains `end4`, `end5` and `end6` no comparison with `main` was made.** The commit that amended C-5 a first time ("C-5 amended: a real-terminal reader that fails the same rows on `main` and on the head is not a failure of this piece") stood on two of the four runs alone: its measure was not one.
+
+**The four runs alone, made again in the evening, truly on the tree of `main` and in the same minutes on the head.** The wrapper of `main` now changes folder itself and writes the folder on its second line (`# tree`); the runs on the head went through the wrapper of the tab (`alone-branch.sh`, the label `end6b`), those on `main` through `alone-main.sh`. The logs that ran on the tree of the branch are kept under names that say it (`alone-<name>-BRANCH-TREE-called-main-end6.log`).
+
+| File | In the afternoon or the evening, on this branch | Then, "on `main` `200263b4`" (in fact the tree of the branch) | In the evening on the head `49056344` | In the evening on the tree of `main` `200263b4` |
+|---|---|---|---|---|
+| `adw-flow.test.ts` | 41 pass, 6 fail (begun at 08:57:26 UTC; and 4 fail in the first pass of the chain) | 41 pass, 6 fail (begun at 09:00:24 UTC) | 47 pass, 0 fail (begun at 14:36:16 UTC, 148.01 s) | 47 pass, 0 fail (begun at 14:32:25 UTC, 152.37 s) |
+| `special-forms-428-real.test.ts` | 0 pass, 2 fail (begun at 09:27:34 UTC) | 0 pass, 2 fail (begun at 09:37:36 UTC) | 2 pass, 0 fail (begun at 14:35:57 UTC, 10.94 s) | 2 pass, 0 fail (begun at 14:35:06 UTC, 11.26 s) |
+| `definition-source-426-real.test.ts` | 0 pass, 2 fail (begun at 10:40:44 UTC) | 0 pass, 2 fail (begun at 13:58:23 UTC) | 2 pass, 0 fail (begun at 14:36:08 UTC, 8.33 s) | 2 pass, 0 fail (begun at 14:34:57 UTC, 8.75 s) |
+| `helpful-rich-help.test.ts` | 9 pass, 1 fail (begun at 10:57:07 UTC) | 9 pass, 1 fail (begun at 14:01:00 UTC) | 9 pass, 1 fail (begun at 10:57:07 UTC, 18.23 s) | 9 pass, 1 fail (begun at 14:32:21 UTC, 3.67 s) |
+
+`helpful-rich-help` was not run again at night on the head: its first and its third column are one run.
+
+- `special-forms-428-real` and `definition-source-426-real` (rows in a pseudo-terminal of 80 by 24): 2 pass, 0 fail on both trees at night. Their failures of the evening are not reproduced; why they failed then is not established. No exception of C-5 is asked for them.
+- `helpful-rich-help`: 9 pass, 1 fail on both trees, the same row ("help-source-location is nil for a TS primitive (no .tlisp source)"), the same diagnostic (expected "nil", received "found"). It reads no manual and the branch does not change its file: the one exception C-5 needs, and C-5 was amended a second time for it.
+- `adw-flow`: 3 lines of its log of the afternoon say "peak hours: Monday to Friday 14:00 to 18:00 Asia/Shanghai", and 7 say "the receipt names the model `glm-5.4`, and the reservation names `glm-5.3-flash`". At night it is green alone on both trees. A run between 14:00 and 18:00 on the tree of `main` was not made: that it fails there in those hours is what its diagnostic says, not a measure.
+
+**Since.** The maker of the Evidence refuses a log that speaks for `main` unless its second line names the worktree of `main`, no line of it names the worktree of the tab, and its count of files is that of the branch less the test files the branch adds. The suite of the tree of `main` for the comparison of the Evidence was not made tonight: the head that lands changed again (the section after this one), and a heavy run waits for the word of the lead.
+
+## The fifth rebase, and the evening — 2026-12-18
+
+**`main` moved from `200263b4` to `8207b55a`** (1 commit, pushed on 2026-12-18 22:39:39: the landing of #481, which changes code — 6 files, 1 of them under `src/`: `src/editor/tlisp-api.ts`; and `test/unit/editor.test.ts`). The branch was rebased a fifth time; the rebase stopped at nothing (`GRADE/473/rebase-5.log`). The head is `432af169`; the branch changes since `main` what it changed before, to a line (8 files changed, 1447 insertions(+), 69 deletions(-)). The sha of each commit before beside its sha now (`GRADE/473/shas-before-rebase-5.txt`):
+
+- `4ac7bb00` is now `0506fbc2` ("test(manuals): #473 — the three rows: each of the twelve special forms has its entry")
+- `ed1b4e88` is now `a9439ece` ("docs(tlisp): #473 — the twelve special forms have their entry in the chapter Special")
+- `ca3108a9` is now `f6c79632` ("test(manuals): #473 — special-forms-428: the two rows that pinned the absence of the")
+- `52f5237e` is now `0c696cb0` ("docs(specs): SPEC-473 and RECORD-473 — the twelve special forms without an entry: th")
+- `596d2aae` is now `ecfc0cc0` ("docs(specs): RECORD-473 — before round 1: the measures taken after the branch was pu")
+- `7b7275e1` is now `7c023324` ("docs(specs): SPEC-473 — the decisions of the user on the four questions: "All first ")
+- `4151f800` is now `95ecb2c3` ("docs(tlisp): #473 — round 1: the twelve entries say what the code does, each case an")
+- `7e1ab9f5` is now `ee7206b3` ("test(manuals): #473 — round 1: the row 3 reads strings and comments as the interpret")
+- `2682bbe4` is now `5da1a916` ("test(manuals): #473 — round 1: special-forms-428 S-3: the names in brackets on the p")
+- `c737b853` is now `4fe0dbdd` ("docs(specs): SPEC-473 — round 1: the census counts a call whose name ends its line, ")
+- `81110183` is now `56a62145` ("docs(specs): RECORD-473 — round 1 gave 6 of 10 (codex): seventeen findings, their me")
+- `3907c5cd` is now `ad6a5b29` ("docs(tlisp): #473 — round 2: async-let says what is waited for and where the asynchr")
+- `0e9270c9` is now `77fc859d` ("test(manuals): #473 — round 2: the row 3 pins the type of each answer and the varian")
+- `f38b263b` is now `16651b03` ("test(manuals): #473 — round 2: special-forms-428 S-3: make-promise stands nine times")
+- `c5eb622c` is now `f00bd229` ("docs(specs): SPEC-473 — round 2: three points said exactly (Q-2, Q-5, and the findin")
+- `64afb86a` is now `cbe0d9c5` ("docs(specs): RECORD-473 — round 2 gave 8 of 10 (codex): thirteen findings, the coach")
+- `f358b434` is now `aefe4e52` ("docs(tlisp): #473 — after round 3 (9 of 10): nine small corrections of the twelve en")
+- `a62d4c74` is now `28bf5b2b` ("test(manuals): #473 — after round 3 (9 of 10): the row 3 sees a second statement on ")
+- `9e5dbd91` is now `b1e353b3` ("test(manuals): #473 — after round 3: special-forms-428 S-3: json-encode three times ")
+- `ca77a3a6` is now `5a7940cf` ("docs(specs): RECORD-473 — round 3 gave 9 of 10 (glm-5.4[1m]): the loop stops at its ")
+- `7494b6dd` is now `e5775bee` ("docs(specs): RECORD-473 — the rebase before the chain of the end: the twenty commits")
+- `a87ae75c` is now `7f0bce8a` ("test(manuals): #473 — help-page-faces: no form is without an entry any more: the sec")
+- `077f825e` is now `120d0790` ("docs(specs): SPEC-473 — the Goal says what the test asks since round 3, and the thir")
+- `3d3edf0c` is now `17ff94cb` ("docs(specs): RECORD-473 — the chain of the end: the suite showed three rows new by n")
+- `ca910d85` is now `1775f475` ("docs(specs): RECORD-473 — the second rebase before the chain of the end made again: ")
+- `d6f8353c` is now `7a2b3590` ("docs(specs): RECORD-473 — the chain end4 is not landed on (a suite and a sweep under")
+- `6f2ab554` is now `e2a51831` ("docs(specs): RECORD-473 — the fourth chain (end5: all green but a suite under the lo")
+- `49056344` is now `c7ca12d1` ("docs(specs): SPEC-473 — C-5 amended: a real-terminal reader that fails the same rows")
+- `3efa4acd` is now `432af169` ("docs(specs): SPEC-473 — C-5 amended a second time: the exception is for a reader, in")
+
+**Checked on `432af169`** (each alone, `GRADE/473/test-<file>.test.ts-rebased5.log`; `info-rebased5.log`): `tlisp-reference-473` 3 pass, 0 fail; `special-forms-428` 19 pass, 0 fail; `help-page-faces` 16 pass, 0 fail; `tlisp.info` and `tmax.info` byte for byte the build of their sources. **Not made on `432af169`:** the four typechecks, the mutation run, the files that read a manual each alone, the full unit suite, the sweep, and the suite of the tree of `main` `8207b55a` — all the runs of the chain of the end, which by the rule of the order are made again on the head that lands. They wait for the word of the lead (RFC-060: the lead is the lock).
