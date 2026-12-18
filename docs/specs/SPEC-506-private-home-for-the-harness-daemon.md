@@ -1,0 +1,74 @@
+# SPEC-506 — the harness of the sweep gives its daemon a private HOME (#506)
+
+Status: in grading, branch `issue-506`, from main `200263b4`.
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-506-private-home-for-the-harness-daemon.md` beside this file. This file
+changes only when the goal, a criterion, a decision, the census, a point under Open, a point
+under "Out of this piece" or "Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
+
+## Goal
+
+The daemon that the harness of tmax-use starts runs under a private `HOME` and a private
+`TMPDIR`, whatever the environment of the harness holds. With no typed settings, that daemon
+reads nothing of the configuration of the account (its init file) and writes nothing under the
+home of the account (the log of its messages): today it does both in a sweep. What the sweep's
+daemon loads is said in words, and the rows of the sweep that read the configuration of the
+account are counted. Nothing else that the harness does changes.
+
+## Decisions of the user
+
+- **DECIDED 2026-12-17, about 01:45 (the label of the dialog, quoted): "Private home too"** — the
+  harness gives its own daemon a private `HOME` and `TMPDIR` (point Q-12 of SPEC-502, made this
+  issue). It was recommended as its own piece: it changes what the sweep's daemon loads.
+
+## Criteria
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | `TmaxInstance.launch` hands the daemon it spawns a private `HOME` and a private `TMPDIR`: `HOME` is `<socket>-env/home` and `TMPDIR` is `<socket>-env` (the folder its client already gets), whatever the environment of the harness process holds. The folder is made BEFORE the daemon is spawned and is removed with the instance in BOTH ways of the teardown — after a clean quit too (before this piece the folders stayed there until the folder of the run was removed), and once the daemon has exited, because it writes its workspace as it goes. An environment given to `launch` does not override the two: the user said the harness gives its daemon a private home. The daemon is started in ONE place of the harness (`spawnDaemonReal`, by the server's own entry): that is where the change stands | `test/unit/tmax-use-harness-home-506.test.ts`, row "C-1" (the spawn is a recorder: the environment the daemon is given is read; the folder exists when the spawn is called; it is gone after the real teardown) |
+| C-2 | With NO typed settings the daemon of the harness reads nothing of the configuration of the account and writes nothing under the home of the account. The home of the harness process is a STAND-IN for the home of the account (a private folder of the row, with an init file that leaves a mark, a saved workspace and a log). After a launch with no environment given: (a) the HOME of the daemon is the private home: a marker file written under it is found by the daemon through `~`, and the marker of the stand-in is not (the daemon cannot be asked for its environment: the editor's Lisp has no `getenv`); (b) the init file of the stand-in did not run; (c) no file under the stand-in was created or changed by the launch, by a file opened and saved, and by the close — the log of messages among them (the log of the daemon is under its private home); (d) the workspace is written in the folder of the instance. The row runs with no `TMAX_LOG_PATH` in the harness process (the preload of the unit tests names one for every process; a sweep names none). The real home of the account is never named, not even as a string | the same file, row "C-2" (a REAL daemon, a REAL client; the file is at the top level of `test/unit` because the unit suite runs that level only) |
+| C-3 | What the daemon of the sweep loads is said in words, and the rows of the sweep that read the configuration of the account are counted. The words: no init file of the account runs (the default bindings and modes); the log of the messages goes to the private home and is removed with the instance; the workspace goes to the folder of the instance, as since BUG-61; `~` of the daemon is the private home. The count: the sweep run on the tree of the piece, its failures read against the two known on `main` — a row that turns red READ the configuration of the account; each such row is named with what it gets instead | the census below (what was measured before the change); `docs/specs/RECORD-506-private-home-for-the-harness-daemon.md` (the sweep on the tree of the piece, `(record)`) |
+| C-4 | Nothing else changes. `connect` attaches to a daemon another started: it spawns none and makes no folder for one. The embedded instance already runs under an isolated `HOME` and is not touched (its line is pinned). `TMAX_WORKSPACE_DIR` of the daemon is the folder of the instance, as before; an environment given to `launch` overrides it, as before. The rows of #502 on the client's private `HOME` and `TMPDIR` stay green. The daemon is given no other setting of the harness process than those it was given before, and the client's environment is as before | `test/unit/tmax-use-harness-home-506.test.ts`: a row through the REAL spawn (the private home wins over the harness process and over an environment that names it; what `launch` hands the daemon reaches it: the log of the daemon goes to a `TMAX_LOG_PATH` the row names), and a row of pins (the embedded instance; the one line where the real spawn composes the environment of the daemon); `test/unit/daemon-call-guard-scripts.test.ts` (the row "the harness of the sweep gives the client it spawns a private HOME and TMPDIR": unchanged and green); `test/unit/tmax-use/instance.test.ts` (the rows of BUG-61: red alone on `main` before this piece and after — Q-3) |
+| C-5 | The typechecks, the full unit suite and the sweep `(record)` | the record file |
+| C-6 | The mutation run once, at the first 9 `(record)` | the record file |
+
+## The census of each class
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| What the unit suite collects | 458 files | `test/unit/*.test.ts` at the top level, less the 34 `adw-*` (`scripts/run-unit-tests.ts`). The 14 files under `test/unit/tmax-use/` are not of it (Q-3) |
+| The places the harness starts a daemon | 1 | `spawnDaemonReal` in `tmax-use/src/instance.ts` (`TmaxInstance.launch`: `bun src/server/server.ts`, by the server's own entry). `TmaxInstance.connect` starts none. The embedded instance (`tmax-use/src/embedded-instance.ts`) starts the embedded editor under an ISOLATED `HOME` already: it is not of this piece |
+| What the daemon of the harness READS or WRITES under the `HOME` it is given, today — MEASURED on `main` `200263b4` (`GRADE/guard2/506/measure-1.log`), with a private folder standing for the home of the account | 5 | (1) `~/.config/tmax/init.tlisp`: READ and RUN at the start (a function of the sentinel file answered 42); (2) `~/.config/tmax/messages.log`: WRITTEN under the home at the start and at each message (274, then 1282, then 1511 bytes; `src/editor/log-persist.ts`, unless `TMAX_LOG_PATH` names another file); (3) `~/Library/Caches/bun/@t@/*.pile`: 150 files WRITTEN by Bun itself (its cache of transpilation) under the home, by the daemon's process and by each client's; (4) `~/.config/tmax/workspaces/`: NOT read and NOT written — the harness isolates the workspace of its daemon since BUG-61 (`TMAX_WORKSPACE_DIR` is `<socket>-ws`; the workspace written by the close was found there). **So the sentence of the issue that says the daemon writes the workspace back is not true of the harness today**; (5) `~/.config/tmax/snippets/`: not read at the start (on use of a snippet only) |
+| What a private `HOME` costs the daemon — MEASURED (`GRADE/guard2/506/measure-2.log`): eight fresh daemons by each of three ways | nothing measured | the time to the first answer was 3.3 to 4.6 s in all three ways (the same private home again; a new one each time; a new one with Bun's cache sent elsewhere): under the load of the machine no difference is seen. The harness sends Bun's cache nowhere |
+| The other places the sources read `HOME` (the daemon, on use only — none is changed by this piece) | 6 | `src/editor/api/snippet-ops.ts` (snippets), `src/editor/api/file-ops.ts` (`~` of a path), `src/editor/tlisp-api.ts` (a cache under `~/.cache/tmax`; `backlink-cache.json`), `src/editor/runtime/binding-runtime.ts` (the init file), `src/editor/log-persist.ts` (the log), `src/core/workspace.ts` (the workspace: overridden by the harness). No source reads `XDG_CONFIG_HOME`: the init file is `$HOME/.config/tmax/init.tlisp` |
+| Seen on the machine of the user, 2026-12-18 at 12:45 (a read of the folder, of its names and times only) | 2 | `~/.config/tmax/init.tlisp` is there (909 bytes): the daemon of every sweep ran it. `~/.config/tmax/messages.log` was last written at 12:43 — the end of the sweep of the landing of #505, which ran under the settings of that tab: the harness's daemon wrote its messages into the log of the account |
+
+## Open (proposals, until the user decides)
+
+- **Q-1** Under a private `HOME` the daemon has no `~/.gitconfig` of the account: a git command
+  run from the editor of a playbook sees no config of the account (a credential helper, an
+  `insteadOf`). The sweep of the piece says whether a row depended on it (C-3). Recommended:
+  leave — the harness copies nothing of the home of the account (`scripts/run-tmax-private.ts`
+  copies `.gitconfig`; a sweep is not a person). State: open.
+- **Q-2** `scripts/run-unit-tests.ts` gives its children a private `TMPDIR` and socket, not a
+  private `HOME`. The issue says it is not of this piece. Recommended: its own issue. State: open.
+- **Q-3** The unit suite runs `test/unit/*.test.ts` at its top level only (`readdirSync` of the
+  folder, not recursive): the 14 files of `test/unit/tmax-use/` are run by no suite. Four of their
+  rows are red ALONE on `main` `200263b4` and nobody sees it (measured: `GRADE/guard2/compare/r506-1/TABLE.md`):
+  three of `instance.test.ts` (a fake spawn never makes the socket, the launch polls 40 seconds,
+  the row allows 15) and one of `client.test.ts` (a result not trimmed). The file of this piece is
+  at the top level for that reason. Recommended: another issue (make the suite recursive and
+  repair the four rows). State: open.
+
+## Out of this piece
+
+- The demo of the user keeps the word of the person: its calls carry the flag (SPEC-502, decided
+  "Keep the word").
+- Why the text that lived only in the saved workspace is lost when a daemon writes it back: #504.
+
+## Where the rest is
+
+- The record of the run: `RECORD-506-private-home-for-the-harness-daemon.md`.
+- The order of the tab: `GUARD2-ORDER.md` (not committed).
+- The evidence (measures, logs, verdicts, coaches): `GRADE/guard2/506/` (not committed).
