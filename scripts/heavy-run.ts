@@ -722,6 +722,60 @@ export const recordOf = async (
   }
 };
 
+/**
+ * `release --as <pid>`: frees the lock when `pid` is STILL the process named in the holder — a pid alone is
+ * not a process (the same pid with another start time is another one) — and when the holder read right before
+ * the removal is the record that was asked about. Each answer says what is KNOWN and no more (#634).
+ * Answers the exit. `ask`: how `ps` is asked (the rows give their own).
+ */
+export const releaseAs = (lockDir: string, pid: number, say: (line: string) => void, ask?: (args: string[]) => string | undefined): number => {
+  const holder = readHolder(lockDir);
+  if (holder.kind === "none") {
+    say("heavy-run: the lock is free; nothing was done.");
+    return 0;
+  }
+  if (holder.kind === "written") {
+    // The age is said: past the grace the script itself holds that the writer is dead (`isGone`), and `release` frees it.
+    const age = `${Math.round(holder.ageMs / 1000)} s`;
+    say(
+      holder.ageMs > WRITTEN_GRACE_MS
+        ? `heavy-run: the lock is held by a folder whose writer never wrote its pid (${age} old): nothing was removed. \`release\` frees it.`
+        : `heavy-run: the lock is being taken by another at this moment (the pid in it is not written yet, ${age}): nothing was removed. Look again in a moment.`,
+    );
+    return 1;
+  }
+  if (holder.record.pid !== pid) {
+    say("heavy-run: that pid is not the one in the lock: nothing was removed.");
+    return 1;
+  }
+  const state = livenessOf(holder.record, ask);
+  if (state !== "live") {
+    say(
+      state === "unknown"
+        ? "heavy-run: that pid is the one in the lock, but it cannot be said now whether it is still that process (its start time was not read, or `ps` does not answer): nothing was removed. Look again in a moment."
+        : "heavy-run: that pid is not the process in the lock any more (it is gone, or the pid is another's now): nothing was removed. `release` frees the lock of a holder that is gone.",
+    );
+    return 1;
+  }
+  // The holder is read AGAIN right before anything is removed: between the look at its process and this line it
+  // may have freed the lock, and another may have taken it. Only the record that was asked about is removed.
+  const again = readHolder(lockDir);
+  if (again.kind !== "read" || again.record.pid !== holder.record.pid || again.record.started !== holder.record.started) {
+    say(again.kind === "none" ? "heavy-run: the lock is free; nothing was done." : "heavy-run: the lock is held by another now: nothing was removed. Look again.");
+    return again.kind === "none" ? 0 : 1;
+  }
+  // Nothing of the holder is touched while a file that is not ours is in its folder: its record would be gone
+  // and its folder would stay (a holder "being taken", then taken for gone).
+  const strangers = readdirSync(join(lockDir, HOLDER)).filter((name) => !(FILES_OF_RECORD as readonly string[]).includes(name));
+  const freed = strangers.length === 0 && removeRecordDir(join(lockDir, HOLDER));
+  say(
+    freed
+      ? "heavy-run: the lock is freed."
+      : `heavy-run: that pid is the process in the lock, but the folder of the holder holds a file that is not ours (${strangers.join(", ")}): nothing was removed. Remove it, then release again.`,
+  );
+  return freed ? 0 : 1;
+};
+
 /** The command line of the script. */
 const main = async (): Promise<never> => {
   const say = (line: string): void => {
@@ -737,38 +791,7 @@ const main = async (): Promise<never> => {
   }
 
   if (parsed.verb === "release") {
-    if (parsed.as !== undefined) {
-      const holder = readHolder(lockDir);
-      // A pid alone is not a process: the holder is freed only when that pid is STILL the process named in it (the
-      // same pid with another start time is another process, whose lock is not this one's to free — #634).
-      const named = holder.kind === "read" && holder.record.pid === parsed.as;
-      const state = holder.kind === "written" ? "written" : holder.kind === "none" ? "none" : named ? livenessOf(holder.record) : "another";
-      // Each answer says what is KNOWN: a look that cannot say says so, a holder being written says so, and a folder that stays says that.
-      if (state === "live") {
-        // Nothing of the holder is touched while a file that is not ours is in its folder: its record would be gone
-        // and its folder would stay (a holder "being taken", then taken for gone).
-        const strangers = readdirSync(join(lockDir, HOLDER)).filter((name) => !(FILES_OF_RECORD as readonly string[]).includes(name));
-        const freed = strangers.length === 0 && removeRecordDir(join(lockDir, HOLDER));
-        say(
-          freed
-            ? "heavy-run: the lock is freed."
-            : `heavy-run: that pid is the process in the lock, but the folder of the holder holds a file that is not ours (${strangers.join(", ")}): nothing was removed. Remove it, then release again.`,
-        );
-        process.exit(freed ? 0 : 1);
-      }
-      say(
-        state === "unknown"
-          ? "heavy-run: that pid is the one in the lock, but it cannot be said now whether it is still that process (its start time was not read, or `ps` does not answer): nothing was removed. Look again in a moment."
-          : state === "dead"
-            ? "heavy-run: that pid is not the process in the lock any more (it is gone, or the pid is another's now): nothing was removed. `release` frees the lock of a holder that is gone."
-            : state === "written"
-              ? "heavy-run: the lock is being taken by another at this moment (the pid in it is not written yet): nothing was removed. Look again in a moment."
-              : state === "none"
-                ? "heavy-run: the lock is free; nothing was done."
-                : "heavy-run: that pid is not the one in the lock: nothing was removed.",
-      );
-      process.exit(1);
-    }
+    if (parsed.as !== undefined) process.exit(releaseAs(lockDir, parsed.as, say));
     const holder = readHolder(lockDir);
     if (holder.kind === "none") stopWith(0, "heavy-run: the lock is free; nothing was done.");
     if (!holderIsGone(holder)) {
