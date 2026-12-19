@@ -170,6 +170,20 @@ describe("the watch prints one line by finding", () => {
 });
 
 describe("a hung test", () => {
+
+  test("a run under the runner that is not a bun test is a test too (a sweep, a mutation walk): its tree is looked at, its limit is the one the runner gives, and a run is said once, by its runner", () => {
+    const lines = (processes: WatchProcess[]): string[] => watchLines({ now: new Date(NOW).toISOString(), processes });
+    const sweep = (minutes: number): WatchProcess[] => [proc(51, 1, 0, minutes, "bun scripts/run-bounded.ts --limit 40m -- bun run test:tmax-use"), proc(52, 51, 99, minutes, "bun run test:tmax-use")];
+    expect(lines(sweep(54.99))).toEqual([]);
+    const said = lines(sweep(55));
+    expect(said.length).toBe(1);
+    expect(said[0]!.startsWith("HUNG TEST  pid 51: ")).toBe(true);
+    expect(said[0]).toContain("(limit 40m)");
+    // A leader of a suite that is itself past forty minutes, under the runner of that suite: the run is said ONCE, by its runner.
+    const once = lines(testUnder("suite", 60));
+    expect(once.length).toBe(1);
+    expect(once[0]!.startsWith("HUNG TEST  pid 11: ")).toBe(true);
+  });
   test("a hung test is a process of a test at a full core, 15 minutes past its own limit: the limit is the one of --kind (4 minutes for a file, 40 for a suite)", () => {
     const lines = (processes: WatchProcess[]): string[] => watchLines({ now: new Date(NOW).toISOString(), processes });
     // One file: the limit is 4 minutes; 15 minutes past it is the 19th minute.
@@ -351,6 +365,10 @@ describe("--live makes the model from the machine", () => {
     expect(makeRecordDir(join(LOCK, HOLDER), { pid: holder.pid!, started: startTimeOf(holder.pid!)!, label: "a live holder", worktree: DIR, since: new Date(Date.now() - 40 * MINUTE).toISOString() })).toBe(true);
     // The pane is idle for 31 minutes whatever the clock: it is said.
     const panes = join(DIR, "panes-live.json");
+    // A waiter of THE lock the command line reads (the private folder of this test), 31 minutes old: it is said.
+    mkdirSync(join(LOCK, "queue"), { recursive: true });
+    expect(removeRecordDir(join(LOCK, "queue", "00000009-9"))).toBe(true);
+    expect(makeRecordDir(join(LOCK, "queue", "00000009-9"), { pid: 9, started: "Thu Jan  1 00:00:00 1970", label: "a waiter of the command line", worktree: DIR, since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
     writeFileSync(panes, JSON.stringify([{ tab: "work-533", idleMs: 31 * MINUTE, running: false }]));
     const before = snapshot();
     const answer = await run(["--live", "--panes", panes]);
@@ -360,6 +378,7 @@ describe("--live makes the model from the machine", () => {
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(LABELS.some((label) => line.startsWith(`${label}  `))).toBe(true);
     expect(lines.some((line) => line.startsWith("TAB IDLE  work-533: ") || line.startsWith("REFUSAL PAST ITS RESET  "))).toBe(true);
+    expect(lines.some((line) => line.startsWith('WAIT AT THE LOCK  "a waiter of the command line" waits since '))).toBe(true);
     // Nothing was written in the folder of the lock, and the holder lives.
     expect(snapshot()).toEqual(before);
     expect(holder.exitCode).toBeNull();
@@ -379,10 +398,14 @@ describe("the job of launchd", () => {
     const lint = Bun.spawnSync(["plutil", "-lint", filled]);
     expect(lint.exitCode).toBe(0);
     expect(new TextDecoder().decode(lint.stdout)).toContain("OK");
+    // No placeholder is left once those three are replaced: the command of install of the usage fills them all.
+    expect(readFileSync(filled, "utf8")).not.toContain("{{");
     expect(template).not.toContain("/Users/");
     // The command of install, and the one of unload, are in the usage text, with the name of the template.
     expect(USAGE).toContain("scripts/lead-watch.plist.template");
     expect(USAGE).toContain("launchctl load -w");
+    // The command of install, whole: three substitutions and the file it writes.
+    expect(USAGE).toContain('sed -e "s|{{REPO}}|$(cd scripts/.. && pwd)|" -e "s|{{BUN}}|$(command -v bun)|" -e "s|{{LOG}}|$(cd scripts/../.. && pwd)/tmax-lead-captures/lead-watch.log|" scripts/lead-watch.plist.template > ~/Library/LaunchAgents/com.tmax.lead-watch.plist');
     expect(USAGE).toContain("launchctl unload -w");
     expect(USAGE).toContain("no job is loaded by this script");
     // The script calls no launchctl: the word is in its text only inside the usage.
