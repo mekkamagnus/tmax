@@ -483,3 +483,15 @@ The file of #506 was green for six rounds, and every run of it came from one sho
 6. **A row that runs a file of tests through the runner gives it a folder of output under its own root.** Without one the runner makes `/tmp/tmax-use-<pid>-<time>` and an artifacts folder straight under the temp folder of the system, and leaves them there — its way on main. Thirteen places of one file did so at each run.
 7. **A fix composed in the maker is made in the reader too.** The harness was taught to put the survival of a daemon into its typed list; the row stayed red, because a double answers the runner's close past the harness. Where two sources can say one thing (a mark and a list), every reader reconciles them: the maker alone is not enough.
 4. **A look that could not be made is not an absence — read the error, never `existsSync`, and never a helper that folds "cannot be read" into "missing".** The witness module of #380 answers "the pid is not alive" for a lock it cannot read; a caller that must not sweep a living daemon reads the lock's meaning itself.
+
+## A process is ended by a number the run owns, never by words of its command line (#498, 2026-12-19)
+
+Two rows of #498, when a mutant left a process behind, ended every process in the table whose command line held the words of their job. The command line of a headless grader holds its whole prompt: the mutation walk ended the grader of its own round 3 (signal 9 at 19:20:27), and minutes later the same rows, run again, ended the shell of the tab that ran them, because that shell's command line held a `grep` for one of the words. The rows had the start time of each process they ended: they asked the right question ("is this still the process I saw?") about the wrong set of processes.
+
+**Rules:**
+
+1. **A process is selected to be ended by a number the run owns**: the pid and start time of a process it started, the process group of a job it started (named by the pid of the leader), a handle it holds. Never by a name, a pattern, or words of a command line: any process can hold those words.
+2. **Words of a command line are for assertions that read, never for an action.** Even there, prefer a number: a row that asserts "no process holds these words" fails when a grader carries them in its prompt.
+3. **A ref without a start time names no process.** `look(pid)!` made a vanished process "the same" as a pid reused later: `undefined === undefined`. A registry refuses such a ref.
+4. **The mutation walk carries a witness**: a process whose command line holds every word the rows once selected by, alive at the end of the walk or the run is not whole. A witness is read back as the rows read the table: `ps -p` shows `-zsh -zsh …` for a shell of `sh -c` on macOS, and `sh -c` with one simple command exec's it and loses its text. A Bun process with the words among its arguments is what a headless grader is.
+5. **A tab that runs tests from a tree whose rows end by words keeps those words out of its own command lines** until the rows are changed and committed.
