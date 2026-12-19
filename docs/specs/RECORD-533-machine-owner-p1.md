@@ -35,8 +35,8 @@ their round.
 | F-19 | 4 | C-10 | LOW | After `endTreeOfPid` the holder is removed whatever its answer says (N not verified): the lock is taken while a process of the old run may be alive (a worker in a group of its own that got no signal; one still there after SIGKILL; one unseen when the table could not be read). The class of F-13, at the third door of a takeover. No row has a run alive at the takeover. | fixed after round 4: the answer decides, at that door and at the next look; closed at that door by round 5; the class goes on in F-22 and F-23 |
 | F-20 | 4 | C-18 | LOW | `endTreeOfPid` puts every row seen in the leader's group into its set of signalled, a row gone before the look and a row whose pid reads as another's included: both are then said "SIGKILL", against the comment of the function. The class of F-14 and F-15. | fixed after round 4: the receivers are measured before the signal; closed by round 5 |
 | F-21 | 4 | C-5, C-18 | LOW | A failure that comes while the tree is being ended exits 70 with one message and no receipt (no limit, no kind, no time of the leader), and the message says SIGKILL went to the group when `signalGroup` may have answered false. | fixed after round 4: a receipt at that end too, and what each signal reached; closed by round 5 |
-| F-22 | 5 | C-10 | LOW | What the run of a `take` is, is written in the folder of the holder only at the first look that reads the table (300 ms after the start, then one try every 15 s): a `take` killed by its pid alone before that look leaves no `run`, and the next taker takes the lock beside the command that lives on; when `ps` is refused at every look, `run` is never written. No row reaches the window (the row of the killed holder waits for `run`). | open at 9: the loop stops at the bar; one change closes it with F-23 (below) |
-| F-23 | 5 | C-10 | LOW | At a takeover the tree of the run is read only while its leader is in the table; when the leader is gone first, `endTreeOfPid` answers `[]`, which the taker reads as known to be ended, and a worker in a group of its own whose parent is gone lives on beside the next run. The rows the holder saw while the run lived die with it (they are in its memory alone; `unverified` alone is kept in the folder). No row has the leader gone before the takeover. | open at 9: the loop stops at the bar; one change closes it with F-22 (below) |
+| F-22 | 5 | C-10 | LOW | What the run of a `take` is, is written in the folder of the holder only at the first look that reads the table (300 ms after the start, then one try every 15 s): a `take` killed by its pid alone before that look leaves no `run`, and the next taker takes the lock beside the command that lives on; when `ps` is refused at every look, `run` is never written. No row reaches the window (the row of the killed holder waits for `run`). | open at 9 in #589 (the decision of the lead: no sixth round); one change closes it with F-23 |
+| F-23 | 5 | C-10 | LOW | At a takeover the tree of the run is read only while its leader is in the table; when the leader is gone first, `endTreeOfPid` answers `[]`, which the taker reads as known to be ended, and a worker in a group of its own whose parent is gone lives on beside the next run. The rows the holder saw while the run lived die with it (they are in its memory alone; `unverified` alone is kept in the folder). No row has the leader gone before the takeover. | open at 9 in #589 (the decision of the lead: no sixth round); one change closes it with F-22 |
 
 ## Measured before round 1
 
@@ -264,4 +264,29 @@ the one that was seen (C-6).
 
 ## Evidence (written once, at the end)
 
-(to be written at the end)
+The landing, on 2026-12-19. The graded head is `6813cd55` (on main `00075f52`). The branch was rebased twice
+more onto main `7e69b439` (the landing of #504): no conflict, and main touched no file of the piece; the head
+was `cb47fad5` when the heavy runs were made. Every log names its head on its first line and its exit on its
+last (`GRADE/533/evidence/`, not committed). CI is switched off: nothing here was verified by CI.
+
+| Run | On | Result | Log |
+|---|---|---|---|
+| The rows of the two scripts, Bun 1.4.5 | `cb47fad5` | 74 of 74 (36 + 38), exit 0 | `rows-bun145.log` |
+| The same rows, Bun 1.3.9 | `cb47fad5` | 73 of 74, exit 1: the row that needs a worker process 1.3.9 never starts (the file says so above it) | `rows-bun139.log` |
+| The three rows of the engine about the lock | `cb47fad5` | 3 of 3 | `engine-rows.log` |
+| The typechecks of the four projects | `cb47fad5` | exit 0 | `typechecks.log` |
+| The build of the engine; its own tests | `cb47fad5` | 0 errors; 244 of 244 | `build.log`, `engine-purs.log` |
+| The walk of the mutants (37) | `cb47fad5` | 37 of 37 killed, each by a named row | `mutations.log` |
+| C-17: the replay of the mutation M06 of #505 under the limit of one file; the red | `cb47fad5` | exit 124 at the limit of four minutes, two processes ended; the red exit 142 by an alarm at 12.06 s | `m06.log`, `red.log` |
+| The whole file of the engine's flow, under Bun alone (`--isolate --timeout 180000`) | `cb47fad5` | 49 of 49 in 196 s, exit 0 | `engine-flow-direct.log` |
+| The same file through the wrapper of the suite, on that one file | `cb47fad5` | exit 1 twice (at loads of 100 and of 31): `produced no output for 120s`. The wrapper prints a dot when a test ENDS, and no test of this file ends in its first 120 s | `engine-flow.log`, `../engine-flow-load100.log` |
+| The full unit suite, first run (a private TMPDIR of 67 bytes) | `cb47fad5` | 9,080 pass, 80 fail of 9,171 in 31 min. 57 names were not in a suite of main; 49 of them rows of #504 refusing a socket path over 100 bytes (their own words: "the socket is too long for the kernel") | `suite.log` |
+| The full unit suite, second run (a private TMPDIR of 55 bytes) | `cb47fad5` | 9,139 pass, 21 fail of 9,171 in 23.5 min. BY NAME against a suite of main `7e69b439` (28 names red there: the kept log of the tab of #504): 21 red on both, 0 new, 7 red on main and green here | `suite-short.log`, `../landing/compare-suite-short-main.txt` |
+| The sweep (`bun run test:tmax-use`), a private TMPDIR of 55 bytes | `cb47fad5` | 62 pass, 2 fail in 7 min: `eval-27-eval-last-sexp-buffer` and `eval-47-tabs-viewport-misc`, both red in the sweeps of main and of the head of #504 too; `vim-operator-motion`, red there, passes here | `sweep.log` |
+| The commit check, `origin/main..HEAD` | the head that lands | exit 0 | `../check-content-landing.log` |
+
+The heavy runs ran one at a time, the lead having given the machine (05:31); the load read 149 at 05:46 (other
+projects: a build, three database servers of a test; one test file at a time of the tab of #506) and 12 at 05:55.
+The limit of a suite by the runner (40 minutes) was never reached. The file of the engine's flow passes through the
+wrapper inside the whole suite (other files' dots keep the batch alive); on its own it does not — a fact of the
+wrapper, for the lead, not a change of this piece.
