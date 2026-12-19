@@ -391,6 +391,9 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
             if (door.clientFails) same(why, "the client exits with the words of the refusal", [typeof answer === "number" && answer !== 0, out.includes(REFUSED)], [true, true]);
             if (door.rpcRejects) same(why, "the request is rejected with the words of the refusal", [JSON.stringify(answer).includes(REFUSED), JSON.stringify(answer).includes("rejected")], [true, true]);
             if (door.rpcSaysNo) same(why, "the answer of the command", answer, { success: false, error: REFUSED });
+            // The buffer of the row is left not modified: a door which saves EVERY modified buffer (`:wa`,
+            // save-some-buffers) finds the buffer of its own row alone.
+            await session.lisp("(set-buffer-modified-p false)").catch(() => undefined);
             const alive = await session.request("ping").then(() => true, () => false);
             if (!alive) {
               // The daemon is gone (a door which saved and quit): the rows which follow cannot be read.
