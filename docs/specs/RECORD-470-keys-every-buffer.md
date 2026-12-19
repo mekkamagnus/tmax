@@ -76,6 +76,17 @@ their round.
 | F-60 | 3 | — | LOW | A row of the record says "`3@a` plays the macro three times" | corrected by a line under "Measured before round 1" |
 | F-61 | 3 | C-3 | LOW | By the reading of the verdict `@item @` names the key `@`; the log of the third mutation says row 2 refuses it | no change: measured (`witness-reader-3.log`, made again after round 3): the reader gives no key to `@item @`; the reading of the verdict was the wrong one |
 | F-62 | 3 | C-3 | LOW | The reader reads no word of a description: an item that names another command, or that stands twice in one section, passes the five rows | fixed after round 3 in part: the sixth row refuses both (`witness-reader-2.sh`, mutations 5 and 6); what an item says of the effect or of a count is read by a reader, not by the test |
+| F-63 | 4 | C-2 | MEDIUM | `d`, `r`, `s` and `t` say no word of the count in a buffer of the major mode that binds the key, where the count is discarded | fixed after round 4 (measured: `probe-r3-30.log`, 30c) |
+| F-64 | 4 | C-2 | LOW | `r`: "the characters left on the line after the cursor"; the count is cut from the cursor, the character under it counted | fixed after round 4 (measured: `probe-r3-30.log`, 30e, 30f) |
+| F-65 | 4 | C-2 | LOW | `C-w +`, `C-w -`, `C-w <` and `C-w >`: "nothing changes" where, with one window, the primitive writes the size stored for the window | fixed after round 4 (a reading of `src/editor/api/window-ops.ts`; the fixture gave no way to read the size of a window) |
+| F-66 | 4 | C-2 | LOW | `RET`: "in every buffer" is wider than the code (five modes bind the Enter key) | fixed after round 4 |
+| F-67 | 4 | C-2 | LOW | `h` and `l` of the visual state say no word of the count the normal key takes | fixed after round 4 (measured: `probe-r3-30.log`, 30a, 30b) |
+| F-68 | 4 | — | LOW | The point of `q` under "Out of this piece" of the spec still says, in the present, that the item says "Quit the editor" | fixed in the commit of the spec after round 4 |
+| F-69 | 4 | — | LOW | Q-3 of the spec says "18 keys, each distinct"; the census gives 36 by state (6, 29 and 1) | fixed in the commit of the spec after round 4 |
+| F-70 | 4 | — | LOW | The row "After the fix of round 3" names no head: its logs were made on a tree whose fix was not committed | corrected by a line under "Measured before round 1" |
+| F-71 | 4 | — | LOW | The same row says "08:52 to 08:54"; the logs are of 08:49 to 08:54 | corrected by a line under "Measured before round 1" |
+| F-72 | 4 | C-5 | LOW | Two sets of reader files are named and no line tells them apart | fixed after round 4: a paragraph under the table of the measures names the two sets and the third |
+| F-73 | 4 | — | LOW | The line of tokens of round 3 ends with a sentence where the rule asks `coach 0` | corrected by a line in the section of round 3 |
 
 ## Measured before round 1
 
@@ -119,6 +130,21 @@ scripts are under `GRADE/470/` (not committed).
 | Correction (round 3, F-60) of the row "Round 2: `.` after `C-a` or `C-x`; …" | `GRADE/470/probe-r2b.log`, read again; `probe-r3-23.log` | the text after `3@a` was `ef`: FOUR characters, not three. The macro is played twice, and the keys of the second play read the count |
 | The reader on `@item @` spelled raw (F-61) | `GRADE/470/witness-reader-3.log`, made again after the fix of round 3 | row 2 refuses it and names `normal @`: the reader gives no key to an item whose at sign spells no character. The reading of the verdict was the wrong one; the reader is not changed |
 | After the fix of round 3 | `GRADE/470/green-12.log`, `witness-reader-1.log` to `-6.log`, `again-4/`, `typecheck-*-s3f.log`, `step3-s3f.table` (2026-12-19, 08:52 to 08:54) | the six rows pass; six mutations of the manual refused (1: rows 2 and 6, `visual a`; 2: rows 2, 5 and 6, `normal B`; 3: rows 2 and 6, `normal @`; 4: row 5, `normal zzz`; 5 and 6: row 6, `normal B`); `tmax.info` byte for byte its build (145,657 bytes); the build has no warning; 1,071 lines added and not empty since `main` `7e69b439` (1,106 with the empty ones), 32 removed, none holding `key-bind` or `defun`; 135 item lines added; the four typechecks exit 0; the fourteen files that read the manual directly, each alone, 14 green, 197 tests |
+| Round 4: `h` and `l` of the normal state; `d`, `r`, `s`, `t` in a buffer of a major mode; `r` and its count | `GRADE/470/probe-r3-30.log` (2026-12-19) | `3h` goes three columns to the left and `3l` three to the right; `3` then `d` in `info`, `r` in `info` or `help`, `s` in `help` or `man`, `t` in `info`: the key runs the command of the mode and a count typed before it is discarded; `5r x` on `abc` gives `xxx`, and `4r x` on `abcdef` from the third column gives `abxxxx`: the count is cut from the cursor; with one window the fixture gave no way to read the size of a window (the sentence of `C-w` is a reading of `window-ops.ts`) |
+| Correction (round 4, F-70) of the row "After the fix of round 3" | the first line of `green-12.log`, `witness-reader-1.log` to `-6.log`; `git diff` of the manual and the test between the commit of the fix and the head graded in round 4 (empty) | that row names no head. Its logs were made on the working tree that HELD the fix, before its commit: their first line says `head 95b02d9e`, the commit before the fix. On the committed fix (the commit "the fix of round 3 — …", `475c0d44` before the rebase of the landing) the file ran alone (`step3-s3f.table`), and its manual and its test are those of the head graded in round 4; the mutations are made again on the head that lands (the mutation run of the end) |
+| Correction (round 4, F-71) of the time in the same row | the stamp of the first line of the logs (UTC), read again | the logs are of 08:49:58 to 08:50:39 (the six rows, the six mutations, `again-4/`) and of 08:52:05 to 08:54:19 (the four typechecks and the fourteen files): 08:49 to 08:54 |
+| After the fix of round 4 | `GRADE/470/green-13.log`, `again-4/`, `typecheck-*-s3h.log`, `step3-s3h.table` (2026-12-19, 09:16 to 09:19) | the six rows pass; `tmax.info` byte for byte its build (146,556 bytes); the build has no warning; 1,084 lines added and not empty since `main` `7e69b439` (1,119 with the empty ones), 32 removed, none holding `key-bind` or `defun`; 135 item lines added; the four typechecks exit 0; the fourteen files that read the manual directly, each alone, 14 green, 197 tests. These logs were made on the working tree that held the fix, before its commit (their first line names the commit before); the commit of the fix changed only the manual and its `.info` |
+
+**The sets of files that read a manual**, named under C-5 (round 4, F-72). Three lists are under `GRADE/470/` (not committed), and
+their names are the list. The set of 28 (`readers-1.list`), run before round 1: the test files whose text names the manual, the T-Lisp
+reference, helpgrep, the folder of the docs or the reader of Info; 23 of the 28 name `tmax.texinfo`, `tmax.info`, `tlisp.texinfo`,
+`tlisp.info` or `docs/tmax` in their own text, and the other five read one of them through a helper or a fixture (counted on the head of
+the fix of round 4). The set of 14 (`readers-2.list`), run after each fix: the files that read `docs/tmax` itself; ten name it in their own
+text. The set of the landing (`readers-union.list`, 82 files): the 28 and the 81 files that the landing of #473 ran
+(`GRADE/473/word28-to-run-6.list`; 27 are in both). One of the 82 is red with the same count on `main` and on the branch:
+`test/unit/helpful-rich-help.test.ts` (9 of 10; the row `help-source-location is nil for a TS primitive`), in the tables of #473 on both
+trees and in `step3-s3g.table` (the run of the 82 on the head of round 4, stopped by the tab at the 63rd file when the fix of round 4
+began: the manual is not edited while a run of the readers goes on).
 
 A sentence that a round finds without a measure is measured in that round: its row joins this
 table and names the round.
@@ -282,3 +308,33 @@ run and what it does on this head; the reader of the test looks in the section o
   `scripts/heavy-run.ts take`.
 - **Tokens (bytes / 4):** prompt 31,527 (126,108 bytes, 1,614 lines), spec 3,721 (14,886 bytes, 184 lines), verdict 3,221 (12,887 bytes,
   85 lines); no coach (the last round of the lighter loop).
+- **Correction (round 4, F-73) of the line of tokens above**, which ends with a sentence where the rule asks a number:
+  prompt 31,527, spec 3,721, verdict 3,221, coach 0.
+
+## Round 4 — 2026-12-19, 09:00 to 09:12, the verifier glm-5.4[1m] (`GRADE: 8/10`)
+
+- **Head:** the commit graded, by subject (a rebase renames its sha): "SPEC-470 and RECORD-470 — the findings of round 3 (F-50 to F-62), the
+  section of round 3 …", on `main` `7e69b439`. **Grader:** glm-5.4[1m] (`GRADE/470/round-4/FORCE-GLM`: codex is at its usage limit
+  until 24 December; the first line of `grade.log` quotes the reason with the time 09:02 where the clock read 09:00:39, a slip of the
+  tab). A FOURTH round, by the interim decision of the lead of 08:27, an exception for this piece alone.
+- **Verdict:** C-1 MET; C-2 MET; C-3 to C-7 MET (record). `GRADE: 8/10`. Eleven findings: no HIGH, one MEDIUM, ten LOW (F-63 to F-73).
+  Q-1 to Q-8 read "as built". "No sentence contradicts the code."
+- **Coach:** none.
+- **The decision:** at 8 the piece LANDS (word 23 of the order; the interim decision of the lead): the findings are fixed with no new
+  round; the note of the landing says that four rounds gave 6, 7, 7 and 8, and what this round named.
+- **Classes:** four. (1) The count in a buffer of a major mode, told in four items more (F-63). (2) A word wider or narrower than the
+  code: the count cut of `r`, the resize with one window, the Enter key in the five modes, the count of `h` and `l` (F-64 to F-67).
+  (3) The spec: two points (F-68, F-69). (4) The record: a head not named, a time, two sets of files, a line of tokens (F-70 to F-73).
+- **What the verdict claims and what was measured** (`GRADE/470/probe-r3-30.log`, before a word was changed): `3h`, `3l`, `3` then
+  `d`, `r`, `s`, `t` in the mode that binds the key, `5r x`, `4r x`. The sentence on `C-w` is a reading of
+  `src/editor/api/window-ops.ts`. The four points of the record were read in the logs: true.
+- **Fix:** the commit "the fix of round 4 (the piece lands at 8) …" (`GRADE/470/fix-round-4-1.ts`: seven replacements and four
+  sentences, every anchor found once). Also, from "true but hard to use" of the verdict: the status line of `@` (`play @@register`;
+  measured in `probe-r3-23.log`).
+- **Measured after the fix:** the six rows pass (`green-13.log`); `tmax.info` byte for byte its build (146,556 bytes); the build has
+  no warning; 1,084 lines added and not empty since `main` `7e69b439`, none holding `key-bind` or `defun`; the four typechecks exit 0;
+  the fourteen files that read the manual directly, each alone through `run-bounded.ts`, 14 green, 197 tests (`step3-s3h.table`).
+  The run of the 82 files on the head of this round (`step3-s3g.table`) was stopped at the 63rd file when this fix began; it is made
+  again on the head that lands.
+- **Tokens (bytes / 4):** prompt 38,481 (153,924 bytes, 1,889 lines), spec 4,152 (16,610 bytes, 202 lines), verdict 3,262 (13,050 bytes,
+  105 lines), coach 0.

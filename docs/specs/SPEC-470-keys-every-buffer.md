@@ -116,8 +116,9 @@ text: it is put to the user before round 1. The questions were reported to the u
   lines of the family. Recommended: (a) — sixteen keys of `C-w` read as one group. State: open;
   built on (a).
 - **Q-3 (asks)** The keys of the insert, visual and command states that are not items: in this
-  piece or in a piece of their own? (a) in this piece (18 keys, each distinct; 3 are not keys
-  of the normal state of the piece: `C-n`, `<`, `>`); (b) a piece of their own. Recommended: (a). State: open; built on
+  piece or in a piece of their own? (a) in this piece (36 keys by state in the census of today: 6, 29 and 1;
+  18 by the first reading of the test, before the rule of the sections, 3 of them not keys of the normal state:
+  `C-n`, `<`, `>`); (b) a piece of their own. Recommended: (a). State: open; built on
   (a).
 - **Q-4 (asks)** The test asks an ITEM of a table, where the measure of the issue asks a spelling
   anywhere in the manual: 30 keys are spelled in prose and are not items. (a) an item; (b) a
@@ -157,11 +158,11 @@ text: it is put to the user before round 1. The questions were reported to the u
   `wiki-link-complete` and `wiki-link-display` are not named (#470, piece 4).
 - For the lead, seen while the lines of the piece were read against the code (2026-12-19). The
   lines of the piece say what the code does; nothing of the code is changed here:
-  - The item `q` of the table "Other" of the normal state says "Quit the editor (single-file mode,
+  - The item `q` of the table "Other" of the normal state SAID "Quit the editor (single-file mode,
     no daemon)"; `src/tlisp/core/commands/macros.tlisp` binds `q` in the normal state to
     `macro-handle-q` (a recording is begun or ended), as the section "Macro Recording and
-    Playback" of the same manual says. The item said "Quit the editor (single-file mode, no daemon)": the fix
-    of round 3 wrote it again from the measures (a recording; the editor is quit with `:`, `q` and `Enter`).
+    Playback" of the same manual says. The fix
+    of round 3 wrote the item again from the measures (a recording; the editor is quit with `:`, `q` and `Enter`).
   - The jump list has no writer: nothing under `src` calls `vim-jump-record`, so `C-i` and `C-o`
     always say that there is no position.
   - `yank-pop` (`M-y`) is never ended: nothing under `src` calls `yank-pop-reset`, so `M-y` typed
