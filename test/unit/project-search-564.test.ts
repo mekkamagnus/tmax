@@ -1,6 +1,6 @@
 /** project-search-564.test.ts — #564: the project search takes the ignores list its command passes */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { TLispValue } from "../../src/tlisp/types.ts";
@@ -36,7 +36,6 @@ function removeProject(root: string): void {
   rmSync(root, { recursive: true, force: true });
 }
 
-const readText = (p: string): string => readFileSync(p, "utf8");
 /** The lines of the buffer shown, without the empty last one, in the order of the code points: the walk of the disk has no order promised. */
 const lines = (ed: Editor): string[] => bufferText(ed).split("\n").filter((l) => l !== "").sort();
 /** The lines a search gives, as arrays (the path, the number, the text), in the order of the code points. */

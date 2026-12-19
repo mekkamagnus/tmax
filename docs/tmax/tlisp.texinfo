@@ -9985,21 +9985,24 @@ folder under the working folder: type them in one of no consequence.
 @example
 ;; in an empty folder:
 (let ((root "no-such-469") (pattern "a") (ignores (list))) (project-search root pattern ignores))  ; => ()
-(project-search "no-such-469" "a")     ; => ()
-(project-search "no-such-469" "a" (list "x"))  ; => ()
-(file-mkdir "walk")
-(file-mkdir "walk/sub")
-(write-file-content "walk/a.txt" "alpha has it")
-(write-file-content "walk/sub/b.txt" "beta")
-(project-search "walk" "has")          ; => (("walk/a.txt" 1 "alpha has it"))
-(project-search "walk" "HAS")          ; => ()
-(length (project-search "walk" ""))    ; => 2
-(project-search "walk" "has" (list "sub"))  ; => (("walk/a.txt" 1 "alpha has it"))
-(write-file-content "walk/sub/c.txt" "gamma has it")
-(length (project-search "walk" "has")) ; => 2
-(project-search "walk")                ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
-(project-search "walk" "has" (list) "one more")  ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
-(project-search "walk" 1)              ; => error "project-search requires a string for argument at position 2"
+(project-search "no" "a")              ; => ()
+(project-search "no" "a" (list "x"))   ; => ()
+(file-mkdir "w")
+(file-mkdir "w/s")
+(write-file-content "w/a.txt" "alpha has it")
+(write-file-content "w/s/b.txt" "beta")
+(project-search "w" "has")             ; => (("w/a.txt" 1 "alpha has it"))
+(project-search "w" "HAS")             ; => ()
+(length (project-search "w" ""))       ; => 2
+(write-file-content "w/s/c.txt" "gamma has it")
+(length (project-search "w" "has"))    ; => 2
+(project-search "w" "has" (list "s"))  ; => (("w/a.txt" 1 "alpha has it"))
+(write-file-content "w/d" "delta has it")
+(project-search "w" "delt")            ; => (("w/d" 1 "delta has it"))
+(project-search "w" "delt" (list "d")) ; => ()
+(project-search "w")                   ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
+(project-search "w" "has" (list) 1)    ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
+(project-search "w" 1)                 ; => error "project-search requires a string for argument at position 2"
 (project-search 1 "a")                 ; => error "project-search requires a string for argument at position 1"
 @end example
 @end deffn
