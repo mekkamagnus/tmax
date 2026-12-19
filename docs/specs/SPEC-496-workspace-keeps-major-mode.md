@@ -1,6 +1,8 @@
 # SPEC-496 — A saved workspace keeps the major mode of its buffers (<issue #496>)
 
-Status: in grading, branch `issue-496`
+Status: **landed on 2026-12-20, grade 9 at round 1** (glm-5.4[1m]). The eight LOW findings of round 1 were
+fixed after the 9 and are not graded again. Branch `issue-496`, rebased on main `c3194092` (planned on
+`1ddbdbde`); the history, the evidence and the commits renamed by the rebase are in the record
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-496-workspace-keeps-major-mode.md` beside this file. This file changes only when the goal, a

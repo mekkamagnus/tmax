@@ -281,3 +281,30 @@ it ran: ONE holder). The head it ran on is `54f66e06`.
   each row added since was seen red on what it replaces ("The rows changed after the 9"). C-14 MET
   — the lines above.
 - **Landing:** see the Status of the spec and the comment on the issue.
+- **The rebase (2026-12-20, 03:40):** main had moved to `c3194092` — three commits after
+  `1ddbdbde`, on `CLAUDE.md` and on `scripts/lead-watch.ts` with its test: no file of the piece, so
+  the suite did not run again (`rules/specs.md`: a rebase renames the commits; the shas of the
+  sections above are those of BEFORE the rebase):
+
+  | Before | After | The subject (cut) |
+  |---|---|---|
+  | `a12b4f9d` | `70e21a61` | docs(specs): SPEC-496 and RECORD-496 — planned on 1ddbdbde |
+  | `002f7b11` | `0808bb4a` | fix(workspace): the major mode of a buffer travels with a saved workspace |
+  | `ded01ea6` | `c9529abb` | docs(specs): what the rows found before round 1 |
+  | `8b9b5eed` | `3231bf92` | fix(workspace): the metadata of a buffer stays a source of its major mode |
+  | `18520da0` | `607fef79` | docs(tlisp): the manual and the reference say what a saved workspace keeps |
+  | `df3fa928` | `75aaa51b` | test(workspace): the row of the move of a window |
+  | `422f69a0` | `b0400b21` | docs(specs): the states first, the metadata second |
+  | `3333c2d1` | `068d197a` | docs(specs): RECORD-496 — the rows seen red on main |
+  | `82d3663f` | `7a90edea` | docs(tlisp): round 1 (F-7) |
+  | `88e8e7e8` | `728234c9` | test(workspace): round 1, the rows read what their criteria say |
+  | `54f66e06` | `95af1c27` | docs(specs): round 1 (9/10) |
+  | `4a1c7f29` | `bf7b2cca` | test(guard): the live file classed in the table of #502 |
+  | `d40cad73` | `815307cc` | docs(specs): RECORD-496 — the Evidence of the end |
+
+  The lists are `GRADE/496/landing/commits-before-rebase.txt` and `commits-after-rebase.txt`.
+- **At the rebased head `815307cc`:** the three typechecks exit 0 (`typecheck-8.log`); the table 8
+  pass, the live file 8 pass, `daemon-call-guard-scripts` 11 pass, `lead-watch` 29 pass
+  (`rebased-1-SUMMARY.txt`).
+- **The check of the commits** (`bun scripts/git-hooks/check-content.ts --from origin/main --to
+  HEAD`, after the last rebase): exit 0 — its output is `GRADE/496/landing/commit-check.log`.
