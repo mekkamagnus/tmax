@@ -100,7 +100,7 @@ interface Row { editor: ServerContext["editor"]; server: TmaxServer; p: Places; 
  * A daemon in this process on the private folders of the row, started as the entry starts one (`startEditor`:
  * the workspace of the start, then the bindings, then the init file). `embedded` is the editor of a terminal:
  * a file of `ORIGINAL` is opened at `file` BEFORE the start, as the entry opens the file of its command line,
- * and the embedded editor brings no workspace back. `workspaces` are saved under the home before the start;
+ * and the embedded editor brings no workspace back. With several workspaces the daemon starts on the FIRST. `workspaces` are saved under the home before the start;
  * `beforeStart` runs between that and the start (another program at work while the daemon is down). The
  * server is shut down on every way out, then the two folders are removed.
  */
@@ -109,6 +109,13 @@ const withServer = async (options: { embedded?: boolean; file?: string; workspac
   let server: TmaxServer | undefined;
   try {
     for (const workspace of options.workspaces ?? []) seedWorkspace(p, workspace.name, workspace.buffers);
+    // The daemon starts on the FIRST workspace given: its name is written where the daemon reads the last
+    // workspace (without it the start goes to the most recently accessed one, and two workspaces saved in
+    // the same second do not always come in the same order).
+    if (options.workspaces && options.workspaces[0] !== undefined) {
+      mkdirSync(join(p.home, ".config/tmax"), { recursive: true });
+      writeFileSync(join(p.home, ".config/tmax/last-workspace"), options.workspaces[0].name);
+    }
     options.beforeStart?.(p);
     let own: Editor | undefined;
     if (options.embedded) {
@@ -205,15 +212,43 @@ describe("SPEC-624, the table: the server of a daemon and the editor of a termin
   }, 30_000);
 
   test("C-8 a workspace shown again does not make its buffers forget what they know: the file changed while the workspace was left; :w is refused when it is shown again", async () => {
+    // The row proves that the buffer it types into is the one of `default` before it judges anything: the
+    // first version of this row typed into the buffer of `other` (the daemon had started there), so it
+    // proved nothing, and the mutation run of 2026-12-20 let a mutant live.
     await withServer({ workspaces: [{ name: "default", buffers: [{ name: "a.txt", disk: ORIGINAL, content: ORIGINAL }] }, { name: "other", buffers: [{ name: "n.txt", disk: "NONE\n", content: "NONE\n" }] }] }, async ({ editor, json, p }) => {
       const file = join(p.home, "a.txt");
-      await typeX(editor);
-      const mtime = anotherProgramWrites(file, OTHER);
-      await json('(workspace-switch "other")');
-      await json('(workspace-switch "default")');
       expect([editor.getState().currentBufferName, editor.getState().currentFilename]).toEqual(["a.txt", file]);
+      await typeX(editor);
+      expect(await json("(buffer-text)")).toBe(`X${ORIGINAL}`);
+      const mtime = anotherProgramWrites(file, OTHER);
+      expect([JSON.stringify(await json('(workspace-switch "other")')), editor.getState().currentBufferName]).toEqual([expect.stringContaining('"activeWorkspaceId":"other"'), "n.txt"]);
+      expect([JSON.stringify(await json('(workspace-switch "default")')), editor.getState().currentBufferName, await json("(buffer-text)")]).toEqual([expect.stringContaining('"activeWorkspaceId":"default"'), "a.txt", `X${ORIGINAL}`]);
       await keys(editor, W);
       expect([...untitled(file, mtime), said(editor)]).toEqual([OTHER, true, REFUSED]);
+    });
+  }, 30_000);
+
+  test("C-8 a workspace LOADED after the start (a switch to a workspace which was never shown) tells which of its buffers come with a file which changed since a dated save: that buffer is refused until revert-buffer reads the disk; a buffer of it whose file did not change saves", async () => {
+    await withServer({
+      workspaces: [
+        { name: "default", buffers: [{ name: "a.txt", disk: ORIGINAL, content: ORIGINAL }] },
+        { name: "other", buffers: [{ name: "dated.txt", disk: ORIGINAL, content: "TYPED BEFORE THE STOP\n", modified: true }, { name: "same.txt", disk: "SAME\n", content: "SAME\n" }] },
+      ],
+      // Another program writes one of the two files between the save of the workspace and the start of the daemon.
+      beforeStart: (p) => { anotherProgramWrites(join(p.home, "dated.txt"), OTHER); },
+    }, async ({ editor, json, p }) => {
+      const dated = join(p.home, "dated.txt");
+      const same = join(p.home, "same.txt");
+      expect(editor.getState().currentBufferName).toBe("a.txt");
+      await json('(workspace-switch "other")');
+      expect([editor.getState().currentBufferName, await json("(save-buffer)"), ...untitled(dated, statSync(dated).mtimeMs), said(editor)]).toEqual(["dated.txt", null, OTHER, true, REFUSED]);
+      // The buffer whose file did not change since its dated save: written (its text is its file's, the write changes the time alone).
+      await json('(buffer-switch "same.txt")');
+      expect([await json("(save-buffer)"), readFileSync(same, "utf8"), said(editor)]).toEqual([same, "SAME\n", `Saved ${same}`]);
+      await json('(buffer-switch "dated.txt")');
+      await json("(revert-buffer)");
+      expect(await json("(buffer-text)")).toBe(OTHER);
+      expect(await json("(save-buffer)")).toBe(dated);
     });
   }, 30_000);
 
