@@ -63,6 +63,19 @@ their round.
 | F-47 | 2 | — | LOW | "Out of this piece" holds three points on one line | fixed after round 2: one line by point |
 | F-48 | 2 | C-3 | LOW | Any `@item` of a section names its first word as a key: a table that is not a table of keys could name a key of the piece | fixed after round 2: the fifth row, seen to refuse (the fourth mutation of `witness-reader-1.sh`) |
 | F-49 | 2 | — | LOW | "772 lines added" was true at the commit of the fix of round 1 and not on the head of round 2 | corrected by a line under "Measured before round 1" |
+| F-50 | 3 | C-2 | HIGH | The item `@` says that with a count typed before it the macro is played that many times; the key does not read the count | fixed after round 3 (measured: `probe-r3-16.log`, `probe-r3-23.log`: on this head `@a` plays the macro twice, and the keys of the second play read the count) |
+| F-51 | 3 | C-2 | HIGH | The item `q` of the command state says "Quit the editor": in the command state a key of text is put on the command line before any binding is asked, so `q` types a `q` | fixed after round 3 (measured: `probe-r3-17.log`, 17a to 17c) |
+| F-52 | 3 | C-2 | MEDIUM | `RET` says "In any other buffer nothing happens": `Enter` is bound in five major modes | fixed after round 3 (measured: `probe-r3-18.log`, `probe-r3-24.log`, `probe-r3-25.log`; the item says also that no press reaches the binding) |
+| F-53 | 3 | C-2 | MEDIUM | The item `q` of the command state does not say what `q` does in the normal state | fixed after round 3 (measured: `probe-r3-17.log`, `probe-r3-29.log`: six major modes bind the key, not seven) |
+| F-54 | 3 | C-2 | LOW | `"`: after `cf` the named register receives the text the unnamed register held before | fixed after round 3 (measured: `probe-r3-19.log`) |
+| F-55 | 3 | C-2 | LOW | 37 items say no word of a count that stays | fixed after round 3 as the whole class: 76 items say what becomes of a count (43 of the normal state, 27 of the visual state, 6 of the insert state; measured: `probe-r3-20.log` to `probe-r3-22.log`, `probe-r3-28.log`) |
+| F-56 | 3 | C-2 | LOW | `i` of the visual state says "inside the cursor" | fixed after round 3 |
+| F-57 | 3 | — | LOW | Q-8 of the spec names 22 of the 27 keys | fixed in the commit of the spec after round 3 |
+| F-58 | 3 | — | LOW | The third decision of the spec gives no kind of place | fixed in the commit of the spec after round 3 (a dialog of the lead) |
+| F-59 | 3 | — | LOW | Five points stand on one line under "Seen in round 2" | fixed in the commit of the spec after round 3 |
+| F-60 | 3 | — | LOW | A row of the record says "`3@a` plays the macro three times" | corrected by a line under "Measured before round 1" |
+| F-61 | 3 | C-3 | LOW | By the reading of the verdict `@item @` names the key `@`; the log of the third mutation says row 2 refuses it | no change: measured (`witness-reader-3.log`, made again after round 3): the reader gives no key to `@item @`; the reading of the verdict was the wrong one |
+| F-62 | 3 | C-3 | LOW | The reader reads no word of a description: an item that names another command, or that stands twice in one section, passes the five rows | fixed after round 3 in part: the sixth row refuses both (`witness-reader-2.sh`, mutations 5 and 6); what an item says of the effect or of a count is read by a reader, not by the test |
 
 ## Measured before round 1
 
@@ -96,6 +109,16 @@ scripts are under `GRADE/470/` (not committed).
 | Correction (round 2, F-49) of "Measured after the fix" of the section of round 1 | `git diff --shortstat 7e69b439..250972ea -- docs/tmax/tmax.texinfo docs/tmax/tmax.info` | 772 was the diff at the commit of the fix of round 1. On the head graded in round 2 the branch adds 807 lines to `tmax.texinfo`, none removed, and 809 to `tmax.info`, where it removes 16 |
 | The reader of the test after the fix of round 2 | `GRADE/470/witness-reader-1.sh` (2026-12-19) | four mutations refused: the item of `a` of the visual state removed (`visual a`); the item of `B` moved to the section of the command state (`normal B`, and `command B` by the fifth row); `@item @@` spelled raw (`normal @`); an item that is no key put in a table of the normal state (`normal zzz`) |
 | After the fix of round 2 | `GRADE/470/green-9.log`, `again-3/`, `typecheck-test-4.log` (2026-12-19) | the five rows pass; `tmax.info` byte for byte its build (132,019 bytes); the build is clean; typecheck:test exits 0 |
+| Round 3: `@` and a count typed before it | `GRADE/470/probe-r3-16.log`, `probe-r3-23.log` (2026-12-19) | `@a` with the macro `x` deletes two characters, and with the macro `j` goes down two lines: the macro is played twice; `3@a` deletes four, `2@a` with the macro `j` goes to line 3, and `2@a` with the macro `j` `k` leaves the cursor one line lower: the keys of the second play read the count, and the first that reads it clears it; `(macro-execute "a" 3)` by hand deletes four; with no macro in the register the count stays (`3@a` then `x` deletes three) |
+| Round 3: `q` | `probe-r3-17.log`, `probe-r3-29.log` (2026-12-19) | in the command state `q` goes on the command line, and `:`, `q`, `Enter` throws the signal of the quit; in the normal state the status line says `record @register`, then `recording @a`; `q` again ends the recording (`Macros saved to ~/.config/tmax/macros.tlisp`); `Escape` and `C-g` do not end a recording; `q` then `Escape` or `C-g` quits; `q` then a key that is no register cancels; in a buffer of the mode `help`, `help-source`, `info`, `man` or `tlisp-repl-mode` the key leaves the page (the mode `adw` is not registered in a fresh editor: its binding was read in the code) |
+| Round 3: `RET` against a press | `probe-r3-18.log`, `probe-r3-24.log`, `probe-r3-25.log`, `probe-r3-28.log` (2026-12-19) | `Enter`, `RET` and CR say `Unbound key: Enter` or `Unbound key: RET` in a plain buffer and in a buffer `*Occur*` made by `(occur "a")`: the binding is reached by no press, and a count typed before it stays; a real press in `help`, `helpgrep`, `info` and `man` runs the command of the mode, and a count typed before it is discarded; `(key-binding-resolve "Enter")` and `("RET")` answer nil |
+| Round 3: the named register after a change up to a found character | `probe-r3-19.log` (2026-12-19) | after `yy`, `"bcfa` puts in the register `b` the line that `yy` had put in the unnamed register; in a fresh editor the register becomes the empty string; `"dfa` (a deletion) writes the text deleted |
+| Round 3: a count typed before every key of the piece that said no word of it | `probe-r3-20.log`, `probe-r3-21.log`, `probe-r3-22.log`, `probe-r3-28.log` (2026-12-19) | 43 keys of the normal state do not read the count and leave it (`gt`, `gT`, `K`, `N`, `C-i`, `C-o`, `C-t`, `M-:`, `M-;`, `M-c`, `M-l`, `M-u`, `M-y`, `#`, `*`, `{`, `}`, `C-c '`, the nine of `C-h` and the sixteen of `C-w`): `3`, the key, then `x` deletes three; in a buffer of a major mode that binds the key (`m`, `t`, `l`, `s`, `{`, `}`) the count is discarded; in the visual state the count stays through 26 keys measured and through `P` (the binding of `p`), and `G` and the text objects `a` and `i` read it; in insert mode a digit inserts the digit |
+| Round 3: every key of the piece against a press in a fresh editor | `probe-r3-27.log` (`probe-r3c.test.ts`; the name the key handler gives, #448) (2026-12-19) | 135 keys read; 128 are reached by a press; `gt` and `gT` have no name the handler gives; `C-h a`, `C-h e`, `C-h s`, `C-h t` and `RET` have a name but no row in a fresh editor; `q` of the command state has a row and is typed on the command line before the bindings are asked |
+| Round 3: the four keys of `C-h` and their modules | `probe-r3-25.log`, `probe-r3-26.log` (2026-12-19) | without their module the keys say `Unbound key: C-h …`; no file under `src` requires `editor/commands/observability` or `editor/commands/messages`; after `(require-module …)` each key shows its buffer |
+| Correction (round 3, F-60) of the row "Round 2: `.` after `C-a` or `C-x`; …" | `GRADE/470/probe-r2b.log`, read again; `probe-r3-23.log` | the text after `3@a` was `ef`: FOUR characters, not three. The macro is played twice, and the keys of the second play read the count |
+| The reader on `@item @` spelled raw (F-61) | `GRADE/470/witness-reader-3.log`, made again after the fix of round 3 | row 2 refuses it and names `normal @`: the reader gives no key to an item whose at sign spells no character. The reading of the verdict was the wrong one; the reader is not changed |
+| After the fix of round 3 | `GRADE/470/green-12.log`, `witness-reader-1.log` to `-6.log`, `again-4/`, `typecheck-*-s3f.log`, `step3-s3f.table` (2026-12-19, 08:52 to 08:54) | the six rows pass; six mutations of the manual refused (1: rows 2 and 6, `visual a`; 2: rows 2, 5 and 6, `normal B`; 3: rows 2 and 6, `normal @`; 4: row 5, `normal zzz`; 5 and 6: row 6, `normal B`); `tmax.info` byte for byte its build (145,657 bytes); the build has no warning; 1,071 lines added and not empty since `main` `7e69b439` (1,106 with the empty ones), 32 removed, none holding `key-bind` or `defun`; 135 item lines added; the four typechecks exit 0; the fourteen files that read the manual directly, each alone, 14 green, 197 tests |
 
 A sentence that a round finds without a measure is measured in that round: its row joins this
 table and names the round.
@@ -214,3 +237,48 @@ run and what it does on this head; the reader of the test looks in the section o
   exits 0.
 - **Tokens (bytes / 4):** prompt 29,394 (117,578 bytes, 1,561 lines), spec 3,579 (14,316 bytes, 180 lines), verdict
   4,020 (16,081 bytes, 125 lines), coach 3,401 (13,604 bytes, 35 lines; its prompt 2,075).
+
+## Round 3 — 2026-12-19, 07:58 to 08:10, the verifier glm-5.4[1m] (`GRADE: 7/10`)
+
+- **Head:** the commit graded, by subject (a rebase renames its sha): "SPEC-470 and RECORD-470 — the findings of round 2 and its coach, the
+  section of round 2, the form of the template …", on `main` `7e69b439`. **Grader:** glm-5.4[1m] (`GRADE/470/round-3/FORCE-GLM`: codex is
+  at its usage limit until 24 December). A first run, begun at 06:13, was refused by the limit of GLM (a 429) and gave no verdict
+  (`grade.log.glm-limit`); the round ran again from its start at 07:58:27 with the same prompt.
+- **Verdict:** C-1 MET; C-2 NOT MET; C-3 to C-7 MET (record). `GRADE: 7/10`. Thirteen findings: two HIGH, two MEDIUM, nine LOW (F-50 to
+  F-62). Q-1 to Q-8 read "as built".
+- **Coach:** none (the last round of the lighter loop).
+- **The cap, and the decision:** three rounds gave 6, 7 and 7. The interim decision of the lead of 08:27 (the user rests; the user is told;
+  a different answer of the user is a change written in the order): ONE ROUND MORE, an exception for this piece alone, on the fix of the
+  thirteen findings, the two HIGH first; at 8 or 9 the piece LANDS (word 23); below 8 the piece stops, with no new question, and the tab
+  goes to piece 2.
+- **Classes:** six. (1) A sentence the code contradicts: `@` and a count, `q` of the command state (F-50, F-51). (2) A binding of the
+  census that NO PRESS reaches on this head, found while the first class was measured: `q` of the command state, `RET`, `gt`, `gT`,
+  `C-h a`, `C-h e`, `C-h s`, `C-h t`: eight items. (3) The other bindings and the cases left out: `RET` in five modes, `q` in six, the
+  register after `cf` (F-52 to F-54). (4) No item silent on a count, the WHOLE class: 76 items (F-55). (5) The reader of the test: a
+  sixth row (F-62, in part) and `@item @` measured, no change (F-61). (6) A word that reads wrong, and the spec and the record
+  (F-56 to F-60).
+- **What the verdict claims and what was measured** (the rows that name round 3 in the table of the measures): every claim that speaks
+  of a behaviour was measured in a fresh editor BEFORE a word was changed (`GRADE/470/probe-r3-*.log`, groups 16 to 29 of
+  `probe-r3.test.ts`; `probe-r3-27.log`). The verdict was right on the two HIGH and wrong on one number: `3@a` deletes four
+  characters, not three (the measure of round 2, read again, said four: F-60).
+- **Found while measuring, not in the verdict:**
+  1. Of the 135 keys of the piece, 128 are reached by a press in a fresh editor. Seven are not: `gt` and `gT` (no name the key
+     handler gives: two keys spelled as one); `C-h a`, `C-h e`, `C-h s`, `C-h t` (their two modules are loaded by nothing when an
+     editor starts); `RET` (the binding is spelled `RET`, the press is named `Enter`: the Enter key says `Unbound key: Enter` in every
+     buffer, `*Occur*` included). The eighth item, `q` of the command state, is typed on the command line before its binding is asked.
+     The eight items say so. The class is under "Out of this piece" of the spec, for the lead.
+  2. A count typed before a key that a major mode also binds is discarded in a buffer of that mode (`normal-handler.ts`).
+  3. The 32 items of the tables of today that are keys named no command; the sixth row named them, and each names its command now.
+     The item `q` of the normal state said "Quit the editor" where `q` records a macro: it is written again from the measures.
+- **Fix:** the commit "the fix of round 3 — the eight items that said a key does what no press does; a count is said in every item of
+  the piece; the sixth row of the test" (`GRADE/470/fix-round-3-1.ts`, `-2.ts`, `-3.ts`: every anchor found once). `@samp{record
+  @register}` was refused by the build (an at sign before a letter is a command of texinfo): `@@register`. `help-source` and
+  `helpgrep` are named by the new text and leave `MODES_NOT_LANDED` (eight names left).
+- **Measured after the fix:** the six rows pass (`green-12.log`); six mutations of the manual refused (the four of before and two for
+  the sixth row); `tmax.info` byte for byte its build (145,657 bytes); 1,071 lines added and not empty since `main` `7e69b439`, none
+  holding `key-bind` or `defun`; the four typechecks exit 0; the fourteen files that read the manual directly, each alone through
+  `run-bounded.ts`, 14 green, 197 tests (`step3-s3f.table`). The rule of the machine changed meanwhile (RFC-060, `rules/machine.md` on
+  `main` `77012482`): every test command goes through `scripts/run-bounded.ts`, and a list of more than twenty files through
+  `scripts/heavy-run.ts take`.
+- **Tokens (bytes / 4):** prompt 31,527 (126,108 bytes, 1,614 lines), spec 3,721 (14,886 bytes, 184 lines), verdict 3,221 (12,887 bytes,
+  85 lines); no coach (the last round of the lighter loop).

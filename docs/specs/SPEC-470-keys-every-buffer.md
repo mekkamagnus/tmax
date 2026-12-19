@@ -23,8 +23,8 @@ keys of `KEYS_NOT_LANDED`. `tmax.info` is the build of its source and is committ
   piece has at most three rounds, the coach after round 2 only, the mutation run once at the end.
 - 2026-12-17: "Land at 8" (a dialog of the lead; word 23 of `MANUALS-ORDER.md`): a documentation row
   at 8 after its three rounds lands at 8 with a note; a row below 8 asks.
-- 2026-12-17: "Recommended options at once" (word 26 of `MANUALS-ORDER.md`): a question no longer
-  stops a row; the text is built on the recommended options.
+- 2026-12-17: "Recommended options at once" (a dialog of the lead; word 26 of `MANUALS-ORDER.md`): a question no
+  longer stops a row; the text is built on the recommended options.
 
 ## Criteria
 
@@ -66,8 +66,9 @@ round 1), not committed. A first reading took an item anywhere in the manual: it
 | The major modes registered and not named in the manual | 12 of 38 | `GRADE/470/census.md`; `MODES_NOT_LANDED` |
 | The minor modes defined and not named in the manual | 20 of 24 | `GRADE/470/census.md`; `MINOR_MODES_NOT_LANDED` |
 
-After the text of piece 1, the manual holds `man` and `tlisp-repl-mode` as words (the lines of seven keys say
-in which mode the key runs another command): `MODES_NOT_LANDED` holds the other ten names. A word is what the
+After the text of piece 1 and the fixes of rounds 1 to 3, the manual holds `man`, `tlisp-repl-mode`, `help-source`
+and `helpgrep` as words (the items that say in which mode a key runs another command): `MODES_NOT_LANDED` holds the
+other eight names. A word is what the
 test asks of a mode; the section of each mode is still the work of piece 3.
 
 The keys of this piece, by state and family:
@@ -135,8 +136,8 @@ text: it is put to the user before round 1. The questions were reported to the u
   (so `@item SPC ;` of the manual of today names `SPC` alone). Recommended: leave: the braces build
   to the same text as the item without them. State: open; built so.
 - **Q-8** The 27 keys (by state; 26 distinct) that the first reading of the test named by an item
-  of another section or chapter (the operators `c`, `d`, `r`, `y`, seventeen keys of the visual
-  state, `q` of the command state): in this piece, with an item in the section of their state, or
+  of another section or chapter (`*`, `+`, `RET`, `C` and `R`; the operators `c`, `d`, `r`, `y`;
+  seventeen keys of the visual state; `q` of the command state): in this piece, with an item in the section of their state, or
   left to a piece of their own? (a) in this piece: C-1 asks an item in the section of the state,
   and the test cannot protect an item it does not ask for; (b) a piece of their own. Recommended:
   (a). State: open; built on (a) after the verdict of round 1 (found 2026-12-19 at 05:25).
@@ -146,11 +147,10 @@ text: it is put to the user before round 1. The questions were reported to the u
 - The keys bound in one major mode only (81 in the normal state, 6 in the insert state, in twelve
   modes) are not items of the manual: they go with the piece of the major modes, where each mode
   tells its own keys (#470).
-- The major modes `backtrace`, `grep`, `help-source`, `helpgrep`, `stagehand-commit`,
-  `stagehand-diff`, `stagehand-log`, `stagehand-show`, `stagehand-stash` and `stagehand-status` are
-  not named in the manual (#470, piece 3).
-- `man` and `tlisp-repl-mode` are named as words by the items of this piece that say in which mode
-  a key runs another command; their sections are still the work of piece 3 (#470).
+- The major modes `backtrace`, `grep`, `stagehand-commit`, `stagehand-diff`, `stagehand-log`,
+  `stagehand-show`, `stagehand-stash` and `stagehand-status` are not named in the manual (#470, piece 3).
+- `man`, `tlisp-repl-mode`, `help-source` and `helpgrep` are named as words by the items of this piece that say in
+  which mode a key runs another command; their sections are still the work of piece 3 (#470).
 - The minor modes `abbrev`, `auto-fill`, `edge-marks`, `electric-indent`, `electric-pair`, `fikra`,
   `flymake`, `font-lock`, `highlight-changes`, `indent-tabs`, `line-numbers`, `overwrite`,
   `relative-line-numbers`, `show-paren`, `snippet`, `subword`, `truncate-lines`, `visual-line`,
@@ -160,8 +160,8 @@ text: it is put to the user before round 1. The questions were reported to the u
   - The item `q` of the table "Other" of the normal state says "Quit the editor (single-file mode,
     no daemon)"; `src/tlisp/core/commands/macros.tlisp` binds `q` in the normal state to
     `macro-handle-q` (a recording is begun or ended), as the section "Macro Recording and
-    Playback" of the same manual says. The item `q` of the normal state is not a key without an
-    item and is not changed by this piece.
+    Playback" of the same manual says. The item said "Quit the editor (single-file mode, no daemon)": the fix
+    of round 3 wrote it again from the measures (a recording; the editor is quit with `:`, `q` and `Enter`).
   - The jump list has no writer: nothing under `src` calls `vim-jump-record`, so `C-i` and `C-o`
     always say that there is no position.
   - `yank-pop` (`M-y`) is never ended: nothing under `src` calls `yank-pop-reset`, so `M-y` typed
@@ -169,11 +169,29 @@ text: it is put to the user before round 1. The questions were reported to the u
   - `C-h k` (`describe-key-at-point`) sets a flag that nothing reads: the key pressed acts in the
     buffer and no page opens (its docstring says so).
   - The sentence "The history of the undo is one a buffer" of the item `u` reads wrong.
-  - Seen in round 2 (2026-12-19): `C-a` and `C-x` record their change under the same name, `C-a`, and `.` cannot
-    repeat either (`src/tlisp/core/commands/repeat.tlisp` has no branch for it); `X` and `^` leave a count active for
-    the key that follows, as eight other keys do; the item `@item SPC ;` of the manual builds as the key `SPC` alone,
-    and the four items of the table "Count Prefix" are read by the test as the keys `3j`, `5dd`, `2yy` and `10G`
-    (the fifth row of the test names these twelve items of `main` and refuses any other).
+  - Seen in round 2 (2026-12-19):
+    - `C-a` and `C-x` record their change under the same name, `C-a`, and `.` cannot repeat either
+      (`src/tlisp/core/commands/repeat.tlisp` has no branch for it).
+    - `X` and `^` leave a count active for the key that follows, as eight other keys do.
+    - The item `@item SPC ;` of the manual builds as the key `SPC` alone.
+    - The four items of the table "Count Prefix" are read by the test as the keys `3j`, `5dd`, `2yy` and `10G`
+      (the fifth row of the test names these twelve items of `main` and refuses any other).
+  - Seen in round 3 (2026-12-19), each measured in a fresh editor (`GRADE/470/probe-r3-*.log`); the items of the piece
+    say so, and nothing of the code is changed here:
+    - Eight bindings of the census are reached by NO PRESS on this head: `q` of the command state
+      (`src/editor/handlers/command-handler.ts`: a key of text is put on the command line before the bindings are
+      asked); `RET` (`src/tlisp/core/commands/occur.tlisp`): the key handler names the Enter key `Enter`, and the Enter
+      key says `Unbound key: Enter` in every buffer, `*Occur*` included; `gt` and `gT`
+      (`src/tlisp/core/commands/tabs.tlisp`): two keys spelled as one, and `g` is a leader; `C-h a`, `C-h s` and
+      `C-h t` (`observability.tlisp`) and `C-h e` (`messages.tlisp`): nothing loads their modules when an editor
+      starts.
+    - A macro is played twice by `@a` and by `@@`: the first play runs as it was recorded, and the keys of the second
+      read a count typed before `@` (`src/editor/editor.ts`, the primitive `macro-execute`; the tab did not find what
+      plays the macro a second time).
+    - A count typed before a key that a major mode also binds is discarded in a buffer of that mode
+      (`src/editor/handlers/normal-handler.ts`); the other keys leave it for the key that follows.
+    - The 32 items of the tables of today that are keys name their command since the fix of round 3; their effect is
+      told in a few words, with no word of a count, of another state or of the case with nothing to act on.
 - The state `mx` has one key bound in every buffer that the manual does not spell: `C-g`. The
   issue names four states and not `mx`. For the lead. No issue.
 
