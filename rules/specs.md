@@ -61,6 +61,14 @@ piece 2 took 16 hours for 8 rounds, about half of it in the mutation runs before
 - The coach runs only after round 2.
 - A generic checker in the test that landed at 9 is not graded again by a later piece.
 
+## The grader and the severity
+
+- **Severity.** A finding is MAJOR when a criterion is not met, or when a behaviour lets a person
+  lose work; it is MINOR when it is about the text, a name or a built file.
+- **The grader.** An order names the grader of its piece and the prompt file of its rounds.
+- **A round whose grader died is VOID:** it runs again with the same grader, and a piece does
+  not change grader between its rounds.
+
 ## Names
 
 - The record file starts with `RECORD-`, never with `SPEC-`: the ADW pipeline lists every file of
