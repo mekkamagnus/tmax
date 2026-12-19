@@ -2,15 +2,59 @@
   (export save-buffer quick-save save-file write-file save-some-buffers
           save-all-buffers save-all-save-one
           save-some-candidate-p save-some-name-of save-some-build-queue
-          save-some-yes-no-table save-some-accept save-some-prompt-next)
+          save-some-yes-no-table save-some-accept save-some-prompt-next
+          save-know-file save-know-buffers)
 
-;; Per-buffer mtime tracking for concurrent-modification detection (#65/BUG-55).
+;; The time of each file as the buffer which knows it LAST SAW it (#65/BUG-55,
+;; #624): path -> what `file-modtime` answers; "" when the file was not there;
+;; "changed" when a load told that the file changed since a dated save (no time
+;; of a file equals that word). The time is kept when a buffer COMES TO KNOW its
+;; file (save-know-file: the open, a revert, a load, a buffer brought before the
+;; bindings could record) and after every save — not only at a save, as before
+;; #624: a file opened and never saved in this editor was written over.
 (defvar saved-modtimes (hashmap))
 
+(defun save-know-file (path &optional time)
+  "Make the buffer know PATH as its file is now: TIME (what file-modtime
+answers), else the time of PATH on the disk, else \"\" when the file is not
+there. A later save of PATH is refused while the time of the file differs."
+  (let ((now time))
+    (unless now
+      (setq now (file-modtime path)))
+    (setq saved-modtimes (hashmap-set saved-modtimes path (or now "")))
+    path))
+
+(defun save-know-buffers (changed)
+  "Every buffer of the editor which has a file and knows no time of it yet
+comes to know it as it is now. CHANGED names the buffers whose file changed
+since a dated save (a load of a workspace tells it): those know their file as
+\"changed\", and a save is refused until revert-buffer or a forced save. The
+doors of TypeScript which bring buffers without an open of T-Lisp ask this: the
+start of the editor and a workspace shown to its editor."
+  (dolist (details (buffer-list-details))
+    (let ((name (hashmap-get details "name"))
+          (path (hashmap-get details "filename"))
+          (special (hashmap-get details "special")))
+      (when (and path (not special))
+        (if (member name changed)
+          (save-know-file path "changed")
+          (unless (hashmap-get saved-modtimes path)
+            (save-know-file path)))))))
+
 ;; #374, the user's decision on F9.
+;; #624: WHAT SAVE-BUFFER GIVES (a comment, not the description: a command does not say what it
+;; gives). The PATH when it wrote the file; nil when it refused (the file changed on the disk since
+;; the buffer knew it) and for a buffer with no file. The doors which save AND go on read it:
+;; `:wq` and `:x` quit only when it is a path, the gate of kill-buffer kills only then, `:wa` and
+;; save-some-buffers count a nil apart and name it in their summary, and the doors of TypeScript
+;; (the RPC save-file, the RPC command save-buffer) fail their call.
 (defun save-buffer (&optional filename force)
-  "Save current buffer to its associated file. Refuses if the file changed
-on disk since open/last save — pass t as the second arg to force (:w!).
+  "Save current buffer to its associated file. Refuse, and write nothing,
+when the file changed on disk since the buffer came to know it (at the open,
+at a revert, when a saved workspace brought it back, at the last save),
+whether or not the buffer was saved before in this editor: the status line
+says so. Pass t as the second arg to force (:w!). A buffer with no file is
+not written, and the status line says so.
 FILENAME (save-as) is a path passed by code: a relative one counts from
 the process working folder, as it always did (only what the user types
 is resolved against the directory of the
@@ -19,10 +63,12 @@ current buffer)."
   (let ((path (or filename (buffer-filename))))
     (unless path
       (message "Buffer has no associated file")
-      (return-from save-buffer))
-    ;; Concurrent-modification check (#65 / BUG-55). Skip if force is truthy.
-    ;; known-mtime is nil on first save (nothing recorded yet) — the truthiness
-    ;; check short-circuits before string= so nil never reaches it.
+      (return-from save-buffer nil))
+    ;; Concurrent-modification check (#65 / BUG-55, #624). Skip if force is truthy.
+    ;; known-mtime is nil when the buffer knows no time of this path (a file
+    ;; given to a buffer by code, a save under another name): the truthiness
+    ;; check short-circuits before string= so nil never reaches it. A file
+    ;; which is gone from the disk is written again: current-mtime is nil.
     (let ((known-mtime (hashmap-get saved-modtimes path))
           (current-mtime (file-modtime path)))
       (when (and known-mtime
@@ -30,7 +76,7 @@ current buffer)."
                  (not (string= known-mtime current-mtime))
                  (not force))
         (message "File changed on disk since open — use :w! to force")
-        (return-from save-buffer)))
+        (return-from save-buffer nil)))
     (when (file-exists-p path)
       (make-backup-file path))
     (write-file-content path (buffer-text))
@@ -43,20 +89,26 @@ current buffer)."
     (when filename
       (major-mode-auto-detect))
     (set-buffer-modified-p nil)
-    ;; Record the mtime after saving so a subsequent external change is detected.
-    ;; hashmap-set returns a new hashmap (immutable) — must setq back.
-    (setq saved-modtimes (hashmap-set saved-modtimes path (file-modtime path)))
-    (message (concat "Saved " path))))
+    ;; The buffer knows the file as it was just written (the time of the file
+    ;; read after the write, as before #624): a subsequent external change is
+    ;; detected. hashmap-set returns a new hashmap (immutable) — must setq back.
+    (setq saved-modtimes (hashmap-set saved-modtimes path (or (file-modtime path) "")))
+    (message (concat "Saved " path))
+    path))
 
 ;; quick-save / save-file — thin wrappers over save-buffer (SPC x s / M-x).
 ;; #49 / BUG-43.
 (defun quick-save ()
-  "Save the current buffer to its associated file (SPC x s)."
+  "Save the current buffer to its associated file (SPC x s). Refuse, and
+write nothing, when the file changed on the disk since the buffer came to
+know it, as save-buffer does: the status line says so."
   (interactive)
   (save-buffer))
 
 (defun save-file (filename)
-  "Save the current buffer to FILENAME."
+  "Save the current buffer to FILENAME (a save under a name: the buffer is
+associated with FILENAME and its major mode is detected again). The file is
+refused only when a buffer knew it and it changed on the disk since."
   (interactive)
   (save-buffer filename))
 
@@ -67,7 +119,9 @@ current buffer)."
 ;; SPEC-067: C-x decrements a number.
 (defun write-file (filename)
   "Save the current buffer to FILENAME and re-associate it (save-as).
-Emacs-canonical name for save-as; delegates to save-buffer.
+Emacs-canonical name for save-as; does what save-file does: the buffer is
+associated with FILENAME and its major mode is detected again, and the file
+is refused only when a buffer knew it and it changed on the disk since.
 Note: C-x is no prefix for files here: it decrements a number."
   (interactive)
   (save-buffer filename))
@@ -103,10 +157,27 @@ A candidate is modified and not special (special buffers have no file)."
 
 ;; Chain state. save-some-queue holds the detail hashmaps still to prompt for;
 ;; save-some-return-buffer is the buffer to restore when done; save-some-count
-;; is the running tally of buffers actually saved (for the summary message).
+;; is the running tally of buffers actually saved (for the summary message);
+;; save-some-refused counts the buffers whose save was refused (#624: the file
+;; changed on the disk since the buffer knew it), which the summary names.
 (defvar save-some-queue (list))
 (defvar save-some-return-buffer nil)
 (defvar save-some-count 0)
+(defvar save-some-refused 0)
+
+;; #624: what a bulk save says at its end. A buffer which was asked for and NOT
+;; written is named with its reason: "Saved" alone would let a person believe
+;; that every buffer was written.
+(defun save-summary ()
+  "The sentence of the end of save-some-buffers and save-all-buffers: how
+many buffers were written, and how many were not written because their file
+changed on the disk since their buffer knew it."
+  (concat "Saved " (number-to-string save-some-count) " buffer(s)"
+          (if (> save-some-refused 0)
+            (concat "; " (number-to-string save-some-refused) " not saved: "
+                    (if (> save-some-refused 1) "their" "its")
+                    " file changed on disk — use :w! to force")
+            "")))
 (defvar save-some-current-name nil)
 
 (defun save-some-yes-no-table (input action)
@@ -124,7 +195,7 @@ When the queue is empty, restore the originating buffer and message the summary.
     (progn
       (when save-some-return-buffer
         (buffer-switch save-some-return-buffer))
-      (message (concat "Saved " (number-to-string save-some-count) " buffer(s)"))
+      (message (save-summary))
       (setq save-some-return-buffer nil))
     (let ((head (car save-some-queue)))
       (setq save-some-queue (cdr save-some-queue))
@@ -142,27 +213,31 @@ When the queue is empty, restore the originating buffer and message the summary.
 (defun save-some-accept (answer)
   "Minibuffer accept handler for one save-some-buffers prompt.
 On \"yes\", switch to the pending buffer and save it (guarding the file-less
-case). Then advance to the next candidate via save-some-prompt-next."
+case). A save which is refused (the file changed on the disk: nothing was
+written) is counted apart and named in the summary. Then advance to the
+next candidate via save-some-prompt-next."
   (let ((name save-some-current-name))
     (setq save-some-current-name nil)
     (when (string= answer "yes")
       (buffer-switch name)
       (if (buffer-filename)
-        (progn
-          (save-buffer)
-          (setq save-some-count (+ save-some-count 1)))
+        (if (save-buffer)
+          (setq save-some-count (+ save-some-count 1))
+          (setq save-some-refused (+ save-some-refused 1)))
         (message (concat "Buffer " name " has no associated file"))))
     (save-some-prompt-next)))
 
 (defun save-some-buffers ()
   "Save each modified buffer, prompting yes/no per buffer (Emacs convention).
 Iterates every live buffer; for each modified, non-special one, opens a
-yes/no minibuffer prompt and runs save-buffer on \"yes\". Special buffers
-(*scratch*, *Messages*, *daemon*) and file-less modified buffers are skipped.
-Drives the quit-safety path."
+yes/no minibuffer prompt and runs save-buffer on \"yes\". A buffer whose file
+changed on the disk since the buffer knew it is not written, and the summary
+says how many were not. Special buffers (*scratch*, *Messages*, *daemon*)
+and file-less modified buffers are skipped. Drives the quit-safety path."
   (interactive)
   (setq save-some-return-buffer (buffer-current))
   (setq save-some-count 0)
+  (setq save-some-refused 0)
   (setq save-some-current-name nil)
   (setq save-some-queue (save-some-build-queue))
   (save-some-prompt-next))
@@ -177,26 +252,31 @@ Drives the quit-safety path."
 ;; interactive save-some-buffers remains the M-x / quit-safety entry point.
 (defun save-all-save-one (details)
   "Save one candidate DETAILS hashmap if it has a file; else message and skip.
-Returns to the buffer being processed; caller restores the originating buffer."
+A save which is refused (the file changed on the disk since the buffer knew
+it: nothing was written) is counted apart. Switches to the buffer processed;
+caller restores the originating buffer."
   (let ((name (save-some-name-of details)))
     (buffer-switch name)
     (if (buffer-filename)
-      (progn
-        (save-buffer)
-        (setq save-some-count (+ save-some-count 1)))
+      (if (save-buffer)
+        (setq save-some-count (+ save-some-count 1))
+        (setq save-some-refused (+ save-some-refused 1)))
       (message (concat "Buffer " name " has no associated file")))))
 
 (defun save-all-buffers ()
   "Save every modified, non-special buffer that has a file (no prompt).
 Synchronous bulk-save for the `:wa` command-line path (vim :wa semantics).
 File-less modified buffers are reported and skipped; special buffers are
-ignored. Messages the count of buffers saved."
+ignored. A buffer whose file changed on the disk since the buffer knew it is
+not written, and the summary says how many were not. Messages the count of
+buffers saved, and of those not."
   (interactive)
   (let ((start (buffer-current))
         (queue (save-some-build-queue)))
     (setq save-some-count 0)
+    (setq save-some-refused 0)
     (dolist (details queue)
       (save-all-save-one details))
     (buffer-switch start)
-    (message (concat "Saved " (number-to-string save-some-count) " buffer(s)"))))
+    (message (save-summary))))
 )  ;; end of defmodule editor/commands/save (BUG-74/#126: was prematurely closed at the export clause)

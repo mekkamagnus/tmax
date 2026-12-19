@@ -32,6 +32,8 @@ import { Either } from "../../../utils/task-either.ts";
 import { runInScope } from "../../../tlisp/evaluation-scope.ts";
 import { expandHomePath } from "../../../core/file-text.ts";
 import type { EvalError } from "../../../error/types.ts";
+import type { TLispValue } from "../../../tlisp/types.ts";
+import { statSync } from "node:fs";
 /**
  * A string for the reader of T-Lisp (SPEC-504, #504, round 7). The reader takes the escapes `\n`,
  * `\t`, `\r`, `\e`, `\\` and `\\"`, and reads any other `\x` as `x`: `JSON.stringify` is no
@@ -40,6 +42,17 @@ import type { EvalError } from "../../../error/types.ts";
 const tlispStringOf = (text: string): string => {
   const escapes: Record<string, string> = { "\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\t": "\\t", "\r": "\\r", "\x1b": "\\e" };
   return `"${text.replace(/[\\\n\t\r"\x1b]/g, (char) => escapes[char] ?? char)}"`;
+};
+
+/**
+ * The time of a file as the T-Lisp `file-modtime` answers it, or `""` when the file is not there (#624).
+ */
+const fileTimeOf = (path: string): string => {
+  try {
+    return statSync(path).mtime.toISOString();
+  } catch {
+    return "";
+  }
 };
 
 /** Build the editing-domain handlers bound to a `ServerContext`. */
@@ -52,6 +65,34 @@ export function createEditingHandlers(ctx: ServerContext): {
   keypress: (params: KeypressParams) => Promise<KeypressResult>;
   "save-file": (params: SaveFileParams) => Promise<SaveFileResult>;
 } {
+  /**
+   * Ask T-Lisp, as an eval of this request asks it (#624): in the scope of the request and its frame.
+   * A form which did not run is an error of the request.
+   */
+  const askTlisp = async (frame: ReturnType<typeof ctx.resolveFrameOptional>, code: string): Promise<TLispValue> => {
+    const interpreter = ctx.editor.getInterpreter();
+    const scope = { origin: "eval" as const, owner: frame?.id };
+    const result = interpreter.executeAsync
+      ? await runInScope(scope, () => interpreter.executeAsync!(code))
+      : runInScope(scope, () => interpreter.execute(code));
+    if (Either.isLeft(result)) {
+      const failure = result.left as { message?: string };
+      throw new Error(`T-Lisp did not run (${code}): ${failure.message ?? String(result.left)}`);
+    }
+    return result.right;
+  };
+
+  /**
+   * Save the buffer shown through the ONE door of a save, the T-Lisp `save-buffer` (#624): it refuses a
+   * file which changed on the disk since the buffer came to know it, whatever door asks. It answers the
+   * path when it wrote and nil when it did not (a refusal, or a buffer with no file); the line of the editor
+   * then says why. `filename` is given for a save under a name only.
+   */
+  const saveThroughTlisp = async (frame: ReturnType<typeof ctx.resolveFrameOptional>, filename?: string): Promise<{ written: boolean; said: string }> => {
+    const answer = await askTlisp(frame, filename === undefined ? "(save-buffer)" : `(save-buffer ${tlispStringOf(filename)})`);
+    return { written: answer.type === "string", said: ctx.editor.getState().statusMessage ?? "" };
+  };
+
   // ── save-file ───────────────────────────────────────────────────────────
   const saveFile = async (params: SaveFileParams): Promise<SaveFileResult> => {
     const frame = ctx.resolveFrameOptional(params);
@@ -63,7 +104,12 @@ export function createEditingHandlers(ctx: ServerContext): {
       throw new Error('No filename to save to (open a file or provide a filename param)');
     }
 
-    await ctx.editor.saveFile(filename);
+    // #624: the name is passed for a save under a name only; a plain save lets `save-buffer` take the
+    // file of the buffer, as `:w` does (no new association of the buffer, no new mode).
+    const saved = await saveThroughTlisp(frame, params?.filename);
+    if (!saved.written) {
+      throw new Error(saved.said === "" ? `Not saved: ${filename}` : saved.said);
+    }
 
     ctx.captureActiveWorkspace();
     if (frame && !workspaceOverride) ctx.syncEditorToFrame(frame); else ctx.syncEditorToAllFrames();
@@ -137,6 +183,9 @@ export function createEditingHandlers(ctx: ServerContext): {
         // request (a buffer renamed).
         return { buffer: kept, line: after.cursorPosition.line + 1, column: after.cursorPosition.column + 1, opened: true, kept: true };
       }
+      // #624: the time of the file is read BEFORE its text, as `find-file-open` reads it: the buffer
+      // which opens here comes to know its file at this moment.
+      const known = fileTimeOf(expandHomePath(filepath));
       // Load the file content
       let content = '';
       try {
@@ -181,6 +230,14 @@ export function createEditingHandlers(ctx: ServerContext): {
       ctx.editor.setEditorState(newState);
       ctx.editor.activateMajorModeForFile(filepath);
       ctx.logMessage(`Opened ${filepath}`, 'info', undefined, ctx.getActiveFrameId() ?? undefined);
+      // #624: the buffer knows its file as it was read (the time read before the text; "" when the file
+      // was not there). T-Lisp keeps the times. An editor whose save module is not loaded opens files as
+      // before: the request does not fail for a time nobody keeps.
+      try {
+        await askTlisp(frame, `(save-know-file ${tlispStringOf(filepath)} ${tlispStringOf(known)})`);
+      } catch {
+        /* no time is kept: a buffer which knows no time of its file saves as it did before #624 */
+      }
 
       ctx.captureActiveWorkspace();
       ctx.scheduleDirtyWorkspaceSave(ctx.getActiveWorkspaceId());
@@ -383,9 +440,12 @@ export function createEditingHandlers(ctx: ServerContext): {
 
         const currentFile = ctx.editor.getState().currentFilename;
         if (currentFile) {
-          await ctx.editor.saveFile(currentFile);
+          // #624: the one door of a save. A refusal (the file changed on the disk since the buffer knew
+          // it) is a failure of the command, with the words of the line.
+          const saved = await saveThroughTlisp(frame);
           ctx.captureActiveWorkspace();
           if (frame && !workspaceOverride) ctx.syncEditorToFrame(frame); else ctx.syncEditorToAllFrames();
+          if (!saved.written) return { success: false, error: saved.said === "" ? `Not saved: ${currentFile}` : saved.said };
           return { success: true, saved: currentFile };
         }
         throw new Error('No file to save');

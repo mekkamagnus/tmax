@@ -604,6 +604,12 @@ Examples:
     if (workspaceTarget) params.workspaceId = workspaceTarget;
     try {
       const result = await client.sendRequest('command', params);
+      // #624: a command which answers a failure (`success: false`, as `save-buffer` does when the file
+      // changed on the disk since the buffer knew it) is a failure of the call: its words go to the
+      // error stream and the exit is 1 — a script which reads the exit must not take it for done.
+      if (typeof result === 'object' && result !== null && (result as { success?: unknown }).success === false) {
+        throw new Error(String((result as { error?: unknown }).error ?? `the command ${commandArg} was not done`));
+      }
       if (jsonOutput) {
         console.log(JSON.stringify({ ok: true, result }));
       } else if (result !== undefined && result !== null) {

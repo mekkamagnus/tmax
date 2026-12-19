@@ -206,19 +206,25 @@ share one removal call."
   "Minibuffer accept handler for the kill-buffer save prompt.
 On \"yes\", save the pending buffer before killing it (file-less modified
 buffers are still killable: save-buffer messages and returns, then the kill
-proceeds). On \"no\" (or anything else), kill without saving."
+proceeds). When the save was refused (the file changed on the disk since the
+buffer knew it), the buffer is NOT killed: it stays with its text, and the
+line says why. On \"no\" (or anything else), kill without saving."
   (let ((name kill-buffer-pending-name))
     (setq kill-buffer-pending-name nil)
     (when name
-      (when (string= answer "yes")
+      (if (string= answer "yes")
         ;; save-buffer lives in the sibling editor/commands/save module, so a
         ;; bare symbol lookup in THIS module's env cannot see it. funcall
         ;; resolves the exported name via the module registry (same mechanism
-        ;; command-line.tlisp uses for save-buffer / save-all-buffers). save-buffer
-        ;; messages and returns early for file-less buffers (save.tlisp:14-16) —
-        ;; that is tolerated: the buffer is then killed.
-        (funcall "save-buffer"))
-      (kill-buffer-do name))))
+        ;; command-line.tlisp uses for save-buffer / save-all-buffers). It
+        ;; answers the path when it wrote and nil when it refused; for a
+        ;; file-less buffer it says so and answers nil, and the buffer is
+        ;; killed as before.
+        (if (buffer-filename)
+          (when (funcall "save-buffer")
+            (kill-buffer-do name))
+          (kill-buffer-do name))
+        (kill-buffer-do name)))))
 
 (defun kill-buffer (&optional name)
   "Kill a buffer, prompting to save first if it is modified (Emacs convention).

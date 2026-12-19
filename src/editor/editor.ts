@@ -1545,6 +1545,24 @@ export class Editor {
         throw new Error("file-save requires no arguments");
       }
       
+      // #624: with the core bindings, the ONE door of a save is the T-Lisp `save-buffer`: it refuses a
+      // file which changed on the disk since the buffer knew it and answers nil. The call is made when
+      // this stack has unwound (a microtask): the evaluation which called the primitive is never
+      // entered again from inside. Without the core bindings (the keymap of the constructor) the
+      // write is the one of the editor, as before.
+      if (this.coreBindingsLoaded) {
+        queueMicrotask(() => {
+          this.executeCommandAsync("(save-buffer)").catch((error) => {
+            const msg = `Save failed: ${error instanceof Error ? error.message : String(error)}`;
+            this.applyUpdate({ type: "SetStatusMessage", message: msg });
+            // SPEC-055: route save errors through the log so they don't vanish.
+            this.logMessage(msg, 'error');
+          });
+        });
+
+        return createString("saving...");
+      }
+
       // Use async saveFile but return synchronously for T-Lisp
       this.saveFile().catch((error) => {
         const msg = `Save failed: ${error instanceof Error ? error.message : String(error)}`;

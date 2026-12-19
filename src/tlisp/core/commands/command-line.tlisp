@@ -80,8 +80,13 @@ substitute/Dired/execute policy."
       ;; module exports).
       ((or (string= line "wa") (string= line "wsave"))
        (funcall "save-all-buffers"))
+      ;; #624: the editor quits only when the file WAS written. save-buffer
+      ;; answers nil when it refused (the file changed on the disk since the
+      ;; buffer knew it: the line says so) or the buffer has no file: the
+      ;; editor stays open with its text. `:wq!` forces.
       ((or (string= line "wq") (string= line "x"))
-       (progn (funcall "save-buffer") (editor-quit)))
+       (when (funcall "save-buffer")
+         (editor-quit)))
       ((or (string= line "wq!") (string= line "x!"))
        (progn (funcall "save-buffer" nil t) (editor-quit)))
       ;; :q / :q! / :quit  — quit (discard unsaved changes for the ! form).

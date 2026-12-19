@@ -253,6 +253,9 @@ type SentenceOfPiece =
 /** A sentence of the piece which left the status line when the editor was shown another workspace, kept to be given back (round 9, F-49; round 11, F-54). The sentence of the clean session is never kept: see `setAsideSentenceOfPiece`. */
 type SentenceAside = Extract<SentenceOfPiece, { kind: "kept-open" | "told" }>;
 
+/** #624: the buffers of a workspace whose file changed since a dated save (none when there is no workspace). */
+const datedConflictsOf = (workspace: WorkspaceState | undefined): string[] => workspace?.restoreChanged ?? [];
+
 export class TmaxServer {
   private server: Server;
   private socketPath: string;
@@ -301,6 +304,8 @@ export class TmaxServer {
 	  /** SPEC-504 (#504): a frame was connected to this daemon. From that moment the daemon shows
 	   *  the workspace to a person; before it, no saved workspace is written (`workspaceWriteGoes`). */
 	  private frameSeen: boolean = false;
+	  /** #624: the core bindings are loaded, so T-Lisp can keep the times of the files (`save-know-buffers`). */
+	  private saveTimesReady: boolean = false;
 	  /** SPEC-504 (#504, round 3): the workspaces which have had a frame. The sentence of the status
 	   *  line belongs to the workspace of the frame, at ITS first frame: a second frame for another
 	   *  workspace must not carry the sentence of the first. `frameSeen` stays for the write gates. */
@@ -730,6 +735,27 @@ export class TmaxServer {
    * without being applied (under `--clean`, where the saved workspace is put aside and never
    * opened) was written over at the exit by what the editor exported in its place.
    */
+  /**
+   * #624: the buffers the editor shows now came to know their files. T-Lisp keeps the times
+   * (`save-know-buffers`, in editor/commands/save): every buffer with a file which knows no time yet knows
+   * it as of now; a buffer of CHANGED (its file changed since a dated save, a load of a workspace tells
+   * it) is refused at a save until it reads the disk again or the save is forced.
+   *
+   * Runs when this stack holds no evaluation of T-Lisp: every door which shows a workspace to the editor
+   * awaits before `applyWorkspaceToEditor` (a file is read, a workspace is saved), so the synchronous
+   * `execute` here never enters the evaluator from inside an evaluation. A form which did not run is
+   * written to the log and costs the protection alone: a buffer which knows no time saves as before.
+   */
+  private buffersKnowTheirFiles(changed: string[]): void {
+    const interpreter = this.editor.getInterpreter();
+    const code = `(save-know-buffers (list ${changed.map((name) => JSON.stringify(name)).join(' ')}))`;
+    const known = interpreter.execute(code);
+    if (Either.isLeft(known)) {
+      const failure = known.left as { message?: string };
+      this.editor.logMessage(`The times of the files of the buffers were not kept: ${failure.message ?? String(known.left)}`, 'warn');
+    }
+  }
+
   private applyWorkspaceToEditor(workspace: WorkspaceState): void {
     // SPEC-504 (round 9, F-49; round 11, F-54): THE place where the editor is shown a workspace, by
     // whichever door it is asked for (the activation of a frame, the switch, the move of a window, the
@@ -742,9 +768,13 @@ export class TmaxServer {
     let held: SentenceOfPiece | undefined;
     if (another) this.setAsideSentenceOfPiece();
     else held = this.sentenceOfPieceOnLine();
+    // #624: a workspace this daemon shows for the first time tells which of its buffers come with a file
+    // which changed since a dated save; one shown again tells nothing (what its buffers know stays).
+    const firstShow = !this.appliedWorkspaces.has(workspace.metadata.name);
     this.appliedWorkspaces.add(workspace.metadata.name);
     this.editor.applyWorkspace(workspace);
     this.workspaceShown = workspace.metadata.name;
+    if (this.saveTimesReady) this.buffersKnowTheirFiles(firstShow ? (workspace.restoreChanged ?? []) : []);
     // AFTER. The sentence on the line, if it is about the workspace shown, is judged against what the
     // workspace shows now: gone when it is no longer true, saying what is true when it is true of fewer
     // buffers. When the line holds no sentence of the piece about the workspace shown, one kept for
@@ -1594,6 +1624,10 @@ export class TmaxServer {
     }
 
     await this.editor.ensureCoreBindingsLoadedPublic();
+    // #624: the buffers which were in the editor before the bindings could record them (the workspace of
+    // the start, the file the entry of a terminal opened) know their files now, as of this start.
+    this.saveTimesReady = true;
+    this.buffersKnowTheirFiles(datedConflictsOf(this.workspaces.get(this.activeWorkspaceId)));
     await this.editor.loadInitFilePublic(this.initFilePath);
     this.registerWorkspaceBuiltins();
 

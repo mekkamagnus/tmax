@@ -55,6 +55,17 @@ the status line and in *Messages*."
   (buffer-switch name)
   (major-mode-auto-detect)
   (log-message 'warn (kept-open-sentence)))
+
+;; #624: tell the save module that the buffer came to know PATH when its file
+;; had the time TIME. An editor which does not load that module opens its files
+;; as before: a buffer which knows no time of its file saves as it always did.
+(defun find-file-knows (path time)
+  "Make the save module know that a buffer came to know PATH when its file
+had the time TIME (nil when the file was not there)."
+  (condition-case nil
+    (funcall "save-know-file" path time)
+    (error (e) nil)))
+
 (defun find-file-open (path &optional force)
   "Open PATH into a buffer, as PATH is given: only what the user types
 is resolved against the directory of the
@@ -62,33 +73,41 @@ current buffer — the prompts' accepts do that). A relative PATH passed
 by code counts from the process working folder, as it always did.
 With FORCE nil, a buffer of PATH whose text is not the text of its file
 is shown as it is and the person is told; FORCE t reads the disk
-(revert-buffer)."
-  (let ((kept (and (not force)
-                   (condition-case err
-                     (workspace-kept-buffer path)
-                     (error (e) nil)))))
-    (if kept
-      (find-file-show-kept kept)
-      (let ((content (read-file-content path)))
-        (if content
-          (progn
-            (buffer-create path)
-            (buffer-switch path)
-            (cursor-move 0 0)
-            (set-buffer-filename path)
-            (buffer-insert content)
-            (cursor-move 0 0)
-            (set-buffer-modified-p false)
-            (major-mode-auto-detect)
-            (message (concat "Opened " path)))
-          (progn
-            (buffer-create path)
-            (buffer-switch path)
-            (cursor-move 0 0)
-            (set-buffer-filename path)
-            (set-buffer-modified-p false)
-            (major-mode-auto-detect)
-            (message (concat "New file " path))))))))
+(revert-buffer). From this open the buffer knows the time of its file:
+a save is refused while the file changed on the disk since then."
+  ;; #624: the buffer comes to know its file HERE. The time of the file is read
+  ;; BEFORE its text: a file which changes between the two reads is refused at
+  ;; the next save. A file which is not there is known as not there. The kept
+  ;; open (below) changes nothing: that buffer knows its file as it did.
+  (let ((known (file-modtime path)))
+    (let ((kept (and (not force)
+                     (condition-case err
+                       (workspace-kept-buffer path)
+                       (error (e) nil)))))
+      (if kept
+        (find-file-show-kept kept)
+        (let ((content (read-file-content path)))
+          (if content
+            (progn
+              (buffer-create path)
+              (buffer-switch path)
+              (cursor-move 0 0)
+              (set-buffer-filename path)
+              (buffer-insert content)
+              (cursor-move 0 0)
+              (set-buffer-modified-p false)
+              (major-mode-auto-detect)
+              (find-file-knows path known)
+              (message (concat "Opened " path)))
+            (progn
+              (buffer-create path)
+              (buffer-switch path)
+              (cursor-move 0 0)
+              (set-buffer-filename path)
+              (set-buffer-modified-p false)
+              (major-mode-auto-detect)
+              (find-file-knows path known)
+              (message (concat "New file " path)))))))))
 
 ;; find-file-read-only — open a file into a read-only buffer (view without editing).
 ;; Composes find-file-open (which establishes the buffer + filename association, the

@@ -747,6 +747,8 @@ export class WorkspaceManager {
         const fs = await import('fs/promises');
         const restoreWarnings: string[] = [];
         const restoreConflicts: string[] = [];
+        // #624: among them, the buffers whose record holds a date of their file.
+        const restoreChanged: string[] = [];
 
         if (data.metadata.projectRoot) {
           try {
@@ -779,6 +781,7 @@ export class WorkspaceManager {
             const differs = await fileDiffersFromSaved(fs, { ...bufferData, filename: bufferData.filename });
             if (differs) {
               restoreConflicts.push(bufferData.name);
+              if (bufferData.fileStamp !== undefined) restoreChanged.push(bufferData.name);
               restoreWarnings.push(
                 `Buffer "${bufferData.name}" keeps the text saved in the workspace: its file ${bufferData.filename} on disk is different.`
               );
@@ -913,6 +916,7 @@ export class WorkspaceManager {
           activeMinorModeLighters: data.activeMinorModeLighters,
           restoreWarnings,
           restoreConflicts,
+          restoreChanged,
         };
 
         return workspace;

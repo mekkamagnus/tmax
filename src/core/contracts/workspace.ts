@@ -101,6 +101,11 @@ export interface WorkspaceState {
   /** SPEC-504 (#504): the file-backed buffers whose file on disk does not hold the text that was
    *  saved. The buffer keeps its saved text; `restoreWarnings` holds one line by buffer. */
   restoreConflicts?: string[];
+  /** #624: the buffers of `restoreConflicts` whose saved record holds a date of its file: the file
+   *  changed on the disk since a save which matched it. A buffer of `restoreConflicts` which is not here
+   *  has no date: its file differs from its saved text, and nothing can tell a change from a text which
+   *  was never written to the file. */
+  restoreChanged?: string[];
 }
 
 /**
