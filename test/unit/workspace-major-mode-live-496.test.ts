@@ -363,6 +363,34 @@ describe("SPEC-496: the major mode of the buffers of a saved workspace, through 
     });
   }, 120_000);
 
+  test("C-3 the move of a window: a file buffer whose mode was set by hand is moved to another workspace by workspace-move-window; there it is in its mode in the memory of the daemon, on the mode line of a frame which reaches it by its name, and after a NEW daemon brings that workspace back from its file", async () => {
+    await withPlaces("C-3 the move", async (p) => {
+      const files = seedFiles(p);
+      let d = await Daemon.start(p, "the first daemon");
+      const frame = await d.frame();
+      await d.eval(`(progn (find-file-open "${files.txt}") (major-mode-set "lisp"))`);
+      expect(await d.lisp("(list (buffer-current) (major-mode-get))")).toEqual([files.txt, "lisp"]); // the premise
+      await d.session.request("workspace-new", { name: "target-496" });
+      expect(await d.session.request("workspace-move-window", { target: "target-496" })).toMatchObject({ success: true, moved: files.txt });
+      // in the memory of the daemon: the buffer is in the other workspace now, with its mode
+      await d.session.request("workspace-switch", { name: "target-496", frameId: frame });
+      expect(await d.lisp(`(progn (buffer-switch "${files.txt}") (list (buffer-current) (major-mode-get)))`)).toEqual([files.txt, "lisp"]);
+      await d.stop();
+      // a new daemon reads the file of that workspace
+      d = await Daemon.start(p, "the new daemon");
+      const fresh = await d.frame();
+      await d.session.request("workspace-switch", { name: "target-496", frameId: fresh });
+      expect(pick(await modesIn(d))).toEqual([[files.txt, "lisp"]]);
+      // reached by its name through the keys of a frame: the mode line says lisp
+      await press(d, "\x1b", fresh);
+      await press(d, " xb", fresh);
+      await press(d, `${files.txt}\r`, fresh);
+      await sleep(900);
+      await press(d, "gg", fresh);
+      expect((await d.state(fresh)).currentMajorMode).toBe("lisp");
+    });
+  }, 120_000);
+
   test("C-10 a workspace saved BEFORE this piece (no majorMode in any entry) comes back as it does today: at the start of a daemon every buffer is in fundamental (the modes are not registered when the workspace is applied there), its REPL until tlisp-repl is run again; and when the workspace is brought back into a daemon whose modes are registered (away and back), the buffer shown, which has a file, gets the mode of its file", async () => {
     await withPlaces("C-10", async (p) => {
       const files = seedFiles(p);
