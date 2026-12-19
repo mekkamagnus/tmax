@@ -29,7 +29,23 @@ their round.
 | F-12 | 1 | C-2 | LOW | The item `SPC p r` says nothing is shown; with no root the status line says `No project root detected` | fixed after round 1 |
 | F-13 | 1 | C-2 | LOW | The item `g $` says the screen line is the line when the lines do not wrap: also when nothing is scrolled sideways | fixed after round 1 |
 | F-14 | 1 | C-2 | LOW | The intro of the keys `z`: the sideways keys do nothing also when the lines are filled automatically | fixed after round 1 |
-| F-15 | 1 | C-2 | LOW | The item `SPC a R`: the line is said also when the last turn changed no file, with its number | fixed after round 1 | |
+| F-15 | 1 | C-2 | LOW | The item `SPC a R`: the line is said also when the last turn changed no file, with its number | fixed after round 1 |
+| F-16 | 2 | C-2 | HIGH | The intro of the keys `SPC a` says only the start of Fikra loads the module of the workflows: `SPC a k` loads it too when the project has no skill | fixed after round 2 |
+| F-17 | 2 | C-2 | MEDIUM | The item `SPC a b` gives a closed list of the keys that load its module: `SPC a t` loads it too | fixed after round 2 |
+| F-18 | 2 | C-2 | MEDIUM | The item `SPC a s` does not say that the key starts Fikra when it is not started | fixed after round 2 |
+| F-19 | 2 | C-3 | MEDIUM | `g O`, `g b`, `g h`, `g x` say a count stays: in a buffer of the major mode `markdown` the handler discards it after the command of the mode | fixed after round 2 |
+| F-20 | 2 | C-2 | MEDIUM | `SPC p f` and `SPC p s`: the error comes only with a root of a project found; with none, the status line says `No project root — cannot find files` (`… cannot search`) | fixed after round 2 |
+| F-21 | 2 | C-2 | MEDIUM | The item `SPC l l` says the result is shown in `*tlisp-repl*`: the editor stays in the buffer; in the REPL itself the key does nothing | fixed after round 2 |
+| F-22 | 2 | C-2 | MEDIUM | The item `SPC l r` leaves out two refusals: a buffer without a file, a buffer with changes that are not saved | fixed after round 2 |
+| F-23 | 2 | C-2 | MEDIUM | The item `SPC a b` says nothing of the case with no backend found | fixed after round 2 |
+| F-24 | 2 | C-4 | LOW | The record says "the sixteen keys of `SPC a`" were pressed with a count: the log holds ten | fixed after round 2 |
+| F-25 | 2 | C-2 | LOW | The item `g e` says it skips the blanks: it skips every character that is not of a word | fixed after round 2 |
+| F-26 | 2 | C-2 | LOW | The item `SPC a i` leaves out `C-c C-c` with nothing typed (`Empty message — type something first`) | fixed after round 2 |
+| F-27 | 2 | C-2 | LOW | The item `SPC a w` says "changes that are not committed": the code refuses on changes beyond the latest checkpoint | fixed after round 2 |
+| F-28 | 2 | C-2 | LOW | The item `SPC r d` leaves out the press while a capture is open | fixed after round 2 |
+| F-29 | 2 | C-2 | LOW | `SPC e e` with no form before the cursor (`No sexp before point`) and `SPC x s` when the file changed on the disk are not said | fixed after round 2 |
+| F-30 | 2 | C-5 | LOW | The row of F-15 ended with an empty seventh cell | fixed after round 2 |
+| F-31 | 2 | C-4 | LOW | The row of `g x` says "A link was not pressed" with no reason | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -155,6 +171,67 @@ the sixteen keys of `SPC a` that were pressed with a count leave it (`probe-h.lo
   pass (`green-rebase-1.log`); `make info` changes no byte; the four typechecks exit 0 (`typecheck-*-rr.log`). The label
   `docs-470-p2` on GitHub stands at the commits before the rebase (`1b187ab1`): it is stale, and nothing is pushed to it (never a
   force push).
+
+Lines of correction after round 2:
+
+- "The sixteen keys of `SPC a` that were pressed with a count leave it" is wrong: `probe-h.log` holds TEN (`SPC a q`, `SPC a i`,
+  `SPC a m`, `SPC a o`, `SPC a w`, `SPC a d`, `SPC a R`, `SPC a C-r`, `SPC a n`, `SPC a k`). Twenty keys less the six not loaded
+  in a fresh editor and the four read in their code give ten.
+- The row "`SPC l l`, `SPC l r`" says that `SPC l l` "opens `*tlisp-repl*`": the result is WRITTEN in `*tlisp-repl*`, which is not
+  shown; the editor stays in the buffer `probe`, in the normal state, the cursor where it was (`probe-c.log` `c5`).
+- The row "`g x`" says "A link was not pressed" with no reason: on a link `markdown-do` follows it (`markdown-follow-link`,
+  `markdown-follow-wiki-link`, `commands/markdown/formatting.tlisp`), which opens the target of the link — a file in a buffer, or
+  a page in the browser for a link of the web. The probes press no key that acts outside the editor or opens a browser.
+- The rows "`SPC p f`, `SPC p s`, `SPC s o`" and the item of `SPC p f`: the two errors come WITH A ROOT FOUND (the fixture's
+  folder of the project was this worktree). With no root, the code says `No project root — cannot find files` and `No project
+  root — cannot search` (read, not pressed: a fixture finds a root from its folder).
+- The row "`g e`, `g E`": `3 g e` goes six characters back on that line; on `alpha beta gamma-delta epsilon` followed by three
+  lines, from its last character, it goes seven (`probe-k.log`). The item says "a number of steps back".
+
+The measures of round 2 (each made after the verdict or after the coach; `probe-k.test.ts`, `probe-l.test.ts`, `probe-m.test.ts`
+and their logs):
+
+| What | By what | Observed |
+|---|---|---|
+| `3 g h`, `3 g O`, `3 g x`, `3 g b` in a buffer whose major mode is `markdown`, then `j` | probe K | The count is discarded: `j` goes ONE line down. In a buffer of no major mode the same `3 g h` then `j` goes three lines down. |
+| Is the module of the workflows loaded by `SPC a k` | probe L (`(featurep "fikra-workflow")`) | A fresh editor: `null`. After `SPC a k`: `true`; `fikra-adapter` is still `null`; `fikra-mode` `true`. The five keys were NOT pressed after it (they send a text to a model). |
+| `SPC a k`, then `SPC a s` with nothing selected | probe M | No `Undefined symbol`: the status line ends with `Fikra: no selection — select text first` (Fikra was started first: the file `state.json` of its thread `main` was written under the project). |
+| `g e` on `ab, cd; ef` from the column 5 | probe K | The cursor goes to the column 1: the characters that are not of a word are skipped. |
+| `SPC l r` in lisp: without a file; with a file and a change not saved | probe K | `This buffer has no file: there is nothing to load again`; `This buffer has changes that are not saved: save it first, then load its module again`. |
+| `SPC l l` pressed in the REPL itself | probe K | `In the REPL, recall a form with Up or M-p and press Enter`; the editor stays there. |
+| `SPC a i`, then `C-c C-c` with nothing typed | probe K | `Empty message — type something first`; the composer stays. |
+| `SPC r d` while a capture is open | probe K | The editor is in insert mode in `*Capture*`: the keys of the second press are typed as text (five characters). The line `Capture in progress …` of the code is reached from the normal state only. |
+| The file that cannot be read (`SPC l r`) | probe B (`b5B`, round 0) | The status line says `Reload of module the file failed: Cannot read …`: the coach wrote that the failure goes to `*Messages*` alone; the measure says the status line. |
+
+Read in the code and not pressed: `SPC a t` then `SPC a b` (the key writes a thread under the project: `fikra-thread-new` begins
+with `(require-module fikra/adapter)`, `fikra/thread.tlisp`); `SPC p f` and `SPC p s` with no root; `SPC x s` when the file changed
+on the disk; `SPC e e` with no form before the cursor.
+
+## Round 2 — 2026-12-19
+
+- **Head:** `2048493f`, "docs(specs): RECORD-470 (piece 2) — the rebase of the branch on main 908b33a7 …". **Grader:**
+  glm-5.4[1m]; 15:02:47 to 15:12:12 (the file of reasons of the round names 15:03: the clock read 15:02:47 at its start).
+- **Verdict:** C-1 MET; C-2 NOT MET; C-3 NOT MET; C-4 MET (record); C-5 MET (record); C-6 MET (record); C-7 MET (record);
+  C-8 MET (record); C-9 MET (record). `GRADE: 6/10`.
+- **Coach:** glm-5.4[1m], 15:13:07 to 15:17:42, sixteen lines (`GRADE/470-p2/round-2/COACH.md`); they are the rows F-16 to F-31
+  of the table. Each was read against the code and a measure before the fix. Two changed what the tab meant to do (F-17: the list
+  of the keys that load a module is written open; F-27: `Fikra: already in worktree mode` is not reached by `SPC a w`, and that
+  sentence of the draft went). Three did not hold as written: F-16 asked for `SPC a k` then `SPC a e`, which sends the text of
+  the buffer to a model (the module was measured by `featurep` instead); F-22 said a failed reload is written to `*Messages*`
+  alone (the measure shows the status line); F-23 read the line `Fikra: backend null not available` as the case of a minibuffer
+  left without a choice (the code and the measure: `fikra-set-backend` is called with `nil` when no backend is found, and its
+  line covers the line of the prompt).
+- **Classes:** (1) a module loaded by another key than the tab had read (F-16, F-17); (2) the cases of a command left out or
+  widened (F-18, F-20, F-22, F-23, F-26, F-27, F-28, F-29); (3) the count in a buffer of a major mode (F-19); (4) what is shown
+  and what is not (F-21); (5) the record (F-24, F-30, F-31); (6) a sentence true of one line and written as a rule (F-25, and
+  the "six characters" the tab found by its own measure).
+- **Fix:** the commit `82af0b5f`, "docs(manuals): #470 piece 2 — the fix of round 2…" — nineteen items and the intro of the keys
+  `SPC a` written again from the source of the block; the lines of correction above; the spec says the same of the keys that load
+  a module. Measured on `82af0b5f` (`green-r2.log`, `make-info-r2.log`): the six rows pass; `make info` with no warning;
+  `tmax.info` byte for byte its build (182,873 bytes). The four typechecks and the thirteen reader files are run on the commit of
+  the spec and the record: their table is named in the section of the next round.
+- **Tokens (bytes / 4):** prompt 24,700 (98,800 bytes), spec 3,609 (14,436 bytes), verdict 4,056 (16,227 bytes), coach 2,843
+  (11,373 bytes); the prompt of the coach 2,294 (9,176 bytes).
 
 ## Evidence (written once, at the end)
 

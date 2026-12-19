@@ -136,16 +136,19 @@ piece say what each key does on this head; nothing of the code is changed here.
   pressed; the second key then acts alone (`e` moves the cursor to the end of the next word).
 - `SPC a e`, `SPC a f`, `SPC a g`, `SPC a r`, `SPC a s` and `SPC a b` end in a FRESH EDITOR, before
   any key of `SPC a` was pressed, in `Undefined symbol: fikra-explain` (and so on): the buffer
-  `*Backtrace:editor*` opens. Their functions stand in modules that `fikra-start` loads; the module
-  of `SPC a b` is loaded also by `SPC a m`, `SPC a i` and `SPC a C-r` (round 1, F-2).
+  `*Backtrace:editor*` opens. Their functions stand in modules that `fikra-start` loads. The module
+  of the five that send a text is loaded also by `SPC a k` when the project has no skill (round 2,
+  F-16: measured by `(featurep "fikra-workflow")`); the module of `SPC a b` is loaded also by
+  `SPC a m`, `SPC a i`, `SPC a t` and `SPC a C-r` (round 1, F-2; round 2, F-17).
 - `SPC a i` opens the composer of fikra without the mode; `C-c C-k` then returns to the buffer of
   the user in INSERT mode and the status line says `Buffer '*Fikra*' not found`; `C-g` says
   `Unbound key in insert mode: C-g`.
-- `SPC p f` ends in `project-files-walk requires exactly 1 argument`; `SPC p s` in
-  `project-search requires exactly 2 arguments` (the minibuffer is not opened); `SPC s o` in
+- With a root of a project found, `SPC p f` ends in `project-files-walk requires exactly 1
+  argument` and `SPC p s` in `project-search requires exactly 2 arguments` (the minibuffer is not
+  opened); with none, each says `No project root — cannot …` on the status line; `SPC s o` in
   `[TL4001] marginalia-annotate-builtin-candidates requires a category string, a candidate list,
   and a level number`, each time it is pressed.
-- `g e` and `g E`: the cursor goes back two characters and skips blanks between them
+- `g e` and `g E`: the cursor goes back two characters and skips every character between them that is not of a word
   (`src/editor/api/word-ops.ts`, `findPreviousWordEnd`); it does not go to the end of the word
   before. From the first column it goes to the last character of the line above.
 - `[ [` and `] ]`: a SECTION boundary is a line that begins with `{` at its first column, or a line
@@ -159,9 +162,9 @@ piece say what each key does on this head; nothing of the code is changed here.
 - `SPC x r` (give the buffer another name): the minibuffer asks, and `Enter` then ends in the
   error `[TL4001] Undefined function: rename-buffer-apply`; the buffer keeps its name. The
   function is defined in `src/tlisp/core/commands/buffers.tlisp`.
-- `SPC a b`: its function is loaded by the start of Fikra and by `SPC a m`, `SPC a i` and
-  `SPC a C-r`; after them the key says `Fikra: backend null not available` in a fixture where no
-  backend is found (the code says `Fikra: no backends available` when none is registered).
+- `SPC a b`: after one of the keys that load its module, the key says `Fikra: backend null not
+  available` in a fixture where no backend is found (the prompt says `Fikra: no backends available`
+  first; `fikra-set-backend` is then called with `nil` and its line covers it).
 - `SPC a q` says `Fikra mode stopped` in an editor where fikra was never started.
 - The keys of fikra that make or change a thread write under `<project>/.tmax/fikra/` of the
   folder the editor runs in, not under the HOME: a private HOME does not hide them from a test.
