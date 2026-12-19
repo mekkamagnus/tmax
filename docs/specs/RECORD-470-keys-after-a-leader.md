@@ -147,6 +147,14 @@ the sixteen keys of `SPC a` that were pressed with a count leave it (`probe-h.lo
   four typechecks exit 0. The thirteen reader files are run on the commit of the spec and the record (the tree must be clean):
   their table is named in the section of the next round.
 - **Tokens (bytes / 4):** prompt 22,381 (89,526 bytes), spec 3,377 (13,508 bytes), verdict 4,022 (16,088 bytes), coach 0.
+- **After the fix, before round 2:** the thirteen reader files on the commit of the spec and the record of round 1: 13 green,
+  219 tests (`GRADE/470-p2/step3-r1.table`); `main` moved to `908b33a7` (the landing of #506: `tmax-use/`,
+  `scripts/run-unit-tests.ts`, `bench/`, two test files; nothing under `docs/tmax`, `src/` or the test of the row), and the branch
+  is REBASED on it at 15:01, with no conflict: the five commits are renamed — `a5650611` (the red test), `c8700668` (the spec and the
+  record), `40dfe432` (the text), `1f2040ca` (the fix of round 1), `6ace7562` (the findings of round 1). On `6ace7562`: the six rows
+  pass (`green-rebase-1.log`); `make info` changes no byte; the four typechecks exit 0 (`typecheck-*-rr.log`). The label
+  `docs-470-p2` on GitHub stands at the commits before the rebase (`1b187ab1`): it is stale, and nothing is pushed to it (never a
+  force push).
 
 ## Evidence (written once, at the end)
 
