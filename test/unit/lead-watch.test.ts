@@ -44,6 +44,9 @@ const LIVE: import("bun").Subprocess<"ignore", "ignore", "ignore">[] = [];
 
 /** THE door to the script: the private folder of the lock is given by the flag AND by the environment name. */
 
+/** A pid no process can have (the machine gives at most five figures): a record of it is dead without asking ps. */
+const DEAD = 999997;
+
 /** A record of the lock for a process of this file that LIVES: its pid and the start time, read now. The process is ended with the file. */
 const liveRecord = (label: string): LockRecord => {
   const proc = Bun.spawn([process.execPath, "-e", "setInterval(() => {}, 1000)"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
@@ -421,7 +424,7 @@ describe("--live makes the model from the machine", () => {
     expect(makeRecordDir(join(LOCK, HOLDER), { ...liveRecord("a holder by hand"), since: ago(40) })).toBe(true);
     mkdirSync(join(LOCK, "queue"), { recursive: true });
     expect(makeRecordDir(join(LOCK, "queue", "00000001-7"), { ...liveRecord("a waiter by hand"), since: ago(31) })).toBe(true);
-    expect(makeRecordDir(join(LOCK, "queue", "00000002-7"), { pid: 7, started: "Thu Jan  1 00:00:00 1970", label: "a dead waiter by hand", worktree: DIR, since: ago(31) })).toBe(true);
+    expect(makeRecordDir(join(LOCK, "queue", "00000002-999997"), { pid: DEAD, started: "Thu Jan  1 00:00:00 1970", label: "a dead waiter by hand", worktree: DIR, since: ago(31) })).toBe(true);
     // A record whose pid is alive but has ANOTHER start time is the record of a process that is gone.
     expect(makeRecordDir(join(LOCK, "queue", `00000003-${process.pid}`), { pid: process.pid, started: "Sat Dec 19 09:00:00 2026", label: "a waiter whose pid reads as another", worktree: DIR, since: ago(31) })).toBe(true);
     const refusals = join(DIR, "refusals.json");
@@ -434,7 +437,7 @@ describe("--live makes the model from the machine", () => {
     expect(model.lock).toEqual({ holder: { label: "a holder by hand", since: ago(40) }, queue: [{ label: "a waiter by hand", since: ago(31) }] });
     // A holder whose pid is DEAD, or is alive with ANOTHER start time, is no holder: not in the model (F-5).
     for (const record of [
-      { pid: 7, started: "Thu Jan  1 00:00:00 1970", label: "a dead holder by hand" },
+      { pid: DEAD, started: "Thu Jan  1 00:00:00 1970", label: "a dead holder by hand" },
       { pid: process.pid, started: "Sat Dec 19 09:00:00 2026", label: "a holder whose pid reads as another's" },
     ]) {
       expect(removeRecordDir(join(LOCK, HOLDER))).toBe(true);
@@ -482,12 +485,15 @@ describe("--live makes the model from the machine", () => {
     expect(makeRecordDir(join(LOCK, HOLDER), { pid: holder.pid!, started: startTimeOf(holder.pid!)!, label: "a live holder", worktree: DIR, since: new Date(Date.now() - 40 * MINUTE).toISOString() })).toBe(true);
     // The pane is idle for 31 minutes whatever the clock: it is said.
     const panes = join(DIR, "panes-live.json");
-    // The queue starts empty here (the entries of the rows before are removed).
+    // The queue starts empty here: every entry of the rows before is removed. Under the REAL clock (bun test runs at
+    // UTC on this machine, whatever its zone) a waiter the rows before wrote as 31 minutes old in THEIR clock grows
+    // old enough to be said hours later: from 18:00 local on, this row said a second waiter (seen 2026-12-19 at 18:27,
+    // in the whole suite of the landing, and alone at 18:40).
     mkdirSync(join(LOCK, "queue"), { recursive: true });
-    expect(removeRecordDir(join(LOCK, "queue", "00000009-9"))).toBe(true);
+    for (const name of readdirSync(join(LOCK, "queue"))) expect(removeRecordDir(join(LOCK, "queue", name))).toBe(true);
     expect(makeRecordDir(join(LOCK, "queue", "00000009-9"), { ...liveRecord("a waiter of the command line"), since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
     writeFileSync(panes, JSON.stringify([{ tab: "work-533", idleMs: 31 * MINUTE, running: false }]));
-    expect(makeRecordDir(join(LOCK, "queue", "00000010-9"), { pid: 9, started: "Thu Jan  1 00:00:00 1970", label: "a dead waiter of the command line", worktree: DIR, since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
+    expect(makeRecordDir(join(LOCK, "queue", "00000010-999997"), { pid: DEAD, started: "Thu Jan  1 00:00:00 1970", label: "a dead waiter of the command line", worktree: DIR, since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
     const before = snapshot();
     const answer = await run(["--live", "--panes", panes]);
     expect(answer.exit).toBe(0);
@@ -496,7 +502,8 @@ describe("--live makes the model from the machine", () => {
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(LABELS.some((label) => line.startsWith(`${label}  `))).toBe(true);
     expect(lines.some((line) => line.startsWith("TAB IDLE  work-533: ") || line.startsWith("REFUSAL PAST ITS RESET  "))).toBe(true);
-    expect(lines.filter((line) => line.startsWith("WAIT AT THE LOCK")).length).toBe(1);
+    // The lines are the message: a row that fails says what the watch said.
+    expect(lines.filter((line) => line.startsWith("WAIT AT THE LOCK")).length, lines.join(String.fromCharCode(10))).toBe(1);
     expect(lines.some((line) => line.startsWith('WAIT AT THE LOCK  "a waiter of the command line" waits since '))).toBe(true);
     expect(lines.some((line) => line.includes("a dead waiter"))).toBe(false);
     // Nothing was written in the folder of the lock, and the holder lives.
