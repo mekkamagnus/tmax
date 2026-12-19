@@ -25,7 +25,7 @@ import { join } from "node:path";
 import { HOLDER, LOCK_DIR_ENV, makeRecordDir, removeRecordDir } from "../../scripts/heavy-run.ts";
 import type { LockRecord } from "../../scripts/heavy-run.ts";
 import { psOf, startTimeOf } from "../../scripts/run-bounded.ts";
-import { FULL_CORE_PERCENT, HUNG_PAST_LIMIT_MS, USAGE, liveModel, watchLines } from "../../scripts/lead-watch.ts";
+import { FULL_CORE_PERCENT, HUNG_PAST_LIMIT_MS, USAGE, liveModel, readModel, watchLines } from "../../scripts/lead-watch.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 /** The script under test. It is started in ONE place only: `watch()` below. */
@@ -114,23 +114,28 @@ const EVERY_FINDING: WatchModel = {
   processes: testUnder("file", 20),
   lock: { holder: { label: "first", since: ago(40) }, queue: [{ label: "second", since: ago(31) }] },
   refusals: [{ model: "glm-5.4", at: ago(50), resets: ago(1) }],
-  panes: [{ tab: "work-533", idleMs: 31 * MINUTE, running: false }],
+  panes: [{ tab: "work-533", idleMs: 31 * MINUTE, running: false }, { tab: "work-473-manuals", idleMs: 0, running: true, branch: "docs-470-p2" }],
 };
 
-/** Nothing to say: a test under its limit, a young waiter, a refusal whose reset is to come, a pane at work. */
+/** Nothing to say: a test under its limit, a young waiter, a refusal whose reset is to come, a pane at work, and panes named for the piece they are on. */
 const NOTHING: WatchModel = {
   now: new Date(NOW).toISOString(),
   processes: testUnder("file", 2, 100),
   lock: { holder: { label: "first", since: ago(40) }, queue: [{ label: "second", since: ago(29) }] },
   refusals: [{ model: "glm-5.4", at: ago(50), resets: ago(-5) }],
-  panes: [{ tab: "work-533", idleMs: 3 * 60 * MINUTE, running: true }],
+  panes: [
+    { tab: "work-533", idleMs: 3 * 60 * MINUTE, running: true },
+    { tab: "work-496-repl-mode", idleMs: 0, running: true, branch: "issue-496" },
+    { tab: "work-manuals", idleMs: 0, running: true, branch: "docs-470-p2" },
+    { tab: "work-rfc056-adw-engine", idleMs: 0, running: true, branch: "adw056-check-in-prompt" },
+  ],
 };
 
-/** The four labels, in the order of the table of the design. */
-const LABELS = ["HUNG TEST", "WAIT AT THE LOCK", "REFUSAL PAST ITS RESET", "TAB IDLE"];
+/** The five labels, in the order of the table of the design. */
+const LABELS = ["HUNG TEST", "WAIT AT THE LOCK", "REFUSAL PAST ITS RESET", "TAB IDLE", "TAB MISNAMED"];
 
 describe("the watch prints one line by finding", () => {
-  test("the watch prints one line by finding from a file: one finding of each kind gives four lines, each starting with its label, in the order of the table", { timeout: 30_000 }, async () => {
+  test("the watch prints one line by finding from a file: one finding of each kind gives five lines, each starting with its label, in the order of the table", { timeout: 30_000 }, async () => {
     const answer = await run(["--input", modelFile("every.json", EVERY_FINDING)]);
     expect(answer.exit).toBe(0);
     const lines = answer.out.split("\n").filter(Boolean);
@@ -326,6 +331,56 @@ describe("a tab idle", () => {
     const lines = watchLines({ now: new Date(NOW).toISOString(), panes: [{ tab: "work-533", idleMs: 30 * MINUTE, running: false }, { tab: "work-504", idleMs: 4 * 60 * MINUTE, running: true }, { tab: "work-506", idleMs: 29.99 * MINUTE, running: false }] });
     expect(lines).toEqual(["TAB IDLE  work-533: idle 30m, nothing running"]);
     expect(watchLines({ now: new Date(NOW).toISOString(), panes: [{ tab: "work-504", idleMs: 4 * 60 * MINUTE, running: true }] })).toEqual([]);
+  });
+});
+
+describe("a tab misnamed (its label names another issue than its branch)", () => {
+  const at = (): string => new Date(NOW).toISOString();
+
+  test("THE TWO MISTAKES OF 2026-12-19 are said, each with the name to give: work-473-manuals on the branch of #470, and work-505-guard on the branch of #506", () => {
+    const lines = watchLines({ now: at(), panes: [{ tab: "work-473-manuals", idleMs: 0, running: true, branch: "docs-470-p2" }, { tab: "work-505-guard", idleMs: 0, running: true, branch: "issue-506" }] });
+    expect(lines).toEqual(["TAB MISNAMED  work-473-manuals: its branch is docs-470-p2: rename it work-470-<what>", "TAB MISNAMED  work-505-guard: its branch is issue-506: rename it work-506-<what>"]);
+  });
+
+  test("nothing is said of a tab on its own issue, of a label without a number, of a pane without a branch, nor of a branch that names no issue between its separators", () => {
+    const panes = [
+      { tab: "work-496-repl-mode", idleMs: 0, running: true, branch: "issue-496" },
+      { tab: "work-470-manuals", idleMs: 0, running: true, branch: "docs-470-p3" },
+      { tab: "lead", idleMs: 0, running: true, branch: "main" },
+      { tab: "tmax-main", idleMs: 0, running: true, branch: "main" },
+      { tab: "work-manuals", idleMs: 0, running: true, branch: "docs-470-p2" },
+      { tab: "work-504-workspace-write", idleMs: 0, running: true },
+      { tab: "work-rfc056-adw-engine", idleMs: 0, running: true, branch: "adw056-check-in-prompt" },
+      { tab: "work-533-machine-owner", idleMs: 0, running: true, branch: "adw/2ea7fd08-6a9032d4" },
+    ];
+    expect(watchLines({ now: at(), panes })).toEqual([]);
+  });
+
+  test("a label with the number of an RFC is compared with the number of its branch when that one stands between separators: the same is silent, another is said", () => {
+    expect(watchLines({ now: at(), panes: [{ tab: "work-rfc056-adw-engine", idleMs: 0, running: true, branch: "rfc-056-engine" }] })).toEqual([]);
+    expect(watchLines({ now: at(), panes: [{ tab: "work-rfc056-adw-engine", idleMs: 0, running: true, branch: "rfc-060-machine" }] })).toEqual(["TAB MISNAMED  work-rfc056-adw-engine: its branch is rfc-060-machine: rename it work-rfc060-<what>"]);
+  });
+
+  test("a tab misnamed is said beside its other findings: an idle tab that is misnamed gives two lines", () => {
+    const lines = watchLines({ now: at(), panes: [{ tab: "work-473-manuals", idleMs: 31 * MINUTE, running: false, branch: "docs-470-p2" }] });
+    expect(lines).toEqual(["TAB IDLE  work-473-manuals: idle 31m, nothing running", "TAB MISNAMED  work-473-manuals: its branch is docs-470-p2: rename it work-470-<what>"]);
+  });
+
+  test("the model reads the branch of a pane: given, it is kept; absent, the pane has none; a branch that is not a text does not stand", () => {
+    const read = readModel(JSON.stringify({ panes: [{ tab: "work-496-repl-mode", idleMs: 0, running: true, branch: "issue-496" }, { tab: "work-496-repl-mode", idleMs: 0, running: true }] }));
+    expect("reason" in read).toBe(false);
+    if ("reason" in read) return;
+    expect(read.panes).toEqual([{ tab: "work-496-repl-mode", idleMs: 0, running: true, branch: "issue-496" }, { tab: "work-496-repl-mode", idleMs: 0, running: true }]);
+    const bad = readModel(JSON.stringify({ panes: [{ tab: "work-496-repl-mode", idleMs: 0, running: true, branch: 496 }] }));
+    expect("reason" in bad).toBe(true);
+  });
+
+  test("under --live the panes come from the file the lead gives: a misnamed tab in it is said, and the line goes to the output", { timeout: 30_000 }, async () => {
+    const panes = join(DIR, "panes-misnamed.json");
+    writeFileSync(panes, JSON.stringify([{ tab: "work-473-manuals", idleMs: 0, running: true, branch: "docs-470-p2" }]));
+    const answer = await run(["--live", "--panes", panes]);
+    expect(answer.exit).toBe(0);
+    expect(answer.out.split("\n")).toContain("TAB MISNAMED  work-473-manuals: its branch is docs-470-p2: rename it work-470-<what>");
   });
 });
 

@@ -25,13 +25,15 @@
  *                            behind whom.
  *   REFUSAL PAST ITS RESET   a refusal whose moment of reset has passed: the model may be asked again.
  *   TAB IDLE                 a pane idle 30 minutes or more with no process of it running.
+ *   TAB MISNAMED             a pane whose label names another issue or RFC than its branch does
+ *                            (work-473-manuals on docs-470-p2): the start of the name to give.
  *
  * The model (JSON):
  *   { "now": "<ISO moment of the input>",                      (the clock when absent)
  *     "processes": [{ "pid": 1, "ppid": 0, "cpu": 99.5, "started": "<as ps -o lstart says it, or ISO>", "command": "bun test …" }],
  *     "lock": { "holder": { "label": "…", "since": "<ISO>" } | null, "queue": [{ "label": "…", "since": "<ISO>" }] },
  *     "refusals": [{ "model": "glm-5.4", "at": "<ISO: when it refused>", "resets": "<ISO: when the limit resets>" }],
- *     "panes": [{ "tab": "work-533", "idleMs": 1860000, "running": false }] }
+ *     "panes": [{ "tab": "work-533", "idleMs": 1860000, "running": false, "branch": "issue-533" }] }
  *   Every part is optional: a part that is not there is empty.
  *
  * The script writes nothing, sends no signal, starts no process of its own (ps is asked through
@@ -95,7 +97,44 @@ export interface Pane {
   tab: string;
   idleMs: number;
   running: boolean;
+  /** The branch of the folder the tab works in; absent when the tool of the lead read none (no folder of git there). */
+  branch?: string;
 }
+
+/** What a name says of an issue or of an RFC: its kind and its number without its zeros in front. */
+export interface Piece {
+  kind: "issue" | "rfc";
+  number: string;
+}
+
+/** The issue or the RFC a tab is NAMED for: `work-<n>-<what>` or `work-rfc<n>-<what>`; nothing for any other label. */
+export const pieceOfLabel = (label: string): Piece | undefined => {
+  const m = /^work-(?:rfc)?0*(\d+)-/.exec(label);
+  if (!m) return undefined;
+  return { kind: label.startsWith("work-rfc") ? "rfc" : "issue", number: m[1]! };
+};
+
+/**
+ * The issue or the RFC a BRANCH names: a number that stands between the separators of a branch
+ * (`issue-506`, `issue-506-rebased-3`, `docs-470-p2`, `rfc-060-machine`): three or four digits for an
+ * issue, at most three for an RFC.
+ * A number glued to letters (`adw056-check-in-prompt`) or inside a longer word (`adw/2ea7fd08-6a9032d4`)
+ * names nothing: the watch stays silent, it never guesses.
+ */
+export const pieceOfBranch = (branch: string): Piece | undefined => {
+  // the words of the branch between its separators: `rfc-060-machine` is [rfc, 060, machine]
+  const words = branch.split(/[._/-]+/);
+  const at = words.findIndex((word) => /^\d+$/.test(word));
+  if (at < 0) return undefined;
+  const number = words[at]!.replace(/^0+/, "");
+  const kind: Piece["kind"] = words[at - 1]?.toLowerCase() === "rfc" ? "rfc" : "issue";
+  // an issue has three or four digits (a piece number, `docs-470-p2`, is not one); an RFC has at most three
+  if (kind === "issue" ? number.length < 3 || number.length > 4 : number.length < 1 || number.length > 3) return undefined;
+  return { kind, number };
+};
+
+/** The start of the label a tab takes for a piece: `work-470-` or `work-rfc060-`. */
+export const labelStartOf = (piece: Piece): string => (piece.kind === "rfc" ? `work-rfc${piece.number.padStart(3, "0")}-` : `work-${piece.number}-`);
 
 /** The model: everything the watch reads, at one moment. Every part is optional. */
 export interface WatchModel {
@@ -233,6 +272,25 @@ const refusalLines = (refusals: Refusal[], now: number): string[] =>
 const paneLines = (panes: Pane[]): string[] =>
   panes.filter((pane) => pane.idleMs >= IDLE_TOO_LONG_MS && !pane.running).map((pane) => `TAB IDLE  ${pane.tab}: idle ${formatDuration(pane.idleMs)}, nothing running`);
 
+/**
+ * `TAB MISNAMED`: one line by pane whose label names an issue or an RFC other than the one its branch
+ * names. A tab is named for the piece it works on NOW (the rule of the user of 2026-12-17: "tabs should
+ * be named according to what they are working on"); twice on 2026-12-19 a tab took another piece and
+ * kept the name of the old one. The line says the start of the name to give.
+ */
+export const misnamedLines = (panes: Pane[]): string[] => {
+  const lines: string[] = [];
+  for (const pane of panes) {
+    if (pane.branch === undefined) continue;
+    const named = pieceOfLabel(pane.tab);
+    const worked = pieceOfBranch(pane.branch);
+    if (named === undefined || worked === undefined) continue;
+    if (named.kind === worked.kind && named.number === worked.number) continue;
+    lines.push(`TAB MISNAMED  ${pane.tab}: its branch is ${pane.branch}: rename it ${labelStartOf(worked)}<what>`);
+  }
+  return lines;
+};
+
 /** Every finding of a model, one line by finding, in the order of the table of the design; nothing when there is none. */
 export const watchLines = (model: WatchModel): string[] => {
   const now = momentOf(model.now) ?? Date.now();
@@ -241,6 +299,7 @@ export const watchLines = (model: WatchModel): string[] => {
     ...waitLines(model.lock ?? { holder: null, queue: [] }, now),
     ...refusalLines(model.refusals ?? [], now),
     ...paneLines(model.panes ?? []),
+    ...misnamedLines(model.panes ?? []),
   ];
 };
 
@@ -320,7 +379,10 @@ export const readModel = (text: string): WatchModel | { reason: string } => {
     const read = readList(
       parsed.value.panes,
       "panes",
-      (entry): Pane | undefined => (isRecord(entry) && isText(entry.tab) && isNumber(entry.idleMs) && typeof entry.running === "boolean" ? { tab: entry.tab, idleMs: entry.idleMs, running: entry.running } : undefined),
+      (entry): Pane | undefined =>
+        isRecord(entry) && isText(entry.tab) && isNumber(entry.idleMs) && typeof entry.running === "boolean" && (entry.branch === undefined || isText(entry.branch))
+          ? { tab: entry.tab, idleMs: entry.idleMs, running: entry.running, ...(entry.branch === undefined ? {} : { branch: entry.branch }) }
+          : undefined,
     );
     if ("reason" in read) return read;
     model.panes = read;
@@ -451,7 +513,8 @@ export const USAGE = `Usage:
                         folder of piece 1 (scripts/heavy-run.ts); the refusals and the panes only
                         from the files given.
   --refusals <file>     refusals of a model: [{ model, at, resets }] (ISO moments)
-  --panes <file>        panes: [{ tab, idleMs, running }]
+  --panes <file>        panes: [{ tab, idleMs, running, branch }] (branch is optional: the branch of
+                        the folder the tab works in)
   A holder or a waiter whose pid is dead is not in the model of --live: it waits no longer (its
                         folder stays until the next take removes it).
   --lock-dir <folder>   another folder for the lock. A test gives one of its own: it never takes
@@ -464,6 +527,8 @@ What is said, one line by finding (nothing when there is none):
   WAIT AT THE LOCK         a waiter of the queue 30m old or more: its label, since when, behind whom
   REFUSAL PAST ITS RESET   a refusal whose moment of reset has passed: the model may be asked again
   TAB IDLE                 a pane idle 30m or more with no process of it running
+  TAB MISNAMED             a pane whose label names an issue or an RFC other than the one its branch
+                           names (work-473-manuals on docs-470-p2): the start of the name to give
 
 The script writes nothing, sends no signal and runs no command of tmux or of herdr. Its exit is 0
 when the model was read (with or without findings) and 2 when it was not: a ps that does not
