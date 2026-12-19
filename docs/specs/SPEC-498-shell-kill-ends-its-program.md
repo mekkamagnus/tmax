@@ -33,7 +33,7 @@ does.
 | C-3 | On the synchronous evaluator the call gives `nil` at once and `shell-alive-p` gives `nil`; the same end is started, and the tree is gone within a written bound | same file: rows "C-3" |
 | C-4 | `Editor.stop()` ends the terminals of the editor: after the `dispose()` of the fixture the shell and every process it started are gone within a written bound | same file: rows "C-4" |
 | C-5 | In a real daemon, a child process reached through a private socket, with a real `zsh`: `shell-kill` through `eval` leaves no process of the tree; the `shutdown` of the daemon leaves none either | same file: rows "C-5" |
-| C-6 | A signal goes only to a process named by pid and start time: one whose pid has another start time gets none; a look that cannot be made sends none to the family; the shell itself is signalled through the handle of its own process | same file: rows "C-6" (the table, the clock, the signals and the sleep are given) |
+| C-6 | A signal goes only to a process named by pid and start time: one whose pid has another start time gets none; a look that cannot be made sends none to it; a process started during the grace is named by a second read of the table and ended; `SIGKILL` goes to the shell first and then to the spawner before what it spawned; signal 0 is passed as a number | `test/unit/process-tree-498.test.ts`: rows "C-6" (the table, the clock, the signals and the sleep are given) |
 | C-7 | `shell-kill` for an id that is not that of a terminal, or of a terminal that was ended, gives `nil` and sends nothing | same file: rows "C-7" |
 | C-8 | The entries `shell-kill` and `shell-alive-p` of the reference and the sentence that names the defect say what the code does; the examples stay | `test/unit/tlisp-reference-469.test.ts` green; `rg -n "not ended\|#498" docs/tmax/tlisp.texinfo` read in the record |
 | C-9 | The regression rows were seen red on the code of main `908b33a7`; the typechecks pass; the mutation run, the full unit suite and the sweep were run once under the lock and compared with `origin/main` by name `(record)` | the record file, judged once at the end |
@@ -44,9 +44,12 @@ Every criterion has one ID that no round changes.
 
 1. `src/core/process-tree.ts` (new): `endProcessTree`. One read of the whole table of processes
    names the family of the shell (every descendant, by pid and start time). The polite signal goes
-   to the family, the deepest first, then to the shell. A wait follows (the grace). To what is
-   still the same process, `SIGKILL` goes, after a look of its start time. The end waits until the
-   tree is gone or a second bound passes, and says what is left.
+   to the family, the deepest first, then to the shell. A wait follows (the grace). The table is
+   read once more, for what was started meanwhile. `SIGKILL` goes to the shell first, then to the
+   family from the top down (the spawner before what it spawned, so that nothing more is born),
+   each after a look of its start time. The end waits until the tree is gone or a second bound
+   passes, and says what is left. The limit, written in the module and in the reference: a process
+   born after that second read, whose parent ended after it, is not named.
 2. `src/core/terminal-manager.ts`: `kill` starts that end and returns its promise; `destroy` and
    `destroyAll` use it.
 3. `src/editor/api/shell-ops.ts`: `shell-kill` has an asynchronous half that awaits the end
