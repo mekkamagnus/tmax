@@ -102,7 +102,7 @@ rounds.
 | C-14 | A tab idle 30 minutes or more with nothing running is said; one with a process of it running is not | `lead-watch.test.ts`, "a tab idle …" |
 | C-15 | `--live` makes the model from the machine: the processes by `ps`, the lock by the folder of piece 1; it writes nothing and sends no signal | `lead-watch.test.ts`, "--live makes the model from the machine …" |
 | C-16 | The job of launchd is a template and its command of install is in the usage text; the script loads no job | `lead-watch.test.ts`, "the job of launchd is a template …" |
-| C-17 | `rules/specs.md` carries the rule of severity | `rules/specs.md`, the section "Severity"; the row reads it: `test/unit/lead-watch.test.ts`, "the rule of the grader is in a file …" |
+| C-17 | `rules/specs.md` carries the rule of severity | `rules/specs.md`, the section "The grader and the severity" (its first bullet, "Severity"); the row reads it: `test/unit/lead-watch.test.ts`, "the rule of the grader is in a file …" |
 | C-18 | `rules/specs.md` carries the rule of the grader: the order names it and its prompt file; a dead grader makes a void round; a piece keeps its grader | `rules/specs.md`, the same section; the same row |
 | C-19 | One measure on one piece: the same prompt and the same model on the same head, twice, differ by at most one point | record, Evidence `(record)` |
 | C-20 | The two scripts and their rows run under Bun 1.3.9; the typechecks of the repository pass with them | record, Evidence `(record)` |
@@ -112,7 +112,7 @@ rounds.
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The scripts the piece adds | 2: `scripts/main-baseline.ts`, `scripts/lead-watch.ts`; one template: `scripts/lead-watch.plist.template` | `ls scripts/main-baseline.ts scripts/lead-watch.ts scripts/lead-watch.plist.template` |
-| The rows of the two test files | 39 before round 1: 19 in `test/unit/main-baseline.test.ts`, 20 in `test/unit/lead-watch.test.ts` (by the command, on `0628c7c7`); counted again by the command after each round | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
+| The rows of the two test files | 46 after round 1: 24 in `test/unit/main-baseline.test.ts`, 22 in `test/unit/lead-watch.test.ts` (by the command, on `305c01c7`); counted again by the command after each round | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
 | The checks of the watch that need no judgment | 4: a hung test, a wait at the lock, a refusal past its reset, a tab idle | the table of the design (S4) |
 | The verbs of the baseline | 3: `make`, `compare`, `alone` | `rg -n "verb" scripts/main-baseline.ts` |
 | The places of `rules/specs.md` the piece changes | 1 section, "The grader and the severity" | `rg -n "^## " rules/specs.md` |
@@ -159,6 +159,10 @@ built on its recommended option and goes on ("Recommended options at once").
 - **`bun test` prints its `(fail)` lines and its counts on the ERROR output when its output and its error output
   are two pipes**, and only its first line on the other. A reader of a live run that reads one stream sees no
   failure. Measured 2026-12-19 at 09:03. For the lead to file (the wrapper of the suite and any reader of a run).
+- **A `heavy-run.ts take` that waits says its place in the queue every second.** A line is said when it differs
+  from the last, and the age in it ("15m20s ago") changes each second: 2719 lines of wait in a launcher log of
+  2730 lines, for 47 minutes (`scripts/heavy-run.ts`, `acquireLock`: a line is said when it differs from the
+  last). For the lead to file, with #589.
 
 ## Where the rest is
 
