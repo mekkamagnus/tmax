@@ -120,6 +120,32 @@ the spec). Each file was run alone, through `GRADE/496/private.sh` (so through
   of the rows (`green-1` to `green-3`): `"majorMode" in entry` on the data IN MEMORY, where the key
   is there with `undefined` as it is today (the row reads what is WRITTEN, through JSON, since); and
   the count of the buffers of a workspace saved before (the reader adds `*scratch*`).
+- **R3, the row of the manual** (C-12, `GRADE/496/logs/red-5-manual.log`): red on the manual of
+  `main` (the two files of the manual put back from `HEAD` for the run, and the new ones put in
+  their place after, compared byte for byte): line 314, no sentence says that a buffer brought back
+  by a workspace is in its major mode again.
+- **R4, the row of the move of a window** (C-3, the live file, `GRADE/496/logs/red-5-move.log`): red
+  on the source of `main` (the five files of the source put back from `1ddbdbde` for the run, and
+  the tree put in its place after, compared file by file): line 377, after the move the buffer is
+  in `fundamental` in the memory of the daemon.
+- **The neighbouring files, one at a time** (`GRADE/496/alone.sh`; a summary by call under
+  `GRADE/496/logs/`):
+  - `neighbours-1` (20 files at `002f7b11`, the first change): 17 whole. `ranges-travel-495`: its
+    row C-12 red because the manual was being edited while the file ran (the new sentence said
+    "saved before" too, which the row of #495 counts; it says "from before" since).
+    `workspace-keep-saved-text-504`: 63 pass, 1 fail — the row of its C-11 which sets a mode in the
+    METADATA alone and reads it in the file (`:1792-1794`): the first change read the states alone.
+    A row of #504 may not turn red: the metadata stayed a source, after the states (`8b9b5eed`).
+    `chore44-baseline-inventory`: 5 pass, 2 fail (the two rows of the frozen inventory; compared
+    with `main` at the end).
+  - `neighbours-2` (20 files at `ded01ea6`, the helper of `8b9b5eed` in the tree):
+    `workspace-keep-saved-text-504` 64 pass. `ranges-travel-495`: 16 pass, 2 fail — the private HOME
+    of the tab held workspaces which rows of #495 had written in the run before (the incident I3);
+    the 18 others whole, the files which read the manual included.
+  - `neighbours-3` (4 files at the final tree, the home clean): `ranges-travel-495` 18 pass,
+    `fixed-lines-393` 39, `tlisp-repl-393` 25, `repl-colour-490` 38.
+- **Green at the tree before round 1:** the table 8 pass (`green-6-table.log`); the live file 8 pass
+  (`green-3-live.log`, 2 minutes 10 s); the three typechecks exit 0 (`typecheck-5.log`).
 
 ## Incidents on the way (before round 1)
 
