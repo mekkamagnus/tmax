@@ -14,16 +14,20 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-11 | MAJOR | Under `heavy-run.ts take` a run is said HUNG TEST before it is 15 minutes past its limit: `isTestProcess` matches the `take` itself (its command line holds the whole chain), so the top of the run is the `take` and `ran` counts from the hour its WAIT began. No row of the watch holds a `take`. (Both verdicts.) | fixed after round 1, to be closed by round 2 |
-| F-2 | 1 | C-2 | MAJOR | Two `make` on one head started at once run TWO suites: the file of the baseline is looked for once, before the lock; the second `make` waits at the lock, then runs the suite again; both write the same `<sha>.log` (the second truncates it under the first). (Both verdicts.) | fixed after round 1, to be closed by round 2 |
-| F-3 | 1 | C-4 | MINOR | The merge base is read from the local copy of `origin/main`: nothing is fetched, and neither the output nor the usage says so; a stale copy reads the baseline of an older head. | fixed after round 1, to be closed by round 2 |
-| F-4 | 1 | C-15 | MINOR | Under `--live` a folder of the lock that cannot be read is taken for a free lock (holder `null`, no waiter, exit 0): a wait is missed without a word, against the usage ("exit 2 when the model was not read"). | fixed after round 1, to be closed by round 2 |
-| F-5 | 1 | C-12 | MINOR | A waiter whose pid is dead is said WAIT AT THE LOCK as if it waited, and the line does not say the pid is dead; a row pins it (pid 9). | fixed after round 1, to be closed by round 2 |
-| F-6 | 1 | C-8 | MINOR | No row stands at the limit of 60 bytes: a wrong line that admits 60 or 61 bytes passes every row (the trio of the rows is 58 bytes, the folder refused far longer). (Both verdicts.) | fixed after round 1, to be closed by round 2 |
-| F-7 | 1 | text | MINOR | The record: `real-use.log` is on `07696e2c` (09:44:51), not `0628c7c7` (09:40); the count of walk 3 was still open (98 of 98). | fixed after round 1, to be closed by round 2 |
-| F-8 | 1 | C-8 | MINOR | A folder given by `--tmp` is measured before it is resolved: a relative path counts one byte; no row gives one. | fixed after round 1, to be closed by round 2 |
-| F-9 | 1 | C-6 | MINOR | A name that fails twice in one log has no row: the two lines are made one name, `alone` runs it once, and no log of the rows holds a name twice. | fixed after round 1, to be closed by round 2 |
-| F-10 | 1 | C-17 | MINOR | The Evidence of C-17 names `rules/specs.md`, "the section "Severity"": no section has that name (the rule is the first bullet of "The grader and the severity"). | fixed after round 1, to be closed by round 2 |
+| F-1 | 1 | C-11 | MAJOR | Under `heavy-run.ts take` a run is said HUNG TEST before it is 15 minutes past its limit: `isTestProcess` matches the `take` itself (its command line holds the whole chain), so the top of the run is the `take` and `ran` counts from the hour its WAIT began. No row of the watch holds a `take`. (Both verdicts.) | closed by round 2 |
+| F-2 | 1 | C-2 | MAJOR | Two `make` on one head started at once run TWO suites: the file of the baseline is looked for once, before the lock; the second `make` waits at the lock, then runs the suite again; both write the same `<sha>.log` (the second truncates it under the first). (Both verdicts.) | closed by round 2 |
+| F-3 | 1 | C-4 | MINOR | The merge base is read from the local copy of `origin/main`: nothing is fetched, and neither the output nor the usage says so; a stale copy reads the baseline of an older head. | closed by round 2 |
+| F-4 | 1 | C-15 | MINOR | Under `--live` a folder of the lock that cannot be read is taken for a free lock (holder `null`, no waiter, exit 0): a wait is missed without a word, against the usage ("exit 2 when the model was not read"). | closed for the cases named by round 2; one member of the class is F-14 |
+| F-5 | 1 | C-12 | MINOR | A waiter whose pid is dead is said WAIT AT THE LOCK as if it waited, and the line does not say the pid is dead; a row pins it (pid 9). | closed by round 2 |
+| F-6 | 1 | C-8 | MINOR | No row stands at the limit of 60 bytes: a wrong line that admits 60 or 61 bytes passes every row (the trio of the rows is 58 bytes, the folder refused far longer). (Both verdicts.) | closed by round 2 |
+| F-7 | 1 | text | MINOR | The record: `real-use.log` is on `07696e2c` (09:44:51), not `0628c7c7` (09:40); the count of walk 3 was still open (98 of 98). | open after round 2 (the lines still said what was true at 10:00); fixed after round 2, to be closed by round 3 |
+| F-8 | 1 | C-8 | MINOR | A folder given by `--tmp` is measured before it is resolved: a relative path counts one byte; no row gives one. | closed by round 2 |
+| F-9 | 1 | C-6 | MINOR | A name that fails twice in one log has no row: the two lines are made one name, `alone` runs it once, and no log of the rows holds a name twice. | closed by round 2 |
+| F-10 | 1 | C-17 | MINOR | The Evidence of C-17 names `rules/specs.md`, "the section "Severity"": no section has that name (the rule is the first bullet of "The grader and the severity"). | closed by round 2 |
+| F-11 | 2 | C-1 | MINOR | The head of the tree is looked at once, under the lock, and never again after the suite: a commit made in that tree during the suite gives a file named with the old sha for a tree that stood at two heads. | fixed after round 2, to be closed by round 3 |
+| F-12 | 2 | C-1 | MINOR | The moment in the baseline file is when `make` starts its chain, before its wait at the lock, while the comment said "the start of the suite". | fixed after round 2, to be closed by round 3 |
+| F-13 | 2 | C-4 | MINOR | `compare` reads the merge base from HEAD of the working folder; the head the log names on its first line is read and never used: run from another folder, it reads another baseline and says nothing. | fixed after round 2, to be closed by round 3 |
+| F-14 | 2 | C-12, C-15 | MINOR | A holder whose liveness is unknown (a record with no start time: piece 1 says it holds while its pid lives) becomes `holder: null`; from a file a holder whose `since` is not a moment is dropped the same way: a waiter of 30 minutes is then said "behind nobody: the lock is free". The class of F-4 and F-5. | fixed after round 2, to be closed by round 3 |
 ## Measured before round 1
 
 All on 2026-12-19, on the machine of the user (macOS, 8 cores), under the worktree `tmax.wt-533`, at the
@@ -78,7 +82,9 @@ On `issue-533`, on main `77012482` (the merge base: main did not move between th
 |---|---|---|---|---|
 | 1 (`mutations-walk-1.log`) | `968aea57` | 93 | 87 | B-08, W-33, W-39: mutants ill-chosen (a line no first line can exercise; a name the usage keeps elsewhere). W-11: equivalent for the rows, because the command line of a runner names the `bun test` it runs. W-12, W-46: rows missing. |
 | 2 (`mutations-walk-2.log`) | `dcc07af6` | 96 | 95 | B-08: equivalent (the anchor at the start of the text was kept). |
-| 3 | `0628c7c7` | 98 | under the lock of the machine, in the queue behind the chain of the manuals tab when this was written: its count goes here when it ends | |
+| 3 | `07696e2c` | 98 | 98 | none. Its log was overwritten by the fourth walk; its count is in the prompt of round 1 (`GRADE/533/p2/round-1/prompt.txt`, its line of the walk) and in `red.log`. |
+| 4 (`mutations-walk-4.log`) | `c92dc503` | 113 | 111 | B-59, W-22: two rows too weak to tell the wrong line from the right one (a name twice with both lines in one file; a live holder only). Strengthened in `c6a4be3c`. |
+| 5 (`mutations-walk-5.log`) | `c6a4be3c` | 113 | 113 | none. |
 
 **Slips of the tab before round 1** (none touched anything of the user):
 
@@ -99,9 +105,10 @@ On `issue-533`, on main `77012482` (the merge base: main did not move between th
 stand-ins of `test/unit/heavy-run.test.ts:72` and `test/unit/run-bounded.test.ts:74` to `:114`. Each was ended
 by its pid after `ps` said its start time and its whole command line (`end-stand-ins.log`, 09:40:47).
 
-**The first real uses** (`real-use.log`, on `0628c7c7`): a baseline read from a kept log; the same command again
-(nothing runs); the suite of piece 1 compared with it: 21 as on main, 0 new, 7 gone; the watch on the machine
-by `--live` (nothing to say at 09:40).
+**The first real uses** (`GRADE/533/p2/real-use.log`: made again on each head of the evidence, and its first line names
+that head and the moment): a baseline read from a kept log (`00075f52`); the same command again (nothing runs); the
+suite of piece 1 compared with it, the head named by `--sha`: 21 as on main, 0 new, 7 gone; the watch on the machine
+by `--live`: nothing to say at each making so far.
 
 **Correction of M-1 (2026-12-19, 09:38).** The kept log of the tab of #504 is the suite of the tree of main at
 `00075f52` (the main BEFORE #504 landed), not `7e69b439`. Its own papers say so: `chain.launcher.log`, line 1
@@ -135,8 +142,6 @@ the walk's `--check` says which rows no mutant names.
 - **A claim of the commit `0628c7c7` corrected:** its message says the row of the lock of `make` was "seen red on
   the script before the fix". It was not run by hand against the old line: the proof is the walk (B-49 removes
   the naming of the lock, and that row fails: `mutations.log`).
-- CORRECTION of "Built before round 1": `real-use.log` was made again on `07696e2c` at 09:44:51 (the line said
-  `0628c7c7`, 09:40); the count of walk 3 is 98 of 98.
 - **The coach** (`GRADE/533/p2/round-1/COACH.md`, `glm-5.4[1m]`, read-only; 10,797 bytes, 2,699 tokens; its
   10:35 to 10:43): one line by finding, read against the code before any fix. The classes:
   1. A reader that finds a name among the ARGUMENTS of another command and takes that process for the thing
@@ -178,6 +183,53 @@ the walk's `--check` says which rows no mutant names.
   say "no holder and no waiter". (3) The first measure of main had waited 55 minutes in the queue with the
   script of before this round; it was taken out by the pid of its `take` (start time read), wrote nothing, and
   is queued again after the walk on the new code.
-- **The walk of this round:** 113 mutants (six with their line as it is now, fifteen new); its count goes here
-  when it has run under the lock.
+- **The walk of this round:** 113 mutants (six with their line as it is now, fifteen new). The fourth walk
+  (`mutations-walk-4.log`, on `c92dc503`): 111 of 113 — B-59 and W-22 lived: two rows too weak to tell the wrong line
+  from the right one, strengthened in `c6a4be3c`. The fifth walk (`mutations-walk-5.log`, on `c6a4be3c`): 113 of 113 killed.
+## Round 2 — 2026-12-19
+
+- Head `c6a4be3c`, on main `77012482`. Main itself is `244c1b1c` since 11:24 (the landing of #470 piece 1: 21
+  commits in five files, none of this piece). The grader is the one of the piece: `glm-5.4[1m]`, the prompt file
+  `GRADE/533/p2/prompt.template.txt` by `GRADE/533/p2/make-prompt.ts`. Graded ONCE (C-19 was measured in round 1):
+  `GRADE/533/p2/round-2/grade.md`, 13:39 to 13:50.
+- **The grade: 8 of 10.** Every criterion C-1 to C-18 is MET in the verdict; C-19 and C-20 DEFERRED. Five MINOR
+  findings: four new (F-11 to F-14) and F-7, still open. No criterion is not met.
+- Nine findings of round 1 are closed by the grader's own reading; F-4 is closed for the cases it named, with
+  one member of its class open (F-14).
+- The fifth walk, before the round: **113 of 113 killed** on `c6a4be3c` (`GRADE/533/p2/mutations-walk-5.log`).
+- **The crash of herdr (about 13:20) and what it left:** every shell of every tab died with it. The walk had
+  ended before (11:47); its `take` stayed a DEAD holder of the lock of the machine. Both its pids were gone (read
+  first); `bun scripts/heavy-run.ts release` freed the lock at 13:37 ("freed: its holder was gone") — the first
+  real use of `release`. No trio folder was left under the temp folder of the user. The measure of main that had
+  been queued was dropped before the crash (main had moved).
+- Tokens (bytes / 4): prompt 15,949 (3,987); verdict 4,743 (1186); coach: prompt
+  3,441 (860), answer 6,295 (1,574).
+- **The coach** (`GRADE/533/p2/round-2/COACH.md`, `glm-5.4[1m]`, read-only, 13:51 to 13:56): one line by finding,
+  read against the code before any fix. The classes:
+  1. A head of a tree looked at before a long run and never again after it (F-11). Other member: `make --from-log`
+     trusts the first line of a log for the whole suite — said in the usage (the caller knows).
+  2. A moment stamped by the clock of the caller before a wait, for an event that happens after it (F-12): say
+     less — the comment says what the moment is.
+  3. A fact read from the folder the command runs in, instead of from the log the command reads (F-13): the merge
+     base is that of the head the log names.
+  4. What is not known read as nothing (F-14, the class of F-4 and F-5): only what is known gone or known young
+     is left out.
+  5. A fact about a file of GRADE written in the record from an earlier draft, and not read from the file at the
+     commit (F-7).
+  What the coach said the grader got wrong: none.
+- **The fix, by class** — `7343c81b` (the two scripts and their rows), `7da93e2a` (the census of the spec):
+  - F-11: `make` looks at the head of the tree again when the chain has ended; a tree that moved during the suite
+    writes nothing (exit 1) and keeps its log. Row: a stand-in that commits in the tree during the suite.
+  - F-12: the comment of the moment in the baseline file says what it is (the start of the chain by `make`; the
+    start of the suite is the moment on the first line of the log). No code.
+  - F-13: the merge base is that of the head the log names on its first line (else of HEAD): the same log gives
+    the same baseline from any folder. Rows: the same log read from another checkout; a log that names a head the
+    repository does not know is refused, the head named.
+  - F-14: a record counts unless its process is KNOWN gone (under `--live`, as the lock holds on an unknown in
+    piece 1); from a file, a waiter whose moment is not known is said without an age, behind the holder whatever
+    its moment says. Rows: both.
+  - F-7: the placeholders of this record are filled with this section (the row of walk 3, the real uses, the
+    count of the walk of round 1); the correction line of round 1 is removed: its two facts are where they
+    belong. From this round on, the walk runs BEFORE the section is written, so no count is left "to go here".
+- **The walk of this round:** `THE WALK: 118 of 118 killed; ALIVE: none; NO ROW: none; ended by pid, as left behind: /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-xG497C ; /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-bG0x37 ; /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-LqZVrx` on `7da93e2a` (118 mutants: four with their line as it is now, five new; `GRADE/533/p2/mutations-walk-6.log`).
 
