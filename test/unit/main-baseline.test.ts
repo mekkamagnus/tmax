@@ -24,7 +24,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { HOLDER, LOCK_DIR_ENV, makeRecordDir, removeRecordDir } from "../../scripts/heavy-run.ts";
 import { isAlive, readProcessTable, startTimeOf } from "../../scripts/run-bounded.ts";
-import { TMP_MAX_BYTES, USAGE, baselinesFolderOf, lockFolderForTheSuite, whySuiteDidNotEnd, escapeRegex, isInsideRepository, makePrivateTrio, readSuiteLog } from "../../scripts/main-baseline.ts";
+import { TMP_MAX_BYTES, USAGE, baselinesFolderOf, lockFolderForTheSuite, patternsFor, whySuiteDidNotEnd, escapeRegex, isInsideRepository, makePrivateTrio, readSuiteLog } from "../../scripts/main-baseline.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 /** The script under test. It is started in ONE place only: `mb()` below. */
@@ -547,6 +547,81 @@ describe("a name that is not in the baseline is run alone once on the tree of ma
     expect(verdictsOf(answer.out)).toEqual(["AS ON MAIN, ALONE  red on main too"]);
     expect(answer.out).toContain("1 as on main, 0 new, 0 gone; 1 ran alone, 1 of them red");
     expect(linesOf(count)).toEqual(["red on main too"]);
+  });
+
+  test("a row that the log prints with its suite above it is run alone: its name is tried as printed, then with the separator made wide (bun prints `suite > row` and matches its pattern with another separator there), and the summary says how many needed it", { timeout: 120_000 }, async () => {
+    const count = join(DIR, "count-c9-suite.txt");
+    const path = join(DIR, "tree-c9-suite");
+    const sha = repoAt(path, {
+      "test/unit/alone.test.ts": [
+        'import { appendFileSync } from "node:fs";',
+        'import { describe, expect, test } from "bun:test";',
+        `const ran = (name: string): void => appendFileSync(${JSON.stringify(count)}, name + "\\n");`,
+        'describe("#900 — a suite: with (parens) and [brackets]", () => {',
+        '  test("the row in it: red on main too (a name with a dot.test.ts)", (): void => {',
+        '    ran("the row in it");',
+        '    throw new Error("red on the tree of main");',
+        "  });",
+        '  test("a neighbour of it", (): void => {',
+        '    ran("a neighbour of it");',
+        "    expect(1).toBe(1);",
+        "  });",
+        "});",
+        'test("new on the branch: no suite above it", (): void => {',
+        '  ran("new on the branch");',
+        "  expect(1).toBe(1);",
+        "});",
+        "",
+      ].join("\n"),
+    });
+    forget(sha);
+    const made = await run(["make", "--from-log", fileWith("c9-suite-main.log", suiteLog({ head: sha, fails: [], pass: 9, seconds: 100 })), "--sha", sha]);
+    expect(made.exit).toBe(0);
+    // The name as a log prints it: the suite, the separator of the log, the row.
+    const name = "#900 — a suite: with (parens) and [brackets] > the row in it: red on main too (a name with a dot.test.ts)";
+    expect(patternsFor(name)).toEqual([escapeRegex(name), "#900 — a suite: with \\(parens\\) and \\[brackets\\].*the row in it: red on main too \\(a name with a dot\\.test\\.ts\\)"]);
+    expect(patternsFor("new on the branch: no suite above it")).toEqual([escapeRegex("new on the branch: no suite above it")]);
+    const log = fileWith("c9-suite-branch.log", suiteLog({ head: B, fails: [{ file: "alone.test.ts", name }, { file: "alone.test.ts", name: "new on the branch: no suite above it" }], pass: 9, seconds: 90 }));
+    const answer = await run(["alone", log, "--sha", sha, "--tree", path, "--tmp", shortPrivateFolder()], { TMPDIR: LONG_TMP });
+    expect(answer.exit).toBe(1);
+    expect(verdictsOf(answer.out)).toEqual([`AS ON MAIN, ALONE  ${name}`, `NEW         new on the branch: no suite above it (green alone on ${sha.slice(0, 7)}: red only with its file)`]);
+    expect(answer.out).toContain("2 ran alone, 1 of them red, 1 named with the separator of the log made wide");
+    // Each row ran ONCE, and the neighbour of the row in the suite never ran.
+    expect(linesOf(count).sort()).toEqual(["new on the branch", "the row in it"]);
+  });
+
+  test("a name whose pattern names two rows on the tree is believed of neither: the run alone is not made for the comparison, the line says that the name names 2 rows, and what that run printed is not used", { timeout: 120_000 }, async () => {
+    const count = join(DIR, "count-c9-tworows.txt");
+    const path = join(DIR, "tree-c9-tworows");
+    const file = [
+      'import { appendFileSync } from "node:fs";',
+      'import { describe, test, expect } from "bun:test";',
+      `const ran = (name: string): void => appendFileSync(${JSON.stringify(count)}, name + "\\n");`,
+      'describe("a", () => {',
+      '  test("same row", (): void => {',
+      '    ran("first");',
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      'describe("a b", () => {',
+      '  test("same row", (): void => {',
+      '    ran("second");',
+      "    expect(1).toBe(1);",
+      "  });",
+      "});",
+      "",
+    ].join("\n");
+    const sha = repoAt(path, { "test/unit/alone.test.ts": file });
+    forget(sha);
+    const made = await run(["make", "--from-log", fileWith("c9-tworows-main.log", suiteLog({ head: sha, fails: [], pass: 9, seconds: 100 })), "--sha", sha]);
+    expect(made.exit).toBe(0);
+    // As printed the name is exact and names nothing; with the separator made wide it names both rows.
+    const answer = await run(["alone", fileWith("c9-tworows-branch.log", suiteLog({ head: B, fails: [{ file: "alone.test.ts", name: "a > same row" }], pass: 9, seconds: 90 })), "--sha", sha, "--tree", path, "--tmp", shortPrivateFolder()], { TMPDIR: LONG_TMP });
+    expect(answer.exit).toBe(1);
+    expect(verdictsOf(answer.out)).toEqual(["NEW         a > same row (the run alone was not made: the name names 2 rows on the tree: not one)"]);
+    // bun has no way to count the rows a pattern names without running them: it ran both, once each. Their answer
+    // is used for nothing: neither is said AS ON MAIN, ALONE, and neither is said green.
+    expect(linesOf(count).sort()).toEqual(["first", "second"]);
   });
 
   test("a tree that moves while the runs alone are made: the answer of the run that moved the tree is not believed, and the name after the move is not run alone; both stay NEW and the line says that the tree moved", { timeout: 120_000 }, async () => {

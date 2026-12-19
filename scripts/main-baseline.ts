@@ -639,22 +639,50 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
 /** What a run alone of one name said. */
 type Alone = { outcome: "red" | "green"; reason?: undefined } | { outcome: "not made"; reason: string };
 
-/** Runs ONE row of a tree by its name, through the runner, with a private trio. The receipt of the runner is passed on. */
-const runAlone = async (tree: string, failure: Failure, trio: Trio): Promise<Alone> => {
-  const command = [process.execPath, "test", join(tree, failure.file), `--test-name-pattern=${escapeRegex(failure.name)}`];
-  const proc = Bun.spawn([process.execPath, RUNNER, "--", ...command], { cwd: tree, env: envWith(trio), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  started = proc;
-  const [exit, out, receipt] = await Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
-  started = undefined;
-  process.stderr.write(receipt);
-  // BOTH streams are read: when they are two pipes, `bun test` prints its `(fail)` lines and its
-  // counts on the ERROR output, and only its first line on the other (measured 2026-12-19).
-  const text = plain(`${out}\n${receipt}`);
-  // Red only on the line of THAT row: the exit alone says nothing (a pattern that names no row exits 1 too).
-  if (text.split("\n").some((line) => failureIn(line) === failure.name)) return { outcome: "red" };
-  if (/matched 0 tests/.test(text)) return { outcome: "not made", reason: "the row is not on the tree: the pattern matched 0 tests" };
-  if (exit === 0) return { outcome: "green" };
-  return { outcome: "not made", reason: exit === EXIT_ENDED_BY_LIMIT ? `the run alone was ended by the limit of the runner (${formatDuration(LIMIT_MS.file)})` : `the run alone ended with exit ${exit} and no line of the row` };
+/**
+ * The patterns that may name ONE row of a tree for `bun test --test-name-pattern`, the most
+ * exact first. A log prints the name of a row with ` > ` between its suite and it; bun matches
+ * its pattern against the name with ANOTHER separator there (measured 2026-12-19 under Bun
+ * 1.4.5 and 1.3.9: `a > b` matches nothing, `a b` finds the row). So a name printed with a
+ * suite above it is tried as printed, then with the separator made wide.
+ */
+export const patternsFor = (name: string): string[] => {
+  const parts = name.split(" > ");
+  return parts.length === 1 ? [escapeRegex(name)] : [escapeRegex(name), parts.map(escapeRegex).join(".*")];
+};
+
+/**
+ * Runs ONE row of a tree by its name, through the runner, with a private trio. The receipt of
+ * each runner is passed on. A pattern must name ONE row: when it names none, the next is tried; when it
+ * names two or more, the ANSWER of that run is used for nothing (bun cannot count the rows of a pattern
+ * without running them) and the name is not made for the comparison.
+ */
+const runAlone = async (tree: string, failure: Failure, trio: Trio): Promise<Alone & { wide?: boolean }> => {
+  const file = join(tree, failure.file);
+  for (const [place, pattern] of patternsFor(failure.name).entries()) {
+    const command = [process.execPath, "test", file, `--test-name-pattern=${pattern}`];
+    const proc = Bun.spawn([process.execPath, RUNNER, "--", ...command], { cwd: tree, env: envWith(trio), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+    started = proc;
+    const [exit, out, receipt] = await Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    started = undefined;
+    process.stderr.write(receipt);
+    // BOTH streams are read: when they are two pipes, `bun test` prints its `(fail)` lines and its
+    // counts on the ERROR output, and only its first line on the other (measured 2026-12-19).
+    const text = plain(`${out}\n${receipt}`);
+    const ran = Number(/Ran (\d+) tests? across/.exec(text)?.[1] ?? 0);
+    if (ran === 0) continue;
+    if (ran > 1) return { outcome: "not made", reason: `the name names ${ran} rows on the tree: not one` };
+    // Red only on the line of THAT row: the exit alone says nothing.
+    const red = text.split("\n").some((line) => failureIn(line) === failure.name);
+    if (red) return { outcome: "red", wide: place > 0 };
+    if (exit === 0) return { outcome: "green", wide: place > 0 };
+    return {
+      outcome: "not made",
+      wide: place > 0,
+      reason: exit === EXIT_ENDED_BY_LIMIT ? `the run alone was ended by the limit of the runner (${formatDuration(LIMIT_MS.file)})` : `the run alone ended with exit ${exit} and no line of the row`,
+    };
+  }
+  return { outcome: "not made", reason: "the row is not on the tree: the pattern matched 0 tests" };
 };
 
 /** `compare` and `alone`: the failures of the suite of a branch by name against the baseline of its merge base. */
@@ -700,6 +728,8 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
   const newOnes: string[] = [];
   let ran = 0;
   let redAlone = 0;
+  /** How many rows were named with the separator of the log made wide (patternsFor). */
+  let wide = 0;
   for (const failure of log.failures) {
     if (onMain.has(failure.name)) asOnMain.push(said("AS ON MAIN", failure.name));
     else if (note !== undefined) newOnes.push(said("NEW", failure.name, `the run alone was not made: ${note}`));
@@ -715,6 +745,7 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
         continue;
       }
       ran++;
+      if (alone.wide) wide++;
       if (alone.outcome === "red") {
         asOnMain.push(said("AS ON MAIN, ALONE", failure.name));
         redAlone++;
@@ -730,7 +761,7 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
   const exit = fresh > 0 ? 1 : 0;
   // Where the head comes from is said (F-3): the merge base is read from the copy of origin/main on THIS machine, and nothing is fetched.
   const from = command.sha === undefined ? `the merge base of ${saidBranch} and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)` : "named by --sha";
-  lines.push(`main-baseline: ${same} as on main, ${fresh} new, ${gone.length} gone${ran > 0 ? `; ${ran} ran alone, ${redAlone} of them red` : ""}; baseline ${sha} (${from}); exit ${exit}`);
+  lines.push(`main-baseline: ${same} as on main, ${fresh} new, ${gone.length} gone${ran > 0 ? `; ${ran} ran alone, ${redAlone} of them red${wide > 0 ? `, ${wide} named with the separator of the log made wide` : ""}` : ""}; baseline ${sha} (${from}); exit ${exit}`);
   process.stdout.write(`${lines.join("\n")}\n`);
   return exit;
 };
