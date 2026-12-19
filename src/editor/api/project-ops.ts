@@ -86,7 +86,10 @@ export function createProjectOps(
   api.set("project-search", (args: TLispValue[]): Either<AppError, TLispValue> => {
     // #564: the third argument is the list of names to ignore on top of the defaults, read below;
     // `project-search-cmd` passes it (#164). The count was "exactly 2" while the body read three.
-    if (args.length < 2 || args.length > 3) return Either.left(createValidationError('ConstraintViolation', 'project-search requires 2 or 3 arguments: root, pattern, [ignores]'));
+    if (args.length < 2 || args.length > 3) {
+      // The details of the refusal it replaces (`validateArgsCount`): the field, what was given, what is looked for.
+      return Either.left(createValidationError("ConstraintViolation", "project-search requires 2 or 3 arguments: root, pattern, [ignores]", "args", args.length, "2 or 3"));
+    }
     const rv = validateArgType(args[0], "string", 0, "project-search");
     if (Either.isLeft(rv)) return Either.left(rv.left);
     const pv = validateArgType(args[1], "string", 1, "project-search");

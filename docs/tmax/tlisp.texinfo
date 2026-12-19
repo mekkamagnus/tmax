@@ -9985,7 +9985,7 @@ folder under the working folder: type them in one of no consequence.
 @example
 ;; in an empty folder:
 (let ((root "no-such-469") (pattern "a") (ignores (list))) (project-search root pattern ignores))  ; => ()
-(project-search "no-such-469" "a")             ; => ()
+(project-search "no-such-469" "a")     ; => ()
 (project-search "no-such-469" "a" (list "x"))  ; => ()
 (file-mkdir "walk")
 (file-mkdir "walk/sub")

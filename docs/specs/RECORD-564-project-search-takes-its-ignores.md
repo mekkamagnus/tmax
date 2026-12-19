@@ -14,6 +14,10 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-4, C-6 | MINOR | `src/editor/api/project-ops.ts:89`: the refusal of the count lost three details the old one carried (`field: 'args'`, `value: args.length`, `constraint`); no row would see it (`refusal` reads the variant and the message only); the line writes single quotes where the file writes double | fixed after round 1 |
+| F-2 | 1 | C-1 | MINOR | `test/unit/project-search-564.test.ts`, row 1: "a file of one is not searched" and "on top of the names already ignored" are held by no row (a folder alone is named; no file under a default name is made) | fixed after round 1 |
+| F-3 | 1 | C-2, C-3 | MINOR | the same file, rows 3 and 4: the command and the key are held with `*project-ignore-extra*` empty only; no row sees the extra names reach the search | out of this piece since round 1: measured, the variable cannot be set (the record, round 2) |
+| F-4 | 1 | C-5 | MINOR | `docs/tmax/tlisp.texinfo`: three example lines of the entry do not stand in the column of `; =>` of their neighbours (lines 9972, 9982, 9986 at the head of round 1) | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -45,3 +49,17 @@ back (`cmp` equal). Command: `sh GRADE/564/red-on-head.sh r2` (the file of the p
 | 4 | `SPC p s` ends in `*Search Results*`, shown, with the lines of the project | the first assertion: received `["a.txt", false]` for `["*Search Results*", true]` |
 
 0 pass, 4 fail. On the fix, the same file: 4 pass, 0 fail (`logs/green-3.log`).
+
+## Round 1 — 2026-12-20
+
+- **Head:** `731274b8`, "fix(project): #564 — project-search takes the ignores list its command passes: a third, optional, argument". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 DEFERRED; C-8 DEFERRED. `GRADE: 9/10` — four findings, all MINOR (`GRADE/564/round-1/grade.md`). The loop stops at its first 9.
+- **Coach:** none (a round at the bar has no coach). `coach 0`.
+- **Classes:** the refusal of the count lost the details of the refusal it replaces (F-1); the rows hold less than the words of the criteria (F-2: a file named, the names already ignored; F-3: the extra names through the command and the key); the column of `; =>` in the examples (F-4).
+- **Fix:** made after the 9, by class; the commit is named in the section of round 2.
+- **Tokens (bytes / 4):** prompt 6271, spec 1698, verdict 981, coach 0.
+- **Apart, by the grader (not findings about the fix), each taken up:**
+  - The record had no word on a red of row 4 on the fix (`logs/green-1.log`, 1 fail): the files of the helper ended with an end of line, and the empty pattern found the line after it; the helper writes files without one since (`green-2`, `green-3`: 4 pass). The line after an end of line in a real file is the point Q-2 of the spec.
+  - The green of the reader of the reference was had under a limit of 40 minutes (`ref-5.log`: 30 of 30 in 12 min 23 s); under the limit of the runner for one file (10 minutes) the same reader was ended by the limit (`ref-4.log`, exit 124) while the suite of `main` held the lock. The failures of `ref-1` to `ref-3` name lines of earlier drafts of the entry, which the head no longer holds.
+  - The census of the spec said 2 names whose count is "exactly N" while the body reads one more: that is `main`; at the head one is left (`project-files-walk`). The row is corrected in the spec.
+  - The prompt of the round named the binding of `SPC p s` with no line number (the pattern of the script did not match the line): the script is corrected.
