@@ -242,8 +242,9 @@ Iterates every live buffer; for each modified, non-special one, opens a
 yes/no minibuffer prompt and runs save-buffer on \"yes\". A buffer whose file
 changed on the disk since the buffer knew it is not written, and the summary
 says how many were not. Special buffers (*scratch*, *Messages*, *daemon*)
-and file-less modified buffers are asked for and not written (the summary
-says how many). Drives the quit-safety path."
+are not asked for. A modified buffer which has no file is asked for, is not
+written, and the summary says how many there are. Drives the quit-safety
+path."
   (interactive)
   (setq save-some-return-buffer (buffer-current))
   (setq save-some-count 0)
