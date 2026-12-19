@@ -326,4 +326,43 @@ the walk's `--check` says which rows no mutant names.
   no fifth round; the three findings become ONE issue that this tab files from this section at the landing, with
   C-15, C-12, C-8 and the changes that close each. The lead may decide otherwise: the question is put to the lead
   with this as its recommended option ("Recommended options at once"), and the landing goes on.
+## After the bar — 2026-12-19 (the changes between the graded head and the landing)
 
+Round 4 gave 9 and the loop stopped. **The word of the lead (18:32), before the push:** a change after the grade is a
+change nothing graded (the rule held for the guard tab this morning); it gets ONE grader's read — round 5 on the head
+that lands, with this section in the prompt. At 8 or 9 the piece lands as the steps say; below 8, the findings are read
+against the code, the fix, and round 6; the cap is ten.
+
+- **The landing's first heavy chain** (on `2ff4acbe`: the graded head and two commits of record and Status; under the
+  lock of the machine, from script files; 16:02 to 17:30): the first real `make` by a suite — the baseline of main
+  `908b33a7` written under the lock (19 fail of 9245 rows, in 22m17s); the suite 9256 pass, 30 fail of 9297 (the leader ran
+  27m31s); `compare`: 18 as on main, 12 new, 1 gone; the sweep 62 passed, 2 failed
+  (`eval-27-eval-last-sexp-buffer.yaml`, `eval-47-tabs-viewport-misc.yaml`).
+- **What the first real use found (1).** `alone` on that suite, against the tree of main (`alone-before-the-fix.log`): of the 12 new
+  names, 12 ran alone, 0 of them red — every line "the row is not on the tree: the pattern matched 0 tests". The rows
+  ARE on the tree. Measured under Bun 1.4.5 and 1.3.9: a log prints a row as `suite > row`, and bun matches
+  `--test-name-pattern` against the name with ANOTHER separator there (`a > b` matches nothing; `a b` finds the row).
+  No row had a suite above the row it ran alone, and no grader saw it. `patternsFor` gives the patterns that may name
+  ONE row, the most exact first. Fixed in `a1706ee2` (the script and two rows); the census of the spec in `1522f63f`.
+  With the fix (`alone-2ff4acbe.log`): 12 ran alone, 0 of them red, 12 with the separator made wide — all 12 green alone on the tree of
+  main: red only in the company of the whole suite. 12 names are new to the suite of this head; 3 of them are red in the baseline of `00075f52` too; 12 are green alone on the tree of main.
+- **The ninth walk:** 130 of 130 on `1522f63f`.
+- **The heavy chain again on `1522f63f`** (under the lock; 17:56 to 18:27): the suite 9264 pass, 24 fail of 9299 (the leader ran
+  25m15s); `compare`: 16 as on main, 8 new, 3 gone; the sweep 62 passed, 2 failed
+  (`eval-27-eval-last-sexp-buffer.yaml`, `eval-47-tabs-viewport-misc.yaml`).
+- **What that chain found (2): one of the eight new names is a ROW OF THIS PIECE** — "--live from the command line
+  watches the private lock of the test…": two `WAIT AT THE LOCK` lines where the row expects one. It had passed in every
+  run before, in the suite of the first chain too. Read with the lines of the watch as the message of the assertion:
+  `WAIT AT THE LOCK  "a waiter by hand" waits since 17:29:00 (1h5m50s): place 1 of 2 in the queue, behind "a live holder" (the holder) — and WAIT AT THE LOCK  "a waiter of the command line" waits since 18:03:49 (31m): place 2 of 2`. (a) The row never emptied the queue of the private lock: the loop that removes the entries of the rows
+  before was in another row only (round 2), so the live waiter of the row before stayed. (b) That waiter is 31 minutes
+  old in the fixed clock of the rows (10:00); under the REAL clock (`bun test` runs at UTC on this machine) it became old
+  enough to be said at 18:00 local — after every earlier run. A first guess (a small pid taken for dead) was wrong; the
+  lines showed it at once. Fixed in `1e78c104` (the rows of the watch only): the queue starts empty in that row; the
+  lines are the message; and the dead pid of the rows is a number no process can have, since the counter of the pids
+  wraps round on this machine (its greatest pid was 98706 at 18:35). 23 rows, green three times in a row after 18:30
+  local, and under Bun 1.3.9.
+- **The tenth walk and the heavy chain a third time, on the head that lands** (`1e78c104`, then this record): their
+  numbers are in the Evidence below, read from their logs.
+- **For `docs/learnings.md`** (the tab does not edit it): a row that passed in every run and fails at an hour reads the
+  real clock somewhere; an assertion shows what it saw (its lines as its message) — the failure named its cause at once
+  and corrected a guess.
