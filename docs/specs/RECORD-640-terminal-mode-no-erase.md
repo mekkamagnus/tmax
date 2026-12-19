@@ -24,7 +24,27 @@ No round ran. The table is empty.
 
 ## Evidence
 
-- **Typechecks:** `bun run typecheck` exit 0 (`typecheck-640.log`).
-- **Neighbours:** see the lines below once the run has ended.
-- **Full unit suite and sweep:** none yet; they run under the lock of the machine before the pull request is
-  opened, and their lines are written here.
+- **Typechecks:** `bun run typecheck` exit 0, on `8dcf88d7` and on `9d41e480` (`typecheck-640.log`).
+- **The sweep:** on `8dcf88d7` 62 passed, 2 failed; on `9d41e480` 62 passed, 2 failed (`sweep-640-on-8dcf88d7.log`,
+  `sweep-640.log`): the two are `eval-27-eval-last-sexp-buffer` and `eval-47-tabs-viewport-misc`, red on main too.
+- **Full unit suite, first chain, on `8dcf88d7`** (`suite-640-on-8dcf88d7.log`): 9318 pass, 20 fail. By name against
+  the baseline of `1ddbdbde`: 19 as on main, 1 new. The new one was the guard of #502 (C-14): the test file of the
+  piece was not classed in its table. It is classed in `9d41e480`, with its private TMPDIR.
+- **Full unit suite, second chain, on `9d41e480`** (`suite-640.log`; 04:24 to 04:47, under the lock, while
+  `suite-of-tree.ts` of the engine tab ran beside it): 9327 pass, 27 fail. By name: 20 as on main, 7 new, 4 gone.
+  Each of the seven was read:
+  - `#497 … tab-follow-cut` and `tab-ts4-zl`: green in the unit suite of #641, run alone under the lock on a branch
+    that holds every line of this piece (`76e59c7f`, 05:01 to 05:28).
+  - `#497 … tab-wrap-after-g$`: red in that suite too, by a timeout waiting for its case file; its file alone on that
+    branch: 24 pass, 0 fail (`alone-hscroll-497-client.log`). The rows of the real client of #497 are red and green
+    from one whole run to the next on main (two of them are in the baseline).
+  - `#361 … copy-file: two prompts copy`: red alone with "destination exists — not overwriting
+    ~/tmax-u2-copy-dest.txt", a file that a former run left in the home of the run; green in the suite of #641.
+  - `#393 3b …`: green in the suite of #641.
+  - `SPEC-495 C-6` and `C-7`: red ALONE on main `c4e17774` too (`alone-ranges-travel-495-on-main.log`: 16 pass,
+    2 fail): they are as on main since the landing of #496; the baseline `1ddbdbde` is older than that landing.
+- **The eight neighbouring files run together** (the first chain): 18 rows failed there and pass alone, on main as
+  on the branch (`capture-tab-bar-411` alone: 12 pass, 2 fail on both): a list of files run together is no verdict,
+  and is not one of the Evidence.
+- **Not made:** the mutation run and a grading round. The piece was built by the lead by the word of the user, not
+  through the loop.
