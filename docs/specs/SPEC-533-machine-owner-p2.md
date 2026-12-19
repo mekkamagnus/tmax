@@ -112,7 +112,7 @@ rounds.
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The scripts the piece adds | 2: `scripts/main-baseline.ts`, `scripts/lead-watch.ts`; one template: `scripts/lead-watch.plist.template` | `ls scripts/main-baseline.ts scripts/lead-watch.ts scripts/lead-watch.plist.template` |
-| The rows of the two test files | written with the code; counted by the command, by hand, after each round | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
+| The rows of the two test files | 39 before round 1: 19 in `test/unit/main-baseline.test.ts`, 20 in `test/unit/lead-watch.test.ts` (by the command, on `0628c7c7`); counted again by the command after each round | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
 | The checks of the watch that need no judgment | 4: a hung test, a wait at the lock, a refusal past its reset, a tab idle | the table of the design (S4) |
 | The verbs of the baseline | 3: `make`, `compare`, `alone` | `rg -n "verb" scripts/main-baseline.ts` |
 | The places of `rules/specs.md` the piece changes | 1 section, "The grader and the severity" | `rg -n "^## " rules/specs.md` |
@@ -146,6 +146,19 @@ built on its recommended option and goes on ("Recommended options at once").
   a name red on main alone is "as on main". Whether a second sample changes a baseline is not measured here.
 - #521 (a check of a round has no deadline) and #519 (a blocked run is never opened again) are named by the RFC and
   are not built here.
+- **The folder of the lock follows HOME** (`scripts/heavy-run.ts:62`, `machineLockDir`: `homedir()/.heavy-run`).
+  A private HOME typed in front of `heavy-run.ts take` (or given to any process that calls it) takes a lock under
+  THAT home, not the one of the machine, and says nothing of it. Seen on 2026-12-19: two mutation walks and the
+  first start of a measure ran beside the heavy chain of another tab (record, "Slips of the tab", 2). For the lead
+  to file: a `take` under a home that is not the home of the account refuses, unless `--lock-dir` or
+  `TMAX_HEAVY_LOCK_DIR` names a folder.
+- **The rows of piece 1 leave stand-ins behind.** Thirteen were alive on 2026-12-19 at 08:46 with parent 1,
+  started between 00:32 and 05:40: the stand-ins of `test/unit/heavy-run.test.ts:72` and
+  `test/unit/run-bounded.test.ts:74` to `:114`. Ended by their pids by this tab (record). For the lead to file,
+  with #589.
+- **`bun test` prints its `(fail)` lines and its counts on the ERROR output when its output and its error output
+  are two pipes**, and only its first line on the other. A reader of a live run that reads one stream sees no
+  failure. Measured 2026-12-19 at 09:03. For the lead to file (the wrapper of the suite and any reader of a run).
 
 ## Where the rest is
 
