@@ -49,7 +49,7 @@ still starts a terminal of its own. With no terminal running `C-\` starts none a
 ## Out of this piece
 
 - A client does not show the terminal mode when the daemon enters it by an evaluation from another session; it shows
-  it after a key of its own (seen in the test of #640). To be filed.
+  it after a key of its own (seen in the test of #640). Filed as #642.
 - The message of the shell mode loses its backslash on the screen of the status line in some builds (`C-\` shows as
   `C-`): seen by test/unit/alt-chord-399.test.ts; not read here. Related: #527.
 - In T-Lisp a backslash in a string reads as one from two written in the source (measured: `(length "C-\\")` gives
