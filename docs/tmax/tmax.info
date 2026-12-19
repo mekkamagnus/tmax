@@ -568,7 +568,7 @@ entering Vim-style ex commands.
 
 ‘:w’
      Save the current file.  The save is refused, and the status line
-     says so, when the file changed on the disk since the editor came to
+     says so, when the file changed on the disk since the buffer came to
      know it: at the open, at ‘revert-buffer’, when a saved workspace
      brought the buffer back, or at the last save.  Nothing is written
      then, and the buffer keeps its text.
@@ -577,8 +577,9 @@ entering Vim-style ex commands.
 ‘:q’
      Quit the editor.
 ‘:wq’
-     Save and quit.  When the save is refused (see ‘:w’), the editor
-     stays open.
+     Save and quit.  Nothing is written and the editor stays open when
+     the save is refused (see ‘:w’), and when the buffer has no file:
+     the status line says why.
 ‘:wq!’
      Save even when the file changed on the disk, then quit.  ‘:x’ and
      ‘:x!’ do what ‘:wq’ and ‘:wq!’ do.
@@ -588,8 +589,9 @@ entering Vim-style ex commands.
    The refusal of ‘:w’ stands by every door which saves the file of the
 buffer: ‘SPC x s’, ‘save-buffer’ from T-Lisp, and a client which asks
 the daemon to save.  ‘:wa’ writes the buffers whose file did not change
-and says how many it did not write.  A save under another name
-(‘write-file’) is not refused: the buffer did not know that file.
+and says how many it did not write, and why (a file which changed; a
+buffer which has no file).  A save under another name (‘write-file’) is
+refused only when a buffer already knew that file and it changed since.
 
    Press ‘Enter’ to execute the command.  Press ‘Escape’ to cancel.
 
@@ -3449,24 +3451,24 @@ Node: Insert Mode17151
 Node: Characters17732
 Node: Visual Mode19251
 Node: Command Mode20109
-Node: M-x Mode21570
-Node: Major Modes22496
-Node: Built-in Major Modes23111
-Node: Mode Detection25400
-Node: Minor Modes28296
-Node: Key Bindings29490
-Node: Operators and Text Objects93233
-Node: Search and Replace95555
-Node: Kill Ring97149
-Node: Buffer Management98920
-Node: Dired101392
-Node: The ADW View103953
-Node: Configuration108658
-Node: Plugin System115993
-Node: Frontends118193
-Node: Troubleshooting120267
-Node: Command Reference122736
-Node: Index129350
+Node: M-x Mode21740
+Node: Major Modes22666
+Node: Built-in Major Modes23281
+Node: Mode Detection25570
+Node: Minor Modes28466
+Node: Key Bindings29660
+Node: Operators and Text Objects93403
+Node: Search and Replace95725
+Node: Kill Ring97319
+Node: Buffer Management99090
+Node: Dired101562
+Node: The ADW View104123
+Node: Configuration108828
+Node: Plugin System116163
+Node: Frontends118363
+Node: Troubleshooting120437
+Node: Command Reference122906
+Node: Index129520
 
 End Tag Table
 

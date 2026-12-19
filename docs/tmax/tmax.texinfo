@@ -672,7 +672,7 @@ Press @kbd{:} from normal mode to enter command mode.
 @table @code
 @item :w
 Save the current file.  The save is refused, and the status line says so,
-when the file changed on the disk since the editor came to know it: at the
+when the file changed on the disk since the buffer came to know it: at the
 open, at @code{revert-buffer}, when a saved workspace brought the buffer
 back, or at the last save.  Nothing is written then, and the buffer keeps
 its text.
@@ -681,8 +681,9 @@ Save the current file even when it changed on the disk.
 @item :q
 Quit the editor.
 @item :wq
-Save and quit.  When the save is refused (see @code{:w}), the editor stays
-open.
+Save and quit.  Nothing is written and the editor stays open when the save
+is refused (see @code{:w}), and when the buffer has no file: the status
+line says why.
 @item :wq!
 Save even when the file changed on the disk, then quit.  @code{:x} and
 @code{:x!} do what @code{:wq} and @code{:wq!} do.
@@ -693,8 +694,9 @@ Open a file for editing.
 The refusal of @code{:w} stands by every door which saves the file of the
 buffer: @kbd{SPC x s}, @code{save-buffer} from T-Lisp, and a client which
 asks the daemon to save.  @code{:wa} writes the buffers whose file did not
-change and says how many it did not write.  A save under another name
-(@code{write-file}) is not refused: the buffer did not know that file.
+change and says how many it did not write, and why (a file which changed; a
+buffer which has no file).  A save under another name (@code{write-file})
+is refused only when a buffer already knew that file and it changed since.
 
 Press @kbd{Enter} to execute the command.  Press @kbd{Escape} to cancel.
 
