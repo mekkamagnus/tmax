@@ -3,8 +3,8 @@
  * @description #498 — `endProcessTree` (`src/core/process-tree.ts`): the signals, their order,
  *   who is signalled and who is not, with the table, the clock, the signals and the sleep GIVEN
  *   (criterion C-6 of `SPEC-498`); then the two readers of `ps` on canned answers; then three
- *   rows on processes of the file itself, ended through the real system (the last two are the
- *   evidence of C-2 on real processes).
+ *   rows on processes of the file itself, ended through the real system: they are titled C-6,
+ *   and they are the evidence of C-2 of the spec on real processes.
  *
  *   The fake world: processes that die on some signals and ignore the others, a clock that moves
  *   only when the end sleeps, and a trace of every signal (with the time it was sent).
@@ -265,12 +265,56 @@ describe("#498 endProcessTree with the system given", () => {
     expect(world.alive.has(13)).toBe(true);
   });
 
+  test("C-6: the shell is a seed of the second read only while the new table holds its pid with its start time: a number given again to another process has its children unnamed and unsignalled", async () => {
+    // Round 3, finding 6: the shell is gone after the polite signal, and its number is that of
+    // another process (with a child) at the second read.
+    const world = new World().add(10, ["SIGHUP"]).add(11, ["SIGHUP"]).add(13, ["SIGHUP"]);
+    world.tables.push(
+      [row(10, 1, world), row(11, 10, world)],
+      [{ pid: 10, ppid: 1, started: "another process" }, row(13, 10, world)],
+    );
+    expect(await endProcessTree(10, world.deps())).toEqual({ family: 1, familyUnknown: false, rootLeft: false, left: [], unverified: 0 });
+    expect(world.signals()).toEqual(["11:SIGHUP", "10:SIGHUP"]);
+    expect(world.alive.has(13)).toBe(true);
+  });
+
+  test("C-6: when the FIRST read cannot be made and the shell lives through the polite signal, what is under it at the second read is named and ended", async () => {
+    // Round 3, finding 4: only the shell got the polite signal; the second read names its child.
+    const world = new World().add(10, ["SIGKILL"]).add(11, ["SIGKILL"]);
+    world.tables.push(undefined, [row(10, 1, world), row(11, 10, world)]);
+    expect(await endProcessTree(10, world.deps())).toEqual({ family: 1, familyUnknown: true, rootLeft: false, left: [], unverified: 0 });
+    expect(world.signals()).toEqual(["10:SIGHUP", "10:SIGKILL", "11:SIGKILL"]);
+    expect(world.alive.size).toBe(0);
+  });
+
+  test("C-6: a member whose looks cannot be made, then can, then cannot again, got SIGKILL: it is not among those still there, and the shell is never counted among them", async () => {
+    // Round 3, finding 2: the line in *Messages* is built from who is alive at the end with a
+    // look that could not be made: not from "no signal was given".
+    const world = new World().add(10, ["SIGKILL"]).add(11, ["SIGKILL"]);
+    world.tables.push([row(10, 1, world), row(11, 10, world)]);
+    // The looks of 11: its naming is the table; at the polite signal it cannot be looked at, before SIGKILL it can.
+    world.looks.set(11, [{ kind: "unknown" }, { kind: "seen", started: "start-11" }]);
+    expect(await endProcessTree(10, world.deps())).toEqual({ family: 1, familyUnknown: false, rootLeft: false, left: [], unverified: 0 });
+    expect(world.signals()).toEqual(["10:SIGHUP", "10:SIGKILL", "11:SIGKILL"]);
+    expect(world.alive.size).toBe(0);
+  });
+
+  test("C-6: a shell whose look cannot be made at the polite signal, and can before SIGKILL, gets SIGKILL; its look that could not be made is not counted among the members", async () => {
+    const world = new World().add(10, ["SIGKILL"]).add(11, ["SIGHUP"]);
+    world.tables.push([row(10, 1, world), row(11, 10, world)]);
+    // The looks of the shell: its naming; the polite signal (not made); before SIGKILL (made).
+    world.looks.set(10, [{ kind: "seen", started: "start-10" }, { kind: "unknown" }, { kind: "seen", started: "start-10" }]);
+    expect(await endProcessTree(10, world.deps())).toEqual({ family: 1, familyUnknown: false, rootLeft: false, left: [], unverified: 0 });
+    expect(world.signals()).toEqual(["11:SIGHUP", "10:SIGKILL"]);
+    expect(world.alive.size).toBe(0);
+  });
+
   test("C-6: a root that cannot be named (its look cannot be made) is not signalled at all, no table is read, and the end says so", async () => {
     const world = new World().add(10, ["SIGHUP"]).add(11, ["SIGHUP"]);
     world.tables.push([row(10, 1, world), row(11, 10, world)]);
     world.looks.set(10, [{ kind: "unknown" }]);
     expect(await endProcessTree(10, world.deps())).toEqual({
-      family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 1, rootUnnamed: true,
+      family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 0, rootUnnamed: true,
     });
     expect(world.signals()).toEqual([]);
     expect(world.reads).toBe(0);
@@ -350,7 +394,7 @@ describe("#498 the two readers of ps on canned answers", () => {
   });
 });
 
-// ── Two processes of this file, ended through the real system ──────────────
+// ── Three rows on processes of this file, ended through the real system ──
 
 const ZSH = ["/bin/zsh", "/usr/bin/zsh", "/opt/homebrew/bin/zsh", "/usr/local/bin/zsh"].find((p) => existsSync(p))
   ?? (spawnSync("which", ["zsh"]).stdout?.toString().trim() || undefined);

@@ -27,8 +27,10 @@
  *
  *   What is NOT named: a process that is not under the shell by the chain of its parents at the
  *   first read (one started by a subshell that left at once, `(sleep 10 &)` typed at the
- *   prompt: pid 1 is its parent from the start — measured, M-18 of the record), and a process
- *   born after the second read whose parent ended after it.
+ *   prompt: pid 1 is its parent from the start — measured, M-18 of the record); a process
+ *   started during the wait by a member that is gone at the second read (it has pid 1 as its
+ *   parent then, and no read names it); and a process born after the second read whose parent
+ *   ended after it. None of the three is ended, counted, or said.
  * @see src/core/terminal-manager.ts, docs/specs/SPEC-498-shell-kill-ends-its-program.md
  */
 
@@ -101,7 +103,7 @@ export interface ProcessTreeEnd {
   readonly rootLeft: boolean;
   /** The members of the family still alive when the end gave up, each still the process named. */
   readonly left: readonly ProcessRef[];
-  /** Alive at the end, and not looked at: nothing was sent to them. */
+  /** Members of the family alive at the end whose last look could not be made. */
   readonly unverified: number;
   /** The shell was alive and could not be named: nothing at all was signalled. */
   readonly rootUnnamed?: true;
@@ -109,7 +111,7 @@ export interface ProcessTreeEnd {
 
 const NOTHING_TO_END: ProcessTreeEnd = { family: 0, familyUnknown: false, rootLeft: false, left: [], unverified: 0 };
 /** The shell is alive and could not be named (`ps` did not answer): nothing was signalled. */
-const UNNAMED_ROOT: ProcessTreeEnd = { family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 1, rootUnnamed: true };
+const UNNAMED_ROOT: ProcessTreeEnd = { family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 0, rootUnnamed: true };
 
 // ── The reads of `ps` ───────────────────────────────────────────────────────
 
@@ -294,11 +296,13 @@ export const endProcessTree = async (
 
   // 3. The table is read again, for what was started meanwhile: from the shell, and from every
   //    member named at the first read that is still the process named in the new table (a job
-  //    that outlived its shell has pid 1 as its parent).
+  //    that outlived its shell has pid 1 as its parent). A seed is the process named: the shell
+  //    and the members are seeds only while the new table holds their pid with their start time
+  //    (a number the system gave again is another process).
   const rowsNow = deps.readTable();
   const members: Member[] = [...named];
   if (rowsNow !== undefined) {
-    const seeds: Seed[] = [{ pid: rootPid, depth: 0 }];
+    const seeds: Seed[] = rowsNow.some((row) => row.pid === rootPid && row.started === root.started) ? [{ pid: rootPid, depth: 0 }] : [];
     for (const member of named) {
       if (rowsNow.some((row) => row.pid === member.pid && row.started === member.started)) seeds.push({ pid: member.pid, depth: member.depth });
     }
@@ -313,9 +317,10 @@ export const endProcessTree = async (
   signalNamed(deps, [...members].sort((a, b) => a.depth - b.depth), [FORCE_SIGNAL]);
   await waitGone(deps, rootPid, members, options.killWaitMs);
 
-  // 5. What is left, each still the process named; what is alive and could not be looked at.
+  // 5. What is left, each still the process named; what is alive and could not be looked at
+  //    (the members only: of the shell, rootLeft says that it is there).
   const rootIdentity = identityOf(deps, root);
-  let unverified = rootIdentity === "unknown" ? 1 : 0;
+  let unverified = 0;
   const left: ProcessRef[] = [];
   for (const member of members) {
     const identity = identityOf(deps, member);

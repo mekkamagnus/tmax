@@ -40,7 +40,7 @@ import { sweepTestSockets, testSocketPath } from "../fixtures/server-test-helper
 import { TmaxServer } from "../../src/server/server.ts";
 import { PROTOCOL_VERSION } from "../../src/server/rpc/types.ts";
 import type { Editor } from "../../src/editor/editor.ts";
-import { NOTHING_TO_END } from "../../src/core/process-tree.ts";
+import { GRACE_MS, NOTHING_TO_END } from "../../src/core/process-tree.ts";
 
 /** A process as it was read: a pid and the start time `ps` gives it. The two name ONE process. */
 interface ProcRef {
@@ -474,9 +474,8 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
       expect(lines()[0]).toContain("its program is still running");
       expect(lines()[0]).toContain("1 process(es) it started are still running");
       expect(lines()[0]).toContain("pid 4242");
-      expect(lines()[0]).toContain("the signal that ends could not be given to 1 of them");
-      // The sentence says only that: the polite signal went to that member before the look failed.
-      expect(lines()[0]).not.toContain("nothing was sent to them");
+      // Said of what is so at the end, of the members only (the shell is said by its own clause).
+      expect(lines()[0]).toContain("1 of them are still there and could not be looked at");
       expect(lines()[0]).toContain("(pid 4242)");
 
       manager.kill = () => Promise.resolve({ family: 0, familyUnknown: true, rootLeft: false, left: [], unverified: 0 });
@@ -554,9 +553,20 @@ describe.skipIf(ZSH === undefined)("#498 a real daemon, a child process reached 
       // and the tree is read at once after the answer, with no wait.
       const stubborn = await daemonShell("(trap '' HUP TERM INT; while :; do sleep 323; done) &", "sleep 323", 2);
       expect(stubborn.tree).toHaveLength(3);
+      // The intervention is asserted: the loop takes SIGHUP sent to it alone and lives.
+      const stubbornShell = stubborn.tree[0]!;
+      const stubbornLoop = table().find((row) => row.ppid === stubbornShell.pid && !row.command.startsWith("sleep 323"))!;
+      own([{ pid: stubbornLoop.pid, started: stubbornLoop.started }]);
+      process.kill(stubbornLoop.pid, "SIGHUP");
+      await sleep(300);
+      expect(look(stubbornLoop.pid)).toBe(stubbornLoop.started);
+      const stubbornTree = own(snapshot(stubbornShell.pid));
+      // The door waits for the grace: the call took at least that long.
+      const beforeTheCall = performance.now();
       expect(await rpc(socketPath, "eval", { code: `(shell-kill "${stubborn.id}")` })).toBe(null);
+      expect(performance.now() - beforeTheCall).toBeGreaterThanOrEqual(GRACE_MS);
       expect(await rpc(socketPath, "eval", { code: `(shell-alive-p "${stubborn.id}")` })).toBe(false);
-      expect(stillThere(stubborn.tree)).toEqual([]);
+      expect(stillThere(stubbornTree)).toEqual([]);
 
       const second = await daemonShell("sleep 307 &", "sleep 307", 3);
       expect(second.tree).toHaveLength(2);
