@@ -89,6 +89,8 @@ describe("#564 project-search takes the ignores list", () => {
       expect(leftOf(f.editor, `(project-search ${ROOT(root)} "has" (list) "one more")`)).toMatchObject({ variant: "ConstraintViolation", message: said, field: "args", value: 4, constraint: "2 or 3" });
       // a third argument that is not a list is passed over: every file, as with two arguments
       expect(rows(executeTlisp(f.editor, `(project-search ${ROOT(root)} "has" "skipme")`))).toEqual(allForHas(root));
+      // a call refused by both is refused by the count first
+      expect(leftOf(f.editor, `(project-search 1)`)).toMatchObject({ variant: "ConstraintViolation", field: "args", value: 1, constraint: "2 or 3" });
       // the two strings are still checked, after the count
       expect(refusal(f.editor, `(project-search ${ROOT(root)} 1 (list))`)).toBe("TypeError: project-search requires a string for argument at position 2");
       expect(refusal(f.editor, `(project-search 1 "a")`)).toBe("TypeError: project-search requires a string for argument at position 1");
