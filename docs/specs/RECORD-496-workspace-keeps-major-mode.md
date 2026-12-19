@@ -226,3 +226,58 @@ red was seen red on what it replaces.
   the findings: F-1 asked to tell the lead that Q-7 carries a consequence; it is written under
   "Out of this piece" of the spec, for the lead.
 - **Tokens (bytes / 4):** prompt 18231, spec 6516, verdict 1373, coach 0.
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines. The chain ran UNDER THE LOCK
+of the machine on 2026-12-20 from 02:38 to 03:17 (`GRADE/496/landing/chain.log`; queued at 02:06
+behind the baseline of main of the lead and a suite of another tab; the lock read before and while
+it ran: ONE holder). The head it ran on is `54f66e06`.
+
+- **Full unit suite:** ONCE on the head `54f66e06`, in the disposable copy `/tmp/s496/land-branch`
+  under the short folder `/tmp/s496` (`GRADE/496/landing/suite-branch.log`, 25 minutes 36 seconds):
+  9355 rows in 472 files — 9311 pass, 29 fail, 14 skip, 1 todo. **Compared with the baseline of
+  main `1ddbdbde` BY NAME** (`bun scripts/main-baseline.ts compare`, the baseline made by the lead
+  on 2026-12-20 at 02:17: 9339 rows, 9304 pass, 24 fail): 20 as on main, 9 new, 4 gone.
+  - **Each of the nine run alone on a checkout of main at `1ddbdbde`**
+    (`bun scripts/main-baseline.ts alone GRADE/496/landing/suite-branch.log --tree /tmp/s496/main-tree`;
+    `GRADE/496/landing/alone-main.log`): one red there too — `BUG-16 … server-daemon-hardening:
+  all tests pass under 150s guard` (as on main, alone); eight green alone on main.
+  - **The eight, read one by one:** four rows of the capture (`capture-meta-411`: three rows P2-6
+    which ask git for the commit of the tree, and "the page of a live editor") failed in the copy in
+    14 to 85 milliseconds at their reads of git: the copy is made by `git archive` and has no
+    `.git`. Alone on the head under the same short folder (`alone-head-shorttmp-*.log`):
+    `capture-meta-411` 38 pass, `daemon-capture-parity` 3 pass; on main alone, the same. Three rows
+    of #497 (the real client of `hscroll-497-client`: `tab-follow-cut`, `tab-ts4-zl`,
+    `tab-wrap-after-g$`) are red with their file under the load of the machine (112 at that hour)
+    and green alone by their name on the head (`alone-head-497-three.log`: 3 pass); two other rows
+    of that file are red on main and not here. **One was real and is closed:** the row C-14 of #502
+    (`daemon-call-guard-scripts`): the live file of this piece names the entry `bin/tmax` in a
+    string and was not classed in its table. It is classed since (`4a1c7f29`, the way `settings`, as
+    the live file of #504; the census of SPEC-502 counts seventeen callers): the file 11 pass
+    (`neighbours-4`).
+  - **A run alone which is not evidence:** `alone-head-new-*.log` (03:22): the two files of the
+    capture red on the head by "Socket … never appeared". The cause is the LENGTH of the private
+    temp folder of this tab (41 bytes), under which the daemon of that row does not come up: the
+    same file fails the same way on the checkout of main under that folder
+    (`alone-main-hand-longtmp-capture-meta-411.log`: 29 pass, 1 fail) and both trees are green
+    under `/tmp/s496`. And `alone-head-new-5-hscroll-497-client.log` ended at the limit of four
+    minutes under the load.
+  - **The four gone** (red on main, not on the head): `#426 … the real path: on the page of a
+    function of TypeScript`, two rows of #497 (`tab-ts4-g$`, `tab-ts4-zs`), `SPEC-448 … A5 M6`.
+- **Sweep:** ONCE on the head `54f66e06` (`GRADE/496/landing/sweep-branch.log`, 6 minutes 21
+  seconds): 62 passed, 2 failed — `eval-27-eval-last-sexp-buffer.yaml` and
+  `eval-47-tabs-viewport-misc.yaml`: the known failures (the sweep of main kept by the lead from
+  the landing of #498: 62 passed, 2 failed, the same two names). No other.
+- **Mutations:** 20 of 20 killed at `54f66e06` (`GRADE/496/mutations/landing/TABLE.md`; the walk
+  in its own copy `/tmp/s496/mut`; `GRADE/496/mutations.ts --check`: every text stood once).
+- **Typechecks:** src, test, whole: exit 0 at `54f66e06` (the chain, `typecheck.out`) and at
+  `4a1c7f29` (`typecheck-7.log`).
+- **What changed after the chain:** `4a1c7f29` alone (the class of the live file in the table of
+  #502 and the census of its spec): no file of the source changed after the mutation run and the
+  suite; the file of that row ran alone, and the three typechecks ran again.
+- **The criteria of the record:** C-13 MET — each file was seen red on the code before the change
+  ("Seen red on the code of main": the table 7 of 7, the live file 4 of 7 and three guards), and
+  each row added since was seen red on what it replaces ("The rows changed after the 9"). C-14 MET
+  — the lines above.
+- **Landing:** see the Status of the spec and the comment on the issue.
