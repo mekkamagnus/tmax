@@ -56,9 +56,12 @@ already take**.
    nobody reads, on every road. It writes under `filename ?? name` now. Two buffers of one file
    share one state in the editor; the first entry of the workspace gives the mode of that file.
 4. **The mode which came back is kept for the buffer shown.** `applyWorkspace` detects again the
-   mode of the FILE of the buffer it shows (`I4`, `src/editor/editor.ts`): it runs now only when no
-   mode came back for that buffer (an entry of a workspace saved before this piece). A mode set by
-   hand on a file buffer, and the `dired` of a listing, are not replaced by the mode of the file.
+   mode of the FILE of the buffer it shows (`I4`, `src/editor/editor.ts`). It runs now only when
+   the mode which came back for that buffer is the fundamental mode — which is the absence of a
+   mode, as in an entry of a workspace saved before this piece. So a mode set by hand on a file
+   buffer, and the `dired` of a listing, are not replaced by the mode of the file; and a file
+   buffer saved in the fundamental mode still gets the mode of its file where that detection can
+   act (below, the first line of "Out of this piece"). (Q-6.)
 5. **What comes back with the name of a mode:** the mode line, `major-mode-get`,
    `buffer-list-details`, and every key bound to that major mode (103 `key-bind` in 9 files, the
    census, class 3). **What does not run again:** the hook of activation of the mode, the language
@@ -94,13 +97,13 @@ another file is named.
 | C-1 | The data: `workspaceToData` of `src/server/serialize.ts` and that of the manager write `majorMode` from the states of the modes of the buffer when its mode is not `fundamental`, and no field when it is `fundamental` or when the buffer has no state; they write it although the metadata of the buffer says another mode. `dataToWorkspace` (the two) give the mode to the metadata AND to the states of the workspace. Data saved before this piece (no field) gives no mode. The data goes through JSON and back unchanged. | table, rows "C-1" |
 | C-2 | The disk: the manager saves the mode with the workspace and loads it again. Its content hash changes when ONLY the major mode of a buffer changed, and is the same when nothing changed: a save asked twice with the hash of the first writes once. | table, rows "C-2" |
 | C-3 | The editor: `exportWorkspace` writes the mode of every buffer into the states of the workspace, read under the key of the editor (`filename ?? name`); `applyWorkspace` gives every buffer its mode again under that key — a buffer without a file, and one WITH a file whose name is not its path. Two buffers of one file: the first entry of the workspace gives the mode of that file. Taken out of the editor again, the data still holds the mode of a file buffer. | table, rows "C-3" |
-| C-4 | The buffer shown: `applyWorkspace` keeps the mode which came back for the buffer it shows when that buffer has a file; when no mode came back for it (a workspace saved before this piece), the mode of its file is detected as before. | table, rows "C-4"; live, row "C-4" |
-| C-5 | THE REPL BY A NEW DAEMON (road A), through the socket with a frame: the REPL in `tlisp-repl-mode` is saved; the daemon stops; a new daemon brings the workspace back. With NO key pressed: the state of a frame says `tlisp-repl-mode`, and so does `major-mode-get` in the buffer. `A` pressed in it puts the editor in the insert mode with the cursor at the end of the prompt, exactly as before the save; `q` leaves the buffer by `tlisp-repl-quit`. No range and no fixed line changes. | live, rows "C-5 road A" |
+| C-4 | The buffer shown: `applyWorkspace` keeps the mode which came back for the buffer it shows when that buffer has a file; when the mode which came back for it is the fundamental mode, or none (a workspace saved before this piece), the mode of its file is detected as before. | table, rows "C-4"; live, rows "C-8 road A" (the buffer shown) and "C-10" |
+| C-5 | THE REPL BY A NEW DAEMON (road A), through the socket with a frame: the REPL in `tlisp-repl-mode` is saved; the daemon stops; a new daemon brings the workspace back. With NO key pressed: the state of a frame says `tlisp-repl-mode`, and so does `major-mode-get` in the buffer. `A` pressed in it puts the editor in the insert mode with the cursor at the end of the prompt, exactly as before the save. No range and no fixed line changes. | live, rows "C-5 road A" |
 | C-6 | THE REPL BY THE SAME DAEMON (road B), through the socket with a frame: another workspace, then back. The same three facts, with no key of the mode pressed: by a new frame, and by the frame which stayed connected across the switch. | live, rows "C-6 road B" |
 | C-7 | THE REAL CLIENT: the client of the terminal in a pseudo-terminal, road A and road B. The REPL reached by a switch to its name only: its mode line carries `tlisp-repl`; `A` typed in the terminal gives `--INSERT--` and the cursor at the end of the prompt, as before the save. | live, rows "C-7" |
-| C-8 | Other buffers, road A and road B, read by `buffer-list-details` right after the workspace is brought back: a buffer set by hand (`*scratch*` in `markdown`), a file buffer in the mode of its file (`markdown`), one set by hand on a file buffer (`lisp` on a file whose mode would be `text`), the listing of dired (`dired`). Each keeps its major mode. A key of a mode bound to the major mode acts: `] h` in `*scratch*` goes to the next heading. On road A the keys of the listing of dired are NOT claimed (the limit of the design). | live, rows "C-8" |
+| C-8 | Other buffers, road A and road B, read by `buffer-list-details` right after the workspace is brought back: a buffer without a file set by hand (`*draft-496*` in `markdown`), a file buffer in the mode of its file (`markdown`), one set by hand on a file buffer (`lisp` on a file whose mode would be `text`), the listing of dired (`dired`). Each keeps its major mode. A key bound to the major mode acts: `] h` in the buffer in `markdown` goes to the next heading. On road A the keys of the listing of dired are NOT claimed (the limit of the design). | live, rows "C-8" |
 | C-9 | A mode whose name this editor does not know (a workspace saved by an editor which has it) is kept: the mode line and `major-mode-get` say its name, nothing is thrown, no key of another mode acts in its place, and the name is in the data again at the next export. | table, rows "C-9" |
-| C-10 | A workspace saved BEFORE this piece (no `majorMode` in any entry) comes back as it does today: its REPL is in the fundamental mode until `tlisp-repl` is run again, and the buffer shown, which has a file, gets the mode of its file. | live, row "C-10"; table, rows "C-10" |
+| C-10 | A workspace saved BEFORE this piece (no `majorMode` in any entry) comes back as it does today. At the START of a daemon every buffer is in the fundamental mode, the buffer shown with its file included: a daemon applies the workspace before its modes are registered, so the detection of the file finds nothing there. Its REPL is in the fundamental mode until `tlisp-repl` is run again. Brought back into a daemon whose modes are registered (away and back), the file buffer shown gets the mode of its file, and a file buffer which is not shown does not. | live, row "C-10"; table, rows "C-4, C-10" |
 | C-11 | The guard: the change alters no text and no other field. A buffer made again by `applyWorkspace` has the text, the fixed lines, the fixed prefix, the ranges and the minor modes it was saved with; the entry of a buffer in `fundamental` is byte for byte the entry of today (no `majorMode`); the rows of #393, #495 and #504 pass unchanged. | table, rows "C-11"; `fixed-lines-393`, `tlisp-repl-393`, `ranges-travel-495`, `workspace-keep-saved-text-504`, `workspace-not-written-back-504` |
 | C-12 | The manual says only what is true, read by sentences: `docs/tmax/tlisp.texinfo`, the section "The REPL of the Editor", says that a buffer brought back by a workspace is in its major mode again and that its keys are bound; that a workspace saved before the mode was kept brings its REPL back in the fundamental mode once, until `tlisp-repl` is run again; and the entry `major-mode-set` says that the hook of a mode runs there alone, and not when a workspace brings the mode of a buffer back. Its `.info` is built again in the same commit. | a row reads the section and the `.info` |
 | C-13 | The tests of the piece are seen RED on the code they replace: each file run alone on the commit before the change, its failures recorded by name. `(record)` | `GRADE/496/red-*.log` (record) |
@@ -170,9 +173,11 @@ lead as `REPL496: QUESTIONS FOR THE USER 496` on 2026-12-20, by the rule of the 
   (a)).
 - **Q-4 (asks)** A FILE buffer saved in the fundamental mode: today every file buffer comes back
   in that mode until its file is opened again, and a save after this piece would keep it so.
-  (a) It comes back as it was saved; the mode of its file comes back when the file is opened again
-  by its name. (b) At the load, every file buffer in the fundamental mode gets the mode of its
-  file: the detection acts on the current buffer alone today, so it is a change of its own.
+  (a) It comes back as it was saved, at the start of a daemon; the mode of its file comes back when
+  the file is opened again by its name, and for the buffer shown where a daemon which has its
+  modes brings a workspace back (as today). (b) At every load, every file buffer in the fundamental
+  mode gets the mode of its file: the detection acts on the current buffer alone today, so it is a
+  change of its own.
   Recommended: (a) in this piece; (b) is proposed to the lead as an issue. State: open (the code
   stands on (a)).
 - **Q-5 (asks)** The keys of a mode which live in a keymap bound to the buffer by its name (class
@@ -195,6 +200,16 @@ lead as `REPL496: QUESTIONS FOR THE USER 496` on 2026-12-20, by the rule of the 
 
 For the lead, with the place. One line by point.
 
+- **At the start of a daemon the saved workspace is applied BEFORE the core bindings are loaded**
+  (`startEditor`, `src/server/server.ts:1582-1591`: `initializeWorkspaces`, then
+  `ensureCoreBindingsLoadedPublic`). The detection of the mode of the file of the buffer shown
+  (`src/editor/editor.ts`, `I4` in `applyWorkspace`) finds no registered mode there. So before this
+  piece every file buffer came back in the fundamental mode at a start, the buffer shown included
+  (the record, M12). After it, a file buffer has the mode which was saved for it.
+- **A file buffer saved in the fundamental mode** gets the mode of its file only where that
+  detection can act: never at the start of a daemon (the line above), only for the buffer shown
+  when a daemon which has its modes brings a workspace back. Q-4 (b).
+
 - **The rules of indentation of a mode are kept by the object of the buffer**
   (`indentRulesByBuffer`, `src/editor/api/major-mode-ops.ts:267`), and a workspace brought back
   makes every buffer another object (`TextBufferImpl.again`, `src/editor/runtime/workspace-runtime.ts:70`):
@@ -202,9 +217,9 @@ For the lead, with the place. One line by point.
   piece.
 - **The language of the syntax is one for the whole editor** (`s.activeLanguage`,
   `src/editor/api/syntax-ops.ts:80`): the last mode activated decides it for every buffer.
-- **A file buffer comes back in the fundamental mode when its file was saved before any mode was
-  kept for it, and a switch to its name detects nothing** (`src/editor/editor.ts:3089-3092`: the
-  buffer shown alone). Q-4 (b).
+- **A switch to the name of a file buffer detects nothing** (`src/editor/editor.ts`: the buffer
+  shown alone, at an `applyWorkspace`): a file buffer which came back in the fundamental mode stays
+  in it until its file is opened again by its name. Q-4 (b).
 - **The reference has no entry for the functions of a workspace:** `workspace-list`, `-new`,
   `-switch`, `-save`, `-load`, `-kill`, `-rename`, `-move-window` (`rg -n "@deffn Function workspace-"
   docs/tmax/tlisp.texinfo`: none).
