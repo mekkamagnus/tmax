@@ -102,7 +102,9 @@ brings the questions to the user.
 - **Q-2 (asks)** The 53 keys of `SPC`: (a) one subsection "The Leader SPC" with a table by second
   key (`SPC a`, `SPC h`, `SPC x`, `SPC p`, `SPC e`, `SPC l`, `SPC r`, and the keys without a second key
   but one); (b) one table of 53 items. Recommended: (a) — a reader who looks for `SPC h f` reads
-  seven lines, not fifty-three. State: open; built on (a).
+  seven lines, not fifty-three. State: open; built on (a), with two differences from its letter
+  (the verdict of round 1): the subsection is named "The Space Bar and the Leader SPC", the keys of
+  `SPC e` stand in its first table, and `SPC l` and `SPC r` share one table.
 - **Q-3 (asks)** A key that is reached by no press on this head (`SPC e e`, `SPC e b`: their prefix
   `SPC e` is bound and runs at once), or that ends in an error in a fresh editor (six keys of
   `SPC a`): (a) its item says so and what a press does instead; (b) its item says only what the
@@ -117,7 +119,8 @@ brings the questions to the user.
   error; `g e` and `g E` go back two characters; `[ [` and `] ]` take a line that holds the letter
   `f` for a boundary; `g O` writes the headings on the status line and opens no list): the item
   says what the key does on this head, and the fault is told to the lead under "Out of this
-  piece". Recommended: leave. State: open; built so.
+  piece"; the rename of a buffer (`SPC x r`) is of their number (round 1, F-10). Recommended:
+  leave. State: open; built so.
 - **Q-6** The item of the space bar alone, a key of one space: written `@item @kbd{ }`, the key whole
   between braces, as the reader of the test asks of a key that holds a space. Recommended: leave.
   State: open; built so.
@@ -132,8 +135,9 @@ piece say what each key does on this head; nothing of the code is changed here.
   NO PRESS: `SPC e` is bound in every buffer (`markdown-edit-src`), and it runs as soon as `e` is
   pressed; the second key then acts alone (`e` moves the cursor to the end of the next word).
 - `SPC a e`, `SPC a f`, `SPC a g`, `SPC a r`, `SPC a s` and `SPC a b` end in a FRESH EDITOR, before
-  fikra is started, in `Undefined symbol: fikra-explain` (and so on): the buffer `*Backtrace:editor`
-  opens. Their functions stand in modules that `fikra-start` loads.
+  any key of `SPC a` was pressed, in `Undefined symbol: fikra-explain` (and so on): the buffer
+  `*Backtrace:editor*` opens. Their functions stand in modules that `fikra-start` loads; the module
+  of `SPC a b` is loaded also by `SPC a m`, `SPC a i` and `SPC a C-r` (round 1, F-2).
 - `SPC a i` opens the composer of fikra without the mode; `C-c C-k` then returns to the buffer of
   the user in INSERT mode and the status line says `Buffer '*Fikra*' not found`; `C-g` says
   `Unbound key in insert mode: C-g`.
@@ -152,6 +156,12 @@ piece say what each key does on this head; nothing of the code is changed here.
   keys pressed then act in the buffer.
 - `SPC h k` (as `C-h k` in piece 1): the status line says `Describe key: press a key`; the key
   pressed then acts in the buffer and no page opens.
+- `SPC x r` (give the buffer another name): the minibuffer asks, and `Enter` then ends in the
+  error `[TL4001] Undefined function: rename-buffer-apply`; the buffer keeps its name. The
+  function is defined in `src/tlisp/core/commands/buffers.tlisp`.
+- `SPC a b`: its function is loaded by the start of Fikra and by `SPC a m`, `SPC a i` and
+  `SPC a C-r`; after them the key says `Fikra: backend null not available` in a fixture where no
+  backend is found (the code says `Fikra: no backends available` when none is registered).
 - `SPC a q` says `Fikra mode stopped` in an editor where fikra was never started.
 - The keys of fikra that make or change a thread write under `<project>/.tmax/fikra/` of the
   folder the editor runs in, not under the HOME: a private HOME does not hide them from a test.

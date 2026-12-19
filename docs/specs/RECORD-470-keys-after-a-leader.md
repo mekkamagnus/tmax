@@ -15,7 +15,21 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | (no round yet) | |
+| F-1 | 1 | C-3 | MEDIUM | The item `SPC x C-c` says nothing of a count typed before it | fixed after round 1 |
+| F-2 | 1 | C-2 | MEDIUM | The intro of the keys `SPC a` and the item `SPC a b` say the module of `fikra-set-backend` is loaded only by the start of Fikra: `SPC a m`, `SPC a i` and `SPC a C-r` load it too | fixed after round 1 |
+| F-3 | 1 | C-2 | MEDIUM | The item `SPC a d` gives one sentence for "nothing to show": the code has three cases (no working folder; nothing changed and a turn completed; no turn) | fixed after round 1 |
+| F-4 | 1 | C-2 | MEDIUM | The item `g b` names `markdown-backlinks` and does not say what it does | fixed after round 1 |
+| F-5 | 1 | C-2 | MEDIUM | The item `SPC x f` says the prompt offers the folder of the editor: the folder of the buffer, else that of the editor | fixed after round 1 |
+| F-6 | 1 | C-2 | MEDIUM | The item `SPC a i` does not say that the composer opens in a second window | fixed after round 1 |
+| F-7 | 1 | C-2 | LOW | Five names of buffers are written without their closing star (`*Backtrace:editor`, `*Stagehand`, `*Fikra-Threads`, `*Cheatsheet`, `*tlisp-repl`) | fixed after round 1 |
+| F-8 | 1 | C-4 | LOW | The row of the space bar alone cites probe C; its facts are in `probe-a.log` and `probe-b.log` (probe C gives the 13 keys of the popup) | fixed after round 1 |
+| F-9 | 1 | C-4 | LOW | The row of the keys `z …` names six keys; `z Left` and `z Right` were measured and have no word | fixed after round 1 |
+| F-10 | 1 | C-4 | LOW | The measure of `SPC x r` (`Enter` ends in `Undefined function: rename-buffer-apply`) is in no row, and the fault is not under "Out of this piece" | fixed after round 1 |
+| F-11 | 1 | C-2 | LOW | The item `SPC g` says nothing of a folder that is no repository (`Stagehand: not in a repository`) | fixed after round 1 |
+| F-12 | 1 | C-2 | LOW | The item `SPC p r` says nothing is shown; with no root the status line says `No project root detected` | fixed after round 1 |
+| F-13 | 1 | C-2 | LOW | The item `g $` says the screen line is the line when the lines do not wrap: also when nothing is scrolled sideways | fixed after round 1 |
+| F-14 | 1 | C-2 | LOW | The intro of the keys `z`: the sideways keys do nothing also when the lines are filled automatically | fixed after round 1 |
+| F-15 | 1 | C-2 | LOW | The item `SPC a R`: the line is said also when the last turn changed no file, with its number | fixed after round 1 | |
 
 ## Measured before round 1
 
@@ -93,6 +107,46 @@ Two slips of the tab, told here:
   in it (a folder that git ignores; it held nothing before: its three files were newer than the
   census). The three files and the five empty folders were removed by their exact names, and the
   tree was read after each probe: no folder `.tmax` stands.
+
+Lines of correction after round 1 (a row of the table is not changed; a correction is a new line):
+
+- The row "the space bar alone" names probe C for all its facts: the status `SPC-` is in `probe-a.log` (the key `" "`), the four
+  cases (`SPC q`, `SPC SPC`, `SPC 3 x`, `SPC Escape`) are in `probe-b.log` (`b5T` to `b5W`), and probe C gives the thirteen keys
+  of the popup and the row keyed `" "`.
+- The row "`z l`, `z h`, `z L`, `z H`, `z s`, `z e`" is also the row of `z Left` and `z Right` (the same commands; `probe-b.log`
+  `b3j`, `b3k`; `probe-h.log` with a count: read, three cells).
+
+The measures of round 1 (each made after the verdict; `probe-j.log`, `probe-j.test.ts`):
+
+| What | By what | Observed |
+|---|---|---|
+| `SPC a b` after `SPC a m` (then `Escape`), after `SPC a C-r`, after `SPC a i` then `C-c C-k` | probe J (`j1`) | The key no longer ends in `Undefined symbol`: the status line says `Fikra: backend null not available`. The grader had read `Fikra: no backends available` in the code and did not press: the measure names the other line. |
+| `SPC a e` after `SPC a C-r` | probe J | `Undefined symbol: fikra-explain` still (the module of the workflows is loaded by the start of Fikra alone). |
+| `SPC p r` with a file in a folder that is no project | probe J | `No project root detected` on the status line. |
+| A count before `SPC x C-c` | probe H (`3 [SPC x C-c]`) | The key throws the signal of the quit with the count still 3. |
+| The second window of the composer of `SPC a i`, the three cases of `SPC a d`, the line of `SPC a R`, the folder of `SPC x f`, the folder that is no repository of `SPC g` | the code (`fikra/capture.tlisp`, `fikra/diff.tlisp`, `completion/file-table.tlisp`, `stagehand/status.tlisp`) | Read, not pressed: a fixture has no renderer for a window, and the three others need a thread, a file or a repository. |
+
+Four keys carry their sentence of a count from the code and not from a press: `SPC a a`, `SPC a t`, `SPC a T` and `SPC a p`
+write under the project; no function under `src/tlisp/core/fikra/` reads a count (`grep -r vim-count` there gives nothing), and
+the sixteen keys of `SPC a` that were pressed with a count leave it (`probe-h.log`).
+
+## Round 1 — 2026-12-19
+
+- **Head:** `436b1a56`, "docs(manuals): #470 piece 2 — the chapter Key Bindings names the 91 keys that follow a leader…".
+  **Grader:** glm-5.4[1m] (codex at its limit until 24 December: `GRADE/470-p2/round-1/FORCE-GLM`); 14:38:09 to 14:49:03.
+- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET; C-4 MET (record); C-5 MET (record); C-6 MET (record); C-7 MET (record);
+  C-8 MET (record); C-9 MET (record). `GRADE: 7/10`.
+- **Coach:** none (a round without a coach, by the lighter loop).
+- **Classes:** (1) a sentence wider or narrower than the code on a case left out (F-2, F-3, F-5, F-11, F-12, F-13, F-14,
+  F-15); (2) an effect of a command not said (F-4, F-6); (3) the count of one item (F-1); (4) the names of five buffers (F-7);
+  (5) the places and the missing row of the table of the measures (F-8, F-9, F-10).
+- **Fix:** the commit `18649143`, "docs(manuals): #470 piece 2 — the fix of round 1…" — the block of the piece is its source
+  again (22 items written again, the intro of the keys `SPC a` and of the keys `z`); the lines of correction above; the fault of
+  `SPC x r` under "Out of this piece" of the spec and in the list of Q-5. Measured on `18649143` (`green-r1b.log`, `make-info-r1b.log`,
+  `typecheck-*-r1.log`): the six rows pass; `make info` with no warning; `tmax.info` byte for byte its build (180,141 bytes); the
+  four typechecks exit 0. The thirteen reader files are run on the commit of the spec and the record (the tree must be clean):
+  their table is named in the section of the next round.
+- **Tokens (bytes / 4):** prompt 22,381 (89,526 bytes), spec 3,377 (13,508 bytes), verdict 4,022 (16,088 bytes), coach 0.
 
 ## Evidence (written once, at the end)
 
