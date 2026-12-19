@@ -2451,7 +2451,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           // TerminalIO the frontend keeps updated via updateTerminalSize.
           const size = ctx.terminal.getSize();
           return { width: size.width, height: size.height };
-        });
+        }, (text) => ctx.logMessage?.(text, "warn", "shell-kill"));
       },
     },
 

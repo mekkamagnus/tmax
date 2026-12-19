@@ -9,18 +9,26 @@
  *   Rules, each pinned by a row of `test/unit/process-tree-498.test.ts`:
  *   1. The family (every descendant of the root) is named, by pid and start time, BEFORE the
  *      first signal: once the shell is gone its children have another parent and cannot be
- *      found. The polite signals go to it first, the deepest first, and to the shell last. The
- *      table is read once more before `SIGKILL`, for what was started meanwhile.
- *   2. A signal goes to a member of the family only after a look found its pid with the start
- *      time named for it. A pid with another start time is another process: it gets nothing. A
- *      look that cannot be made sends nothing either (the member is counted, never guessed).
- *   3. The root is signalled by the caller's `kill` whatever a look says: the terminal reaches
- *      it through the handle of its own process, which cannot be another process.
- *   4. A process is alive while signal 0 reaches its pid: passed as the NUMBER 0 (Bun refuses
+ *      found under it. The polite signals go to the family first, the deepest first, and to the
+ *      shell last.
+ *   2. A signal goes to a process only after a look found its pid with the start time named for
+ *      it: the shell like a member of its family. A pid with another start time is another
+ *      process: it gets nothing. A look that cannot be made sends nothing either (the process is
+ *      counted at the end, never guessed).
+ *   3. A process is alive while signal 0 reaches its pid: passed as the NUMBER 0 (Bun refuses
  *      the string, ADR-0285). A process not yet reaped is alive.
+ *   4. The table is read once more before `SIGKILL`, for what was started meanwhile. The
+ *      second read goes down from the shell AND from every member named at the first read that
+ *      is still the process named: a job that outlived its shell has pid 1 as its parent (round
+ *      1, F-1).
  *   5. `SIGKILL` goes to the shell first and then from the top of the family down: the spawner
  *      is ended before what it spawned (seen once, ended the other way round: a loop that began
  *      its job again left one `sleep` alive, ppid 1 — SPEC-498, the record, M-15).
+ *
+ *   What is NOT named: a process that is not under the shell by the chain of its parents at the
+ *   first read (one started by a subshell that left at once, `(sleep 10 &)` typed at the
+ *   prompt: pid 1 is its parent from the start — measured, M-18 of the record), and a process
+ *   born after the second read whose parent ended after it.
  * @see src/core/terminal-manager.ts, docs/specs/SPEC-498-shell-kill-ends-its-program.md
  */
 
@@ -87,17 +95,21 @@ export const DEFAULT_TREE_OPTIONS: ProcessTreeOptions = {
 export interface ProcessTreeEnd {
   /** The processes named in the family: every descendant of the root at the first look, and those at the look before `SIGKILL`. */
   readonly family: number;
-  /** The table could not be read: the family is unknown, and only the root was signalled. */
+  /** The table could not be read: the family is unknown. */
   readonly familyUnknown: boolean;
-  /** The root was still alive when the end gave up. */
+  /** The root was still alive when the end gave up (or could not be named). */
   readonly rootLeft: boolean;
   /** The members of the family still alive when the end gave up, each still the process named. */
   readonly left: readonly ProcessRef[];
   /** Alive at the end, and not looked at: nothing was sent to them. */
   readonly unverified: number;
+  /** The shell was alive and could not be named: nothing at all was signalled. */
+  readonly rootUnnamed?: true;
 }
 
 const NOTHING_TO_END: ProcessTreeEnd = { family: 0, familyUnknown: false, rootLeft: false, left: [], unverified: 0 };
+/** The shell is alive and could not be named (`ps` did not answer): nothing was signalled. */
+const UNNAMED_ROOT: ProcessTreeEnd = { family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 1, rootUnnamed: true };
 
 // ── The reads of `ps` ───────────────────────────────────────────────────────
 
@@ -185,9 +197,15 @@ interface Member extends ProcessRef {
   depth: number;
 }
 
-/** Every descendant of `root` in the table, with its depth. */
-const familyOf = (root: number, rows: readonly ProcessRow[]): Member[] => {
-  const depth = new Map<number, number>([[root, 0]]);
+/** A process whose descendants are named, with the depth it has in the tree. */
+interface Seed {
+  pid: number;
+  depth: number;
+}
+
+/** Every descendant of the seeds in the table, with its depth: the chain of parents is read from each seed down. */
+const familyOf = (seeds: readonly Seed[], rows: readonly ProcessRow[]): Member[] => {
+  const depth = new Map<number, number>(seeds.map((seed) => [seed.pid, seed.depth]));
   for (let grew = true; grew;) {
     grew = false;
     for (const row of rows) {
@@ -199,7 +217,7 @@ const familyOf = (root: number, rows: readonly ProcessRow[]): Member[] => {
     }
   }
   return rows
-    .filter((row) => row.pid !== root && depth.has(row.pid))
+    .filter((row) => depth.has(row.pid) && !seeds.some((seed) => seed.pid === row.pid))
     .map((row) => ({ pid: row.pid, started: row.started, depth: depth.get(row.pid)! }));
 };
 
@@ -212,16 +230,25 @@ const send = (deps: ProcessTreeDeps, pid: number, signal: string): void => {
   }
 };
 
+/** What a look says of a process that was named: still that process, another one (or gone), or not to be known. */
+type Identity = "same" | "other" | "unknown";
+
+/** Is `ref` still the process named? Rule 2: a signal follows only a `same`. */
+const identityOf = (deps: ProcessTreeDeps, ref: ProcessRef): Identity => {
+  if (!isProcessAlive(deps, ref.pid)) return "other";
+  const look = deps.look(ref.pid);
+  if (look.kind === "unknown") return "unknown";
+  return look.kind === "seen" && look.started === ref.started ? "same" : "other";
+};
+
 /**
- * Give each signal to every member, in the order given, that is still the process named
- * (rule 2). A member alive that cannot be looked at gets nothing: it is counted at the end.
+ * Give each signal to every process named, in the order given, that is still the process named
+ * (rule 2). One that cannot be looked at gets nothing: it is counted at the end.
  */
-const signalFamily = (deps: ProcessTreeDeps, members: readonly Member[], signals: readonly string[]): void => {
-  for (const member of members) {
-    if (!isProcessAlive(deps, member.pid)) continue;
-    const look = deps.look(member.pid);
-    if (look.kind !== "seen" || look.started !== member.started) continue;
-    for (const signal of signals) send(deps, member.pid, signal);
+const signalNamed = (deps: ProcessTreeDeps, refs: readonly ProcessRef[], signals: readonly string[]): void => {
+  for (const ref of refs) {
+    if (identityOf(deps, ref) !== "same") continue;
+    for (const signal of signals) send(deps, ref.pid, signal);
   }
 };
 
@@ -240,60 +267,68 @@ const waitGone = async (deps: ProcessTreeDeps, rootPid: number, members: readonl
  * `SIGKILL`, a second wait. The promise resolves when the tree is gone or a wait passed; it says
  * what was named and what is left. It never throws.
  *
- * The caller's `deps.kill` reaches the root through the handle of its own process when it has one
- * (rule 3); the family is reached by its pids, after a look of each.
- *
- * What is NOT named: a process born between the second read of the table and the end of the one
- * that started it. The order of `SIGKILL` closes the rest: the spawner is ended before what it
- * spawned, so nothing more is born from a process that was ended.
+ * Every signal goes through `deps.kill` to a process a look just named (rule 2). The terminal
+ * gives that `kill` as the handle of its own process for the shell, and `process.kill` for the
+ * rest. What is not named is said in the comment of the file.
  */
 export const endProcessTree = async (
   rootPid: number,
   deps: ProcessTreeDeps,
   options: ProcessTreeOptions = DEFAULT_TREE_OPTIONS,
 ): Promise<ProcessTreeEnd> => {
-  // The root first: when it is gone already there is no tree left to name.
+  // 1. The shell is named first, by its pid and its start time. Gone already: there is no tree
+  //    left to name. Not to be named (`ps` did not answer): nothing is signalled, and the end says so.
   if (!isProcessAlive(deps, rootPid)) return NOTHING_TO_END;
+  const rootLook = deps.look(rootPid);
+  if (rootLook.kind === "gone") return NOTHING_TO_END;
+  if (rootLook.kind !== "seen") return UNNAMED_ROOT;
+  const root: ProcessRef = { pid: rootPid, started: rootLook.started };
 
-  // 1. The family is named BEFORE any signal: after the shell is gone its children have another
-  //    parent. The polite signals go to the family, the deepest first, and to the shell last.
+  // 2. The family is named BEFORE any signal: after the shell is gone its children are not
+  //    under it. The polite signals go to the family, the deepest first, and to the shell last.
   const rows = deps.readTable();
-  const named = rows === undefined ? [] : familyOf(rootPid, rows);
-  signalFamily(deps, [...named].sort((a, b) => b.depth - a.depth), options.polite);
-  for (const signal of options.polite) send(deps, rootPid, signal);
+  const named: Member[] = rows === undefined ? [] : familyOf([{ pid: rootPid, depth: 0 }], rows);
+  signalNamed(deps, [...named].sort((a, b) => b.depth - a.depth), options.polite);
+  signalNamed(deps, [root], options.polite);
   await waitGone(deps, rootPid, named, options.graceMs);
 
-  // 2. The table is read again: a program that lived through the polite signals may have
-  //    started another (a loop that begins its job again when that job ended).
+  // 3. The table is read again, for what was started meanwhile: from the shell, and from every
+  //    member named at the first read that is still the process named in the new table (a job
+  //    that outlived its shell has pid 1 as its parent).
   const rowsNow = deps.readTable();
-  const bornSince = rowsNow === undefined ? [] : familyOf(rootPid, rowsNow);
   const members: Member[] = [...named];
-  for (const member of bornSince) {
-    if (!members.some((known) => known.pid === member.pid)) members.push(member);
+  if (rowsNow !== undefined) {
+    const seeds: Seed[] = [{ pid: rootPid, depth: 0 }];
+    for (const member of named) {
+      if (rowsNow.some((row) => row.pid === member.pid && row.started === member.started)) seeds.push({ pid: member.pid, depth: member.depth });
+    }
+    for (const member of familyOf(seeds, rowsNow)) {
+      if (!members.some((known) => known.pid === member.pid)) members.push(member);
+    }
   }
 
-  // 3. What is still the process named gets the signal no program can ignore: the shell first,
+  // 4. What is still the process named gets the signal no program can ignore: the shell first,
   //    then the family from the top, so that nothing more is born.
-  if (isProcessAlive(deps, rootPid)) send(deps, rootPid, FORCE_SIGNAL);
-  signalFamily(deps, [...members].sort((a, b) => a.depth - b.depth), [FORCE_SIGNAL]);
+  signalNamed(deps, [root], [FORCE_SIGNAL]);
+  signalNamed(deps, [...members].sort((a, b) => a.depth - b.depth), [FORCE_SIGNAL]);
   await waitGone(deps, rootPid, members, options.killWaitMs);
 
-  // 4. What is left, each still the process named; what is alive and could not be looked at.
-  let unverified = 0;
+  // 5. What is left, each still the process named; what is alive and could not be looked at.
+  const rootIdentity = identityOf(deps, root);
+  let unverified = rootIdentity === "unknown" ? 1 : 0;
   const left: ProcessRef[] = [];
   for (const member of members) {
-    if (!isProcessAlive(deps, member.pid)) continue;
-    const look = deps.look(member.pid);
-    if (look.kind === "unknown") unverified++;
-    else if (look.kind === "seen" && look.started === member.started) left.push({ pid: member.pid, started: member.started });
+    const identity = identityOf(deps, member);
+    if (identity === "same") left.push({ pid: member.pid, started: member.started });
+    else if (identity === "unknown") unverified++;
   }
   return {
     family: members.length,
-    familyUnknown: rows === undefined,
-    rootLeft: isProcessAlive(deps, rootPid),
+    familyUnknown: rows === undefined && rowsNow === undefined,
+    rootLeft: rootIdentity !== "other",
     left,
     unverified,
   };
 };
 
-export { NOTHING_TO_END };
+export { NOTHING_TO_END, UNNAMED_ROOT };

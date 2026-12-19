@@ -51,6 +51,12 @@ class World {
   readonly diesOn = new Map<number, string[]>();
   readonly tables: Array<ProcessRow[] | undefined> = [];
   readonly looks = new Map<number, ProcessLook[]>();
+  /** The pids whose signal is refused to this caller (EPERM: a process of another account; `ps` still shows it). */
+  readonly refused = new Set<number>();
+  /** The pids that are taken out of the world at their next look: the look still says `seen`, and the signal that follows it throws ESRCH. */
+  readonly vanishAtLook = new Set<number>();
+  /** Every look in its order, as `pid:kind:started`. */
+  readonly looksSaid: string[] = [];
   readonly sent: Sent[] = [];
   clock = 0;
   reads = 0;
@@ -73,12 +79,16 @@ class World {
 
   readonly look = (pid: number): ProcessLook => {
     const answers = this.looks.get(pid);
-    if (answers && answers.length > 0) return answers.length === 1 ? answers[0]! : answers.shift()!;
-    return this.alive.has(pid) ? { kind: "seen", started: this.started.get(pid)! } : { kind: "gone" };
+    const answer = answers && answers.length > 0 ? (answers.length === 1 ? answers[0]! : answers.shift()!) : undefined;
+    const said: ProcessLook = answer ?? (this.alive.has(pid) ? { kind: "seen", started: this.started.get(pid)! } : { kind: "gone" });
+    this.looksSaid.push(`${pid}:${said.kind}:${said.kind === "seen" ? said.started : ""}`);
+    if (this.vanishAtLook.delete(pid)) this.alive.delete(pid);
+    return said;
   };
 
   readonly kill = (pid: number, signal: string | 0): void => {
     this.sent.push({ at: this.clock, pid, signal });
+    if (this.refused.has(pid)) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
     if (!this.alive.has(pid)) throw Object.assign(new Error("ESRCH"), { code: "ESRCH" });
     if (signal !== 0 && this.diesOn.get(pid)!.includes(signal)) this.alive.delete(pid);
   };
@@ -180,12 +190,68 @@ describe("#498 endProcessTree with the system given", () => {
     expect(world.signals()).toEqual(["10:SIGHUP", "10:SIGKILL"]);
   });
 
-  test("C-6: a look that says gone, or a member gone between the look and the signal, is no error", async () => {
+  test("C-6: a look that says gone sends nothing to that member and is no error", async () => {
     const world = new World().add(10, ["SIGKILL"]).add(11, ["SIGKILL"]);
     world.tables.push([row(10, 1, world), row(11, 10, world)]);
     world.looks.set(11, [{ kind: "gone" }]);
     expect(await endProcessTree(10, world.deps())).toEqual({ ...GONE, family: 1, unverified: 0 });
     expect(world.signals()).toEqual(["10:SIGHUP", "10:SIGKILL"]);
+  });
+
+  test("C-6: a member gone between its look and its signal (the look said seen, the signal throws ESRCH) is no error", async () => {
+    const world = new World().add(10, ["SIGHUP"]).add(11, ["SIGHUP"]);
+    world.tables.push([row(10, 1, world), row(11, 10, world)]);
+    world.vanishAtLook.add(11);
+    expect(await endProcessTree(10, world.deps())).toEqual({ ...GONE, family: 1 });
+    // The look of that member said `seen` (and took it out of the world): the signal that
+    // followed it threw ESRCH inside the end, and it is the only signal the member got.
+    expect(world.looksSaid.filter((said) => said.startsWith("11:"))).toEqual(["11:seen:start-11"]);
+    expect(world.sent.filter((s) => s.pid === 11 && s.signal !== 0).map((s) => `${s.pid}:${s.signal}`)).toEqual(["11:SIGHUP"]);
+    expect(world.look(11)).toEqual({ kind: "gone" });
+  });
+
+  test("C-6: a member whose signal is refused (EPERM) is alive: it is named as left, and nothing is guessed", async () => {
+    const world = new World().add(10, ["SIGHUP"]).add(11, []);
+    world.tables.push([row(10, 1, world), row(11, 10, world)]);
+    world.refused.add(11);
+    expect(await endProcessTree(10, world.deps())).toEqual({
+      family: 1, familyUnknown: false, rootLeft: false, left: [{ pid: 11, started: "start-11" }], unverified: 0,
+    });
+    expect(world.signals()).toEqual(["11:SIGHUP", "10:SIGHUP", "11:SIGKILL"]);
+    expect(world.clock).toBe(DEFAULT_TREE_OPTIONS.graceMs + DEFAULT_TREE_OPTIONS.killWaitMs);
+  });
+
+  test("C-6: the second read goes down from a member named at the first read that outlived the root (the root is not in the second table)", async () => {
+    // Round 1, F-1: the shell is gone after the polite signal, the job has pid 1 as its parent,
+    // and the job began another process during the grace.
+    const world = new World().add(10, ["SIGHUP"]).add(11, ["SIGKILL"]).add(13, ["SIGKILL"]);
+    world.tables.push(
+      [row(10, 1, world), row(11, 10, world)],
+      [row(11, 1, world), row(13, 11, world)],
+    );
+    expect(await endProcessTree(10, world.deps())).toEqual({ ...GONE, family: 2 });
+    expect(world.signals()).toEqual(["11:SIGHUP", "10:SIGHUP", "11:SIGKILL", "13:SIGKILL"]);
+    expect(world.alive.size).toBe(0);
+  });
+
+  test("C-6: the root is signalled only while a look gives its start time: with another start time at the look before SIGKILL it gets SIGHUP and no SIGKILL, and it is not named as left", async () => {
+    const world = new World().add(10, []).add(11, ["SIGHUP"]);
+    world.tables.push([row(10, 1, world), row(11, 10, world)]);
+    // The looks of the root: its naming, the polite signal, then a pid that is another process.
+    world.looks.set(10, [{ kind: "seen", started: "start-10" }, { kind: "seen", started: "start-10" }, { kind: "seen", started: "another process" }]);
+    expect(await endProcessTree(10, world.deps())).toEqual({ ...GONE, family: 1 });
+    expect(world.signals()).toEqual(["11:SIGHUP", "10:SIGHUP"]);
+  });
+
+  test("C-6: a root that cannot be named (its look cannot be made) is not signalled at all, no table is read, and the end says so", async () => {
+    const world = new World().add(10, ["SIGHUP"]).add(11, ["SIGHUP"]);
+    world.tables.push([row(10, 1, world), row(11, 10, world)]);
+    world.looks.set(10, [{ kind: "unknown" }]);
+    expect(await endProcessTree(10, world.deps())).toEqual({
+      family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 1, rootUnnamed: true,
+    });
+    expect(world.signals()).toEqual([]);
+    expect(world.reads).toBe(0);
   });
 
   test("C-6: every probe passes the signal 0 as the NUMBER 0 (Bun refuses the string: ADR-0285)", async () => {
@@ -323,6 +389,26 @@ describe.skipIf(ZSH === undefined)("#498 endProcessTree on processes of this fil
     };
   };
 
+  /** Every process in the table whose command holds one of `words` (read whole: a process the rows did not name is found by its command). */
+  const namedInTable = (words: string[]): Array<{ pid: number; started: string; command: string }> => {
+    const out = spawnSync("ps", ["-axo", "pid=,lstart=,command="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
+    return (out.stdout ?? "").split("\n").flatMap((line) => {
+      const m = line.match(/^\s*(\d+)\s+([A-Za-z]+\s+[A-Za-z]+\s+\d+\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.*)$/);
+      return m && words.some((word) => m[3]!.includes(word)) ? [{ pid: Number(m[1]), started: m[2]!.replace(/\s+/g, " "), command: m[3]! }] : [];
+    });
+  };
+
+  /** End what a row left, by pid and start time, BEFORE the row says so: its names are what the row asserts on. */
+  const endAndName = (rows: Array<{ pid: number; started: string; command: string }>): string[] => {
+    const names: string[] = [];
+    for (const row of rows) {
+      names.push(`pid ${row.pid} (${row.command})`);
+      owned.push({ pid: row.pid, started: row.started });
+      if (look(row.pid) === row.started) { try { process.kill(row.pid, "SIGKILL"); } catch { /* gone */ } }
+    }
+    return names;
+  };
+
   test("C-6: a shell that takes SIGHUP and its child are gone after the end, and SIGKILL went to nobody", async () => {
     const { pid, tree } = start("sleep 308 & wait", 2);
     const { deps, signals } = recording();
@@ -331,21 +417,35 @@ describe.skipIf(ZSH === undefined)("#498 endProcessTree on processes of this fil
     expect(signals().map((s) => s.split(":")[1])).toEqual(["SIGHUP", "SIGHUP"]);
   }, 20_000);
 
-  test("C-6: a shell whose child ignores SIGHUP, SIGTERM and SIGINT: the shell leaves on SIGHUP, the child gets SIGKILL after the grace, and the tree is gone", async () => {
-    // `sh` keeps the ignore for itself; its `sleep` is started again when one ends (measured:
-    // a child started by a shell does not always inherit the ignore of its parent).
+  test("C-6: a shell whose child ignores SIGHUP, SIGTERM and SIGINT, and whose sleep inherits the ignore: the shell leaves on SIGHUP, the child and its sleep get SIGKILL after the grace, and the table holds none of the tree", async () => {
+    // Measured (M-17 of the record): an `sh` loop that ignores the signals has a `sleep` that
+    // ignores them too: nothing is begun again here.
     const { pid, tree } = start("sh -c \"trap '' HUP TERM INT; while :; do sleep 309; done\" & wait", 3);
-    expect(tree.length).toBeGreaterThanOrEqual(3);
     const { deps, signals } = recording();
     const before = Date.now();
     const end = await endProcessTree(pid, deps);
-    // The family is the tree without the zsh, and the sleep the loop began again when one found.
-    expect(end.family).toBeGreaterThanOrEqual(tree.length - 1);
-    expect(end.family).toBeLessThanOrEqual(tree.length);
-    expect(end).toMatchObject({ familyUnknown: false, rootLeft: false, left: [], unverified: 0 });
+    expect(end).toEqual({ family: tree.length - 1, familyUnknown: false, rootLeft: false, left: [], unverified: 0 });
     expect(Date.now() - before).toBeGreaterThanOrEqual(DEFAULT_TREE_OPTIONS.graceMs);
     expect(tree.map((ref) => look(ref.pid))).toEqual(tree.map(() => undefined));
     expect(signals().filter((s) => s.includes("SIGHUP")).length).toBe(tree.length);
-    expect(signals().filter((s) => s.includes(FORCE_SIGNAL)).length).toBeGreaterThan(0);
+    expect(signals().filter((s) => s.includes(FORCE_SIGNAL)).length).toBe(tree.length - 1);
+    expect(endAndName(namedInTable(["sleep 309", "while :; do sleep 309"]))).toEqual([]);
+  }, 20_000);
+
+  test("C-6: a shell whose child handles the signals and so begins its sleep again when the sleep ends on SIGHUP: the shell leaves, the child and the sleep it began get SIGKILL, and the table holds none of them", async () => {
+    // Measured (M-17): an `sh` loop that HANDLES the signals (a trap with a command) has a
+    // `sleep` that does not inherit the handler: it ends on SIGHUP and the loop begins another.
+    // The shell is gone then and the loop has pid 1 as its parent (round 1, F-1).
+    const { pid, tree } = start("sh -c \"trap 'true' HUP TERM INT; while :; do sleep 310; done\" & wait", 3);
+    const { deps, signals } = recording();
+    const before = Date.now();
+    const end = await endProcessTree(pid, deps);
+    expect(end).toEqual({ family: 3, familyUnknown: false, rootLeft: false, left: [], unverified: 0 });
+    expect(Date.now() - before).toBeGreaterThanOrEqual(DEFAULT_TREE_OPTIONS.graceMs);
+    expect(tree.map((ref) => look(ref.pid))).toEqual(tree.map(() => undefined));
+    expect(signals().filter((s) => s.includes("SIGHUP")).length).toBe(tree.length);
+    // The loop and the sleep it began again: the tree had three, the shell is gone.
+    expect(signals().filter((s) => s.includes(FORCE_SIGNAL)).length).toBe(2);
+    expect(endAndName(namedInTable(["sleep 310", "while :; do sleep 310"]))).toEqual([]);
   }, 20_000);
 });

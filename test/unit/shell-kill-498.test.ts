@@ -37,6 +37,7 @@ import { sweepTestSockets, testSocketPath } from "../fixtures/server-test-helper
 import { TmaxServer } from "../../src/server/server.ts";
 import { PROTOCOL_VERSION } from "../../src/server/rpc/types.ts";
 import type { Editor } from "../../src/editor/editor.ts";
+import { NOTHING_TO_END } from "../../src/core/process-tree.ts";
 
 /** A process as it was read: a pid and the start time `ps` gives it. The two name ONE process. */
 interface ProcRef {
@@ -152,12 +153,45 @@ const shellWithJob = async (editor: Editor, job: string, marker: string): Promis
   own([{ pid, started: look(pid)! }]);
   await sleep(400);
   executeTlisp(editor, `(shell-send "${id}" "${job}\\r")`);
-  await waitFor(() => familyOf(pid).some((r) => r.command.includes(marker)), `the job "${marker}" under the shell ${pid}`, 10_000);
+  await waitFor(() => familyOf(pid).some((r) => r.command.startsWith(marker)), `the job "${marker}" under the shell ${pid}`, 10_000);
   return { id, tree: own(snapshot(pid)) };
 };
 
 /** Every process of `refs` that is still the same process, named. */
 const stillThere = (refs: ProcRef[]): string[] => refs.filter(isSame).map((r) => `pid ${r.pid} (started ${r.started})`);
+
+/** End what a row left, by pid and start time, BEFORE the row says so: the names are what the row asserts on. */
+const endAndName = (rows: ProcRow[]): string[] => {
+  const names: string[] = [];
+  for (const row of rows) {
+    names.push(`pid ${row.pid} (${row.command})`);
+    own([{ pid: row.pid, started: row.started }]);
+    if (look(row.pid) === row.started) { try { process.kill(row.pid, "SIGKILL"); } catch { /* gone */ } }
+  }
+  return names;
+};
+
+/**
+ * Run `work` with every signal counted that goes out through `process.kill` or through the pty
+ * of a terminal of the editor (the signal 0 of a look is not a signal).
+ */
+const countingSignals = async (editor: Editor, work: () => Promise<void>): Promise<string[]> => {
+  const sent: string[] = [];
+  const realKill = process.kill.bind(process);
+  (process as any).kill = (pid: number, signal?: string | number) => { if (signal !== 0) sent.push(`${pid}:${String(signal)}`); return realKill(pid, signal); };
+  const manager = managerOf(editor);
+  const originals = manager.list().map((id: string) => {
+    const term = manager.get(id);
+    const original = term.pty.kill.bind(term.pty);
+    term.pty.kill = (signal?: string) => { sent.push(`pty:${String(signal)}`); return original(signal); };
+    return [term.pty, original] as const;
+  });
+  try { await work(); } finally {
+    (process as any).kill = realKill;
+    for (const [pty, original] of originals) pty.kill = original;
+  }
+  return sent;
+};
 
 /** One request to a server by its socket, on a connection of its own (the way `tmax -e` asks). */
 const rpc = (socketPath: string, method: string, params: Record<string, unknown> = {}): Promise<unknown> => {
@@ -252,41 +286,46 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
     }
   }, 30_000);
 
-  test("C-2: a job whose loop ignores SIGHUP, SIGTERM and SIGINT and begins its sleep again is gone after (shell-kill id), and no sleep of it is left in the table", async () => {
+  test("C-2: a job whose loop handles the polite signals begins its sleep again when the sleep ends; after (shell-kill id) no process of it is left in the table", async () => {
     const { fixture } = await served();
     try {
-      // The sleep does not inherit the ignore of its loop (measured): it ends on SIGHUP and the
-      // loop begins another. The loop itself lives through the polite signal.
-      const { id, tree } = await shellWithJob(fixture.editor, "(trap '' HUP TERM INT; while :; do sleep 302; done) &", "sleep 302");
+      // Measured (M-17 of the record): an `sh` loop that HANDLES the signals (a trap with a
+      // command) has a `sleep` that does not inherit the handler: it ends on SIGHUP and the loop
+      // begins another. The loop itself lives through the polite signal, and the shell leaves on
+      // it: the loop then has pid 1 as its parent (round 1, F-1).
+      const LOOP = "while :; do sleep 302";
+      const { id, tree } = await shellWithJob(fixture.editor, "sh -c 'trap : HUP TERM INT; while :; do sleep 302; done' &", "sleep 302");
       const root = pidOf(fixture.editor, id);
-      const commands = familyOf(root).map((r) => r.command);
       expect(tree).toHaveLength(3);
-      expect(commands.filter((c) => c.includes("sleep 302"))).toHaveLength(1);
-      // The intervention is asserted: the job takes the polite signal and lives.
-      const job = familyOf(root).find((r) => r.command.includes("sleep 302"))!;
-      const loop = familyOf(root).find((r) => r.pid === job.ppid)!;
+      // The intervention is asserted: the loop takes the polite signal and lives, and so does its sleep.
+      const loop = familyOf(root).find((r) => r.command.includes(LOOP))!;
+      const firstSleep = familyOf(root).find((r) => r.command.startsWith("sleep 302"))!;
       process.kill(loop.pid, "SIGHUP");
       await sleep(300);
       expect(look(loop.pid)).toBe(loop.started);
-      expect(look(job.pid)).toBe(job.started);
+      expect(look(firstSleep.pid)).toBe(firstSleep.started);
 
       await fixture.editor.executeCommandAsync(`(shell-kill "${id}")`);
       expect(executeTlisp(fixture.editor, `(shell-alive-p "${id}")`).value).toBe(false);
       expect(stillThere(tree)).toEqual([]);
-      // The whole table too: a sleep the loop began again after the look would have another
-      // pid, and no process of this file may be left by any name.
-      expect(table().filter((row) => row.command.includes("sleep 302")).map((row) => row.pid)).toEqual([]);
+      // The whole table: the sleep the loop began again has another pid, and no process of this
+      // file may be left by any name.
+      expect(endAndName(table().filter((row) => row.command.includes("sleep 302") || row.command.includes(LOOP)))).toEqual([]);
     } finally {
       fixture.dispose();
     }
   }, 30_000);
 
-  test("C-3: on the synchronous evaluator the call gives nil at once and the tree is gone within the bound", async () => {
+  test("C-3: on the synchronous evaluator the call gives nil in under 500 ms (it awaits nothing) and the tree is gone within the bound", async () => {
     const fixture = await createEditorFixture();
     try {
       const { id, tree } = await shellWithJob(fixture.editor, "sleep 303 &", "sleep 303");
+      const before = performance.now();
       const result = fixture.editor.getInterpreter().execute(`(shell-kill "${id}")`);
+      const took = performance.now() - before;
       expect(result._tag).toBe("Right");
+      expect((result as any).right.type).toBe("nil");
+      expect(took).toBeLessThan(500);
       expect(executeTlisp(fixture.editor, `(shell-alive-p "${id}")`).value).toBe(false);
       await waitFor(() => stillThere(tree).length === 0, `the tree of ${tree[0]!.pid} to be gone`, END_BOUND_MS);
       expect(stillThere(tree)).toEqual([]);
@@ -310,7 +349,7 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
     }
   }, 30_000);
 
-  test("C-7: shell-kill for an id that is not that of a terminal gives nil on both evaluators and asks nothing of the manager", async () => {
+  test("C-7: shell-kill for an id that is not that of a terminal gives nil on both evaluators, asks the manager for that id, and sends no signal", async () => {
     const fixture = await createEditorFixture();
     const manager = managerOf(fixture.editor);
     const asked: string[] = [];
@@ -322,6 +361,10 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
       expect((sync as any).right.type).toBe("nil");
       expect(await asyncNil(fixture.editor, '(shell-kill "term-no-such")')).toBe("nil");
       expect(asked).toEqual(["term-no-such", "term-no-such"]);
+      expect(await countingSignals(fixture.editor, async () => {
+        expect(await asyncNil(fixture.editor, '(shell-kill "term-no-such")')).toBe("nil");
+        expect((fixture.editor.getInterpreter().execute('(shell-kill "term-no-such")') as any).right.type).toBe("nil");
+      })).toEqual([]);
     } finally {
       manager.kill = realKill;
       fixture.dispose();
@@ -335,24 +378,80 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
       await fixture.editor.executeCommandAsync(`(shell-kill "${id}")`);
       expect(stillThere(tree)).toEqual([]);
 
-      // Every signal that would go out is counted: the signal 0 of a look is not one.
-      const sent: string[] = [];
-      const realKill = process.kill.bind(process);
-      (process as any).kill = (pid: number, signal?: string | number) => { if (signal !== 0) sent.push(`${pid}:${String(signal)}`); return realKill(pid, signal); };
-      const manager = managerOf(fixture.editor);
-      const term = manager.get(id);
-      const ptyKill = term.pty.kill.bind(term.pty);
-      term.pty.kill = (signal?: string) => { sent.push(`pty:${String(signal)}`); return ptyKill(signal); };
-      try {
+      const sent = await countingSignals(fixture.editor, async () => {
         const sync = fixture.editor.getInterpreter().execute(`(shell-kill "${id}")`);
         expect((sync as any).right.type).toBe("nil");
         expect(await asyncNil(fixture.editor, `(shell-kill "${id}")`)).toBe("nil");
-      } finally {
-        (process as any).kill = realKill;
-        term.pty.kill = ptyKill;
-      }
+      });
       expect(sent).toEqual([]);
     } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+
+  test("C-7: a terminal whose program left by itself, with a job behind it: shell-kill gives nil on both evaluators, sends no signal, and the job is still the same process", async () => {
+    const fixture = await createEditorFixture();
+    try {
+      // The shell is killed from inside (M-18 of the record measures `exit` too: with a job
+      // running the shell asks first). A shell killed so cannot hang up its jobs.
+      const { id, tree } = await shellWithJob(fixture.editor, "sleep 319 &", "sleep 319");
+      const root = pidOf(fixture.editor, id);
+      executeTlisp(fixture.editor, `(shell-send "${id}" "kill -9 $$\\r")`);
+      await waitFor(() => look(root) === undefined, `the shell ${root} to be gone`, 10_000);
+      const job = tree.find((ref) => ref.pid !== root)!;
+      expect(look(job.pid)).toBe(job.started);
+
+      const sent = await countingSignals(fixture.editor, async () => {
+        const sync = fixture.editor.getInterpreter().execute(`(shell-kill "${id}")`);
+        expect((sync as any).right.type).toBe("nil");
+        expect(await asyncNil(fixture.editor, `(shell-kill "${id}")`)).toBe("nil");
+      });
+      expect(sent).toEqual([]);
+      // The job is what the call does not end: it is still there, and the row ends it.
+      expect(stillThere([job])).toHaveLength(1);
+      endAndName(table().filter((row) => row.command.startsWith("sleep 319")));
+    } finally {
+      fixture.dispose();
+    }
+  }, 30_000);
+
+  test("C-2: when the end of a terminal left something, one line that says it is in *Messages*; after an end that left nothing, none", async () => {
+    const fixture = await createEditorFixture();
+    const manager = managerOf(fixture.editor);
+    const realKill = manager.kill.bind(manager);
+    /** What *Messages* holds, as entries: one by stamp of the log (a long line is wrapped in the buffer, so the text is read whole and cut at each stamp). */
+    const entries = (): string[] =>
+      String(executeTlisp(fixture.editor, '(progn (buffer-switch "*Messages*") (buffer-text))').value)
+        .replace(/\n/g, " ")
+        .split(/(?=\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] )/);
+    /** The entries of *Messages* that name shell-kill. */
+    const lines = (): string[] => entries().filter((entry) => entry.includes("shell-kill"));
+    try {
+      manager.kill = () => Promise.resolve({ family: 2, familyUnknown: false, rootLeft: true, left: [{ pid: 4242, started: "start" }], unverified: 1 });
+      expect(await asyncNil(fixture.editor, '(shell-kill "term-left-one")')).toBe("nil");
+      expect(lines()).toHaveLength(1);
+      expect(lines()[0]).toContain("term-left-one");
+      expect(lines()[0]).toContain("its program is still running");
+      expect(lines()[0]).toContain("1 process(es) it started are still running");
+      expect(lines()[0]).toContain("pid 4242");
+      expect(lines()[0]).toContain("1 could not be looked at");
+
+      manager.kill = () => Promise.resolve({ family: 0, familyUnknown: true, rootLeft: false, left: [], unverified: 0 });
+      expect(await asyncNil(fixture.editor, '(shell-kill "term-left-unknown")')).toBe("nil");
+      expect(lines()).toHaveLength(2);
+      expect(lines()[1]).toContain("the table of processes could not be read");
+
+      // The synchronous half starts the end: its line comes when the end has answered.
+      manager.kill = () => Promise.resolve({ family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 1, rootUnnamed: true });
+      expect((fixture.editor.getInterpreter().execute('(shell-kill "term-unnamed")') as any).right.type).toBe("nil");
+      await waitFor(() => lines().length === 3, "the line of the synchronous call", 2_000);
+      expect(lines()[2]).toContain("could not be named");
+
+      manager.kill = () => Promise.resolve(NOTHING_TO_END);
+      expect(await asyncNil(fixture.editor, '(shell-kill "term-left-none")')).toBe("nil");
+      expect(lines()).toHaveLength(3);
+    } finally {
+      manager.kill = realKill;
       fixture.dispose();
     }
   }, 30_000);

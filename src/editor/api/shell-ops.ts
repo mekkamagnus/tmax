@@ -13,6 +13,23 @@ import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
 import { withAsyncHalf } from "./async-half.ts";
+import type { ProcessTreeEnd } from "../../core/process-tree.ts";
+
+/**
+ * What `shell-kill` says in *Messages* when the end of a terminal left something (#498, round 1):
+ * `undefined` after an end that left nothing. A line is written for each case the code can leave.
+ */
+const saidOf = (id: string, end: ProcessTreeEnd): string | undefined => {
+  if (end.rootUnnamed) return `shell-kill: the program of terminal ${id} could not be named (ps did not answer): nothing was signalled, and it is still running`;
+  if (!end.rootLeft && end.left.length === 0 && end.unverified === 0 && !end.familyUnknown) return undefined;
+  const said: string[] = [];
+  if (end.rootLeft) said.push("its program is still running");
+  if (end.left.length > 0) said.push(`${end.left.length} process(es) it started are still running (${end.left.map((member) => `
+pid ${member.pid}`).join(",")})`);
+  if (end.unverified > 0) said.push(`${end.unverified} could not be looked at, and nothing was sent to them`);
+  if (end.familyUnknown) said.push("the table of processes could not be read: what the program started is not known");
+  return `shell-kill: the end of terminal ${id} is not complete: ${said.join("; ")}`;
+};
 
 /** The id `shell-kill` is asked for, or the error of its arguments. */
 const shellKillTarget = (args: TLispValue[]): Either<AppError, string> => {
@@ -28,7 +45,13 @@ const shellKillTarget = (args: TLispValue[]): Either<AppError, string> => {
 export function createShellOps(
   terminalManager: TerminalManager,
   getTerminalSize: () => { width: number; height: number },
+  /** #498: where `shell-kill` says what an end left (a line in *Messages*); absent in a bare manager. */
+  report?: (text: string) => void,
 ): Map<string, TLispFunctionImpl> {
+  const tell = (id: string, end: ProcessTreeEnd): void => {
+    const said = saidOf(id, end);
+    if (said) report?.(said);
+  };
   const api = new Map<string, TLispFunctionImpl>();
 
   /**
@@ -106,14 +129,16 @@ export function createShellOps(
     (args: TLispValue[]): Either<AppError, TLispValue> => {
       const id = shellKillTarget(args);
       if (Either.isLeft(id)) return Either.left(id.left);
-      // The end is started here and goes on by itself: a synchronous call cannot await it.
-      terminalManager.kill(id.right);
+      // The end is started here and goes on by itself: a synchronous call cannot await it. What
+      // it leaves is told when it has answered.
+      terminalManager.kill(id.right).then((end) => tell(id.right, end));
       return Either.right(createNil());
     },
     async (args: TLispValue[]): Promise<Either<AppError, TLispValue>> => {
       const id = shellKillTarget(args);
       if (Either.isLeft(id)) return Either.left(id.left);
-      await terminalManager.kill(id.right);
+      const end = await terminalManager.kill(id.right);
+      tell(id.right, end);
       return Either.right(createNil());
     },
   ));
