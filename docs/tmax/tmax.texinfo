@@ -452,7 +452,11 @@ Press @kbd{Escape} to return to normal mode.
 @cindex saving
 @cindex @code{:w}
 Press @kbd{:} to enter command mode, type @kbd{w}, and press
-@kbd{Enter} to save the file.
+@kbd{Enter} to save the file.  When another program changed the file
+since the editor opened it (or since it was last saved from the editor),
+the save is refused and the status line says
+@samp{File changed on disk since open — use :w! to force}.  Type @code{w!}
+instead of @code{w} to write anyway.
 @item
 @cindex quitting
 @cindex @code{:q}
@@ -461,6 +465,8 @@ Press @kbd{:} to enter command mode, type @kbd{q}, and press
 @item
 @cindex @code{:wq}
 To save and quit in one step, type @kbd{:wq} and press @kbd{Enter}.
+When the save is refused (see @code{:w} above), the editor stays open;
+@kbd{:wq!} writes and quits.
 @end enumerate
 
 @section Editing a File
@@ -665,14 +671,30 @@ Press @kbd{:} from normal mode to enter command mode.
 @cindex command mode commands
 @table @code
 @item :w
-Save the current file.
+Save the current file.  The save is refused, and the status line says so,
+when the file changed on the disk since the editor came to know it: at the
+open, at @code{revert-buffer}, when a saved workspace brought the buffer
+back, or at the last save.  Nothing is written then, and the buffer keeps
+its text.
+@item :w!
+Save the current file even when it changed on the disk.
 @item :q
 Quit the editor.
 @item :wq
-Save and quit.
+Save and quit.  When the save is refused (see @code{:w}), the editor stays
+open.
+@item :wq!
+Save even when the file changed on the disk, then quit.  @code{:x} and
+@code{:x!} do what @code{:wq} and @code{:wq!} do.
 @item :e @var{filename}
 Open a file for editing.
 @end table
+
+The refusal of @code{:w} stands by every door which saves the file of the
+buffer: @kbd{SPC x s}, @code{save-buffer} from T-Lisp, and a client which
+asks the daemon to save.  @code{:wa} writes the buffers whose file did not
+change and says how many it did not write.  A save under another name
+(@code{write-file}) is not refused: the buffer did not know that file.
 
 Press @kbd{Enter} to execute the command.  Press @kbd{Escape} to cancel.
 

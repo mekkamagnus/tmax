@@ -379,10 +379,16 @@ bottom of the screen shows the current mode and cursor position.
   1. Press ‘i’ to enter “insert mode” and start typing text.
   2. Press ‘Escape’ to return to normal mode.
   3. Press ‘:’ to enter command mode, type ‘w’, and press ‘Enter’ to
-     save the file.
+     save the file.  When another program changed the file since the
+     editor opened it (or since it was last saved from the editor), the
+     save is refused and the status line says ‘File changed on disk
+     since open — use :w! to force’.  Type ‘w!’ instead of ‘w’ to write
+     anyway.
   4. Press ‘:’ to enter command mode, type ‘q’, and press ‘Enter’ to
      quit.
-  5. To save and quit in one step, type ‘:wq’ and press ‘Enter’.
+  5. To save and quit in one step, type ‘:wq’ and press ‘Enter’.  When
+     the save is refused (see ‘:w’ above), the editor stays open; ‘:wq!’
+     writes and quits.
 
 4.3 Editing a File
 ==================
@@ -561,13 +567,29 @@ entering Vim-style ex commands.
    Press ‘:’ from normal mode to enter command mode.
 
 ‘:w’
-     Save the current file.
+     Save the current file.  The save is refused, and the status line
+     says so, when the file changed on the disk since the editor came to
+     know it: at the open, at ‘revert-buffer’, when a saved workspace
+     brought the buffer back, or at the last save.  Nothing is written
+     then, and the buffer keeps its text.
+‘:w!’
+     Save the current file even when it changed on the disk.
 ‘:q’
      Quit the editor.
 ‘:wq’
-     Save and quit.
+     Save and quit.  When the save is refused (see ‘:w’), the editor
+     stays open.
+‘:wq!’
+     Save even when the file changed on the disk, then quit.  ‘:x’ and
+     ‘:x!’ do what ‘:wq’ and ‘:wq!’ do.
 ‘:e FILENAME’
      Open a file for editing.
+
+   The refusal of ‘:w’ stands by every door which saves the file of the
+buffer: ‘SPC x s’, ‘save-buffer’ from T-Lisp, and a client which asks
+the daemon to save.  ‘:wa’ writes the buffers whose file did not change
+and says how many it did not write.  A save under another name
+(‘write-file’) is not refused: the buffer did not know that file.
 
    Press ‘Enter’ to execute the command.  Press ‘Escape’ to cancel.
 
@@ -3173,11 +3195,11 @@ Index
 * --init-file:                           Configuration.      (line   42)
 * ::                                     Command Mode.       (line    6)
 * :e:                                    Buffer Management.  (line   13)
-* :q:                                    Basic Usage.        (line   31)
+* :q:                                    Basic Usage.        (line   35)
 * :w:                                    Basic Usage.        (line   29)
-* :wq:                                   Basic Usage.        (line   33)
+* :wq:                                   Basic Usage.        (line   37)
 * ?:                                     Search and Replace. (line    9)
-* *Messages* buffer:                     Basic Usage.        (line   72)
+* *Messages* buffer:                     Basic Usage.        (line   78)
 * /:                                     Search and Replace. (line    9)
 * ~/.config/tmax/init.tlisp:             Configuration.      (line   13)
 * ~/.config/tmax/tlpa/:                  Plugin System.      (line   29)
@@ -3244,7 +3266,7 @@ Index
 * dired:                                 Dired.              (line    6)
 * editing modes:                         Introduction.       (line   27)
 * editing modes <1>:                     Editing Modes.      (line    6)
-* editing workflow:                      Basic Usage.        (line   38)
+* editing workflow:                      Basic Usage.        (line   44)
 * editor API:                            Introduction.       (line   31)
 * editor freezes:                        Troubleshooting.    (line   36)
 * editor settings:                       Configuration.      (line   84)
@@ -3309,7 +3331,7 @@ Index
 * magic mode detection:                  Mode Detection.     (line    6)
 * major modes:                           Major Modes.        (line    6)
 * Messages buffer:                       Introduction.       (line   47)
-* messages buffer:                       Basic Usage.        (line   72)
+* messages buffer:                       Basic Usage.        (line   78)
 * minor modes:                           Minor Modes.        (line    6)
 * modal editing:                         Introduction.       (line   25)
 * mode detection:                        Major Modes.        (line    6)
@@ -3322,7 +3344,7 @@ Index
 * normal mode key bindings:              Key Bindings.       (line    9)
 * normal mode, returning to:             Basic Usage.        (line   28)
 * numeric prefix:                        Key Bindings.       (line   94)
-* observability:                         Basic Usage.        (line   72)
+* observability:                         Basic Usage.        (line   78)
 * opening buffers:                       Buffer Management.  (line   13)
 * operators:                             Operators and Text Objects.
                                                              (line    6)
@@ -3343,7 +3365,7 @@ Index
 * q:                                     Configuration.      (line  100)
 * quasiquote:                            Configuration.      (line  260)
 * query-replace:                         Search and Replace. (line   27)
-* quitting:                              Basic Usage.        (line   31)
+* quitting:                              Basic Usage.        (line   35)
 * quote:                                 Configuration.      (line  240)
 * React frontend:                        Frontends.          (line   35)
 * reference:                             Command Reference.  (line    6)
@@ -3367,7 +3389,7 @@ Index
 * starting daemon:                       Daemon/Client Architecture.
                                                              (line   15)
 * starting tmax:                         Basic Usage.        (line    9)
-* status line:                           Basic Usage.        (line   53)
+* status line:                           Basic Usage.        (line   59)
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
 * switching buffers:                     Buffer Management.  (line   25)
@@ -3421,30 +3443,30 @@ Node: Introduction4332
 Node: Installation7070
 Node: Daemon/Client Architecture9206
 Node: Basic Usage13057
-Node: Editing Modes15644
-Node: Normal Mode16148
-Node: Insert Mode16753
-Node: Characters17334
-Node: Visual Mode18853
-Node: Command Mode19711
-Node: M-x Mode20227
-Node: Major Modes21153
-Node: Built-in Major Modes21768
-Node: Mode Detection24057
-Node: Minor Modes26953
-Node: Key Bindings28147
-Node: Operators and Text Objects91890
-Node: Search and Replace94212
-Node: Kill Ring95806
-Node: Buffer Management97577
-Node: Dired100049
-Node: The ADW View102610
-Node: Configuration107315
-Node: Plugin System114650
-Node: Frontends116850
-Node: Troubleshooting118924
-Node: Command Reference121393
-Node: Index128007
+Node: Editing Modes16042
+Node: Normal Mode16546
+Node: Insert Mode17151
+Node: Characters17732
+Node: Visual Mode19251
+Node: Command Mode20109
+Node: M-x Mode21570
+Node: Major Modes22496
+Node: Built-in Major Modes23111
+Node: Mode Detection25400
+Node: Minor Modes28296
+Node: Key Bindings29490
+Node: Operators and Text Objects93233
+Node: Search and Replace95555
+Node: Kill Ring97149
+Node: Buffer Management98920
+Node: Dired101392
+Node: The ADW View103953
+Node: Configuration108658
+Node: Plugin System115993
+Node: Frontends118193
+Node: Troubleshooting120267
+Node: Command Reference122736
+Node: Index129350
 
 End Tag Table
 
