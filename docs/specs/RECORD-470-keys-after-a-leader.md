@@ -54,6 +54,10 @@ their round.
 | F-37 | 3 | C-2 | LOW | The item `SPC a n` does not name the last turn in the view (`Fikra: no further turns with captured diffs`) | fixed after round 3 (no new round: the piece lands at 8) |
 | F-38 | 3 | C-4 | LOW | The lines of correction and the measures of rounds 1 and 2 stood at the end of the section of round 1, not under "Measured before round 1" | fixed after round 3 (no new round: the piece lands at 8) |
 
+A CORRECTION (2026-12-19, at the landing; a finding of the seventh read of the Evidence): F-24 above is written LOW in this table; the grade of round 2 gives it MEDIUM (its finding 9, `GRADE/470-p2/round-2/grade.md`). By its grade, round 2 named 1 HIGH, 8 MEDIUM, 7 LOW; by this table, 1 HIGH, 7 MEDIUM and 8 LOW. The row stays as it was written.
+A CORRECTION (2026-12-19, at the landing; a finding of the eighth read of the Evidence): F-30 above is filed under C-5, the criterion of the mutation run. It is a point of this table itself (the empty seventh cell of the row of F-15), as the grade of round 2 wrote it (line 19 of `GRADE/470-p2/round-2/grade.md`, LOW); the mutation run is not touched by it. The row stays as it was written.
+
+
 ## Measured before round 1
 
 One line by measure: what was measured, by what, what was observed. The probes are files of
@@ -70,6 +74,8 @@ The census:
 | The keys that are not an item of the section of their state | `GRADE/470-p2/census.ts` on `244c1b1c` | 91, all in the normal state, 91 distinct; the same list as `KEYS_NOT_LANDED` of the test (the script refuses to write otherwise). 370 calls of `key-bind` in 39 files. |
 | The keys whose proper prefix is bound in the normal state | `GRADE/470-p2/prefixes.ts` | `SPC e b` and `SPC e e` (the prefix `SPC e`, in every buffer); the twenty `g …` keys (the prefix `g`, in the major mode `adw` only) |
 | The test before the text | `bun test test/unit/manual-keys-470.test.ts` on the commit of the test (`GRADE/470-p2/red-1.log`) | 3 pass, 3 fail: row 2 names the 91 keys by state; row 5 and row 6 name `normal SPC` |
+
+A CORRECTION (2026-12-19, at the landing; a finding of the sixth read of the Evidence): the row above says `on the commit of the test`. The log names `244c1b1c`, the head BEFORE the commit `a5650611` (its first line is stamped 14:12:56; the commit is of 14:13:29). The row stays as it was written.
 
 The press of each key (`probe-a.test.ts`, `probe-a.log`, on `244c1b1c`; each key in a fresh editor with `alpha beta\n gamma delta\nepsilon zeta\n`): the name the handler gives, the row that answers that name, then the keys of the sequence sent one by one; the mode, the buffer, the count, the status line, the text and the cursor are read.
 
@@ -119,6 +125,8 @@ By family, the measures the items stand on:
 | `z l`, `z h`, `z L`, `z H`, `z s`, `z e` | probe B (`b3g` to `b3t`), C (`c2`); the code | With the cursor at the column 100 of a line of 200: `z s` puts its character first (the viewport goes to the column 100); `z e` puts it last; `z l` and `5 z l` scroll by one and five cells; `z h` back; `z L` by half the pane (forty cells); at the column 0, `z l` carries the cursor to the column 1 (`x` then deletes the SECOND character): the viewport-left-set moves the cursor into the text the window shows; `z H` at the column 5 moves nothing. In a buffer that wraps (the minor mode `visual-line` on) none of them scrolls. |
 | `g 0`, `g ^`, `g m`, `g M`, `g $` | probe C (`c2`), D (`d1`) | `g 0`: the first character of the screen line; `g ^`: its first that is not a blank; `g m`: half the width of the text from the first shown (the last character of a short line); `g M`: half the line, `75 g M`: three quarters, `100 g M`: the last character, `101 g M`: half; `g $`: the last character of the screen line, `3 g $`: two lines lower, a count past the last line: the last line. With the lines wrapping: the screen row of the cursor. |
 | the keys `g …` in a buffer of the major mode `adw` | probe G | `g e` and `g g` run as in every buffer. |
+
+A CORRECTION (2026-12-19, at the landing; a finding of the seventh read of the Evidence): the row `g e`, `g E` of the table above cites probe D as well as probe C. `probe-d.log` holds no line of either key (0 line): their presses are in probe C (`c1`: 20 lines of a press). The row stays as it was written.
 
 Two slips of the tab, told here:
 
@@ -184,6 +192,8 @@ and their logs):
 | `SPC r d` while a capture is open | probe K | The editor is in insert mode in `*Capture*`: the keys of the second press are typed as text (five characters). The line `Capture in progress …` of the code is reached from the normal state only. |
 | The file that cannot be read (`SPC l r`) | probe B (`b5B`, round 0) | The status line says `Reload of module the file failed: Cannot read …`: the coach wrote that the failure goes to `*Messages*` alone; the measure says the status line. |
 
+A CORRECTION (2026-12-19, at the landing; a finding of the ninth read of the Evidence): the row above says that in a buffer of no major mode `3 g h` then `j` "goes three lines down". `probe-k.log` gives the cursor from line 1 to line 3 after `j`: two lines, on a text of three lines; what tells that the count stays is `count true 3` after `3 g h`. The row stays as it was written.
+
 Read in the code and not pressed: `SPC a t` then `SPC a b` (the key writes a thread under the project: `fikra-thread-new` begins
 with `(require-module fikra/adapter)`, `fikra/thread.tlisp`); `SPC p f` and `SPC p s` with no root; `SPC x s` when the file changed
 on the disk; `SPC e e` with no form before the cursor.
@@ -204,6 +214,8 @@ The measures of round 3 (made after the verdict; `probe-n.test.ts`, `probe-n.log
 | `g e` and `g E` on `ab cd  ef` from the column 7 | probe N | Both go to the column 4. |
 | `g e` and `g E` from the first column of a line whose line above is `def ghi, ` | probe N | `g e` goes to the column 6 (`i`); `g E` to the column 7 (the comma). |
 | The typechecks and the thirteen reader files after the fix of round 2 | `step3-r2.table` on `6d94d047` | The four exit 0; 13 green, 219 tests. |
+
+A CORRECTION (2026-12-19, at the landing; a finding of the sixth read of the Evidence): the row above and the section of round 1 say `219 tests` for the thirteen reader files. Their tables give 191: the sum of the column of tests of the 13 rows of `step3-r1.table` (on `1b187ab1`) and of `step3-r2.table` (on `6d94d047`), 3 + 3 + 15 + 6 + 5 + 28 + 26 + 5 + 6 + 28 + 19 + 32 + 15; 191 pass in each. The two lines stay as they were written.
 
 Read in the code and not pressed: `SPC x s` when the file changed on the disk after a save (`commands/save.tlisp`: the time of
 the file is kept at the save, and the check needs it); `SPC a k` in a project with a skill (`fikra/skills.tlisp`: the test of
