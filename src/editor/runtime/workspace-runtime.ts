@@ -86,7 +86,15 @@ export class WorkspaceRuntime {
 
     const bufferModeStates = new Map<string, BufferModeState>();
     for (const [name, modeState] of workspace.bufferModeStates.entries()) {
-      bufferModeStates.set(name, {
+      // SPEC-496 (#496): a workspace keeps the states under the NAME of the buffer; the editor
+      // reads them under its own key (#334 audit r2: the file of the buffer when it has one, else
+      // its name — `getCurrentBufferKey`, `getModeStateForBufferName`). Written under the name,
+      // the state of a buffer with a file came back under a key nobody read: its mode was lost.
+      const key = workspace.bufferMetadata.get(name)?.filename ?? name;
+      // Two buffers of one file share one state in the editor: the first entry of the workspace
+      // gives the mode of that file.
+      if (bufferModeStates.has(key)) continue;
+      bufferModeStates.set(key, {
         majorMode: modeState.majorMode ?? "fundamental",
         activeMinorModes: modeState.minorModes ?? [],
         minorModeActivationOrder: modeState.minorModes ?? [],

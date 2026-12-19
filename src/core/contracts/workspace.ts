@@ -222,6 +222,18 @@ export const rangesToData = (buffer: TextBuffer): BufferRangesData => {
 };
 
 /**
+ * The major mode of a buffer as the data of a saved workspace carries it (SPEC-496, #496): the name
+ * of the mode read in the STATES of the workspace (never in the metadata, where no export writes
+ * it), or NONE when the buffer is in the fundamental mode — an entry without the field means that
+ * mode, as it does in a workspace saved before this field was written. The name is carried as it
+ * is: whether THIS editor knows the mode is asked by nobody here (SPEC-496, Q-3).
+ * @param state - The state of the modes of the buffer in the workspace, when it has one
+ * @returns The name of the major mode, or undefined for the fundamental mode and for no state
+ */
+export const majorModeToData = (state: { majorMode?: string } | undefined): string | undefined =>
+  state?.majorMode === undefined || state.majorMode === "fundamental" ? undefined : state.majorMode;
+
+/**
  * The ranges the data of a buffer holds (SPEC-495): its faces, then its languages. Data saved
  * before has no such field: none. A field that is not an array is none; what each element is,
  * `rangesWithin` decides when the buffer is made.

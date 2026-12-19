@@ -25,7 +25,7 @@ import { createHash } from 'crypto';
 
 // N9: single source of truth for format version (defined in types.ts)
 import { CURRENT_WORKSPACE_FORMAT_VERSION } from './types.ts';
-import { rangesOfData, rangesToData } from './contracts/workspace.ts';
+import { majorModeToData, rangesOfData, rangesToData } from './contracts/workspace.ts';
 import { expandHomePath, isThereAndNotARegularFile, textOfFileBytes } from './file-text.ts';
 export { CURRENT_WORKSPACE_FORMAT_VERSION };
 const CURRENT_FORMAT_VERSION = CURRENT_WORKSPACE_FORMAT_VERSION;
@@ -1035,7 +1035,8 @@ export class WorkspaceManager {
             filename,
             content: contentResult.right,
             modified: meta?.modified ?? false,
-            majorMode: meta?.majorMode,
+            // SPEC-496 (#496): the major mode travels as the minor modes do — read in the states of the modes, where the export of the editor writes it.
+            majorMode: majorModeToData(modeState),
             cursorLine: meta?.cursorLine ?? 0,
             cursorColumn: meta?.cursorColumn ?? 0,
             minorModes: modeState?.minorModes,

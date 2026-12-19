@@ -3086,8 +3086,11 @@ export class Editor {
     this.model = { ...this.model, buffers: this.buffers };
     this.applyUpdate({ type: "SetMode", mode: 'normal' }); // I10: reset mode on workspace switch
 
-    // I4: re-detect major mode for the active buffer
-    if (this.model.currentFilename) {
+    // I4: re-detect major mode for the active buffer. SPEC-496 (#496): only when no other mode
+    // came back for it — the fundamental mode is the absence of a mode, as in an entry of a
+    // workspace saved before the mode was kept. A mode which came back is kept: one set by hand on
+    // a file buffer, and the mode of a listing whose file is a folder.
+    if (this.model.currentFilename && this.getCurrentMajorMode() === "fundamental") {
       this.activateMajorModeForFile(this.model.currentFilename);
     }
   }

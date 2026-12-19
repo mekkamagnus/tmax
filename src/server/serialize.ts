@@ -5,7 +5,7 @@ import { displayLineOf, tabWidthOf } from "../frontend/render/width.ts";
 import { getVisibleViewportTop } from "../core/viewport.ts";
 import type { EditorState, Tab, Window } from "../core/contracts/editor.ts";
 import type { TextBuffer } from "../core/contracts/buffer.ts";
-import { rangesOfData, rangesToData, type BufferRangesData } from "../core/contracts/workspace.ts";
+import { majorModeToData, rangesOfData, rangesToData, type BufferRangesData } from "../core/contracts/workspace.ts";
 import { Either } from "../utils/task-either.ts";
 import type { WorkspaceState, WorkspaceData, BufferMetadata, BufferModeState } from "../core/contracts/workspace.ts";
 import type { SerializedEditorState } from "./rpc/types.ts";
@@ -553,7 +553,8 @@ export function workspaceToData(workspace: WorkspaceState): WorkspaceData {
       filename: meta?.filename,
       content: contentResult._tag === "Right" ? contentResult.right : "",
       modified: meta?.modified ?? false,
-      majorMode: meta?.majorMode,
+      // SPEC-496 (#496): the major mode travels as the minor modes do — read in the states of the modes, where the export of the editor writes it.
+      majorMode: majorModeToData(modeState),
       cursorLine: meta?.cursorLine ?? 0,
       cursorColumn: meta?.cursorColumn ?? 0,
       minorModes: modeState?.minorModes,
