@@ -129,8 +129,26 @@ only `bunx tsc --noEmit --project tsconfig.test.json` was, and it names no error
   - "C-8 the load" R1 and R2: the file of the other program is written over.
 - **Green on the code of today, as they must stay**: "C-4 a forced save", "C-4 :wq! and :x!", "C-6 what does
   not change", "C-8 the load" R3.
-- The table file (`test/unit/save-changed-file-624-table.test.ts`) is not written yet: its rows come with the
-  fix (the embedded open, the answers of the doors of TypeScript in a process).
+- The table file (`test/unit/save-changed-file-624-table.test.ts`) was not written at that hour.
+
+**The table file, red before the fix (2026-12-20, 04:34).** The tab was parked by the lead between 01:16 and
+04:27, then woken. The branch was rebased first on main `c4e17774` (two landings since the base: the tab-name
+check and #496; the delta touched `src/editor/editor.ts`, a file of the piece): the three commits are now
+`41c21d5a`, `7caf8a05` and `3c071149` (the same subjects; the shas of the record before this line are those
+before the rebase). `bun test test/unit/save-changed-file-624-table.test.ts` on `3c071149` — **1 pass, 7 fail**
+(10 s). Log: `GRADE/624/logs/red-624-table-3c071149-043359.log`.
+
+- **Red as meant** (the file of the other program is written over, or the door answers a success): the open at
+  the start of the editor of a terminal; the RPC `open` (a file there, and a file which is not there yet and
+  is made by another program: C-7); the answers of `save-buffer` (it answers the message, not the path or nil);
+  a workspace shown again; a buffer whose record holds a date and whose file changed while the daemon was
+  down; the doors of TypeScript (the RPC `save-file` answered, the RPC `command save-buffer` a success).
+- **Green on the code of today, as it must stay:** "a record with no date: a modified buffer whose file did not
+  change saves; a change of the file after the load is refused" (the second half passes because a save was
+  made before, which is the check of today).
+- Seen in that row and not read: after `i X` and a switch of workspace away and back, the text written by
+  `:w` was `ORIGINAL`, not `XORIGINAL` (the typed `X` was not in the buffer when the workspace came back).
+  Named under "Out of this piece" of the spec until it is measured.
 
 ## Evidence (written once, at the end)
 
