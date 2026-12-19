@@ -9839,8 +9839,9 @@ ripgrep writes.  The commands of a project (@code{project-root},
 @code{project-find-file}, @code{project-search-cmd}) are built on three names
 that find the root of a project, list its files and search them.
 @code{project-find-file} and @code{project-search-cmd} pass
-@code{project-files-walk} and @code{project-search} an ignores list that the
-two names refuse, so those two commands fail on this head.  The event
+@code{project-files-walk} and @code{project-search} an ignores list:
+@code{project-search} takes it (a third argument), @code{project-files-walk}
+refuses it, so @code{project-find-file} fails on this head.  The event
 of ripgrep is made here with @code{json-encode}; the result of
 @code{rg-event->hit} is a hashmap, read with @code{hashmap-get}, and a path
 that depends on the machine is compared with @code{string-suffix-p}.
@@ -9967,18 +9968,25 @@ ends as @code{*.pyc}, @code{*.o}, @code{*.so}, @code{*.dll},
 @end example
 @end deffn
 
-@deffn Function project-search root pattern
+@deffn Function project-search root pattern &optional ignores
 Give the list of the lines of the files under the folder @var{root} that
 hold @var{pattern}, a string of characters as it is written (no regular
 expression, and the case matters).  Each line found is a list of the path
 of the file (as @code{project-files-walk} gives it), its number (from 1)
 and its text without the blanks at its ends, in the order of
-@code{project-files-walk}.  An empty @var{pattern} is in every line.  The files are those of @code{project-files-walk}, read as UTF-8; a
+@code{project-files-walk}.  An empty @var{pattern} is in every line.
+@var{ignores}, when it is given, is a list of names: a folder of one of
+these names is not entered and a file of one is not searched, on top of
+the names @code{project-files-walk} already ignores; an element that is
+not a string is passed over, and a third argument that is not a list ignores
+nothing more.  The files are those of @code{project-files-walk}, read as UTF-8; a
 file that cannot be read is passed over in silence.  The examples make a
 folder under the working folder: type them in one of no consequence.
 @example
 ;; in an empty folder:
-(let ((root "no-such-469") (pattern "a")) (project-search root pattern))  ; => ()
+(let ((root "no-such-469") (pattern "a") (ignores (list))) (project-search root pattern ignores))  ; => ()
+(project-search "no-such-469" "a")             ; => ()
+(project-search "no-such-469" "a" (list "x"))  ; => ()
 (file-mkdir "walk")
 (file-mkdir "walk/sub")
 (write-file-content "walk/a.txt" "alpha has it")
@@ -9986,9 +9994,11 @@ folder under the working folder: type them in one of no consequence.
 (project-search "walk" "has")          ; => (("walk/a.txt" 1 "alpha has it"))
 (project-search "walk" "HAS")          ; => ()
 (length (project-search "walk" ""))    ; => 2
+(project-search "walk" "has" (list "sub"))  ; => (("walk/a.txt" 1 "alpha has it"))
 (write-file-content "walk/sub/c.txt" "gamma has it")
 (length (project-search "walk" "has")) ; => 2
-(project-search "walk")                ; => error "project-search requires exactly 2 arguments"
+(project-search "walk")                ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
+(project-search "walk" "has" (list) "one more")  ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
 (project-search "walk" 1)              ; => error "project-search requires a string for argument at position 2"
 (project-search 1 "a")                 ; => error "project-search requires a string for argument at position 1"
 @end example
