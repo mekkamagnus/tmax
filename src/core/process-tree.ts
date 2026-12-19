@@ -19,8 +19,8 @@
  *   4. A process is alive while signal 0 reaches its pid: passed as the NUMBER 0 (Bun refuses
  *      the string, ADR-0285). A process not yet reaped is alive.
  *   5. `SIGKILL` goes to the shell first and then from the top of the family down: the spawner
- *      is ended before what it spawned (measured: ended the other way round, a loop that began
- *      its job again left one `sleep` alive, ppid 1).
+ *      is ended before what it spawned (seen once, ended the other way round: a loop that began
+ *      its job again left one `sleep` alive, ppid 1 — SPEC-498, the record, M-15).
  * @see src/core/terminal-manager.ts, docs/specs/SPEC-498-shell-kill-ends-its-program.md
  */
 
@@ -214,18 +214,15 @@ const send = (deps: ProcessTreeDeps, pid: number, signal: string): void => {
 
 /**
  * Give each signal to every member, in the order given, that is still the process named
- * (rule 2). Answers the members that were alive and could not be looked at: they got nothing.
+ * (rule 2). A member alive that cannot be looked at gets nothing: it is counted at the end.
  */
-const signalFamily = (deps: ProcessTreeDeps, members: readonly Member[], signals: readonly string[]): number => {
-  let unverified = 0;
+const signalFamily = (deps: ProcessTreeDeps, members: readonly Member[], signals: readonly string[]): void => {
   for (const member of members) {
     if (!isProcessAlive(deps, member.pid)) continue;
     const look = deps.look(member.pid);
-    if (look.kind === "unknown") { unverified++; continue; }
-    if (look.kind === "gone" || look.started !== member.started) continue;
+    if (look.kind !== "seen" || look.started !== member.started) continue;
     for (const signal of signals) send(deps, member.pid, signal);
   }
-  return unverified;
 };
 
 /** Is the root gone, and every member of the family with it? */
