@@ -704,11 +704,7 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
     if (onMain.has(failure.name)) asOnMain.push(said("AS ON MAIN", failure.name));
     else if (note !== undefined) newOnes.push(said("NEW", failure.name, `the run alone was not made: ${note}`));
     else if (failure.file === "") newOnes.push(said("NEW", failure.name, "the run alone was not made: the log names no file for it"));
-    else if (headOf(tree!) !== sha) {
-      // The tree is looked at again before each run: it may have moved while the runs before it ran (each takes up to four minutes).
-      note = "the tree moved while the runs alone were made";
-      newOnes.push(said("NEW", failure.name, `the run alone was not made: ${note}`));
-    } else {
+    else {
       const alone = await runAlone(tree!, failure, trio!);
       // The head is looked at again AFTER the run (F-15): a run alone takes up to four minutes, and its answer is
       // worth something for the sha it started on only.
