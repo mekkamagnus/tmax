@@ -161,6 +161,18 @@ const shortPrivateFolder = (): string => {
   expect(Buffer.byteLength(folder)).toBeLessThanOrEqual(TMP_MAX_BYTES);
   return folder;
 };
+/** The private bases of the temp files the rows made, each removed at the end of the file. */
+const BASES_MADE: string[] = [];
+/**
+ * A SHORT private BASE for the temp files of a make of ONE row (34 bytes for a trio under it). A row that counts
+ * the folders of its base counts only what ITS OWN make made: the real base of the machine is shared by every make
+ * of every tab, and one that started or ended in the seconds of a row made these rows red (#654).
+ */
+const privateBase = (): string => {
+  const base = mkdtempSync("/tmp/tmax-mb-base-XXXXXX");
+  BASES_MADE.push(base);
+  return base;
+};
 
 afterAll(() => {
   for (const proc of STARTED) if (proc.exitCode === null && proc.signalCode === null) proc.kill();
@@ -169,6 +181,11 @@ afterAll(() => {
   for (const { folder, base } of SHORT_MADE) {
     if (dirname(folder) !== base || !basename(folder).startsWith("mb-")) throw new Error(`not removed: ${folder}`);
     rmSync(folder, { recursive: true, force: true });
+  }
+  // The operand of each removal is validated: the folder is under /tmp, and its name is ours.
+  for (const base of BASES_MADE) {
+    if (dirname(base) !== "/tmp" || !basename(base).startsWith("tmax-mb-base-")) throw new Error(`not removed: ${base}`);
+    rmSync(base, { recursive: true, force: true });
   }
 });
 
@@ -511,10 +528,10 @@ describe("a name that is not in the baseline is run alone once on the tree of ma
     forget(tree);
     const made = await run(["make", "--from-log", fileWith("c16-main.log", suiteLog({ head: tree, fails: [], pass: 9, seconds: 100 })), "--sha", tree]);
     expect(made.exit).toBe(0);
-    const base = realTempBase();
+    const base = privateBase();
     const trios = (): string[] => readdirSync(base).filter((name) => name.startsWith("mb-")).sort();
     const before = trios();
-    // No --tmp: alone makes its trio under the temp folder of the process (the real base here).
+    // No --tmp: alone makes its trio under the temp folder of the process (the private base of this row).
     const alone = mb(["alone", fileWith("c16-branch.log", suiteLog({ head: B, fails: [{ file: "slow.test.ts", name: "slow, and new on the branch" }], pass: 9, seconds: 90 })), "--sha", tree, "--tree", join(DIR, "tree-c16")], { TMPDIR: base });
     const end = Date.now() + 20_000;
     while (trios().length === before.length && Date.now() < end) await Bun.sleep(100);
@@ -768,7 +785,7 @@ describe("the suite of make", () => {
   test("a make ended by a signal removes the trio it made and ends what it started: SIGTERM to make alone ends the chain under the lock, and no folder and no process of it stays", { timeout: 60_000 }, async () => {
     const repo = join(DIR, "repo-c16");
     repoAt(repo, { "a.txt": "one\n" });
-    const base = realTempBase();
+    const base = privateBase();
     /** The trio folders under the base of the machine, by name. */
     const trios = (): string[] => readdirSync(base).filter((name) => name.startsWith("mb-")).sort();
     const before = trios();
@@ -864,9 +881,9 @@ describe("the suite of make", () => {
     const repo = join(DIR, "repo-c10b");
     const sha = repoAt(repo, { "a.txt": "one\n" });
     const seen = join(DIR, "seen-c10b.txt");
-    const base = realTempBase();
+    const base = privateBase();
     const before = readdirSync(base).filter((name) => name.startsWith("mb-")).length;
-    // No --tmp: the script makes its trio under the temp folder it finds (here: the real base of the machine).
+    // No --tmp: the script makes its trio under the temp folder it finds (here: the private base of this row).
     const answer = await run(["make"], { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", WATCHER, seen, SUITE]), TMPDIR: base }, repo);
     expect(answer.exit).toBe(0);
     const saw = seenIn(seen);
