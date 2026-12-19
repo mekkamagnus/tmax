@@ -6310,18 +6310,17 @@ which also puts what it writes into a buffer.
      folder of the editor.  The terminal has the width of the terminal
      of the editor and one row less than its height.  The editor does
      not change its mode: the command ‘shell-start’ of the core does.
-     ‘shell-kill’ ends the terminal by its number; on this head the
-     program of the terminal outlives it when that program is an
-     interactive ‘zsh’ (see ‘shell-kill’; the defect is #498).  The
-     examples start a terminal in the folder CWD and end it at once:
-     they do not show that folder, which a reader sees by typing ‘pwd’
-     in the terminal.  CWD is not checked: a value that is not a string
-     is not read.  A folder that does not exist is an error whose text
-     is the system's, raised by Bun when it starts the program; the text
-     names the program of the variable ‘SHELL’.  On a machine whose
-     ‘SHELL’ is ‘/bin/zsh’ it is ‘ENOENT: no such file or directory,
-     posix_spawn '/bin/zsh'’: it is not written in the examples, for it
-     is not the same on another machine.
+     ‘shell-kill’ ends the terminal by its number, and the program of
+     the terminal with every process that program started (see
+     ‘shell-kill’).  The examples start a terminal in the folder CWD and
+     end it at once: they do not show that folder, which a reader sees
+     by typing ‘pwd’ in the terminal.  CWD is not checked: a value that
+     is not a string is not read.  A folder that does not exist is an
+     error whose text is the system's, raised by Bun when it starts the
+     program; the text names the program of the variable ‘SHELL’.  On a
+     machine whose ‘SHELL’ is ‘/bin/zsh’ it is ‘ENOENT: no such file or
+     directory, posix_spawn '/bin/zsh'’: it is not written in the
+     examples, for it is not the same on another machine.
           (shell-kill (shell))                          ; => nil
           (shell-kill (let ((cwd "/")) (shell cwd)))     ; => nil
 
@@ -6341,7 +6340,8 @@ which also puts what it writes into a buffer.
      Give ‘t’ while the terminal ID is not ended, else ‘nil’: after
      ‘shell-kill’, and for a number that is not that of a terminal.  The
      name says whether the terminal was ended, not whether its program
-     is gone (see ‘shell-kill’).
+     is gone: on the synchronous evaluator the program is gone a moment
+     after the call, not at its return (see ‘shell-kill’).
           (let ((id "term-no-such")) (shell-alive-p id))  ; => nil
           (defvar my-shell (shell))
           (shell-alive-p my-shell)                      ; => t
@@ -6399,16 +6399,35 @@ which also puts what it writes into a buffer.
           (shell-kill my-shell)
 
  -- Function: shell-kill id
-     End the terminal ID, and give ‘nil’: from then on the terminal is
-     not written to and not resized, and whether it is ended is read
-     with ‘shell-alive-p’.  The terminal is not removed: the numbers of
-     the terminals are read with ‘shell-list’, and its own is still
-     among them.  A number that is not that of a terminal gives ‘nil’ in
-     the same way.  On this head the program of the terminal is not
-     ended when it is an interactive ‘zsh’: the name sends ‘SIGTERM’,
-     which that shell ignores (measured with ‘/bin/zsh’ on macOS), and
-     the program ends when the process of the editor ends.  The defect
-     is #498.
+     End the terminal ID, and the program of the terminal with every
+     process that program started, and give ‘nil’: from then on the
+     terminal is not written to and not resized, and whether it is ended
+     is read with ‘shell-alive-p’.  The terminal is not removed: the
+     numbers of the terminals are read with ‘shell-list’, and its own is
+     still among them.  A number that is not that of a terminal gives
+     ‘nil’ in the same way, and a terminal that was ended gives ‘nil’
+     without a second signal.
+
+     The program is ended by ‘SIGHUP’, the signal of a terminal that
+     goes away: an interactive ‘zsh’, ‘bash’ or ‘sh’ ignores ‘SIGTERM’
+     (measured on macOS) and ends on ‘SIGHUP’ in a few milliseconds,
+     with the jobs it started.  What is still the same process one
+     second later gets ‘SIGKILL’, which no program can ignore.  A
+     process is reached by its number and its start time together: a
+     number the system gave to another process is never signalled.
+
+     On the asynchronous evaluator, the one of the keys, of M-x and of
+     the ‘eval’ of the daemon, the call returns when the tree is gone.
+     On the synchronous evaluator (‘execute’) the call starts the same
+     end and returns at once: the program is gone a moment later.  One
+     process can be left: one that the shell started after the last read
+     of the table of processes, and that lost its parent after that.
+
+     An editor that stops (‘stop’ of the editor) ends its terminals the
+     same way.  The end of a daemon ends them too: its terminals close,
+     and the system hangs up their programs.  A program made to survive
+     the closing of its terminal survives that end, as it does when any
+     terminal closes.
           (let ((id "term-no-such")) (shell-kill id))  ; => nil
           (defvar my-shell (shell))
           (shell-kill my-shell)                        ; => nil
@@ -10179,31 +10198,31 @@ Node: Editor API --- Modes265952
 Node: Editor API --- Files267141
 Node: Editor API --- JSON283477
 Node: Editor API --- Processes288574
-Node: Editor API --- Folds330211
-Node: Editor API --- Key Bindings337664
-Node: Editor API --- Modules338030
-Node: Editor API --- Hooks344809
-Node: Editor API --- Loading345599
-Node: Editor API --- Syntax346514
-Node: Editor API --- Major Modes363700
-Node: Editor API --- Minor Modes379880
-Node: Editor API --- Plugins385991
-Node: Editor API --- Windows386960
-Node: Editor API --- Registers387755
-Node: Editor API --- LSP388554
-Node: Editor API --- Navigation390548
-Node: Editor API --- Count Prefix408539
-Node: Editor API --- Dired408992
-Node: Editor API --- Replace419702
-Node: Editor API --- Indent420522
-Node: Editor API --- Miscellaneous421147
-Node: Editor API --- AST490090
-Node: Editor API --- Clipboard492962
-Node: Editor API --- Terminal & Viewport493699
-Node: Editor API --- Browse URL499786
-Node: Editor API --- Confirmations504134
-Node: Testing Framework521402
-Node: Index522781
+Node: Editor API --- Folds331381
+Node: Editor API --- Key Bindings338834
+Node: Editor API --- Modules339200
+Node: Editor API --- Hooks345979
+Node: Editor API --- Loading346769
+Node: Editor API --- Syntax347684
+Node: Editor API --- Major Modes364870
+Node: Editor API --- Minor Modes381050
+Node: Editor API --- Plugins387161
+Node: Editor API --- Windows388130
+Node: Editor API --- Registers388925
+Node: Editor API --- LSP389724
+Node: Editor API --- Navigation391718
+Node: Editor API --- Count Prefix409709
+Node: Editor API --- Dired410162
+Node: Editor API --- Replace420872
+Node: Editor API --- Indent421692
+Node: Editor API --- Miscellaneous422317
+Node: Editor API --- AST491260
+Node: Editor API --- Clipboard494132
+Node: Editor API --- Terminal & Viewport494869
+Node: Editor API --- Browse URL500956
+Node: Editor API --- Confirmations505304
+Node: Testing Framework522572
+Node: Index523951
 
 End Tag Table
 

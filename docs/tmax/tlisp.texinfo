@@ -7185,9 +7185,9 @@ one the variable @code{SHELL} of the environment names, started in the folder
 @var{cwd} when it is given, else in the working folder of the editor.  The
 terminal has the width of the terminal of the editor and one row less than its
 height.  The editor does not change its mode: the command @code{shell-start} of
-the core does.  @code{shell-kill} ends the terminal by its number; on this head
-the program of the terminal outlives it when that program is an interactive
-@code{zsh} (see @code{shell-kill}; the defect is #498).  The examples start a terminal
+the core does.  @code{shell-kill} ends the terminal by its number, and the
+program of the terminal with every process that program started (see
+@code{shell-kill}).  The examples start a terminal
 in the folder @var{cwd} and end it at once: they do not show that folder,
 which a reader sees by typing @code{pwd} in the terminal.  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
 not exist is an error whose text is the system's, raised by Bun when it starts
@@ -7219,8 +7219,9 @@ changes nothing.
 @deffn Function shell-alive-p id
 Give @code{t} while the terminal @var{id} is not ended, else @code{nil}: after
 @code{shell-kill}, and for a number that is not that of a terminal.  The name
-says whether the terminal was ended, not whether its program is gone (see
-@code{shell-kill}).
+says whether the terminal was ended, not whether its program is gone: on the
+synchronous evaluator the program is gone a moment after the call, not at its
+return (see @code{shell-kill}).
 @example
 (let ((id "term-no-such")) (shell-alive-p id))  ; => nil
 (defvar my-shell (shell))
@@ -7288,15 +7289,33 @@ that is not ended is resized: a number that is not that of a terminal gives
 @end deffn
 
 @deffn Function shell-kill id
-End the terminal @var{id}, and give @code{nil}: from then on the terminal is
-not written to and not resized, and whether it is ended is read with
+End the terminal @var{id}, and the program of the terminal with every process
+that program started, and give @code{nil}: from then on the terminal is not
+written to and not resized, and whether it is ended is read with
 @code{shell-alive-p}.  The terminal is not removed: the numbers of the terminals
 are read with @code{shell-list}, and its own is still among them.  A number
-that is not that of a terminal gives @code{nil} in the same way.  On this head
-the program of the terminal is not ended when it is an interactive
-@code{zsh}: the name sends @code{SIGTERM}, which that shell ignores (measured
-with @code{/bin/zsh} on macOS), and the program ends when the process of the
-editor ends.  The defect is #498.
+that is not that of a terminal gives @code{nil} in the same way, and a
+terminal that was ended gives @code{nil} without a second signal.
+
+The program is ended by @code{SIGHUP}, the signal of a terminal that goes
+away: an interactive @code{zsh}, @code{bash} or @code{sh} ignores
+@code{SIGTERM} (measured on macOS) and ends on @code{SIGHUP} in a few
+milliseconds, with the jobs it started.  What is still the same process one
+second later gets @code{SIGKILL}, which no program can ignore.  A process is
+reached by its number and its start time together: a number the system gave to
+another process is never signalled.
+
+On the asynchronous evaluator, the one of the keys, of M-x and of the
+@code{eval} of the daemon, the call returns when the tree is gone.  On the
+synchronous evaluator (@code{execute}) the call starts the same end and
+returns at once: the program is gone a moment later.  One process can be left:
+one that the shell started after the last read of the table of processes, and
+that lost its parent after that.
+
+An editor that stops (@code{stop} of the editor) ends its terminals the same
+way.  The end of a daemon ends them too: its terminals close, and the system
+hangs up their programs.  A program made to survive the closing of its
+terminal survives that end, as it does when any terminal closes.
 @example
 (let ((id "term-no-such")) (shell-kill id))  ; => nil
 (defvar my-shell (shell))
