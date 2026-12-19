@@ -59,11 +59,11 @@
  * (rules/machine.md).
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { LOCK_DIR_ENV, lockDirOf } from "./heavy-run.ts";
-import { EXIT_ENDED_BY_LIMIT, LIMIT_MS, formatDuration } from "./run-bounded.ts";
+import { EXIT_ENDED_BY_LIMIT, LIMIT_MS, codeOfSignal, formatDuration } from "./run-bounded.ts";
 
 /** At most this many bytes for the private temp folder of a suite or of a run alone (SPEC-533 p2, C-8). */
 export const TMP_MAX_BYTES = 60;
@@ -78,6 +78,8 @@ const SUITE_COMMAND_HOOK = "MAIN_BASELINE_SUITE_COMMAND";
 const RUNNER = join(import.meta.dir, "run-bounded.ts");
 const HEAVY_RUN = join(import.meta.dir, "heavy-run.ts");
 const SUITE_COMMAND = join(import.meta.dir, "run-unit-tests.ts");
+/** This script itself: under the lock, `take` runs it as THE STEP UNDER THE LOCK (see UNDER_THE_LOCK). */
+const SELF = join(import.meta.dir, "main-baseline.ts");
 
 /** The shape of the summary line of `bun test`, as the log of a suite that ended holds it once. */
 const SUMMARY = "Ran <n> tests across <m> files. [<s>s]";
@@ -110,7 +112,7 @@ export interface SuiteLog extends SuiteCount {
 /** A baseline: the failures of one head of main, in a file. */
 export interface Baseline extends SuiteCount {
   sha: string;
-  /** The moment of the measure (ISO). For a suite: the moment `make` started its chain, before its wait at the lock (the start of the suite itself is the moment on the first line of its log); for a baseline read from a log: the moment it was read. */
+  /** The moment of the measure (ISO): the start of the suite, read under the lock; for a baseline read from a log, the moment it was read. */
   at: string;
   /** `suite`: a suite ran for it. `log`: it was read from a log that was there already. */
   from: "suite" | "log";
@@ -197,10 +199,30 @@ export const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[
 /** The folder of the baselines by default: beside the folder of the repository, in the captures of the lead. */
 export const baselinesFolderOf = (repo: string): string => join(dirname(repo), CAPTURES_FOLDER, "baselines");
 
-/** Is a folder the repository itself, or inside it? Compared as absolute paths. */
+/**
+ * A path as the file system names it: the real path of the nearest folder that is there, then the
+ * rest as it is spelled. Two spellings of one folder must compare equal (on macOS `/var` is a link
+ * to `/private/var`: git names the one, a person may type the other).
+ */
+export const physicalOf = (path: string): string => {
+  let head = resolve(path);
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      return join(realpathSync(head), ...tail);
+    } catch {
+      const parent = dirname(head);
+      if (parent === head) return join(head, ...tail);
+      tail.unshift(basename(head));
+      head = parent;
+    }
+  }
+};
+
+/** Is a folder the repository itself, or inside it? Compared as the file system names them. */
 export const isInsideRepository = (folder: string, repo: string): boolean => {
-  const here = resolve(folder);
-  const root = resolve(repo);
+  const here = physicalOf(folder);
+  const root = physicalOf(repo);
   return here === root || here.startsWith(`${root}/`);
 };
 
@@ -459,28 +481,98 @@ export const whySuiteDidNotEnd = (exit: number): string | undefined => SUITE_DID
  */
 export const lockFolderForTheSuite = (env: Record<string, string | undefined> = process.env): string => lockDirOf(undefined, env);
 
-/** The exits of what runs under the lock (UNDER_THE_LOCK), which make reads: another make wrote the baseline; the tree moved. */
+/**
+ * The exits of THE STEP UNDER THE LOCK, which `make` reads: another `make` wrote the baseline; the tree
+ * moved while this one waited; the tree moved while the suite ran.
+ */
 export const EXIT_ALREADY_THERE = 75;
 export const EXIT_TREE_MOVED = 76;
+export const EXIT_TREE_MOVED_DURING_SUITE = 77;
+
+/** The word that tells this script it is THE STEP UNDER THE LOCK (what `take` runs for `make`): not a verb for a person. */
+export const UNDER_THE_LOCK = "under-the-lock";
 
 /**
- * What runs UNDER THE LOCK, before the runner (F-2: a fact looked at before a wait is not trusted
- * after it). The process that holds the lock looks again at what `make` saw before it waited:
- * the file of the baseline (another `make` may have written it meanwhile) and the head of the tree
- * (it may have moved in half an hour). Then it opens the log ITSELF ALONE — a second `make` never
- * opens the log of the first —, writes its first line, and gives its place to the runner.
- * The words after -c: a name, the file of the baseline, the sha, the tree, the log, the first two
- * words of the suite (for the first line), then the runner and the suite.
+ * THE STEP UNDER THE LOCK (F-2, F-15): a fact looked at before a wait is not trusted after it, and two
+ * steps that must be one under the lock ARE one. The process that holds the lock looks again at what
+ * `make` saw before it waited — the file of the baseline (another `make` may have written it meanwhile)
+ * and the head of the tree —, opens the log ITSELF ALONE (a second `make` never opens the log of the
+ * first), starts the runner and the suite, looks at the head of the tree again, reads the log and WRITES
+ * THE FILE OF THE BASELINE before it ends. The lock is given back only once the file is there: the next
+ * `make` finds it and runs nothing.
+ * The words: the file of the baseline, the sha, the tree, the log, `--`, then the runner and the suite.
  */
-export const UNDER_THE_LOCK = [
-  'if [ -f "$1" ]; then exit 75; fi',
-  '[ "$(git -C "$3" rev-parse HEAD)" = "$2" ] || exit 76',
-  'printf "head %s on %s; through scripts/heavy-run.ts take -- scripts/run-bounded.ts --kind suite -- %s; the tree: %s\\n" "$2" "$(date)" "$5" "$3" > "$4"',
-  // The log is opened BEFORE the words shift: after the shift `$4` is the runner, not the log (seen: a suite log appended to scripts/run-bounded.ts).
-  'exec >> "$4" 2>&1',
-  "shift 5",
-  'exec "$@"',
-].join("\n");
+const suiteUnderTheLock = async (words: string[]): Promise<never> => {
+  const [path, sha, tree, log, dash, ...command] = words;
+  if (!path || !sha || !tree || !log || dash !== "--" || command.length === 0) {
+    process.stderr.write(`main-baseline: ${UNDER_THE_LOCK} is the step scripts/heavy-run.ts take runs for make: it is not for a person.\n`);
+    process.exit(2);
+  }
+  if (existsSync(path)) process.exit(EXIT_ALREADY_THERE);
+  if (headOf(tree) !== sha) process.exit(EXIT_TREE_MOVED);
+  const suiteWords = command.slice(command.indexOf("--") + 1);
+  // The first line names the head (a baseline can be read from this log later). The arguments of the suite are not in it.
+  writeFileSync(log, `head ${sha} on ${new Date().toISOString()}; through scripts/heavy-run.ts take -- scripts/run-bounded.ts --kind suite -- ${suiteWords.slice(0, 2).join(" ")}; the tree: ${tree}\n`);
+  const startedAt = Date.now();
+  const fd = openSync(log, "a");
+  const suite = Bun.spawn(command, { cwd: tree, stdin: "ignore", stdout: fd, stderr: fd });
+  const exit = await suite.exited;
+  closeSync(fd);
+  // A suite that did not end BY ITSELF is no measure, whatever its log holds: its exit is given on, and make says why.
+  if (whySuiteDidNotEnd(exit) !== undefined) process.exit(exit);
+  // The tree is looked at again when the suite has ended (F-11): a suite runs up to forty minutes, and a
+  // commit made in the tree meanwhile makes its log the measure of two heads.
+  if (headOf(tree) !== sha) process.exit(EXIT_TREE_MOVED_DURING_SUITE);
+  const read = textOf(log);
+  const measured = typeof read === "string" ? readSuiteLog(read) : read;
+  if ("reason" in measured) {
+    process.stderr.write(`main-baseline: the suite ended with exit ${exit} and its log cannot be read: ${measured.reason}.\n`);
+    process.exit(1);
+  }
+  // The file is written HERE, under the lock. The moment of the suite is its start, read here.
+  writeBaseline(dirname(log), { sha, at: new Date(startedAt).toISOString(), from: "suite", ...countsOf(measured), failures: measured.failures });
+  process.exit(exit);
+};
+
+/** What this script started and waits for (the chain of `make`, a run alone): a signal to this script is given to it. */
+interface Started {
+  exitCode: number | null;
+  signalCode: number | NodeJS.Signals | null;
+  kill(signal: NodeJS.Signals): void;
+  exited: Promise<number>;
+}
+
+/** What this script started and waits for, and the trio it MADE (nothing when the folder was given by --tmp). */
+let started: Started | undefined;
+let trioMade: Trio | undefined;
+let signalled: NodeJS.Signals | undefined;
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+
+/**
+ * A signal to this script (F-16): what it started gets the same signal — the runner and the lock end the
+ * tree of the suite —, the trio the script MADE is removed, and the script ends with the code of the
+ * signal, as the runner does. A SIGKILL cannot be caught: the trio of that run stays in the temp folder
+ * (`mb-` by name).
+ */
+const onSignal = (signal: NodeJS.Signals): void => {
+  if (signalled !== undefined) return;
+  signalled = signal;
+  const child = started;
+  const end = async (): Promise<never> => {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      try {
+        child.kill(signal);
+        await child.exited;
+      } catch {
+        // gone between the look and the signal
+      }
+    }
+    removeTrio(trioMade);
+    process.stderr.write(`main-baseline: ${signal} ended this script${child ? "; what it had started was ended with it" : ""}; the trio it made is removed.\n`);
+    process.exit(codeOfSignal(signal));
+  };
+  void end();
+};
 
 /** `make`: the failures of a head measured by a suite that runs ONCE, under the lock and the runner. */
 const makeBySuite = async (command: Command, baselines: string, cwd: string): Promise<number> => {
@@ -501,18 +593,21 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
   if ("reason" in trio) return refuse(2, `${trio.reason}: nothing runs.`);
   mkdirSync(baselines, { recursive: true });
   const log = join(baselines, `${sha}.log`);
-  // The chain: the lock, then what runs UNDER it, then the runner and the suite.
-  const chain = [HEAVY_RUN, "take", "--label", `main-baseline ${sha}`, "--", "/bin/sh", "-c", UNDER_THE_LOCK, "main-baseline", path, sha, tree, log, suite.command.slice(0, 2).join(" "), process.execPath, RUNNER, "--kind", "suite", "--", ...suite.command];
+  // The chain: the lock, then THE STEP UNDER IT (this script), then the runner and the suite.
+  const chain = [HEAVY_RUN, "take", "--label", `main-baseline ${sha}`, "--", process.execPath, SELF, UNDER_THE_LOCK, path, sha, tree, log, "--", process.execPath, RUNNER, "--kind", "suite", "--", ...suite.command];
   process.stderr.write(`main-baseline: the suite of ${sha} will run in ${tree}, under the lock and the runner (a limit of ${formatDuration(LIMIT_MS.suite)}): its log will be ${log}\n`);
   // The folder of the lock is read from the environment of MAKE and NAMED to the chain: the lock of piece 1
   // lives under the home, so with the private home of the trio it would be a lock of that home alone, and the
   // suite would run beside every other heavy run of the machine (seen on 2026-12-19 at 09:32).
   const lock = lockFolderForTheSuite(process.env);
   process.stderr.write(`main-baseline: the lock the suite takes is ${lock}.\n`);
-  const startedAt = Date.now();
-  // The two streams of the chain are those of make: the log is opened by the guard alone, under the lock.
+  // The two streams of the chain are those of make: the log is opened by the step under the lock alone.
   const proc = Bun.spawn([process.execPath, ...chain], { cwd: tree, env: { ...envWith(trio), [LOCK_DIR_ENV]: lock }, stdin: "ignore", stdout: "inherit", stderr: "inherit" });
+  started = proc;
+  trioMade = trio;
   const exit = await proc.exited;
+  started = undefined;
+  if (signalled !== undefined) return codeOfSignal(signalled);
   removeTrio(trio);
   if (exit === EXIT_ALREADY_THERE) {
     process.stdout.write(`main-baseline: the baseline of ${sha} was written while this make waited at the lock: ${path}: nothing runs.\n`);
@@ -526,18 +621,18 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
   // prints the whole command line of the suite into the log).
   const notEnded = whySuiteDidNotEnd(exit);
   if (notEnded !== undefined) return refuse(1, `the suite ${notEnded} (exit ${exit}): nothing is written.`, `The log is kept: ${log}`);
-  // The tree is looked at AGAIN when the suite has ended (F-11): a suite runs up to forty minutes, and a
-  // commit made in the tree meanwhile makes its log the measure of two heads.
-  const after = headOf(tree);
-  if (after !== sha) return refuse(1, `the tree ${tree} moved while the suite ran: it is at ${after} now, not at ${sha}: nothing is written.`, "The log is kept: it is the measure of two heads, of neither alone.");
-  const read = textOf(log);
-  const measured = typeof read === "string" ? readSuiteLog(read) : read;
-  if ("reason" in measured) {
-    return refuse(1, `the suite ended with exit ${exit} and its log cannot be read: ${measured.reason}.`, `Nothing is written: a baseline is a whole suite that ended. The log is kept: ${log}`);
+  if (exit === EXIT_TREE_MOVED_DURING_SUITE) {
+    const now = headOf(tree);
+    return refuse(1, `the tree ${tree} moved while the suite ran: it is at ${now} now, not at ${sha}: nothing is written.`, "The log is kept: it is the measure of two heads, of neither alone.");
   }
-  const baseline: Baseline = { sha, at: new Date(startedAt).toISOString(), from: "suite", ...countsOf(measured), failures: measured.failures };
-  const written = writeBaseline(baselines, baseline);
-  process.stdout.write(`main-baseline: the baseline of ${sha} is written: ${written} (${measured.fail} fail of ${measured.ran} rows, in ${formatDuration(measured.durationMs)}; the suite ended with exit ${exit}; its log: ${log})\n`);
+  // The file was written under the lock, or the step under the lock said why it could not read the log.
+  const written = existsSync(path) ? readBaseline(path) : ({ reason: `no baseline was written (exit ${exit})` } as const);
+  if ("reason" in written) {
+    const read = textOf(log);
+    const measured = typeof read === "string" ? readSuiteLog(read) : read;
+    return refuse(1, `the suite ended with exit ${exit} and ${written.reason}${"reason" in measured ? `; its log cannot be read: ${measured.reason}` : ""}.`, `Nothing is written: a baseline is a whole suite that ended. The log is kept: ${log}`);
+  }
+  process.stdout.write(`main-baseline: the baseline of ${sha} is written under the lock: ${path} (${written.fail} fail of ${written.ran} rows, in ${formatDuration(written.durationMs)}; the suite ended with exit ${exit}; its log: ${log})\n`);
   return 0;
 };
 
@@ -548,7 +643,9 @@ type Alone = { outcome: "red" | "green"; reason?: undefined } | { outcome: "not 
 const runAlone = async (tree: string, failure: Failure, trio: Trio): Promise<Alone> => {
   const command = [process.execPath, "test", join(tree, failure.file), `--test-name-pattern=${escapeRegex(failure.name)}`];
   const proc = Bun.spawn([process.execPath, RUNNER, "--", ...command], { cwd: tree, env: envWith(trio), stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+  started = proc;
   const [exit, out, receipt] = await Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+  started = undefined;
   process.stderr.write(receipt);
   // BOTH streams are read: when they are two pipes, `bun test` prints its `(fail)` lines and its
   // counts on the ERROR output, and only its first line on the other (measured 2026-12-19).
@@ -594,6 +691,7 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
         const made = trioFor(command.tmp);
         if ("reason" in made) note = made.reason;
         else trio = made;
+        trioMade = trio;
       }
     }
   }
@@ -612,6 +710,14 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
       newOnes.push(said("NEW", failure.name, `the run alone was not made: ${note}`));
     } else {
       const alone = await runAlone(tree!, failure, trio!);
+      // The head is looked at again AFTER the run (F-15): a run alone takes up to four minutes, and its answer is
+      // worth something for the sha it started on only.
+      if (headOf(tree!) !== sha) {
+        newOnes.push(said("NEW", failure.name, "the run alone was not made: the tree moved while the run alone was made"));
+        // The names after it are not run at all: the tree is no longer the one of the baseline.
+        note = "the tree moved while the runs alone were made";
+        continue;
+      }
       ran++;
       if (alone.outcome === "red") {
         asOnMain.push(said("AS ON MAIN, ALONE", failure.name));
@@ -635,6 +741,10 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
 
 /** The command line of the script. */
 const main = async (): Promise<never> => {
+  // The step under the lock is what `take` runs for make (not a verb for a person).
+  if (process.argv[2] === UNDER_THE_LOCK) await suiteUnderTheLock(process.argv.slice(3));
+  // A signal to this script ends what it starts and removes the trio it makes (F-16).
+  for (const signal of SIGNALS) process.on(signal, onSignal);
   const parsed = readCommand(process.argv.slice(2));
   if ("help" in parsed) {
     process.stdout.write(`${USAGE}\n`);

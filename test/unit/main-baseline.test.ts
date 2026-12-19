@@ -19,11 +19,11 @@ import { afterAll, describe, expect, test } from "bun:test";
 /** A process of the script, started by the door: its output and its error output are pipes. */
 type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { HOLDER, LOCK_DIR_ENV, makeRecordDir, removeRecordDir } from "../../scripts/heavy-run.ts";
-import { startTimeOf } from "../../scripts/run-bounded.ts";
+import { isAlive, readProcessTable, startTimeOf } from "../../scripts/run-bounded.ts";
 import { TMP_MAX_BYTES, USAGE, baselinesFolderOf, lockFolderForTheSuite, whySuiteDidNotEnd, escapeRegex, isInsideRepository, makePrivateTrio, readSuiteLog } from "../../scripts/main-baseline.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
@@ -45,9 +45,9 @@ const lockFree = (): boolean => readdirSync(LOCK).every((name) => name === "queu
 /** Every process of the script this file started. */
 const STARTED: Subprocess[] = [];
 
-/** THE door to the script: a private folder of the baselines by the flag, a private folder of the lock by the environment name. */
-const mb = (args: string[], env: Record<string, string | undefined> = {}, cwd: string = DIR): Subprocess => {
-  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--baselines", BASE], {
+/** THE door to the script: a private folder of the baselines by the flag (BASE, or a folder a row names to prove a refusal), a private folder of the lock by the environment name. */
+const mb = (args: string[], env: Record<string, string | undefined> = {}, cwd: string = DIR, baselines: string = BASE): Subprocess => {
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--baselines", baselines], {
     cwd,
     stdin: "ignore",
     stdout: "pipe",
@@ -220,12 +220,20 @@ describe("a head is measured once", () => {
     const count = join(DIR, "count-c2b.txt");
     // The stand-in says when it starts, works a moment, says when it ends: the second make starts while the first suite runs.
     const standIn = JSON.stringify(["/bin/sh", "-c", 'echo start >> "$0"; sleep 1.5; echo end >> "$0"; cat "$1"', count, SUITE]);
-    const first = mb(["make"], { MAIN_BASELINE_SUITE_COMMAND: standIn, TMPDIR: realTempBase() }, repo);
+    // A `git` on the PATH of the two makes that answers `rev-parse HEAD` two seconds late (F-15): the look of the
+    // second `take` for the lock (one a second) then falls for sure in the time between the end of the first chain
+    // and what the first `make` does after it. The file is written UNDER the lock, before it is given back.
+    const slowGit = join(DIR, "slow-git");
+    mkdirSync(slowGit, { recursive: true });
+    writeFileSync(join(slowGit, "git"), '#!/bin/sh\n[ "$1" = "rev-parse" ] && [ "$2" = "HEAD" ] && sleep 2\nexec /usr/bin/git "$@"\n');
+    chmodSync(join(slowGit, "git"), 0o755);
+    const slow = { MAIN_BASELINE_SUITE_COMMAND: standIn, TMPDIR: realTempBase(), PATH: `${slowGit}:/usr/bin:/bin` };
+    const first = mb(["make"], slow, repo);
     // Waits until the first suite runs (its count says so), looking ten times a second.
     const end = Date.now() + 20_000;
     while (!existsSync(count) && Date.now() < end) await Bun.sleep(100);
     expect(readFileSync(count, "utf8")).toBe("start\n");
-    const second = mb(["make"], { MAIN_BASELINE_SUITE_COMMAND: standIn, TMPDIR: realTempBase() }, repo);
+    const second = mb(["make"], slow, repo);
     const [one, two] = await Promise.all([settled(first), settled(second)]);
     expect([one.exit, two.exit]).toEqual([0, 0]);
     expect(one.stderr).toContain("the lock is taken");
@@ -486,6 +494,41 @@ describe("compare says of each failure", () => {
 
 describe("a name that is not in the baseline is run alone once on the tree of main", () => {
 
+  test("an alone ended by a signal removes the trio it made and ends the run alone it started: SIGTERM to it alone, and no folder and no process of it stays", { timeout: 60_000 }, async () => {
+    const count = join(DIR, "count-c16-alone.txt");
+    const tree = repoAt(join(DIR, "tree-c16"), {
+      "test/unit/slow.test.ts": [
+        'import { appendFileSync } from "node:fs";',
+        'import { test, expect } from "bun:test";',
+        'test("slow, and new on the branch", async (): Promise<void> => {',
+        "  await Bun.sleep(30_000);",
+        `  appendFileSync(${JSON.stringify(count)}, "ran\\n");`,
+        "  expect(1).toBe(1);",
+        "});",
+        "",
+      ].join("\n"),
+    });
+    forget(tree);
+    const made = await run(["make", "--from-log", fileWith("c16-main.log", suiteLog({ head: tree, fails: [], pass: 9, seconds: 100 })), "--sha", tree]);
+    expect(made.exit).toBe(0);
+    const base = realTempBase();
+    const trios = (): string[] => readdirSync(base).filter((name) => name.startsWith("mb-")).sort();
+    const before = trios();
+    // No --tmp: alone makes its trio under the temp folder of the process (the real base here).
+    const alone = mb(["alone", fileWith("c16-branch.log", suiteLog({ head: B, fails: [{ file: "slow.test.ts", name: "slow, and new on the branch" }], pass: 9, seconds: 90 })), "--sha", tree, "--tree", join(DIR, "tree-c16")], { TMPDIR: base });
+    const end = Date.now() + 20_000;
+    while (trios().length === before.length && Date.now() < end) await Bun.sleep(100);
+    expect(trios().filter((name) => !before.includes(name)).length).toBe(1);
+    await Bun.sleep(1500);
+    alone.kill();
+    expect((await settled(alone)).exit).toBe(143);
+    expect(trios()).toEqual(before);
+    // The row of the tree never ended, and nothing of the tree runs.
+    expect(existsSync(count)).toBe(false);
+    const table = readProcessTable() ?? [];
+    expect(table.some((row) => row.command.includes(join(DIR, "tree-c16")))).toBe(false);
+  });
+
   test("a name that fails twice in one log is ONE name: read once with the file of its first line, said once, run alone once", { timeout: 120_000 }, async () => {
     const twice = suiteLog({ head: B, fails: [{ file: "alone.test.ts", name: "red on main too" }, { file: "other.test.ts", name: "red on main too" }], pass: 9, seconds: 90 });
     const read = readSuiteLog(twice);
@@ -506,7 +549,7 @@ describe("a name that is not in the baseline is run alone once on the tree of ma
     expect(linesOf(count)).toEqual(["red on main too"]);
   });
 
-  test("a tree that moves while the runs alone are made: the name after the move is not run alone; it stays NEW and the line says that the tree moved", { timeout: 120_000 }, async () => {
+  test("a tree that moves while the runs alone are made: the answer of the run that moved the tree is not believed, and the name after the move is not run alone; both stay NEW and the line says that the tree moved", { timeout: 120_000 }, async () => {
     const count = join(DIR, "count-c8-moved.txt");
     const path = join(DIR, "tree-c8-moved");
     const sha = repoAt(path, {
@@ -535,7 +578,7 @@ describe("a name that is not in the baseline is run alone once on the tree of ma
     const answer = await run(["alone", log, "--sha", sha, "--tree", path, "--tmp", shortPrivateFolder()], { TMPDIR: LONG_TMP });
     expect(answer.exit).toBe(1);
     expect(verdictsOf(answer.out)).toEqual([
-      "AS ON MAIN, ALONE  the first, red on main too",
+      "NEW         the first, red on main too (the run alone was not made: the tree moved while the run alone was made)",
       "NEW         the second, new on the branch (the run alone was not made: the tree moved while the runs alone were made)",
     ]);
     expect(linesOf(count)).toEqual(["the first"]);
@@ -646,6 +689,30 @@ describe("a name that is not in the baseline is run alone once on the tree of ma
 });
 
 describe("the suite of make", () => {
+
+  test("a make ended by a signal removes the trio it made and ends what it started: SIGTERM to make alone ends the chain under the lock, and no folder and no process of it stays", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c16");
+    repoAt(repo, { "a.txt": "one\n" });
+    const base = realTempBase();
+    /** The trio folders under the base of the machine, by name. */
+    const trios = (): string[] => readdirSync(base).filter((name) => name.startsWith("mb-")).sort();
+    const before = trios();
+    // A stand-in that says when it runs (the pid of its leader) and works long enough to be interrupted.
+    const marker = join(DIR, "c16-marker");
+    const standIn = JSON.stringify(["/bin/sh", "-c", 'echo "$$" > "$0"; sleep 40', marker]);
+    const make = mb(["make"], { MAIN_BASELINE_SUITE_COMMAND: standIn, TMPDIR: base }, repo);
+    // Waits until the suite runs (its marker is there) and make has made its trio under the base.
+    const end = Date.now() + 20_000;
+    while ((!existsSync(marker) || trios().length === before.length) && Date.now() < end) await Bun.sleep(100);
+    expect(existsSync(marker)).toBe(true);
+    expect(trios().filter((name) => !before.includes(name)).length).toBe(1);
+    make.kill();
+    expect((await settled(make)).exit).toBe(143);
+    expect(trios()).toEqual(before);
+    // The leader of the suite is gone, and the lock is free.
+    expect(isAlive(Number(readFileSync(marker, "utf8").trim()))).toBe(false);
+    expect(lockFree()).toBe(true);
+  });
   /** A stand-in for the suite that writes what it sees: its settings, its parent and the parent of its parent, the lock. */
   const WATCHER = join(DIR, "watcher.sh");
   writeFileSync(
@@ -661,6 +728,8 @@ describe("the suite of make", () => {
       '  echo "socket=$TMAX_SOCKET"',
       '  echo "parent=$P $(ps -o command= -p $P)"',
       '  echo "grand=$G $(ps -o command= -p $G)"',
+      // The parent of the grand: the take that holds the lock (the suite, the runner, the step under the lock, the take).
+      "  echo \"great=$(ps -o ppid= -p $G | tr -d ' ') $(ps -o command= -p $(ps -o ppid= -p $G | tr -d ' '))\"",
       '  echo "holder_pid=$(cat "$TMAX_HEAVY_LOCK_DIR/holder/pid" 2>/dev/null)"',
       '  echo "holder_label=$(cat "$TMAX_HEAVY_LOCK_DIR/holder/label" 2>/dev/null)"',
       // How many waiters the queue holds (the folder of the queue stays, empty, once it is made).
@@ -699,10 +768,12 @@ describe("the suite of make", () => {
     expect(saw.home).toBe(join(trio, "h"));
     expect(saw.socket).toBe(join(trio, "s"));
     expect(saw.parent).toMatch(/run-bounded\.ts --kind suite -- /);
-    // `ps` prints the words of a command without their quotes.
-    expect(saw.grand).toMatch(new RegExp(`heavy-run\\.ts take --label main-baseline ${sha} -- /`));
+    // The suite runs under the runner, under THE STEP UNDER THE LOCK (this script, which writes the file before
+    // the lock is given back), under the take. `ps` prints the words of a command without their quotes.
+    expect(saw.grand).toMatch(/main-baseline\.ts under-the-lock /);
+    expect(saw.great).toMatch(new RegExp(`heavy-run\\.ts take --label main-baseline ${sha} -- `));
     // While the suite ran, the lock was held by the take, and the suite was alone: no waiter.
-    expect(saw.holder_pid).toBe(saw.grand!.split(" ")[0]);
+    expect(saw.holder_pid).toBe(saw.great!.split(" ")[0]);
     expect(saw.holder_label).toBe(`main-baseline ${sha}`);
     expect(saw.queue).toBe("0");
     // The lock was the one named to make (the folder of this test), and no lock was made under the home of the trio.
@@ -746,7 +817,7 @@ describe("the suite of make", () => {
     const saw = seenIn(seen);
     expect(saw.lock_dir).toBe(join(home, ".heavy-run"));
     expect(saw.home_lock).toBe("none");
-    expect(saw.holder_pid).toBe(saw.grand!.split(" ")[0]);
+    expect(saw.holder_pid).toBe(saw.great!.split(" ")[0]);
     expect(saw.holder_label).toBe(`main-baseline ${sha}`);
     // The lock was taken under that home (its folder is there, empty once the run is over), and not in the folder of this test.
     expect(existsSync(join(home, ".heavy-run"))).toBe(true);
@@ -810,7 +881,6 @@ describe("the suite of make", () => {
     expect(refused.exit).toBe(2);
     expect(refused.stderr).toContain("the private temp folder is 61 bytes; at most 60");
     expect(existsSync(seen61)).toBe(false);
-    // A relative --tmp is one letter, and a folder: it is measured where it leads (the working folder of make).
     // A relative --tmp is one letter, and a folder: it is measured where it leads — the working folder of
     // make, by its physical path (eight bytes longer here than by the way it is spelled). Before the fix it
     // counted one byte and was taken.
@@ -872,6 +942,34 @@ describe("the suite of make", () => {
 });
 
 describe("the folder of the baselines", () => {
+
+  test("a folder of the baselines inside the repository is refused at the door (exit 2): a make with such a folder runs nothing", { timeout: 30_000 }, async () => {
+    const repo = join(DIR, "repo-c18");
+    repoAt(repo, { "a.txt": "one\n" });
+    const inside = join(repo, "baselines");
+    const count = join(DIR, "count-c18.txt");
+    const answer = await settled(mb(["make"], { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", "-c", 'echo run >> "$0"', count]) }, repo, inside));
+    expect(answer.exit).toBe(2);
+    expect(answer.stderr).toContain("the baselines live outside the repository");
+    expect(answer.stderr).toContain(inside);
+    expect(existsSync(count)).toBe(false);
+    expect(existsSync(inside)).toBe(false);
+    expect(readdirSync(LOCK).filter((name) => name !== "queue")).toEqual([]);
+  });
+
+  test("--help prints the usage and exits 0; an option that is not one of the script, or one without a value, is refused (exit 2)", { timeout: 30_000 }, async () => {
+    const help = await run(["--help"]);
+    expect(help.exit).toBe(0);
+    expect(help.out).toContain("Usage:");
+    expect(help.out).toContain("--baselines <folder>");
+    expect(help.stderr).toBe("");
+    const unknown = await run(["make", "--no-such-option"]);
+    expect(unknown.exit).toBe(2);
+    expect(unknown.stderr).toContain("not an option of main-baseline: --no-such-option");
+    const noValue = await run(["make", "--sha"]);
+    expect(noValue.exit).toBe(2);
+    expect(noValue.stderr).toContain("--sha gives a value");
+  });
   test("the folder of the baselines is the sibling of the repository by default (tmax-lead-captures/baselines beside it), outside the repository, and one inside the repository is told apart", () => {
     expect(baselinesFolderOf("/Users/someone/typescript/tmax.wt-533")).toBe("/Users/someone/typescript/tmax-lead-captures/baselines");
     const here = baselinesFolderOf(REPO);
@@ -880,13 +978,20 @@ describe("the folder of the baselines", () => {
     expect(isInsideRepository(join(REPO, "baselines"), REPO)).toBe(true);
     expect(isInsideRepository(REPO, REPO)).toBe(true);
     expect(isInsideRepository(join(DIR, "baselines"), REPO)).toBe(false);
+    // Two spellings of one folder compare equal: on this machine `/var` is a link to `/private/var`, and git
+    // names the real one. A folder that is not there yet is placed by the nearest one that is.
+    expect(realpathSync(DIR)).not.toBe(DIR);
+    expect(isInsideRepository(DIR, realpathSync(DIR))).toBe(true);
+    expect(isInsideRepository(join(DIR, "not-there-yet", "baselines"), realpathSync(DIR))).toBe(true);
   });
 
   test("a test never writes in the folder of the machine, and never takes the lock of the machine: the script is started in ONE place, and that door gives a private folder of each", () => {
     const text = readFileSync(import.meta.path, "utf8");
     expect(text.match(/\[process\.execPath, SCRIPT, /g)?.length).toBe(1);
     const door = text.slice(text.indexOf("const mb = ("), text.indexOf("/** What a run of the script answered. */"));
-    expect(door).toContain('"--baselines", BASE');
+    expect(door).toContain('"--baselines", baselines');
+    // The folder is BASE unless a row names another.
+    expect(door).toContain("baselines: string = BASE");
     expect(door).toContain("[LOCK_DIR_ENV]: LOCK");
   });
 });
