@@ -472,12 +472,13 @@ describe("compare says of each failure", () => {
 describe("a name that is not in the baseline is run alone once on the tree of main", () => {
 
   test("a name that fails twice in one log is ONE name: read once with the file of its first line, said once, run alone once", { timeout: 120_000 }, async () => {
-    const twice = suiteLog({ head: B, fails: [{ file: "alone.test.ts", name: "red on main too" }, { file: "alone.test.ts", name: "red on main too" }], pass: 9, seconds: 90 });
+    const twice = suiteLog({ head: B, fails: [{ file: "alone.test.ts", name: "red on main too" }, { file: "other.test.ts", name: "red on main too" }], pass: 9, seconds: 90 });
     const read = readSuiteLog(twice);
     expect("reason" in read).toBe(false);
     if ("reason" in read) return;
     expect(read.fail).toBe(2);
-    expect(read.failures).toEqual([{ name: "red on main too", file: "test/unit/one.test.ts".replace("one", "alone") }]);
+    // The name is kept with the file of its FIRST line.
+    expect(read.failures).toEqual([{ name: "red on main too", file: "test/unit/alone.test.ts" }]);
     const count = join(DIR, "count-c8-twice.txt");
     const tree = treeOf(count, "c8-twice");
     forget(tree.sha);

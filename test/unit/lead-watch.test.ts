@@ -403,6 +403,19 @@ describe("--live makes the model from the machine", () => {
     expect("reason" in model).toBe(false);
     if ("reason" in model) return;
     expect(model.lock).toEqual({ holder: { label: "a holder by hand", since: ago(40) }, queue: [{ label: "a waiter by hand", since: ago(31) }] });
+    // A holder whose pid is DEAD, or is alive with ANOTHER start time, is no holder: not in the model (F-5).
+    for (const record of [
+      { pid: 7, started: "Thu Jan  1 00:00:00 1970", label: "a dead holder by hand" },
+      { pid: process.pid, started: "Sat Dec 19 09:00:00 2026", label: "a holder whose pid reads as another's" },
+    ]) {
+      expect(removeRecordDir(join(LOCK, HOLDER))).toBe(true);
+      expect(makeRecordDir(join(LOCK, HOLDER), { ...record, worktree: DIR, since: ago(40) })).toBe(true);
+      const withDead = liveModel({ lockDir: LOCK, ask: psOf, refusals, panes });
+      expect("reason" in withDead).toBe(false);
+      if (!("reason" in withDead)) expect(withDead.lock?.holder).toBeNull();
+    }
+    expect(removeRecordDir(join(LOCK, HOLDER))).toBe(true);
+    expect(makeRecordDir(join(LOCK, HOLDER), { ...liveRecord("a holder by hand"), since: ago(40) })).toBe(true);
     expect(model.refusals).toEqual([{ model: "glm-5.4", at: ago(50), resets: ago(1) }]);
     expect(model.panes).toEqual([{ tab: "work-533", idleMs: 31 * MINUTE, running: false }]);
     // The model of the machine is watched as any model is: here a wait, a refusal and a pane are said.
