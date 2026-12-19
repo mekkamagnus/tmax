@@ -24,10 +24,11 @@ const saidOf = (id: string, end: ProcessTreeEnd): string | undefined => {
   if (!end.rootLeft && end.left.length === 0 && end.unverified === 0 && !end.familyUnknown) return undefined;
   const said: string[] = [];
   if (end.rootLeft) said.push("its program is still running");
-  if (end.left.length > 0) said.push(`${end.left.length} process(es) it started are still running (${end.left.map((member) => `
-pid ${member.pid}`).join(",")})`);
-  if (end.unverified > 0) said.push(`${end.unverified} could not be looked at, and nothing was sent to them`);
-  if (end.familyUnknown) said.push("the table of processes could not be read: what the program started is not known");
+  if (end.left.length > 0) said.push(`${end.left.length} process(es) it started are still running (${end.left.map((member) => `pid ${member.pid}`).join(", ")})`);
+  // A member that could not be looked at got no signal at the look that failed (the polite one,
+  // or the one before SIGKILL): the sentence says only that.
+  if (end.unverified > 0) said.push(`the signal that ends could not be given to ${end.unverified} of them (they could not be looked at)`);
+  if (end.familyUnknown) said.push("a read of the table of processes could not be made: what the program started is not all known");
   return `shell-kill: the end of terminal ${id} is not complete: ${said.join("; ")}`;
 };
 

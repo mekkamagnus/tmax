@@ -2,8 +2,9 @@
  * @file process-tree-498.test.ts
  * @description #498 — `endProcessTree` (`src/core/process-tree.ts`): the signals, their order,
  *   who is signalled and who is not, with the table, the clock, the signals and the sleep GIVEN
- *   (criterion C-6 of `SPEC-498`); then the two readers of `ps` on canned answers; then two
- *   processes of the file itself, ended through the real system.
+ *   (criterion C-6 of `SPEC-498`); then the two readers of `ps` on canned answers; then three
+ *   rows on processes of the file itself, ended through the real system (the last two are the
+ *   evidence of C-2 on real processes).
  *
  *   The fake world: processes that die on some signals and ignore the others, a clock that moves
  *   only when the end sleeps, and a trace of every signal (with the time it was sent).
@@ -241,6 +242,27 @@ describe("#498 endProcessTree with the system given", () => {
     world.looks.set(10, [{ kind: "seen", started: "start-10" }, { kind: "seen", started: "start-10" }, { kind: "seen", started: "another process" }]);
     expect(await endProcessTree(10, world.deps())).toEqual({ ...GONE, family: 1 });
     expect(world.signals()).toEqual(["11:SIGHUP", "10:SIGHUP"]);
+  });
+
+  test("C-6: when the FIRST read of the table cannot be made the family is unknown: the shell is signalled alone, and a job it had is left", async () => {
+    // Round 2, finding 1: the shell leaves on the polite signal, and the second read finds
+    // nothing under a root that is gone.
+    const world = new World().add(10, ["SIGHUP"]).add(11, ["SIGHUP"]);
+    world.tables.push(undefined, [row(11, 1, world)]);
+    expect(await endProcessTree(10, world.deps())).toEqual({ family: 0, familyUnknown: true, rootLeft: false, left: [], unverified: 0 });
+    expect(world.signals()).toEqual(["10:SIGHUP"]);
+    expect(world.reads).toBe(2);
+    expect(world.alive.has(11)).toBe(true);
+  });
+
+  test("C-6: when the SECOND read of the table cannot be made the family is unknown too: what was started during the grace is not named", async () => {
+    const world = new World().add(10, ["SIGHUP"]).add(11, ["SIGKILL"]).add(13, ["SIGKILL"]);
+    // 13 was started by 11 during the grace: it is in no table the end reads (the second cannot be).
+    world.tables.push([row(10, 1, world), row(11, 10, world)], undefined);
+    expect(await endProcessTree(10, world.deps())).toEqual({ family: 1, familyUnknown: true, rootLeft: false, left: [], unverified: 0 });
+    expect(world.signals()).toEqual(["11:SIGHUP", "10:SIGHUP", "11:SIGKILL"]);
+    expect(world.reads).toBe(2);
+    expect(world.alive.has(13)).toBe(true);
   });
 
   test("C-6: a root that cannot be named (its look cannot be made) is not signalled at all, no table is read, and the end says so", async () => {

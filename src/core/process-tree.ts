@@ -95,7 +95,7 @@ export const DEFAULT_TREE_OPTIONS: ProcessTreeOptions = {
 export interface ProcessTreeEnd {
   /** The processes named in the family: every descendant of the root at the first look, and those at the look before `SIGKILL`. */
   readonly family: number;
-  /** The table could not be read: the family is unknown. */
+  /** A read of the table could not be made: the family is unknown, in whole (the first) or in part (what was started during the grace). */
   readonly familyUnknown: boolean;
   /** The root was still alive when the end gave up (or could not be named). */
   readonly rootLeft: boolean;
@@ -324,7 +324,7 @@ export const endProcessTree = async (
   }
   return {
     family: members.length,
-    familyUnknown: rows === undefined && rowsNow === undefined,
+    familyUnknown: rows === undefined || rowsNow === undefined,
     rootLeft: rootIdentity !== "other",
     left,
     unverified,

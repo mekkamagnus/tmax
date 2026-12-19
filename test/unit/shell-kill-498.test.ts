@@ -12,8 +12,11 @@
  *   - C-3: the synchronous evaluator (`interpreter.execute`).
  *   - C-4: the `dispose()` of the fixture, which calls `Editor.stop()`.
  *   - C-5: a REAL daemon, a child process reached through a private socket.
- *   - C-7: an id that is not that of a terminal, or of a terminal that was ended.
- *   The rows with the clock, the table and the signals given are `process-tree-498.test.ts` (C-6).
+ *   - C-7: an id that is not that of a terminal, or of a terminal that was ended; a terminal
+ *     whose program left by itself.
+ *   - C-10: the line in `*Messages*` when an end left something.
+ *   The rows with the clock, the table and the signals given are `process-tree-498.test.ts` (C-6),
+ *   with three of its rows on real processes for C-2.
  *
  *   Run (the private socket, temp folder and home typed in the command):
  *   TMAX_SOCKET=<private> TMPDIR=<private> HOME=<private> SHELL=/bin/zsh \
@@ -51,7 +54,7 @@ interface ProcRow extends ProcRef {
 }
 
 const REPO = join(import.meta.dir, "../..");
-/** The bound a row gives to an end that is started, not awaited (C-3, C-4, and the daemon of C-5). */
+/** The bound a row gives to an end that is started, not awaited (C-3, C-4, and the exit of the daemon in C-5). */
 const END_BOUND_MS = 5_000;
 
 // ── The reads of the process table ──────────────────────────────────────────
@@ -415,7 +418,7 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
     }
   }, 30_000);
 
-  test("C-2: when the end of a terminal left something, one line that says it is in *Messages*; after an end that left nothing, none", async () => {
+  test("C-10: when the end of a terminal left something, one line that says it is in *Messages*; after an end that left nothing, none", async () => {
     const fixture = await createEditorFixture();
     const manager = managerOf(fixture.editor);
     const realKill = manager.kill.bind(manager);
@@ -434,12 +437,15 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
       expect(lines()[0]).toContain("its program is still running");
       expect(lines()[0]).toContain("1 process(es) it started are still running");
       expect(lines()[0]).toContain("pid 4242");
-      expect(lines()[0]).toContain("1 could not be looked at");
+      expect(lines()[0]).toContain("the signal that ends could not be given to 1 of them");
+      // The sentence says only that: the polite signal went to that member before the look failed.
+      expect(lines()[0]).not.toContain("nothing was sent to them");
+      expect(lines()[0]).toContain("(pid 4242)");
 
       manager.kill = () => Promise.resolve({ family: 0, familyUnknown: true, rootLeft: false, left: [], unverified: 0 });
       expect(await asyncNil(fixture.editor, '(shell-kill "term-left-unknown")')).toBe("nil");
       expect(lines()).toHaveLength(2);
-      expect(lines()[1]).toContain("the table of processes could not be read");
+      expect(lines()[1]).toContain("a read of the table of processes could not be made");
 
       // The synchronous half starts the end: its line comes when the end has answered.
       manager.kill = () => Promise.resolve({ family: 0, familyUnknown: true, rootLeft: true, left: [], unverified: 1, rootUnnamed: true });
@@ -458,7 +464,7 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
 });
 
 describe.skipIf(ZSH === undefined)("#498 a real daemon, a child process reached through a private socket", () => {
-  test("C-5: shell-kill through eval leaves no process of the tree; the shutdown of the daemon leaves none either", async () => {
+  test("C-5: shell-kill through eval leaves no process of the tree, read at once after the answer (a job that lives through SIGHUP too); the shutdown of the daemon leaves none either", async () => {
     const socketPath = testSocketPath("sk498-daemon");
     const proc = Bun.spawn([process.execPath, "src/server/server.ts"], {
       cwd: REPO,
@@ -496,7 +502,7 @@ describe.skipIf(ZSH === undefined)("#498 a real daemon, a child process reached 
         own([{ pid: row.pid, started: row.started }]);
         await sleep(400);
         await rpc(socketPath, "eval", { code: `(shell-send "${id}" "${job}\\r")` });
-        await waitFor(() => familyOf(row.pid).some((r) => r.command.includes(marker)), `the job "${marker}" under the shell ${row.pid}`, 10_000);
+        await waitFor(() => familyOf(row.pid).some((r) => r.command.startsWith(marker)), `the job "${marker}" under the shell ${row.pid}`, 10_000);
         return { id, tree: own(snapshot(row.pid)) };
       };
 
@@ -506,7 +512,16 @@ describe.skipIf(ZSH === undefined)("#498 a real daemon, a child process reached 
       expect(await rpc(socketPath, "eval", { code: `(shell-alive-p "${first.id}")` })).toBe(false);
       expect(stillThere(first.tree)).toEqual([]);
 
-      const second = await daemonShell("sleep 307 &", "sleep 307", 2);
+      // A job that lives through SIGHUP (M-17 of the record: a zsh subshell whose loop ignores
+      // the signals, and its sleep with it): the door of `eval` waits for the grace and SIGKILL,
+      // and the tree is read at once after the answer, with no wait.
+      const stubborn = await daemonShell("(trap '' HUP TERM INT; while :; do sleep 323; done) &", "sleep 323", 2);
+      expect(stubborn.tree).toHaveLength(3);
+      expect(await rpc(socketPath, "eval", { code: `(shell-kill "${stubborn.id}")` })).toBe(null);
+      expect(await rpc(socketPath, "eval", { code: `(shell-alive-p "${stubborn.id}")` })).toBe(false);
+      expect(stillThere(stubborn.tree)).toEqual([]);
+
+      const second = await daemonShell("sleep 307 &", "sleep 307", 3);
       expect(second.tree).toHaveLength(2);
       await rpc(socketPath, "shutdown").catch(() => undefined);
       const code = await Promise.race([exited, sleep(30_000).then(() => "still running")]);
