@@ -511,6 +511,11 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
       // (b) The init file of the stand-in did not run: the function it defines is not there.
       expect(initDidNotRun(await ask(`(${FROM_INIT})`))).toBe(true);
       // (c) A file is opened and saved, the workspace is saved, a message is written.
+      // #504, landed on main in the night of the rebase of this branch: a daemon that NOBODY SEES
+      // (started by a call, never with a frame) writes none of the saved workspace. A daemon of a
+      // sweep is seen — its playbook works through a frame — so the row gives its daemon one, as a
+      // playbook does: the door `connect-frame`, as the TUI does (the rows of #504).
+      await instance.client.request("connect-frame", { clientType: "tui", clientName: "tmax-tui" }).run();
       const file = join(root, "a.md");
       writeFileSync(file, "hello\n");
       expect(await ask(`(find-file "${file}")`)).toContain("Opened");
@@ -563,6 +568,9 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
       writeFileSync(join(privateHome, MARKER), "the private home\n");
       expect(await ask(NOT_THERE)).toBe("true");
       expect(initDidNotRun(await ask(`(${FROM_INIT})`))).toBe(true);
+      // A frame, as a playbook gives one: since #504 a daemon that nobody sees writes none of the
+      // saved workspace (the row of C-2 says it at length).
+      await instance.client.request("connect-frame", { clientType: "tui", clientName: "tmax-tui" }).run();
       const file = join(root, "b.md");
       writeFileSync(file, "hello\n");
       expect(await ask(`(find-file "${file}")`)).toContain("Opened");
