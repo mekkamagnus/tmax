@@ -6309,9 +6309,11 @@ its own runs in one, and what it draws is read back line by line.
 ‘shell’ starts one, ‘shell-send’ writes to it, ‘shell-get-lines’ reads
 what it shows and ‘shell-kill’ ends it.  Each terminal is known by its
 number, a string that ‘shell’ gives.  The command ‘shell-start’ of the
-core (SPC !)  starts one and gives the keys to it.  A program that needs
-no terminal is started by ‘comint-run’ (see the section Comint Buffers),
-which also puts what it writes into a buffer.
+core (SPC !)  starts one and gives the keys to it; ‘C-\’ gives the keys
+back to the editor while the terminal keeps running, and ‘C-\’ again
+returns to it (the command ‘shell-resume’ of the core).  A program that
+needs no terminal is started by ‘comint-run’ (see the section Comint
+Buffers), which also puts what it writes into a buffer.
 
  -- Function: shell &optional cwd
      Start a terminal and give its number as a string: ‘term-’ and eight
@@ -6467,6 +6469,24 @@ which also puts what it writes into a buffer.
           (length (shell-list))                        ; => 1
           (shell-kill)                                 ; => error "shell-kill requires exactly 1 argument"
           (shell-kill 1)                               ; => error "shell-kill requires a string for argument at position 1"
+
+ -- Function: shell-resume &optional id
+     Return to a terminal that runs: the one ID names when it is given,
+     else the terminal last left with ‘C-\’.  The editor is in its
+     terminal mode again, the keys go to that terminal, and its number
+     is given back.  When that terminal does not run (it was ended, or
+     none was left), nothing is started: the editor stays in its mode,
+     ‘nil’ is given, and the status line says that no terminal is
+     running.  A number is read with ‘shell-list’.
+
+     The command ‘shell-resume’ of the core is what ‘C-\’ runs in the
+     normal state; in the terminal mode the same key leaves it and the
+     terminal keeps running.  ‘shell-start’ (‘SPC !’) always starts a
+     terminal of its own.  The examples end every terminal they start.
+          (shell-resume)                                                             ; => nil
+          (let ((id (shell-start))) (shell-exit) (let ((same (equal id (shell-resume)))) (shell-exit) (shell-kill id) same))   ; => t
+          (let ((id (shell-start))) (shell-exit) (let ((in-mode (progn (shell-resume) (shell-mode-active-p)))) (shell-exit) (shell-kill id) in-mode))   ; => t
+          (let ((id (shell-start))) (shell-exit) (shell-kill id) (shell-resume))     ; => nil
 
 
 File: tlisp.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
@@ -10233,31 +10253,31 @@ Node: Editor API --- Modes266634
 Node: Editor API --- Files267823
 Node: Editor API --- JSON284159
 Node: Editor API --- Processes289256
-Node: Editor API --- Folds333412
-Node: Editor API --- Key Bindings340865
-Node: Editor API --- Modules341231
-Node: Editor API --- Hooks348010
-Node: Editor API --- Loading348800
-Node: Editor API --- Syntax349715
-Node: Editor API --- Major Modes366901
-Node: Editor API --- Minor Modes383275
-Node: Editor API --- Plugins389386
-Node: Editor API --- Windows390355
-Node: Editor API --- Registers391150
-Node: Editor API --- LSP391949
-Node: Editor API --- Navigation393943
-Node: Editor API --- Count Prefix411934
-Node: Editor API --- Dired412387
-Node: Editor API --- Replace423097
-Node: Editor API --- Indent423917
-Node: Editor API --- Miscellaneous424542
-Node: Editor API --- AST493485
-Node: Editor API --- Clipboard496357
-Node: Editor API --- Terminal & Viewport497094
-Node: Editor API --- Browse URL503181
-Node: Editor API --- Confirmations507529
-Node: Testing Framework524797
-Node: Index526176
+Node: Editor API --- Folds334872
+Node: Editor API --- Key Bindings342325
+Node: Editor API --- Modules342691
+Node: Editor API --- Hooks349470
+Node: Editor API --- Loading350260
+Node: Editor API --- Syntax351175
+Node: Editor API --- Major Modes368361
+Node: Editor API --- Minor Modes384735
+Node: Editor API --- Plugins390846
+Node: Editor API --- Windows391815
+Node: Editor API --- Registers392610
+Node: Editor API --- LSP393409
+Node: Editor API --- Navigation395403
+Node: Editor API --- Count Prefix413394
+Node: Editor API --- Dired413847
+Node: Editor API --- Replace424557
+Node: Editor API --- Indent425377
+Node: Editor API --- Miscellaneous426002
+Node: Editor API --- AST494945
+Node: Editor API --- Clipboard497817
+Node: Editor API --- Terminal & Viewport498554
+Node: Editor API --- Browse URL504641
+Node: Editor API --- Confirmations508989
+Node: Testing Framework526257
+Node: Index527636
 
 End Tag Table
 

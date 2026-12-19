@@ -7186,7 +7186,9 @@ runs in one, and what it draws is read back line by line.  @code{shell} starts
 one, @code{shell-send} writes to it, @code{shell-get-lines} reads what it shows
 and @code{shell-kill} ends it.  Each terminal is known by its number, a string
 that @code{shell} gives.  The command @code{shell-start} of the core (SPC !)
-starts one and gives the keys to it.  A program that needs no terminal is
+starts one and gives the keys to it; @kbd{C-\} gives the keys back to the editor
+while the terminal keeps running, and @kbd{C-\} again returns to it (the
+command @code{shell-resume} of the core).  A program that needs no terminal is
 started by @code{comint-run} (see the section Comint Buffers), which also puts
 what it writes into a buffer.
 
@@ -7355,6 +7357,26 @@ terminal survives that end, as it does when any terminal closes.
 (length (shell-list))                        ; => 1
 (shell-kill)                                 ; => error "shell-kill requires exactly 1 argument"
 (shell-kill 1)                               ; => error "shell-kill requires a string for argument at position 1"
+@end example
+@end deffn
+
+@deffn Function shell-resume &optional id
+Return to a terminal that runs: the one @var{id} names when it is given, else
+the terminal last left with @kbd{C-\}.  The editor is in its terminal mode
+again, the keys go to that terminal, and its number is given back.  When that
+terminal does not run (it was ended, or none was left), nothing is started:
+the editor stays in its mode, @code{nil} is given, and the status line says
+that no terminal is running.  A number is read with @code{shell-list}.
+
+The command @code{shell-resume} of the core is what @kbd{C-\} runs in the
+normal state; in the terminal mode the same key leaves it and the terminal
+keeps running.  @code{shell-start} (@kbd{SPC !}) always starts a terminal of
+its own.  The examples end every terminal they start.
+@example
+(shell-resume)                                                             ; => nil
+(let ((id (shell-start))) (shell-exit) (let ((same (equal id (shell-resume)))) (shell-exit) (shell-kill id) same))   ; => t
+(let ((id (shell-start))) (shell-exit) (let ((in-mode (progn (shell-resume) (shell-mode-active-p)))) (shell-exit) (shell-kill id) in-mode))   ; => t
+(let ((id (shell-start))) (shell-exit) (shell-kill id) (shell-resume))     ; => nil
 @end example
 @end deffn
 

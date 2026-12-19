@@ -943,6 +943,9 @@ Enter block-wise visual mode (@code{visual-enter-block-mode}).
 Enter command mode (@code{editor-enter-command-mode}).
 @item SPC ;
 Enter M-x mode.
+@item C-\
+Return to the terminal last left with this key (@code{shell-resume}).  In the
+terminal mode the same key leaves it, and the terminal keeps running.
 @end table
 
 @subsection Editing

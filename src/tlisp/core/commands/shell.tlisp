@@ -1,5 +1,5 @@
 (defmodule editor/commands/shell
-  (export shell-start shell-exit shell-mode-active-p shell-active-terminal-id)
+  (export shell-start shell-exit shell-resume shell-mode-active-p shell-active-terminal-id)
 
 ;; shell.tlisp — M-x shell entry point (#164 Task 5)
 ;; Creates a terminal via the shell-ops primitive, sets editor mode to "terminal",
@@ -10,22 +10,52 @@
 Set by shell-start; cleared by shell-exit. The handler of the keys of the
 editor reads it to route them to the PTY.")
 
+;; #641: the toggle between a running terminal and the keys of the editor.
+(defvar *last-terminal* nil
+  "ID of the terminal last left with C-\\ while it ran (nil when there is none).
+Kept by shell-exit; shell-resume returns to it.")
+
 (defun shell-start ()
   "Start a terminal. Creates a PTY, enters terminal mode.
-Keys go to the PTY. Press C-\\ to return to the editor."
+Keys go to the PTY. Press C-\\ to return to the editor. Press C-\\ again to
+come back to this terminal (shell-resume)."
   (interactive)
   (let ((term-id (shell)))
     (setq *active-terminal* term-id)
+    (setq *last-terminal* term-id)
     (editor-set-mode "terminal")
     (message "-- TERMINAL -- (C-\\ to return to editor)")
     term-id))
 
 (defun shell-exit ()
-  "Exit terminal mode and return to the editor."
+  "Leave the terminal mode and return to the keys of the editor.
+The terminal keeps running: C-\\ returns to it (shell-resume)."
+  (interactive)
+  (if *active-terminal* (setq *last-terminal* *active-terminal*) nil)
   (setq *active-terminal* nil)
     (editor-set-mode "normal")
-    (message "")
+    (message "The terminal keeps running: C-\\ returns to it")
     nil)
+
+;; #641: the toggle. Before it C-\\ left a terminal and nothing returned to it,
+;; while SPC ! started another.
+(defun shell-resume (&optional id)
+  "Switch back to a terminal that runs: the one last left with C-\\, or the one
+ID names. The editor is in its terminal mode again and the keys go to that terminal.
+When no terminal runs nothing is started, the editor stays in its mode and
+the status line says so. ID is a number that (shell-list) gives."
+  (interactive)
+  (let ((target (or id *last-terminal*)))
+    (if (and target (shell-alive-p target))
+        (progn
+          (setq *last-terminal* target)
+          (setq *active-terminal* target)
+          (editor-set-mode "terminal")
+          (message "-- TERMINAL -- (C-\\ to return to editor)")
+          target)
+      (progn
+        (message "No terminal is running: SPC ! starts one")
+        nil))))
 
 ;; #201 (boundp was not a builtin then).
 (defun shell-active-terminal-id ()
@@ -41,6 +71,9 @@ shell, and the editor calls this function instead of reading it."
 ;; #201: the conventional shell binding (M-x shell stays; BUG-81 makes the
 ;; M-x chord flaky live — shell-mode needs a reliable direct entry).
 (key-bind "SPC !" "(shell-start)" "normal")
+;; #641: C-\\ leaves the terminal mode (the handler of the keys of the terminal
+;; reads it there) and, in the normal state, returns to the terminal last left.
+(key-bind "C-\\" "(shell-resume)" "normal")
 
 (provide "shell")
 )

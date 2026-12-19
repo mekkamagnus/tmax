@@ -826,6 +826,10 @@ File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: 
      Enter command mode (‘editor-enter-command-mode’).
 ‘SPC ;’
      Enter M-x mode.
+‘C-\’
+     Return to the terminal last left with this key (‘shell-resume’).
+     In the terminal mode the same key leaves it, and the terminal keeps
+     running.
 
 7.1.3 Editing
 -------------
@@ -3243,12 +3247,12 @@ Index
 * cond:                                  Configuration.      (line  254)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   84)
-* count prefix:                          Key Bindings.       (line   94)
+* count prefix:                          Key Bindings.       (line   98)
 * count prefix, operators:               Operators and Text Objects.
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1190)
+* custom key bindings:                   Key Bindings.       (line 1194)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -3315,7 +3319,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1190)
+* key-bind:                              Key Bindings.       (line 1194)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -3345,7 +3349,7 @@ Index
 * normal mode:                           Normal Mode.        (line    6)
 * normal mode key bindings:              Key Bindings.       (line    9)
 * normal mode, returning to:             Basic Usage.        (line   28)
-* numeric prefix:                        Key Bindings.       (line   94)
+* numeric prefix:                        Key Bindings.       (line   98)
 * observability:                         Basic Usage.        (line   78)
 * opening buffers:                       Buffer Management.  (line   13)
 * operators:                             Operators and Text Objects.
@@ -3358,7 +3362,7 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1210)
+* prefix keys:                           Key Bindings.       (line 1214)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  252)
@@ -3429,7 +3433,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1210)
+* which-key <2>:                         Key Bindings.       (line 1214)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -3457,18 +3461,18 @@ Node: Built-in Major Modes23281
 Node: Mode Detection25570
 Node: Minor Modes28466
 Node: Key Bindings29660
-Node: Operators and Text Objects93403
-Node: Search and Replace95725
-Node: Kill Ring97319
-Node: Buffer Management99090
-Node: Dired101562
-Node: The ADW View104123
-Node: Configuration108828
-Node: Plugin System116163
-Node: Frontends118363
-Node: Troubleshooting120437
-Node: Command Reference122906
-Node: Index129520
+Node: Operators and Text Objects93574
+Node: Search and Replace95896
+Node: Kill Ring97490
+Node: Buffer Management99261
+Node: Dired101733
+Node: The ADW View104294
+Node: Configuration108999
+Node: Plugin System116334
+Node: Frontends118534
+Node: Troubleshooting120608
+Node: Command Reference123077
+Node: Index129691
 
 End Tag Table
 
