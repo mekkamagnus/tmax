@@ -33,7 +33,8 @@
  *                   already. The log must name the sha given on its FIRST line (`head <sha> ...`),
  *                   or nothing is written.
  *   compare <log>   reads the failures of the suite of a branch BY NAME and the baseline of the
- *                   merge base of the branch and origin/main (--sha names another head; that copy
+ *                   merge base of the head the log names on its first line (else of the HEAD of
+ *                   the working folder) and origin/main (--sha names another head; that copy
  *                   of origin/main is the one on THIS machine: nothing is fetched — git fetch
  *                   origin first, or name the head; the last line says where the head comes from). Of each
  *                   failure it says AS ON MAIN or NEW, and GONE of each name of the baseline that
@@ -109,7 +110,7 @@ export interface SuiteLog extends SuiteCount {
 /** A baseline: the failures of one head of main, in a file. */
 export interface Baseline extends SuiteCount {
   sha: string;
-  /** The moment of the measure (ISO): the start of the suite; for a baseline read from a log, the moment it was read. */
+  /** The moment of the measure (ISO). For a suite: the moment `make` started its chain, before its wait at the lock (the start of the suite itself is the moment on the first line of its log); for a baseline read from a log: the moment it was read. */
   at: string;
   /** `suite`: a suite ran for it. `log`: it was read from a log that was there already. */
   from: "suite" | "log";
@@ -334,10 +335,12 @@ export const USAGE = `Usage:
                   private HOME, TMPDIR and TMAX_SOCKET under a temp folder of at most 60 bytes:
                     bun scripts/heavy-run.ts take --label "main-baseline <sha>" -- bun scripts/run-bounded.ts --kind suite -- bun scripts/run-unit-tests.ts
   make --from-log reads the baseline from a log that is there already; its FIRST line must name
-                  the sha given (head <sha> ...), or nothing is written.
+                  the sha given (head <sha> ...), or nothing is written. The caller knows that
+                  the tree stood at that sha to the end of the suite: nothing here can tell.
   compare <log>   says of each failure of the log AS ON MAIN or NEW, and GONE of each name of the
                   baseline that is not red. Exit 0 with no NEW, 1 with one. The baseline is that
-                  of the merge base of the branch and origin/main, unless --sha names another head. That
+                  of the merge base of the head the log names on its first line (else of HEAD
+                  of the working folder) and origin/main, unless --sha names another head. That
                   copy of origin/main is the one on THIS machine: nothing is fetched (git fetch
                   origin first, or name the head with --sha). The last line says where it comes from.
   alone <log>     the same, where every NEW name is run alone once on --tree, a checkout of main
@@ -523,6 +526,10 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
   // prints the whole command line of the suite into the log).
   const notEnded = whySuiteDidNotEnd(exit);
   if (notEnded !== undefined) return refuse(1, `the suite ${notEnded} (exit ${exit}): nothing is written.`, `The log is kept: ${log}`);
+  // The tree is looked at AGAIN when the suite has ended (F-11): a suite runs up to forty minutes, and a
+  // commit made in the tree meanwhile makes its log the measure of two heads.
+  const after = headOf(tree);
+  if (after !== sha) return refuse(1, `the tree ${tree} moved while the suite ran: it is at ${after} now, not at ${sha}: nothing is written.`, "The log is kept: it is the measure of two heads, of neither alone.");
   const read = textOf(log);
   const measured = typeof read === "string" ? readSuiteLog(read) : read;
   if ("reason" in measured) {
@@ -559,9 +566,13 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
   if (typeof text !== "string") return refuse(2, `${text.reason}: nothing is compared.`);
   const log = readSuiteLog(text);
   if ("reason" in log) return refuse(2, `the log cannot be read: ${log.reason}: nothing is compared.`);
-  const named = command.sha === undefined ? git(cwd, "merge-base", "HEAD", "origin/main") : fullSha(command.sha, cwd);
+  // The merge base is that of the HEAD THE LOG NAMES on its first line (else of HEAD here): the log is what is
+  // compared, so the same log gives the same baseline from any folder (F-13).
+  const branch = log.head ?? "HEAD";
+  const saidBranch = log.head === undefined ? "HEAD" : `the head the log names (${log.head.slice(0, 7)})`;
+  const named = command.sha === undefined ? git(cwd, "merge-base", branch, "origin/main") : fullSha(command.sha, cwd);
   if (typeof named !== "string") {
-    return refuse(2, `no sha: ${named === undefined ? `the merge base of HEAD and origin/main could not be read in ${cwd}` : named.reason}. Give the head: --sha <sha>`, "Nothing is compared.");
+    return refuse(2, `no sha: ${named === undefined ? `the merge base of ${saidBranch} and origin/main could not be read in ${cwd} (git fetch origin; is that head in this repository?)` : named.reason}. Give the head: --sha <sha>`, "Nothing is compared.");
   }
   const sha = named;
   const baseline = readBaseline(join(baselines, `${sha}.json`));
@@ -616,7 +627,7 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
   const lines = [...asOnMain, ...newOnes, ...gone.map((failure) => said("GONE", failure.name, "on main, not on the branch"))];
   const exit = fresh > 0 ? 1 : 0;
   // Where the head comes from is said (F-3): the merge base is read from the copy of origin/main on THIS machine, and nothing is fetched.
-  const from = command.sha === undefined ? "the merge base of HEAD and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)" : "named by --sha";
+  const from = command.sha === undefined ? `the merge base of ${saidBranch} and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)` : "named by --sha";
   lines.push(`main-baseline: ${same} as on main, ${fresh} new, ${gone.length} gone${ran > 0 ? `; ${ran} ran alone, ${redAlone} of them red` : ""}; baseline ${sha} (${from}); exit ${exit}`);
   process.stdout.write(`${lines.join("\n")}\n`);
   return exit;

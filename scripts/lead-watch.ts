@@ -204,15 +204,20 @@ const hungTestLines = (processes: WatchProcess[], now: number): string[] => {
     });
 };
 
-/** `WAIT AT THE LOCK`: one line by waiter 30 minutes old or more. */
+/**
+ * `WAIT AT THE LOCK`: one line by waiter 30 minutes old or more. Only what is KNOWN young is
+ * left out (F-14): a waiter whose moment is not known may be old — it is said, without an age —
+ * and a holder counts whatever its moment says.
+ */
 const waitLines = (lock: LockModel, now: number): string[] =>
   lock.queue.flatMap((waiter, place) => {
     const since = momentOf(waiter.since);
-    if (since === undefined || now - since < WAIT_TOO_LONG_MS) return [];
-    const holder = lock.holder !== null && momentOf(lock.holder.since) !== undefined ? [`"${lock.holder.label}" (the holder)`] : [];
+    if (since !== undefined && now - since < WAIT_TOO_LONG_MS) return [];
+    const holder = lock.holder !== null ? [`"${lock.holder.label}" (the holder)`] : [];
     const ahead = [...holder, ...lock.queue.slice(0, place).map((other) => `"${other.label}"`)];
     const behind = ahead.length === 0 ? "behind nobody: the lock is free" : `behind ${ahead[0]}${ahead.length > 1 ? `, then ${ahead.slice(1).join(", ")}` : ""}`;
-    return [`WAIT AT THE LOCK  "${waiter.label}" waits since ${clockOf(since)} (${formatDuration(now - since)}): place ${place + 1} of ${lock.queue.length} in the queue, ${behind}`];
+    const waits = since === undefined ? "waits since an unknown time" : `waits since ${clockOf(since)} (${formatDuration(now - since)})`;
+    return [`WAIT AT THE LOCK  "${waiter.label}" ${waits}: place ${place + 1} of ${lock.queue.length} in the queue, ${behind}`];
   });
 
 /** `REFUSAL PAST ITS RESET`: one line by refusal whose moment of reset has passed at the moment of the input. */
@@ -388,8 +393,12 @@ export const liveModel = (deps: LiveDeps): WatchModel | { reason: string } => {
     const code = (error as NodeJS.ErrnoException).code ?? (error as Error).message;
     return { reason: `a record of the lock in ${deps.lockDir} could not be read (${code})` };
   }
-  /** The process of a record is alive, and the one that was seen (its pid was not given to another). */
-  const lives = (record: LockRecord): boolean => livenessOf(record) === "live";
+  /**
+   * A record counts unless its process is KNOWN gone: dead, or the same pid with another start
+   * time. What is not known is kept, as piece 1 keeps the lock on an unknown (F-14): a record
+   * whose start time could not be read holds while its pid lives.
+   */
+  const lives = (record: LockRecord): boolean => livenessOf(record) !== "dead";
   const model: WatchModel = {
     now: new Date().toISOString(),
     processes: parseWatchProcesses(text),

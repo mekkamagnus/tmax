@@ -409,6 +409,7 @@ describe("compare says of each failure", () => {
     git(repo, "checkout", "-q", "-b", "branch");
     writeFileSync(join(repo, "a.txt"), "two\n");
     git(repo, "commit", "-qam", "on the branch");
+    const branchHead = git(repo, "rev-parse", "HEAD");
     // origin/main is ANOTHER commit of main, after the one the branch starts from.
     git(repo, "checkout", "-q", "main");
     writeFileSync(join(repo, "a.txt"), "three\n");
@@ -441,6 +442,20 @@ describe("compare says of each failure", () => {
     // Where the head comes from is said in the last line (F-3).
     expect(byMergeBase.out).toContain(`baseline ${base} (the merge base of HEAD and origin/main as the copy on this machine stands: nothing is fetched`);
     expect(named.out).toContain(`baseline ${after} (named by --sha)`);
+    // The merge base is that of the head THE LOG NAMES: the same log, read from another checkout, gives the same
+    // baseline (F-13); the last line says which head it named.
+    const other = join(DIR, "repo-c6-other");
+    git(DIR, "clone", "-q", repo, other);
+    git(other, "checkout", "-q", "--detach", after);
+    expect(git(other, "rev-parse", "HEAD")).toBe(after);
+    const elsewhere = await run(["compare", fileWith("c6-branch-head.log", suiteLog({ head: branchHead, fails: [{ file: "one.test.ts", name: "red on the base" }, { file: "one.test.ts", name: "of the branch" }], pass: 9, seconds: 90 }))], {}, other);
+    expect(elsewhere.exit).toBe(1);
+    expect(elsewhere.out).toContain(`baseline ${base} (the merge base of the head the log names (${branchHead.slice(0, 7)}) and origin/main as the copy on this machine stands: nothing is fetched`);
+    expect(elsewhere.out).toContain("AS ON MAIN  red on the base");
+    // A log that names a head this repository does not know, and no --sha: said, and nothing is compared.
+    const unknownHead = await run(["compare", fileWith("c6-branch-unknown.log", suiteLog({ head: B, fails: [], pass: 9, seconds: 90 }))], {}, other);
+    expect(unknownHead.exit).toBe(2);
+    expect(unknownHead.stderr).toContain("the merge base of the head the log names (bbbbbbb) and origin/main could not be read");
     // Read against the baseline named: two names NEW, one GONE, none as on main.
     expect(named.out).toContain("0 as on main, 2 new, 1 gone");
     expect(named.out.split("\n").filter((line) => /^NEW\s/.test(line)).length).toBe(2);
@@ -742,6 +757,20 @@ describe("the suite of make", () => {
     expect(lockFolderForTheSuite({ [LOCK_DIR_ENV]: undefined })).toBe(join(homedir(), ".heavy-run"));
   });
 
+
+  test("a tree that moves while the suite runs measures nothing: make exits 1, says it, writes no file and keeps the log", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c2d");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    // The stand-in commits in the tree (an empty commit) before it prints the log of a suite.
+    const standIn = JSON.stringify(["/bin/sh", "-c", 'git -c user.name=p -c user.email=p@x -C "$0" commit -q --allow-empty -m "moved during the suite" >/dev/null 2>&1; cat "$1"', repo, SUITE]);
+    const answer = await run(["make"], { MAIN_BASELINE_SUITE_COMMAND: standIn, TMPDIR: realTempBase() }, repo);
+    expect(answer.exit).toBe(1);
+    expect(answer.stderr).toContain(`the tree ${realpathSync(repo)} moved while the suite ran: it is at ${git(repo, "rev-parse", "HEAD")} now, not at ${sha}: nothing is written`);
+    expect(answer.stderr).toContain("the measure of two heads");
+    expect(baselineOf(sha)).toBeUndefined();
+    expect(existsSync(join(BASE, `${sha}.log`))).toBe(true);
+    expect(lockFree()).toBe(true);
+  });
   test("a suite the runner could not start is no measure: make exits 1, says why, writes no file and keeps the log; the exits of the runner that mean a run did not end by itself are six, and 0 and 1 are not among them", { timeout: 60_000 }, async () => {
     const repo = join(DIR, "repo-c11b");
     const sha = repoAt(repo, { "a.txt": "one\n" });

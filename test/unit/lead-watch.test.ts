@@ -287,6 +287,13 @@ describe("a wait at the lock", () => {
     expect(lines[0]!.startsWith('WAIT AT THE LOCK  "B" waits since ')).toBe(true);
     expect(lines[0]).toMatch(/since \d\d:\d\d:\d\d \(32m\): place 1 of 2 in the queue, behind "first" \(the holder\)$/);
     expect(lines[1]).toMatch(/^WAIT AT THE LOCK  "A" waits since \d\d:\d\d:\d\d \(31m\): place 2 of 2 in the queue, behind "first" \(the holder\), then "B"$/);
+    // What is not known is kept (F-14): a holder whose moment is not a moment is the one behind whom; a waiter
+    // whose moment is not known may be old: it is said, without an age.
+    const unknown = watchLines({ now: new Date(NOW).toISOString(), lock: { holder: { label: "first", since: "not a moment" }, queue: [{ label: "W", since: "later" }, { label: "A", since: ago(31) }] } });
+    expect(unknown).toEqual([
+      'WAIT AT THE LOCK  "W" waits since an unknown time: place 1 of 2 in the queue, behind "first" (the holder)',
+      expect.stringMatching(/^WAIT AT THE LOCK  "A" waits since \d\d:\d\d:\d\d \(31m\): place 2 of 2 in the queue, behind "first" \(the holder\), then "W"$/),
+    ]);
     // Exactly 30 minutes is said, behind nobody when the lock is free.
     expect(watchLines({ now: new Date(NOW).toISOString(), lock: { holder: null, queue: [{ label: "A", since: ago(30) }] } })).toEqual([expect.stringMatching(/^WAIT AT THE LOCK  "A" waits since \d\d:\d\d:\d\d \(30m\): place 1 of 1 in the queue, behind nobody: the lock is free$/)]);
   });
@@ -320,6 +327,28 @@ describe("a tab idle", () => {
 });
 
 describe("--live makes the model from the machine", () => {
+
+  test("under --live a record whose start time could not be read counts, as the lock holds on an unknown in piece 1: it is the holder, and a waiter of 31 minutes is said behind it", { timeout: 30_000 }, async () => {
+    const waiter = liveRecord("a waiter whose start time is unknown");
+    mkdirSync(join(LOCK, "queue"), { recursive: true });
+    for (const name of readdirSync(join(LOCK, "queue"))) expect(removeRecordDir(join(LOCK, "queue", name))).toBe(true);
+    expect(removeRecordDir(join(LOCK, HOLDER))).toBe(true);
+    expect(makeRecordDir(join(LOCK, HOLDER), { pid: process.pid, started: "", label: "a holder whose start time is unknown", worktree: DIR, since: new Date(Date.now() - 40 * MINUTE).toISOString() })).toBe(true);
+    expect(makeRecordDir(join(LOCK, "queue", `00000005-${waiter.pid}`), { ...waiter, started: "", since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
+    const model = liveModel({ lockDir: LOCK });
+    expect("reason" in model).toBe(false);
+    if (!("reason" in model)) {
+      expect(model.lock?.holder?.label).toBe("a holder whose start time is unknown");
+      expect(model.lock?.queue.map((one) => one.label)).toEqual(["a waiter whose start time is unknown"]);
+    }
+    const answer = await run(["--live"]);
+    expect(answer.exit).toBe(0);
+    expect(answer.out.split("\n").filter((line) => line.startsWith("WAIT AT THE LOCK")).length).toBe(1);
+    expect(answer.out).toContain('WAIT AT THE LOCK  "a waiter whose start time is unknown" waits since ');
+    expect(answer.out).toContain(': place 1 of 1 in the queue, behind "a holder whose start time is unknown" (the holder)');
+    expect(removeRecordDir(join(LOCK, "queue", `00000005-${waiter.pid}`))).toBe(true);
+    expect(removeRecordDir(join(LOCK, HOLDER))).toBe(true);
+  });
 
   test("a part of the machine that cannot be read is a reason and never an empty part: a ps that does not answer, a path that is not a folder, a record that cannot be read, a folder of the lock that cannot be read (from the command line: exit 2)", { timeout: 30_000 }, async () => {
     const silent = liveModel({ lockDir: LOCK, ask: () => undefined, refusals: undefined, panes: undefined });
