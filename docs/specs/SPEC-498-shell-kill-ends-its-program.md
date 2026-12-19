@@ -29,34 +29,41 @@ does.
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | `shell-kill` on the asynchronous evaluator ends the program of the terminal: the call gives `nil`; after it `shell-alive-p` gives `nil`, and the shell and every process it started are gone (each is looked up by pid and start time) | `test/unit/shell-kill-498.test.ts`: rows "C-1" |
-| C-2 | A program that ignores the polite signal is ended all the same: `SIGKILL` goes to what is still the same process after the wait, and it is gone | same file: rows "C-2" |
+| C-2 | A program that ignores the polite signal is ended all the same: `SIGKILL` goes to what is still the same process after the wait, and it is gone; what such a program began again during the grace is gone too, and the whole table of processes holds nothing of it afterwards | `test/unit/shell-kill-498.test.ts` and `test/unit/process-tree-498.test.ts`: rows "C-2" |
 | C-3 | On the synchronous evaluator the call gives `nil` at once and `shell-alive-p` gives `nil`; the same end is started, and the tree is gone within a written bound | same file: rows "C-3" |
 | C-4 | `Editor.stop()` ends the terminals of the editor: after the `dispose()` of the fixture the shell and every process it started are gone within a written bound | same file: rows "C-4" |
 | C-5 | In a real daemon, a child process reached through a private socket, with a real `zsh`: `shell-kill` through `eval` leaves no process of the tree; the `shutdown` of the daemon leaves none either | same file: rows "C-5" |
-| C-6 | A signal goes only to a process named by pid and start time: one whose pid has another start time gets none; a look that cannot be made sends none to it; a process started during the grace is named by a second read of the table and ended; `SIGKILL` goes to the shell first and then to the spawner before what it spawned; signal 0 is passed as a number | `test/unit/process-tree-498.test.ts`: rows "C-6" (the table, the clock, the signals and the sleep are given) |
+| C-6 | A signal goes only to a process named by pid and start time, the shell like a member of its family: one whose pid has another start time gets none; a look that cannot be made sends none to it, and a shell that cannot be named is not signalled at all; a process started during the grace is named by a second read of the table (from the shell and from every member of the first read that is still the process named) and ended; `SIGKILL` goes to the shell first and then to the spawner before what it spawned; signal 0 is passed as a number | `test/unit/process-tree-498.test.ts`: rows "C-6" (the table, the clock, the signals and the sleep are given) |
 | C-7 | `shell-kill` for an id that is not that of a terminal, or of a terminal that was ended, gives `nil` and sends nothing | same file: rows "C-7" |
-| C-8 | The entries `shell-kill` and `shell-alive-p` of the reference and the sentence that names the defect say what the code does; the examples stay | `test/unit/tlisp-reference-469.test.ts` green; `rg -n "not ended\|#498" docs/tmax/tlisp.texinfo` read in the record |
+| C-8 | The entries `shell`, `shell-alive-p` and `shell-kill` of the reference say what the code does, what it can leave behind among the rest; the examples stay | `test/unit/tlisp-reference-469.test.ts` green; `rg -n "not ended\|#498" docs/tmax/tlisp.texinfo` read in the record |
+| C-10 | When the end of a terminal left something, `shell-kill` writes one line in `*Messages*` that says what (added after round 1, F-6: the end said what is left to nobody); after an end that left nothing, it writes none | `test/unit/shell-kill-498.test.ts`: the row "C-2: when the end of a terminal left something …" |
 | C-9 | The regression rows were seen red on the code of main `908b33a7`; the typechecks pass; the mutation run, the full unit suite and the sweep were run once under the lock and compared with `origin/main` by name `(record)` | the record file, judged once at the end |
 
 Every criterion has one ID that no round changes.
 
 ## The change (what the code does after the piece)
 
-1. `src/core/process-tree.ts` (new): `endProcessTree`. One read of the whole table of processes
-   names the family of the shell (every descendant, by pid and start time). The polite signal goes
-   to the family, the deepest first, then to the shell. A wait follows (the grace). The table is
-   read once more, for what was started meanwhile. `SIGKILL` goes to the shell first, then to the
-   family from the top down (the spawner before what it spawned, so that nothing more is born),
-   each after a look of its start time. The end waits until the tree is gone or a second bound
-   passes, and says what is left. The limit, written in the module and in the reference: a process
-   born after that second read, whose parent ended after it, is not named.
+1. `src/core/process-tree.ts` (new): `endProcessTree`. The shell is named first, by its pid and
+   the start time a look gives it; one read of the whole table of processes names its family
+   (every descendant, by pid and start time). Every signal goes to a process only after a look
+   found its pid with the start time named for it. The polite signal goes to the family, the
+   deepest first, then to the shell. A wait follows (the grace). The table is read once more,
+   from the shell and from every member of the first read that is still the process named (a job
+   that outlived its shell has pid 1 as its parent), for what was started meanwhile. `SIGKILL`
+   goes to the shell first, then to the family from the top down (the spawner before what it
+   spawned, so that nothing more is born). The end waits until the tree is gone or a second bound
+   passes, and says what is left. The limits, written in the module and in the reference: a
+   process born after that second read, whose parent ended after it; and a process that is not
+   under the shell by the chain of its parents at the first read (Q-7).
 2. `src/core/terminal-manager.ts`: `kill` starts that end and returns its promise; `destroy` and
    `destroyAll` use it.
 3. `src/editor/api/shell-ops.ts`: `shell-kill` has an asynchronous half that awaits the end
    (through `defineAsyncBuiltin`, `src/editor/editor.ts`); its synchronous half starts the end and
-   gives `nil`.
+   gives `nil`. When an end left something (the shell, members of the family, a look that could
+   not be made, a table that could not be read), a line that says what goes to `*Messages*`
+   (`ctx.logMessage`, given to the factory by `src/editor/tlisp-api.ts`).
 4. `src/editor/editor.ts`: `stop()` ends the terminals of the editor (`destroyAll()`).
-5. `docs/tmax/tlisp.texinfo`: the two entries and the sentence beside them.
+5. `docs/tmax/tlisp.texinfo`: the three entries of the shells (`shell`, `shell-alive-p`, `shell-kill`).
 
 Nothing outside the paths the measure named changes. The daemon's `shutdown()` does not change
 (Q-2).
@@ -98,15 +105,41 @@ text: it is put to the user before round 1.
   is read from the table first (40 ms on this machine), then the signals go. A synchronous call
   cannot wait for the end (Bun reaps its children only while the event loop runs).
   Recommended: leave. State: open.
+- **Q-5** The reads of `ps` are synchronous (`spawnSync`), on the awaited half too: two reads of
+  the table in an end that needs `SIGKILL` (40 ms each on this machine, M-12) and a look of a few
+  milliseconds before each signal. For that time the daemon serves no client (round 1, F-7).
+  (a) leave: the sweep and the runner of the machine read `ps` the same way; (b) the reads
+  become asynchronous (`Bun.spawn`). Recommended: (a). State: open.
+- **Q-6** A key or M-x that calls `shell-kill` waits for the end, as the `eval` of a client does:
+  at most the grace and the wait after `SIGKILL` (3 s, Q-3) for a program that lives through
+  `SIGHUP` (round 1, MEMBER-6). Recommended: leave. State: open.
+- **Q-7 (asks)** A process that is not under the shell by the chain of its parents at the first
+  read is not named. Measured (M-18 of the record): `(sleep N &)` typed at the prompt has pid 1
+  as its parent from the start, and lives through `SIGHUP` to the shell and through `shell-kill`.
+  Measured (M-19): a column of `ps` names the processes of one terminal on macOS, `tdev` (the
+  controlling terminal: the shell, its job and the double fork have one value, a process of
+  another terminal another); `sess` prints 0 there. (a) leave: the limit is written in the module
+  and in the reference, and a process started that way was detached on purpose; (b) the first
+  read names every process whose controlling terminal is that of the shell. Recommended: (a).
+  State: open.
+- **Q-8 (asks)** A terminal whose program left by itself, a job behind it: `shell-kill` gives
+  `nil` and signals nothing, and that job (pid 1 as its parent) is not ended (round 1, F-8; the
+  entry says so). (a) leave; (b) `shell-kill` ends what it can name of the session of the terminal
+  (the mechanism of Q-7 b). Recommended: (a). State: open.
 
 ## Out of this piece
 
-- The frozen inventory of CHORE-44 lacks six commands: `test/unit/chore44-baseline-inventory.test.ts`
-  has two rows red ("Editor public method surface matches the frozen Step 0 set": six
-  `markdown-edit-src-*` names; "Markdown public command inventory matches": the same). The piece
-  touches neither that file, nor `.chore44-baseline/`, nor the markdown commands (`git diff
-  --quiet 908b33a7..HEAD` on the three: empty), so the rows read main as it is; the file was not
-  run on a tree of main (`GRADE/498/logs/quick-neighbours-1.log`).
+- The frozen inventory of CHORE-44 is behind the tree in two rows of
+  `test/unit/chore44-baseline-inventory.test.ts`, sixteen names: "Editor public method surface
+  matches the frozen Step 0 set" by ten (`callDebuggerHook`, `commandScope`,
+  `computeWindowEdgeMarks`, `computeWindowWrap`, `deliveredName`, `followTheCursor`,
+  `keyName`, `keyScope`, `migrateModeState`, `reportError`); "Markdown public command inventory
+  matches" by six (`markdown-edit-src-anchors-match-p`, `markdown-edit-src-candidates`,
+  `markdown-edit-src-content-matches-p`, `markdown-edit-src-join-lines`,
+  `markdown-edit-src-locate`, `markdown-src-fence-len`). The piece touches neither that file,
+  nor `.chore44-baseline/`, nor `src/editor/editor.ts`'s methods (its two changes there are the
+  loop of the registration and `stop()`), so the rows read main as it is; the file was not run
+  on a tree of main (`GRADE/498/logs/quick-neighbours-1.log`; round 1, F-9).
 - `ComintManager.kill` sends `SIGTERM` alone (`src/editor/api/comint-ops.ts:113`) and sets
   `alive` to false at once, and `ComintManager.destroyAll` (`:163`) is called by nothing under
   `src`: the same defect for the programs of comint.
