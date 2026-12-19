@@ -28,7 +28,8 @@
  *   acquire  the same lock for ANOTHER process: the one named by --as holds it. The ADW
  *            engine uses it for its final checks (RFC-060: that closes #513). Waits its
  *            turn; exits 0 when <pid> holds the lock, 3 when <pid> is gone before.
- *   release --as <pid>   frees the lock when <pid> is the one named in it.
+ *   release --as <pid>   frees the lock when <pid> is the one named in it AND is that process
+ *            still (the same pid with another start time is another process).
  *
  * The lock is ONE BY MACHINE, in a fixed folder of the home: `~/.heavy-run`. Another folder
  * is named by `--lock-dir <folder>` or by the environment name TMAX_HEAVY_LOCK_DIR, for the
@@ -42,6 +43,9 @@
  *   A folder whose writer never wrote its pid counts as dead after five seconds.
  * - The waiters register under the queue, in order of arrival. Only the first of the queue
  *   takes the lock when it is free; a newcomer registers behind those that wait.
+ * - `status` says of a holder "taken <hour>": the hour in the folder of a holder is the MOMENT
+ *   of the take, never that of the arrival of its take (a take that waited an hour was read as
+ *   the holder of that hour: #634). A waiter is said "waiting since" the hour it arrived.
  * - A waiter that is stopped leaves the queue. A look that cannot say (`ps` does not
  *   answer) keeps the lock where it is, and keeps the wait of `acquire --as`: what is not
  *   known is neither taken over nor given up.
@@ -88,7 +92,7 @@ export interface LockRecord {
   started: string;
   label: string;
   worktree: string;
-  /** When it took the lock, or began to wait (ISO). */
+  /** When it took the lock, or began to wait (ISO). In the folder of a HOLDER it is the moment of the take: the arrival of its take stays in the queue alone. */
   since: string;
 }
 
@@ -523,6 +527,9 @@ export interface AcquireOptions {
  * Takes the lock for `record`, or waits its turn in the queue. A signal to this process
  * during the wait takes it out of the queue and ends it. Answers `false` when the process
  * the lock is for is gone: nothing is held then.
+ *
+ * The folder of the holder is written with the MOMENT OF THE TAKE as its `since`: `record.since`
+ * is the arrival of the take, and `status` says the `since` of a holder as "taken <hour>".
  */
 export const acquireLock = async (lockDir: string, record: LockRecord, options: AcquireOptions): Promise<boolean> => {
   const say = options.say ?? ((line: string) => process.stderr.write(`${line}\n`));
@@ -561,7 +568,9 @@ export const acquireLock = async (lockDir: string, record: LockRecord, options: 
         // Free. A newcomer goes behind those that wait; the first of the queue takes it.
         if (myName === undefined && anybodyWaiting(lockDir)) myName = registerWaiter(lockDir, me);
         if (myName === undefined || firstOfQueue(lockDir, myName)) {
-          if (makeRecordDir(holderDir, record, options.limitMs)) {
+          // The hour in the folder of the holder is that of the TAKE, never that of the arrival in `record` (which
+          // `status` would say as "taken"): a take that waited an hour was named the holder for that hour (#634).
+          if (makeRecordDir(holderDir, { ...record, since: new Date().toISOString() }, options.limitMs)) {
             if (myName !== undefined) removeRecordDir(join(lockDir, QUEUE, myName));
             return true;
           }
@@ -727,8 +736,17 @@ const main = async (): Promise<never> => {
   if (parsed.verb === "release") {
     if (parsed.as !== undefined) {
       const holder = readHolder(lockDir);
-      const mine = holder.kind === "read" && holder.record.pid === parsed.as;
-      say(mine && removeRecordDir(join(lockDir, HOLDER)) ? "heavy-run: the lock is freed." : "heavy-run: that pid is not the one in the lock: nothing was removed.");
+      // A pid alone is not a process: the holder is freed only when that pid is STILL the process named in it (the
+      // same pid with another start time is another process, whose lock is not this one's to free — #634).
+      const named = holder.kind === "read" && holder.record.pid === parsed.as;
+      const mine = named && livenessOf(holder.record) === "live";
+      say(
+        mine && removeRecordDir(join(lockDir, HOLDER))
+          ? "heavy-run: the lock is freed."
+          : named
+            ? "heavy-run: that pid is not the process in the lock any more (it is gone, or the pid is another's now): nothing was removed. `release` frees the lock of a holder that is gone."
+            : "heavy-run: that pid is not the one in the lock: nothing was removed.",
+      );
       process.exit(mine ? 0 : 1);
     }
     const holder = readHolder(lockDir);
