@@ -17,10 +17,11 @@ their round.
 | F-1 | 1 | C-4, C-6 | MINOR | `src/editor/api/project-ops.ts:89`: the refusal of the count lost three details the old one carried (`field: 'args'`, `value: args.length`, `constraint`); no row would see it (`refusal` reads the variant and the message only); the line writes single quotes where the file writes double | fixed after round 1 |
 | F-2 | 1 | C-1 | MINOR | `test/unit/project-search-564.test.ts`, row 1: "a file of one is not searched" and "on top of the names already ignored" are held by no row (a folder alone is named; no file under a default name is made) | fixed after round 1 |
 | F-3 | 1 | C-2, C-3 | MINOR | the same file, rows 3 and 4: the command and the key are held with `*project-ignore-extra*` empty only; no row sees the extra names reach the search | out of this piece since round 1: measured in round 2 (the variable cannot be set) |
-| F-4 | 1 | C-5 | MINOR | `docs/tmax/tlisp.texinfo`: three example lines of the entry do not stand in the column of `; =>` of their neighbours (lines 9972, 9982, 9986 at the head of round 1) | fixed after round 2 |
+| F-4 | 1 | C-5 | MINOR | `docs/tmax/tlisp.texinfo`: three example lines of the entry do not stand in the column of `; =>` of their neighbours (lines 9972, 9982, 9986 at the head of round 1) | open, and it cannot be closed (round 4): the line cannot stand in the column; MINOR, left as it is |
 | F-5 | 2 | C-5 | MINOR | `docs/tmax/tlisp.texinfo`, the entry `project-search`: no example line showed what the third argument does (the line that named a list gave the same list as the call without it; the other searched a folder with no file); no line of the reference would change if the names were not read | fixed after round 2 |
 | F-6 | 2 | none: the file that is the evidence of C-1 to C-4 | MINOR | `test/unit/project-search-564.test.ts`: the helper `readText` was defined and called nowhere (`readFileSync` served it only) | fixed after round 2 |
 | F-7 | 3 | C-4 | MINOR | `test/unit/project-search-564.test.ts`, row 2: no row held that the count is checked BEFORE the strings (both calls had two arguments); a call refused by both would hold it | fixed after round 3 |
+| F-8 | 4 | C-5 | MINOR | `docs/tmax/tlisp.texinfo:9967`: the last line of the paragraph of the entry ran past the width of the lines above it (81 columns where the others hold 71) | fixed after round 4 (no grader has read that fix) |
 
 ## Measured before round 1
 
@@ -92,3 +93,16 @@ A CONFIRMATION: the fixes made after the 9 of round 2, read by the grader.
 - **Fix:** made after the 9 of round 3; the commit is named in the section of round 4. Row 2 gains a call refused by both — `(project-search 1)` — and reads the refusal of the count; the mutation run gains a mutant that moves the strings before the count (thirteen in all).
 - **Tokens (bytes / 4):** prompt 9225, spec 1933, verdict 793, coach 0.
 - **Apart, by the grader (about the spec and the record), each taken up:** the census said 12 example lines after the piece: the entry holds 14 at the head (the spec says 14 since, in a commit of its own); the section "Seen red on the code of main" names `r2` and the titles of before round 1 — its correction of round 2 stands, and the witness of the file as committed after round 2 is `red-on-head-r5.log` (0 pass, 4 fail, the four titles of the head); no validate of the manual had read the examples of round 2 (`make -C docs/tmax validate`: exit 0 on the final text, `logs/make-validate-2.log`, 03:15:30).
+
+## Round 4 — 2026-12-20
+
+The LAST CONFIRMATION (said in its prompt): the fix made after round 3 and the rows not closed, read by the grader.
+
+- **Head:** `945c0189`, "fix(project): #564 — round 3: a row holds that the count is checked before the strings" (the spec before it: `1f2207c7`, "docs(specs): SPEC-564 — after round 3 …"). **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET — two findings, both MINOR, "fails no word of the criterion"; C-6 MET; C-7 DEFERRED; C-8 DEFERRED. `GRADE: 9/10` (`GRADE/564/round-4/grade.md`). The rows carried: F-1, F-2, F-5, F-6 and F-7 closed; F-4 NOT closed by its finding 1.
+- **Coach:** none. `coach 0`.
+- **F-4 stays open, and it cannot be closed:** the witness line of the entry (`tlisp.texinfo:9972`) binds the three words of the signature; the grader measured that it cannot be brought into the column ("even with the call on a second line under the bindings it is 40 characters") and that it has the form the manual gives a line too long for its column (two blanks before `; =>`). The other thirteen lines of the entry stand in one column. It is MINOR, it fails no word of a criterion, and it is left as it is: a finding for the lead, with the issue of the form of the manual itself (one column, or two blanks for a long line).
+- **Classes:** the width of the lines of a paragraph (F-8: a line of 81 columns where its neighbours hold 71).
+- **Fix after the 9 of round 4:** the paragraph of the entry is filled again, no line past the width of its neighbours (`tlisp.info` rebuilt; `make -C docs/tmax validate` exit 0 on that text, `logs/make-validate-3.log`). No grader has read that fix: the loop stopped at its fourth 9, as the prompt of round 4 said it would.
+- **Tokens (bytes / 4):** prompt 9365, spec 1946, verdict 757, coach 0.
+- **Apart, by the grader (about the record):** the section "Seen red on the code of main" names `r2` with the titles of before round 1. Its corrections stand (rounds 2 and 3); for the file as committed at the head the witness is the one named under Evidence.

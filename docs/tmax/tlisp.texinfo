@@ -9978,10 +9978,11 @@ and its text without the blanks at its ends, in the order of
 @var{ignores}, when it is given, is a list of names: a folder of one of
 these names is not entered and a file of one is not searched, on top of
 the names @code{project-files-walk} already ignores; an element that is
-not a string is passed over, and a third argument that is not a list ignores
-nothing more.  The files are those of @code{project-files-walk}, read as UTF-8; a
-file that cannot be read is passed over in silence.  The examples make a
-folder under the working folder: type them in one of no consequence.
+not a string is passed over, and a third argument that is not a list
+ignores nothing more.  The files are those of
+@code{project-files-walk}, read as UTF-8; a file that cannot be read is
+passed over in silence.  The examples make a folder under the working
+folder: type them in one of no consequence.
 @example
 ;; in an empty folder:
 (let ((root "no-such-469") (pattern "a") (ignores (list))) (project-search root pattern ignores))  ; => ()
