@@ -6,6 +6,10 @@
  *
  *   A stand-in under the lock writes its start and its end to a log; the rows read the log.
  *
+ *   #634: `status` says of a holder from when it HOLDS. A take that waited used to be named
+ *   holder "taken" at the hour of its ARRIVAL, for as long as it had waited: read as a second
+ *   chain holding beside the first. The hour in the folder of a holder is the moment of the take.
+ *
  *   A TEST NEVER TAKES THE LOCK OF THE MACHINE (`~/.heavy-run`). Every run of the script in
  *   this file goes through ONE door, `heavy()`, which gives a private folder by the flag and
  *   by the environment name; the last row reads this file and keeps it so. Bun marks a test
@@ -67,6 +71,13 @@ writeFileSync(STAND_IN, '#!/bin/sh\necho "start $2" >> "$1"\nsleep 1.2\necho "en
 const LONG = join(DIR, "long.sh");
 writeFileSync(LONG, '#!/bin/sh\necho "start $2" >> "$1"\nsleep 60\necho "end $2" >> "$1"\n');
 
+/** A stand-in that holds the lock until the file named third is there (it sleeps in its body), and writes its start and its end with the hour in milliseconds (#634). */
+const HELD = join(DIR, "held.sh");
+writeFileSync(
+  HELD,
+  ['#!/bin/sh', 'now() { perl -MTime::HiRes=time -e \'printf "%.0f", time * 1000\'; }', 'echo "start $1 $(now)" >> "$2"', 'until [ -e "$3" ]; do sleep 0.1; done', 'echo "end $1 $(now)" >> "$2"', ""].join("\n"),
+);
+
 /** A leader that keeps a worker in a group of its own: the run of a take, for the rows of a takeover. */
 const WITH_WORKER = join(DIR, "with-worker.ts");
 writeFileSync(WITH_WORKER, ['import { spawn } from "node:child_process";', 'spawn(process.execPath, ["-e", \'void "the-worker"; setInterval(() => {}, 1000)\'], { detached: true, stdio: "ignore" });', "setInterval(() => {}, 1000)", ""].join("\n"));
@@ -78,13 +89,13 @@ const STARTED: Subprocess[] = [];
  * THE door to the script: the private folder of the lock is given by the flag AND by the
  * environment name, whatever the arguments say.
  */
-const heavy = (args: string[]): Subprocess => {
+const heavy = (args: string[], env: Record<string, string> = {}): Subprocess => {
   const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--lock-dir", LOCK], {
     cwd: DIR,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, [LOCK_DIR_ENV]: LOCK },
+    env: { ...process.env, [LOCK_DIR_ENV]: LOCK, ...env },
   });
   STARTED.push(proc);
   return proc;
@@ -117,6 +128,21 @@ const log = (): string[] => {
   } catch {
     return [];
   }
+};
+
+/** When a stand-in of `HELD` wrote `start <name>` or `end <name>` (milliseconds); 0 while it did not. */
+const moment = (kind: "start" | "end", name: string): number => Number(log().find((l) => l.startsWith(`${kind} ${name} `))?.split(" ")[2] ?? 0);
+
+/** The zone of the MACHINE, as the link of the system names it: a child of the script prints the hours of that zone, while `bun test` runs at UTC. */
+const ZONE = /zoneinfo\/(.+)$/.exec(realpathSync("/etc/localtime"))?.[1] ?? "UTC";
+
+/** An ISO moment as the line of `status` says its hour: that of the machine, to the second. */
+const hourOf = (iso: string | number): string => new Date(iso).toLocaleTimeString("en-GB", { hourCycle: "h23", timeZone: ZONE });
+
+/** The record of the one waiter of the queue whose label is given; `undefined` while it is not there or is being written. */
+const waiterNamed = (label: string): LockRecord | undefined => {
+  const waiter = readQueue(LOCK).find((one) => one.found.kind === "read" && one.found.record.label === label);
+  return waiter?.found.kind === "read" ? waiter.found.record : undefined;
 };
 
 /** Waits until `true`, looking ten times a second; fails the row after `ms`. */
@@ -205,6 +231,40 @@ describe("heavy-run: one lock, one queue", () => {
     expect(log()).toEqual(["start first", "end first", "start second", "end second", "start third", "end third"]);
     // The second said where it stood.
     expect(answers[1]!.stderr).toContain("place 1 of 1 in the queue");
+  });
+
+  test("status says of a holder the hour at which it took the lock: a take that waited behind another is named holder with an hour after the end of the run before it, and the one behind it waits `behind` that hour", { timeout: 90_000 }, async () => {
+    const first = heavy(["take", "--label", "the first", "--", "/bin/sh", HELD, "first", LOG, join(DIR, "release-first")]);
+    await until("the first runs", () => moment("start", "first") > 0);
+    const second = heavy(["take", "--label", "the second", "--", "/bin/sh", HELD, "second", LOG, join(DIR, "release-second")]);
+    await until("the second is in the queue", () => waiterNamed("the second") !== undefined);
+    // While it waits, the first is the holder; the hour of the second in the queue is that of its arrival.
+    const arrived = Date.parse(waiterNamed("the second")!.since);
+    expect(await status()).toContain('holder: "the first"');
+    expect(await status()).toContain(`1. "the second" — pid ${second.pid}, waiting since ${hourOf(arrived)}`);
+    await Bun.sleep(2300);
+    const third = heavy(["take", "--label", "the third", "--", "/bin/sh", STAND_IN, LOG, "third"]);
+    writeFileSync(join(DIR, "release-first"), "go");
+    await until("the second runs and the third waits", async () => moment("start", "second") > 0 && (await status()).includes('1. "the third"'));
+    // The second holds now: its folder says from when. That hour is after the end of the first, and after its own arrival by the time it waited.
+    const holder = readHolder(LOCK);
+    expect(holder.kind).toBe("read");
+    const taken = holder.kind === "read" ? Date.parse(holder.record.since) : 0;
+    expect(taken).toBeGreaterThanOrEqual(moment("end", "first"));
+    expect(taken - arrived).toBeGreaterThanOrEqual(2000);
+    expect(await status()).toContain(`holder: "the second" — pid ${second.pid}, taken ${hourOf(taken)}`);
+    writeFileSync(join(DIR, "release-second"), "go");
+    const answers = await Promise.all([first, second, third].map(settled));
+    expect(answers.map((a) => a.exit)).toEqual([0, 0, 0]);
+    // The third said behind whom it stood, and from when that one held: every line that names the second as the
+    // holder says the hour of its take, never that of its arrival.
+    const behind = answers[2]!.stderr.split("\n").filter((l) => l.includes('waiting behind "the second"'));
+    expect(behind.length).toBeGreaterThan(0);
+    expect(behind.every((l) => l.includes(`— pid ${second.pid}, taken ${hourOf(taken)} (`))).toBe(true);
+    // The three ran one after the other, each after the end of the one before it.
+    const lines = log();
+    expect(lines.map((l) => l.split(" ")[1])).toEqual(["first", "first", "second", "second", "third", "third"]);
+    expect(lines.every((l, i) => l.split(" ")[0] === (i % 2 === 0 ? "start" : "end"))).toBe(true);
   });
 
   test("a run that arrives does not pass a waiter: the lock is free, a live waiter is first in the queue, and the newcomer waits behind it", { timeout: 60_000 }, async () => {
@@ -517,6 +577,67 @@ describe("heavy-run: acquire and release", () => {
     }
   });
 
+  test("acquire holds the lock from the hour at which it took it: behind a holder by hand it waits, and the holder it writes names an hour after that one was removed", { timeout: 90_000 }, async () => {
+    writeHolder(process.pid, startTimeOf(process.pid)!, "a live holder by hand");
+    const subject = liveProcess();
+    try {
+      const pid = subject.pid!;
+      const asking = heavy(["acquire", "--as", String(pid), "--label", "the final checks of a run"]);
+      await until("the acquire is in the queue", () => waiterNamed("the final checks of a run") !== undefined);
+      const arrived = Date.parse(waiterNamed("the final checks of a run")!.since);
+      await Bun.sleep(2300);
+      const freedAt = Date.now();
+      expect(removeRecordDir(join(LOCK, "holder"))).toBe(true);
+      expect((await settled(asking)).exit).toBe(0);
+      const holder = readHolder(LOCK);
+      expect(holder.kind).toBe("read");
+      const taken = holder.kind === "read" ? Date.parse(holder.record.since) : 0;
+      expect(taken - arrived).toBeGreaterThanOrEqual(2000);
+      expect(taken).toBeGreaterThanOrEqual(freedAt);
+      expect(await status()).toContain(`holder: "the final checks of a run" — pid ${pid}, taken ${hourOf(taken)}`);
+      expect((await run(["release", "--as", String(pid)])).exit).toBe(0);
+    } finally {
+      subject.kill();
+      await subject.exited;
+    }
+  });
+
+  test("release --as frees no lock but the one its own process holds: a holder whose pid is that of a live process with ANOTHER start time stays, and the next run takes it over", { timeout: 90_000 }, async () => {
+    const subject = liveProcess();
+    try {
+      // The pid of a live process, with a start time that is not its own: the record was written by another process, since gone, that had that pid (a pid is used again).
+      writeHolder(subject.pid!, "Thu Jan  1 00:00:00 1970", "a dead holder with a pid that lives");
+      const refused = await run(["release", "--as", String(subject.pid)]);
+      expect(refused.exit).toBe(1);
+      expect(refused.stderr).toContain("nothing was removed");
+      expect(await status()).toContain('holder: "a dead holder with a pid that lives"');
+      // The lock is not held for ever: a run takes it over, with the warning.
+      const next = await run(["take", "--", "/bin/sh", "-c", "exit 0"]);
+      expect(next.exit).toBe(0);
+      expect(next.stderr).toContain("taken over");
+    } finally {
+      subject.kill();
+      await subject.exited;
+    }
+  });
+
+  test("release --as frees nothing on a look that cannot say: the pid is the one in the lock and `ps` does not answer, so the holder stays", { timeout: 60_000 }, async () => {
+    const started = startTimeOf(process.pid)!;
+    writeHolder(process.pid, started, "the holder of this process");
+    // The path of this run of the script is a folder that holds no `ps`: nothing can be asked about the pid (a look that
+    // cannot say is neither live nor dead). An EMPTY path would not do: the system then looks in its own folders.
+    const noPs = join(DIR, "a-folder-without-ps");
+    mkdirSync(noPs);
+    const refused = await settled(heavy(["release", "--as", String(process.pid)], { PATH: noPs }));
+    expect(refused.exit).toBe(1);
+    expect(refused.stderr).toContain("nothing was removed");
+    expect(await status()).toContain(`holder: "the holder of this process" — pid ${process.pid}`);
+    // The same pid, asked about: it is the process in the lock, and the lock is freed.
+    const freed = await run(["release", "--as", String(process.pid)]);
+    expect(freed.exit).toBe(0);
+    expect(freed.stderr).toContain("the lock is freed");
+  });
+
   test("acquire for a pid that is gone: exit 3, nothing is held", { timeout: 60_000 }, async () => {
     const ran = await run(["acquire", "--as", "999999"]);
     expect(ran.exit).toBe(EXIT_AS_GONE);
@@ -705,6 +826,22 @@ describe("heavy-run: the parts, by the function", () => {
     expect(lines[4]).toBe(`heavy-run:   2. "second" — pid 222, waiting since ${clock} (1m30s ago) — worktree /w/b — DEAD`);
     // Another zone gives another hour of the same moment.
     expect(statusLines(lock, 1_800_000_000_000 + 90_000, "UTC")[1]).toContain(`taken ${utc} (1m30s ago)`);
+  });
+
+  test("a holder is written with the hour at which it took the lock: the `since` in its folder is the moment of the take, not the arrival of the record it was given; the taker frees it by its pid and its start time", { timeout: 30_000 }, async () => {
+    const lock = join(DIR, "take-hour-lock");
+    const arrived = new Date(Date.now() - 3_600_000).toISOString();
+    const me = { pid: process.pid, started: startTimeOf(process.pid)!, label: "the taker", worktree: DIR, since: arrived };
+    const before = Date.now();
+    expect(await acquireLock(lock, me, { limitMs: 60_000 })).toBe(true);
+    const holder = readHolder(lock);
+    expect(holder.kind).toBe("read");
+    const taken = holder.kind === "read" ? Date.parse(holder.record.since) : 0;
+    expect(taken).toBeGreaterThanOrEqual(before);
+    expect(taken).toBeLessThanOrEqual(Date.now());
+    expect(holder.kind === "read" && holder.record.since).not.toBe(arrived);
+    expect(releaseHolder(lock, me)).toBe(true);
+    expect(readHolder(lock)).toEqual({ kind: "none" });
   });
 
   test("a taker removes only the dead holder it saw: a holder that is another one now stays, and the answer is `alive`", async () => {
