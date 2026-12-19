@@ -1,6 +1,6 @@
 # SPEC-498 — shell-kill ends the program of its terminal, and an editor that stops ends its terminals (#498)
 
-Status: in grading, branch `issue-498`
+Status: landed on 2026-12-19, grade 9 at round 2 (the loop stops at the first 9); the two confirmations after it, rounds 3 and 4, gave 9 too; the branch was rebased once, onto main `fed5b337`, and never pushed with force; the LOW findings left open are F-31 to F-33 of the record, for the lead to file
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-498-shell-kill-ends-its-program.md` beside this file. This file changes only when the goal, a

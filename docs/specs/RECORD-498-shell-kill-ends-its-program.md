@@ -156,5 +156,46 @@ call of tmax had its private `TMAX_SOCKET`, `TMPDIR` and `HOME` (55 bytes of soc
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written `none`, with its reason in a clause. Every number is read from its log by `GRADE/498/record-landing.ts`. The branch was rebased ONCE, onto main `fed5b337`: the shas named in the sections of the rounds are those before the rebase (their subjects stand); the suite of the head and the walk were made on the tree of the head before it (`b3f3156d`), whose `src`, rows and manual are those of the rebased head (between the two, under `src`, `docs/tmax` and `docs/learnings.md` nothing differs, and under `test` only the two files that main itself adds).
+
+- **Full unit suite, on the head before the rebase (`b3f3156d`), in a disposable copy under the short private folder `/tmp/s498`:** 9244 pass, 26 fail (limit 3h (a suite); the leader ran 20m59s; ended by itself; exit 1). Log: `GRADE/498/landing/suite-branch.log`.
+- **Full unit suite, on main `fed5b337`, the same folder:** 9256 pass, 28 fail (limit 3h (a suite); the leader ran 21m16s; ended by itself; exit 1). Log: `GRADE/498/landing/suite-main.log`.
+- **The failures by name** (`GRADE/498/landing/compare-suite/COMPARE.md`): red on both 22; red on the head and not on main 4; red on main and not on the head 6. Each of the 4 names red on the head and not on main is a wait that ran out of time in its file (`server-save-file.test.ts`, `reconnect-ladder.test.ts`, `hscroll-497-client.test.ts`), and the three files were run ALONE on the tree of main and on the rebased head, after the chain:
+  - the tree of main, `server-save-file.test.ts`: 3 pass, 0 fail, exit 0. `GRADE/498/landing/alone-main-server-save-file.log`
+  - the tree of main, `reconnect-ladder.test.ts`: 18 pass, 0 fail, exit 0. `GRADE/498/landing/alone-main-reconnect-ladder.log`
+  - the tree of main, `hscroll-497-client.test.ts`: 24 pass, 0 fail, exit 0. `GRADE/498/landing/alone-main-hscroll-497-client.log`
+  - the rebased head, `server-save-file.test.ts`: 3 pass, 0 fail, exit 0. `GRADE/498/landing/alone-head-server-save-file.log`
+  - the rebased head, `reconnect-ladder.test.ts`: 18 pass, 0 fail, exit 0. `GRADE/498/landing/alone-head-reconnect-ladder.log`
+  - the rebased head, `hscroll-497-client.test.ts`: 24 pass, 0 fail, exit 0. `GRADE/498/landing/alone-head-hscroll-497-client.log`
+  So no name is red on the head and not on main. A limit of this evidence, said: the two suites ran while a run of the tab's own (the first lighter set, seventeen files together, `GRADE/498/logs/lighter-set-on-the-rebased-head.log`, ended by its limit) loaded the machine from 20:18 to 20:58; the runs alone were made on a quiet machine.
+- **The lighter set of the lead, on the rebased head** (the delta of main touches no file of the piece: its own spec and record, `rules/specs.md`, two scripts and two test files), eight groups, each only its own files:
+  - 1-delta (group 1): 53 pass, 1 fail, exit 1 (log: lighter-rebased-head-2-1-delta.log)
+  - 2-piece (group 2): 57 pass, 0 fail, exit 0 (log: lighter-rebased-head-2-2-piece.log)
+  - 3-reference (group 3): 30 pass, 0 fail, exit 0 (log: lighter-rebased-head-2-3-reference.log)
+  - 4-alt-chord (group 4): 40 pass, 0 fail, exit 0 (log: lighter-rebased-head-2-4-alt-chord.log)
+  - 5-inventory (group 5): 17 pass, 2 fail, exit 1 (log: lighter-rebased-head-2-5-inventory.log)
+  - 6-special-forms (group 6): 19 pass, 0 fail, exit 0 (log: lighter-rebased-head-2-6-special-forms.log)
+  - 7-help (group 7): 107 pass, 0 fail, exit 0 (log: lighter-rebased-head-2-7-help.log)
+  - 8-man-observability (group 8): 24 pass, 0 fail, exit 0 (log: lighter-rebased-head-2-8-man-observability.log)
+  Of the red rows of these groups: the one of `delta` is the row of the temp folder (said below: it passes under the folder of the chain); the two of `inventory` are the two of CHORE-44 (red on main). Every other row passes.
+- **The lighter set before it, said so that it is not read as a verdict:**
+  - The first, seventeen files in one run (`lighter-set-on-the-rebased-head.log`), ended by its limit of 40 minutes while it loaded the machine under the chain's two suites: not a verdict.
+  - The second (`lighter-rebased-head-…`) gave the word of each group to bun as a pattern, so that every file with that word in its path ran too: its group `help` ran every file with `help` in its name in one process (194 pass, 64 rows over their time). The groups whose files were only those meant, and the four files of the group `help` each alone, are:
+      - lighter-rebased-head-1-delta.log: 81 pass, 1 fail, exit 1 (log: lighter-rebased-head-1-delta.log)
+      - lighter-rebased-head-3-reference.log: 33 pass, 0 fail, exit 0 (log: lighter-rebased-head-3-reference.log)
+      - lighter-rebased-head-4-alt-chord.log: 40 pass, 0 fail, exit 0 (log: lighter-rebased-head-4-alt-chord.log)
+      - lighter-rebased-head-5-inventory.log: 17 pass, 2 fail, exit 1 (log: lighter-rebased-head-5-inventory.log)
+      - lighter-rebased-head-6-special-forms.log: 21 pass, 0 fail, exit 0 (log: lighter-rebased-head-6-special-forms.log)
+      - lighter-rebased-head-8-man-observability.log: 24 pass, 0 fail, exit 0 (log: lighter-rebased-head-8-man-observability.log)
+      - lighter-rebased-head-9-description-rules-alone.log: 15 pass, 0 fail, exit 0 (log: lighter-rebased-head-9-description-rules-alone.log)
+      - lighter-rebased-head-10-docstring-reader-alone.log: 10 pass, 0 fail, exit 0 (log: lighter-rebased-head-10-docstring-reader-alone.log)
+      - lighter-rebased-head-11-key-names-alone.log: 14 pass, 0 fail, exit 0 (log: lighter-rebased-head-11-key-names-alone.log)
+      - lighter-rebased-head-12-edit-units-alone.log: 68 pass, 0 fail, exit 0 (log: lighter-rebased-head-12-edit-units-alone.log)
+  - The one row red in its group `delta` is a row of main's new `main-baseline.test.ts` that reads the real path of the temp folder and expects a link: under the temp folder of the tab (no link) it is red; under the folder of the chain (/tmp, a link on this machine) the two files give: 54 pass, 0 fail, exit 0 (log: lighter-rebased-head-13-delta-under-the-system-temp-folder.log).
+  - The two rows red in the group `inventory` in every set are the two of the frozen inventory of CHORE-44, red in the suite of main and in that of the head (under Out of this piece of the spec).
+- **Sweep, on the head before the rebase:** 62 passed, 2 failed (398.74s) (limit 1h (a suite); the leader ran 6m40s; ended by itself; exit 1). The failures: `tmax-use/playbooks/eval-27-eval-last-sexp-buffer.yaml`, `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`. Log: `GRADE/498/landing/sweep-branch.log`.
+- **Sweep, on main:** 62 passed, 2 failed (359.05s) (limit 1h (a suite); the leader ran 6m; ended by itself; exit 1). The failures: `tmax-use/playbooks/eval-27-eval-last-sexp-buffer.yaml`, `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`. Log: `GRADE/498/landing/sweep-main.log`. The two names are the same on both trees.
+- **Mutations:** 38 mutants; 38 killed; the witness (pid 92609, command line "/Users/mekael/.bun/bin/bun -e await Bun.sleep(590_000) sleep 302 while :; do sleep 302 sleep 309 sleep 310…"): ALIVE (exit null, signal null). The rows of the walk: `GRADE/498/landing/mutations/TABLE.md`; a log by mutant beside it. Two walks were made before it, on other heads, and are kept under `GRADE/498/landing/first-chain-stopped/` and `second-chain-stopped/` (37 of 37 killed on each; WHY-STOPPED.txt in each).
+- **Typechecks, on the rebased head:** `typecheck:src` exit 0; `typecheck:test` exit 0; `typecheck` exit 0. Log: `GRADE/498/logs/typecheck-rebased-head-2.log`.
+- **The reference test** (`test/unit/tlisp-reference-469.test.ts`), on the head before the rebase: 30 pass, exit 0, and in the lighter set above on the rebased head.
+- **Landing:** main is the head of the push of `issue-498:main` of 2026-12-19 (the sha is in the comment on the issue #498, which says LANDED); grade 9 at round 2 (the round the loop stopped at), 9 at the two confirmations (rounds 3 and 4). The LOW left open are F-31, F-32 and F-33, for the lead to file.
