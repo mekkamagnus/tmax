@@ -1,0 +1,113 @@
+# SPEC-624 — A save writes over no file that changed on the disk since its buffer knew it (#624)
+
+Status: planned
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-624-save-changed-file.md` beside this file. This file changes only when the goal, a
+criterion, a decision, the census, a point under Open, a point under "Out of this piece" or
+"Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
+
+## Goal
+
+When the piece is landed, a save never writes over a file that changed on the disk since its buffer came
+to know it, whatever door asks for the save (keys, a command of the command line, M-x, a call of a client,
+an eval), and whether or not the buffer was saved before in this editor. The buffer comes to know its file
+at the open, at a revert and at the load of a workspace, not only at a save. The person is told in the words
+of the check of today and `:w!` forces, as today. A door which saves and then goes on (quit, kill a buffer,
+count the buffers saved) goes on only when the file was written. Every door of a save asks one function,
+`save-buffer`, in T-Lisp.
+
+## Decisions of the user
+
+- 2026-12-17: "Recommended options at once" (a dialog `/ask-user-question` of the lead, about 13:12): a
+  question no longer stops a piece; the points under Open are built on their recommended option.
+- 2026-12-19: the order of the lead (`SAVE624-ORDER.md`): the bar is 9, STOP at the first 9, ten rounds at
+  most; the grader, the verifier and the coach are `glm-5.4[1m]`.
+
+## Criteria
+
+The files of the piece: the live file `test/unit/save-changed-file-624.test.ts` (the real entry
+`bin/tmax` and the real client `bin/tmaxclient` of this checkout; every row gives its daemon a real private
+home folder, a private temp folder and a private socket) and the table file
+`test/unit/save-changed-file-624-table.test.ts` (an editor in a process, a real temp folder by row).
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | The time of a file is kept when a buffer comes to know the file, by every door of an open: the T-Lisp `find-file-open` (the time is read BEFORE the text), so `revert-buffer` too; the RPC `open`; the open at the start of the embedded editor; a buffer which a load of a workspace brings. The time is kept again after every save, plain or forced, and after a save under a name. A file which is not there is kept as "not there". The times live in T-Lisp, in one table by path. | table, rows "C-1"; live, rows "C-1" |
+| C-2 | A save writes over no file which changed on the disk since its buffer knew it, whether or not the buffer was saved before in this editor: the file is not written (its bytes and its time are those the other program left), the buffer keeps its text and its modified flag, the line says `File changed on disk since open — use :w! to force`, and `save-buffer` answers nil. When it writes, `save-buffer` answers the path. | live, rows "C-2", "C-3"; table, rows "C-2" |
+| C-3 | Every door of a save asks `save-buffer` and none writes over the changed file: by keys (`:w`, `:wq`, `:x`, `SPC x s`, `:wa`), by M-x (`save-buffer`, `quick-save`, `save-some-buffers`), by the gate of `kill-buffer` (`:bd`), by an eval (`(save-buffer)`, `(quick-save)`, `(save-all-buffers)`, `(write-file "<the file of the buffer>")`), by a call of a client (`tmaxclient --save`, `--save-as <the file of the buffer>`, `--command save-buffer`), and by the primitive `(file-save)`. | live, rows "C-3" |
+| C-4 | A forced save (`:w!`, `:wq!`, `:x!`, `(save-buffer nil t)`) writes over the changed file, and the buffer then knows the file as it was written: a second change of the file is refused again. | live, rows "C-4"; table, rows "C-4" |
+| C-5 | A door which saves and then goes on goes on only when the file was written. `:wq` and `:x`, refused: the editor stays open, the buffer keeps its text, and the sentence of the refusal stays on the line. The gate of `kill-buffer` (`:bd`, then `yes`), refused: the buffer is not killed and keeps its text. `:wa` and `save-some-buffers` count what was written and say how many were not, with the reason. | table, rows "C-5"; live, rows "C-5" |
+| C-6 | What does not change: a buffer whose file is as the buffer knows it saves; a file gone from the disk is written again; a save under another name (save-as) writes as before; a buffer which knows no time of its file saves as before; a file which was not there at the open and is not there at the save; `:w` right after the open; the row of the gate of `:w` (`test/integration/wq-save-gate.test.ts`) and the playbook `eval-37-file-ops` (refusal after a save, then force). | table, rows "C-6"; live, row "C-6" |
+| C-7 | A file which was not there when the buffer came to know its path and is there at the save counts as changed: the save is refused, the file of the other program is not written. (Built on Q-1.) | table, rows "C-7" |
+| C-8 | The load. A buffer which a load of a workspace brings knows its file as of the load: a change of the file after the load is refused. A buffer whose record in the workspace holds a date of its file and whose file changed since that date (a buffer C-2 of #504 names at the load) knows its file as CHANGED: a save is refused until `revert-buffer` or a forced save. A buffer of a modified text whose file did not change saves. A workspace shown again does not make its buffers forget what they know. (Built on Q-2.) | table, rows "C-8"; live, rows "C-8" |
+| C-9 | The doors of TypeScript answer as the file was written or not. The RPC `save-file`, refused: an error whose words are those of the refusal. The RPC `command save-buffer`, refused: `success: false` with those words. `(file-save)`, refused: the words on the line and nothing written. A buffer with no file: the same doors say that nothing was written (before, the RPC answered a success). | table, rows "C-9" |
+| C-10 | The text says what the code does: the docstrings of `save-buffer`, `quick-save`, `save-file`, `write-file`, `save-all-buffers` and `save-some-buffers` (the reference a person reads with `describe-function`), and the entries `:w` and `:wq` of the manual (`docs/tmax/tmax.texinfo`). | read once, at the end |
+| C-11 | The evidence of the end is in the record: the mutation run once, the full unit suite once and the sweep once under the lock, the failures compared with the baseline of main by name, the typechecks. `(record)` | the record, judged once at the end |
+
+## The census of each class
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| The doors of a save which reach the file through T-Lisp `save-buffer` | 18 names; 10 places which call `save-buffer` | `rg 'save-buffer' src/tlisp`: `command-line.tlisp:70,72,84,86` (`:w`, `:w!`, `:wq` and `:x`, `:wq!` and `:x!`), `save.tlisp:56,61,73` (the wrappers `quick-save`, `save-file`, `write-file`; `SPC x s` is bound to `quick-save` at `normal.tlisp:333`), `buffers.tlisp:220` (the gate of `kill-buffer`: `:bd`, `:bdelete`, M-x), `save.tlisp:152` (`save-some-buffers`), `save.tlisp:185` (`save-all-buffers`: `:wa`, `:wsave`, M-x) |
+| The doors of a save which write from TypeScript, with no check at all | 4 | `rg 'saveFile' src`: `rpc/handlers/editing.ts:66` (the RPC `save-file`: `tmaxclient --save`, `--save-as`), `editing.ts:386` (the RPC `command save-buffer`), `editor.ts:1543` (the primitive `file-save`), `api/bindings-ops.ts:88,102` (the keymap before the core bindings load: `w`, `w <name>`, `wq`) |
+| What is not a door of a save | 1 | `write-file-content` (a primitive; measured as D20) |
+| The doors of an open (a buffer comes to know a file) | 4 | `rg 'find-file-open\|attachFileBuffer\|applyWorkspaceToEditor'`: `find-file.tlisp:58` (`find-file-open`: `:e`, `open-file`, `revert-buffer`, dired, the links of markdown), `editing.ts:101` (the RPC `open`), `editor.ts:3321` (`openOrCreateFile`, the start of the embedded editor, `main.ts:167`), `server.ts:733` (a load) |
+| Where the time of a file is kept and compared | 1 table, 1 reader | `saved-modtimes`, `save.tlisp:8`; written at `save.tlisp:48` only, read at `save.tlisp:26` only |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
+text. Posted to the lead on 2026-12-20 as `SAVE624: QUESTIONS FOR THE USER 624`; the piece goes on at
+once on the recommended options.
+
+- **Q-1 (asks)** A file which was not there when the buffer came to know its path and is there at the
+  save (another program made it). (a) It counts as changed: the save is refused. (b) It is written over,
+  as today. Recommended: (a). State: open, built on (a).
+- **Q-2 (asks)** What a buffer brought by a load of a workspace knows. (a) Every buffer knows its file as
+  of the load; a buffer whose record holds a date of its file and whose file changed since that date (a
+  buffer C-2 of #504 names at the load) is refused until `revert-buffer` or a forced save; a record with
+  no date cannot tell a file which changed while the daemon was down from a modified buffer whose file did
+  not change, and knows its file as of the load. (b) No buffer of a load knows a time (the reload is left
+  as today). Recommended: (a). State: open, built on (a).
+- **Q-3 (asks)** A way to force a save from a client: `tmaxclient --save` has none. (a) None in this piece:
+  the error names `:w!`, as the line of the editor does. (b) A parameter `force` of the RPC `save-file`.
+  Recommended: (a). State: open, built on (a).
+- **Q-4 (asks)** `:wq` and `:x` when the save is refused. (a) The editor stays open and the sentence of
+  the refusal stays on the line; `:wq!` forces. (b) A question with three answers (write anyway; quit
+  without saving; stay), as Emacs asks. Recommended: (a): the order says "asked as today's check asks".
+  State: open, built on (a).
+- **Q-5 (asks)** The same for the gate of `kill-buffer`: (a) the buffer stays alive with its text and the
+  sentence of the refusal; (b) the question of (b) above. Recommended: (a). State: open, built on (a).
+- **Q-6 (asks)** One piece or two: the load (C-8) can be a second piece. (a) One piece: without it a
+  buffer brought back at each start of the daemon stays unprotected, and the issue is not closed for the
+  everyday case. (b) Two pieces. Recommended: (a). State: open, built on (a).
+- **Q-7** A file touched but not changed (the same text, another time) is refused as today: the time
+  alone is compared. Recommended: leave. State: open.
+- **Q-8** The keymap before the core bindings load (`bindings-ops.ts`) writes without the check. A daemon
+  which fails to load the core bindings exits (`binding-runtime.ts:150-160`), so no daemon a person uses
+  writes by that door. Recommended: leave; filed under "Out of this piece". State: open.
+
+## Out of this piece
+
+- A file which is not a text (bytes which are not UTF-8) opens as an EMPTY buffer and a save writes over
+  it: measured R7 — 9 bytes became `X`. `find-file.tlisp:75` (`read-file-content` answers nil for a binary
+  file and the buffer opens as "New file"), `rpc/handlers/editing.ts:138-146` and `editor.ts:3323-3329`
+  (a file which cannot be read opens as an empty buffer). A bug of the data of the user.
+- The RPC `save-file` with a RELATIVE name (`tmaxclient --save-as a.txt`) writes into the working folder of
+  the daemon and the file of the buffer becomes the relative name (`rpc/handlers/editing.ts:66`,
+  `editor.ts:3391`). Measured on 2026-12-20: `a.txt` was made in the folder of this checkout.
+- `M-x write-file` with no name opens a backtrace: `lambda expects 1-1 arguments, got 0`
+  (`save.tlisp:68`). Measured as D19.
+- `save.tlisp:66` says `write-file` is bound to `SPC f w`; `SPC f` is not a prefix: `Unbound key: SPC f`
+  (measured on 2026-12-20).
+- The keymap before the core bindings load writes with no check (`api/bindings-ops.ts:78-115`; Q-8).
+- A daemon stopped by `--daemon` from a synchronous child did not stay: it printed `listening`, and the
+  next call found no socket file (`GRADE/624/measure/measure.ts`, the comment of `editorWithFile`). Seen
+  once, not read in the code.
+
+## Where the rest is
+
+- The record of the run: `RECORD-624-save-changed-file.md`.
+- The order of the tab: `SAVE624-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches, the scripts of the measure): `GRADE/624/` (not committed).
