@@ -7186,8 +7186,9 @@ one the variable @code{SHELL} of the environment names, started in the folder
 terminal has the width of the terminal of the editor and one row less than its
 height.  The editor does not change its mode: the command @code{shell-start} of
 the core does.  @code{shell-kill} ends the terminal by its number, and the
-program of the terminal with every process that program started (see
-@code{shell-kill}).  The examples start a terminal
+program of the terminal with every process that program started; what that
+call can leave behind is read under @code{shell-kill}.  The examples start a
+terminal
 in the folder @var{cwd} and end it at once: they do not show that folder,
 which a reader sees by typing @code{pwd} in the terminal.  @var{cwd} is not checked: a value that is not a string is not read.  A folder that does
 not exist is an error whose text is the system's, raised by Bun when it starts
@@ -7295,7 +7296,9 @@ written to and not resized, and whether it is ended is read with
 @code{shell-alive-p}.  The terminal is not removed: the numbers of the terminals
 are read with @code{shell-list}, and its own is still among them.  A number
 that is not that of a terminal gives @code{nil} in the same way, and a
-terminal that was ended gives @code{nil} without a second signal.
+terminal that was ended gives @code{nil} without a second signal.  A terminal
+whose program left by itself gives @code{nil} in the same way and signals
+nothing: what that program left running is not ended by this call.
 
 The program is ended by @code{SIGHUP}, the signal of a terminal that goes
 away: an interactive @code{zsh}, @code{bash} or @code{sh} ignores
@@ -7306,11 +7309,21 @@ reached by its number and its start time together: a number the system gave to
 another process is never signalled.
 
 On the asynchronous evaluator, the one of the keys, of M-x and of the
-@code{eval} of the daemon, the call returns when the tree is gone.  On the
-synchronous evaluator (@code{execute}) the call starts the same end and
-returns at once: the program is gone a moment later.  One process can be left:
-one that the shell started after the last read of the table of processes, and
-that lost its parent after that.
+@code{eval} of the daemon, the call returns when the end has answered, and
+gives @code{nil} whether the tree is gone or not.  On the synchronous
+evaluator (@code{execute}) the call starts the same end and returns at once:
+the program is gone a moment later.
+
+The call can leave processes behind, and then writes a line in
+@code{*Messages*} (the asynchronous call when it returns, the synchronous one
+when the end has answered).  A process whose look cannot be made gets no
+signal.  When the table of processes cannot be read, what the shell started
+is not known: only the shell is signalled.  When the shell itself cannot be
+named, nothing is signalled.  Two things are not said, for no read names
+them: a process that is not under the shell by the chain of its parents (one
+started by a subshell that left at once, as @code{(sleep 10 &)} typed at the
+prompt is), and a process started after the last read of the table whose
+parent ended after it.
 
 An editor that stops (@code{stop} of the editor) ends its terminals the same
 way.  The end of a daemon ends them too: its terminals close, and the system
