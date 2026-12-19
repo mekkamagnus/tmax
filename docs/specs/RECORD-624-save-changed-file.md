@@ -89,10 +89,48 @@ One line by measure outside the table:
 - **The open at the start of the embedded editor** (`editor.ts:3321`, before the bindings load): read, not
   measured by a client (the embedded editor draws a terminal); its row is in the fixture of round 1.
 
+- **Correction (2026-12-20, 01:10) of the line "The gate of `kill-buffer` after a refusal kills the
+  buffer".** R6 was read wrong: in R6 `:w` was made BEFORE the other program wrote the file, so the buffer was
+  NOT modified at `:bd` and the gate was not asked at all: an unmodified buffer is killed without a question,
+  as designed. What the probes of 01:00 say (`GRADE/624/measure/probe-bd.ts`): (a) a buffer typed into, `:bd`
+  through keys a client sends: no prompt opens (the mode stays `normal`, `minibuffer-active` stays false for
+  a second), nothing is killed, and the keys which follow are taken by the buffer; (b) a buffer saved, its
+  file changed, `:bd`: killed without a question (it is not modified); (c) M-x `kill-buffer`: the prompt
+  opens (`mx`, `minibuffer-active` true). That a buffer is killed after a REFUSED save is measured by the live
+  file on 2026-12-20 at 01:13: the row "M-x kill-buffer, then yes [saved before, typed into]": the file is not
+  written and the buffer is no longer in the editor.
+- **The RPC `open` does not reset the modified flag of the editor** (a file opened right after a buffer which
+  stayed modified comes up modified): seen by the setup proof of a row of the live file (`f3.txt`, 00:55).
+- **A daemon started by the live file stayed alive after a row which failed** (00:44, six daemons): the stop
+  of the harness was skipped by a wrong first value of its flag, and the folders were removed under the
+  daemons. Ended by their pids after their start times were read (`kill -TERM`, 00:46); the harness stops its
+  daemon before anything is removed, and a folder is removed only when the daemon is gone.
 Two lessons of the measure itself: a list of 240 names of folders typed by hand in a removal command
 missed two (the scripts now remove their own folders, by an operand they check, when their daemon is
 gone); and `-e` on a socket whose daemon quit STARTS a daemon, so a row which quits reads nothing but
 `--ping`.
+
+## Red before round 1
+
+On `c98556cf` (the code is the code of `1ddbdbde`: the commit adds the spec and the record only), on
+2026-12-20 at 01:13, through `bun scripts/run-bounded.ts`:
+`bun test test/unit/save-changed-file-624.test.ts` — **4 pass, 4 fail** (40 s). Log:
+`GRADE/624/logs/red-624-live-c98556cf-20261220T011318.log`. The three typechecks were not run on this tree:
+only `bunx tsc --noEmit --project tsconfig.test.json` was, and it names no error of the live file.
+
+- **Red as meant** (the file of the other program is written over):
+  - "C-2, C-3 every door of a save is refused": every row *never saved* of every door is red on "the file on
+    the disk"; the rows *saved before* of the four doors of TypeScript (`tmaxclient --save`, `--save-as`,
+    `--command save-buffer`, the RPC `save-file`, the RPC `command save-buffer`, `(file-save)`) are red on
+    the same check; the rows *saved before* of `:wa`, `save-some-buffers` and `(save-all-buffers)` are red on
+    "the summary names what was not saved"; the row *saved before* of the gate of `kill-buffer` is red on "the
+    buffer is still in the editor".
+  - "C-1, C-7": the open by T-Lisp writes the file over; the revert, the same.
+  - "C-8 the load" R1 and R2: the file of the other program is written over.
+- **Green on the code of today, as they must stay**: "C-4 a forced save", "C-4 :wq! and :x!", "C-6 what does
+  not change", "C-8 the load" R3.
+- The table file (`test/unit/save-changed-file-624-table.test.ts`) is not written yet: its rows come with the
+  fix (the embedded open, the answers of the doors of TypeScript in a process).
 
 ## Evidence (written once, at the end)
 

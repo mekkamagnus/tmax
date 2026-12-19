@@ -27,17 +27,18 @@ count the buffers saved) goes on only when the file was written. Every door of a
 ## Criteria
 
 The files of the piece: the live file `test/unit/save-changed-file-624.test.ts` (the real entry
-`bin/tmax` and the real client `bin/tmaxclient` of this checkout; every row gives its daemon a real private
-home folder, a private temp folder and a private socket) and the table file
-`test/unit/save-changed-file-624-table.test.ts` (an editor in a process, a real temp folder by row).
+`bin/tmax` and the real client `bin/tmaxclient` of this checkout; every daemon has a real private home folder, a
+private temp folder and a private socket) and the table file
+`test/unit/save-changed-file-624-table.test.ts` (an editor in a process, a real temp folder by row; not
+written yet: its rows come with the fix).
 
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | The time of a file is kept when a buffer comes to know the file, by every door of an open: the T-Lisp `find-file-open` (the time is read BEFORE the text), so `revert-buffer` too; the RPC `open`; the open at the start of the embedded editor; a buffer which a load of a workspace brings. The time is kept again after every save, plain or forced, and after a save under a name. A file which is not there is kept as "not there". The times live in T-Lisp, in one table by path. | table, rows "C-1"; live, rows "C-1" |
 | C-2 | A save writes over no file which changed on the disk since its buffer knew it, whether or not the buffer was saved before in this editor: the file is not written (its bytes and its time are those the other program left), the buffer keeps its text and its modified flag, the line says `File changed on disk since open — use :w! to force`, and `save-buffer` answers nil. When it writes, `save-buffer` answers the path. | live, rows "C-2", "C-3"; table, rows "C-2" |
-| C-3 | Every door of a save asks `save-buffer` and none writes over the changed file: by keys (`:w`, `:wq`, `:x`, `SPC x s`, `:wa`), by M-x (`save-buffer`, `quick-save`, `save-some-buffers`), by the gate of `kill-buffer` (`:bd`), by an eval (`(save-buffer)`, `(quick-save)`, `(save-all-buffers)`, `(write-file "<the file of the buffer>")`), by a call of a client (`tmaxclient --save`, `--save-as <the file of the buffer>`, `--command save-buffer`), and by the primitive `(file-save)`. | live, rows "C-3" |
+| C-3 | Every door of a save asks `save-buffer` and none writes over the changed file: by keys (`:w`, `:wq`, `:x`, `SPC x s`, `:wa`), by M-x (`save-buffer`, `quick-save`, `save-some-buffers`), by the gate of `kill-buffer` (M-x `kill-buffer`, then `yes`), by an eval (`(save-buffer)`, `(quick-save)`, `(save-all-buffers)`, `(write-file "<the file of the buffer>")`), by a call of a client (`tmaxclient --save`, `--save-as <the file of the buffer>`, `--command save-buffer`), and by the primitive `(file-save)`. | live, rows "C-3" |
 | C-4 | A forced save (`:w!`, `:wq!`, `:x!`, `(save-buffer nil t)`) writes over the changed file, and the buffer then knows the file as it was written: a second change of the file is refused again. | live, rows "C-4"; table, rows "C-4" |
-| C-5 | A door which saves and then goes on goes on only when the file was written. `:wq` and `:x`, refused: the editor stays open, the buffer keeps its text, and the sentence of the refusal stays on the line. The gate of `kill-buffer` (`:bd`, then `yes`), refused: the buffer is not killed and keeps its text. `:wa` and `save-some-buffers` count what was written and say how many were not, with the reason. | table, rows "C-5"; live, rows "C-5" |
+| C-5 | A door which saves and then goes on goes on only when the file was written. `:wq` and `:x`, refused: the editor stays open, the buffer keeps its text, and the sentence of the refusal stays on the line. The gate of `kill-buffer` (M-x `kill-buffer`, then `yes`), refused: the buffer is not killed and keeps its text. `:wa` and `save-some-buffers` count what was written and say how many were not, with the reason. | table, rows "C-5"; live, rows "C-5" |
 | C-6 | What does not change: a buffer whose file is as the buffer knows it saves; a file gone from the disk is written again; a save under another name (save-as) writes as before; a buffer which knows no time of its file saves as before; a file which was not there at the open and is not there at the save; `:w` right after the open; the row of the gate of `:w` (`test/integration/wq-save-gate.test.ts`) and the playbook `eval-37-file-ops` (refusal after a save, then force). | table, rows "C-6"; live, row "C-6" |
 | C-7 | A file which was not there when the buffer came to know its path and is there at the save counts as changed: the save is refused, the file of the other program is not written. (Built on Q-1.) | table, rows "C-7" |
 | C-8 | The load. A buffer which a load of a workspace brings knows its file as of the load: a change of the file after the load is refused. A buffer whose record in the workspace holds a date of its file and whose file changed since that date (a buffer C-2 of #504 names at the load) knows its file as CHANGED: a save is refused until `revert-buffer` or a forced save. A buffer of a modified text whose file did not change saves. A workspace shown again does not make its buffers forget what they know. (Built on Q-2.) | table, rows "C-8"; live, rows "C-8" |
@@ -99,6 +100,13 @@ once on the recommended options.
   `editor.ts:3391`). Measured on 2026-12-20: `a.txt` was made in the folder of this checkout.
 - `M-x write-file` with no name opens a backtrace: `lambda expects 1-1 arguments, got 0`
   (`save.tlisp:68`). Measured as D19.
+- The RPC `open` does not reset the modified flag of the editor: a file opened right after a buffer which
+  stayed modified comes up modified (`rpc/handlers/editing.ts:169-176`: the new state is the old one spread).
+  Measured on 2026-12-20 by the setup proof of a row of the live file (`f3.txt`).
+- `:bd` on a MODIFIED buffer, through keys a client sends one by one, opens no prompt and kills nothing:
+  the mode stays `normal`, `minibuffer-active` stays false for a second, and the keys which follow are
+  taken by the buffer (`command-line.tlisp:114-115`, `buffers.tlisp:245-255`; measured on 2026-12-20 by
+  `GRADE/624/measure/probe-bd.ts`). Through M-x `kill-buffer` the prompt opens. The gate is measured by that door.
 - `save.tlisp:66` says `write-file` is bound to `SPC f w`; `SPC f` is not a prefix: `Unbound key: SPC f`
   (measured on 2026-12-20).
 - The keymap before the core bindings load writes with no check (`api/bindings-ops.ts:78-115`; Q-8).
