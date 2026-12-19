@@ -43,6 +43,8 @@ const TEST_FILES: Record<string, TestWay> = {
   "test/unit/server-sweep.test.ts": "mention",
   // #504: the LIVE file of the piece — the real entry `bin/tmax`, with its private HOME, TMPDIR and socket typed in its own environment.
   "test/unit/workspace-not-written-back-504.test.ts": "settings",
+  // #496: the LIVE file of the piece — the same way: the real entry `bin/tmax`, with its private HOME, TMPDIR and socket typed in its own environment.
+  "test/unit/workspace-major-mode-live-496.test.ts": "settings",
 };
 /** An entry of a door as a string of a test (an argument of a spawn), not as a word of a sentence. */
 const ENTRY_IN_A_STRING = /['"`][^'"`]*(?:bin\/tmax|bin\/tmaxclient|src\/main\.ts|dist\/tmax)(?![\w-])['"`]|join\([^)]*, *['"](tmax|tmaxclient)['"]\)/;
@@ -234,9 +236,9 @@ describe("#502: the scripts of the repository that call a door", () => {
     const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md"), "utf8");
     const said = /^\| The callers of the repository whose call is guarded \| ([0-9]+) \|/m.exec(spec)?.[1];
     expect(said).toBeDefined();
-    // Six scripts (WAY_OF), eight tests outside the pieces with the three settings (the live file of #504 since 2026-12-19), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
+    // Six scripts (WAY_OF), nine tests outside the pieces with the three settings (the live file of #504 since 2026-12-19, the live file of #496 since 2026-12-20), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
     expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings" || way === "flag").length + 1);
-    expect(Number(said)).toBe(16);
+    expect(Number(said)).toBe(17);
     expect(Object.keys(WAY_OF).length).toBe(6);
   });
 
@@ -249,7 +251,7 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(files).toEqual(Object.keys(TEST_FILES).sort());
     // A test of the way "settings" carries a private HOME and a private TMPDIR itself.
     const withSettings = Object.entries(TEST_FILES).filter(([, way]) => way === "settings");
-    expect(withSettings.length).toBe(8);
+    expect(withSettings.length).toBe(9);
     // The check is SEEN to refuse (round 3, F-58): a source without its HOME settings does not
     // pass. It reads the FILE: the environment of each spawn of a TypeScript call is not read
     // here (SPEC-505 says so under Open).
