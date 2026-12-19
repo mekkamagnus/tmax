@@ -93,6 +93,7 @@ When the user corrects a mistake you made:
 
 - `rules/` - path-scoped rule files. Each declares its scope on the first line; read the ones that match what you're touching.
 - Directory-level `Claude.md` files (e.g. `src/tlisp/Claude.md`, `src/editor/Claude.md`) declare rules that apply to all files in that directory.
+- `rules/machine.md` — one heavy run at a time: a heavy run (the full unit suite, the sweep, a mutation walk) goes through `scripts/heavy-run.ts take`; every test command goes through `scripts/run-bounded.ts`; a test never takes the lock of the machine.
 
 ## 7b. Agentic coding — reframe cost, don't remove it
 
@@ -267,6 +268,7 @@ Detailed coding rules live in `rules/` — each file declares its scope on the f
 | `rules/testing.md` | `test/**/*` — TDD workflow, bun test commands, test patterns |
 | `rules/daemon-client.md` | `bin/**/*`, `src/server/**/*` — JSON-RPC protocol, sync direction, socket behavior |
 | `rules/specs.md` | `docs/specs/**/*` — a graded spec and its record file: what goes where, the rounds, the names |
+| `rules/machine.md` | `scripts/**`, `test/**`, `adws/**` — one heavy run at a time: the lock, the runner that ends a hung test, the baseline of a head |
 
 ## adw Pipeline (Agent-Driven Workflow)
 
@@ -359,3 +361,4 @@ lives in the shared `.git/config`, so every worktree of the clone has it; CI run
 | Never send keys or text to the user's editor without reading its pane in the same second | twice (2026-12-11, 2026-12-15) | `/tmax-safe-to-type` before any hand-driven send (tested 2026-12-16; it only reads: a listener on the socket and `tmax --ping`; `--NORMAL--` on the status line; no change that is not saved); `/tmax-open-file` for file opens. NOT covered: the user at the keyboard in the second after the read | a check run by hand before the send (not enforced) |
 | A new regression test is SEEN to fail on the previous commit | learnings, 2026-11 | grading loops check it by hand; no gate | docs (unenforced) |
 | A destructive git command (`reset --hard`, `checkout --`, `clean`) never runs in a checkout that may hold uncommitted work: read `git status --short` first, and never inside a proof or test setup | 2026-12-15 (a reset --hard in a hook proof destroyed uncommitted user edits in the main checkout; four files restored from the session transcript, two lost) | nothing yet; git offers no pre-reset hook | docs (unenforced) |
+| A removal never runs on a path that was computed (`dirname("")` is `.`): the operand of a recursive removal is read and compared with the folder it is expected to be under, and a row that removes runs first in a disposable copy of the tree | 2026-12-19 (a row of a test removed the worktree of a tab: the uncommitted evidence of five rounds lost) | `docs/learnings.md` (the lesson landed with #506); the orders of the tabs: a removal by exact literal name only; no gate | docs (unenforced) |
