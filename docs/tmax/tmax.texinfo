@@ -1068,8 +1068,9 @@ the find takes it; after @kbd{t} or @kbd{T} it counts one occurrence
 more, so that the cursor moves (@code{vim-repeat-find}).  When there
 was no find yet, the status line says @samp{No previous find}.
 @item @@
-Play a recorded macro (@code{macro-handle-at}): the next key is the
-register it was recorded in (@kbd{a} to @kbd{z}, @kbd{0} to @kbd{9}),
+Play a recorded macro (@code{macro-handle-at}): the status line says
+@samp{play @@register} and the next key is the register it was recorded
+in (@kbd{a} to @kbd{z}, @kbd{0} to @kbd{9}),
 or @kbd{@@} to play again the macro played last (Macro Recording and
 Playback, in @ref{Configuration}).  When the register holds no macro,
 or no macro was played yet, the editor answers so and nothing is
@@ -1105,8 +1106,9 @@ it stays for the key that follows.
 @item RET
 On this head no press reaches this binding (@code{occur-jump}): the
 binding is spelled @kbd{RET} and the key handler names the Enter key
-@kbd{Enter}, so in every buffer, @samp{*Occur*} included, the Enter key
-only says @samp{Unbound key: Enter} on the status line.  The command,
+@kbd{Enter}, so in a buffer of no major mode that binds the Enter key,
+@samp{*Occur*} included, it only says @samp{Unbound key: Enter} on the
+status line.  The command,
 run by name (@kbd{SPC ;} @code{occur-jump}), goes back from a line of
 @samp{*Occur*} to the buffer where the search was made, to the line of
 the match shown on the current line; on a line without its number, or
@@ -1210,6 +1212,8 @@ In a buffer of the major mode @code{help}, on the page of a function,
 and puts the cursor on the definition (@code{help-view-source}); on
 another page, for a function of TypeScript, or when the editor kept no
 definition, a message says so and no buffer opens.
+In a buffer of the major mode @code{man} or @code{help}, where the mode binds the key, a
+count typed before it is discarded instead.
 @item t
 Find a character on the current line, as @kbd{f} does
 (@code{vim-begin-find}), and stop one character before the occurrence.
@@ -1217,6 +1221,8 @@ After an operator, the operator acts on the text up to that character,
 which is left (@code{vim-operator-apply-find}).  In a buffer of the major
 mode @code{info}, @kbd{t} goes instead to the
 Top node of the manual (@code{info-top}).
+In a buffer of the major mode @code{info}, where the mode binds the key, a count typed
+before it is discarded instead.
 @item @{
 Move to the nearest blank line above the cursor, column 0 (to the first
 line of the buffer when there is none) (@code{paragraph-previous}).  In
@@ -1260,6 +1266,8 @@ The deletion is one change of the history of the undo, recorded for
 instead which manual to open, and opens it at its Top node
 (@code{info-open-manual}).  In visual mode, @kbd{d} deletes the
 selection.
+In a buffer of the major mode @code{info}, where the mode binds the key,
+a count typed before it is discarded instead.
 @item y
 Yank: an operator (@code{vim-begin-operator}), as @kbd{d} deletes: the
 text that the motion or the text object covers is copied into the
@@ -1279,9 +1287,8 @@ changes the selection.
 @item r
 Replace the character under the cursor by the next key pressed, COUNT
 characters with a count (1 by default); the cursor stops on the last
-character replaced (@code{vim-replace-begin}).  COUNT is cut to the characters left on
-the line after the cursor, and at the end of the line nothing
-changes; @kbd{Escape} or @kbd{C-g} instead of the character cancels;
+character replaced (@code{vim-replace-begin}).  COUNT is cut to the characters from the cursor to the end
+of the line, the character under the cursor counted; at the end of the line nothing changes; @kbd{Escape} or @kbd{C-g} instead of the character cancels;
 @kbd{r} followed by @kbd{Enter} replaces one character by a newline and
 puts the cursor on the start of the next line.  The replacement is one
 change of the history of the undo, recorded for @kbd{.}.  In a buffer
@@ -1290,6 +1297,8 @@ the history (@code{info-forward}); in a buffer of the major mode
 @code{help}, to the next page of the history (@code{help-forward}); in
 a buffer of the major mode @code{adw}, it turns the follow on or off
 (@code{adw-toggle-follow}).
+In a buffer of the major mode @code{info}, @code{help} or @code{adw}, where the mode
+binds the key, a count typed before it is discarded instead.
 @end table
 
 @subsection The Capital Letters
@@ -1579,7 +1588,8 @@ keys work on the windows of the frame.
 Make the focused window one row taller (@code{window-resize-height}):
 the nearest split of one window above the other that holds it is moved
 by one row, and no pane is made smaller than three rows.  When no such
-split holds the window, nothing changes.
+split holds the window, nothing is seen to change (with one window the key
+writes the size stored for it).
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{C-w -}
@@ -1591,7 +1601,8 @@ key that follows.
 Make the focused window one column narrower (@code{window-resize-width}):
 the nearest split of one window beside the other that holds it is
 moved by one column, and no pane is made smaller than ten columns.
-When no such split holds the window, nothing changes.
+When no such split holds the window, nothing is seen to change (with one
+window the key writes the size stored for it).
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{C-w =}
@@ -1818,7 +1829,8 @@ Each key moves the cursor and extends the selection to it.
 Move the cursor one character to the left, a whole character, and
 past the columns that the display of a wiki link hides
 (@code{cursor-step-column}, @code{cursor-skip-hidden},
-@code{visual-update-end}), as @kbd{h} moves in normal mode.
+@code{visual-update-end}), as @kbd{h} moves in normal mode; there it
+moves COUNT characters to the left.
 A count typed before the visual mode was entered is not read: it stays in
 the visual mode and for the key pressed after it.
 @item j
@@ -1843,7 +1855,8 @@ the visual mode and for the key pressed after it.
 Move the cursor one character to the right, a whole character, and
 past the columns that the display of a wiki link hides
 (@code{cursor-step-column}, @code{cursor-skip-hidden},
-@code{visual-update-end}), as @kbd{l} moves in normal mode; there, in
+@code{visual-update-end}), as @kbd{l} moves in normal mode (COUNT
+characters to the right); there, in
 a buffer of the major mode @code{help}, @kbd{l} goes instead to the
 previous page of the history (@code{help-back}), and in a buffer of the
 major mode @code{info}, one node back in the history

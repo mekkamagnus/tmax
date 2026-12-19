@@ -943,18 +943,19 @@ before the command to repeat it:
      more, so that the cursor moves (‘vim-repeat-find’).  When there was
      no find yet, the status line says ‘No previous find’.
 ‘@’
-     Play a recorded macro (‘macro-handle-at’): the next key is the
-     register it was recorded in (‘a’ to ‘z’, ‘0’ to ‘9’), or ‘@’ to
-     play again the macro played last (Macro Recording and Playback, in
-     *note Configuration::).  When the register holds no macro, or no
-     macro was played yet, the editor answers so and nothing is played.
-     Any other key cancels, and the status line says ‘Macro play
-     cancelled’.  On this head ‘@a’ plays the macro twice: once as it
-     was recorded, and once more (‘q’ ‘a’ ‘x’ ‘q’, then ‘@a’ deletes two
-     characters).  A count typed before ‘@’ is not read by it: it stays
-     for the keys of the second play, until one of them reads it (‘3@a’
-     with that macro deletes four characters; with the macro ‘j’ ‘k’,
-     ‘2@a’ leaves the cursor one line lower).
+     Play a recorded macro (‘macro-handle-at’): the status line says
+     ‘play @register’ and the next key is the register it was recorded
+     in (‘a’ to ‘z’, ‘0’ to ‘9’), or ‘@’ to play again the macro played
+     last (Macro Recording and Playback, in *note Configuration::).
+     When the register holds no macro, or no macro was played yet, the
+     editor answers so and nothing is played.  Any other key cancels,
+     and the status line says ‘Macro play cancelled’.  On this head ‘@a’
+     plays the macro twice: once as it was recorded, and once more (‘q’
+     ‘a’ ‘x’ ‘q’, then ‘@a’ deletes two characters).  A count typed
+     before ‘@’ is not read by it: it stays for the keys of the second
+     play, until one of them reads it (‘3@a’ with that macro deletes
+     four characters; with the macro ‘j’ ‘k’, ‘2@a’ leaves the cursor
+     one line lower).
 ‘Down’
      Move the cursor one line down (‘cursor-move’), to the same column
      or to the end of the line when that line is shorter; on the last
@@ -980,19 +981,19 @@ before the command to repeat it:
 ‘RET’
      On this head no press reaches this binding (‘occur-jump’): the
      binding is spelled ‘RET’ and the key handler names the Enter key
-     ‘Enter’, so in every buffer, ‘*Occur*’ included, the Enter key only
-     says ‘Unbound key: Enter’ on the status line.  The command, run by
-     name (‘SPC ;’ ‘occur-jump’), goes back from a line of ‘*Occur*’ to
-     the buffer where the search was made, to the line of the match
-     shown on the current line; on a line without its number, or when no
-     source buffer was recorded, a message says so, and in any other
-     buffer it does nothing.  The Enter key is bound in five major
-     modes, and there it runs the command of the mode instead:
-     ‘help-follow’ in ‘help’, ‘helpgrep-jump’ in ‘helpgrep’,
-     ‘info-follow’ in ‘info’, ‘man-follow’ in ‘man’ and ‘adw-enter’ in
-     ‘adw’.  A count typed before it is not used and is not cleared: it
-     stays for the key that follows; in a buffer of one of these modes
-     it is discarded.
+     ‘Enter’, so in a buffer of no major mode that binds the Enter key,
+     ‘*Occur*’ included, it only says ‘Unbound key: Enter’ on the status
+     line.  The command, run by name (‘SPC ;’ ‘occur-jump’), goes back
+     from a line of ‘*Occur*’ to the buffer where the search was made,
+     to the line of the match shown on the current line; on a line
+     without its number, or when no source buffer was recorded, a
+     message says so, and in any other buffer it does nothing.  The
+     Enter key is bound in five major modes, and there it runs the
+     command of the mode instead: ‘help-follow’ in ‘help’,
+     ‘helpgrep-jump’ in ‘helpgrep’, ‘info-follow’ in ‘info’,
+     ‘man-follow’ in ‘man’ and ‘adw-enter’ in ‘adw’.  A count typed
+     before it is not used and is not cleared: it stays for the key that
+     follows; in a buffer of one of these modes it is discarded.
 ‘Up’
      Move the cursor one line up (‘cursor-move’), to the same column or
      to the end of the line when that line is shorter; on the first line
@@ -1085,14 +1086,18 @@ before the command to repeat it:
      opens instead a read-only buffer with the text that was loaded and
      puts the cursor on the definition (‘help-view-source’); on another
      page, for a function of TypeScript, or when the editor kept no
-     definition, a message says so and no buffer opens.
+     definition, a message says so and no buffer opens.  In a buffer of
+     the major mode ‘man’ or ‘help’, where the mode binds the key, a
+     count typed before it is discarded instead.
 ‘t’
      Find a character on the current line, as ‘f’ does
      (‘vim-begin-find’), and stop one character before the occurrence.
      After an operator, the operator acts on the text up to that
      character, which is left (‘vim-operator-apply-find’).  In a buffer
      of the major mode ‘info’, ‘t’ goes instead to the Top node of the
-     manual (‘info-top’).
+     manual (‘info-top’).  In a buffer of the major mode ‘info’, where
+     the mode binds the key, a count typed before it is discarded
+     instead.
 ‘{’
      Move to the nearest blank line above the cursor, column 0 (to the
      first line of the buffer when there is none)
@@ -1133,7 +1138,9 @@ before the command to repeat it:
      one change of the history of the undo, recorded for ‘.’.  In a
      buffer of the major mode ‘info’, ‘d’ asks instead which manual to
      open, and opens it at its Top node (‘info-open-manual’).  In visual
-     mode, ‘d’ deletes the selection.
+     mode, ‘d’ deletes the selection.  In a buffer of the major mode
+     ‘info’, where the mode binds the key, a count typed before it is
+     discarded instead.
 ‘y’
      Yank: an operator (‘vim-begin-operator’), as ‘d’ deletes: the text
      that the motion or the text object covers is copied into the
@@ -1154,16 +1161,19 @@ before the command to repeat it:
      Replace the character under the cursor by the next key pressed,
      COUNT characters with a count (1 by default); the cursor stops on
      the last character replaced (‘vim-replace-begin’).  COUNT is cut to
-     the characters left on the line after the cursor, and at the end of
-     the line nothing changes; ‘Escape’ or ‘C-g’ instead of the
-     character cancels; ‘r’ followed by ‘Enter’ replaces one character
-     by a newline and puts the cursor on the start of the next line.
-     The replacement is one change of the history of the undo, recorded
-     for ‘.’.  In a buffer of the major mode ‘info’, ‘r’ goes instead
-     one node forward in the history (‘info-forward’); in a buffer of
-     the major mode ‘help’, to the next page of the history
-     (‘help-forward’); in a buffer of the major mode ‘adw’, it turns the
-     follow on or off (‘adw-toggle-follow’).
+     the characters from the cursor to the end of the line, the
+     character under the cursor counted; at the end of the line nothing
+     changes; ‘Escape’ or ‘C-g’ instead of the character cancels; ‘r’
+     followed by ‘Enter’ replaces one character by a newline and puts
+     the cursor on the start of the next line.  The replacement is one
+     change of the history of the undo, recorded for ‘.’.  In a buffer
+     of the major mode ‘info’, ‘r’ goes instead one node forward in the
+     history (‘info-forward’); in a buffer of the major mode ‘help’, to
+     the next page of the history (‘help-forward’); in a buffer of the
+     major mode ‘adw’, it turns the follow on or off
+     (‘adw-toggle-follow’).  In a buffer of the major mode ‘info’,
+     ‘help’ or ‘adw’, where the mode binds the key, a count typed before
+     it is discarded instead.
 
 7.1.9 The Capital Letters
 -------------------------
@@ -1442,7 +1452,8 @@ keys work on the windows of the frame.
      Make the focused window one row taller (‘window-resize-height’):
      the nearest split of one window above the other that holds it is
      moved by one row, and no pane is made smaller than three rows.
-     When no such split holds the window, nothing changes.  A count
+     When no such split holds the window, nothing is seen to change
+     (with one window the key writes the size stored for it).  A count
      typed before it is not used and is not cleared: it stays for the
      key that follows.
 ‘C-w -’
@@ -1454,7 +1465,8 @@ keys work on the windows of the frame.
      (‘window-resize-width’): the nearest split of one window beside the
      other that holds it is moved by one column, and no pane is made
      smaller than ten columns.  When no such split holds the window,
-     nothing changes.  A count typed before it is not used and is not
+     nothing is seen to change (with one window the key writes the size
+     stored for it).  A count typed before it is not used and is not
      cleared: it stays for the key that follows.
 ‘C-w =’
      Divide every split in two equal parts (‘balance-windows’): each
@@ -1660,9 +1672,9 @@ Each key moves the cursor and extends the selection to it.
      Move the cursor one character to the left, a whole character, and
      past the columns that the display of a wiki link hides
      (‘cursor-step-column’, ‘cursor-skip-hidden’, ‘visual-update-end’),
-     as ‘h’ moves in normal mode.  A count typed before the visual mode
-     was entered is not read: it stays in the visual mode and for the
-     key pressed after it.
+     as ‘h’ moves in normal mode; there it moves COUNT characters to the
+     left.  A count typed before the visual mode was entered is not
+     read: it stays in the visual mode and for the key pressed after it.
 ‘j’
      Move the cursor one line down, to the same column or to the end of
      the line when that line is shorter, and extend the selection
@@ -1683,12 +1695,12 @@ Each key moves the cursor and extends the selection to it.
      Move the cursor one character to the right, a whole character, and
      past the columns that the display of a wiki link hides
      (‘cursor-step-column’, ‘cursor-skip-hidden’, ‘visual-update-end’),
-     as ‘l’ moves in normal mode; there, in a buffer of the major mode
-     ‘help’, ‘l’ goes instead to the previous page of the history
-     (‘help-back’), and in a buffer of the major mode ‘info’, one node
-     back in the history (‘info-back’).  A count typed before the visual
-     mode was entered is not read: it stays in the visual mode and for
-     the key pressed after it.
+     as ‘l’ moves in normal mode (COUNT characters to the right); there,
+     in a buffer of the major mode ‘help’, ‘l’ goes instead to the
+     previous page of the history (‘help-back’), and in a buffer of the
+     major mode ‘info’, one node back in the history (‘info-back’).  A
+     count typed before the visual mode was entered is not read: it
+     stays in the visual mode and for the key pressed after it.
 ‘w’
      Move one word forward, to the beginning of the next word, and
      extend the selection (‘word-next’, ‘visual-update-end’).  In normal
@@ -3212,7 +3224,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1178)
+* custom key bindings:                   Key Bindings.       (line 1190)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -3279,7 +3291,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1178)
+* key-bind:                              Key Bindings.       (line 1190)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -3322,7 +3334,7 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1198)
+* prefix keys:                           Key Bindings.       (line 1210)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  252)
@@ -3393,7 +3405,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1198)
+* which-key <2>:                         Key Bindings.       (line 1210)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -3421,18 +3433,18 @@ Node: Built-in Major Modes21768
 Node: Mode Detection24057
 Node: Minor Modes26953
 Node: Key Bindings28147
-Node: Operators and Text Objects90992
-Node: Search and Replace93314
-Node: Kill Ring94908
-Node: Buffer Management96679
-Node: Dired99151
-Node: The ADW View101712
-Node: Configuration106417
-Node: Plugin System113752
-Node: Frontends115952
-Node: Troubleshooting118026
-Node: Command Reference120495
-Node: Index127109
+Node: Operators and Text Objects91890
+Node: Search and Replace94212
+Node: Kill Ring95806
+Node: Buffer Management97577
+Node: Dired100049
+Node: The ADW View102610
+Node: Configuration107315
+Node: Plugin System114650
+Node: Frontends116850
+Node: Troubleshooting118924
+Node: Command Reference121393
+Node: Index128007
 
 End Tag Table
 
