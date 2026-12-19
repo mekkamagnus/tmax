@@ -120,6 +120,9 @@ describe("SPEC-496 C-1: the data of a saved workspace", () => {
     // and a mode which the metadata alone names is written, as before this piece (the readers fill the metadata as well as the states)
     const written = (entry: WorkspaceData["buffers"][number]): boolean => "majorMode" in JSON.parse(JSON.stringify(entry));
     expect([written(plain), written(scratch), written(nostate), plain.majorMode, scratch.majorMode, nostate.majorMode]).toEqual([false, false, true, undefined, undefined, "markdown"]);
+    // a state which says `fundamental` is silence: the mode of the metadata is written then, as when there is no state (the serializer)
+    const spoken = { ...ws, bufferMetadata: new Map(ws.bufferMetadata).set("plain.txt", metadata("plain.txt", "/tmp/plain-496.txt", "text")) };
+    expect(entryOf(workspaceToData(spoken), "plain.txt").majorMode).toBe("text");
     // the other fields are those of today
     expect([repl.minorModes, repl.fixedLines, repl.fixedPrefixColumns, plain.filename, scratch.content]).toEqual([["line-numbers"], 2, 7, "/tmp/plain-496.txt", ""]);
     const modesRead = [[REPL, "tlisp-repl-mode", "tlisp-repl-mode"], ["*scratch*", null, null], ["plain.txt", null, null], ["nostate", "markdown", "markdown"]];
@@ -133,6 +136,9 @@ describe("SPEC-496 C-1: the data of a saved workspace", () => {
       expect([entryOf(file, REPL).majorMode, written(entryOf(file, "plain.txt")), entryOf(file, "nostate").majorMode]).toEqual(["tlisp-repl-mode", false, "markdown"]);
       // read again by the manager: the metadata AND the states carry the mode; an entry without the field gives none
       expect(modesOf(right(await manager.load("modes-496-data").run()))).toEqual(modesRead);
+      // a state which says `fundamental` is silence: the mode of the metadata is written then (the manager)
+      await manager.save(spoken).run();
+      expect(entryOf(JSON.parse(readFileSync(join(dir, "modes-496-data.json"), "utf8")) as WorkspaceData, "plain.txt").majorMode).toBe("text");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -174,16 +180,24 @@ describe("SPEC-496 C-2: the disk", () => {
 });
 
 describe("SPEC-496 C-3: the editor keeps the mode under its own key", () => {
-  test("C-3 exportWorkspace writes the mode of every buffer into the states; applyWorkspace gives every buffer its mode again under the key of the editor — a buffer without a file and one WITH a file whose name is not its path; taken out again, the data holds the mode of a file buffer", async () => {
+  test("C-3 exportWorkspace writes the mode of every buffer into the states; applyWorkspace gives every buffer its mode again under the key of the editor — a buffer without a file and one WITH a file whose name is not its path — with its minor mode, its fixed lines and its faces (C-11); taken out again, the data holds the mode of a file buffer", async () => {
     const ed = await createStartedEditor("");
     try {
-      run(ed, `(progn (buffer-switch "*scratch*") (major-mode-set "markdown") (buffer-create "*Dired*") (buffer-switch "*Dired*") (set-buffer-filename "${DIR_FILE}") (major-mode-set "dired") (buffer-create "alias.md") (buffer-switch "alias.md") (set-buffer-filename "${MD_FILE}") (major-mode-set "markdown") (buffer-switch "*scratch*") (buffer-list-details))`);
-      expect(modesIn(ed).filter(([name]) => name === "*scratch*" || name === "*Dired*" || name === "alias.md")).toEqual([["*scratch*", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
+      // the buffer whose name is not its path gets what a mode sets beside its name on a buffer: a minor mode, a fixed line, a face
+      run(ed, `(progn (buffer-switch "*scratch*") (major-mode-set "markdown") (buffer-create "*Dired*") (buffer-switch "*Dired*") (set-buffer-filename "${DIR_FILE}") (major-mode-set "dired") (buffer-create "alias.md") (buffer-switch "alias.md") (set-buffer-filename "${MD_FILE}") (major-mode-set "markdown") (buffer-insert "# title\\nbody\\n") (buffer-set-fixed-lines 1) (buffer-set-face 0 0 0 7 "help-link") (minor-mode-set "subword" t) (buffer-switch "*scratch*") (buffer-list-details))`);
+      const three = ["*scratch*", "*Dired*", "alias.md"];
+      const modes = (): string[][] => modesIn(ed).filter(([name]) => three.includes(name!));
+      /** What a buffer made again kept: its major mode, its minor mode, its fixed lines, its faces, its text. */
+      const kept = (): unknown => run(ed, '(progn (buffer-switch "alias.md") (list (major-mode-get) (minor-mode-active-p "subword") (buffer-fixed-lines) (length (buffer-faces)) (buffer-text)))');
+      const BEFORE = ["markdown", true, 1, 1, "# title\nbody\n"];
+      expect(modes()).toEqual([["*scratch*", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
+      expect(kept()).toEqual(BEFORE); // the premise: the buffer has all five
       const exported = ed.exportWorkspace();
       expect([exported.bufferModeStates.get("*Dired*")?.majorMode, exported.bufferModeStates.get("alias.md")?.majorMode, exported.bufferModeStates.get("*scratch*")?.majorMode]).toEqual(["dired", "markdown", "markdown"]);
       // away and back, in one editor: every buffer is made again
       ed.applyWorkspace(exported);
-      expect(modesIn(ed).filter(([name]) => name === "*scratch*" || name === "*Dired*" || name === "alias.md")).toEqual([["*scratch*", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
+      expect(modes()).toEqual([["*scratch*", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
+      expect(kept()).toEqual(BEFORE);
       expect(run(ed, '(progn (buffer-switch "*Dired*") (major-mode-get))')).toBe("dired");
       expect(run(ed, '(progn (buffer-switch "alias.md") (major-mode-get))')).toBe("markdown");
       // taken out of the editor again: a file buffer still has its mode
@@ -239,7 +253,7 @@ describe("SPEC-496 C-4, C-10: the buffer shown", () => {
 });
 
 describe("SPEC-496 C-9: a mode this editor does not know", () => {
-  test("C-9 a mode whose name this editor does not know is kept after applyWorkspace: major-mode-get says its name, nothing is thrown, a key of ANOTHER major mode does not act in its place (the same key acts in the buffer which is in that mode), and the name is in the data again", async () => {
+  test("C-9 a mode whose name this editor does not know is kept after applyWorkspace: major-mode-get says its name, and the state of the editor (what the mode line reads) says it; nothing is thrown, a key of ANOTHER major mode does not act in its place — the cursor stays where it is, line and column — (the same key acts in the buffer which is in that mode), and the name is in the data again", async () => {
     const ed = await createStartedEditor("");
     try {
       const TEXT = "# Top\n\n## Next\ntext";
@@ -255,16 +269,18 @@ describe("SPEC-496 C-9: a mode this editor does not know", () => {
       delete ws.bufferMetadata.get("unknown")!.filename;
       ed.applyWorkspace(ws);
       expect(run(ed, "(list (buffer-current) (major-mode-get))")).toEqual(["unknown", "no-such-mode-496"]);
-      // `] h` is a key of the markdown mode: in the buffer of the unknown mode it does nothing …
-      run(ed, "(cursor-move 0 0)");
+      // the mode line reads `currentMajorMode` of the state of the editor: it says the name too
+      expect(ed.getState().currentMajorMode).toBe("no-such-mode-496");
+      // `] h` is a key of the markdown mode: in the buffer of the unknown mode it does nothing — the cursor stays …
+      run(ed, "(cursor-move 0 3)");
       await ed.handleKey("]");
       await ed.handleKey("h");
-      expect(run(ed, "(cursor-line)")).toBe(0);
+      expect([run(ed, "(list (cursor-line) (cursor-column))"), ed.getState().currentMajorMode]).toEqual([[0, 3], "no-such-mode-496"]);
       // … and in the buffer which IS in markdown it goes to the next heading (the premise: the key was pressed)
-      run(ed, '(progn (buffer-switch "known") (cursor-move 0 0) (buffer-current))');
+      run(ed, '(progn (buffer-switch "known") (cursor-move 0 3) (buffer-current))');
       await ed.handleKey("]");
       await ed.handleKey("h");
-      expect(run(ed, "(list (buffer-current) (major-mode-get) (cursor-line))")).toEqual(["known", "markdown", 2]);
+      expect([run(ed, "(list (buffer-current) (major-mode-get) (cursor-line) (cursor-column))"), ed.getState().currentMajorMode]).toEqual([["known", "markdown", 2, 0], "markdown"]);
       // the name is in the data again
       const data = workspaceToData(ed.exportWorkspace());
       expect(entryOf(data, "unknown").majorMode).toBe("no-such-mode-496");

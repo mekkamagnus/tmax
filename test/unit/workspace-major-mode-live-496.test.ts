@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { PROTOCOL_VERSION } from "../../src/server/rpc/types.ts";
 import { tokenizeTerminalInput } from "../../src/frontend/render/input.ts";
 import { startTuiInPty, type PtyTuiClient, type ScreenFrame } from "../helpers/tui-client-pty.ts";
@@ -144,8 +144,8 @@ class Daemon {
   /** The `eval` REQUEST of the daemon's protocol: it evaluates T-Lisp in the private daemon of the row (no JavaScript is evaluated here). */
   eval(code: string): Promise<unknown> { return this.session.request("eval", { code }); }
 
-  /** Evaluate T-Lisp and read its answer as plain data. */
-  async lisp<T = unknown>(code: string): Promise<T> { return (await this.eval(code)) as T; }
+  /** Evaluate T-Lisp and read its answer as plain data; with FRAMEID the eval runs for that frame (the active one otherwise). */
+  async lisp<T = unknown>(code: string, frameId?: string): Promise<T> { return (await this.session.request("eval", { code, ...(frameId === undefined ? {} : { frameId }) })) as T; }
 
   async frame(): Promise<string> { return this.session.frame(); }
 
@@ -171,8 +171,10 @@ async function typeInRepl(d: Daemon, frameId: string): Promise<void> {
   await press(d, "(* 6 7)\r", frameId);
 }
 
-/** What the editor says of the REPL, with no key pressed: its name, its major mode, its fixed lines, how many faces, its text. */
-const replFacts = (d: Daemon): Promise<unknown[]> => d.lisp<unknown[]>('(list (buffer-current) (major-mode-get) (buffer-fixed-lines) (length (buffer-faces)) (buffer-text))');
+/** What the editor says of the REPL, with no key pressed: its name, its major mode, its fixed lines, how many faces, its text.
+ *  An eval syncs a frame to the editor before it runs, and that sync writes the major mode the frame holds into the buffer: so the frame is one made (or synced) AFTER the fact which is read, never one from before. */
+const replFacts = (d: Daemon, frameId?: string): Promise<unknown[]> =>
+  d.lisp<unknown[]>('(list (buffer-current) (major-mode-get) (buffer-fixed-lines) (length (buffer-faces)) (buffer-text))', frameId);
 
 /** THE KEY OF THE MODE: the editor in the normal mode on the first line of the REPL, then `A`. `[mode of the editor, line, column, buffer]`. */
 async function keyA(d: Daemon, frameId: string): Promise<unknown> {
@@ -216,9 +218,12 @@ async function withPlaces(label: string, run: (p: Places) => Promise<void>): Pro
   }
   if (!stopped) failure = new Error(`${label}: the daemon is STILL ALIVE on ${p.sock}/s (home ${p.home}, temp ${p.tmp}): the three folders were kept`);
   if (stopped) {
-    for (const folder of [p.home, p.tmp, p.sock]) {
-      // the operand is checked before a recursive removal: a folder this row made under the temp folder of the run, never `.` or `/`
-      if (!folder.startsWith(join(SYSTEM_TMP, "m6")) || folder === SYSTEM_TMP || !existsSync(folder)) throw new Error(`${label}: refused to remove ${folder}`);
+    // The operand of a removal is READ and compared with what this row made (the rule of the
+    // project, CLAUDE.md: a removal never runs on a path that was computed and not looked at):
+    // its parent is the temp folder of the run and its name begins with the prefix of its kind.
+    // A folder which is not what the row made is kept, and the row fails naming it.
+    for (const [folder, prefix] of [[p.home, "m6h-"], [p.tmp, "m6t-"], [p.sock, "m6s-"]] as const) {
+      if (dirname(folder) !== SYSTEM_TMP || !basename(folder).startsWith(prefix) || folder === SYSTEM_TMP || !existsSync(folder)) throw new Error(`${label}: refused to remove ${folder}`);
       rmSync(folder, { recursive: true, force: true });
     }
   }
@@ -292,6 +297,8 @@ describe("SPEC-496: the major mode of the buffers of a saved workspace, through 
       const newFrame = await d.frame();
       const state = await d.state(newFrame);
       expect([state.currentBufferName, state.currentMajorMode]).toEqual([REPL, "tlisp-repl-mode"]);
+      // and `major-mode-get` in the buffer, with still no key pressed (the new frame is the active one: it was made after the way back)
+      expect(await replFacts(d)).toEqual(before);
       expect(await keyA(d, newFrame)).toEqual(keyBefore);
       // the frame which STAYED: the switch asked for it by name (the door a person at a terminal uses), twice
       await press(d, "\x1b", frame);
@@ -299,8 +306,9 @@ describe("SPEC-496: the major mode of the buffers of a saved workspace, through 
       await d.session.request("workspace-switch", { name: "default", frameId: frame });
       const stayed = await d.state(frame);
       expect([stayed.currentBufferName, stayed.currentMajorMode]).toEqual([REPL, "tlisp-repl-mode"]);
+      // `major-mode-get` in the buffer before any key: read for the frame which stayed (the switch synced it from the editor after the way back)
+      expect(await replFacts(d, frame)).toEqual(before);
       expect(await keyA(d, frame)).toEqual(keyBefore);
-      expect((await replFacts(d)).slice(0, 2)).toEqual([REPL, "tlisp-repl-mode"]);
     });
   }, 120_000);
 
