@@ -1662,9 +1662,10 @@ the mode switching at the beginning of this section.
      C-c’ writes the block back (‘src block updated’) and ‘C-c C-k’
      leaves it (‘src edit aborted’).  With the cursor on no block, the
      status line says ‘not in a source block’.  This key is bound on its
-     own, so it runs as soon as ‘e’ is pressed after ‘SPC’: the two keys
-     that follow are reached by no press.  A count typed before it is
-     not used and is not cleared: it stays for the key that follows.
+     own, so it runs as soon as ‘e’ is pressed after ‘SPC’: ‘SPC e b’
+     and ‘SPC e e’ (the two items after this one) are reached by no
+     press.  A count typed before it is not used and is not cleared: it
+     stays for the key that follows.
 ‘SPC e b’
      Evaluate the whole buffer as a T-Lisp program (‘eval-buffer’): the
      forms run one after the other, and the status line names the buffer
@@ -1681,10 +1682,12 @@ the mode switching at the beginning of this section.
      instead: ‘M-x eval-last-sexp’.  A count typed before it is read by
      the ‘e’ that follows the ‘SPC e’.
 ‘SPC g’
-     Show the state of the project in the buffer ‘*Stagehand’
+     Show the state of the project in the buffer ‘*Stagehand*’
      (‘stagehand/status/stagehand-status’): its folder, its branch and
-     the files that are not committed.  A count typed before it is not
-     used and is not cleared: it stays for the key that follows.
+     the files that are not committed.  In a folder that is in no
+     repository, the status line says ‘Stagehand: not in a repository’.
+     A count typed before it is not used and is not cleared: it stays
+     for the key that follows.
 ‘SPC s o’
      Ask for a pattern and list the lines that match it
      (‘occur-prompt’).  On this head the key ends in an error and asks
@@ -1703,12 +1706,14 @@ the mode switching at the beginning of this section.
 7.1.15.1 The Keys SPC a: Fikra
 ..............................
 
-These keys work with Fikra, the assistant of the editor.  The first of
-them that is pressed loads what it needs, save six: ‘SPC a b’, ‘SPC a
-e’, ‘SPC a f’, ‘SPC a g’, ‘SPC a r’ and ‘SPC a s’ call functions of
-modules that only the start of Fikra (‘SPC a a’) loads.  Pressed in an
-editor where Fikra was never started, the six end in ‘Undefined symbol’
-and the buffer ‘*Backtrace:editor’ is shown; their items say so.
+These keys work with Fikra, the assistant of the editor.  Most of them
+load what they need when they are pressed.  Five call functions of a
+module that only the start of Fikra loads (‘SPC a a’): ‘SPC a e’, ‘SPC a
+f’, ‘SPC a g’, ‘SPC a r’ and ‘SPC a s’.  ‘SPC a b’ calls a function of a
+module that the start of Fikra loads, and ‘SPC a m’, ‘SPC a i’ and ‘SPC
+a C-r’ too.  Pressed before any of these keys, the six end in ‘Undefined
+symbol’ and the buffer ‘*Backtrace:editor*’ is shown; their items say
+so.
 
 ‘SPC a C-r’
      Take back the last action of the Ollama backend
@@ -1717,13 +1722,14 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
      this thread’.  A count typed before it is not used and is not
      cleared: it stays for the key that follows.
 ‘SPC a R’
-     Show the changes of the last turn that was completed
-     (‘fikra/diff/fikra-turn-diff-for’).  When there is none, the status
-     line says ‘Fikra: no captured diff for turn 0’.  A count typed
-     before it is not used and is not cleared: it stays for the key that
-     follows.
+     Show the changes of a turn that was completed in the view of the
+     changes (‘fikra/diff/fikra-turn-diff-for’).  When no turn was
+     completed, or when the last one changed no file, the status line
+     says ‘Fikra: no captured diff for turn 0’, with the number of that
+     turn.  A count typed before it is not used and is not cleared: it
+     stays for the key that follows.
 ‘SPC a T’
-     Show the threads of the project in the buffer ‘*Fikra-Threads’
+     Show the threads of the project in the buffer ‘*Fikra-Threads*’
      (‘fikra/threads/fikra-threads-list-open’): one line by thread, and
      the keys of the list on its last line.  A count typed before it is
      not used and is not cleared: it stays for the key that follows.
@@ -1736,16 +1742,20 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
 ‘SPC a b’
      Choose the backend of Fikra (‘fikra-backend-prompt’): the
      minibuffer lists the backends found on the machine and the choice
-     must be one of them.  In an editor where Fikra was never started,
-     the key ends in ‘Undefined symbol: fikra-set-backend’.  A count
-     typed before it is not used and is not cleared: it stays for the
-     key that follows.
+     must be one of them.  Its function is loaded by the start of Fikra
+     and by ‘SPC a m’, ‘SPC a i’ and ‘SPC a C-r’: pressed before any of
+     them, the key ends in ‘Undefined symbol: fikra-set-backend’.  A
+     count typed before it is not used and is not cleared: it stays for
+     the key that follows.
 ‘SPC a d’
      Show the changes made since the turn began
-     (‘fikra/diff/fikra-turn-diff’).  When the turn made none, the
-     status line says ‘Fikra: no changes in this turn’.  A count typed
-     before it is not used and is not cleared: it stays for the key that
-     follows.
+     (‘fikra/diff/fikra-turn-diff’).  When the thread has no working
+     folder, the status line says ‘Fikra: no working dir for this
+     thread’.  When nothing changed and a turn was completed, the
+     changes of that turn are shown instead; when no turn was completed,
+     the status line says ‘Fikra: no changes in this turn’.  A count
+     typed before it is not used and is not cleared: it stays for the
+     key that follows.
 ‘SPC a e’
      Send the text of the buffer to the model with the instruction to
      explain it (‘fikra-explain’): the message is sent at once, in a
@@ -1767,10 +1777,11 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
      key that follows.
 ‘SPC a i’
      Open a composer for a message to Fikra
-     (‘fikra/capture/fikra-capture’): the buffer ‘*Fikra-Capture*’ in
-     insert mode, with a first line that names the thread and the
-     context.  The status line names ‘C-c C-c’ to send and ‘C-c C-k’ to
-     cancel.  In an editor where Fikra was not started, ‘C-c C-k’ leaves
+     (‘fikra/capture/fikra-capture’): the buffer ‘*Fikra-Capture*’ opens
+     in a second window beside the buffer, in insert mode, with a first
+     line that names the thread and the context.  The status line names
+     ‘C-c C-c’ to send and ‘C-c C-k’ to cancel, which closes that
+     window.  In an editor where Fikra was not started, ‘C-c C-k’ leaves
      the editor in insert mode in the buffer of before, and the status
      line says ‘Buffer '*Fikra*' not found’.  A count typed before it is
      not used and is not cleared: it stays for the key that follows.
@@ -1788,10 +1799,10 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
 ‘SPC a n’
      Show the changes of the next turn
      (‘fikra/diff/fikra-diff-turn-cmd-next’): in the view of the changes
-     it goes to the next turn; pressed elsewhere, it opens the last turn
-     that was completed.  When none is completed, the status line says
-     ‘Fikra: no completed turns’.  A count typed before it is not used
-     and is not cleared: it stays for the key that follows.
+     it goes to the turn after; pressed elsewhere, it opens the last
+     turn that was completed.  When none is completed, the status line
+     says ‘Fikra: no completed turns’.  A count typed before it is not
+     used and is not cleared: it stays for the key that follows.
 ‘SPC a o’
      Turn the source of the ghost completion
      (‘fikra/ghost/fikra-ghost-cycle-source’): none, then the context of
@@ -1826,7 +1837,7 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
      cleared: it stays for the key that follows.
 ‘SPC a t’
      Start a new thread of Fikra (‘fikra/thread/fikra-thread-new’) with
-     a name like ‘fix-1’, and show its buffer, ‘*Fikra-fix-1’.  A count
+     a name like ‘fix-1’, and show its buffer, ‘*Fikra-fix-1*’.  A count
      typed before it is not used and is not cleared: it stays for the
      key that follows.
 ‘SPC a w’
@@ -1853,7 +1864,7 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
      listed in ‘*Help*’.  A count typed before it is not used and is not
      cleared: it stays for the key that follows.
 ‘SPC h c’
-     Show the cheatsheet in the buffer ‘*Cheatsheet’ (‘cheatsheet’): a
+     Show the cheatsheet in the buffer ‘*Cheatsheet*’ (‘cheatsheet’): a
      read-only list of the keys a reader begins with.  A count typed
      before it is not used and is not cleared: it stays for the key that
      follows.
@@ -1883,7 +1894,8 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
 ..........................................
 
 ‘SPC x C-c’
-     Quit the editor (‘editor-quit’).
+     Quit the editor (‘editor-quit’).  A count typed before it changes
+     nothing: the editor quits all the same.
 ‘SPC x b’
      Switch to another buffer (‘switch-buffer’): the minibuffer asks
      ‘Switch to buffer: ’ and completes the name.  A count typed before
@@ -1891,7 +1903,8 @@ and the buffer ‘*Backtrace:editor’ is shown; their items say so.
      follows.
 ‘SPC x f’
      Open a file (‘find-file’): the minibuffer asks ‘Find file: ’ and
-     offers the folder of the editor.  A count typed before it is not
+     offers the folder of the current buffer, or the folder of the
+     editor when the buffer has no file.  A count typed before it is not
      used and is not cleared: it stays for the key that follows.
 ‘SPC x n’
      Switch to the next buffer in the order of recency (‘next-buffer’),
@@ -1948,7 +1961,8 @@ folder of the editor.
      follows.
 ‘SPC p r’
      Find the root of the project and keep it (‘project-root’): the next
-     ‘SPC p d’ lists it.  Nothing is shown on the status line.  A count
+     ‘SPC p d’ lists it.  When no root is found, the status line says
+     ‘No project root detected’; else nothing is shown there.  A count
      typed before it is not used and is not cleared: it stays for the
      key that follows.
 ‘SPC p s’
@@ -1964,7 +1978,7 @@ folder of the editor.
 
 ‘SPC l l’
      Evaluate the form that holds the cursor, whole, and show its result
-     in the buffer ‘*tlisp-repl’ (‘tlisp-repl-eval-at-point’; T-Lisp
+     in the buffer ‘*tlisp-repl*’ (‘tlisp-repl-eval-at-point’; T-Lisp
      REPL, in *note Command Reference::).  In a buffer whose major mode
      is not ‘lisp’, the status line says that the major mode of the
      buffer is not lisp.  A count typed before it is not used and is not
@@ -1999,12 +2013,14 @@ folder of the editor.
 
 ‘g $’
      Put the cursor on the last character of the screen line
-     (‘vim-g-dollar’).  When the lines do not wrap, the screen line is
-     the line: the cursor goes to its last character.  When the lines
-     wrap, it is the row of the window that holds the cursor.  A count
-     typed before it is a number of lines: the cursor first goes that
-     many lines less one down, and no further than the last line (one
-     screen row less one when the lines wrap).
+     (‘vim-g-dollar’).  When the lines do not wrap and nothing is
+     scrolled sideways, the screen line is the line: the cursor goes to
+     its last character.  When the view is scrolled sideways, it is the
+     part of the line that the window shows.  When the lines wrap, it is
+     the row of the window that holds the cursor.  A count typed before
+     it is a number of lines: the cursor first goes that many lines less
+     one down, and no further than the last line (one screen row less
+     one when the lines wrap).
 ‘g 0’
      Put the cursor on the first character of the line that is shown
      (‘vim-g-zero’): the first character of the line when nothing is
@@ -2061,7 +2077,9 @@ folder of the editor.
      Go back to the place a link was followed from
      (‘markdown-jump-back’).  With no such place, the status line says
      ‘No previous position’.  In a buffer of the major mode ‘markdown’
-     the key runs another command, ‘markdown-backlinks’.  A count typed
+     the key runs another command, ‘markdown-backlinks’: it finds the
+     files that link to the file of the buffer, and says ‘No file
+     associated with buffer’ when the buffer has no file.  A count typed
      before it is not used and is not cleared: it stays for the key that
      follows.
 ‘g e’
@@ -2123,8 +2141,9 @@ folder of the editor.
 ‘z’ is a prefix: the key that follows it moves the window, and the
 cursor stays where it is in the text.  The keys that scroll sideways (‘z
 h’, ‘z l’, ‘z H’, ‘z L’, ‘z s’ and ‘z e’) do nothing in a buffer whose
-lines wrap (the wrap that ‘SPC v’ turns on).  A cursor that would fall
-outside the text the window shows is moved into it.
+lines wrap, by the wrap that ‘SPC v’ turns on or by the automatic
+filling of the lines.  A cursor that would fall outside the text the
+window shows is moved into it.
 
 ‘z b’
      Put the line of the cursor at the bottom of the window
@@ -3852,7 +3871,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1794)
+* custom key bindings:                   Key Bindings.       (line 1813)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -3919,7 +3938,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1794)
+* key-bind:                              Key Bindings.       (line 1813)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -3962,7 +3981,7 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1814)
+* prefix keys:                           Key Bindings.       (line 1833)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  252)
@@ -4033,7 +4052,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1814)
+* which-key <2>:                         Key Bindings.       (line 1833)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -4061,18 +4080,18 @@ Node: Built-in Major Modes23281
 Node: Mode Detection25570
 Node: Minor Modes28466
 Node: Key Bindings29660
-Node: Operators and Text Objects125882
-Node: Search and Replace128204
-Node: Kill Ring129798
-Node: Buffer Management131569
-Node: Dired134041
-Node: The ADW View136602
-Node: Configuration141307
-Node: Plugin System148642
-Node: Frontends150842
-Node: Troubleshooting152916
-Node: Command Reference155385
-Node: Index161999
+Node: Operators and Text Objects127155
+Node: Search and Replace129477
+Node: Kill Ring131071
+Node: Buffer Management132842
+Node: Dired135314
+Node: The ADW View137875
+Node: Configuration142580
+Node: Plugin System149915
+Node: Frontends152115
+Node: Troubleshooting154189
+Node: Command Reference156658
+Node: Index163272
 
 End Tag Table
 
