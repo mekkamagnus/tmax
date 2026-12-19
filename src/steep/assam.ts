@@ -43,6 +43,12 @@ export class SteepFrontend implements Frontend {
       screen.exitAltScreen();
     };
 
+    // #640: the rows the screen holds. A repaint writes every row in place and erases the end of
+    // that row; it never erases the whole display (the terminal mode repaints every 100 ms, and an
+    // erasure before each repaint made a program that draws often blink). While the frame is the one
+    // on the screen nothing is written; the tick of the terminal mode writes it again once a second,
+    // so that what anything else printed is gone then.
+    let onScreen: string[] | undefined;
     const render = () => {
       const { width, height } = screen.getDims();
       const hasTabBar = (state.tabs?.length ?? 0) > 1;
@@ -56,8 +62,11 @@ export class SteepFrontend implements Frontend {
       // `renderSteepFrame` — extracted so Steep's render is unit-testable
       // (BUG-24 / #124). Cursor positioning stays here.
       const lines = renderSteepFrame(state, width, height);
-      screen.clear();
-      lines.forEach((line, i) => screen.writeAt(i, 0, line));
+      const shown = onScreen;
+      if (shown === undefined || shown.length !== lines.length || lines.some((line, i) => line !== shown[i])) {
+        onScreen = lines;
+        lines.forEach((line, i) => screen.writeAt(i, 0, `${line}\x1b[K`));
+      }
 
       if (minibuffer) {
         screen.moveTo(height - 1 - minibuffer.lines.length + minibuffer.cursorRow, minibuffer.cursorColumn);
@@ -108,6 +117,7 @@ export class SteepFrontend implements Frontend {
       // the user types nothing (claude/codex streaming), so keypress-driven
       // rendering is not enough. Always-on with a mode guard (the mode at
       // THIS point is still the startup mode; the guard re-checks each tick).
+      let ticks = 0;
       termTick = setInterval(() => {
         if (stopped) return;
         // Cheap model read FIRST — getMode reads this.model.mode directly
@@ -116,6 +126,8 @@ export class SteepFrontend implements Frontend {
         // verify-gate #201 retries 1+2.
         if (editor.getMode() !== "terminal") return;
         state = editor.getEditorState();
+        // #640: once a second the frame is written again even when it did not change.
+        if (++ticks % 10 === 0) onScreen = undefined;
         render();
       }, 100);
 

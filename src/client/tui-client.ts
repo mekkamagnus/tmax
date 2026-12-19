@@ -68,6 +68,10 @@ function drawBanner(banner: string | undefined, row: number, width: number): voi
  *  are swallowed from the moment it goes up, and whatever it covers is dead input until it
  *  goes. (It used to ride `statusMessage`, a row that command, M-x, minibuffer and terminal
  *  frames never draw — there the banner was invisible. #301.) */
+/** #640: the frame of the terminal mode the screen holds (its rows, its status line, its banner):
+ *  while the next frame is the same, nothing is written. Cleared when another mode draws. */
+let terminalFrameOnScreen: string | undefined;
+
 function render(state: EditorState, banner?: string) {
   const { width, height } = getDims();
 
@@ -75,17 +79,25 @@ function render(state: EditorState, banner?: string) {
   // editor buffer — plus the status line and the PTY's own cursor.
   const termLines = state.terminalLines;
   if (state.mode === "terminal" && termLines) {
-    clearScreen();
     // #202: lines are ANSI-styled — never .slice() them (that can cut an
     // escape sequence mid-code). The PTY's width matches the pane (resize
     // forwards), so rows are already width-bounded.
-    termLines.slice(0, height - 1).forEach((line, i) => writeAt(i, 0, line));
-    writeAt(height - 1, 0, renderStatusLine(state, width));
+    const rows = termLines.slice(0, height - 1);
+    const status = renderStatusLine(state, width);
+    const frame = JSON.stringify([rows, status, banner ?? null]);
+    // #640: the display is never erased here: every row is written in place and its end is
+    // erased, and nothing is written while the frame did not change.
+    if (frame !== terminalFrameOnScreen) {
+      terminalFrameOnScreen = frame;
+      rows.forEach((line, i) => writeAt(i, 0, `${line}\x1b[K`));
+      writeAt(height - 1, 0, `${status}\x1b[K`);
+      if (banner) drawBanner(banner, height - 2, width);
+    }
     const tc = state.terminalCursor;
     if (tc) moveTo(Math.max(0, Math.min(height - 2, tc.row)), Math.max(0, Math.min(width - 1, tc.col)));
-    drawBanner(banner, height - 2, width);
     return;
   }
+  terminalFrameOnScreen = undefined;
 
   const hasTabBar = (state.tabs?.length ?? 0) > 1;
   const tabBarHeight = hasTabBar ? 1 : 0;
