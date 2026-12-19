@@ -1,6 +1,6 @@
 # SPEC-470 — The keys bound in every buffer have their item in the manual of the editor (#470, piece 1)
 
-Status: in grading, branch `docs-470`
+Status: **landed on 2026-12-19, grade 8 at round 4** (glm-5.4[1m]; the rounds: 6 by codex, 7, 7, 8 by glm-5.4[1m]). Round 4 was beyond the cap of three by the interim decision of the lead of 2026-12-19 at 08:27 (a documentation row at 8 lands at 8: word 23 of `MANUALS-ORDER.md`; the user is told).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-470-keys-every-buffer.md` beside this file. This file changes only when the
