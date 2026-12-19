@@ -101,6 +101,12 @@ text: it is put to the user before round 1.
 
 ## Out of this piece
 
+- The frozen inventory of CHORE-44 lacks six commands: `test/unit/chore44-baseline-inventory.test.ts`
+  has two rows red ("Editor public method surface matches the frozen Step 0 set": six
+  `markdown-edit-src-*` names; "Markdown public command inventory matches": the same). The piece
+  touches neither that file, nor `.chore44-baseline/`, nor the markdown commands (`git diff
+  --quiet 908b33a7..HEAD` on the three: empty), so the rows read main as it is; the file was not
+  run on a tree of main (`GRADE/498/logs/quick-neighbours-1.log`).
 - `ComintManager.kill` sends `SIGTERM` alone (`src/editor/api/comint-ops.ts:113`) and sets
   `alive` to false at once, and `ComintManager.destroyAll` (`:163`) is called by nothing under
   `src`: the same defect for the programs of comint.
