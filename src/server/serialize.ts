@@ -553,8 +553,8 @@ export function workspaceToData(workspace: WorkspaceState): WorkspaceData {
       filename: meta?.filename,
       content: contentResult._tag === "Right" ? contentResult.right : "",
       modified: meta?.modified ?? false,
-      // SPEC-496 (#496): the major mode travels as the minor modes do — read in the states of the modes, where the export of the editor writes it.
-      majorMode: majorModeToData(modeState),
+      // SPEC-496 (#496): the major mode travels as the minor modes do — read in the states of the modes, where the export of the editor writes it; else in the metadata, as before.
+      majorMode: majorModeToData(modeState, meta),
       cursorLine: meta?.cursorLine ?? 0,
       cursorColumn: meta?.cursorColumn ?? 0,
       minorModes: modeState?.minorModes,

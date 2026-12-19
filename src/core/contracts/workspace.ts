@@ -222,16 +222,18 @@ export const rangesToData = (buffer: TextBuffer): BufferRangesData => {
 };
 
 /**
- * The major mode of a buffer as the data of a saved workspace carries it (SPEC-496, #496): the name
- * of the mode read in the STATES of the workspace (never in the metadata, where no export writes
- * it), or NONE when the buffer is in the fundamental mode — an entry without the field means that
- * mode, as it does in a workspace saved before this field was written. The name is carried as it
- * is: whether THIS editor knows the mode is asked by nobody here (SPEC-496, Q-3).
- * @param state - The state of the modes of the buffer in the workspace, when it has one
+ * The major mode of a buffer as the data of a saved workspace carries it (SPEC-496, #496): the
+ * first of the STATES given which names a mode other than the fundamental one — the state of the
+ * modes of the buffer in the workspace, which is where the export of the editor writes it, and
+ * else its metadata, which the readers fill as well — or NONE when none does: an entry without the
+ * field means the fundamental mode, as it does in a workspace saved before this field was written.
+ * The name is carried as it is: whether THIS editor knows the mode is asked by nobody here
+ * (SPEC-496, Q-3).
+ * @param states - The states of a buffer which may name its major mode, the first asked first
  * @returns The name of the major mode, or undefined for the fundamental mode and for no state
  */
-export const majorModeToData = (state: { majorMode?: string } | undefined): string | undefined =>
-  state?.majorMode === undefined || state.majorMode === "fundamental" ? undefined : state.majorMode;
+export const majorModeToData = (...states: ReadonlyArray<{ majorMode?: string } | undefined>): string | undefined =>
+  states.find((state) => state?.majorMode !== undefined && state.majorMode !== "fundamental")?.majorMode;
 
 /**
  * The ranges the data of a buffer holds (SPEC-495): its faces, then its languages. Data saved

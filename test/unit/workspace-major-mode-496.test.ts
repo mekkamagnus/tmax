@@ -107,20 +107,22 @@ const modesIn = (editor: Editor): string[][] =>
 const here = (editor: Editor): unknown => run(editor, "(list (buffer-current) (major-mode-get) (cursor-line) (cursor-column))");
 
 describe("SPEC-496 C-1: the data of a saved workspace", () => {
-  test("C-1 workspaceToData and the manager write majorMode from the STATES of the buffer when its mode is not fundamental, and no field when it is fundamental or when the buffer has no state; though the metadata says another mode; dataToWorkspace (the two) give the mode to the metadata and to the states; data saved before gives none; the data goes through JSON and back unchanged", async () => {
+  test("C-1 workspaceToData and the manager write majorMode from the STATES of the buffer first, and from its metadata when the states name no mode (as before this piece); no field when both are silent or say fundamental; they write the mode of the states though the metadata says another mode; dataToWorkspace (the two) give the mode to the metadata and to the states; data saved before gives none; the data goes through JSON and back unchanged", async () => {
     const ws = held("modes-496-data");
     const data = workspaceToData(ws);
     const repl = entryOf(data, REPL);
     const plain = entryOf(data, "plain.txt");
     const scratch = entryOf(data, "*scratch*");
     const nostate = entryOf(data, "nostate");
-    // the mode is taken from the states, not from the metadata (which says `text` for the REPL and `markdown` for `nostate`)
+    // the mode is taken from the states first, not from the metadata (which says `text` for the REPL)
     expect(repl.majorMode).toBe("tlisp-repl-mode");
-    // fundamental and no state: no field in what is written to a file (a value undefined is not written), as a file saved before this piece
+    // what is written to a file (a value undefined is not written): fundamental and no mode anywhere, no field — as a file saved before this piece;
+    // and a mode which the metadata alone names is written, as before this piece (the readers fill the metadata as well as the states)
     const written = (entry: WorkspaceData["buffers"][number]): boolean => "majorMode" in JSON.parse(JSON.stringify(entry));
-    expect([written(plain), written(scratch), written(nostate), plain.majorMode, scratch.majorMode, nostate.majorMode]).toEqual([false, false, false, undefined, undefined, undefined]);
+    expect([written(plain), written(scratch), written(nostate), plain.majorMode, scratch.majorMode, nostate.majorMode]).toEqual([false, false, true, undefined, undefined, "markdown"]);
     // the other fields are those of today
     expect([repl.minorModes, repl.fixedLines, repl.fixedPrefixColumns, plain.filename, scratch.content]).toEqual([["line-numbers"], 2, 7, "/tmp/plain-496.txt", ""]);
+    const modesRead = [[REPL, "tlisp-repl-mode", "tlisp-repl-mode"], ["*scratch*", null, null], ["plain.txt", null, null], ["nostate", "markdown", "markdown"]];
     // the same data through the ONE door which writes a file: the manager
     const dir = mkdtempSync(join(tmpdir(), "modes-496-dir-"));
     try {
@@ -128,15 +130,14 @@ describe("SPEC-496 C-1: the data of a saved workspace", () => {
       expect((await manager.init().run())._tag).toBe("Right");
       expect((await manager.save(ws).run())._tag).toBe("Right");
       const file = JSON.parse(readFileSync(join(dir, "modes-496-data.json"), "utf8")) as WorkspaceData;
-      expect(["majorMode" in entryOf(file, REPL) ? entryOf(file, REPL).majorMode : "(no field)", "majorMode" in entryOf(file, "plain.txt"), "majorMode" in entryOf(file, "nostate")]).toEqual(["tlisp-repl-mode", false, false]);
+      expect([entryOf(file, REPL).majorMode, written(entryOf(file, "plain.txt")), entryOf(file, "nostate").majorMode]).toEqual(["tlisp-repl-mode", false, "markdown"]);
       // read again by the manager: the metadata AND the states carry the mode; an entry without the field gives none
-      const loaded = right(await manager.load("modes-496-data").run());
-      expect(modesOf(loaded)).toEqual([[REPL, "tlisp-repl-mode", "tlisp-repl-mode"], ["*scratch*", null, null], ["plain.txt", null, null], ["nostate", null, null]]);
+      expect(modesOf(right(await manager.load("modes-496-data").run()))).toEqual(modesRead);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
     // the serializer's reader
-    expect(modesOf(dataToWorkspace(data))).toEqual([[REPL, "tlisp-repl-mode", "tlisp-repl-mode"], ["*scratch*", null, null], ["plain.txt", null, null], ["nostate", null, null]]);
+    expect(modesOf(dataToWorkspace(data))).toEqual(modesRead);
     // through JSON and back: the same
     const json = JSON.parse(JSON.stringify(data)) as WorkspaceData;
     expect([entryOf(json, REPL).majorMode, written(entryOf(json, "plain.txt"))]).toEqual(["tlisp-repl-mode", false]);
