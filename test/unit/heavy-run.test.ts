@@ -662,6 +662,23 @@ describe("heavy-run: acquire and release", () => {
     expect(freed.stderr).toBe("heavy-run: the lock is freed.\n");
   });
 
+  test("release --as on a holder being written, and on a free lock: each line says that and no more, and the folder being written is not touched", { timeout: 60_000 }, async () => {
+    // The folder of a holder whose pid is not written yet (what a writer leaves between its mkdir and its last file).
+    mkdirSync(join(LOCK, "holder"), { recursive: true });
+    for (const [name, text] of [["started", "Thu Jan  1 00:00:00 1970"], ["label", "being written"]] as const) writeFileSync(join(LOCK, "holder", name), text);
+    const written = await run(["release", "--as", "999999"]);
+    expect(written.exit).toBe(1);
+    // The pid in the lock cannot be read then: it is not said that it is another's.
+    expect(written.stderr).toContain("the lock is being taken by another at this moment (the pid in it is not written yet): nothing was removed");
+    expect(written.stderr).not.toContain("not the one in the lock");
+    expect(readFileSync(join(LOCK, "holder", "label"), "utf8")).toBe("being written");
+    expect((await status()).includes("holder: being taken")).toBe(true);
+    expect(removeRecordDir(join(LOCK, "holder"))).toBe(true);
+    const free = await run(["release", "--as", "999999"]);
+    expect(free.exit).toBe(1);
+    expect(free.stderr).toBe("heavy-run: the lock is free; nothing was done.\n");
+  });
+
   test("acquire for a pid that is gone: exit 3, nothing is held", { timeout: 60_000 }, async () => {
     const ran = await run(["acquire", "--as", "999999"]);
     expect(ran.exit).toBe(EXIT_AS_GONE);

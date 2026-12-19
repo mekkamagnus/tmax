@@ -742,8 +742,8 @@ const main = async (): Promise<never> => {
       // A pid alone is not a process: the holder is freed only when that pid is STILL the process named in it (the
       // same pid with another start time is another process, whose lock is not this one's to free — #634).
       const named = holder.kind === "read" && holder.record.pid === parsed.as;
-      const state = named ? livenessOf(holder.record) : "another";
-      // Each answer says what is KNOWN: a look that cannot say says so, and a folder that stays says that.
+      const state = holder.kind === "written" ? "written" : holder.kind === "none" ? "none" : named ? livenessOf(holder.record) : "another";
+      // Each answer says what is KNOWN: a look that cannot say says so, a holder being written says so, and a folder that stays says that.
       if (state === "live") {
         // Nothing of the holder is touched while a file that is not ours is in its folder: its record would be gone
         // and its folder would stay (a holder "being taken", then taken for gone).
@@ -761,7 +761,11 @@ const main = async (): Promise<never> => {
           ? "heavy-run: that pid is the one in the lock, but it cannot be said now whether it is still that process (its start time was not read, or `ps` does not answer): nothing was removed. Look again in a moment."
           : state === "dead"
             ? "heavy-run: that pid is not the process in the lock any more (it is gone, or the pid is another's now): nothing was removed. `release` frees the lock of a holder that is gone."
-            : "heavy-run: that pid is not the one in the lock: nothing was removed.",
+            : state === "written"
+              ? "heavy-run: the lock is being taken by another at this moment (the pid in it is not written yet): nothing was removed. Look again in a moment."
+              : state === "none"
+                ? "heavy-run: the lock is free; nothing was done."
+                : "heavy-run: that pid is not the one in the lock: nothing was removed.",
       );
       process.exit(1);
     }
