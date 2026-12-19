@@ -42,7 +42,8 @@ this piece holds of the key is its end, not its prompt.
 | Calls of the primitive `project-search` in the sources | 1 | `rg -n '\(project-search ' src`: `src/tlisp/core/commands/project.tlisp`, `project-search-cmd` (three arguments) |
 | Calls of the primitive in the tests on `main` | 2: `test/unit/project-ops.test.ts` (two arguments, through `createProjectOps`) and the rows of the reference, which run the lines of the entry (`test/unit/tlisp-reference-469.test.ts`) | `git grep -n project-search 3e221b75 -- test/unit` |
 | Example lines of the entry in the manual | 12 after the piece (8 on `main`) | `docs/tmax/tlisp.texinfo`, the entry `project-search`: its lines that hold `; =>` |
-| Names of the project (`src/editor/api/project-ops.ts`) whose count is "exactly N" while their body reads one argument more | 2: `project-files-walk` (1; its body reads a second) and `project-search` | `rg -n 'validateArgsCount' src/editor/api/project-ops.ts`, read beside the lines that read `args[1]` / `args[2]` |
+| Names of the project (`src/editor/api/project-ops.ts`) whose count is "exactly N" while their body reads one argument more | 2 on `main`: `project-files-walk` (1; its body reads a second) and `project-search`; 1 after the piece (`project-files-walk`) | `rg -n 'validateArgsCount' src/editor/api/project-ops.ts`, read beside the lines that read `args[1]` / `args[2]`, on `3e221b75` and on the head |
+| Places that give the extra names to ignore (`*project-ignore-extra*`) a value | 0: the variable is private to its module, it is not exported, and no command, no key and no file sets it | `rg -n 'project-ignore-extra' src docs` (three lines: its `defvar` and the two calls that pass it); `module-lookup` exposes exported symbols only (`test/unit/module-system.test.ts`, "module-lookup only exposes exported symbols") |
 | Rows that hold what the key `SPC p s` does on `main` | 0 (one file names the key in the list of the keys it does not press: `test/unit/manual-keys-470.test.ts`, `KEYS_NOT_LANDED`) | `git grep -n "SPC p s" 3e221b75 -- test/unit` |
 | Sentences of the manual that say a command of the project fails on this head | 1 on `main` (both commands); 1 after the piece (`project-find-file` alone) | `rg -n 'fails on this head' docs/tmax/tlisp.texinfo`, on the head and on `3e221b75` |
 
@@ -66,6 +67,7 @@ text: it is put to the user before round 1.
 - `SPC s o` ends in a marginalia error (#614).
 - `SPC p s` rerouted through the grep subsystem, its prompt and its results buffer (#310).
 - The prompt that takes a pattern typed for `SPC p s` (#499).
+- The extra names to ignore can never be given: `*project-ignore-extra*` (`src/tlisp/core/commands/project.tlisp`) is private to its module, is not exported, and nothing sets it, so the third argument of the command is always the empty list. A way to give the names (a command, a file of the project) is a piece of its own; no issue is open for it at round 2 — named to the lead (the finding F-3 of round 1, measured in the record).
 
 ## Where the rest is
 
