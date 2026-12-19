@@ -14,6 +14,15 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-6 | LOW | In the editor of a terminal (a clean start) the saved workspace `default` is loaded and never shown; `startEditor` (`server.ts:1630`) still hands its `restoreChanged` to `save-know-buffers`: a file of the command line spelled like a dated conflicting buffer of that workspace knows its file as `changed` right after the open, and `:w` is refused. | open |
+| F-2 | 1 | C-5 | LOW | The live file reads what was said from `*Messages*`, never the line (`(editor-status)` exists): no row shows the sentence of the refusal on the line for `:wq`, `:x` and the gate of `kill-buffer`; a door which refused and then cleared the line would pass. | open |
+| F-3 | 1 | C-5 | LOW | The rows of `:wa` and of `save-some-buffers` assert only `not saved` somewhere in `*Messages*`: neither the count nor the reason of the summary is asserted, and no row has one buffer written and one refused. | open |
+| F-4 | 1 | C-8 | LOW | `buffersKnowTheirFiles` quotes the names of the buffers with `JSON.stringify`, while the reader of T-Lisp is quoted by `tlispStringOf`: a name with a control character or a lone surrogate is never a member of the list. A name no person gives a file. | open |
+| F-5 | 1 | C-9 | LOW | For a buffer with no file the row asserts `No file to save` and `No filename to save to`, not `(file-save)` (nothing written, the words on the line); `tmaxclient --command save-buffer` on such a buffer is in no row. | open |
+| F-6 | 1 | C-4, C-6 | LOW | The Evidence of C-4 says `table, rows C-4` and the Evidence of C-6 says `table, rows C-6`; the table file has no row so labelled. | open |
+| F-7 | 1 | C-10 | LOW | The manual (`tmax.texinfo:675`) says `since the editor came to know it` where the code and the spec say the buffer; (`:696-697`) says that a save under another name `is not refused`, where the code refuses when a buffer knew that file and it changed. | open |
+| F-8 | 1 | outside the criteria | LOW | Every `--command` whose answer is `success: false` now exits 1 (`src/client/cli.ts:610-612`), `kill-buffer` of a buffer which is not there included, which exited 0 before; no row pins it. | open |
+| F-9 | 1 | none (a comment) | LOW | Two doc comments are stacked in `server.ts:730-749`: the one which describes `applyWorkspaceToEditor` sits above `buffersKnowTheirFiles`. | open |
 | | | | | | |
 
 ## Measured before round 1
@@ -149,6 +158,12 @@ before the rebase). `bun test test/unit/save-changed-file-624-table.test.ts` on 
 - Seen in that row and not read: after `i X` and a switch of workspace away and back, the text written by
   `:w` was `ORIGINAL`, not `XORIGINAL` (the typed `X` was not in the buffer when the workspace came back).
   Named under "Out of this piece" of the spec until it is measured.
+
+## Round 1 — 2026-12-20
+
+- **Head:** `d1a9a188`, `docs(specs): SPEC-624 — before round 1: the table file is written; C-5, C-7 and C-9 name the rows which measure them…`. **Grader:** glm-5.4[1m]. The commits of the piece before the round: `1ae40be5` (`fix(save): #624 — a save writes over no file that changed on the disk since its buffer knew it, whatever door asks`, which is the fix), `6797744b` (the live file leaves the buffer of a row not modified), `049ab15d` (the manual), `d1a9a188` (the spec).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 NOT MET; C-6 NOT MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 DEFERRED. `GRADE: 8/10`. Nine findings, all LOW: seven by the grader under a criterion or on the text (its findings 1 to 7: F-1 to F-7 in that order) and two outside the criteria (its 8 and 9: F-8, F-9).
+- **Evidence the grader read:** `GRADE/624/round-1/SUMMARY.md`: the two files of the piece green at `d1a9a188` (8 pass and 8 pass), the seventeen neighbouring files (309 pass, 1 fail: the row of `save-as-mode-detect` which is red on main `c4e17774` itself), the two playbooks `eval-37-file-ops` and `eval-22-kill-buffer` green, the three typechecks at exit 0.
 
 ## Evidence (written once, at the end)
 
