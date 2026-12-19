@@ -46,7 +46,9 @@ already take**.
    metadata stays a source, as before: the readers fill it as well as the states, and a row of
    #504 pins that a mode set in the metadata alone is written
    (`test/unit/workspace-keep-saved-text-504.test.ts`, the row of C-11 which changes "a mode
-   alone"). When the two say different modes, the states win.
+   alone"). When the two name different modes other than `fundamental`, the states win; a state
+   which says `fundamental` is silence (point 2), and then the mode of the metadata is written
+   (round 1, F-2).
 2. **`fundamental` is not written.** An entry without `majorMode` means the fundamental mode: the
    meaning it has today. So a workspace saved before this piece and one saved after read the same
    for a buffer which was in the fundamental mode, and the file of a workspace whose buffers are
@@ -60,6 +62,9 @@ already take**.
    file is its folder; any file buffer named by a name other than its path — came back under a key
    nobody reads, on every road. It writes under `filename ?? name` now. Two buffers of one file
    share one state in the editor; the first entry of the workspace gives the mode of that file.
+   The minor modes of a buffer travel in the same state: for a buffer with a file whose name is
+   not its path they were lost with the major mode before, under the key nobody read; they come
+   back now by the same rule (round 1, F-6).
 4. **The mode which came back is kept for the buffer shown.** `applyWorkspace` detects again the
    mode of the FILE of the buffer it shows (`I4`, `src/editor/editor.ts`). It runs now only when
    the mode which came back for that buffer is the fundamental mode — which is the absence of a
@@ -109,8 +114,8 @@ another file is named.
 | C-8 | Other buffers, road A and road B, read by `buffer-list-details` right after the workspace is brought back: a buffer without a file set by hand (`*draft-496*` in `markdown`), a file buffer in the mode of its file (`markdown`), one set by hand on a file buffer (`lisp` on a file whose mode would be `text`), the listing of dired (`dired`). Each keeps its major mode. A key bound to the major mode acts: `] h` in the buffer in `markdown` goes to the next heading. On road A the keys of the listing of dired are NOT claimed (the limit of the design). | live, rows "C-8" |
 | C-9 | A mode whose name this editor does not know (a workspace saved by an editor which has it) is kept: the mode line and `major-mode-get` say its name, nothing is thrown, no key of another mode acts in its place, and the name is in the data again at the next export. | table, rows "C-9" |
 | C-10 | A workspace saved BEFORE this piece (no `majorMode` in any entry) comes back as it does today. At the START of a daemon every buffer is in the fundamental mode, the buffer shown with its file included: a daemon applies the workspace before its modes are registered, so the detection of the file finds nothing there. Its REPL is in the fundamental mode until `tlisp-repl` is run again. Brought back into a daemon whose modes are registered (away and back), the file buffer shown gets the mode of its file, and a file buffer which is not shown does not. | live, row "C-10"; table, rows "C-4, C-10" |
-| C-11 | The guard: the change alters no text and no other field. A buffer made again by `applyWorkspace` has the text, the fixed lines, the fixed prefix, the ranges and the minor modes it was saved with; the entry of a buffer in `fundamental` is byte for byte the entry of today (no `majorMode`); the rows of #393, #495 and #504 pass unchanged. | table, rows "C-11"; `fixed-lines-393`, `tlisp-repl-393`, `ranges-travel-495`, `workspace-keep-saved-text-504`, `workspace-not-written-back-504` |
-| C-12 | The manual says only what is true, read by sentences: `docs/tmax/tlisp.texinfo`, the section "The REPL of the Editor", says that a buffer brought back by a workspace is in its major mode again and that its keys are bound; that a workspace saved before the mode was kept brings its REPL back in the fundamental mode once, until `tlisp-repl` is run again; and the entry `major-mode-set` says that the hook of a mode runs there alone, and not when a workspace brings the mode of a buffer back. Its `.info` is built again in the same commit. | a row reads the section and the `.info` |
+| C-11 | The guard: the change alters no text and no other field. A buffer made again by `applyWorkspace` has the text, the fixed lines, the ranges, the major mode and the minor modes it was saved with (a buffer with a file whose name is not its path); the entry of a buffer in `fundamental` is byte for byte the entry of today (no `majorMode`); the rows of #393, #495 and #504 pass unchanged. | table, rows "C-11" and "C-3" (the buffer made again); `fixed-lines-393`, `tlisp-repl-393`, `ranges-travel-495`, `workspace-keep-saved-text-504`, `workspace-not-written-back-504` |
+| C-12 | The manual says only what is true, read by sentences: `docs/tmax/tlisp.texinfo`, the section "The REPL of the Editor", says that a buffer brought back by a workspace is in its major mode again and that its keys are bound; that a workspace from before the mode was kept brings its REPL back in the fundamental mode once, until `tlisp-repl` is run again; that the hook of a mode does not run again when a workspace brings the mode back; and the entry `major-mode-set` says that the hook runs when a mode is set, and not when a workspace brings the mode back (the hook runs by `major-mode-auto-detect` as well: round 1, F-7). Its `.info` is built again in the same commit. | a row reads the section and the `.info` |
 | C-13 | The tests of the piece are seen RED on the code they replace: each file run alone on the commit before the change, its failures recorded by name. `(record)` | `GRADE/496/red-*.log` (record) |
 | C-14 | The chain of the end: the three typechecks exit 0; the full unit suite has the failures of `main` by name and no other; the sweep has its known failures and no other; the mutations of the piece are killed. `(record)` | the record file, "Evidence" |
 
@@ -218,8 +223,13 @@ For the lead, with the place. One line by point.
 - **The rules of indentation of a mode are kept by the object of the buffer**
   (`indentRulesByBuffer`, `src/editor/api/major-mode-ops.ts:267`), and a workspace brought back
   makes every buffer another object (`TextBufferImpl.again`, `src/editor/runtime/workspace-runtime.ts:70`):
-  the rules are lost on every road, even in one daemon, until the mode is set again. Older than this
-  piece.
+  the rules are lost at every bring-back until the mode is set again. Older than this piece, with
+  one case which this piece changes (round 1, F-1): before it, the detection of the mode of the file
+  of the buffer shown ran again at every bring-back in a daemon which has its modes, and set that
+  mode again with its hook, its language of the syntax and its rules of indentation, when the mode
+  of the file was the one the buffer had. Since this piece that detection runs only when no other
+  mode came back for that buffer: a buffer whose saved mode came back keeps the name of its mode
+  and is not activated again (Q-7). For the lead: Q-7 carries this consequence.
 - **The language of the syntax is one for the whole editor** (`s.activeLanguage`,
   `src/editor/api/syntax-ops.ts:80`): the last mode activated decides it for every buffer.
 - **A switch to the name of a file buffer detects nothing** (`src/editor/editor.ts`: the buffer

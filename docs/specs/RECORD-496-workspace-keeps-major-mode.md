@@ -14,6 +14,14 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-4 (Q-7) | LOW | The spec said, under "Out of this piece", that the rules of indentation of a mode are lost "on every road, even in one daemon": not exact for the buffer shown with a file on road B. Before this piece `I4` detected the mode of its file again at every bring-back in a daemon which has its modes, and set that mode again with its hook, its language of the syntax and its rules. Since this piece the detection is skipped when a mode came back: that buffer keeps the name of its mode and is not activated again (`src/editor/editor.ts`, the end of `applyWorkspace`). Said once, as Q-7. | fixed after round 1, not graded again |
+| F-2 | 1 | C-1 | LOW | When a state says `fundamental` and the metadata names a mode, `majorModeToData` writes the mode of the metadata; the design said "the states win" and no row read the case (`src/core/contracts/workspace.ts`, the helper; the table, C-1). | fixed after round 1, not graded again |
+| F-3 | 1 | C-6 | LOW | On road B `major-mode-get` was read only after keys were pressed: with no key pressed, the state of a frame alone was read (the live file, C-6). | fixed after round 1, not graded again |
+| F-4 | 1 | C-9 | LOW | "The mode line says its name" was read by no row; in the buffer of the unknown mode only the line of the cursor was compared, not its column (the table, C-9). | fixed after round 1, not graded again |
+| F-5 | 1 | C-11 | LOW | The row C-11 read the data written alone: no buffer was made again by `applyWorkspace` with its minor modes read; the minor modes of a file buffer after an apply were read by no row of the piece (the table, C-11 and C-3). | fixed after round 1, not graded again |
+| F-6 | 1 | C-11 | LOW | A text of the spec: for a buffer whose name is not its path the minor modes come back too since the change (they were lost with the major mode, under the key nobody read); the design did not say it (`src/editor/runtime/workspace-runtime.ts`, `reconcileWorkspace`). | fixed after round 1, not graded again |
+| F-7 | 1 | C-12 | LOW | The entry `major-mode-set` of the reference said "the hook runs here alone": `major-mode-auto-detect` runs the hook as well (`src/editor/api/major-mode-ops.ts`, `activateConfig`). | fixed after round 1, not graded again |
+| F-8 | 1 | C-11 | LOW | `GRADE/496/alone.sh` wrote the exit of `private.sh` as "the exit" of a file (0 whatever the test answered): "0 not at exit 0" was false for five files of the first two calls. And the two failures of `chore44-baseline-inventory` were "compared with main at the end" with no log of main. | fixed after round 1, not graded again |
 
 ## Measured before round 1
 
@@ -167,3 +175,54 @@ the spec). Each file was run alone, through `GRADE/496/private.sh` (so through
   REPL which came back with the transcript of the run before. The home was put back by
   `GRADE/496/clean-home.sh` and the file ran whole (18 pass). Since: the home is clean before a
   batch of files which did not make their own folders.
+- **I4 (2026-12-20, 02:01).** A run named `red-7-c3` was not red: the five files of the source
+  were not swapped (their names were in a variable which zsh does not split — learnings, RFC-057),
+  and the row ran on the fixed tree. The log is kept under a name which says so
+  (`void-red-7-c3.the-source-was-not-swapped-a-variable-was-not-split.log`); the five files were
+  then put in place one by one, by their names typed in five commands (`red-9-c3.log`).
+
+## The rows changed after the 9 of round 1, seen red on what they replace
+
+The fixes of the eight LOW findings of round 1 were made AFTER the 9 and are not graded again
+(`rules/specs.md`: a finding of a 9 is closed in the piece or filed). What they added which can be
+red was seen red on what it replaces.
+
+- **R5, the row C-3 with the buffer made again** (`GRADE/496/logs/red-9-c3.log`; the five files of
+  the source put back from `1ddbdbde` one by one, and put in place after, compared file by file):
+  red at line 199, the modes after the way back in one editor (`*Dired*` in `fundamental`), before
+  the row reaches the buffer made again with its minor mode, its fixed line and its face. That
+  assertion is killed by a mutant of its own in the walk (M18: the reconcile gives no minor mode).
+- **R6, the row C-12 on the entry before its correction** (`GRADE/496/logs/red-8-c12.log`; the
+  `tlisp.texinfo` of `HEAD` put in the tree for the run, and the new one after, compared): red on
+  the words "the hook runs here alone".
+- **The rows C-1 (a state which says `fundamental`), C-9 (the mode line and the column of the
+  cursor) and C-6 (road B, before any key) add reads of what was already true before the change:
+  they pass on `main` and stay guards; their mutants are in the walk (M20 for C-1).**
+- **A correction of the summaries of the neighbouring files (F-8):** their column "exit" is the exit
+  of `GRADE/496/private.sh`, which is that of its last read. The exits of the tests are the lines
+  `exit N` of their logs. `alone.sh` reads that line since. And `chore44-baseline-inventory`, run
+  alone on a disposable copy of `origin/main` `3e221b75`
+  (`alone-main-chore44-baseline-inventory.log`): 5 pass, 2 fail, the same two rows as on the branch.
+- **Green after the fixes:** the table 8 pass (`green-8-table.log`); the live file 8 pass
+  (`green-4-live.log`, 5 minutes 33 seconds under a load of 52: another tab held the lock with a
+  suite of main); the three typechecks exit 0 (`typecheck-6.log`).
+
+## Round 1 — 2026-12-20
+
+- **Head:** `3333c2d1`, "docs(specs): RECORD-496 — the rows of the manual and of the move seen red on
+  main". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-12 MET; C-13 and C-14 DEFERRED. `GRADE: 9/10`. Eight findings, all LOW
+  (`GRADE/496/round-1/grade.md`). What it read and found holding: the change in its five files; the
+  `.info` with the phrases of the row C-12 (its two NUL bytes are those of `main`); it read `SPC d d`
+  in the code and not by a measure (`dired-render` sets the mode and the keymap again).
+- **Coach:** none (a round at the bar has no coach). Its whole answer is `GRADE/496/round-1/grade.md`.
+- **Classes:** (1) a sentence of the spec or of the reference wider or narrower than the code (F-1,
+  F-2, F-6, F-7); (2) a row which does not read all that its criterion says (F-3, F-4, F-5); (3) a
+  tool of the evidence which answers what it did not read (F-8).
+- **Fix:** after the 9, not graded again. `82d3663f` (the class 1 in the reference: F-7, with the
+  `.info` and the words of the row C-12), `88e8e7e8` (the class 2: F-2 to F-5, and the operand of
+  the removal of the folders of a row compared with what the row made), the commit of this record
+  (the class 1 in the spec: F-1, F-2, F-6; and the record of the class 3, F-8). One departure from
+  the findings: F-1 asked to tell the lead that Q-7 carries a consequence; it is written under
+  "Out of this piece" of the spec, for the lead.
+- **Tokens (bytes / 4):** prompt 18231, spec 6516, verdict 1373, coach 0.
