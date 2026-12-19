@@ -1,6 +1,6 @@
 # SPEC-533 — One owner of the machine, piece 1: a runner that ends a run, one lock and one queue for the heavy runs (#533)
 
-Status: in grading, branch `issue-533`
+Status: landed on 2026-12-19, grade 9 at round 5 (glm-5.4[1m]); F-22 and F-23 are open in #589
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-533-machine-owner-p1.md` beside this file. This file changes only when the goal, a criterion, a decision, the
