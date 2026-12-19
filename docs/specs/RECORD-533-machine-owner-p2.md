@@ -33,9 +33,11 @@ their round.
 | F-17 | 3 | text | MINOR | The record pointed at two files for the count of walk 3, and neither held it on this head (`red.log`, made again; `mutations.log`, the sixth walk). The class of F-7. | closed by round 4 |
 | F-18 | 3 | C-9 | MINOR | No row gave the script a folder of the baselines inside the repository: the refusal at that door was proven by nothing. | closed by round 4 |
 | F-19 | 3 | text | MINOR | A comment of the row of the trio was there twice: the draft and its replacement. | closed by round 4 |
-| F-20 | 4 | C-15, C-12 | MINOR | Under `--live` a holder whose `take` is dead and whose run LIVES is taken for no holder (piece 1 reads the `run` and the rows not known to be ended before it calls a holder gone): a waiter behind it is said "behind nobody: the lock is free". The class of F-14. | open at the landing (9): #625 |
-| F-21 | 4 | C-8 | MINOR | The usage text gives as "the whole command" a chain that is not the one `make` runs: the step under the lock, which writes the file of the baseline, is missing from it. | open at the landing (9): #625 |
-| F-22 | 4 | text | MINOR | The comment of the door of the watch rows stands above `liveRecord`; `watch` has none. The class of F-19. | open at the landing (9): #625 |
+| F-20 | 4 | C-15, C-12 | MINOR | Under `--live` a holder whose `take` is dead and whose run LIVES is taken for no holder (piece 1 reads the `run` and the rows not known to be ended before it calls a holder gone): a waiter behind it is said "behind nobody: the lock is free". The class of F-14. | open: #625 (read again by round 5: still open) |
+| F-21 | 4 | C-8 | MINOR | The usage text gives as "the whole command" a chain that is not the one `make` runs: the step under the lock, which writes the file of the baseline, is missing from it. | open: #625 (read again by round 5: still open) |
+| F-22 | 4 | text | MINOR | The comment of the door of the watch rows stands above `liveRecord`; `watch` has none. The class of F-19. | open: #625 (read again by round 5: still open) |
+| F-23 | 5 | C-13 | MINOR | A refusal is said only when `at` and `resets` are both moments: one whose reset has passed and whose `at` does not read prints nothing, without a word. The class of F-4 and F-14. | open: #625 |
+| F-24 | 5 | C-11 | MINOR | The limit of a run is read from the first runner anywhere in the tree of the run, not from the runner at its top: a child of the suite that is itself a runner gives its limit, and a healthy suite is said HUNG TEST from its 19th minute. | open: #625 |
 ## Measured before round 1
 
 All on 2026-12-19, on the machine of the user (macOS, 8 cores), under the worktree `tmax.wt-533`, at the
@@ -366,3 +368,106 @@ against the code, the fix, and round 6; the cap is ten.
 - **For `docs/learnings.md`** (the tab does not edit it): a row that passed in every run and fails at an hour reads the
   real clock somewhere; an assertion shows what it saw (its lines as its message) — the failure named its cause at once
   and corrected a guess.
+## Round 5 — 2026-12-19 (the read of the changes after the bar, by the word of the lead)
+
+- Head `32bd351c` (the head that lands: `1e78c104` and this record), on main `908b33a7`. The grader is the one of the
+  piece: `glm-5.4[1m]`, the prompt file `GRADE/533/p2/prompt.template.txt` by `GRADE/533/p2/make-prompt.ts`. Graded once:
+  `GRADE/533/p2/round-5/grade.md`, 19:07 to 19:16. The prompt carried the section "After the bar" (the changes between
+  the graded head and the landing), as the lead asked.
+- **The grade: 8 of 10.** Every criterion C-1 to C-18 is MET in the verdict; C-19 and C-20 DEFERRED. Five MINOR
+  findings: the three open at round 4 (F-20, F-21, F-22: #625) and two new, F-23 and F-24, each read from the code by
+  the grader ("not run by me") and then read against the code by the tab before the landing: both hold. No coach ran
+  (the piece lands at 8 by the word of the lead: "at 8 or 9: land"): `none`, `coach 0`.
+- **The rounds: 6, 6 (the same prompt twice), 8, 8, 9, 8.** All by `glm-5.4[1m]`. The round 4 gave the bar; round 5 is
+  the read of what came after it.
+- The grader read the two changes since the graded head and found them as the section says: `a1706ee2` (a red verdict
+  needs the `(fail)` line of that name; a run of two rows is not made; a run that ended without the line of the row is
+  not made) and `1e78c104` (the queue of the private lock emptied in the row of `--live` from the command line, the pid
+  999997 for the dead records, the lines the message of the assertion). It counted 130 `KILLED` lines in the walk and
+  the rows as the census says.
+- Tokens (bytes / 4): prompt 20,620 (5,155); verdict 5,767 (1442; written at 19:16:40); coach 0.
+- **F-23 (C-13, MINOR, new):** a refusal is said only when `at` and `resets` are both moments; a refusal whose reset
+  has passed and whose `at` does not read prints nothing, without a word. The class of F-4 and F-14, in the member the
+  fix of round 3 did not take. No row gives a refusal whose reset passed and whose `at` does not read.
+- **F-24 (C-11, MINOR, new):** the limit of a run is read from the first runner anywhere in the tree of the run
+  (`tree.find(isRunner)`), not from the runner at the top of it. A child of the suite that is itself a runner — a
+  `run-bounded.ts --kind file` started by a row of the suite, as the rows of this piece and of piece 1 do — gives its
+  limit when it is listed first: a healthy suite of 40 minutes is said `HUNG TEST` from its 19th minute, "(limit 4m)".
+  Every row puts the top runner first and gives it no runner as a child.
+- **What the verdict notes:** one untracked file, `eval-07-scroll.txt`, was in the tree while the third sweep ran (the
+  sweep of the head that lands, 19:13 to 19:20): left by its playbook, removed by its exact name with the two others
+  the sweep leaves.
+- **The decision:** the lead's word (18:32) — at 8 or 9, land. The piece LANDS at the grade of round 4 (9), with the
+  changes after it read at 8. F-23 and F-24 join #625 with the change that closes each.
+
+## Evidence — the landing (2026-12-19)
+
+Every number here is read from its file by `GRADE/533/p2/evidence.ts`: a log, a baseline, a verdict. CI is switched
+off: nothing was verified by CI.
+
+- **C-19 (one measure on one piece):** the same prompt and the same model on the same head (`07696e2c`), twice, in
+  two sessions started at 10:27: **6 and 6** — 0 point apart
+  (`GRADE/533/p2/round-1/grade.md`, 5,617 (1404) tokens by bytes / 4, written at 10:34:20; `grade-2.md`,
+  4,575 (1144), at 10:33:52).
+- **C-20 (under Bun 1.3.9; the typechecks):** 54 rows under Bun 1.3.9 (`/usr/local/bin/bun`, the Bun of the panes of
+  the engine): 54 pass, 0 fail (`GRADE/533/evidence/p2-rows-bun139.log`, on `1e78c104`); the same
+  54 rows under Bun 1.4.5: 54 pass, 0 fail (`p2-rows-bun145.log`, on `1e78c104`); the four
+  typechecks of the repository end with exit 0 (`p2-typechecks.log`).
+- **The grades:** 6, 6, 8, 8, 9, 8 — by `glm-5.4[1m]` at every round. Round 1 was graded twice; rounds 2 to 5 were
+  written at 13:50:42, 15:00:53, 15:52:47, 19:16:40. Round 4 gave the bar (9); round 5 is the read of the changes after it, by the
+  word of the lead: it gave 8 and the piece lands.
+- **The walks of the mutants** (walks 3 to 10 under the lock of the machine; walks 1 and 2 took a PRIVATE lock by mistake,
+  as the record says under "Built before round 1"; the logs are `GRADE/533/p2/mutations-walk-N.log`): 87 of 93 on `968aea57`; 95 of 96 on `dcc07af6`;
+  98 of 98 on `07696e2c` (walk 3: its log was overwritten, its count is in the prompt of round 1);
+  111 of 113 on `c92dc503`; 113 of 113 on `c6a4be3c`; 118 of 118 on `7da93e2a`; 127 of 128 on `f0b2fe35`; 127 of 127 on `fb1026ac`; 130 of 130 on `1522f63f`; 130 of 130 on `1e78c104`.
+- **The rebase:** the branch was rebased twice, both clean: onto main `244c1b1c` (the landing of #470 piece 1), then onto
+  main `908b33a7` (the landing of #506: its delta touches `scripts/run-unit-tests.ts`, the wrapper of the suite,
+  which `make` runs by name, and nothing else of this piece). The graded head `b949db89` is `1e891a5c` after it.
+- **The first real `make` by a suite** (`GRADE/533/p2/heavy-1-baseline.sh`, 16:02:39 to 16:24:57, under the lock of
+  the machine: its holder was "main-baseline 908b33a7"): the baseline of main `908b33a7` is written under the
+  lock — 19 fail of 9245 rows, in 22m17s (9245 rows, made by a suite that started at 16:02:39) — in
+  `/Users/mekael/Documents/programming/typescript/tmax-lead-captures/baselines/908b33a764c7a3cb72772f189910d622c63f187a.json`. It was made ONCE: every comparison of this landing read that file, and no suite
+  of main ran a second time.
+- **The heavy runs of the first chain, on `2ff4acbe`** (the graded head and the two commits of record and Status; under the
+  lock, from script files; 16:02 to 17:30): the full unit suite 9256 pass, 30 fail of 9297 (468 files; the leader
+  ran 27m31s; `GRADE/533/p2/suite-2ff4acbe.log`); `compare` against the baseline of `908b33a7`: 18 as on main,
+  12 new, 1 gone (`compare-2ff4acbe.log`); the sweep 62 passed, 2 failed in
+  389.66 s (`sweep-2ff4acbe.log`): `eval-27-eval-last-sexp-buffer.yaml` and `eval-47-tabs-viewport-misc.yaml`, red on main by name at the landing of piece 1 too.
+- **What the first real use found, and its fix** (`a1706ee2`; the spec in `1522f63f`). The first `alone` on that suite
+  (`alone-before-the-fix.log`) said of the 12 new names: 12 ran alone, 0 of them red — every line "the row is
+  not on the tree: the pattern matched 0 tests". The rows ARE on the tree of main. Measured under Bun 1.4.5 and
+  1.3.9: a log prints a row as `suite > row`, and bun matches `--test-name-pattern` against the name with ANOTHER separator
+  there (`a > b` matches nothing; `a b` finds the row). `patternsFor` tries the name as printed, then with the
+  separator made wide; a pattern must name one row. Two rows were added. No grader saw it before round 5, which read it.
+  With the fix (`alone-2ff4acbe.log`): 12 ran alone, 0 of them red, 12 with the separator made wide — all
+  12 green alone on the tree of main: red only in the company of the whole suite. 12 names are new to the suite of this head; 3 of them are red in the baseline of `00075f52` too; 12 are green alone on the tree of main (12 of them found in the log of the suite)..
+  Their own errors in the suite are waits of the real client ("the client of the test never took a key", "timed out waiting for the page
+  on the screen") and a workspace that "already exists". None is of a file of this piece. The table is
+  `GRADE/533/p2/landing-names-2ff4acbe.md`; they are under "Out of this piece" of the spec, for the lead to file.
+- **The heavy runs of the second chain, on `1522f63f`** (after that fix; under the lock; 17:56 to 18:27): the suite 9264 pass, 24 fail of
+  9299 (the leader ran 25m15s; `suite-1522f63f.log`); `compare`: 16 as on main, 8 new, 3 gone
+  (`compare-1522f63f.log`); the sweep 62 passed, 2 failed (`sweep-1522f63f.log`): `eval-27-eval-last-sexp-buffer.yaml` and `eval-47-tabs-viewport-misc.yaml`.
+  **One of the 8 new names was a row of this piece** — the row of `--live` from the command line: two `WAIT AT THE LOCK` lines
+  where it expects one (`r5-rows-lw.log`, its lines as the message: WAIT AT THE LOCK  "a waiter by hand" waits since 17:29:00 (1h5m50s): place 1 of 2 in the queue, behind "a live holder" (the holder);
+  WAIT AT THE LOCK  "a waiter of the command line" waits since 18:03:49 (31m): place 2 of 2). It had passed in every run before, in the suite of the first chain too. The row never emptied the
+  queue of its private lock, and the waiter of the row before grew old under the REAL clock at 18:00 local (`bun test` runs at UTC
+  on this machine). Fixed in `1e78c104` (the rows of the watch only).
+- **The heavy runs of the third chain, on the head that lands** (the walk 130 of 130 on `1e78c104`, then under the lock, from
+  script files; 18:41 to 19:20): the full unit suite 9264 pass, 24 fail of 9299 (468 files; the leader ran 28m34s;
+  `GRADE/533/p2/suite.log`, on `1e78c104`; no row of the two files of this piece failed in it); `compare` against the same baseline:
+  17 as on main, 7 new, 2 gone (`compare.log`); the new names run alone once on the tree of main
+  (`alone.log`): 7 ran alone, 0 of them red, 7 with the separator made wide; 7 names are new to the suite of this head; 3 of them are red in the baseline of `00075f52` too; 7 are green alone on the tree of main (7 of them found in the log of the suite)..
+  None is of a file of this piece (`landing-names.md`). The sweep 62 passed, 2 failed in 370.58 s
+  (`sweep.log`, on `32bd351c`): `eval-27-eval-last-sexp-buffer.yaml` and `eval-47-tabs-viewport-misc.yaml`. The sweep leaves
+  files in the worktree (learnings, M-5): removed by their exact names after each sweep.
+- **The first real uses by hand** (`real-use.log`): a baseline read from the kept log of #504 (`00075f52`, 28 red of 9,026); the
+  same command again (nothing runs); the suite of piece 1 against it, the head named by `--sha`: 21 as on main, 0 new,
+  7 gone; the watch by `--live`: nothing to say at each making. And `bun scripts/heavy-run.ts release` after the crash
+  of herdr: "freed: its holder was gone".
+- **The light evidence and the commit check on the head that lands** are made after this section is committed (the record
+  is the only file that differs from the head of the walk and of the suite): their logs are `GRADE/533/evidence/p2-*.log` and
+  `GRADE/533/p2/check-content-landing.log`; the comment on #533 reads them.
+- **What is NOT verified:** the job of launchd was not installed (no job was loaded on the machine of the user, by the
+  order): the template and its command of install are read by rows; the job itself never ran. `--live` against the folder of
+  the lock of the machine was run by hand only. C-19 was measured on one round, as the spec asks. Five MINOR findings
+  are open in #625 (F-20 to F-24).
