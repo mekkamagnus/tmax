@@ -464,3 +464,19 @@ Rounds 3 to 5 of #506 built the rule "nothing is removed unless the path proves 
 1. **A rule built on a claim about the system is preceded by a search for a measure of that claim.** Search the words of the claim in `docs/learnings.md`, in `docs/adrs/` and in the code that already handles the case, before the rule is written. A helper that exists for that case is used, never re-invented beside it.
 2. **A falsy test that is replaced — by `=== undefined`, or by `??` — is read again at EVERY consumer of the value.** "An empty string is a missing one" (`src/cli/daemon-call-guard.ts`) and "an empty string is refused" (the instance of the harness) are both conventions here. The wrapper of the unit suite lost the first one that way (`scripts/run-unit-tests.ts`, #506 F-128): every child of a run with `TMAX_SOCKET=` would have named the default socket of the account. The branch was never landed.
 3. **A double has no daemon behind it.** The real stop of the harness sends its quit with a real client; for a double child that quit cannot go through, and the true answer is a typed failure of the stop, never a clean Right. A row that needs the clean answer observes the exit of a REAL daemon (code 0 and no signal after `(editor-quit)` — measured on 2026-12-19), never the answer of a close over a double.
+
+## Green from a short private folder is not green in the suite (#506 round 7, the tab `work-502-guard`, 2026-12-19)
+
+The file of #506 was green for six rounds, and every run of it came from one short private temp folder. At the first 9 the tab ran it once under a temp folder as long as the one the wrapper of the unit suite gives (about 82 bytes): 60 pass, 5 fail, and the end of the file found a survivor. It would have been red in the full suite at the landing. Lesson 8c above says it of `lsof`; it holds for everything that depends on the length of a path.
+
+**Measured on 2026-12-19 (macOS, Bun 1.4.5; the probes are `GRADE/guard2/506/files/measures-round-7/`):**
+
+- Unix socket names of 200 bytes and more bind and take connections.
+- `lsof` answers the pid for a name of 103 bytes and NOTHING (exit 1, not a word) for one of 104 bytes: past 103 bytes the lock alone answers.
+- Through the real client of the harness, a connect THROUGH A REGULAR FILE answers `ECONNREFUSED` under a short name and `EINVAL` under one of 104 bytes or more. `EINVAL` was on no list of proofs.
+
+**Rules:**
+1. **Before a piece that makes sockets is called green, its file runs once under a temp folder as long as the one of the wrapper of the unit suite** (82 bytes), with the three private settings typed, from a disposable copy. Both runs go in the evidence: alone, and under the long folder.
+2. **A row that needs a short socket name makes its own short private folder** (`mkdtempSync` under the temp folder of the system), removed at the end by an operand that is checked first. Under the folder of the file it cannot be made in the suite.
+3. **An error code goes on a list of proofs only after a measure says what the kernel answers under a long name as well as under a short one.** "Not a proof" for an error nobody measured refuses every launch under the wrapper.
+4. **A look that could not be made is not an absence — read the error, never `existsSync`, and never a helper that folds "cannot be read" into "missing".** The witness module of #380 answers "the pid is not alive" for a lock it cannot read; a caller that must not sweep a living daemon reads the lock's meaning itself.
