@@ -192,9 +192,11 @@ export async function removeRunFolder(socketPath: string): Promise<string | unde
 }
 
 /** #506: did the harness say its daemon is STILL THERE (it did not exit)? Then nothing removes
- *  the folder of a run from under it: the folder is kept, and the failure is said. */
+ *  the folder of a run from under it: the folder is kept, and the failure is said. The harness
+ *  says it by its mark OR by a survival in its typed list (round 8, F-153: the two are made to
+ *  agree by the harness; a reader that reads one source alone can be told the other by a double). */
 const daemonLeftBehind = (result: { readonly _tag: 'Left'; readonly left: TmaxUseError } | { readonly _tag: 'Right' }): boolean =>
-  result._tag === 'Left' && result.left._tag === 'DaemonNotResponsive' && result.left.daemonStillRunning === true;
+  result._tag === 'Left' && (isDaemonStillThere(result.left) || (result.left.leftBehind ?? []).some((failure) => failure.kind === 'daemonStillThere'));
 
 /** What the runner does with the folder of a run once the harness answered (#506, round 1, F-10):
  *  the folder is REMOVED when the socket was the sweep's own (`autoSocket`) and the daemon is
@@ -287,8 +289,15 @@ export function teardownStepOf(left: TmaxUseError): StepResult {
  *  error that carries no typed failure is one step, named by its mark. */
 export function teardownStepsOf(error: TmaxUseError): StepResult[] {
   const failures = error.leftBehind ?? [];
-  // An error that settled without its typed list: the mark alone says a daemon may be there.
-  return failures.length === 0 ? [teardownStepOf(error)] : stepsOf(failures);
+  // An error that settled without its typed list: the mark alone says a daemon is still there.
+  if (failures.length === 0) return [teardownStepOf(error)];
+  // Round 8 (F-153): a MARKED error whose list holds no survival gets its step all the same, FIRST.
+  // The steps were built from the list alone: a daemon that survived its quit was reported as "the
+  // teardown of the daemon failed", its folder was kept in silence, and a caller that reads the
+  // steps concluded the daemon was gone. The harness makes the mark and the list agree; a reader
+  // reads both.
+  const marked = isDaemonStillThere(error) && !failures.some((failure) => failure.kind === 'daemonStillThere');
+  return marked ? [teardownStepOf(error), ...stepsOf(failures)] : stepsOf(failures);
 }
 
 /** One failed step by typed failure, named for what it is. */
@@ -313,7 +322,7 @@ function failedLaunchStepsOf(error: TmaxUseError, leftover: string | undefined):
     // #506, round 5 (F-96): a failure the rollback did NOT have is not invented. After a clean
     // rollback the failure of the launch is the only step; the mark alone (a sweep-up that refused)
     // is one step of a daemon still there; each typed failure is its own.
-    ...(failures.length > 0 ? stepsOf(failures) : isDaemonStillThere(error) ? [teardownStepOf(error)] : []),
+    ...(failures.length > 0 || isDaemonStillThere(error) ? teardownStepsOf(error) : []),
     ...(leftover === undefined ? [] : [runFolderStepOf(leftover)]),
   ];
 }

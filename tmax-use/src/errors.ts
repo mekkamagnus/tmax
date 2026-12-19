@@ -12,7 +12,9 @@
 export type TeardownFailure =
   /** The exit of the daemon was NOT established: its socket and both of its folders are kept. */
   | { readonly kind: 'daemonStillThere'; readonly why: string }
-  /** The daemon is gone (or was never started), and the stop said something on its way. */
+  /** The daemon is gone (or was never started), and the stop said something on its way. In a list
+   *  that holds a `daemonStillThere` too, the daemon is STILL THERE: this then says only what the
+   *  stop could not do (#506, round 8, F-153). */
   | { readonly kind: 'stopFailed'; readonly error: TmaxUseError }
   /** The daemon is gone, and this of its path could not be removed. */
   | { readonly kind: 'leftBehind'; readonly path: string; readonly why: string };

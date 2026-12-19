@@ -6,6 +6,9 @@
  *   a socket and folders the rows make under the temp folder of the run; the home of the account
  *   is a STAND-IN (a private folder with an init file that leaves a mark, a saved workspace, a
  *   log and a marker). The real home of the account is never named, not even as a string.
+ *   Four rows (round 7) make a SHORT private folder straight under the temp folder of the system
+ *   instead (`shortPrivateFolder`): a socket name lsof must be able to read, or one the runner
+ *   finds short. Each removes it in a `finally`, after its name was checked (round 8, F-156).
  *
  *   The daemon cannot be asked for its environment (no `getenv` in the editor's Lisp): it is
  *   asked what it SEES. `~` of a path is its HOME (file-ops expands it): a marker file written
@@ -2096,7 +2099,7 @@ describe("#506, round 4: the callers act on what the harness typed", () => {
     writeFileSync(testFileAgain, registered(testFileAgain));
     const entryPoints = [
       ["a playbook", (socketPath: string, testFileOfThePart: string) => throughTheRunner(() => runPlaybook(playbook, { socketPath, projectRoot }))],
-      ["a TypeScript test file", (socketPath: string, testFileOfThePart: string) => throughTheRunner(() => runTestFile(testFileOfThePart, { socketPath, projectRoot }))],
+      ["a TypeScript test file", (socketPath: string, testFileOfThePart: string) => throughTheRunner(() => runTestFile(testFileOfThePart, { socketPath, projectRoot, outputDir: root }))],
     ] as const;
     const say = (result: { readonly steps: readonly { readonly name: string }[] }): string => result.steps.map((step) => step.name).join(" | ");
 
@@ -2271,7 +2274,7 @@ describe("#506, round 4: the callers act on what the harness typed", () => {
     expect(noFolders.closes()).toBe(1);
     // (2) A frame that cannot be made: no test runs.
     const noFrame = instanceDouble(socket, {}, closedCleanly, true);
-    const unframed = await runRegisteredTests(tests, "t.tmax-use.ts", { socketPath: socket, projectRoot: root }, noFrame.instance, socket, Date.now());
+    const unframed = await runRegisteredTests(tests, "t.tmax-use.ts", { socketPath: socket, projectRoot: root, outputDir: root }, noFrame.instance, socket, Date.now());
     expect(unframed.steps.map((step) => step.name)).toEqual(["setup: make the frame of the run"]);
     expect(unframed.steps[0]?.details[0]).toContain("the frame cannot be made");
     expect(ran).toEqual([]);
@@ -2280,13 +2283,13 @@ describe("#506, round 4: the callers act on what the harness typed", () => {
     //     test is the first; the survival is its own step.
     const failing = [{ name: "a test that throws", fn: async (): Promise<void> => { throw new Error("the test failed"); } }];
     const keptDouble = instanceDouble(socket, {}, async () => stillThere(socket));
-    const both = await runRegisteredTests(failing, "t.tmax-use.ts", { socketPath: socket, projectRoot: root }, keptDouble.instance, socket, Date.now());
+    const both = await runRegisteredTests(failing, "t.tmax-use.ts", { socketPath: socket, projectRoot: root, outputDir: root }, keptDouble.instance, socket, Date.now());
     expect(both.steps.map((step) => step.name)).toEqual(["a test that throws", "the daemon did not exit"]);
     expect(both.failureMessage).toBe("the test failed");
     expect(keptDouble.closes()).toBe(1);
     // (4) All is well: one step by test, passed.
     const ok = instanceDouble(socket, {}, closedCleanly);
-    const passed = await runRegisteredTests([...tests, ...tests.map((t) => ({ ...t, name: "another test" }))], "t.tmax-use.ts", { socketPath: socket, projectRoot: root }, ok.instance, socket, Date.now());
+    const passed = await runRegisteredTests([...tests, ...tests.map((t) => ({ ...t, name: "another test" }))], "t.tmax-use.ts", { socketPath: socket, projectRoot: root, outputDir: root }, ok.instance, socket, Date.now());
     expect(passed.steps.map((step) => step.name)).toEqual(["a test", "another test"]);
     expect(passed.passed).toBe(true);
     expect(ran).toEqual(["a test", "a test"]);
@@ -2396,99 +2399,105 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     // wrapper of the unit suite the folder of this file is too long for it. Under its own folder
     // the first three runs are the same in the suite and alone.
     const temp = shortPrivateFolder("/tmp/tmax-506 wrapper with a space-");
-    const repo = join(import.meta.dir, "..", "..");
-    const fixture = (name: string, claims: boolean): string => {
-      const file = join(batch, name);
-      writeFileSync(file, [
-        'import { afterAll, test } from "bun:test";',
-        'import { expect } from "bun:test";',
-        'import { join } from "node:path";',
-        `import { claimRetention, runDirOfTheWrapper } from ${JSON.stringify(join(repo, "scripts", "run-unit-tests-retention.ts"))};`,
-        `import { isolatedSocketPath, removeRunFolder } from ${JSON.stringify(join(repo, "tmax-use", "test", "runner.ts"))};`,
-        "test(\"the batch\", () => {",
-        "  const runDir = runDirOfTheWrapper();",
-        // The record of the child, as one JSON value: the row reads exact paths, never a cut of a line.
-        "  console.log(`WRAP ${JSON.stringify({ runDir, socket: process.env.TMAX_SOCKET })}`);",
-        // Round 7: where the RUNNER would put the folder of a run under this batch (its own question,
-        // `socketRoot`), read and given back at once: no daemon is started for it.
-        "  const runSocket = isolatedSocketPath();",
-        "  console.log(`WRAP-RUN ${JSON.stringify({ runSocket })}`);",
-        "  removeRunFolder(runSocket);",
-        "  expect(runDir).toBeDefined();",
-        "  expect(process.env.TMPDIR).toBe(runDir);",
-        "  // The socket of the batch is INSIDE its run directory: what a claim covers.",
-        "  expect(process.env.TMAX_SOCKET).toBe(join(runDir!, \"s\"));",
-        "});",
-        claims ? "afterAll(() => { claimRetention(runDirOfTheWrapper()!, \"a daemon the fixture keeps\"); });" : "",
-        "",
-      ].join("\n"));
-      return file;
-    };
-    // Round 6 (F-134): the wrapper runs under the binary that runs THIS file (`process.execPath`),
-    // and its batch finds that same binary first on the PATH — never a path typed for one account.
-    const run = (file: string, socket: string | undefined = undefined, tempOfTheRun: string = temp): { stdout: string; record: { runDir: string; socket: string }; runSocket: string } => {
-      // The default socket of the wrapper is that of a uid that has NO account (#380): on a tree
-      // where an empty setting reaches a child, that child names a socket that is nobody's.
-      const env: Record<string, string | undefined> = { ...process.env, TMPDIR: tempOfTheRun, PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}`, SUDO_UID: "4294967294" };
-      delete env.TMAX_SOCKET;
-      delete env.TMAX_UNIT_RUN_DIR;
-      if (socket !== undefined) env.TMAX_SOCKET = socket;
-      const child = Bun.spawnSync([process.execPath, "scripts/run-unit-tests.ts", file], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
-      const stdout = new TextDecoder().decode(child.stdout);
-      // The wrapper streams the STDERR of the batch to its own stderr: bun prints its summary there.
-      const all = `${stdout}${new TextDecoder().decode(child.stderr)}`;
-      const record = /WRAP (\{.*\})/.exec(stdout)?.[1];
-      const runnerRecord = /WRAP-RUN (\{.*\})/.exec(stdout)?.[1];
-      if (record === undefined || runnerRecord === undefined) throw new Error(`the wrapper did not run the batch as expected:\n${all.slice(-1500)}`);
-      return { stdout: all, record: JSON.parse(record) as { runDir: string; socket: string }, runSocket: (JSON.parse(runnerRecord) as { runSocket: string }).runSocket };
-    };
-    // (1) A file that claims: the run directory is KEPT — the folder of the socket with it.
-    const kept = run(fixture("claims.test.ts", true));
-    const keptDir = kept.record.runDir;
-    expect(keptDir.startsWith(temp + "/")).toBe(true); // everything under the folder of the row
-    expect(kept.record.socket).toBe(join(keptDir, "s"));
-    expect(kept.stdout).toMatch(/1 pass/);
-    expect(kept.stdout).toContain(`is KEPT: ${keptDir} carries DAEMON-KEPT`);
-    expect(existsSync(keptDir)).toBe(true);
-    expect(existsSync(join(keptDir, "s"))).toBe(false); // no daemon was started: the socket file was never bound
-    // The claim was the fixture's: released here, and the folder goes with the root of the file.
-    releaseRetention(keptDir);
-    expect(removeOwnedDir(keptDir)).toBe("removed");
-    // (2) A file that does not claim: the run directory goes, as before.
-    const plain = run(fixture("plain.test.ts", false));
-    expect(plain.record.socket).toBe(join(plain.record.runDir, "s"));
-    expect(plain.stdout).toMatch(/1 pass/);
-    expect(plain.stdout).toContain("in its run directory (removed)");
-    expect(plain.stdout).not.toContain("is KEPT");
-    expect(existsSync(plain.record.runDir)).toBe(false);
-    // (3) Round 6 (F-128): an EMPTY `TMAX_SOCKET` is a setting that names no socket. The wrapper
-    //     gives the batch its private one, as when none was set — never the empty value, which
-    //     every child would trade for the default socket of the account (`defaultSocketPath`).
-    const empty = run(fixture("empty.test.ts", false), "");
-    expect(empty.record.socket).toBe(join(empty.record.runDir, "s"));
-    expect(empty.stdout).toMatch(/1 pass/);
-    expect(existsSync(empty.record.runDir)).toBe(false);
-    // No folder of the wrapper's own for a socket is left under the temp folder of the row.
-    expect(readdirSync(temp).some((name) => name.includes("-socket-"))).toBe(false);
-    // (4) Round 7 (a LOW finding of the verdict of 9): WHERE the runner puts the folder of a run.
-    //     While the name fits (under 100 bytes, `socketRoot`), it is BESIDE the socket of the batch,
-    //     inside its run directory — the folder a claim covers. That is what the three runs above
-    //     made: read it in each of their records.
-    for (const made of [kept, plain, empty]) expect(dirname(made.runSocket).startsWith(`${made.record.runDir}/`), "inside the run directory of the batch, beside its socket").toBe(true);
-    //     Under a temp folder too long for that name, the runner falls back: the temp folder of the
-    //     child, then `/tmp`. The folder of the run is then OUTSIDE the run directory of the batch,
-    //     and a claim of the wrapper does not cover it. Nothing removes it from under a daemon (the
-    //     harness keeps what a survivor owns, wherever it stands), and main fell back the same way;
-    //     the row pins what holds so that the sentence of the wrapper says no more than it.
-    const long = join(batch, "a temp folder with a name long enough for no socket");
-    mkdirSync(long, { recursive: true });
-    const far = run(fixture("far.test.ts", false), undefined, long);
-    expect(far.stdout).toMatch(/1 pass/);
-    expect(dirname(far.runSocket).startsWith(`${far.record.runDir}/`)).toBe(false);
-    expect(["/tmp", long]).toContain(dirname(dirname(far.runSocket))); // the root the runner chose: /tmp, or the long temp folder of the child
-    expect(existsSync(dirname(far.runSocket))).toBe(false); // the fixture gave the folder back
-    // The folder of the row goes, with anything a run left under it.
-    removeShortPrivateFolder(temp, "/tmp/tmax-506 wrapper with a space-");
+    // Round 8 (F-156): the folder of the row goes on EVERY path, a failed assertion among them —
+    // no daemon is ever started in this row, and a run directory it kept on purpose goes with it.
+    try {
+      const repo = join(import.meta.dir, "..", "..");
+      const fixture = (name: string, claims: boolean): string => {
+        const file = join(batch, name);
+        writeFileSync(file, [
+          'import { afterAll, test } from "bun:test";',
+          'import { expect } from "bun:test";',
+          'import { join } from "node:path";',
+          `import { claimRetention, runDirOfTheWrapper } from ${JSON.stringify(join(repo, "scripts", "run-unit-tests-retention.ts"))};`,
+          `import { isolatedSocketPath, removeRunFolder } from ${JSON.stringify(join(repo, "tmax-use", "test", "runner.ts"))};`,
+          "test(\"the batch\", async () => {",
+          "  const runDir = runDirOfTheWrapper();",
+          // The record of the child, as one JSON value: the row reads exact paths, never a cut of a line.
+          "  console.log(`WRAP ${JSON.stringify({ runDir, socket: process.env.TMAX_SOCKET })}`);",
+          // Round 7: where the RUNNER would put the folder of a run under this batch (its own question,
+          // `socketRoot`), read and given back at once: no daemon is started for it.
+          "  const runSocket = isolatedSocketPath();",
+          "  console.log(`WRAP-RUN ${JSON.stringify({ runSocket })}`);",
+          // The removal is AWAITED (round 8): it is asynchronous, and a test that ends before it is
+        // done leaves the folder under /tmp when its process exits — a race the row lost twice.
+        "  await removeRunFolder(runSocket);",
+          "  expect(runDir).toBeDefined();",
+          "  expect(process.env.TMPDIR).toBe(runDir);",
+          "  // The socket of the batch is INSIDE its run directory: what a claim covers.",
+          "  expect(process.env.TMAX_SOCKET).toBe(join(runDir!, \"s\"));",
+          "});",
+          claims ? "afterAll(() => { claimRetention(runDirOfTheWrapper()!, \"a daemon the fixture keeps\"); });" : "",
+          "",
+        ].join("\n"));
+        return file;
+      };
+      // Round 6 (F-134): the wrapper runs under the binary that runs THIS file (`process.execPath`),
+      // and its batch finds that same binary first on the PATH — never a path typed for one account.
+      const run = (file: string, socket: string | undefined = undefined, tempOfTheRun: string = temp): { stdout: string; record: { runDir: string; socket: string }; runSocket: string } => {
+        // The default socket of the wrapper is that of a uid that has NO account (#380): on a tree
+        // where an empty setting reaches a child, that child names a socket that is nobody's.
+        const env: Record<string, string | undefined> = { ...process.env, TMPDIR: tempOfTheRun, PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}`, SUDO_UID: "4294967294" };
+        delete env.TMAX_SOCKET;
+        delete env.TMAX_UNIT_RUN_DIR;
+        if (socket !== undefined) env.TMAX_SOCKET = socket;
+        const child = Bun.spawnSync([process.execPath, "scripts/run-unit-tests.ts", file], { cwd: repo, env, stdout: "pipe", stderr: "pipe" });
+        const stdout = new TextDecoder().decode(child.stdout);
+        // The wrapper streams the STDERR of the batch to its own stderr: bun prints its summary there.
+        const all = `${stdout}${new TextDecoder().decode(child.stderr)}`;
+        const record = /WRAP (\{.*\})/.exec(stdout)?.[1];
+        const runnerRecord = /WRAP-RUN (\{.*\})/.exec(stdout)?.[1];
+        if (record === undefined || runnerRecord === undefined) throw new Error(`the wrapper did not run the batch as expected:\n${all.slice(-1500)}`);
+        return { stdout: all, record: JSON.parse(record) as { runDir: string; socket: string }, runSocket: (JSON.parse(runnerRecord) as { runSocket: string }).runSocket };
+      };
+      // (1) A file that claims: the run directory is KEPT — the folder of the socket with it.
+      const kept = run(fixture("claims.test.ts", true));
+      const keptDir = kept.record.runDir;
+      expect(keptDir.startsWith(temp + "/")).toBe(true); // everything under the folder of the row
+      expect(kept.record.socket).toBe(join(keptDir, "s"));
+      expect(kept.stdout).toMatch(/1 pass/);
+      expect(kept.stdout).toContain(`is KEPT: ${keptDir} carries DAEMON-KEPT`);
+      expect(existsSync(keptDir)).toBe(true);
+      expect(existsSync(join(keptDir, "s"))).toBe(false); // no daemon was started: the socket file was never bound
+      // The claim was the fixture's: released here, and the folder goes with the root of the file.
+      releaseRetention(keptDir);
+      expect(removeOwnedDir(keptDir)).toBe("removed");
+      // (2) A file that does not claim: the run directory goes, as before.
+      const plain = run(fixture("plain.test.ts", false));
+      expect(plain.record.socket).toBe(join(plain.record.runDir, "s"));
+      expect(plain.stdout).toMatch(/1 pass/);
+      expect(plain.stdout).toContain("in its run directory (removed)");
+      expect(plain.stdout).not.toContain("is KEPT");
+      expect(existsSync(plain.record.runDir)).toBe(false);
+      // (3) Round 6 (F-128): an EMPTY `TMAX_SOCKET` is a setting that names no socket. The wrapper
+      //     gives the batch its private one, as when none was set — never the empty value, which
+      //     every child would trade for the default socket of the account (`defaultSocketPath`).
+      const empty = run(fixture("empty.test.ts", false), "");
+      expect(empty.record.socket).toBe(join(empty.record.runDir, "s"));
+      expect(empty.stdout).toMatch(/1 pass/);
+      expect(existsSync(empty.record.runDir)).toBe(false);
+      // No folder of the wrapper's own for a socket is left under the temp folder of the row.
+      expect(readdirSync(temp).some((name) => name.includes("-socket-"))).toBe(false);
+      // (4) Round 7 (a LOW finding of the verdict of 9): WHERE the runner puts the folder of a run.
+      //     While the name fits (under 100 bytes, `socketRoot`), it is BESIDE the socket of the batch,
+      //     inside its run directory — the folder a claim covers. That is what the three runs above
+      //     made: read it in each of their records.
+      for (const made of [kept, plain, empty]) expect(dirname(made.runSocket).startsWith(`${made.record.runDir}/`), "inside the run directory of the batch, beside its socket").toBe(true);
+      //     Under a temp folder too long for that name, the runner falls back: the temp folder of the
+      //     child, then `/tmp`. The folder of the run is then OUTSIDE the run directory of the batch,
+      //     and a claim of the wrapper does not cover it. Nothing removes it from under a daemon (the
+      //     harness keeps what a survivor owns, wherever it stands), and main fell back the same way;
+      //     the row pins what holds so that the sentence of the wrapper says no more than it.
+      const long = join(batch, "a temp folder with a name long enough for no socket");
+      mkdirSync(long, { recursive: true });
+      const far = run(fixture("far.test.ts", false), undefined, long);
+      expect(far.stdout).toMatch(/1 pass/);
+      expect(dirname(far.runSocket).startsWith(`${far.record.runDir}/`)).toBe(false);
+      expect(["/tmp", long]).toContain(dirname(dirname(far.runSocket))); // the root the runner chose: /tmp, or the long temp folder of the child
+      expect(existsSync(dirname(far.runSocket))).toBe(false); // the fixture gave the folder back
+    } finally {
+      removeShortPrivateFolder(temp, "/tmp/tmax-506 wrapper with a space-");
+    }
   }, 180_000);
 
   test("C-4: the runner hands the socket of the caller over AS IT WAS GIVEN (round 5, F-93): a relative one reaches the instance, which anchors it; an EMPTY one is not replaced by an automatic socket — the instance refuses it, and no daemon starts", async () => {
@@ -2505,7 +2514,7 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     };
     const entryPoints = [
       ["a playbook", (socketPath: string) => throughTheRunner(() => runPlaybook(playbook, { socketPath, projectRoot }))],
-      ["a TypeScript test file", (socketPath: string) => throughTheRunner(() => runTestFile(testFile(), { socketPath, projectRoot }))],
+      ["a TypeScript test file", (socketPath: string) => throughTheRunner(() => runTestFile(testFile(), { socketPath, projectRoot, outputDir: root }))],
     ] as const;
     writeFileSync(join(root, "a-file-r5"), "a file where the folder of a socket should be\n");
     const absolute = join(join(root, "a-file-r5"), "s");
@@ -2575,7 +2584,7 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     };
     const entryPoints = [
       ["a playbook", (socketPath: string) => throughTheRunner(() => runPlaybook(playbook, { socketPath, projectRoot }))],
-      ["a TypeScript test file", (socketPath: string) => throughTheRunner(() => runTestFile(testFile(), { socketPath, projectRoot }))],
+      ["a TypeScript test file", (socketPath: string) => throughTheRunner(() => runTestFile(testFile(), { socketPath, projectRoot, outputDir: root }))],
     ] as const;
     // The folder of the socket is there and can be swept (nothing is in it), and nobody may write
     // in it: the home of the daemon cannot be made — AFTER the sweep-up succeeded. The rollback
@@ -2603,7 +2612,9 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     const marked = __runnerInternals.failedLaunchStepsOf(ErrorOf.daemonLeftBehind("x", "nothing proves that nobody listens"), undefined);
     expect(marked.map((step) => step.name)).toEqual(["launch: start the daemon", "the daemon did not exit"]);
     const typed = __runnerInternals.failedLaunchStepsOf({ ...ErrorOf.daemonLeftBehind("x", "wrapped"), first: ErrorOf.subprocessFailed("the spawn failed"), leftBehind: [{ kind: "stopFailed", error: ordinaryLeft("x") }] }, undefined);
-    expect(typed.map((step) => step.name)).toEqual(["launch: start the daemon", "the teardown of the daemon failed"]);
+    // Round 8 (F-153): this row used to expect the steps of the list alone here — the mark read
+    // apart from its list. A marked answer whose list holds no survival gets its step FIRST.
+    expect(typed.map((step) => step.name)).toEqual(["launch: start the daemon", "the daemon did not exit", "the teardown of the daemon failed"]);
     expect(typed[0]?.details[0]).toBe("the spawn failed");
     // (F-95) The OPTIONS of a launch that cannot be made: settled, with no socket, and the failed
     // result says it — never a rejection past the runner.
@@ -2652,6 +2663,9 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
       // Round 6 (F-130): the diagnostic of the client itself is kept, not the text of an object.
       expect(closed.left.message).toContain("Error connecting to tmax server");
       expect(closed.left.message).not.toContain("[object Object]");
+      // Round 8 (F-153): the daemon still there is a failure of the TYPED list too, once, first — a
+      // caller that reads the kinds, never a message, sees that it did not exit.
+      expect(closed.left.leftBehind?.map((failure) => failure.kind)).toEqual(["daemonStillThere", "stopFailed", "stopFailed"]);
       // Nothing is released over it.
       expect(existsSync(privateFolder)).toBe(true);
       expect(existsSync(workspaceFolder)).toBe(true);
@@ -2803,14 +2817,14 @@ describe("#506, round 5: the members of the coach, in the code the piece owns", 
     const projectRoot = folderOf("f109");
     const throwing = join(projectRoot, "throws.tmax-use.ts");
     writeFileSync(throwing, 'throw new Error("the import failed");\n');
-    const notImported = await throughTheRunner(() => runTestFile(throwing, { socketPath: inTheRun("f109-unused-a"), projectRoot }));
+    const notImported = await throughTheRunner(() => runTestFile(throwing, { socketPath: inTheRun("f109-unused-a"), projectRoot, outputDir: root }));
     expect(notImported.passed).toBe(false);
     expect(notImported.steps.map((step) => step.name)).toEqual(["setup: import the test file"]);
     expect(notImported.steps[0]?.details[0] ?? "").toContain("the import failed");
     expect(notImported.failureMessage).toBe(notImported.steps[0]?.details[0] ?? "");
     const empty = join(projectRoot, "empty.tmax-use.ts");
     writeFileSync(empty, "export {};\n");
-    const none = await throughTheRunner(() => runTestFile(empty, { socketPath: inTheRun("f109-unused-b"), projectRoot }));
+    const none = await throughTheRunner(() => runTestFile(empty, { socketPath: inTheRun("f109-unused-b"), projectRoot, outputDir: root }));
     expect(none.steps.map((step) => step.name)).toEqual(["setup: register the tests"]);
     expect(none.failureMessage).toBe(none.steps[0]?.details[0] ?? "");
     // The sockets were never used: no daemon was launched on them.
@@ -2910,28 +2924,30 @@ describe("#506, round 5: the members of the coach, in the code the piece owns", 
   });
 });
 
+/** A double of a launched daemon for the rows of the runner of rounds 6 and 8 (the one of round 4
+ *  stands inside its own block). `whenFramed` runs each time the runner asks for its frame:
+ *  a row makes the CALLER change its options there, while the run is in flight. */
+function doubleOf(socketPath: string, closeAnswer: () => Promise<Answer> = () => Promise.resolve(Either.right<void, TmaxUseError>(undefined)), whenFramed: () => void = () => undefined): { readonly instance: TmaxInstance; readonly closes: () => number } {
+  let closes = 0;
+  const client = { eval: (): TaskEither<TmaxUseError, string> => TaskEither.right<string, TmaxUseError>("") } as unknown as TmaxClient;
+  const made = {
+    socketPath,
+    client,
+    frame: (): Frame => { whenFramed(); return new Frame(client, "double", { width: 80, height: 24 }); },
+    close: (): TaskEither<TmaxUseError, void> => TaskEither.from(async () => { closes += 1; return (await closeAnswer()) as Either<TmaxUseError, void>; }),
+  };
+  return { instance: made as unknown as TmaxInstance, closes: () => closes };
+}
+const nothing = (): void => undefined;
+
 describe("#506, round 6: a refusal is no proof; what the stop could not do; who owns a folder; what the ledger knows", () => {
   const { runPlaybookOn, runRegisteredTests } = __runnerInternals;
-  /** A double of a launched daemon for the rows of the runner of this round (the one of round 4
-   *  stands inside its own block). `whenFramed` runs each time the runner asks for its frame:
-   *  a row makes the CALLER change its options there, while the run is in flight. */
-  function doubleOf(socketPath: string, closeAnswer: () => Promise<Answer> = () => Promise.resolve(Either.right<void, TmaxUseError>(undefined)), whenFramed: () => void = () => undefined): { readonly instance: TmaxInstance; readonly closes: () => number } {
-    let closes = 0;
-    const client = { eval: (): TaskEither<TmaxUseError, string> => TaskEither.right<string, TmaxUseError>("") } as unknown as TmaxClient;
-    const made = {
-      socketPath,
-      client,
-      frame: (): Frame => { whenFramed(); return new Frame(client, "double", { width: 80, height: 24 }); },
-      close: (): TaskEither<TmaxUseError, void> => TaskEither.from(async () => { closes += 1; return (await closeAnswer()) as Either<TmaxUseError, void>; }),
-    };
-    return { instance: made as unknown as TmaxInstance, closes: () => closes };
-  }
-  const nothing = (): void => undefined;
 
   test("C-1: a REFUSED connect is no proof while a holder is there (round 6, F-129): a live listener whose accept queue is full refuses the next connection (MEASURED by #380) — the sweep-up keeps its socket and both of its folders, starts nothing and says why; a handle whose child is gone touches nothing of it either; once that listener is gone, its stale socket is swept as before", async () => {
     // Round 7: a SHORT private folder of the row. MEASURED on 2026-12-19: this machine binds socket
     // names of 200 bytes and more, but lsof reads at most 103 — and under the wrapper of the unit
-    // suite every socket of this file is past that line. Under the folder of the file this row could
+    // suite — under a temp folder of about 60 bytes or more, as it gives one (that of the tab: 82
+    // bytes) — every socket of this file is past that line. Under the folder of the file this row could
     // not be made there; under its own folder it is the same row in the suite and alone.
     const folder = shortPrivateFolder("/tmp/tmax-506-refusal-");
     try {
@@ -3058,7 +3074,7 @@ describe("#506, round 6: a refusal is no proof; what the stop could not do; who 
       const socketPath = join(parent, "s");
       const sentinel = join(parent, "the-caller-s.txt");
       writeFileSync(sentinel, "the caller's\n");
-      const opts: RunnerOptions & { socketPath?: string } = { socketPath, projectRoot: root };
+      const opts: RunnerOptions & { socketPath?: string } = { socketPath, projectRoot: root, outputDir: root };
       const double = doubleOf(socketPath, undefined, () => { delete opts.socketPath; });
       const result = entry === "a playbook"
         ? await runPlaybookOn({ name: "f133", steps: [] } as unknown as Parameters<typeof runPlaybookOn>[0], "f133.yaml", opts, double.instance, socketPath, Date.now(), false)
@@ -3070,7 +3086,7 @@ describe("#506, round 6: a refusal is no proof; what the stop could not do; who 
       const own = folderOf(`f133-own-${entry === "a playbook" ? "playbook" : "tests"}`);
       const socketOfTheRun = join(own, "server");
       const ownDouble = doubleOf(socketOfTheRun);
-      const ownOpts: RunnerOptions = { projectRoot: root };
+      const ownOpts: RunnerOptions = { projectRoot: root, outputDir: root };
       const ownResult = entry === "a playbook"
         ? await runPlaybookOn({ name: "f133", steps: [] } as unknown as Parameters<typeof runPlaybookOn>[0], "f133.yaml", ownOpts, ownDouble.instance, socketOfTheRun, Date.now(), true)
         : await runRegisteredTests([], "t.tmax-use.ts", ownOpts, ownDouble.instance, socketOfTheRun, Date.now(), true);
@@ -3094,7 +3110,7 @@ describe("#506, round 6: a refusal is no proof; what the stop could not do; who 
       const socketPath = join(parent, "s");
       const sentinel = join(parent, "the-caller-s.txt");
       writeFileSync(sentinel, "the caller's\n");
-      const opts: RunnerOptions & { socketPath?: string } = { socketPath, projectRoot };
+      const opts: RunnerOptions & { socketPath?: string } = { socketPath, projectRoot, outputDir: root };
       // The private folder of the instance appears when the launch has its socket and made the home
       // of its daemon: the selection is over. The caller clears its property then, while the daemon starts.
       const watch = setInterval(() => { if (existsSync(`${socketPath}-env`)) delete opts.socketPath; }, 20);
@@ -3234,7 +3250,8 @@ describe("#506, round 7: the second witness, and what the wrapper covers", () =>
     // MEASURED on 2026-12-19 (`GRADE/guard2/506/files/measures-round-7/codes-long-short.ts`): through
     // the real client, a connect THROUGH A REGULAR FILE answers ECONNREFUSED under a short name and
     // EINVAL under one of 104 bytes or more. On no list of proofs, EINVAL refused the launch with the
-    // mark. Under the wrapper of the unit suite every socket is that long: the file of this piece,
+    // mark. Under a temp folder of about 60 bytes or more, as the wrapper of the unit suite gives
+    // one (that of the tab: 82 bytes), the sockets of a test file are that long: the file of this piece,
     // green from a short folder in six rounds, was red there (60 pass, 5 fail).
     const name = "x".repeat(Math.max(8, 104 - Buffer.byteLength(root) - "/through-a-file/s".length));
     const socketPath = join(folderOf(name), "through-a-file", "s");
@@ -3344,4 +3361,69 @@ describe("#506, round 7: the second witness, and what the wrapper covers", () =>
     }
     expect(where.unresolved).toEqual([]);
   }, 60_000);
+});
+
+describe("#506, round 8: the mark and its typed list say one thing", () => {
+  const { runPlaybookOn, runRegisteredTests } = __runnerInternals;
+
+  test("C-1, C-4: a daemon still there after a failed quit is a survival in the typed list on the way of a CLOSE (round 8, F-153): through both bodies of the runner, a close that answers the mark with a list of its own makes the step \"the daemon did not exit\" beside the others, keeps the folder of the run, and puts the survivor on the ledger", async () => {
+    for (const entry of ["a playbook", "a TypeScript test file"] as const) {
+      const runFolder = folderOf(`f153-${entry === "a playbook" ? "playbook" : "tests"}`);
+      const socketPath = join(runFolder, "server");
+      // What the REAL stop answers when the quit did not go through and the daemon survives SIGKILL
+      // (round 5, F-97): the mark, and a typed list of what it could not do.
+      const quitFailure = ErrorOf.subprocessFailed("the quit did not go through (Error connecting to tmax server)", "tmaxclient");
+      const marked = { ...ErrorOf.daemonLeftBehind(socketPath, "it did not exit after SIGKILL"), leftBehind: [{ kind: "stopFailed", error: quitFailure }] } as TmaxUseError;
+      const double = doubleOf(socketPath, async () => Either.left<TmaxUseError, void>(marked));
+      const survivorsBefore = ledger.survivors.length;
+      try {
+        const result = await throughTheRunner(() => entry === "a playbook"
+          ? runPlaybookOn({ name: "f153", steps: [] } as unknown as Parameters<typeof runPlaybookOn>[0], "f153.yaml", { projectRoot: root }, double.instance, socketPath, Date.now(), true)
+          : runRegisteredTests([], "t.tmax-use.ts", { projectRoot: root, outputDir: root }, double.instance, socketPath, Date.now(), true));
+        // The survival is a step of its own, FIRST — every reporter carries it — and what the stop
+        // could not do is said beside it.
+        expect(result.passed, entry).toBe(false);
+        expect(result.steps.map((step) => step.name), entry).toEqual(["the daemon did not exit", "the teardown of the daemon failed"]);
+        expect(result.steps.every((step) => !step.passed), entry).toBe(true);
+        expect(existsSync(runFolder), entry).toBe(true); // the folder of the run stays: the daemon may be there
+        expect(double.closes(), entry).toBe(1);
+        // And the recorder of the real runner reads the survival by its step: it is on the ledger.
+        expect(ledger.survivors.length, `${entry}: the survivor on the ledger`).toBe(survivorsBefore + 1);
+      } finally {
+        ledger.survivors.length = survivorsBefore; // the "daemon" was a double: nothing is there; the entries were this row's to plant
+      }
+    }
+  }, 30_000);
+
+  test("C-1: the other way round (round 8, the coach, MEMBER-1): a stop that answers WITHOUT the mark but WITH a survival in its typed list is a daemon still there — the close answers the mark, releases nothing, and the runner keeps the folder of the run", async () => {
+    const socketPath = inTheRun("f153-the-other-way");
+    const folders = [`${socketPath}-ws`, `${socketPath}-env`];
+    const unmarked = {
+      ...ErrorOf.daemonNotResponsive(socketPath, "the stop failed on its way"),
+      leftBehind: [
+        { kind: "stopFailed", error: ErrorOf.subprocessFailed("a quit that did not go through", "tmaxclient") },
+        { kind: "daemonStillThere", why: "it did not exit after SIGKILL" },
+      ],
+    } as TmaxUseError;
+    const launched = await TmaxInstance.launch({ socketPath }, {
+      spawnDaemon: () => { for (const folder of folders) mkdirSync(folder, { recursive: true }); writeFileSync(socketPath, ""); return TaskEither.right<ChildProcessWithoutNullStreams, TmaxUseError>(childDouble("never")); },
+      makeClient: () => clientSaying("2"),
+      stopDaemon: (child) => child === null ? TaskEither.right<void, TmaxUseError>(undefined) : TaskEither.left<TmaxUseError, void>(unmarked),
+    }).run();
+    if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+    const closed = await launched.right.close().run();
+    expect(Either.isLeft(closed)).toBe(true);
+    if (Either.isRight(closed)) throw new Error("unreachable");
+    // The mark and the list agree: the survival is the mark, and it is one failure of the list, once, first.
+    expect(isDaemonStillThere(closed.left)).toBe(true);
+    expect(closed.left.leftBehind?.map((failure) => failure.kind)).toEqual(["daemonStillThere", "stopFailed"]);
+    expect(existsSync(socketPath)).toBe(true);
+    for (const folder of folders) expect(existsSync(folder)).toBe(true);
+    // And so the runner keeps the folder of the run.
+    const runFolder = folderOf("f153-the-other-way-run");
+    writeFileSync(join(runFolder, "the-run.txt"), "the run\n");
+    const asTheRunnerSeesIt = { ...closed.left, socketPath: join(runFolder, "server") } as TmaxUseError;
+    expect(await finishRun(join(runFolder, "server"), true, Either.left<TmaxUseError, unknown>(asTheRunnerSeesIt))).toBeUndefined();
+    expect(existsSync(join(runFolder, "the-run.txt"))).toBe(true);
+  }, 30_000);
 });

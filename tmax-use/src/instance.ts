@@ -194,8 +194,9 @@ function withTeardownFailures(socketPath: string, first: TmaxUseError, failures:
  *  not be made: `true` only when nobody is KNOWN to hold the socket. The second witness is read
  *  here with one more rule than the module's (round 7): A LOCK THAT CANNOT BE INSPECTED IS NOT THE
  *  ABSENCE OF ONE. `lockPid` answers "dead" for a lock that is missing AND for one that cannot be
- *  read; under a name lsof cannot read (104 bytes or more — every socket under the wrapper of the
- *  unit suite) that made a folder nobody may search into a proof. So: a lock whose pid is alive
+ *  read; under a name lsof cannot read (104 bytes or more — what the sockets of a test file are
+ *  under a temp folder of about 60 bytes or more, as the wrapper of the unit suite gives one) that
+ *  made a folder nobody may search into a proof. So: a lock whose pid is alive
  *  keeps the path; a lock that speaks of THIS socket and whose pid is dead is the daemon that is
  *  gone (a proof); a lock that names nothing (ENOENT; ENOTDIR: a path through a regular file) is no
  *  reason to keep anything; a lock that is there and says nothing else is — it cannot be read, or
@@ -235,9 +236,10 @@ function nobodyHolds(socketPath: string): true | string {
  *  a refusal whose holder is seen or not known: NOT proof — the answer says WHY (round 5, F-113).
  *  `EINVAL` is read like a refusal (round 7): MEASURED on macOS through the real client
  *  (`GRADE/guard2/506/files/measures-round-7/codes-long-short.ts`): a connect THROUGH A REGULAR FILE
- *  answers ECONNREFUSED under a short name and EINVAL under one of 104 bytes or more — and under the
- *  wrapper of the unit suite every socket is that long. On no list of proofs, it refused every
- *  launch at such a path; the witnesses decide it as they decide a refusal. */
+ *  answers ECONNREFUSED under a short name and EINVAL under one of 104 bytes or more — the length
+ *  the sockets of a test file have under a temp folder of about 60 bytes or more, as the wrapper of
+ *  the unit suite gives one. On no list of proofs, it refused every launch at such a path; the
+ *  witnesses decide it as they decide a refusal. */
 async function nobodyListens(socketPath: string): Promise<true | string> {
   const { TmaxClient } = await import(`file://${join(PROJECT_ROOT, 'src/client/rpc-client.ts')}`);
   const probe = new TmaxClient(socketPath);
@@ -345,13 +347,37 @@ async function stopChecked(socketPath: string, child: ChildProcessWithoutNullStr
   }
 }
 
+/** The mark and the typed list of a daemon that was stopped say ONE thing (round 8, F-153; the
+ *  coach, MEMBER-1): a daemon still there is the mark AND a survival in the list — and a list
+ *  that holds no survival says the daemon is gone. The two used to be read as two sources. The
+ *  real stop answered the mark with a list of its own failures and no survival: the runner built
+ *  its steps from the list, so no step said "the daemon did not exit", and a caller that reads the
+ *  kinds concluded the daemon was gone. And a stop that answered WITHOUT the mark but WITH a
+ *  survival in its list let the close release the socket and both folders. Here they are made to
+ *  agree, in both directions, ONCE: the survival is one failure of the list, the first, with the
+ *  daemon's own words; every other failure stays as it came. */
+function survivalOnce(socketPath: string, stopped: Either<TmaxUseError, void>): Either<TmaxUseError, void> {
+  if (Either.isRight(stopped)) return stopped;
+  const error = stopped.left;
+  const list = error.leftBehind ?? [];
+  if (!isDaemonStillThere(error) && !list.some((failure) => failure.kind === 'daemonStillThere')) return stopped;
+  // The daemon's own words: those of the FIRST error (the failures came beside it), without the
+  // prefix and the suffix the mark gives to its message.
+  const first = error.first ?? error;
+  const own = isDaemonStillThere(first)
+    ? first.message.slice(`daemon still running on ${socketPath}`.length).replace(/^: /, '').replace(/ — its folders are kept$/, '')
+    : first.message;
+  const others = list.filter((failure) => failure.kind !== 'daemonStillThere');
+  return leftE<void>(withTeardownFailures(socketPath, kept(socketPath, own), [{ kind: 'daemonStillThere', why: own }, ...others]));
+}
+
 /** Stop the daemon of a child and release its path — the ONE teardown of a completed lifecycle
  *  (#506, round 4, F-60, F-71): the stop, then, only on an exit that was established, ONE release.
- *  A daemon still there keeps everything and is said. A stop that failed otherwise is a typed
- *  failure beside the others: the daemon is gone, so the release still runs, and every failure of
- *  it is kept. */
+ *  A daemon still there keeps everything and is said — by the mark AND by its typed list
+ *  (`survivalOnce`, round 8). A stop that failed otherwise is a typed failure beside the others:
+ *  the daemon is gone, so the release still runs, and every failure of it is kept. */
 async function stopAndRelease(socketPath: string, child: ChildProcessWithoutNullStreams, stop: InstanceDeps['stopDaemon']): Promise<Either<TmaxUseError, void>> {
-  const stopped = await stopChecked(socketPath, child, stop);
+  const stopped = survivalOnce(socketPath, await stopChecked(socketPath, child, stop));
   if (Either.isLeft(stopped) && isDaemonStillThere(stopped.left)) return stopped;
   // A stop that answers typed failures of its own keeps them as they are (round 5, F-114).
   const ofTheStop: readonly TeardownFailure[] = Either.isLeft(stopped) ? (stopped.left.leftBehind ?? [{ kind: 'stopFailed', error: stopped.left }]) : [];
@@ -473,22 +499,16 @@ export class TmaxInstance {
       //    release — nothing is touched over a successor. WITHOUT a child (the spawn failed, or
       //    the folders could not be made) the folders are removed only on the proof that nothing
       //    listens there (round 4, F-85): a spawn that threw may have started something.
-      const rolled = child === null
+      const rolled = survivalOnce(socketPath, child === null
         ? await settled(() => stopDaemonReal(null, socketPath), socketPath, (cause) => `the rollback could not be established: ${cause}`)
-        : await stopAndRelease(socketPath, child, fullDeps.stopDaemon);
+        : await stopAndRelease(socketPath, child, fullDeps.stopDaemon));
       // A failure the rollback answers without its typed list is one it settled itself: the mark
-      // on it says a daemon may be there (kept); anything else is a stop that failed.
-      // Round 6 (the coach, MEMBER-6): a stop that answers the MARK WITH a typed list of its own
-      // keeps the mark — the list is carried as it came, and the survival is one failure of it, once.
-      const marked = Either.isLeft(rolled) && isDaemonStillThere(rolled.left);
-      const typed: readonly TeardownFailure[] = Either.isRight(rolled) ? [] : rolled.left.leftBehind ?? [];
-      const failures: readonly TeardownFailure[] = Either.isRight(rolled) ? [] : [
-        ...typed,
-        ...(marked && !typed.some((failure) => failure.kind === 'daemonStillThere')
-          ? [{ kind: 'daemonStillThere' as const, why: describeTmaxUseError(rolled.left) }]
-          : []),
-        ...(marked || typed.length > 0 ? [] : [{ kind: 'stopFailed' as const, error: rolled.left }]),
-      ];
+      // on it says a daemon may be there (kept); anything else is a stop that failed. The mark and
+      // the list agree (`survivalOnce`, round 8): a survival in the list IS the mark — round 6
+      // (the coach, MEMBER-6) composed that here, for the rollback alone; it is one function now.
+      const failures: readonly TeardownFailure[] = Either.isRight(rolled) ? [] : rolled.left.leftBehind ?? [isDaemonStillThere(rolled.left)
+        ? { kind: 'daemonStillThere', why: describeTmaxUseError(rolled.left) }
+        : { kind: 'stopFailed', error: rolled.left }];
       return leftE<TmaxInstance>(failures.length === 0 ? first : withTeardownFailures(socketPath, first, failures));
     });
   }
@@ -589,10 +609,3 @@ function instanceSocketPath(opts: InstanceOptions): Either<TmaxUseError, string>
     ),
   );
 }
-
-/** For a report: what a teardown or a rollback left, typed — the failures an error carries, or
- *  none. A caller that must decide what to remove reads this, never the text of a message. */
-export const teardownFailuresOf = (error: TmaxUseError): readonly TeardownFailure[] => error.leftBehind ?? [];
-
-/** For a report: is this failure one that keeps the folders of the daemon (its exit was not established)? */
-export const keepsWhatItOwns = (failure: TeardownFailure): boolean => failure.kind === 'daemonStillThere';
