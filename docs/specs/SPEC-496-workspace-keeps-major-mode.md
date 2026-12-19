@@ -1,6 +1,6 @@
 # SPEC-496 — A saved workspace keeps the major mode of its buffers (<issue #496>)
 
-Status: planned, branch `issue-496`
+Status: in grading, branch `issue-496`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-496-workspace-keeps-major-mode.md` beside this file. This file changes only when the goal, a
@@ -35,13 +35,18 @@ The way, on the recommended options of Open (Q-1 to Q-6), supported by the measu
 census below: **the name of the major mode travels with the buffer, by the road the minor modes
 already take**.
 
-1. **The states of the modes are the one source of the major mode of a buffer in a workspace.**
-   The two functions that write the data of a saved workspace take it there, beside the minor
-   modes and the lighters they already take there: `workspaceToData` (`src/server/serialize.ts`)
-   and `workspaceToData` of the manager (`src/core/workspace.ts`). Today both read it in the
-   metadata of the buffer (`meta?.majorMode`), and the export of the editor never writes it there:
-   it writes it in the states alone (`src/editor/runtime/workspace-runtime.ts`,
-   `serializeWorkspace`). So the file has no mode for any buffer.
+1. **The states of the modes are the first source of the major mode of a buffer in a workspace; its
+   metadata is the second.** The two functions that write the data of a saved workspace take it
+   there, beside the minor modes and the lighters they already take there: `workspaceToData`
+   (`src/server/serialize.ts`) and `workspaceToData` of the manager (`src/core/workspace.ts`), by
+   one helper, `majorModeToData` (`src/core/contracts/workspace.ts`). Before this piece both read
+   it in the metadata of the buffer alone (`meta?.majorMode`), and the export of the editor never
+   writes it there: it writes it in the states alone (`src/editor/runtime/workspace-runtime.ts`,
+   `serializeWorkspace`). So the file had no mode for any buffer which came out of an editor. The
+   metadata stays a source, as before: the readers fill it as well as the states, and a row of
+   #504 pins that a mode set in the metadata alone is written
+   (`test/unit/workspace-keep-saved-text-504.test.ts`, the row of C-11 which changes "a mode
+   alone"). When the two say different modes, the states win.
 2. **`fundamental` is not written.** An entry without `majorMode` means the fundamental mode: the
    meaning it has today. So a workspace saved before this piece and one saved after read the same
    for a buffer which was in the fundamental mode, and the file of a workspace whose buffers are
@@ -94,9 +99,9 @@ another file is named.
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| C-1 | The data: `workspaceToData` of `src/server/serialize.ts` and that of the manager write `majorMode` from the states of the modes of the buffer when its mode is not `fundamental`, and no field when it is `fundamental` or when the buffer has no state; they write it although the metadata of the buffer says another mode. `dataToWorkspace` (the two) give the mode to the metadata AND to the states of the workspace. Data saved before this piece (no field) gives no mode. The data goes through JSON and back unchanged. | table, rows "C-1" |
+| C-1 | The data: `workspaceToData` of `src/server/serialize.ts` and that of the manager write `majorMode` from the states of the modes of the buffer first, and from its metadata when the states name no mode (as before this piece); they write no field when both are silent or say `fundamental`; they write the mode of the states although the metadata says another mode. `dataToWorkspace` (the two) give the mode to the metadata AND to the states of the workspace. Data saved before this piece (no field) gives no mode. The data goes through JSON and back unchanged. | table, rows "C-1" |
 | C-2 | The disk: the manager saves the mode with the workspace and loads it again. Its content hash changes when ONLY the major mode of a buffer changed, and is the same when nothing changed: a save asked twice with the hash of the first writes once. | table, rows "C-2" |
-| C-3 | The editor: `exportWorkspace` writes the mode of every buffer into the states of the workspace, read under the key of the editor (`filename ?? name`); `applyWorkspace` gives every buffer its mode again under that key — a buffer without a file, and one WITH a file whose name is not its path. Two buffers of one file: the first entry of the workspace gives the mode of that file. Taken out of the editor again, the data still holds the mode of a file buffer. | table, rows "C-3" |
+| C-3 | The editor: `exportWorkspace` writes the mode of every buffer into the states of the workspace, read under the key of the editor (`filename ?? name`); `applyWorkspace` gives every buffer its mode again under that key — a buffer without a file, and one WITH a file whose name is not its path. Two buffers of one file: the first entry of the workspace gives the mode of that file. Taken out of the editor again, the data still holds the mode of a file buffer. A buffer moved to another workspace by `workspace-move-window` has its mode there, in the memory of the daemon and in the file of that workspace. | table, rows "C-3"; live, row "C-3 the move of a window" |
 | C-4 | The buffer shown: `applyWorkspace` keeps the mode which came back for the buffer it shows when that buffer has a file; when the mode which came back for it is the fundamental mode, or none (a workspace saved before this piece), the mode of its file is detected as before. | table, rows "C-4"; live, rows "C-8 road A" (the buffer shown) and "C-10" |
 | C-5 | THE REPL BY A NEW DAEMON (road A), through the socket with a frame: the REPL in `tlisp-repl-mode` is saved; the daemon stops; a new daemon brings the workspace back. With NO key pressed: the state of a frame says `tlisp-repl-mode`, and so does `major-mode-get` in the buffer. `A` pressed in it puts the editor in the insert mode with the cursor at the end of the prompt, exactly as before the save. No range and no fixed line changes. | live, rows "C-5 road A" |
 | C-6 | THE REPL BY THE SAME DAEMON (road B), through the socket with a frame: another workspace, then back. The same three facts, with no key of the mode pressed: by a new frame, and by the frame which stayed connected across the switch. | live, rows "C-6 road B" |

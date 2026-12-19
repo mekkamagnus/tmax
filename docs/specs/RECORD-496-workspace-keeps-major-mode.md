@@ -134,3 +134,10 @@ the spec). Each file was run alone, through `GRADE/496/private.sh` (so through
   file by `/bin/rm -f`, the four empty folders by `/bin/rmdir`. No worktree was there, and nothing of
   another tab was touched. Since: a script of another tab has its root typed inside; it is read and
   copied with the paths of THIS tab (`GRADE/496/typecheck.sh`), never run in place.
+- **I3 (2026-12-20, 01:17).** The private HOME of the tab is the HOME of every test command
+  (`GRADE/496/private.sh`). Rows of other pieces which start a daemon in a process write
+  workspaces there (`ranges-495-*`, `prefix-moved-to`, `default` with a REPL in it). The second run
+  of the neighbours read them: two rows of #495 were red for a workspace "already there" and for a
+  REPL which came back with the transcript of the run before. The home was put back by
+  `GRADE/496/clean-home.sh` and the file ran whole (18 pass). Since: the home is clean before a
+  batch of files which did not make their own folders.
