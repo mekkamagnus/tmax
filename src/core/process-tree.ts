@@ -267,9 +267,9 @@ const waitGone = async (deps: ProcessTreeDeps, rootPid: number, members: readonl
  * `SIGKILL`, a second wait. The promise resolves when the tree is gone or a wait passed; it says
  * what was named and what is left. It never throws.
  *
- * Every signal goes through `deps.kill` to a process a look just named (rule 2). The terminal
- * gives that `kill` as the handle of its own process for the shell, and `process.kill` for the
- * rest. What is not named is said in the comment of the file.
+ * Every signal goes through `deps.kill` to a process a look just named (rule 2): the shell and
+ * the processes it started are reached the same way. What is not named is said in the comment of
+ * the file.
  */
 export const endProcessTree = async (
   rootPid: number,

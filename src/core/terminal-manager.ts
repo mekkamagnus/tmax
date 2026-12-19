@@ -121,13 +121,10 @@ export class TerminalManager {
     if (!term) return Promise.resolve(NOTHING_TO_END);
     if (term.alive) {
       term.alive = false;
+      // The shell is reached like the processes it started: by its pid, and a signal to it goes
+      // only after a look gave its start time (src/core/process-tree.ts, rule 2).
       const pid = term.pty.pid;
-      term.ending = endProcessTree(pid, {
-        ...realProcessTreeDeps,
-        // The shell itself is signalled through the handle of its own process: that cannot
-        // reach another process. Its children are reached by their pids, after a look of each.
-        kill: (target, given) => (target === pid && given !== 0 ? term.pty.kill(given) : process.kill(target, given as NodeJS.Signals)),
-      }, signal === undefined ? DEFAULT_TREE_OPTIONS : { ...DEFAULT_TREE_OPTIONS, polite: [signal] });
+      term.ending = endProcessTree(pid, realProcessTreeDeps, signal === undefined ? DEFAULT_TREE_OPTIONS : { ...DEFAULT_TREE_OPTIONS, polite: [signal] });
     }
     return term.ending ?? Promise.resolve(NOTHING_TO_END);
   }
