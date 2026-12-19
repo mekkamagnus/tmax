@@ -112,7 +112,7 @@ rounds.
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The scripts the piece adds | 2: `scripts/main-baseline.ts`, `scripts/lead-watch.ts`; one template: `scripts/lead-watch.plist.template` | `ls scripts/main-baseline.ts scripts/lead-watch.ts scripts/lead-watch.plist.template` |
-| The rows of the two test files | 48 after round 2: 25 in `test/unit/main-baseline.test.ts`, 23 in `test/unit/lead-watch.test.ts` (by the command, on `7343c81b`); counted again by the command after each round | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
+| The rows of the two test files | 52 after round 3: 29 in `test/unit/main-baseline.test.ts`, 23 in `test/unit/lead-watch.test.ts` (by the command, on `a85070e4`); counted again by the command after each round | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
 | The checks of the watch that need no judgment | 4: a hung test, a wait at the lock, a refusal past its reset, a tab idle | the table of the design (S4) |
 | The verbs of the baseline | 3: `make`, `compare`, `alone` | `rg -n "verb" scripts/main-baseline.ts` |
 | The places of `rules/specs.md` the piece changes | 1 section, "The grader and the severity" | `rg -n "^## " rules/specs.md` |
