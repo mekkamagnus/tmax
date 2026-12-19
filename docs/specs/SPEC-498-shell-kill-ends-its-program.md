@@ -48,13 +48,16 @@ Every criterion has one ID that no round changes.
    (every descendant, by pid and start time). Every signal goes to a process only after a look
    found its pid with the start time named for it. The polite signal goes to the family, the
    deepest first, then to the shell. A wait follows (the grace). The table is read once more,
-   from the shell and from every member of the first read that is still the process named (a job
-   that outlived its shell has pid 1 as its parent), for what was started meanwhile. `SIGKILL`
+   from the shell and from every member of the first read that is still the process named in the
+   new table (a job that outlived its shell has pid 1 as its parent), for what was started
+   meanwhile: the shell and the members are seeds only while that table holds their pid with
+   their start time. `SIGKILL`
    goes to the shell first, then to the family from the top down (the spawner before what it
    spawned, so that nothing more is born). The end waits until the tree is gone or a second bound
    passes, and says what is left. The limits, written in the module and in the reference: a
-   process born after that second read, whose parent ended after it; and a process that is not
-   under the shell by the chain of its parents at the first read (Q-7).
+   process that is not under the shell by the chain of its parents at the first read (Q-7); a
+   process started during the wait by a member that is gone at the second read; and a process
+   born after that second read, whose parent ended after it.
 2. `src/core/terminal-manager.ts`: `kill` starts that end and returns its promise; `destroy` and
    `destroyAll` use it.
 3. `src/editor/api/shell-ops.ts`: `shell-kill` has an asynchronous half that awaits the end
