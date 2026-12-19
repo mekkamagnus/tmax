@@ -27,13 +27,13 @@
  * - Row 2: every key bound in the normal, insert, visual and command states, in every buffer (global), is an
  *   item of the section of its state, save the keys of the pieces of the row that are not landed:
  *   `KEYS_NOT_LANDED` names them, they alone may miss an item, and each of them still misses one (a key of the
- *   list that gains its item is seen: the list is to be emptied, piece by piece).
+ *   list that gains its item is seen: the list was emptied piece by piece and is empty since piece 2).
  * - Row 3: every major mode registered (`(major-mode-register "NAME"`) is named in the manual, save those of
  *   `MODES_NOT_LANDED`.
  * - Row 4: every minor mode defined (`define-minor-mode "NAME"`) is named in the manual, save those of
  *   `MINOR_MODES_NOT_LANDED`.
  * - Row 5: no item of a section of the four states names a word that is no key bound in that state, save the items of the
- *   manual of `main` that stand for keys run by the handlers of TypeScript, for examples of a count, or for `SPC ;`
+ *   manual of `main` that stand for keys run by the handlers of TypeScript or for examples of a count
  *   (`ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE`): so a table that is not a table of keys cannot name a key of the
  *   piece.
  * - Row 6: a key of the four states bound in every buffer that is not of `KEYS_NOT_LANDED` has ONE item in the section of
@@ -52,100 +52,13 @@ const MANUAL_LINES = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8").
 /** The states the issue names ("every key bound in the normal, insert, visual and command states"). */
 const STATES = ["normal", "insert", "visual", "command"] as const;
 
-/** The keys of the pieces of the row that are not landed (spelled as the code spells them): they alone may miss an item. */
-const KEYS_NOT_LANDED: string[] = [
-  " ",
-  "< <",
-  "> >",
-  "SPC !",
-  "SPC ;",
-  "SPC a C-r",
-  "SPC a R",
-  "SPC a T",
-  "SPC a a",
-  "SPC a b",
-  "SPC a d",
-  "SPC a e",
-  "SPC a f",
-  "SPC a g",
-  "SPC a i",
-  "SPC a k",
-  "SPC a m",
-  "SPC a n",
-  "SPC a o",
-  "SPC a p",
-  "SPC a q",
-  "SPC a r",
-  "SPC a s",
-  "SPC a t",
-  "SPC a w",
-  "SPC d d",
-  "SPC e",
-  "SPC e b",
-  "SPC e e",
-  "SPC g",
-  "SPC h A",
-  "SPC h a",
-  "SPC h c",
-  "SPC h f",
-  "SPC h k",
-  "SPC h m",
-  "SPC h v",
-  "SPC l l",
-  "SPC l r",
-  "SPC p d",
-  "SPC p f",
-  "SPC p r",
-  "SPC p s",
-  "SPC r d",
-  "SPC r t",
-  "SPC s o",
-  "SPC v",
-  "SPC x C-c",
-  "SPC x b",
-  "SPC x f",
-  "SPC x n",
-  "SPC x p",
-  "SPC x r",
-  "SPC x s",
-  "SPC x u",
-  "SPC x z",
-  "[ [",
-  "[ ]",
-  "] [",
-  "] ]",
-  "g $",
-  "g 0",
-  "g E",
-  "g M",
-  "g O",
-  "g T",
-  "g U U",
-  "g X",
-  "g ^",
-  "g _",
-  "g b",
-  "g e",
-  "g g",
-  "g h",
-  "g i",
-  "g m",
-  "g t",
-  "g u u",
-  "g x",
-  "g ~ ~",
-  "z H",
-  "z L",
-  "z Left",
-  "z Right",
-  "z b",
-  "z e",
-  "z h",
-  "z l",
-  "z s",
-  "z t",
-  "z z",
-];
+/**
+ * The keys of the pieces of the row that are not landed (spelled as the code spells them): they alone may miss an item. The list is
+ * EMPTY: piece 1 named the keys bound in every buffer that follow no leader, piece 2 the 91 keys that follow one (`SPC …`, `g …`,
+ * `z …`, `[ …`, `] …`, `< <`, `> >` and the space bar alone). It is kept so that the two rows that read it still refuse a key of the
+ * four states that loses its item.
+ */
+const KEYS_NOT_LANDED: string[] = [];
 /** The major modes of the piece of the row that is not landed: they alone may miss a name. */
 const MODES_NOT_LANDED: string[] = [
   "backtrace",
@@ -265,9 +178,9 @@ const keyNamed = (state: string, key: string): boolean => ITEMS.some((i) => i.st
  * The items of the four sections, in the manual of `main`, that name no key bound by a `key-bind` of the core in their
  * state: the keys the handlers of TypeScript run themselves (`dd`, `yy`, `dw`, `cw`, `gg` in the normal state, where the
  * operator and its motion are read; `Backspace` in the insert and command states), the examples of a count in the table
- * "Count Prefix" (`3j`, `10G`, `2yy`, `5dd`), and the item `@item SPC ;` of `main`, read as `SPC` alone (Q-7 of the spec: the
- * piece of the keys that follow a leader writes it between braces, and `SPC` leaves this list). Any other such item would
- * name a key of the piece without being one: row 5 refuses it.
+ * "Count Prefix" (`3j`, `10G`, `2yy`, `5dd`). The item `@item SPC ;` of the manual of `main` was read as `SPC` alone;
+ * piece 2 writes it between braces (`@item @kbd{SPC ;}`), which names the key `SPC ;`, and `SPC` left this list with it.
+ * Any other such item would name a key of the piece without being one: row 5 refuses it.
  */
 const ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE: string[] = [
   "command Backspace",
@@ -276,7 +189,6 @@ const ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE: string[] = [
   "normal 2yy",
   "normal 3j",
   "normal 5dd",
-  "normal SPC",
   "normal cw",
   "normal dd",
   "normal dw",
