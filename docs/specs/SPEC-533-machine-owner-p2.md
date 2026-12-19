@@ -1,6 +1,6 @@
 # SPEC-533 — One owner of the machine, piece 2: main measured once by head, the watch as a script, one grader by piece (#533)
 
-Status: in building, branch `issue-533`
+Status: landed on 2026-12-19, grade 9 at round 4 (6, 6, 8, 8, 9); F-20 to F-22 are open in #625
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-533-machine-owner-p2.md` beside this file. This file changes only when the goal, a criterion, a decision, the
