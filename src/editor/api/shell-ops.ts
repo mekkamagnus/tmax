@@ -12,6 +12,18 @@ import { TerminalManager } from "../../core/terminal-manager.ts";
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
+import { withAsyncHalf } from "./async-half.ts";
+
+/** The id `shell-kill` is asked for, or the error of its arguments. */
+const shellKillTarget = (args: TLispValue[]): Either<AppError, string> => {
+  const valCount = validateArgsCount(args, 1, "shell-kill");
+  if (Either.isLeft(valCount)) return Either.left(valCount.left);
+
+  const idVal = validateArgType(args[0], "string", 0, "shell-kill");
+  if (Either.isLeft(idVal)) return Either.left(idVal.left);
+
+  return Either.right(args[0]!.value as string);
+};
 
 export function createShellOps(
   terminalManager: TerminalManager,
@@ -83,20 +95,28 @@ export function createShellOps(
   });
 
   /**
-   * shell-kill — Kill a terminal's process.
+   * shell-kill — End the process of a terminal and every process it started (#498).
    * Usage: (shell-kill terminal-id)
+   *
+   * On the asynchronous evaluator (the keys, M-x, `eval` of the daemon) the call returns after
+   * the tree is gone. On the synchronous one it starts the same end and returns at once.
+   * An id that is not that of a terminal, or of a terminal that was ended, sends nothing.
    */
-  api.set("shell-kill", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    const valCount = validateArgsCount(args, 1, "shell-kill");
-    if (Either.isLeft(valCount)) return Either.left(valCount.left);
-
-    const idVal = validateArgType(args[0], "string", 0, "shell-kill");
-    if (Either.isLeft(idVal)) return Either.left(idVal.left);
-
-    const id = args[0]!.value as string;
-    terminalManager.kill(id);
-    return Either.right(createNil());
-  });
+  api.set("shell-kill", withAsyncHalf(
+    (args: TLispValue[]): Either<AppError, TLispValue> => {
+      const id = shellKillTarget(args);
+      if (Either.isLeft(id)) return Either.left(id.left);
+      // The end is started here and goes on by itself: a synchronous call cannot await it.
+      terminalManager.kill(id.right);
+      return Either.right(createNil());
+    },
+    async (args: TLispValue[]): Promise<Either<AppError, TLispValue>> => {
+      const id = shellKillTarget(args);
+      if (Either.isLeft(id)) return Either.left(id.left);
+      await terminalManager.kill(id.right);
+      return Either.right(createNil());
+    },
+  ));
 
   /**
    * shell-get-lines — Get visible terminal lines (for rendering).

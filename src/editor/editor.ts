@@ -17,6 +17,7 @@ import { docstringOf } from "./api/documentation.ts";
 import { forgetBufferHistory, renameBufferHistory, swapWorkspaceHistories, visitOfMode } from "./api/undo-redo-ops.ts";
 import type { EditorAPIContext } from "./runtime/editor-api-context.ts";
 import type { TerminalManager } from "../core/terminal-manager.ts"; // #201: terminal-mode state injection
+import type { TLispFunctionWithAsyncHalf } from "./api/async-half.ts"; // #498
 import { createEditorRuntimeCaches } from "./runtime/caches.ts";
 import type { EditorRuntimeCaches } from "./runtime/caches.ts";
 import type { EditorState, Window, HighlightSpan, MinibufferRenderView, JsonValue } from "../core/contracts/editor.ts";
@@ -704,7 +705,11 @@ export class Editor {
 
     for (const [name, fn] of api) {
       // fn already returns Either<AppError, TLispValue> (TLispFunctionImpl)
-      this.interpreter.defineBuiltin(name, fn);
+      // #498: a primitive that carries an awaited half is registered with it
+      // (src/editor/api/async-half.ts): the asynchronous evaluator awaits that half.
+      const asyncHalf = (fn as TLispFunctionWithAsyncHalf).asyncValue;
+      if (asyncHalf) this.interpreter.defineAsyncBuiltin(name, fn, asyncHalf);
+      else this.interpreter.defineBuiltin(name, fn);
     }
 
     // Helper to define builtins that return raw TLispValues (wrapped in Either.right)
@@ -4047,6 +4052,10 @@ export class Editor {
     this.whichKeyHandle.deactivate();
     // #407: the timer of the follow of the ADW view belongs to this editor as well.
     this.apiContext?.adwTimerStop?.();
+    // #498: the terminals this editor started are ended with it. The end of each tree is
+    // started here and goes on by itself (an interactive shell ignores SIGTERM: the end is
+    // the hangup, then SIGKILL — src/core/process-tree.ts).
+    void this.shellTerminals()?.destroyAll();
   }
 
   /**

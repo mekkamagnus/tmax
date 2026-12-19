@@ -6,6 +6,7 @@
  */
 
 import { spawn, type PTYHandle } from "./pty.ts";
+import { DEFAULT_TREE_OPTIONS, NOTHING_TO_END, endProcessTree, realProcessTreeDeps, type ProcessTreeEnd } from "./process-tree.ts";
 import { ScreenBuffer, type ScreenOp } from "./screen-buffer.ts";
 import { ANSIParser } from "../syntax/ansi-parser.ts";
 import { createScrollbackBuffer, addLine, getVisibleLines, type ScrollbackBufferState } from "./scrollback.ts";
@@ -18,6 +19,8 @@ export interface TerminalInstance {
   scrollback: ScrollbackBufferState;
   parser: ANSIParser;
   alive: boolean;
+  /** #498: the end of the process tree, once `shell-kill` or a destroy started it. */
+  ending?: Promise<ProcessTreeEnd>;
 }
 
 /**
@@ -104,22 +107,36 @@ export class TerminalManager {
     }
   }
 
-  /** Kill a terminal's process. */
-  kill(id: string, signal?: string): void {
+  /**
+   * End the process of a terminal and every process it started (#498), and give the promise of
+   * that end: it resolves when the tree is gone or a wait passed. The polite signal is
+   * `SIGHUP` (an interactive shell ignores `SIGTERM`); `signal` names another one. What is
+   * still alive after the grace gets `SIGKILL` (`src/core/process-tree.ts`).
+   *
+   * From the call the terminal is ended: `alive` is false, nothing more is written to it or
+   * resizes it. A terminal whose end was started gives that same end: nothing is sent twice.
+   */
+  kill(id: string, signal?: string): Promise<ProcessTreeEnd> {
     const term = this.terminals.get(id);
-    if (term) {
-      term.pty.kill(signal);
+    if (!term) return Promise.resolve(NOTHING_TO_END);
+    if (term.alive) {
       term.alive = false;
+      const pid = term.pty.pid;
+      term.ending = endProcessTree(pid, {
+        ...realProcessTreeDeps,
+        // The shell itself is signalled through the handle of its own process: that cannot
+        // reach another process. Its children are reached by their pids, after a look of each.
+        kill: (target, given) => (target === pid && given !== 0 ? term.pty.kill(given) : process.kill(target, given as NodeJS.Signals)),
+      }, signal === undefined ? DEFAULT_TREE_OPTIONS : { ...DEFAULT_TREE_OPTIONS, polite: [signal] });
     }
+    return term.ending ?? Promise.resolve(NOTHING_TO_END);
   }
 
-  /** Destroy a terminal (kill + cleanup). */
-  destroy(id: string): void {
-    const term = this.terminals.get(id);
-    if (term) {
-      if (term.alive) term.pty.kill();
-      this.terminals.delete(id);
-    }
+  /** Destroy a terminal: end its process tree, and remove the terminal. */
+  destroy(id: string): Promise<ProcessTreeEnd> {
+    const end = this.kill(id);
+    this.terminals.delete(id);
+    return end;
   }
 
   /** Get a terminal instance. */
@@ -168,10 +185,8 @@ export class TerminalManager {
     return [...this.terminals.keys()];
   }
 
-  /** Destroy all terminals (cleanup on shutdown). */
-  destroyAll(): void {
-    for (const id of this.terminals.keys()) {
-      this.destroy(id);
-    }
+  /** Destroy all terminals (an editor that stops, #498). Gives the end of each. */
+  destroyAll(): Promise<ProcessTreeEnd[]> {
+    return Promise.all(this.list().map((id) => this.destroy(id)));
   }
 }
