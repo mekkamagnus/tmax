@@ -46,8 +46,10 @@
  * minute (StartInterval).
  */
 
-import { readFileSync } from "node:fs";
-import { lockDirOf, readHolder, readQueue } from "./heavy-run.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename } from "node:path";
+import { livenessOf, lockDirOf, readHolder, readQueue } from "./heavy-run.ts";
+import type { LockRecord } from "./heavy-run.ts";
 import { LIMIT_MS, formatDuration, psOf, readOptions } from "./run-bounded.ts";
 
 // The thresholds of the watch (Q-6 of SPEC-533 piece 2: the rule of the lead of 01:00).
@@ -118,21 +120,41 @@ const clockOf = (ms: number): string => new Date(ms).toLocaleTimeString("en-GB",
 /** A share in percent for a person: one figure at most after the point. */
 const percentOf = (share: number): string => String(Math.round(share * 10) / 10);
 
-/** Is a process one of a test: the runner of the test commands, the wrapper of the suite, or a `bun test`. */
-export const isTestProcess = (command: string): boolean =>
-  /(^|\/|\s)run-bounded\.ts(\s|$)/.test(command) || /(^|\/|\s)run-unit-tests(\.ts)?(\s|$)/.test(command) || /\bbun test(\s|$)/.test(command);
+/**
+ * The PROGRAM of a command line: its first word (`name`) and the word after it (`script`), up to the
+ * first `--`. What stands after a `--` is the command of ANOTHER command: the chain that a
+ * `scripts/heavy-run.ts take` holds names the runner and the suite, and is not what the process is.
+ */
+const programOf = (command: string): { name: string; script: string } => {
+  const words = command.trim().split(/\s+/);
+  const end = words.indexOf("--");
+  const head = end === -1 ? words : words.slice(0, end);
+  return { name: basename(head[0] ?? ""), script: head[1] ?? "" };
+};
 
-/** Is a process the runner of the test commands (`scripts/run-bounded.ts`, wherever it is). */
-const isRunner = (process: WatchProcess): boolean => /(^|\/|\s)run-bounded\.ts(\s|$)/.test(process.command);
+/** Is a word the runner of the test commands (`run-bounded.ts`, wherever it is)? */
+const isRunnerName = (script: string): boolean => /(^|\/)run-bounded\.ts$/.test(script);
 
 /**
- * The limit the runner gives its command, read from its command line (`--kind file` 4 minutes,
- * `--kind suite` 40, `--limit` another); 40 minutes when its options do not stand.
+ * Is a process one of a test: the runner of the test commands, the wrapper of the suite, or a
+ * `bun test` — by its PROGRAM, never by a name among the arguments of another command (F-1: the
+ * `take` of a run was taken for the run, and its wait for the time of the run).
+ */
+export const isTestProcess = (command: string): boolean => {
+  const { name, script } = programOf(command);
+  return name === "bun" && (isRunnerName(script) || /(^|\/)run-unit-tests(\.ts)?$/.test(script) || script === "test");
+};
+
+/** Is a process the runner of the test commands. */
+const isRunner = (process: WatchProcess): boolean => programOf(process.command).name === "bun" && isRunnerName(programOf(process.command).script);
+
+/**
+ * The limit the runner gives its command, read from its own options (those before the first `--`:
+ * `--kind file` 4 minutes, `--kind suite` 40, `--limit` another); 40 minutes when they do not stand.
  */
 export const limitOfRunner = (command: string): number => {
-  const words = command.split(/\s+/);
-  const at = words.findIndex((word) => word.endsWith("run-bounded.ts"));
-  const rest = words.slice(at + 1);
+  const words = command.trim().split(/\s+/);
+  const rest = words.slice(2);
   const end = rest.indexOf("--");
   const read = readOptions([...(end === -1 ? rest : rest.slice(0, end)), "--", "true"]);
   return read.error === undefined ? read.limitMs : LIMIT_MS.suite;
@@ -335,19 +357,45 @@ const textOf = (path: string): string | { reason: string } => {
 };
 
 /**
- * The model made from the machine: the processes by `ps` (ONE question; no processes when it
- * does not answer), the lock by the folder of piece 1 (read, nothing is written), the refusals
- * and the panes from the files given. Reads only: no signal, no file.
+ * The model made from the machine: the processes by `ps` (ONE question), the lock by the folder
+ * of piece 1 (read, nothing is written), the refusals and the panes from the files given. Reads
+ * only: no signal, no file.
+ *
+ * A part that could not be read is a REASON, never an empty part (F-4): a `ps` that does not
+ * answer, a folder of the lock that is there and cannot be read, a record that cannot be read. A
+ * folder of the lock that is not there is a lock nobody ever took: free.
+ *
+ * A holder or a waiter whose pid is DEAD is not in the model (F-5): it waits no longer; its
+ * folder stays until the next `take` removes it. A record still being written is left out too.
  */
 export const liveModel = (deps: LiveDeps): WatchModel | { reason: string } => {
   const text = (deps.ask ?? psOf)([...PS_COLUMNS]);
-  const holder = readHolder(deps.lockDir);
+  if (text === undefined) return { reason: "ps did not answer: the processes of the machine are not known" };
+  // Reading the folder itself tells a lock nobody ever took (not there) from one that cannot be read.
+  try {
+    readdirSync(deps.lockDir);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? String(error);
+    if (code === "ENOTDIR") return { reason: `the folder of the lock ${deps.lockDir} is not a folder` };
+    if (code !== "ENOENT") return { reason: `the folder of the lock ${deps.lockDir} could not be read (${code})` };
+  }
+  let holder: ReturnType<typeof readHolder>;
+  let queue: ReturnType<typeof readQueue>;
+  try {
+    holder = readHolder(deps.lockDir);
+    queue = readQueue(deps.lockDir);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? (error as Error).message;
+    return { reason: `a record of the lock in ${deps.lockDir} could not be read (${code})` };
+  }
+  /** The process of a record is alive, and the one that was seen (its pid was not given to another). */
+  const lives = (record: LockRecord): boolean => livenessOf(record) === "live";
   const model: WatchModel = {
     now: new Date().toISOString(),
-    processes: text === undefined ? [] : parseWatchProcesses(text),
+    processes: parseWatchProcesses(text),
     lock: {
-      holder: holder.kind === "read" ? { label: holder.record.label, since: holder.record.since } : null,
-      queue: readQueue(deps.lockDir).flatMap((waiter) => (waiter.found.kind === "read" ? [{ label: waiter.found.record.label, since: waiter.found.record.since }] : [])),
+      holder: holder.kind === "read" && lives(holder.record) ? { label: holder.record.label, since: holder.record.since } : null,
+      queue: queue.flatMap((waiter) => (waiter.found.kind === "read" && lives(waiter.found.record) ? [{ label: waiter.found.record.label, since: waiter.found.record.since }] : [])),
     },
     refusals: [],
     panes: [],
@@ -395,6 +443,8 @@ export const USAGE = `Usage:
                         from the files given.
   --refusals <file>     refusals of a model: [{ model, at, resets }] (ISO moments)
   --panes <file>        panes: [{ tab, idleMs, running }]
+  A holder or a waiter whose pid is dead is not in the model of --live: it waits no longer (its
+                        folder stays until the next take removes it).
   --lock-dir <folder>   another folder for the lock. A test gives one of its own: it never takes
                         the lock of the machine. TMAX_HEAVY_LOCK_DIR names one too.
 
@@ -407,7 +457,8 @@ What is said, one line by finding (nothing when there is none):
   TAB IDLE                 a pane idle 30m or more with no process of it running
 
 The script writes nothing, sends no signal and runs no command of tmux or of herdr. Its exit is 0
-when the model was read (with or without findings) and 2 when it was not.
+when the model was read (with or without findings) and 2 when it was not: a ps that does not
+answer, a folder of the lock that cannot be read, a file that is not a model.
 
 The job of launchd is a TEMPLATE, scripts/lead-watch.plist.template ({{REPO}}, {{BUN}} and {{LOG}}
 are its placeholders). NO job is loaded by this script: the lead installs it after the landing, by

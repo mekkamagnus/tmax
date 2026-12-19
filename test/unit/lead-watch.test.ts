@@ -19,10 +19,11 @@ type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 type WatchModel = import("../../scripts/lead-watch.ts").WatchModel;
 type WatchProcess = import("../../scripts/lead-watch.ts").WatchProcess;
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HOLDER, LOCK_DIR_ENV, makeRecordDir, removeRecordDir } from "../../scripts/heavy-run.ts";
+import type { LockRecord } from "../../scripts/heavy-run.ts";
 import { psOf, startTimeOf } from "../../scripts/run-bounded.ts";
 import { FULL_CORE_PERCENT, HUNG_PAST_LIMIT_MS, USAGE, liveModel, watchLines } from "../../scripts/lead-watch.ts";
 
@@ -42,6 +43,13 @@ const STARTED: Subprocess[] = [];
 const LIVE: import("bun").Subprocess<"ignore", "ignore", "ignore">[] = [];
 
 /** THE door to the script: the private folder of the lock is given by the flag AND by the environment name. */
+
+/** A record of the lock for a process of this file that LIVES: its pid and the start time, read now. The process is ended with the file. */
+const liveRecord = (label: string): LockRecord => {
+  const proc = Bun.spawn([process.execPath, "-e", "setInterval(() => {}, 1000)"], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  LIVE.push(proc);
+  return { pid: proc.pid!, started: startTimeOf(proc.pid!)!, label, worktree: DIR, since: new Date().toISOString() };
+};
 const watch = (args: string[]): Subprocess => {
   const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--lock-dir", LOCK], {
     cwd: DIR,
@@ -171,6 +179,32 @@ describe("the watch prints one line by finding", () => {
 
 describe("a hung test", () => {
 
+  test("a run under heavy-run.ts take: the take is not the test (the chain it holds is in its arguments), so the run is counted from the start of the runner, and it is said once, by the runner", () => {
+    const lines = (processes: WatchProcess[]): string[] => watchLines({ now: new Date(NOW).toISOString(), processes });
+    /** The take of a run, as `ps` prints it (without the quotes of its label), started `minutes` ago. */
+    const take = (minutes: number): WatchProcess => proc(5, 1, 0, minutes, "bun scripts/heavy-run.ts take --label a-suite -- /usr/bin/env HOME=/h TMPDIR=/t TMAX_SOCKET=/s bun scripts/run-bounded.ts --kind suite -- bun scripts/run-unit-tests.ts");
+    /** The leader of a suite at a full core. */
+    const suiteLeader = (minutes: number): WatchProcess => proc(12, 11, 99, minutes, "bun scripts/run-unit-tests.ts");
+    // A take 19 minutes old (it waited at the lock), a runner 1 minute old, a leader at a full core: nothing is said.
+    expect(lines([take(19), proc(11, 5, 0.1, 1, "bun scripts/run-bounded.ts --kind suite -- bun scripts/run-unit-tests.ts"), suiteLeader(1)])).toEqual([]);
+    // The same suite, 55 minutes under its runner: said once, by the pid of the runner, 15m past its limit.
+    const said = lines([take(80), proc(11, 5, 0.1, 55, "bun scripts/run-bounded.ts --kind suite -- bun scripts/run-unit-tests.ts"), suiteLeader(55)]);
+    expect(said.length).toBe(1);
+    expect(said[0]!.startsWith("HUNG TEST  pid 11: ")).toBe(true);
+    expect(said[0]).toContain("(limit 40m)");
+    expect(said[0]).toContain("15m past its limit");
+    // A file under a take: 19 minutes is 15 past the limit of a file; the line names the runner and that limit.
+    const file = lines([take(19), proc(11, 5, 0.1, 19, "bun scripts/run-bounded.ts --kind file -- bun test test/unit/a.test.ts"), proc(12, 11, 99, 19, "bun test test/unit/a.test.ts")]);
+    expect(file.length).toBe(1);
+    expect(file[0]).toContain("HUNG TEST  pid 11: ");
+    expect(file[0]).toContain("(limit 4m)");
+    // The wrapper of the suite alone (no runner above it): a test too, with the limit of 40 minutes; said by its own pid.
+    expect(lines([proc(21, 1, 99, 55, "bun scripts/run-unit-tests.ts test/unit/a.test.ts")])[0]?.startsWith("HUNG TEST  pid 21: ")).toBe(true);
+    expect(lines([proc(21, 1, 99, 55, "bun run-unit-tests test/unit/a.test.ts")])[0]?.startsWith("HUNG TEST  pid 21: ")).toBe(true);
+    // A name among the arguments of a command that is not a test makes no test of it.
+    expect(lines([proc(7, 1, 100, 90, "/bin/sh -c echo bun scripts/run-bounded.ts bun test a.test.ts")])).toEqual([]);
+  });
+
   test("a run under the runner that is not a bun test is a test too (a sweep, a mutation walk): its tree is looked at, its limit is the one the runner gives, and a run is said once, by its runner", () => {
     const lines = (processes: WatchProcess[]): string[] => watchLines({ now: new Date(NOW).toISOString(), processes });
     const sweep = (minutes: number): WatchProcess[] => [proc(51, 1, 0, minutes, "bun scripts/run-bounded.ts --limit 40m -- bun run test:tmax-use"), proc(52, 51, 99, minutes, "bun run test:tmax-use")];
@@ -286,6 +320,44 @@ describe("a tab idle", () => {
 });
 
 describe("--live makes the model from the machine", () => {
+
+  test("a part of the machine that cannot be read is a reason and never an empty part: a ps that does not answer, a path that is not a folder, a record that cannot be read, a folder of the lock that cannot be read (from the command line: exit 2)", { timeout: 30_000 }, async () => {
+    const silent = liveModel({ lockDir: LOCK, ask: () => undefined, refusals: undefined, panes: undefined });
+    expect("reason" in silent && silent.reason).toContain("ps did not answer");
+    // A folder of the lock that is not there is a lock nobody ever took: free, and no reason.
+    const free = liveModel({ lockDir: join(DIR, "no-such-lock") });
+    expect("reason" in free).toBe(false);
+    if (!("reason" in free)) expect(free.lock).toEqual({ holder: null, queue: [] });
+    const notAFolder = join(DIR, "a-file.json");
+    writeFileSync(notAFolder, "{}");
+    expect(liveModel({ lockDir: notAFolder })).toMatchObject({ reason: expect.stringContaining("is not a folder") });
+    // A record whose file cannot be read.
+    mkdirSync(join(LOCK, "sealed"), { recursive: true });
+    expect(makeRecordDir(join(LOCK, "sealed", HOLDER), { pid: process.pid, started: "Sat Dec 19 09:00:00 2026", label: "sealed", worktree: DIR, since: ago(1) })).toBe(true);
+    const pidFile = join(LOCK, "sealed", HOLDER, "pid");
+    chmodSync(pidFile, 0o000);
+    try {
+      expect(liveModel({ lockDir: join(LOCK, "sealed") })).toMatchObject({ reason: expect.stringContaining("could not be read") });
+    } finally {
+      chmodSync(pidFile, 0o644);
+    }
+    // The folder of the lock itself cannot be read: from the function, and from the command line (exit 2).
+    chmodSync(join(LOCK, "sealed"), 0o000);
+    try {
+      expect(liveModel({ lockDir: join(LOCK, "sealed") })).toMatchObject({ reason: expect.stringContaining("could not be read") });
+      chmodSync(LOCK, 0o000);
+      try {
+        const answer = await run(["--live"]);
+        expect(answer.exit).toBe(2);
+        expect(answer.stderr).toContain("could not be read");
+        expect(answer.out).toBe("");
+      } finally {
+        chmodSync(LOCK, 0o700);
+      }
+    } finally {
+      chmodSync(join(LOCK, "sealed"), 0o700);
+    }
+  });
   /** A table of processes in the text of `ps`, as the watch asks for it. */
   const psText = [
     "   101     1  12.5 Sat Dec 19 09:00:39 2026     /sbin/launchd",
@@ -308,23 +380,26 @@ describe("--live makes the model from the machine", () => {
     expect(model.refusals).toEqual([]);
     expect(model.panes).toEqual([]);
     expect(Number.isFinite(Date.parse(model.now!))).toBe(true);
-    // A question ps does not answer: no processes, and the watch still runs.
+    // A question ps does not answer is a REASON, never a model with no process in it (F-4).
     const silent = liveModel({ lockDir: LOCK, ask: () => undefined, refusals: undefined, panes: undefined });
-    expect("reason" in silent).toBe(false);
-    if ("reason" in silent) return;
-    expect(silent.processes).toEqual([]);
+    expect("reason" in silent).toBe(true);
+    if (!("reason" in silent)) return;
+    expect(silent.reason).toContain("ps did not answer");
   });
 
   test("--live reads the lock as the script of piece 1 wrote it: the holder and the queue by their labels and their moments; the refusals and the panes from the files given", () => {
     mkdirSync(LOCK, { recursive: true });
-    expect(makeRecordDir(join(LOCK, HOLDER), { pid: process.pid, started: "Sat Dec 19 09:00:00 2026", label: "a holder by hand", worktree: DIR, since: ago(40) })).toBe(true);
+    expect(makeRecordDir(join(LOCK, HOLDER), { ...liveRecord("a holder by hand"), since: ago(40) })).toBe(true);
     mkdirSync(join(LOCK, "queue"), { recursive: true });
-    expect(makeRecordDir(join(LOCK, "queue", "00000001-7"), { pid: 7, started: "Sat Dec 19 09:00:00 2026", label: "a waiter by hand", worktree: DIR, since: ago(31) })).toBe(true);
+    expect(makeRecordDir(join(LOCK, "queue", "00000001-7"), { ...liveRecord("a waiter by hand"), since: ago(31) })).toBe(true);
+    expect(makeRecordDir(join(LOCK, "queue", "00000002-7"), { pid: 7, started: "Thu Jan  1 00:00:00 1970", label: "a dead waiter by hand", worktree: DIR, since: ago(31) })).toBe(true);
+    // A record whose pid is alive but has ANOTHER start time is the record of a process that is gone.
+    expect(makeRecordDir(join(LOCK, "queue", `00000003-${process.pid}`), { pid: process.pid, started: "Sat Dec 19 09:00:00 2026", label: "a waiter whose pid reads as another", worktree: DIR, since: ago(31) })).toBe(true);
     const refusals = join(DIR, "refusals.json");
     const panes = join(DIR, "panes.json");
     writeFileSync(refusals, JSON.stringify([{ model: "glm-5.4", at: ago(50), resets: ago(1) }]));
     writeFileSync(panes, JSON.stringify([{ tab: "work-533", idleMs: 31 * MINUTE, running: false }]));
-    const model = liveModel({ lockDir: LOCK, ask: () => undefined, refusals, panes });
+    const model = liveModel({ lockDir: LOCK, ask: psOf, refusals, panes });
     expect("reason" in model).toBe(false);
     if ("reason" in model) return;
     expect(model.lock).toEqual({ holder: { label: "a holder by hand", since: ago(40) }, queue: [{ label: "a waiter by hand", since: ago(31) }] });
@@ -365,11 +440,12 @@ describe("--live makes the model from the machine", () => {
     expect(makeRecordDir(join(LOCK, HOLDER), { pid: holder.pid!, started: startTimeOf(holder.pid!)!, label: "a live holder", worktree: DIR, since: new Date(Date.now() - 40 * MINUTE).toISOString() })).toBe(true);
     // The pane is idle for 31 minutes whatever the clock: it is said.
     const panes = join(DIR, "panes-live.json");
-    // A waiter of THE lock the command line reads (the private folder of this test), 31 minutes old: it is said.
+    // The queue starts empty here (the entries of the rows before are removed).
     mkdirSync(join(LOCK, "queue"), { recursive: true });
     expect(removeRecordDir(join(LOCK, "queue", "00000009-9"))).toBe(true);
-    expect(makeRecordDir(join(LOCK, "queue", "00000009-9"), { pid: 9, started: "Thu Jan  1 00:00:00 1970", label: "a waiter of the command line", worktree: DIR, since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
+    expect(makeRecordDir(join(LOCK, "queue", "00000009-9"), { ...liveRecord("a waiter of the command line"), since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
     writeFileSync(panes, JSON.stringify([{ tab: "work-533", idleMs: 31 * MINUTE, running: false }]));
+    expect(makeRecordDir(join(LOCK, "queue", "00000010-9"), { pid: 9, started: "Thu Jan  1 00:00:00 1970", label: "a dead waiter of the command line", worktree: DIR, since: new Date(Date.now() - 31 * MINUTE).toISOString() })).toBe(true);
     const before = snapshot();
     const answer = await run(["--live", "--panes", panes]);
     expect(answer.exit).toBe(0);
@@ -378,7 +454,9 @@ describe("--live makes the model from the machine", () => {
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(LABELS.some((label) => line.startsWith(`${label}  `))).toBe(true);
     expect(lines.some((line) => line.startsWith("TAB IDLE  work-533: ") || line.startsWith("REFUSAL PAST ITS RESET  "))).toBe(true);
+    expect(lines.filter((line) => line.startsWith("WAIT AT THE LOCK")).length).toBe(1);
     expect(lines.some((line) => line.startsWith('WAIT AT THE LOCK  "a waiter of the command line" waits since '))).toBe(true);
+    expect(lines.some((line) => line.includes("a dead waiter"))).toBe(false);
     // Nothing was written in the folder of the lock, and the holder lives.
     expect(snapshot()).toEqual(before);
     expect(holder.exitCode).toBeNull();

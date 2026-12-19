@@ -33,7 +33,9 @@
  *                   already. The log must name the sha given on its FIRST line (`head <sha> ...`),
  *                   or nothing is written.
  *   compare <log>   reads the failures of the suite of a branch BY NAME and the baseline of the
- *                   merge base of the branch and origin/main (--sha names another head). Of each
+ *                   merge base of the branch and origin/main (--sha names another head; that copy
+ *                   of origin/main is the one on THIS machine: nothing is fetched — git fetch
+ *                   origin first, or name the head; the last line says where the head comes from). Of each
  *                   failure it says AS ON MAIN or NEW, and GONE of each name of the baseline that
  *                   is not red on the branch. Exit 0 when no name is NEW, 1 when one is.
  *   alone <log>     the same comparison, where every NEW name is run ALONE once on the tree given
@@ -56,7 +58,7 @@
  * (rules/machine.md).
  */
 
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { LOCK_DIR_ENV, lockDirOf } from "./heavy-run.ts";
@@ -217,18 +219,20 @@ export const makePrivateTrio = (base: string): { tmp: string; home: string; sock
 /** The trio for a run: the folder given by --tmp (the caller's: it stays), or one made under the temp folder of the process. */
 const trioFor = (given: string | undefined): Trio | { reason: string } => {
   if (given === undefined) return makePrivateTrio(tmpdir());
-  const bytes = Buffer.byteLength(given);
+  // Measured where it leads, not as it is spelled: `--tmp x` is one letter and a folder of sixty bytes (F-8).
+  const folder = resolve(given);
+  const bytes = Buffer.byteLength(folder);
   if (bytes > TMP_MAX_BYTES) return { reason: `the private temp folder is ${bytes} bytes; at most ${TMP_MAX_BYTES}: give a shorter folder (--tmp <folder>)` };
   let there = false;
   try {
-    there = statSync(given).isDirectory();
+    there = statSync(folder).isDirectory();
   } catch {
     // not there: said below
   }
   if (!there) return { reason: `--tmp gives a folder that is not there: ${given}` };
-  const home = join(given, "h");
+  const home = join(folder, "h");
   mkdirSync(home, { recursive: true });
-  return { tmp: given, home, socket: join(given, "s"), made: false };
+  return { tmp: folder, home, socket: join(folder, "s"), made: false };
 };
 
 /** Removes a trio this script made, and only one it made: its folder is a `mb-` folder under a base, never a folder a caller gave. */
@@ -333,7 +337,9 @@ export const USAGE = `Usage:
                   the sha given (head <sha> ...), or nothing is written.
   compare <log>   says of each failure of the log AS ON MAIN or NEW, and GONE of each name of the
                   baseline that is not red. Exit 0 with no NEW, 1 with one. The baseline is that
-                  of the merge base of the branch and origin/main, unless --sha names another head.
+                  of the merge base of the branch and origin/main, unless --sha names another head. That
+                  copy of origin/main is the one on THIS machine: nothing is fetched (git fetch
+                  origin first, or name the head with --sha). The last line says where it comes from.
   alone <log>     the same, where every NEW name is run alone once on --tree, a checkout of main
                   at the sha of the baseline. A name red there too is AS ON MAIN, ALONE.
   compare --tree  does the same.
@@ -450,6 +456,29 @@ export const whySuiteDidNotEnd = (exit: number): string | undefined => SUITE_DID
  */
 export const lockFolderForTheSuite = (env: Record<string, string | undefined> = process.env): string => lockDirOf(undefined, env);
 
+/** The exits of what runs under the lock (UNDER_THE_LOCK), which make reads: another make wrote the baseline; the tree moved. */
+export const EXIT_ALREADY_THERE = 75;
+export const EXIT_TREE_MOVED = 76;
+
+/**
+ * What runs UNDER THE LOCK, before the runner (F-2: a fact looked at before a wait is not trusted
+ * after it). The process that holds the lock looks again at what `make` saw before it waited:
+ * the file of the baseline (another `make` may have written it meanwhile) and the head of the tree
+ * (it may have moved in half an hour). Then it opens the log ITSELF ALONE — a second `make` never
+ * opens the log of the first —, writes its first line, and gives its place to the runner.
+ * The words after -c: a name, the file of the baseline, the sha, the tree, the log, the first two
+ * words of the suite (for the first line), then the runner and the suite.
+ */
+export const UNDER_THE_LOCK = [
+  'if [ -f "$1" ]; then exit 75; fi',
+  '[ "$(git -C "$3" rev-parse HEAD)" = "$2" ] || exit 76',
+  'printf "head %s on %s; through scripts/heavy-run.ts take -- scripts/run-bounded.ts --kind suite -- %s; the tree: %s\\n" "$2" "$(date)" "$5" "$3" > "$4"',
+  // The log is opened BEFORE the words shift: after the shift `$4` is the runner, not the log (seen: a suite log appended to scripts/run-bounded.ts).
+  'exec >> "$4" 2>&1',
+  "shift 5",
+  'exec "$@"',
+].join("\n");
+
 /** `make`: the failures of a head measured by a suite that runs ONCE, under the lock and the runner. */
 const makeBySuite = async (command: Command, baselines: string, cwd: string): Promise<number> => {
   const tree = resolve(command.tree ?? cwd);
@@ -469,21 +498,27 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
   if ("reason" in trio) return refuse(2, `${trio.reason}: nothing runs.`);
   mkdirSync(baselines, { recursive: true });
   const log = join(baselines, `${sha}.log`);
-  const chain = [HEAVY_RUN, "take", "--label", `main-baseline ${sha}`, "--", process.execPath, RUNNER, "--kind", "suite", "--", ...suite.command];
-  // The first line names the head (a baseline can be read from this log later). The arguments of the suite are not in it.
-  writeFileSync(log, `head ${sha} on ${new Date().toString()}; through scripts/heavy-run.ts take -- scripts/run-bounded.ts --kind suite -- ${suite.command.slice(0, 2).join(" ")}; the tree: ${tree}\n`);
-  process.stderr.write(`main-baseline: the suite of ${sha} runs in ${tree}, under the lock and the runner (a limit of ${formatDuration(LIMIT_MS.suite)}): its log is ${log}\n`);
+  // The chain: the lock, then what runs UNDER it, then the runner and the suite.
+  const chain = [HEAVY_RUN, "take", "--label", `main-baseline ${sha}`, "--", "/bin/sh", "-c", UNDER_THE_LOCK, "main-baseline", path, sha, tree, log, suite.command.slice(0, 2).join(" "), process.execPath, RUNNER, "--kind", "suite", "--", ...suite.command];
+  process.stderr.write(`main-baseline: the suite of ${sha} will run in ${tree}, under the lock and the runner (a limit of ${formatDuration(LIMIT_MS.suite)}): its log will be ${log}\n`);
   // The folder of the lock is read from the environment of MAKE and NAMED to the chain: the lock of piece 1
   // lives under the home, so with the private home of the trio it would be a lock of that home alone, and the
   // suite would run beside every other heavy run of the machine (seen on 2026-12-19 at 09:32).
   const lock = lockFolderForTheSuite(process.env);
   process.stderr.write(`main-baseline: the lock the suite takes is ${lock}.\n`);
   const startedAt = Date.now();
-  const fd = openSync(log, "a");
-  const proc = Bun.spawn([process.execPath, ...chain], { cwd: tree, env: { ...envWith(trio), [LOCK_DIR_ENV]: lock }, stdin: "ignore", stdout: fd, stderr: fd });
+  // The two streams of the chain are those of make: the log is opened by the guard alone, under the lock.
+  const proc = Bun.spawn([process.execPath, ...chain], { cwd: tree, env: { ...envWith(trio), [LOCK_DIR_ENV]: lock }, stdin: "ignore", stdout: "inherit", stderr: "inherit" });
   const exit = await proc.exited;
-  closeSync(fd);
   removeTrio(trio);
+  if (exit === EXIT_ALREADY_THERE) {
+    process.stdout.write(`main-baseline: the baseline of ${sha} was written while this make waited at the lock: ${path}: nothing runs.\n`);
+    return 0;
+  }
+  if (exit === EXIT_TREE_MOVED) {
+    const now = headOf(tree);
+    return refuse(2, `the tree ${tree} moved while this make waited at the lock: it is at ${now} now, not at ${sha}: nothing runs.`);
+  }
   // A suite that did not end BY ITSELF is no measure, whatever its log holds (the receipt of the runner
   // prints the whole command line of the suite into the log).
   const notEnded = whySuiteDidNotEnd(exit);
@@ -560,7 +595,11 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
     if (onMain.has(failure.name)) asOnMain.push(said("AS ON MAIN", failure.name));
     else if (note !== undefined) newOnes.push(said("NEW", failure.name, `the run alone was not made: ${note}`));
     else if (failure.file === "") newOnes.push(said("NEW", failure.name, "the run alone was not made: the log names no file for it"));
-    else {
+    else if (headOf(tree!) !== sha) {
+      // The tree is looked at again before each run: it may have moved while the runs before it ran (each takes up to four minutes).
+      note = "the tree moved while the runs alone were made";
+      newOnes.push(said("NEW", failure.name, `the run alone was not made: ${note}`));
+    } else {
       const alone = await runAlone(tree!, failure, trio!);
       ran++;
       if (alone.outcome === "red") {
@@ -576,7 +615,9 @@ const compareOrAlone = async (command: Command, baselines: string, cwd: string):
   const fresh = newOnes.length;
   const lines = [...asOnMain, ...newOnes, ...gone.map((failure) => said("GONE", failure.name, "on main, not on the branch"))];
   const exit = fresh > 0 ? 1 : 0;
-  lines.push(`main-baseline: ${same} as on main, ${fresh} new, ${gone.length} gone${ran > 0 ? `; ${ran} ran alone, ${redAlone} of them red` : ""}; baseline ${sha}; exit ${exit}`);
+  // Where the head comes from is said (F-3): the merge base is read from the copy of origin/main on THIS machine, and nothing is fetched.
+  const from = command.sha === undefined ? "the merge base of HEAD and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)" : "named by --sha";
+  lines.push(`main-baseline: ${same} as on main, ${fresh} new, ${gone.length} gone${ran > 0 ? `; ${ran} ran alone, ${redAlone} of them red` : ""}; baseline ${sha} (${from}); exit ${exit}`);
   process.stdout.write(`${lines.join("\n")}\n`);
   return exit;
 };
