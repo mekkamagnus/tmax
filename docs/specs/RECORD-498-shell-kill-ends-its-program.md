@@ -14,6 +14,15 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-6 | HIGH | The second read of the table takes the family from the root alone (`src/core/process-tree.ts`, the second read, with `familyOf`). By then the shell is gone and its children have pid 1 as parent, so a spawner that outlived the shell and began another child during the grace keeps that child. The fake row of the second read keeps the root as the parent of the family, a shape the default shell does not give | open |
+| F-2 | 1 | C-6 | MEDIUM | No row on real processes produces "begins its sleep again": the two comments of the rows say the `sleep` does not inherit the ignore and is begun again, and M-14 says the child of a subshell and of `/bin/sh -c` ignores the signals. The `sh` row of the real processes asserts its first tree and the end's `left` only: a `sleep` with another pid, at ppid 1, passes it | open |
+| F-3 | 1 | C-8 | MEDIUM | The entry `shell-kill` says "One process can be left": the code can leave more (a child begun during the grace by a job whose shell died; every member whose look cannot be made; the whole family when the table cannot be read, and `shell-kill` gives `nil` then as for a full end) | open |
+| F-4 | 1 | C-7 | LOW | The title of the first row of C-7 says "asks nothing of the manager"; its assertion is two calls of `kill` of the manager, and no signal is counted | open |
+| F-5 | 1 | C-6 | LOW | The title of a row says "a member gone between the look and the signal"; the row gives a look that says `gone` only. The catch of `send` is pinned by no row | open |
+| F-6 | 1 | C-2 | LOW | The end says what is left, and nothing under `src` reads `left`, `unverified`, `familyUnknown` or `rootLeft`: when a tree is left, the user gets `nil` and no word in `*Messages*` | open |
+| F-7 | 1 | C-1, C-5 | LOW | The two reads of the table and the looks run `spawnSync` on the awaited half: on the daemon every client waits for that time. Q-4 names the synchronous evaluator only | open |
+| F-8 | 1 | C-7 | LOW | A shell that left by itself has `alive` false and no `ending`: `shell-kill` gives `nil` at once and signals nothing, and the jobs it left are ended by nothing. The entry of the reference does not tell the two apart | open |
+| F-9 | 1 | C-8 | LOW | The text of the spec under "Out of this piece" says the first red row of the inventory of CHORE-44 is about six `markdown-edit-src-*` names; the log shows that row is the public surface of `Editor` (ten names), and the second row has the six names of the markdown commands | open |
 
 ## Measured before round 1
 
@@ -45,6 +54,17 @@ call of tmax had its private `TMAX_SOCKET`, `TMPDIR` and `HOME` (55 bytes of soc
 ## Seen red on the code of main (before the fix)
 
 `GRADE/498/red-1-shell-kill.log`: `TMAX_SOCKET=<private> TMPDIR=<private> HOME=<private> SHELL=/bin/zsh bun scripts/run-bounded.ts -- bun test test/unit/shell-kill-498.test.ts` on main `908b33a7` (the code of `src` untouched): 1 pass, 7 fail. Red: C-1 (the shell and its job are the same processes after the call), C-2 (three processes left), C-3 and C-4 (`timed out waiting for the tree of <pid> to be gone`, 5 s), C-5 (two processes left after `shell-kill` through `eval`), C-7 second row (the tree is alive after the awaited call). Green on main: C-7 first row (an id that is not that of a terminal), which pins a behaviour the piece does not change. The net of the file ended the 11 processes the rows left (16 entries in its list: a row writes its shell down twice; the net fails the file on any, and that failure is the eighth). After the run `ps` showed no `sleep 30x`, no `/bin/zsh` of the rows and no `src/server/server.ts`. `test/unit/process-tree-498.test.ts` is a file of a new module: on main it does not load; its rows are seen to fail by the mutation run.
+
+| M-17 (round 1) | In an interactive `zsh` in a PTY: what `SIGHUP` does to the `sleep` of a job when the SLEEP alone gets it, and what becomes of the job when the SHELL alone gets it | `bun scripts/run-bounded.ts -- bun GRADE/498/measure/measure-job.ts` (`measure-job.log`) | A zsh subshell whose loop ignores the signals (`trap ''`): its `sleep` ignores `SIGHUP` too (alive 400 ms later). An `sh` loop that HANDLES them (`trap "true" …`): its `sleep` ENDED on `SIGHUP` and the loop began another (pid 63891, then 63898). An `sh` loop that ignores them: its `sleep` ignores. In all three, `SIGHUP` to the shell ends the shell and leaves the job alive with pid 1 as parent. So M-14's first case (a `zsh` SCRIPT) does not hold for a subshell of an interactive `zsh`, and the comments of the rows that said so were wrong (F-2). The first run of the script named two cases not measured (its marker matched the row of `sh -c` too, and a handle let go closed its PTY): `measure-job.first-run-two-cases-not-measured.txt`; its four processes were ended by their pids |
+
+## Round 1 — 2026-12-19
+
+- **Head:** `076deb33`, `docs(specs): #498 — out of this piece: two rows of the frozen inventory of CHORE-44, red on main by the diff`. **Grader:** glm-5.4[1m] (a separate headless read-only session, 17:24 to 17:30).
+- **Verdict:** C-1 MET; C-2 MET (finding 6, LOW); C-3 MET; C-4 MET; C-5 MET (finding 7, LOW); C-6 NOT MET (findings 1, 2); C-7 MET (findings 4, 8, LOW); C-8 NOT MET (findings 3, 9); C-9 DEFERRED. `GRADE: 6/10`. The whole answer is `GRADE/498/round-1/grade.md`.
+- **Coach:** pending (below the bar); its lines are the fix that follows.
+- **Classes:** the second read of the table looks under the root alone (F-1); the comments and the rows of the real processes say and prove another thing than the measure (F-2, F-5); a text says less than the code (F-3, F-8); a title says another thing than its assertion (F-4); what is left is said to nobody (F-6); a cost not written (F-7); a text of the spec read from the wrong rows of a log (F-9).
+- **Fix:** pending.
+- **Tokens (bytes / 4):** prompt 9744, spec 2516, verdict 1740, coach 0.
 
 ## Evidence (written once, at the end)
 
