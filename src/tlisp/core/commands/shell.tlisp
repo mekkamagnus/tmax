@@ -12,7 +12,7 @@ editor reads it to route them to the PTY.")
 
 ;; #641: the toggle between a running terminal and the keys of the editor.
 (defvar *last-terminal* nil
-  "ID of the terminal last left with C-\\ while it ran (nil when there is none).
+  "ID of the terminal last left from the terminal mode while it ran (nil when none was left).
 Kept by shell-exit; shell-resume returns to it.")
 
 (defun shell-start ()

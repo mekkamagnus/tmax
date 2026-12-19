@@ -426,7 +426,7 @@ test("each of the thirteen names of the REPL has a docstring: the page of the fu
     await keys(" ;tlisp-repl\r");
     await keys("42\r");
     expect([ev('(buffer-fixed-lines "*tlisp-repl*")'), ev('(buffer-set-fixed-lines 2 "*tlisp-repl*" 7)')]).toEqual([2, 2]);
-    expect(listed).toBe("1649"); // #624 adds its two (save-know-buffers, save-know-file): the 1649, measured in the suite of its branch on 2026-12-20. #503 adds its two (tab-width-set, tab-width-get) and #504 its two (find-file-show-kept, kept-open-sentence): the 1647, measured in an editor at the rebase of #504 onto main 446a6fd7 (each piece had counted the 1645 on its own). Before the four: the thirteen are among the callables: 1611 on main (the three names of #406 included), the five of RFC-054, the ten of the ADW view (#407) and the seventeen of #497
+    expect(listed).toBe("1650"); // #641 adds its one (shell-resume): the 1650. // #624 adds its two (save-know-buffers, save-know-file): the 1649, measured in the suite of its branch on 2026-12-20. #503 adds its two (tab-width-set, tab-width-get) and #504 its two (find-file-show-kept, kept-open-sentence): the 1647, measured in an editor at the rebase of #504 onto main 446a6fd7 (each piece had counted the 1645 on its own). Before the four: the thirteen are among the callables: 1611 on main (the three names of #406 included), the five of RFC-054, the ten of the ADW view (#407) and the seventeen of #497
   } finally { dispose(); }
 });
 

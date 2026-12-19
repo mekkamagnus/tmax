@@ -211,6 +211,10 @@ const OF_447 = ["balance-windows", "capitalize-word", "describe-function", "desc
 /** The rows of OF_447 that a page holds. */
 const rowsOf447 = (lines: string[]): string[] => OF_447.map((name) => `[${name}]`).filter((row) => lines.some((line) => isRowOf(line, row)));
 
+/** The rows of the shell that #641 (the toggle with the keys of the editor) changed or added on a page of apropos or of
+ *  helpgrep: shell-start and shell-exit now say how to come back, and shell-resume is new. */
+const ROWS_OF_641 = ["[shell-start]", "[shell-exit]", "[shell-resume]"];
+
 const formData = (ed: Editor, name: string): unknown => ev(ed, `(describe-form-data "${name}")`);
 /** A page with the brackets around its names taken off: what the page is before `help-linkify` puts them. */
 const withoutBrackets = (page: string): string => page.replace(/\[([a-zA-Z][-a-zA-Z0-9]*)\]/g, "$1");
@@ -737,7 +741,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           const live = text.split("\n");
           // (and round 1 of the repair of the run, R3: the first sentence of shell-start on the page, read by sentenceOfShellStart)
           const record = sentenceOfShellStart(MAIN_PAGE(label), live.join("\n")).split("\n");
-          expect(withoutRows(live, [row, ...rowsOf447(record)]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record)]).join("\n"));
+          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_641]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_641]).join("\n"));
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
           // the row of the page is the header and the three lines of the docstring, WRITTEN here (never read from
@@ -779,7 +783,13 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       expect(same).toContain("describe-function help-follow");
       // SPEC-433: and by its four line numbers only: with "file:NNN:" cut to "file:", the page is the record
       const withoutLineNumbers = (text: string): string => text.replace(/:\d+(?=:)/g, "");
-      expect(withoutLineNumbers(page(ed, callOf("helpgrep-run defun")))).toBe(withoutLineNumbers(MAIN_PAGE("helpgrep-run defun")));
+      // #641: the search of the page reaches three rows of the shell: shell-start (its docstring says how to come
+      // back), shell-exit (it says that the terminal keeps running) and shell-resume (new). Without the three the
+      // page is the record.
+      const rowsOf641 = ROWS_OF_641;
+      const liveDefun = withoutRows(page(ed, callOf("helpgrep-run defun")).split("\n"), rowsOf641).join("\n");
+      const recordDefun = withoutRows(MAIN_PAGE("helpgrep-run defun").split("\n"), rowsOf641).join("\n");
+      expect(withoutLineNumbers(liveDefun)).toBe(withoutLineNumbers(recordDefun));
     } finally { fixture.dispose(); }
   });
 
