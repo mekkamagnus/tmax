@@ -249,8 +249,14 @@ describe("a baseline is read from a log", () => {
     const cases: { name: string; log: string; said: string }[] = [
       { name: "another sha", log: suiteLog({ head: B, pass: 9, fails: [], seconds: 100 }), said: `names ${B} on its first line, not ${A}` },
       { name: "no sha on its first line", log: good, said: "names no sha on its first line" },
+      { name: "a sha on a later line, not the first", log: `$ bun scripts/run-unit-tests.ts\nhead ${A} on Sat Dec 19 08:00:00 CST 2026\n 9 pass\n 1 todo\n 0 fail\n 10 expect() calls\nRan 10 tests across 4 files. [100.00s]\n`, said: "names no sha on its first line" },
       { name: "no summary", log: `head ${A} on Sat Dec 19 08:00:00 CST 2026\nbun test v1.4.5\n....`, said: "holds no summary" },
       { name: "two summaries", log: `${good}\n${good}\n`, said: "holds 2 summaries" },
+      {
+        name: "a summary that does not add up",
+        log: `head ${A} on Sat Dec 19 08:00:00 CST 2026\n 9 pass\n 1 todo\n 0 fail\n 10 expect() calls\nRan 12 tests across 4 files. [100.00s]\n`,
+        said: "does not add up: 12 ran, 9 pass, 0 fail, 0 skip, 1 todo",
+      },
       {
         name: "a summary that does not count its fail lines",
         log: `head ${A} on Sat Dec 19 08:00:00 CST 2026\ntest/unit/one.test.ts:\n(fail) red one [12.50ms]\n 9 pass\n 1 todo\n 0 fail\n 10 expect() calls\nRan 10 tests across 4 files. [100.00s]\n`,
@@ -268,7 +274,7 @@ describe("a baseline is read from a log", () => {
     // --from-log without --sha is a usage that does not stand.
     const noSha = await run(["make", "--from-log", fileWith("c4-good.log", `head ${A} on Sat Dec 19 08:00:00 CST 2026\n${good}`)]);
     expect(noSha.exit).toBe(2);
-    expect(noSha.stderr).toContain("--sha");
+    expect(noSha.stderr).toContain("names the sha of the log: --sha <sha>");
     expect(baselineOf(A)).toBeUndefined();
   });
 
@@ -625,6 +631,7 @@ describe("the suite of make", () => {
   test("a private temp folder is made under the base given, ten bytes longer than the base, with its home beside its socket; one that would be over 60 bytes is refused and not made", () => {
     const base = realTempBase();
     const trio = makePrivateTrio(base);
+    expect(TMP_MAX_BYTES).toBe(60);
     expect("reason" in trio).toBe(false);
     if ("reason" in trio) return;
     SHORT_MADE.push({ folder: trio.tmp, base });
@@ -651,7 +658,7 @@ describe("the folder of the baselines", () => {
     expect(isInsideRepository(join(DIR, "baselines"), REPO)).toBe(false);
   });
 
-  test("a test never writes in the folder of the baselines of the machine, and never takes the lock of the machine: the script is started in ONE place, and that door gives a private folder of each", () => {
+  test("a test never writes in the folder of the machine, and never takes the lock of the machine: the script is started in ONE place, and that door gives a private folder of each", () => {
     const text = readFileSync(import.meta.path, "utf8");
     expect(text.match(/\[process\.execPath, SCRIPT, /g)?.length).toBe(1);
     const door = text.slice(text.indexOf("const mb = ("), text.indexOf("/** What a run of the script answered. */"));

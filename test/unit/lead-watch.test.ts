@@ -152,6 +152,20 @@ describe("the watch prints one line by finding", () => {
     const broken = await run(["--input", brokenFile]);
     expect(broken.exit).toBe(2);
     expect(broken.stderr).toContain("broken.json");
+    expect(broken.stderr).toContain("is not JSON");
+    // A part of the model of a wrong shape is refused by name.
+    for (const [name, model, said] of [
+      ["processes", { processes: [{}] }, "processes[0] does not have the shape of the model"],
+      ["lock.holder", { lock: { holder: 5, queue: [] } }, "lock.holder does not have the shape of the model"],
+      ["lock", { lock: [] }, "lock is not an object"],
+      ["panes", { panes: [{ tab: "x" }] }, "panes[0] does not have the shape of the model"],
+      ["refusals", { refusals: "none" }, "refusals is not a list"],
+      ["now", { now: "yesterday" }, "now is not a moment"],
+    ] as const) {
+      const answer = await run(["--input", modelFile(`wrong-${name}.json`, model as unknown as WatchModel)]);
+      expect(answer.exit, name).toBe(2);
+      expect(answer.stderr, name).toContain(said);
+    }
   });
 });
 
@@ -414,5 +428,30 @@ describe("the rule of the grader is in a file (S5, rules/specs.md)", () => {
     expect(text).toMatch(/does not change grader between its rounds/);
     // One section of the file carries it, and no other section does.
     expect(rules.split(/^## /m).filter((part) => /MAJOR/.test(part)).length).toBe(1);
+  });
+});
+
+describe("the spec cites rows that are in the tree", () => {
+  test("every row the spec cites as evidence is in the tree by its name: each cited title is the start of one row of the file the spec names, and each criterion from C-1 to C-18 cites one", () => {
+    const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-533-machine-owner-p2.md"), "utf8");
+    const titlesOf = (file: string): string[] => readFileSync(join(REPO, file), "utf8").split("\n").filter((line) => /^\s*test\(/.test(line));
+    // A cell of evidence names a file (`test/unit/<file>.test.ts` or `<file>.test.ts`) and, after it, every
+    // title it cites in quotes (C-11 cites three rows by one title), each up to its "…".
+    const cited = spec
+      .split("\n")
+      .filter((line) => /^\| C-\d+ \|/.test(line))
+      .flatMap((line) => {
+        const evidence = line.split("|")[3] ?? "";
+        const file = /(?:test\/unit\/)?([a-z0-9-]+\.test\.ts)`/.exec(evidence);
+        if (file === null) return [];
+        const after = evidence.slice(file.index + file[0].length);
+        return [...after.matchAll(/"([^"]+)"/g)].map((m) => ({ file: `test/unit/${file[1]!}`, title: m[1]!.replace(/ ?…$/, "") }));
+      });
+    expect(cited.length).toBeGreaterThanOrEqual(20);
+    const wrong = cited.filter(({ file, title }) => !titlesOf(file).some((line) => line.includes(`test("${title}`)));
+    expect(wrong).toEqual([]);
+    // Each criterion from C-1 to C-17 names a file of rows (C-18 says "the same row"); C-19 and C-20 are judged from the record.
+    expect(new Set(cited.map((one) => one.title)).size).toBe(cited.length);
+    for (const id of Array.from({ length: 17 }, (_, i) => `C-${i + 1}`)) expect(spec.split("\n").some((line) => line.startsWith(`| ${id} |`) && line.includes(".test.ts`,")), id).toBe(true);
   });
 });
