@@ -36,6 +36,10 @@
  *   manual of `main` that stand for keys run by the handlers of TypeScript, for examples of a count, or for `SPC ;`
  *   (`ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE`): so a table that is not a table of keys cannot name a key of the
  *   piece.
+ * - Row 6: a key of the four states bound in every buffer that is not of `KEYS_NOT_LANDED` has ONE item in the section of
+ *   its state, and the item names, in `@code{…}`, a function that a form bound to that key in that state calls: an item
+ *   that stands twice, or that names another command, is seen. What the item SAYS of the command (its effect, a count) is
+ *   read by a reader, not by this test.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -146,8 +150,6 @@ const KEYS_NOT_LANDED: string[] = [
 const MODES_NOT_LANDED: string[] = [
   "backtrace",
   "grep",
-  "help-source",
-  "helpgrep",
   "stagehand-commit",
   "stagehand-diff",
   "stagehand-log",
@@ -216,11 +218,13 @@ const fromSource = (s: string): string => s.replace(/\\(.)/g, "$1");
  * item that stands anywhere else): what stands after `@item` or `@itemx` on a line. The whole item between `@kbd{…}` is the
  * key, spaces included (a description may follow the closing brace); otherwise the key is the first word (a description may
  * follow it). An item with an at sign that spells no character of texinfo (`@item @`, which the build warns of) names no key.
+ * `body` is the description of the item: the lines after it, up to the next item or the end of the table.
  */
-const ITEMS: { state: string; key: string }[] = (() => {
-  const out: { state: string; key: string }[] = [];
+const ITEMS: { state: string; key: string; body: string }[] = (() => {
+  const out: { state: string; key: string; body: string }[] = [];
   let state = "";
-  for (const l of MANUAL_LINES) {
+  for (let n = 0; n < MANUAL_LINES.length; n++) {
+    const l = MANUAL_LINES[n]!;
     if (/^@(chapter|section) /.test(l)) {
       const m = l.match(/^@section (Normal|Insert|Visual|Command) Mode Key Bindings$/);
       state = m ? (m[1] ?? "").toLowerCase() : "";
@@ -232,10 +236,27 @@ const ITEMS: { state: string; key: string }[] = (() => {
     const spelled = braced ? (braced[1] ?? "") : rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
     // an at sign that spells no character is one left after the three spellings are read
     if (spelled === "" || spelled.replace(/@[@{}]/g, "").includes("@")) continue;
-    out.push({ state, key: fromTexinfo(spelled) });
+    let end = n + 1;
+    while (end < MANUAL_LINES.length && !/^@item|^@end table|^@(sub)?section|^@chapter/.test(MANUAL_LINES[end]!)) end++;
+    out.push({ state, key: fromTexinfo(spelled), body: MANUAL_LINES.slice(n + 1, end).join("\n") });
   }
   return out;
 })();
+
+/** The words that begin a form of T-Lisp and are no function called (the heads of row 6 leave them out). */
+const NOT_A_FUNCTION_CALLED: ReadonlySet<string> = new Set([
+  "progn", "if", "let", "let*", "cond", "when", "unless", "while", "set!", "setq", "condition-case", "unwind-protect",
+  "and", "or", "quote", "lambda", "function", "dolist", "async-let", "assert-type", "return-from", "else",
+]);
+
+/** Every function a form calls: the head of each list in it, its strings of characters left out. */
+const functionsCalledIn = (form: string): string[] =>
+  [...form.replace(/"(?:[^"\\]|\\.)*"/g, '""').matchAll(/\(([a-zA-Z0-9_?<>=*+/.!-]+)/g)]
+    .map((m) => m[1] ?? "")
+    .filter((head) => head !== "" && !NOT_A_FUNCTION_CALLED.has(head));
+
+/** The names an item gives between the braces of `@code`. */
+const codeNamesOf = (body: string): string[] => [...body.matchAll(/@code\{([^}]+)\}/g)].map((m) => fromTexinfo(m[1] ?? ""));
 
 /** A key is named in a state when it is an item of a table of the section of that state. */
 const keyNamed = (state: string, key: string): boolean => ITEMS.some((i) => i.state === state && i.key === key);
@@ -308,5 +329,20 @@ describe("#470 — the manual of the editor names every key that is bound and ev
     const notAKey = ITEMS.filter((i) => (STATES as readonly string[]).includes(i.state) && !all.some((b) => b.state === i.state && b.key === i.key))
       .map((i) => `${i.state} ${i.key}`).sort();
     expect(notAKey, "items of the four sections that name no key bound in their state").toEqual(ITEMS_OF_MAIN_WITHOUT_A_BINDING_OF_THE_CORE);
+  });
+
+  test("row 6: a key of the four states bound in every buffer, not of KEYS_NOT_LANDED, has one item in the section of its state, and the item names a function that a form bound to the key in that state calls", () => {
+    const all = bindings();
+    const ofThePiece = [...new Set(all.filter((b) => (STATES as readonly string[]).includes(b.state) && b.majorMode === "" && !KEYS_NOT_LANDED.includes(b.key)).map((b) => `${b.state}\u0000${b.key}`))]
+      .map((id) => ({ state: id.slice(0, id.indexOf("\u0000")), key: id.slice(id.indexOf("\u0000") + 1) }));
+    const wrong: string[] = [];
+    for (const k of ofThePiece) {
+      const items = ITEMS.filter((i) => i.state === k.state && i.key === k.key);
+      const called = new Set(all.filter((b) => b.state === k.state && b.key === k.key && b.majorMode === "").flatMap((b) => functionsCalledIn(b.form)));
+      if (items.length !== 1) wrong.push(`${k.state} ${k.key}: ${items.length} items`);
+      else if (!codeNamesOf(items[0]!.body).some((name) => called.has(name))) wrong.push(`${k.state} ${k.key}: names none of ${[...called].join(", ")}`);
+    }
+    expect(ofThePiece.length, "keys bound in every buffer, by state, that are not of KEYS_NOT_LANDED").toBeGreaterThan(100);
+    expect(wrong, "keys of the piece: an item that does not stand once, or that names no function of its binding").toEqual([]);
   });
 });
