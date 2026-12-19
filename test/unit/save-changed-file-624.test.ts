@@ -206,7 +206,6 @@ const mx = (command: string): string[] => [" ", ";", ...command.split(""), "\r"]
 const ORIGINAL = "ORIGINAL\n";
 const OTHER = "WRITTEN BY ANOTHER PROGRAM\n";
 const REFUSED = "File changed on disk since open — use :w! to force";
-const NOT_SAVED = "not saved";
 
 interface Opened { file: string; mtime: number; bufferText: string; modified: boolean }
 let count = 0;
@@ -258,6 +257,21 @@ let heard = "";
 const hearFrom = async (session: Session): Promise<void> => { heard = await messages(session); };
 const saidSince = async (session: Session): Promise<string> => (await messages(session)).slice(heard.length);
 
+/** The status line of the editor. */
+const line = async (session: Session): Promise<string> => (await session.lisp("(editor-status)")) as string;
+/** The line comes to hold WORDS (a door which writes without waiting), three seconds at most; the line is answered. */
+const lineHolding = async (session: Session, words: string): Promise<string> => {
+  let text = "";
+  for (let tries = 0; tries < 120; tries++) {
+    text = await line(session);
+    if (text.includes(words)) return text;
+    await sleep(25);
+  }
+  return text;
+};
+/** What a bulk save says when the one buffer it was asked for was refused. */
+const REFUSED_SUMMARY = "Saved 0 buffer(s); 1 not saved: its file changed on disk — use :w! to force";
+
 /** The file on the disk is what the other program left: its text and its time. */
 const fileUntouched = (file: string, mtime: number): unknown[] => [readFileSync(file, "utf8"), statSync(file).mtimeMs === mtime];
 
@@ -280,21 +294,21 @@ interface Door {
   keeps?: boolean;
   /** A door which saves modified buffers only: it has no row for a buffer which was not typed into. */
   typedOnly?: boolean;
-  /** What the summary of the door says of a buffer which was not written. */
-  summary?: string;
+  /** The sentence the status line holds after the door (the refusal by default): read WHOLE. */
+  line?: string;
 }
 
 const refusedDoors: Door[] = [
   { id: ":w", keyGroups: [[":", "w", "\r"]] },
   { id: "SPC x s", keyGroups: [[" ", "x", "s"]] },
-  { id: ":wa", keyGroups: [[":", "w", "a", "\r"]], typedOnly: true, summary: NOT_SAVED },
+  { id: ":wa", keyGroups: [[":", "w", "a", "\r"]], typedOnly: true, line: REFUSED_SUMMARY },
   { id: "M-x save-buffer", keyGroups: [mx("save-buffer")] },
   { id: "M-x quick-save", keyGroups: [mx("quick-save")] },
   // The gate is asked by M-x kill-buffer: through keys sent by a client, `:bd` on a modified buffer opens
   // no prompt at all (measured on 2026-12-20; out of this piece).
   { id: "(save-buffer)", code: () => "(save-buffer)", answersNil: true },
   { id: "(quick-save)", code: () => "(quick-save)", answersNil: true },
-  { id: "(save-all-buffers)", code: () => "(save-all-buffers)", typedOnly: true, summary: NOT_SAVED },
+  { id: "(save-all-buffers)", code: () => "(save-all-buffers)", typedOnly: true, line: REFUSED_SUMMARY },
   { id: '(write-file "<the file of the buffer>")', code: (file) => `(write-file ${str(file)})`, answersNil: true },
   { id: "(file-save)", code: () => "(file-save)" },
   { id: "tmaxclient --save", clientArgs: () => ["--save"], clientFails: true },
@@ -305,7 +319,7 @@ const refusedDoors: Door[] = [
   // Last, the doors which leave the editor on another buffer when they DO go on after the save (the code
   // before this piece), then the doors which save and quit: when they do save, the editor is gone with the
   // daemon, and the rows which follow cannot be read.
-  { id: "M-x save-some-buffers, then yes", keyGroups: [mx("save-some-buffers"), ["y", "e", "s", "\r"]], typedOnly: true, summary: NOT_SAVED },
+  { id: "M-x save-some-buffers, then yes", keyGroups: [mx("save-some-buffers"), ["y", "e", "s", "\r"]], typedOnly: true, line: REFUSED_SUMMARY },
   { id: "M-x kill-buffer, then yes (the buffer is not killed)", keyGroups: [mx("kill-buffer"), ["y", "e", "s", "\r"]], keeps: true, typedOnly: true },
   { id: ":wq (the editor stays open)", keyGroups: [[":", "w", "q", "\r"]] },
   { id: ":x (the editor stays open)", keyGroups: [[":", "x", "\r"]] },
@@ -376,6 +390,10 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
             const why = `${door.id} [${name_(c)}]`;
             // A door with a prompt: its answer was taken before the row is read.
             if (door.keyGroups && door.keyGroups.length > 1) await quiet(session).catch(() => false);
+            // The line, read FIRST (before any other buffer is shown) and WHOLE: the sentence of the refusal
+            // stays on it after the door; a door which refused and then cleared the line fails here.
+            const onLine = await lineHolding(session, door.line ?? REFUSED).catch((error: unknown) => `no line to read: ${String(error)}`);
+            same(why, "the line says", onLine, door.line ?? REFUSED);
             // Read before any other buffer is shown: the row reads *Messages* by a switch.
             if (door.keeps) same(why, "the buffer is still in the editor", ((await session.lisp("(buffer-list)").catch(() => []) as string[]).includes(before.file)), true);
             // The disk: the text and the time the other program left.
@@ -386,7 +404,7 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
             // The person is told.
             const told = (await messages(session).catch(() => "")).slice(heard.length);
             same(why, "told the refusal", told.includes(REFUSED), true);
-            if (door.summary !== undefined) same(why, "the summary names what was not saved", told.includes(door.summary), true);
+            if (door.line !== undefined) same(why, "the summary is in *Messages* too", told.includes(door.line), true);
             if (door.answersNil) same(why, "the answer of the eval", answer, null);
             if (door.clientFails) same(why, "the client exits with the words of the refusal", [typeof answer === "number" && answer !== 0, out.includes(REFUSED)], [true, true]);
             if (door.rpcRejects) same(why, "the request is rejected with the words of the refusal", [JSON.stringify(answer).includes(REFUSED), JSON.stringify(answer).includes("rejected")], [true, true]);
@@ -422,6 +440,8 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
           const second = anotherProgramWrites(before.file, OTHER);
           await hearFrom(session);
           await keys(session, [":", "w", "\r"]);
+          // The line says the refusal, whole, before *Messages* is read (the reader switches buffers).
+          expect(await line(session)).toBe(REFUSED);
           expect([force.id, ...fileUntouched(before.file, second), (await saidSince(session)).includes(REFUSED)]).toEqual([force.id, OTHER, true, true]);
         }
       } finally { session.close(); }
@@ -449,6 +469,8 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
         const byTLisp = await opened(session, p, { by: "t-lisp" });
         await hearFrom(session);
         await keys(session, [":", "w", "\r"]);
+        // The line says the refusal, whole, before *Messages* is read (the reader switches buffers).
+        expect(await line(session)).toBe(REFUSED);
         expect([...fileUntouched(byTLisp.file, byTLisp.mtime), (await saidSince(session)).includes(REFUSED)]).toEqual([OTHER, true, true]);
         // The revert: the buffer reads the disk; the disk changes again; :w is refused.
         const reverted = await opened(session, p, { typedInto: true });
@@ -457,6 +479,8 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
         const again = anotherProgramWrites(reverted.file, "WRITTEN AGAIN BY ANOTHER PROGRAM\n");
         await hearFrom(session);
         await keys(session, [":", "w", "\r"]);
+        // The line says the refusal, whole, before *Messages* is read (the reader switches buffers).
+        expect(await line(session)).toBe(REFUSED);
         expect([...fileUntouched(reverted.file, again), (await saidSince(session)).includes(REFUSED)]).toEqual(["WRITTEN AGAIN BY ANOTHER PROGRAM\n", true, true]);
         // A file which was not there at the open and is there at the save: refused.
         const fresh = join(p.home, `f${++count}.txt`);
@@ -465,6 +489,8 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
         const made = anotherProgramWrites(fresh, OTHER);
         await hearFrom(session);
         await keys(session, [":", "w", "\r"]);
+        // The line says the refusal, whole, before *Messages* is read (the reader switches buffers).
+        expect(await line(session)).toBe(REFUSED);
         expect([...fileUntouched(fresh, made), (await saidSince(session)).includes(REFUSED)]).toEqual([OTHER, true, true]);
         // A file which is not there at the open and still not there at the save: written.
         const absent = join(p.home, `f${++count}.txt`);
@@ -498,6 +524,8 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
         const changed = anotherProgramWrites(other, OTHER);
         await hearFrom(session);
         await keys(session, [":", "w", "\r"]);
+        // The line says the refusal, whole, before *Messages* is read (the reader switches buffers).
+        expect(await line(session)).toBe(REFUSED);
         expect([...fileUntouched(other, changed), (await saidSince(session)).includes(REFUSED)]).toEqual([OTHER, true, true]);
       } finally { session.close(); }
     }, "C-6", [{ name: "a.txt", disk: ORIGINAL, content: ORIGINAL, modified: false }]);
@@ -513,6 +541,8 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
         const changed = anotherProgramWrites(file, OTHER);
         await hearFrom(session);
         await keys(session, [":", "w", "\r"]);
+        // The line says the refusal, whole, before *Messages* is read (the reader switches buffers).
+        expect(await line(session)).toBe(REFUSED);
         expect([...fileUntouched(file, changed), (await saidSince(session)).includes(REFUSED)]).toEqual([OTHER, true, true]);
       } finally { session.close(); }
     }, "C-8 R3", [{ name: "a.txt", disk: ORIGINAL, content: "TYPED BEFORE THE STOP\n", modified: true }]);
@@ -543,10 +573,86 @@ describe("SPEC-624: a save over a file changed on the disk, through the real ent
         const file = join(p.home, "a.txt");
         await hearFrom(session);
         await keys(session, [":", "w", "\r"]);
+        // The line says the refusal, whole, before *Messages* is read (the reader switches buffers).
+        expect(await line(session)).toBe(REFUSED);
         expect([readFileSync(file, "utf8"), (await saidSince(session)).includes(REFUSED)]).toEqual([OTHER, true]);
         await keys(session, [":", "w", "!", "\r"]);
         expect(readFileSync(file, "utf8")).toBe("TYPED BEFORE THE STOP\n");
       } finally { session.close(); }
     }, "C-8 R2", [{ name: "a.txt", disk: ORIGINAL, content: "TYPED BEFORE THE STOP\n", modified: true }], whileDown);
+  }, 60_000);
+
+  /** A file opened by the RPC `open` and typed into, its file NOT changed by another program: a bulk save writes it. */
+  const toWrite = async (session: Session, p: Places, name: string): Promise<string> => {
+    const file = join(p.home, name);
+    writeFileSync(file, ORIGINAL);
+    await session.request("open", { filepath: file });
+    await keys(session, ["i", "X", "\x1b"]);
+    return file;
+  };
+  /** A buffer which has no file, typed into. */
+  const withNoFile = async (session: Session): Promise<void> => {
+    await session.lisp('(progn (buffer-create "notes") (buffer-switch "notes"))');
+    await keys(session, ["i", "X", "\x1b"]);
+  };
+  const THREE = "Saved 1 buffer(s); 1 not saved: its file changed on disk — use :w! to force; 1 with no file";
+
+  test("C-5 :wa with one buffer to write, one whose file changed and one with no file: the first is written, the second is not, and the line says the whole sentence", async () => {
+    await withDaemon(async (p) => {
+      const session = await Session.open(p);
+      try {
+        const written = await toWrite(session, p, "to-write.txt");
+        const refused = await opened(session, p, { typedInto: true });
+        await withNoFile(session);
+        await keys(session, [":", "w", "a", "\r"]);
+        expect([readFileSync(written, "utf8"), ...fileUntouched(refused.file, refused.mtime), await line(session)]).toEqual([`X${ORIGINAL}`, OTHER, true, THREE]);
+      } finally { session.close(); }
+    }, "C-5 :wa, three buffers");
+  }, 60_000);
+
+  test("C-5 save-some-buffers asked yes for one buffer to write, one whose file changed and one with no file: the first is written, the second is not, and the line says the whole sentence", async () => {
+    await withDaemon(async (p) => {
+      const session = await Session.open(p);
+      try {
+        const written = await toWrite(session, p, "to-write.txt");
+        const refused = await opened(session, p, { typedInto: true });
+        await withNoFile(session);
+        await act({ id: "save-some, yes three times", keyGroups: [mx("save-some-buffers"), ["y", "e", "s", "\r"], ["y", "e", "s", "\r"], ["y", "e", "s", "\r"]] }, session, p, "");
+        await quiet(session);
+        expect([readFileSync(written, "utf8"), ...fileUntouched(refused.file, refused.mtime), await lineHolding(session, "Saved")]).toEqual([`X${ORIGINAL}`, OTHER, true, THREE]);
+      } finally { session.close(); }
+    }, "C-5 save-some, three buffers");
+  }, 60_000);
+
+  test("C-5 :wq and :x on a buffer with no file: nothing is written, the editor stays open, the buffer keeps its text and the line says why", async () => {
+    await withDaemon(async (p) => {
+      const session = await Session.open(p);
+      try {
+        await session.lisp('(progn (buffer-create "notes") (buffer-switch "notes"))');
+        let typed = "";
+        for (const quit of [[":", "w", "q", "\r"], [":", "x", "\r"]]) {
+          await keys(session, ["i", "X", "\x1b"]);
+          typed = `X${typed}`;
+          await keys(session, quit);
+          expect([(await session.request("ping").then(() => true, () => false)), ...(await look(session)), await line(session)]).toEqual([true, "notes", null, true, typed, "Buffer has no associated file"]);
+        }
+      } finally { session.close(); }
+    }, "C-5 :wq, no file");
+  }, 60_000);
+
+  test("C-9 a buffer with no file: tmaxclient --command save-buffer and tmaxclient --save exit with an error and its words; tmaxclient --command kill-buffer exits 1; a raw command kill-buffer of a name which is not there answers a failure", async () => {
+    await withDaemon(async (p) => {
+      const session = await Session.open(p);
+      try {
+        await session.lisp('(progn (buffer-create "notes") (buffer-switch "notes"))');
+        const command = client(p, ["--command", "save-buffer"]);
+        expect([command.code !== 0, command.out.includes("No file to save")]).toEqual([true, true]);
+        const save = client(p, ["--save"]);
+        expect([save.code !== 0, save.out.includes("No filename to save to")]).toEqual([true, true]);
+        const kill = client(p, ["--command", "kill-buffer"]);
+        expect([kill.code !== 0, kill.out.includes("Buffer name required for kill-buffer")]).toEqual([true, true]);
+        expect(await session.request("command", { command: "kill-buffer", bufferName: "no-such-buffer-624" })).toEqual({ success: false, error: "Buffer no-such-buffer-624 not found" });
+      } finally { session.close(); }
+    }, "C-9, no file");
   }, 60_000);
 });

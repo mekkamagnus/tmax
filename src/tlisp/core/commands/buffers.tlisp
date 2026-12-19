@@ -230,8 +230,10 @@ line says why. On \"no\" (or anything else), kill without saving."
   "Kill a buffer, prompting to save first if it is modified (Emacs convention).
 NAME defaults to the current buffer. When the buffer is modified, opens a
 yes/no completing-read prompt; \"yes\" saves then kills, \"no\" kills without
-saving. Unmodified buffers are killed immediately. After the kill the current
-buffer switches to the next survivor (or *scratch*).
+saving. When the save is refused (the file changed on the disk since the
+buffer knew it), the buffer is not killed: it keeps its text, and the
+status line says why. Unmodified buffers are killed immediately. After the
+kill the current buffer switches to the next survivor (or *scratch*).
 Note: the command-line :bd/:bdelete path is wired in command-line.tlisp."
   (interactive)
   (let ((target (or name (buffer-current))))

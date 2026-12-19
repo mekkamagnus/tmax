@@ -50,7 +50,8 @@ Options:
   --eval CODE            Evaluate T-Lisp code
   --key KEY              Send a keypress to the active frame
   --keys SEQUENCE        Replay a key sequence on the active frame
-  --command NAME         Execute an editor command by name
+  --command NAME         Execute an editor command by name (exits 1 when the command
+                         answers a failure, with its words)
   --save                 Save current buffer to its file
   --save-as FILE         Save current buffer to a specific file
   --diagnostics          List recent T-Lisp diagnostics

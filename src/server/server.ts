@@ -38,7 +38,7 @@ import type {
 } from './rpc/types.ts';
 import { PROTOCOL_VERSION } from './rpc/types.ts';
 import type { ServerContext, ClientRecord, FrameObservability } from './rpc/handlers/context.ts';
-import { createEditingHandlers } from './rpc/handlers/editing.ts';
+import { createEditingHandlers, tlispStringOf } from './rpc/handlers/editing.ts';
 import { createFramesHandlers } from './rpc/handlers/frames.ts';
 import { createConfirmationHandlers } from './rpc/handlers/confirmation.ts';
 import { confirmationService } from '../editor/api/confirmation-service.ts';
@@ -728,14 +728,6 @@ export class TmaxServer {
   }
 
   /**
-   * Apply a workspace to the editor of this daemon, and remember that this daemon opened it.
-   *
-   * SPEC-504 (#504): only a workspace opened here is written by a door which writes on its own
-   * (the shutdown, the timer, the debounce, the save before a switch). A workspace registered
-   * without being applied (under `--clean`, where the saved workspace is put aside and never
-   * opened) was written over at the exit by what the editor exported in its place.
-   */
-  /**
    * #624: the buffers the editor shows now came to know their files. T-Lisp keeps the times
    * (`save-know-buffers`, in editor/commands/save): every buffer with a file which knows no time yet knows
    * it as of now; a buffer of CHANGED (its file changed since a dated save, a load of a workspace tells
@@ -748,7 +740,8 @@ export class TmaxServer {
    */
   private buffersKnowTheirFiles(changed: string[]): void {
     const interpreter = this.editor.getInterpreter();
-    const code = `(save-know-buffers (list ${changed.map((name) => JSON.stringify(name)).join(' ')}))`;
+    // The names are quoted for the reader of T-Lisp (`tlispStringOf`), as every string handed to it is.
+    const code = `(save-know-buffers (list ${changed.map((name) => tlispStringOf(name)).join(' ')}))`;
     const known = interpreter.execute(code);
     if (Either.isLeft(known)) {
       const failure = known.left as { message?: string };
@@ -756,6 +749,14 @@ export class TmaxServer {
     }
   }
 
+  /**
+   * Apply a workspace to the editor of this daemon, and remember that this daemon opened it.
+   *
+   * SPEC-504 (#504): only a workspace opened here is written by a door which writes on its own
+   * (the shutdown, the timer, the debounce, the save before a switch). A workspace registered
+   * without being applied (under `--clean`, where the saved workspace is put aside and never
+   * opened) was written over at the exit by what the editor exported in its place.
+   */
   private applyWorkspaceToEditor(workspace: WorkspaceState): void {
     // SPEC-504 (round 9, F-49; round 11, F-54): THE place where the editor is shown a workspace, by
     // whichever door it is asked for (the activation of a frame, the switch, the move of a window, the
@@ -1627,7 +1628,9 @@ export class TmaxServer {
     // #624: the buffers which were in the editor before the bindings could record them (the workspace of
     // the start, the file the entry of a terminal opened) know their files now, as of this start.
     this.saveTimesReady = true;
-    this.buffersKnowTheirFiles(datedConflictsOf(this.workspaces.get(this.activeWorkspaceId)));
+    // Only a workspace this daemon SHOWS tells which buffers come with a changed file: the workspace of
+    // the start is registered under `--clean` and never shown (the editor of a terminal, `tmax --clean`).
+    this.buffersKnowTheirFiles(this.appliedWorkspaces.has(this.activeWorkspaceId) ? datedConflictsOf(this.workspaces.get(this.activeWorkspaceId)) : []);
     await this.editor.loadInitFilePublic(this.initFilePath);
     this.registerWorkspaceBuiltins();
 

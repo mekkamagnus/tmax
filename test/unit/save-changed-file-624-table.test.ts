@@ -60,18 +60,21 @@ const ORIGINAL = "ORIGINAL\n";
 const OTHER = "WRITTEN BY ANOTHER PROGRAM\n";
 const REFUSED = "File changed on disk since open — use :w! to force";
 
-interface Saved { name: string; disk?: string; content: string; modified?: boolean; dated?: boolean }
+/** `file` is the name of the file under the home when it is not the name of the buffer. */
+interface Saved { name: string; file?: string; disk?: string; content: string; modified?: boolean; dated?: boolean }
 /** A saved workspace of the given name under the home of the row: each file written, each file buffer dated unless `dated` is false. */
-const seedWorkspace = (p: Places, name: string, buffers: Saved[]): void => {
+const seedWorkspace = (p: Places, name: string, given: Saved[]): void => {
+  // A name written THE_HOME in a row is the path of the home of the row: the name of a buffer the entry of a terminal opens.
+  const buffers = given.map((b) => ({ ...b, name: b.name.replaceAll("THE_HOME", p.home) }));
   const dir = join(p.home, ".config/tmax/workspaces");
   mkdirSync(dir, { recursive: true });
   const now = new Date().toISOString();
-  for (const b of buffers) if (b.disk !== undefined) writeFileSync(join(p.home, b.name), b.disk);
+  for (const b of buffers) if (b.disk !== undefined) writeFileSync(join(p.home, b.file ?? b.name), b.disk);
   const file = join(dir, `${name}.json`);
   writeFileSync(file, JSON.stringify({
     metadata: { id: name === "default" ? "11111111-1111-4111-8111-111111111111" : "22222222-2222-4222-8222-222222222222", name, createdAt: now, lastAccessed: now, formatVersion: 1 },
     buffers: buffers.map((b) => {
-      const path = join(p.home, b.name);
+      const path = join(p.home, b.file ?? b.name);
       const stamp = b.disk === undefined ? undefined : statSync(path);
       return {
         name: b.name, filename: b.disk === undefined ? undefined : path, content: b.content, modified: b.modified ?? false, majorMode: "text-mode", cursorLine: 0, cursorColumn: 0,
@@ -214,7 +217,7 @@ describe("SPEC-624, the table: the server of a daemon and the editor of a termin
     });
   }, 30_000);
 
-  test("C-8 a record with no date: a modified buffer whose file did not change saves; a change of the file after the load is refused", async () => {
+  test("C-6, C-8 a record with no date: a modified buffer whose file did not change saves (as before the piece); a change of the file after the load is refused", async () => {
     await withServer({ workspaces: [{ name: "default", buffers: [{ name: "a.txt", disk: ORIGINAL, content: "TYPED BEFORE THE STOP\n", modified: true, dated: false }] }] }, async ({ editor, p }) => {
       const file = join(p.home, "a.txt");
       await keys(editor, W);
@@ -259,6 +262,85 @@ describe("SPEC-624, the table: the server of a daemon and the editor of a termin
       // A buffer with no file: the same doors say that nothing was written.
       await json('(buffer-switch "*scratch*")');
       expect([await refused(() => handlers.command({ command: "save-buffer" })), await refused(() => handlers["save-file"]({}))]).toEqual(["No file to save", "No filename to save to (open a file or provide a filename param)"]);
+      // (file-save) on a buffer with no file: nothing is written and the line says why.
+      await json("(file-save)");
+      expect(await lineChanges(editor, "saving...")).toBe("Buffer has no associated file");
+    });
+  }, 30_000);
+
+  test("C-6, F-1 the editor of a terminal under a clean start: the saved workspace is registered and never shown, so it tells nothing; a file of the command line whose buffer has the name of a dated conflicting buffer of that workspace is written by :w right after the open", async () => {
+    await withServer({
+      embedded: true, file: "a.txt",
+      // A dated record whose buffer is named as the entry names the file of its command line; its file is written again by the open of the row, so the date no longer matches.
+      workspaces: [{ name: "default", buffers: [{ name: "THE_HOME/a.txt", file: "a.txt", disk: "OLDER\n", content: "OLDER\n" }] }],
+    }, async ({ editor, p }) => {
+      const file = join(p.home, "a.txt");
+      await typeX(editor);
+      await keys(editor, W);
+      expect([editor.getState().currentBufferName, readFileSync(file, "utf8"), said(editor)]).toEqual([file, `X${ORIGINAL}`, `Saved ${file}`]);
+    });
+  }, 30_000);
+
+  test("C-5 :wa with one buffer to write and one whose file changed: the first is written, the second is not, and the line says the whole sentence", async () => {
+    await withServer({}, async ({ editor, handlers, p }) => {
+      const toWrite = join(p.home, "to-write.txt");
+      writeFileSync(toWrite, ORIGINAL);
+      await handlers.open({ filepath: toWrite });
+      await typeX(editor);
+      const refused = join(p.home, "refused.txt");
+      writeFileSync(refused, ORIGINAL);
+      await handlers.open({ filepath: refused });
+      await typeX(editor, "Y");
+      const mtime = anotherProgramWrites(refused, OTHER);
+      await keys(editor, [":", "w", "a", "\r"]);
+      expect([readFileSync(toWrite, "utf8"), ...untitled(refused, mtime), said(editor)]).toEqual([`X${ORIGINAL}`, OTHER, true, "Saved 1 buffer(s); 1 not saved: its file changed on disk — use :w! to force"]);
+    });
+  }, 30_000);
+
+  test("C-8, F-4 a buffer whose NAME holds a control character (U+0001) and whose record holds a date: it knows its file as changed (the name reaches T-Lisp as it is): (save-buffer) is refused until revert-buffer", async () => {
+    // The name is quoted for the reader of T-Lisp, which takes the character as it is (measured: `(length "a<U+0001>b")` is 3).
+    const odd = `a${String.fromCharCode(1)}b`;
+    await withServer({
+      workspaces: [{ name: "default", buffers: [{ name: odd, file: "a.txt", disk: ORIGINAL, content: "TYPED BEFORE THE STOP\n", modified: true }] }],
+      beforeStart: (p) => { anotherProgramWrites(join(p.home, "a.txt"), OTHER); },
+    }, async ({ editor, json, p }) => {
+      const file = join(p.home, "a.txt");
+      const mtime = statSync(file).mtimeMs;
+      expect([editor.getState().currentBufferName, await json("(save-buffer)"), ...untitled(file, mtime), said(editor)]).toEqual([odd, null, OTHER, true, REFUSED]);
+      await json("(revert-buffer)");
+      expect(await json("(buffer-text)")).toBe(OTHER);
+    });
+  }, 30_000);
+
+  test("C-4 a forced save writes over the changed file, and the buffer then knows the file as it was written: a second change is refused again", async () => {
+    await withServer({}, async ({ editor, handlers, json, p }) => {
+      const file = join(p.home, "a.txt");
+      writeFileSync(file, ORIGINAL);
+      await handlers.open({ filepath: file });
+      await typeX(editor);
+      anotherProgramWrites(file, OTHER);
+      expect([await json("(save-buffer nil t)"), readFileSync(file, "utf8"), said(editor)]).toEqual([file, `X${ORIGINAL}`, `Saved ${file}`]);
+      const second = anotherProgramWrites(file, OTHER);
+      await typeX(editor, "Y");
+      expect([await json("(save-buffer)"), ...untitled(file, second), said(editor)]).toEqual([null, OTHER, true, REFUSED]);
+    });
+  }, 30_000);
+
+  test("C-6 a buffer which knows no time of its file (the file is given to it by code) saves as before; a file gone from the disk is written again", async () => {
+    await withServer({}, async ({ editor, handlers, json, p }) => {
+      const given = join(p.home, "given.txt");
+      writeFileSync(given, "AN OLD TEXT NO BUFFER READ\n");
+      await json('(progn (buffer-create "work") (buffer-switch "work") (buffer-insert "# typed"))');
+      await json(`(set-buffer-filename ${JSON.stringify(given)})`);
+      await keys(editor, W);
+      expect([readFileSync(given, "utf8"), said(editor)]).toEqual(["# typed", `Saved ${given}`]);
+      const gone = join(p.home, "gone.txt");
+      writeFileSync(gone, ORIGINAL);
+      await handlers.open({ filepath: gone });
+      rmSync(gone);
+      await typeX(editor);
+      await keys(editor, W);
+      expect([readFileSync(gone, "utf8"), said(editor)]).toEqual([`X${ORIGINAL}`, `Saved ${gone}`]);
     });
   }, 30_000);
 });

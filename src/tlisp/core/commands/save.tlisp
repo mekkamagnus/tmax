@@ -65,10 +65,12 @@ current buffer)."
       (message "Buffer has no associated file")
       (return-from save-buffer nil))
     ;; Concurrent-modification check (#65 / BUG-55, #624). Skip if force is truthy.
-    ;; known-mtime is nil when the buffer knows no time of this path (a file
-    ;; given to a buffer by code, a save under another name): the truthiness
-    ;; check short-circuits before string= so nil never reaches it. A file
-    ;; which is gone from the disk is written again: current-mtime is nil.
+    ;; known-mtime is nil when no buffer ever knew this path (a file given to a
+    ;; buffer by code, a name no buffer opened): the truthiness check
+    ;; short-circuits before string= so nil never reaches it. A save under a
+    ;; name which a buffer knew IS checked, as a save of the file of the buffer
+    ;; is. A file which is gone from the disk is written again: current-mtime
+    ;; is nil.
     (let ((known-mtime (hashmap-get saved-modtimes path))
           (current-mtime (file-modtime path)))
       (when (and known-mtime
@@ -159,24 +161,29 @@ A candidate is modified and not special (special buffers have no file)."
 ;; save-some-return-buffer is the buffer to restore when done; save-some-count
 ;; is the running tally of buffers actually saved (for the summary message);
 ;; save-some-refused counts the buffers whose save was refused (#624: the file
-;; changed on the disk since the buffer knew it), which the summary names.
+;; changed on the disk since the buffer knew it) and save-some-nofile the
+;; buffers asked for which have no file: the summary names both.
 (defvar save-some-queue (list))
 (defvar save-some-return-buffer nil)
 (defvar save-some-count 0)
 (defvar save-some-refused 0)
+(defvar save-some-nofile 0)
 
 ;; #624: what a bulk save says at its end. A buffer which was asked for and NOT
 ;; written is named with its reason: "Saved" alone would let a person believe
 ;; that every buffer was written.
 (defun save-summary ()
   "The sentence of the end of save-some-buffers and save-all-buffers: how
-many buffers were written, and how many were not written because their file
-changed on the disk since their buffer knew it."
+many buffers were written, how many were not written because their file
+changed on the disk since their buffer knew it, and how many have no file."
   (concat "Saved " (number-to-string save-some-count) " buffer(s)"
           (if (> save-some-refused 0)
             (concat "; " (number-to-string save-some-refused) " not saved: "
                     (if (> save-some-refused 1) "their" "its")
                     " file changed on disk — use :w! to force")
+            "")
+          (if (> save-some-nofile 0)
+            (concat "; " (number-to-string save-some-nofile) " with no file")
             "")))
 (defvar save-some-current-name nil)
 
@@ -224,7 +231,9 @@ next candidate via save-some-prompt-next."
         (if (save-buffer)
           (setq save-some-count (+ save-some-count 1))
           (setq save-some-refused (+ save-some-refused 1)))
-        (message (concat "Buffer " name " has no associated file"))))
+        (progn
+          (message (concat "Buffer " name " has no associated file"))
+          (setq save-some-nofile (+ save-some-nofile 1)))))
     (save-some-prompt-next)))
 
 (defun save-some-buffers ()
@@ -233,11 +242,13 @@ Iterates every live buffer; for each modified, non-special one, opens a
 yes/no minibuffer prompt and runs save-buffer on \"yes\". A buffer whose file
 changed on the disk since the buffer knew it is not written, and the summary
 says how many were not. Special buffers (*scratch*, *Messages*, *daemon*)
-and file-less modified buffers are skipped. Drives the quit-safety path."
+and file-less modified buffers are asked for and not written (the summary
+says how many). Drives the quit-safety path."
   (interactive)
   (setq save-some-return-buffer (buffer-current))
   (setq save-some-count 0)
   (setq save-some-refused 0)
+  (setq save-some-nofile 0)
   (setq save-some-current-name nil)
   (setq save-some-queue (save-some-build-queue))
   (save-some-prompt-next))
@@ -261,7 +272,10 @@ caller restores the originating buffer."
       (if (save-buffer)
         (setq save-some-count (+ save-some-count 1))
         (setq save-some-refused (+ save-some-refused 1)))
-      (message (concat "Buffer " name " has no associated file")))))
+      (progn
+        (message (concat "Buffer " name " has no associated file"))
+        (setq save-some-nofile (+ save-some-nofile 1))
+        nil))))
 
 (defun save-all-buffers ()
   "Save every modified, non-special buffer that has a file (no prompt).
@@ -275,6 +289,7 @@ buffers saved, and of those not."
         (queue (save-some-build-queue)))
     (setq save-some-count 0)
     (setq save-some-refused 0)
+    (setq save-some-nofile 0)
     (dolist (details queue)
       (save-all-save-one details))
     (buffer-switch start)

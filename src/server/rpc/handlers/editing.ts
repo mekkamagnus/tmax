@@ -39,7 +39,7 @@ import { statSync } from "node:fs";
  * `\t`, `\r`, `\e`, `\\` and `\\"`, and reads any other `\x` as `x`: `JSON.stringify` is no
  * quoting for it.
  */
-const tlispStringOf = (text: string): string => {
+export const tlispStringOf = (text: string): string => {
   const escapes: Record<string, string> = { "\\": "\\\\", "\"": "\\\"", "\n": "\\n", "\t": "\\t", "\r": "\\r", "\x1b": "\\e" };
   return `"${text.replace(/[\\\n\t\r"\x1b]/g, (char) => escapes[char] ?? char)}"`;
 };
