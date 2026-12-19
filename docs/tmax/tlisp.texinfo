@@ -8062,8 +8062,8 @@ file extensions; leading dots are normalized, so @code{".py"} and
 @deffn Function major-mode-set name
 Set the current buffer's major mode to @var{name} and run its hook.
 The major mode of a buffer is kept by a saved workspace and comes back
-with the buffer, by name: the hook runs here alone, and not when a
-workspace brings the mode back.
+with the buffer, by name: the hook runs when a mode is set, and not
+when a workspace brings the mode back.
 @end deffn
 
 @deffn Function major-mode-get

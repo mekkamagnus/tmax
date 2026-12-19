@@ -7086,8 +7086,8 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
  -- Function: major-mode-set name
      Set the current buffer's major mode to NAME and run its hook.  The
      major mode of a buffer is kept by a saved workspace and comes back
-     with the buffer, by name: the hook runs here alone, and not when a
-     workspace brings the mode back.
+     with the buffer, by name: the hook runs when a mode is set, and not
+     when a workspace brings the mode back.
 
  -- Function: major-mode-get
      Return the current buffer-local major mode name.
@@ -10240,24 +10240,24 @@ Node: Editor API --- Hooks348010
 Node: Editor API --- Loading348800
 Node: Editor API --- Syntax349715
 Node: Editor API --- Major Modes366901
-Node: Editor API --- Minor Modes383267
-Node: Editor API --- Plugins389378
-Node: Editor API --- Windows390347
-Node: Editor API --- Registers391142
-Node: Editor API --- LSP391941
-Node: Editor API --- Navigation393935
-Node: Editor API --- Count Prefix411926
-Node: Editor API --- Dired412379
-Node: Editor API --- Replace423089
-Node: Editor API --- Indent423909
-Node: Editor API --- Miscellaneous424534
-Node: Editor API --- AST493477
-Node: Editor API --- Clipboard496349
-Node: Editor API --- Terminal & Viewport497086
-Node: Editor API --- Browse URL503173
-Node: Editor API --- Confirmations507521
-Node: Testing Framework524789
-Node: Index526168
+Node: Editor API --- Minor Modes383275
+Node: Editor API --- Plugins389386
+Node: Editor API --- Windows390355
+Node: Editor API --- Registers391150
+Node: Editor API --- LSP391949
+Node: Editor API --- Navigation393943
+Node: Editor API --- Count Prefix411934
+Node: Editor API --- Dired412387
+Node: Editor API --- Replace423097
+Node: Editor API --- Indent423917
+Node: Editor API --- Miscellaneous424542
+Node: Editor API --- AST493485
+Node: Editor API --- Clipboard496357
+Node: Editor API --- Terminal & Viewport497094
+Node: Editor API --- Browse URL503181
+Node: Editor API --- Confirmations507529
+Node: Testing Framework524797
+Node: Index526176
 
 End Tag Table
 
