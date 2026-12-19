@@ -1,0 +1,114 @@
+# SPEC-634 — The hour of the holder: `status` says from when a holder HOLDS, and a pid alone frees no lock (#634, piece 1)
+
+Status: in grading, branch `issue-634`
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
+`RECORD-634-the-hour-of-the-holder.md` beside this file. This file changes only when the goal, a criterion, a
+decision, the census, a point under Open, a point under "Out of this piece" or "Where the rest is" changes, or
+its Status. Rule: `rules/specs.md`.
+
+Written 2026-12-20 from issue #634 and the order of the lead (`LOCK634-ORDER.md`, not committed), on `main`
+`c4e17774`. The order gives three pieces on one script, `scripts/heavy-run.ts`, and this is the first; the
+other two are #627 (the folder of the lock follows a private HOME) and #630 (a take that waits speaks every
+second). The order was written under the rule of the user of 2026-12-17 ("Three, lead starts next").
+
+## Goal
+
+The lock of the machine is exclusive and its queue is by arrival, and what it SAYS is true. Issue #634 reports
+that a second chain took the lock at 19:39:18 while the chain of #498 held it ("taken 19:32:51, holder alive").
+The cause was found by a measure: the lock did not let it. `status` named as "taken" the hour at which a take
+**arrived**, not the hour at which it **took** the lock: a take that waited an hour was shown as the holder
+of that hour, beside the chain that really held the lock. After this piece:
+
+1. the folder of a holder says the moment of the take. `status` names a holder `taken <that hour>`; a waiter is
+   said `waiting since` the hour it arrived; and the line of a waiter names the hour its holder took.
+2. `release --as <pid>` frees the lock only when that pid is still the process named in the holder. Before, the
+   pid alone freed it, where the two other doors that remove a holder compare the start time too.
+
+The lock itself — who takes it, and in which order — is not changed by this piece.
+
+## Decisions of the user
+
+The labels are quoted; the place is named.
+
+- 2026-12-17, about 13:12: "Recommended options at once" — a question for the user no longer stops a piece
+  (the pane; `LOCK634-ORDER.md` quotes it).
+- 2026-12-18, 04:10: decision 2 of RFC-060, where the lock lives: "one by machine, in a fixed folder of the
+  home"; decision 3, the order of the queue: "by arrival" (the dialog `/ask-user-question` of the lead;
+  `SPEC-533-machine-owner-p1.md`). This piece changes neither.
+
+## Criteria
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | The folder of a holder says the MOMENT OF THE TAKE: `acquireLock` writes the holder with a `since` that is the moment it makes the holder, whatever `since` the record it was given carries; the taker still frees it by its pid and its start time | `test/unit/heavy-run.test.ts` row "a holder is written with the hour at which it took the lock…" |
+| C-2 | `status` names a holder `taken <the hour of the take>`. A take that waited is in the queue, `waiting since` its arrival, while another holds; when it holds, the hour said is after the end of the run before it and after its own arrival by the time it waited; and every line of a waiter behind it names that hour | row "status says of a holder the hour at which it took the lock…" |
+| C-3 | `acquire --as` writes the same hour: behind a holder it waits, and the holder it writes names an hour after that one was removed | row "acquire holds the lock from the hour at which it took it…" |
+| C-4 | `release --as <pid>` frees the lock only when that pid is still the process named in the holder: live, with the start time of the record. The same pid with ANOTHER start time removes nothing and the next run takes the lock over; a look that cannot say (`ps` does not answer) removes nothing | rows "release --as frees no lock but the one its own process holds…" and "release --as frees nothing on a look that cannot say…" |
+| C-5 | The lock is exclusive and its queue by arrival at the head: the four rows that pin it with real takes are in the tree unchanged and pass with every other row of the file | rows "at no moment do two heavy runs overlap…", "in order of arrival…", "a run that arrives does not pass a waiter…", "two takers of one dead lock at once…" |
+| C-6 | On the code of main, in a folder of the lock of the measure's own: takes started together and staggered never overlap and are served by arrival; and the hour in the folder of a holder was the hour of its arrival | `GRADE/634/measure/stress-head.txt` (record) |
+| C-7 | The takes of the night whose log exists: each arrived at the hour `status` gave it and took the lock later; no two holds overlap; they were served by arrival | `GRADE/634/measure/night.txt` and the logs it names (record) |
+| C-8 | The new rows were seen red on `main` `c4e17774`, at the assertion of the defect, and are green at the head; the whole file is green alone at the head | `GRADE/634/red/`, `GRADE/634/logs/` (record) |
+| C-9 | The typechecks pass: `bun run typecheck:src`, `typecheck:test`, `typecheck` | the logs of the landing (record) |
+| C-10 | The full unit suite and the sweep ran under the lock at the head that lands, compared by name with the baseline of main; the mutation run was made once and every mutant was killed | the record, under Evidence (record) |
+
+## The census of each class
+
+Every member by a search of the code on `main` `c4e17774` (`rg`), and what this piece does to it.
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| Writers of the folder of a holder in the script | 1 | `rg -n 'makeRecordDir\(holderDir' scripts/heavy-run.ts`: in `acquireLock`. It writes the moment of the take (C-1) |
+| Holders written by hand, in the rows | 19 | `rg -c 'writeHolder\(' test/unit/heavy-run.test.ts` (18) and `test/unit/main-baseline.test.ts:260` (1): all in a folder of the lock of the test |
+| Lines of the script that say the `since` of a holder as an hour | 4 | `lineOf(…, "taken", …)` in `scripts/heavy-run.ts`: the line of the holder in `status`, the line of waiting, the warning of a takeover, the refusal of `release`. All four read the folder, so all four say the hour of the take after C-1 |
+| Doors of the script that remove the folder of a holder | 3 | `removeRecordDir(join(lockDir, HOLDER))`: `takeOver` (the same dead record, pid and start time, under the guard), `releaseHolder` (pid and start time), `release --as` (the pid alone: changed by C-4) |
+| Files that import the script | 5 | `rg -l 'heavy-run\.ts"' scripts test`: `scripts/lead-watch.ts` and `scripts/main-baseline.ts`; the rows `heavy-run`, `lead-watch`, `main-baseline`. `lead-watch` carries the `since` of a holder into its model and says nowhere an hour of it; the hour of a WAITER (its arrival) is not changed |
+| Rows that pin the lock with real takes, before this piece | 4 | `test/unit/heavy-run.test.ts`: "at no moment do two heavy runs overlap…", "in order of arrival…", "a run that arrives does not pass a waiter…", "two takers of one dead lock at once…" |
+| Copies of the script in the worktrees of the machine | 10 | `shasum` of `scripts/heavy-run.ts` and `scripts/run-bounded.ts` in every worktree that holds one: all identical to `main` (the record, M-1) |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the text.
+
+- **Q-1 (asks)** `status` says of a holder the hour of the take alone. Must it also say how long that holder
+  waited before it took (the hour of its arrival)? (a) no: the least change — the arrival is in the queue
+  while the take waits, and in the log of the take; (b) yes, as a second hour on the line of the holder.
+  Recommended: (a). State: open — built on (a).
+- **Q-2 (asks)** `release --as <pid>` for a pid that is the one in the lock but is no longer a live process
+  (gone, or the pid is another's now): (a) it refuses and says so, and `release` (or the next run, by the
+  takeover) frees the lock; (b) the old way: the pid alone frees it. Recommended: (a) — "a pid alone is not a
+  process" (`rules/machine.md`, rule 5). The engine calls `release --as` with its own pid while it lives, and
+  does not read the exit. State: open — built on (a).
+- **Q-3** The event of #634 itself (2026-12-19 at 19:39) cannot be read again: the logs of the tab of #498
+  and of the tab of the manuals of that hour are gone (the folders of the papers of those tabs hold none).
+  The three readings of the night that CAN be read are all the same defect (the record, M-3). Recommended:
+  leave — nothing to build. State: open.
+
+## Out of this piece
+
+- A take can sit in `recordOf` for as long as `ps` does not give it its start time (up to its limit, 6 h by
+  default): it is in no queue then, and `status` does not show it (`scripts/heavy-run.ts`, `recordOf`). Not
+  measured tonight; for the lead to judge.
+- A waiter stood FIRST in the queue at 04:20:40 on 2026-12-20 (the take of the engine tab saw itself "place 2
+  of 2" behind it) and was gone by 04:22:28: no log of it was found, and it was not identified. The lock was
+  held by another from 04:17:06 to 04:22:28, so it took nothing.
+- `status` numbers the dead waiters in its list, and counts them in "queue: N waiting" while the line of a
+  waiter counts the living alone (`statusLines`). A truth of the COUNT, not of the order.
+- A row of the runner is red alone under a load and green after: `test/unit/run-bounded.test.ts`, "endTreeOfPid
+  signals neither a group nor a pid of a leader whose pid reads as another's" (line 434: it receives no child
+  of its leader, a `sleep 30` started a moment before the table is read). Red alone four times at loads of 176,
+  37, 25 and 54, green nine times after (the record, M-11). The file and `scripts/run-bounded.ts` have the same
+  bytes on `main`: not of this piece. For the lead to file.
+- #627: the folder of the lock follows a private HOME (piece 2 of the order). #630: a take that waits says its
+  place every second (piece 3).
+- A run that does not go through `take` is invisible to the lock: `suite-of-tree.ts` of the engine tab (in its
+  `GRADE/056/trial-stop/`) takes the lock; a script of another tab that runs a suite without it is the
+  business of that tab.
+
+## Where the rest is
+
+- The record of the run: `RECORD-634-the-hour-of-the-holder.md`.
+- The order of the tab: `LOCK634-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches, the two measures and their readers): `GRADE/634/` (not committed).
+- The rules of the lock: `rules/machine.md`; the design: `docs/rfcs/RFC-060-one-owner-of-the-machine.md`,
+  `SPEC-533-machine-owner-p1.md`.
