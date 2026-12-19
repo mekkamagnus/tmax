@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!--
+  The job of launchd of the watch (RFC-060, S4; scripts/lead-watch.ts). This is a TEMPLATE:
+  {{REPO}}, {{BUN}} and {{LOG}} are placeholders. The command of install is in the usage text of
+  scripts/lead-watch.ts; no job is loaded by the script. The lead installs it after the landing,
+  by the word of the user.
+-->
+<dict>
+  <key>Label</key>
+  <string>com.tmax.lead-watch</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{BUN}}</string>
+    <string>{{REPO}}/scripts/lead-watch.ts</string>
+    <string>--live</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>{{REPO}}</string>
+
+  <!-- Every minute; and once when the job is loaded. -->
+  <key>StartInterval</key>
+  <integer>60</integer>
+  <key>RunAtLoad</key>
+  <true/>
+
+  <!-- One line by finding goes here; nothing when there is none. -->
+  <key>StandardOutPath</key>
+  <string>{{LOG}}</string>
+  <key>StandardErrorPath</key>
+  <string>{{LOG}}</string>
+</dict>
+</plist>
