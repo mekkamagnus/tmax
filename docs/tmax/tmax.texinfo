@@ -1827,10 +1827,10 @@ A count typed before it is read by the @kbd{b} that follows the
 @item @kbd{SPC e e}
 Evaluate the form that ends before the cursor on the line
 (@code{eval-last-sexp}); when no form does, the status line says
-@samp{No sexp before point}.  On this head the key is reached by no
-press: @kbd{SPC e} is bound and runs at the second key, then @kbd{e}
-moves the cursor to the end of the next word.  The command is run by
-its name instead: @kbd{M-x eval-last-sexp}.
+@samp{eval-last-sexp: no sexp before point}.  On this head the key is
+reached by no press: @kbd{SPC e} is bound and runs at the second key, then
+@kbd{e} moves the cursor to the end of the next word.  The command is run
+by its name instead: @kbd{M-x eval-last-sexp}.
 A count typed before it is read by the @kbd{e} that follows the
 @kbd{SPC e}.
 @item @kbd{SPC g}
@@ -1860,9 +1860,9 @@ turns the wrap once and the count stays for the key that follows.
 
 These keys work with Fikra, the assistant of the editor.  Most of them
 load what they need when they are pressed.  Five call functions of a
-module that is loaded by the start of Fikra (@kbd{SPC a a}) and by
-@kbd{SPC a k}: @kbd{SPC a e}, @kbd{SPC a f}, @kbd{SPC a g},
-@kbd{SPC a r} and @kbd{SPC a s}.  @kbd{SPC a b} calls a function of a
+module that is loaded by the start of Fikra (@kbd{SPC a a}) and,
+when the project has no skill, by @kbd{SPC a k}: @kbd{SPC a e}, @kbd{SPC a f},
+@kbd{SPC a g}, @kbd{SPC a r} and @kbd{SPC a s}.  @kbd{SPC a b} calls a function of a
 module that is loaded by the start of Fikra and by other keys of this
 table (@kbd{SPC a m}, @kbd{SPC a i}, @kbd{SPC a t} and @kbd{SPC a C-r}
 among them).  Pressed before any of these keys, the six end in
@@ -1920,26 +1920,25 @@ A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a e}
 Send the text of the buffer to the model with the instruction to explain
-it (@code{fikra-explain}): the message is sent at once, in a thread of
-Fikra kept for this use.
-Pressed before Fikra was started and before @kbd{SPC a k}, the key
-ends in
+it (@code{fikra-explain}).
+Pressed in an editor where Fikra was not started and the module of the
+workflows is not loaded, the key ends in
 @samp{Undefined symbol: fikra-explain}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a f}
 Send the text of the buffer to the model with the instruction to find
 the fault and write the correction (@code{fikra-fix}).
-Pressed before Fikra was started and before @kbd{SPC a k}, the key
-ends in
+Pressed in an editor where Fikra was not started and the module of the
+workflows is not loaded, the key ends in
 @samp{Undefined symbol: fikra-fix}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a g}
 Send the text of the buffer to the model with the instruction to write
 its tests (@code{fikra-test}).
-Pressed before Fikra was started and before @kbd{SPC a k}, the key
-ends in
+Pressed in an editor where Fikra was not started and the module of the
+workflows is not loaded, the key ends in
 @samp{Undefined symbol: fikra-test}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
@@ -1974,9 +1973,10 @@ key that follows.
 @item @kbd{SPC a n}
 Show the changes of the next turn
 (@code{fikra/diff/fikra-diff-turn-cmd-next}): in the view of the changes
-it goes to the turn after; pressed elsewhere, it opens the last turn
-that was completed.  When none is completed, the status line says
-@samp{Fikra: no completed turns}.
+it goes to the turn after, and at the last turn that has changes kept,
+the status line says @samp{Fikra: no further turns with captured diffs};
+pressed elsewhere, it opens the last turn that was completed.  When none
+is completed, the status line says @samp{Fikra: no completed turns}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a o}
@@ -2004,8 +2004,8 @@ key that follows.
 @item @kbd{SPC a r}
 Send the text of the buffer to the model with the instruction to make the
 code clearer (@code{fikra-refactor}).
-Pressed before Fikra was started and before @kbd{SPC a k}, the key
-ends in
+Pressed in an editor where Fikra was not started and the module of the
+workflows is not loaded, the key ends in
 @samp{Undefined symbol: fikra-refactor}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
@@ -2015,8 +2015,8 @@ Send the selected text to the model in the conversation
 it first, as @kbd{SPC a a} does, then looks for the selection; with
 nothing selected, the status line says
 @samp{Fikra: no selection — select text first}.
-Pressed before Fikra was started and before @kbd{SPC a k}, the key
-ends in
+Pressed in an editor where Fikra was not started and the module of the
+workflows is not loaded, the key ends in
 @samp{Undefined symbol: fikra-chat-region}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
@@ -2123,9 +2123,11 @@ key that follows.
 @item @kbd{SPC x s}
 Save the current buffer to its file (@code{quick-save}).  When the buffer
 has no file, the status line says @samp{Buffer has no associated file}.
-When the file changed on the disk since it was opened, nothing is
-written and the status line says
-@samp{File changed on disk since open — use :w! to force}.
+When the file changed on the disk since it was saved in this editor (its
+time is kept from that save), nothing is written and the status line says
+@samp{File changed on disk since open — use :w! to force}.  A file that was
+opened and not saved in this editor has no kept time: its change on the
+disk is written over.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC x u}
@@ -2210,20 +2212,23 @@ key that follows.
 @item @kbd{SPC r d}
 Write a note of the day (@code{capture-daily}): the buffer
 @samp{*Capture*} opens in insert mode with a first line that names the
-note, @samp{capture -> daily/2026-12-19.md}.  @kbd{C-c C-c} files the
-text under the note of the day (@samp{Captured to …}) and goes back to
-the buffer; with nothing typed it says @samp{Capture empty - aborted};
-@kbd{C-g} says @samp{Capture aborted} and goes back.  While the capture
-is open the keys typed are text; pressed in the normal state with a
-capture open, the key says @samp{Capture in progress - finish (C-c C-c)
+note (@samp{capture -> daily/} and the date of the day).  @kbd{C-c C-c}
+files the text under the note of the day (@samp{Captured to …}) and goes
+back to the buffer; with nothing typed it says @samp{Capture empty -
+aborted}; @kbd{C-g} says @samp{Capture aborted} and goes back.  While the
+capture is open the keys typed are text; pressed in the normal state with
+a capture open, the key says @samp{Capture in progress - finish (C-c C-c)
 or abort (C-c C-k) it first}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC r t}
-Open the note of the day (@code{markdown-daily-note}): the buffer
-@samp{daily/2026-12-19.md}, made with its title and its two sections when
-the file is not there.  The status line says @samp{Daily note:} and the
-name of the note.
+Open the note of the day (@code{markdown-daily-note}): the buffer named
+@samp{daily/} and the date of the day (@samp{daily/2026-12-19.md} on that
+day).  When the file is not there it is made: from the template of the
+user under @file{~/.config/tmax/templates/daily.md} when there is one,
+else with the date for its title and two sections, @samp{## Tasks} and
+@samp{## Notes}.  The status line says @samp{Daily note:} and the name of
+the note.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @end table
@@ -2251,8 +2256,12 @@ the lines wrap, the first character of the screen row of the cursor.
 A count typed before it is read and has no effect: it does not stay.
 @item @kbd{g E}
 Go back to the end of the previous WORD, where only a blank ends a word
-(@code{word-previous-end-WORD}).  On this head @kbd{g E} moves the cursor
-as @kbd{g e} does: two characters back.
+(@code{word-previous-end-WORD}).  On this head the cursor goes back two
+characters, skipping the blanks between them and no other character: where
+a sign of punctuation stands between, the cursor lands on it (on
+@samp{ab, cd; ef}, from the @samp{e} of @samp{ef}, @kbd{g e} lands on the
+@samp{b} and @kbd{g E} on the comma).  From the first column of a line it
+goes to the line above, on its last character that is not a blank.
 A count typed before it is a number of steps back.
 @item @kbd{g M}
 Put the cursor in the middle of the text of the line
@@ -2289,7 +2298,9 @@ A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{g ^}
 Put the cursor on the first character of the line that is shown and is
-not a blank (@code{vim-g-caret}), as @kbd{g 0} finds the first character.
+not a blank (@code{vim-g-caret}).  The line that is shown is the whole
+line when nothing is scrolled sideways, else the part of it that the
+window shows; when the lines wrap, it is the screen row of the cursor.
 A count typed before it is read and has no effect: it does not stay.
 @item @kbd{g _}
 Put the cursor on the last character of the line that is not a blank
@@ -2309,9 +2320,10 @@ discarded once the command has run.
 @item @kbd{g e}
 Go back to the end of the previous word (@code{word-previous-end}).  On
 this head the cursor goes back two characters, skipping every character
-between them that is not of a word (blanks and signs of punctuation);
-from the first column of a line it goes to the last character of the
-line above.
+between them that is not of a word (blanks and signs of punctuation
+alike).  From the first column of a line it goes to the line above, on its
+last character of a word (the first character of the buffer when there is
+none above).
 A count typed before it is a number of steps back.
 @item @kbd{g g}
 Go to the first line (@code{vim-gg}), on its first character that is not
