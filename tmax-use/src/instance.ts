@@ -15,7 +15,7 @@
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
-import { existsSync, promises as fs, realpathSync, unlinkSync } from 'fs';
+import { existsSync, promises as fs, readFileSync, realpathSync, unlinkSync } from 'fs';
 import { isAbsolute, join, resolve } from 'path';
 import { TaskEither, Either, TaskEitherUtils } from '../../src/utils/task-either.ts';
 import {
@@ -24,7 +24,8 @@ import {
 } from './errors.ts';
 import { Frame } from './frame.ts';
 import { createRealClient, TmaxClient, ClientOptions } from './client.ts';
-import { socketInUse } from '../../src/server/socket-holders.ts';
+import { lockPid, socketHolders } from '../../src/server/socket-holders.ts';
+import { lockPathFor, readLockRaw } from '../../src/server/lock-file.ts';
 
 const PROJECT_ROOT = realpathSync(join(new URL('..', import.meta.url).pathname, '..'));
 
@@ -162,7 +163,14 @@ async function releasePath(socketPath: string): Promise<TeardownFailure[]> {
  *  (`leftBehind`), so a caller reads them by their kind and never in the text of the message. */
 function released(socketPath: string, failures: readonly TeardownFailure[]): Either<TmaxUseError, void> {
   if (failures.length === 0) return rightE<void>(undefined);
-  return leftE<void>(withTeardownFailures(socketPath, TmaxUseError.daemonNotResponsive(socketPath, 'the path of the instance could not be released'), failures));
+  // The FIRST error says what happened (round 7, a LOW finding of the verdict of 9): something of
+  // the path STAYED — the path could not be released; or only the STOP failed and the path was
+  // released — the daemon was stopped, not as it should have been. It used to answer the first
+  // sentence in both cases, which was false in the second.
+  const first = failures.some((failure) => failure.kind === 'leftBehind')
+    ? TmaxUseError.daemonNotResponsive(socketPath, 'the path of the instance could not be released')
+    : TmaxUseError.subprocessFailed('the daemon was stopped, but not as it should have been', 'tmaxclient');
+  return leftE<void>(withTeardownFailures(socketPath, first, failures));
 }
 
 /** The failures of a teardown or of a rollback, beside the FIRST error (#506, round 2, F-15;
@@ -182,6 +190,39 @@ function withTeardownFailures(socketPath: string, first: TmaxUseError, failures:
     : { ...first, message: `${first.message}; ${said}`, ...typed };
 }
 
+/** The two witnesses of #380 (`src/server/socket-holders.ts`) for a connect that was refused or could
+ *  not be made: `true` only when nobody is KNOWN to hold the socket. The second witness is read
+ *  here with one more rule than the module's (round 7): A LOCK THAT CANNOT BE INSPECTED IS NOT THE
+ *  ABSENCE OF ONE. `lockPid` answers "dead" for a lock that is missing AND for one that cannot be
+ *  read; under a name lsof cannot read (104 bytes or more — every socket under the wrapper of the
+ *  unit suite) that made a folder nobody may search into a proof. So: a lock whose pid is alive
+ *  keeps the path; a lock that speaks of THIS socket and whose pid is dead is the daemon that is
+ *  gone (a proof); a lock that names nothing (ENOENT; ENOTDIR: a path through a regular file) is no
+ *  reason to keep anything; a lock that is there and says nothing else is — it cannot be read, or
+ *  it was written for another socket. The error is read, never `existsSync`: it says false under a
+ *  folder nobody may search (#506, round 5, F-98, F-120). */
+function nobodyHolds(socketPath: string): true | string {
+  const holders = socketHolders(socketPath);
+  if (holders.kind === 'held') return `pid ${holders.pids.join(', ')} holds the socket`;
+  if (holders.kind === 'free') return true;
+  // lsof could not answer: the lock a tmax daemon writes beside its socket before it listens.
+  const lockPath = lockPathFor(socketPath);
+  if (lockPid(lockPath, socketPath).kind === 'live') return 'lsof could not answer, and a live process has the pid in the lock beside the socket';
+  const lock = readLockRaw(lockPath);
+  if (lock !== null && typeof lock.pid === 'number' && lock.socketPath === socketPath) return true; // the daemon that wrote it is gone
+  // The module's reader answers null for a lock it cannot READ and for one that says nothing of
+  // this socket. The file is read once more here to tell them apart.
+  try {
+    readFileSync(lockPath);
+    return 'the lock beside the socket is there and does not speak for this socket';
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    return code === 'ENOENT' || code === 'ENOTDIR'
+      ? true
+      : `the lock beside the socket cannot be inspected (${code ?? why(error)})`;
+  }
+}
+
 /** PROOF that nothing listens at `socketPath` (round 3, F-32; round 6, F-129): `true` only on
  *  a connect that finds NO SOCKET (ENOENT: no file; ENOTSOCK: a regular file or a folder — a unix
  *  socket cannot be bound over either; MEASURED on macOS, `GRADE/guard2/506/probe-codes.ts`), or
@@ -191,7 +232,12 @@ function withTeardownFailures(socketPath: string, first: TmaxUseError, failures:
  *  by #380, `docs/learnings.md`; a row of this piece makes that listener). Rounds 3 to 5 took every
  *  refusal for absence, and the sweep-up removed the socket and both folders of a living daemon.
  *  A connection that is ACCEPTED (something is there), a connect that times out, any other error,
- *  a refusal whose holder is seen or not known: NOT proof — the answer says WHY (round 5, F-113). */
+ *  a refusal whose holder is seen or not known: NOT proof — the answer says WHY (round 5, F-113).
+ *  `EINVAL` is read like a refusal (round 7): MEASURED on macOS through the real client
+ *  (`GRADE/guard2/506/files/measures-round-7/codes-long-short.ts`): a connect THROUGH A REGULAR FILE
+ *  answers ECONNREFUSED under a short name and EINVAL under one of 104 bytes or more — and under the
+ *  wrapper of the unit suite every socket is that long. On no list of proofs, it refused every
+ *  launch at such a path; the witnesses decide it as they decide a refusal. */
 async function nobodyListens(socketPath: string): Promise<true | string> {
   const { TmaxClient } = await import(`file://${join(PROJECT_ROOT, 'src/client/rpc-client.ts')}`);
   const probe = new TmaxClient(socketPath);
@@ -201,9 +247,9 @@ async function nobodyListens(socketPath: string): Promise<true | string> {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | undefined)?.code;
     if (code === 'ENOENT' || code === 'ENOTSOCK') return true;
-    if (code === 'ECONNREFUSED') {
-      const holders = socketInUse(socketPath);
-      return holders.inUse ? `the connect was refused, and the socket is not known to be free (${holders.detail})` : true;
+    if (code === 'ECONNREFUSED' || code === 'EINVAL') {
+      const free = nobodyHolds(socketPath);
+      return free === true ? true : `the connect ended with ${code}, and the socket is not known to be free (${free})`;
     }
     return `the connect ended with ${code ?? why(error)}`;
   } finally {

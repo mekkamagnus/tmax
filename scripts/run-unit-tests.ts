@@ -299,8 +299,12 @@ function runBatch(args: string[], index: number, total: number): Promise<number>
       // #506, round 4 (F-75): the run directory is NAMED to the child, so a test that keeps
       // something alive under it can claim retention of it.
       // #380, #506 round 5 (F-92): a run without TMAX_SOCKET gets its private socket INSIDE the
-      // run directory of its batch. The runner puts its run folders beside the socket, so a daemon
-      // of the runner lives under THIS directory — the one a claim covers. One folder by batch.
+      // run directory of its batch. The runner puts its run folders beside the socket of the batch
+      // while that name stays under 100 bytes (`socketRoot`): then a daemon of the runner lives
+      // under THIS directory — the one a claim covers. Under a longer temp folder the runner falls
+      // back to `/tmp`, outside it (#506, round 7: said, and pinned by the row of the wrapper; the
+      // harness keeps what a survivor owns wherever it stands, so nothing is removed from under a
+      // daemon — but the claim does not cover that folder).
       env: { ...process.env, TMPDIR: runDir, [RUN_DIR_VARIABLE]: runDir, TMAX_SOCKET: socketOfTheBatch(runDir) },
     });
     let combined = "";

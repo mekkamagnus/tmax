@@ -17,7 +17,7 @@
  *   its fix): `GRADE/guard2/506/files/red-1/`.
  */
 import { EventEmitter } from "node:events";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -397,6 +397,46 @@ async function throughTheRunner<T extends { readonly steps: readonly { readonly 
   }
   return result;
 }
+
+/** Round 7 (a LOW finding of the verdict of 9): a saturated listener is a HOLDER of a socket — on
+ *  the ledger before it is made, as `staleSocketHolder` does, until its exit is CONFIRMED.
+ *  `closeSaturated` kills it and returns; a file killed in between left it running for a minute,
+ *  burning a core, on its socket under the root. */
+async function saturatedHolder(socketPath: string, scriptName: string, where: Ledger = ledger): Promise<SaturatedListener> {
+  const entry = `the saturated listener on the socket ${socketPath}`;
+  where.unresolved.push(entry);
+  let full: SaturatedListener;
+  try {
+    full = await saturatedListener(socketPath, scriptName);
+  } catch (error) {
+    drop(where.unresolved, entry); // it never listened: the helper's own error says what became of it
+    throw error;
+  }
+  full.child.once("exit", () => drop(where.unresolved, entry));
+  full.child.once("error", () => drop(where.unresolved, entry));
+  return full;
+}
+
+/** Stop a saturated listener of a row and WAIT for its exit. */
+async function endSaturated(full: SaturatedListener): Promise<void> {
+  const gone = new Promise<void>((done) => full.child.once("exit", () => done()));
+  closeSaturated(full);
+  await gone;
+}
+
+/** A SHORT private folder straight under the temp folder of the system, for a row whose socket
+ *  name lsof must read (#380: 103 bytes at most) or that must stay under 100 bytes for the runner.
+ *  Under the wrapper of the unit suite the folder of THIS file is past both lines (its temp folder
+ *  is about 82 bytes long): a row that needs a short name makes its own, and is the same row in
+ *  the suite and alone. */
+const shortPrivateFolder = (prefix: string): string => mkdtempSync(prefix);
+
+/** Remove a folder `shortPrivateFolder` made. The operand is CHECKED before anything is removed (the
+ *  lesson of 2026-12-19 at 04:03): it is the folder THIS row made, under its own prefix, and nothing below it. */
+const removeShortPrivateFolder = (folder: string, prefix: string): void => {
+  if (!folder.startsWith(prefix) || folder.slice(prefix.length).includes("/")) throw new Error(`not a folder this row made: ${folder}`);
+  rmSync(folder, { recursive: true, force: true });
+};
 
 /** Ask the holder of a stale socket to die and WAIT for its confirmed exit (round 4, F-74). A
  *  request to kill is not an exit: `exited` is the promise of its `exit` event, registered when
@@ -871,9 +911,10 @@ describe("#506: the daemon of the harness runs under a private HOME and TMPDIR",
 
   test("C-1: the sweep-up of a launch removes the remains of a daemon that is GONE (its socket file is gone: the proof of absence is ENOENT): the launch goes on and succeeds (round 2, F-14, the other side)", async () => {
     const socketPath = inTheRun("f14-gone");
-    // Round 3, F-32: the sweep-up acts on a PROOF of absence. A regular FILE at the path is
-    // ENOTSOCK — no proof of absence (something IS at the path): the sweep-up refuses it now,
-    // and rightly. The remains it sweeps are those whose socket file is GONE (ENOENT).
+    // Round 3, F-32: the sweep-up acts on a PROOF of absence. The remains it sweeps here are those
+    // whose socket file is GONE (ENOENT). A regular FILE at the path is ENOTSOCK — a proof too,
+    // since no socket can be bound over it (the row of the proof sweeps it; round 7 corrected this
+    // comment, which said the contrary).
     mkdirSync(dirname(socketPath), { recursive: true });
     writeFileSync(`${socketPath}-ws`, "the workspace folder of a dead daemon\n");
     // This launch is MEANT to go on and start a REAL daemon (the proof said ENOENT): the row
@@ -2349,9 +2390,12 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     // wrapper makes is under a folder of this row (its TMPDIR), which goes with the root of the file.
     const batch = folderOf("r5-wrapper");
     // Round 6 (the coach, MEMBER-9): a space in the name of the temp folder — a name a match on
-    // "anything but a space" used to cut, and the evidence of the row with it.
-    const temp = join(batch, "tmp with a space");
-    mkdirSync(temp, { recursive: true });
+    // "anything but a space" used to cut, and the evidence of the row with it. Round 7: a SHORT
+    // private folder of the row — MEASURED on 2026-12-19: the runner puts the folder of a run
+    // beside the socket of the batch only while that name stays under 100 bytes, and under the
+    // wrapper of the unit suite the folder of this file is too long for it. Under its own folder
+    // the first three runs are the same in the suite and alone.
+    const temp = shortPrivateFolder("/tmp/tmax-506 wrapper with a space-");
     const repo = join(import.meta.dir, "..", "..");
     const fixture = (name: string, claims: boolean): string => {
       const file = join(batch, name);
@@ -2360,10 +2404,16 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
         'import { expect } from "bun:test";',
         'import { join } from "node:path";',
         `import { claimRetention, runDirOfTheWrapper } from ${JSON.stringify(join(repo, "scripts", "run-unit-tests-retention.ts"))};`,
+        `import { isolatedSocketPath, removeRunFolder } from ${JSON.stringify(join(repo, "tmax-use", "test", "runner.ts"))};`,
         "test(\"the batch\", () => {",
         "  const runDir = runDirOfTheWrapper();",
         // The record of the child, as one JSON value: the row reads exact paths, never a cut of a line.
         "  console.log(`WRAP ${JSON.stringify({ runDir, socket: process.env.TMAX_SOCKET })}`);",
+        // Round 7: where the RUNNER would put the folder of a run under this batch (its own question,
+        // `socketRoot`), read and given back at once: no daemon is started for it.
+        "  const runSocket = isolatedSocketPath();",
+        "  console.log(`WRAP-RUN ${JSON.stringify({ runSocket })}`);",
+        "  removeRunFolder(runSocket);",
         "  expect(runDir).toBeDefined();",
         "  expect(process.env.TMPDIR).toBe(runDir);",
         "  // The socket of the batch is INSIDE its run directory: what a claim covers.",
@@ -2376,10 +2426,10 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     };
     // Round 6 (F-134): the wrapper runs under the binary that runs THIS file (`process.execPath`),
     // and its batch finds that same binary first on the PATH — never a path typed for one account.
-    const run = (file: string, socket: string | undefined = undefined): { stdout: string; record: { runDir: string; socket: string } } => {
+    const run = (file: string, socket: string | undefined = undefined, tempOfTheRun: string = temp): { stdout: string; record: { runDir: string; socket: string }; runSocket: string } => {
       // The default socket of the wrapper is that of a uid that has NO account (#380): on a tree
       // where an empty setting reaches a child, that child names a socket that is nobody's.
-      const env: Record<string, string | undefined> = { ...process.env, TMPDIR: temp, PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}`, SUDO_UID: "4294967294" };
+      const env: Record<string, string | undefined> = { ...process.env, TMPDIR: tempOfTheRun, PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}`, SUDO_UID: "4294967294" };
       delete env.TMAX_SOCKET;
       delete env.TMAX_UNIT_RUN_DIR;
       if (socket !== undefined) env.TMAX_SOCKET = socket;
@@ -2388,8 +2438,9 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
       // The wrapper streams the STDERR of the batch to its own stderr: bun prints its summary there.
       const all = `${stdout}${new TextDecoder().decode(child.stderr)}`;
       const record = /WRAP (\{.*\})/.exec(stdout)?.[1];
-      if (record === undefined) throw new Error(`the wrapper did not run the batch as expected:\n${all.slice(-1500)}`);
-      return { stdout: all, record: JSON.parse(record) as { runDir: string; socket: string } };
+      const runnerRecord = /WRAP-RUN (\{.*\})/.exec(stdout)?.[1];
+      if (record === undefined || runnerRecord === undefined) throw new Error(`the wrapper did not run the batch as expected:\n${all.slice(-1500)}`);
+      return { stdout: all, record: JSON.parse(record) as { runDir: string; socket: string }, runSocket: (JSON.parse(runnerRecord) as { runSocket: string }).runSocket };
     };
     // (1) A file that claims: the run directory is KEPT — the folder of the socket with it.
     const kept = run(fixture("claims.test.ts", true));
@@ -2419,7 +2470,26 @@ describe("#506, round 5: one folder by a batch; the socket as it was given; noth
     expect(existsSync(empty.record.runDir)).toBe(false);
     // No folder of the wrapper's own for a socket is left under the temp folder of the row.
     expect(readdirSync(temp).some((name) => name.includes("-socket-"))).toBe(false);
-  }, 120_000);
+    // (4) Round 7 (a LOW finding of the verdict of 9): WHERE the runner puts the folder of a run.
+    //     While the name fits (under 100 bytes, `socketRoot`), it is BESIDE the socket of the batch,
+    //     inside its run directory — the folder a claim covers. That is what the three runs above
+    //     made: read it in each of their records.
+    for (const made of [kept, plain, empty]) expect(dirname(made.runSocket).startsWith(`${made.record.runDir}/`), "inside the run directory of the batch, beside its socket").toBe(true);
+    //     Under a temp folder too long for that name, the runner falls back: the temp folder of the
+    //     child, then `/tmp`. The folder of the run is then OUTSIDE the run directory of the batch,
+    //     and a claim of the wrapper does not cover it. Nothing removes it from under a daemon (the
+    //     harness keeps what a survivor owns, wherever it stands), and main fell back the same way;
+    //     the row pins what holds so that the sentence of the wrapper says no more than it.
+    const long = join(batch, "a temp folder with a name long enough for no socket");
+    mkdirSync(long, { recursive: true });
+    const far = run(fixture("far.test.ts", false), undefined, long);
+    expect(far.stdout).toMatch(/1 pass/);
+    expect(dirname(far.runSocket).startsWith(`${far.record.runDir}/`)).toBe(false);
+    expect(["/tmp", long]).toContain(dirname(dirname(far.runSocket))); // the root the runner chose: /tmp, or the long temp folder of the child
+    expect(existsSync(dirname(far.runSocket))).toBe(false); // the fixture gave the folder back
+    // The folder of the row goes, with anything a run left under it.
+    removeShortPrivateFolder(temp, "/tmp/tmax-506 wrapper with a space-");
+  }, 180_000);
 
   test("C-4: the runner hands the socket of the caller over AS IT WAS GIVEN (round 5, F-93): a relative one reaches the instance, which anchors it; an EMPTY one is not replaced by an automatic socket — the instance refuses it, and no daemon starts", async () => {
     const projectRoot = folderOf("r5-given");
@@ -2669,7 +2739,8 @@ describe("#506, round 5: the members of the coach, in the code the piece owns", 
       expect(Either.isLeft(unsearchable)).toBe(true);
       if (Either.isRight(unsearchable)) throw new Error("unreachable");
       expect(isDaemonStillThere(unsearchable.left)).toBe(true);
-      expect(unsearchable.left.message).toMatch(/nothing proves that nobody listens on the socket \(the connect ended with E[A-Z]+\)/);
+      // Round 6 and 7: what the witnesses said follows the code inside the same words.
+      expect(unsearchable.left.message).toMatch(/nothing proves that nobody listens on the socket \(the connect ended with E[A-Z]+[,)]/);
       expect(existsSync(dark)).toBe(true);
     } finally {
       chmodSync(dark, 0o700);
@@ -2858,63 +2929,72 @@ describe("#506, round 6: a refusal is no proof; what the stop could not do; who 
   const nothing = (): void => undefined;
 
   test("C-1: a REFUSED connect is no proof while a holder is there (round 6, F-129): a live listener whose accept queue is full refuses the next connection (MEASURED by #380) — the sweep-up keeps its socket and both of its folders, starts nothing and says why; a handle whose child is gone touches nothing of it either; once that listener is gone, its stale socket is swept as before", async () => {
-    const full = inTheRun("f129-full");
-    // lsof reads at most 103 bytes of the name of a socket (#380): past that it is not asked, and
-    // a listener that wrote no lock is not seen. The row needs the state it can see, or it is no row.
-    if (!lsofReadsName(full)) throw new Error(`the name of the socket is too long for lsof (${Buffer.byteLength(full)} bytes): the row cannot be made under this temp folder`);
-    const wedged = inTheRun("f129-late");
-    let saturated: SaturatedListener | undefined;
-    let late: SaturatedListener | undefined;
+    // Round 7: a SHORT private folder of the row. MEASURED on 2026-12-19: this machine binds socket
+    // names of 200 bytes and more, but lsof reads at most 103 — and under the wrapper of the unit
+    // suite every socket of this file is past that line. Under the folder of the file this row could
+    // not be made there; under its own folder it is the same row in the suite and alone.
+    const folder = shortPrivateFolder("/tmp/tmax-506-refusal-");
     try {
-      saturated = await saturatedListener(full, "f129-listener.ts");
-      // Only macOS is known to refuse the next connection. "refused" is the state this row needs:
-      // a timeout or another error is NOT that state.
-      expect(saturated.outcome).toBe("refused");
-      mkdirSync(`${full}-env/home`, { recursive: true });
-      writeFileSync(`${full}-env/home/kept.txt`, "the home of a living daemon\n");
-      writeFileSync(`${full}-ws`, "what a living daemon keeps in its workspace\n");
-      const attempts = { attempts: 0 };
-      const swept = await TmaxInstance.launch({ socketPath: full }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn(attempts) }).run();
-      // Refused, with the mark: nothing was started, and what the living listener had is byte for byte there.
-      expect(Either.isLeft(swept)).toBe(true);
-      if (Either.isLeft(swept)) {
-        expect(isDaemonStillThere(swept.left)).toBe(true);
-        expect(swept.left.message).toContain("refused");
-        expect(swept.left.message).toContain("holds the socket");
+      const full = join(folder, "full");
+      const wedged = join(folder, "late");
+      // lsof reads at most 103 bytes of the name of a socket (#380): past that it is not asked, and
+      // a listener that wrote no lock is not seen. The row needs the state it can see.
+      expect(lsofReadsName(full)).toBe(true);
+      let saturated: SaturatedListener | undefined;
+      let late: SaturatedListener | undefined;
+      try {
+        saturated = await saturatedHolder(full, "f129-listener.ts");
+        // Only macOS is known to refuse the next connection. "refused" is the state this row needs:
+        // a timeout or another error is NOT that state.
+        expect(saturated.outcome).toBe("refused");
+        mkdirSync(`${full}-env/home`, { recursive: true });
+        writeFileSync(`${full}-env/home/kept.txt`, "the home of a living daemon\n");
+        writeFileSync(`${full}-ws`, "what a living daemon keeps in its workspace\n");
+        const attempts = { attempts: 0 };
+        const swept = await TmaxInstance.launch({ socketPath: full }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn(attempts) }).run();
+        // Refused, with the mark: nothing was started, and what the living listener had is byte for byte there.
+        expect(Either.isLeft(swept)).toBe(true);
+        if (Either.isLeft(swept)) {
+          expect(isDaemonStillThere(swept.left)).toBe(true);
+          expect(swept.left.message).toContain("ECONNREFUSED");
+          expect(swept.left.message).toContain("holds the socket");
+        }
+        expect(attempts.attempts).toBe(0);
+        expect(existsSync(full)).toBe(true);
+        expect(readFileSync(`${full}-env/home/kept.txt`, "utf8")).toBe("the home of a living daemon\n");
+        expect(readFileSync(`${full}-ws`, "utf8")).toBe("what a living daemon keeps in its workspace\n");
+        // A handle whose child is GONE and a listener that took the path: the late close sends it
+        // no quit and touches nothing of the path — refused or not.
+        const launched = await TmaxInstance.launch({ socketPath: wedged }, {
+          // A daemon that was started, answered, and is over by the time its handle is closed.
+          spawnDaemon: () => { writeFileSync(wedged, ""); return TaskEither.right<ChildProcessWithoutNullStreams, TmaxUseError>(childDouble("already-exited")); },
+          makeClient: () => clientSaying("2"),
+        }).run();
+        if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
+        rmSync(wedged); // a listener binds a path where no file stands
+        late = await saturatedHolder(wedged, "f129-late-listener.ts");
+        expect(late.outcome).toBe("refused");
+        const closed = await launched.right.close().run();
+        expect(Either.isLeft(closed)).toBe(true);
+        if (Either.isRight(closed)) throw new Error("unreachable");
+        expect(isDaemonStillThere(closed.left)).toBe(true);
+        expect(existsSync(wedged)).toBe(true);
+      } finally {
+        // The listeners are this row's: stopped by the helper, and their exits are waited for.
+        if (late !== undefined) await endSaturated(late);
+        if (saturated !== undefined) await endSaturated(saturated);
       }
-      expect(attempts.attempts).toBe(0);
+      // The control: the listener is gone and its socket file stayed behind (it was killed): the
+      // refused connect is a proof now — lsof sees nobody holding the socket — and the stale path is swept.
       expect(existsSync(full)).toBe(true);
-      expect(readFileSync(`${full}-env/home/kept.txt`, "utf8")).toBe("the home of a living daemon\n");
-      expect(readFileSync(`${full}-ws`, "utf8")).toBe("what a living daemon keeps in its workspace\n");
-      // A handle whose child is GONE and a listener that took the path: the late close sends it
-      // no quit and touches nothing of the path — refused or not.
-      const launched = await TmaxInstance.launch({ socketPath: wedged }, {
-        // A daemon that was started, answered, and is over by the time its handle is closed.
-        spawnDaemon: () => { writeFileSync(wedged, ""); return TaskEither.right<ChildProcessWithoutNullStreams, TmaxUseError>(childDouble("already-exited")); },
-        makeClient: () => clientSaying("2"),
-      }).run();
-      if (Either.isLeft(launched)) throw new Error(`the launch did not answer: ${JSON.stringify(launched.left)}`);
-      rmSync(wedged); // a listener binds a path where no file stands
-      late = await saturatedListener(wedged, "f129-late-listener.ts");
-      expect(late.outcome).toBe("refused");
-      const closed = await launched.right.close().run();
-      expect(Either.isLeft(closed)).toBe(true);
-      if (Either.isRight(closed)) throw new Error("unreachable");
-      expect(isDaemonStillThere(closed.left)).toBe(true);
-      expect(existsSync(wedged)).toBe(true);
+      const control = await TmaxInstance.launch({ socketPath: full }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
+      expect(Either.isLeft(control)).toBe(true);
+      if (Either.isLeft(control)) expect(control.left.message).toContain("was to be refused before any spawn");
+      expect(existsSync(full)).toBe(false);
+      expect(existsSync(`${full}-env`)).toBe(false);
     } finally {
-      // The listeners are this row's: stopped by the helper, and their exits are its to wait for.
-      if (late !== undefined) closeSaturated(late);
-      if (saturated !== undefined) closeSaturated(saturated);
+      removeShortPrivateFolder(folder, "/tmp/tmax-506-refusal-");
     }
-    // The control: the listener is gone and its socket file stayed behind (it was killed): the
-    // refused connect is a proof now — nobody holds the socket — and the stale path is swept.
-    expect(existsSync(full)).toBe(true);
-    const control = await TmaxInstance.launch({ socketPath: full }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
-    expect(Either.isLeft(control)).toBe(true);
-    if (Either.isLeft(control)) expect(control.left.message).toContain("was to be refused before any spawn");
-    expect(existsSync(full)).toBe(false);
-    expect(existsSync(`${full}-env`)).toBe(false);
   }, 90_000);
 
   test("C-1: the REAL stop keeps what it could not do, typed and with the diagnostic of the client, when the daemon exits all the same (round 6, F-130): a quit that did not go through, then a kill that ended the daemon", async () => {
@@ -2939,6 +3019,11 @@ describe("#506, round 6: a refusal is no proof; what the stop could not do; who 
     expect(said).toContain("the quit did not go through");
     expect(said).toContain("Error connecting to tmax server");
     expect(said).not.toContain("[object Object]");
+    // Round 7 (a LOW finding of the verdict of 9): the FIRST error says what happened — the daemon
+    // was stopped, not as it should have been. It used to say "the path of the instance could not be
+    // released", which was false: the path was released.
+    expect(closed.left.message).toContain("the daemon was stopped, but not as it should have been");
+    expect(closed.left.message).not.toContain("could not be released");
   }, 30_000);
 
   test("C-1, C-4: the mark survives the composition of a rollback (round 6, the coach, MEMBER-6): a stop that answers the mark with a typed list of its own — the launch answers the mark AND every cause, and the folder of the run stays", async () => {
@@ -3142,4 +3227,121 @@ describe("#506, round 6: a refusal is no proof; what the stop could not do; who 
     expect(endedByTheQuit([{ code: 0, signal: null }, { code: null, signal: "SIGKILL" }])).toBe(false);
     expect(endedByTheQuit([])).toBe(false);
   }, 30_000);
+});
+
+describe("#506, round 7: the second witness, and what the wrapper covers", () => {
+  test("C-1: under a LONG name a path through a regular file is swept as it is under a short one (round 7): the connect answers EINVAL there, and the proof asks the two witnesses as it does after a refusal — the launch goes past its sweep-up and fails where it should, on no survivor", async () => {
+    // MEASURED on 2026-12-19 (`GRADE/guard2/506/files/measures-round-7/codes-long-short.ts`): through
+    // the real client, a connect THROUGH A REGULAR FILE answers ECONNREFUSED under a short name and
+    // EINVAL under one of 104 bytes or more. On no list of proofs, EINVAL refused the launch with the
+    // mark. Under the wrapper of the unit suite every socket is that long: the file of this piece,
+    // green from a short folder in six rounds, was red there (60 pass, 5 fail).
+    const name = "x".repeat(Math.max(8, 104 - Buffer.byteLength(root) - "/through-a-file/s".length));
+    const socketPath = join(folderOf(name), "through-a-file", "s");
+    expect(Buffer.byteLength(socketPath)).toBeGreaterThanOrEqual(104);
+    writeFileSync(dirname(socketPath), "a regular file where the folder of the socket should be\n");
+    const swept = await TmaxInstance.launch({ socketPath }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
+    expect(Either.isLeft(swept)).toBe(true);
+    if (Either.isLeft(swept)) {
+      // No mark: the sweep-up went past the path on a proof (the witnesses: nobody holds it), and
+      // the launch failed where a path through a file makes it fail — as under a short name.
+      expect(isDaemonStillThere(swept.left)).toBe(false);
+      expect(swept.left.message).toMatch(/could not be (removed|made ready)|left behind/);
+    }
+  }, 30_000);
+
+  test("C-1: the SECOND witness — on a socket whose name lsof cannot read, the lock beside it decides (round 7): a live pid in it keeps a refused path whole; a dead pid is no holder, and the stale path is swept", async () => {
+    // MEASURED on 2026-12-19 (macOS, Bun 1.4.5; `/tmp/g2d1/kt/long-socket.ts`): lsof answers the
+    // pid for a name of 103 bytes and NOTHING (exit 1, not a word — the answer that means "nobody")
+    // for one of 104 bytes; and a name of 104 bytes, and of 200, still binds and takes connections.
+    // So past 103 bytes lsof is not asked (`witnessDepsOf`), and the lock a tmax daemon writes
+    // beside its socket before it listens is the only witness: a live pid keeps, anything else
+    // does not. Neither branch had a row.
+    const folder = shortPrivateFolder("/tmp/tmax-506-lock-");
+    try {
+      const pad = "l".repeat(104 - Buffer.byteLength(folder) - 3);
+      const socketPath = join(folder, pad, "s");
+      mkdirSync(join(folder, pad));
+      expect(Buffer.byteLength(socketPath)).toBe(104);
+      expect(lsofReadsName(socketPath)).toBe(false);
+      // (1) A LIVE pid in the lock: whatever refuses on that path is kept — lsof was not asked.
+      writeFileSync(`${socketPath}.lock`, JSON.stringify({ pid: process.pid, socketPath }));
+      const held = await saturatedHolder(socketPath, "lock-live.ts");
+      try {
+        expect(held.outcome).toBe("refused");
+        writeFileSync(`${socketPath}-ws`, "what a living daemon keeps\n");
+        const refused = await TmaxInstance.launch({ socketPath }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
+        expect(Either.isLeft(refused)).toBe(true);
+        if (Either.isLeft(refused)) {
+          expect(isDaemonStillThere(refused.left)).toBe(true);
+          expect(refused.left.message).toContain("ECONNREFUSED");
+          expect(refused.left.message).toContain("lock");
+        }
+        expect(existsSync(socketPath)).toBe(true);
+        expect(readFileSync(`${socketPath}-ws`, "utf8")).toBe("what a living daemon keeps\n");
+      } finally {
+        await endSaturated(held);
+      }
+      // (2) A DEAD pid in the lock — the daemon that wrote it is gone: no holder, and the refused
+      //     connect is a proof. (The limit of the second witness: a listener that is alive, wrote no
+      //     lock, and sits on a name lsof cannot read is not seen.) The killed listener left its
+      //     socket file behind: the stale path is swept.
+      const gone = spawnSync(process.execPath, ["-e", ""]);
+      writeFileSync(`${socketPath}.lock`, JSON.stringify({ pid: gone.pid, socketPath }));
+      expect(existsSync(socketPath)).toBe(true);
+      const swept = await TmaxInstance.launch({ socketPath }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
+      expect(Either.isLeft(swept)).toBe(true);
+      if (Either.isLeft(swept)) expect(swept.left.message).toContain("was to be refused before any spawn");
+      expect(existsSync(socketPath)).toBe(false);
+      expect(existsSync(`${socketPath}-ws`)).toBe(false);
+    } finally {
+      removeShortPrivateFolder(folder, "/tmp/tmax-506-lock-");
+    }
+  }, 90_000);
+
+  test("C-1: a lock that is THERE and cannot be READ is not the absence of one (round 7): under a name lsof cannot read, a refused connect on a socket whose lock nobody may read keeps the path whole", async () => {
+    if (process.getuid?.() === 0) return; // root reads anything: the case cannot be made
+    // Found in round 7 under the long temp folder of the wrapper (the row of F-113 was red there):
+    // lsof is not asked under a long name, and a witness that answers "nobody" for a lock it could
+    // not read made a folder nobody may search into a proof.
+    const folder = shortPrivateFolder("/tmp/tmax-506-lock-");
+    try {
+      const pad = "l".repeat(104 - Buffer.byteLength(folder) - 3);
+      const socketPath = join(folder, pad, "s");
+      mkdirSync(join(folder, pad));
+      expect(Buffer.byteLength(socketPath)).toBe(104);
+      expect(lsofReadsName(socketPath)).toBe(false);
+      writeFileSync(`${socketPath}.lock`, JSON.stringify({ pid: 4194304, socketPath }));
+      chmodSync(`${socketPath}.lock`, 0o000);
+      const hidden = await saturatedHolder(socketPath, "lock-hidden.ts");
+      try {
+        expect(hidden.outcome).toBe("refused");
+        const kept = await TmaxInstance.launch({ socketPath }, { makeClient: () => clientSaying("2"), spawnDaemon: cannotSpawn({ attempts: 0 }) }).run();
+        expect(Either.isLeft(kept)).toBe(true);
+        if (Either.isLeft(kept)) {
+          expect(isDaemonStillThere(kept.left)).toBe(true);
+          expect(kept.left.message).toContain("cannot be inspected");
+          expect(kept.left.message).toContain("EACCES");
+        }
+        expect(existsSync(socketPath)).toBe(true);
+      } finally {
+        chmodSync(`${socketPath}.lock`, 0o600);
+        await endSaturated(hidden);
+      }
+    } finally {
+      removeShortPrivateFolder(folder, "/tmp/tmax-506-lock-");
+    }
+  }, 90_000);
+
+  test("C-1: a saturated listener is on the ledger before it is made and until its exit is confirmed (round 7): what `saturatedHolder` writes, and what `endSaturated` clears", async () => {
+    const where = newLedger();
+    const socketPath = join(folderOf("ledger-saturated"), "s");
+    const full = await saturatedHolder(socketPath, "ledger-saturated.ts", where);
+    try {
+      expect(where.unresolved).toEqual([`the saturated listener on the socket ${socketPath}`]);
+    } finally {
+      await endSaturated(full);
+    }
+    expect(where.unresolved).toEqual([]);
+  }, 60_000);
 });
