@@ -758,7 +758,7 @@ const main = async (): Promise<never> => {
       }
       say(
         state === "unknown"
-          ? "heavy-run: that pid is the one in the lock, but it cannot be asked about now (`ps` does not answer): nothing was removed. Look again in a moment."
+          ? "heavy-run: that pid is the one in the lock, but it cannot be said now whether it is still that process (its start time was not read, or `ps` does not answer): nothing was removed. Look again in a moment."
           : state === "dead"
             ? "heavy-run: that pid is not the process in the lock any more (it is gone, or the pid is another's now): nothing was removed. `release` frees the lock of a holder that is gone."
             : "heavy-run: that pid is not the one in the lock: nothing was removed.",

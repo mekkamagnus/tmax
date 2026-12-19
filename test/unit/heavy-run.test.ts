@@ -253,6 +253,10 @@ describe("heavy-run: one lock, one queue", () => {
     expect(taken).toBeGreaterThanOrEqual(moment("end", "first"));
     expect(taken - arrived).toBeGreaterThanOrEqual(2000);
     expect(await status()).toContain(`holder: "the second" — pid ${second.pid}, taken ${hourOf(taken)}`);
+    // The third looks at the lock once a second, and its line of this moment may still name the first: it is given
+    // more than one look at the second as holder, else it may never say behind whom it stands (F-5 of round 2).
+    await Bun.sleep(2300);
+    expect(waiterNamed("the third")).toBeDefined();
     writeFileSync(join(DIR, "release-second"), "go");
     const answers = await Promise.all([first, second, third].map(settled));
     expect(answers.map((a) => a.exit)).toEqual([0, 0, 0]);
@@ -633,7 +637,7 @@ describe("heavy-run: acquire and release", () => {
     const refused = await settled(heavy(["release", "--as", String(process.pid)], { PATH: noPs }));
     expect(refused.exit).toBe(1);
     // The line says what is known: the pid is the one in the lock, and nothing could be asked about it — never that it is gone.
-    expect(refused.stderr).toContain("that pid is the one in the lock, but it cannot be asked about now (`ps` does not answer): nothing was removed");
+    expect(refused.stderr).toContain("that pid is the one in the lock, but it cannot be said now whether it is still that process (its start time was not read, or `ps` does not answer): nothing was removed");
     expect(refused.stderr).not.toContain("is gone");
     expect(await status()).toContain(`holder: "the holder of this process" — pid ${process.pid}`);
     // The same pid, asked about: it is the process in the lock, and the lock is freed.
