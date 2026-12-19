@@ -255,6 +255,18 @@ same input are plain, unless one of them begins with @code{=>} or with
 What the form prints stays without a face when one of those lines begins
 with @code{TLISP>} and holds no form.
 
+The major mode is kept too.  A buffer brought back by a workspace is
+in its major mode again, and the keys bound to that mode act as
+before: @kbd{A} in the REPL goes to the prompt and @kbd{Enter}
+evaluates the form.  A workspace from before the mode was kept brings
+its REPL back in the fundamental mode once, until @code{tlisp-repl}
+is run again.  The hook of a mode does not run again when a workspace
+brings the mode of a buffer back, and nothing that the command of a
+mode made beside its name comes back by itself: a listing of
+@code{dired} brought back by a new editor is in the mode
+@code{dired} again, and its own keys come back when @kbd{SPC d d}
+draws the listing again.
+
 @node Special Forms
 @chapter Special Forms
 
@@ -8049,6 +8061,9 @@ file extensions; leading dots are normalized, so @code{".py"} and
 
 @deffn Function major-mode-set name
 Set the current buffer's major mode to @var{name} and run its hook.
+The major mode of a buffer is kept by a saved workspace and comes back
+with the buffer, by name: the hook runs here alone, and not when a
+workspace brings the mode back.
 @end deffn
 
 @deffn Function major-mode-get

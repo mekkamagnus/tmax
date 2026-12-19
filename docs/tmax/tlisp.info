@@ -238,6 +238,17 @@ after it in the same input are plain, unless one of them begins with
 prints.  What the form prints stays without a face when one of those
 lines begins with ‘TLISP>’ and holds no form.
 
+   The major mode is kept too.  A buffer brought back by a workspace is
+in its major mode again, and the keys bound to that mode act as before:
+‘A’ in the REPL goes to the prompt and ‘Enter’ evaluates the form.  A
+workspace from before the mode was kept brings its REPL back in the
+fundamental mode once, until ‘tlisp-repl’ is run again.  The hook of a
+mode does not run again when a workspace brings the mode of a buffer
+back, and nothing that the command of a mode made beside its name comes
+back by itself: a listing of ‘dired’ brought back by a new editor is in
+the mode ‘dired’ again, and its own keys come back when ‘SPC d d’ draws
+the listing again.
+
 
 File: tlisp.info,  Node: Special Forms,  Next: Quasiquote System,  Prev: Evaluation,  Up: Top
 
@@ -7073,7 +7084,10 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      match the same files.
 
  -- Function: major-mode-set name
-     Set the current buffer's major mode to NAME and run its hook.
+     Set the current buffer's major mode to NAME and run its hook.  The
+     major mode of a buffer is kept by a saved workspace and comes back
+     with the buffer, by name: the hook runs here alone, and not when a
+     workspace brings the mode back.
 
  -- Function: major-mode-get
      Return the current buffer-local major mode name.
@@ -10198,52 +10212,52 @@ Node: Introduction4289
 Node: Lexical Structure5017
 Node: Data Types6055
 Node: Evaluation6862
-Node: Special Forms9192
-Node: Quasiquote System29168
-Node: Standard Library29824
-Node: Macro System97531
-Node: Tail Call Optimization98314
-Node: Standalone Runtime98996
-Node: Module System116481
-Node: Editor API --- Buffer117935
-Node: Editor API --- Cursor147529
-Node: Editor API --- Text Editing152941
-Node: Editor API --- Strings and Arrays177097
-Node: Editor API --- Search183593
-Node: Editor API --- Regular Expressions192110
-Node: Editor API --- Visual203523
-Node: Editor API --- Text Objects207221
-Node: Editor API --- Kill Ring250297
-Node: Editor API --- Undo/Redo251154
-Node: Editor API --- Modes265952
-Node: Editor API --- Files267141
-Node: Editor API --- JSON283477
-Node: Editor API --- Processes288574
-Node: Editor API --- Folds332730
-Node: Editor API --- Key Bindings340183
-Node: Editor API --- Modules340549
-Node: Editor API --- Hooks347328
-Node: Editor API --- Loading348118
-Node: Editor API --- Syntax349033
-Node: Editor API --- Major Modes366219
-Node: Editor API --- Minor Modes382399
-Node: Editor API --- Plugins388510
-Node: Editor API --- Windows389479
-Node: Editor API --- Registers390274
-Node: Editor API --- LSP391073
-Node: Editor API --- Navigation393067
-Node: Editor API --- Count Prefix411058
-Node: Editor API --- Dired411511
-Node: Editor API --- Replace422221
-Node: Editor API --- Indent423041
-Node: Editor API --- Miscellaneous423666
-Node: Editor API --- AST492609
-Node: Editor API --- Clipboard495481
-Node: Editor API --- Terminal & Viewport496218
-Node: Editor API --- Browse URL502305
-Node: Editor API --- Confirmations506653
-Node: Testing Framework523921
-Node: Index525300
+Node: Special Forms9874
+Node: Quasiquote System29850
+Node: Standard Library30506
+Node: Macro System98213
+Node: Tail Call Optimization98996
+Node: Standalone Runtime99678
+Node: Module System117163
+Node: Editor API --- Buffer118617
+Node: Editor API --- Cursor148211
+Node: Editor API --- Text Editing153623
+Node: Editor API --- Strings and Arrays177779
+Node: Editor API --- Search184275
+Node: Editor API --- Regular Expressions192792
+Node: Editor API --- Visual204205
+Node: Editor API --- Text Objects207903
+Node: Editor API --- Kill Ring250979
+Node: Editor API --- Undo/Redo251836
+Node: Editor API --- Modes266634
+Node: Editor API --- Files267823
+Node: Editor API --- JSON284159
+Node: Editor API --- Processes289256
+Node: Editor API --- Folds333412
+Node: Editor API --- Key Bindings340865
+Node: Editor API --- Modules341231
+Node: Editor API --- Hooks348010
+Node: Editor API --- Loading348800
+Node: Editor API --- Syntax349715
+Node: Editor API --- Major Modes366901
+Node: Editor API --- Minor Modes383267
+Node: Editor API --- Plugins389378
+Node: Editor API --- Windows390347
+Node: Editor API --- Registers391142
+Node: Editor API --- LSP391941
+Node: Editor API --- Navigation393935
+Node: Editor API --- Count Prefix411926
+Node: Editor API --- Dired412379
+Node: Editor API --- Replace423089
+Node: Editor API --- Indent423909
+Node: Editor API --- Miscellaneous424534
+Node: Editor API --- AST493477
+Node: Editor API --- Clipboard496349
+Node: Editor API --- Terminal & Viewport497086
+Node: Editor API --- Browse URL503173
+Node: Editor API --- Confirmations507521
+Node: Testing Framework524789
+Node: Index526168
 
 End Tag Table
 

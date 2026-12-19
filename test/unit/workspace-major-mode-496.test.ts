@@ -284,3 +284,66 @@ describe("SPEC-496 C-11: the guard", () => {
     expect([repl.majorMode, repl.fixedLines, repl.fixedPrefixColumns, repl.minorModes, repl.faces ?? null, repl.languages ?? null]).toEqual(["tlisp-repl-mode", 2, 7, ["line-numbers"], null, null]);
   });
 });
+
+// ---- C-12: the manual -------------------------------------------------------------------------------------------
+
+/** The section of the manual which speaks of the REPL: its text after its heading, the white space folded. */
+const replSection = (text: string): string => {
+  const start = text.indexOf("@node Evaluation\n");
+  if (start < 0) throw new Error("no chapter Evaluation in the text");
+  const chapter = text.slice(start, text.indexOf("\n@node ", start + 1));
+  const section = /@(?:section|subsection)\s+([^\n]*REPL[^\n]*)\n/.exec(chapter);
+  if (!section) throw new Error("no section which speaks of the REPL in the chapter");
+  return chapter.slice(section.index + section[0].length).replace(/\s+/g, " ");
+};
+/** The entry of the reference for a function: its text from its heading to `@end deffn`, the white space folded. */
+const entryOfTheReference = (text: string, heading: string): string => {
+  const start = text.indexOf(heading);
+  if (start < 0) throw new Error(`no entry ${heading}`);
+  return text.slice(start, text.indexOf("@end deffn", start)).replace(/\s+/g, " ");
+};
+
+describe("SPEC-496 C-12: the manual", () => {
+  test("C-12 the manual says only what is true, read by sentences: the section The REPL of the Editor says that a buffer brought back by a workspace is in its major mode again and that the keys bound to that mode act as before; that a workspace saved before the mode was kept brings its REPL back in the fundamental mode once, until tlisp-repl is run again; that the hook of a mode does not run again, and the limit of the listing of dired; the entry major-mode-set says that the hook runs there alone; its .info has the sentences; the sentences of #495 are still there", () => {
+    const manual = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf8");
+    const body = replSection(manual);
+    const sentences = body.split(/(?<=[.!?])\s+/);
+    const saying = (phrase: string): string[] => sentences.filter((sentence) => sentence.includes(phrase));
+    // a buffer brought back by a workspace is in its major mode again
+    const again = saying("in its major mode again");
+    expect(again.length).toBeGreaterThanOrEqual(1);
+    for (const sentence of again) expect(sentence).toContain("brought back by a workspace");
+    // the keys bound to that mode act as before
+    const keys = saying("the keys bound to that mode act as before");
+    expect(keys.length).toBeGreaterThanOrEqual(1);
+    for (const sentence of keys) expect(sentence).toMatch(/A@kbd\{A\}|@kbd\{A\}/);
+    // a workspace from before the mode was kept: the fundamental mode once, until tlisp-repl is run again (the words "saved before" are those of the sentence of #495, which its row counts)
+    const before = saying("A workspace from before the mode was kept");
+    expect(before.length).toBe(1);
+    expect(before[0]).toMatch(/brings its REPL back in the fundamental mode once, until @code\{tlisp-repl\} is run again/);
+    // the hook of a mode does not run again when a workspace brings the mode back: read by sentences
+    const hook = saying("The hook of a mode");
+    expect(hook.length).toBeGreaterThanOrEqual(1);
+    for (const sentence of hook) expect(sentence).toMatch(/does not run again when a workspace brings the mode of a buffer back/);
+    // no sentence says that the hook runs when a workspace brings a buffer back
+    for (const sentence of saying("brings it back")) expect(sentence).not.toMatch(/hook/);
+    // the sentence of #495 is alone with its words: its row counts the sentences which say "saved before"
+    expect(saying("saved before")).toHaveLength(1);
+    expect(saying("saved before")[0]).toMatch(/colours/);
+    // the limit: the keys of the listing of dired which a new editor does not have
+    const listing = saying("listing of @code{dired} brought back by a new editor");
+    expect(listing.length).toBeGreaterThanOrEqual(1);
+    for (const sentence of listing) expect(sentence).toMatch(/in the mode @code\{dired\} again, and its own keys come back when @kbd\{SPC d d\} draws the listing again/);
+    // the entry of the reference
+    const set = entryOfTheReference(manual, "@deffn Function major-mode-set name\n");
+    expect(set).toContain("Set the current buffer's major mode to @var{name} and run its hook.");
+    expect(set).toMatch(/The major mode of a buffer is kept by a saved workspace and comes back with the buffer, by name: the hook runs here alone, and not when a workspace brings the mode back\./);
+    // the sentences of #495 are still there (its rows read them too)
+    expect([body.includes("has its colours as soon as it is shown"), body.includes("A buffer that has no colour"), body.includes("plain until then")]).toEqual([true, true, false]);
+    // the .info is built from it
+    const info = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8").replace(/\s+/g, " ");
+    // (the .info writes @code and @kbd with the quotes ‘ ’)
+    for (const phrase of ["is in its major mode again", "the keys bound to that mode act as before", "brings its REPL back in the fundamental mode once, until ‘tlisp-repl’ is run again", "The hook of a mode does not run again", "‘SPC d d’ draws the listing again", "kept by a saved workspace and comes back with the buffer, by name: the hook runs here alone"])
+      expect(info.includes(phrase), phrase).toBe(true);
+  });
+});
