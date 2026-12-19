@@ -46,6 +46,13 @@ their round.
 | F-29 | 2 | C-2 | LOW | `SPC e e` with no form before the cursor (`No sexp before point`) and `SPC x s` when the file changed on the disk are not said | fixed after round 2 |
 | F-30 | 2 | C-5 | LOW | The row of F-15 ended with an empty seventh cell | fixed after round 2 |
 | F-31 | 2 | C-4 | LOW | The row of `g x` says "A link was not pressed" with no reason | fixed after round 2 |
+| F-32 | 3 | C-2 | MEDIUM | The item `SPC e e` says the status line shows `No sexp before point`: the message of the log that follows covers it (`eval-last-sexp: no sexp before point`) | fixed after round 3 (no new round: the piece lands at 8) |
+| F-33 | 3 | C-2 | MEDIUM | The item `SPC x s` says nothing is written when the file changed on the disk: the refusal needs the time of a save made in this editor | fixed after round 3 (no new round: the piece lands at 8) |
+| F-34 | 3 | C-2 | MEDIUM | The item `g E` says it moves the cursor as `g e` does: it skips blanks alone and lands on a sign of punctuation between | fixed after round 3 (no new round: the piece lands at 8) |
+| F-35 | 3 | C-2 | LOW | The intro of the keys `SPC a` and five items say `SPC a k` loads the module of the workflows with no condition: when the project has no skill | fixed after round 3 (no new round: the piece lands at 8) |
+| F-36 | 3 | C-2 | LOW | `SPC r d` and `SPC r t` give the date of the measure as the name of the note; the note is made from the template of the user when there is one | fixed after round 3 (no new round: the piece lands at 8) |
+| F-37 | 3 | C-2 | LOW | The item `SPC a n` does not name the last turn in the view (`Fikra: no further turns with captured diffs`) | fixed after round 3 (no new round: the piece lands at 8) |
+| F-38 | 3 | C-4 | LOW | The lines of correction and the measures of rounds 1 and 2 stood at the end of the section of round 1, not under "Measured before round 1" | fixed after round 3 (no new round: the piece lands at 8) |
 
 ## Measured before round 1
 
@@ -146,32 +153,6 @@ Four keys carry their sentence of a count from the code and not from a press: `S
 write under the project; no function under `src/tlisp/core/fikra/` reads a count (`grep -r vim-count` there gives nothing), and
 the sixteen keys of `SPC a` that were pressed with a count leave it (`probe-h.log`).
 
-## Round 1 — 2026-12-19
-
-- **Head:** `436b1a56`, "docs(manuals): #470 piece 2 — the chapter Key Bindings names the 91 keys that follow a leader…".
-  **Grader:** glm-5.4[1m] (codex at its limit until 24 December: `GRADE/470-p2/round-1/FORCE-GLM`); 14:38:09 to 14:49:03.
-- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET; C-4 MET (record); C-5 MET (record); C-6 MET (record); C-7 MET (record);
-  C-8 MET (record); C-9 MET (record). `GRADE: 7/10`.
-- **Coach:** none (a round without a coach, by the lighter loop).
-- **Classes:** (1) a sentence wider or narrower than the code on a case left out (F-2, F-3, F-5, F-11, F-12, F-13, F-14,
-  F-15); (2) an effect of a command not said (F-4, F-6); (3) the count of one item (F-1); (4) the names of five buffers (F-7);
-  (5) the places and the missing row of the table of the measures (F-8, F-9, F-10).
-- **Fix:** the commit `18649143`, "docs(manuals): #470 piece 2 — the fix of round 1…" — the block of the piece is its source
-  again (22 items written again, the intro of the keys `SPC a` and of the keys `z`); the lines of correction above; the fault of
-  `SPC x r` under "Out of this piece" of the spec and in the list of Q-5. Measured on `18649143` (`green-r1b.log`, `make-info-r1b.log`,
-  `typecheck-*-r1.log`): the six rows pass; `make info` with no warning; `tmax.info` byte for byte its build (180,141 bytes); the
-  four typechecks exit 0. The thirteen reader files are run on the commit of the spec and the record (the tree must be clean):
-  their table is named in the section of the next round.
-- **Tokens (bytes / 4):** prompt 22,381 (89,526 bytes), spec 3,377 (13,508 bytes), verdict 4,022 (16,088 bytes), coach 0.
-- **After the fix, before round 2:** the thirteen reader files on the commit of the spec and the record of round 1: 13 green,
-  219 tests (`GRADE/470-p2/step3-r1.table`); `main` moved to `908b33a7` (the landing of #506: `tmax-use/`,
-  `scripts/run-unit-tests.ts`, `bench/`, two test files; nothing under `docs/tmax`, `src/` or the test of the row), and the branch
-  is REBASED on it at 15:01, with no conflict: the five commits are renamed — `a5650611` (the red test), `c8700668` (the spec and the
-  record), `40dfe432` (the text), `1f2040ca` (the fix of round 1), `6ace7562` (the findings of round 1). On `6ace7562`: the six rows
-  pass (`green-rebase-1.log`); `make info` changes no byte; the four typechecks exit 0 (`typecheck-*-rr.log`). The label
-  `docs-470-p2` on GitHub stands at the commits before the rebase (`1b187ab1`): it is stale, and nothing is pushed to it (never a
-  force push).
-
 Lines of correction after round 2:
 
 - "The sixteen keys of `SPC a` that were pressed with a count leave it" is wrong: `probe-h.log` holds TEN (`SPC a q`, `SPC a i`,
@@ -207,6 +188,54 @@ Read in the code and not pressed: `SPC a t` then `SPC a b` (the key writes a thr
 with `(require-module fikra/adapter)`, `fikra/thread.tlisp`); `SPC p f` and `SPC p s` with no root; `SPC x s` when the file changed
 on the disk; `SPC e e` with no form before the cursor.
 
+
+Lines of correction after round 3:
+
+- The row "`SPC e e`, `SPC e b`" of the first table and the sentence of round 2 that calls the case with no form "read in the code
+  and not pressed": it was pressed once (`probe-e.log`, the direct call): the status line says `eval-last-sexp: no sexp before
+  point`. The item said the line the command sets, which the message of the log covers.
+- The row "`SPC r d`", "`SPC r t`": `daily/2026-12-19.md` is the name of THAT DAY.
+
+The measures of round 3 (made after the verdict; `probe-n.test.ts`, `probe-n.log`):
+
+| What | By what | Observed |
+|---|---|---|
+| `g e` and `g E` on `ab, cd; ef` from the column 5 | probe N | `g e` goes to the column 1 (`b`); `g E` to the column 2 (the comma). |
+| `g e` and `g E` on `ab cd  ef` from the column 7 | probe N | Both go to the column 4. |
+| `g e` and `g E` from the first column of a line whose line above is `def ghi, ` | probe N | `g e` goes to the column 6 (`i`); `g E` to the column 7 (the comma). |
+| The typechecks and the thirteen reader files after the fix of round 2 | `step3-r2.table` on `6d94d047` | The four exit 0; 13 green, 219 tests. |
+
+Read in the code and not pressed: `SPC x s` when the file changed on the disk after a save (`commands/save.tlisp`: the time of
+the file is kept at the save, and the check needs it); `SPC a k` in a project with a skill (`fikra/skills.tlisp`: the test of
+the rows stops at the first skill); the template of the user for the note of the day (`markdown/knowledge.tlisp`);
+`SPC a n` at the last turn (`fikra/diff.tlisp`).
+
+## Round 1 — 2026-12-19
+
+- **Head:** `436b1a56`, "docs(manuals): #470 piece 2 — the chapter Key Bindings names the 91 keys that follow a leader…".
+  **Grader:** glm-5.4[1m] (codex at its limit until 24 December: `GRADE/470-p2/round-1/FORCE-GLM`); 14:38:09 to 14:49:03.
+- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET; C-4 MET (record); C-5 MET (record); C-6 MET (record); C-7 MET (record);
+  C-8 MET (record); C-9 MET (record). `GRADE: 7/10`.
+- **Coach:** none (a round without a coach, by the lighter loop).
+- **Classes:** (1) a sentence wider or narrower than the code on a case left out (F-2, F-3, F-5, F-11, F-12, F-13, F-14,
+  F-15); (2) an effect of a command not said (F-4, F-6); (3) the count of one item (F-1); (4) the names of five buffers (F-7);
+  (5) the places and the missing row of the table of the measures (F-8, F-9, F-10).
+- **Fix:** the commit `18649143`, "docs(manuals): #470 piece 2 — the fix of round 1…" — the block of the piece is its source
+  again (22 items written again, the intro of the keys `SPC a` and of the keys `z`); the lines of correction above; the fault of
+  `SPC x r` under "Out of this piece" of the spec and in the list of Q-5. Measured on `18649143` (`green-r1b.log`, `make-info-r1b.log`,
+  `typecheck-*-r1.log`): the six rows pass; `make info` with no warning; `tmax.info` byte for byte its build (180,141 bytes); the
+  four typechecks exit 0. The thirteen reader files are run on the commit of the spec and the record (the tree must be clean):
+  their table is named in the section of the next round.
+- **Tokens (bytes / 4):** prompt 22,381 (89,526 bytes), spec 3,377 (13,508 bytes), verdict 4,022 (16,088 bytes), coach 0.
+- **After the fix, before round 2:** the thirteen reader files on the commit of the spec and the record of round 1: 13 green,
+  219 tests (`GRADE/470-p2/step3-r1.table`); `main` moved to `908b33a7` (the landing of #506: `tmax-use/`,
+  `scripts/run-unit-tests.ts`, `bench/`, two test files; nothing under `docs/tmax`, `src/` or the test of the row), and the branch
+  is REBASED on it at 15:01, with no conflict: the five commits are renamed — `a5650611` (the red test), `c8700668` (the spec and the
+  record), `40dfe432` (the text), `1f2040ca` (the fix of round 1), `6ace7562` (the findings of round 1). On `6ace7562`: the six rows
+  pass (`green-rebase-1.log`); `make info` changes no byte; the four typechecks exit 0 (`typecheck-*-rr.log`). The label
+  `docs-470-p2` on GitHub stands at the commits before the rebase (`1b187ab1`): it is stale, and nothing is pushed to it (never a
+  force push).
+
 ## Round 2 — 2026-12-19
 
 - **Head:** `2048493f`, "docs(specs): RECORD-470 (piece 2) — the rebase of the branch on main 908b33a7 …". **Grader:**
@@ -232,6 +261,24 @@ on the disk; `SPC e e` with no form before the cursor.
   the spec and the record: their table is named in the section of the next round.
 - **Tokens (bytes / 4):** prompt 24,700 (98,800 bytes), spec 3,609 (14,436 bytes), verdict 4,056 (16,227 bytes), coach 2,843
   (11,373 bytes); the prompt of the coach 2,294 (9,176 bytes).
+
+## Round 3 — 2026-12-19
+
+- **Head:** `6d94d047`, "docs(specs): SPEC-470 and RECORD-470 (piece 2) — the findings of round 2 …". **Grader:**
+  glm-5.4[1m]; 15:24:20 to 15:38:02.
+- **Verdict:** C-1 MET; C-2 NOT MET; C-3 MET; C-4 MET (record); C-5 MET (record); C-6 MET (record); C-7 MET (record);
+  C-8 MET (record); C-9 MET (record). `GRADE: 8/10`.
+- **Coach:** none (the coach runs after round 2 only).
+- **Classes:** (1) a line of the status line that the call which follows covers (F-32); (2) a condition left out of a sentence
+  (F-33, F-34, F-35, F-36, F-37); (3) the place of the measures in the record (F-38).
+- **Fix:** the commit `0ef63166`, "docs(manuals): #470 piece 2 — the fix of round 3 (the piece lands at 8)…" — thirteen items and
+  the intro of the keys `SPC a` written again from the source of the block; the lines and the measures above; the blocks of the
+  measures of rounds 1 and 2 stand under "Measured before round 1". Measured on `0ef63166` (`green-r3.log`, `make-info-r3.log`):
+  the six rows pass; `make info` with no warning; `tmax.info` byte for byte its build (184,145 bytes).
+- **Tokens (bytes / 4):** prompt 26,042 (104,171 bytes), spec 3,690 (14,763 bytes), verdict 3,938 (15,753 bytes), coach 0.
+- **The cap:** three rounds gave 7, 6 and 8. By word 23 of `MANUALS-ORDER.md` a documentation row at 8 LANDS AT 8: the findings
+  of round 3 are fixed with no new round (no fresh read of the fix), then the chain of the end, and the comment on the issue
+  says the three grades and what round 3 named.
 
 ## Evidence (written once, at the end)
 

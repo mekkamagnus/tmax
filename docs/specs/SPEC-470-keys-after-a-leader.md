@@ -1,6 +1,8 @@
 # SPEC-470 — The keys that follow a leader have their item in the manual of the editor (#470, piece 2)
 
-Status: in grading, branch `docs-470-p2`
+Status: **lands at 8** — three rounds gave 7, 6 and 8 (glm-5.4[1m]; the lighter loop stops at three); the findings of round 3
+are fixed with no new round, by word 23 of `MANUALS-ORDER.md` (a documentation row at 8 lands at 8 with a note; the tab does not
+ask). The chain of the end runs next. Branch `docs-470-p2`, made from `main` `244c1b1c` and rebased on `main` `908b33a7`.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-470-keys-after-a-leader.md` beside this file. This file changes only when the
@@ -166,6 +168,9 @@ piece say what each key does on this head; nothing of the code is changed here.
   available` in a fixture where no backend is found (the prompt says `Fikra: no backends available`
   first; `fikra-set-backend` is then called with `nil` and its line covers it).
 - `SPC a q` says `Fikra mode stopped` in an editor where fikra was never started.
+- `SPC x s` refuses a file changed on the disk only after a save made in this editor (the time of
+  the file is kept at the save, and the check needs it): a file opened and not saved in this
+  editor is written over (`src/tlisp/core/commands/save.tlisp`).
 - The keys of fikra that make or change a thread write under `<project>/.tmax/fikra/` of the
   folder the editor runs in, not under the HOME: a private HOME does not hide them from a test.
 - In a buffer of the major mode `adw`, `g` alone is bound (`adw-refresh`); the keys `g …` are still
