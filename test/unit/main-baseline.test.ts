@@ -20,10 +20,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { LOCK_DIR_ENV } from "../../scripts/heavy-run.ts";
-import { TMP_MAX_BYTES, USAGE, baselinesFolderOf, whySuiteDidNotEnd, escapeRegex, isInsideRepository, makePrivateTrio, readSuiteLog } from "../../scripts/main-baseline.ts";
+import { TMP_MAX_BYTES, USAGE, baselinesFolderOf, lockFolderForTheSuite, whySuiteDidNotEnd, escapeRegex, isInsideRepository, makePrivateTrio, readSuiteLog } from "../../scripts/main-baseline.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 /** The script under test. It is started in ONE place only: `mb()` below. */
@@ -523,6 +523,8 @@ describe("the suite of make", () => {
       '  echo "holder_pid=$(cat "$TMAX_HEAVY_LOCK_DIR/holder/pid" 2>/dev/null)"',
       '  echo "holder_label=$(cat "$TMAX_HEAVY_LOCK_DIR/holder/label" 2>/dev/null)"',
       '  echo "queue=$([ -d "$TMAX_HEAVY_LOCK_DIR/queue" ] && echo there || echo none)"',
+      '  echo "lock_dir=${TMAX_HEAVY_LOCK_DIR:-none}"',
+      '  echo "home_lock=$([ -d "$HOME/.heavy-run" ] && echo there || echo none)"',
       '} > "$1"',
       'echo "run-unit-tests: batch 1/1"',
       'cat "$2"',
@@ -560,6 +562,9 @@ describe("the suite of make", () => {
     expect(saw.holder_pid).toBe(saw.grand!.split(" ")[0]);
     expect(saw.holder_label).toBe(`main-baseline ${sha}`);
     expect(saw.queue).toBe("none");
+    // The lock was the one named to make (the folder of this test), and no lock was made under the home of the trio.
+    expect(saw.lock_dir).toBe(LOCK);
+    expect(saw.home_lock).toBe("none");
     // The lock is free again; the folder given by --tmp is the caller's and stays.
     expect(readdirSync(LOCK)).toEqual([]);
     expect(existsSync(trio)).toBe(true);
@@ -583,6 +588,30 @@ describe("the suite of make", () => {
     expect(existsSync(saw.tmp!)).toBe(false);
     expect(readdirSync(base).filter((name) => name.startsWith("mb-")).length).toBe(before);
     expect(baselineOf(sha)?.sha).toBe(sha);
+  });
+
+  test("the lock the suite of make takes is the lock of the home that runs make, named by make to the suite: a make under a private home takes the lock under THAT home, and none under the home of its trio", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c10c");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    const seen = join(DIR, "seen-c10c.txt");
+    // No folder of the lock is named to make: it reads the one of the home it runs under (a PRIVATE home of this row).
+    const home = join(DIR, "home-for-make");
+    mkdirSync(home, { recursive: true });
+    const answer = await run(["make", "--tmp", shortPrivateFolder()], { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", WATCHER, seen, SUITE]), [LOCK_DIR_ENV]: undefined, HOME: home }, repo);
+    expect(answer.exit).toBe(0);
+    expect(answer.stderr).toContain(`the lock the suite takes is ${join(home, ".heavy-run")}`);
+    const saw = seenIn(seen);
+    expect(saw.lock_dir).toBe(join(home, ".heavy-run"));
+    expect(saw.home_lock).toBe("none");
+    expect(saw.holder_pid).toBe(saw.grand!.split(" ")[0]);
+    expect(saw.holder_label).toBe(`main-baseline ${sha}`);
+    // The lock was taken under that home (its folder is there, empty once the run is over), and not in the folder of this test.
+    expect(existsSync(join(home, ".heavy-run"))).toBe(true);
+    expect(readdirSync(join(home, ".heavy-run"))).not.toContain("holder");
+    expect(readdirSync(LOCK)).toEqual([]);
+    // The folder of the lock, read from an environment: the one named, else the one of the home of the process.
+    expect(lockFolderForTheSuite({ [LOCK_DIR_ENV]: "/a/private/lock" })).toBe("/a/private/lock");
+    expect(lockFolderForTheSuite({ [LOCK_DIR_ENV]: undefined })).toBe(join(homedir(), ".heavy-run"));
   });
 
   test("a suite the runner could not start is no measure: make exits 1, says why, writes no file and keeps the log; the exits of the runner that mean a run did not end by itself are six, and 0 and 1 are not among them", { timeout: 60_000 }, async () => {

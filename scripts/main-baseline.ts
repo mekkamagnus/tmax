@@ -59,6 +59,7 @@
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { LOCK_DIR_ENV, lockDirOf } from "./heavy-run.ts";
 import { EXIT_ENDED_BY_LIMIT, LIMIT_MS, formatDuration } from "./run-bounded.ts";
 
 /** At most this many bytes for the private temp folder of a suite or of a run alone (SPEC-533 p2, C-8). */
@@ -349,8 +350,10 @@ The exit is 2 when nothing could be done (a usage that does not stand, a log tha
 a sha without a baseline): 0 and 1 say what a comparison found.
 
 One heavy run at a time (rules/machine.md): the suite of make takes the lock of the machine
-(scripts/heavy-run.ts take; TMAX_HEAVY_LOCK_DIR names another folder of the lock, for the tests);
-a row that runs alone goes through scripts/run-bounded.ts.`;
+(scripts/heavy-run.ts take): the folder TMAX_HEAVY_LOCK_DIR names, else the one of the home of the
+machine. make reads that folder from ITS OWN environment and names it to the suite, which runs
+under a private home: run make under the home of the machine. A test names a folder of its own by
+TMAX_HEAVY_LOCK_DIR. A row that runs alone goes through scripts/run-bounded.ts.`;
 
 /** The options that take a value. */
 const OPTIONS = ["--sha", "--tree", "--baselines", "--tmp", "--from-log"] as const;
@@ -441,6 +444,12 @@ export const SUITE_DID_NOT_END: Readonly<Record<number, string>> = {
 /** Why a suite did not end by itself, by the exit of its runner; `undefined` when it ended by itself (0, 1, or any other exit of the suite). */
 export const whySuiteDidNotEnd = (exit: number): string | undefined => SUITE_DID_NOT_END[exit];
 
+/**
+ * The folder of the lock the suite of `make` takes, read from the environment of `make` itself (a folder
+ * named by TMAX_HEAVY_LOCK_DIR; else the one of the home of the machine). A test names a folder of its own.
+ */
+export const lockFolderForTheSuite = (env: Record<string, string | undefined> = process.env): string => lockDirOf(undefined, env);
+
 /** `make`: the failures of a head measured by a suite that runs ONCE, under the lock and the runner. */
 const makeBySuite = async (command: Command, baselines: string, cwd: string): Promise<number> => {
   const tree = resolve(command.tree ?? cwd);
@@ -464,9 +473,14 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
   // The first line names the head (a baseline can be read from this log later). The arguments of the suite are not in it.
   writeFileSync(log, `head ${sha} on ${new Date().toString()}; through scripts/heavy-run.ts take -- scripts/run-bounded.ts --kind suite -- ${suite.command.slice(0, 2).join(" ")}; the tree: ${tree}\n`);
   process.stderr.write(`main-baseline: the suite of ${sha} runs in ${tree}, under the lock and the runner (a limit of ${formatDuration(LIMIT_MS.suite)}): its log is ${log}\n`);
+  // The folder of the lock is read from the environment of MAKE and NAMED to the chain: the lock of piece 1
+  // lives under the home, so with the private home of the trio it would be a lock of that home alone, and the
+  // suite would run beside every other heavy run of the machine (seen on 2026-12-19 at 09:32).
+  const lock = lockFolderForTheSuite(process.env);
+  process.stderr.write(`main-baseline: the lock the suite takes is ${lock}.\n`);
   const startedAt = Date.now();
   const fd = openSync(log, "a");
-  const proc = Bun.spawn([process.execPath, ...chain], { cwd: tree, env: envWith(trio), stdin: "ignore", stdout: fd, stderr: fd });
+  const proc = Bun.spawn([process.execPath, ...chain], { cwd: tree, env: { ...envWith(trio), [LOCK_DIR_ENV]: lock }, stdin: "ignore", stdout: fd, stderr: fd });
   const exit = await proc.exited;
   closeSync(fd);
   removeTrio(trio);
