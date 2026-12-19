@@ -1,0 +1,661 @@
+/**
+ * @file main-baseline.test.ts
+ * @description #533 (RFC-060, piece 2): main measured once by head (`scripts/main-baseline.ts`).
+ *   The failures of a head of main are kept in one file beside the repository; a chain compares
+ *   its own failures with that file BY NAME (AS ON MAIN, NEW, GONE); a name that is NEW is run
+ *   alone once on a tree of main before it is called new.
+ *
+ *   The rows give the script logs in the shape `bun test` prints through the wrapper of the suite.
+ *   The suite itself is never run here: a stand-in prints a log in its place (the hook
+ *   MAIN_BASELINE_SUITE_COMMAND), under the real lock and the real runner.
+ *
+ *   A TEST NEVER writes in the folder of the baselines of the machine, and never takes the lock
+ *   of the machine. Every run of the script in this file goes through ONE door, `mb()`, which
+ *   gives a private folder of the baselines by the flag and a private folder of the lock by the
+ *   environment name; the last row reads this file and keeps it so.
+ */
+
+import { afterAll, describe, expect, test } from "bun:test";
+/** A process of the script, started by the door: its output and its error output are pipes. */
+type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
+
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { LOCK_DIR_ENV } from "../../scripts/heavy-run.ts";
+import { TMP_MAX_BYTES, USAGE, baselinesFolderOf, whySuiteDidNotEnd, escapeRegex, isInsideRepository, makePrivateTrio, readSuiteLog } from "../../scripts/main-baseline.ts";
+
+const REPO = join(import.meta.dir, "..", "..");
+/** The script under test. It is started in ONE place only: `mb()` below. */
+const SCRIPT = join(REPO, "scripts", "main-baseline.ts");
+
+/** A private folder; in it the folder of the baselines, the folder of the lock, a home for git, a temp folder too long for a trio. */
+const DIR = mkdtempSync(join(tmpdir(), "tmax-mb-"));
+const BASE = join(DIR, "baselines");
+const LOCK = join(DIR, "lock");
+const HOME = join(DIR, "home");
+/** A private temp folder too long for a trio of the script (at most 60 bytes): the rows give it by TMPDIR. */
+const LONG_TMP = join(DIR, "a-private-temp-folder-that-is-too-long");
+for (const folder of [BASE, LOCK, HOME, LONG_TMP]) mkdirSync(folder, { recursive: true });
+
+/** Every process of the script this file started. */
+const STARTED: Subprocess[] = [];
+
+/** THE door to the script: a private folder of the baselines by the flag, a private folder of the lock by the environment name. */
+const mb = (args: string[], env: Record<string, string | undefined> = {}, cwd: string = DIR): Subprocess => {
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--baselines", BASE], {
+    cwd,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, [LOCK_DIR_ENV]: LOCK, ...env },
+  });
+  STARTED.push(proc);
+  return proc;
+};
+
+/** What a run of the script answered. */
+interface Ran {
+  exit: number;
+  out: string;
+  stderr: string;
+}
+
+/** Waits for a run of the script and reads it. */
+const settled = async (proc: Subprocess): Promise<Ran> => ({
+  exit: await proc.exited,
+  out: await new Response(proc.stdout).text(),
+  stderr: await new Response(proc.stderr).text(),
+});
+
+/** Runs the script and waits for it. */
+const run = (args: string[], env: Record<string, string | undefined> = {}, cwd: string = DIR): Promise<Ran> => settled(mb(args, env, cwd));
+
+/** The lines of the output that say a verdict (and nothing else). */
+const verdictsOf = (out: string): string[] => out.split("\n").filter((line) => /^(AS ON MAIN|NEW|AS ON MAIN, ALONE|GONE)\s/.test(line));
+
+/** A log in the shape `bun test` prints through the wrapper: a header by file, the line of each failing name, the summary. */
+const suiteLog = (opts: { head?: string; fails: { file: string; name: string; ms?: number }[]; pass: number; skip?: number; todo?: number; seconds: number }): string => {
+  const skip = opts.skip ?? 0;
+  const todo = opts.todo ?? 0;
+  const files = new Set(opts.fails.map((one) => one.file)).size + 3;
+  const ran = opts.pass + opts.fails.length + skip + todo;
+  return [
+    ...(opts.head ? [`head ${opts.head} on Sat Dec 19 08:00:00 CST 2026`] : ["$ bun scripts/run-unit-tests.ts"]),
+    "run-unit-tests: batch 1/1",
+    "bun test v1.4.5 (a7733435c) 8x PARALLEL",
+    ...opts.fails.flatMap((one) => [`test/unit/${one.file}:`, "error: expect(received).toBe(expected)", `(fail) ${one.name} [${one.ms ?? 12.5}ms]`]),
+    ".".repeat(Math.max(1, opts.pass)),
+    ` ${opts.pass} pass`,
+    ...(skip ? [` ${skip} skip`] : []),
+    ` ${todo} todo`,
+    ` ${opts.fails.length} fail`,
+    ` ${ran * 34} expect() calls`,
+    `Ran ${ran} tests across ${files} files. [${opts.seconds}s]`,
+    "",
+  ].join("\n");
+};
+
+/** Writes a file and answers its path. */
+const fileWith = (name: string, text: string): string => {
+  const path = join(DIR, name);
+  writeFileSync(path, text);
+  return path;
+};
+
+/** The baseline written for a sha, parsed; `undefined` when no file is there. */
+const baselineOf = (sha: string): Record<string, unknown> | undefined => {
+  const path = join(BASE, `${sha}.json`);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>) : undefined;
+};
+
+/** Removes the baseline of a sha, so that a row makes it itself. */
+const forget = (sha: string): void => rmSync(join(BASE, `${sha}.json`), { force: true });
+
+/** git in a folder, under a private home; fails the row when it does not answer. */
+const git = (cwd: string, ...args: string[]): string => {
+  const out = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe", env: { ...process.env, HOME, GIT_AUTHOR_NAME: "row", GIT_AUTHOR_EMAIL: "row@example.invalid", GIT_COMMITTER_NAME: "row", GIT_COMMITTER_EMAIL: "row@example.invalid" } });
+  if (out.exitCode !== 0) throw new Error(`git ${args.join(" ")} in ${cwd}: exit ${out.exitCode}: ${new TextDecoder().decode(out.stderr)}`);
+  return new TextDecoder().decode(out.stdout).trim();
+};
+
+/** A private repository on main with the files given. Answers its head. */
+const repoAt = (path: string, files: Record<string, string>): string => {
+  mkdirSync(path, { recursive: true });
+  git(path, "init", "-q", "-b", "main");
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(path, name)), { recursive: true });
+    writeFileSync(join(path, name), text);
+  }
+  // The folder is written in the repository too: two of them made in the same second have different shas.
+  writeFileSync(join(path, ".row"), path);
+  git(path, "add", "-A");
+  git(path, "commit", "-q", "-m", "init");
+  return git(path, "rev-parse", "HEAD");
+};
+
+/** A sha that is a commit in no repository: for the rows that need the name of a head and nothing else. */
+const A = "a".repeat(40);
+const B = "b".repeat(40);
+/** The suite the stand-ins print, in a FILE (a stand-in takes the path, never the text: the receipt of the runner prints the whole command line into the log), without its first line (make writes that one): three red names in two files. */
+const SUITE = join(DIR, "suite.log");
+writeFileSync(SUITE, suiteLog({ fails: [{ file: "one.test.ts", name: "red one" }, { file: "two.test.ts", name: "red two" }, { file: "one.test.ts", name: "red three" }], pass: 41, skip: 2, todo: 1, seconds: 1412.93 }));
+/** A stand-in for the suite that only prints a log: the file is `$0`, the first word after -c. */
+const standInOf = (log: string): string => JSON.stringify(["/bin/sh", "-c", 'cat "$0"', log]);
+/** How the trio of a folder too long is refused. */
+const TOO_LONG = (folder: string, made: boolean): string => `the private temp folder ${made ? "would be" : "is"} ${Buffer.byteLength(folder) + (made ? 10 : 0)} bytes${made ? ` under ${folder}` : ""}; at most ${TMP_MAX_BYTES}: give a shorter folder (--tmp <folder>)`;
+
+/** The base of the temp files of the user, as the system names it (49 bytes on the machine of the measurements): a trio fits under it, not under the temp folder of a test. */
+const realTempBase = (): string => Bun.spawnSync(["getconf", "DARWIN_USER_TEMP_DIR"]).stdout.toString().trim().replace(/\/$/, "");
+/** The short folders the rows made, each removed at the end of the file. */
+const SHORT_MADE: { folder: string; base: string }[] = [];
+/** A SHORT private folder under the real base of the temp files. Its length is asserted before it is used. */
+const shortPrivateFolder = (): string => {
+  const base = realTempBase();
+  const folder = mkdtempSync(join(base, "mb-"));
+  SHORT_MADE.push({ folder, base });
+  expect(Buffer.byteLength(folder)).toBeLessThanOrEqual(TMP_MAX_BYTES);
+  return folder;
+};
+
+afterAll(() => {
+  for (const proc of STARTED) if (proc.exitCode === null && proc.signalCode === null) proc.kill();
+  // The operand of each removal is validated: the folder is under the base read from the system, and its name is ours.
+  for (const { folder, base } of SHORT_MADE) {
+    if (dirname(folder) !== base || !basename(folder).startsWith("mb-")) throw new Error(`not removed: ${folder}`);
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+describe("make writes one file by head", () => {
+  test("make writes one file by head: the sha, the moment, the duration of the suite, how many rows ran, passed, failed and were skipped, and every failing name with its file", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c1");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    const answer = await run(["make"], { MAIN_BASELINE_SUITE_COMMAND: standInOf(SUITE), TMPDIR: realTempBase() }, repo);
+    expect(answer.exit).toBe(0);
+    expect(answer.out).toContain(`${sha}.json`);
+    const baseline = baselineOf(sha);
+    expect(baseline?.sha).toBe(sha);
+    expect(typeof baseline?.at).toBe("string");
+    expect(Number.isFinite(Date.parse(baseline?.at as string))).toBe(true);
+    expect(baseline?.from).toBe("suite");
+    expect(baseline?.durationMs).toBe(1_412_930);
+    expect(baseline?.ran).toBe(47);
+    expect(baseline?.files).toBe(5);
+    expect(baseline?.pass).toBe(41);
+    expect(baseline?.fail).toBe(3);
+    expect(baseline?.skip).toBe(2);
+    expect(baseline?.todo).toBe(1);
+    expect(baseline?.failures).toEqual([
+      { name: "red one", file: "test/unit/one.test.ts" },
+      { name: "red three", file: "test/unit/one.test.ts" },
+      { name: "red two", file: "test/unit/two.test.ts" },
+    ]);
+    // The log of that suite is kept beside the file, and its first line names the head.
+    const log = readFileSync(join(BASE, `${sha}.log`), "utf8");
+    expect(log.split("\n")[0]).toMatch(new RegExp(`^head ${sha} `));
+    expect(log).toContain("Ran 47 tests across 5 files.");
+    expect(answer.stderr).not.toContain("WARNING");
+  });
+});
+
+describe("a head is measured once", () => {
+  test("a head is measured once: when the file of its sha is there, make runs nothing and says so", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c2");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    const count = join(DIR, "count-c2.txt");
+    // The stand-in counts its runs: the suite is stood in for once, and once only.
+    const standIn = JSON.stringify(["/bin/sh", "-c", 'echo run >> "$0"; cat "$1"', count, SUITE]);
+    const first = await run(["make"], { MAIN_BASELINE_SUITE_COMMAND: standIn, TMPDIR: realTempBase() }, repo);
+    expect(first.exit).toBe(0);
+    const written = readFileSync(join(BASE, `${sha}.json`), "utf8");
+    const again = await run(["make"], { MAIN_BASELINE_SUITE_COMMAND: standIn, TMPDIR: realTempBase() }, repo);
+    expect(again.exit).toBe(0);
+    expect(again.out).toContain("is there already");
+    expect(again.out).toContain("nothing runs");
+    expect(readFileSync(count, "utf8")).toBe("run\n");
+    expect(readFileSync(join(BASE, `${sha}.json`), "utf8")).toBe(written);
+    // A baseline read from a log does not write over the file either.
+    const fromLog = await run(["make", "--from-log", fileWith("c2.log", `head ${sha} on Sat Dec 19 08:00:00 CST 2026\n${readFileSync(SUITE, "utf8")}`), "--sha", sha], {}, repo);
+    expect(fromLog.exit).toBe(0);
+    expect(fromLog.out).toContain("is there already");
+    expect(readFileSync(join(BASE, `${sha}.json`), "utf8")).toBe(written);
+  });
+});
+
+describe("a baseline is read from a log", () => {
+  test("a baseline is read from a log that is there already: make --from-log writes the file of the sha the log names on its first line, and nothing is run", { timeout: 60_000 }, async () => {
+    forget(A);
+    const log = fileWith("c3.log", suiteLog({ head: A, fails: [{ file: "one.test.ts", name: "red one" }], pass: 9, seconds: 100.5 }));
+    const answer = await run(["make", "--from-log", log, "--sha", A]);
+    expect(answer.exit).toBe(0);
+    expect(answer.out).toContain("nothing was run");
+    const baseline = baselineOf(A);
+    expect(baseline?.sha).toBe(A);
+    expect(baseline?.from).toBe("log");
+    expect(baseline?.durationMs).toBe(100_500);
+    expect(baseline?.ran).toBe(10);
+    expect(baseline?.pass).toBe(9);
+    expect(baseline?.fail).toBe(1);
+    expect(baseline?.skip).toBe(0);
+    expect(baseline?.todo).toBe(0);
+    expect(baseline?.failures).toEqual([{ name: "red one", file: "test/unit/one.test.ts" }]);
+    // Nothing took the lock.
+    expect(readdirSync(LOCK)).toEqual([]);
+  });
+
+  test("a log that names another sha on its first line, or none, or that holds no summary, or two, or a summary that does not count its fail lines, writes nothing", { timeout: 60_000 }, async () => {
+    const good = suiteLog({ pass: 9, fails: [], seconds: 100 });
+    const cases: { name: string; log: string; said: string }[] = [
+      { name: "another sha", log: suiteLog({ head: B, pass: 9, fails: [], seconds: 100 }), said: `names ${B} on its first line, not ${A}` },
+      { name: "no sha on its first line", log: good, said: "names no sha on its first line" },
+      { name: "no summary", log: `head ${A} on Sat Dec 19 08:00:00 CST 2026\nbun test v1.4.5\n....`, said: "holds no summary" },
+      { name: "two summaries", log: `${good}\n${good}\n`, said: "holds 2 summaries" },
+      {
+        name: "a summary that does not count its fail lines",
+        log: `head ${A} on Sat Dec 19 08:00:00 CST 2026\ntest/unit/one.test.ts:\n(fail) red one [12.50ms]\n 9 pass\n 1 todo\n 0 fail\n 10 expect() calls\nRan 10 tests across 4 files. [100.00s]\n`,
+        said: "the summary says 0 fail, the log holds 1 fail line",
+      },
+    ];
+    for (const one of cases) {
+      forget(A);
+      const answer = await run(["make", "--from-log", fileWith(`c4-${one.name}.log`, one.log), "--sha", A]);
+      expect(answer.exit, one.name).toBe(2);
+      expect(answer.stderr, one.name).toContain("nothing is written");
+      expect(answer.stderr, one.name).toContain(one.said);
+      expect(baselineOf(A), one.name).toBeUndefined();
+    }
+    // --from-log without --sha is a usage that does not stand.
+    const noSha = await run(["make", "--from-log", fileWith("c4-good.log", `head ${A} on Sat Dec 19 08:00:00 CST 2026\n${good}`)]);
+    expect(noSha.exit).toBe(2);
+    expect(noSha.stderr).toContain("--sha");
+    expect(baselineOf(A)).toBeUndefined();
+  });
+
+  test("a log is read by its fail lines, its summary and the header of a file before them: an absolute header, a name with parentheses, and no time on a line", () => {
+    const text = [
+      `head ${A} on Sat Dec 19 08:00:00 CST 2026`,
+      "/Users/someone/tmax.wt-504-red/test/unit/one.test.ts:",
+      "error: expect(received).toBe(expected)",
+      "(fail) Editor.saveFile(<file>.md) re-detects markdown-mode — the `:w <file>` path (BUG-77) [16093.12ms]",
+      "test/unit/syntax/two.test.ts:",
+      "(fail) a name without a time",
+      "...",
+      " 8987 pass",
+      " 10 skip",
+      " 1 todo",
+      " 2 fail",
+      " 309996 expect() calls",
+      "Ran 9000 tests across 460 files. [1812.99s]",
+      "",
+    ].join("\n");
+    expect(readSuiteLog(text)).toEqual({
+      head: A,
+      ran: 9000,
+      files: 460,
+      pass: 8987,
+      fail: 2,
+      skip: 10,
+      todo: 1,
+      durationMs: 1_812_990,
+      failures: [
+        { name: "Editor.saveFile(<file>.md) re-detects markdown-mode — the `:w <file>` path (BUG-77)", file: "test/unit/one.test.ts" },
+        { name: "a name without a time", file: "test/unit/syntax/two.test.ts" },
+      ],
+    });
+    // A pattern that names one row and only it: every character that is a regular expression is escaped.
+    expect(escapeRegex("Editor.saveFile(<file>.md) (BUG-77) [x] a|b ^c$ d{2} e+f? *g \\ h")).toBe("Editor\\.saveFile\\(<file>\\.md\\) \\(BUG-77\\) \\[x\\] a\\|b \\^c\\$ d\\{2\\} e\\+f\\? \\*g \\\\ h");
+  });
+});
+
+describe("compare says of each failure", () => {
+  test("compare says of each failure AS ON MAIN or NEW, and GONE of each name of the baseline that is not red; its exit is 0 with no NEW and 1 with one", { timeout: 60_000 }, async () => {
+    forget(A);
+    const made = await run(["make", "--from-log", fileWith("c5-main.log", suiteLog({ head: A, fails: [{ file: "one.test.ts", name: "red one" }, { file: "two.test.ts", name: "red two" }], pass: 9, seconds: 100 })), "--sha", A]);
+    expect(made.exit).toBe(0);
+    const withNew = await run(["compare", fileWith("c5-branch.log", suiteLog({ head: B, fails: [{ file: "one.test.ts", name: "red one" }, { file: "three.test.ts", name: "red three" }], pass: 9, seconds: 90 })), "--sha", A]);
+    expect(withNew.exit).toBe(1);
+    expect(verdictsOf(withNew.out)).toEqual(["AS ON MAIN  red one", "NEW         red three (the run alone was not made: no tree was given (--tree <folder>))", "GONE        red two (on main, not on the branch)"]);
+    expect(withNew.out).toContain(`baseline ${A}`);
+    expect(withNew.out).toContain("1 as on main, 1 new, 1 gone");
+    // No NEW: the exit is 0.
+    const noNew = await run(["compare", fileWith("c5-branch-2.log", suiteLog({ fails: [{ file: "two.test.ts", name: "red two" }, { file: "one.test.ts", name: "red one" }], pass: 9, seconds: 90 })), "--sha", A]);
+    expect(noNew.exit).toBe(0);
+    expect(verdictsOf(noNew.out)).toEqual(["AS ON MAIN  red one", "AS ON MAIN  red two"]);
+    expect(noNew.out).toContain("2 as on main, 0 new, 0 gone");
+    // A branch whose suite is green: every name of the baseline is GONE.
+    const green = await run(["compare", fileWith("c5-branch-3.log", suiteLog({ fails: [], pass: 11, seconds: 90 })), "--sha", A]);
+    expect(green.exit).toBe(0);
+    expect(verdictsOf(green.out)).toEqual(["GONE        red one (on main, not on the branch)", "GONE        red two (on main, not on the branch)"]);
+  });
+
+  test("compare reads the baseline of the merge base of the branch and of origin/main, unless --sha names another head; a sha without a baseline, or a log that cannot be read, is said and nothing is compared", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c6");
+    const base = repoAt(repo, { "a.txt": "one\n" });
+    git(repo, "checkout", "-q", "-b", "branch");
+    writeFileSync(join(repo, "a.txt"), "two\n");
+    git(repo, "commit", "-qam", "on the branch");
+    // origin/main is ANOTHER commit of main, after the one the branch starts from.
+    git(repo, "checkout", "-q", "main");
+    writeFileSync(join(repo, "a.txt"), "three\n");
+    git(repo, "commit", "-qam", "on main after");
+    const after = git(repo, "rev-parse", "HEAD");
+    git(repo, "update-ref", "refs/remotes/origin/main", after);
+    git(repo, "checkout", "-q", "branch");
+    expect(git(repo, "merge-base", "HEAD", "origin/main")).toBe(base);
+    for (const [sha, name] of [
+      [base, "red on the base"],
+      [after, "red after"],
+    ] as const) {
+      forget(sha);
+      const made = await run(["make", "--from-log", fileWith(`c6-${sha.slice(0, 7)}.log`, suiteLog({ head: sha, fails: [{ file: "one.test.ts", name }], pass: 9, seconds: 100 })), "--sha", sha], {}, repo);
+      expect(made.exit, name).toBe(0);
+    }
+    const log = fileWith("c6-branch.log", suiteLog({ fails: [{ file: "one.test.ts", name: "red on the base" }, { file: "one.test.ts", name: "of the branch" }], pass: 9, seconds: 90 }));
+    const byMergeBase = await run(["compare", log], {}, repo);
+    expect(byMergeBase.exit).toBe(1);
+    expect(byMergeBase.out).toContain(`baseline ${base}`);
+    expect(byMergeBase.out).toContain("AS ON MAIN  red on the base");
+    expect(byMergeBase.out).toContain("NEW         of the branch");
+    // Read against the baseline of the merge base: it names "red on the base" alone, so nothing is GONE.
+    expect(byMergeBase.out).toContain("1 as on main, 1 new, 0 gone");
+    const named = await run(["compare", log, "--sha", after], {}, repo);
+    expect(named.exit).toBe(1);
+    expect(named.out).toContain(`baseline ${after}`);
+    expect(named.out).toContain("NEW         red on the base");
+    expect(named.out).toContain("GONE        red after (on main, not on the branch)");
+    // Read against the baseline named: two names NEW, one GONE, none as on main.
+    expect(named.out).toContain("0 as on main, 2 new, 1 gone");
+    expect(named.out.split("\n").filter((line) => /^NEW\s/.test(line)).length).toBe(2);
+    expect(named.out.split("\n").filter((line) => /^GONE\s/.test(line)).length).toBe(1);
+    // A sha whose baseline was never made: said, and nothing is compared (the exit is 2, not 0 or 1).
+    forget(base);
+    const none = await run(["compare", log], {}, repo);
+    expect(none.exit).toBe(2);
+    expect(none.stderr).toContain(`no baseline for ${base}`);
+    expect(none.stderr).toContain("make");
+    const unreadable = await run(["compare", fileWith("c6-nothing.log", "not a log\n")], {}, repo);
+    expect(unreadable.exit).toBe(2);
+    expect(unreadable.stderr).toContain("holds no summary");
+  });
+
+  test("a comparison does not depend on the order of the lines nor on the times printed: two logs of the same names compare the same", { timeout: 60_000 }, async () => {
+    forget(A);
+    const made = await run(["make", "--from-log", fileWith("c7-main.log", suiteLog({ head: A, fails: [{ file: "one.test.ts", name: "red one" }], pass: 9, seconds: 100 })), "--sha", A]);
+    expect(made.exit).toBe(0);
+    const names = [{ file: "one.test.ts", name: "red one", ms: 13.8 }, { file: "two.test.ts", name: "red two", ms: 1.25 }];
+    const first = await run(["compare", fileWith("c7-a.log", suiteLog({ head: B, fails: names, pass: 41, seconds: 1412.93 })), "--sha", A]);
+    const second = await run(["compare", fileWith("c7-b.log", suiteLog({ fails: [...names].reverse().map((one) => ({ ...one, ms: 999.5 })), pass: 7, skip: 3, seconds: 0.5 })), "--sha", A]);
+    expect(first.exit).toBe(1);
+    expect(second.exit).toBe(1);
+    expect(second.out).toBe(first.out);
+  });
+});
+
+describe("a name that is not in the baseline is run alone once on the tree of main", () => {
+  /** A tree of main whose one test file holds a row that is red and a row that is green; each writes its name when it runs. */
+  const treeOf = (count: string, label: string): { path: string; sha: string } => {
+    const path = join(DIR, `tree-${label}`);
+    const sha = repoAt(path, {
+      "test/unit/alone.test.ts": [
+        'import { appendFileSync } from "node:fs";',
+        'import { expect, test } from "bun:test";',
+        `const ran = (name: string): void => appendFileSync(${JSON.stringify(count)}, name + "\\n");`,
+        'test("red on main too", (): void => {',
+        '  ran("red on main too");',
+        '  throw new Error("red on the tree of main");',
+        "});",
+        'test("new on the branch", (): void => {',
+        '  ran("new on the branch");',
+        "  expect(1).toBe(1);",
+        "});",
+        "",
+      ].join("\n"),
+    });
+    return { path, sha };
+  };
+  /** The lines of the file the rows of a tree append to; nothing before the first run. */
+  const linesOf = (path: string): string[] => {
+    try {
+      return readFileSync(path, "utf8").split("\n").filter(Boolean);
+    } catch {
+      return [];
+    }
+  };
+  /** A log of a branch whose two failures are the two rows of the tree. */
+  const branchLog = (second = "new on the branch"): string => suiteLog({ head: B, fails: [{ file: "alone.test.ts", name: "red on main too" }, { file: "alone.test.ts", name: second }], pass: 9, seconds: 90 });
+
+  test("a name that is not in the baseline is run alone once on the tree of main before it is called NEW: one that fails there too is AS ON MAIN, ALONE and is not NEW", { timeout: 120_000 }, async () => {
+    const count = join(DIR, "count-c8.txt");
+    const tree = treeOf(count, "c8");
+    forget(tree.sha);
+    const made = await run(["make", "--from-log", fileWith("c8-main.log", suiteLog({ head: tree.sha, fails: [{ file: "other.test.ts", name: "red on main, gone on the branch" }], pass: 9, seconds: 100 })), "--sha", tree.sha]);
+    expect(made.exit).toBe(0);
+    const log = fileWith("c8-branch.log", branchLog());
+    const answer = await run(["alone", log, "--sha", tree.sha, "--tree", tree.path, "--tmp", shortPrivateFolder()], { TMPDIR: LONG_TMP });
+    expect(answer.exit).toBe(1);
+    expect(verdictsOf(answer.out)).toEqual([
+      "AS ON MAIN, ALONE  red on main too",
+      `NEW         new on the branch (green alone on ${tree.sha.slice(0, 7)}: red only with its file)`,
+      "GONE        red on main, gone on the branch (on main, not on the branch)",
+    ]);
+    expect(answer.out).toContain("1 as on main, 1 new, 1 gone");
+    // Once BY NAME, through the runner: each row of the tree ran ONE time, and it printed its line of the runner.
+    expect(linesOf(count).sort()).toEqual(["new on the branch", "red on main too"]);
+    expect(answer.stderr).toContain("run-bounded: receipt: limit 4m (one file)");
+    expect(answer.stderr).not.toContain("WARNING");
+    // compare says the same with --tree; without a tree both stay NEW.
+    const compared = await run(["compare", log, "--sha", tree.sha, "--tree", tree.path, "--tmp", shortPrivateFolder()], { TMPDIR: LONG_TMP });
+    expect(compared.exit).toBe(1);
+    expect(verdictsOf(compared.out)).toEqual(verdictsOf(answer.out));
+    expect(linesOf(count).length).toBe(4);
+    const bare = await run(["compare", log, "--sha", tree.sha], { TMPDIR: LONG_TMP });
+    expect(bare.exit).toBe(1);
+    expect(verdictsOf(bare.out).filter((line) => line.startsWith("NEW")).length).toBe(2);
+    expect(linesOf(count).length).toBe(4);
+  });
+
+  test("without a tree, or with a folder at another sha, or a log that names no file, or a row that is not on the tree, or a temp folder too long, the name stays NEW and the output says that the run alone was not made", { timeout: 120_000 }, async () => {
+    const count = join(DIR, "count-c9.txt");
+    const tree = treeOf(count, "c9");
+    // Another tree, at another sha.
+    const otherPath = join(DIR, "tree-c9-other");
+    const other = repoAt(otherPath, { "a.txt": "another\n" });
+    expect(other).not.toBe(tree.sha);
+    forget(tree.sha);
+    const made = await run(["make", "--from-log", fileWith("c9-main.log", suiteLog({ head: tree.sha, fails: [], pass: 9, seconds: 100 })), "--sha", tree.sha]);
+    expect(made.exit).toBe(0);
+    /** A log of a branch whose one failure is the name given, in the file of the tree. */
+    const only = (name: string): string => suiteLog({ head: B, fails: [{ file: "alone.test.ts", name }], pass: 9, seconds: 90 });
+    const both = ["new on the branch", "red on main too"];
+    const atTheTree = ["--tree", tree.path, "--tmp", shortPrivateFolder()];
+    const cases: { name: string; args: string[]; log: string; names: string[]; why: string }[] = [
+      { name: "no tree", args: [], log: branchLog(), names: both, why: "no tree was given (--tree <folder>)" },
+      { name: "a tree at another sha", args: ["--tree", otherPath, "--tmp", shortPrivateFolder()], log: branchLog(), names: both, why: `the tree ${otherPath} is at ${other}, not at the sha of the baseline ${tree.sha}` },
+      {
+        name: "a log that names no file",
+        args: atTheTree,
+        log: `head ${B} on Sat Dec 19 08:00:00 CST 2026\n(fail) a name without a file [12.50ms]\n 9 pass\n 1 todo\n 1 fail\n 11 expect() calls\nRan 11 tests across 4 files. [90.00s]\n`,
+        names: ["a name without a file"],
+        why: "the log names no file for it",
+      },
+      { name: "a row that is not on the tree", args: atTheTree, log: only("a name that is on no tree"), names: ["a name that is on no tree"], why: "the row is not on the tree: the pattern matched 0 tests" },
+      { name: "a temp folder too long", args: ["--tree", tree.path], log: branchLog(), names: both, why: TOO_LONG(LONG_TMP, true) },
+    ];
+    for (const one of cases) {
+      const answer = await run(["alone", fileWith(`c9-${one.name}.log`, one.log), "--sha", tree.sha, ...one.args], { TMPDIR: LONG_TMP });
+      expect(answer.exit, one.name).toBe(1);
+      const news = verdictsOf(answer.out).filter((line) => !line.startsWith("GONE"));
+      expect(news, one.name).toEqual(one.names.map((name) => `NEW         ${name} (the run alone was not made: ${one.why})`));
+    }
+    // In none of these did a row of the tree run.
+    expect(linesOf(count)).toEqual([]);
+    // A folder too long GIVEN by --tmp, with the tree at the sha of the baseline: said by its own length.
+    const given = await run(["alone", fileWith("c9-given.log", branchLog()), "--sha", tree.sha, "--tree", tree.path, "--tmp", LONG_TMP], { TMPDIR: LONG_TMP });
+    expect(given.exit).toBe(1);
+    expect(verdictsOf(given.out).filter((line) => !line.startsWith("GONE"))).toEqual(both.map((name) => `NEW         ${name} (the run alone was not made: ${TOO_LONG(LONG_TMP, false)})`));
+    expect(linesOf(count)).toEqual([]);
+  });
+});
+
+describe("the suite of make", () => {
+  /** A stand-in for the suite that writes what it sees: its settings, its parent and the parent of its parent, the lock. */
+  const WATCHER = join(DIR, "watcher.sh");
+  writeFileSync(
+    WATCHER,
+    [
+      "#!/bin/sh",
+      "# Usage: watcher.sh <what it saw> <the log it prints>",
+      "P=$(ps -o ppid= -p $$ | tr -d ' ')",
+      "G=$(ps -o ppid= -p $P | tr -d ' ')",
+      "{",
+      '  echo "tmp=$TMPDIR"',
+      '  echo "home=$HOME"',
+      '  echo "socket=$TMAX_SOCKET"',
+      '  echo "parent=$P $(ps -o command= -p $P)"',
+      '  echo "grand=$G $(ps -o command= -p $G)"',
+      '  echo "holder_pid=$(cat "$TMAX_HEAVY_LOCK_DIR/holder/pid" 2>/dev/null)"',
+      '  echo "holder_label=$(cat "$TMAX_HEAVY_LOCK_DIR/holder/label" 2>/dev/null)"',
+      '  echo "queue=$([ -d "$TMAX_HEAVY_LOCK_DIR/queue" ] && echo there || echo none)"',
+      '} > "$1"',
+      'echo "run-unit-tests: batch 1/1"',
+      'cat "$2"',
+      "",
+    ].join("\n"),
+  );
+  /** What the watcher saw, by name. */
+  const seenIn = (path: string): Record<string, string> =>
+    Object.fromEntries(
+      readFileSync(path, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
+    );
+
+  test("the suite of make takes the lock of the machine and goes through the runner, with a private temp folder, home and socket under a folder of at most 60 bytes", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c10");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    const seen = join(DIR, "seen-c10.txt");
+    const trio = shortPrivateFolder();
+    const answer = await run(["make", "--tmp", trio], { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", WATCHER, seen, SUITE]) }, repo);
+    expect(answer.exit).toBe(0);
+    const log = readFileSync(join(BASE, `${sha}.log`), "utf8");
+    expect(log.split("\n")[0]).toMatch(new RegExp(`^head ${sha} `));
+    expect(log).toContain(`the lock is taken for "main-baseline ${sha}"`);
+    expect(log).toContain("run-bounded: receipt: limit 40m (a suite)");
+    const saw = seenIn(seen);
+    expect(saw.tmp).toBe(trio);
+    expect(saw.home).toBe(join(trio, "h"));
+    expect(saw.socket).toBe(join(trio, "s"));
+    expect(saw.parent).toMatch(/run-bounded\.ts --kind suite -- /);
+    // `ps` prints the words of a command without their quotes.
+    expect(saw.grand).toMatch(new RegExp(`heavy-run\\.ts take --label main-baseline ${sha} -- /`));
+    // While the suite ran, the lock was held by the take, and the suite was alone: no waiter.
+    expect(saw.holder_pid).toBe(saw.grand!.split(" ")[0]);
+    expect(saw.holder_label).toBe(`main-baseline ${sha}`);
+    expect(saw.queue).toBe("none");
+    // The lock is free again; the folder given by --tmp is the caller's and stays.
+    expect(readdirSync(LOCK)).toEqual([]);
+    expect(existsSync(trio)).toBe(true);
+    expect((baselineOf(sha)?.failures as unknown[]).length).toBe(3);
+  });
+
+  test("a trio the script makes itself is under the base of the temp files, at most 60 bytes, and is gone when make ends; a folder given by --tmp is left to the caller", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c10b");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    const seen = join(DIR, "seen-c10b.txt");
+    const base = realTempBase();
+    const before = readdirSync(base).filter((name) => name.startsWith("mb-")).length;
+    // No --tmp: the script makes its trio under the temp folder it finds (here: the real base of the machine).
+    const answer = await run(["make"], { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", WATCHER, seen, SUITE]), TMPDIR: base }, repo);
+    expect(answer.exit).toBe(0);
+    const saw = seenIn(seen);
+    expect(saw.tmp?.startsWith(`${base}/mb-`)).toBe(true);
+    expect(Buffer.byteLength(saw.tmp!)).toBeLessThanOrEqual(60);
+    expect(saw.home).toBe(join(saw.tmp!, "h"));
+    expect(saw.socket).toBe(join(saw.tmp!, "s"));
+    expect(existsSync(saw.tmp!)).toBe(false);
+    expect(readdirSync(base).filter((name) => name.startsWith("mb-")).length).toBe(before);
+    expect(baselineOf(sha)?.sha).toBe(sha);
+  });
+
+  test("a suite the runner could not start is no measure: make exits 1, says why, writes no file and keeps the log; the exits of the runner that mean a run did not end by itself are six, and 0 and 1 are not among them", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c11b");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    // A file that is there and is not a program: the runner answers 127 (the lock says "the command could not be started").
+    const notAProgram = fileWith("not-a-program", "a file that is not a program\n");
+    const answer = await run(["make", "--tmp", shortPrivateFolder()], { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify([notAProgram]) }, repo);
+    expect(answer.exit).toBe(1);
+    expect(answer.stderr).toContain("the suite could not be started (exit 127): nothing is written");
+    expect(answer.stderr).toContain("The log is kept");
+    expect(baselineOf(sha)).toBeUndefined();
+    expect(existsSync(join(BASE, `${sha}.log`))).toBe(true);
+    expect(readdirSync(LOCK)).toEqual([]);
+    for (const [exit, why] of [[124, "limit"], [127, "started"], [129, "SIGHUP"], [130, "SIGINT"], [143, "SIGTERM"], [70, "failure of the runner"]] as const) expect(whySuiteDidNotEnd(exit)).toContain(why);
+    for (const exit of [0, 1, 2, 128]) expect(whySuiteDidNotEnd(exit)).toBeUndefined();
+  });
+
+  test("a tree at another sha than the one make is to measure, or a private temp folder of more than 60 bytes, is refused before anything starts", { timeout: 60_000 }, async () => {
+    const repo = join(DIR, "repo-c11");
+    const sha = repoAt(repo, { "a.txt": "one\n" });
+    const seen = join(DIR, "seen-c11.txt");
+    const env = { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", WATCHER, seen, SUITE]) };
+    const other = await run(["make", "--sha", B], env, repo);
+    expect(other.exit).toBe(2);
+    expect(other.stderr).toContain(`the tree ${realpathSync(repo)} is at ${sha}, not at ${B}`);
+    expect(existsSync(seen)).toBe(false);
+    const tooLong = await run(["make", "--tmp", LONG_TMP], env, repo);
+    expect(tooLong.exit).toBe(2);
+    expect(tooLong.stderr).toContain(TOO_LONG(LONG_TMP, false));
+    expect(existsSync(seen)).toBe(false);
+    // Nothing took the lock, and nothing was written.
+    expect(readdirSync(LOCK)).toEqual([]);
+    expect(readdirSync(BASE).filter((name) => name.startsWith(sha) || name.startsWith(B))).toEqual([]);
+  });
+
+  test("the usage text gives the whole command: the lock, the runner, the suite, and the limit of 60 bytes", () => {
+    expect(USAGE).toContain('bun scripts/heavy-run.ts take --label "main-baseline <sha>" -- bun scripts/run-bounded.ts --kind suite -- bun scripts/run-unit-tests.ts');
+    expect(USAGE).toContain("60 bytes");
+    expect(USAGE).toContain("TMAX_HEAVY_LOCK_DIR");
+    expect(USAGE).toContain("make [--sha <sha>] [--tree <folder>] [--baselines <folder>] [--tmp <folder>]");
+    expect(USAGE).toContain("compare <log> [--sha <sha>] [--tree <folder>] [--tmp <folder>]");
+    expect(USAGE).toContain("--baselines <folder>");
+  });
+
+  test("a private temp folder is made under the base given, ten bytes longer than the base, with its home beside its socket; one that would be over 60 bytes is refused and not made", () => {
+    const base = realTempBase();
+    const trio = makePrivateTrio(base);
+    expect("reason" in trio).toBe(false);
+    if ("reason" in trio) return;
+    SHORT_MADE.push({ folder: trio.tmp, base });
+    expect(trio.tmp.startsWith(`${base}/mb-`)).toBe(true);
+    expect(basename(trio.tmp).length).toBe("mb-".length + 6);
+    expect(Buffer.byteLength(trio.tmp)).toBeLessThanOrEqual(TMP_MAX_BYTES);
+    expect(existsSync(trio.home)).toBe(true);
+    expect(trio.home).toBe(join(trio.tmp, "h"));
+    expect(trio.socket).toBe(join(trio.tmp, "s"));
+    const refused = makePrivateTrio(LONG_TMP);
+    expect(refused).toEqual({ reason: TOO_LONG(LONG_TMP, true) });
+    expect(readdirSync(LONG_TMP)).toEqual([]);
+  });
+});
+
+describe("the folder of the baselines", () => {
+  test("the folder of the baselines is the sibling of the repository by default (tmax-lead-captures/baselines beside it), outside the repository, and one inside the repository is told apart", () => {
+    expect(baselinesFolderOf("/Users/someone/typescript/tmax.wt-533")).toBe("/Users/someone/typescript/tmax-lead-captures/baselines");
+    const here = baselinesFolderOf(REPO);
+    expect(here).toBe(join(dirname(realpathSync(REPO)), "tmax-lead-captures", "baselines"));
+    expect(isInsideRepository(here, REPO)).toBe(false);
+    expect(isInsideRepository(join(REPO, "baselines"), REPO)).toBe(true);
+    expect(isInsideRepository(REPO, REPO)).toBe(true);
+    expect(isInsideRepository(join(DIR, "baselines"), REPO)).toBe(false);
+  });
+
+  test("a test never writes in the folder of the baselines of the machine, and never takes the lock of the machine: the script is started in ONE place, and that door gives a private folder of each", () => {
+    const text = readFileSync(import.meta.path, "utf8");
+    expect(text.match(/\[process\.execPath, SCRIPT, /g)?.length).toBe(1);
+    const door = text.slice(text.indexOf("const mb = ("), text.indexOf("/** What a run of the script answered. */"));
+    expect(door).toContain('"--baselines", BASE');
+    expect(door).toContain("[LOCK_DIR_ENV]: LOCK");
+  });
+});
