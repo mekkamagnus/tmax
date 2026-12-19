@@ -112,6 +112,7 @@ once on the recommended options.
   the mode stays `normal`, `minibuffer-active` stays false for a second, and the keys which follow are
   taken by the buffer (`command-line.tlisp:114-115`, `buffers.tlisp:245-255`; measured on 2026-12-20 by
   `GRADE/624/measure/probe-bd.ts`). Through M-x `kill-buffer` the prompt opens. The gate is measured by that door.
+- `test/integration/wq-save-gate.test.ts` is red under any private home, on main `c4e17774` too (measured on 2026-12-20 at 06:01): its first row types into the buffer of the start, which is read-only unless the init file of the account is loaded (`Buffer is read-only`). Its second file, `save-chain.test.ts`, has three rows red under a private home on both trees.
 - `test/unit/save-as-mode-detect.test.ts`, the row "Editor.saveFile(<file>.md) re-detects markdown-mode — the `:w <file>` path (BUG-77)", is RED on main `c4e17774` itself (run on a disposable copy of main on 2026-12-20 at 04:53: `GRADE/624/logs/save-as-on-main-c4e17774.log`), and red on the branch with the same words: the major mode stays `fundamental`. The piece does not touch `editor.saveFile`.
 - Seen and not measured (2026-12-20, the row "a workspace shown again" of the table file on the code before the piece): after `i X` in a buffer brought by a workspace and a switch of workspace away and back, the text written by `:w` was `ORIGINAL`, not `XORIGINAL`.
 - `save.tlisp:66` says `write-file` is bound to `SPC f w`; `SPC f` is not a prefix: `Unbound key: SPC f`
