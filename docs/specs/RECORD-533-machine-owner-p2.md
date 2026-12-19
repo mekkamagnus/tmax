@@ -28,11 +28,14 @@ their round.
 | F-12 | 2 | C-1 | MINOR | The moment in the baseline file is when `make` starts its chain, before its wait at the lock, while the comment said "the start of the suite". | closed by round 3 |
 | F-13 | 2 | C-4 | MINOR | `compare` reads the merge base from HEAD of the working folder; the head the log names on its first line is read and never used: run from another folder, it reads another baseline and says nothing. | closed by round 3 |
 | F-14 | 2 | C-12, C-15 | MINOR | A holder whose liveness is unknown (a record with no start time: piece 1 says it holds while its pid lives) becomes `holder: null`; from a file a holder whose `since` is not a moment is dropped the same way: a waiter of 30 minutes is then said "behind nobody: the lock is free". The class of F-4 and F-5. | closed by round 3 |
-| F-15 | 3 | C-2 | MINOR | Two `make` on one head could still run two suites, in a window of tens of milliseconds: the first wrote its file only after its chain had ended, and a second `take` looking for the lock in that window found no file and ran the suite again. | fixed after round 3, to be closed by round 4 |
-| F-16 | 3 | C-8 | MINOR | The private trio was removed on the normal path only: a `make` or an `alone` ended by SIGINT or SIGTERM left its `mb-` folder in the temp folder of the user. | fixed after round 3, to be closed by round 4 |
-| F-17 | 3 | text | MINOR | The record pointed at two files for the count of walk 3, and neither held it on this head (`red.log`, made again; `mutations.log`, the sixth walk). The class of F-7. | fixed after round 3, to be closed by round 4 |
-| F-18 | 3 | C-9 | MINOR | No row gave the script a folder of the baselines inside the repository: the refusal at that door was proven by nothing. | fixed after round 3, to be closed by round 4 |
-| F-19 | 3 | text | MINOR | A comment of the row of the trio was there twice: the draft and its replacement. | fixed after round 3, to be closed by round 4 |
+| F-15 | 3 | C-2 | MINOR | Two `make` on one head could still run two suites, in a window of tens of milliseconds: the first wrote its file only after its chain had ended, and a second `take` looking for the lock in that window found no file and ran the suite again. | closed by round 4 |
+| F-16 | 3 | C-8 | MINOR | The private trio was removed on the normal path only: a `make` or an `alone` ended by SIGINT or SIGTERM left its `mb-` folder in the temp folder of the user. | closed by round 4 |
+| F-17 | 3 | text | MINOR | The record pointed at two files for the count of walk 3, and neither held it on this head (`red.log`, made again; `mutations.log`, the sixth walk). The class of F-7. | closed by round 4 |
+| F-18 | 3 | C-9 | MINOR | No row gave the script a folder of the baselines inside the repository: the refusal at that door was proven by nothing. | closed by round 4 |
+| F-19 | 3 | text | MINOR | A comment of the row of the trio was there twice: the draft and its replacement. | closed by round 4 |
+| F-20 | 4 | C-15, C-12 | MINOR | Under `--live` a holder whose `take` is dead and whose run LIVES is taken for no holder (piece 1 reads the `run` and the rows not known to be ended before it calls a holder gone): a waiter behind it is said "behind nobody: the lock is free". The class of F-14. | open at the landing (9): #625 |
+| F-21 | 4 | C-8 | MINOR | The usage text gives as "the whole command" a chain that is not the one `make` runs: the step under the lock, which writes the file of the baseline, is missing from it. | open at the landing (9): #625 |
+| F-22 | 4 | text | MINOR | The comment of the door of the watch rows stands above `liveRecord`; `watch` has none. The class of F-19. | open at the landing (9): #625 |
 ## Measured before round 1
 
 All on 2026-12-19, on the machine of the user (macOS, 8 cores), under the worktree `tmax.wt-533`, at the
@@ -289,4 +292,38 @@ the walk's `--check` says which rows no mutant names.
   the note the names after it take first. The look that could not be reached is removed in `fb1026ac` (the look
   after the run is the one that holds), and the mutant left the list with its line. The eighth walk:
   `THE WALK: 127 of 127 killed; ALIVE: none; NO ROW: none; ended by pid, as left behind: /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-nBCjB8 ; /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-qZMuIk ; /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-68VaCI ; /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-xtYECI ; /var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-WloflN` on `fb1026ac` (127 mutants; `GRADE/533/p2/mutations-walk-8.log`).
+## Round 4 — 2026-12-19
+
+- Head `b949db89`, on main `77012482` (main itself `244c1b1c`, then `908b33a7` at about 14:55 with the landing of
+  #506). The grader is the one of the piece: `glm-5.4[1m]`, the prompt file `GRADE/533/p2/prompt.template.txt`
+  by `GRADE/533/p2/make-prompt.ts`. Graded once: `GRADE/533/p2/round-4/grade.md`, 15:44 to 15:52.
+- **The grade: 9 of 10. THE BAR IS MET: the loop stops at the first 9** (the order). Every criterion C-1 to C-18 is
+  MET in the verdict; C-19 and C-20 DEFERRED. Three MINOR findings, all new: F-20 to F-22. No coach ran (the
+  round is at the bar): `none`, `coach 0`.
+- The rounds: 6, 6 (the same prompt twice), 8, 8, 9. All four gradings were given by `glm-5.4[1m]`.
+- F-15 to F-19 are closed by the grader's own reading, each in the code and in its row, the red of each seen in
+  the logs the section of round 3 names.
+- The eighth walk, before the round: **127 of 127 killed** on `fb1026ac` (`GRADE/533/p2/mutations-walk-8.log`),
+  the parent of the head: the head adds the record alone.
+- Tokens (bytes / 4): prompt 17,353 (4,338); verdict 8,083 (2021); coach 0.
+- What the verdict notes and does not count as a finding: the last line of the eighth walk names five trio folders
+  (`mb-nBCjB8`, `mb-qZMuIk`, `mb-68VaCI`, `mb-xtYECI`, `mb-WloflN`). That line lists what the walk REMOVED, by
+  exact name, after its mutants left them (the walk's own cleanup, `removeLeftTrios`): none was left under the
+  temp folder of the user (read at 15:39: none).
+- **The three findings open at the landing (MINOR; filed in ONE issue from this section at the landing):**
+  - F-20 (C-15, C-12): under `--live` a holder counts unless the pid of its record is dead. Piece 1 reads two
+    more parts before it calls a holder gone (`holderIsGone`, `scripts/heavy-run.ts`): the `run` it wrote under the
+    lock, and the rows not known to be ended. A holder whose `take` was killed alone and whose suite still runs
+    becomes `holder: null`, and a waiter behind it is said "behind nobody: the lock is free" while piece 1 keeps
+    it waiting. The class of F-14, in the member the fix of round 3 did not take. No row gives such a holder.
+  - F-21 (C-8): the usage text gives as "the whole command" a chain of three (the lock, the runner, the suite);
+    the chain `make` starts has one step more between the lock and the runner (this script, under the lock),
+    which is what writes the file. The chain of the usage, run by hand, runs the suite and writes no baseline.
+    A sentence wider than the code, since the fix of F-15; the row pins the sentence as it stands.
+  - F-22 (text): in `test/unit/lead-watch.test.ts` the comment of the door of the watch stands above `liveRecord`
+    instead of `watch`. The class of F-19.
+- **The decision at the bar, as piece 1 did (the lead, 2026-12-19 at 03:59, for piece 1):** the piece LANDS AT 9;
+  no fifth round; the three findings become ONE issue that this tab files from this section at the landing, with
+  C-15, C-12, C-8 and the changes that close each. The lead may decide otherwise: the question is put to the lead
+  with this as its recommended option ("Recommended options at once"), and the landing goes on.
 
