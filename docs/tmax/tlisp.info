@@ -6426,19 +6426,23 @@ which also puts what it writes into a buffer.
      synchronous evaluator (‘execute’) the call starts the same end and
      returns at once: the program is gone a moment later.
 
-     The call can leave processes behind, and then writes a line in
-     ‘*Messages*’ (the asynchronous call when it returns, the
-     synchronous one when the end has answered).  A signal is given to a
-     process only after a look of its start time: the signal whose look
-     cannot be made is not given, and is counted in the line.  When a
-     read of the table of processes cannot be made, what the shell
-     started is not all known (after the first read, only the shell is
-     signalled).  When the shell itself cannot be named, nothing is
-     signalled.  Two things are not said, for no read names them: a
-     process that is not under the shell by the chain of its parents
+     When the end knows that it left something, the call writes a line
+     in ‘*Messages*’ (the asynchronous call when it returns, the
+     synchronous one when the end has answered): the program of the
+     terminal, processes it started, a look that could not be made, a
+     read that could not be made.  A signal is given to a process only
+     after a look of its start time: the signal whose look cannot be
+     made is not given.  When the first read of the table of processes
+     cannot be made, what the shell had is not known (what is under it
+     at the second read is named all the same); when the second cannot
+     be made, what it started meanwhile is not known.  When the shell
+     itself cannot be named, nothing is signalled.  Three things are
+     neither ended nor said, for no read names them: a process that is
+     not under the shell by the chain of its parents at the first read
      (one started by a subshell that left at once, as ‘(sleep 10 &)’
-     typed at the prompt is), and a process started after the last read
-     of the table whose parent ended after it.
+     typed at the prompt is); a process started during the wait by a
+     process that is gone at the second read; and a process started
+     after the second read whose parent ended after it.
 
      An editor that stops (‘stop’ of the editor) ends its terminals the
      same way.  The end of a daemon ends them too: its terminals close,
@@ -10215,31 +10219,31 @@ Node: Editor API --- Modes265952
 Node: Editor API --- Files267141
 Node: Editor API --- JSON283477
 Node: Editor API --- Processes288574
-Node: Editor API --- Folds332436
-Node: Editor API --- Key Bindings339889
-Node: Editor API --- Modules340255
-Node: Editor API --- Hooks347034
-Node: Editor API --- Loading347824
-Node: Editor API --- Syntax348739
-Node: Editor API --- Major Modes365925
-Node: Editor API --- Minor Modes382105
-Node: Editor API --- Plugins388216
-Node: Editor API --- Windows389185
-Node: Editor API --- Registers389980
-Node: Editor API --- LSP390779
-Node: Editor API --- Navigation392773
-Node: Editor API --- Count Prefix410764
-Node: Editor API --- Dired411217
-Node: Editor API --- Replace421927
-Node: Editor API --- Indent422747
-Node: Editor API --- Miscellaneous423372
-Node: Editor API --- AST492315
-Node: Editor API --- Clipboard495187
-Node: Editor API --- Terminal & Viewport495924
-Node: Editor API --- Browse URL502011
-Node: Editor API --- Confirmations506359
-Node: Testing Framework523627
-Node: Index525006
+Node: Editor API --- Folds332730
+Node: Editor API --- Key Bindings340183
+Node: Editor API --- Modules340549
+Node: Editor API --- Hooks347328
+Node: Editor API --- Loading348118
+Node: Editor API --- Syntax349033
+Node: Editor API --- Major Modes366219
+Node: Editor API --- Minor Modes382399
+Node: Editor API --- Plugins388510
+Node: Editor API --- Windows389479
+Node: Editor API --- Registers390274
+Node: Editor API --- LSP391073
+Node: Editor API --- Navigation393067
+Node: Editor API --- Count Prefix411058
+Node: Editor API --- Dired411511
+Node: Editor API --- Replace422221
+Node: Editor API --- Indent423041
+Node: Editor API --- Miscellaneous423666
+Node: Editor API --- AST492609
+Node: Editor API --- Clipboard495481
+Node: Editor API --- Terminal & Viewport496218
+Node: Editor API --- Browse URL502305
+Node: Editor API --- Confirmations506653
+Node: Testing Framework523921
+Node: Index525300
 
 End Tag Table
 

@@ -7315,18 +7315,21 @@ gives @code{nil} whether the tree is gone or not.  On the synchronous
 evaluator (@code{execute}) the call starts the same end and returns at once:
 the program is gone a moment later.
 
-The call can leave processes behind, and then writes a line in
+When the end knows that it left something, the call writes a line in
 @code{*Messages*} (the asynchronous call when it returns, the synchronous one
-when the end has answered).  A signal is given to a process only after a look
-of its start time: the signal whose look cannot be made is not given, and is
-counted in the line.  When a read of the table of processes cannot be made,
-what the shell started is not all known (after the first read, only the shell
-is signalled).  When the shell itself cannot be
-named, nothing is signalled.  Two things are not said, for no read names
-them: a process that is not under the shell by the chain of its parents (one
-started by a subshell that left at once, as @code{(sleep 10 &)} typed at the
-prompt is), and a process started after the last read of the table whose
-parent ended after it.
+when the end has answered): the program of the terminal, processes it started,
+a look that could not be made, a read that could not be made.  A signal is
+given to a process only after a look of its start time: the signal whose look
+cannot be made is not given.  When the first read of the table of processes
+cannot be made, what the shell had is not known (what is under it at the
+second read is named all the same); when the second cannot be made, what it
+started meanwhile is not known.  When the shell itself cannot be named,
+nothing is signalled.  Three things are neither ended nor said, for no read
+names them: a process that is not under the shell by the chain of its parents
+at the first read (one started by a subshell that left at once, as
+@code{(sleep 10 &)} typed at the prompt is); a process started during the
+wait by a process that is gone at the second read; and a process started
+after the second read whose parent ended after it.
 
 An editor that stops (@code{stop} of the editor) ends its terminals the same
 way.  The end of a daemon ends them too: its terminals close, and the system
