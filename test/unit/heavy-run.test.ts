@@ -26,7 +26,7 @@ type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 type LockRecord = import("../../scripts/heavy-run.ts").LockRecord;
 type ProcRow = import("../../scripts/run-bounded.ts").ProcRow;
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { endTreeOfPid, isAlive, psOf, readProcessTable, startTimeOf, treeOf } from "../../scripts/run-bounded.ts";
@@ -259,7 +259,7 @@ describe("heavy-run: one lock, one queue", () => {
     // The third said behind whom it stood, and from when that one held: every line that names the second as the
     // holder says the hour of its take, never that of its arrival.
     const behind = answers[2]!.stderr.split("\n").filter((l) => l.includes('waiting behind "the second"'));
-    expect(behind.length).toBeGreaterThan(0);
+    expect(behind.length, `the lines of the third:\n${answers[2]!.stderr.slice(0, 1500)}\nthe log:\n${log().join("\n")}`).toBeGreaterThan(0);
     expect(behind.every((l) => l.includes(`— pid ${second.pid}, taken ${hourOf(taken)} (`))).toBe(true);
     // The three ran one after the other, each after the end of the one before it.
     const lines = log();
@@ -609,7 +609,9 @@ describe("heavy-run: acquire and release", () => {
       writeHolder(subject.pid!, "Thu Jan  1 00:00:00 1970", "a dead holder with a pid that lives");
       const refused = await run(["release", "--as", String(subject.pid)]);
       expect(refused.exit).toBe(1);
-      expect(refused.stderr).toContain("nothing was removed");
+      // What is said is what is known: that pid is not the process in the lock; nothing is said of a look that could not be made.
+      expect(refused.stderr).toContain("that pid is not the process in the lock any more (it is gone, or the pid is another's now): nothing was removed");
+      expect(refused.stderr).not.toContain("cannot be asked about");
       expect(await status()).toContain('holder: "a dead holder with a pid that lives"');
       // The lock is not held for ever: a run takes it over, with the warning.
       const next = await run(["take", "--", "/bin/sh", "-c", "exit 0"]);
@@ -630,12 +632,30 @@ describe("heavy-run: acquire and release", () => {
     mkdirSync(noPs);
     const refused = await settled(heavy(["release", "--as", String(process.pid)], { PATH: noPs }));
     expect(refused.exit).toBe(1);
-    expect(refused.stderr).toContain("nothing was removed");
+    // The line says what is known: the pid is the one in the lock, and nothing could be asked about it — never that it is gone.
+    expect(refused.stderr).toContain("that pid is the one in the lock, but it cannot be asked about now (`ps` does not answer): nothing was removed");
+    expect(refused.stderr).not.toContain("is gone");
     expect(await status()).toContain(`holder: "the holder of this process" — pid ${process.pid}`);
     // The same pid, asked about: it is the process in the lock, and the lock is freed.
     const freed = await run(["release", "--as", String(process.pid)]);
     expect(freed.exit).toBe(0);
     expect(freed.stderr).toContain("the lock is freed");
+  });
+
+  test("release --as of the process in the lock whose folder holds a file that is not ours: nothing of the holder is removed, the line names the file, and it is not said that the pid is another's", { timeout: 60_000 }, async () => {
+    writeHolder(process.pid, startTimeOf(process.pid)!, "the holder of this process");
+    const stranger = join(LOCK, "holder", "not-ours.txt");
+    writeFileSync(stranger, "left by another");
+    const refused = await run(["release", "--as", String(process.pid)]);
+    expect(refused.exit).toBe(1);
+    expect(refused.stderr).toContain("that pid is the process in the lock, but the folder of the holder holds a file that is not ours (not-ours.txt): nothing was removed");
+    expect(await status()).toContain(`holder: "the holder of this process" — pid ${process.pid}`);
+    expect(readFileSync(stranger, "utf8")).toBe("left by another");
+    // The file gone, the same call frees the lock.
+    unlinkSync(stranger);
+    const freed = await run(["release", "--as", String(process.pid)]);
+    expect(freed.exit).toBe(0);
+    expect(freed.stderr).toBe("heavy-run: the lock is freed.\n");
   });
 
   test("acquire for a pid that is gone: exit 3, nothing is held", { timeout: 60_000 }, async () => {

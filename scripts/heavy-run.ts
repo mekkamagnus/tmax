@@ -262,12 +262,15 @@ export const readQueue = (lockDir: string): Waiter[] => {
     .map((name) => ({ name, dir: join(queueDir, name), found: readRecord(join(queueDir, name)) }));
 };
 
+/** The files a folder of a record holds. */
+const FILES_OF_RECORD = ["pid", "started", "label", "worktree", "since", "limitMs", "writer", "run", UNVERIFIED] as const;
+
 /**
  * Removes a folder of a record: its files by their names, then the folder. `false` when
  * something else is in it: nothing more is removed and the caller is told.
  */
 export const removeRecordDir = (dir: string): boolean => {
-  for (const name of ["pid", "started", "label", "worktree", "since", "limitMs", "writer", "run", UNVERIFIED]) {
+  for (const name of FILES_OF_RECORD) {
     try {
       unlinkSync(join(dir, name));
     } catch (error) {
@@ -739,15 +742,28 @@ const main = async (): Promise<never> => {
       // A pid alone is not a process: the holder is freed only when that pid is STILL the process named in it (the
       // same pid with another start time is another process, whose lock is not this one's to free — #634).
       const named = holder.kind === "read" && holder.record.pid === parsed.as;
-      const mine = named && livenessOf(holder.record) === "live";
+      const state = named ? livenessOf(holder.record) : "another";
+      // Each answer says what is KNOWN: a look that cannot say says so, and a folder that stays says that.
+      if (state === "live") {
+        // Nothing of the holder is touched while a file that is not ours is in its folder: its record would be gone
+        // and its folder would stay (a holder "being taken", then taken for gone).
+        const strangers = readdirSync(join(lockDir, HOLDER)).filter((name) => !(FILES_OF_RECORD as readonly string[]).includes(name));
+        const freed = strangers.length === 0 && removeRecordDir(join(lockDir, HOLDER));
+        say(
+          freed
+            ? "heavy-run: the lock is freed."
+            : `heavy-run: that pid is the process in the lock, but the folder of the holder holds a file that is not ours (${strangers.join(", ")}): nothing was removed. Remove it, then release again.`,
+        );
+        process.exit(freed ? 0 : 1);
+      }
       say(
-        mine && removeRecordDir(join(lockDir, HOLDER))
-          ? "heavy-run: the lock is freed."
-          : named
+        state === "unknown"
+          ? "heavy-run: that pid is the one in the lock, but it cannot be asked about now (`ps` does not answer): nothing was removed. Look again in a moment."
+          : state === "dead"
             ? "heavy-run: that pid is not the process in the lock any more (it is gone, or the pid is another's now): nothing was removed. `release` frees the lock of a holder that is gone."
             : "heavy-run: that pid is not the one in the lock: nothing was removed.",
       );
-      process.exit(mine ? 0 : 1);
+      process.exit(1);
     }
     const holder = readHolder(lockDir);
     if (holder.kind === "none") stopWith(0, "heavy-run: the lock is free; nothing was done.");
