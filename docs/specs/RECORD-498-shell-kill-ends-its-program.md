@@ -23,12 +23,12 @@ their round.
 | F-7 | 1 | C-1, C-5 | LOW | The two reads of the table and the looks run `spawnSync` on the awaited half: on the daemon every client waits for that time. Q-4 names the synchronous evaluator only | fixed after round 1 |
 | F-8 | 1 | C-7 | LOW | A shell that left by itself has `alive` false and no `ending`: `shell-kill` gives `nil` at once and signals nothing, and the jobs it left are ended by nothing. The entry of the reference does not tell the two apart | fixed after round 1 |
 | F-9 | 1 | C-8 | LOW | The text of the spec under "Out of this piece" says the first red row of the inventory of CHORE-44 is about six `markdown-edit-src-*` names; the log shows that row is the public surface of `Editor` (ten names), and the second row has the six names of the markdown commands | fixed after round 1 |
-| F-10 (coach) | 1 | C-6 | MEDIUM | The root gets the polite signal and `SIGKILL` after a probe by pid alone, with no look of its start time: with `realProcessTreeDeps` (the two real rows) `process.kill(rootPid, "SIGKILL")` goes to whatever has that pid | fixed after round 1 |
-| F-11 (coach) | 1 | C-6 | MEDIUM | The first read names a process by the chain of its parents alone: a job whose parent ended before the first read (a double fork, `(sleep N &)` typed at the prompt) is never named, and neither the comment nor the entry says it | fixed after round 1 |
-| F-12 (coach) | 1 | C-3 | LOW | The title of the row C-3 says "at once"; the row reads no time, only the tag of the result | fixed after round 1 |
-| F-13 (coach) | 1 | C-6 | LOW | A member whose probe answers `EPERM` is taken as alive by `isProcessAlive`, and no row hands that answer | fixed after round 1 |
-| F-14 (coach) | 1 | C-8 | LOW | The entry `shell` says `shell-kill` ends the program with every process it started, with none of the cases F-3 names | fixed after round 1 |
-| F-15 (coach) | 1 | C-1 | LOW | The awaited half holds its door for the whole end (up to 3 s for a program that lives through `SIGHUP`), and the handlers of the keys and of M-x await that door; no point under Open says it | fixed after round 1 |
+| F-10 | 1 (coach) | C-6 | MEDIUM | The root gets the polite signal and `SIGKILL` after a probe by pid alone, with no look of its start time: with `realProcessTreeDeps` (the two real rows) `process.kill(rootPid, "SIGKILL")` goes to whatever has that pid | fixed after round 1 |
+| F-11 | 1 (coach) | C-6 | MEDIUM | The first read names a process by the chain of its parents alone: a job whose parent ended before the first read (a double fork, `(sleep N &)` typed at the prompt) is never named, and neither the comment nor the entry says it | fixed after round 1 |
+| F-12 | 1 (coach) | C-3 | LOW | The title of the row C-3 says "at once"; the row reads no time, only the tag of the result | fixed after round 1 |
+| F-13 | 1 (coach) | C-6 | LOW | A member whose probe answers `EPERM` is taken as alive by `isProcessAlive`, and no row hands that answer | fixed after round 1 |
+| F-14 | 1 (coach) | C-8 | LOW | The entry `shell` says `shell-kill` ends the program with every process it started, with none of the cases F-3 names | fixed after round 1 |
+| F-15 | 1 (coach) | C-1 | LOW | The awaited half holds its door for the whole end (up to 3 s for a program that lives through `SIGHUP`), and the handlers of the keys and of M-x await that door; no point under Open says it | fixed after round 1 |
 
 ## Measured before round 1
 
