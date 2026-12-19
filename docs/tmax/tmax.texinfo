@@ -1752,71 +1752,73 @@ the mode switching at the beginning of this section.
 
 @table @kbd
 @item @kbd{ }
-Make the editor wait for the key that follows
-(@code{editor-handle-space}): the status line shows @samp{SPC-} and the
-which-key popup names the thirteen keys that can follow the space bar.  A
-key that makes no bound key says @samp{Unbound key: SPC q} (for
-@kbd{q}); the space bar pressed twice says @samp{Unbound key: SPC SPC}.
-@kbd{SPC} then @kbd{Escape} leaves the leader.  A digit typed after the
-space bar is not a count: @kbd{SPC 3 x} deletes one character.  A count
-typed before the space bar is not used: @kbd{3 SPC x u} undoes one
+Make the editor wait for the key that follows (@code{editor-handle-space}):
+the status line shows @samp{SPC-} and the which-key popup names the
+thirteen keys that can follow the space bar.  A key that makes no bound
+key says @samp{Unbound key: SPC q} (for @kbd{q}); the space bar pressed
+twice says @samp{Unbound key: SPC SPC}.  @kbd{SPC} then @kbd{Escape}
+leaves the leader.  A digit typed after the space bar is not a count:
+@kbd{SPC 3 x} deletes one character.
+A count typed before the space bar is not used: @kbd{3 SPC x u} undoes one
 change and the count stays for the key that follows.  @kbd{SPC} then
 @kbd{Escape} clears the count.
 @item @kbd{SPC !}
-Start a shell in a terminal (@code{shell-start}) and pass to the
-terminal state: the keys go to the shell, and the status line says
+Start a shell in a terminal (@code{shell-start}) and pass to the terminal
+state: the keys go to the shell, and the status line says
 @samp{-- TERMINAL -- (C-\ to return to editor)}.
-A count typed before it
-is not used and is not cleared: it stays through the terminal for the
-key pressed after @kbd{C-\}.
+A count typed before it is not used and is not cleared: it stays through
+the terminal for the key pressed after @kbd{C-\}.
 @item @kbd{SPC d d}
 List a folder in the buffer @samp{*Dired*} (@code{dired}; @ref{Dired}):
-the folder of the file of the current buffer, or the folder of the
-editor when the buffer has no file.  When the folder cannot be read, the
-status line says @samp{dired: cannot read} and its name.  A count typed
-before it is not used and is not cleared: it stays for the key that
-follows.
+the folder of the file of the current buffer, or the folder of the editor
+when the buffer has no file.  When the folder cannot be read, the status
+line says @samp{dired: cannot read} and its name.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC e}
 Edit a block of code in a fence (@code{markdown-edit-src}): the text of
 the block opens in a buffer named @samp{*Src-Edit:} followed by the
-language of the fence (@samp{text} when the fence names none).  @kbd{C-c
-C-c} writes the block back (@samp{src block updated}) and @kbd{C-c C-k}
-leaves it (@samp{src edit aborted}).  With the cursor on no block, the
-status line says @samp{not in a source block}.  This key is bound on its
-own, so it runs as soon as @kbd{e} is pressed after @kbd{SPC}: the two
-keys that follow are reached by no press.
-A count typed before it is not
-used and is not cleared: it stays for the key that follows.
+language of the fence (@samp{text} when the fence names none).
+@kbd{C-c C-c} writes the block back (@samp{src block updated}) and
+@kbd{C-c C-k} leaves it (@samp{src edit aborted}).  With the cursor on no
+block, the status line says @samp{not in a source block}.
+This key is bound on its own, so it runs as soon as @kbd{e} is pressed
+after @kbd{SPC}: @kbd{SPC e b} and @kbd{SPC e e} (the two items after
+this one) are reached by no press.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC e b}
 Evaluate the whole buffer as a T-Lisp program (@code{eval-buffer}): the
 forms run one after the other, and the status line names the buffer
-(@samp{eval-buffer: probe evaluated}).  On this head the key is reached
-by no press: @kbd{SPC e} is bound (the item before) and runs at the
-second key, then @kbd{b} moves the cursor one word back.  The command is
-run by its name instead: @kbd{M-x eval-buffer}.
-A count typed before it
-is read by the @kbd{b} that follows the @kbd{SPC e}.
+(@samp{eval-buffer: probe evaluated}).  On this head the key is reached by
+no press: @kbd{SPC e} is bound (the item before) and runs at the second
+key, then @kbd{b} moves the cursor one word back.  The command is run by
+its name instead: @kbd{M-x eval-buffer}.
+A count typed before it is read by the @kbd{b} that follows the
+@kbd{SPC e}.
 @item @kbd{SPC e e}
 Evaluate the form that ends before the cursor on the line
-(@code{eval-last-sexp}).  On this head the key is reached by no press:
+(@code{eval-last-sexp}).  On this head the key is reached by
+no press:
 @kbd{SPC e} is bound and runs at the second key, then @kbd{e} moves the
 cursor to the end of the next word.  The command is run by its name
 instead: @kbd{M-x eval-last-sexp}.
 A count typed before it is read by the @kbd{e} that follows the
 @kbd{SPC e}.
 @item @kbd{SPC g}
-Show the state of the project in the buffer @samp{*Stagehand}
+Show the state of the project in the buffer @samp{*Stagehand*}
 (@code{stagehand/status/stagehand-status}): its folder, its branch and
-the files that are not committed.
+the files that are not committed.  In a folder that is in no repository,
+the status line says @samp{Stagehand: not in a repository}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC s o}
-Ask for a pattern and list the lines that match it
-(@code{occur-prompt}).  On this head the key ends in an error and asks
-for nothing: the status line says @samp{[TL4001]
-marginalia-annotate-builtin-candidates requires a category string, a
-candidate list, and a level number}, each time the key is pressed.  A
-count typed before it is not used and is not cleared: it stays for the
+Ask for a pattern and list the lines that match it (@code{occur-prompt}).
+On this head the key ends in an error and asks for nothing: the status
+line says @samp{[TL4001] marginalia-annotate-builtin-candidates requires
+a category string, a candidate list, and a level number}, each time the
+key is pressed.
+A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC v}
 Turn the wrap of long lines on and off for the display
@@ -1828,68 +1830,75 @@ turns the wrap once and the count stays for the key that follows.
 
 @subsubsection The Keys SPC a: Fikra
 
-These keys work with Fikra, the assistant of the editor.  The first of
-them that is pressed loads what it needs, save six: @kbd{SPC a b},
-@kbd{SPC a e}, @kbd{SPC a f}, @kbd{SPC a g}, @kbd{SPC a r} and @kbd{SPC
-a s} call functions of modules that only the start of Fikra (@kbd{SPC a
-a}) loads.  Pressed in an editor where Fikra was never started, the six
-end in @samp{Undefined symbol} and the buffer @samp{*Backtrace:editor}
-is shown; their items say so.
+These keys work with Fikra, the assistant of the editor.  Most of them
+load what they need when they are pressed.  Five call functions of a
+module that only the start of Fikra loads (@kbd{SPC a a}):
+@kbd{SPC a e}, @kbd{SPC a f}, @kbd{SPC a g}, @kbd{SPC a r} and
+@kbd{SPC a s}.  @kbd{SPC a b} calls a function of a module that the
+start of Fikra loads, and @kbd{SPC a m}, @kbd{SPC a i} and
+@kbd{SPC a C-r} too.  Pressed before any of these keys, the six end in
+@samp{Undefined symbol} and the buffer @samp{*Backtrace:editor*} is
+shown; their items say so.
 
 @table @kbd
 @item @kbd{SPC a C-r}
 Take back the last action of the Ollama backend
 (@code{fikra/backend-ollama/fikra-ollama-revert-latest-action}).  When
-there is none, the status line says @samp{Fikra: no action to revert in
-this thread}.
-A count typed before it is not used and is not cleared: it
-stays for the key that follows.
+there is none, the status line says
+@samp{Fikra: no action to revert in this thread}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a R}
-Show the changes of the last turn that was completed
-(@code{fikra/diff/fikra-turn-diff-for}).  When there is none, the status
-line says @samp{Fikra: no captured diff for turn 0}.  A count typed
-before it is not used and is not cleared: it stays for the key that
-follows.
+Show the changes of a turn that was completed in the view of the changes
+(@code{fikra/diff/fikra-turn-diff-for}).  When no turn was completed, or
+when the last one changed no file, the status line says
+@samp{Fikra: no captured diff for turn 0}, with the number of that turn.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a T}
-Show the threads of the project in the buffer @samp{*Fikra-Threads}
+Show the threads of the project in the buffer @samp{*Fikra-Threads*}
 (@code{fikra/threads/fikra-threads-list-open}): one line by thread, and
 the keys of the list on its last line.
-A count typed before it is not
-used and is not cleared: it stays for the key that follows.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a a}
 Start Fikra and open its conversation buffer (@code{fikra-start}): the
-modules are loaded, a backend found on the machine is taken (the status
-line says @samp{Fikra mode started (claude)} for that one), and the
+modules are loaded, a backend found on the machine is taken (the
+status line says @samp{Fikra mode started (claude)} for that one), and the
 buffer @samp{*Fikra*} is shown.
-A count typed before it is not used and
-is not cleared: it stays for the key that follows.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a b}
 Choose the backend of Fikra (@code{fikra-backend-prompt}): the
 minibuffer lists the backends found on the machine and the choice must
-be one of them.  In an editor where Fikra was never started, the key ends
-in @samp{Undefined symbol: fikra-set-backend}.
-A count typed before it
-is not used and is not cleared: it stays for the key that follows.
+be one of them.  Its function is loaded by the start of Fikra and by
+@kbd{SPC a m}, @kbd{SPC a i} and @kbd{SPC a C-r}: pressed before any of
+them, the key ends in @samp{Undefined symbol: fikra-set-backend}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a d}
 Show the changes made since the turn began
-(@code{fikra/diff/fikra-turn-diff}).  When the turn made none, the status
-line says @samp{Fikra: no changes in this turn}.
-A count typed before it
-is not used and is not cleared: it stays for the key that follows.
+(@code{fikra/diff/fikra-turn-diff}).  When the thread has no working
+folder, the status line says @samp{Fikra: no working dir for this
+thread}.  When nothing changed and a turn was completed, the changes of
+that turn are shown instead; when no turn was completed, the status line
+says @samp{Fikra: no changes in this turn}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a e}
 Send the text of the buffer to the model with the instruction to explain
 it (@code{fikra-explain}): the message is sent at once, in a thread of
 Fikra kept for this use.  In an editor where Fikra was never started, the
 key ends in @samp{Undefined symbol: fikra-explain}.
-A count typed before
-it is not used and is not cleared: it stays for the key that follows.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a f}
-Send the text of the buffer to the model with the instruction to find
-the fault and write the correction (@code{fikra-fix}).  In an editor
-where Fikra was never started, the key ends in @samp{Undefined symbol:
-fikra-fix}.
-A count typed before it is not used and is not cleared: it
-stays for the key that follows.
+Send the text of the buffer to the model with the instruction to find the
+fault and write the correction (@code{fikra-fix}).  In an editor where
+Fikra was never started, the key ends in
+@samp{Undefined symbol: fikra-fix}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a g}
 Send the text of the buffer to the model with the instruction to write
 its tests (@code{fikra-test}).  In an editor where Fikra was never
@@ -1899,58 +1908,61 @@ key that follows.
 @item @kbd{SPC a i}
 Open a composer for a message to Fikra
 (@code{fikra/capture/fikra-capture}): the buffer @samp{*Fikra-Capture*}
-in insert mode, with a first line that names the thread and the context.
-The status line names @kbd{C-c C-c} to send and @kbd{C-c C-k} to cancel.
-In an editor where Fikra was not started, @kbd{C-c C-k} leaves the
-editor in insert mode in the buffer of before, and the status line says
-@samp{Buffer '*Fikra*' not found}.
-A count typed before it is not used
-and is not cleared: it stays for the key that follows.
+opens in a second window beside the buffer, in insert mode, with a first
+line that names the thread and the context.  The status line names
+@kbd{C-c C-c} to send and @kbd{C-c C-k} to cancel, which closes that
+window.  In an editor where Fikra was not started, @kbd{C-c C-k} leaves
+the editor in insert mode in the buffer of before, and the status line
+says @samp{Buffer '*Fikra*' not found}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a k}
 Pick a skill or a registered workflow
 (@code{fikra/skills/fikra-skill-prompt}).  When the project has neither,
-the status line says @samp{Fikra: no skills in .fikra/skills/ and no
-registered workflows}.
-A count typed before it is not used and is not
-cleared: it stays for the key that follows.
+the status line says
+@samp{Fikra: no skills in .fikra/skills/ and no registered workflows}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a m}
 Choose the runtime mode of the thread
 (@code{fikra/modes/fikra-runtime-mode-prompt}): the minibuffer asks
 @samp{Runtime mode: } and lists four modes.
-A count typed before it is
-not used and is not cleared: it stays for the key that follows.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a n}
 Show the changes of the next turn
 (@code{fikra/diff/fikra-diff-turn-cmd-next}): in the view of the changes
-it goes to the next turn; pressed elsewhere, it opens the last turn that
-was completed.  When none is completed, the status line says @samp{Fikra:
-no completed turns}.
-A count typed before it is not used and is not
-cleared: it stays for the key that follows.
+it goes to the turn after; pressed elsewhere, it opens the last turn
+that was completed.  When none is completed, the status line says
+@samp{Fikra: no completed turns}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a o}
 Turn the source of the ghost completion
 (@code{fikra/ghost/fikra-ghost-cycle-source}): none, then the context of
 the buffer, then Ollama on this machine, then none again.  The status
-line says which one is taken, as @samp{Fikra ghost: local (buffer
-context)}.
-A count typed before it is not used and is not cleared: it
-stays for the key that follows.
+line says which one is taken, as
+@samp{Fikra ghost: local (buffer context)}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a p}
 Turn the plan mode of the thread on or off
 (@code{fikra/plan/fikra-plan-toggle}): the status line says
-@samp{Fikra: interaction mode plan}, then @samp{Fikra: interaction mode
-default} at the key pressed again.  The choice is kept with the thread.
+@samp{Fikra: interaction mode plan}, then
+@samp{Fikra: interaction mode default} at the key pressed again.  The
+choice is kept with the thread.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a q}
-Stop Fikra (@code{fikra-stop}): the status line says @samp{Fikra mode
-stopped}.  It says so in an editor where Fikra was never started too.  A
-count typed before it is not used and is not cleared: it stays for the
+Stop Fikra (@code{fikra-stop}): the status line says
+@samp{Fikra mode stopped}.  It says so in an editor where Fikra was never
+started too.
+A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a r}
-Send the text of the buffer to the model with the instruction to make
-the code clearer (@code{fikra-refactor}).  In an editor where Fikra was
-never started, the key ends in @samp{Undefined symbol: fikra-refactor}.
+Send the text of the buffer to the model with the instruction to make the
+code clearer (@code{fikra-refactor}).  In an editor where Fikra was never
+started, the key ends in @samp{Undefined symbol: fikra-refactor}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a s}
@@ -1959,20 +1971,22 @@ Send the selected text to the model in the conversation
 @samp{Fikra: no selection — select text first}.  In an editor where
 Fikra was never started, the key ends in
 @samp{Undefined symbol: fikra-chat-region}.
-A count typed before it is not used and is not
-cleared: it stays for the key that follows.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC a t}
-Start a new thread of Fikra (@code{fikra/thread/fikra-thread-new}) with
-a name like @samp{fix-1}, and show its buffer, @samp{*Fikra-fix-1}.  A
-count typed before it is not used and is not cleared: it stays for the
+Start a new thread of Fikra
+(@code{fikra/thread/fikra-thread-new}) with a name like @samp{fix-1},
+and show its buffer, @samp{*Fikra-fix-1*}.
+A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC a w}
-Enter the mode of the worktrees of Fikra, or open the screen that
-reviews the patch of the thread when it has a worktree
+Enter the mode of the worktrees of Fikra, or open the screen that reviews
+the patch of the thread when it has a worktree
 (@code{fikra/worktree/fikra-worktree-review}).  When the tree holds
-changes that are not committed, the status line says @samp{Fikra: local
-tree dirty beyond the latest checkpoint — commit or stash first}.  A
-count typed before it is not used and is not cleared: it stays for the
+changes that are not committed, the status line says
+@samp{Fikra: local tree dirty beyond the latest checkpoint — commit or
+stash first}.
+A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @end table
 
@@ -1980,12 +1994,11 @@ key that follows.
 
 @table @kbd
 @item @kbd{SPC h A}
-Search what the functions say of themselves
-(@code{apropos-documentation}): the minibuffer asks @samp{Apropos doc
-(regex): }, and the functions whose documentation matches are listed in
-@samp{*Help*}.
-A count typed before it is not used and is not cleared:
-it stays for the key that follows.
+Search what the functions say of themselves (@code{apropos-documentation}):
+the minibuffer asks @samp{Apropos doc (regex): }, and the functions whose
+documentation matches are listed in @samp{*Help*}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC h a}
 Search the names of the commands and the functions (@code{apropos}): the
 minibuffer asks @samp{Apropos (regex): }, and the names that match are
@@ -1993,23 +2006,23 @@ listed in @samp{*Help*}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC h c}
-Show the cheatsheet in the buffer @samp{*Cheatsheet}
+Show the cheatsheet in the buffer @samp{*Cheatsheet*}
 (@code{cheatsheet}): a read-only list of the keys a reader begins with.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC h f}
 Describe a function (@code{describe-function-at-point}): the minibuffer
-asks @samp{Describe function: }, and the page of the function is shown
-in @samp{*Help*}.
-A count typed before it is not used and is not
-cleared: it stays for the key that follows.
+asks @samp{Describe function: }, and the page of the function is shown in
+@samp{*Help*}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC h k}
-Ask for a key to describe (@code{describe-key-at-point}): the status
-line says @samp{Describe key: press a key}.  On this head the key pressed
-then acts in the buffer as it always does (@kbd{x} deletes a character)
-and no page opens.
-A count typed before it is not used and is not
-cleared: it stays for the key that follows.
+Ask for a key to describe (@code{describe-key-at-point}): the status line
+says @samp{Describe key: press a key}.  On this head the key pressed then
+acts in the buffer as it always does (@kbd{x} deletes a character) and no
+page opens.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC h m}
 Show the page of the mode of the current buffer in @samp{*Help*}
 (@code{describe-mode}): its major mode, and each minor mode that is on.
@@ -2017,17 +2030,18 @@ A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC h v}
 Describe a variable (@code{describe-variable-at-point}): the minibuffer
-asks @samp{Describe variable: }, and the page of the variable is shown
-in @samp{*Help*}.
-A count typed before it is not used and is not
-cleared: it stays for the key that follows.
+asks @samp{Describe variable: }, and the page of the variable is shown in
+@samp{*Help*}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @end table
 
 @subsubsection The Keys SPC x: Files and Buffers
 
 @table @kbd
 @item @kbd{SPC x C-c}
-Quit the editor (@code{editor-quit}).
+Quit the editor (@code{editor-quit}).  A count typed before it changes
+nothing: the editor quits all the same.
 @item @kbd{SPC x b}
 Switch to another buffer (@code{switch-buffer}): the minibuffer asks
 @samp{Switch to buffer: } and completes the name.
@@ -2035,7 +2049,8 @@ A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC x f}
 Open a file (@code{find-file}): the minibuffer asks @samp{Find file: }
-and offers the folder of the editor.
+and offers the folder of the current buffer, or the folder of the editor
+when the buffer has no file.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC x n}
@@ -2092,12 +2107,13 @@ key that follows.
 Find a file of the project (@code{project-find-file}): the minibuffer
 completes its name among the files of the project.  On this head the key
 ends in an error and asks for nothing: the status line says
-@samp{project-files-walk requires exactly 1 argument}.  A count typed
-before it is not used and is not cleared: it stays for the key that
-follows.
+@samp{project-files-walk requires exactly 1 argument}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC p r}
 Find the root of the project and keep it (@code{project-root}): the next
-@kbd{SPC p d} lists it.  Nothing is shown on the status line.
+@kbd{SPC p d} lists it.  When no root is found, the status line says
+@samp{No project root detected}; else nothing is shown there.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC p s}
@@ -2115,20 +2131,20 @@ key that follows.
 @table @kbd
 @item @kbd{SPC l l}
 Evaluate the form that holds the cursor, whole, and show its result in
-the buffer @samp{*tlisp-repl} (@code{tlisp-repl-eval-at-point}; T-Lisp
+the buffer @samp{*tlisp-repl*} (@code{tlisp-repl-eval-at-point}; T-Lisp
 REPL, in @ref{Command Reference}).  In a buffer whose major mode is not
 @code{lisp}, the status line says that the major mode of the buffer is
 not lisp.
-A count typed before it is not used and is not cleared: it
-stays for the key that follows.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC l r}
 Load the module of the file of the current buffer again
 (@code{reload-module-of-file}): the file is read as it is saved.  In a
-buffer whose major mode is not @code{lisp}, the status line says that
-the major mode of the buffer is not lisp; when the file cannot be read,
-it says @samp{Reload of module the file failed}.
-A count typed before it
-is not used and is not cleared: it stays for the key that follows.
+buffer whose major mode is not @code{lisp}, the status line says that the
+major mode of the buffer is not lisp; when the file cannot be read, it
+says @samp{Reload of module the file failed}.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @item @kbd{SPC r d}
 Write a note of the day (@code{capture-daily}): the buffer
 @samp{*Capture*} opens in insert mode with a first line that names the
@@ -2140,11 +2156,11 @@ A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC r t}
 Open the note of the day (@code{markdown-daily-note}): the buffer
-@samp{daily/2026-12-19.md}, made with its title and its two sections
-when the file is not there.  The status line says @samp{Daily note:} and
-the name of the note.
-A count typed before it is not used and is not
-cleared: it stays for the key that follows.
+@samp{daily/2026-12-19.md}, made with its title and its two sections when
+the file is not there.  The status line says @samp{Daily note:} and the
+name of the note.
+A count typed before it is not used and is not cleared: it stays for the
+key that follows.
 @end table
 
 @subsection The Prefix g
@@ -2154,9 +2170,11 @@ cleared: it stays for the key that follows.
 @table @kbd
 @item @kbd{g $}
 Put the cursor on the last character of the screen line
-(@code{vim-g-dollar}).  When the lines do not wrap, the screen line is the
-line: the cursor goes to its last character.  When the lines wrap, it is
-the row of the window that holds the cursor.
+(@code{vim-g-dollar}).  When the lines do not wrap and nothing is
+scrolled sideways, the screen line is the line: the cursor goes to its
+last character.  When the view is scrolled sideways, it is the part of
+the line that the window shows.  When the lines wrap, it is the row of
+the window that holds the cursor.
 A count typed before it is a number of lines: the cursor first goes that
 many lines less one down, and no further than the last line (one screen
 row less one when the lines wrap).
@@ -2216,7 +2234,9 @@ not move the cursor, and the count stays for the key that follows.
 Go back to the place a link was followed from (@code{markdown-jump-back}).
 With no such place, the status line says @samp{No previous position}.
 In a buffer of the major mode @code{markdown} the key runs another
-command, @code{markdown-backlinks}.
+command, @code{markdown-backlinks}: it finds the files that link to the
+file of the buffer, and says @samp{No file associated with buffer} when
+the buffer has no file.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{g e}
@@ -2269,7 +2289,8 @@ box of a list.  When the line offers nothing, the status line says
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{g ~ ~}
-Change the case of every character of the line (@code{vim-toggle-case-line}).
+Change the case of every character of the line
+(@code{vim-toggle-case-line}).
 The cursor does not move.
 A count typed before it is not used and is not cleared: @kbd{3 g ~ ~}
 changes one line, and the count stays for the key that follows.
@@ -2280,9 +2301,9 @@ changes one line, and the count stays for the key that follows.
 @kbd{z} is a prefix: the key that follows it moves the window, and the
 cursor stays where it is in the text.  The keys that scroll sideways
 (@kbd{z h}, @kbd{z l}, @kbd{z H}, @kbd{z L}, @kbd{z s} and @kbd{z e}) do
-nothing in a buffer whose lines wrap (the wrap that @kbd{SPC v} turns
-on).  A cursor that would fall outside the text the window shows is moved
-into it.
+nothing in a buffer whose lines wrap, by the wrap that @kbd{SPC v} turns
+on or by the automatic filling of the lines.  A cursor that would fall
+outside the text the window shows is moved into it.
 
 @table @kbd
 @item @kbd{z b}
@@ -2312,7 +2333,8 @@ Scroll so that the character of the cursor is the first one shown
 (@code{scroll-cursor-start}), the margin of @code{sidescrolloff} cells in.
 A count typed before it is read and has no effect: it does not stay.
 @item @kbd{z t}
-Put the line of the cursor at the top of the window (@code{scroll-cursor-top}).
+Put the line of the cursor at the top of the window
+(@code{scroll-cursor-top}).
 A count typed before it is not used and is not cleared: @kbd{3 z t} leaves
 the count, and the next @kbd{j} goes three lines down.
 @item @kbd{z z}
@@ -2383,7 +2405,6 @@ two spaces.
 A count typed before it is a number of lines, from the line of the
 cursor.
 @end table
-
 
 @section Insert Mode Key Bindings
 
