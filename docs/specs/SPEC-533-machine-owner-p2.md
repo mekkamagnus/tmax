@@ -112,7 +112,7 @@ rounds.
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The scripts the piece adds | 2: `scripts/main-baseline.ts`, `scripts/lead-watch.ts`; one template: `scripts/lead-watch.plist.template` | `ls scripts/main-baseline.ts scripts/lead-watch.ts scripts/lead-watch.plist.template` |
-| The rows of the two test files | 52 after round 3: 29 in `test/unit/main-baseline.test.ts`, 23 in `test/unit/lead-watch.test.ts` (by the command, on `a85070e4`); counted again by the command after each round | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
+| The rows of the two test files | 54 at the landing: 31 in `test/unit/main-baseline.test.ts`, 23 in `test/unit/lead-watch.test.ts` (by the command, on `a1706ee2`); 52 at the graded head | `rg -c '^\s*test\(' test/unit/main-baseline.test.ts test/unit/lead-watch.test.ts` |
 | The checks of the watch that need no judgment | 4: a hung test, a wait at the lock, a refusal past its reset, a tab idle | the table of the design (S4) |
 | The verbs of the baseline | 3: `make`, `compare`, `alone` | `rg -n "verb" scripts/main-baseline.ts` |
 | The places of `rules/specs.md` the piece changes | 1 section, "The grader and the severity" | `rg -n "^## " rules/specs.md` |
@@ -163,6 +163,15 @@ built on its recommended option and goes on ("Recommended options at once").
   from the last, and the age in it ("15m20s ago") changes each second: 2719 lines of wait in a launcher log of
   2730 lines, for 47 minutes (`scripts/heavy-run.ts`, `acquireLock`: a line is said when it differs from the
   last). For the lead to file, with #589.
+- **A log of `bun test` prints a row as `suite > row`, and bun matches `--test-name-pattern` against the name
+  with ANOTHER separator there** (measured 2026-12-19 under Bun 1.4.5 and 1.3.9: `a > b` matches nothing, `a b`
+  finds the row). A name read from a log and used as a pattern misses its row when a suite stands above it.
+  Found by the first real use of `alone` at the landing (record, Evidence); closed in the script (`patternsFor`).
+  For the lead to file: a fact for `docs/learnings.md`, which the tab does not edit.
+- **Twelve names are red in the suite of this landing only: green alone on the tree of main** (their waits of the
+  real client time out in the company of the whole suite; a workspace "already exists"; record, Evidence). Three of
+  them are red in the baseline of `00075f52` too: the names red in a whole suite change from one run to another
+  (#532: a baseline is one sample). None is of a file of this piece. For the lead to file, by file.
 
 ## Where the rest is
 
