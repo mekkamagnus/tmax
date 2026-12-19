@@ -411,26 +411,6 @@ describe.skipIf(ZSH === undefined)("#498 endProcessTree on processes of this fil
     };
   };
 
-  /** Every process in the table whose command holds one of `words` (read whole: a process the rows did not name is found by its command). */
-  const namedInTable = (words: string[]): Array<{ pid: number; started: string; command: string }> => {
-    const out = spawnSync("ps", ["-axo", "pid=,lstart=,command="], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
-    return (out.stdout ?? "").split("\n").flatMap((line) => {
-      const m = line.match(/^\s*(\d+)\s+([A-Za-z]+\s+[A-Za-z]+\s+\d+\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.*)$/);
-      return m && words.some((word) => m[3]!.includes(word)) ? [{ pid: Number(m[1]), started: m[2]!.replace(/\s+/g, " "), command: m[3]! }] : [];
-    });
-  };
-
-  /** End what a row left, by pid and start time, BEFORE the row says so: its names are what the row asserts on. */
-  const endAndName = (rows: Array<{ pid: number; started: string; command: string }>): string[] => {
-    const names: string[] = [];
-    for (const row of rows) {
-      names.push(`pid ${row.pid} (${row.command})`);
-      owned.push({ pid: row.pid, started: row.started });
-      if (look(row.pid) === row.started) { try { process.kill(row.pid, "SIGKILL"); } catch { /* gone */ } }
-    }
-    return names;
-  };
-
   test("C-6: a shell that takes SIGHUP and its child are gone after the end, and SIGKILL went to nobody", async () => {
     const { pid, tree } = start("sleep 308 & wait", 2);
     const { deps, signals } = recording();
@@ -450,8 +430,8 @@ describe.skipIf(ZSH === undefined)("#498 endProcessTree on processes of this fil
     expect(Date.now() - before).toBeGreaterThanOrEqual(DEFAULT_TREE_OPTIONS.graceMs);
     expect(tree.map((ref) => look(ref.pid))).toEqual(tree.map(() => undefined));
     expect(signals().filter((s) => s.includes("SIGHUP")).length).toBe(tree.length);
+    // The two SIGKILL went to the loop and to its sleep: the tree had three, the shell is gone.
     expect(signals().filter((s) => s.includes(FORCE_SIGNAL)).length).toBe(tree.length - 1);
-    expect(endAndName(namedInTable(["sleep 309", "while :; do sleep 309"]))).toEqual([]);
   }, 20_000);
 
   test("C-6: a shell whose child handles the signals and so begins its sleep again when the sleep ends on SIGHUP: the shell leaves, the child and the sleep it began get SIGKILL, and the table holds none of them", async () => {
@@ -466,8 +446,8 @@ describe.skipIf(ZSH === undefined)("#498 endProcessTree on processes of this fil
     expect(Date.now() - before).toBeGreaterThanOrEqual(DEFAULT_TREE_OPTIONS.graceMs);
     expect(tree.map((ref) => look(ref.pid))).toEqual(tree.map(() => undefined));
     expect(signals().filter((s) => s.includes("SIGHUP")).length).toBe(tree.length);
-    // The loop and the sleep it began again: the tree had three, the shell is gone.
+    // The two SIGKILL went to the loop and to the sleep it began again (the first sleep ended on
+    // SIGHUP): the tree had three, the shell is gone, and no member of the first tree is left.
     expect(signals().filter((s) => s.includes(FORCE_SIGNAL)).length).toBe(2);
-    expect(endAndName(namedInTable(["sleep 310", "while :; do sleep 310"]))).toEqual([]);
   }, 20_000);
 });

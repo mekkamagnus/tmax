@@ -50,6 +50,7 @@ interface ProcRef {
 
 interface ProcRow extends ProcRef {
   ppid: number;
+  pgid: number;
   command: string;
 }
 
@@ -70,11 +71,11 @@ const look = (pid: number): string | undefined => {
 
 /** The whole table of processes (pid, parent, start time, command). */
 const table = (): ProcRow[] => {
-  const out = spawnSync("ps", ["-axo", "pid=,ppid=,lstart=,command="], { encoding: "utf8", env: C_ENV });
+  const out = spawnSync("ps", ["-axo", "pid=,ppid=,pgid=,lstart=,command="], { encoding: "utf8", env: C_ENV });
   const rows: ProcRow[] = [];
   for (const line of (out.stdout ?? "").split("\n")) {
-    const m = line.match(/^\s*(\d+)\s+(\d+)\s+([A-Za-z]+\s+[A-Za-z]+\s+\d+\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.*)$/);
-    if (m) rows.push({ pid: Number(m[1]), ppid: Number(m[2]), started: m[3]!.replace(/\s+/g, " "), command: m[4]! });
+    const m = line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+([A-Za-z]+\s+[A-Za-z]+\s+\d+\s+\d\d:\d\d:\d\d\s+\d{4})\s+(.*)$/);
+    if (m) rows.push({ pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), started: m[4]!.replace(/\s+/g, " "), command: m[5]! });
   }
   return rows;
 };
@@ -100,7 +101,16 @@ const snapshot = (pid: number): ProcRef[] => {
 };
 
 /** Is `ref` still the same process (the pid is there and its start time is the one read)? */
-const isSame = (ref: ProcRef): boolean => look(ref.pid) === ref.started;
+const isSame = (ref: ProcRef): boolean => ref.started !== undefined && look(ref.pid) === ref.started;
+
+/**
+ * Every process in the process GROUP whose leader is a process this file started: what a job of
+ * a shell in a PTY began, found so after its parent is gone (an interactive shell gives each
+ * job a group of its own, named by the pid of the leader). The group is named by a number this
+ * file owns, never by a word of a command line: another process can hold those words (a headless
+ * grader carries a whole prompt in its command line).
+ */
+const groupOf = (leader: ProcRef): ProcRow[] => table().filter((row) => row.pgid === leader.pid);
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -117,7 +127,18 @@ const waitFor = async (predicate: () => boolean, what: string, deadlineMs: numbe
 
 /** Every process the rows started, with its start time: the net ends those a row left alive. */
 const owned: ProcRef[] = [];
-const own = (refs: ProcRef[]): ProcRef[] => { owned.push(...refs); return refs; };
+const own = (refs: ProcRef[]): ProcRef[] => {
+  // A process is owned by its pid AND its start time: a ref without one names no process.
+  for (const ref of refs) if (ref.started === undefined) throw new Error(`pid ${ref.pid} has no start time: it is not a process this file owns`);
+  owned.push(...refs);
+  return refs;
+};
+/** The ref of a process that must be there: its pid and the start time read now. */
+const refOf = (pid: number): ProcRef => {
+  const started = look(pid);
+  if (started === undefined) throw new Error(`pid ${pid} is not in the process table`);
+  return { pid, started };
+};
 /** What the net had to end: a row left it alive. The file fails on any. */
 const endedByTheNet: string[] = [];
 
@@ -153,7 +174,7 @@ const pidOf = (editor: Editor, id: string): number => managerOf(editor).get(id).
 const shellWithJob = async (editor: Editor, job: string, marker: string): Promise<{ id: string; tree: ProcRef[] }> => {
   const id = executeTlisp(editor, "(shell)").value as string;
   const pid = pidOf(editor, id);
-  own([{ pid, started: look(pid)! }]);
+  own([refOf(pid)]);
   await sleep(400);
   executeTlisp(editor, `(shell-send "${id}" "${job}\\r")`);
   await waitFor(() => familyOf(pid).some((r) => r.command.startsWith(marker)), `the job "${marker}" under the shell ${pid}`, 10_000);
@@ -163,10 +184,14 @@ const shellWithJob = async (editor: Editor, job: string, marker: string): Promis
 /** Every process of `refs` that is still the same process, named. */
 const stillThere = (refs: ProcRef[]): string[] => refs.filter(isSame).map((r) => `pid ${r.pid} (started ${r.started})`);
 
-/** End what a row left, by pid and start time, BEFORE the row says so: the names are what the row asserts on. */
+/**
+ * End what a row left, by pid and start time, BEFORE the row says so: the names are what the
+ * row asserts on. The rows are those of a tree or of a group this file owns.
+ */
 const endAndName = (rows: ProcRow[]): string[] => {
   const names: string[] = [];
   for (const row of rows) {
+    if (row.started === undefined) throw new Error(`pid ${row.pid} has no start time: it is not a process this file can end`);
     names.push(`pid ${row.pid} (${row.command})`);
     own([{ pid: row.pid, started: row.started }]);
     if (look(row.pid) === row.started) { try { process.kill(row.pid, "SIGKILL"); } catch { /* gone */ } }
@@ -237,6 +262,16 @@ afterAll(() => {
     if (!isSame(ref)) continue;
     try { process.kill(ref.pid, "SIGKILL"); } catch { /* gone between the look and the signal */ }
     endedByTheNet.push(`pid ${ref.pid} (started ${ref.started})`);
+  }
+  // And what a JOB of a row began and left: the processes in the group named by the pid of a
+  // leader a row started (an interactive shell gives each job a group of its own). A number this
+  // file owns; never a word of a command line.
+  const rows = table();
+  const inGroups = owned.flatMap((leader) => rows.filter((row) => row.pgid === leader.pid && row.pid !== leader.pid));
+  for (const row of inGroups) {
+    if (!isSame(row)) continue;
+    try { process.kill(row.pid, "SIGKILL"); } catch { /* gone between the look and the signal */ }
+    endedByTheNet.push(`pid ${row.pid} (started ${row.started}, in the group of a job of a row)`);
   }
   restoreEnv("HOME");
   restoreEnv("SHELL");
@@ -311,9 +346,11 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
       await fixture.editor.executeCommandAsync(`(shell-kill "${id}")`);
       expect(executeTlisp(fixture.editor, `(shell-alive-p "${id}")`).value).toBe(false);
       expect(stillThere(tree)).toEqual([]);
-      // The whole table: the sleep the loop began again has another pid, and no process of this
-      // file may be left by any name.
-      expect(endAndName(table().filter((row) => row.command.includes("sleep 302") || row.command.includes(LOOP)))).toEqual([]);
+      // The sleep the loop began again has another pid: it is found in the GROUP of the job
+      // (named by the pid of its leader), and no process of the job or of the shell may be left.
+      const shellRef = tree.find((ref) => ref.pid === root)!;
+      const loopRef = tree.find((ref) => ref.pid === loop.pid)!;
+      expect(endAndName([...groupOf(loopRef), ...groupOf(shellRef)])).toEqual([]);
     } finally {
       fixture.dispose();
     }
@@ -410,9 +447,9 @@ describe.skipIf(ZSH === undefined)("#498 shell-kill ends the program of its term
         expect(await asyncNil(fixture.editor, `(shell-kill "${id}")`)).toBe("nil");
       });
       expect(sent).toEqual([]);
-      // The job is what the call does not end: it is still there, and the row ends it.
+      // The job is what the call does not end: it is still there, and the row ends it by its pid.
       expect(stillThere([job])).toHaveLength(1);
-      endAndName(table().filter((row) => row.command.startsWith("sleep 319")));
+      endAndName([table().find((row) => row.pid === job.pid)!]);
     } finally {
       fixture.dispose();
     }
