@@ -243,6 +243,8 @@ What each finding says, in the words of the grader, whole:
 
 ## Evidence (written once, at the end)
 
+**The proofs under the lock after Q-6 was taken** (`under-the-lock-6.out`, at `76caeca9`: the head of round 4 and of the landing, if nothing changes): the whole `test/unit/adw-flow.test.ts` alone: flow whole: exit 0 limit 30m (one file); the leader ran 7m11s; ended by itself; exit 0; the same file through the runner under Bun 1.4.5:  81 pass 0 fail, under Bun 1.3.9:  81 pass 0 fail; the sixteen files of the engine, each alone: under Bun 1.4.5 (`engine-145-r6/`): 16 files, 14 green; not green: `adw-stream-recorded` ( 10 pass 1 fail), `adw-workspace` ( 15 pass 1 fail); under Bun 1.3.9 (`engine-139-r6/`): 16 files, 15 green; not green: `adw-workspace` ( 15 pass 1 fail); the PureScript tests: exit 0 ok: 264 of 264 cases; the typechecks: exit 0.
+
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written `none`, with its reason in a clause. Not yet written: the proofs under the lock and the runs of the end are in flight or to come.
 
 ### The row of 5 s in the whole file, on the head and on main (2026-12-20, 16:28 to 16:42, under one lock)
