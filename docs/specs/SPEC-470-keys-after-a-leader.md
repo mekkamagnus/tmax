@@ -1,8 +1,11 @@
 # SPEC-470 — The keys that follow a leader have their item in the manual of the editor (#470, piece 2)
 
-Status: **lands at 8** — three rounds gave 7, 6 and 8 (glm-5.4[1m]; the lighter loop stops at three); the findings of round 3
-are fixed with no new round, by word 23 of `MANUALS-ORDER.md` (a documentation row at 8 lands at 8 with a note; the tab does not
-ask). The chain of the end runs next. Branch `docs-470-p2`, made from `main` `244c1b1c` and rebased on `main` `908b33a7`.
+Status: **landed on 2026-12-20, grade 8 at round 3** (glm-5.4[1m]; the rounds: 7, 6, 8). The findings of round 3 are fixed with no
+new round, by word 23 of `MANUALS-ORDER.md` (a documentation row at 8 lands at 8 with a note). The checks of the landing: the whole
+unit suite once on the head before the rebases (`1a5c9ff4`), the lighter set of word 30 on the five rebased heads through the head of
+the runs (`25e153bb`); by the ruling of the lead of 2026-12-20 at 12:24 no run was made on the two tips rebased after it (their deltas
+touch no file of the piece). The Evidence is in the record, read by separate sessions until `EVIDENCE: PASS` (codex). Branch
+`docs-470-p2`, made from `main` `244c1b1c` and rebased eight times.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-470-keys-after-a-leader.md` beside this file. This file changes only when the
