@@ -342,10 +342,17 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
       seen[file] = headings.length;
       expect({ file, index: await index() }).toEqual({ file, index: nest(headings) });
     }
-    // the setup proves itself: every file has headings (the ten hold 511 outside every fence, as the line below reads)
+    // the setup proves itself: every file has headings. Their SUM is not pinned: these files live, and a landing
+    // elsewhere adds a heading to one of them (511 on the head of the measure, 516 on main five landings later)
     expect(Object.values(seen).every((n) => n >= 10)).toBe(true);
-    // and their number is the one of the measure (M-30, and M-75 corrected by M-80): 511 headings on the ten files
-    expect(Object.values(seen).reduce((sum, n) => sum + n, 0)).toBe(511);
+  });
+
+  test("C-3 two rules of a fence: a fence is closed by a line of as many of the same marks and nothing else, and a line of backticks with a backtick after them opens none", LIMIT, async () => {
+    // the line 2 opens a fence of four marks; the line 3 (three marks) does not close it; the line 5 closes it.
+    // The line 7 is not a fence (a backtick in what follows the marks): the line 8 is a heading.
+    await openText("fences-2.md", ["# Title", "", "````", "```", "# inside still", "````", "", "``` not a fence: a backtick `x` here", "## After the line of backticks", ""].join("\n"));
+    expect(await index()).toEqual([h("Title", 0, 0, 1, [h("After the line of backticks", 8, 0, 2)])]);
+    expect(await ev("(markdown-headings-flat)")).toEqual([[0, 0, 1, "Title"], [8, 0, 2, "After the line of backticks"]]);
   });
 
   test("C-3 the index is made again at each call: a heading typed after one call is in the next (Q-2)", LIMIT, async () => {
@@ -417,6 +424,7 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
     "~~~",
     "## in the tilde fence",
     "~~~",
+    "###### Six hashes",
     "# Next",
   ].join("\n");
   /** A file for the table of contents and the jump by an anchor: one line shaped like a heading, inside a fence. */
@@ -452,14 +460,14 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
 
   test("C-4 the promote and the demote of a subtree (, p s and , d s) read the headings of the index: every heading of the subtree changes by one level and keeps the rest of its line; a line shaped like a heading inside a fence changes nothing", LIMIT, async () => {
     await openText("promote.md", SUBTREE);
-    // the subtree of the first heading is the lines 0 to 10, before its sibling "# Next": "## Child A" and "  ### Indented child"
-    // change; the four lines of the two fences do not
-    expect([(await act(0, ",", "p", "s"))[0], await linesOf(12)]).toEqual(["Promoted subtree", [
-      "# Top", "# Child A", "```sh", "# in a fence", "#### also in the fence", "```", "  ## Indented child", "text", "~~~", "## in the tilde fence", "~~~", "# Next",
+    // the subtree of the first heading is the lines 0 to 11, before its sibling "# Next": "## Child A" and "  ### Indented child" change
+    // by one level; "# Top" is not promoted (one hash) and "###### Six hashes" is not demoted (six); the four lines of the two fences do not
+    expect([(await act(0, ",", "p", "s"))[0], await linesOf(13)]).toEqual(["Promoted subtree", [
+      "# Top", "# Child A", "```sh", "# in a fence", "#### also in the fence", "```", "  ## Indented child", "text", "~~~", "## in the tilde fence", "~~~", "##### Six hashes", "# Next",
     ]]);
     await openText("demote.md", SUBTREE);
-    expect([(await act(0, ",", "d", "s"))[0], await linesOf(12)]).toEqual(["Demoted subtree", [
-      "## Top", "### Child A", "```sh", "# in a fence", "#### also in the fence", "```", "  #### Indented child", "text", "~~~", "## in the tilde fence", "~~~", "# Next",
+    expect([(await act(0, ",", "d", "s"))[0], await linesOf(13)]).toEqual(["Demoted subtree", [
+      "## Top", "### Child A", "```sh", "# in a fence", "#### also in the fence", "```", "  #### Indented child", "text", "~~~", "## in the tilde fence", "~~~", "###### Six hashes", "# Next",
     ]]);
   });
 
@@ -474,11 +482,11 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
     expect(String(await ev("(buffer-text)")).includes("not-a-heading")).toBe(false);
   });
 
-  test("C-4 the context key (g x) folds a heading of the index and folds nothing on a line shaped like a heading inside a fence", LIMIT, async () => {
+  test("C-4 the context key (g x) and Tab fold a heading of the index and act on no heading on a line shaped like one inside a fence", LIMIT, async () => {
     await openText("do.md", SHAPES);
-    // the line 11 is shaped like a heading and is inside a fence
+    // the line 11 is shaped like a heading and is inside a fence: the context key and the cycle of visibility (Tab) read no heading
     await moveTo(11);
-    expect([(await press("g", "x")).said, String(await ev("(fold-is-collapsed 11)"))]).toEqual(["Nothing to do at point", "false"]);
+    expect([(await press("g", "x")).said, String(await ev("(fold-is-collapsed 11)")), (await press("Tab")).said]).toEqual(["Nothing to do at point", "false", "Not on a heading"]);
     await moveTo(0);
     await press("g", "x");
     expect(String(await ev("(fold-is-collapsed 0)"))).toBe("true");
