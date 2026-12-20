@@ -222,6 +222,10 @@ are under `GRADE/691/measure/` (not committed; a copy is in the papers of the ta
    declaration is a node of its kind with a label and without a body.
 21. The parser of T-Lisp names a deftest a `call`: a test is not a named place of the index, and a defun
    and a defmacro have one kind.
+22. `test/unit/markdown-module-boundaries.test.ts` has two rows red on main that this piece does not
+   touch: AC11.1 counts 131 public functions of the Markdown where its baseline holds 149 (152 after this
+   piece), and AC11.2 reads `src` (the module of `src-blocks.tlisp`) among the seven files its list names
+   (the record, M-76).
 
 ## Where the rest is
 
