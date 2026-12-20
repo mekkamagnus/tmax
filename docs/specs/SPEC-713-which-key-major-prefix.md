@@ -28,6 +28,10 @@ runs that is both a command and the start of longer sequences (`, m`, `, m s`) i
 - 2026-12-21, about 00:55: "put 713 in the queue" (pane; the order of the tab quotes it).
 - 2026-12-21, at about 00:45: "it seems that ',' doesn't launch which key. Is that behavior correct?"
   (pane; quoted by the issue).
+- 2026-12-21, at about 05:41: "The command a press runs (Recommended)" (a dialog of the lead; the
+  words are under "DECISIONS OF THE USER" at the end of the order of the tab). It closes Q-1:
+  the popup shows one row, the command a press runs; the longer sequence is not shown; how the
+  key runs is not changed.
 
 ## Criteria
 
@@ -67,13 +71,8 @@ commit of its own that says why.
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1. The piece goes on at once on the recommended option.
 
-- **Q-1 (asks)** A key that is both a command and the start of longer sequences (`, m` is bound
-  to `markdown-frontmatter-show`, and `, m s` to `markdown-move-subtree-up`): what does its row
-  in the popup say? (a) the command a press runs (`m : markdown-frontmatter-show`): the longer
-  sequences stay out of the popup, since no press reaches them; (b) the row says that the key goes
-  on too (a second row for each longer sequence), which names sequences no press reaches.
-  Recommended: (a). Built on (a) (C-5). How such a key RUNS is not changed either way.
-  State: open.
+- **Q-1** DECIDED 2026-12-21: "The command a press runs (Recommended)". Built on it (C-5); the
+  decision is under "Decisions of the user".
 - **Q-2** The header of the popup for a prefix of the major mode is the prefix itself (`,`, `, k`), as it is for a prefix with no label of its own today (`prefixLabel`). A label of the
   mode (`, — markdown`) was not asked for. Recommended: leave. State: open.
 
