@@ -12,13 +12,24 @@
 -- stage and says where it comes from; with no job of that stage in the ledgers, the job ends at what
 -- remains of the allowance of the task, as before. A record that cannot be read is counted, never
 -- guessed.
+--
+-- Two things the third run of #499 measured (2026-12-21; #738, #741):
+--   A COACH is measured by the reason it was asked. A coach that reads FAILED CHECKS (the checks and
+--   what they printed) is another job from a coach that reads a review below the bar: bounded at the
+--   limit of the latter (298,000: four coaches of a review), the coach of two failed checks was
+--   stopped at 308,523 after five calls and the loop was blocked. The reason is kept in the ledger
+--   since that day (`why`, a name of the engine); a record written before keeps none, and reads as a
+--   coach of a review below the bar — as the rule before wrote every coach.
+--   A job its LIMIT OF TOKENS ENDED needed more than it reported (a lower bound): it counts for TWICE
+--   what it reported. By half of itself the next limit was 463,000, and the coach was stopped again
+--   at 483,359: the third would have been 725,000, each step a block of the loop.
 module ADW.Flow.Limits
   ( Use
   , Stage
   , Need
-  , margin
   , latest
   , limitOf
+  , whyOf
   , stagesOf
   , limitFor
   , needsOf
@@ -36,7 +47,7 @@ import Prelude
 import Data.Argonaut.Core (Json)
 import Data.Array (concat, filter, find, foldl, length, mapMaybe, nub, sort, uncons)
 import Data.Either (Either(..), either, note)
-import Data.Int (ceil, round, toNumber)
+import Data.Int (round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.String.Common (joinWith, split)
 import Data.String.Pattern (Pattern(..))
@@ -48,21 +59,40 @@ import Foreign.Object (Object, empty, insert, lookup)
 
 import ADW.Args (Flags, on, valueOf)
 import ADW.Flow (decodeFlow)
+import ADW.Flow.Loop (limitFrom) as Lp
 import ADW.Host (listDir, pathExists, readText)
 import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 import ADW.Ledger (isLedgerFile)
 import ADW.Route (stampMs)
 import ADW.Workspace (isHexOf, newIdLength)
 
--- How far over the most a limit sits.
-margin :: Number
-margin = 1.5
-
--- A limit from the most a job used: the most x `margin`, rounded up to a thousand.
+-- A limit from the most a job used: the most x 1.5, rounded up to a thousand. ONE number with the limit of a job
+-- of the loop that is asked again (ADW.Flow.Loop).
 limitOf :: Int -> Int
-limitOf most = thousands (ceil (toNumber most * margin))
-  where
-  thousands n = n - mod n 1000 + (if mod n 1000 > 0 then 1000 else 0)
+limitOf = Lp.limitFrom
+
+-- The reason a coach was asked, as its measure names it: a coach of a review below the bar, of a check that
+-- failed (`verify-failed`) or of a build that failed (`build-failed`). A record that keeps no reason was
+-- written under the rule before, or by an engine that did not keep it: every coach was asked then for a review
+-- below the bar, and so it is read. Any other stage has no reason.
+whyOf :: String -> String -> String
+whyOf stage why
+  | stage /= "coach" = ""
+  | why == "" = "below-the-bar"
+  | otherwise = why
+
+-- The measure a job is looked up by: its stage, and for a coach the reason it was asked. A coach of a review
+-- below the bar keeps the name of its stage, as the ledgers of before hold it; a coach of failed checks and one
+-- of a failed build are told apart from it.
+measureOf :: String -> String -> String
+measureOf stage why = stage <> (if why /= "" && why /= "below-the-bar" then "-" <> why else "")
+
+-- What a job counts for in the measure of its stage: what it reported; TWICE that when its limit of tokens in
+-- flight ended it (it needed more than it reported).
+countedOf :: Use -> Int
+countedOf u = case u.tokens of
+  Nothing -> 0
+  Just n -> if u.stopped then 2 * n else n
 
 -- One record of usage in a ledger: a unit of a run, and what it used.
 type Use =
@@ -73,17 +103,24 @@ type Use =
   , tokens :: Maybe Int -- what the job reported; Nothing when it reported none
   , clock :: Maybe Number -- the `wall-minutes` of its record: the minutes since the run OPENED, read at its settlement; Nothing when the record says null
   , minutes :: Maybe Number -- the time the unit TOOK: its two stamps, the start of its reservation and its settlement; Nothing when no start of it was met in the ledgers
+  , stopped :: Boolean -- its limit of tokens in flight ended it (exit code 125, with the usage it reported: a lower bound)
+  , why :: String -- the reason a coach was asked, as the record keeps it ("" when it keeps none)
   }
 
--- What the jobs of one stage used, at the most.
+-- A use that is none: the first of jobs there are none of (never met: a measure is made of at least one).
+noUse :: Use
+noUse = { workspace: "", run: "", kind: "", stage: "", tokens: Nothing, clock: Nothing, minutes: Nothing, stopped: false, why: "" }
+
+-- What the jobs of one measure used, at the most.
 type Stage =
   { stage :: String
+  , why :: String -- for a coach: the reason it was asked (`whyOf`); "" for any other stage
   , jobs :: Int -- the jobs of a model that reported their usage
-  , most :: Int -- the most tokens one of them used
+  , stopped :: Int -- the jobs of the measure its limit of tokens in flight ended: each counts for twice what it reported
+  , most :: Int -- the most tokens one of them COUNTS FOR
   , timed :: Int -- the jobs of the stage whose time is known (a start of their reservation in the ledger)
   , minutes :: Maybe Number -- the longest time one of them took; Nothing when NO job of the stage has one
   }
-
 -- What one run of a recipe used.
 type Need =
   { recipe :: String
@@ -99,28 +136,32 @@ latest (Just a) (Just b) = Just (max a b)
 latest Nothing other = other
 latest other Nothing = other
 
--- By stage, over the jobs of a model that reported their usage, in the order of their names.
+-- By measure (the stage; for a coach the reason it was asked too), over the jobs of a model that reported
+-- their usage, in the order of the measures.
 stagesOf :: Array Use -> Array Stage
-stagesOf uses = map one (nub (sort (map (_.stage) jobs)))
+stagesOf uses = map one (nub (sort (map (\u -> measureOf u.stage (whyOf u.stage u.why)) jobs)))
   where
   jobs = filter (\u -> u.kind == "delegate" && u.tokens /= Nothing) uses
 
-  one stage =
+  one measure =
     let
-      mine = filter (\u -> u.stage == stage) jobs
+      mine = filter (\u -> measureOf u.stage (whyOf u.stage u.why) == measure) jobs
 
-      tokens = mapMaybe (_.tokens) mine
+      first = fromMaybe noUse (map (_.head) (uncons mine))
     in
-      { stage
-      , jobs: length tokens
-      , most: foldl max 0 tokens
+      { stage: first.stage
+      , why: whyOf first.stage first.why
+      , jobs: length mine
+      , stopped: length (filter (_.stopped) mine)
+      , most: foldl max 0 (map countedOf mine)
       , timed: length (filter (\u -> u.minutes /= Nothing) mine)
       , minutes: foldl latest Nothing (map (_.minutes) mine)
       }
 
--- The limit measured for a stage: Nothing when no job of it is in the ledgers.
-limitFor :: Array Stage -> String -> Maybe Int
-limitFor stages stage = case uncons (filter (\s -> s.stage == stage) stages) of
+-- The limit measured for a stage (and for a coach, the reason it was asked): Nothing when no job of that
+-- measure is in the ledgers.
+limitFor :: Array Stage -> String -> String -> Maybe Int
+limitFor stages stage why = case uncons (filter (\s -> s.stage == stage && s.why == whyOf stage why) stages) of
   Just { head: s } -> Just (limitOf s.most)
   Nothing -> Nothing
 
@@ -199,7 +240,9 @@ stampOf o = case decStr "ts" o of
 
 -- A record of telemetry as a use: its run, its kind, its stage, the tokens a job reported (Nothing
 -- when it reported none), the clock of the run at its settlement, and the time the unit took when
--- the start of its reservation was met before it in the ledgers.
+-- the start of its reservation was met before it in the ledgers. Read since 2026-12-21 (#738, #741),
+-- where the record keeps them: whether the limit of tokens in flight ended the job (its exit code),
+-- and the reason a coach was asked.
 telemetryOf :: Object Json -> Maybe Number -> Maybe Use
 telemetryOf o started = case decStr "event" o of
   Right "telemetry" -> do
@@ -213,13 +256,19 @@ telemetryOf o started = case decStr "event" o of
 
       tokens = if reported then either (const Nothing) Just (decInt "tokens" a) else Nothing
 
+      -- The reason a coach was asked: "" in a record written before it was kept.
+      why = either (const "") identity (decStr "why" a)
+
+      -- Its limit of tokens in flight ended it: exit code 125, with the usage it reported (a lower bound).
+      stopped = either (const 0) identity (decInt "exit-code" a) == 125 && tokens /= Nothing
+
       clock = either (const Nothing) Just (decNum "wall-minutes" o)
 
       took = case started, stampOf o of
         Just from, Just to
           | to >= from -> Just ((to - from) / 60000.0)
         _, _ -> Nothing
-    pure { workspace, run, kind, stage, tokens, clock, minutes: took }
+    pure { workspace, run, kind, stage, tokens, clock, minutes: took, stopped, why }
   _ -> Nothing
 
 -- The recipe of every run under a folder of the agents that was given a flow: read from the
@@ -260,15 +309,26 @@ recipesIn agents = do
 minutesText :: Number -> String
 minutesText m = show (toNumber (round (m * 100.0)) / 100.0)
 
--- The stages, one line each.
+-- The stages, one line each. A coach is measured by the reason it was asked (#738); a job its limit ended
+-- counts for twice what it reported (#741): both are said.
 stagesText :: Array Stage -> Array String
 stagesText = map one
   where
   one s =
-    "  " <> s.stage <> ": " <> show s.jobs <> " job(s); the most used " <> show s.most <> " token(s); " <> minutesSaid s s.minutes
+    "  " <> s.stage <> askedFor s <> ": " <> show s.jobs <> " job(s); the most used " <> show s.most <> " token(s)" <> stoppedSaid s
+      <> "; "
+      <> minutesSaid s s.minutes
       <> "; the limit "
       <> show (limitOf s.most)
       <> " token(s)"
+
+  askedFor s = if s.why == "" || s.why == "below-the-bar" then "" else " (asked for " <> s.why <> ")"
+
+  stoppedSaid s =
+    if s.stopped == 0 then
+      ""
+    else
+      " (" <> show s.stopped <> " of them was stopped at its limit of tokens in flight: it counts for twice what it reported)"
 
   -- The longest time one of them took, said among the jobs whose time is known (SPEC-560, round 3: a number is said
   -- for what it counts); and said when no job of the stage has one (honest: never estimated).
@@ -278,6 +338,7 @@ stagesText = map one
   minutesSaid _ Nothing = "the time it took is not known (the ledger holds no start of its reservation)"
 
 -- The stages as JSON (version 1). `timed` is the number of jobs the time is known of; `minutes` is to a hundredth, as the text; null when it is not known.
+-- `why` is the reason a coach was asked ("" for any other stage) and `stopped` the jobs its limit ended (#738, #741).
 stagesJson :: String -> Array Stage -> Int -> Json
 stagesJson dir stages unread =
   ( enc
@@ -291,7 +352,9 @@ stagesJson dir stages unread =
   stageJson s =
     enc
       [ { k: "stage", v: jStr s.stage }
+      , { k: "why", v: jStr s.why }
       , { k: "jobs", v: jInt s.jobs }
+      , { k: "stopped", v: jInt s.stopped }
       , { k: "most", v: jInt s.most }
       , { k: "timed", v: jInt s.timed }
       , { k: "minutes", v: maybe jNull (\m -> jNum (toNumber (round (m * 100.0)) / 100.0)) s.minutes }

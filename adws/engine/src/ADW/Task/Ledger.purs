@@ -64,6 +64,7 @@ type Line =
   , reason :: String
   , by :: String
   , note :: String
+  , why :: String -- why a coach was asked (#738); kept since that day: a record written before reads with ""
   , used :: String
   , counted :: Boolean
   , how :: String
@@ -98,6 +99,7 @@ blank =
   , reason: ""
   , by: ""
   , note: ""
+  , why: ""
   , used: ""
   , counted: false
   , how: ""
@@ -255,6 +257,7 @@ encodeLine l = compact
       , { k: "reason", v: jStr l.reason }
       , { k: "by", v: jStr l.by }
       , { k: "note", v: jStr l.note }
+      , { k: "why", v: jStr l.why }
       , { k: "used", v: jStr l.used }
       , { k: "counted", v: jBool l.counted }
       , { k: "how", v: jStr l.how }
@@ -301,9 +304,11 @@ decodeLine number text = do
   run <- keptStr "run" o
   stage <- keptStr "stage" o
   attempt <- keptInt "attempt" o
+  -- Kept since #738 (2026-12-21): why a coach was asked.
+  why <- keptStr "why" o
   pure
     { seq, at, kind, request, rkind, question, role, provider, model, calls, timeMs, tokens, cached, credits, costSource
-    , exitCode, rule, reason, by, note, used, counted, how, resource, workspace, run, stage, attempt
+    , exitCode, rule, reason, by, note, used, counted, how, resource, workspace, run, stage, attempt, why
     }
   where
   ctx (Left why) = Left ("record " <> show number <> ": " <> why)

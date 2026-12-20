@@ -91,6 +91,7 @@ base =
   , provider: "unknown"
   , model: "unknown"
   , note: ""
+  , why: ""
   , stage: ""
   , attempt: 0
   , findings: ""

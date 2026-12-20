@@ -254,6 +254,8 @@ requestOf :: Line -> Array { k :: String, v :: Json }
 requestOf l =
   [ { k: "request", v: jStr ("record-" <> show l.seq) }
   , { k: "kind", v: jStr (ruleName l.rkind) }
+  , -- Why a coach was asked (#738): a name of the engine, or "" for any other request and for a record written before.
+    { k: "why", v: jStr (ruleName l.why) }
   , { k: "stage", v: jStr (ruleName l.stage) }
   , { k: "attempt", v: jInt l.attempt }
   , { k: "role", v: jStr (ruleName l.role) }

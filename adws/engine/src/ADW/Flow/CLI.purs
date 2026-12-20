@@ -44,12 +44,12 @@ import Node.Process (setExitCode)
 import ADW.Args (Flags, givenOrNothing, on, parse, refuseWith, valueOf, valuesOf)
 import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, extraChecks, flowOf, givenCheckNames, hasLoop, knownChecks, plan, promptText, recipes, recipeOf, scopeOf, withDocs)
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
-import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
+import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, againLimit, askId, baseId, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
 import ADW.Flow.Baseline (failuresOf, fresh, isNoneGiven, namesOf, noneGiven) as B
 import ADW.Flow.Printed (apartOf, headerOf, windowOf) as P
 import ADW.Flow.Research (Research, parseResearch, researchText, toMeasure) as R
-import ADW.Flow.Limits (limitOf, limits, minutesText, mostOf, needsOf, recipesIn, stagesOf, usesOf) as Lm
+import ADW.Flow.Limits (limitOf, limits, minutesText, mostOf, needsOf, recipesIn, stagesOf, usesOf, whyOf) as Lm
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
 import ADW.Host (appendLine, copyFile, getEnv, gitIn, listDir, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, runLogged, writePrivateExclusive)
 import ADW.Json (decInt, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
@@ -1361,7 +1361,7 @@ drive ctx flags r fl wt retry = do
         -- What the research before this step holds for it (#561, #563), and why the answer before was refused.
         told <- researchToldOf ctx r t step
         whyBefore <- researchRefusedOf ctx r step n t
-        args <- jobArgs ctx s.name flags fl wt role ""
+        args <- jobArgs ctx s.name "" flags fl wt role ""
         let
           base =
             promptText { workspace: ctx.workspace, run: ctx.run, worktree: wt.path, branch: wt.branch } fl r step
@@ -1490,6 +1490,7 @@ requestOf flags r step n =
   , provider: ""
   , model: ""
   , note: ""
+  , why: ""
   , stage: step.name
   , attempt: 0
   , findings: ""
@@ -1526,15 +1527,22 @@ argsOf flags fl wt role prompt =
 -- --max-tokens, it is kept; else it is the limit of the STAGE of the job, measured from the committed
 -- ledgers of the run (`flow limits`); else the job ends at what remains of the allowance of tokens of the
 -- task, as before. The line of the launch says which of the three it is.
-jobArgs :: Ctx -> String -> Flags -> Flow -> Worktree -> Role -> String -> Effect Job.Args
-jobArgs ctx stage flags fl wt role prompt = do
+-- A COACH is measured by the reason it was asked (#738, 2026-12-21): `why` is `below-the-bar`,
+-- `verify-failed` or `build-failed`; a coach that reads failed checks is not bounded by what the coaches
+-- of a review below the bar used.
+jobArgs :: Ctx -> String -> String -> Flags -> Flow -> Worktree -> Role -> String -> Effect Job.Args
+jobArgs ctx stage why flags fl wt role prompt = do
   let
     ledgerDir = f "ledger-dir" (ctx.agents <> "/ledger") flags
 
     args = argsOf flags fl wt role prompt
 
+    -- The job as a line names it: its stage, and for a coach the reason it was asked.
+    job = stage <> (if why == "" then "" else " asked for " <> why)
+
     saidOf s =
-      "the limit of tokens in flight of this job: " <> show (Lm.limitOf s.most) <> " (from the ledgers: " <> show s.jobs <> " job(s) of " <> stage
+      "the limit of tokens in flight of this job: " <> show (Lm.limitOf s.most) <> " (from the ledgers: " <> show s.jobs <> " job(s) of " <> job
+        <> (if s.stopped > 0 then ", " <> show s.stopped <> " of them stopped at its limit (each counts for twice what it reported)" else "")
         <> ", the most "
         <> show s.most
         <> ")"
@@ -1547,18 +1555,20 @@ jobArgs ctx stage flags fl wt role prompt = do
       else do
         usesE <- Lm.usesOf ledgerDir
         case usesE of
-          Left why -> do
+          Left why' -> do
             log
-              ( "the committed ledgers under " <> ledgerDir <> " cannot be read (" <> why <> "): no limit of tokens in flight is measured for a job of `"
+              ( "the committed ledgers under " <> ledgerDir <> " cannot be read (" <> why' <> "): no limit of tokens in flight is measured for a job of `"
                   <> stage
-                  <> "`; it ends at what remains of the allowance of tokens of the task"
+                  <> "`"
+                  <> (if why == "" then "" else " asked for " <> why)
+                  <> "; it ends at what remains of the allowance of tokens of the task"
               )
             pure args
-          Right { uses } -> case uncons (filter (\s -> s.stage == stage) (Lm.stagesOf uses)) of
+          Right { uses } -> case uncons (filter (\s -> s.stage == stage && s.why == Lm.whyOf stage why) (Lm.stagesOf uses)) of
             Nothing -> do
               log
-                ( "no limit of tokens in flight is given or measured for a job of `" <> stage
-                    <> "`: it ends at what remains of the allowance of tokens of the task"
+                ( "no limit of tokens in flight is given or measured for a job of `" <> stage <> "`" <> (if why == "" then "" else " asked for " <> why)
+                    <> ": it ends at what remains of the allowance of tokens of the task"
                 )
               pure args
             Just { head: s } -> do
@@ -1917,17 +1927,17 @@ shadowRun flags ctx = orStopM (readFlow ctx) \kept -> orStopM (readLedger ctx) \
             n = (if fromMaybe 0 (map (_.attempts) st) > 0 && fromMaybe "" (map (_.state) st) == "open" then 0 else 1)
               + fromMaybe 0 (map (_.attempts) st)
           log (stepLine r (fromMaybe blankState st) n <> ": a job of a model, role " <> roleName role <> " — the decision only")
-          args <- jobArgs ctx step.name flags fl wt role (promptFile ctx step.name n 1)
+          args <- jobArgs ctx step.name "" flags fl wt role (promptFile ctx step.name n 1)
           Job.job ctx (requestOf flags r step n) args true
             (go r fl wt t tail)
         DocsStep -> do
           log "`docs`: the documentation of the change — the impact is read; the decision only"
-          args <- jobArgs ctx "impact" flags fl wt Review (promptFile ctx "impact" 1 1)
-          Job.job ctx (loopRequest flags fl "impact" "impact.1" "delegate" "the impact of the change on the documentation" Review) args true
+          args <- jobArgs ctx "impact" "" flags fl wt Review (promptFile ctx "impact" 1 1)
+          Job.job ctx (loopRequest flags fl "impact" "" "impact.1" "delegate" "the impact of the change on the documentation" Review) args true
             (go r fl wt t tail)
         Loop _ -> do
           log "`loop`: the bounded loop, on the check of its first round — the decision only"
-          out <- dispatch (ctx { childCwd = wt.path }) (loopRequest flags fl "verify" "verify.1" "check" "the check of the round" Build) true []
+          out <- dispatch (ctx { childCwd = wt.path }) (loopRequest flags fl "verify" "" "verify.1" "check" "the check of the round" Build) true []
           log (joinWith "\n" out.said)
           go r fl wt t tail
         Check _ -> do
@@ -2033,6 +2043,7 @@ statusOf flags ctx =
             _, "" -> [ "the loop: not begun" ]
             _, _ ->
               [ "the loop: " <> loopSaid l ]
+                <> againSaid l
                 <> [ "rounds reviewed: " <> show (length l.scores) <> "; scores: " <> scoresText l
                       <> "; the candidate last pinned: " <> Str.take 12 l.candidate
                   ]
@@ -2418,6 +2429,10 @@ jsonOf ctx kept state t p l dd live researchM found = stringify (enc fields)
         , { k: "scores", v: jArr (map jInt l.scores) }
         , { k: "candidate", v: jStr l.candidate }
         , { k: "reopened", v: jInt l.reopened }
+        -- What is asked again in the phase (#739): how many times, at what limit, and the id of the next asking.
+        , { k: "again", v: jInt l.again }
+        , { k: "limit", v: jInt l.limit }
+        , { k: "request", v: jStr (L.requestId l) }
         , { k: "coach", v: fromMaybe jNull (map (\c -> enc [ { k: "round", v: jInt c.round }, { k: "why", v: jStr c.why } ]) l.coach) }
         , case l.phase of
             L.Over _ rule -> { k: "rule", v: jStr rule }
@@ -2643,8 +2658,8 @@ runDocs ctx flags r fl wt go = orStopM (readDocs ctx) \d0 -> do
       Nothing -> stop 2 [ "adw-flow: no free name was found for the prompt of the " <> stage <> " of the documentation: nothing was dispatched" ]
       Just file -> do
         log ("the documentation: a job of a model, " <> stage <> ", role " <> roleName role)
-        args <- jobArgs ctx stage flags fl wt role file
-        Job.job ctx (loopRequest flags fl stage (stage <> ".1") "delegate" title role) args false (pass d)
+        args <- jobArgs ctx stage "" flags fl wt role file
+        Job.job ctx (loopRequest flags fl stage "" (stage <> ".1") "delegate" title role) args false (pass d)
 
   act d t = case d.phase of
     D.ReadImpact
@@ -2771,7 +2786,7 @@ runDocs ctx flags r fl wt go = orStopM (readDocs ctx) \d0 -> do
       pure false
     argv -> do
       log ("the documentation: the check `" <> joinWith " " argv <> "`")
-      out <- dispatch (ctx { childCwd = wt.path }) (loopRequest flags fl "docs" "docs.1" "check" "the validation of the documentation" Build) false argv
+      out <- dispatch (ctx { childCwd = wt.path }) (loopRequest flags fl "docs" "" "docs.1" "check" "the validation of the documentation" Build) false argv
       log (joinWith "\n" out.said)
       if out.kind == "settled" || out.kind == "settled-before" then pure true
           else do
@@ -2939,13 +2954,27 @@ printedOf file = do
     if length ls == 0 then "(the check left no output)"
     else joinWith "\n" ([ P.headerOf w file, "", "```" ] <> w.lines <> [ "```" ] <> apart)
 
+-- The round a request of the loop names: the second of its parts. `coach.4` is the first asking of the coach of
+-- round 4, and `coach.4.2` an asking again of it (#739): both name round 4.
+roundPart :: String -> String
+roundPart request = case drop 1 (split (Pattern ".") request) of
+  parts -> fromMaybe "" (head parts)
+
+-- The asking again a request names, when it does: the third of its parts (`coach.4.2` is the second asking of the coach of round 4).
+-- The question of a request must be one the task controls did not assign already: an asking again says that it is one.
+askedAgainPart :: String -> String
+askedAgainPart request = case drop 2 (split (Pattern ".") request) of
+  [] -> ""
+  parts -> ", asked again " <> fromMaybe "" (last parts)
+
 -- The request of a phase of the loop, as the ledger of the run knows it. Its question
--- names the round, so no two rounds ask the same thing.
-loopRequest :: Flags -> Flow -> String -> String -> String -> String -> Role -> Request
-loopRequest flags fl stage request kind title role =
+-- names the round, so no two rounds ask the same thing. A coach carries the reason it
+-- was asked (#738).
+loopRequest :: Flags -> Flow -> String -> String -> String -> String -> String -> Role -> Request
+loopRequest flags fl stage why request kind title role =
   { id: request
   , kind
-  , question: title <> " (round " <> fromMaybe "" (last (split (Pattern ".") request)) <> ")"
+  , question: title <> " (round " <> roundPart request <> ")" <> askedAgainPart request
   , target: ""
   , whyBroad: ""
   , after: ""
@@ -2968,6 +2997,7 @@ loopRequest flags fl stage request kind title role =
   , provider: ""
   , model: ""
   , note: ""
+  , why
   , stage
   , attempt: 0
   , findings: ""
@@ -3093,6 +3123,29 @@ checksOfRound ctx fl round = do
             )
         )
 
+-- The last ASKING of a request the ledger knows (#739): the first, or the last of those after it. The askings
+-- of a request are numbered without a gap, each following the one its limit of tokens ended.
+latestAsk :: Task -> String -> Maybe Attempt
+latestAsk t base = go 0 Nothing
+  where
+  go n found = case findAttempt t (L.askId base n) of
+    Just a -> go (n + 1) (Just a)
+    Nothing -> found
+
+-- What is asked again in the phase the loop stands in (#739): the request its limit of tokens ended, and the
+-- asking that follows it. Nothing while no job of the phase was asked again.
+againSaid :: L.Loop -> Array String
+againSaid l
+  | l.again <= 0 = []
+  | otherwise =
+      [ "`" <> L.baseId l <> "` was ended by its limit of tokens in flight and is asked again (" <> show l.again <> " time" <> (if l.again == 1 then "" else "s")
+          <> " so far): the next asking is `"
+          <> L.requestId l
+          <> "`, bounded at "
+          <> show l.limit
+          <> " tokens"
+      ]
+
 -- The answer of a job, by its stage and its attempt ("" when it left none).
 answerAt :: Ctx -> String -> Int -> Effect String
 answerAt ctx stage attempt = do
@@ -3169,6 +3222,11 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           log ("the request `" <> rid <> "` is reserved and not settled: it is looked up, never launched again")
           launch
       | a.state /= "settled" -> end l "blocked" rule ("the request `" <> rid <> "` was refused by the task controls")
+      -- A JOB of the loop whose LIMIT OF TOKENS IN FLIGHT ended it is ASKED AGAIN (#739, 2026-12-21): never a
+      -- block that needs a hand change of the worktree. Exit code 125 with the usage it reported (a lower
+      -- bound) is that end, and nothing else: a check, an opening and the final checks are never asked again
+      -- by it.
+      | a.exitCode == 125 && a.reported && a.rkind == "delegate" && jobOf l.phase -> askAgain l a
       -- A JOB that ended badly is an end of the loop. A CHECK is read whatever its exit
       -- code is: the code is what the rules of the loop act on (a correction, a second
       -- failure, the final checks that fail).
@@ -3190,6 +3248,45 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
               else emitThen l event.kind (\_ -> event) pass
     Nothing -> launch
 
+  -- The phases whose request is a job of a model that answers: the review, the coach and the correction.
+  jobOf phase = case phase of
+    L.ReviewRound -> true
+    L.CoachRound _ -> true
+    L.CorrectRound _ -> true
+    _ -> false
+
+  -- The asking again: the event `extended` is its record — the request that was ended, and the limit of the
+  -- next asking, three times what it reported (ADW.Flow.Loop.againLimit: a job its limit ended counts for twice
+  -- what it reported, as in the measure of its stage). The phase does not change; the next asking has its own
+  -- id (`coach.4.2`), so the ledger never takes it for the one it knows. No count caps the askings again: each
+  -- may use three times what the one before reported, and the allowance of the task ends them — the gate holds
+  -- the next reservation, as for any job, and a recorded extension of the allowance lets the run go on.
+  askAgain l a = do
+    -- The hook of a test, as before every other event of the loop: a crash between the settlement of the request
+    -- and its event.
+    stopIt <- testStopBefore "extended"
+    if stopIt then
+      stop 0
+        [ "STOPPED BY THE TEST HOOK before `extended` (the request `" <> a.request <> "` settled; its event is not in the journal): `flow resume` goes on from the journal" ]
+      else
+        askedAgain l a
+
+  askedAgain l a = do
+    let
+      limit = L.againLimit a.tokens
+
+      next = L.askId (L.baseId l) (l.again + 1)
+    log
+      ( "the request `" <> a.request <> "` was ended by its limit of tokens in flight (exit code 125; it reported " <> show a.tokens
+          <> " tokens, a lower bound): it is asked again as `"
+          <> next
+          <> "`, bounded at "
+          <> show limit
+          <> " tokens (three times what it reported)"
+      )
+    emitThen l "extended"
+      (_ { kind = "extended", round = l.round, request = a.request, exitCode = a.exitCode, rule = "limit-tokens", limit = limit, why = "it is asked again as `" <> next <> "`, bounded at " <> show limit <> " tokens" })
+      pass
   -- Whether a command of the operator builds before each round, and whether the round `n` is
   -- to be built: once by round (the user, 2026-12-17: "A build step in the engine").
   buildOf :: Array String
@@ -3347,7 +3444,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
 
   dispatchCheck l stage argv =
     dispatch (ctx { childCwd = wt.path })
-      (loopRequest flags fl stage (L.requestId l) "check" (if stage == "final" then "the final checks" else "the check of the round") Build)
+      (loopRequest flags fl stage "" (L.requestId l) "check" (if stage == "final" then "the final checks" else "the check of the round") Build)
       false
       argv
 
@@ -3364,7 +3461,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         )
       out <-
         dispatch (ctx { childCwd = wt.path })
-          (loopRequest flags fl "build" ("build." <> show n) "check" "the build of the round" Build)
+          (loopRequest flags fl "build" "" ("build." <> show n) "check" "the build of the round" Build)
           false
           argv
       log (joinWith "\n" out.said)
@@ -3381,16 +3478,26 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           , joinWith "\n" out.said
           ]
 
-  -- A job of the loop: its prompt is written, then it goes through `task job`.
+  -- A job of the loop: its prompt is written, then it goes through `task job`. The coach carries the reason it
+  -- was asked into the ledgers (#738). A job asked again after its limit ended it (#739) is bounded at the
+  -- limit its event names, whatever the flags or the ledgers would give: that limit is the record's.
   launchJob l stage role title promptE = orStopM promptE \prompt -> do
     fileE <- writePrompt ctx stage l.round prompt
     case fileE of
       Nothing -> stop 2 [ "adw-flow: no free name was found for the prompt of the " <> stage <> " of round " <> show l.round <> ": nothing was dispatched" ]
       Just file -> do
         log ("round " <> show l.round <> ": a job of a model, " <> stage <> ", role " <> roleName role)
-        args <- jobArgs ctx stage flags fl wt role file
-        Job.job ctx (loopRequest flags fl stage (L.requestId l) "delegate" title role) args false (pass l)
+        args <-
+          if l.limit > 0 then do
+            log ("the limit of tokens in flight of this job: " <> show l.limit <> " (asked again: `" <> L.baseId l <> "` was ended by its limit)")
+            pure ((argsOf flags fl wt role file) { maxTokens = l.limit })
+            else jobArgs ctx stage (askedWhy l) flags fl wt role file
+        Job.job ctx (loopRequest flags fl stage (askedWhy l) (L.requestId l) "delegate" title role) args false (pass l)
 
+  -- Why the job of the phase is asked: the reason of a coach; "" for a review and a correction.
+  askedWhy l = case l.phase of
+    L.CoachRound why -> why
+    _ -> ""
   launchReview l = launchJob l "review" Review "the verdict of the round"
     (loopPrompt ctx r fl wt l "review" Review reviewInstruction (criteriaText fl <> "\n\n## The shape of your answer\n" <> L.verdictFormat fl.criteria))
 
@@ -3592,7 +3699,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     tE <- readLedger ctx
     let
       found = case tE of
-        Right t -> findAttempt t ("coach." <> show l.round)
+        Right t -> latestAsk t ("coach." <> show l.round)
         Left _ -> Nothing
     case found of
       Just a -> answerAt ctx "coach" a.attempt
@@ -3639,7 +3746,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     tE <- readLedger ctx
     case tE of
       Left why -> pure (Left why)
-      Right t -> case findAttempt t ("review." <> show l.round) of
+      Right t -> case latestAsk t ("review." <> show l.round) of
         Nothing -> pure (Left ("no review of round " <> show l.round <> " is settled"))
         Just a -> do
           text <- answerAt ctx "review" a.attempt

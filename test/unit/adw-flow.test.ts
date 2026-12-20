@@ -680,7 +680,7 @@ describe("adw flow, graded: the corrections the pilot of #402 asked for", () => 
     script(s, { build: versions.slice(0, 1), verdict: [V(9, "")] });
     const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, `sh ${edits}`));
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("BLOCKED (candidate-changed): the worktree changed under the loop")]);
-    expect([r.all.includes("is VERIFIED"), journal(b).some((e) => e.kind === "final"), loopOf(b)]).toEqual([false, false, { state: "blocked", round: 1, next: expect.any(String), scores: [9], candidate: expect.any(String), rule: "candidate-changed", reopened: 0, coach: null }]);
+    expect([r.all.includes("is VERIFIED"), journal(b).some((e) => e.kind === "final"), loopOf(b)]).toEqual([false, false, { state: "blocked", round: 1, next: expect.any(String), scores: [9], candidate: expect.any(String), rule: "candidate-changed", reopened: 0, again: 0, limit: 0, request: "", coach: null }]);
     expect(reserved(b).filter((x) => x.startsWith("final."))).toEqual(["final.1"]); // run once; never again
     // A blocked loop is opened again by `--retry` now (#519): the report names that way, and --fresh.
     expect(cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b)).all).toContain("`flow resume --id 0f0e0d0c --run aaaaaaaa --retry` opens one round more on the candidate that is in the worktree");
@@ -2263,10 +2263,11 @@ describe("adw flow: the limit of a job comes from the committed ledgers (#555, #
       v: 1,
       ledgerDir: dir,
       stages: [
-        { stage: "coach", jobs: 1, most: 198366, timed: 0, minutes: null, limit: 298000 },
-        { stage: "correct", jobs: 1, most: 2655768, timed: 1, minutes: 8.48, limit: 3984000 },
-        { stage: "fix", jobs: 3, most: 6994545, timed: 2, minutes: 18.57, limit: 10492000 },
-        { stage: "research", jobs: 2, most: 1095681, timed: 2, minutes: 3.14, limit: 1644000 },
+        // (#738, #741) the reason a coach was asked (a record that keeps none is read as a coach of a review below the bar) and the jobs its limit ended
+        { stage: "coach", why: "below-the-bar", jobs: 1, stopped: 0, most: 198366, timed: 0, minutes: null, limit: 298000 },
+        { stage: "correct", why: "", jobs: 1, stopped: 0, most: 2655768, timed: 1, minutes: 8.48, limit: 3984000 },
+        { stage: "fix", why: "", jobs: 3, stopped: 0, most: 6994545, timed: 2, minutes: 18.57, limit: 10492000 },
+        { stage: "research", why: "", jobs: 2, stopped: 0, most: 1095681, timed: 2, minutes: 3.14, limit: 1644000 },
       ],
       unread: 2,
     });
@@ -2317,5 +2318,162 @@ describe("adw flow: the limit of a job comes from the committed ledgers (#555, #
     expect([r.code, r.out]).toEqual([0, expect.stringContaining(`in the ledgers under ${dir}: 2 run(s) of \`bugfix\`; the run that used the most took 10190744 token(s) in 45.75 minute(s)`)]);
     const other = cmd(["flow", "preview", "--recipe", "patch", "--agents-dir", s.agents, "--input", "x", "--check-verify", "true"]);
     expect([other.code, other.out]).toEqual([0, expect.stringContaining(`no run of \`patch\` is in the ledgers under ${dir}: nothing is estimated`)]);
+  });
+});
+
+// ── #738, #739, #741 (2026-12-21): a coach of FAILED CHECKS has its own measure in the ledgers, and a job of the loop whose limit of tokens
+// in flight ended it is ASKED AGAIN ─────────────────────────────────────────────────────────────────────────────────────────────────────
+// The third run of #499 (run `b30cd8e3`), on the engine as it stood: the coach asked for two failed checks was bounded at 298,000 tokens — the limit of
+// its stage, measured on four coaches of a REVIEW below the bar — and stopped at 308,523 after five calls; the loop was BLOCKED `coach-failed`. Opened
+// again by hand, the coach was bounded at 463,000 (half of itself more) and stopped at 483,359 after eight calls: blocked again, no review made.
+// The user (2026-12-21 at about 05:40, "Fix the engine first"): the coach of failed checks has its own measure; a job its limit ended is asked again
+// (a recorded extension), never a block that needs a hand change of the worktree.
+
+/** The stand-in of the provider that STREAMS the usage of its calls, as the real CLI is asked to under a limit (fixtures/glm/fake-claude.ts). */
+const CLAUDE = join(ROOT, "adws", "engine", "fixtures", "glm", "fake-claude");
+/** The environment of that stand-in in a flow: each of its two calls reports 700 tokens, 200 ms apart; its answers are a QUEUE (the file of the answers
+ *  of the box, one answer by line): a job that answers takes the first line; a job stopped before it answers takes none. */
+const claudeEnv = (b: Pick<Box, "echo" | "answers">, more: Record<string, string> = {}): Record<string, string> => ({ FAKE_CLAUDE_REPORTS: "glm-5.4", FAKE_CLAUDE_STREAM_USAGE: "700,700", FAKE_CLAUDE_STREAM_STEP_MS: "200", FAKE_CLAUDE_WRITES: "1", FAKE_CLAUDE_ECHO: b.echo, FAKE_CLAUDE_ANSWERS: b.answers, ...more });
+/** A graded `bugfix` whose check fails every time, its limits measured under the ledger given. */
+const failingBugfix = (ledger: string): string[] => swapped(swapped(BUGFIX, BUGFIX.indexOf("--check-verify") + 1, 1, "false"), 0, 0, "--ledger-dir", ledger);
+/** A flow on the streaming stand-in, under the ids 0f0e0d0c / aaaaaaaa: the stand-in replaces the one of the other flows. */
+function startClaude(b0: Omit<Box, "ws" | "run" | "wt">, more: string[], env: Record<string, string> = {}): { box: Box; r: Run } {
+  const s0 = started(b0, more);
+  const r = cmd(swapped(s0, s0.indexOf("--glm") + 1, 1, CLAUDE), claudeEnv(b0, env), ids("0f0e0d0c", "aaaaaaaa"));
+  return { box: { ...b0, ws: "0f0e0d0c", run: "aaaaaaaa", wt: `${b0.src}.adw-aaaaaaaa` }, r };
+}
+/** The answers of the stand-in, in the order the jobs take them: a research, the fix, a correction, [the coach that is stopped takes none], the plan, a correction. */
+const queueOf = (b: Pick<Box, "answers">): void => writeFileSync(b.answers, ["The research is done.", "The fix is made.", "A correction.", planOf(["C1"]), "A correction."].join("\n") + "\n");
+/** A committed ledger holding coaches, as the convention writes them: each by the reason it was asked (`why`: a record written before 2026-12-21 keeps
+ *  none), by its tokens, and by whether its limit of tokens ended it. */
+function coachLedger(b: Pick<Box, "agents">, coaches: Array<{ why?: string; tokens: number; stopped?: boolean }>): string {
+  const dir = join(b.agents, "ledger");
+  mkdirSync(dir, { recursive: true });
+  const W = "bb000000";
+  const RUN = "11111111";
+  const D = "2026-12-21T";
+  writeFileSync(
+    join(dir, `adw-${W}-${RUN}.jsonl`),
+    [
+      runStart(W, RUN, `${D}01:00:00.000Z`),
+      ...coaches.flatMap((c, i) =>
+        unit(W, RUN, i + 1, "delegate", "coach", c.tokens, `${D}01:0${i}:00.000Z`, `${D}01:0${i}:30.000Z`, 1.0).map((line) => {
+          const o = JSON.parse(line);
+          if (c.why) o.adw.why = c.why;
+          if (c.stopped) Object.assign(o.adw, { "exit-code": 125, result: "failed" });
+          return JSON.stringify(o);
+        }),
+      ),
+    ].join("\n") + "\n",
+  );
+  return dir;
+}
+/** What the stand-in was asked, in the order of its invocations. */
+const claudePrompts = (b: Box): string[] => lines(b.echo).map((l) => String(JSON.parse(l).stdin));
+/** The records of the committed ledger that speak of a stage, as [the event, the reason kept, the exit code]. */
+const stageRecords = (b: Box, stage: string): Array<[string, string | undefined, number | undefined]> =>
+  lines(committed(b)).map((l) => JSON.parse(l)).filter((e) => e.adw?.stage === stage).map((e) => [e.event, e.adw.why, e.adw["exit-code"]]);
+
+describe("adw flow, graded: a coach of FAILED CHECKS has its own measure, and a job of the loop its limit ended is asked again (#738, #739, #741; 2026-12-21)", () => {
+  test("a coach asked for FAILED CHECKS is not bounded by the limit of the coaches of a REVIEW below the bar: it has its own measure in the ledgers, and with no job of it there it ends at what remains of the allowance; it answers, and the loop goes on", 180_000, () => {
+    const s = source();
+    // one coach in the ledgers, of a review below the bar: 600 tokens, so their limit is 1,000 — and the coach of this run reports 1,400
+    const ledger = coachLedger(s, [{ why: "below-the-bar", tokens: 600 }]);
+    queueOf(s);
+    const { box: b, r } = startClaude(s, failingBugfix(ledger));
+    expect([r.code, r.all.includes("BLOCKED (coach-failed)"), journal(b).map((e) => e.kind)]).toEqual([1, false, ["round", "verify", "corrected", "round", "verify", "coach", "corrected", "round", "verify"]]);
+    expect(r.all).toContain("no limit of tokens in flight is given or measured for a job of `coach` asked for verify-failed: it ends at what remains of the allowance of tokens of the task");
+    expect(r.all).not.toContain("(from the ledgers: 1 job(s) of coach");
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (verify-failed-thrice)")]);
+    expect(r.all).not.toContain("coach-failed");
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify", "coach", "corrected", "round", "verify"]);
+    expect(reserved(b)).toEqual(["research.1", "fix.1", "verify.1", "correct.1", "verify.2", "coach.2", "correct.2", "verify.3"]);
+    // the plan of the coach is what the second correction followed
+    expect(claudePrompts(b)[4]).toContain("### The plan of the coach of this round\n\n" + planOf(["C1"]));
+  });
+
+  test("a coach whose LIMIT OF TOKENS ended it is ASKED AGAIN under its own id, bounded at three times what it reported: the event `extended` is the record, the plan of that asking is what the correction follows, and nothing blocks the loop for it", 180_000, () => {
+    const s = source();
+    // one coach in the ledgers, asked for failed checks: 600 tokens, so their limit is 1,000; the coach of this run reports 1,400 and is stopped
+    const ledger = coachLedger(s, [{ why: "verify-failed", tokens: 600 }]);
+    queueOf(s);
+    const { box: b, r } = startClaude(s, failingBugfix(ledger));
+    expect([r.code, r.all.includes("BLOCKED (coach-failed)"), journal(b).map((e) => e.kind)]).toEqual([1, false, ["round", "verify", "corrected", "round", "verify", "extended", "coach", "corrected", "round", "verify"]]);
+    expect(r.all).toContain("the limit of tokens in flight of this job: 1000 (from the ledgers: 1 job(s) of coach asked for verify-failed, the most 600)");
+    expect(r.all).toContain("the request `coach.2` was ended by its limit of tokens in flight (exit code 125; it reported 1400 tokens, a lower bound): it is asked again as `coach.2.2`, bounded at 5000 tokens (three times what it reported)");
+    expect(r.all).toContain("the limit of tokens in flight of this job: 5000 (asked again: `coach.2` was ended by its limit)");
+    expect(r.all).not.toContain("coach-failed");
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (verify-failed-thrice)")]);
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify", "extended", "coach", "corrected", "round", "verify"]);
+    expect(journal(b)[5]).toMatchObject({ kind: "extended", round: 2, request: "coach.2", exitCode: 125, rule: "limit-tokens", limit: 5000, why: "it is asked again as `coach.2.2`, bounded at 5000 tokens" });
+    expect(journal(b)[6]).toMatchObject({ kind: "coach", round: 2, request: "coach.2.2", why: "verify-failed" });
+    expect(reserved(b)).toEqual(["research.1", "fix.1", "verify.1", "correct.1", "verify.2", "coach.2", "coach.2.2", "correct.2", "verify.3"]);
+    // the asking that was stopped took no answer; the one after it took the plan; the correction followed the plan
+    expect(claudePrompts(b).length).toBe(6);
+    expect(claudePrompts(b)[3]).toContain("You are the coach of a correction");
+    expect(claudePrompts(b)[5]).toContain("### The plan of the coach of this round\n\n" + planOf(["C1"]));
+    // the ledgers keep the reason a coach was asked: the committed records of both askings name it
+    expect(stageRecords(b, "coach")).toEqual([["unit-start", "verify-failed", undefined], ["telemetry", "verify-failed", 125], ["unit-start", "verify-failed", undefined], ["telemetry", "verify-failed", 0]]);
+    expect(stageRecords(b, "correct").map((x) => x[1])).toEqual(["", "", "", ""]);
+    canonical(committed(b));
+    committedIsPublic(b);
+  });
+
+  test("a stop between the asking again and its launch: the journal holds the event, the status names the asking again and its limit, and `flow resume` launches THAT asking under THAT limit", 180_000, () => {
+    const s = source();
+    const ledger = coachLedger(s, [{ why: "verify-failed", tokens: 600 }]);
+    queueOf(s);
+    const { box: b, r } = startClaude(s, failingBugfix(ledger), { ADW_TEST_STOP_AFTER: "extended" });
+    expect([r.all.includes("STOPPED BY THE TEST HOOK after `extended`"), r.all.includes("BLOCKED (coach-failed)"), journal(b).map((e) => e.kind)]).toEqual([true, false, ["round", "verify", "corrected", "round", "verify", "extended"]]);
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK after `extended`");
+    expect(reserved(b)).toEqual(["research.1", "fix.1", "verify.1", "correct.1", "verify.2", "coach.2"]); // the asking again is not launched
+    expect(statusJson(b).loop).toMatchObject({ state: "in-progress", round: 2, again: 1, limit: 5000, request: "coach.2.2" });
+    const shown = cmd(["flow", "status", ...withRun(b, [])]).out;
+    expect(shown).toContain("`coach.2` was ended by its limit of tokens in flight and is asked again (1 time so far): the next asking is `coach.2.2`, bounded at 5000 tokens");
+    expect(shown).not.toContain("coach-failed");
+    const again = cmd(["flow", "resume", ...withRun(b, [])], claudeEnv(b));
+    expect(again.all).toContain("the limit of tokens in flight of this job: 5000 (asked again: `coach.2` was ended by its limit)");
+    expect(again.all).toContain("is BLOCKED (verify-failed-thrice)");
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify", "extended", "coach", "corrected", "round", "verify"]);
+    expect(reserved(b)).toEqual(["research.1", "fix.1", "verify.1", "correct.1", "verify.2", "coach.2", "coach.2.2", "correct.2", "verify.3"]);
+  });
+
+  test("`flow limits` measures a coach BY THE REASON it was asked, and a job its limit ended counts for TWICE what it reported; a record that keeps no reason reads as a coach of a review below the bar", 60_000, () => {
+    const s = source();
+    const dir = coachLedger(s, [{ why: "below-the-bar", tokens: 600 }, { why: "verify-failed", tokens: 600 }, { why: "verify-failed", tokens: 1400, stopped: true }, { tokens: 900 }]);
+    const r = cmd(["flow", "limits", "--ledger-dir", dir]);
+    expect(r.out).toContain("  coach: 2 job(s); the most used 900 token(s); the longest took 0.5 minute(s) among the 2 job(s) whose start is in the ledger; the limit 2000 token(s)\n");
+    expect(r.out).toContain("  coach (asked for verify-failed): 2 job(s); the most used 2800 token(s) (1 of them was stopped at its limit of tokens in flight: it counts for twice what it reported); the longest took 0.5 minute(s) among the 2 job(s) whose start is in the ledger; the limit 5000 token(s)\n");
+    const json = JSON.parse(cmd(["flow", "limits", "--ledger-dir", dir, "--json"]).out);
+    expect(json.stages).toEqual([
+      { stage: "coach", why: "below-the-bar", jobs: 2, stopped: 0, most: 900, timed: 2, minutes: 0.5, limit: 2000 },
+      { stage: "coach", why: "verify-failed", jobs: 2, stopped: 1, most: 2800, timed: 2, minutes: 0.5, limit: 5000 },
+    ]);
+  });
+});
+
+// A journal the engine BEFORE this piece left: no `extended` was written, the loop was ended on the coach its limit stopped.
+describe("adw flow, graded: a run the engine before #739 blocked on a coach its limit ended is resumed by a plain `flow resume`", () => {
+  test("BLOCKED `coach-failed` on a coach that its limit of tokens ended, with no `extended` in the journal: the fold reads the loop at that coach, a plain resume (no `--retry`, no hand change of the worktree) asks it again under its own id, and no reopening is spent", 180_000, () => {
+    const s = source();
+    const ledger = coachLedger(s, [{ why: "verify-failed", tokens: 600 }]);
+    queueOf(s);
+    // the hook stops between the settlement of the coach and its event: what the engine before wrote there is the END of the loop
+    const { box: b, r } = startClaude(s, failingBugfix(ledger), { ADW_TEST_STOP_BEFORE: "extended" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK before `extended`");
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify"]);
+    // the end the engine before wrote: `agents/d60f71f3/runs/b30cd8e3/loop.jsonl` of #499, seq 16, as it stands (here round 2)
+    const journalFile = join(runDir(b), "loop.jsonl");
+    const last = JSON.parse(lines(journalFile).at(-1)!) as Record<string, unknown>;
+    writeFileSync(journalFile, text(journalFile) + JSON.stringify({ ...last, seq: (last.seq as number) + 1, kind: "over", request: "", candidate: "", state: "blocked", rule: "coach-failed", why: "the request `coach.2` ended with exit code 125" }) + "\n");
+    const shown = cmd(["flow", "status", ...withRun(b, [])]).out;
+    expect([shown.includes("BLOCKED (coach-failed)"), shown.includes("next: the plan of the coach"), shown.includes("--retry` opens one round more")]).toEqual([false, true, false]);
+    const again = cmd(["flow", "resume", ...withRun(b, [])], claudeEnv(b));
+    expect(again.all).toContain("the request `coach.2` was ended by its limit of tokens in flight (exit code 125; it reported 1400 tokens, a lower bound): it is asked again as `coach.2.2`, bounded at 5000 tokens (three times what it reported)");
+    expect(again.all).toContain("is BLOCKED (verify-failed-thrice)");
+    // the end the engine before wrote stays in the journal (nothing is rewritten): it is read as no end
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify", "over", "extended", "coach", "corrected", "round", "verify"]);
+    expect(loopOf(b)).toMatchObject({ state: "blocked", rule: "verify-failed-thrice", reopened: 0, again: 0 });
+    expect(reserved(b)).toEqual(["research.1", "fix.1", "verify.1", "correct.1", "verify.2", "coach.2", "coach.2.2", "correct.2", "verify.3"]);
   });
 });

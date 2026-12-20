@@ -18,7 +18,7 @@ import Data.String.Pattern (Pattern(..), Replacement(..))
 import Data.Traversable (traverse)
 
 import ADW.Flow (Criterion, Recipe, StepKind(..), parseCriterion, recipeOf)
-import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, blankEvent, decodeEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, ruleSaid, withLoop)
+import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, askId, baseId, blankEvent, decodeEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, requestId, ruleSaid, withLoop)
 import Test.Support (Case, describe, expectEq, expectTrue, failWith, it)
 
 c1 :: Criterion
@@ -45,6 +45,30 @@ journalOfB30cd8e3 =
   , "{\"v\":1,\"seq\":6,\"at\":1797609393252,\"kind\":\"verify\",\"round\":2,\"request\":\"verify.2\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
   ]
 
+-- The journal of run `b30cd8e3` as the engine left it on 2026-12-21 at 04:05:37 (#739): seventeen events, seq 0 to 16, copied from
+-- `agents/d60f71f3/runs/b30cd8e3/loop.jsonl`, the two candidates shortened to their first eight signs. Its two last
+-- lines of the rule before: at seq 7 and at seq 16 the engine BLOCKED the loop on a coach whose limit of tokens in
+-- flight ended it (`coach-failed`, exit code 125); between them a reopening the tab wrote by hand (seq 8).
+journalOfB30cd8e3At0405 :: Array String
+journalOfB30cd8e3At0405 =
+  [ "{\"v\":1,\"seq\":0,\"at\":1797607705093,\"kind\":\"build\",\"round\":1,\"request\":\"build.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":1,\"at\":1797607705319,\"kind\":\"round\",\"round\":1,\"request\":\"\",\"exitCode\":0,\"candidate\":\"452b4e50\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":2,\"at\":1797608138983,\"kind\":\"verify\",\"round\":1,\"request\":\"verify.1\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":3,\"at\":1797608649043,\"kind\":\"corrected\",\"round\":1,\"request\":\"correct.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":4,\"at\":1797608649267,\"kind\":\"build\",\"round\":2,\"request\":\"build.2\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":5,\"at\":1797608649386,\"kind\":\"round\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"d55035ae\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":6,\"at\":1797609393252,\"kind\":\"verify\",\"round\":2,\"request\":\"verify.2\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":7,\"at\":1797795845896,\"kind\":\"over\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"blocked\",\"rule\":\"coach-failed\",\"why\":\"the request `coach.2` ended with exit code 125\"}"
+  , "{\"v\":1,\"seq\":8,\"at\":1797796038912,\"kind\":\"reopened\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":9,\"at\":1797796039146,\"kind\":\"build\",\"round\":3,\"request\":\"build.3\",\"exitCode\":0,\"candidate\":\"0b86cbd4\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":10,\"at\":1797796039230,\"kind\":\"round\",\"round\":3,\"request\":\"\",\"exitCode\":0,\"candidate\":\"0b86cbd4\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":11,\"at\":1797796399302,\"kind\":\"verify\",\"round\":3,\"request\":\"verify.3\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":12,\"at\":1797796735174,\"kind\":\"corrected\",\"round\":3,\"request\":\"correct.3\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":13,\"at\":1797796737937,\"kind\":\"build\",\"round\":4,\"request\":\"build.4\",\"exitCode\":0,\"candidate\":\"055d289d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":14,\"at\":1797796738032,\"kind\":\"round\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"055d289d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":15,\"at\":1797797093651,\"kind\":\"verify\",\"round\":4,\"request\":\"verify.4\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":16,\"at\":1797797136461,\"kind\":\"over\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"blocked\",\"rule\":\"coach-failed\",\"why\":\"the request `coach.4` ended with exit code 125\"}"
+  ]
 -- A verdict as a review may write it: at a score, about both criteria met, with one finding
 -- of a severity (none when the severity is empty).
 verdictText :: Int -> String -> String
@@ -343,6 +367,51 @@ cases =
         expectEq "two checks failed in a row" 2 l.verifyFails
         expectEq "no coach yet" Nothing l.coach
         expectEq "round 2" 2 l.round
+    , it "#739 (2026-12-21): a job of the loop whose limit of tokens in flight ended it is ASKED AGAIN: the event `extended` keeps the phase, counts the asking and names the limit of the next one; the asking has its own id; a phase that changes starts from its first asking; no other phase takes the event" do
+        let
+          -- two rounds whose check failed: the second failure in a row asks the coach (round 3)
+          failed =
+            roundBelow 0 1 8 "aaaa"
+              <> [ at 5 "round" (_ { round = 2, candidate = "bbbb" })
+                 , at 6 "verify" (_ { round = 2, request = "verify.2", exitCode = 1 })
+                 , at 7 "corrected" (_ { round = 2, request = "correct.2" })
+                 , at 8 "round" (_ { round = 3, candidate = "cccc" })
+                 , at 9 "verify" (_ { round = 3, request = "verify.3", exitCode = 1 })
+                 ]
+
+          extended n req limit = at n "extended" (_ { round = 3, request = req, exitCode = 125, rule = "limit-tokens", limit = limit })
+        l <- folded (failed <> [ extended 10 "coach.3" 5000, extended 11 "coach.3.2" 15000 ])
+        expectEq "the phase is still that of the coach" (CoachRound "verify-failed") l.phase
+        expectEq "asked again twice" 2 l.again
+        expectEq "the limit of the last asking" 15000 l.limit
+        expectEq "the id of the next asking" "coach.3.3" (requestId l)
+        expectEq "its base id" "coach.3" (baseId l)
+        l2 <- folded (failed <> [ extended 10 "coach.3" 5000, at 11 "coach" (_ { round = 3, request = "coach.3.2", why = "verify-failed" }) ])
+        expectEq "the coach answered: the correction follows" (CorrectRound "verify-failed") l2.phase
+        expectEq "a phase that changes starts from its first asking" [ 0, 0 ] [ l2.again, l2.limit ]
+        expectEq "the ids of the askings" [ "coach.3", "coach.3.2", "coach.3.3" ] [ askId "coach.3" 0, askId "coach.3" 1, askId "coach.3" 2 ]
+        expectTrue "where a check is waited for, the event is refused" (refusedJournal [ at 0 "round" (_ { round = 1, candidate = "aaaa" }), at 1 "extended" (_ { round = 1, request = "verify.1" }) ] "where the loop waited for")
+        expectTrue "where the opening is waited for, the event is refused" (refusedJournal [ at 0 "extended" (_ { round = 1 }) ] "where the loop waited for")
+        before <-
+          either (\why -> throwException (error ("a line of a journal cannot be read: " <> why))) pure
+            (traverse decodeEvent journalOfB30cd8e3)
+        expectEq "an event of a journal written before #739 has no limit" [ 0, 0, 0 ] (map (_.limit) (take 3 before))
+    , it "the journal of run 2 of #499 (b30cd8e3) as the engine left it on 2026-12-21 at 04:05: two ends written on a coach whose limit of tokens ended it (`coach-failed`, exit code 125) and a reopening between them; under this rule the loop stands at the coach of round 4, not blocked" do
+        events <-
+          either (\why -> throwException (error ("a line of the journal cannot be read: " <> why))) pure
+            (traverse decodeEvent journalOfB30cd8e3At0405)
+        expectEq "seventeen events" 17 (length events)
+        l <- folded events
+        expectEq "at the coach of round 4, for the two failed checks" (CoachRound "verify-failed") l.phase
+        expectEq "round 4" 4 l.round
+        expectEq "the reopening the engine wrote then is read as one" 1 l.reopened
+        expectEq "asked again not yet" [ 0, 0 ] [ l.again, l.limit ]
+        expectEq "the id of the coach to ask" "coach.4" (requestId l)
+        -- an end of another kind on a job still ends the loop, and so does an end by exit code 125 that is not the failure of a job
+        other <- folded [ at 0 "over" (_ { round = 1, state = "blocked", rule = "coach-failed", why = "the request `coach.1` ended with exit code 2" }) ]
+        expectEq "a coach that failed otherwise" (Over "blocked" "coach-failed") other.phase
+        notJob <- folded [ at 0 "over" (_ { round = 1, state = "blocked", rule = "verify-failed", why = "the request `verify.1` ended with exit code 125" }) ]
+        expectEq "not the failure of a job" (Over "blocked" "verify-failed") notJob.phase
     , it "what the rules that end the loop say: the cap of rounds is ten, one more by each reopening" do
         expectTrue "rounds-exhausted" (Str.contains (Pattern "ten rounds, and one more by each time the loop was opened again") (ruleSaid "rounds-exhausted"))
     ]

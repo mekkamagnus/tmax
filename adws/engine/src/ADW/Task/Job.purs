@@ -301,7 +301,7 @@ quotaBefore ctx request a shadow provider next
 withRoom :: Ctx -> Args -> (Array String -> Boolean -> Effect Unit) -> Effect Unit
 withRoom ctx a next =
   quotaBefore ctx { id: "", kind: "", question: "", target: "", whyBroad: "", after: "", reason: "", scope: "", expect: "", stop: "", checked: ""
-                  , newTool: false, estimateMs: 0, estimateTokens: 0, role: "", provider: "", model: "", note: "", stage: "", attempt: 0
+                  , newTool: false, estimateMs: 0, estimateTokens: 0, role: "", provider: "", model: "", note: "", why: "", stage: "", attempt: 0
                   , findings: "", remaining: "", proposal: ""
                   } a false "glm" (\r -> next (either identity identity r) (either (const false) (const true) r))
 

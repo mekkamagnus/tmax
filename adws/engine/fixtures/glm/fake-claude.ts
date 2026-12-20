@@ -38,7 +38,18 @@
 // The scenario `stream-flood` never answers: it goes on reporting messages of FAKE_CLAUDE_STREAM_TOKENS
 // tokens (100000) each, FAKE_CLAUDE_STREAM_STEP_MS apart, until it is told to end: the job
 // of a limit that must stop.
-import { appendFileSync, fstatSync, readFileSync } from "node:fs";
+//
+// FOR THE FLOWS (2026-12-21, #738, #739, #741: a job of a loop under a limit that stops it). Two knobs
+// let a flow run on this stand-in as on the provider's CLI under a limit:
+//   FAKE_CLAUDE_STREAM_USAGE=<n>,<n>   the tokens of the two calls before the answer (the default: 360, 290)
+//   FAKE_CLAUDE_ANSWERS=<file>         a queue of answers, one by line: a job that ANSWERS takes the first
+//                                      line and removes it from the file; a job that is stopped before it
+//                                      answers takes none (its answer is never asked for)
+//   FAKE_CLAUDE_WRITES=1              a build (a job started without `--review`) changes ONE file of its checkout,
+//                                      as the build of a flow does: without it a correction changes nothing, and
+//                                      the loop ends `candidate-unchanged` before any coach is asked
+import { appendFileSync, existsSync, fstatSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const scenario = process.env.FAKE_CLAUDE_SCENARIO ?? "ok";
 // The model the answer names: `glm-fake`, or the one FAKE_CLAUDE_REPORTS gives (the tests of
@@ -58,6 +69,9 @@ if (process.env.FAKE_CLAUDE_ECHO) {
   });
   appendFileSync(process.env.FAKE_CLAUDE_ECHO, `${line}\n`);
 }
+if (process.env.FAKE_CLAUDE_WRITES === "1" && !process.argv.includes("--review")) {
+  writeFileSync(join(process.cwd(), "made-by-the-model.txt"), `changed by the build at ${Date.now()}\n`);
+}
 
 const modelUse = (model: string, costUSD?: number) => ({
   inputTokens: 100,
@@ -67,6 +81,19 @@ const modelUse = (model: string, costUSD?: number) => ({
   ...(costUSD === undefined ? {} : { costUSD }),
   contextWindow: 200_000,
 });
+/** The tokens of the two calls before the answer: FAKE_CLAUDE_STREAM_USAGE (`<n>,<n>`), all of a custom count in the input. */
+const usageOf = (n: number | undefined, usual: Usage): Usage => (n === undefined ? usual : { input: n, creation: 0, cacheRead: 0, output: 0 });
+const perCall = (process.env.FAKE_CLAUDE_STREAM_USAGE ?? "360,290").split(",").map((x) => (x.trim() === "" ? undefined : Number(x)));
+/** The text of the answer: the first line of the queue FAKE_CLAUDE_ANSWERS names (taken when the job answers), else the usual text. */
+const resultText = (): string => {
+  const queue = process.env.FAKE_CLAUDE_ANSWERS;
+  if (queue && existsSync(queue)) {
+    const all = readFileSync(queue, "utf8").split("\n");
+    writeFileSync(queue, all.slice(1).join("\n"));
+    return all[0] ?? "";
+  }
+  return "Fixed the row. ANSWER-MARKER-9c1e";
+};
 const answer = (fields: Record<string, unknown>) =>
   JSON.stringify({
     type: "result",
@@ -75,11 +102,20 @@ const answer = (fields: Record<string, unknown>) =>
     duration_ms: 1234,
     duration_api_ms: 1000,
     num_turns: 3,
-    result: asked ? "Fixed the row. ANSWER-MARKER-9c1e\n\n" + RESEARCH : "Fixed the row. ANSWER-MARKER-9c1e",
+    result: asked ? resultText() + "\n\n" + RESEARCH : resultText(),
     session_id: "fake-session-1",
     ...fields,
   });
 const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 300 };
+// With FAKE_CLAUDE_STREAM_USAGE the answer says the SAME total as the calls of its stream (as the real CLI does): a
+// measure that says one and a limit that counts the other would be two usages for one job.
+const streamTotal = perCall.reduce<number>((sum, n) => sum + (n ?? 0), 0);
+const customStream = process.env.FAKE_CLAUDE_STREAM_USAGE !== undefined;
+const streamUsage = { input_tokens: streamTotal, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 };
+const modelUseOf = (model: string, costUSD?: number) =>
+  customStream
+    ? { inputTokens: streamTotal, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, ...(costUSD === undefined ? {} : { costUSD }), contextWindow: 200_000 }
+    : modelUse(model, costUSD);
 
 // ── the stream ──────────────────────────────────────────────────────────────────────────
 const stream = process.argv.includes("stream-json");
@@ -125,7 +161,7 @@ async function preamble(): Promise<void> {
   await pause();
   // the first call: one message in two content blocks (two summarized lines, ONE id, both saying 0),
   // then the raw event that ends the call with its usage: 360 tokens
-  const first: Usage = { input: 10, creation: 50, cacheRead: 200, output: 100 };
+  const first: Usage = usageOf(perCall[0], { input: 10, creation: 50, cacheRead: 200, output: 100 });
   await startOfCall("msg_fake_1");
   console.log(summarized("msg_fake_1", "SECRET-STREAM-MARKER-7d3b: the text of an answer is not for a report"));
   console.log(summarized("msg_fake_1", "SECRET-STREAM-MARKER-7d3b: the second block of the same message"));
@@ -138,7 +174,7 @@ async function preamble(): Promise<void> {
   }
   await pause();
   // the second call: 290 tokens
-  const second: Usage = { input: 90, creation: 0, cacheRead: 0, output: 200 };
+  const second: Usage = usageOf(perCall[1], { input: 90, creation: 0, cacheRead: 0, output: 200 });
   await startOfCall("msg_fake_2");
   console.log(summarized("msg_fake_2", "SECRET-STREAM-MARKER-7d3b: the last message before the answer"));
   await endOfCall("msg_fake_2", second);
@@ -185,24 +221,24 @@ switch (scenario) {
     break;
   }
   case "ok":
-    await say(answer({ total_cost_usd: 0.0123, usage, modelUsage: { [reported]: modelUse(reported, 0.0123) } }));
+    await say(answer({ total_cost_usd: 0.0123, streamUsage, modelUsage: { [reported]: modelUseOf(reported, 0.0123) } }));
     break;
   case "other-model":
-    await say(answer({ total_cost_usd: 0.0123, usage, modelUsage: { "glm-other": modelUse("glm-other", 0.0123) } }));
+    await say(answer({ total_cost_usd: 0.0123, streamUsage, modelUsage: { "glm-other": modelUseOf("glm-other", 0.0123) } }));
     break;
   case "two-models":
     await say(
-      answer({ total_cost_usd: 0.02, usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0.0123), "glm-fake[1m]": modelUse("glm-fake[1m]", 0.0077) } }),
+      answer({ total_cost_usd: 0.02, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123), "glm-fake[1m]": modelUseOf("glm-fake[1m]", 0.0077) } }),
     );
     break;
   case "error":
-    await say(answer({ subtype: "error_during_execution", is_error: true, result: "", total_cost_usd: 0.004, usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0.004) } }));
+    await say(answer({ subtype: "error_during_execution", is_error: true, result: "", total_cost_usd: 0.004, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.004) } }));
     break;
   case "error-flagged":
-    await say(answer({ is_error: true, total_cost_usd: 0.004, usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0.004) } }));
+    await say(answer({ is_error: true, total_cost_usd: 0.004, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.004) } }));
     break;
   case "max-turns":
-    await say(answer({ subtype: "error_max_turns", result: "", total_cost_usd: 0.03, usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0.03) } }));
+    await say(answer({ subtype: "error_max_turns", result: "", total_cost_usd: 0.03, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.03) } }));
     break;
   case "invalid":
     console.log("not json at all");
@@ -213,10 +249,10 @@ switch (scenario) {
     await say(answer({}));
     break;
   case "zero-cost":
-    await say(answer({ total_cost_usd: 0, usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0) } }));
+    await say(answer({ total_cost_usd: 0, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0) } }));
     break;
   case "partial-cost":
-    await say(answer({ usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0.0123), "glm-fake[1m]": modelUse("glm-fake[1m]") } }));
+    await say(answer({ streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123), "glm-fake[1m]": modelUseOf("glm-fake[1m]") } }));
     break;
   case "crash":
     console.error("boom: the CLI itself failed");
@@ -228,14 +264,14 @@ switch (scenario) {
     await Bun.sleep(Number(process.env.FAKE_CLAUDE_SLOW_MS ?? 1500));
     console.error("fake-claude: a warning while it works; SECRET-STDERR-MARKER-7d2b is not for a report");
     await Bun.sleep(Number(process.env.FAKE_CLAUDE_SLOW_MS ?? 1500));
-    await say(answer({ total_cost_usd: 0.0123, usage, modelUsage: { [reported]: modelUse(reported, 0.0123) } }));
+    await say(answer({ total_cost_usd: 0.0123, streamUsage, modelUsage: { [reported]: modelUseOf(reported, 0.0123) } }));
     break;
   case "stream-flood":
     await flood();
     break;
   case "hang":
     await Bun.sleep(30_000);
-    await say(answer({ usage, modelUsage: { "glm-fake": modelUse("glm-fake", 0.0123) } }));
+    await say(answer({ streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123) } }));
     break;
   default:
     console.error(`fake-claude: unknown scenario ${scenario}`);

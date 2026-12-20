@@ -466,6 +466,7 @@ requestOf flags =
   , role: f "role" "explore" flags
   , provider: f "provider" "unknown" flags
   , note: ""
+  , why: ""
   , stage: f "stage" "" flags
   , attempt: 0
   , model: f "model" "unknown" flags

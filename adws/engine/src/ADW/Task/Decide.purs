@@ -56,6 +56,10 @@ type Request =
   , provider :: String
   , model :: String
   , note :: String -- why the request goes to that provider and that model (a job of `task job`): kept in the note of its reservation
+  -- Why a COACH of the loop was asked (#738: below-the-bar | verify-failed | build-failed): a name of the engine,
+  -- kept in the ledger of the run and in the committed record, where the limit of a job is measured from. "" for
+  -- every other request.
+  , why :: String
   -- Where the execution belongs in a run of a workspace of the new layout (checkpoint 4):
   -- the stage it is an attempt of, and the number of that attempt once it is taken.
   , stage :: String

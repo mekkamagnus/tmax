@@ -25,6 +25,10 @@ module ADW.Flow.Loop
   , severities
   , blankEvent
   , emptyLoop
+  , limitFrom
+  , againLimit
+  , askId
+  , baseId
   , parseVerdict
   , parseCoach
   , withLoop
@@ -45,11 +49,12 @@ import Data.Argonaut.Core (Json, toArray)
 import Data.Array ((:), all, drop, elem, filter, foldl, length, nub, uncons)
 import Data.Either (Either(..), either, note)
 import Data.Maybe (Maybe(..))
-import Data.String (drop, indexOf, lastIndexOf, take) as Str
+import Data.Int (ceil, toNumber)
+import Data.String (contains, drop, indexOf, lastIndexOf, take) as Str
 import Data.String.Common (joinWith, trim)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
-import Foreign.Object (Object, lookup)
+import Foreign.Object (Object, lookup, member)
 
 import ADW.Flow (Criterion, Recipe, StepKind(..))
 import ADW.Route (Role(..))
@@ -71,6 +76,24 @@ reopenCap = 3
 
 severities :: Array String
 severities = [ "blocking", "major", "minor" ]
+
+-- How far over the most a limit of tokens in flight sits, and how it is rounded: ONE number for the limit of a
+-- stage measured from the ledgers (ADW.Flow.Limits) and for the limit of a job asked again.
+margin :: Number
+margin = 1.5
+
+-- A limit from the most a job used: the most x `margin`, rounded up to a thousand.
+limitFrom :: Int -> Int
+limitFrom most = thousands (ceil (toNumber most * margin))
+  where
+  thousands n = n - mod n 1000 + (if mod n 1000 > 0 then 1000 else 0)
+
+-- The limit a job of the loop is ASKED AGAIN at (#739, #741): its limit of tokens in flight ended it, so it
+-- needed MORE than it reported (a lower bound). It counts for twice what it reported, as in the measure of its
+-- stage (ADW.Flow.Limits): three times what it reported, rounded up to a thousand. 298,000 ended `coach.2` of
+-- run 2 of #499 at 308,523; by half of itself the next limit was 463,000, and it ended `coach.4` at 483,359.
+againLimit :: Int -> Int
+againLimit reported = limitFrom (2 * reported)
 
 -- -- -- the verdict and the plan of the coach
 
@@ -287,7 +310,7 @@ phaseName (Over _ _) = "nothing: the loop is over"
 type Event =
   { seq :: Int
   , at :: Number
-  , kind :: String -- round | build | verify | verdict | coach | corrected | final | over | reopened
+  , kind :: String -- round | build | verify | verdict | coach | corrected | final | over | reopened | extended
   , round :: Int
   , request :: String
   , exitCode :: Int
@@ -301,6 +324,9 @@ type Event =
   , state :: String
   , rule :: String
   , why :: String
+  -- Kept since #739: the limit of tokens in flight a job is asked again at (an `extended` event); 0 in every
+  -- other event and in a journal written before.
+  , limit :: Int
   }
 
 type Loop =
@@ -313,12 +339,16 @@ type Loop =
   , candidate :: String -- the candidate the round pinned
   , builtOn :: String -- the tree the last build left, as Git names it ("" when none was built)
   , reopened :: Int -- the times a blocked loop was opened again in this run
+  -- The request of the phase, asked again (#739): how many times its limit of tokens in flight ended it, and
+  -- the limit the last asking is bounded at (0: the rule of every job). Both start again with the phase.
+  , again :: Int
+  , limit :: Int
   , coach :: Maybe CoachAsked -- the coach asked last
   , seqOf :: Int
   }
 
 emptyLoop :: Loop
-emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, built: -1, buildFails: 0, candidate: "", builtOn: "", reopened: 0, coach: Nothing, seqOf: -1 }
+emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, built: -1, buildFails: 0, candidate: "", builtOn: "", reopened: 0, again: 0, limit: 0, coach: Nothing, seqOf: -1 }
 
 blankEvent :: Event
 blankEvent =
@@ -338,6 +368,7 @@ blankEvent =
   , state: ""
   , rule: ""
   , why: ""
+  , limit: 0
   }
 
 -- The id of the request the phase waits for, as the ledger of the run knows it ("" when
@@ -345,14 +376,23 @@ blankEvent =
 -- under the id of THAT round, as its check and its review are (SPEC-560, round 2): a loop that
 -- is opened again accepts a candidate in a new round, and the final check of the round before
 -- must never be read as the check of that tree.
-requestId :: Loop -> String
-requestId l = case l.phase of
+baseId :: Loop -> String
+baseId l = case l.phase of
   VerifyRound -> "verify." <> show l.round
   ReviewRound -> "review." <> show l.round
   CoachRound _ -> "coach." <> show l.round
   CorrectRound _ -> "correct." <> show l.round
   FinalChecks -> "final." <> show l.round
   _ -> ""
+
+-- The id of the nth asking of a request: the first is the base id (`coach.4`); each asking again, after the
+-- limit of tokens in flight ended the one before, is numbered after it (`coach.4.2`, `coach.4.3`): the ledger
+-- knows a request by its id and never launches one it knows twice.
+askId :: String -> Int -> String
+askId base again = if again <= 0 then base else base <> "." <> show (again + 1)
+
+requestId :: Loop -> String
+requestId l = askId (baseId l) l.again
 
 encodeEvent :: Event -> String
 encodeEvent e = compact
@@ -374,6 +414,7 @@ encodeEvent e = compact
       , { k: "state", v: jStr e.state }
       , { k: "rule", v: jStr e.rule }
       , { k: "why", v: jStr e.why }
+      , { k: "limit", v: jInt e.limit }
       ]
   ) <> "\n"
 
@@ -385,7 +426,7 @@ decodeEvent text = do
   seq <- decInt "seq" o
   at <- decNum "at" o
   kind <- decStr "kind" o
-  _ <- if elem kind [ "round", "build", "verify", "verdict", "coach", "corrected", "final", "over", "reopened" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
+  _ <- if elem kind [ "round", "build", "verify", "verdict", "coach", "corrected", "final", "over", "reopened", "extended" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
   round <- decInt "round" o
   request <- decStr "request" o
   exitCode <- decInt "exitCode" o
@@ -399,18 +440,29 @@ decodeEvent text = do
   state <- decStr "state" o
   rule <- decStr "rule" o
   why <- decStr "why" o
-  pure { seq, at, kind, round, request, exitCode, candidate, score, blocking, major, minor, unmet, findings, state, rule, why }
+  -- Kept since #739: a journal written before has no limit in its events.
+  limit <- if member "limit" o then decInt "limit" o else Right 0
+  pure { seq, at, kind, round, request, exitCode, candidate, score, blocking, major, minor, unmet, findings, state, rule, why, limit }
 
 -- One event more. The numbers follow each other, and an event that the phase does not
 -- wait for refuses the journal: a loop is never guessed on.
 step :: Loop -> Event -> Either String Loop
 step l e = do
   _ <- if e.seq == l.seqOf + 1 then Right unit else Left ("event " <> show e.seq <> " does not follow " <> show l.seqOf)
-  next (l { seqOf = e.seq })
+  -- What is asked again belongs to a phase: a phase that changes starts from its first asking.
+  next (l { seqOf = e.seq }) >>= \l' -> pure (if l'.phase == l.phase then l' else l' { again = 0, limit = 0 })
   where
   unexpected wanted = Left ("event " <> show e.seq <> " (" <> e.kind <> ") where the loop waited for " <> wanted)
 
+  -- A JOB of the loop whose limit of tokens in flight ended it is asked again (#739): the event `extended`
+  -- is the record. The phase does not change; the next asking has its own id (`askId`) and the limit the
+  -- event names. Nothing else is asked again by it: a check, an opening and the end refuse the event.
+  extendedAgain l' limit = Right l' { again = l'.again + 1, limit = limit }
+
   next l' = case l'.phase, e.kind of
+    ReviewRound, "extended" -> extendedAgain l' e.limit
+    CoachRound _, "extended" -> extendedAgain l' e.limit
+    CorrectRound _, "extended" -> extendedAgain l' e.limit
     OpenRound r, "round" ->
       if e.round /= r then unexpected (phaseName l'.phase)
       else if e.candidate == "" then Left ("event " <> show e.seq <> ": a round pins a candidate")
@@ -479,17 +531,38 @@ step l e = do
         | l'.reopened >= reopenCap -> Left ("event " <> show e.seq <> ": the loop was opened again " <> show reopenCap <> " times in this run already")
         | otherwise -> Right (l' { phase = OpenRound (l'.round + 1), reopened = l'.reopened + 1, verifyFails = 0, buildFails = 0 })
       Over state _ -> Left ("event " <> show e.seq <> ": the loop is over as " <> state <> ": it is not opened again")
+      -- A reopening the engine BEFORE #739 wrote after it blocked the loop on a job its limit of tokens ended
+      -- (an end this rule reads as no end): it opened one round more then, and does so here. No other phase
+      -- takes a reopening.
+      ReviewRound -> openedAgain l'
+      CoachRound _ -> openedAgain l'
+      CorrectRound _ -> openedAgain l'
       _ -> unexpected (phaseName l'.phase)
     _, "over" ->
       -- What the driver found and could not write as any other event: an answer that is
       -- not a verdict, a candidate that changed, a job that failed.
       if isOver l'.phase then Left ("event " <> show e.seq <> ": the loop is over already")
-      else if elem e.state [ "verified", "failed", "blocked" ] && e.rule /= "" then Right l' { phase = Over e.state e.rule }
+      else if elem e.state [ "verified", "failed", "blocked" ] && e.rule /= "" then
+        -- An end the engine BEFORE #739 wrote on a JOB of the loop whose limit of tokens in flight ended it
+        -- (its rule is the failure of a review, a coach or a correction, and the event says exit code 125):
+        -- under this rule that job is asked again, and the loop stands where it stood, at that job. The
+        -- journal of run 2 of #499 holds two such ends (2026-12-21, at 03:44 and at 04:05).
+        if e.state == "blocked" && jobFailed e.rule && endedAtLimit e.why then Right l' else Right l' { phase = Over e.state e.rule }
       else Left ("event " <> show e.seq <> ": an end names its state and its rule")
     _, k -> unexpected (phaseName l'.phase <> " (got " <> k <> ")")
 
   isOver (Over _ _) = true
   isOver _ = false
+
+  openedAgain l' = Right (l' { phase = OpenRound (l'.round + 1), reopened = l'.reopened + 1, verifyFails = 0, buildFails = 0 })
+
+-- Whether a rule that ended the loop is the failure of a JOB of it: a review, a coach or a correction.
+jobFailed :: String -> Boolean
+jobFailed rule = rule == "review-failed" || rule == "coach-failed" || rule == "correct-failed"
+
+-- Whether what an end says of its request is that the limit of tokens in flight ended it (exit code 125).
+endedAtLimit :: String -> Boolean
+endedAtLimit why = Str.contains (Pattern "ended with exit code 125") why
 
 -- The coach the loop asked last: in which round, and for what reason.
 type CoachAsked =
