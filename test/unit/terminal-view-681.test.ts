@@ -394,6 +394,20 @@ describe("#681 — the limit of the rows kept, as a person sets it", () => {
     expect(state(s.ed).viewportTop).toBe(Math.max(0, topBefore - 10));
   });
 
+  test("the view opens with its top where its last line is the last row of the frame: a motion key then moves the cursor and does not scroll the window", { timeout: 60_000 }, async () => {
+    const s = await editorWithTerminal();
+    await shellCaptureIn(s);
+    await leaveToView(s);
+    const count = Number(val(s.ed, "(buffer-line-count)"));
+    const height = Number(val(s.ed, "(terminal-height-get)"));
+    expect(count).toBeGreaterThan(height);
+    expect(val(s.ed, "(viewport-top-get)")).toBe(count - height + 1);
+    const last = cursorLine(s.ed);
+    await s.ed.handleKey("k");
+    expect(cursorLine(s.ed)).toBe(last - 1);
+    expect(val(s.ed, "(viewport-top-get)")).toBe(count - height + 1);
+  });
+
   test("the state carries the lines of the view that a frame shows: with the cursor on the last of more than four screens of lines, the lines around it are in the window", { timeout: 60_000 }, async () => {
     const s = await editorWithTerminal();
     await shellCaptureIn(s);

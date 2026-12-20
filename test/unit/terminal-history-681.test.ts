@@ -90,6 +90,18 @@ describe("#681 — what is kept: a row as it was drawn", () => {
     }
   });
 
+  test("nothing is kept while a program is on the alternate screen, though its rows leave the top of it: 40 lines printed there keep none", () => {
+    const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
+    t.feed("\x1b[?1049h");
+    t.feed(Array.from({ length: 40 }, (_, i) => `on the other screen ${i + 1}\r\n`).join(""));
+    expect(t.keptCount()).toBe(0);
+    // back on the primary screen the rows that leave its top are kept again
+    t.feed("\x1b[?1049l");
+    t.feed(Array.from({ length: 40 }, (_, i) => `back on the first screen ${i + 1}\r\n`).join(""));
+    expect(t.keptCount()).toBeGreaterThan(0);
+    expect(t.keptRows(0, t.keptCount()).every((row) => row.text.startsWith("back on the first screen"))).toBe(true);
+  });
+
   test("while a program has the alternate screen on, the view shows what it draws there as its live part", () => {
     const raw = rawOf("less-repaint");
     const less = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);

@@ -96,6 +96,14 @@ describe("#681 — the view is drawn as it was drawn", () => {
     expect(cells(rows[1]!).every((cell) => cell.codes.length === 0)).toBe(true);
   });
 
+  test("in a frame taller than its lines, the rows below the last line of the view are blank, not the ~ of a file", () => {
+    const rows = rowsOf(viewState({ line: 2, column: 0 }), 100, 9);
+    // five rows of lines (the first line takes two), then three rows that hold no character
+    expect(rows).toHaveLength(9);
+    expect(rows.slice(5).every((row) => row === "")).toBe(true);
+    expect(rows.join("\n")).not.toContain("~");
+  });
+
   test("the other styles of the cells are drawn: an underline, an italic on a background, a reversed cell", () => {
     // the cursor is on the third line: the row of the fourth line carries the codes of the program only
     const rows = renderBufferLines(viewState({ line: 2, column: 0 }), 100, 6);
