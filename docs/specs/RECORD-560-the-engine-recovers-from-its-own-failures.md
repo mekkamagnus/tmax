@@ -38,7 +38,16 @@ their round.
 | F-22 | 3 (coach) | C-11, C-14 | MINOR | (MEMBER-1 of the coach) The status of a run whose research does not stand, or that a blocker stopped, says BLOCKED but names a step that is pending, and neither its rule nor its way | fixed after round 3 |
 | F-23 | 3 (coach) | C-10 | MINOR | (MEMBER-2 of the coach) The report of a research that does not stand and the report of a blocker write their ways apart from the refusal of a new run: a third and a fourth text of the ways of one run | fixed after round 3 |
 | F-24 | 3 (coach) | C-8, C-10 | MINOR | (MEMBER-3 of the coach) The refusal of `--retry` at the cap of the reopenings is a third text of the ways of a blocked loop, written apart from its report and from the refusal of a new run | fixed after round 3 |
-| F-25 | 3 (coach) | C-6, C-17 | MINOR | (MEMBER-4 of the coach) By the same line `--check-build` is accepted for a graded recipe that has no loop, and its preview says "a build before each round" where the README says it is refused (read in the code, not run) | fixed after round 3 |
+| F-25 | 3 (coach) | C-6, C-17 | MINOR | (MEMBER-4 of the coach) By the same line `--check-build` is accepted for a graded recipe that has no loop, and its preview says "a build before each round" where the README says it is refused (read in the code, not run) | fixed after round 3; NOT closed by round 4 (F-27): the start refuses, the preview does not |
+| F-26 | 4 | C-4 | MAJOR | The header of the window says "every failing test the check names is listed apart": the coach is told them, a correction is not (only the failures main has not, under a baseline; the rows run without one) | open |
+| F-27 | 4 | C-6 (F-25) | MINOR | The preview hands its door only the commands of the checks of a recipe, `final` and `prove`: `--check-build` given alone to a graded recipe without a loop is not refused and nothing is said | open |
+| F-28 | 4 | C-2, C-8, C-10 | MAJOR | The recipes `implement` and `delivery` have a step of a model named `build`, and the build of the loop is asked as `build.<round>`: one id names two requests. On main since 2026-12-17; the piece owns the files | open |
+| F-29 | 4 | C-14 | MINOR | `flow status` says "N blocker(s) outside the issue" twice in one line | open |
+| F-30 | 4 | C-15, C-17 | MINOR | The usage of `flow` and four lines of the README still say that without `--max-tokens` a job ends at what remains of the allowance of the task | open |
+| F-31 | 4 | C-8 | MINOR | The guard of Q-6 compares the tree with `l.candidate`: a loop blocked at the build of round 1 has pinned no candidate, and `--retry` there is never refused | open |
+| F-32 | 4 | C-9 | MINOR | A try the task controls denied is told as "ended with exit code 0": it never ran | open |
+| F-33 | 4 | C-10 | MINOR | Beside a documentation that is over, the refusal says the step `document` "failed with exit code N" and names no rule | open |
+| F-34 | 4 | C-17 | MINOR | The README says the ways of a documentation are read in one place (its report has its own text), and counts 6 rows in a block of 7 | open |
 
 ## Measured before round 1
 
@@ -240,6 +249,41 @@ What each finding says, in the words of the grader, whole:
   - **The proofs of the fixed head under the lock** (`under-the-lock-5.out`, at `d5a5319f`): the whole `test/unit/adw-flow.test.ts` alone: flow whole: exit 0 limit 30m (one file); the leader ran 7m7s; ended by itself; exit 0; the same file through the runner under Bun 1.4.5:  81 pass 0 fail, under Bun 1.3.9:  81 pass 0 fail; the sixteen files of the engine, each alone: under Bun 1.4.5 (`engine-145-r5/`): 16 files, 14 green; not green: `adw-stream-recorded` ( 10 pass 1 fail), `adw-workspace` ( 15 pass 1 fail); under Bun 1.3.9 (`engine-139-r5/`): 16 files, 15 green; not green: `adw-workspace` ( 15 pass 1 fail); the PureScript tests: exit 0 ok: 264 of 264 cases; the typechecks: exit 0.
   - **Q-6, TAKEN at 18:25** (not a decision of the user: the recommended option, chosen by the LEAD under the window of the user — the word of the user of 17:48, "Choose the recommended option if the option can be undone"; the end of `ADW056-ORDER.md`): a `--retry` on a candidate that did not change since the round before is refused before `reopened` is written (exit 2), and spends none of the three reopenings. `reopenLoop` reads the candidate in the worktree first; the fold keeps its own guard. The row "a reopening needs a candidate that CHANGED (Q-6)…" is red on the bundle of `d5a5319f` (the loop was opened, exit 1: `rows-red-r6-on-d5a5319f.log`) and green after (`rows-green-r6-1.log`: 8 of 8 with the rows that reopen); the row of the third reopening and the row it replaced are written again with three REAL reopenings (the tree is changed by hand before each; two helpers serve them). Commits, as made: the spec `c96cef1f`; the engine and the rows `59204ade`; the README `76caeca9`. Its proofs under the lock are the chain `under-the-lock-6.out`, at `76caeca9` (under Evidence).
 - **Tokens of the fix:** none; no model was called. The coach of round 3: prompt 12,950, answer 2635 (its ten lines).
+
+## Round 4 — 2026-12-20
+
+- **Head:** `e71fad00`, "docs(specs): RECORD-560 — the Evidence: the proofs under the lock of the head with Q-6 (76". **Grader:** glm-5.4[1m], 19:01 to 19:19. The grader ran nothing: "all read in the code and the rows".
+- **Verdict:** C-1: MET; C-2: NOT MET — finding 3; C-3: MET; C-4: NOT MET — finding 1; C-5: MET; C-6: NOT MET — finding 2; C-7: MET; C-8: NOT MET — findings 3, 6; C-9: MET; C-10: NOT MET — finding 3; C-11: MET; C-12: MET; C-13: MET; C-14: MET; C-15: MET; C-16: MET; C-17: MET; C-18: DEFERRED; C-19: DEFERRED; C-20: DEFERRED. `GRADE: 6/10` (the line came as "3. GRADE: 6/10"). The whole answer is `GRADE/560/round-4/grade.md`; its prompt `GRADE/560/round-4/prompt.txt` (114,233 bytes: the spec whole, the summary of 25 logs, the section of round 3, the twenty-five rows).
+- **The rows carried:** F-1 to F-24 closed by the grader of this round; **F-25 NOT closed** — its member `--check-build` is refused by a start and not by the preview (finding 2).
+- **Coach:** none yet (written after this section).
+- **Classes:** a promise in a header that one reader does not keep (F-26: the list was told to the coach alone); a door that reads a list shorter than its own (F-27: the rest of the class of F-20); one id for two requests (F-28: the loop and a step named alike — on main since 2026-12-17, and no row with `--check-build` ran a recipe that has such a step); a sentence written twice (F-29); the rule before in the present tense (F-30); a guard that reads a candidate nobody pinned (F-31); a state shown as another (F-32: a denial as an exit code 0; F-33: a documentation over as a step that failed); a text that says "one place" where two are read (F-34).
+- **Fix:** nothing yet.
+- **Tokens (bytes / 4):** prompt 28,558 (the spec 5,516, the summary 8,263), verdict 1869, coach 0.
+- **Said by the grader apart (texts of the spec, the record or the prompt; to mend as texts):** SPEC-560, C-17, still asks that the RFC say "the two choices built on a recommended option as such" (the user decided Q-1 to Q-5 at 17:27); the goal's (d) is titled "stops early on a blocker" and its body says a blocker does not stop the run; C-16 names a row by another title; the Evidence prose names the folders `engine-145-r4` and `engine-139-r4` where the logs are `r5` and `r6`; HOW TO READ of the prompt names `blockerText`, gone with "Report only".
+
+What each finding says, in the words of the grader, whole:
+
+- **1. C-4 — MAJOR — `adws/engine/src/ADW/Flow/CLI.purs:3465-3484` (`launchCorrect`: `named`), beside `adws/engine/src/ADW/Flow/Printed.purs:131` (`headerOf`) and `adws/engine/README.md:754`.**
+- - **The words it fails:** "the failing tests the check names are all listed to the coach and the correction".
+- - **What is wrong:** the coach is told every failing name (`failedText`, :3378-3384). The correction is told names apart only under "The failures that main has NOT", and only when a baseline is given and names them as new (:3465-3471). A run started without `--baseline` (its record says "none given") lists nothing to a correction. `GRADED` and `BUGFIX` in the rows carry no baseline, so this is the case the rows run.
+- - **The result:** in the row of the 1,200 lines with 40 failures (`adw-flow.test.ts:1402`) the window keeps 11 anchors and leaves 29 out. The two corrections get the window and no list, under a header that says "every failing test the check names is listed apart". That sentence is false in their prompts, and README:754 repeats it.
+- - **Rows:** the row reads the list for the coach only (:1420-1424). No row reads a correction for the names.
+- **2. C-6 (F-25) — MINOR, failing the words in one case — `CLI.purs:599-603` (`previewOfFlags`: `given`), beside `README.md:771`.**
+- - **The words it fails:** "`--check-build` likewise for a graded recipe that has no loop" — refused, "and the preview says it".
+- - **What is wrong:** the preview hands `knownChecks` only the commands given for a check of a recipe, `final` or `prove` (:602). No recipe has a check named `build`, so `--check-build` given alone to a graded `planning`, `rfc`, `research` or `docs` is not refused and nothing is said. The preview no longer promises a build, as F-25 found; it is silent where a start exits 2.
+- - **Rows:** the row at `adw-flow.test.ts:1881` gives `--check-final` and `--check-prove` beside `--check-build`. The refusal it reads is theirs.
+- **3. C-2, C-8, C-10 — MAJOR — `CLI.purs:1398` (`requestOf`: the id of a step is its name and its attempt), `:3130` and `:3274` (the build of a round is asked as `build.<round>`), `adws/engine/src/ADW/Flow.purs:478` (`plan`: the attempts of a step are read by the prefix of its name).**
+- - **The words it fails:** C-2, "A build of the operator that fails goes the same way"; C-8, a blocked loop "opens ONE round more".
+- - **What is wrong:** the recipes `implement` and `delivery` (`Flow.purs:196`, `:232`) have a step of a model named `build`, so its requests are `build.1`, `build.2`… The loop's build uses the same ids. One id names two requests.
+- - **The result, for a graded `implement` or `delivery` with `--check-build`:**
+- - **Since when:** this is on main `98153097` too (since the build step of 2026-12-17). The piece owns the files and changed this path (the coach at the second failure), so it is named here.
+- - **Rows:** none. Every row with `--check-build` runs `patch`.
+- **4. C-14 — MINOR — `CLI.purs:1995-2000` (`statusOf`: `researchLines`).**
+- **5. C-15, C-17 — MINOR (texts) — the rule before, left as it was after the piece changed it.**
+- **6. C-8 — MINOR — `CLI.purs:1067-1071` (`reopenLoop`).**
+- **7. C-9 — MINOR — `CLI.purs:1369` (`triedBeforeOf`).**
+- **8. C-10 — MINOR — `CLI.purs:893-895` (`stoppedIn`: `place`).**
+- **9. C-17 — MINOR (texts of the README).**
 
 ## Evidence (written once, at the end)
 
