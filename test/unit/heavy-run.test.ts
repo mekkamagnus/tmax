@@ -592,11 +592,12 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
       writeFileSync(join(LOCK, "holder", "since"), new Date(Date.now() - 100_000).toISOString());
       const said: string[] = [];
       let looks = 0;
+      let holderPid = process.pid; // the holder of the moment: the looks are the asks about it
       const me = { pid: process.pid, started, label: "the waiter", worktree: DIR, since: new Date().toISOString() };
       const watch = { pid: newHolder.pid!, started: startTimeOf(newHolder.pid!)!, label: "", worktree: "", since: "" };
       let held: boolean | undefined;
-      // Every look at the holder goes through `askPs`: the row counts the looks it gives.
-      const waiting = acquireLock(LOCK, me, { limitMs: 60_000, pollMs: 20, watch, askPs: (args) => (looks++, psOf(args)), say: (line) => said.push(line) }).then((answer) => {
+      // Every look goes through `askPs` for the watch AND for the holder: the row counts the looks by the asks about the HOLDER alone.
+      const waiting = acquireLock(LOCK, me, { limitMs: 60_000, pollMs: 20, watch, askPs: (args) => (args.at(-1) === String(holderPid) ? (looks++, psOf(args)) : psOf(args)), say: (line) => said.push(line) }).then((answer) => {
         held = answer;
         return answer;
       });
@@ -616,7 +617,9 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
       };
       await aWindow();
       expect(held).toBeUndefined();
-      expect(lines().length, said.join("\n")).toBe(1); // ten looks at least, ONE line: a line by look would be ten or more
+      // Ten looks at least, ONE line. (The way before the piece compared the whole line: with a holder 100 s old the age
+      // changes once a second, so a window of 1.1 s gave TWO lines on main; by a look, thirty.)
+      expect(lines().length, said.join("\n")).toBe(1);
       expect(lines()[0]).toContain(`waiting behind "a live holder by hand" — pid ${process.pid}, taken `);
       expect(lines()[0]).toContain("place 1 of 1 in the queue.");
       // A second waiter arrives BEHIND: the number of waiters changes.
@@ -642,6 +645,7 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
       // The holder is another now.
       expect(removeRecordDir(join(LOCK, "holder"))).toBe(true);
       writeHolder(newHolder.pid!, startTimeOf(newHolder.pid!)!, "the new holder");
+      holderPid = newHolder.pid!;
       await aWindow();
       expect(held).toBeUndefined();
       expect(lines().length, said.join("\n")).toBe(5);
@@ -661,6 +665,8 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
 
   test("by the script: a take that waits three seconds behind a live holder says ONE line of wait, with the age of the holder at that moment", { timeout: 60_000 }, async () => {
     writeHolder(process.pid, startTimeOf(process.pid)!, "a live holder by hand");
+    // The holder is 100 s old: the line of wait names its age in minutes and seconds at the moment of the line.
+    writeFileSync(join(LOCK, "holder", "since"), new Date(Date.now() - 100_000).toISOString());
     const waiting = heavy(["take", "--label", "the patient", "--", "/bin/sh", "-c", "exit 0"]);
     await until("the take is in the queue", () => waiterNamed("the patient") !== undefined);
     // Three seconds: two looks more at least (one a second): a line by look would give THREE lines.
@@ -671,7 +677,13 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
     const lines = answer.stderr.split("\n").filter((line) => line.includes("heavy-run: waiting"));
     expect(lines.length, answer.stderr).toBe(1);
     expect(lines[0]).toContain('waiting behind "a live holder by hand"');
-    expect(lines[0]).toMatch(/\(\d[^)]*ago\)/); // the age of the holder, at the moment of the line
+    // The age of the holder AT THE MOMENT OF THE LINE: the take arrived seconds after the holder was 100 s old, so the age
+    // it names is 100 s and more, under 110 s — never the age of another moment, nor none.
+    const age = /\((?:(\d+)m)?(\d+)s ago\)/.exec(lines[0]!);
+    expect(age, lines[0]).not.toBeNull();
+    const seconds = Number(age![1] ?? 0) * 60 + Number(age![2]);
+    expect(seconds).toBeGreaterThanOrEqual(100);
+    expect(seconds).toBeLessThan(110);
     expect(lines[0]).toContain("place 1 of 1 in the queue.");
     expect(answer.stderr).toContain("it left the queue");
     // And it did leave it: the queue holds no waiter of that name (read from the folder, not from the line of the script).
