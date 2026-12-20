@@ -159,9 +159,9 @@ export class TerminalManager {
     return this.get(id)?.core.keptRows(from, count) ?? [];
   }
 
-  /** #681: how many whole lines a terminal keeps above its screen. */
-  keptLineCount(id: string): number {
-    return this.get(id)?.core.keptLineCount() ?? 0;
+  /** #681: how many whole lines stopped being kept above the screen of a terminal because the limit was reached. */
+  linesDropped(id: string): number {
+    return this.get(id)?.core.linesDropped() ?? 0;
   }
 
   /** #681: the program of the terminal asked for the keys of an application (DECCKM): its arrows are ESC O A to ESC O D. */

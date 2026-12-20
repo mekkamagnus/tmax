@@ -135,9 +135,16 @@ export class TerminalHistory {
   readonly limit: number;
   private rows: KeptRow[] = [];
   private lineStarts: number[] = [];
+  /** How many whole lines stopped being kept since the terminal began (the limit was reached): it only grows. */
+  private dropped = 0;
 
   constructor(limit: number = DEFAULT_HISTORY_LIMIT) {
     this.limit = Math.max(0, Math.trunc(limit));
+  }
+
+  /** How many whole lines stopped being kept because the limit was reached, since the beginning. */
+  get linesDropped(): number {
+    return this.dropped;
   }
 
   /** How many rows are kept. */
@@ -187,7 +194,7 @@ export class TerminalHistory {
       // The first line lost its first row: a line of one row is gone (the next line began at the row that is now
       // the first); a line of several rows begins with the row that is now the first. Every other line begins
       // one row earlier.
-      if (this.lineStarts[0] === 0 && this.lineStarts[1] === 1) this.lineStarts.shift();
+      if (this.lineStarts[0] === 0 && this.lineStarts[1] === 1) { this.lineStarts.shift(); this.dropped++; }
       this.lineStarts = this.lineStarts.map((start) => Math.max(0, start - 1));
     }
   }

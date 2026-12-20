@@ -7,6 +7,7 @@ import type { TerminalManager, TerminalInstance } from "../../src/core/terminal-
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 import type { EditorState } from "../../src/core/contracts/editor.ts";
+import { screenCells } from "../helpers/terminal-screen.ts";
 
 /**
  * #681 — `C-\` leaves a program and the editor is in its normal mode ON a read-only view of that terminal.
@@ -67,13 +68,15 @@ const terminalOf = (ed: Editor, id: string): TerminalInstance => managerOf(ed).g
 interface Started { ed: Editor; id: string }
 let shellWas: string | undefined;
 
-/** An editor with a terminal started by the keys (SPC !), its prompt on the screen. */
-async function editorWithTerminal(content = "a note\nsecond line\n"): Promise<Started> {
+/** An editor with a terminal started by the keys (SPC !), its prompt on the screen; BEFORE runs before the keys
+ *  (what a person sets, for instance). */
+async function editorWithTerminal(content = "a note\nsecond line\n", before?: (ed: Editor) => void): Promise<Started> {
   shellWas = process.env.SHELL;
   process.env.SHELL = "/bin/sh";
   const fixture = await createEditorFixture({ initialContent: content });
   fixtures.push(fixture);
   const ed = fixture.editor;
+  before?.(ed);
   await ed.handleKey(" ");
   await ed.handleKey("!");
   const id = await waitFor(() => String(val(ed, "(shell-active-terminal-id)")), (v) => v.startsWith("term-"), "the terminal", 15_000);
@@ -82,6 +85,12 @@ async function editorWithTerminal(content = "a note\nsecond line\n"): Promise<St
   for (const other of (val(ed, "(shell-list)")) as string[]) if (other !== id) executeTlisp(ed, `(shell-kill "${other}")`);
   return { ed, id };
 }
+
+/** COUNT rows written by the program, the first numbered FROM, each its own line, fed to the terminal as its
+ *  pseudo-terminal would have given them. */
+const feedRows = (s: Started, from: number, count: number): void => {
+  terminalOf(s.ed, s.id).feed(Array.from({ length: count }, (_, i) => `row ${from + i}\r\n`).join(""));
+};
 
 /** The capture of the shell (100 columns) in the terminal of the editor; the capture's rows on its screen and above it. */
 async function shellCaptureIn(s: Started): Promise<void> {
@@ -332,6 +341,68 @@ describe("#681 — the keys of the scroll", () => {
   });
 });
 
+describe("#681 — the limit of the rows kept, as a person sets it", () => {
+  test("the function sets the limit; a terminal started after it keeps that many rows, and the view begins with the first row still kept", { timeout: 90_000 }, async () => {
+    const s = await editorWithTerminal(undefined, (ed) => executeTlisp(ed, "(editor/commands/shell/terminal-view-set-history-limit 12)"));
+    managerOf(s.ed).resize(s.id, 100, 30);
+    feedRows(s, 1, 60);
+    // 60 lines on a screen of 30 rows: 31 left the top; the terminal keeps the last 12 of them
+    expect(val(s.ed, `(terminal-view-kept-count "${s.id}")`)).toBe(12);
+    const lines = tmViewLines(s);
+    expect(lines.slice(0, 12)).toEqual(Array.from({ length: 12 }, (_, i) => `row ${20 + i}`));
+  });
+
+  test("at the limit: lines stop being kept above while the cursor is higher — the cursor stays on its text and the top of the view goes up with it", { timeout: 90_000 }, async () => {
+    const s = await editorWithTerminal(undefined, (ed) => executeTlisp(ed, "(editor/commands/shell/terminal-view-set-history-limit 12)"));
+    managerOf(s.ed).resize(s.id, 100, 30);
+    feedRows(s, 1, 50);
+    await leaveToView(s);
+    expect(val(s.ed, "(terminal-view-kept-count)")).toBe(12);
+    const firstBefore = viewLines(s.ed)[0]!;
+    for (let i = 0; i < 3; i++) await s.ed.handleKey("k");
+    const cursor = cursorLine(s.ed);
+    const under = viewLines(s.ed)[cursor]!;
+    const topBefore = state(s.ed).viewportTop;
+    // the program writes ten more lines: ten more rows leave the top, and ten rows stop being kept
+    feedRows(s, 51, 10);
+    s.ed.getState();
+    expect(val(s.ed, "(terminal-view-kept-count)")).toBe(12);
+    expect(viewLines(s.ed)[0]).not.toBe(firstBefore);
+    expect(viewLines(s.ed)[0]).toBe(`row ${Number(/row (\d+)/.exec(firstBefore)![1]) + 10}`);
+    expect(cursorLine(s.ed)).toBe(cursor - 10);
+    expect(viewLines(s.ed)[cursorLine(s.ed)]).toBe(under);
+    expect(state(s.ed).viewportTop).toBe(Math.max(0, topBefore - 10));
+  });
+
+  test("the state carries the lines of the view that a frame shows: with the cursor on the last of more than four screens of lines, the lines around it are in the window", { timeout: 60_000 }, async () => {
+    const s = await editorWithTerminal();
+    await shellCaptureIn(s);
+    await leaveToView(s);
+    const state = s.ed.getState();
+    const view = state.terminalView!;
+    const lines = viewLines(s.ed);
+    const cursor = state.cursorPosition.line;
+    // the cursor is on the last line of a view longer than four screens of 24 rows
+    expect(cursor).toBe(lines.length - 1);
+    expect(lines.length).toBeGreaterThan(4 * 24 + 80);
+    // the window holds the lines of the last screen and more below the cursor, and the line of the cursor is in it
+    expect(view.from).toBeLessThanOrEqual(cursor - 24);
+    expect(view.from + view.lines.length).toBeGreaterThanOrEqual(cursor);
+    expect(view.lines[cursor - view.from]!.text).toBe(lines[cursor]!);
+    expect(view.lines.every((line, i) => line.text === lines[view.from + i])).toBe(true);
+  });
+
+  test("the docstring of the refresh says what happens at the limit, as the entry of the reference does", { timeout: 60_000 }, async () => {
+    const s = await editorWithTerminal();
+    const doc = String(val(s.ed, "(documentation 'terminal-view-refresh)"));
+    expect(doc).toMatch(/at the limit/);
+    expect(doc).toMatch(/first line/);
+  });
+});
+
+/** The lines of the view of the terminal of S as the editor holds them (without a state read). */
+const tmViewLines = (s: Started): string[] => managerOf(s.ed).getViewText(s.id).split("\n");
+
 describe("#681 — read-only, and every command works", () => {
   test("read-only: the view is read-only and x, dd, p, r, c and :w leave its text what the program wrote", { timeout: 60_000 }, async () => {
     const s = await editorWithTerminal();
@@ -480,6 +551,22 @@ describe("#681 — the real path: the embedded editor in a pseudo-terminal", () 
       await type("echo written-after-the-return");
       editor.write("\r");
       await waitFor(() => (raw.slice(mark).match(/written-after-the-return/g) ?? []).length, (n) => n >= 3, "the answer of the program", 15_000);
+      // back to the view: the line the program wrote after the return is in the view, in the normal mode
+      const mark2 = raw.length;
+      await type(CTRL_BACKSLASH);
+      await waitFor(modeLines, (m) => m.at(-1) === "--NORMAL--", "the view again after C-\\", 10_000);
+      await waitFor(screen, (rows) => rows.includes("written-after-the-return") && (rows.at(-1) ?? "").includes(VIEW), "the answer of the program in the view", 10_000);
+      // a colour of the program on the screen: the match of grep --color is bold and red; the cells beside it carry the
+      // background of the search only
+      await type("/nobody");
+      editor.write("\r");
+      await type("zz");
+      await waitFor(screen, (rows) => rows.some((row) => row.startsWith("11:nobody:")), "the line of grep in the view", 10_000);
+      const grep = screenCells(raw.slice(mark2)).find((row) => row.slice(0, 10).map((c) => c.text).join("") === "11:nobody:");
+      expect(grep).toBeDefined();
+      // the background of the match of the search goes under the colour of the program (SPEC-421)
+      expect(grep!.slice(3, 9).map((c) => c.codes.join(" "))).toEqual(Array(6).fill("\u001b[1m \u001b[38;2;205;0;0m \u001b[48;2;38;79;120m"));
+      expect(grep!.slice(9, 20).every((c) => !c.codes.some((code) => code.startsWith("\u001b[38;") || code === "\u001b[1m"))).toBe(true);
     } finally {
       if (editor) {
         try { editor.kill(); } catch { /* already gone */ }

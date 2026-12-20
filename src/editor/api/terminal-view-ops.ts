@@ -45,6 +45,9 @@ export function createTerminalViewOps(terminalManager: TerminalManager, host: Te
   const terminalOfBuffer = terminalManager.views;
   /** What the text of the buffer of a view was brought up to date with: the version of its terminal then. */
   const syncedVersion = new Map<string, number>();
+  /** How many lines the terminal had stopped keeping when the text of a view was last brought up to date: the
+   *  difference with the next reading is the number of lines that stopped being kept since (the limit was reached). */
+  const syncedDropped = new Map<string, number>();
 
   /** The name of the buffer shown, when it is the buffer of a view. */
   const viewShown = (): { name: string; id: string } | undefined => {
@@ -99,8 +102,9 @@ export function createTerminalViewOps(terminalManager: TerminalManager, host: Te
   /**
    * terminal-view-sync — Bring the text of the buffer NAME, the view of a terminal, up to date with what its
    * terminal holds: the lines the program wrote. The cursor does not move by this (the follow rule is T-Lisp's).
-   * Gives the number of whole lines that stopped being kept above the screen by this update (the limit was
-   * reached: the text of the view moved up by as many lines), or nil when the buffer is not the view of a terminal.
+   * Gives the number of whole lines that stopped being kept above the screen since the update before (the limit
+   * was reached: the text of the view moved up by as many lines; 0 when none did), or nil when the buffer is not
+   * the view of a terminal.
    * Usage: (terminal-view-sync name)
    */
   api.set("terminal-view-sync", (args: TLispValue[]): Either<AppError, TLispValue> => {
@@ -110,10 +114,12 @@ export function createTerminalViewOps(terminalManager: TerminalManager, host: Te
     if (Either.isLeft(name)) return Either.left(name.left);
     const id = terminalOfBuffer.get(name.right);
     if (id === undefined || !terminalManager.get(id)) return Either.right(createNil());
-    const keptBefore = terminalManager.keptLineCount(id);
+    // the lines that stopped being kept since the update before: the two readings are two updates apart
+    const droppedBefore = syncedDropped.get(name.right) ?? terminalManager.linesDropped(id);
     const text = terminalManager.getViewText(id);
     const fresh = TextBufferImpl.create(text);
-    const dropped = Math.max(0, keptBefore - terminalManager.keptLineCount(id));
+    const dropped = Math.max(0, terminalManager.linesDropped(id) - droppedBefore);
+    syncedDropped.set(name.right, terminalManager.linesDropped(id));
     const wasShown = host.buffers().get(name.right) === host.shownBuffer();
     // the buffer shown goes first: the editor finds its name by the OLD object
     if (wasShown) host.showBuffer(fresh);

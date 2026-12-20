@@ -84,13 +84,27 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       mark = tui.mark();
       await tui.waitForFrame((f) => rowsOf(f).includes("200") && rowsOf(f).at(-2) === "sh-3.2$", "the end of the capture on the screen", mark, 20_000);
       await sleep(800);
+      // the program draws three styles: an underline, an italic, a reversed cell
+      await type("printf '\\033[4mU\\033[0m \\033[3mI\\033[0m \\033[7mR\\033[0m\\n'");
+      tui.write("\r");
+      mark = tui.mark();
+      await tui.waitForFrame((f) => rowsOf(f).includes("U I R"), "the three styles on the screen of the program", mark, 20_000);
+      await sleep(600);
       // C-\: the view, in the normal mode
       mark = tui.mark();
       tui.write(CTRL_BACKSLASH);
-      // the view opens on its last line: the rows of the program, no number of lines, the row of the cursor empty
+      // the view opens on its last line: the rows of the program, no number of lines, the cursor on the row of the prompt
       const view = await tui.waitForFrame((f) => rowsOf(f).at(-1)?.includes("*terminal*") === true && rowsOf(f).includes("200"), "the view after C-\\", mark, 20_000);
       expect(rowsOf(view).at(-1)).toMatch(/--NORMAL--/);
-      expect(rowsOf(view).at(-2)).toBe("");
+      // the last rows of the view: the line of the three styles, the prompt of the shell, its cursor
+      expect(rowsOf(view).slice(-4, -1)).toEqual(["sh-3.2$ printf '\\033[4mU\\033[0m \\033[3mI\\033[0m \\033[7mR\\033[0m\\n'", "U I R", "sh-3.2$"]);
+      // the styles of the program are on its cells: SGR 4 on the first, SGR 3 on the third, the colours swapped on the fifth
+      const styled = rowCellsOf(view, "U I R");
+      expect(styled).toBeDefined();
+      expect(styled![0]!.codes).toEqual(["\u001b[4m"]);
+      expect(styled![1]!.codes).toEqual([]);
+      expect(styled![2]!.codes).toEqual(["\u001b[3m"]);
+      expect(styled![4]!.codes.join(" ")).toBe("\u001b[38;2;40;44;52m \u001b[48;2;171;178;191m");
       expect(rowsOf(view).some((row) => /^\s*\d+\s*│/.test(row))).toBe(false);
       // the first line the program wrote had left the screen: gg brings it into the view
       mark = tui.mark();
@@ -113,7 +127,7 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       // the end of the view; i: the keys go back; the program answers
       mark = tui.mark();
       await type("G");
-      await tui.waitForFrame((f) => rowsOf(f).includes("200") && rowsOf(f).at(-2) === "", "the end of the view", mark, 20_000);
+      await tui.waitForFrame((f) => rowsOf(f).includes("200") && rowsOf(f).includes("U I R"), "the end of the view", mark, 20_000);
       await type("i");
       mark = tui.mark();
       await tui.waitForFrame((f) => f.text.includes("--TERMINAL--"), "the terminal mode after i", mark, 20_000);
@@ -122,6 +136,18 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       mark = tui.mark();
       const back = await tui.waitForFrame((f) => rowsOf(f).filter((row) => row.startsWith("written-after-the-return")).length >= 1, "the answer of the program", mark, 20_000);
       expect(rowsOf(back).some((row) => row.startsWith("sh-3.2$ echo written-after-the-return"))).toBe(true);
+      // back to the view; then i and C-\ with NO output of the program between: the view is drawn again
+      mark = tui.mark();
+      tui.write(CTRL_BACKSLASH);
+      await tui.waitForFrame((f) => rowsOf(f).at(-1)?.includes("--NORMAL--") === true && rowsOf(f).includes("written-after-the-return"), "the view after the answer of the program", mark, 20_000);
+      await type("i");
+      mark = tui.mark();
+      await tui.waitForFrame((f) => f.text.includes("--TERMINAL--"), "the terminal mode after i again", mark, 20_000);
+      mark = tui.mark();
+      tui.write(CTRL_BACKSLASH);
+      const again = await tui.waitForFrame((f) => rowsOf(f).at(-1)?.includes("--NORMAL--") === true, "the view drawn again after i and C-\\ at once", mark, 20_000);
+      expect(rowsOf(again).includes("written-after-the-return")).toBe(true);
+      expect(rowsOf(again).some((row) => row.includes("--TERMINAL--"))).toBe(false);
     } finally {
       await tui.stop();
     }

@@ -260,9 +260,11 @@ export class Editor {
 
   /**
    * #681: the view of a terminal for the buffer BUFFER when it is the view of one and the buffer shown
-   * (undefined otherwise): the lines the program wrote from the buffer line TOP can reach — a window that begins
-   * 40 lines above TOP and holds what four screens can show — each with the places where its rows ended on the
-   * terminal and the style of its cells.
+   * (undefined otherwise): the lines the program wrote that a frame can show — the window begins where the frame
+   * begins: 40 lines above the top the model keeps, or, when the cursor is far below that top (a frame then draws
+   * from the cursor up: it keeps the cursor in its text), two screens above the cursor; it holds what four
+   * screens can show below the cursor — each line with the places where its rows ended on the terminal and the
+   * style of its cells.
    */
   terminalViewFor(buffer: TextBuffer | null | undefined, top: number): EditorState["terminalView"] {
     const tm = this.shellTerminals();
@@ -271,8 +273,10 @@ export class Editor {
     const id = answer?._tag === "Right" && answer.right?.type === "string" ? (answer.right.value as string) : undefined;
     if (!id || !tm.get(id)) return undefined;
     const height = Math.max(24, this.apiContext?.terminal.getSize().height ?? 24);
-    const from = Math.max(0, top - 40);
-    const count = Math.max(0, Math.min(tm.viewLineCount(id) - from, height * 4 + 80));
+    const cursor = this.model.cursorPosition.line;
+    const span = height * 2 + 40;
+    const from = cursor - top > span ? Math.max(0, cursor - span) : Math.max(0, top - 40);
+    const count = Math.max(0, Math.min(tm.viewLineCount(id) - from, Math.max(top, cursor) - from + span));
     return { terminalId: id, version: tm.versionOf(id), from, lines: tm.getViewLines(id, from, count) };
   }
 

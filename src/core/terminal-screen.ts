@@ -35,8 +35,8 @@ export interface TerminalScreen {
   readonly applicationCursorKeys: boolean;
   /** How many rows are kept above the screen. */
   keptCount(): number;
-  /** How many whole lines are kept above the screen. */
-  keptLineCount(): number;
+  /** How many whole lines stopped being kept because the limit was reached, since the beginning. */
+  linesDropped(): number;
   /** The rows kept, from FROM, at most COUNT. */
   keptRows(from: number, count: number): KeptRow[];
   /** How many lines the view has: the lines kept and the lines of the live screen. */
@@ -106,7 +106,7 @@ export function createTerminalScreen(rows: number, cols: number, historyLimit: n
     feed: (data: string) => { version++; parser.feed(data); },
     resize: (cols: number, rows: number) => { version++; screen.resize(rows, cols); },
     keptCount: () => history.length,
-    keptLineCount: () => history.lineCount,
+    linesDropped: () => history.linesDropped,
     keptRows: (from: number, count: number) => history.rowsFrom(from, count),
     lineCount: () => allLines().length,
     viewLines: (from: number, count: number) => allLines().slice(from, from + count),

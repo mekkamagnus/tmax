@@ -28,6 +28,15 @@ function viewState(cursor: { line: number; column: number }, options: { wrap?: b
     { text: LONG, breaks: [100], spans: [{ start: 3, end: 6, style: { bold: true, fg: "#cd0000" } }] },
     { text: "second", breaks: [], spans: [] },
     { text: "third", breaks: [], spans: [] },
+    // the styles beyond bold and a colour: an underline, an italic on a background, a reversed cell
+    {
+      text: "ulitrv", breaks: [],
+      spans: [
+        { start: 0, end: 2, style: { underline: true } },
+        { start: 2, end: 4, style: { italic: true, bg: "#0000ee" } },
+        { start: 4, end: 6, style: { fg: "#282c34", bg: "#abb2bf" } },
+      ],
+    },
   ];
   const text = lines.map((line) => line.text).join("\n");
   const state = {
@@ -85,6 +94,16 @@ describe("#681 — the view is drawn as it was drawn", () => {
     expect(first.slice(6, 20).every((cell) => cell.codes.length === 0)).toBe(true);
     // the second row of the same line (the row that ended at the break) has no code either
     expect(cells(rows[1]!).every((cell) => cell.codes.length === 0)).toBe(true);
+  });
+
+  test("the other styles of the cells are drawn: an underline, an italic on a background, a reversed cell", () => {
+    // the cursor is on the third line: the row of the fourth line carries the codes of the program only
+    const rows = renderBufferLines(viewState({ line: 2, column: 0 }), 100, 6);
+    const styled = cells(rows[4]!);
+    expect(plainText(rows[4]!).trimEnd()).toBe("ulitrv");
+    expect(styled.slice(0, 2).map((cell) => cell.codes.join(" "))).toEqual(["\u001b[4m", "\u001b[4m"]);
+    expect(styled.slice(2, 4).map((cell) => cell.codes.join(" "))).toEqual(Array(2).fill("\u001b[3m \u001b[48;2;0;0;238m"));
+    expect(styled.slice(4, 6).map((cell) => cell.codes.join(" "))).toEqual(Array(2).fill("\u001b[38;2;40;44;52m \u001b[48;2;171;178;191m"));
   });
 
   test("the cursor is placed on the cell of its row: column 125 of the line is on row 1, column 25", () => {

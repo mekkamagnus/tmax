@@ -140,8 +140,10 @@ function viewBreaksOf(state: EditorState): ((ln: number) => number[] | undefined
  *  renderer: by the number of the line. undefined for any other buffer. */
 function viewSpansOf(state: EditorState): HighlightSpan[][] {
   const out: HighlightSpan[][] = [];
+  // A span of a view carries the name of a face: `spanStyle` draws the underline of a span of a face only (a token
+  // whose style has an underline is a link, drawn as its token says).
   state.terminalView?.lines.forEach((line, i) => {
-    if (line.spans.length > 0) out[state.terminalView!.from + i] = line.spans;
+    if (line.spans.length > 0) out[state.terminalView!.from + i] = line.spans.map((span) => ({ ...span, face: "terminal-view-cell" }));
   });
   return out;
 }

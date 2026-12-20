@@ -99,6 +99,8 @@ function render(state: EditorState, banner?: string) {
     }
     const tc = state.terminalCursor;
     if (tc) moveTo(Math.max(0, Math.min(height - 2, tc.row)), Math.max(0, Math.min(width - 1, tc.col)));
+    // #681: the screen holds a frame of the terminal mode now: the frame of a view it kept is no longer on it
+    viewFrameOnScreen = undefined;
     return;
   }
   terminalFrameOnScreen = undefined;
@@ -161,8 +163,9 @@ function render(state: EditorState, banner?: string) {
     if (frame === viewFrameOnScreen) return;
     viewFrameOnScreen = frame;
     if (hasTabBar) writeAt(0, 0, `${renderTabBarAnsi(state.tabs!, state.currentTabIndex ?? 0, width)}\x1b[K`);
+    // every row is written again, the last row of the buffer among them: it covers a message the frame before
+    // drew there (a status message draws over the last row of the buffer, when there is one — written below)
     lines.forEach((line, i) => writeAt(i + tabBarHeight, 0, `${line}\x1b[K`));
-    writeAt(height - 2, 0, `\x1b[K`);
     writeAt(height - 1, 0, `${status}\x1b[K`);
   } else {
   clearScreen();

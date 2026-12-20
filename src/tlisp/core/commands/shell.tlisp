@@ -163,8 +163,8 @@ Gives the name of the view, or nil when that terminal has no view."
   "Bring the view shown up to date with what its program wrote; the follow rule.
 While the cursor is on the last line of the view it stays on the last line,
 and the view follows the new output. When the cursor is higher the view
-stays where it was put: the cursor stays on the same text, also when lines
-stop being kept above (the limit was reached)."
+stays where it was put: the cursor stays on the same text; at the limit,
+when lines stop being kept above, it goes up with them, to the first line."
   (let ((id (terminal-view-terminal)))
     (if id
         (let ((name (buffer-current))

@@ -97,6 +97,31 @@ describe("#681 — what is kept: a row as it was drawn", () => {
     expect(textsOf(less).some((text) => /^line \d+: lorem/.test(text))).toBe(true);
   });
 
+  test("a program that keeps a bar at the bottom of the primary screen and scrolls the rows above it (a region from row 0): the rows that leave the top are kept, in order, and the bar is not", () => {
+    const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
+    // the bar is written on the last row first; then the scroll region is rows 1 to 29 (0 to 28 for the screen)
+    t.feed("\x1b[30;1H\x1b[2KTHE BAR\x1b[1;29r");
+    t.feed(Array.from({ length: 60 }, (_, i) => `row ${i + 1}\r\n`).join(""));
+    // the view holds every line the program wrote, in order; then the row of the cursor of the program (empty: the
+    // next line it writes), above the bar; the bar last
+    expect(textsOf(t)).toEqual([...Array.from({ length: 60 }, (_, i) => `row ${i + 1}`), "", "THE BAR"]);
+    expect(t.keptCount()).toBeGreaterThan(0);
+    expect(t.keptRows(0, t.keptCount()).every((row) => row.text.startsWith("row "))).toBe(true);
+    expect(t.keptRows(0, t.keptCount()).map((row) => row.text)).toEqual(textsOf(t).slice(0, t.keptCount()));
+  });
+
+  test("rows the program deletes at the top of the primary screen (ESC [ M on row 1) leave the top like a scroll: they are kept", () => {
+    const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
+    t.feed("\x1b[30;1H\x1b[2KTHE BAR\x1b[1;29r");
+    t.feed(Array.from({ length: 60 }, (_, i) => `row ${i + 1}\r\n`).join(""));
+    t.feed("\x1b[H\x1b[M\x1b[M\x1b[M\x1b[M\x1b[M");
+    // five rows more left the top: every line the program wrote is still in the view, in order, and the bar is still there
+    const lines = textsOf(t);
+    expect(lines.filter((line) => line.startsWith("row "))).toEqual([...Array.from({ length: 60 }, (_, i) => `row ${i + 1}`)]);
+    expect(lines.at(-1)).toBe("THE BAR");
+    expect(t.keptCount()).toBeGreaterThan(5);
+  });
+
   test("a loop that repaints in place on the primary screen keeps what had left the screen before it, and each row is the row the screen drew", () => {
     const raw = rawOf("spinner-repaint");
     const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
@@ -181,7 +206,7 @@ describe("#681 — the line the program wrote: rows the width wrapped are one li
     expect(numbers).toBeDefined();
     expect(numbers!.text.length).toBe(691);
     expect(numbers!.breaks).toEqual([100, 200, 300, 400, 500, 600]);
-    // the three lines of grep --color: the match is bold and red
+    // the four lines of grep --color: the match is bold and red
     const matches = lines.filter((line) => line.spans.some((span) => span.style.bold && span.style.fg === "#cd0000"));
     expect(matches.map((line) => line.text)).toEqual([
       "11:nobody:*:-2:-2:Unprivileged User:/var/empty:/usr/bin/false",

@@ -137,9 +137,11 @@ export class ScreenBuffer {
    */
   private continuedRows = new WeakSet<Line>();
   /**
-   * #681: called for each row that leaves the top of the whole PRIMARY screen by a scroll (the rows a terminal
-   * keeps above its screen): the row as it was drawn, and whether the row that follows it on the screen began by
-   * the wrap of the width. Nothing is called for a scroll of a region or of the alternate screen.
+   * #681: called for each row that leaves ROW 0 of the primary screen (the rows a terminal keeps above its
+   * screen): the row as it was drawn, and whether the row that follows it began by the wrap of the width. It is
+   * called for a scroll whose region begins at row 0, whatever its bottom (a program that keeps a bar at the bottom
+   * and scrolls the rows above it), and for lines a program deletes on row 0. Nothing is called for a scroll of a
+   * region that begins lower, or of the alternate screen: those rows leave the region, not the screen.
    */
   onRowLeaving: ((cells: Line, wrapped: boolean) => void) | null = null;
   /** #681: called when a program clears what is kept above the screen (ESC [ 3 J), as it clears `scrollback`. */
@@ -259,11 +261,11 @@ export class ScreenBuffer {
   private scrollUp(n: number): void {
     const { top, bottom } = this.scrollRegion;
     for (let i = 0; i < n; i++) {
+      // #681: the row leaves row 0 of the primary screen: it is kept as it was drawn, the row that follows it on
+      // the screen telling whether the line goes on there
+      if (top === 0 && !this.altBuffer) this.onRowLeaving?.(this.cells[top]!, this.isContinuedRow(top + 1));
       // Push top line to scrollback (only if primary buffer + full screen region)
       if (top === 0 && bottom === this.rows - 1 && !this.altBuffer) {
-        // #681: the row leaves the screen as it was drawn; the row that follows it on the screen tells whether
-        // the line goes on there
-        this.onRowLeaving?.(this.cells[top]!, this.isContinuedRow(top + 1));
         this.scrollback.push(this.cells[top]!);
         if (this.scrollback.length > MAX_SCROLLBACK) this.scrollback.shift();
       }
@@ -310,6 +312,10 @@ export class ScreenBuffer {
     if (top > bottom || top < this.scrollRegion.top) return;
     this.cursor.col = 0; // xterm: IL/DL move the cursor to column 1
     const count = Math.min(n, bottom - top + 1);
+    // #681: lines deleted on row 0 of the primary screen leave the top of the screen like a scroll: they are kept
+    if (top === 0 && !this.altBuffer) {
+      for (let i = 0; i < count; i++) this.onRowLeaving?.(this.cells[i]!, this.isContinuedRow(i + 1));
+    }
     const region = this.cells.slice(top, bottom + 1);
     const kept = region.slice(count);
     this.cells.splice(top, region.length,

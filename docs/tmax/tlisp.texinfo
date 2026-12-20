@@ -7447,8 +7447,9 @@ Give the number of the terminal whose view is the buffer shown, else
 @deffn Function terminal-view-sync name
 Bring the text of the buffer @var{name} up to date with what the terminal
 it is the view of holds: the lines the program wrote.  Give how many whole
-lines stopped being kept above the screen by this update (the limit was
-reached), else 0; @code{nil} when the buffer is not the view of a terminal.
+lines stopped being kept above the screen since the update before (the
+limit was reached: the text of the view moved up by as many lines), else
+0; @code{nil} when the buffer is not the view of a terminal.
 The cursor does not move by this call.
 @end deffn
 
@@ -7476,7 +7477,9 @@ them.  @code{nil} for a name that is not a key a terminal sends.
 @deffn Function terminal-view-refresh
 Bring the view shown up to date with what its program wrote, by the follow
 rule: the cursor on the last line stays on the last line (the view follows
-the new output); higher, it stays on the same text.  Give @code{t}, or
+the new output); higher, it stays on the same text.  At the limit, when
+lines stop being kept above the screen, a higher cursor goes up with them,
+to the first line, and the top of the view with it.  Give @code{t}, or
 @code{nil} when the buffer shown is not the view of a terminal.  The editor
 runs it before each key and each time its state is read.
 @end deffn

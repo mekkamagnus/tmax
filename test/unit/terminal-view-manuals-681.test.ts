@@ -35,6 +35,14 @@ describe("#681 — the reference of T-Lisp (docs/tmax/tlisp.texinfo)", () => {
     expect(reference).toMatch(/@defvar terminal-view-history-limit[\s\S]{0,300}?10,000|@defvar terminal-view-history-limit[\s\S]{0,300}?10000/);
     expect(reference).toMatch(/@deffn Function terminal-view-p[\s\S]{0,200}?@kbd\{C-\\\}/);
   });
+
+  test("the entries and the manual say what happens at the limit: a higher cursor goes up with the lines that stop being kept, to the first line", () => {
+    expect(reference).toMatch(/@deffn Function terminal-view-sync[\s\S]{0,900}?lines stopped being kept/);
+    expect(reference).toMatch(/@deffn Function terminal-view-refresh[\s\S]{0,900}?at the limit[\s\S]{0,200}?first line/i);
+    const section = manual.slice(manual.indexOf("@node The View of a Terminal\n"));
+    const body = section.slice(0, section.indexOf("\n@node ", 10) > 0 ? section.indexOf("\n@node ", 10) : undefined);
+    expect(body).toMatch(/at the limit[\s\S]{0,200}?first line/i);
+  });
 });
 
 describe("#681 — the manual of the editor (docs/tmax/tmax.texinfo)", () => {

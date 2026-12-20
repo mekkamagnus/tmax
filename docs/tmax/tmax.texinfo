@@ -748,8 +748,10 @@ were drawn: their colours are kept, and a line the width of the terminal
 wrapped over several rows is one line, drawn where its rows ended.  The
 program keeps running, and the view is live: it follows what the program
 writes while the cursor is on the last line, and it stays where it was put
-when the cursor is higher.  In the view, @kbd{i} or @kbd{a} gives the keys
-back to the program.
+when the cursor is higher; at the limit of what the terminal keeps, a
+cursor that is higher goes up with the lines that stop being kept, to the
+first line.  In the view, @kbd{i} or @kbd{a} gives the keys back to the
+program.
 
 Every command of the normal state works in the view: the motions, the
 visual mode and its copy, a search, @kbd{:} and @kbd{SPC ;}.  The text is
@@ -771,7 +773,8 @@ no line above it, the editor sends the scroll keys to the program
 
 A terminal keeps the rows that leave the top of its screen, at most
 @code{terminal-view-history-limit} of them (10,000 by default); at the limit
-the oldest go first.  The key of the scroll is one setting,
+the oldest go first: a cursor higher than the last line then goes up with
+the lines that stop being kept, to the first line.  The key of the scroll is one setting,
 @code{terminal-view-scroll-keys}, changed from an init file with
 @code{(editor/commands/shell/terminal-view-set-scroll-keys "PageUp")}.
 
