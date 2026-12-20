@@ -43,11 +43,13 @@ start of the editor and a workspace shown to its editor."
 
 ;; #374, the user's decision on F9.
 ;; #624: WHAT SAVE-BUFFER GIVES (a comment, not the description: a command does not say what it
-;; gives). The PATH when it wrote the file; nil when it refused (the file changed on the disk since
-;; the buffer knew it) and for a buffer with no file. The doors which save AND go on read it:
-;; `:wq` and `:x` quit only when it is a path, the gate of kill-buffer kills only then, `:wa` and
-;; save-some-buffers count a nil apart and name it in their summary, and the doors of TypeScript
-;; (the RPC save-file, the RPC command save-buffer) fail their call.
+;; gives). What `message` answered when it wrote — `Saved <path>`, as before this piece (a row
+;; of #506 and the configuration of a person may read it) — and nil when it refused (the file
+;; changed on the disk since the buffer knew it) and for a buffer with no file. The doors which
+;; save AND go on read it: `:wq` and `:x` quit only when the file was written, the gate of
+;; kill-buffer kills only then, `:wa` and save-some-buffers count a nil apart and name it in
+;; their summary, and the doors of TypeScript (the RPC save-file, the RPC command save-buffer)
+;; fail their call.
 (defun save-buffer (&optional filename force)
   "Save current buffer to its associated file. Refuse, and write nothing,
 when the file changed on disk since the buffer came to know it (at the open,
@@ -95,8 +97,8 @@ current buffer)."
     ;; read after the write, as before #624): a subsequent external change is
     ;; detected. hashmap-set returns a new hashmap (immutable) — must setq back.
     (setq saved-modtimes (hashmap-set saved-modtimes path (or (file-modtime path) "")))
-    (message (concat "Saved " path))
-    path))
+    ;; The last form is what the function gives: the words of the line (not the path alone).
+    (message (concat "Saved " path))))
 
 ;; quick-save / save-file — thin wrappers over save-buffer (SPC x s / M-x).
 ;; #49 / BUG-43.

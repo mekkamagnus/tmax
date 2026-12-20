@@ -195,14 +195,14 @@ describe("SPEC-624, the table: the server of a daemon and the editor of a termin
     });
   }, 30_000);
 
-  test("C-2 save-buffer answers the path when it wrote, nil when it refused, and nil with the words when the buffer has no file", async () => {
+  test("C-2 save-buffer answers what it answered before the piece when it wrote (the words of the line, Saved <path>), nil when it refused, and nil with the words when the buffer has no file", async () => {
     await withServer({}, async ({ editor, handlers, json, p }) => {
       const file = join(p.home, "a.txt");
       writeFileSync(file, ORIGINAL);
       await handlers.open({ filepath: file });
       await typeX(editor);
       const time = statSync(file).mtimeMs;
-      expect([await json("(save-buffer)"), readFileSync(file, "utf8") !== ORIGINAL, statSync(file).mtimeMs !== time]).toEqual([file, true, true]);
+      expect([await json("(save-buffer)"), readFileSync(file, "utf8") !== ORIGINAL, statSync(file).mtimeMs !== time, said(editor)]).toEqual([`Saved ${file}`, true, true, `Saved ${file}`]);
       anotherProgramWrites(file, OTHER);
       const mtime = statSync(file).mtimeMs;
       expect([await json("(save-buffer)"), ...untitled(file, mtime)]).toEqual([null, OTHER, true]);
@@ -244,11 +244,11 @@ describe("SPEC-624, the table: the server of a daemon and the editor of a termin
       expect([editor.getState().currentBufferName, await json("(save-buffer)"), ...untitled(dated, statSync(dated).mtimeMs), said(editor)]).toEqual(["dated.txt", null, OTHER, true, REFUSED]);
       // The buffer whose file did not change since its dated save: written (its text is its file's, the write changes the time alone).
       await json('(buffer-switch "same.txt")');
-      expect([await json("(save-buffer)"), readFileSync(same, "utf8"), said(editor)]).toEqual([same, "SAME\n", `Saved ${same}`]);
+      expect([await json("(save-buffer)"), readFileSync(same, "utf8"), said(editor)]).toEqual([`Saved ${same}`, "SAME\n", `Saved ${same}`]);
       await json('(buffer-switch "dated.txt")');
       await json("(revert-buffer)");
       expect(await json("(buffer-text)")).toBe(OTHER);
-      expect(await json("(save-buffer)")).toBe(dated);
+      expect(await json("(save-buffer)")).toBe(`Saved ${dated}`);
     });
   }, 30_000);
 
@@ -354,7 +354,7 @@ describe("SPEC-624, the table: the server of a daemon and the editor of a termin
       await handlers.open({ filepath: file });
       await typeX(editor);
       anotherProgramWrites(file, OTHER);
-      expect([await json("(save-buffer nil t)"), readFileSync(file, "utf8"), said(editor)]).toEqual([file, `X${ORIGINAL}`, `Saved ${file}`]);
+      expect([await json("(save-buffer nil t)"), readFileSync(file, "utf8"), said(editor)]).toEqual([`Saved ${file}`, `X${ORIGINAL}`, `Saved ${file}`]);
       const second = anotherProgramWrites(file, OTHER);
       await typeX(editor, "Y");
       expect([await json("(save-buffer)"), ...untitled(file, second), said(editor)]).toEqual([null, OTHER, true, REFUSED]);
