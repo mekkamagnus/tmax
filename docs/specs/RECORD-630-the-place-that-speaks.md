@@ -13,6 +13,11 @@ their round.
 
 | ID | Round | Criterion | Severity | The finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-1 | MAJOR | the criterion and the row promised "thirty looks at least" in a window of 600 ms: the window holds seventeen (a look costs its 20 ms and its calls of `ps`, about 35 ms), as the red log itself shows | fixed after round 1 |
+| F-2 | 1 | C-3 | MINOR | the comment of the row by the script says "three looks more at least … four lines": the window gave two looks more, three lines | fixed after round 1 |
+| F-3 | 1 | C-3 | MINOR | the leaving of the queue was proved by the line of the script alone ("it left the queue" is said whatever the removal answered): the queue was not read after the exit | fixed after round 1 |
+| F-4 | 1 | C-2 | MINOR | no assertion tied the age of a later line to its moment: five lines all carrying the age of arrival would pass both rows | fixed after round 1 |
+| F-5 | 1 | — | MINOR | the census searched one file: `test/unit/adw-flow.test.ts` reads `heavy-run: waiting behind` twice — a fourth row, and a reader of the line | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -24,10 +29,20 @@ Every hour is that of the machine (UTC + 8), read in a log or by `date`.
 | M-1 | The lines of wait in the logs of the takes of #627, on the code of `main` | `wc -l` and `grep -c "heavy-run: waiting"` on `GRADE/627/landing/take-first-chain.log` and `GRADE/627/landing/take.log` (the takes of the two chains of #627, by the same script as `main` `98153097` for this line); the same lines with the age cut out, `sort -u` | The first take (it waited from 10:07 to 11:05): 3,382 lines of wait in a log of 3,387; all differ (the age); without the age 2 distinct lines (behind the chain of #624, then behind the baseline of `main`). The second (12:25 to 12:40): 928 lines of wait in 933; without the age 2 distinct |
 | M-2 | The rows of the piece against the script of `main` `98153097` | `bun GRADE/630/one.ts red-on-main-heavy-run --pattern "speaks when its place changes" test/unit/heavy-run.test.ts`, at 13:19:52 (the first line of the log names `98153097`) → `GRADE/630/red/red-on-main-heavy-run.log` | 0 pass, 2 fail: the row by the function received 17 lines of wait where 1 was asked (the age: "590ms ago", "626ms ago"); the row by the script received 3 where 1 was asked |
 | M-3 | The whole files on the fix, BEFORE its commit (the tree at `98153097` with the two files of the fix changed: the first line of each log says so) | `bun GRADE/630/one.ts green-whole-file-heavy-run …`, then `green-rows-630` after the step of the order was added to the row; the typechecks → `GRADE/630/logs/`, `GRADE/630/typecheck/` | `test/unit/heavy-run.test.ts`: 52 pass, 0 fail (50 on `main`: two rows more); `test/unit/lead-watch.test.ts`: 30 pass, 0 fail; `test/unit/main-baseline.test.ts`: 31 pass, 0 fail. `typecheck:src`, `typecheck:test`, `typecheck`: exit 0 |
+| M-4 | The whole file on the rows as round 1 asked them to be; the two rows of the piece against the script of `main` again, in their final shape; the row of the engine that reads the line | `bun GRADE/630/one.ts after-r1-heavy-run test/unit/heavy-run.test.ts` (13:32:37); `bash GRADE/630/red-on-main.sh red-on-main-final-rows` (13:33:55: the script of `main` `98153097` in the tree, the one of the head put back and compared byte by byte); `bun GRADE/630/one.ts adw-flow-the-row-of-the-lock test/unit/adw-flow.test.ts --pattern "…"` (13:34:45) → `GRADE/630/logs/`, `GRADE/630/red/red-on-main-final-rows.log` | The whole file: 52 pass, 0 fail (HEAD `3547b73f` in the first line; `heavy-run.test.ts` 52 pass, 0 fail). The final rows against the script of `main`: 0 pass, 2 fail — the row by the function received 2 lines of wait where 1 was asked (the holder is 100 s old in that row: the age changes once a second, and the window is 1.1 s), the row by the script 3 where 1 was asked. The row of the engine ("the lock of the engine and the lock of the script are ONE…") on the head: 1 pass, 0 fail |
 
 ## Seen red on the code of main
 
 M-2: two rows red on `main` `98153097` at the assertion of the defect (`GRADE/630/red/`).
+
+## Round 1 — 2026-12-20
+
+- **Head:** `3547b73f`, `docs(specs): #630 — RECORD-630: M-3 says that its runs were made before the commit of the fix`. **Grader:** glm-5.4[1m] (13:27:38 to 13:31:20; `GRADE/630/round-1/`).
+- **Verdict:** C-1: NOT MET; C-2: MET; C-3: MET; C-4: MET; C-5: MET; C-6: DEFERRED; C-7: DEFERRED; C-8: DEFERRED; C-9: DEFERRED; `GRADE: 7/10`.
+- **Coach:** none before the fix — AGAINST THE RULE of the loop (a coach runs between the grader and the fix in every round below the bar: docs/learnings.md): the tab fixed at once. The coach is run after the fix and before round 2; its answer is written under round 2.
+- **Classes:** three. (a) A NUMBER OF A CRITERION IS TAKEN FROM THE POLL, NOT FROM THE CLOCK (F-1, F-2): "one every 20 ms" forgot the 15 ms of the calls of `ps` by look. (b) A ROW PROVES BY THE WORDS OF THE SCRIPT WHAT IT SHOULD READ IN THE FOLDER (F-3), and does not read what its title promises (F-4). (c) A CENSUS SEARCHES ONE FOLDER (F-5).
+- **Fix:** `fcb56267`, `docs(specs): #630 — after round 1 (7/10)…`: C-1 counts the LOOKS a window gives (at least ten, by a door the row counts through), C-2 asks that a later line names an older age, C-3 reads the queue after the exit, C-4 and the census name the fourth row and the one reader. `cfd8a2ea`, `test(scripts): #630 — after round 1 (7/10)…`: the row gives a window of 1.1 s at each step and counts its looks through `askPs`; the holder is 100 s old and each later line names an older age; the row by the script reads the queue after the exit.
+- **Tokens (bytes / 4):** prompt 3768, spec 1723, verdict 720, coach 0.
 
 ## Evidence (written once, at the end)
 
