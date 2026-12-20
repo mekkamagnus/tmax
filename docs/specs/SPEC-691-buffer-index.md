@@ -250,6 +250,12 @@ are under `GRADE/691/measure/` (not committed; a copy is in the papers of the ta
     of the branch (`test/unit/terminal-view-tui-681.test.ts`, lines 125 and 126: a fixed sleep of 200 ms, then the
     row of the cursor of the terminal; the suite read 28 where 29 was expected). The piece changes no file of the
     view of a terminal. The record, Evidence.
+25. The sweep leaves two entries in the folder of the tree it runs in (`bun run test:tmax-use`, 05:33 on
+    2026-12-21, in the root of the worktree: `daily/2026-12-21.md` and `test-markdown-full.tex`, 590 bytes). The
+    second shows point 23 once more: it holds the links that `, T` wrote (`\item [Top Heading](#-op-eading)`,
+    `\item [Section A](#-ection-)`: the anchors are made in `markdown-generate-toc`,
+    `src/tlisp/core/commands/markdown/knowledge.tlisp`, and `export.tlisp`, line 137, writes the text of each link
+    as an item). The tab read both and removed them by their literal names.
 
 ## Where the rest is
 
