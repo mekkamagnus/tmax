@@ -1522,6 +1522,24 @@ describe("adw flow, graded: the coach is asked before the block (#560), told the
   });
 });
 
+/** A loop blocked by its check three times, with the answers of the stand-in enough for three reopenings more (each one: a round, two corrections and a coach). */
+const stalledLoop = (s: ReturnType<typeof source>) => {
+  script(s, { build: versions.slice(0, 12), coach: Array.from({ length: 4 }, () => planOf(["C1"])) });
+  const graded = gradedOn("false");
+  return startWith(s, swapped(graded, graded.indexOf("--calls"), 2, "--calls", "40")); // the three reopenings need 25 calls
+};
+
+/** Three REAL reopenings: a reopening on a candidate that did not change is refused (Q-6), so the tree is changed by hand before each `--retry`; each opened round fails its check three times again. */
+const reopenThreeChanged = (b: Box): void => {
+  for (const n of [1, 2, 3]) {
+    writeFileSync(join(b.wt, `mended-${n}.txt`), `changed by hand before the reopening ${n}\n`);
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([again.code, again.out]).toEqual([1, expect.stringContaining(`(reopened ${n} of 3)`)]);
+    expect(again.all).toContain("is BLOCKED (verify-failed-thrice)");
+  }
+  expect(loopOf(b).reopened).toBe(3);
+};
+
 describe("adw flow: a blocked loop is reopened in place, and a step tried again is told its try before (#519, #559; 2026-12-20)", () => {
   // -- round 2 of the grading (F-12, F-13, F-15): the final checks under the id of their round; one reading of the ways
 
@@ -1609,19 +1627,17 @@ describe("adw flow: a blocked loop is reopened in place, and a step tried again 
 
   test("after the THIRD reopening the loop is not opened again: the report of a resume and the refusal of a new run name `--fresh` alone, and say why", 180_000, () => {
     const s = source();
-    script(s, { build: versions.slice(0, 3), coach: [planOf(["C1"])] });
-    const { box: b, r } = startWith(s, gradedOn("false"));
+    const { box: b, r } = stalledLoop(s);
     expect(r.all).toContain("is BLOCKED (verify-failed-thrice)");
-    for (const n of [1, 2, 3]) expect(cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b)).code).toBe(1);
-    expect(loopOf(b).reopened).toBe(3);
+    reopenThreeChanged(b);
     const plain = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
-    expect([plain.code, plain.all]).toEqual([1, expect.stringContaining("the loop is over, BLOCKED (candidate-unchanged)")]);
+    expect([plain.code, plain.all]).toEqual([1, expect.stringContaining("the loop is over, BLOCKED (verify-failed-thrice)")]);
     expect(plain.all).toContain("The loop was opened again three times in this run: it is not opened again.");
     expect(plain.all).toContain("`flow start --id 0f0e0d0c --fresh …`");
     expect(plain.all).not.toContain("--retry"); // a way that leads nowhere is not named
     const refused = cmd(started(s, ["--id", b.ws, "--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"]), gradedEnv(b), ["dddddddd"]);
     expect(refused.code).toBe(2);
-    expect(refused.err).toContain("is BLOCKED (candidate-unchanged)");
+    expect(refused.err).toContain("is BLOCKED (verify-failed-thrice)");
     expect(refused.err).toContain("The loop was opened again three times in this run: it is not opened again");
     // (F-24) the third text: `--retry` itself is refused with the same words
     const capped = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
@@ -1685,21 +1701,25 @@ describe("adw flow: a blocked loop is reopened in place, and a step tried again 
     canonical(committed(b));
   });
 
-  test("a reopening changes nothing by itself: on a candidate that did not change the round is not entered; a loop is reopened at most THREE times in a run, then the command refuses and names a new run", 120_000, () => {
+  test("a reopening needs a candidate that CHANGED (Q-6): on a candidate that did not change since the round before `--retry` is refused before `reopened` is written, and spends none of the three; with the tree changed by hand the loop is reopened, at most THREE times in a run, then the command refuses and names a new run", 300_000, () => {
     const s = source();
-    script(s, { build: versions.slice(0, 3), coach: [planOf(["C1"])] });
-    const { box: b, r } = startWith(s, gradedOn("false"));
+    const { box: b, r } = stalledLoop(s);
     expect(r.all).toContain("is BLOCKED (verify-failed-thrice)");
     const before = reserved(b).length;
     const askedBefore = asked(b).length;
+    // Nothing changed since round 3 was pinned: three tries, three refusals; nothing written, nothing launched, nothing spent.
     for (const n of [1, 2, 3]) {
       const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
-      expect([again.code, again.all]).toEqual([1, expect.stringContaining("is BLOCKED (candidate-unchanged)")]);
-      expect(again.out).toContain(`(reopened ${n} of 3)`);
-      expect(loopOf(b).reopened).toBe(n);
+      expect([again.code, again.err]).toEqual([2, expect.stringContaining("is NOT opened: the candidate in the worktree is the candidate of round 3, and nothing changed since the round before")]);
+      expect(again.err).toContain("Change the worktree first, by hand");
+      expect(again.err).toContain("`flow resume --id 0f0e0d0c --run aaaaaaaa --retry` opens one round more (reopened 0 of 3 so far)");
+      expect(again.err).toContain("--fresh");
     }
-    expect(journal(b).map((e) => e.kind).slice(-6)).toEqual(["reopened", "round", "reopened", "round", "reopened", "round"]);
-    expect([reserved(b).length, asked(b).length]).toEqual([before, askedBefore]); // nothing was launched
+    expect([reserved(b).length, asked(b).length, loopOf(b).reopened, journal(b).filter((e) => e.kind === "reopened").length]).toEqual([before, askedBefore, 0, 0]);
+    reopenThreeChanged(b);
+    expect(journal(b).filter((e) => e.kind === "reopened")).toHaveLength(3);
+    // At the cap: refused, though the tree changed.
+    writeFileSync(join(b.wt, "mended-4.txt"), "changed once more\n");
     const fourth = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
     expect([fourth.code, fourth.err]).toEqual([2, expect.stringContaining("The loop was opened again three times in this run: it is not opened again")]); // one reading of the ways of a loop at its cap (F-24)
     expect(journal(b).filter((e) => e.kind === "reopened")).toHaveLength(3);

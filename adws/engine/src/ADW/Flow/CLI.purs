@@ -817,7 +817,7 @@ loopWays ctx l =
         <> show l.reopened
         <> " of "
         <> show L.reopenCap
-        <> " so far; a candidate that did not change is not entered: change the worktree first, by hand)"
+        <> " so far; a candidate that did not change is not entered: the reopening is refused and none of the three is spent. Change the worktree first, by hand)"
   , capped: "The loop was opened again three times in this run: it is not opened again"
   }
 
@@ -1060,16 +1060,43 @@ reopenLoop ctx flags kept
                       )
                   )
             | otherwise -> do
-                r <- emit ctx l (_ { kind = "reopened", round = l.round })
-                case r of
-                  Left why -> pure (Left why)
-                  Right _ -> do
-                    _ <- mirror ctx flags
-                    log
-                      ( "--retry: the loop is opened again in place (reopened " <> show (l.reopened + 1) <> " of " <> show L.reopenCap
-                          <> "): one round more on the candidate that is in the worktree"
-                      )
-                    pure (Right unit)
+                -- The candidate in the worktree is read BEFORE `reopened` is written (SPEC-560, Q-6: the
+                -- recommended option, taken by the lead on 2026-12-20 under the window of the user): one
+                -- that did not change since the round before would enter no round (`candidate-unchanged`)
+                -- and spend one of the three reopenings for nothing. It is refused here, and none is spent.
+                nowE <- candidateOf kept.worktree.path (loopIndex ctx)
+                case nowE of
+                  Left why -> pure (Left ("adw-flow: the candidate of the worktree cannot be read: " <> why))
+                  Right now
+                    | now == l.candidate ->
+                        pure
+                          ( Left
+                              ( "the loop of the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is NOT opened: the candidate in the worktree is the candidate of round "
+                                  <> show l.round
+                                  <> ", and nothing changed since the round before. Change the worktree first, by hand; then `flow resume --id "
+                                  <> ctx.workspace
+                                  <> " --run "
+                                  <> ctx.run
+                                  <> " --retry` opens one round more (reopened "
+                                  <> show l.reopened
+                                  <> " of "
+                                  <> show L.reopenCap
+                                  <> " so far). To begin from nothing, give --fresh: a new run beside a blocked one is refused without it (`flow start --id "
+                                  <> ctx.workspace
+                                  <> " --fresh …`)."
+                              )
+                          )
+                    | otherwise -> do
+                        r <- emit ctx l (_ { kind = "reopened", round = l.round })
+                        case r of
+                          Left why -> pure (Left why)
+                          Right _ -> do
+                            _ <- mirror ctx flags
+                            log
+                              ( "--retry: the loop is opened again in place (reopened " <> show (l.reopened + 1) <> " of " <> show L.reopenCap
+                                  <> "): one round more on the candidate that is in the worktree"
+                              )
+                            pure (Right unit)
           _ -> pure (Right unit)
 
 -- One pass: where the run stands in its recipe, and what is done about it. When a step
