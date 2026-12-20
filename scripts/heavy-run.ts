@@ -50,7 +50,9 @@
  *   A dead holder is taken over under a guard that one taker makes alone, with a warning.
  *   A folder whose writer never wrote its pid counts as dead after five seconds.
  * - The waiters register under the queue, in order of arrival. Only the first of the queue
- *   takes the lock when it is free; a newcomer registers behind those that wait.
+ *   takes the lock when it is free; a newcomer registers behind those that wait. A take that
+ *   waits says its place when the holder, the order of the queue or the number of waiters
+ *   changes — never for the age in the line alone (#630).
  * - `status` says of a holder "taken <hour>": the hour in the folder of a holder is the MOMENT
  *   of the take, never that of the arrival of its take (a take that waited an hour was read as
  *   the holder of that hour: #634). A waiter is said "waiting since" the hour it arrived.
@@ -598,7 +600,7 @@ export const acquireLock = async (lockDir: string, record: LockRecord, options: 
   const holderDir = join(lockDir, HOLDER);
   const me: LockRecord = { pid: process.pid, started: startTimeOf(process.pid) ?? "", label: record.label, worktree: record.worktree, since: record.since };
   let myName: string | undefined;
-  let lastSaid = "";
+  let lastKey = "";
   const leaveQueue = (): void => {
     if (myName !== undefined) removeRecordDir(join(lockDir, QUEUE, myName));
     myName = undefined;
@@ -642,7 +644,7 @@ export const acquireLock = async (lockDir: string, record: LockRecord, options: 
               ? `heavy-run: WARNING: the lock was held by a dead process and is taken over: ${lineOf(holder.record, "taken", Date.now())}`
               : "heavy-run: WARNING: the lock was held by a folder whose writer never wrote: taken over.",
           );
-          lastSaid = "";
+          lastKey = "";
           continue;
         }
       }
@@ -652,9 +654,12 @@ export const acquireLock = async (lockDir: string, record: LockRecord, options: 
       const place = live.filter((waiter) => waiter.name < myName!).length + 1;
       const held = now.kind === "read" ? `behind ${lineOf(now.record, "taken", Date.now())}` : now.kind === "written" ? "behind a lock being taken" : "for the lock";
       const line = `heavy-run: waiting ${held}: place ${place} of ${live.length} in the queue.`;
-      if (line !== lastSaid) {
+      // A line is said when the HOLDER, the ORDER of the queue or the NUMBER of waiters changes, never for the age
+      // in it alone (a take that waited 58 minutes wrote 3,382 lines: #630). The key holds no age.
+      const key = `${now.kind === "read" ? `${now.record.pid} ${now.record.started}` : now.kind}|${live.map((waiter) => waiter.name).join(",")}`;
+      if (key !== lastKey) {
         say(line);
-        lastSaid = line;
+        lastKey = key;
       }
       await Bun.sleep(pollMs);
     }

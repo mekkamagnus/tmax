@@ -14,6 +14,9 @@
  *   and with no folder named, every verb of the script REFUSES: another lock would be taken, and a
  *   heavy run would go beside the others.
  *
+ *   #630: a take that waits said its line at every look, for the age in it. A line is said now when the
+ *   holder, the order of the queue or the number of waiters changes.
+ *
  *   A TEST NEVER TAKES THE LOCK OF THE MACHINE (`~/.heavy-run`). Every run of the script in
  *   this file goes through ONE door, `heavy()`, which gives a private folder by the flag and
  *   by the environment name; the last row reads this file and keeps it so. Bun marks a test
@@ -573,6 +576,85 @@ describe("heavy-run: one lock, one queue", () => {
     expect(answer.stderr).toContain("ended by a signal to the runner (SIGTERM)");
     expect(await status()).toContain("holder: none");
     expect(tree.filter((row) => isAlive(row.pid) && startTimeOf(row.pid) === row.started)).toEqual([]);
+  });
+});
+
+describe("heavy-run: a take that waits speaks when its place changes (#630)", () => {
+  test("a waiting take says its line when it arrives, and then only when the holder, the order of the queue or the number of waiters changes: never for the age alone", { timeout: 60_000 }, async () => {
+    const started = startTimeOf(process.pid)!;
+    writeHolder(process.pid, started, "a live holder by hand");
+    const second = liveProcess();
+    const first = liveProcess();
+    const newHolder = liveProcess();
+    try {
+      const said: string[] = [];
+      const me = { pid: process.pid, started, label: "the waiter", worktree: DIR, since: new Date().toISOString() };
+      const watch = { pid: newHolder.pid!, started: startTimeOf(newHolder.pid!)!, label: "", worktree: "", since: "" };
+      let held: boolean | undefined;
+      const waiting = acquireLock(LOCK, me, { limitMs: 60_000, pollMs: 20, watch, say: (line) => said.push(line) }).then((answer) => {
+        held = answer;
+        return answer;
+      });
+      /** The lines of wait said until now. */
+      const lines = (): string[] => said.filter((line) => line.includes("waiting"));
+      // Thirty looks at least (one every 20 ms): a line by look would be thirty lines.
+      await Bun.sleep(600);
+      expect(held).toBeUndefined();
+      expect(lines().length, said.join("\n")).toBe(1);
+      expect(lines()[0]).toContain(`waiting behind "a live holder by hand" — pid ${process.pid}, taken `);
+      expect(lines()[0]).toMatch(/\(\d[^)]*ago\)/); // the age of the holder is said, at the moment of the line
+      expect(lines()[0]).toContain("place 1 of 1 in the queue.");
+      // A second waiter arrives BEHIND: the number of waiters changes.
+      expect(makeRecordDir(join(LOCK, "queue", `00000009-${second.pid}`), { pid: second.pid!, started: startTimeOf(second.pid!)!, label: "the second", worktree: DIR, since: new Date().toISOString() })).toBe(true);
+      await Bun.sleep(600);
+      expect(lines().length, said.join("\n")).toBe(2);
+      expect(lines().at(-1)).toContain("place 1 of 2 in the queue.");
+      // The ORDER changes and the number does not: the second is taken out of the queue, and one that LIVES arrives AHEAD.
+      expect(removeRecordDir(join(LOCK, "queue", `00000009-${second.pid}`))).toBe(true);
+      expect(makeRecordDir(join(LOCK, "queue", `00000000-${first.pid}`), { pid: first.pid!, started: startTimeOf(first.pid!)!, label: "the first", worktree: DIR, since: new Date().toISOString() })).toBe(true);
+      await Bun.sleep(600);
+      expect(lines().length, said.join("\n")).toBe(3);
+      expect(lines().at(-1)).toContain("place 2 of 2 in the queue.");
+      // The one ahead is gone: the order and the number change.
+      first.kill();
+      await first.exited;
+      await Bun.sleep(600);
+      expect(lines().length, said.join("\n")).toBe(4);
+      expect(lines().at(-1)).toContain("place 1 of 1 in the queue.");
+      // The holder is another now.
+      expect(removeRecordDir(join(LOCK, "holder"))).toBe(true);
+      writeHolder(newHolder.pid!, startTimeOf(newHolder.pid!)!, "the new holder");
+      await Bun.sleep(600);
+      expect(held).toBeUndefined();
+      expect(lines().length, said.join("\n")).toBe(5);
+      expect(lines().at(-1)).toContain('waiting behind "the new holder"');
+      expect(lines().at(-1)).toContain("place 1 of 1 in the queue.");
+      // The new holder is the process the wait is for: it dies, the wait ends, and nothing is held.
+      newHolder.kill();
+      await newHolder.exited;
+      expect(await waiting).toBe(false);
+    } finally {
+      second.kill();
+      first.kill();
+      newHolder.kill();
+      await Promise.all([second.exited, first.exited, newHolder.exited]);
+    }
+  });
+
+  test("by the script: a take that waits three seconds behind a live holder says ONE line of wait, with the age of the holder at that moment", { timeout: 60_000 }, async () => {
+    writeHolder(process.pid, startTimeOf(process.pid)!, "a live holder by hand");
+    const waiting = heavy(["take", "--label", "the patient", "--", "/bin/sh", "-c", "exit 0"]);
+    await until("the take is in the queue", () => waiterNamed("the patient") !== undefined);
+    // Three looks more at least (one a second): a line by look would be four lines.
+    await Bun.sleep(3000);
+    waiting.kill();
+    const answer = await settled(waiting);
+    expect(answer.exit).toBe(143);
+    const lines = answer.stderr.split("\n").filter((line) => line.includes("heavy-run: waiting"));
+    expect(lines.length, answer.stderr).toBe(1);
+    expect(lines[0]).toContain('waiting behind "a live holder by hand"');
+    expect(lines[0]).toContain("place 1 of 1 in the queue.");
+    expect(answer.stderr).toContain("it left the queue");
   });
 });
 
