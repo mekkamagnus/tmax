@@ -52,8 +52,9 @@
  *   `@code{…}`, a function that a form bound to that key in that keymap or in that state calls (by its name as the
  *   code spells it or by its short name); and each key of each keymap has an item that names a function of ITS form.  When the form
  *   of a key calls more than one function, the item names THE command of the key (`THE_COMMAND_OF`), not a function the form calls in
- *   passing.  A table whose items tell the keys of two states is refused.  What the item SAYS of the command is read by a reader,
- *   not by this test.
+ *   passing.  A table whose items tell the keys of two states is refused; so is a table that says a state which is not that of its
+ *   keys.  A mode whose section has several tables that tell the same keys (`SAME_KEYS_IN_EVERY_TABLE`) has every key of it in
+ *   EACH of them.  What the item SAYS of the command is read by a reader, not by this test.
  * - Row 4: no item of the section of a mode names a key that is not a key of that mode; no item stands outside a
  *   table, no `@itemx` stands apart from every item, and no words stand after the key on the line of an item (a key is
  *   written whole on its line: a description begins on the next line).
@@ -62,9 +63,11 @@
  * - Row 6: every message the section of such a mode quotes is printed by the code (a sequence of the literals of ONE call
  *   that prints, each `@var{…}` of the manual standing for a value the call computes); a message built in another function
  *   than the call that prints it stands in `WRITTEN_ELSEWHERE` with its file, and each part of it is held by a literal of
- *   that file.  A prompt the section quotes in `@samp{…}` (a text that ends with a colon) is a literal of a call that asks.  The
- *   reader does not tell which command prints a message it recognises: a message quoted under an item that does not print it is
- *   read by a reader, not by this test.
+ *   that file.  A prompt the section quotes in `@samp{…}` (a text that ends with a colon) is a literal of a call that asks; a
+ *   prompt built around a value, quoted after `asks`, is printed by a call that asks.  WHAT IS READ as a message is said in the
+ *   comment of `messagesOf`: a quote that begins with a word of `MESSAGE_STARTS`, or that comes right after `says`.  The reader
+ *   does not tell which command prints a message it recognises, and a quote it does not recognise is not read: a reader reads
+ *   those, not this test.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -350,6 +353,12 @@ const THE_COMMAND_OF: Readonly<Record<string, Readonly<Record<string, string>>>>
   },
   "tlisp-repl-mode": { "C-j": "buffer-insert" },
 };
+/**
+ * The modes whose section has SEVERAL tables of keys that tell the same keys, by mode with their number: every key of the mode is
+ * an item of EACH of them (the chapter of the ADW view tells its five keys with the list and again with a run). A key of the mode
+ * found anywhere in the section would else satisfy row 3 when one of the tables loses it.
+ */
+const SAME_KEYS_IN_EVERY_TABLE: Readonly<Record<string, number>> = { adw: 2 };
 /** Whether a list of names holds a function of a form, by its name as the code spells it or by its short name. */
 const namesAFunctionOf = (names: string[], forms: string[]): boolean => forms.some((form) => functionsCalledIn(form).some((fn) => names.includes(fn) || names.includes(shortName(fn))));
 
@@ -411,17 +420,17 @@ const says = (printed: string, quoted: string): boolean => {
 /**
  * Every message the span quotes, its lines joined by a space (a message can be cut by the end of a line). Two ways of recognising
  * one: (1) a quote in `@code{…}` that begins with a word of `MESSAGE_STARTS` (one word of several, or one word alone that begins
- * with a capital: `Collapsed`); (2) a quote of several words in `@code{…}` or in `@samp{…}` that comes right after the word `says` or
- * `saying`: the manual writes a note of the status line so, whatever its first word (a note of TypeScript, an error of the
- * interpreter, a prompt built around a value). A word alone after `says` is a word of a buffer (`a row says @samp{ended}`): it is
- * read only when it begins with a capital. A sample quoted otherwise (a row of a buffer, a token) is not read.
+ * with a capital: `Collapsed`); (2) a quote in `@code{…}` or in `@samp{…}`, of one word or of several, that comes right after the word
+ * `says` or `saying`: the manual writes a note of the status line so, whatever its first word (a note of TypeScript, an error of the
+ * interpreter, a prompt built around a value); a word that a ROW or a LINE of a buffer holds is written in the manual as what it
+ * `reads` or `shows`, never as what it `says`. A sample quoted otherwise (a token, a row) is not read.
  */
 const messagesOf = (span: Span): string[] => {
   const text = textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ");
   const byItsFirstWord = [...text.matchAll(/@code\{((?:@var\{[^}]*\}|@dots\{\}|@.|[^{}])*)\}/g)]
     .map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""))
     .filter((c) => (c.includes(" ") || /^[A-Z]/.test(c)) && MESSAGE_STARTS.test(c));
-  const afterSays = [...text.matchAll(/\bsay(?:s|ing) @(?:code|samp)\{((?:@var\{[^}]*\}|@.|[^{}])*)\}/g)].map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, "")).filter((c) => c.includes(" "));
+  const afterSays = [...text.matchAll(/\bsay(?:s|ing) @(?:code|samp)\{((?:@var\{[^}]*\}|@.|[^{}])*)\}/g)].map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""));
   return [...byItsFirstWord, ...afterSays];
 };
 /** The heads of the calls that ask a question in the minibuffer. */
@@ -435,10 +444,15 @@ const PROMPT_LITERALS: string[] = CORE_FILES.flatMap((file) => {
     return out;
   });
 });
-/** Every prompt the span quotes in `@samp{…}`: a text that ends with a colon and the blank the code prints after it (the manual writes a question of the minibuffer so; a sample such as `* Name::` is no prompt). */
-const promptsOf = (span: Span): string[] =>
-  [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@samp\{([^{}]*: )\}/g)]
-    .map((m) => fromTexinfo(m[1] ?? "").replace(/\s+$/, ""));
+/**
+ * Every prompt the span quotes in `@samp{…}`: a text that ends with a colon and the blank the code prints after it (the manual
+ * writes a question of the minibuffer so; a sample such as `* Name::` is no prompt). Two kinds: a prompt of one literal of the code
+ * (`Search man: `) is read wherever it stands; a prompt built around a value (`Follow or create [@var{target}]: `) is read after
+ * the word `asks`.
+ */
+const literalPromptsOf = (span: Span): string[] => [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@samp\{([^{}]*: )\}/g)].map((m) => fromTexinfo(m[1] ?? "").replace(/\s+$/, ""));
+/** Every prompt built around a value that the span quotes after `asks` (`Follow or create [@var{target}]: `). */
+const builtPromptsOf = (span: Span): string[] => [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/\basks (@samp\{((?:@var\{[^}]*\}|[^{}])*: )\})/g)].map((m) => fromTexinfo(m[2] ?? ""));
 /** Whether the code prints a message the manual quotes. */
 const printedSomewhere = (quoted: string): boolean => {
   // the first word of the message (with the space after it): every literal of the code that begins a such message begins with it
@@ -529,6 +543,15 @@ describe("#470 — a major mode that has keys of its own has its section in the 
         const told = [...states];
         if (said && told.length === 1 && told[0] !== "" && told[0] !== said[1]) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): it says the ${said[1]} state and tells the keys of the ${told[0]} state`);
       }
+      // a mode whose section has several tables of keys that tell the same keys (the view of the ADW: the list and a run): EACH table
+      // tells every key of the mode, so that a key taken out of one of them is seen
+      if (mode in SAME_KEYS_IN_EVERY_TABLE) {
+        const tables = new Set(items.map((i) => i.table));
+        if (tables.size !== SAME_KEYS_IN_EVERY_TABLE[mode]) wrong.push(`${mode}: ${String(tables.size)} tables of keys in its section (${String(SAME_KEYS_IN_EVERY_TABLE[mode])} measured)`);
+        for (const table of tables) for (const k of keys) {
+          if (!items.some((i) => i.table === table && i.keys.includes(sameKey(k.key)) && namesAFunctionOf(i.codeNames, [k.form]))) wrong.push(`${mode} ${k.key} (of ${k.by}): the table of the line ${String(items.find((i) => i.table === table)?.line)} tells it not`);
+        }
+      }
       for (const k of keys) {
         count++;
         const mine = items.filter((i) => i.keys.includes(sameKey(k.key)));
@@ -571,7 +594,8 @@ describe("#470 — a major mode that has keys of its own has its section in the 
         if (!printedSomewhere(message)) notPrinted.push(`${mode}: ${message}`);
       }
       // a prompt the section quotes in @samp{…} is a literal of a call of the core that asks
-      for (const prompt of new Set(promptsOf(sectionOf(mode).span!))) if (!PROMPT_LITERALS.includes(prompt)) notPrinted.push(`${mode}: the prompt "${prompt}" is no literal of a call that asks`);
+      for (const prompt of new Set(literalPromptsOf(sectionOf(mode).span!))) if (!PROMPT_LITERALS.includes(prompt)) notPrinted.push(`${mode}: the prompt "${prompt}" is no literal of a call that asks`);
+      for (const prompt of new Set(builtPromptsOf(sectionOf(mode).span!))) if (!printedSomewhere(prompt)) notPrinted.push(`${mode}: the prompt "${prompt}" is printed by no call that asks`);
     }
     const sections = new Map(LANDED_MODES.map((mode) => [mode, messagesOf(sectionOf(mode).span!)]));
     for (const [message, where] of Object.entries(WRITTEN_ELSEWHERE)) {
