@@ -25,6 +25,9 @@ their round.
 | F-9 | 1 (coach) | C-6, C-7 | MAJOR | (MEMBER-2 of the coach) CLASS: the last step that is not the loop, for the step before the loop | WRONG: C-7 says `flow status` says a proof that failed; `proofStateOf` reads the same `writerOf` on the kept recipe, which holds the step `document` under `--docs`, so the status says nothing of a proof at its cap and `stoppedIn` (802) does not refuse a new run beside it | DOOR: `writerOf` (the same change as F-2) | CHANGE: with F-2; the row reads the two other readers on the same run | ROW: the row of F-2 (`--docs` with `--check-prove`), read further: a proof that fails at every try is said by `flow status` (`proof` in the JSON) and `flow start --id` without `--fresh` is refused beside it | fixed after round 1 |
 | F-10 | 1 (coach) | C-17 | MINOR | (MEMBER-3 of the coach) CLASS: a text left as it was after its rule changed | WRONG: C-17 asks that the README say the four as they are; line 735 says "a build that fails twice blocks the loop", line 1118 "a check that failed twice" and "ten rounds", lines 653 and 60 "ten rounds without acceptance" | DOOR: the three passages of the README | CHANGE: they say that the second failure asks the coach and the third blocks, and that the cap is ten, one more by each reopening; the bundle is made again by `build.sh` if the text of a prompt is touched, never edited | ROW: none: a text | fixed after round 1 |
 | F-11 | 1 (the proofs under the lock) | C-19 | MAJOR | `test/unit/adw-live.test.ts` red in six of its fourteen rows under both Buns since the four changes: its two stand-ins of a provider answer a research in prose, and a research is asked for its structured end (`research-invalid`); one row more pinned the keys of the JSON of the status, which gained `proof` and `research`. Green on main, red on the head: broken by the piece, seen by no run before (the sixteen files had no valid run) | fixed after round 1 |
+| F-12 | 2 | C-8 | MAJOR | A loop blocked `candidate-changed` after `final.1` settled well is reopened by `flow resume … --retry`: the new round runs its check and its review, comes back to the final checks, whose request is `final.1` for every round, and the old `final.1` (exit 0) is read as the final check of the NEW candidate: the run says VERIFIED for a tree the final checks never ran on. The way in is the engine's own: the report of that block names `--retry` | open |
+| F-13 | 2 | C-10 | MINOR | In the step branch of `blockedOf` the report and the refusal name different ways: a step that failed with a try left is reported with `--retry` alone (no `--fresh`); a step the task controls denied with a try left is reported with neither, where the refusal names `--retry`, a real way | open |
+| F-14 | 2 | C-13 | MINOR | The text of `flow status` names the FIRST piece alone of a split piece; the others are in the JSON alone. README (d) says "`flow status` names them" | open |
 
 ## Measured before round 1
 
@@ -103,6 +106,36 @@ What each finding says, in the words of the grader, shortened:
   - **The row of `adw-stream-recorded.test.ts` that is red by turns** (its line 374: "the provider ends by itself three lines after the call that passed the limit", exit 125 where 2 is expected), measured ALONE under ONE lock: under Bun 1.3.9 (`under-the-lock-3.out`, 15:17 to 15:20) green three of three on the head and three of three on main; then under Bun 1.4.5, alternately, eight times on each tree (`stream-race-1.out`, 15:21 to 15:30, load about 5): **the head green eight of eight; main red two of eight**, both at that line (`apart-race-main-145-3.log`, `apart-race-main-145-8.log`). A race in the row between the provider and the limit that stops it, on main: not of the piece (SPEC-560, "Out of this piece").
   - **For the lead** (none is of this piece): the row of the date in `adw-workspace.test.ts`, red on main since 2026-12-20; the row of chance in `adw-stream-recorded.test.ts`; and `scripts/heavy-run.ts take` prints a line by second while it waits (598 KB in fifty minutes of queue, read by the harness of the tab at the take of 13:01).
   - **C-19 as the proofs leave it:** the PureScript tests green; the typechecks green; the sixteen files: fourteen green under both Buns, and two red by one row each that is red on main too.
+
+## Round 2 — 2026-12-20
+
+- **Head:** `b2a5da34`, "docs(specs): RECORD-560 — the proofs of the fixed head under the lock: F-11 (adw-live.test". **Grader:** glm-5.4[1m], 15:35 to 15:45.
+- **Verdict:** C-1: MET; C-2: MET; C-3: MET; C-4: MET; C-5: MET; C-6: MET; C-7: MET; C-8: NOT MET — finding 1; C-9: MET; C-10: NOT MET — finding 2; C-11: MET; C-12: MET; C-13: NOT MET — finding 3; C-14: MET; C-15: MET; C-16: MET; C-17: MET; C-18: DEFERRED; C-19: DEFERRED; C-20: DEFERRED. `GRADE: 8/10`. The whole answer is `GRADE/560/round-2/grade.md`; its prompt `GRADE/560/round-2/prompt.txt` (94,248 bytes: the spec whole, the summary of 27 logs, the section of round 1, the eleven rows).
+- **The rows carried:** F-1 to F-11 closed, each by the grader of this round ("F-5: closed — what it names is no longer so; a rest of its class is finding 2").
+- **Coach:** none yet (written after this section).
+- **Classes:** a reopening that opens what must never be opened again (F-12: a loop whose final checks ran; before the piece such a loop was never opened, so a final check was read once); two reports of one block written apart (F-13: the rest of the class of F-5); a text that names the first of a list for the list (F-14).
+- **Fix:** nothing yet.
+- **Tokens (bytes / 4):** prompt 23,562 (the spec 4,987, the summary 7,327), verdict 926, coach 0.
+- **Said by the grader apart (not a finding about the piece, to mend as texts):** the README says "a fix proves itself before its review (6)" where the block holds 7 rows; the Evidence of C-3 in the spec names "the first row of the graded block, unchanged", and the piece rewrote that row for the rule of the third failure.
+- **How F-12 was found:** by reading; the grader ran nothing. The tab writes its row and sees it red before the fix.
+
+What each finding says, in the words of the grader, whole:
+
+- **1. C-8 — MAJOR — `adws/engine/src/ADW/Flow/Loop.purs:468-471`, `adws/engine/src/ADW/Flow/CLI.purs:993-1020`, `:3068-3072`, `:2999-3023`; row `test/unit/adw-flow.test.ts:672-683` and `:685-696`.**
+- - **The words it fails:** "opens ONE round more (`OpenRound (round + 1)`) on the candidate that is in the worktree", and the standing sentence of the spec: "What does not change: … the final checks under the lock of the machine … the trust boundary".
+- - **What is wrong:** every `Over "blocked"` is reopened, with no exception for a block that stands after `final.1` settled well. Before the piece such a loop was never opened again, so `final.1` was read once. Now, on a loop blocked `candidate-changed` (the final checks changed the worktree, row 672; or a crash between the settlement and its event, row 685), `flow resume … --retry` does this:
+- - **The result:** `withRequestOf` finds the old `final.1` settled with exit 0 and reads it as the final check of the new candidate. `unchanged` passes, because that candidate was just pinned. The run prints "the candidate was accepted and the final checks passed on it" for a tree the final checks never ran on.
+- - **The way in is the engine's own:** the report of that block names `--retry`, and row 672 at its line 682 makes it so. README (c) at 782 tells the operator to change the worktree by hand first.
+- - **How it was found:** by reading; I ran nothing.
+- **2. C-10 — MINOR — `adws/engine/src/ADW/Flow/CLI.purs:1770-1783` (the report), beside `:852-866` (the refusal).**
+- - **The words it fails:** "The report of a block names the same ways as the refusal of that run".
+- - **What is wrong:** in the step branch of `blockedOf` the two differ.
+- - **Where it is said:** README (c) at 785 repeats the claim.
+- - **Rows:** the row at 1540 pins the refusal and the report out of tries, not the report with a try left.
+- **3. C-13 — MINOR — `adws/engine/src/ADW/Flow/CLI.purs:1931-1937`.**
+- - **The words it fails:** "`flow status` names the pieces".
+- - **What is wrong:** the text status names the first piece alone: "in 2 piece(s) named: this run does piece 1, `…`". The pieces after it are in the JSON alone (`:2240`).
+- - **Rows:** the row at 1855 reads the JSON only. README 802 says "`flow status` names them".
 
 ## Evidence (written once, at the end)
 
