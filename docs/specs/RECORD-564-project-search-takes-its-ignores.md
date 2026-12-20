@@ -132,7 +132,7 @@ committed); the heavy runs were made once, at the 9, under the lock of the machi
   row of round 3: exit 0 (`logs/typecheck-test-4.log`). `make -C docs/tmax validate`: exit 0 on the final text of the manual
   (`logs/make-validate-3.log`). The reader of the reference: `tlisp-reference-469.test.ts` 30 of 30 on the examples of round 2
   (`logs/ref-7.log`).
-- **Landing:** main `<the head is named in the comment of the issue and in the Status of the spec>`, grade 9 at rounds 1, 2, 3
-  and 4 (9, 9, 9, 9). Left open for the lead: F-4 (MINOR, the witness line of the entry cannot stand in the column); the extra
+- **Landing:** main `907c007b` (the piece rebased on `78cd482d`: three commits rebuilt `tlisp.info` from the merged `.texinfo`; on that head the file of the piece 4 of 4, the reader of the reference 30 of 30, `make -C docs/tmax validate` exit 0, the four typechecks exit 0, the commit check exit 0), grade 9 at rounds 1, 2, 3
+  and 4 (9, 9, 9, 9). The comment on the issue: https://github.com/mekkamagnus/tmax/issues/564#issuecomment-7878449501. Left open for the lead: F-4 (MINOR, the witness line of the entry cannot stand in the column); the extra
   names that can never be given (`*project-ignore-extra*`, under "Out of this piece" of the spec); the two rows of chance of
   `stagehand-log.test.ts` on `main`.

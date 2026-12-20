@@ -1,6 +1,6 @@
 # SPEC-564 — the project search takes the ignores list its command passes (#564)
 
-Status: in grading, branch `issue-564`
+Status: landed `907c007b`, grade 9 at rounds 1, 2, 3 and 4 (9, 9, 9, 9)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-564-project-search-takes-its-ignores.md` beside this file. This file changes only when the goal, a
