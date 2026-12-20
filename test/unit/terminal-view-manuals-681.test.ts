@@ -48,7 +48,14 @@ describe("#681 — the reference of T-Lisp (docs/tmax/tlisp.texinfo)", () => {
 describe("#681 — the manual of the editor (docs/tmax/tmax.texinfo)", () => {
   test("the key C-\\ leaves the terminal mode and the editor is in its normal mode on the view", () => {
     expect(manual).not.toMatch(/^@item C-\\\nReturn to the terminal last left/m);
-    expect(manual).toMatch(/^@item C-\\\nLeave the terminal mode: the editor is in its normal mode on the view of the\s+terminal/m);
+    expect(manual).toMatch(/In the terminal mode @kbd\{C-\\\} leaves the program \(@code\{shell-exit\}\): the\s+editor is in its normal mode on a read-only view of that terminal/);
+    // C-\ is a key of the TERMINAL state, not of the normal state: it is no item of the table of the normal state
+    // (test/unit/manual-keys-470.test.ts, row 5)
+    expect(manual).not.toMatch(/^@item C-\\\n/m);
+  });
+
+  test("the mode of the view is named in the manual: every major mode registered is named there (test/unit/manual-keys-470.test.ts, row 3)", () => {
+    expect(manual).toMatch(/major mode @code\{terminal-view-mode\}/);
   });
 
   test("the view of a terminal is a section of the manual: what it shows, i or a, the keys of the scroll, the limit", () => {

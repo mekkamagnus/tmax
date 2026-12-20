@@ -741,9 +741,10 @@ Press @kbd{Escape} to cancel M-x mode without executing a command.
 @cindex terminal view
 @cindex view of a terminal
 
-In the terminal mode @kbd{C-\} leaves the program: the editor is in its
-normal mode on a read-only view of that terminal.  The view is a buffer of
-its own (@code{*terminal*}) that holds the lines the program wrote, as they
+In the terminal mode @kbd{C-\} leaves the program (@code{shell-exit}): the
+editor is in its normal mode on a read-only view of that terminal, in the
+major mode @code{terminal-view-mode}.  The view is a buffer of its own
+(@code{*terminal*}) that holds the lines the program wrote, as they
 were drawn: their colours are kept, and a line the width of the terminal
 wrapped over several rows is one line, drawn where its rows ended.  The
 program keeps running, and the view is live: it follows what the program
@@ -993,10 +994,6 @@ Enter M-x mode (@code{execute-extended-command}): a command is typed by its
 name in the minibuffer, with completion (@ref{M-x Mode}).
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
-@item C-\
-Leave the terminal mode: the editor is in its normal mode on the view of the
-terminal (@code{shell-exit}).  The program keeps running; @kbd{i} or
-@kbd{a} in the view gives it the keys again.
 @end table
 
 @subsection Editing

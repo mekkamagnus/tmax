@@ -250,7 +250,8 @@ describe("#641 — the toggle between a running terminal and the keys of the edi
 
     test("the manual of the editor names C-\\ as the key that leaves the terminal mode", () => {
       const manual = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8");
-      expect(manual).toMatch(/^@itemx? (?:@kbd\{)?C-\\/m);
+      // a key of the TERMINAL state, named in prose since #681: no item of a table of the four states
+      expect(manual).toMatch(/In the terminal mode @kbd\{C-\\\} leaves the program/);
     });
   });
 });
