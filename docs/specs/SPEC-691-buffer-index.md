@@ -63,7 +63,7 @@ written here that the user did not decide.
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | `(buffer-index)` asks the major mode of the current buffer: a mode whose function `<mode>-index` exists gets its answer; a mode without one answers `nil`. No other function decides whether a buffer has an index. | `test/unit/buffer-index-691.test.ts`, rows "C-1" |
-| C-2 | An entry is a hashmap with `name` (a string), `line` and `column` (numbers, from 0 as the rest of the API), `level` (a number, 1 at the top), `children` (a list of entries); an entry of code has `kind` too. | `test/unit/buffer-index-691.test.ts`, rows "C-2" |
+| C-2 | An entry is a hashmap with `name` (a string), `line` and `column` (numbers, from 0 as the rest of the API), `level` (a number, 1 at the top; in Markdown the number of its hashes), `children` (a list of entries); an entry of code has `kind` too (a string). | `test/unit/buffer-index-691.test.ts`, rows "C-2" |
 | C-3 | On each of the ten real Markdown files the index has one entry by heading the fold tree treats as a heading (the same starts, the same levels), and no entry for a `#` line inside a fence: 809 headings, 298 lines in a fence that the fold takes today. | `test/unit/buffer-index-691.test.ts`, rows "C-3" |
 | C-4 | One definition of a heading: after the piece no site of the outline, of the fold and of the heading motions matches a heading with a regexp of its own (13 sites before, 0 after), and on every line of the ten files the outline, the fold and the motions agree with the index. | the census below; `test/unit/buffer-index-691.test.ts`, rows "C-4" |
 | C-5 | The motions `] h`, `[ h`, `] H`, `[ H` and `g h` never land on a `#` line inside a fence (today the first of them lands on it in 27 of 27 tries), and use the levels of the index for the same level and the parent. | `test/unit/buffer-index-691.test.ts`, rows "C-5" |
@@ -83,19 +83,24 @@ commit of its own that says why.
 
 What counts as a named place in code, by the language of the tree (Q-4). A node is kept when its
 kind is in the column and it has a label; an entry holds the nodes kept among its own children and
-their descendants down to the next kept node.
+their descendants down to the next kept node. A label the parser gives by itself is not a name: the
+one it gives a function without a name (`lambda`, `fn`, `func-literal`, `generator`, `async`) and the
+keyword that wraps a declaration of TypeScript (`const`, `let`, the `;` of a block of export). An
+entry of code carries its `kind` as a string.
 
-| Language | The kinds kept |
-|---|---|
-| TypeScript | `function`, `class`, `interface`, `type`, `enum`, `namespace`, `module`; and a `variable` whose value is a function or an arrow function (the way most of this repository names its functions) |
-| Python | `function`, `class` |
-| T-Lisp | `function` (a defun, a defmacro, a deftest as the parser names them) |
-| Go | `function`, `method`, `struct`, `interface` |
-| C | `function`, `struct`, `union`, `enum`, `typedef` |
+| Language | The nodes kept | The kind of the entry |
+|---|---|---|
+| TypeScript | `function`, `class`, `interface`, `type-alias`, `enum`; and a `variable` with a child `function` or `arrow-function` (`const f = function () {}`, `export const f = async () => {}`; the parser gives no node to an arrow without `async`: out of this piece) | the kind of the node; `function` for such a variable |
+| Python | `function`, `class` | the kind of the node |
+| T-Lisp | `function` (a defun and a defmacro: the parser gives both this kind; a deftest is a `call` for it) | the kind of the node |
+| Go | `function`, `method`, `struct`, `interface` | the kind of the node |
+| C | `function`; `struct`, `union`, `enum` with a body (a type named in a declaration is a node of the same kind without one); and a `variable` whose text begins with `typedef` (the shape the parser gives a typedef) | the kind of the node; `typedef` for such a variable |
 
 Variables and imports are left out until asked for. The kinds are those the parsers of today give
-(`src/syntax/ast/parsers/`); where a parser gives a kind that is not in this table, the node is
-passed and its descendants are read.
+(`src/syntax/ast/parsers/`), read on the trees of the samples (the record, M-70); where a parser
+gives a kind that is not in this table, the node is passed and its descendants are read. The first
+draft of this table named `type`, `namespace` and `module` for TypeScript and `typedef` for C: the
+parser gives no node of those kinds (M-70), and the draft is corrected here before round 1.
 
 ## The census of each class
 
