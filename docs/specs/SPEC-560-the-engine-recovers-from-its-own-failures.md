@@ -146,6 +146,7 @@ A point under Open is not a finding.
 - The comparison of failure signatures against a clean base, beyond names: not built (README,
   "Limits" of the graded loop).
 - The other candidates of the pilot that a loop left blocked (`…main.adw-4a8d406d`,
+- Two test files of the engine stay red by ONE row each that is red on main too (measured 2026-12-20 under the lock, RECORD-560, round 1): `test/unit/adw-workspace.test.ts` pins the date of a workspace to `/^2026-12-1\dT/` and is red since 2026-12-20; `test/unit/adw-stream-recorded.test.ts`, its line 374, is a race between the provider and the limit that stops it (red two times of eight on main `1544bd99`, green eight of eight on the head). For the lead, as issues of their own.
   `…adw-34107b12`, `…adw-6d74a91e`): whether to reopen them is the operator's.
 - The starter of the tab (`GRADE/056/trial-stop/pilot-start.ts`, not committed) gives its check
   `verify` as `--check-prove` and takes its limits from `flow limits` when step 3 begins.
