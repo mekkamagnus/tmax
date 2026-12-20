@@ -245,6 +245,12 @@ The key pressed again after the verdict and the coach of round 2 (`probe-k.test.
 
 - A CORRECTION of the correction of round 2 about `N10` (finding 23 of round 3, F-83): that correction says the table "Measured in round 1" called `N10` a case "pressed on the wrong row". The table has no row for `N10`: its introduction names `N3` (the steps after `q`) and `N11` (before its last step) as the cases pressed on the wrong row, and does not speak of `N10`. What the correction says of `N10` itself stands (it sent the key named `SPC` twice and measured nothing; its measure is `Q1`).
 
+### Corrections after the read 3 of the Evidence (2026-12-20)
+
+- A CORRECTION of the verdict of round 1 (a finding of the third read of the Evidence): its line in the section of round 1 says 28 findings, 16 HIGH, 9 MEDIUM, 3 LOW. The table of the findings and the verdict of the grader give 16 HIGH, 10 MEDIUM, 2 LOW. The total of 28 and the grade of 6 stand.
+
+- A CORRECTION of the correction of the logs of `L1` (a finding of the seventh read of the Evidence): that correction names the row `C`; the row `R` cites `L1` with `probe-a-6.log` alone too. The case `L1` is in `probe-f-1.log` (its line 6).
+
 ## Round 1 — 2026-12-20
 
 - **Head:** `5019414a`, `docs(specs): RECORD-470 (piece 3) — the red of the final test on the manual before the text, the green of the four readers and the typechecks on the bytes committed, the built file compared`. **Grader:** codex (`gpt-6.3-astra`, the model of its config; its probe answered at 18:32; start 18:32:19, end 18:37:35).
