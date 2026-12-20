@@ -153,6 +153,24 @@ describe("#681 — C-\\ leaves the program: the view", () => {
     expect(viewLines(s.ed).join("\n")).toContain("answered-after-A");
   });
 
+  test("in the terminal mode the view is on no screen: it is not brought up to date there, and the primitives of the view answer for no view", { timeout: 60_000 }, async () => {
+    const s = await editorWithTerminal();
+    await leaveToView(s);
+    await s.ed.handleKey("i");
+    expect(mode(s.ed)).toBe("terminal");
+    expect(val(s.ed, "(terminal-view-p)")).toBe(null);
+    expect(val(s.ed, "(terminal-view-behind-p)")).toBe(null);
+    expect(s.ed.getEditorState().terminalView).toBeUndefined();
+    expect(s.ed.terminalViewShown()).toBe(false);
+    // the program writes while its keys are ours: the buffer of the view is not made again
+    const before = s.ed.getState().currentBuffer;
+    executeTlisp(s.ed, `(shell-send "${s.id}" "echo written-in-the-terminal-mode\\r")`);
+    await waitFor(() => managerOf(s.ed).getVisibleLines(s.id).join("\n"), (text) => text.includes("written-in-the-terminal-mode"), "the output of the program", 15_000);
+    s.ed.getState();
+    s.ed.getEditorState();
+    expect(s.ed.getState().currentBuffer).toBe(before);
+  });
+
   test("C-\\ is bound to nothing in the normal state: in the view and in another buffer it changes nothing and returns to no terminal", { timeout: 60_000 }, async () => {
     const s = await editorWithTerminal();
     await leaveToView(s);

@@ -106,6 +106,42 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       expect(styled![2]!.codes).toEqual(["\u001b[3m"]);
       expect(styled![4]!.codes.join(" ")).toBe("\u001b[38;2;40;44;52m \u001b[48;2;171;178;191m");
       expect(rowsOf(view).some((row) => /^\s*\d+\s*│/.test(row))).toBe(false);
+      // a motion key in a view of a program that writes nothing: the cursor of the terminal moves, and the status
+      // line says the line of the cursor
+      const lastRow = (): string => rowsOf(tui.frame()).at(-1) ?? "";
+      const cursorBefore = tui.cursor();
+      const statusBefore = lastRow();
+      expect(statusBefore).toMatch(/L\d+ C\d+/);
+      mark = tui.mark();
+      await type("k");
+      const afterK = await tui.waitForFrame((f) => rowsOf(f).at(-1) !== statusBefore && /L\d+ C\d+/.test(rowsOf(f).at(-1) ?? ""), "the status line after k", mark, 20_000);
+      expect(Number(/L(\d+)/.exec(rowsOf(afterK).at(-1)!)![1])).toBe(Number(/L(\d+)/.exec(statusBefore)![1]) - 1);
+      expect(tui.cursor().row).toBe(cursorBefore.row - 1);
+      mark = tui.mark();
+      await type("j");
+      await tui.waitForFrame((f) => rowsOf(f).at(-1) === statusBefore, "the status line after j", mark, 20_000);
+      expect(tui.cursor().row).toBe(cursorBefore.row);
+      // the terminal grows wider: the rows of the view are written again (the lines read the same: their breaks are
+      // those of the terminal of the capture)
+      tui.resize(120, 30);
+      mark = tui.mark();
+      await sleep(1_500);
+      expect(tui.outputSince(mark).includes("\u001b[2;1H")).toBe(true);
+      tui.resize(100, 30);
+      await sleep(1_200);
+      // a second tab, then back to the tab of the view: the bar of the tabs is drawn again with the tab that is shown
+      await evalIn('(tab-new "two")');
+      mark = tui.mark();
+      await type("gt");
+      const barOfTheView = await tui.waitForFrame((f) => rowsOf(f).includes("U I R"), "back on the tab of the view", mark, 20_000);
+      const barView = rowsOf(barOfTheView)[0];
+      mark = tui.mark();
+      await type("gt");
+      await tui.waitForFrame((f) => !rowsOf(f).includes("U I R") && rowsOf(f)[0] !== barView, "the second tab", mark, 20_000);
+      mark = tui.mark();
+      await type("gt");
+      const backOnTheView = await tui.waitForFrame((f) => rowsOf(f).includes("U I R"), "the tab of the view again", mark, 20_000);
+      expect(rowsOf(backOnTheView)[0]).toBe(barView);
       // the first line the program wrote had left the screen: gg brings it into the view
       mark = tui.mark();
       await type("gg");

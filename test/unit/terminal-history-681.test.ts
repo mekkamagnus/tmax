@@ -186,6 +186,31 @@ describe("#681 — the line the program wrote: rows the width wrapped are one li
     expect(shapeOf(t)).toEqual([{ text: "0123456789ABCDEFGHIJ", breaks: [10] }]);
   });
 
+  test("a line the width wrapped whose first rows left the top, then a clear of the whole screen: the first line written after the clear is a line of its own", () => {
+    const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
+    // the long line begins on the last row of the screen: its first rows leave the top as the short lines follow
+    t.feed(Array.from({ length: 28 }, (_, i) => `short ${i + 1}\r\n`).join(""));
+    t.feed(`${"x".repeat(450)}\r\n`);
+    t.feed(Array.from({ length: 6 }, (_, i) => `after ${i + 1}\r\n`).join(""));
+    expect(t.keptCount()).toBeGreaterThan(0);
+    t.feed("\x1b[H\x1b[2Jprompt");
+    const lines = textsOf(t);
+    expect(lines.filter((line) => /^x{100}/.test(line)).length).toBe(1);
+    expect(lines.at(-1)).toBe("prompt");
+    expect(lines.at(-1)!.startsWith("x")).toBe(false);
+  });
+
+  test("the same after the program switches the alternate screen on: the first row it draws there is not the end of the long line", () => {
+    const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
+    t.feed(Array.from({ length: 28 }, (_, i) => `short ${i + 1}\r\n`).join(""));
+    t.feed(`${"x".repeat(450)}\r\n`);
+    t.feed(Array.from({ length: 6 }, (_, i) => `after ${i + 1}\r\n`).join(""));
+    t.feed("\x1b[?1049hfirst row of the program");
+    const lines = textsOf(t);
+    expect(lines.filter((line) => /^x{100}/.test(line)).length).toBe(1);
+    expect(lines.at(-1)).toBe("first row of the program");
+  });
+
   test("a line exactly as wide as the terminal, ended by a newline of the program, is not wrapped", () => {
     const t = createTerminalScreen(3, 10, 100, DEFAULTS);
     t.feed("0123456789\r\nx\r\ny\r\nz\r\n");

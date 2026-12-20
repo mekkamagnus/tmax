@@ -45,6 +45,8 @@ export interface PtyTuiClient {
    *  The client ends every frame it draws by moving the terminal's cursor to the cursor of the editor, so this
    *  is the last place it moved the cursor to since its last clear; 0 and 0 when it wrote no such move. */
   cursor(): { row: number; col: number };
+  /** The terminal of the client changes its size (#681: a frame of the view of a terminal is drawn again for it). */
+  resize(cols: number, rows: number): void;
   /** Stop the client and wait until it is gone. */
   stop(): Promise<void>;
 }
@@ -128,6 +130,7 @@ export function startTuiInPty(sockPath: string, home: string, cols: number, rows
       for (const m of segment.matchAll(CUP)) last = { row: Number(m[1]), col: Number(m[2]) };
       return last;
     },
+    resize: (cols: number, rows: number) => { handle.resize(cols, rows); },
     stop: async () => {
       try { handle.kill(); } catch { /* already gone */ }
       const start = Date.now();
