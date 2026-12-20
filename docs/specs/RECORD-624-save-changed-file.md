@@ -262,4 +262,5 @@ on the head which lands.
   already; the three ran by hand each time (at `c6f3baee` too: 3 of 3).
 - **The two files of the piece at `ac7143ae`:** live 12 pass (`GRADE/624/logs/landing-live-2.log`), table 14 pass
   (`landing-table-2.log`).
-- **Landing:** written by the commit which follows the push.
+- **The rebase before the push (11:07):** main had moved from `75ebdd5c` to `4645678b` (22 commits: #564 and #634; no file of the piece among them, read by `comm` of the two lists). The 21 commits of the branch were rebased on it: their subjects are those named above, their shas changed; the tree of the head differs from the tree of `ac7143ae` (where the walk, the suite and the sweep ran) only by those 22 commits of main. On the rebased head: the live file 12 pass (`GRADE/624/logs/landed-live.log`), the table file 14 pass (`landed-table.log`), the three typechecks at exit 0 (`typecheck-landed.log`), the check of the content of the range at exit 0 (`GRADE/624/landing/check-content-rebased.log`).
+- **Landing:** main `d151aa4d`, grade 9 at round 2 (`git push origin issue-624:main`, a fast-forward from `4645678b`, 2026-12-20 at 11:10). The comment on the issue: written after this line; its link is in the papers of the tab (`GRADE/624/landing/comment-issue.md`).

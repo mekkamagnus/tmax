@@ -1,6 +1,6 @@
 # SPEC-624 — A save writes over no file that changed on the disk since its buffer knew it (#624)
 
-Status: at 9 (round 2, glm-5.4[1m]); the chain of the end ran on `ac7143ae` on 2026-12-20 (the Evidence is in the record); the landing is next
+Status: **landed on 2026-12-20 at 11:10, grade 9 at round 2** (glm-5.4[1m]; the rounds: 8, 9). After the 9: three findings of text closed, and four regressions of the piece found by its own chain of the end and fixed (two rows which proved nothing, the inventory of the callables, the answer of `save-buffer`), with no grader after them. Open at the bar and not fixed, for the lead to file: F-18, F-19, F-20 (LOW); Q-9, Q-10 and Q-11 under Open are not built. Branch `issue-624`, on main `d151aa4d` (the history is in the record)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-624-save-changed-file.md` beside this file. This file changes only when the goal, a
