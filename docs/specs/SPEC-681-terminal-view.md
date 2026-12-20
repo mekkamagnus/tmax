@@ -1,6 +1,6 @@
 # SPEC-681 — normal mode ON the screen of a program: `C-\` leaves it, `i` or `a` returns, the view scrolls through the lines tmax kept (#681)
 
-Status: in grading, branch `issue-681`
+Status: landed on 2026-12-21 on `main` (the chains of the end ran on `30829a2a` and `41a97520`, on `main` `2fcbdfb2`; the head that lands is the commit of the Status); grade 9 at round 3 (6 at round 1, 8 at round 2; glm-5.4[1m]); C-1, C-9 and C-15 were DEFERRED by the grader: C-1 waits for the recording of CodeBuddy the user makes (the word of the user of 2026-12-20 at 17:40: the record, W-2); C-9 and C-15 are judged from the Evidence of the record
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-681-terminal-view.md` beside this file. This file changes only when the goal, a
