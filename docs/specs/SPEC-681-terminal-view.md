@@ -163,11 +163,11 @@ Found on the way by the building of the piece, for the lead to file:
   inventory" — six functions); this piece wrote the baselines again as the editor has them.
 
 
-- `ScreenBuffer.apply` with a `cursorMove` whose row is −1 puts the cursor on row −1 when the op is
-  applied as it is; the translation lives in the caller (`src/core/terminal-manager.ts:49-55`;
-  `src/core/screen-buffer.ts:148`). Measured: a whole stream of lines fed that way stays on row 0
-  and nothing leaves the top. Three measures of this tab fell into it before a door of the
-  terminal fed the parser (`GRADE/681/measure/tab-and-minus-one.ts`).
+- `ScreenBuffer.apply` with a `cursorMove` whose row is −1 PUT the cursor on row −1 when the op was
+  applied as it is; the translation lived in the caller (`src/core/terminal-manager.ts`). Measured before the
+  piece: a whole stream of lines fed that way stays on row 0 and nothing leaves the top; three measures of this tab
+  fell into it (`GRADE/681/measure/tab-and-minus-one.ts`). CHANGED BY THIS PIECE: `apply` reads −1 as the row (or
+  the column) of the cursor, and one door feeds the parser (`TerminalScreen`, `TerminalInstance.feed`).
 - A tab is "eight cells forward", not "to the next stop of eight": after `ab` a tab lands on
   column 10, after `abcdef` on column 14 (`src/syntax/ansi-parser.ts:76`; measured by the same
   script).
