@@ -14,7 +14,19 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | | |
+| F-1 | 1 | C-5 | MAJOR | `terminal-view-sync` reads the count of the kept lines twice with nothing between: `dropped` is always 0, so a cursor higher than the last line keeps its number while the text moves up under it at the limit (`src/editor/api/terminal-view-ops.ts`; `shell.tlisp`, `terminal-view-refresh`); no row holds the limit with the follow rule | fixed after round 1 |
+| F-2 | 1 | C-4 | MAJOR | An underline is drawn only for a span that has a `face` (`src/frontend/render/buffer-lines.ts`, `spanStyle`): the underline of a cell is in the state and on no screen; no row reads an underline, an italic, a reverse or a background on a screen | fixed after round 1 |
+| F-3 | 1 | C-8 | MAJOR | The client: the branch of the terminal mode returns before `viewFrameOnScreen` is dropped; after `i` and `C-\` with no output between, the frame of the view is the one the screen kept before `i`: nothing is written and the screen keeps the terminal mode (`src/client/tui-client.ts`) | fixed after round 1 |
+| F-4 | 1 | C-2 | MAJOR | A row is kept only when the scroll region is the whole screen (`src/core/screen-buffer.ts`, `scrollUp`): a program that keeps a bar at the bottom of the primary screen and scrolls the rows above it (a region from row 0) loses every row that leaves the top; `deleteLines` on row 0 moves the rows up like a scroll and keeps nothing | fixed after round 1 |
+| F-5 | 1 | C-7 | MAJOR | No row sets the limit as a person does (`terminal-view-set-history-limit`, then a terminal started) and sees the terminal keep that many rows: the three rows of the limit give their number in TypeScript | fixed after round 1 |
+| F-6 | 1 | C-13 | MINOR | The entry of `terminal-view-sync`, the entry of `terminal-view-refresh` and the manual say that a higher cursor stays on the same text: it does not hold at the limit (F-1) | fixed after round 1 |
+| F-7 | 1 | none | MINOR | The record, M-18: "0.4 ms to bring the view up to date at the limit" takes the 389 µs of a way the code does not use; the code makes the buffer from nothing at every update (1.0 ms for 10,000 lines in the same log) | fixed after round 1 |
+| F-8 | 1 | none | MINOR | The record, M-4: the sizes are right against the captures of `GRADE/681/capture` and wrong against the files of the tree (they were made again with a neutral prompt) | fixed after round 1 |
+$1| F-10 | 1 | C-13 | MINOR | MEMBER-1 of the coach: the docstring of `terminal-view-refresh` and the comment of the primitive said the rule of the limit, which the code did not have | fixed after round 1 |
+| F-11 | 1 | C-8 | MINOR | MEMBER-2 of the coach: the row of the embedded editor ended on the answer of the program to `i`; `C-\` after it was pressed on no screen | fixed after round 1 |
+| F-12 | 1 | none | MINOR | MEMBER-3 of the coach: a comment of a row said "the three lines of grep --color" over a list of four | fixed after round 1 |
+| F-13 | 1 | C-8 | MAJOR | Found by the tab after the fix of F-3, by its own row: the client wrote a blank over the last row of the view (the row of the message) — the prompt of the program and the cursor of the view were erased | fixed after round 1 |
+| F-14 | 1 | C-4 | MAJOR | Found by the tab after the fix of F-2, by its own row: the window of the lines of the view began at the top the MODEL keeps and held four screens; with the cursor far below it (a view opened on its last line) the lines a frame showed were outside it and drew without their colours on the client | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -168,6 +180,28 @@ socket, temp folder and home typed in its command line.
   scroll mode (`agent-scroll-screens.txt`, `agent-scroll2-screens.txt`). The seven private homes that held the
   settings file with the route were removed by their exact names after the measure.
 
+- M-27. A CORRECTION of M-18 (round 1, F-7): "0.4 ms to bring the view up to date at the limit" took the 389 µs of "the first line goes, one
+  comes" on a buffer that exists. The code does otherwise: it makes the lines of the view again at each output
+  (`src/core/terminal-screen.ts`) and the buffer of the view from nothing at each sync (`terminal-view-ops.ts`).
+  Measured as the code does it (`GRADE/681/measure/experiment-refresh.ts`, log `experiment-refresh.log`,
+  2026-12-20 at 20:25): at 10,000 rows kept (0.75 MB of text) one update costs 13.3 ms for the text of the view and
+  14.2 ms with the buffer made from nothing (median of 200); at 1,000 rows 1.4 ms and 1.5 ms. The recommendation of
+  the number does not change (10,000: 14 ms by update while a program writes into a full history).
+- M-28. A CORRECTION of M-4 and M-7 (round 1, F-8): their sizes and counts were read on the captures under
+  `GRADE/681/capture/`, and the files of the tree are other captures: the three of the shell were made again with a
+  neutral prompt (the first held the name of the machine of the account), `top` and `resize` were taken again. The
+  files of `test/fixtures/terminal-681/` (`wc -c`, 2026-12-20 at 20:25): `agent-claude-code.raw` 33,475 bytes;
+  `less-repaint.raw` 8,133; `resize.raw` 1,990 with its changes of size at the bytes 1,150 (60 by 20) and 1,429
+  (120 by 40) (`resize.marks.json`); `shell-in-order.raw` 4,615; `spinner-repaint.raw` 1,486; `top-repaint.raw`
+  8,750. The rows read the files of the tree.
+- M-29. AN INCIDENT OF THE TAB (2026-12-20 at 20:21): a destructive git command by a slip. A stray fragment in a
+  command of the tab (`git checkout -- test/unit/terminal-view-681.test.ts`) ran in the worktree while that file
+  held the rows of round 1 not yet committed (the rows of the limit, of the window and of the real path of the
+  embedded editor): the file went back to its last commit and they were lost. No `git status` had been read before
+  it; the rule was in the table of `CLAUDE.md` since 2026-12-15 (a repeat: nothing enforces it). The rows were
+  written again from the transcript of the tab (`GRADE/681/measure/reapply-view-test.ts`) and seen green
+  (`round-1-green-after-fix-5.log`). The command named one file and took that one.
+
 ## Seen red (C-9)
 
 - R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
@@ -194,7 +228,27 @@ socket, temp folder and home typed in its command line.
   "Editor public method surface" and "Markdown public command inventory" (eleven methods and six functions that
   pieces before added without writing the baselines).
 
-## Round 1 — not yet
+## Round 1 — 2026-12-20 at 19:51
+
+- **Head:** `3d924c2c`, "docs(specs): RECORD-681 — the measure of the \"scroll mode\" of Claude Code (Q-4)". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 DEFERRED (the recording of CodeBuddy); C-2 NOT MET; C-3 MET; C-4 NOT MET; C-5 NOT MET; C-6 MET; C-7 NOT MET; C-8 NOT MET; C-9 DEFERRED; C-10 MET; C-11 MET; C-12 MET; C-13 MET (one MINOR); C-14 MET; C-15 DEFERRED. `GRADE: 6/10`. The answer whole: `GRADE/681/round-1/grade.md` (41 lines).
+- **Coach:** glm-5.4[1m], read-only, BEFORE the fix (20:00). Its whole answer: `GRADE/681/round-1/COACH.md` (14 lines).
+  - F-1 | C-5 | MAJOR | src/editor/api/terminal-view-ops.ts:113-116 | CLASS: a count read twice with nothing between the reads, so a branch is dead | DOOR: `terminal-view-sync`, the reading of the sync before held by the name of the buffer | ROW: beside "stays": a low limit, the cursor two lines up, then more lines than the limit; reads the cursor lower by the lines dropped, the same text under it.
+  - F-2 | C-4 | MAJOR | src/frontend/render/buffer-lines.ts:602 | CLASS: a style the shared renderer draws only for a kind of span the view never makes | DOOR: `spanStyle`, where a span of a view is told from a token | ROW: the draw file: underline, italic, a background, a reversed cell by their codes; the client: a line the program drew so.
+  - F-3 | C-8 | MAJOR | src/client/tui-client.ts:102 | CLASS: a cache of the frame on the screen that another door draws over without dropping it | DOOR: `render`: the branch of the terminal mode drops `viewFrameOnScreen` | ROW: the client: `i`, then `C-\` with no key to the program; reads the view again.
+  - F-4 | C-2 | MAJOR | src/core/screen-buffer.ts:263 | CLASS: a door where a row leaves the top of the primary screen and nothing is kept | DOOR: `ScreenBuffer.scrollUp` (the region begins at row 0, whatever its bottom) and `deleteLines` on row 0 | ROW: the history file: a region from row 0 under a bar, 60 lines; `ESC [ H ESC [ M` five times.
+  - F-5 | C-7 | MAJOR | test/unit/terminal-history-681.test.ts:197-215 | CLASS: a setting of a person whose road has no row | DOOR: the road, read whole by one row | ROW: `terminal-view-set-history-limit 12`, `SPC !`, rows fed; the terminal keeps 12.
+  - F-6 | C-13 | MINOR | docs/tmax/tlisp.texinfo:7449 | CLASS: a text that states a rule the code does not have | DOOR: the three entries, written again with F-1 | ROW: the manuals: the words of the limit.
+  - F-7 | none | MINOR | RECORD, M-18 | CLASS: a number of the record taken from a way the code does not take | DOOR: a correction line (M-27) | ROW: none.
+  - F-8 | none | MINOR | RECORD, M-4 | CLASS: a number of the record read on a file other than the one in the tree | DOOR: a correction line (M-28) | ROW: none.
+  - F-9 | C-8 | MINOR | test/unit/terminal-view-681.test.ts:466-471 | CLASS: a row on the real path that reads no colour | DOOR: that row | ROW: bold and red on the cells of the match of `grep --color`.
+  - MEMBER-1 | C-13 | MINOR | src/tlisp/core/commands/shell.tlisp:166-167 | the class of F-6: the docstring and the comment | changed with F-6; a row reads the docstring.
+  - MEMBER-2 | C-8 | MINOR | test/unit/terminal-view-681.test.ts:478-482 | the class of F-3: the embedded row never walks back to the view | `C-\` again after the answer of the program.
+  - MEMBER-3 | none | MINOR | test/unit/terminal-history-681.test.ts:184 | a comment over a list of four says three | the comment.
+- **Classes:** a count read where it cannot change (F-1); a style the renderer draws for one kind of span only (F-2); a cache of the screen another door draws over (F-3, and F-13 that the row of the fix found); doors where a row leaves the top of the screen (F-4); a setting whose road has no row (F-5); texts that state the rule of the limit (F-6, F-10); numbers of the record (F-7, F-8); rows of the real path that read too little (F-9, F-11); a window that does not follow the cursor (F-14).
+- **Fix:** every row written first and seen red (`GRADE/681/logs/round-1-red-before-fix.log`: 8 rows red in the five files), then: the history counts the lines it dropped (`terminal-history.ts`, `linesDropped`) and `terminal-view-sync` gives the difference between two updates — a first fix that counted by two readings of a count was wrong (at the limit a full ring does not change) and its own row stayed red; a span of a view carries the name of a face (`viewSpansOf`), so `spanStyle` draws its underline; the terminal branch of the client drops `viewFrameOnScreen`, and the live view no longer writes a blank over the row of the message (F-13); `scrollUp` keeps a row when the region begins at row 0, whatever its bottom, and `deleteLines` hands the rows it removes on row 0; the window of the view begins where the frame begins (`terminalViewFor`: two screens above the cursor when it is far below the top of the model; F-14); the three entries, the manual and the docstring say what happens at the limit; two correction lines (M-27, M-28); the comment (F-12). Ten rows added or strengthened. The commit of the fix: `33080a1c`, "fix(terminal): #681 — round 1, the five MAJOR findings closed by class".
+- **Found by the fix, outside the findings:** the tab ran a destructive git command by a slip (M-29).
+- **Tokens (bytes / 4):** prompt 12309, spec 4556, verdict 1520, coach 2450.
 
 ## Evidence (written once, at the end)
 
