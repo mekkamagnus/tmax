@@ -16,13 +16,21 @@
  * of a heading (`@chapter`, `@section`, `@subsection`, `@subsubsection`, or the `…heading` forms) that holds its
  * STATEMENT — the words `major mode` followed by `@code{MODE}` — up to the next heading of the same or a higher
  * level; of the spans that hold the statement the deepest one is the section, there is ONE, and no shallower heading
- * holds a statement of its own outside it. A comment of texinfo (`@c …` or `@comment …`, a whole line or the end
- * of a line) is read as nothing.
+ * holds a statement of its own outside it. A statement that stands in an item of a table (from a line `@item` to the
+ * line before the next `@item` or `@end table`) is read as nothing there: it is the note of a key of a state, which
+ * says how the key behaves in a buffer of that mode, not the section of the mode. A comment of texinfo (`@c …` or
+ * `@comment …`, a whole line or the end of a line) is read as nothing. A TABLE OF KEYS is introduced by `@table @kbd`
+ * (or `@table @key`); a table introduced by another mark (`@table @samp`, `@table @code`) tells no key: its items are
+ * not read.
  * A key is written whole between `@kbd{…}` or `@key{…}` (`@item @kbd{C-c C-c}`, `@item @key{RET}`), or as the first
  * word of the item, and keeps its case and its characters (`S` is not `s`); a line `@itemx` that follows an item line
  * at once continues that item, and its key is a key of it. Three keys are read under one name whatever their spelling
  * in the code or in the manual: Enter (`Enter`, `RET`, `Return`), Tab (`Tab`, `TAB`) and Escape (`Escape`, `ESC`,
  * `Esc`).
+ * A binding that names a mode names also the STATE of the editor it is bound in. A table tells the keys of ONE place
+ * (a keymap of the mode, or the bindings that name the mode) in ONE state; when that state is not `normal`, the text
+ * that leads into the table (from the end of the table before it, or of the heading of the section, to the line
+ * `@table`) says the state: `@code{STATE} state`.
  *
  * A MESSAGE is what the section of a mode quotes in `@code{…}` and what begins with one of the words of
  * `MESSAGE_STARTS`: a note of the status line, a question of the minibuffer, a line of a buffer. The code prints a
@@ -39,9 +47,10 @@
  *   cannot pass on nothing), and the reader keeps the case of a key.
  * - Row 2: every major mode that has a key of its own, save the modes of `MODES_WITH_KEYS_NOT_LANDED`, has one section.
  * - Row 3: every key of such a mode is an item of its section; each table of the section tells the keys of ONE keymap
- *   of the mode; EVERY item that names a key names, in `@code{…}`, a function that a form bound to that key in that
- *   keymap calls (by its name as the code spells it or by its short name); and each key of each keymap has an item
- *   that names a function of ITS form. What the item SAYS of the command is read by a reader, not by this test.
+ *   of the mode in ONE state, and says the state when it is not `normal`; EVERY item that names a key names, in
+ *   `@code{…}`, a function that a form bound to that key in that keymap or in that state calls (by its name as the
+ *   code spells it or by its short name); and each key of each keymap has an item that names a function of ITS form.
+ *   What the item SAYS of the command is read by a reader, not by this test.
  * - Row 4: no item of the section of a mode names a key that is not a key of that mode; no item stands outside a
  *   table, and no `@itemx` stands apart from every item.
  * - Row 5: every keymap initialised under `src` is classed exactly once: a keymap of the section of a mode, one of the
@@ -60,9 +69,9 @@ const REPO = join(import.meta.dir, "../..");
 const MANUAL_LINES = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8").split("\n");
 
 /**
- * The major modes that have keys of their own and whose section the piece of the row that is not landed writes (the
- * keys a binding of the mode names: the help pages, the Info reader, the man page, the REPL, markdown and the `g =`
- * of four languages; the ADW view; the view of a terminal). They alone may miss their section.
+ * The major modes that have keys of their own and whose section piece 4 writes, one by one (the keys a binding of the mode
+ * names: the help pages, the Info reader, the man page, the REPL, markdown and the `g =` of four languages; the ADW view). They
+ * alone may miss their section; the list goes when their sections are written.
  */
 const MODES_WITH_KEYS_NOT_LANDED: string[] = [
   "adw",
@@ -75,7 +84,6 @@ const MODES_WITH_KEYS_NOT_LANDED: string[] = [
   "man",
   "markdown",
   "python",
-  "terminal-view-mode",
   "tlisp-repl-mode",
   "typescript",
 ];
@@ -196,7 +204,7 @@ const keymapNamed = (name: string): Keymap | undefined => KEYMAPS.find((k) => k.
 /** A key of a mode with the place it comes from: `by` is the name of the keymap of its buffer, or `(key-bind)` for a binding that names the mode. */
 type ModeKey = { key: string; form: string; state: string; mode: string; by: string };
 const keymapsOf = (mode: string): readonly string[] => KEYMAPS_OF_A_SECTION[mode] ?? [];
-/** Every key of a major mode: the keys of its keymaps and the bindings that name it. */
+/** Every key of a major mode: the keys of its keymaps and the bindings that name it (a key of a keymap is bound in the state of the buffer, told by no binding: its state is ""). */
 const keysOf = (mode: string): ModeKey[] => [
   ...keymapsOf(mode).flatMap((name) => (keymapNamed(name)?.keys ?? []).map((k) => ({ key: k.key, form: k.form, state: "", mode, by: name }))),
   ...MODE_BINDINGS.filter((b) => b.mode === mode).map((b) => ({ key: b.key, form: b.form, state: b.state, mode, by: "(key-bind)" })),
@@ -248,10 +256,21 @@ const SPANS: Span[] = (() => {
 const statementOf = (mode: string): RegExp => new RegExp(`\\bmajor\\s+mode\\s+@code\\{${mode.replace(/[-]/g, "\\-")}\\}`);
 /** The lines of a text without their comments, joined: a statement or a message can be cut by the end of a line. */
 const textOf = (lines: string[]): string => lines.filter((l) => !isComment(l)).map((l) => l.replace(COMMENT, "")).join("\n");
+/** The lines of a text that stand OUTSIDE the items of its tables (an item runs from its line `@item` to the line before the next `@item` or `@end table`): a statement in an item is the note of a key of a state, not the statement of a mode. */
+const outsideItems = (lines: string[]): string[] => {
+  const out: string[] = [];
+  let inItem = false;
+  for (const l of lines) {
+    if (/^@end table\b/.test(l)) inItem = false;
+    else if (/^@item\b/.test(l)) inItem = true;
+    if (!inItem) out.push(l);
+  }
+  return out;
+};
 /** The section of a mode: the deepest span that holds its statement, when exactly one does and no shallower heading holds a statement of its own outside it; else undefined (and `why` says which). */
 function sectionOf(mode: string): { span: Span | undefined; why: string } {
   const re = statementOf(mode);
-  const holding = SPANS.filter((s) => re.test(textOf(MANUAL_LINES.slice(s.start, s.end))));
+  const holding = SPANS.filter((s) => re.test(textOf(outsideItems(MANUAL_LINES.slice(s.start, s.end)))));
   if (holding.length === 0) return { span: undefined, why: "no heading of the manual holds the statement of the mode" };
   const deepest = Math.max(...holding.map((s) => s.level));
   const found = holding.filter((s) => s.level === deepest);
@@ -260,7 +279,7 @@ function sectionOf(mode: string): { span: Span | undefined; why: string } {
   // a shallower heading that holds a statement of its own: one on a line of its span OUTSIDE the section
   for (const s of holding) {
     if (s.level >= span.level) continue;
-    const outside = textOf([...MANUAL_LINES.slice(s.start, span.start), ...MANUAL_LINES.slice(span.end, s.end)]);
+    const outside = textOf(outsideItems([...MANUAL_LINES.slice(s.start, span.start), ...MANUAL_LINES.slice(span.end, s.end)]));
     if (re.test(outside)) return { span: undefined, why: `the statement stands also under the shallower heading "@ ${s.title}" (line ${String(s.start + 1)})` };
   }
   return { span, why: "" };
@@ -276,16 +295,20 @@ const itemLine = (n: number): { key: string; continues: boolean } | undefined =>
   return { key: sameKey(fromTexinfo(spelled)), continues: m[1] === "itemx" };
 };
 
-/** An item of a table of the manual: the keys it names, the names it gives between the braces of `@code`, the number of its table in the section (-1 outside a table), and what is wrong with its place ("" when nothing). A line `@itemx` that follows an item line at once continues that item: its key is one of the keys of the item, and the description after the last of these lines is the item's. */
-type Item = { keys: string[]; codeNames: string[]; line: number; table: number; wrong: string };
+/** An item of a table of the manual: the keys it names, the names it gives between the braces of `@code`, the number of its table in the section (-1 outside a table), the text that leads into its table ("" outside a table), and what is wrong with its place ("" when nothing). A line `@itemx` that follows an item line at once continues that item: its key is one of the keys of the item, and the description after the last of these lines is the item's. */
+type Item = { keys: string[]; codeNames: string[]; line: number; table: number; leadIn: string; wrong: string };
 const itemsOf = (span: Span): Item[] => {
   const out: Item[] = [];
   let inTable = -1;
   let table = 0;
+  // the first line of the text that leads into the table being read: the line after the table before it, or the heading
+  let leadFrom = span.start;
+  // whether the line stands in a table that is no table of keys (introduced by another mark): its items are not read
+  let otherTable = false;
   for (let n = span.start; n < span.end; n++) {
-    if (/^@table\b/.test(MANUAL_LINES[n]!)) inTable = table++;
-    if (/^@end table\b/.test(MANUAL_LINES[n]!)) inTable = -1;
-    const line = itemLine(n);
+    if (/^@table\b/.test(MANUAL_LINES[n]!)) { otherTable = !/^@table @(?:kbd|key)\b/.test(MANUAL_LINES[n]!); if (!otherTable) inTable = table++; }
+    if (/^@end table\b/.test(MANUAL_LINES[n]!)) { otherTable = false; inTable = -1; leadFrom = n + 1; }
+    const line = otherTable ? undefined : itemLine(n);
     if (!line) continue;
     // a continuation that follows an item line at once is read with that item
     if (line.continues && itemLine(n - 1)) continue;
@@ -296,7 +319,7 @@ const itemsOf = (span: Span): Item[] => {
     while (end < span.end && !/^@item|^@end table/.test(MANUAL_LINES[end]!)) end++;
     const body = textOf(MANUAL_LINES.slice(last + 1, end));
     const wrong = [line.continues ? "an @itemx apart from every item" : "", inTable < 0 ? "an item outside a table" : ""].filter((w) => w !== "").join(", ");
-    out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1, table: inTable, wrong });
+    out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1, table: inTable, leadIn: inTable < 0 ? "" : textOf(MANUAL_LINES.slice(leadFrom, n)), wrong });
   }
   return out;
 };
@@ -392,7 +415,6 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     for (const name of Object.values(KEYMAPS_OF_A_SECTION).flat()) expect(keymapNamed(name)?.keys.length, `the keys of the keymap ${name}`).toBeGreaterThan(0);
     expect(LANDED_MODES).toEqual([...LANDED_MODES].sort());
     expect(LANDED_MODES.length).toBeGreaterThan(5);
-    expect(MODES_WITH_KEYS_NOT_LANDED.length).toBeGreaterThan(0);
     expect(sameKey("S"), "S is not s").not.toBe(sameKey("s"));
     expect(sameKey("RET"), "RET is Enter").toBe(sameKey("Enter"));
     expect(itemsOf(sectionOf("grep").span!).map((i) => i.keys.join("/")), "the items of the table of the search").toEqual(["Enter", "n", "p", "g", "q"]);
@@ -408,6 +430,11 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(textOf(["No action. @c @code{grep-next}", "@comment a whole line", "@code{x}"]), "a comment at the end of a line, and a line of comment, are read as nothing").toBe("No action. \n@code{x}");
     expect(statementOf("grep").test("major\nmode @code{grep}"), "the words of a statement can be cut by the end of a line").toBe(true);
     expect(statementOf("grep").test("nonmajor mode @code{grep}"), "nonmajor mode is not the words").toBe(false);
+    // the reader of the items proves itself: a statement in an item is read as nothing, a statement outside an item is read
+    const itemLines = ["The buffer is in the major mode @code{man}.", "@table @kbd", "@item q", "In the major mode @code{info}, @kbd{q} leaves.", "@end table"];
+    expect(itemLines.filter((l) => statementOf("man").test(l) || statementOf("info").test(l)).length, "the two statements are there").toBe(2);
+    expect(textOf(outsideItems(itemLines)).includes("major mode @code{man}"), "a statement before a table is read").toBe(true);
+    expect(textOf(outsideItems(itemLines)).includes("major mode @code{info}"), "a statement in the body of an item is not").toBe(false);
     // the reader of the keymaps proves itself: two events on one line are both read
     expect(KEYMAP_EVENT.test === KEYMAP_EVENT.test && [...'(keymap-init "a") (keymap-set-key k "j" "(x)")'.matchAll(KEYMAP_EVENT)].length, "an initialisation and a key on one line").toBe(2);
   });
@@ -420,7 +447,7 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(keyless, "names of the tables that are no major mode registered").toEqual([]);
   });
 
-  test("row 3: every key of such a mode is an item of its section; each table tells the keys of one keymap; every item of a key names its command, and each key of each keymap has an item that names its form", () => {
+  test("row 3: every key of such a mode is an item of its section; each table tells the keys of one keymap in one state and says a state that is not normal; every item of a key names its command, and each key of each keymap has an item that names its form", () => {
     const wrong: string[] = [];
     let count = 0;
     for (const mode of LANDED_MODES) {
@@ -428,14 +455,17 @@ describe("#470 — a major mode that has keys of its own has its section in the 
       const keys = keysOf(mode);
       for (const table of new Set(items.map((i) => i.table))) {
         const ofTable = items.filter((i) => i.table === table);
-        // the places the keys of this table come from, told by the command each item names: ONE
+        // the places the keys of this table come from, told by the command each item names: ONE place in ONE state
         const origins = new Set<string>();
+        const states = new Set<string>();
         for (const item of ofTable) for (const key of item.keys) {
           const fitting = keys.filter((x) => sameKey(x.key) === key && namesAFunctionOf(item.codeNames, [x.form]));
           if (fitting.length === 0) wrong.push(`${mode} ${key} (line ${String(item.line)}): its item names none of ${keys.filter((x) => sameKey(x.key) === key).flatMap((x) => functionsCalledIn(x.form)).join(", ")}`);
-          for (const x of fitting) origins.add(x.by);
+          for (const x of fitting) { origins.add(x.by); states.add(x.state); }
         }
         if (origins.size > 1) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): its items tell the keys of ${origins.size} places (${[...origins].join(", ")})`);
+        // a table of keys bound in a state that is not the normal state says its state
+        for (const state of states) if (state !== "" && state !== "normal" && !new RegExp(`@code\\{${state}\\}\\s+state\\b`).test(ofTable[0]!.leadIn)) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): its keys are bound in the state ${state}, which the text before the table does not say`);
       }
       for (const k of keys) {
         count++;
