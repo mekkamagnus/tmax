@@ -62,7 +62,7 @@ const MANUAL_LINES = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8").
 /**
  * The major modes that have keys of their own and whose section the piece of the row that is not landed writes (the
  * keys a binding of the mode names: the help pages, the Info reader, the man page, the REPL, markdown and the `g =`
- * of four languages; the ADW view). They alone may miss their section.
+ * of four languages; the ADW view; the view of a terminal). They alone may miss their section.
  */
 const MODES_WITH_KEYS_NOT_LANDED: string[] = [
   "adw",
@@ -75,6 +75,7 @@ const MODES_WITH_KEYS_NOT_LANDED: string[] = [
   "man",
   "markdown",
   "python",
+  "terminal-view-mode",
   "tlisp-repl-mode",
   "typescript",
 ];
