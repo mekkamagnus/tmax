@@ -65,7 +65,7 @@ written here that the user did not decide.
 | C-1 | `(buffer-index)` asks the major mode of the current buffer: a mode whose function `<mode>-index` exists gets its answer; a mode without one answers `nil`. No other function decides whether a buffer has an index. | `test/unit/buffer-index-691.test.ts`, rows "C-1" |
 | C-2 | An entry is a hashmap with `name` (a string), `line` and `column` (numbers, from 0 as the rest of the API), `level` (a number, 1 at the top; in Markdown the number of its hashes), `children` (a list of entries); an entry of code has `kind` too (a string). | `test/unit/buffer-index-691.test.ts`, rows "C-2" |
 | C-3 | On each of the ten real Markdown files the index has one entry by heading the fold tree treats as a heading (the same starts, the same levels), and no entry for a `#` line inside a fence: 809 headings, 298 lines in a fence that the fold takes today. | `test/unit/buffer-index-691.test.ts`, rows "C-3" |
-| C-4 | One definition of a heading: after the piece no site of the outline, of the fold and of the heading motions matches a heading with a regexp of its own (13 sites before, 0 after), and on every line of the ten files the outline, the fold and the motions agree with the index. | the census below; `test/unit/buffer-index-691.test.ts`, rows "C-4" |
+| C-4 | One definition of a heading: after the piece no site of the outline, of the fold and of the heading motions matches a heading with a regexp of its own (18 sites before, 0 after), and on every line of the ten files the outline, the fold and the motions agree with the index. | the census below; `test/unit/buffer-index-691.test.ts`, rows "C-4" |
 | C-5 | The motions `] h`, `[ h`, `] H`, `[ H` and `g h` never land on a `#` line inside a fence (today the first of them lands on it in 27 of 27 tries), and use the levels of the index for the same level and the parent. | `test/unit/buffer-index-691.test.ts`, rows "C-5" |
 | C-6 | On each sample file of each parsed language (TypeScript, Python, T-Lisp, C, Go) the index equals the named nodes of the tree the parser gives, by the table of kinds below, nested as the tree nests them. | `test/unit/buffer-index-691.test.ts`, rows "C-6" |
 | C-7 | A buffer of code with no tree in the cache answers `nil`, and `(buffer-index)` starts no parse. | `test/unit/buffer-index-691.test.ts`, rows "C-7" |
@@ -106,14 +106,15 @@ parser gives no node of those kinds (M-70), and the draft is corrected here befo
 
 | Class | Count | Where the list comes from |
 |---|---|---|
-| The definitions of "a heading" in the editor, before | 6, at 17 sites | A `^#`: `navigation.tlisp` 22, 34, 145 and `formatting.tlisp` 255; A' the hashes alone: `navigation.tlisp` 45, 52, 65, 71, 84, 90; B the hashes and a title: `navigation.tlisp` 107 and `knowledge.tlisp` 52; C in TypeScript: `fold-ops.ts` 102; D in the export: `export.tlisp` 48, 83, 119; E in the viewer: `src/steep/oolong/parser.ts` 52 |
-| The sites the piece changes | 13 (A 4, A' 6, B 2, C 1) | the rows above; after the piece they ask the one scanner |
-| The sites that stay outside the piece | 4 (D 3, E 1) | under "Out of this piece" |
+| The definitions of "a heading" in the editor, before | 7, at 25 sites | A `^#`: `navigation.tlisp` 22, 34, 145 and `formatting.tlisp` 255; A' the hashes alone in a group: `navigation.tlisp` 45, 52, 65, 71, 84, 90; B the hashes and a title: `navigation.tlisp` 107 and `knowledge.tlisp` 52; B' the hashes and a space: `formatting.tlisp` 132, 147, 495, 519 and `links.tlisp` 63; C in TypeScript: `fold-ops.ts` 102; D in the export: `export.tlisp` 48, 83, 119; E in the viewer: `src/steep/oolong/parser.ts` 52, 108; F for the colours: `src/syntax/wiki-link-faces.ts` 63 and `src/syntax/languages/markdown.ts` 11. The search that gives the list: every string of T-Lisp that begins with `^#` and a space, a `+` or a bound, or with a group of hashes, and every regexp of TypeScript that begins with `^#{1,6}` (`GRADE/691/step3/census-sites.ts`; the record, M-74) |
+| The sites the piece changes | 18 (A 4, A' 6, B 2, B' 5, C 1) | the rows above: the outline, the table of contents, the fold, the motions, the jump to a heading by its anchor, and the promote and the demote of a heading and of a subtree; after the piece they ask the one scanner |
+| The sites that stay outside the piece | 7 (D 3, E 2, F 2) | under "Out of this piece" |
 | The sites that call `find-heading-ranges` | 7 (four in TypeScript, three in T-Lisp) | `tlisp-api.ts` 1280, 1310, 1328, 1352; `formatting.tlisp` 337, 401; `knowledge.tlisp` 73 |
 | The languages with a parser | 5 | `src/syntax/ast/registry.ts` 69 to 73: tlisp, typescript, python, c, go |
 | The modes whose language has a parser | 5 of 38 registered | typescript, python, lisp, c, go (`rg 'major-mode-register' src/tlisp/core/modes`) |
 | The real Markdown files of the measure | 10 of 996 | the ten paths of the record, M-30 |
 | The sample files of code of the measure | 5 by language | TypeScript, Python, T-Lisp: files of the repository; C, Go: `test/fixtures/index-691/` (the repository holds none: `git ls-files` gives 0 and 0) |
+| The sample files of code of the rows of C-6 | 26, and the 5 real files of T-Lisp of the measure | `test/fixtures/index-691/`: 5 of TypeScript, 5 of Python, 5 of C, 5 of Go, 1 of T-Lisp; each seen to parse alone in a child, because the parser crashes or never answers on the real files of TypeScript and of Python (the record, M-71, M-72) |
 | The functions of the reference and of the inventory the piece adds | 3 | `buffer-index`, `markdown-headings`, `ast-definitions` |
 
 ## Open (proposals, until the user decides)
@@ -189,9 +190,10 @@ are under `GRADE/691/measure/` (not committed; a copy is in the papers of the ta
    pattern of the outline (`navigation.tlisp` 107, four backslashes before the `s`) matches "## hi"
    in no form given to `eval` (M-01), and the outline of its module lists every heading-shaped line
    of a file (M-30).
-9. Two matches of a heading stay outside the outline, the fold and the motions: the export
-   (`src/tlisp/core/commands/markdown/export.tlisp` 48, 83, 119) and the viewer of Markdown
-   (`src/steep/oolong/parser.ts` 52).
+9. Seven matches of a heading stay outside the outline, the fold and the heading motions: the export
+   (`src/tlisp/core/commands/markdown/export.tlisp` 48, 83, 119), the viewer of Markdown
+   (`src/steep/oolong/parser.ts` 52 and 108), and two that colour a heading (`src/syntax/wiki-link-faces.ts`
+   63 and `src/syntax/languages/markdown.ts` 11). Corrected from two by the search of the census (M-74).
 10. The scan of the tags tests a whitespace with a pattern of two backslashes
     (`navigation.tlisp` 173). Not measured.
 11. Nothing parses a buffer at an open in the daemon: `(document-symbols)` is `nil` after the open
@@ -205,6 +207,21 @@ are under `GRADE/691/measure/` (not committed; a copy is in the papers of the ta
     buffer and `nil` when the buffer has none; one walk of the tree gives the rows (27.9 ms on a
     file of 10,000 lines, M-45).
 15. For #702 (the action on the thing under the cursor): this piece gives nothing to it.
+16. Points 1 to 5 are the piece #714 (filed by the lead on 2026-12-21). What step 3 found of the
+   parsers is there too, from points 17 to 21 (the record, M-70 to M-72).
+17. The parser of TypeScript gives no node to an arrow function without `async` (`export const f = () =>
+   {}`, the way most of this repository names its functions): such a function is not in the index.
+18. The parser of TypeScript nests a declaration with `export` in the declaration without `export` before
+   it; a `return x as T` and a method named `get` or `set` nest what follows the same way.
+19. The parser of Go never answers on a method of an interface with a result in a pair, a variadic
+   parameter, a field of a channel, a field of a map and a `select`; a composite literal is an error node
+   and every declaration after it is nested in the one before.
+20. The parser of C never answers on a function whose type is an enum, on a typedef that follows an enum,
+   on a typedef whose body holds a member of an enum type or of an array of characters when a function
+   follows, and on a struct with a member of a typedef type before a union; a type named in a
+   declaration is a node of its kind with a label and without a body.
+21. The parser of T-Lisp names a deftest a `call`: a test is not a named place of the index, and a defun
+   and a defmacro have one kind.
 
 ## Where the rest is
 

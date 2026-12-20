@@ -375,13 +375,26 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
   });
 
   test("C-4 one definition of a heading in the sources: no string and no regexp of the outline, of the fold and of the heading motions matches a heading", LIMIT, async () => {
-    // a string of T-Lisp that begins with `^#`, or that begins with a group of hashes (`^\\(#+\\)`)
     const stringsOf = (source: string): string[] => [...source.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]!);
-    const matchesHeading = (body: string): boolean => /^\^#/.test(body) || /^\^\\\(#\+\)/.test(body);
-    for (const file of ["src/tlisp/core/commands/markdown/navigation.tlisp", "src/tlisp/core/commands/markdown/formatting.tlisp", "src/tlisp/core/commands/markdown/knowledge.tlisp"]) {
-      const found = stringsOf(readFileSync(join(REPO, file), "utf8")).filter(matchesHeading);
-      expect({ file, found }).toEqual({ file, found: [] });
+    // a string of T-Lisp that begins with a caret and a hash, then its end, a space, an escaped whitespace or a bound; a string
+    // that begins with a caret, a hash and an escaped parenthesis matches a fragment of a URL and is not a heading. The patterns are
+    // built from strings because their backslashes are many.
+    const BS = String.fromCharCode(92);
+    const withHashes = new RegExp("^" + BS + "^#(?:$|[+" + BS + "s]|" + BS + BS + "s|" + BS + "{)");
+    const groupOfHashes = new RegExp("^" + BS + "^" + BS + BS + BS + "(#" + BS + "+" + BS + BS + BS + ")");
+    const matchesHeading = (body: string): boolean => withHashes.test(body) || groupOfHashes.test(body);
+    // the four files of the commands of Markdown that decide whether a line is a heading (the census of the spec)
+    const FILES = ["src/tlisp/core/commands/markdown/navigation.tlisp", "src/tlisp/core/commands/markdown/formatting.tlisp", "src/tlisp/core/commands/markdown/knowledge.tlisp", "src/tlisp/core/commands/markdown/links.tlisp"];
+    const found: Record<string, string[]> = {};
+    for (const file of FILES) {
+      found[file] = [];
+      // a line that tests a link (a url, a target, an anchor) that begins with a hash tests a link, not a line of the buffer
+      readFileSync(join(REPO, file), "utf8").split("\n").forEach((line, i) => {
+        if (line.includes("url") || line.includes("target") || line.includes("anchor")) return;
+        for (const body of stringsOf(line)) if (matchesHeading(body)) found[file]!.push(`${i + 1}: ${body}`);
+      });
     }
+    expect(found).toEqual(Object.fromEntries(FILES.map((file) => [file, []])));
     // the match of the fold, in TypeScript: `/^(#{1,6})\\s/`
     const fold = readFileSync(join(REPO, "src/editor/api/fold-ops.ts"), "utf8");
     expect({ file: "src/editor/api/fold-ops.ts", found: /#\{1,6\}/.test(fold) }).toEqual({ file: "src/editor/api/fold-ops.ts", found: false });
