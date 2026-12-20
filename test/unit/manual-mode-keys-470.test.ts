@@ -30,7 +30,7 @@
  * A binding that names a mode names also the STATE of the editor it is bound in. A table tells the keys of ONE place
  * (a keymap of the mode, or the bindings that name the mode) in ONE state; when that state is not `normal`, the text
  * that leads into the table (from the end of the table before it, or of the heading of the section, to the line
- * `@table`) says the state: `@code{STATE} state`.
+ * `@table`) says the state: `@code{STATE} state`; and a table that says a state tells the keys of that state alone.
  *
  * A MESSAGE is what the section of a mode quotes in `@code{…}` and what begins with one of the words of
  * `MESSAGE_STARTS`: a note of the status line, a question of the minibuffer, a line of a buffer. The code prints a
@@ -55,7 +55,8 @@
  *   passing.  A table whose items tell the keys of two states is refused.  What the item SAYS of the command is read by a reader,
  *   not by this test.
  * - Row 4: no item of the section of a mode names a key that is not a key of that mode; no item stands outside a
- *   table, and no `@itemx` stands apart from every item.
+ *   table, no `@itemx` stands apart from every item, and no words stand after the key on the line of an item (a key is
+ *   written whole on its line: a description begins on the next line).
  * - Row 5: every keymap initialised under `src` is classed exactly once: a keymap of the section of a mode, one of the
  *   states of the editor, or one of `KEYMAPS_OF_NO_MAJOR_MODE`; and every name the tables hold is in the code.
  * - Row 6: every message the section of such a mode quotes is printed by the code (a sequence of the literals of ONE call
@@ -105,12 +106,16 @@ const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
 const KEYMAPS_OF_THE_STATES: string[] = ["normal", "insert", "visual", "command"];
 
 /** The words a message quoted in the manual begins with: a note of the status line, a question of the minibuffer, a line of a buffer. */
-const MESSAGE_STARTS = /^(Stagehand|grep|dired|untracked|checked|detached|cherry|revert|applied|nothing|no |empty|resolve|refusing|Discard|Checkout|Cherry|Revert|Drop|Delete|Make directory|Created|Renamed|Copy|Copied|Not |Deleted|Deletion|mkdir|unborn|HEAD |commit |No |Source|WIP|binary|rename hunks|copy hunks|mode-only|— |Opened|ADW: |That run |Nothing|This page|Every row|Rows that hold|Buffer is read-only|Info: |info: |Heading |Parent heading|Headings: |All headings|All folds|Folded headings|Table |Collapsed|Subheadings visible|Wrapped in|Removed code|Promoted|Demoted|Already at level|Cursor not on|Backlinks|Returned to|Generated TOC|Killed subtree|Copied subtree|Moved subtree|Sparse tree|Tag: |Executed|Unsupported language|Cleared results|Evaluated|Inserted formula|Export|Daily note|Link: \[\[|Frontmatter: |Preview: |Error: |The program of this view)/;
+const MESSAGE_STARTS = /^(Stagehand|grep|dired|untracked|checked|detached|cherry|revert|applied|nothing|no |empty|resolve|refusing|Discard|Checkout|Cherry|Revert|Drop|Delete|Make directory|Created|Renamed|Copy|Copied|Not |Deleted|Deletion|mkdir|unborn|HEAD |commit |No |Source|WIP|binary|rename hunks|copy hunks|mode-only|— |Opened|ADW: |That run |Nothing|This page|Every row|Rows that hold|Buffer is read-only|Info: |info: |Heading |Parent heading|Headings: |All headings|All folds|Folded headings|Table |Collapsed|Subheadings visible|Wrapped in|Removed code|Promoted|Demoted|Already at level|Cursor not on|Backlinks|Returned to|Generated TOC|Killed subtree|Copied subtree|Moved subtree|Sparse tree|Tag: |Executed|Unsupported language|Cleared results|Evaluated|Inserted formula|Export|Daily note|Link: \[\[|Frontmatter: |Preview: |Error: |The program of this view|Invalid formula|Column |Row )/;
 /** A message the manual quotes that no ONE call of the core prints, with the file whose literals hold each word of it and why; a message written by the code of TypeScript or by another program names no file. */
 const WRITTEN_ELSEWHERE: Readonly<Record<string, { file: string; why: string }>> = {
   "WIP on @var{branch}: @var{sha} @var{subject}": { file: "", why: "the subject of a stash is written by git: the code prints it as it came (stagehand-stash-emit)" },
   "Opened @var{path}": { file: "", why: "the note of a file opened is written by the code of TypeScript (find-file-open), not by a call of T-Lisp" },
   "Buffer is read-only": { file: "", why: "the refusal of a change in a read-only buffer is written by the code of TypeScript (buffer-ops), not by a call of T-Lisp" },
+  "Unbound key: =": { file: "", why: "the note of a key that is bound to nothing is written by the code of TypeScript (the handler of the normal state), not by a call of T-Lisp" },
+  "Unbound key: g =": { file: "", why: "the note of a key that is bound to nothing is written by the code of TypeScript (the handler of the normal state), not by a call of T-Lisp" },
+  "length requires string or list argument": { file: "", why: "an error of the interpreter of T-Lisp is written by the code of TypeScript, not by a call of T-Lisp" },
+  "No matches in the doc corpus.": { file: "commands/describe.tlisp", why: "the body of the page of helpgrep is built by helpgrep-text and given to help-show-text, not to a call that prints a message" },
   "Error: @var{message}": { file: "commands/tlisp-repl.tlisp", why: "the line of an error in the REPL is built by tlisp-repl--format and written in the buffer by buffer-insert, not by a call that prints a message" },
   "Renamed @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a rename is built where the rename is carried out, and messaged by the function of Dired that called it" },
   "Copied @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a copy is built where the copy is carried out, and messaged by the function of Dired that called it" },
@@ -272,14 +277,20 @@ function sectionOf(mode: string): { span: Span | undefined; why: string } {
   return { span, why: "" };
 }
 
-/** One line `@item …` or `@itemx …` of the manual: the key it names (under one name with the spellings of the code) and whether it continues the item before it. */
-const itemLine = (n: number): { key: string; continues: boolean } | undefined => {
+/**
+ * One line `@item …` or `@itemx …` of the manual: the key it names (under one name with the spellings of the code), whether it
+ * continues the item before it, and what stands after the key on the line ("" when nothing). The key is written WHOLE on the line:
+ * between `@kbd{…}` or `@key{…}` with nothing after the closing brace, or alone as a bare word (a description begins on the next
+ * line). Words after the key are refused by row 4: a description on the line of the item is read by no row.
+ */
+const itemLine = (n: number): { key: string; continues: boolean; stray: string } | undefined => {
   const m = MANUAL_LINES[n]!.match(/^@(itemx?)\s+(.*)$/);
   if (!m) return undefined;
   const rest = (m[2] ?? "").trim();
   const braced = rest.match(/^@(?:kbd|key)\{((?:@.|[^}])*)\}(\s.*)?$/);
-  const spelled = braced ? (braced[1] ?? "") : rest.includes(" ") ? rest.slice(0, rest.indexOf(" ")) : rest;
-  return { key: sameKey(fromTexinfo(spelled)), continues: m[1] === "itemx" };
+  if (braced) return { key: sameKey(fromTexinfo(braced[1] ?? "")), continues: m[1] === "itemx", stray: (braced[2] ?? "").trim() };
+  const cut = rest.indexOf(" ");
+  return { key: sameKey(fromTexinfo(cut < 0 ? rest : rest.slice(0, cut))), continues: m[1] === "itemx", stray: cut < 0 ? "" : rest.slice(cut + 1).trim() };
 };
 
 /** An item of a table of the manual: the keys it names, the names it gives between the braces of `@code`, the number of its table in the section (-1 outside a table), the text that leads into its table ("" outside a table), and what is wrong with its place ("" when nothing). A line `@itemx` that follows an item line at once continues that item: its key is one of the keys of the item, and the description after the last of these lines is the item's. */
@@ -300,12 +311,14 @@ const itemsOf = (span: Span): Item[] => {
     // a continuation that follows an item line at once is read with that item
     if (line.continues && itemLine(n - 1)) continue;
     const keys = [line.key];
+    // what stands after the key on the line of the item or on a line that continues it
+    const strays = [line.stray];
     let last = n;
-    while (last + 1 < span.end && itemLine(last + 1)?.continues) { last++; keys.push(itemLine(last)!.key); }
+    while (last + 1 < span.end && itemLine(last + 1)?.continues) { last++; keys.push(itemLine(last)!.key); strays.push(itemLine(last)!.stray); }
     let end = last + 1;
     while (end < span.end && !/^@item|^@end table/.test(MANUAL_LINES[end]!)) end++;
     const body = textOf(MANUAL_LINES.slice(last + 1, end));
-    const wrong = [line.continues ? "an @itemx apart from every item" : "", inTable < 0 ? "an item outside a table" : ""].filter((w) => w !== "").join(", ");
+    const wrong = [line.continues ? "an @itemx apart from every item" : "", inTable < 0 ? "an item outside a table" : "", ...strays.filter((s) => s !== "").map((s) => `words after the key on its line: "${s}"`)].filter((w) => w !== "").join(", ");
     out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1, table: inTable, leadIn: inTable < 0 ? "" : textOf(MANUAL_LINES.slice(leadFrom, n)), wrong });
   }
   return out;
@@ -395,11 +408,22 @@ const says = (printed: string, quoted: string): boolean => {
   const pattern = (atStart ? `${GAP}?` : "") + middle.map((part) => escapeRe(part).replace(/ /g, ` ${GAP}?`)).join(GAP) + (atEnd ? `${GAP}?` : "");
   return new RegExp(`^${pattern}$`).test(printed);
 };
-/** Every message the span quotes in `@code{…}`, its lines joined by a space (a message can be cut by the end of a line): one word of several, or one word alone that begins with a capital (`Collapsed`). */
-const messagesOf = (span: Span): string[] =>
-  [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@code\{((?:@var\{[^}]*\}|@dots\{\}|@.|[^{}])*)\}/g)]
+/**
+ * Every message the span quotes, its lines joined by a space (a message can be cut by the end of a line). Two ways of recognising
+ * one: (1) a quote in `@code{…}` that begins with a word of `MESSAGE_STARTS` (one word of several, or one word alone that begins
+ * with a capital: `Collapsed`); (2) a quote of several words in `@code{…}` or in `@samp{…}` that comes right after the word `says` or
+ * `saying`: the manual writes a note of the status line so, whatever its first word (a note of TypeScript, an error of the
+ * interpreter, a prompt built around a value). A word alone after `says` is a word of a buffer (`a row says @samp{ended}`): it is
+ * read only when it begins with a capital. A sample quoted otherwise (a row of a buffer, a token) is not read.
+ */
+const messagesOf = (span: Span): string[] => {
+  const text = textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ");
+  const byItsFirstWord = [...text.matchAll(/@code\{((?:@var\{[^}]*\}|@dots\{\}|@.|[^{}])*)\}/g)]
     .map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""))
     .filter((c) => (c.includes(" ") || /^[A-Z]/.test(c)) && MESSAGE_STARTS.test(c));
+  const afterSays = [...text.matchAll(/\bsay(?:s|ing) @(?:code|samp)\{((?:@var\{[^}]*\}|@.|[^{}])*)\}/g)].map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, "")).filter((c) => c.includes(" "));
+  return [...byItsFirstWord, ...afterSays];
+};
 /** The heads of the calls that ask a question in the minibuffer. */
 const ASKING_HEADS = ["(completing-read", "(read-from-minibuffer", "(read-string "];
 /** Every literal of the calls of the core that ask a question, their ends blank: the prompts the code opens. */
@@ -500,6 +524,10 @@ describe("#470 — a major mode that has keys of its own has its section in the 
         }
         // a table of keys bound in a state that is not the normal state says its state
         for (const state of states) if (state !== "" && state !== "normal" && !new RegExp(`@code\\{${state}\\}\\s+state\\b`).test(ofTable[0]!.leadIn)) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): its keys are bound in the state ${state}, which the text before the table does not say`);
+        // a table that says a state tells the keys of that state alone
+        const said = ofTable[0]!.leadIn.match(/@code\{([a-z]+)\}\s+state\b/);
+        const told = [...states];
+        if (said && told.length === 1 && told[0] !== "" && told[0] !== said[1]) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): it says the ${said[1]} state and tells the keys of the ${told[0]} state`);
       }
       for (const k of keys) {
         count++;
