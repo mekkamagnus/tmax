@@ -1,8 +1,7 @@
 # SPEC-691 — a buffer index per major mode (#691)
 
-Status: graded 9 at round 1 on 2026-12-21 (glm-5.4[1m]); the fixes after the 9 are made; the branch is rebased on
-main `ed05e8a4`; the heavy runs of the end are made on `f54184c4` (the record, Evidence); the landing (step 8)
-has not run
+Status: landed on main `234d7da9` on 2026-12-21, grade 9 at round 1 (glm-5.4[1m]); the heavy runs of the end
+were made on `f54184c4` (the record, Evidence)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-691-buffer-index.md` beside this file. This file changes only when the goal, a

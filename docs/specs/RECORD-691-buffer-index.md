@@ -150,5 +150,11 @@ UTC, 20:54 to 21:36). A run this piece does not make is written `none`, with its
   `round-1-red-before-the-fix.log`); the file as it lands, 31 rows, 31 red by name on `ab16ac4a`
   (`rebased-3-red-on-ab16ac4a.log`, M-82). The assertions that pin a behaviour which was already right (the
   three written before the walk, M-82) were seen red only inside their rows, on the tree before the change.
-- **Landing:** none yet: this Evidence is written before the push; the line is completed by the commit that
-  names the head of main.
+- **Landing:** main `234d7da9` (pushed without force on 2026-12-21: a fast-forward of `ed05e8a4`, 18 commits,
+  49 files, 3,200 lines added and 227 removed; the head that the two takes ran on is `f54184c4`, and since it
+  only the record and the spec changed), grade 9 at round 1. The commit check of the range `origin/main..HEAD`
+  before the push: exit 0 (`GRADE/691/landing/commit-check-landing.log`). The comment on the issue:
+  https://github.com/mekkamagnus/tmax/issues/691#issuecomment-7895043487 (from `GRADE/691/landing/comment-691.md`);
+  #691 is closed as completed. #690: its label `blocked` is removed and it is told that the index has landed
+  (https://github.com/mekkamagnus/tmax/issues/690#issuecomment-7895045016). The branch `issue-691` on the
+  remote is the lead's to drop (it stands at the head before the rebase).
