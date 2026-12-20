@@ -39,13 +39,14 @@
  * literals of one call (each kept or left out: a call with branches prints several messages), and between two parts
  * of the manual that a `@var{…}` separates stands exactly one GAP (a value the call computes); a `@var{…}` at an end
  * of the manual's message stands for a GAP or for nothing, and after a space of a part a GAP can stand (a branch of
- * the call can hold the next word whole). The reader cannot tell two literals of two branches apart: that limit is
- * named here.
+ * the call can hold the next word whole). A directive `%s` or `%d` of a literal is a GAP too: the call computes the
+ * value it prints there (the reader knows these two directives alone). The reader cannot tell two literals of two
+ * branches apart: that limit is named here.
  *
  * Rows:
  * - Row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code (the row
  *   cannot pass on nothing), and the reader keeps the case of a key.
- * - Row 2: every major mode that has a key of its own, save the modes of `MODES_WITH_KEYS_NOT_LANDED`, has one section.
+ * - Row 2: every major mode that has a key of its own has ONE section in the manual (the twenty-two on `main` `2c65b6c5`).
  * - Row 3: every key of such a mode is an item of its section; each table of the section tells the keys of ONE keymap
  *   of the mode in ONE state, and says the state when it is not `normal`; EVERY item that names a key names, in
  *   `@code{…}`, a function that a form bound to that key in that keymap or in that state calls (by its name as the
@@ -67,26 +68,6 @@ import { join } from "node:path";
 
 const REPO = join(import.meta.dir, "../..");
 const MANUAL_LINES = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8").split("\n");
-
-/**
- * The major modes that have keys of their own and whose section piece 4 writes, one by one (the keys a binding of the mode
- * names: the help pages, the Info reader, the man page, the REPL, markdown and the `g =` of four languages; the ADW view). They
- * alone may miss their section; the list goes when their sections are written.
- */
-const MODES_WITH_KEYS_NOT_LANDED: string[] = [
-  "adw",
-  "go",
-  "help",
-  "help-source",
-  "helpgrep",
-  "info",
-  "lisp",
-  "man",
-  "markdown",
-  "python",
-  "tlisp-repl-mode",
-  "typescript",
-];
 
 /**
  * The keymaps of the buffers whose keys the section of a mode documents, by mode. `dired-delete-plan` is the keymap
@@ -120,11 +101,13 @@ const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
 const KEYMAPS_OF_THE_STATES: string[] = ["normal", "insert", "visual", "command"];
 
 /** The words a message quoted in the manual begins with: a note of the status line, a question of the minibuffer, a line of a buffer. */
-const MESSAGE_STARTS = /^(Stagehand|grep|dired|untracked|checked|detached|cherry|revert|applied|nothing|no |empty|resolve|refusing|Discard|Checkout|Cherry|Revert|Drop|Delete|Make directory|Created|Renamed|Copy|Copied|Not |Deleted|Deletion|mkdir|unborn|HEAD |commit |No |Source|WIP|binary|rename hunks|copy hunks|mode-only|— |Opened)/;
+const MESSAGE_STARTS = /^(Stagehand|grep|dired|untracked|checked|detached|cherry|revert|applied|nothing|no |empty|resolve|refusing|Discard|Checkout|Cherry|Revert|Drop|Delete|Make directory|Created|Renamed|Copy|Copied|Not |Deleted|Deletion|mkdir|unborn|HEAD |commit |No |Source|WIP|binary|rename hunks|copy hunks|mode-only|— |Opened|ADW: |That run |Nothing|This page|Every row|Rows that hold|Buffer is read-only|Info: |info: |Heading |Parent heading|Headings: |All headings|All folds|Folded headings|Table |Collapsed|Subheadings visible|Wrapped in|Removed code|Promoted|Demoted|Already at level|Cursor not on|Backlinks|Returned to|Generated TOC|Killed subtree|Copied subtree|Moved subtree|Sparse tree|Tag: |Executed|Unsupported language|Cleared results|Evaluated|Inserted formula|Export|Daily note|Link: \[\[|Frontmatter: |Preview: |Error: |The program of this view)/;
 /** A message the manual quotes that no ONE call of the core prints, with the file whose literals hold each word of it and why; a message written by the code of TypeScript or by another program names no file. */
 const WRITTEN_ELSEWHERE: Readonly<Record<string, { file: string; why: string }>> = {
   "WIP on @var{branch}: @var{sha} @var{subject}": { file: "", why: "the subject of a stash is written by git: the code prints it as it came (stagehand-stash-emit)" },
   "Opened @var{path}": { file: "", why: "the note of a file opened is written by the code of TypeScript (find-file-open), not by a call of T-Lisp" },
+  "Buffer is read-only": { file: "", why: "the refusal of a change in a read-only buffer is written by the code of TypeScript (buffer-ops), not by a call of T-Lisp" },
+  "Error: @var{message}": { file: "commands/tlisp-repl.tlisp", why: "the line of an error in the REPL is built by tlisp-repl--format and written in the buffer by buffer-insert, not by a call that prints a message" },
   "Renamed @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a rename is built where the rename is carried out, and messaged by the function of Dired that called it" },
   "Copied @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a copy is built where the copy is carried out, and messaged by the function of Dired that called it" },
   "no source": { file: "commands/debugger.tlisp", why: "the place of a failure is written by debugger-location-text, in another function than the call that writes the first line" },
@@ -338,8 +321,8 @@ const shortName = (fn: string): string => fn.slice(fn.lastIndexOf("/") + 1);
 /** Whether a list of names holds a function of a form, by its name as the code spells it or by its short name. */
 const namesAFunctionOf = (names: string[], forms: string[]): boolean => forms.some((form) => functionsCalledIn(form).some((fn) => names.includes(fn) || names.includes(shortName(fn))));
 
-/** The major modes whose section this piece writes: those with a key of their own that are not of the list of the pieces not landed. */
-const LANDED_MODES: string[] = MODES_WITH_KEYS.filter((mode) => !MODES_WITH_KEYS_NOT_LANDED.includes(mode));
+/** Every major mode that has a key of its own: each has its section in the manual (pieces 3 and 4 wrote them; a mode that binds a key later cannot appear without one). */
+const LANDED_MODES: string[] = MODES_WITH_KEYS;
 
 // ---- the messages the code prints -----------------------------------------------------------------------------------------------------
 const PRINTING_HEADS = ["(editor-set-status", "(message ", "(completing-read", "(read-from-minibuffer", "(read-string ", "(buffer-append"];
@@ -366,7 +349,7 @@ const PRINTED: string[] = CORE_FILES.flatMap((file) => {
   return PRINTING_HEADS.flatMap((head) => {
     const out: string[] = [];
     for (let from = text.indexOf(head); from >= 0; from = text.indexOf(head, from + head.length)) {
-      const literals = [...formAt(text, from).matchAll(LITERAL)].map((m) => literalOf(m[1]!).replace(/\n/g, ""));
+      const literals = [...formAt(text, from).matchAll(LITERAL)].map((m) => literalOf(m[1]!).replace(/\n/g, "").replace(/%[sd]/g, GAP));
       if (literals.length > 12) {
         for (let i = 0; i < literals.length; i++) for (let j = i; j < Math.min(literals.length, i + 6); j++) out.push(literals.slice(i, j + 1).join(GAP));
         continue;
@@ -425,6 +408,10 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(printedSomewhere("Stagehand: nothing to do for"), "a message that stops before the value of the code is not printed").toBe(false);
     expect(printedSomewhere("Stagehand: git failed () @var{line}"), "a message that leaves out the exit code the code prints is not printed").toBe(false);
     expect(printedSomewhere("Stagehand: git failed (@var{exit}) @var{line}"), "the code prints Stagehand: git failed with its exit code and its line").toBe(true);
+    // a directive of a literal is a value the call computes
+    expect(printedSomewhere("No next heading at level @var{level}"), "the %d of a literal stands for the @var of the manual").toBe(true);
+    expect(printedSomewhere("No next heading at level"), "a message that stops before the value the directive prints is not printed").toBe(false);
+    expect(printedSomewhere("No next heading at level @var{level} @var{more}"), "a second value that the call does not print is not printed").toBe(false);
     expect(messagesOf(sectionOf("grep").span!).length, "the messages the section of the search quotes").toBeGreaterThan(5);
     // the reader of the comments and of the statement proves itself
     expect(textOf(["No action. @c @code{grep-next}", "@comment a whole line", "@code{x}"]), "a comment at the end of a line, and a line of comment, are read as nothing").toBe("No action. \n@code{x}");
@@ -439,11 +426,10 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(KEYMAP_EVENT.test === KEYMAP_EVENT.test && [...'(keymap-init "a") (keymap-set-key k "j" "(x)")'.matchAll(KEYMAP_EVENT)].length, "an initialisation and a key on one line").toBe(2);
   });
 
-  test("row 2: every major mode that has a key of its own has ONE section in the manual, save the modes of the piece not landed", () => {
+  test("row 2: every major mode that has a key of its own has ONE section in the manual", () => {
     const missing = LANDED_MODES.map((mode) => ({ mode, ...sectionOf(mode) })).filter((s) => !s.span).map((s) => `${s.mode}: ${s.why}`);
     expect(missing, "major modes with keys of their own and no section").toEqual([]);
-    expect(MODES_WITH_KEYS_NOT_LANDED.filter((mode) => !MODES_WITH_KEYS.includes(mode)), "modes of MODES_WITH_KEYS_NOT_LANDED that have no key of their own: the list is to be shortened").toEqual([]);
-    const keyless = [...Object.keys(KEYMAPS_OF_A_SECTION), ...MODES_WITH_KEYS_NOT_LANDED].filter((mode) => !REGISTERED_MODES.includes(mode));
+    const keyless = Object.keys(KEYMAPS_OF_A_SECTION).filter((mode) => !REGISTERED_MODES.includes(mode));
     expect(keyless, "names of the tables that are no major mode registered").toEqual([]);
   });
 
