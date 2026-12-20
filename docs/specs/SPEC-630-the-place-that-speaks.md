@@ -1,6 +1,6 @@
 # SPEC-630 — The place that speaks: a take that waits says its line when something changes (#630, piece 3)
 
-Status: in grading, branch `issue-630` (round 1 to come)
+Status: in grading, branch `issue-630` (round 1: 7/10, one MAJOR and four MINOR, fixed after it with the coach; round 2 reads that head)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-630-the-place-that-speaks.md` beside this file. This file changes only when the goal, a criterion, a
@@ -37,7 +37,7 @@ In the log of the first chain of #627: 3,382 lines of wait in a log of 3,387, fo
 | C-4 | The rows that read lines of wait, written before the piece, still pass: a waiter says "place 1 of 1", a third says behind whom it stands with the hour of the take, a take behind a lock being taken says so, and the final checks of the engine wait behind a run of a tab and say so | rows "in order of arrival…", "status says of a holder the hour at which it took the lock…", "a holder folder whose writer never wrote…"; `test/unit/adw-flow.test.ts` row "the lock of the engine and the lock of the script are ONE…" |
 | C-5 | The key that is compared holds no age: the holder (its pid and start time, or "being written") and the names of the waiters, in order; a takeover makes the next line be said | `scripts/heavy-run.ts`, `acquireLock` (read) |
 | C-6 | Measured: in the logs of the takes of #627 on `main`, a line by look (3,382 of 3,387 lines; 928 of 933); in the suite and the sweep of the head, the launcher's log of the chain holds one line of wait by change | `GRADE/630/measure/waiting-lines.txt` (record) |
-| C-7 | The rows were seen red on `main` `98153097` at the assertion of the defect: 17 lines where 1 was asked; 3 where 1 was asked | `GRADE/630/red/` (record) |
+| C-7 | The rows were seen red on `main` `98153097` at the assertion of the defect, in their first shape (17 lines where 1 was asked by the function; 3 where 1 was asked by the script) and in the shape that lands (2 where 1 is asked by the function: with a holder 100 s old the age changes once a second; 3 where 1 by the script) | `GRADE/630/red/`, both logs (record) |
 | C-8 | The typechecks pass | the logs (record) |
 | C-9 | The full unit suite and the sweep ran under the lock at the head that lands; the mutation run was made once and every mutant killed | the record, under Evidence (record) |
 
@@ -65,6 +65,9 @@ Every member by a search of the code on `main` `98153097`.
   changed.
 - `scripts/lead-watch.ts` says "WAIT AT THE LOCK" for a waiter 30 minutes old or more: it reads the folder of
   the queue, so this piece changes nothing there.
+- `scripts/heavy-run.ts`, `onSignal`: "it left the queue" is said whatever `removeRecordDir` answered, and it
+  answers `false` when a file that is not ours keeps the folder of the waiter: older than this piece (the coach of
+  round 1). For the lead to file.
 
 ## Where the rest is
 
