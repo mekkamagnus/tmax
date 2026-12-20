@@ -48,3 +48,10 @@ No round ran. The table is empty.
   and is not one of the Evidence.
 - **Not made:** the mutation run and a grading round. The piece was built by the lead by the word of the user, not
   through the loop.
+
+## After the rebase on main `20ee7ab9` (2026-12-20, 11:27)
+
+The branch was rebased on main `20ee7ab9` without a conflict: its head is `591f7c69`, the same code as in
+`9d41e480`. On the head of #641 rebased on it (`75cb8dd3`, which holds every line of this piece): the four rows of
+the piece alone, 4 pass, 0 fail; `bun run typecheck` exit 0; the full unit suite (9375 pass, 23 fail: 18 as on
+main, 5 new, each read in `RECORD-641-terminal-toggle.md`) and the sweep (62 passed, 2 failed, the two of main).
