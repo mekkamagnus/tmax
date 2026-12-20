@@ -67,3 +67,41 @@ No round ran. The table is empty.
   - The two gone: `#497 … tab-ts4-g$` (green in this suite) and `SPEC-448 A5 M6` (in the baseline, green here).
 - **Not made:** the mutation run and a grading round. The piece was built by the lead by the word of the user, not
   through the loop.
+
+## After the rebase on main `20ee7ab9` (2026-12-20, 11:27 to 12:08)
+
+Main gained #634, #564 and #624 between the chain above and the pull request. #624 adds two callables and changed
+the two pins of the inventory that this piece had changed too. The branch was rebased on `issue-640` rebased on
+main: `issue-640` is `591f7c69`, this branch `75cb8dd3` (four commits, the same code as before). One conflict in
+`tmax.info` (a built file: taken from main and built again by `makeinfo --no-split tmax.texinfo -o tmax.info` from
+the merged source); four in `test/unit/command-docstrings-429.test.ts` and `test/unit/tlisp-repl-393.test.ts`, where
+the callables are now the 1650 (the 1649 of #624 and `shell-resume`) and the commands the 271.
+
+- **Typechecks:** `bun run typecheck` exit 0 (`typecheck-641-rebase.log`).
+- **Nine files ALONE on `75cb8dd3`** (`alone-rebase-641.log`): `daemon-call-guard-scripts` 11 pass, 0 fail;
+  `command-docstrings-429` 22 pass, 0 fail; `tlisp-repl-393` 25 pass, 0 fail; `special-forms-428` 19 pass, 0 fail;
+  `variable-page-425` 32 pass, 0 fail; `shell-resume-641` 6 pass, 0 fail; `terminal-repaint-640` 4 pass, 0 fail;
+  `docstring-reader-448` 10 pass, 0 fail; `description-rules-447` 15 pass, 0 fail.
+- **The runs below were made on `75cb8dd3`.** The commits after it change `docs/specs/` only (this record and the
+  record of #640): the code and the tests measured are those of the head of the pull request.
+- **The sweep** (`sweep-641b.log`): 62 passed, 2 failed: `eval-27-eval-last-sexp-buffer` and
+  `eval-47-tabs-viewport-misc`, as on main.
+- **Full unit suite** (`suite-641b.log`; 11:34 to 11:57, under the lock, on `75cb8dd3`): 9375 pass, 10 skip, 23
+  fail. By name against the baseline of `4645678b` (`compare-suite-641b.log`; no baseline of `20ee7ab9` is made
+  yet): 18 as on main, 5 new, 4 gone. Each of the five was read:
+  - `socket-holders … so a refused socket with such a path is decided by the lock` and `… measured: a listener on
+    such a path takes a connection` (`test/unit/socket-holders.test.ts`, of #380): the file ALONE passes on the
+    branch and on main `20ee7ab9` with the private folder alone (26 pass, 0 fail on both) and gives the same 2 fail
+    on BOTH when the temp folder is the one the suite makes (a folder of a run under the private folder: 24 pass,
+    2 fail on both; `alone-socket-641.log`). Measured (`socket-room.ts`): the row makes a path of 104 bytes out of
+    nested folders `d`; under a folder of 75 bytes there is no room, so the path it builds is read by `lsof` where
+    the row expects that it is not. Measured (`socket-room.ts`, `socket-room.log`): the row fills the path to 104
+    bytes with nested folders `d`; when ONE byte is missing it builds the path with an empty name, which the join
+    folds, and the path has 103 bytes. That is when the folder of the test has 96 bytes, and the folder of the suite
+    put this run there (a private folder of 54 bytes and the folder of its run of 21). Filed as #678. A row that
+    depends on the
+    length of the folder of the run, on main as here: not of this piece.
+  - `#497 … tab-g$-cut`, `tab-ts4-gM` and `tab-ts4-zs`: the real client of #497; its file alone on `75cb8dd3`:
+    24 pass, 0 fail (`alone-socket-branch-497.log`).
+  - The four gone (`#428 … SPC h f, deftest`, `#497 … tab-follow-cut`, `#497 … tab-ts4-zl`, `Server observability >
+    status returns daemon metadata`) are green in this suite.
