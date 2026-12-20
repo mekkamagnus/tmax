@@ -130,6 +130,12 @@ if (argv[0] === "app-server") {
   echoServer();
 } else if (argv[0] === "exec") {
   const input = await Bun.stdin.text();
+
+// A research is asked to END its answer with one JSON object (SPEC-560): the stand-in answers with the least that stands.
+const asked = input.includes("## The structured end of your answer");
+const RESEARCH = '{"research":{"facts":[],"size":{"files":1,"lines":1,"pieces":[]},"blockers":[]}}';
+  // What the stand-in writes as the last message of the job: with the object a research is asked for.
+  const last = "The row is fixed.\n" + (asked ? "\n" + RESEARCH + "\n" : "");
   const job = process.env.FAKE_CODEX_JOB ?? "ok";
   const at = (name: string): string => argv[argv.indexOf(name) + 1] ?? "";
   const sandbox = at("-s");
@@ -161,7 +167,7 @@ if (argv[0] === "app-server") {
       if (process.env.FAKE_CODEX_STAGES === "1" && madeList.length > 0) spawnSync("git", ["-C", cwd, "add", "--", ...madeList]);
       if (sandbox === "workspace-write") item("file_change", { changes: [] });
       item("agent_message", { text: "The row is fixed. ANSWER-CODEX-MARKER-5b2a" });
-      writeFileSync(answer, "The row is fixed.\n");
+      writeFileSync(answer, last);
       event({ type: "turn.completed", usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } });
       break;
     }
@@ -191,7 +197,7 @@ if (argv[0] === "app-server") {
       item("command_execution", { command: "cat a-file", aggregated_output: "SECRET-EVENT-TEXT-MARKER", exit_code: 0 });
       await Bun.sleep(pause);
       item("agent_message", { text: "SECRET-EVENT-TEXT-MARKER: the answer is ANSWER-CODEX-MARKER-5b2a" });
-      writeFileSync(answer, "The row is fixed.\n");
+      writeFileSync(answer, last);
       event({ type: "turn.completed", usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } });
       break;
     }
@@ -199,7 +205,7 @@ if (argv[0] === "app-server") {
       // For the bound of a report: twenty kinds of events, more than a report keeps apart.
       started();
       for (let i = 0; i < 20; i++) event({ type: `kind${i}`, text: "SECRET-EVENT-TEXT-MARKER" });
-      writeFileSync(answer, "The row is fixed.\n");
+      writeFileSync(answer, last);
       event({ type: "turn.completed", usage: { input_tokens: 1000, cached_input_tokens: 400, output_tokens: 200 } });
       break;
     }

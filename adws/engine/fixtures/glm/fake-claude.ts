@@ -46,6 +46,10 @@ const scenario = process.env.FAKE_CLAUDE_SCENARIO ?? "ok";
 const reported = process.env.FAKE_CLAUDE_REPORTS ?? "glm-fake";
 const input = await Bun.stdin.text();
 
+// A research is asked to END its answer with one JSON object (SPEC-560): the stand-in answers with the least that stands.
+const asked = input.includes("## The structured end of your answer");
+const RESEARCH = '{"research":{"facts":[],"size":{"files":1,"lines":1,"pieces":[]},"blockers":[]}}';
+
 if (process.env.FAKE_CLAUDE_ECHO) {
   const line = JSON.stringify({
     scenario, cwd: process.cwd(), argv: process.argv.slice(2), stdin: input, at: Date.now(),
@@ -71,7 +75,7 @@ const answer = (fields: Record<string, unknown>) =>
     duration_ms: 1234,
     duration_api_ms: 1000,
     num_turns: 3,
-    result: "Fixed the row. ANSWER-MARKER-9c1e",
+    result: asked ? "Fixed the row. ANSWER-MARKER-9c1e\n\n" + RESEARCH : "Fixed the row. ANSWER-MARKER-9c1e",
     session_id: "fake-session-1",
     ...fields,
   });
