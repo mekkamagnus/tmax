@@ -943,18 +943,23 @@ core calls the function, and @kbd{M-x grep-search} alone ends in an
 error, since it gives the function no argument.  A new search ends the
 one that ran before it.  The buffer shows one hit a line,
 @code{file:line:column:text}, and is read-only.  When the search ends,
-the status line says @code{grep: @var{n} hits} or @code{grep: no
-matches}; with no hit the buffer holds the line @code{no matches for
-@var{pattern}}; when the search fails, the line @code{grep error:
-@var{message}}.
+the status line says @code{grep: @var{n} hits}, @code{grep: no matches}
+or @code{grep: error}.  With no hit the buffer holds the line
+@code{no matches for @var{pattern}}.  When the search fails before any
+hit came, the buffer holds the line @code{grep error: @var{message}};
+when hits came before the failure, they stay and a last line,
+@code{— error: @var{message}}, is added.
 
 @table @kbd
 @item @kbd{Enter}
 Open the hit under the cursor (@code{grep-ret}): the file in a buffer,
 the cursor on the line and the column of the hit, and the status line
-says @code{grep: landed at @var{line}}.  On a line without a hit, with
-no hit at all too, the status line says @code{grep: no hit on this
-line}; when the file is gone, @code{grep: file gone: @var{path}}.
+says @code{grep: landed at @var{line}}.  A line beyond the end of the
+file puts the cursor on its last line, and the status line adds
+@code{(clamped to last line)}; a column beyond the end of the line puts
+the cursor on its last character, with no note.  On a line without a
+hit, with no hit at all too, the status line says @code{grep: no hit on
+this line}; when the file is gone, @code{grep: file gone: @var{path}}.
 @item @kbd{n}
 Go to the next hit, around the end (@code{grep-next}).  The status line
 says @code{grep: hit @var{j} of @var{n}}.  A count typed before the key
@@ -964,7 +969,7 @@ line says @code{grep: no hits}.
 Go to the previous hit, around the end (@code{grep-prev}).  With no hit
 the status line says @code{grep: no hits}.
 @item @kbd{g}
-Run the search again with its pattern and its folder
+Run the search again with the same pattern and the same file or folder
 (@code{grep-rerun}); the cursor returns to the first line.  The order
 of the hits may differ from the first run.
 @item @kbd{q}
@@ -989,8 +994,8 @@ only sets the status line.
 The first line of the report is the error (@code{[TL1001] Undefined
 symbol: @dots{}}); then one row a call,
 @code{@var{n}  @var{name}  @var{file}:@var{line}  (@var{arguments})},
-the call that failed first and then the calls that led to it.  The
-frames of the editor itself are gathered in one folded row
+the call that failed first and then the calls that led to it.  Each run
+of calls of the editor itself is gathered in one folded row
 (@code{… @var{n} editor frames …}).  A report can hold the first line
 alone.  The buffer is read-only.
 
@@ -1013,9 +1018,11 @@ not there, @code{No source for this frame}, or @code{Source of
 @item @kbd{Tab}
 On the row of a call, show under the row its arguments one a line
 (@code{arg 1: @dots{}}) and the local variables of that moment
-(@code{local @var{name}: @dots{}}); on a folded row, show the frames of
+(@code{local @var{name}: @dots{}}); on a folded row, show the calls of
 the editor it gathers.  @kbd{Tab} again folds them
-(@code{backtrace-toggle}).  On the first line the key does nothing.
+(@code{backtrace-toggle}).  On the first line, on a line shown under a
+row, and on a call of the editor that a folded row showed, the key does
+nothing.
 @item @kbd{q}
 Close the window of the source that @kbd{Enter} opened, and go back to
 the buffer and the position the editor had when the report opened; when
@@ -1032,16 +1039,17 @@ a repository of @command{git} in six buffers, each in a major mode of
 its own: @code{*Stagehand*}, @code{*Commit-Message*},
 @code{*Stagehand-Diff*}, @code{*Stagehand-Log*}, @code{*Stagehand-Show*}
 and @code{*Stagehand-Stash*}.  @kbd{SPC g} opens the first; the other
-five open from it.  The repository is the one that holds the file of
-the current buffer, else the one of the folder the client was started
-in, else the working folder.  With no repository the status line says
-@code{Stagehand: not in a repository} and no buffer opens.
+five open from it.  The repository is looked for from ONE folder: that
+of the file of the current buffer, or, when the buffer has no file, the
+folder the client was started in (the working folder when there is
+none).  With no repository around that folder the status line says
+@code{Stagehand: not in a repository} and no buffer opens.  The other
+buffers then work on the repository the status buffer found.
 
 Some keys ask a question in the minibuffer before they act.  @kbd{y}
 then @kbd{Enter} carries the action out; @kbd{Enter} alone answers no,
-since @code{n} is the answer chosen first.  When a command of git
-fails, the status line says which one, with its exit code between
-parentheses and, for most of them, the first line git wrote.
+since @code{n} is the answer chosen first.  What the status line says
+when a command of git fails is told with each key.
 
 @subsubsection The Status Buffer
 @cindex stagehand status
@@ -1058,9 +1066,11 @@ with the two letters of the status of git before its name
 the working folder only; @code{UU} for a file in conflict): Untracked,
 Unstaged, Staged, Conflicted.  With nothing in the four sections a last
 line says @code{nothing to commit, working tree clean}.  The cursor
-stands on the header of the first section.  After a key changes the
-index or the files, the buffer is read again and the cursor stays on
-the row of its rank (on the last row when fewer remain).
+stands on the header of the first section.  When a key of this buffer
+changes the index or the files (@kbd{s}, @kbd{u}, @kbd{D}, @kbd{S},
+@kbd{U}), the buffer is read again and the cursor stays on the row of
+its rank (on the last row when fewer remain).  A change made in another
+buffer is seen after @kbd{g}.
 
 @table @kbd
 @item @kbd{Tab}
@@ -1084,46 +1094,57 @@ Open the diff buffer for the row under the cursor
 the index, a row of Unstaged or of Conflicted the changes of the
 files, and a header gives one diff for the files of its section (its
 title is then @code{Stagehand-Diff: section: @var{name}}).  On a row of
-Untracked, or on the header Untracked, the status line says
-@code{untracked file --- no diff} (@code{untracked files --- no diff});
-on an empty section, @code{Stagehand: nothing to diff in this section}.
+Untracked, and on the header Untracked even when the section is empty,
+the status line says @code{untracked file — no diff}
+(@code{untracked files — no diff}); on another empty section,
+@code{Stagehand: nothing to diff in this section}.  When git returns
+no diff, the status line says @code{Stagehand: empty diff} and no
+buffer opens.
 @item @kbd{s}
-Put the file of the row in the index (@code{stagehand-stage-file}), on a
-row of Untracked or of Unstaged: the row moves to Staged and the status
-line says @code{Stagehand: done}.  On a row of Conflicted it says
-@code{resolve conflicts first}; on a row of Staged, @code{Stagehand: s
-stages Untracked/Unstaged rows}; on a header, @code{Stagehand: s stages
-file rows}.
+Put the change of the file in the index (@code{stagehand-stage-file}),
+on a row of Untracked or of Unstaged: the row moves to Staged and the
+status line says @code{Stagehand: done}.  On a row of Conflicted, and
+on the header Conflicted, it says @code{resolve conflicts first}; on a
+row of Staged, @code{Stagehand: s stages Untracked/Unstaged rows}; on
+another header, @code{Stagehand: s stages file rows}.  When git fails,
+@code{Stagehand: git failed (@var{exit}) @var{line}}.
 @item @kbd{u}
-Take the file of the row out of the index (@code{stagehand-unstage-file}),
-on a row of Staged.  On a row of Conflicted the status line says
-@code{resolve conflicts first}; on a row of another section,
-@code{Stagehand: u unstages Staged rows}.  On the header of Staged the
-key is not refused: what was measured, with one file in the index, is
-that the file was taken out.
+Unstage the change of the file (@code{stagehand-unstage-file}), on a
+row of Staged: the entry of the file in the index is read again from
+the last commit (@code{git restore --staged}; in a repository with no
+commit, @code{git rm --cached}), the row leaves Staged and the status
+line says @code{Stagehand: done}.  On a row of Conflicted it says
+@code{resolve conflicts first}; on a row or a header of another
+section, @code{Stagehand: u unstages Staged rows}.  On the header of
+Staged the key is not refused: what was measured, with one file newly
+added in the index, is that the file left it.  When git fails,
+@code{Stagehand: git failed (@var{exit}) @var{line}}.
 @item @kbd{D}
 Throw away the changes of the file in the working folder, the file
 itself staying, on a row of Unstaged (@code{stagehand-discard-file}): the
-minibuffer asks @code{Discard worktree changes to @var{file}? (y/n)},
-and @kbd{y} then @kbd{Enter} restores the file from the index.  On a
-row of Conflicted the status line says @code{resolve conflicts first};
-on a row of Untracked, @code{refusing to discard untracked file}; on a
-row of Staged, @code{Stagehand: D discards unstaged changes}.  On the
-header Unstaged the question opens with no file named, and @kbd{y} then
-says @code{Stagehand: no discard pending}.
+minibuffer asks @code{Discard worktree changes to @var{file}? (y/n)}.
+@kbd{y} then @kbd{Enter} restores the file from the index and the
+status line says @code{Stagehand: done}; @kbd{Enter} alone answers no
+(@code{Stagehand: discard cancelled}).  On a row or a header of
+Conflicted the status line says @code{resolve conflicts first}; on a
+row or a header of Untracked, @code{refusing to discard untracked
+file}; on a row or a header of Staged, @code{Stagehand: D discards
+unstaged changes}.  On the header Unstaged the question opens with no
+file named, and @kbd{y} then says @code{Stagehand: no discard pending}.
 @item @kbd{S}
 Put in the index every row of the section under the cursor, a header or
 a file row (@code{stagehand-stage-section}), in Untracked or Unstaged
-only: the status line says @code{applied @var{n} of @var{n} visited}.
-The run stops at the first row git refuses (@code{applied @var{a} of
-@var{b} visited, failed at @var{file}: @var{line}}); the rows applied
-before stay in the index.  On the header of another section the status
-line says @code{Stagehand: nothing to do for @var{name}}.
+only: the status line says @code{applied @var{n} of @var{n} visited}
+(the two numbers are 0 for an empty section).  The run stops at
+the first row git refuses (@code{applied @var{a} of @var{b} visited,
+failed at @var{file}: @var{line}}); the rows applied before stay in
+the index.  On a row or a header of another section the status line
+says @code{Stagehand: nothing to do for @var{name}}.
 @item @kbd{U}
-Take out of the index every row of the section Staged, from its header
+Unstage the change of every row of the section Staged, from its header
 or from one of its rows (@code{stagehand-unstage-section}), with the
-same notes as @kbd{S}.  On the header of another section the status
-line says @code{Stagehand: nothing to do for @var{name}}.
+same notes as @kbd{S}.  On a row or a header of another section the
+status line says @code{Stagehand: nothing to do for @var{name}}.
 @item @kbd{c}
 Open the buffer of the commit message, empty
 (@code{stagehand-commit-new}).  It needs a change in the index (a row
@@ -1155,23 +1176,25 @@ the buffer it picks after a buffer is killed.
 The buffer @code{*Commit-Message*} is in the major mode
 @code{stagehand-commit}.  @kbd{c}, @kbd{C} or @kbd{R} in the status
 buffer opens it, and the editor is then in the insert state.  The status
-line says @code{commit (new): C-c C-c commits, C-c C-k aborts}, with
-@code{amend} or @code{reword} for the other two keys.
+line says @code{commit (@var{kind}): C-c C-c commits, C-c C-k aborts},
+with @code{new}, @code{amend} or @code{reword} for the three keys.
 
 @table @kbd
 @item @kbd{C-c C-c}
 Make the commit with the message of the buffer
-(@code{stagehand-commit-dispatch}); the message must hold more than
-spaces.  After @kbd{C} or @kbd{R} the commit replaces the last one,
-with the index as it stands.  The buffer closes and the editor is in
-the state normal again; it stands in the buffer it picks after a buffer
-is killed (in the measure: the buffer that was current before the
-status buffer, which is not read again).  The status line keeps its
-note: nothing says that the commit was made.  A message of spaces alone
-is refused: the status line says @code{empty message} and the buffer
-stays, as it does when git fails.
+(@code{stagehand-commit-dispatch}).  A message of spaces, tabs or line
+breaks alone is refused: the status line says @code{empty message} and
+the buffer stays, as it does when git fails (@code{commit failed
+(@var{exit}) @var{line}}).  After @kbd{C} or @kbd{R} the commit
+replaces the last one, with the index as it stands.  The buffer closes
+and the editor is in the state normal again; it stands in the buffer it
+picks after a buffer is killed (in the measure: the buffer that was
+current before the status buffer, which is not read again).  No new
+note says that the commit was made: the status line keeps the note set
+last, the one of the compose or that of an earlier refusal.
 @item @kbd{C-c C-k}
-Close the buffer with no commit (@code{stagehand-commit-abort}).
+Close the buffer with no commit (@code{stagehand-commit-abort}), and
+the status line keeps its last note.
 @item @kbd{C-g}
 Close the buffer with no commit, as @kbd{C-c C-k} does
 (@code{stagehand-commit-abort}), when no @kbd{C-c} is waiting: after a
@@ -1201,101 +1224,123 @@ there.  In a diff with no hunk the status line says @code{Stagehand: no
 hunks}.
 @item @kbd{p}
 Go to the previous line @code{@@@@} (@code{stagehand-diff-prev}), around
-the end.
+the end.  In a diff with no hunk the status line says @code{Stagehand: no
+hunks}.
 @item @kbd{s}
 Put the hunk under the cursor in the index
 (@code{stagehand-diff-stage-hunk}), in the worktree view: the status
-line says @code{Stagehand: hunk applied}, the diff is read again and the
-cursor is on the line after the title.  With the cursor on the title
-line or on the lines that name a file, the status line says
-@code{Stagehand: no hunk at point}.  A file that is binary, renamed,
-copied, or whose mode alone changed is refused by name (for example
-@code{binary files not supported (hunk ops)}, @code{rename hunks: use
-file-level ops (#287)}).  In the cached view the status line says
-@code{Stagehand: s stages worktree hunks (open with d)}.
+line says @code{Stagehand: hunk applied} and the diff is read again.
+While a diff remains, the cursor is on the line after the title.  When
+the hunk was the last one on that side, the buffer holds the line
+@code{Stagehand-Diff: @var{file} — no changes on this side}, followed
+by an empty line, and the cursor is on the first.  In the cached view
+the status line says @code{Stagehand: s stages worktree hunks (open
+with d)}.
 @item @kbd{u}
-Take the hunk under the cursor out of the index
+Take the change of the hunk under the cursor out of the index
 (@code{stagehand-diff-unstage-hunk}), in the cached view, with the same
-notes as @kbd{s}.  When nothing is left on that side the buffer holds
-one line, @code{Stagehand-Diff: @var{file} --- no changes on this side}.
-In the worktree view the status line says @code{Stagehand: u unstages
-cached hunks}.
+notes as @kbd{s}.  In the worktree view the status line says
+@code{Stagehand: u unstages cached hunks}.
 @item @kbd{D}
 Throw away the hunk under the cursor in the files
 (@code{stagehand-diff-discard-hunk}), in the worktree view: the
-minibuffer asks @code{Discard this hunk in the worktree? (y/n)}:
-@kbd{y} then @kbd{Enter} takes the hunk out of the files (@code{Stagehand:
-hunk applied}), and @kbd{Enter} alone answers no (@code{Stagehand:
-discard cancelled}).  In the cached view the status line says
-@code{Stagehand: D discards worktree hunks}.
+minibuffer asks @code{Discard this hunk in the worktree? (y/n)}.
+@kbd{y} then @kbd{Enter} takes the hunk out of the files
+(@code{Stagehand: hunk applied}), and @kbd{Enter} alone answers no
+(@code{Stagehand: discard cancelled}).  In the cached view the status
+line says @code{Stagehand: D discards worktree hunks}.
 @item @kbd{g}
-Read the diff again on the same side (@code{stagehand-diff-refresh-view});
-the cursor is on the line after the title.  When nothing is left on that
-side the buffer holds one line, @code{Stagehand-Diff: @var{file} --- no
-changes on this side}, and the status line says @code{Stagehand: no
-changes on this side}; when git fails, @code{Stagehand: refresh failed}.
+Read the diff again on the same side (@code{stagehand-diff-refresh-view}):
+while a diff remains, the cursor is on the line after the title.  When
+nothing is left on that side the buffer holds the line
+@code{Stagehand-Diff: @var{file} — no changes on this side}, followed
+by an empty line, and the status line says @code{Stagehand: no changes
+on this side}; when git fails, @code{Stagehand: refresh failed}.
 @item @kbd{q}
 Close the buffer (@code{stagehand-diff-quit}).
 @end table
 
-While an operation on a hunk runs, another one is refused
-(@code{Stagehand: an apply is still running}).  When git fails to apply
-a hunk, the status line says @code{Stagehand: apply failed (@var{exit})
-@var{line} --- refresh and retry}.
+The three operations on a hunk (@kbd{s}, @kbd{u}, @kbd{D}) refuse
+before anything else a file that is binary, renamed, copied, or whose
+mode alone changed (for example @code{binary files not supported (hunk
+ops)}, @code{rename hunks: use file-level ops (#287)}), then a cursor on
+the title line or on the lines that name a file (@code{Stagehand: no
+hunk at point}).  While one of them runs, another is refused
+(@code{Stagehand: an apply is still running}).  When the view was
+replaced or closed while the question of @kbd{D} was open, the discard
+is refused (@code{Stagehand: the view changed — discard cancelled});
+when it was while an operation ran, the status line says
+@code{Stagehand: hunk applied (the view changed — press g to refresh)}.
+When git fails to apply a hunk, the status line says @code{Stagehand:
+apply failed (@var{exit}) @var{line} — refresh and retry}.
 
 @subsubsection The Log Buffer
 @cindex stagehand log
 
 The buffer @code{*Stagehand-Log*} is in the major mode
 @code{stagehand-log}.  @kbd{l} in the status buffer runs @code{git log}
-and writes its lines into the buffer as they come: one row a commit,
-@code{@var{graph}@var{sha}  @var{refs}  @var{subject}}, with the ten
-characters git is asked for in the sha and the references that point to
-it; the rows of the graph stand between them.  When the run ends the
-status line says @code{Stagehand: log --- @var{n} commits} and the
-buffer is read-only.  When the run fails, the buffer closes and the
+and writes its lines into the buffer as they come; while they come,
+the status line says @code{Stagehand: log streaming…}.  One row a
+commit, @code{@var{graph}@var{sha}  @var{refs}  @var{subject}}, with the
+ten characters git is asked for in the sha and the references that
+point to it; the rows of the graph stand between them.  When the run
+ends the status line says @code{Stagehand: log — @var{n} commits} and
+the buffer is read-only.  When the run fails, the buffer closes and the
 status line says @code{Stagehand: git log failed (@var{exit})}.
 
 @table @kbd
 @item @kbd{n}
-Go to the next commit, around the end (@code{stagehand-log-next}).  The
-rows of the graph are never a place the key goes to; pressed on such a
-row, @kbd{n} takes the cursor for standing on the commit above it, and
-goes to the commit after that one.
+Go to the next commit, around the end (@code{stagehand-log-next}).
+The rows of the graph are never a place the key goes to; pressed on such
+a row, @kbd{n} takes the cursor for standing on the commit above it, and
+goes to the commit after that one.  Before a commit has come, the
+status line says @code{Stagehand: no commits}.
 @item @kbd{p}
-Go to the previous commit, around the end (@code{stagehand-log-prev}).
-Pressed on a row of the graph, @kbd{p} goes to the commit before the
-one above the row.
+Go to the previous commit, around the end (@code{stagehand-log-prev}),
+with the same two cases: pressed on a row of the graph, @kbd{p} goes to
+the commit before the one above the row; before a commit has come, the
+status line says @code{Stagehand: no commits}.
 @item @kbd{Enter}
 Open the show buffer for the commit under the cursor
 (@code{stagehand-log-show}).  On a row of the graph the status line says
-@code{Stagehand: no commit on this row}.
+@code{Stagehand: no commit on this row}; when git fails,
+@code{Stagehand: git show failed (@var{exit}) @var{line}}.
 @item @kbd{b}
 Check out the commit under the cursor (@code{stagehand-log-checkout}):
-the minibuffer asks @code{Checkout @var{sha}? (y/n)}.  When a branch, a
-tag or a branch of a remote points to the commit (in that order), that
-one is checked out and the status line says @code{checked out
-@var{name}}; else @code{detached at @var{sha}}.  On a row without a
-commit the status line says @code{Stagehand: no commit on this row}.
+the minibuffer asks @code{Checkout @var{sha}? (y/n)}; @kbd{Enter} alone
+answers no (@code{Stagehand: checkout cancelled}).  @kbd{y} then
+@kbd{Enter}: when a branch, a tag or a branch of a remote points to the
+commit (in that order), that one is checked out and the status line
+says @code{checked out @var{name}}; else @code{detached at @var{sha}}.
+On a row without a commit the status line says @code{Stagehand: no
+commit on this row}; when git fails, @code{Stagehand: checkout failed
+(@var{exit}) @var{line}}.  The status buffer is not read again.
 @item @kbd{c}
 Apply the commit under the cursor on the commit that is checked out
 (@code{stagehand-log-cherry-pick}): the minibuffer asks
 @code{Cherry-pick @var{sha}? (y/n)}; @kbd{Enter} alone answers no
-(@code{Stagehand: pick cancelled}).  When files are already in
-conflict in the working folder, the status line says
-@code{Stagehand: pre-existing conflicts in the worktree --- resolve
-them first (cherry-pick not run)}.  When the cherry-pick ends in a new
+(@code{Stagehand: pick cancelled}).  On a row without a commit the
+status line says @code{Stagehand: no commit on this row}.  When files
+are already in conflict in the working folder, the status line says
+@code{Stagehand: pre-existing conflicts in the worktree — resolve them
+first (@var{op} not run)}, where @var{op} is @code{cherry-pick} or
+@code{revert}.  When the cherry-pick ends in a new
 conflict, the status buffer opens and the status line says
-@code{Stagehand: cherry-pick conflict --- resolve in the Conflicted
-section, then continue; abort: git cherry-pick --abort}.  Otherwise the
-status line says @code{cherry-picked @var{sha}}: the status buffer is
-read again, and the log is not (@kbd{g} does it).  A commit that the
-commit checked out already contains fails (exit 1).
+@code{Stagehand: @var{op} conflict — resolve in the Conflicted
+section, then continue; abort: git @var{op} --abort}.  When git
+carries it out, the status line says @code{cherry-picked @var{sha}}:
+the status buffer is read again, and the log is not (@kbd{g} does it).
+When git fails, the status line says @code{Stagehand: @var{op} failed
+(@var{exit}) @var{line}}; git decides (measured: exit 1 for a
+commit whose change the commit checked out already holds, exit 128 when
+changes in the working folder would be overwritten).
 @item @kbd{r}
 Make a commit that undoes the commit under the cursor
 (@code{stagehand-log-revert}): the minibuffer asks
-@code{Revert @var{sha}? (y/n)}, and the cases are those of @kbd{c}; the
-status line then says @code{reverted @var{sha}}.
+@code{Revert @var{sha}? (y/n)}, and the cases are those of @kbd{c}.  The
+status line then says @code{reverted @var{sha}}, or
+@code{Stagehand: @var{op} failed (@var{exit}) @var{line}}; the message
+of a conflict is that told for @kbd{c}.
 @item @kbd{g}
 Run the log again (@code{stagehand-log-rerun}); the cursor returns to
 the first row.
@@ -1312,13 +1357,13 @@ with @code{git show --no-color @var{sha}}, coloured like the diff buffer.
 
 @table @kbd
 @item @kbd{n}
-Go to the commit below in the log, which is older
-(@code{stagehand-show-next}).  At the oldest commit the status line says
-@code{Stagehand: oldest commit}.
+Go to the commit below in the log, as the log lists it
+(@code{stagehand-show-next}).  At the last commit of the list the
+status line says @code{Stagehand: oldest commit}.
 @item @kbd{p}
-Go to the commit above in the log, which is newer
-(@code{stagehand-show-prev}).  At the newest commit the status line says
-@code{Stagehand: newest commit}.
+Go to the commit above in the log, as the log lists it
+(@code{stagehand-show-prev}).  At the first commit of the list the
+status line says @code{Stagehand: newest commit}.
 @item @kbd{q}
 Close the buffer and go back to the log buffer
 (@code{stagehand-show-quit}).
@@ -1333,8 +1378,8 @@ Its first line is a header that shows the two flags of a creation
 (@code{[u]ntracked off}, @code{[k]eep-index off}); then one row a stash,
 its reference (@code{stash@@@{0@}}) and the subject git gives it
 (measured: @code{WIP on @var{branch}: @var{sha} @var{subject}}), or the
-line @code{no stashes}.  The cursor stands on
-the first row.
+line @code{no stashes}.  The two flags are off each time the popup
+opens; the cursor stands on the first row.
 
 @table @kbd
 @item @kbd{n}
@@ -1343,30 +1388,44 @@ the last line of the buffer, which is an empty line after the last row.
 @item @kbd{a}
 Apply the stash under the cursor, which stays in the list
 (@code{stagehand-stash-apply}): the minibuffer asks @code{Stagehand:
-Apply this stash? (may conflict) (y/n)}; the status line then says
-@code{Stagehand: stash apply} @var{ref} @code{done}.  With no stash it
-says @code{Stagehand: no stashes}; on a line without a stash, the empty
-line after the last row, @code{Stagehand: no stash selected}.
+Apply this stash? (may conflict) (y/n)}.  @kbd{y} then @kbd{Enter}
+applies it and the status line says @code{Stagehand: stash @var{op}
+@var{ref} done}, where @var{op} is @code{apply}, @code{pop} or
+@code{drop}; @kbd{Enter} alone answers no (@code{Stagehand:
+cancelled}).  With no stash the status line says @code{Stagehand: no
+stashes}; on a line without a stash, the first line or the empty line
+after the last row, @code{Stagehand: no stash selected}.  When git
+fails, @code{Stagehand: stash @var{op} failed (@var{exit}) @var{line} —
+resolve in the worktree}.
 @item @kbd{p}
 Apply the stash under the cursor and drop it from the list
 (@code{stagehand-stash-pop}): the minibuffer asks @code{Stagehand: Pop
 this stash? (may conflict) (y/n)}; the status line then says
-@code{Stagehand: stash pop} @var{ref} @code{done}.
+@code{Stagehand: stash @var{op} @var{ref} done}, or @code{Stagehand: stash
+@var{op} failed (@var{exit}) @var{line} — resolve in the worktree}.  The
+question and the refusals are those of @kbd{a}.
 @item @kbd{D}
 Drop the stash under the cursor (@code{stagehand-stash-drop}): the
-minibuffer asks @code{Stagehand: Drop this stash? <@var{ref}> (y/n)}.
+minibuffer asks @code{Stagehand: Drop this stash? <@var{ref}> (y/n)};
+the status line then says @code{Stagehand: stash @var{op} @var{ref} done},
+or @code{Stagehand: stash @var{op} failed (@var{exit}) @var{line}}.  The
+question and the refusals are those of @kbd{a}.
 @item @kbd{z}
 Begin a creation (@code{stagehand-stash-z}): the status line says
-@code{Stagehand: z u (untracked) z k (keep-index) z z (create)}.  @kbd{z u}
-turns the flag of the untracked files on or off (@code{stagehand-stash-u})
-and @kbd{z k} the flag of the index (@code{stagehand-stash-k}): the first
-line then says @code{ON} or @code{off}.  @kbd{z z} makes the stash with
-the two flags and closes the popup; the status line says @code{Stagehand:
-stashed stash@@@{0@}}, or @code{Stagehand: nothing to stash} when the
-working folder is clean.  The other keys of the popup (@kbd{n},
-@kbd{g}, @kbd{q}, @kbd{a}, @kbd{p}, @kbd{D}) end the beginning; a key
-the popup does not bind leaves it (measured: @kbd{z}, @kbd{l}, @kbd{z}
-made the stash).
+@code{Stagehand: z u (untracked) z k (keep-index) z z (create)}.
+@kbd{z u} turns on or off the flag that makes the stash hold the
+untracked files too (@kbd{-u} of git; @code{stagehand-stash-u}), and
+@kbd{z k} the flag that keeps the changes of the index in the working
+folder (@kbd{-k} of git; @code{stagehand-stash-k}): the first line then
+says @code{ON} or @code{off}, and the status line @code{Stagehand:
+toggle set}.  @kbd{z z} makes the stash with the two flags
+(@code{stagehand-stash-create}), closes the popup and reads the status
+buffer again; the status line says @code{Stagehand: stashed
+stash@@@{0@}}, @code{Stagehand: nothing to stash} when the working
+folder is clean, or @code{Stagehand: stash create failed (@var{exit})
+@var{line}}.  The other keys of the popup (@kbd{n}, @kbd{g}, @kbd{q},
+@kbd{a}, @kbd{p}, @kbd{D}) end the beginning; a key the popup does not
+bind leaves it (measured: @kbd{z}, @kbd{l}, @kbd{z} made the stash).
 @item @kbd{u}
 @itemx @kbd{k}
 Without a @kbd{z} before, the status line says @code{Stagehand: z first
@@ -1382,7 +1441,7 @@ Close the popup (@code{stagehand-stash-quit}).
 After @kbd{a}, @kbd{p} or @kbd{D} was carried out, the lists are read
 again and the cursor stands on the first line.  When the stash under
 the cursor is not the one the list showed any more, the list is read
-again and the status line says @code{Stagehand: stash list changed ---
+again and the status line says @code{Stagehand: stash list changed —
 reselect}.
 @node Minor Modes
 @section Minor Modes
@@ -3779,8 +3838,10 @@ Go up to the parent directory (@code{dired-up}).  At the root the
 status line says @code{dired: already at root}.
 @item g
 Read the directory again (@code{dired-refresh}): the cursor stays on
-the entry it was on when that entry is still there, and goes to the
-first one otherwise.
+the entry of the same name (or goes to the first one when the name is
+gone), the marks of the entries replaced since the listing are
+dropped, and a read that fails keeps the old listing and says
+@code{dired: cannot read @var{dir}}.
 @item d
 Mark the entry for deletion (a @code{D} before its name) and move down
 (@code{dired-mark-delete}).  On the entry @code{..} the status line says
@@ -3788,23 +3849,34 @@ Mark the entry for deletion (a @code{D} before its name) and move down
 @item u
 Take the mark off the entry and move down (@code{dired-unmark}).
 @item x
-Show the plan for the marked entries, in the buffer
-@code{*Dired-Delete-Plan*} (@code{dired-execute-deletions}).  With no
-marked entry the status line says @code{No marked entries}.
+Show the plan for the marked entries, in the read-only buffer
+@code{*Dired-Delete-Plan*}, which is in no major mode of its own
+(@code{dired-execute-deletions}): one line by entry, its name and its
+kind (@code{two.txt (file)}; a folder with content is
+@code{directory, deleted RECURSIVELY}), then two lines that say what
+@kbd{y} and @kbd{q} do.  With no marked entry the status line says
+@code{No marked entries}.
 @item +
 Make a directory (@code{dired-create-directory}): the minibuffer asks
-its name, and starts with the listed folder.
+@code{Make directory: }, with the listed folder already typed.  A name
+that is already there is refused (@code{mkdir: @var{path} already
+exists}).
 @item R
 Rename the entry (@code{dired-rename-entry}): the minibuffer asks
 @code{Rename @var{path} to: }, with the path of the entry already typed;
-a destination that is already there is refused.
+a destination that is already there is refused (@code{dired: rename
+refused — destination exists: @var{path}}), and so is an entry replaced
+since the listing was made.
 @item C
 Copy the entry (@code{dired-copy-entry}): the minibuffer asks
 @code{Copy @var{path} to: }, with the path of the entry already typed;
-a destination that is already there is refused.
+a destination that is already there is refused (@code{dired: copy
+refused — destination exists: @var{path}}), and so is an entry replaced
+since the listing was made.
 @item q
-Close the listing and return to the previous buffer
-(@code{dired-quit}).
+Close the listing (@code{dired-quit}): the marks are cleared, and the
+buffer that was current when the listing opened is shown again
+(@code{*scratch*} when there was none).
 @end table
 
 @section A mark belongs to the entry
@@ -3833,16 +3905,22 @@ with their marks.  In the plan buffer:
 Ask the question (@code{dired-execute-ask}).  It opens with an empty
 input.  The word @code{yes} alone deletes the planned entries: the
 listing is read again and the status line says how many were deleted,
-refused and failed (@code{Deleted 1 entries (0 refused, 0 failed)}).
-Any other answer deletes nothing and keeps the marks; on @key{RET} and
-on @kbd{y} the listing is shown again and the status line says
-@code{Not confirmed (type the full word yes) --- nothing deleted, the
-marks are kept}.
+refused and failed (@code{Deleted @var{n} entries (@var{r} refused,
+@var{f} failed)}; in the measure: one entry deleted, none refused,
+none failed); an
+entry replaced since it was marked is refused and counted so.  When
+the folder listed was replaced since the plan opened, nothing is
+deleted: the status line says @code{dired: the listing directory
+changed — nothing deleted}.  Any other answer deletes nothing and
+keeps the marks; on @key{RET} and on @kbd{y} the plan closes and the
+status line says @code{Not confirmed (type the full word yes) — nothing
+deleted, the marks are kept}.
 @item n
 @itemx q
 @itemx @key{ESC}
-Leave the plan (@code{dired-plan-cancel}).  Nothing is deleted and the
-marks stay.
+Leave the plan (@code{dired-plan-cancel}): the plan closes, the listing
+is shown again, nothing is deleted, the marks stay, and the status line
+says @code{Deletion cancelled — nothing deleted, the marks are kept}.
 @end table
 
 The root directory, the home directory and the working directory are
