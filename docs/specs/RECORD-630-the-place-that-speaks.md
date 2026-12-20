@@ -76,5 +76,16 @@ M-2: two rows red on `main` `98153097` at the assertion of the defect, in their 
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+The criteria marked `(record)` in the spec are judged from these lines. Every number is read from its log by
+`GRADE/630/commit/evidence.ts`. A run this piece does not make is written `none`, with its reason in a clause.
+
+- **The head the chain ran on:** `5438fa39`, on `main` `98153097`. ONE chain of the end, under ONE take of the lock, asked for at 13:51:19 and taken at once (the lock was free), from 13:51:20 to 14:19:19 (`GRADE/630/landing/take.log`, it ends with `END CHAIN 630`; `chain.log`). 0. the mutation run: exit 0 (END: every mutant killed (5 of 5); the control green (6 pass)).
+- **The moves of `main` after that head, and their deltas on the files of the piece** (`GRADE/630/landing/main-moves.log`, read every two minutes by `GRADE/630/watch-main.ts`): none. By the ruling of the lead (SPEC-627, "Decisions of the user", 12:24; the pane for this piece), none makes the chain stale. The piece was not rebased after the chain: the head that lands stands on the same main.
+- **Mutations:** END: every mutant killed (5 of 5); the control green (6 pass) — 5 lines "killed". Log: `GRADE/630/landing/mutation-walk.log`; a log by mutant under `GRADE/630/logs/mutations-landing/`.
+- **Full unit suite:** its first line `head 5438fa39 on 2026-12-20T05:53:30.295Z`; 9386 pass, 19 fail (the leader ran 19m45s). Log: `GRADE/630/landing/suite-branch.log`.
+- **Compared by name with the baseline of `main` `4645678b`** (`compare --sha 4645678b`: the one baseline that exists, made once by this tab for #627; `98153097` has none of its own; four landings stand between the two — #624, #640, #641 and #627, and #627 changed the lock script itself — so each name NEW is read alone on both trees): 17 as on main, 2 new, 5 gone. Log: `GRADE/630/landing/compare.log`.
+- **Each name NEW, alone:** on the tree of `main` `4645678b` (`alone --tree`): 17 as on main, 2 new, 5 gone; 2 ran alone, 0 of them red, 2 named with the separator of the log made wide — the names: tab-ts4-g$ (the width of a tab set to 4: g$): "g$" on a line of 27 characters fr; tab-wrap-after-g$ (the cursor on a tab under wrap, the wrap turned on by its key. By name (`bun GRADE/627/measure/row-alone.ts`, `GRADE/630/measure/new-names/`): on the head 6 of 6 green; on `main` 6 of 6 green.
+- **Sweep:** on 5438fa39; 62 passed, 2 failed (363.85s) — the playbooks that failed: eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml (the same two as on the landings of #627). Log: `GRADE/630/landing/sweep-branch.log`.
+- **Typechecks at the head that lands:** `typecheck:src` exit 0, `typecheck:test` exit 0, `typecheck` exit 0. Logs: `GRADE/630/typecheck/landing-*.log`.
+- **The files of the lock, whole, at the head that lands** (`GRADE/630/logs/landing-files.log`, HEAD 5438fa39): `heavy-run.test.ts` 52 pass, 0 fail; `lead-watch.test.ts` 30 pass, 0 fail.
+- **Landing:** `main` `98153097` before the push; the head that lands is the commit of this Evidence. Grade 9 at round 2 (7 at round 1; glm-5.4[1m]). The comment on the issue: <link>.

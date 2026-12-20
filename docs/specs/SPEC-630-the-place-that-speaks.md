@@ -1,6 +1,6 @@
 # SPEC-630 — The place that speaks: a take that waits says its line when something changes (#630, piece 3)
 
-Status: in grading, branch `issue-630` (round 1: 7/10, one MAJOR and four MINOR, fixed after it with the coach; round 2 reads that head)
+Status: landed on 2026-12-20 on `main` (the chain of the end ran on `5438fa39`, on `main` `98153097`; the head that lands is the commit of this Status); grade 9 at round 2 (7 at round 1; glm-5.4[1m]); F-11 and F-12 are MINOR and open, for the lead to file
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-630-the-place-that-speaks.md` beside this file. This file changes only when the goal, a criterion, a
@@ -68,6 +68,7 @@ Every member by a search of the code on `main` `98153097`.
 - `scripts/heavy-run.ts`, `onSignal`: "it left the queue" is said whatever `removeRecordDir` answered, and it
   answers `false` when a file that is not ours keeps the folder of the waiter: older than this piece (the coach of
   round 1). For the lead to file.
+- Two rows of the real client were NEW in the suite of the head and green alone on both trees, three times out of three (`test/unit/hscroll-497-client.test.ts`: "tab-ts4-g$", "tab-wrap-after-g$"): the family named under "Out of this piece" of SPEC-627. For the lead to file.
 
 ## Where the rest is
 

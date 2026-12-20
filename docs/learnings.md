@@ -542,3 +542,23 @@ and `lead-watch --live` with it (`SPEC-627-the-home-of-the-lock.md`).
 **Rule:** a heavy run is started under the HOME of the account; the private settings of the command go after the
 `--`. Before a helper is built the whole tree is searched for it; before a line of a record is written, what it
 says is read from its log by a script, in a dry run first.
+
+## A take that waits speaks when its place changes; a number of a criterion is read from the clock (#630, the tab `work-630-lock-speaks`, 2026-12-20)
+
+A waiting take compared its whole line with the last one, and the age in the line changed at every look: 3,382
+lines of wait in a log of 3,387, for 58 minutes. `acquireLock` compares a key now (the holder; the waiters in order)
+and says the line when it changes (`SPEC-630-the-place-that-speaks.md`).
+
+1. **A number that a criterion or a row promises about looks is read from the clock, not from the poll.** "One every
+   20 ms" forgot the 15 ms of the calls of `ps` by look: a window of 600 ms held seventeen looks, not thirty
+   (round 1, MAJOR). The row counts the looks a window gives, through the door it hands to `askPs`, and asks at least ten.
+2. **The coach runs BEFORE the fix**, in every round below the bar. In round 1 the tab fixed at once; the coach, run
+   after, found four members the grader had not named. Run it where it stands.
+3. **An hour in a record is the START of a run**, read from the first line of its log; and a log is named for the
+   rows it ran: after the rows change, their red is made again under a new name.
+4. **With a holder a hundred seconds old the age changes once a second**: a line by second passes a window shorter
+   than a second. A window that must tell one line from many is longer than the grain of what it reads.
+5. **A census names a search that gives its list**: run the search as written before it stands beside a count.
+
+**Rule:** before a read of a piece, the coach has read the round before; every number of a row is one the row
+counts; every line of a record is read from its log.
