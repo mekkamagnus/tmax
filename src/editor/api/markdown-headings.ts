@@ -22,7 +22,6 @@ interface Fence {
   marks: number;
 }
 
-const FENCE_MARKS = /^ {0,3}(`{3,}|~{3,})/;
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+|$)(.*)$/;
 const CLOSING_HASHES = /(?:^|\s+)#+[ \t]*$/;

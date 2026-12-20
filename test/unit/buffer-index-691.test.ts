@@ -402,6 +402,86 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
     expect({ file: "src/editor/api/fold-ops.ts", found: /#\{1,6\}/.test(fold) }).toEqual({ file: "src/editor/api/fold-ops.ts", found: false });
   });
 
+  /** A file for the edits of a subtree: a heading written with two spaces before its hashes, and lines shaped like a heading in two fences. */
+  const SUBTREE = [
+    "# Top", //
+    "## Child A",
+    "```sh",
+    "# in a fence",
+    "#### also in the fence",
+    "```",
+    "  ### Indented child",
+    "text",
+    "~~~",
+    "## in the tilde fence",
+    "~~~",
+    "# Next",
+  ].join("\n");
+  /** A file for the table of contents and the jump by an anchor: one line shaped like a heading, inside a fence. */
+  const TOC = ["# Title", "", "```sh", "# not a heading", "```", "", "## Part One", "", "### Details"].join("\n");
+  /** Presses keys on a line: what the status said, then the text of the line after. */
+  const act = async (line: number, ...keys: string[]): Promise<[string, string]> => {
+    await moveTo(line);
+    const got = await press(...keys);
+    return [got.said, String(await ev(`(buffer-get-line ${line})`))];
+  };
+  /** The first `count` lines of the buffer. */
+  const linesOf = async (count: number): Promise<string[]> => {
+    const out: string[] = [];
+    for (let i = 0; i < count; i++) out.push(String(await ev(`(buffer-get-line ${i})`)));
+    return out;
+  };
+
+  test("C-4 the promote and the demote of one heading (, h and , H) read the headings of the index: a heading changes by one level and keeps the spaces before its hashes and the rest of its line; a line shaped like a heading inside a fence changes nothing; one hash and six are the ends", LIMIT, async () => {
+    // an edit is read on the last line of the buffer: on this head the two keys join the line after the heading to it
+    // (the spec, "Out of this piece")
+    await openText("indented.md", "# Top\n\n   ### Deep, three spaces");
+    expect([await act(2, ",", "H"), await act(2, ",", "h"), await act(2, ",", "h"), await act(2, ",", "h"), await ev("(markdown-heading-level 2)")])
+      .toEqual([["Demoted to level 4", "   #### Deep, three spaces"], ["Promoted to level 3", "   ### Deep, three spaces"], ["Promoted to level 2", "   ## Deep, three spaces"], ["Promoted to level 1", "   # Deep, three spaces"], 1]);
+    await openText("closed.md", "text\n\n## Closed ###");
+    expect([await act(2, ",", "h"), await act(2, ",", "H")]).toEqual([["Promoted to level 1", "# Closed ###"], ["Demoted to level 2", "## Closed ###"]]);
+    await openText("ends.md", "###### Six\n\n##### Five");
+    expect([await act(0, ",", "H"), await act(2, ",", "H")]).toEqual([["Already at level 6", "###### Six"], ["Demoted to level 6", "###### Five"]]);
+    // the lines 11, 12, 16 and 21 are shaped like a heading and are inside a fence (SHAPES_HEADINGS names no heading there): nothing changes
+    await openText("fences.md", SHAPES);
+    expect([await act(11, ",", "h"), await act(11, ",", "H"), await act(12, ",", "h"), await act(16, ",", "H"), await act(21, ",", "H"), String(await ev("(buffer-text)"))])
+      .toEqual([["Not on a heading", "# not a heading"], ["Not on a heading", "# not a heading"], ["Not on a heading", "#### nor this"], ["Not on a heading", "## not in a tilde fence"], ["Not on a heading", "# in an indented fence"], SHAPES]);
+  });
+
+  test("C-4 the promote and the demote of a subtree (, p s and , d s) read the headings of the index: every heading of the subtree changes by one level and keeps the rest of its line; a line shaped like a heading inside a fence changes nothing", LIMIT, async () => {
+    await openText("promote.md", SUBTREE);
+    // the subtree of the first heading is the lines 0 to 10, before its sibling "# Next": "## Child A" and "  ### Indented child"
+    // change; the four lines of the two fences do not
+    expect([(await act(0, ",", "p", "s"))[0], await linesOf(12)]).toEqual(["Promoted subtree", [
+      "# Top", "# Child A", "```sh", "# in a fence", "#### also in the fence", "```", "  ## Indented child", "text", "~~~", "## in the tilde fence", "~~~", "# Next",
+    ]]);
+    await openText("demote.md", SUBTREE);
+    expect([(await act(0, ",", "d", "s"))[0], await linesOf(12)]).toEqual(["Demoted subtree", [
+      "## Top", "### Child A", "```sh", "# in a fence", "#### also in the fence", "```", "  #### Indented child", "text", "~~~", "## in the tilde fence", "~~~", "# Next",
+    ]]);
+  });
+
+  test("C-4 the table of contents (, T) lists the headings of the index and no line inside a fence; the jump by an anchor lands on a heading of the index and refuses the anchor of a line inside a fence", LIMIT, async () => {
+    await openText("toc.md", TOC);
+    await moveTo(6);
+    // the details are on the line 8; the line 3 is shaped like a heading and is inside the fence: the cursor stays
+    expect([await ev('(editor/commands/markdown/links/markdown-open-anchor "#details")'), await ev("(cursor-line)"), await ev('(editor/commands/markdown/links/markdown-open-anchor "#not-a-heading")'), await ev("(cursor-line)")]).toEqual(["Jumped to heading at line 9", 8, "No heading matching #not-a-heading", 8]);
+    // the table is written before the first line: its three lines are the headings by their level (two spaces by level) and
+    // the line of the fence is not among them; the anchor of a link of the table is not read here (the spec, "Out of this piece")
+    expect([(await act(0, ",", "T"))[0], (await linesOf(3)).map((line) => /^( *)- \[(.*)\]\(#.*\)$/.exec(line)!.slice(1))]).toEqual(["Generated TOC with 3 entries", [["", "Title"], ["  ", "Part One"], ["    ", "Details"]]]);
+    expect(String(await ev("(buffer-text)")).includes("not-a-heading")).toBe(false);
+  });
+
+  test("C-4 the context key (g x) folds a heading of the index and folds nothing on a line shaped like a heading inside a fence", LIMIT, async () => {
+    await openText("do.md", SHAPES);
+    // the line 11 is shaped like a heading and is inside a fence
+    await moveTo(11);
+    expect([(await press("g", "x")).said, String(await ev("(fold-is-collapsed 11)"))]).toEqual(["Nothing to do at point", "false"]);
+    await moveTo(0);
+    await press("g", "x");
+    expect(String(await ev("(fold-is-collapsed 0)"))).toBe("true");
+  });
+
   test("C-5 the motions by their keys on a file with fences: ] h and [ h land on a heading and never on a line inside a fence; ] H, [ H and g h use the levels", LIMIT, async () => {
     await openText("shapes.md", SHAPES);
     expect(headingsOf(SHAPES)).toEqual(SHAPES_HEADINGS); // the reader reads the file as it was written

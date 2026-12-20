@@ -111,6 +111,19 @@ export interface EditorOperations {
 
 
 /**
+ * One heading of a Markdown buffer as T-Lisp reads it (#691): its name, its line and column (from 0), its
+ * level (the number of its hashes) and the headings it holds.
+ */
+const headingToValue = (heading: NestedHeading): TLispValue =>
+  createHashmap([
+    ["name", createString(heading.name)],
+    ["line", createNumber(heading.line)],
+    ["column", createNumber(heading.column)],
+    ["level", createNumber(heading.level)],
+    ["children", createList(heading.children.map(headingToValue))],
+  ] as [string, TLispValue][]);
+
+/**
  * Create T-Lisp editor API functions.
  *
  * Composes the primitive inventory declaratively through
@@ -126,18 +139,6 @@ export interface EditorOperations {
  *              hooks)
  * @returns Map of function names to implementations
  */
-/**
- * One heading of a Markdown buffer as T-Lisp reads it (#691): its name, its line and column (from 0), its
- * level (the number of its hashes) and the headings it holds.
- */
-const headingToValue = (heading: NestedHeading): TLispValue =>
-  createHashmap([
-    ["name", createString(heading.name)],
-    ["line", createNumber(heading.line)],
-    ["column", createNumber(heading.column)],
-    ["level", createNumber(heading.level)],
-    ["children", createList(heading.children.map(headingToValue))],
-  ] as [string, TLispValue][]);
 export function createEditorAPI(ctx: EditorAPIContext): Map<string, TLispFunctionImpl> {
   const result = registerContributions(ctx, buildEditorAPIContributions());
   if (Either.isLeft(result)) {

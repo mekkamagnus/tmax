@@ -150,11 +150,13 @@
   (let ((heading (markdown-heading-at (cursor-line))))
     (if heading
         (let* ((line (buffer-get-line (cursor-line)))
+               (column (nth 1 heading))
                (level (nth 2 heading)))
           (if (< level 6)
               (progn
                 (markdown-delete-line (cursor-line))
-                (buffer-insert (concat "#" line))
+                ;; the spaces before the hashes, one hash more, then the rest
+                (buffer-insert (concat (substring line 0 column) "#" (substring line column)))
                 (message "Demoted to level %d" (+ level 1)))
               (message "Already at level 6")))
         (message "Not on a heading"))))
