@@ -105,6 +105,13 @@ Each key was pressed in a fresh editor started in a disposable repository of git
 | `stagehand-stash` | `g` | `stagehand-stash-refresh` | the list is read again; the cursor goes to the first row; the status line says `Stagehand: stash list refreshed` | `E1` | `probe-b-1.log` |
 | `stagehand-stash` | `q` | `stagehand-stash-quit` | the popup closes and the buffer that was current before is current again | `E1`, `L4` | `probe-b-1.log`, `probe-f-1.log` |
 
+### The red of the test before the text
+
+- The two files of the manual of the commit `63768da0` (those of `main` `e2c46eb1`) were put in the working tree on the head `299417ce` and the two tests ran (`GRADE/470-p3/red-final.log`; its first line names the head of the worktree, and `git diff --stat` said 2 files changed, 58 insertions, 876 deletions): 7 pass, 4 fail. `test/unit/manual-mode-keys-470.test.ts`: rows 2, 3 and 4 red (nine modes with no section: backtrace, dired, grep and the six of Stagehand); `test/unit/manual-keys-470.test.ts`: row 3 red (the eight modes not named: backtrace, grep and the six of Stagehand). The files were put back from the head (`git restore`), and the tree was clean of tracked changes before and after.
+- On the head `299417ce` the same two tests and the two readers of the chapter Dired (`dired-mark-rule`, `docs-dir-332`) pass: 32 pass, 0 fail (`GRADE/470-p3/green-6.log`, before the commits, on the same bytes).
+- The four typechecks exit 0 on the bytes that were committed (`GRADE/470-p3/typecheck-*-1.log`).
+- `docs/tmax/tmax.info` (206,328 bytes) is byte for byte a second build of the same source under the same name in another folder (`GRADE/470-p3/again-1/`: makeinfo exit 0, `cmp` exit 0).
+
 ## Round 1
 
 (not run yet)
