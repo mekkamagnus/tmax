@@ -149,6 +149,15 @@ option and are open.
   because a node of the tree is not a value
   T-Lisp can hold (the primitives `ast-node-children` and its kin answer a hashmap without an
   identity: the grandchildren cannot be reached). Recommended: leave. State: open.
+- **Q-10** The motions and the other commands of Markdown read the index through
+  `markdown-headings-flat`, which flattens the nested entries in T-Lisp at each call. On the file of 10,000
+  lines and 770 headings that costs 20.55 ms a call, where the primitive `markdown-headings` costs 1.60 ms
+  (the record, M-79). Before the piece a motion scanned the lines from the cursor in T-Lisp: its cost was
+  the distance to the next heading (93.65 ms for the 10,000 lines of the file, M-40); it is now the size of
+  the file, a near heading or a far one. (a) leave; (b) a third primitive that answers the flat list
+  `(line column level name)`, and the motions ask it: about 1.7 ms on the file of 10,000 lines, for one name
+  more in the inventories and in the reference. Recommended: (a) until a person feels the motions slow on a
+  file of many thousands of lines. State: open.
 
 ## Out of this piece
 
@@ -226,6 +235,13 @@ are under `GRADE/691/measure/` (not committed; a copy is in the papers of the ta
    touch: AC11.1 counts 131 public functions of the Markdown where its baseline holds 149 (152 after this
    piece), and AC11.2 reads `src` (the module of `src-blocks.tlisp`) among the seven files its list names
    (the record, M-76).
+23. Three keys of the Markdown mode change text wrongly at sites this piece made ask the scanner, and did so
+    before it (the record, M-78): `, h` and `, H` on a heading that is not the last line join the line after
+    the heading to it (`## A` over `text under A` gives `# Atext under A`; `markdown-promote-heading` and
+    `markdown-demote-heading`, `src/tlisp/core/commands/markdown/formatting.tlisp`); `, T` writes links whose
+    anchor lost the capital letters of the title (`[Title](#-itle)`, `markdown-generate-toc`,
+    `src/tlisp/core/commands/markdown/knowledge.tlisp`). The tab of #470 (piece 4) lists them among the keys of
+    Markdown that destroy text. The row of the edits of one heading reads its edits on the last line of the buffer.
 
 ## Where the rest is
 
