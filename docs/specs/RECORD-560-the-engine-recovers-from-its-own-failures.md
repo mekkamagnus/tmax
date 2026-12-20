@@ -160,3 +160,16 @@ What each finding says, in the words of the grader, whole:
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written `none`, with its reason in a clause. Not yet written: the proofs under the lock and the runs of the end are in flight or to come.
+
+### The row of 5 s in the whole file, on the head and on main (2026-12-20, 16:28 to 16:42, under one lock)
+
+The row "the shadow on a run decides and starts nothing…" (the default limit of 5 s) was red twice today in the whole file under the lock (12:34 and 16:01, the load about 5 both times) and green the four other times. The whole `test/unit/adw-flow.test.ts` was run with the junit of bun, twice on the head and twice on main, alternately (`whole-times-1.out`; the tool `GRADE/560/tools/whole-times.ts` reads the four XML):
+
+| Run | Tree | Rows | Red | The row of 5 s | Its neighbour "a check that fails blocks the run…" (5 s too) |
+|---|---|---|---|---|---|
+| 1 | head `d6cd8f88` | 79 | 0 | 1.99 s | 2.60 s |
+| 2 | head `e3f52cda` | 79 | 0 | 1.96 s | 2.34 s |
+| 3 | main `1544bd99` | 50 | 0 | 1.87 s | 2.49 s |
+| 4 | main `1544bd99` | 50 | 0 | 1.78 s | 2.56 s |
+
+The piece did not slow the row: in the whole file it takes the same time on the head as on main, and alone the same too (round 1: 2.0 to 2.3 s on the head, 2.1 to 2.4 s on main). Its reds were bursts of load from outside the lock (the lock orders the heavy runs of the tabs; it binds nothing else on the machine), on a row of main that keeps the default limit of 5 s for about two seconds of work: seven commands of the bundle. The rows around it carry limits of 60 s and 120 s for the same kind of work. Not of the piece; for the lead (SPEC-560, "Out of this piece").

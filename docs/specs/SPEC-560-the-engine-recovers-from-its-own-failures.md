@@ -147,6 +147,7 @@ A point under Open is not a finding.
   "Limits" of the graded loop).
 - The other candidates of the pilot that a loop left blocked (`…main.adw-4a8d406d`,
 - Two test files of the engine stay red by ONE row each that is red on main too (measured 2026-12-20 under the lock, RECORD-560, round 1): `test/unit/adw-workspace.test.ts` pins the date of a workspace to `/^2026-12-1\dT/` and is red since 2026-12-20; `test/unit/adw-stream-recorded.test.ts`, its line 374, is a race between the provider and the limit that stops it (red two times of eight on main `1544bd99`, green eight of eight on the head). For the lead, as issues of their own.
+- Two rows of `test/unit/adw-flow.test.ts` keep the default limit of 5 s for about two seconds of work (seven commands of the bundle): "the shadow on a run decides and starts nothing…" and "a check that fails blocks the run…". They are red by turns in the whole file when the machine carries a load from outside the lock (twice on 2026-12-20), and green the other times; in the whole file under a quiet lock they take 1.8 to 2.0 s on the head and on main alike (RECORD-560, Evidence). Rows of main, not of the piece: for the lead, with the two above.
   `…adw-34107b12`, `…adw-6d74a91e`): whether to reopen them is the operator's.
 - The starter of the tab (`GRADE/056/trial-stop/pilot-start.ts`, not committed) gives its check
   `verify` as `--check-prove` and takes its limits from `flow limits` when step 3 begins.
