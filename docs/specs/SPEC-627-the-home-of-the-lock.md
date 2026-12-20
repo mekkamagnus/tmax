@@ -1,6 +1,6 @@
 # SPEC-627 — The home of the lock: under a private HOME no lock is taken (#627, piece 2)
 
-Status: in grading, branch `issue-627` (round 1: 9/10, three MINOR and one line of the record fixed after it; round 2 reads that head)
+Status: landed on 2026-12-20 on `main` (the chain of the end ran on `81d4c627`, on `main` `20ee7ab9`; the head that lands is the commit of this Status, rebased on a `main` whose deltas touch no file of the piece); grade 9 at rounds 1 and 2 (glm-5.4[1m]); F-4 to F-7 and F-9 are MINOR and open, for the lead to file
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-627-the-home-of-the-lock.md` beside this file. This file changes only when the goal, a criterion, a
@@ -41,6 +41,7 @@ The labels are quoted; the place is named.
   (the pane; `LOCK634-ORDER.md` quotes it).
 - 2026-12-18, 04:10: decision 2 of RFC-060, where the lock lives: "one by machine, in a fixed folder of the
   home" (`SPEC-533-machine-owner-p1.md`). This piece does not move it.
+- 2026-12-20, 12:24: THE RULING OF THE LEAD on the moves of `main` while a chain runs (the pane; quoted whole in `GRADE/627/commit/ruling-of-the-lead.txt`, not committed): "a landing whose delta touches no file of the piece does not make that chain stale; write in the record the head it ran on and each delta of main after it … A landing that touches a file of the piece makes it stale: stop and post WAITING FOR THE LEAD again." The lead speaks for the user to the tabs (the order of 2026-12-20). The record, under Evidence, names the head and each delta.
 
 ## Criteria
 
@@ -115,6 +116,7 @@ A point under Open is not a finding. "asks" marks a point whose answer changes t
 - The kit of a tab may type a private HOME in front of `take`: from now on that take is refused with the line
   of C-4. The scripts under `GRADE/` are not in the tree; the lead tells the tabs.
 - #630: a take that waits says its place every second (piece 3 of the order).
+- Rows red in a whole suite and green alone, seen in the suites of the two chains and read alone on both trees (the record, Evidence): two rows of `test/unit/main-baseline.test.ts` ("two make on one head started at once…": a wait of 20 s for the count of a stand-in suite; "a tree that moves while make waits at the lock…", red behind the first); three rows of the real client (`test/unit/hscroll-497-client.test.ts`: "tab-ts4-g$", "tab-rows", "tab-wrap-after-g$"; `test/unit/special-forms-428-real.test.ts`: "THE PROOF: SPC h f, defun, Enter…", red alone on `main` too); one row of `test/unit/run-bounded.test.ts` ("a look at the processes that cannot be made does not end the run…"). For the lead to file.
 
 ## Where the rest is
 
