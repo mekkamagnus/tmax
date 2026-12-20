@@ -3623,7 +3623,11 @@ You can define custom key bindings in your init file using the
 When you press a prefix key (such as ‘SPC’ or ‘g’), tmax briefly
 displays a popup showing all the key bindings that start with that
 prefix.  This popup disappears after a configurable timeout (default
-1000 milliseconds) or when you press the next key.
+1000 milliseconds) or when you press the next key.  A prefix that
+belongs to the major mode of the buffer opens the popup too, with the
+keys the mode binds after it: in a Markdown buffer ‘,’ lists ‘b’
+(‘markdown-toggle-bold’), ‘i’, ‘s’, ‘x’ and the others; a row shown as
+‘prefix’ (‘,’ then ‘k’) goes on with at least one more key.
 
 
 File: tmax.info,  Node: Operators and Text Objects,  Next: Search and Replace,  Prev: Key Bindings,  Up: Top
@@ -5792,19 +5796,19 @@ Node: The Buffer of the REPL63601
 Node: Pages of Help66604
 Node: Minor Modes80413
 Node: Key Bindings81606
-Node: Operators and Text Objects182934
-Node: Search and Replace185256
-Node: Kill Ring186850
-Node: Buffer Management188621
-Node: Dired191093
-Node: Markdown197670
-Node: The ADW View229113
-Node: Configuration236010
-Node: Plugin System243345
-Node: Frontends245545
-Node: Troubleshooting247619
-Node: Command Reference250088
-Node: Index256702
+Node: Operators and Text Objects183251
+Node: Search and Replace185573
+Node: Kill Ring187167
+Node: Buffer Management188938
+Node: Dired191410
+Node: Markdown197987
+Node: The ADW View229430
+Node: Configuration236327
+Node: Plugin System243662
+Node: Frontends245862
+Node: Troubleshooting247936
+Node: Command Reference250405
+Node: Index257019
 
 End Tag Table
 

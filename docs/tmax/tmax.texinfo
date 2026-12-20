@@ -3904,6 +3904,11 @@ When you press a prefix key (such as @kbd{SPC} or @kbd{g}), tmax
 briefly displays a popup showing all the key bindings that start with
 that prefix.  This popup disappears after a configurable timeout
 (default 1000 milliseconds) or when you press the next key.
+A prefix that belongs to the major mode of the buffer opens the popup
+too, with the keys the mode binds after it: in a Markdown buffer
+@kbd{,} lists @kbd{b} (@code{markdown-toggle-bold}), @kbd{i}, @kbd{s},
+@kbd{x} and the others; a row shown as @code{prefix} (@kbd{,} then
+@kbd{k}) goes on with at least one more key.
 
 @c ============================================================
 @node Operators and Text Objects

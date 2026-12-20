@@ -18,7 +18,8 @@
  *    mode, the editor-mode keymap, the wider rows of the major mode. The page
  *    of the mode (SPC h m) asks the same function.
  * 5. A prefix of the keymap chain (g/z/C-w/SPC/...) → schedule which-key, set
- *    prefix; a prefix of the major mode ("]" of "] h") → set prefix.
+ *    prefix; a prefix of the major mode ("," of ", b") → the same, with the rows
+ *    of the mode (#713).
  * 6. A command → execute it.
  * 7. Else → "Unbound key".
  *
@@ -325,25 +326,22 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
   const act = keyAct(exec, escape, lookupKey, true);
 
   if (act?.kind === "prefix") {
-    if (act.where === "major") {
-      // Major-mode prefix: if lookupKey is the start of a major-mode
-      // multi-key binding (e.g. "]" is a prefix of "] h"), set the prefix and
-      // wait for the next key. Major-mode bindings are not in the T-Lisp keymap,
-      // so they need their own prefix handling here. A FULL binding of an inner
-      // level shadows this prefix (the Emacs rule), like it shadows the global
-      // one — and so does a PREFIX of an inner level: the first level that
-      // knows the key decides (grading round L2: a buffer-local `n x` in *Info*
-      // could not be typed, because the mode's `n` ran on the first key).
-      // Nothing is recorded here: a macro gets the whole sequence when its
-      // binding runs (below).
-      editor.applyUpdate({ type: "SetWhichKeyPrefix", prefix: lookupKey });
-      editor.applyUpdate({ type: "SetWhichKeyBindings", bindings: [] });
-      editor.applyUpdate({ type: "SetStatusMessage", message: "" });
-      return;
-    }
+    // Major-mode prefix (e.g. "," is a prefix of ", b" in markdown): the rows of
+    // the popup are those of the major mode (major-mode-prefix-bindings,
+    // keymaps.tlisp; #713). A FULL binding of an inner level shadows this prefix
+    // (the Emacs rule), like it shadows the global one — and so does a PREFIX of
+    // an inner level: the first level that knows the key decides (grading round
+    // L2: a buffer-local `n x` in *Info* could not be typed, because the mode's
+    // `n` ran on the first key). Nothing is recorded here: a macro gets the whole
+    // sequence when its binding runs (below).
+    const ofMajorMode = act.where === "major";
+    if (ofMajorMode) editor.applyUpdate({ type: "SetStatusMessage", message: "" });
     // A prefix of the keymap chain (the buffer's keymap, a minor mode, or the
-    // editor-mode keymap): schedule which-key and set the prefix.
-    const bindings = tLispPrefixBindings(exec, escape, lookupKey);
+    // editor-mode keymap): its rows are those of the chain. Either way: schedule
+    // which-key and set the prefix.
+    const bindings = ofMajorMode
+      ? majorModePrefixBindings(exec, escape, lookupKey)
+      : tLispPrefixBindings(exec, escape, lookupKey);
     editor.applyUpdate({ type: "SetWhichKeyPrefix", prefix: lookupKey });
     editor.applyUpdate({ type: "SetWhichKeyBindings", bindings });
     wk?.schedule(lookupKey, bindings, () => {
@@ -492,7 +490,18 @@ function whichKeyStatus(bindings: WhichKeyBinding[], prefix: string): string {
 }
 
 function tLispPrefixBindings(exec: (cmd: string) => any, escape: (s: string) => string, prefix: string): WhichKeyBinding[] {
-  const result = exec(`(keymap-prefix-bindings (current-keymap) "${escape(prefix)}")`);
+  return rowsOfPrefix(exec, `(keymap-prefix-bindings (current-keymap) "${escape(prefix)}")`);
+}
+
+/** #713: the rows which-key lists after a prefix of the MAJOR mode of the buffer ((key command)
+ *  ...), each what a press of the sequence reaches (`major-mode-prefix-bindings`, keymaps.tlisp). */
+function majorModePrefixBindings(exec: (cmd: string) => any, escape: (s: string) => string, prefix: string): WhichKeyBinding[] {
+  return rowsOfPrefix(exec, `(major-mode-prefix-bindings "${escape(prefix)}")`);
+}
+
+/** The ((key command) ...) a function of T-Lisp answers for a prefix, as the rows of which-key. */
+function rowsOfPrefix(exec: (cmd: string) => any, form: string): WhichKeyBinding[] {
+  const result = exec(form);
   if (!result || result._tag !== "Right" || !result.right || result.right.type !== "list") return [];
   return (result.right.value as { value: { value: string }[] }[]).map((entry) => {
     const items = entry.value;

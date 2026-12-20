@@ -35,16 +35,16 @@ runs that is both a command and the start of longer sequences (`, m`, `, m s`) i
 |---|---|---|
 | C-1 | Through the real client (the daemon of the test's own process on a private socket, the terminal client in a pseudo-terminal, a private HOME made before the editor): `,` pressed in a Markdown buffer opens the popup; its header is `,` and its rows name `b`, `i`, `s`, `x` (each with the command the mode binds) and `k` as a prefix | `test/unit/which-key-major-prefix-713.test.ts`, the row of the real client after `,` |
 | C-2 | The popup after `,` lists EVERY key the mode binds after the comma: the set of its rows is the set read from the source of the mode (`markdown-mode.tlisp`), no more and no fewer | the same file, the rows of the editor of the process (the set from the source) |
-| C-3 | The second level: after `,` then `k` the popup lists `s` (`, k s`); the header is `, k` | the same file: the real client after `,` `k`, and the row of the editor of the process |
-| C-4 | The other levels of the comma (`, c`, `, p`, `, d`) open the popup with the one key the mode binds under each | the rows of the editor of the process |
-| C-5 | A key that is both a command and the start of longer sequences (`, x`, `, t`, `, m`, `, N` in Markdown) is ONE row, and the row names the command a press runs; the longer sequences are no row. Nothing changes in how the key runs | the row of the editor of the process; the four keys pressed run their command |
-| C-6 | A binding of a level INNER to the major mode under the same prefix (the keymap of a buffer binds `, b` to another command) is the row: the popup names what runs | the row of the editor of the process |
+| C-3 | The second level: after `,` then `k` the popup lists `s` and `c` (`, k s`, `, k c`); the header is `, k` | the same file: the real client after `,` `k`, and the row of the editor of the process |
+| C-4 | The other levels of the comma (`, c`, `, p`, `, d`) open the popup with the key the mode binds under each (`s`), and no other | the rows of the editor of the process |
+| C-5 | A key that is both a command and the start of longer sequences (`, x`, `, t`, `, m`, `, N` in Markdown) is ONE row, and the row names the command a press runs; the longer sequences are no row. Nothing changes in how the key runs | the rows of the editor of the process (`, x` pressed marks the word as code) |
+| C-6 | The rule of #445 stands: a level INNER to the major mode that binds a sequence under the same comma (the keymap of a buffer binds `, b`) takes the comma. The comma is not a prefix of the mode then, no key of the mode is a row, and the key runs the command of that level | the row of the editor of the process (the one function answers `buffer` for the comma) |
 | C-7 | A mode a user writes (a call of `key-bind` with a major mode) gets the same popup; a row of ANOTHER major mode under the same prefix is not listed | the row of the editor of the process |
 | C-8 | A buffer whose mode binds no such prefix (a plain text buffer): `,` still runs `vim-repeat-find-reverse` at once and no popup opens | the real client in a plain text buffer; the row "regression: , outside markdown" of `test/unit/markdown-comma-leader.test.ts` |
-| C-9 | The popup after a prefix of the major mode closes as the others close: by the next key of a command (`,` `b` applies the bold and leaves no popup), by Escape, and after the delay of a key that completes nothing it does not stay | the rows of the editor of the process |
-| C-10 | `major-mode-prefix-bindings` changes nothing: asked with no press, it moves no cursor, sets no prefix and links no keymap | the row of the editor of the process |
-| C-11 | The manual says that a prefix of the major mode opens the popup too (the section "Which-Key Popup") | `docs/tmax/tmax.texinfo`, the sentence read by a row; `docs/tmax/tmax.info` built from it |
-| C-12 | The row of the real client is SEEN red on the code before the change, by name `(record)` | the record, "Measured before round 1" |
+| C-9 | The popup after a prefix of the major mode closes as the others close: by the next key of a command (`,` `b` applies the bold and leaves no popup), by Escape; an unbound key after the comma (`,` `q`) says `Unbound key: , q` and closes it | the real client (`, `b`), the rows of the editor of the process |
+| C-10 | `major-mode-prefix-bindings` changes nothing: asked with no press, it moves no cursor, changes no text, sets no prefix and opens no popup; its rows are the rows of the popup | the row of the editor of the process |
+| C-11 | The manual says that a prefix of the major mode opens the popup too, with its keys (the section "Which-Key Popup") | the row of the manual in `test/unit/which-key-major-prefix-713.test.ts`, which reads `docs/tmax/tmax.texinfo` and the `.info` built from it |
+| C-12 | The rows of the change are SEEN red on the source of main `ed05e8a4`, by name: the row of the real client by its wait for the popup; the rows green there are the three that pin what the change keeps `(record)` | the record, "Measured before round 1" |
 | C-13 | At 9: the mutation run once (every mutant killed); the full unit suite once and the sweep once under the lock, compared by name with the baseline of main; the four typechecks `(record)` | the record, "Evidence" |
 
 Every criterion has one ID that no round changes. A criterion that must change is changed in a
@@ -54,7 +54,7 @@ commit of its own that says why.
 
 | Class | Count | Where the list comes from |
 |---|---|---|
-| The branches of the handler that set a prefix | 2 (`act.where === "major"` and the chain) in `src/editor/handlers/normal-handler.ts`, one place (`act?.kind === "prefix"`) | `rg -n 'SetWhichKeyPrefix' src/editor/handlers` |
+| The branches of the handler that set a prefix | ONE place in `src/editor/handlers/normal-handler.ts` (`act?.kind === "prefix"`): before the change the branch `major` returned early; now the two levels (the major mode, the chain) share it and differ in the rows only | `rg -n 'SetWhichKeyPrefix' src/editor/handlers` |
 | The major modes that bind their own keys by a call of `key-bind` with a major mode | 13: `adw`, `go`, `help`, `help-source`, `helpgrep`, `info`, `lisp`, `man`, `markdown`, `python`, `terminal-view-mode`, `tlisp-repl-mode`, `typescript`; 106 rows | `rg -n 'key-bind [^\n]*"normal" "[a-z][a-z0-9-]*"\)' src/tlisp` (the script of the record, M-1) |
 | The rows of those modes with more than one key | 61: 57 of `markdown`, and `g =` in each of `go`, `lisp`, `python`, `typescript` | the same search |
 | The beginnings of those rows that come from a MAJOR mode (the keymap of the state has no prefix there and no level inner to it knows the key) | 5, all of Markdown: `,`, `, c`, `, d`, `, k`, `, p`. The other beginnings are prefixes of the STATE (`g`, `z`, `[`, `]` are bound in `bindings/normal.tlisp`): `g` in the four programming modes and `g`, `z`, `[`, `]` in Markdown take the other branch | `key-binding-resolve` asked for each beginning of the 61 rows: M-2 in the record (`GRADE/713/measure-prefixes.test.ts`) |
@@ -79,6 +79,7 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
 
 ## Out of this piece
 
+- A prefix of a level INNER to the major mode (the keymap of the buffer, a minor mode): the popup opens with NO row. Measured 2026-12-21 at 04:35 (`GRADE/713/probe-inner.test.ts`): with a keymap of the buffer that binds `, b`, `,` answers `buffer … prefix`, `whichKeyActive` is true and the rows are `[]`, in a Markdown buffer and in a text buffer. `tLispPrefixBindings` (`src/editor/handlers/normal-handler.ts`) asks `keymap-prefix-bindings` of the keymap of the state alone; the key runs (`b` ran its command). The row of C-6 pins the boundary.
 - A prefix of the STATE under which the major mode adds keys: in Markdown `g` (`g h`, `g O`, `g x`,
   `g b`, `g r`), `z` (`z c`, `z o`, `z M`, `z R`, `z 1` to `z 6`), `]` (`] h`, `] H`, `] t`, `] f`, `] l`)
   and `[` (`[ h`, `[ H`, `[ t`, `[ f`, `[ l`): 25 rows; and `g =` in `lisp`, `go`, `python` and

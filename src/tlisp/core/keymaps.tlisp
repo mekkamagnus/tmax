@@ -7,7 +7,7 @@
           keymap-init keymap-register keymap-named keymap-mutable-set!
           keymap-ref-own keymap-ref-inner keymap-inner-lookup keymap-prefix-own-p
           keymap-inner-levels minor-mode-levels keymap-first-level key-binding-resolve
-          keymap-bindings-local keymap-all-keys)
+          keymap-bindings-local keymap-all-keys major-mode-prefix-bindings)
 
 (defvar normal-keymap nil)
 (defvar insert-keymap nil)
@@ -583,6 +583,46 @@ candidate whose last key no press gives a name to is left out."
       (cons (keymap-prefix-bindings-local parent prefix)
             (keymap-ancestor-prefix-lists parent prefix))
       (list))))
+
+;; #713. The rows of which-key after a prefix of the MAJOR mode of the buffer (the comma of
+;; markdown), the shape keymap-prefix-bindings answers for a prefix of the keymap chain.
+;; The keys asked are those the levels hold whole (keymap-bound-keys), each spelled as the
+;; key handler names it; the beginnings of a sequence are made for the keys under PREFIX
+;; alone, where keymap-all-keys makes them for every key of the editor (measured under a
+;; load of 37: 26 ms for the one, 2 ms for the other; RECORD-713, M-5).
+(defun keymap-key-after-prefix (key prefix)
+  "The shortest beginning of KEY, spelled as the key handler names it (key-handler-name),
+that is PREFIX and ONE key more; nil when KEY is not under PREFIX. A key that is PREFIX
+and one key more is its own answer."
+  (let ((want (concat prefix " ")) (named (key-handler-name key)))
+    (if (not named)
+      nil
+      (if (string-prefix-p want named)
+        (let ((deeper (filter (lambda (beginning) (string-prefix-p want beginning)) (keymap-key-prefixes named))))
+          ;; an empty list is truthy: `null', never the list itself
+          (if (null deeper) named (car deeper)))
+        nil))))
+
+(defun major-mode-prefix-bindings (prefix)
+  "The rows the which-key popup lists after PREFIX, a prefix of the major mode of the
+buffer that is current: ((key command) ...), the shape keymap-prefix-bindings answers
+for a prefix of the keymap chain. A key is a row when it is PREFIX and ONE key more, a
+key a level of the lookup holds (keymap-bound-keys), each once. What the row names is
+what key-binding-resolve answers for that key, asked with no press: its command, or
+\"..prefix..\" when the sequence goes on (\", k\" of \", k s\"). The page of the mode and
+the popup thus name the same thing. A key that is both a command and the start of longer
+sequences is one row, the command a press runs. Changes nothing."
+  (let ((rows (list)) (seen (list)))
+    (dolist (key (keymap-bound-keys))
+      (let ((row-key (keymap-key-after-prefix key prefix)))
+        (if (and row-key (not (member row-key seen)))
+          ;; the same key can be held by the chain and by the table: one row
+          (progn
+            (setq seen (cons row-key seen))
+            (let ((answer (key-binding-resolve row-key)))
+              (if answer
+                (setq rows (cons (list row-key (if (string= (nth 2 answer) "prefix") "..prefix.." (nth 3 answer))) rows))))))))
+    (reverse rows)))
 
 (defun keymap-flatten-prefix (sub prefix)
   "Recursively flatten nested prefix sub-keymap SUB with PREFIX into ((key command) ...)."
