@@ -61,16 +61,21 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
 
   test("C-\\ shows the view with the rows and the colours of the program and the normal mode; i returns and the program answers", { timeout: 120_000 }, async () => {
     const sockPath = (server as unknown as { socketPath: string }).socketPath;
-    const tui = startTuiInPty(sockPath, home!, COLS, ROWS);
-    const type = async (text: string): Promise<void> => {
-      for (const ch of text) { tui.write(ch); await sleep(25); }
-    };
+    let tui: ReturnType<typeof startTuiInPty> | undefined;
     try {
-      // a buffer of the editor, by the socket, before the client takes a key (the way of test/unit/search-keys-431.test.ts)
+      // a buffer of the editor, by the socket, BEFORE the client starts (the way of test/unit/search-keys-431.test.ts):
+      // a frame keeps the buffer it was connected on, and a client started first kept the scratch buffer
       const observer = new RemoteEditor(sockPath);
       await observer.start();
       const evalIn = async (code: string): Promise<unknown> => (observer as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code });
       await evalIn(`(progn (buffer-create "note") (switch-to-buffer "note") (buffer-insert-at-position 0 0 "a note\\nsecond line\\n") (cursor-move 0 0) nil)`);
+      // the setup proves itself: the editor is on the buffer, with its text
+      expect(String(await evalIn("(buffer-current)"))).toBe("note");
+      tui = startTuiInPty(sockPath, home!, COLS, ROWS);
+      const client = tui;
+      const type = async (text: string): Promise<void> => {
+        for (const ch of text) { client.write(ch); await sleep(25); }
+      };
       let mark = tui.mark();
       await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("second line"), "the buffer on the screen", mark, 40_000);
       await tui.takeKeys();
@@ -108,7 +113,7 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       expect(rowsOf(view).some((row) => /^\s*\d+\s*│/.test(row))).toBe(false);
       // a motion key in a view of a program that writes nothing: the cursor of the terminal moves, and the status
       // line says the line of the cursor
-      const lastRow = (): string => rowsOf(tui.frame()).at(-1) ?? "";
+      const lastRow = (): string => rowsOf(client.frame()).at(-1) ?? "";
       const cursorBefore = tui.cursor();
       const statusBefore = lastRow();
       expect(statusBefore).toMatch(/L\d+ C\d+/);
@@ -175,7 +180,7 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       expect(rowsOf(again).includes("written-after-the-return")).toBe(true);
       expect(rowsOf(again).some((row) => row.includes("--TERMINAL--"))).toBe(false);
     } finally {
-      await tui.stop();
+      await tui?.stop();
     }
   });
 });

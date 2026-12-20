@@ -6339,6 +6339,7 @@ which also puts what it writes into a buffer.
      machine.
           (shell-kill (shell))                          ; => nil
           (shell-kill (let ((cwd "/")) (shell cwd)))     ; => nil
+          (shell-kill (let ((cwd "/") (history-limit 100)) (shell cwd history-limit)))   ; => nil
 
  -- Function: shell-list
      Give the list of the numbers of the terminals, as strings, in the
@@ -10384,31 +10385,31 @@ Node: Editor API --- Modes266634
 Node: Editor API --- Files267823
 Node: Editor API --- JSON284159
 Node: Editor API --- Processes289256
-Node: Editor API --- Folds341176
-Node: Editor API --- Key Bindings348629
-Node: Editor API --- Modules348995
-Node: Editor API --- Hooks355774
-Node: Editor API --- Loading356564
-Node: Editor API --- Syntax357479
-Node: Editor API --- Major Modes374665
-Node: Editor API --- Minor Modes391039
-Node: Editor API --- Plugins397150
-Node: Editor API --- Windows398119
-Node: Editor API --- Registers398914
-Node: Editor API --- LSP399713
-Node: Editor API --- Navigation401707
-Node: Editor API --- Count Prefix419698
-Node: Editor API --- Dired420151
-Node: Editor API --- Replace430861
-Node: Editor API --- Indent431681
-Node: Editor API --- Miscellaneous432306
-Node: Editor API --- AST502196
-Node: Editor API --- Clipboard505068
-Node: Editor API --- Terminal & Viewport505805
-Node: Editor API --- Browse URL511892
-Node: Editor API --- Confirmations516240
-Node: Testing Framework533508
-Node: Index534887
+Node: Editor API --- Folds341274
+Node: Editor API --- Key Bindings348727
+Node: Editor API --- Modules349093
+Node: Editor API --- Hooks355872
+Node: Editor API --- Loading356662
+Node: Editor API --- Syntax357577
+Node: Editor API --- Major Modes374763
+Node: Editor API --- Minor Modes391137
+Node: Editor API --- Plugins397248
+Node: Editor API --- Windows398217
+Node: Editor API --- Registers399012
+Node: Editor API --- LSP399811
+Node: Editor API --- Navigation401805
+Node: Editor API --- Count Prefix419796
+Node: Editor API --- Dired420249
+Node: Editor API --- Replace430959
+Node: Editor API --- Indent431779
+Node: Editor API --- Miscellaneous432404
+Node: Editor API --- AST502294
+Node: Editor API --- Clipboard505166
+Node: Editor API --- Terminal & Viewport505903
+Node: Editor API --- Browse URL511990
+Node: Editor API --- Confirmations516338
+Node: Testing Framework533606
+Node: Index534985
 
 End Tag Table
 

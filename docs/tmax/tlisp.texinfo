@@ -7214,6 +7214,7 @@ the same on another machine.
 @example
 (shell-kill (shell))                          ; => nil
 (shell-kill (let ((cwd "/")) (shell cwd)))     ; => nil
+(shell-kill (let ((cwd "/") (history-limit 100)) (shell cwd history-limit)))   ; => nil
 @end example
 @end deffn
 
