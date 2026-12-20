@@ -39,6 +39,24 @@ written here that the user did not decide.
   recommended: Q-3).
 - 2026-12-20: "Prototype every choice an experiment can settle and recommend from what you saw."
   (the issue #691, the section "The piece").
+- 2026-12-21 (about 02:10, through the dialog of the lead; written in `INDEX691-ORDER.md` at 02:26):
+  "Rebuild at every call (Recommended)" — Q-2: the index is computed at each call, the scan in TypeScript.
+- 2026-12-21 (the same dialog): "Nested, with levels (Recommended)" — Q-3: each entry holds its children
+  and its level.
+- 2026-12-21 (the same dialog): "Functions, types, tests (Recommended)" — Q-4: the definitions a person
+  jumps to (functions, commands, types, classes, tests); variables and imports are left out until asked for.
+  Built in the table of kinds below.
+- 2026-12-21 (the same dialog): "1 but can we troubleshoot what's going on with the index parsing for
+  code" — Q-6: `(buffer-index)` never starts a parse; it reads the tree the editor already parsed and
+  answers `nil` when there is none. The second half is the piece #714 (the parsers of code), not this one.
+- 2026-12-21 (the same dialog): "Leave it as it is (Recommended)" — Q-7: `(document-symbols)` stays as it
+  is, with one line in its description that says what it is.
+- 2026-12-21 (the same dialog): "The standard Markdown rule (Recommended)" — Q-8: a heading is a line with
+  up to three spaces, then one to six hashes, then a space, a tab or the end of the line; not inside a
+  fenced code block (a fence is a line with up to three spaces and three or more backticks or tildes,
+  closed by a line of as many of the same character and nothing else); the name is the text after the
+  hashes without the closing hashes. A heading written with a line of `=` or `-` under it is left out, as
+  it is today.
 
 ## Criteria
 
@@ -97,7 +115,8 @@ passed and its descendants are read.
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1. The piece is BUILT on the recommended option of each
-point that asks.
+point that asks. Q-1 and Q-5 were not put to the user (2026-12-21): they stay on their recommended
+option and are open.
 
 - **Q-1 (asks)** Where a mode declares its index. (a) a function of the mode looked up by its name,
   `<mode>-index`: `(fboundp (intern (concat (major-mode-get) "-index")))` decides, `(funcall …)`
@@ -109,49 +128,15 @@ point that asks.
   type of the registry to buy the same. It is the way of Emacs (`imenu-create-index-function` is a
   function the mode sets) and the way of the activate hook here (`major-mode-hook-add` takes a
   NAME). State: open.
-- **Q-2 (asks)** How the index is kept. (a) computed at each call, the scan in TypeScript; (b) kept
-  from one call to the next and computed again when the buffer changes. Recommended: (a). What was
-  seen on a file of 10,000 lines (M-40): the scan in TypeScript takes 0.90 ms, in T-Lisp 93.65 ms;
-  one character at 0:0 changed the index from 770 entries to 769 while `(buffer-line-count)` and
-  `(buffer-modified-p)` did not change, and the buffer has no counter of its changes (Out of this
-  piece, point 6): (b) needs a counter the core does not have to save less than a millisecond.
-  The time after one key is the time of the next call: 0.87 ms after that edit. State: open.
-- **Q-3 (asks)** How entries are nested. (a) nested: each entry holds its children and its level;
-  (b) flat, with a level on each entry. Recommended: (a). What was seen on the file of 10,000 lines
-  and 770 entries (M-40, M-45): flat costs the pick-list about half: to show the rows indented 11.2
-  ms against 27.9, to filter by a name 13.5 against 29.5, to narrow to the levels 1 to 3 8.3
-  against 17.1; to build the nested tree from the flat list costs 20 ms in T-Lisp and is not seen
-  in TypeScript, where the piece builds it. Both carry the same information and each is one walk from
-  the other. (a) is the shape of the issue and of Imenu of Emacs, and the only one that says which
-  entries belong to which; #690 makes its rows with one walk. State: open.
-- **Q-4 (asks)** What counts as a named place in code. (a) the definitions a person jumps to:
-  functions, commands, types, classes, tests; variables and imports are left out until asked for;
-  (b) every binding the scope table declares, as `(document-symbols)` does today. Recommended: (a)
-  (the recommendation of the lead). Built on (a) in the table of kinds above. State: open.
+- Q-2: DECIDED 2026-12-21: "Rebuild at every call (Recommended)". What was measured is in the record (M-40).
+- Q-3: DECIDED 2026-12-21: "Nested, with levels (Recommended)". What was measured is in the record (M-40, M-45).
+- Q-4: DECIDED 2026-12-21: "Functions, types, tests (Recommended)". Built in the table of kinds below.
 - **Q-5 (asks)** The names. (a) `(buffer-index)` and the fields `name`, `line`, `column`, `kind`,
   `level`, `children`, as the issue writes them; (b) another name. Recommended: (a) (the
   recommendation of the lead). State: open.
-- **Q-6 (asks)** A buffer of code whose tree was never parsed. (a) `(buffer-index)` never starts a
-  parse: it reads the tree the editor already parsed and answers `nil` when there is none; (b) it
-  parses when the cache is empty. Recommended: (a). What was seen: the parsers crash or never
-  answer on ordinary code (M-20): 3 of 5 real TypeScript files crash and 2 never answer in 30 s, 3
-  of 5 Python files crash; of 320 small constructs of the five languages 17 crash the parser and 16
-  never answer in 3 s (14 and 15 of them whole constructs; the others were cut before their end); a
-  parse that does not answer cannot be stopped, and the editor that runs it is gone (three copies
-  of the measure were ended by hand by their pid). State: open.
-- **Q-7 (asks)** `(document-symbols)`. (a) it becomes one provider of the index; (b) it stays as it
-  is with one line in its description that says what it is. Recommended: (b). What was seen (M-10):
-  it is flat and lists the bindings of the root scope: imports and variables among them, a class
-  counted as a function, the methods of a class not at the top, and the nineteen functions of a
-  module listed flat while the root of its tree is the module itself: a view of the scope table,
-  not a list of definitions. The index of code reads the tree. State: open.
-- **Q-8 (asks)** The one definition of a heading. (a) a line with up to three spaces, then one to
-  six hashes, then a space, a tab or the end of the line; not inside a fenced code block (a fence is
-  a line with up to three spaces and three or more backticks or tildes, closed by a line of as many
-  of the same character); the name is the text after the hashes without the closing hashes;
-  (b) the rule of the fold today (one to six hashes and a space at the first column) and the fence.
-  Recommended: (a). It is the rule of CommonMark for a heading and a fenced block, except a heading
-  written with a line of `=` or `-` under it, which is left out as it is today. State: open.
+- Q-6: DECIDED 2026-12-21: "1 but can we troubleshoot what's going on with the index parsing for code". What was measured is in the record (M-20).
+- Q-7: DECIDED 2026-12-21: "Leave it as it is (Recommended)". What was measured is in the record (M-10).
+- Q-8: DECIDED 2026-12-21: "The standard Markdown rule (Recommended)"; the rule is written under "Decisions of the user".
 - **Q-9** The two primitives `markdown-headings` (the headings of the current buffer as entries) and
   `ast-definitions` (the named nodes of the cached tree as entries) are primitives because a scan
   of the lines costs about a hundred times more in T-Lisp (93.65 ms against 0.90 ms, M-40) and
