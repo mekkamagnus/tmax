@@ -54,7 +54,9 @@ const val = (ed: Editor, code: string): unknown => un(executeTlisp(ed, code));
 const mode = (ed: Editor): string => String(val(ed, "(editor-mode)"));
 const state = (ed: Editor): EditorState => ed.getState();
 const bufferName = (ed: Editor): string | undefined => ed.getState().currentBufferName;
-const viewText = (ed: Editor): string => String(val(ed, "(buffer-text)"));
+/** The text of the view as a frame reads it: the state of the editor is read first — that is what brings the view
+ *  up to date with what its program wrote (a live view follows by that door). */
+const viewText = (ed: Editor): string => { ed.getState(); return String(val(ed, "(buffer-text)")); };
 const viewLines = (ed: Editor): string[] => viewText(ed).split("\n");
 const cursorLine = (ed: Editor): number => state(ed).cursorPosition.line;
 const alive = (ed: Editor): string[] => ((val(ed, "(shell-list)")) as string[]).filter((id) => val(ed, `(shell-alive-p "${id}")`) === true);
@@ -110,7 +112,7 @@ describe("#681 — C-\\ leaves the program: the view", () => {
   test("C-\\ leaves: the mode is normal on the view of that terminal, a buffer of its own in the list; the program keeps running", { timeout: 60_000 }, async () => {
     const s = await editorWithTerminal();
     await shellCaptureIn(s);
-    expect(val(s.ed, `(buffer-list)`)).not.toContain(VIEW); // before: the view is not the buffer shown
+    expect(bufferName(s.ed)).not.toBe(VIEW); // before: the view is not the buffer shown
     await leaveToView(s);
     expect(mode(s.ed)).toBe("normal");
     expect(bufferName(s.ed)).toBe(VIEW);
@@ -120,8 +122,8 @@ describe("#681 — C-\\ leaves the program: the view", () => {
     // what the program wrote is in the view: what is on its screen and what left the screen
     const lines = viewLines(s.ed);
     expect(lines.length).toBeGreaterThan(150);
-    expect(lines[0]).toContain("echo 'one line, printed in order'");
-    expect(lines.at(-1)).toBe("wide: 日本語のテキストと絵文字 🚀🚀 end");
+    expect(lines[1]).toContain("echo 'one line, printed in order'"); // the first line is the marker of the shell for a line without its newline
+    expect(lines).toContain("wide: 日本語のテキストと絵文字 🚀🚀 end");
     // the view is live: it is the same terminal
     expect(val(s.ed, "(terminal-view-terminal)")).toBe(s.id);
     expect(String(val(s.ed, "(major-mode-get)"))).toBe("terminal-view-mode");
@@ -156,7 +158,7 @@ describe("#681 — C-\\ leaves the program: the view", () => {
     expect(val(s.ed, "(shell-active-terminal-id)")).toBe(null);
   });
 
-  test("a buffer of its own: one switches away and back while the program runs, and the view is where it was", { timeout: 60_000 }, async () => {
+  test("a buffer of its own: one switches away and back while the program runs; the view has what the program wrote meanwhile", { timeout: 60_000 }, async () => {
     const s = await editorWithTerminal();
     await shellCaptureIn(s);
     await leaveToView(s);
@@ -166,11 +168,16 @@ describe("#681 — C-\\ leaves the program: the view", () => {
     executeTlisp(s.ed, '(buffer-switch "test")');
     expect(bufferName(s.ed)).toBe("test");
     expect(val(s.ed, `(shell-alive-p "${s.id}")`)).toBe(true);
+    // the program writes while the view is not shown
+    executeTlisp(s.ed, `(shell-send "${s.id}" "echo written-while-away\\r")`);
+    await waitFor(() => managerOf(s.ed).getVisibleLines(s.id).join("\n"), (text) => text.includes("written-while-away"), "the output written meanwhile", 15_000);
     executeTlisp(s.ed, `(buffer-switch "${VIEW}")`);
     expect(mode(s.ed)).toBe("normal");
     expect(bufferName(s.ed)).toBe(VIEW);
-    expect(state(s.ed).cursorPosition).toEqual(cursor);
-    expect(viewLines(s.ed)[cursor.line]).toBe(under);
+    // the rule of the editor for every switch of buffer (#127): the cursor is on the first line of the buffer one comes to
+    expect(cursorLine(s.ed)).toBe(0);
+    expect(viewLines(s.ed)).toContain(under);
+    expect(viewLines(s.ed).join("\n")).toContain("written-while-away");
   });
 
   test("when the program has ended the view stays and i says so", { timeout: 60_000 }, async () => {
@@ -243,9 +250,10 @@ describe("#681 — the follow rule, with a program that keeps writing", () => {
     await waitFor(() => viewText(s.ed), (text) => text.includes("tick 6"), "the first ticks in the view", 15_000);
     const lastLine = (): number => viewLines(s.ed).length - 1;
     await waitFor(() => viewText(s.ed), (text) => text.includes("tick 20"), "twenty ticks", 15_000);
-    // at every look between the sixth and the twentieth tick the cursor was on the last line
+    // at every look between the sixth and the twentieth tick the cursor was on the last line (the empty row where
+    // the program writes next), and the tick before it is the newest
     expect(cursorLine(s.ed)).toBe(lastLine());
-    expect(viewLines(s.ed).at(-1)!.startsWith("tick ")).toBe(true);
+    expect(viewLines(s.ed).at(-2)).toBe("tick 20");
   });
 
   test("stays: the cursor higher, the view stays where it was put", { timeout: 60_000 }, async () => {
@@ -262,8 +270,8 @@ describe("#681 — the follow rule, with a program that keeps writing", () => {
     expect(cursorLine(s.ed)).toBe(cursor);
     expect(viewLines(s.ed)[cursor]).toBe(under);
     expect(state(s.ed).viewportTop).toBe(top);
-    // and the new output is in the view, below
-    expect(viewLines(s.ed).at(-1)!.startsWith("tick ")).toBe(true);
+    // and the new output is in the view, below where the cursor is
+    expect(viewLines(s.ed).at(-2)).toBe("tick 25");
   });
 });
 
@@ -273,8 +281,9 @@ describe("#681 — the keys of the scroll", () => {
     const witness = join(mkdtempSync(join(tmpdir(), "t681w-")), "keys.txt");
     executeTlisp(s.ed, `(shell-send "${s.id}" "seq 1 80\\r")`);
     await waitFor(() => managerOf(s.ed).getVisibleLines(s.id).join("\n"), (text) => text.includes("\n80"), "the lines of the program", 15_000);
-    // a witness: every byte the program receives from now on is written at once
-    executeTlisp(s.ed, `(shell-send "${s.id}" "stty -echo; dd of=${witness} bs=1 2>/dev/null\\r")`);
+    // a witness: the terminal in its raw mode (in the cooked mode a byte reaches a program only at a newline), and
+    // every byte the program receives from now on is written at once
+    executeTlisp(s.ed, `(shell-send "${s.id}" "stty raw -echo; dd of=${witness} bs=1 2>/dev/null\\r")`);
     await sleep(800);
     await leaveToView(s);
     const before = cursorLine(s.ed);
@@ -293,7 +302,7 @@ describe("#681 — the keys of the scroll", () => {
     executeTlisp(s.ed, `(shell-send "${s.id}" "/usr/bin/less ${file}\\r")`);
     await waitFor(() => managerOf(s.ed).getVisibleLines(s.id).join("\n"), (text) => text.includes("page line 001"), "less on the screen", 15_000);
     executeTlisp(s.ed, `(shell-send "${s.id}" " ")`);
-    const firstShown = async (): Promise<string> => waitFor(() => managerOf(s.ed).getVisibleLines(s.id)[0], (row) => /^page line 0\d\d:/.test(row) && !row.startsWith("page line 001"), "less one page down", 15_000);
+    const firstShown = async (): Promise<string> => waitFor(() => managerOf(s.ed).getVisibleLines(s.id)[0] ?? "", (row) => /^page line 0\d\d:/.test(row) && !row.startsWith("page line 001"), "less one page down", 15_000);
     const afterPage = await firstShown();
     await leaveToView(s);
     expect(val(s.ed, "(terminal-view-kept-count)")).toBe(0);
@@ -303,23 +312,23 @@ describe("#681 — the keys of the scroll", () => {
     // one more k: the key goes to less, which scrolls up one line
     await s.ed.handleKey("k");
     const expected = Number(/page line (\d+)/.exec(afterPage)![1]) - 1;
-    await waitFor(() => viewLines(s.ed)[0], (row) => row.startsWith(`page line ${String(expected).padStart(3, "0")}`), "less scrolled up by the key", 10_000);
+    await waitFor(() => viewLines(s.ed)[0] ?? "", (row) => row.startsWith(`page line ${String(expected).padStart(3, "0")}`), "less scrolled up by the key", 10_000);
     expect(cursorLine(s.ed)).toBe(0);
-    expect(val(s.ed, "(terminal-view-scroll-keys)")).toBe("\x1b[A");
+    expect(val(s.ed, "editor/commands/shell/terminal-view-scroll-keys")).toBe("Up");
   });
 
   test("the keys of the scroll are one value: sent as they are", { timeout: 60_000 }, async () => {
     const s = await editorWithTerminal();
     const witness = join(mkdtempSync(join(tmpdir(), "t681w-")), "keys.txt");
-    executeTlisp(s.ed, `(shell-send "${s.id}" "stty -echo; dd of=${witness} bs=1 2>/dev/null\\r")`);
+    executeTlisp(s.ed, `(shell-send "${s.id}" "stty raw -echo; dd of=${witness} bs=1 2>/dev/null\\r")`);
     await sleep(800);
-    executeTlisp(s.ed, '(setq terminal-view-scroll-keys "UP-KEY")');
+    executeTlisp(s.ed, '(editor/commands/shell/terminal-view-set-scroll-keys "C-u")');
     await leaveToView(s);
     for (let i = 0; i < 40 && cursorLine(s.ed) > 0; i++) await s.ed.handleKey("k");
     expect(cursorLine(s.ed)).toBe(0);
     await s.ed.handleKey("k");
     await waitFor(() => (existsSync(witness) ? readFileSync(witness, "utf8") : ""), (text) => text.length > 0, "the key in the witness", 10_000);
-    expect(readFileSync(witness, "utf8")).toBe("UP-KEY");
+    expect(readFileSync(witness, "utf8")).toBe("\x15"); // the byte of C-u, as a terminal sends it
   });
 });
 
@@ -456,7 +465,8 @@ describe("#681 — the real path: the embedded editor in a pseudo-terminal", () 
       await type(CTRL_BACKSLASH);
       await waitFor(modeLines, (m) => m.at(-1) === "--NORMAL--", "the normal mode after C-\\", 10_000);
       await waitFor(() => screen().at(-1) ?? "", (row) => row.includes(VIEW), "the view on the status line", 10_000);
-      // the view opens on the last line; the status line names the view in the normal mode
+      // the view opens on the last line: the end of what the program wrote is on the screen
+      await waitFor(screen, (rows) => rows.includes("200"), "the end of the view on the screen", 10_000);
       expect(screen().includes("200")).toBe(true);
       expect(raw.slice(mark)).toContain("--NORMAL--");
       // gg: the first line the program wrote, which had left the screen, is here

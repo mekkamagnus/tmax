@@ -9,6 +9,17 @@
 import type { EditorDispatchPort } from "./editor-dispatch-port.ts";
 import { isTextKey } from "./text-key.ts";
 
+/**
+ * #681: the bytes a terminal sends for one of its four arrows to the terminal TERMINAL: `ESC O A` to `ESC O D` while
+ * the program asked for the keys of an application (DECCKM), else what `keyToPtyBytes` gives. Another key: what
+ * `keyToPtyBytes` gives.
+ */
+export function arrowBytesTo(normalizedKey: string, rawKey: string, applicationCursorKeys: boolean): string | null {
+  const application: Record<string, string> = { Up: "\x1bOA", Down: "\x1bOB", Right: "\x1bOC", Left: "\x1bOD" };
+  if (applicationCursorKeys && normalizedKey in application) return application[normalizedKey]!;
+  return keyToPtyBytes(normalizedKey, rawKey);
+}
+
 /** Map normalized key names to the bytes a PTY expects. Exported for its own test. */
 export function keyToPtyBytes(normalizedKey: string, rawKey: string): string | null {
   // C-\ is the escape hatch — handled by the caller, not here
@@ -87,8 +98,9 @@ export async function handleTerminalMode(editor: EditorDispatchPort, key: string
     return;
   }
 
-  // Map key to PTY bytes
-  const bytes = keyToPtyBytes(normalizedKey, key);
+  // Map key to PTY bytes (#681: as a terminal sends them to the program that asked for its keys of an application)
+  const tm = (editor as unknown as { apiContext?: { terminalManager?: import("../../core/terminal-manager.ts").TerminalManager } }).apiContext?.terminalManager;
+  const bytes = arrowBytesTo(normalizedKey, key, tm?.applicationCursorKeys(terminalId) === true);
   if (bytes !== null) {
     // Send to PTY via the shell-send primitive
     const escaped = bytes.replace(/\\/g, "\\\\").replace(/"/g, '\\"');

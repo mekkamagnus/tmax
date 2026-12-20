@@ -223,6 +223,59 @@ export class Editor {
    * when the mode ENTERS terminal; cleared on shell-exit (mode leaves). */
   private cachedTerminalId: string | undefined;
 
+  /** #681: true while the view of a terminal is brought up to date (its T-Lisp reads the state: not again then). */
+  private refreshingTerminalView = false;
+
+  /**
+   * #681: the view of a terminal that is shown is brought up to date with what its program wrote since its text
+   * was last read (the follow rule is T-Lisp's: `terminal-view-sync-if-behind`). Nothing runs when the editor has
+   * no terminal. The cursor is kept in the text it shows afterwards, as after a key: a view that follows its
+   * program shows the line the cursor followed to.
+   */
+  private refreshTerminalView(): void {
+    if (this.refreshingTerminalView) return;
+    if (!this.terminalViewShown()) return;
+    this.refreshingTerminalView = true;
+    try {
+      this.interpreter.execute("(terminal-view-sync-if-behind)");
+      this.followTheCursor();
+    } finally {
+      this.refreshingTerminalView = false;
+    }
+  }
+
+  /** #681: the buffer shown is the view of a terminal of this editor (it is live: it is drawn again while the
+   *  program writes, and brought up to date before each key and each time the state is read). */
+  terminalViewShown(): boolean {
+    const tm = this.shellTerminals();
+    if (!tm || tm.views.size === 0 || tm.list().length === 0) return false;
+    const shown = this.model.currentBuffer;
+    const buffers = this.model.buffers;
+    if (!shown || !buffers) return false;
+    for (const name of tm.views.keys()) {
+      if (buffers.get(name) === shown) return true;
+    }
+    return false;
+  }
+
+  /**
+   * #681: the view of a terminal for the buffer BUFFER when it is the view of one and the buffer shown
+   * (undefined otherwise): the lines the program wrote from the buffer line TOP can reach — a window that begins
+   * 40 lines above TOP and holds what four screens can show — each with the places where its rows ended on the
+   * terminal and the style of its cells.
+   */
+  terminalViewFor(buffer: TextBuffer | null | undefined, top: number): EditorState["terminalView"] {
+    const tm = this.shellTerminals();
+    if (!tm || !buffer || buffer !== this.model.currentBuffer) return undefined;
+    const answer = this.interpreter.execute("(terminal-view-current-terminal)") as unknown as { _tag?: string; right?: { type?: string; value?: unknown } };
+    const id = answer?._tag === "Right" && answer.right?.type === "string" ? (answer.right.value as string) : undefined;
+    if (!id || !tm.get(id)) return undefined;
+    const height = Math.max(24, this.apiContext?.terminal.getSize().height ?? 24);
+    const from = Math.max(0, top - 40);
+    const count = Math.max(0, Math.min(tm.viewLineCount(id) - from, height * 4 + 80));
+    return { terminalId: id, version: tm.versionOf(id), from, lines: tm.getViewLines(id, from, count) };
+  }
+
   /** #201: the active shell-mode terminal id (shell.tlisp's exported getter —
    *  boundp was not a builtin at #201, so TS does not read the defvar inline). */
   private activeTerminalId(): string | undefined {
@@ -913,7 +966,11 @@ export class Editor {
 
       // If mode is specified, find the specific mode binding
       if (mode) {
-        const specificMapping = mappings.find(m => m.mode === mode);
+        // #681: two major modes can bind the same key in one state (A in the normal state: the REPL and the view
+        // of a terminal): the binding of the major mode of the buffer shown is the one asked for
+        const majorMode = this.getCurrentMajorMode();
+        const inMode = mappings.filter(m => m.mode === mode);
+        const specificMapping = inMode.find(m => m.majorMode === majorMode) ?? inMode.find(m => !m.majorMode);
         if (specificMapping) {
           return createList([
             createString(specificMapping.command),
@@ -2872,6 +2929,9 @@ export class Editor {
     if (!currentScope()) return runInScope(this.keyScope(), () => this.handleKey(key));
     const keyLog = log.module('editor').fn('handleKey');
 
+    // #681: a command of the view of a terminal reads what its program wrote up to now.
+    this.refreshTerminalView();
+
     // #497: the view keeps the cursor in the text it shows BEFORE the key too, as Neovim validates the cursor
     // before a command and after it: a cursor moved by a command (not by a key) sits outside the window until a
     // key comes. After any key nothing changes here: the follow at the end of the key before has run.
@@ -3734,6 +3794,8 @@ export class Editor {
    * Get editor state for React components
    */
   getEditorState(): EditorState {
+    // #681: the view of a terminal shown is brought up to date with what its program wrote since (it is live).
+    this.refreshTerminalView();
     const modeState = this.getCurrentModeState();
     // modelToEditorState clones mutable collections so callers cannot mutate
     // internal model state through retained references.
@@ -3749,9 +3811,13 @@ export class Editor {
         // #202: styled lines — colors flow to every render path.
         (base as unknown as { terminalLines?: string[] }).terminalLines = tm.getVisibleStyledLines(id);
         (base as unknown as { terminalCursor?: { row: number; col: number } }).terminalCursor =
-          { row: term.screen.cursor.row, col: term.screen.cursor.col };
+          { row: term.core.screen.cursor.row, col: term.core.screen.cursor.col };
       }
     }
+    // #681: the buffer shown is the view of a terminal — the frame gets the places where its rows ended and
+    // the style of its cells (the buffer holds only the text).
+    const view = this.terminalViewFor(base.currentBuffer, base.viewportTop);
+    if (view) (base as unknown as { terminalView?: EditorState["terminalView"] }).terminalView = view;
     return {
       ...base,
       cursorFocus: this.model.cursorFocus ?? 'buffer',

@@ -1,9 +1,19 @@
 (defmodule editor/commands/shell
-  (export shell-start shell-exit shell-resume shell-mode-active-p shell-active-terminal-id)
+  (export shell-start shell-exit shell-resume shell-mode-active-p shell-active-terminal-id
+          terminal-view-p terminal-view-terminal terminal-view-attach terminal-view-up
+          terminal-view-refresh terminal-view-sync-if-behind
+          terminal-view-scroll-keys terminal-view-set-scroll-keys
+          terminal-view-history-limit terminal-view-set-history-limit)
 
 ;; shell.tlisp — M-x shell entry point (#164 Task 5)
 ;; Creates a terminal via the shell-ops primitive, sets editor mode to "terminal",
 ;; and stores the terminal ID so the terminal-handler can route keys to the PTY.
+;;
+;; #681 — the view of a terminal. C-\ leaves the terminal mode and the editor is in its normal mode ON a read-only
+;; view of that terminal: a buffer of its own that holds the lines the program wrote (what the terminal keeps above
+;; its screen, and its live screen), drawn as it was drawn. Every command of the editor works there. The program
+;; keeps running; i or a in the view gives it the keys again. On the first line of the view, with no line kept
+;; above, k sends the keys of the scroll to the program.
 
 (defvar *active-terminal* nil
   "ID of the currently active terminal (nil when in editor mode).
@@ -15,35 +25,67 @@ editor reads it to route them to the PTY.")
   "ID of the terminal last left from the terminal mode while it ran (nil when none was left).
 Kept by shell-exit; shell-resume returns to it.")
 
+;; #681: the two settings of the view of a terminal (the decisions of the user of 2026-12-20).
+(defvar terminal-view-scroll-keys "Up"
+  "The key sent to the program of a terminal when k is pressed on the first line of its view and no line is kept above.
+The name the editor gives a key (Up, PageUp, C-u, ...): it is sent as a
+terminal sends that key to the program. Default: Up, one by k.")
+
+(defvar terminal-view-history-limit 10000
+  "How many rows a terminal keeps above its screen, for its view.
+Default: 10000. Read when a terminal is started (shell-start): a terminal already started keeps its own.")
+
+;; The two settings are variables of this module: a variable of a module is read from outside it by its
+;; qualified name and is not set from outside it, so each has a function to set it (from an init file:
+;; (editor/commands/shell/terminal-view-set-scroll-keys "...")).
+(defun terminal-view-set-scroll-keys (key)
+  "Set the key sent to the program at the first line of a view with nothing kept above: KEY.
+KEY is the name the editor gives a key (Up, PageUp, C-u, ...). The default
+is Up. Takes effect at the next k."
+  (setq terminal-view-scroll-keys key))
+
+(defun terminal-view-set-history-limit (rows)
+  "Set how many rows a terminal started from now on keeps above its screen: ROWS.
+A terminal already started keeps its own limit. Gives ROWS."
+  (setq terminal-view-history-limit rows))
+
+(major-mode-register "terminal-view-mode" '() nil)
+(major-mode-doc "terminal-view-mode" "The read-only view of a terminal: the lines its program wrote, as they were drawn. i, a, I and A give the keys back to the program. k moves up; on the first line with nothing kept above it sends the keys of the scroll to the program. Every other command of the normal state works.")
+
 (defun shell-start ()
   "Start a terminal. Creates a PTY, enters terminal mode.
-Keys go to the PTY. Press C-\\ to return to the editor. Press C-\\ again to
-come back to this terminal (shell-resume)."
+Keys go to the PTY. Press C-\\ to return to the editor. The editor is then
+in its normal mode on the view of that terminal; i or a there sends the keys
+back to the program."
   (interactive)
-  (let ((term-id (shell)))
+  (let ((term-id (shell nil terminal-view-history-limit)))
     (setq *active-terminal* term-id)
     (setq *last-terminal* term-id)
+    (terminal-view-make term-id)
     (editor-set-mode "terminal")
     (message "-- TERMINAL -- (C-\\ to return to editor)")
     term-id))
 
 (defun shell-exit ()
-  "Leave the terminal mode and return to the keys of the editor.
-The terminal keeps running: C-\\ returns to it (shell-resume)."
+  "Leave the terminal mode: the editor is in its normal mode on the view of that terminal.
+The view is a read-only buffer that holds the lines the program wrote. The
+program keeps running: i or a in the view sends it the keys again."
   (interactive)
   (if *active-terminal* (setq *last-terminal* *active-terminal*) nil)
   (setq *active-terminal* nil)
     (editor-set-mode "normal")
-    (message "The terminal keeps running: C-\\ returns to it")
+    (if *last-terminal*
+        (terminal-view-show *last-terminal*)
+      (message "No terminal was left: nothing to show"))
     nil)
 
-;; #641: the toggle. Before it C-\\ left a terminal and nothing returned to it,
-;; while SPC ! started another.
+;; #641: the way back to a terminal that runs. Before it C-\ left a terminal and nothing returned to it,
+;; while SPC ! started another. Since #681 no key runs it: i or a in the view of the terminal does.
 (defun shell-resume (&optional id)
-  "Switch back to a terminal that runs: the one last left with C-\\, or the one
-ID names. The editor is in its terminal mode again and the keys go to that terminal.
+  "Switch back to a terminal that runs: the one ID names, else the one last left.
+The editor is in its terminal mode again and the keys go to that terminal.
 When no terminal runs nothing is started, the editor stays in its mode and
-the status line says so. ID is a number that (shell-list) gives."
+the status line says so. ID is a string that (shell-list) gives."
   (interactive)
   (let ((target (or id *last-terminal*)))
     (if (and target (shell-alive-p target))
@@ -68,12 +110,129 @@ shell, and the editor calls this function instead of reading it."
   "Return t if currently in terminal mode."
   (if *active-terminal* t nil))
 
+;; ── the view of a terminal (#681) ────────────────────────────────────────────────────────────────
+
+(defun terminal-view-free-name ()
+  "The name of a new view of a terminal: *terminal*, else *terminal*<N> for the first N from 2 that is free."
+  (if (null (member "*terminal*" (buffer-list)))
+      "*terminal*"
+    (let ((n 2)
+          (name ""))
+      (while (member (setq name (concat "*terminal*<" (number-to-string n) ">")) (buffer-list))
+        (setq n (+ n 1)))
+      name)))
+
+(defun terminal-view-make (term-id)
+  "Make the buffer of the view of the terminal TERM-ID and give its name.
+The buffer is read-only and holds nothing yet: its text is what the terminal
+holds when the view is shown. The major mode is set when the view is first
+shown (it is the mode of the buffer shown)."
+  (let ((name (terminal-view-free-name)))
+    (buffer-create name)
+    (buffer-set-read-only t name)
+    (terminal-view-register name term-id)
+    name))
+
+(defun terminal-view-terminal ()
+  "The ID of the terminal whose view is the buffer shown (nil when the buffer shown is not the view of a terminal)."
+  (terminal-view-current-terminal))
+
+(defun terminal-view-p ()
+  "Return t if the buffer shown is the view of a terminal."
+  (if (terminal-view-terminal) t nil))
+
+(defun terminal-view-show (id)
+  "Show the view of the terminal ID: its text up to date, the cursor on the last line, the normal mode.
+Gives the name of the view, or nil when that terminal has no view."
+  (let ((name (terminal-view-name id)))
+    (if name
+        (progn
+          (buffer-switch name)
+          (if (not (string= (major-mode-get) "terminal-view-mode"))
+              (major-mode-set "terminal-view-mode"))
+          (terminal-view-sync name)
+          (jump-to-last-line)
+          (editor-set-mode "normal")
+          ;; a status message draws over the last row of the buffer, where the cursor of the view is: the message of
+          ;; the terminal mode ends here (the status line names the mode of the view)
+          (message "")
+          name)
+      nil)))
+
+(defun terminal-view-refresh ()
+  "Bring the view shown up to date with what its program wrote; the follow rule.
+While the cursor is on the last line of the view it stays on the last line,
+and the view follows the new output. When the cursor is higher the view
+stays where it was put: the cursor stays on the same text, also when lines
+stop being kept above (the limit was reached)."
+  (let ((id (terminal-view-terminal)))
+    (if id
+        (let ((name (buffer-current))
+              (on-last (= (+ (cursor-line) 1) (buffer-line-count))))
+          (let ((dropped (terminal-view-sync name)))
+            (if on-last
+                (jump-to-last-line)
+              (if (and (numberp dropped) (> dropped 0) (> (cursor-line) 0))
+                  (progn
+                    (cursor-move (- (cursor-line) dropped) (cursor-column))
+                    (let ((top (- (viewport-top-get) dropped)))
+                      (viewport-top-set (if (> top 0) top 0))))
+                nil)))
+          t)
+      nil)))
+
+(defun terminal-view-sync-if-behind ()
+  "Bring the view shown up to date when its program wrote since it was last brought up to date.
+Gives t when that was done, nil otherwise. Run by the editor before a key and
+each time its state is read: the view is live."
+  (if (terminal-view-behind-p)
+      (terminal-view-refresh)
+    nil))
+
+(defun terminal-view-attach ()
+  "Switch back to the program of the view shown: the editor is in its terminal mode.
+The keys go to that program. When it has ended the editor stays on the view
+and the status line says so: the text of the view stays."
+  (interactive)
+  (let ((id (terminal-view-terminal)))
+    (if (and id (shell-alive-p id))
+        (progn
+          (terminal-view-refresh)
+          (shell-resume id))
+      (progn
+        (message "The program of this view has ended: its text stays here")
+        nil))))
+
+(defun terminal-view-up ()
+  "In the view of a terminal: move up one line (or COUNT lines).
+On the first line, with no line kept above, the keys of the scroll go to the
+program of the terminal (terminal-view-scroll-keys): a pager scrolls by
+them; the program decides what they mean."
+  (interactive)
+  (terminal-view-refresh)
+  (if (> (cursor-line) 0)
+      (cursor-move (- (cursor-line) (vim-count-consume 1)) (cursor-column))
+    (progn
+      (vim-count-reset)
+      (let ((id (terminal-view-terminal)))
+        (if id
+            (let ((bytes (terminal-view-scroll-bytes id terminal-view-scroll-keys)))
+              (if (stringp bytes) (shell-send id bytes) nil))
+          nil))
+      nil)))
+
+;; In the view (the normal state of its major mode): i, a, I and A give the keys back to the program; k
+;; moves up and sends the keys of the scroll at the first line. Every other key is the key of the normal state.
+(key-bind "i" "(terminal-view-attach)" "normal" "terminal-view-mode")
+(key-bind "a" "(terminal-view-attach)" "normal" "terminal-view-mode")
+(key-bind "I" "(terminal-view-attach)" "normal" "terminal-view-mode")
+(key-bind "A" "(terminal-view-attach)" "normal" "terminal-view-mode")
+(key-bind "k" "(terminal-view-up)" "normal" "terminal-view-mode")
+
 ;; #201: the conventional shell binding (M-x shell stays; BUG-81 makes the
 ;; M-x chord flaky live — shell-mode needs a reliable direct entry).
 (key-bind "SPC !" "(shell-start)" "normal")
-;; #641: C-\\ leaves the terminal mode (the handler of the keys of the terminal
-;; reads it there) and, in the normal state, returns to the terminal last left.
-(key-bind "C-\\" "(shell-resume)" "normal")
+;; #641 bound C-\ in the normal state to shell-resume; #681 removed that binding: C-\ only leaves a terminal.
 
 (provide "shell")
 )

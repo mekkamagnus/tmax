@@ -82,6 +82,7 @@ import { createCaseOps } from "./api/case-ops.ts";
 import { createOccurOps } from "./api/occur-ops.ts";
 import { createProjectOps } from "./api/project-ops.ts";
 import { createShellOps } from "./api/shell-ops.ts";
+import { createTerminalViewOps } from "./api/terminal-view-ops.ts";
 import { TerminalManager } from "../core/terminal-manager.ts";
 import { createComintOps, ComintManager } from "./api/comint-ops.ts";
 import { createSnippetOps, SnippetManager } from "./api/snippet-ops.ts";
@@ -2443,7 +2444,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         // Lazily create + cache the TerminalManager on the context (typed
         // contract: EditorAPIContext.terminalManager — #201)
         const tm = ctx.terminalManager ??= new TerminalManager();
-        return createShellOps(tm, () => {
+        const ops = createShellOps(tm, () => {
           // #203: the REAL terminal size — the old closure read
           // model.terminalWidth, a field that does not exist anywhere, so
           // every PTY was created 80x23 regardless of the pane ("view is
@@ -2452,6 +2453,15 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           const size = ctx.terminal.getSize();
           return { width: size.width, height: size.height };
         }, (text) => ctx.logMessage?.(text, "warn", "shell-kill"));
+        // #681: the view of a terminal — its buffers are those of this editor, and the buffer shown is replaced
+        // through the side-effectful setter (an edit of a buffer makes a new object)
+        const view = createTerminalViewOps(tm, {
+          buffers: () => ctx.access.getModel().buffers as Map<string, TextBuffer>,
+          shownBuffer: () => ctx.access.getModel().currentBuffer ?? null,
+          showBuffer: (buffer) => ctx.setCurrentBuffer(buffer),
+        });
+        for (const [name, impl] of view) ops.set(name, impl);
+        return ops;
       },
     },
 

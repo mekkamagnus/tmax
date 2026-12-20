@@ -56,7 +56,9 @@ export function createShellOps(
 
   /**
    * shell — Create a new terminal (spawns $SHELL). Returns the terminal ID.
-   * Usage: (shell) or (shell "cwd")
+   * Usage: (shell) or (shell "cwd") or (shell "cwd" history-limit)
+   * HISTORY-LIMIT (#681): how many rows the terminal keeps above its screen for its view;
+   * the default of the tree when it is not a whole number.
    *
    * Security: only spawns $SHELL (no arbitrary command parameter). The cwd is
    * user-controlled (terminals inherently have full filesystem access). See ADR-0195.
@@ -64,11 +66,14 @@ export function createShellOps(
   api.set("shell", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const cwd = args.length > 0 && args[0]?.type === "string" ? args[0]!.value as string : undefined;
     const size = getTerminalSize();
+    const limit = args[1];
+    const historyLimit = limit?.type === "number" && Number.isInteger(limit.value) && (limit.value as number) >= 0 ? (limit.value as number) : undefined;
 
     const id = terminalManager.createTerminal({
       cols: size.width,
       rows: Math.max(1, size.height - 1),
       cwd,
+      historyLimit,
     });
 
     return Either.right(createString(id));
