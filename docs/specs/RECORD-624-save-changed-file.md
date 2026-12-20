@@ -221,5 +221,45 @@ before the rebase). `bun test test/unit/save-changed-file-624-table.test.ts` on 
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+The criteria marked `(record)` in the spec are judged from these lines. Written on 2026-12-20 at 11:10, from the
+logs. The head which lands is `ac7143ae` (on main `75ebdd5c`). The lock of the machine was taken four times for
+this chain: the first three did not end whole, and each stop is told with its cause; what ran ONCE and WHOLE ran
+on the head which lands.
+
+- **Mutations: 23 of 23 killed** at `ac7143ae`, 09:53 to 10:13 under the lock, the files of each mutant run whole
+  (no filter of title). Log: `GRADE/624/landing/mutation-walk.log`; the table:
+  `GRADE/624/mutations/landing4/TABLE.md`. The walks before: `mutation-walk-1.log` (07:24, on `7bd84e26`: 21 of 23;
+  M08 and M09 lived by rows which were missing or proved nothing: F-25, F-26, repaired in `e2955e36`);
+  `mutation-walk-2.log` (08:11, on `c6f3baee`: 22 of 23; M07 lived by a filter of titles: F-29);
+  `mutation-walk-3.log` (08:46, on `c6f3baee`: 23 of 23). After the third walk the answer of `save-buffer` was put
+  back (F-27) and one text of a mutation was repaired for it (M13, M21).
+- **Full unit suite:** 9349 pass, 23 fail, 14 skip, 1 todo: 9387 tests across 474 files, 20 m 30 s, at `ac7143ae`
+  in the copy `/tmp/s624/land-branch` under the short private folder. Log: `GRADE/624/landing/suite-branch.log`.
+  Compared with the baseline of main `75ebdd5c` BY NAME (`GRADE/624/landing/compare-ac7143ae.log`): **17 as on main,
+  6 new, 2 gone**. The 6 new, each run alone on a detached checkout of main (`alone --tree`): all green there, and
+  none is a finding of the piece:
+  - `capture meta … P2-6: git is asked from the root`, `P2-6: readCommitFromGit answers the short commit`,
+    `P2-6: tmaxCommit answers, on every call, the same commit`, and `daemon capture … P2-1, P2-6, P2-8`: the suite ran
+    in a copy made by `git archive`, which has no `.git`. The three rows of P2-6 pass alone in a git tree on the
+    branch (4 pass) and on the checkout of main (4 pass), 11:06.
+  - `#361 tier 1 … copy-file: two prompts copy, original survives; tilde destination works`: the row copies to
+    `~/tmax-u2-copy-dest.txt` and the private home of the chain held that file from the suite before (dated 09:14,
+    read at 10:49 in `/tmp/s624/home`). The file alone on the branch, the home clean: 34 pass
+    (`GRADE/624/logs/landing-361-alone.log`).
+  - `#497 … tab-follow-cut`: the client of the terminal in a pseudo-terminal; it passes alone on the branch and on
+    the checkout of main (`GRADE/624/logs/related-r3-SUMMARY.txt`: no row of #497 red on either tree).
+  The 2 gone: two rows of #374 and #426, red on main and not on the branch.
+- **The suite before (kept under the name of its head):** `suite-branch-c6f3baee.log`: 9342 pass, 30 fail; 14 new
+  against the same baseline; five were regressions of the piece, fixed before the head which lands: four of the
+  inventory (F-28) and the answer of `save-buffer` (F-27). The other nine are among the six above and rows of the
+  client of the terminal which pass alone.
+- **Sweep: 62 passed, 2 failed** at `ac7143ae`, 6 m 06 s (`GRADE/624/landing/sweep-branch.log`): the playbooks
+  `eval-27-eval-last-sexp-buffer.yaml` and `eval-47-tabs-viewport-misc.yaml`. The same two fail on a disposable copy of
+  main `c4e17774` under the same private settings: 0 passed, 2 failed, the same words
+  (`GRADE/624/landing/sweep-main-two.log`). The sweep on `c6f3baee`: the same 62 and the same 2.
+- **Typechecks: src, test, whole: exit 0** at `ac7143ae` (`GRADE/624/logs/typecheck-landing-ac7143ae.log`). The step
+  of the chain refused twice: its script is not executable (F-30), then its log of the run by hand was there
+  already; the three ran by hand each time (at `c6f3baee` too: 3 of 3).
+- **The two files of the piece at `ac7143ae`:** live 12 pass (`GRADE/624/logs/landing-live-2.log`), table 14 pass
+  (`landing-table-2.log`).
+- **Landing:** written by the commit which follows the push.

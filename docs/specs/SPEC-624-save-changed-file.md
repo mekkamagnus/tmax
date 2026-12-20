@@ -1,6 +1,6 @@
 # SPEC-624 — A save writes over no file that changed on the disk since its buffer knew it (#624)
 
-Status: at 9 in grading, round 2 on 2026-12-20 (branch `issue-624`); the chain of the end is next
+Status: at 9 (round 2, glm-5.4[1m]); the chain of the end ran on `ac7143ae` on 2026-12-20 (the Evidence is in the record); the landing is next
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-624-save-changed-file.md` beside this file. This file changes only when the goal, a
