@@ -33,7 +33,7 @@ base = "0123456789abcdef0123456789abcdef01234567"
 verifyCheck :: Check
 verifyCheck = { name: "verify", argv: [ "bun", "test", "a.test.ts" ] }
 
-given :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String, fileBlocker :: Array String }
+given :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String }
 given =
   { recipe: "bugfix"
   , request: "the count is one short"
@@ -48,7 +48,6 @@ given =
   , graded: false
   , criteria: []
   , docs: false
-  , fileBlocker: []
   }
 
 -- Whether a refusal says a part of what it should.

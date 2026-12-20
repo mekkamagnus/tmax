@@ -33,10 +33,10 @@ jobs =
   ]
 
 -- The stage of that name among the stages of some uses: its jobs, its most and its longest minutes.
-stageIn :: Array Use -> String -> { jobs :: Int, most :: Int, minutes :: Maybe Number }
+stageIn :: Array Use -> String -> { jobs :: Int, most :: Int, timed :: Int, minutes :: Maybe Number }
 stageIn uses name = case find (\s -> s.stage == name) (stagesOf uses) of
-  Just s -> { jobs: s.jobs, most: s.most, minutes: s.minutes }
-  Nothing -> { jobs: -1, most: -1, minutes: Nothing }
+  Just s -> { jobs: s.jobs, most: s.most, timed: s.timed, minutes: s.minutes }
+  Nothing -> { jobs: -1, most: -1, timed: -1, minutes: Nothing }
 
 -- The tokens and the minutes of the need of a run.
 needIn :: String -> Array Need -> Maybe { tokens :: Int, minutes :: Maybe Number }
@@ -56,24 +56,24 @@ cases = describe "the limit of a job, measured from the committed ledgers (#555,
       expectEq "the stages, in the order of their names" [ "correct", "fix", "research" ] (map (_.stage) (stagesOf jobs))
       -- the longest job of the stage is not the one that used the most (18.57 minutes for 4,098,599 tokens), and it is
       -- not the one whose record has the latest clock (21.74): the time each took, from its two stamps
-      expectEq "fix: two jobs, the most 6994545, the longest 18.57 minutes" { jobs: 2, most: 6994545, minutes: Just (1113.948 / 60.0) } (stageIn jobs "fix")
-      expectEq "research: the most 1095681, the longest 3.14 minutes" { jobs: 2, most: 1095681, minutes: Just (188.126 / 60.0) } (stageIn jobs "research")
-      expectEq "correct: one job" { jobs: 1, most: 2655768, minutes: Just (508.795 / 60.0) } (stageIn jobs "correct")
-      expectEq "a check makes no stage" { jobs: -1, most: -1, minutes: Nothing } (stageIn jobs "verify")
+      expectEq "fix: two jobs, the most 6994545, the longest 18.57 minutes" { jobs: 2, most: 6994545, timed: 2, minutes: Just (1113.948 / 60.0) } (stageIn jobs "fix")
+      expectEq "research: the most 1095681, the longest 3.14 minutes" { jobs: 2, most: 1095681, timed: 2, minutes: Just (188.126 / 60.0) } (stageIn jobs "research")
+      expectEq "correct: one job" { jobs: 1, most: 2655768, timed: 1, minutes: Just (508.795 / 60.0) } (stageIn jobs "correct")
+      expectEq "a check makes no stage" { jobs: -1, most: -1, timed: -1, minutes: Nothing } (stageIn jobs "verify")
       expectEq "a limit by its stage" (Just 10492000) (limitFor (stagesOf jobs) "fix")
       expectEq "no job of the stage: no limit" Nothing (limitFor (stagesOf jobs) "review")
   , it "a job that reported no usage is not counted; a job whose start is not in the ledger has no time: the stage says the longest of the others, or that none is known" do
       let
         withUnreported =
           jobs <> [ use "d60f71f3" "b30cd8e3" "delegate" "review" Nothing (Just 40.0) (Just 30.0), use "d60f71f3" "b30cd8e3" "delegate" "research" Nothing (Just 50.0) (Just 99.0) ]
-      expectEq "the research that reported none is not a job of the stage" { jobs: 2, most: 1095681, minutes: Just (188.126 / 60.0) } (stageIn withUnreported "research")
+      expectEq "the research that reported none is not a job of the stage" { jobs: 2, most: 1095681, timed: 2, minutes: Just (188.126 / 60.0) } (stageIn withUnreported "research")
       expectEq "no stage of review" Nothing (limitFor (stagesOf withUnreported) "review")
       -- a usage given by hand: a settlement with no reservation before it
       let
         withUntimed =
           jobs <> [ use "2ea7fd08" "6a9032d4" "delegate" "coach" (Just 198366) (Just 12.0) Nothing, use "d60f71f3" "b30cd8e3" "delegate" "research" (Just 700000) (Just 5.0) Nothing ]
-      expectEq "a stage of one job whose time is not known" { jobs: 1, most: 198366, minutes: Nothing } (stageIn withUntimed "coach")
-      expectEq "the longest of those whose time is known" { jobs: 3, most: 1095681, minutes: Just (188.126 / 60.0) } (stageIn withUntimed "research")
+      expectEq "a stage of one job whose time is not known" { jobs: 1, most: 198366, timed: 0, minutes: Nothing } (stageIn withUntimed "coach")
+      expectEq "the longest of those whose time is known" { jobs: 3, most: 1095681, timed: 2, minutes: Just (188.126 / 60.0) } (stageIn withUntimed "research")
       expectEq "a limit is of tokens alone" (Just 298000) (limitFor (stagesOf withUntimed) "coach")
       expectEq "the greater of two that are there" (Just 21.74) (latest (Just 3.15) (Just 21.74))
       expectEq "one that is not there" (Just 3.15) (latest Nothing (Just 3.15))

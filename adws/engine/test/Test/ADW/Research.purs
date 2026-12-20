@@ -1,6 +1,6 @@
 -- Test.ADW.Research — the structured part of the answer of the research (#561, #563), on answers
 -- written here: what stands, what is refused and why, what the step that writes is told of it, and
--- the report of a blocker. The commands, with the stand-in of a provider, are
+-- what the step that writes is told of a research. The commands, with the stand-in of a provider, are
 -- test/unit/adw-flow.test.ts.
 module Test.ADW.Research (cases) where
 
@@ -16,7 +16,7 @@ import Data.String.Common (joinWith)
 import Data.String.Pattern (Pattern(..))
 
 import ADW.Flow.Research (Research, firstPiece, oversized, parseResearch, toMeasure)
-import ADW.Flow.Research (blockerText, researchText) as R
+import ADW.Flow.Research (researchText) as R
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
 -- A fact as a research may write it: measured, with what the measure gave.
@@ -89,7 +89,7 @@ cases = describe "the structured part of the research (#561, #563)"
         }
         (fromMaybe { what: "", at: "", issue: "" } (head r.blockers))
   , it "refused, saying why: no object at the end; no `research` in it; a fact measured that says nothing it found; a fact not measured that says not how; a negative size; a piece over the bound with no piece; a blocker without its issue; a piece without a file" do
-      expectTrue "prose only" (refused "Only prose, and no object." "no line of it begins")
+      expectTrue "prose only" (refused "Only prose, and no object." "no `{` of it")
       -- an object with no fence around it is read as one in a fence
       _ <- parsed ("## What is there\n\n" <> "{\"research\":{\"facts\":[],\"size\":" <> small <> ",\"blockers\":[]}}" <> "\n")
       expectTrue "an object of another kind" (refused "{\"verdict\":{\"score\":9}}\n" "no `research`")
@@ -130,15 +130,6 @@ cases = describe "the structured part of the research (#561, #563)"
       -- nothing measured, everything to measure: said so
       none <- parsed (answer "[]" small "[]")
       expectTrue "every fact measured" (Str.contains (Pattern "The research measured every fact it named.") (R.researchText none))
-  , it "the report of a blocker: what, where, and the text of the issue to file" do
-      r <- parsed (answer "[]" small ("[" <> blocker <> "]"))
-      let
-        text = R.blockerText { workspace: "d60f71f3", run: "b30cd8e3", worktree: "/src.adw-b30cd8e3", base: "8207b55a6d5ea76c641215f03b57b27a5fd4869e" } r
-      expectTrue "the run" (Str.contains (Pattern "run b30cd8e3 of the workspace d60f71f3 stopped before anything was written") text)
-      expectTrue "the checkout and its commit" (Str.contains (Pattern "`/src.adw-b30cd8e3` (from the commit 8207b55a6d5e)") text)
-      expectTrue "what" (Str.contains (Pattern "## project-search-cmd gives three arguments to project-search") text)
-      expectTrue "where" (Str.contains (Pattern "- Where: `src/tlisp/core/commands/project.tlisp:68`") text)
-      expectTrue "the issue" (Str.contains (Pattern "- The issue to file:\n\nSPC p s fails after its prompt: the command gives a third argument the primitive refuses.") text)
   , it "an object printed on SEVERAL LINES is read as the one on a line (SPEC-560, round 1, F-3): by its balance, from the brace that opens the object which closes the last of the answer; in a fence and without one" do
       let
         oneLine = answer ("[" <> measured <> "," <> notMeasured <> "]") small ("[" <> blocker <> "]")

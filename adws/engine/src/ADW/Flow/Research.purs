@@ -11,8 +11,8 @@
 --                    "size": { "files", "lines", "pieces": [ { "name", "files" } ] },
 --                    "blockers": [ { "what", "where", "issue" } ] } }
 -- A fact not measured is carried to the step that writes, with how to measure it. A piece over
--- the bound is split: the run does the first piece. A blocker outside the issue stops the run
--- before anything is written.
+-- the bound is split: the run does the first piece. A blocker outside the issue does not stop
+-- the run (the user, 2026-12-20: "Report only"): it is named in the report of the run.
 module ADW.Flow.Research
   ( Fact
   , Piece
@@ -26,13 +26,12 @@ module ADW.Flow.Research
   , oversized
   , firstPiece
   , researchText
-  , blockerText
   ) where
 
 import Prelude
 
 import Data.Argonaut.Core (Json, toArray)
-import Data.Array ((:), concatMap, drop, filter, foldl, length, uncons)
+import Data.Array ((:), drop, filter, foldl, length, uncons)
 import Data.Either (Either(..), either, note)
 import Data.Maybe (Maybe(..))
 import Data.String (drop, indexOf, lastIndexOf, take) as Str
@@ -99,7 +98,7 @@ researchFormat = joinWith "\n"
       <> " files or "
       <> show sizeLines
       <> " lines, give `pieces`, each with its files: the run does the FIRST, and the others are left for runs of their own."
-  , "- `blockers`: a defect OUTSIDE this issue without which the fix is impossible or wrong, as a caller that gives an argument a primitive refuses, or a test of another piece that pins the stub. The run STOPS before anything is written, and writes the issue for the operator. Name none but what you read. None: `[].`"
+  , "- `blockers`: a defect OUTSIDE this issue without which the fix is impossible or wrong, as a caller that gives an argument a primitive refuses, or a test of another piece that pins the stub. The run goes on and names each of them in its report: filing it is the operator's. Name none but what you read. None: `[].`"
   ]
 
 -- The object at the end of an answer: the ONE object that closes the last of it, found by its
@@ -110,10 +109,10 @@ researchFormat = joinWith "\n"
 -- closing fence. The answer may hold prose and code before it.
 objectAtEnd :: String -> Either String (Object Json)
 objectAtEnd text = case opened of
-  [] -> Left "the answer does not end with a JSON object: no line of it begins with `{`"
+  [] -> Left "the answer does not end with a JSON object: no `{` of it opens one object that closes the answer"
   _ -> case foldl one Nothing opened of
     Just o -> Right o
-    Nothing -> Left "the answer does not end with a JSON object: what follows its last `{` is not one object to the end"
+    Nothing -> Left "the answer does not end with a JSON object: no `{` of it opens one object that closes the answer"
   where
   whole = joinWith "\n" (filter (\l -> trim l /= "") (split (Pattern "\n") text))
 
@@ -259,29 +258,3 @@ researchText r = joinWith "\n"
                 ]
           )
     true, Nothing -> []
-
--- The report of a blocker outside the issue: the text of each issue to file (#563). The engine
--- writes it to `blocker.md` in the folder of the run.
-blockerText :: { workspace :: String, run :: String, worktree :: String, base :: String } -> Research -> String
-blockerText fr r = joinWith "\n"
-  ( [ "# A blocker outside the issue: run " <> fr.run <> " of the workspace " <> fr.workspace <> " stopped before anything was written"
-    , ""
-    , "The research of this run names, in the checkout `" <> fr.worktree <> "` (from the commit " <> Str.take 12 fr.base
-        <> "), a defect outside the issue that blocks it. The research, the candidate and what passed are kept in the run."
-    , ""
-    ]
-      <> concatMap one r.blockers
-      <> [ "---"
-         , "Written by the engine (SPEC-560, #563). `--file-blocker \"<command>\"`, when one was given, received this file for its last argument."
-         ]
-  )
-  where
-  one b =
-    [ "## " <> b.what
-    , ""
-    , "- Where: `" <> b.at <> "`"
-    , "- The issue to file:"
-    , ""
-    , b.issue
-    , ""
-    ]

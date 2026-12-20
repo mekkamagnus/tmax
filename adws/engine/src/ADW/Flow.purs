@@ -29,6 +29,8 @@ module ADW.Flow
   , recipes
   , recipeOf
   , checkNames
+  , hasLoop
+  , pairedSteps
   , extraChecks
   , scopeOf
   , flowOf
@@ -42,8 +44,8 @@ module ADW.Flow
 import Prelude
 
 import Data.Argonaut.Core (toArray, toObject)
-import Data.Array (all, concatMap, elem, filter, find, last, length, nub, take)
-import Data.Either (Either(..), either, note)
+import Data.Array (all, any, concatMap, elem, filter, find, last, length, nub, uncons)
+import Data.Either (Either(..), note)
 import Data.Foldable (traverse_)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.String (contains, drop, indexOf, length, startsWith, take) as Str
@@ -123,7 +125,6 @@ type Flow =
   , graded :: Boolean -- whether the run is graded: the bounded loop of build, verify, review and correct (ADW.Flow.Loop)
   , criteria :: Array Criterion -- what a graded run is held to; empty when it is not graded
   , docs :: Boolean -- whether the documentation of the change is made after the others (`--docs`)
-  , fileBlocker :: Array String -- the command of the OPERATOR that files the issue of a blocker outside the issue the research names (#563); none when empty
   }
 
 -- What a prompt of a step needs to know of where the run works.
@@ -271,12 +272,12 @@ isIssue text =
 -- the recipe is known, the request is said, the issues are numbers, a command given
 -- belongs to a check of the recipe (a command nobody asked for is not kept), the base is
 -- the full id of a commit, and the route is one the job knows.
-scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String, fileBlocker :: Array String } -> Either String Flow
+scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String } -> Either String Flow
 scopeOf given = do
   _ <- recipeOf given.recipe
   _ <- if trim given.request == "" then Left "no --input <text>: what the work is" else Right unit
   _ <- if isHexOf 40 given.base then Right unit else Left ("the base is not the full id of a commit: `" <> given.base <> "`")
-  _ <- knownChecks (extraChecks given.graded given.docs) given.recipe given.checks
+  _ <- knownChecks (extraChecks given.recipe given.graded given.docs) given.recipe given.checks
   criteria <- traverse parseCriterion given.criteria
   _ <- if length (nub (map (_.id) criteria)) == length criteria then Right unit else Left "a criterion is given twice under one id"
   _ <- traverse
@@ -299,13 +300,43 @@ scopeOf given = do
     , graded: given.graded
     , criteria
     , docs: given.docs
-    , fileBlocker: given.fileBlocker
     }
+-- Whether a recipe has the loop of a graded run (one it has when it is graded counts: `patch` has it
+-- only then; `planning`, `rfc` and `research` never have it).
+hasLoop :: Recipe -> Boolean
+hasLoop r = any (isALoop <<< _.kind) r.steps || pairedSteps r
+  where
+  isALoop (Loop _) = true
+  isALoop _ = false
+
+-- Whether the recipe has a check followed by a review: the pair the loop is made of when the recipe is graded
+-- (`ADW.Flow.Loop.withLoop`), so the plain recipe too is known to have a loop when it is graded.
+pairedSteps :: Recipe -> Boolean
+pairedSteps r = go r.steps
+  where
+  go steps = case uncons steps of
+    Nothing -> false
+    Just { head: first, tail: rest } -> case uncons rest of
+      Just { head: second }
+        | isCheck first.kind && isReview second.kind -> true
+      _ -> go rest
+
+  isCheck (Check _) = true
+  isCheck _ = false
+
+  isReview (Model Review _) = true
+  isReview _ = false
+
 -- The checks a run has beside those of its recipe: a graded run has a build (a command of the
 -- operator that runs before each round; optional), the final checks, and a proof of what the step
--- that writes produced (optional; #562); a run that documents its change has their validation.
-extraChecks :: Boolean -> Boolean -> Array String
-extraChecks graded docs = (if graded then [ "build", "final", "prove" ] else []) <> (if docs then [ "docs" ] else [])
+-- that writes produced (optional; #562) — where its recipe has a LOOP (SPEC-560, round 3: a flag
+-- accepted where it does nothing is refused); a run that documents its change has their validation.
+extraChecks :: String -> Boolean -> Boolean -> Array String
+extraChecks recipe graded docs = (if graded && loops then [ "build", "final", "prove" ] else []) <> (if docs then [ "docs" ] else [])
+  where
+  loops = case recipeOf recipe of
+    Right r -> pairedSteps r
+    Left _ -> true -- said by the recipe itself
 
 -- A command given belongs to a check of the recipe: a command nobody asked for is refused.
 knownChecks :: Array String -> String -> Array Check -> Either String Unit
@@ -313,13 +344,19 @@ knownChecks extra recipe cs = case recipeOf recipe of
   Left _ -> Right unit -- said by the recipe itself
   Right r -> traverse_ (one r) cs
   where
-  one r c =
-    if elem c.name (checkNames r) || elem c.name extra then Right unit
-    else Left ("--check-" <> c.name <> " was given, and the recipe `" <> r.name <> "` has no such check")
+  one r c
+    | elem c.name (checkNames r) || elem c.name extra = Right unit
+    -- A build, the final checks or a proof given to a recipe that never has a loop: said by its cause.
+    | elem c.name [ "build", "final", "prove" ] && not (hasLoop r) =
+        Left
+          ( "the recipe `" <> r.name
+              <> "` has no loop: --check-build, --check-final and --check-prove are refused there (a build, the final checks and a proof run in a loop)"
+          )
+    | otherwise = Left ("--check-" <> c.name <> " was given, and the recipe `" <> r.name <> "` has no such check")
 
 -- The record of a flow a run is started with: its scope, and every check of the recipe
 -- with its command.
-flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String, fileBlocker :: Array String } -> Either String Flow
+flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String } -> Either String Flow
 flowOf given = do
   fl <- scopeOf given
   r <- recipeOf fl.recipe
@@ -327,7 +364,6 @@ flowOf given = do
   _ <- if given.codex /= "" && given.glm /= "" then Right unit else Left "no executable was named for a job of a model"
   _ <- absolute "codex" given.codex
   _ <- absolute "glm" given.glm
-  _ <- traverse (absolute "file-blocker") (take 1 given.fileBlocker)
   _ <- traverse (hasCommand r) (checkNames r)
   _ <-
     if not fl.docs || isJust (find (\c -> c.name == "docs" && length c.argv > 0) given.checks) then Right unit
@@ -369,7 +405,6 @@ encodeFlow fl = stringify
       , { k: "graded", v: jBool fl.graded }
       , { k: "docs", v: jBool fl.docs }
       , { k: "criteria", v: jArr (map (\c -> enc [ { k: "id", v: jStr c.id }, { k: "text", v: jStr c.text } ]) fl.criteria) }
-      , { k: "fileBlocker", v: jArr (map jStr fl.fileBlocker) }
       ]
   ) <> "\n"
 
@@ -394,10 +429,9 @@ decodeFlow text = do
   graded <- decBool "graded" o
   docs <- decBool "docs" o
   -- Not in the record of a run started before 2026-12-20: none was given.
-  fileBlocker <- pure (either (const []) identity (decArrStr "fileBlocker" o))
   criteriaJs <- note "field `criteria`: missing, or not an array" (lookup "criteria" o >>= toArray)
   criteriaTexts <- traverse criterionText criteriaJs
-  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, docs, criteria: criteriaTexts, fileBlocker }
+  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, docs, criteria: criteriaTexts }
   where
   criterionText j = do
     c <- parse (compact j) >>= decObj "a criterion"

@@ -80,7 +80,8 @@ type Stage =
   { stage :: String
   , jobs :: Int -- the jobs of a model that reported their usage
   , most :: Int -- the most tokens one of them used
-  , minutes :: Maybe Number -- the longest time one of them took; Nothing when no record of the stage holds it
+  , timed :: Int -- the jobs of the stage whose time is known (a start of their reservation in the ledger)
+  , minutes :: Maybe Number -- the longest time one of them took; Nothing when NO job of the stage has one
   }
 
 -- What one run of a recipe used.
@@ -113,6 +114,7 @@ stagesOf uses = map one (nub (sort (map (_.stage) jobs)))
       { stage
       , jobs: length tokens
       , most: foldl max 0 tokens
+      , timed: length (filter (\u -> u.minutes /= Nothing) mine)
       , minutes: foldl latest Nothing (map (_.minutes) mine)
       }
 
@@ -263,16 +265,19 @@ stagesText :: Array Stage -> Array String
 stagesText = map one
   where
   one s =
-    "  " <> s.stage <> ": " <> show s.jobs <> " job(s); the most used " <> show s.most <> " token(s); " <> minutesSaid s.minutes
+    "  " <> s.stage <> ": " <> show s.jobs <> " job(s); the most used " <> show s.most <> " token(s); " <> minutesSaid s s.minutes
       <> "; the limit "
       <> show (limitOf s.most)
       <> " token(s)"
 
-  -- The longest time one of them took; said when no record of the stage holds it (honest: never estimated).
-  minutesSaid (Just m) = "the longest took " <> minutesText m <> " minute(s)"
-  minutesSaid Nothing = "the time it took is not known (the ledger holds no start of its reservation)"
+  -- The longest time one of them took, said among the jobs whose time is known (SPEC-560, round 3: a number is said
+  -- for what it counts); and said when no job of the stage has one (honest: never estimated).
+  minutesSaid s (Just m) =
+    "the longest took " <> minutesText m <> " minute(s) among the " <> show s.timed <> " job(s) whose start is in the ledger"
+      <> (if s.jobs > s.timed then " (" <> show (s.jobs - s.timed) <> " without one)" else "")
+  minutesSaid _ Nothing = "the time it took is not known (the ledger holds no start of its reservation)"
 
--- The stages as JSON (version 1). `minutes` is to a hundredth, as the text; null when it is not known.
+-- The stages as JSON (version 1). `timed` is the number of jobs the time is known of; `minutes` is to a hundredth, as the text; null when it is not known.
 stagesJson :: String -> Array Stage -> Int -> Json
 stagesJson dir stages unread =
   ( enc
@@ -288,6 +293,7 @@ stagesJson dir stages unread =
       [ { k: "stage", v: jStr s.stage }
       , { k: "jobs", v: jInt s.jobs }
       , { k: "most", v: jInt s.most }
+      , { k: "timed", v: jInt s.timed }
       , { k: "minutes", v: maybe jNull (\m -> jNum (toNumber (round (m * 100.0)) / 100.0)) s.minutes }
       , { k: "limit", v: jInt (limitOf s.most) }
       ]

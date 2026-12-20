@@ -16,7 +16,7 @@ module ADW.Flow.Printed
 
 import Prelude
 
-import Data.Array (concatMap, cons, filter, length, mapMaybe, nub, sort, uncons, (!!), (..))
+import Data.Array ((:), concatMap, cons, filter, length, mapMaybe, nub, sort, uncons, (!!), (..))
 import Data.Maybe (Maybe(..), fromMaybe)
 
 -- The most lines a prompt carries whole.
@@ -46,16 +46,24 @@ type Window =
   { lines :: Array String
   , kept :: Int
   , total :: Int
+  , anchors :: Int -- the lines of the whole that are anchors
+  , shown :: Int -- the anchors in the window
   }
 
 -- The window of what a check printed. A line is an anchor when `isAnchor` says so (one that
--- names a failing test, or carries `error`).
+-- names a failing test, or carries `error`). The window has an UPPER BOUND (SPEC-560, round 3):
+-- every anchor keeps 41 lines, and anchors 41 lines apart or nearer would keep the whole log. The
+-- anchors are taken in their order while the window stays within the bound; the others are left
+-- out, and `headerOf` says how many (their names are all listed to the coach and the correction
+-- apart: the failing tests each check names).
 windowOf :: Array String -> (String -> Boolean) -> Window
-windowOf ls isAnchor = if n <= wholeLimit then { lines: ls, kept: n, total: n } else { lines: withGaps kept, kept: length kept, total: n }
+windowOf ls isAnchor =
+  if n <= wholeLimit then { lines: ls, kept: n, total: n, anchors: length all, shown: length all }
+  else { lines: withGaps kept, kept: length kept, total: n, anchors: length all, shown: length shown }
   where
   n = length ls
 
-  anchors = mapMaybe (\i -> if isAnchor (fromMaybe "" (ls !! i)) then Just i else Nothing) (0 .. (n - 1))
+  all = mapMaybe (\i -> if isAnchor (fromMaybe "" (ls !! i)) then Just i else Nothing) (0 .. (n - 1))
 
   around i = filter (\k -> k >= 0 && k < n) ((i - beforeLines) .. (i + afterLines))
 
@@ -64,8 +72,6 @@ windowOf ls isAnchor = if n <= wholeLimit then { lines: ls, kept: n, total: n } 
   endOf = (n - endLines) .. (n - 1)
 
   -- The lines kept once the small gaps are filled: here the count is the count of the lines.
-  kept = fill (nub (sort (headOf <> endOf <> concatMap around anchors)))
-
   fill idx = case uncons idx of
     Nothing -> []
     Just { head: a, tail: rest } -> case uncons rest of
@@ -73,6 +79,17 @@ windowOf ls isAnchor = if n <= wholeLimit then { lines: ls, kept: n, total: n } 
       Just { head: b, tail: more }
         | b - a - 1 < joinedGap -> [ a ] <> filter (\k -> k > a && k < b) (a .. b) <> fill (cons b more)
         | otherwise -> cons a (fill (cons b more))
+
+  -- The anchors taken, in their order, while the window stays within its bound.
+  shown = go all []
+
+  go rest acc = case uncons rest of
+    Nothing -> acc
+    Just { head: i, tail: more }
+      | length (fill (nub (sort (headOf <> endOf <> concatMap around (acc <> [ i ]))))) <= wholeLimit -> go more (acc <> [ i ])
+      | otherwise -> acc
+
+  kept = fill (nub (sort (headOf <> endOf <> concatMap around shown)))
 
   withGaps idx = case uncons idx of
     Nothing -> []
@@ -86,6 +103,7 @@ windowOf ls isAnchor = if n <= wholeLimit then { lines: ls, kept: n, total: n } 
   at i = fromMaybe "" (ls !! i)
 
 -- The line that introduces the window in a prompt: what is whole, and what is a window of what.
+-- A window that leaves anchors out says how many (SPEC-560, round 3).
 headerOf :: Window -> String -> String
 headerOf w file
   | w.total <= wholeLimit = "What it printed (" <> show w.total <> " line(s), the whole of it):"
@@ -100,6 +118,14 @@ headerOf w file
         <> show afterLines
         <> " after each line that names a failure or carries `error`, and its end; "
         <> show (w.total - w.kept)
-        <> " lines left out. The whole of it is in "
+        <> " lines left out"
+        <> hidden
+        <> ". The whole of it is in "
         <> file
         <> "):"
+  where
+  hidden
+    | w.shown >= w.anchors = ""
+    | otherwise =
+        "; " <> show (w.anchors - w.shown) <> " more of the " <> show w.anchors
+          <> " lines that name a failure or carry `error` are not in the window (every failing test the check names is listed apart)"
