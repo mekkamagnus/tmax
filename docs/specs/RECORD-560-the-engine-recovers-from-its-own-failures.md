@@ -29,6 +29,12 @@ their round.
 | F-13 | 2 | C-10 | MINOR | In the step branch of `blockedOf` the report and the refusal name different ways: a step that failed with a try left is reported with `--retry` alone (no `--fresh`); a step the task controls denied with a try left is reported with neither, where the refusal names `--retry`, a real way | fixed after round 2 |
 | F-14 | 2 | C-13 | MINOR | The text of `flow status` names the FIRST piece alone of a split piece; the others are in the JSON alone. README (d) says "`flow status` names them" | fixed after round 2 |
 | F-15 | 2 (coach) |  C-10 | MINOR | (MEMBER-1 of the coach) CLASS: two reports of one block written apart (a way that tries nothing is named; the rest of the class of F-5) | WRONG: a documentation that is over as BLOCKED (`Flow.purs:467`: its step is `failed`, its attempts those of `document.*`) is refused by `flow start --id` with "`--retry` tries that step once more", where `drive` at `:1069-1070` hands it to `runDocs`, whose `D.Over` at `:2429` only reports, and the report of that block says "The documentation step is not opened again by `--retry`": the refusal names a way that leads nowhere and the two differ, against "Where `--retry` would try nothing … it is not named" and "the report of a block names the same ways as the refusal" | DOOR: the same function of the ways as F-13, with a case for `DocsStep` (or `stoppedIn` takes the branch of `blockedOf`) | CHANGE: a blocked documentation is refused with `--fresh` alone and the reason, as its report says, and both come from the one function | ROW: the row at 970 ("a documentation job that changes something that is not a document blocks the step"), read further: `flow start --id <ws>` without `--fresh` is refused (exit 2) naming `--fresh` and no `--retry`, and `flow resume` on that run names the same ways; red on `edc4e032`, whose refusal names `--retry` | fixed after round 2 |
+| F-16 | 3 | C-10 | MINOR | The two blocks that change (d) added are outside the refusal of a new run: beside a run blocked `research-invalid`, or by a blocker outside the issue, `flow start --id` without `--fresh` makes a new run and the research is paid for again; the status of the first says BLOCKED at a step that is pending and names no rule | open |
+| F-17 | 3 | C-8, C-10 | MINOR | The report of a blocked loop and the refusal of a new run beside it are written apart: the refusal names `--retry` without "a candidate that did not change is not entered: change the worktree first, by hand". For a loop blocked by a request of the loop that failed or did not stand nothing corrected the tree, and `--retry` spends one of the three reopenings on nothing | open |
+| F-18 | 3 | C-4 | MINOR | The window of what a check printed has no upper bound: every anchor keeps 41 lines, and anchors 41 lines apart or nearer keep the whole log, carried whole into the prompts while the header says "a window" | open |
+| F-19 | 3 | C-15 | MINOR | A stage says that a job has no time only when none of its jobs has one: with one timed job and others without it says "the longest took X"; the jobs without a start are counted and never named, and the JSON gives a number | open |
+| F-20 | 3 | C-6 | MINOR | `--check-prove` is accepted for a graded recipe that has no loop (`rfc`, `docs`, `planning`, `research`): the preview says the proof will run, and nothing runs and nothing says so | open |
+| F-21 | 3 | C-17, C-11 | MINOR | Texts: the README says twice that the report of a block names the same ways; the refusal of a research with no object "no line of it begins with `{`" describes the rule of round 1; a comment in the driver says `--retry` does not open a blocked loop again | open |
 
 ## Measured before round 1
 
@@ -156,6 +162,53 @@ What each finding says, in the words of the grader, whole:
   - **The proofs of the fixed head under the lock** (`under-the-lock-4.out`, at `d6cd8f88`): the whole `test/unit/adw-flow.test.ts` alone, 78 pass, 1 fail in the first run of the chain (the row of 5 s, below: `flow-whole-under-lock-4.log`), then **79 pass, 0 fail** through the runner, under Bun 1.4.5 and under Bun 1.3.9 (`engine-145-r4/`, `engine-139-r4/`); the sixteen files of the engine, each alone: under Bun 1.4.5 (`engine-145-r4/`): sixteen files, fifteen green; not green: `adw-workspace`: 15 pass, 1 fail; under Bun 1.3.9 (`engine-139-r4/`): 16 files, 15 green; not green: `adw-workspace`: 15 pass, 1 fail; the PureScript tests: exit 0, 264 of 264 cases; the typechecks: exit 0. The file not green is the row of the date of main (round 1); the row of chance of adw-stream-recorded was green under both Buns here.
   - **The row of 5 s, a second time.** The FIRST run of the whole file in that chain (before the sixteen files, the same command as at 14:19) was 78 pass, 1 fail: "the shadow on a run decides and starts nothing…" at its limit of 5005 ms (flow-whole-under-lock-4.log), the same row as at 12:34. The same file, through the runner, minutes later: 79 pass, 0 fail under each Bun. Alone it takes 2.0 to 2.4 s on each tree (round 1). Its time INSIDE the whole file is measured on the head and on main, twice each, with the junit of bun (whole-times-1.out): read under Evidence.
 - **Tokens of the fix:** none; no model was called. The coach of round 2: prompt 10,264, answer 1529.
+
+## Round 3 — 2026-12-20
+
+- **Head:** `a0ade724`, "docs(specs): SPEC-560, RECORD-560 — the row of 5 s measured in the whole file on the head ". **Grader:** glm-5.4[1m], 16:44 to 16:58.
+- **Verdict:** C-1: MET; C-2: MET; C-3: MET; C-4: MET; C-5: MET; C-6: MET; C-7: MET; C-8: MET; C-9: MET; C-10: NOT MET — findings 1, 2; C-11: MET; C-12: MET; C-13: MET; C-14: MET; C-15: NOT MET — finding 4; C-16: MET; C-17: MET; C-18: DEFERRED; C-19: DEFERRED; C-20: DEFERRED. `GRADE: 8/10`. "I found nothing MAJOR at `a0ade724`. Six findings remain, all MINOR; two of them fail the words of a criterion in one case." The whole answer is `GRADE/560/round-3/grade.md`; its prompt `GRADE/560/round-3/prompt.txt` (99,238 bytes: the spec whole, the summary of 32 logs, the section of round 2, the fifteen rows).
+- **The rows carried:** F-1 to F-15 closed, each by the grader of this round.
+- **Coach:** none yet (written after this section).
+- **Classes:** two blocks outside one refusal (F-16: the refusal of round 1 named the blocks it knew); two texts of one thing written apart, the rest of the class of F-13 (F-17); a window with no bound (F-18); a number said for more than it counts (F-19); a flag accepted where it does nothing (F-20); texts (F-21).
+- **Fix:** nothing yet.
+- **Tokens (bytes / 4):** prompt 24,810 (the spec 5,260, the summary 9,230), verdict 1667, coach 0.
+- **Said by the grader apart (not a finding about the piece, to mend as texts):** the evidence names the folders `engine-145-r3` and `engine-139-r3` where the logs summarized are in `engine-145-r4` and `engine-139-r4` (a text of the prompt builder); the tokens of the coach of round 2 are 1433 in one line of this record and 1529 in another; SPEC-560, C-10, says "The report of a block names the same ways as the refusal of that run" twice.
+- **A correction of a number:** the coach of round 2 answered 1,433 tokens (5,730 bytes: its four lines). The line of the fix of that round that says 1,529 counted the file whole, with the two lines of the harness beside them (6,117 bytes).
+
+What each finding says, in the words of the grader, whole:
+
+- **1. C-10 — MINOR — `adws/engine/src/ADW/Flow/CLI.purs:819-843` (`stoppedIn`: `blocked`), beside `:1894-1913` (`statusOf`: `researchBlocked`).**
+- - **The words it fails:** "refuses (exit 2) when the latest run of the workspace is blocked … names that run and the ways that REMAIN in it".
+- - **What is wrong:** the two blocks this piece added in (d) are outside the refusal. `statusOf` says BLOCKED for a run whose research does not stand (`research-invalid`) and for one stopped by a blocker. `stoppedIn` looks only at the proof, at a loop that is over and at the current step of the plan.
+- - **The result:** after such a block the research step is `ok` and the next step is `pending`. So `flow start --id <ws>` without `--fresh` makes a new run, the research is paid for again, and nothing names `--retry` or `--past-blocker`. The blocker report itself says "To begin from nothing: `flow start … --fresh …`", a word the engine does not keep.
+- - **Rows:** none. The two rows at `test/unit/adw-flow.test.ts:1928` and `:1943` do not try a start beside the run.
+- - **Also, a text:** the status of a run blocked `research-invalid` says BLOCKED at a step that is pending and names no rule. `researchLines` is empty there, because `researchIn` gives nothing for a part that does not stand.
+- - **How I read the criterion:** its bracket names three kinds of block and these two are not among them, but the goal, the RFC and the comment at `CLI.purs:777` say "a blocked one" without a list.
+- **2. C-8, C-10 — MINOR — `CLI.purs:854-862` (`stoppedIn`: `way`, the branch of the loop), beside `:1783-1794` (`blockedOf`, the branch of the loop).**
+- - **The words it fails:** "a way that leads nowhere is named by neither"; "the report … names the same ways as the refusal".
+- - **What is wrong:** the two texts are written apart and say different things. The report names `--retry` with "a candidate that did not change is not entered: change the worktree first, by hand". The refusal names `--retry` without that.
+- - **The result:** for a loop blocked by a request of the loop that failed or did not stand (`review-failed`, `coach-invalid`, `correct-failed`), nothing corrected the tree. `--retry` then writes `reopened`, enters no round, blocks `candidate-unchanged` and uses one of the three reopenings. An operator who follows the refusal alone can lose all three and get nothing.
+- - **The rest of a class of round 2:** the step branch reads its ways in `stepWays`; the loop and the documentation branches still have a text of their own. Today they agree.
+- - **Rows:** `adw-flow.test.ts:1654` pins the unchanged reopening by design; no row reads the refusal of a loop blocked by a failed request.
+- **3. C-4 — MINOR — `adws/engine/src/ADW/Flow/Printed.purs:53-67` (`windowOf`: `kept`).**
+- - **The words it fails:** none by the letter; the goal's "a window around each failure when the log is huge".
+- - **What is wrong:** the window has no upper bound. Every anchor keeps 41 lines. When anchors are 41 lines apart or nearer, as in a suite with many failures or a typecheck with many errors, the kept lines are the whole log.
+- - **The result:** the long log is carried whole into the prompts of the correction, the coach and the review. The header still says "a window".
+- - **Rows:** `adw-flow.test.ts:1472` and `Test/ADW/Printed.purs:41` use four anchors in 1,200 lines.
+- **4. C-15 — MINOR — `adws/engine/src/ADW/Flow/Limits.purs:79-84` (`Stage`), `:116` (`stagesOf`), `:272-273` (`minutesSaid`), `:291` (`stagesJson`).**
+- - **The words it fails:** "a job whose start is not in the ledger has no time, and it is said".
+- - **What is wrong:** a stage says so only when none of its jobs has a time. A stage with one timed job and others without says "N job(s); … the longest took X minute(s)". The jobs without a start are counted in N and never named. The JSON gives a number, not `null`.
+- - **The result:** the reader takes the longest for the longest of N, when it is the longest of one. `Test/ADW/Limits.purs:76` asserts exactly this case (3 jobs, one time) and no text says it.
+- - **README:** line 810 says "the stage says so, and the JSON says `null`".
+- **5. C-6 — MINOR — `CLI.purs:386-390` (`flowFrom`: `prove` among the checks of a graded run), `:576` (the preview), `:1063-1070` and `:1200-1207` (`beforeTheLoop`).**
+- - **The words it fails:** none by the letter.
+- - **What is wrong:** `--check-prove` is accepted for any graded recipe. It runs only at the step of the loop. A graded `rfc`, `docs`, `planning` or `research` has no loop.
+- - **The result:** the preview says "the proof of what the step that writes produced, before the first round", then nothing runs and nothing says so. The stop at `:1206` is reached only where a loop is. The red witness is said to live in the proof.
+- - **Rows:** `adw-flow.test.ts:1816` refuses a recipe that is not graded only.
+- **6. C-17, C-11 — MINOR (texts)**
+- - `adws/engine/README.md:785`: the sentence "The report of a block names the same ways as the refusal of that run" stands twice. "Both read them in one place" is true of a blocked step alone, not of the loop and the documentation (finding 2).
+- - `adws/engine/src/ADW/Flow/Research.purs:113` and `:116`: the refusal "no line of it begins with `{`" describes the rule of round 1. The object is read by its balance now. A research asked again with braces in its answer is told a reason that is not its cause. `Test/ADW/Research.purs:92` pins the old words.
+- - `CLI.purs:1768`: the comment "`--retry` does not open it again" is no longer true of a blocked loop.
 
 ## Evidence (written once, at the end)
 
