@@ -1,6 +1,6 @@
 # SPEC-470 — The modes that bind their own keys have their section in the manual of the editor (#470, piece 4)
 
-Status: at the cap of its three rounds with 8 on `docs-470-p4` (from `main` `2c65b6c5`, 2026-12-21): the rounds gave 7, 8 and 8 (by codex); landed at 8 by word 23 of `MANUALS-ORDER.md`, "Land at 8": the findings of the last round are fixed with no new round; the checks of the landing and the Evidence in the record
+Status: landed on 2026-12-21 on main, grade 8 at round 3 (7, 8, 8 by codex; landed at 8 by word 23 of `MANUALS-ORDER.md`, "Land at 8": the findings of the last round are fixed with no new round). Two heads: the whole chain on `1be8a9d3` (from `main` `2c65b6c5`, rebased over `ed05e8a4`), then `main` moved by #691 and the LIGHTER SET ran on the head rebased over `07ca1374`, after the keys that read a heading were measured again with no new round; the checks of the landing and the Evidence in the record
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-470-modes-that-bind-their-own-keys.md` beside this file. This file changes
