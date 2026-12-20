@@ -1362,7 +1362,7 @@ stands on the first row.
      turns on or off the flag that makes the stash hold the untracked
      files too (‘-u’ of git; ‘stagehand-stash-u’), and ‘z k’ the flag
      that keeps the changes of the index in the working folder (‘-k’ of
-     git; ‘stagehand-stash-k’): the first line then says ‘ON’ or ‘off’,
+     git; ‘stagehand-stash-k’): the first line then reads ‘ON’ or ‘off’,
      and the status line ‘Stagehand: toggle set’.  ‘z z’ makes the stash
      with the two flags (‘stagehand-stash-create’), closes the popup and
      reads the status buffer again; the status line says ‘Stagehand:
@@ -1522,9 +1522,10 @@ of a mode or of a key is in the major mode ‘help’.
      ‘This page has no list of keys or names: / searches the page of a
      mode, apropos and apropos-documentation’.
 ‘ESC’
-     Show every row of the page again when its rows are kept by a word,
-     and stay in the buffer; leave the buffer as ‘q’ does when every row
-     is on the page (‘help-escape’).
+     Show every row of the page again when its rows are kept by a word
+     (the status line then says ‘Every row is on the page’), and stay in
+     the buffer; leave the buffer as ‘q’ does when every row is on the
+     page (‘help-escape’).
 ‘s’
      On the page of a function defined in T-Lisp, open the text that was
      loaded in a buffer of its own (‘help-view-source’): see the next
@@ -1539,9 +1540,10 @@ of a mode or of a key is in the major mode ‘help’.
 ‘q’
      Leave the help (‘help-bury’): ‘*Help*’ is buried and the buffer
      that was shown when this visit began is shown again, the cursor
-     where it was; when that buffer is gone, ‘*scratch*’ is shown.  A
-     page opened from a page by ‘RET’ does not change that buffer: one
-     ‘q’ leaves the help.  The history of this visit is cleared.
+     where it was; when that buffer is gone, ‘*scratch*’ is shown; the
+     status line is cleared (read in the code).  A page opened from a
+     page by ‘RET’ does not change that buffer: one ‘q’ leaves the help.
+     The history of this visit is cleared.
 
 6.6.2 The Source of a Definition
 --------------------------------
@@ -4059,11 +4061,12 @@ For the keys that go from one heading to another, a heading is a line
 that begins with ‘#’ (a line that begins with a tag is one too), and its
 level is the number of ‘#’ at the start of the line.  ‘g O’ and ‘, T’
 (the table of the contents) ask for one or more ‘#’ followed by a blank;
-the keys of the folds and of the subtrees for one to six ‘#’ and a
-blank.  The keys that go from one heading to another put the cursor on
-the first character of the heading, and the status line gives the number
-of its line in the buffer, counted from 1.  A count typed before them is
-not read: ‘2 ] h’ goes one heading.  ‘#’ at its start.
+‘, h’ and ‘, H’ for a run of ‘#’ of any length followed by a blank (read
+in the code); the keys of the folds and of the subtrees for one to six
+‘#’ and a blank.  The keys that go from one heading to another put the
+cursor on the first character of the heading, and the status line gives
+the number of its line in the buffer, counted from 1.  A count typed
+before them is not read: ‘2 ] h’ goes one heading.
 
 ‘] h’
      Go to the next heading (‘markdown-next-heading’); the status line
@@ -4173,18 +4176,20 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      cursor, and the closing one two lines under the cursor, so that the
      line under the cursor and the one after it are in the block (an
      empty line counts); the cursor goes to the line under the block and
-     the status line says ‘Wrapped in code block’.  When the buffer has
-     no line two lines under the cursor (the line is the last one, or
-     one empty line alone follows it), the closing line is not written
-     and the status line holds a failure of the insertion (measured).
-     On a line of three backquotes, that line is taken off with the
-     first line of three backquotes under it (‘Removed code block’, the
-     cursor on the column of the line that stays); when no such line
-     follows, with the nearest one above it instead (measured: on the
-     closing line of a block followed by another, the opening line of
-     the other block goes); when the buffer holds no other, the status
-     line says ‘No matching fence found’ (read in the code).  On a line
-     inside a block, a second block is wrapped inside the first.
+     the status line says ‘Wrapped in code block’.  The wrapping needs
+     at least two lines under the line of the cursor, empty ones
+     counted.  With fewer (the line is the last of the buffer; one line
+     alone follows it, empty or not), the opening line is written, the
+     closing one is not, and the status line holds the failure of the
+     insertion (measured: ‘Failed to insert text: Line N is out of
+     bounds’).  On a line of three backquotes, that line is taken off
+     with the first line of three backquotes under it (‘Removed code
+     block’, the cursor on the column of the line that stays); when no
+     such line follows, with the nearest one above it instead (measured:
+     on the closing line of a block followed by another, the opening
+     line of the other block goes); when the buffer holds no other, the
+     status line says ‘No matching fence found’ (read in the code).  On
+     a line inside a block, a second block is wrapped inside the first.
 ‘, h’
      Take one ‘#’ off the heading under the cursor
      (‘markdown-promote-heading’); the status line says ‘Promoted to
@@ -4202,19 +4207,21 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      Begin a new item under the one under the cursor
      (‘markdown-insert-list-item’), with the same marker (‘-’, ‘*’ or
      ‘+’) or the next number and the same separator, and the same
-     indent.  On an item that has no text, the marker is taken off: the
-     item is ended.  On a line that is no item, the status line says
-     ‘Not on a list item’.  On this head, measured: when the item is not
-     the last line of the buffer, the new marker is written at the start
-     of the line under the item and joined to its text (‘- item one’
-     over ‘- item two’ gives ‘- - item two’), and the cursor goes to the
-     line under that marker (measured: line 2 when the marker stands on
-     line 1); when it is the last text line of the buffer, with an empty
-     line under it (measured), the new item is a line of its own, the
-     cursor after its marker.  An item numbered with a bracket (‘1)
-     one’) is not read: the key changes nothing and the status line says
-     ‘length requires string or list argument’, an error of the
-     interpreter.
+     indent.  On an item that has no text, the line is taken off (the
+     item is ended; with its break of line when another line follows).
+     On a line that is no item, the status line says ‘Not on a list
+     item’.  On this head, measured: when another line follows the item,
+     the new marker is written at the start of that line and joined to
+     its text (‘- item one’ over ‘- item two’ gives ‘- - item two’), and
+     the cursor goes to the line under the marker (line 2 when the
+     marker stands on line 1); when the item is the last text line of
+     the buffer, with an empty line under it, the new item is a line of
+     its own, and the cursor goes to the line under it (on the new item
+     when nothing stands under it: then before the blank of a numbered
+     marker, ‘6.  ’, and at the end of a line marked ‘- ’).  An item
+     numbered with a bracket (‘1) one’) is not read: the key changes
+     nothing and the status line says ‘length requires string or list
+     argument’, an error of the interpreter.
 
 13.4 The Links, the Tags and the Contents
 =========================================
@@ -4232,27 +4239,33 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      saying ‘Jumped to heading at line LINE’, or ‘No heading matching
      #HEADING’ (measured); an address of the web is given to the command
      that opens a browser (read in the code; not pressed).  A wiki link
-     (‘[[Other Note]]’) with the cursor inside it opens its file the
-     same way; when that file is not there, the minibuffer asks ‘Follow
-     or create [TARGET]: ’ (a prompt built around the name of the link):
-     its first choice creates the note and rewrites the link as a link
-     to its file (‘[Nope](nope.md)’), measured; the other choices are
-     the notes that exist, by likeness of their name (read in the code).
-     A link elsewhere on the line, with the cursor outside it, is not
-     followed (measured).  On a line that begins with ‘#’, the line is
-     folded or unfolded, as ‘z c’ does.  On the line of a task (‘- [ ]
-     buy milk’), wherever the cursor stands on it, the box is ticked or
-     ticked off.  On a line that offers none of these, the status line
-     says ‘Nothing to do at point’.
+     (‘[[Other Note]]’) with the cursor inside it, or right after its
+     closing brackets (measured), opens its file the same way.  When
+     that file is not there, the minibuffer asks ‘Follow or create
+     [TARGET]: ’ (a prompt built around the name of the link).  Its
+     first choice creates the note, opens it and says ‘Created note:
+     PATH’, and the link becomes a link to that file (‘[Nope](nope.md)’:
+     measured; the setting ‘markdown-slugify-note-names’ decides the
+     name of the file and the shape of the new link: read in the code).
+     A choice that names an existing note opens it and rewrites the link
+     to the name of that note; a choice that names no note says ‘No such
+     note: NAME’ (read in the code).  On a line that begins with ‘#’,
+     the line is folded or unfolded, as ‘z c’ does.  On the line of a
+     task (‘- [ ] buy milk’), wherever the cursor stands on it, the box
+     is ticked or ticked off (measured with the cursor off the link of
+     that line: the task wins).  On a line that offers none of these,
+     the status line says ‘Nothing to do at point’.
 ‘g b’
      Search the files of markdown (‘*.md’) under the working folder of
-     the editor for the name of the file of the buffer without its
-     extension, written after two opening brackets
+     the editor for the name of the file of the buffer with a final
+     ‘.md’ taken off, written after two opening brackets
      (‘markdown-backlinks’): the end of the name is not looked at, so a
-     wiki link to ‘notes-old’ counts for ‘notes.md’ (measured), and a
-     file that links by an ordinary link alone is not listed (measured).
-     The status line says ‘Backlinks: FILES’, or ‘No backlinks found’.
-     In a buffer with no file, it says ‘No file associated with buffer’.
+     wiki link to ‘notes-old’ counts for ‘notes.md’ (measured); a file
+     named ‘.markdown’ or ‘.mdx’ keeps its extension in the search (read
+     in the code).  A file that links by an ordinary link alone is not
+     listed (measured).  The status line says ‘Backlinks: FILES’, or ‘No
+     backlinks found’.  In a buffer with no file, it says ‘No file
+     associated with buffer’.
 ‘g r’
      Go back to the place a link was followed from
      (‘markdown-jump-back’): the buffer, the line and the column are
@@ -4261,45 +4274,48 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      With no such place, it says ‘No previous position’.
 ‘] l’
      Go to the next wiki link after the cursor
-     (‘markdown-next-wiki-link’), on its first bracket; the status line
-     says ‘Link: [[NAME]]’.  After the last, it says ‘No next
-     wiki-link’.
+     (‘markdown-next-wiki-link’), the cursor on the first character
+     inside the brackets (measured: the ‘O’ of ‘[[Other Note]]’); the
+     status line says ‘Link: [[NAME]]’.  After the last, it says ‘No
+     next wiki-link’.
 ‘[ l’
-     Go to the previous wiki link (‘markdown-prev-wiki-link’); the
-     status line says ‘Link: [[NAME]]’.  Before the first, it says ‘No
-     previous wiki-link’.
+     Go to the previous wiki link (‘markdown-prev-wiki-link’), the
+     cursor on the same character; the status line says ‘Link:
+     [[NAME]]’.  Before the first, it says ‘No previous wiki-link’.
 ‘] t’
      Go to the next tag after the cursor (‘markdown-next-tag’): a tag is
-     ‘#’ followed by a letter, an underscore or a hyphen, then letters,
-     digits, underscores or hyphens, at the start of a line or after a
-     blank; the lines of a block of code are not read, the frontmatter
-     is (read in the code).  The cursor goes to the character after the
-     ‘#’ and the status line says ‘Tag: #TAG’.  After the last, it says
-     ‘No next tag’.
+     ‘#’ followed by an ASCII letter, an underscore or a hyphen, then
+     ASCII letters, digits, underscores or hyphens, at the start of a
+     line or after a blank; the lines of a block of code are not read,
+     the frontmatter is (read in the code).  The cursor goes to the
+     character after the ‘#’ and the status line says ‘Tag: #TAG’.
+     After the last, it says ‘No next tag’.
 ‘[ t’
      Go to the previous tag (‘markdown-prev-tag’), as ‘] t’ reads them;
      the status line says ‘Tag: #TAG’.  Before the first, it says ‘No
      previous tag’.
 ‘] f’
      Go to the next footnote after the cursor
-     (‘markdown-next-footnote’): a footnote is ‘[^’ and a name of
+     (‘markdown-next-footnote’): a footnote is ‘[^’ and a name of ASCII
      letters, digits or underscores, closed by ‘]’, a reference (‘[^1]’)
      or its definition (‘[^1]:’), in the order of the text; the cursor
      on its first character and nothing said.  After the last, the
      status line says ‘No next footnote’.
 ‘[ f’
      Go to the previous footnote (‘markdown-prev-footnote’), as ‘] f’
-     reads them.  Before the first, the status line says ‘No previous
-     footnote’.
+     reads them.  On this head, measured, on a line that holds two
+     footnotes the key lands on a wrong column (the end of the first
+     one, where the second was due).  Before the first, the status line
+     says ‘No previous footnote’.
 ‘, m’
      Write the pairs of the frontmatter on the status line
      (‘markdown-frontmatter-show’): the frontmatter is the first line of
      the buffer when it is ‘---’, up to the next line ‘---’; a pair is a
-     line that begins with a name of letters, underscores or hyphens, a
-     colon and a blank (read in the code).  The status line says
-     ‘Frontmatter: PAIRS’, the pairs separated by ‘|’.  In a buffer with
-     no frontmatter, it says ‘No frontmatter’; in a frontmatter with no
-     pair, ‘Empty frontmatter’.
+     line that begins with a name of ASCII letters, underscores or
+     hyphens, a colon and a blank (read in the code).  The status line
+     says ‘Frontmatter: PAIRS’, the pairs separated by ‘|’.  In a buffer
+     with no frontmatter, it says ‘No frontmatter’; in a frontmatter
+     with no pair, ‘Empty frontmatter’.
 ‘, T’
      Insert a table of the contents after the frontmatter
      (‘markdown-generate-toc’): one row by line that begins with one or
@@ -4336,24 +4352,29 @@ heading’.
      head, measured, ‘p’ then pastes nothing.
 ‘, m s’
      On this head, measured, the key is not reached: ‘, m’ runs first
-     (it writes the frontmatter on the status line, or ‘No
-     frontmatter’), and ‘s’ then changes the character under the cursor
-     and enters the insert state.  The command it was bound for,
-     ‘markdown-move-subtree-up’, was never run.  Read in the code: it
-     collects the headings of the level of the one under the cursor;
-     with fewer than two of them it says ‘No sibling to swap with’; else
-     it moves the subtree above the section before it, or says ‘No
-     previous sibling’ when there is none.
+     (it writes the frontmatter on the status line, or ‘No frontmatter’
+     or ‘Empty frontmatter’), and ‘s’ then changes the character under
+     the cursor and enters the insert state.  The command it was bound
+     for, ‘markdown-move-subtree-up’, was never run by its key.  Called
+     once by itself, for the measure, it said ‘Moved subtree up’ and
+     scrambled the lines of the two sections (at fault).  Read in the
+     code: it collects the headings of the level of the one under the
+     cursor; with fewer than two of them it says ‘No sibling to swap
+     with’ (so on a section alone), else it moves the subtree above the
+     section before it, or says ‘No previous sibling’ when there is
+     none.
 ‘, m S’
      On this head, measured, the key is not reached: ‘, m’ runs first
-     (it writes the frontmatter on the status line, or ‘No
-     frontmatter’), and ‘S’ then changes the whole line, which is left
-     empty, and enters the insert state.  The command it was bound for,
-     ‘markdown-move-subtree-down’, was never run.  Read in the code: it
-     collects the headings of the level of the one under the cursor;
-     with fewer than two of them it says ‘No sibling to swap with’; else
-     it moves the subtree below the section after it, or says ‘No next
-     sibling’ when there is none.
+     (it writes the frontmatter on the status line, or ‘No frontmatter’
+     or ‘Empty frontmatter’), and ‘S’ then changes the whole line, which
+     is left empty, and enters the insert state.  The command it was
+     bound for, ‘markdown-move-subtree-down’, was never run by its key.
+     Called once by itself, for the measure, it said ‘Moved subtree
+     down’ and scrambled the lines of the two sections (at fault).  Read
+     in the code: it collects the headings of the level of the one under
+     the cursor; with fewer than two of them it says ‘No sibling to swap
+     with’; else it moves the subtree below the section after it, or
+     says ‘No next sibling’ when there is none (measured).
 ‘, p s’
      Take one ‘#’ off every heading of the subtree whose level is more
      than one (‘markdown-promote-subtree’); a heading of the first level
@@ -4390,29 +4411,35 @@ the shell as it is; ‘js’, ‘jsx’, ‘ts’ and ‘tsx’ to ‘bun run -�
      Execute the block under the cursor (‘markdown-execute-block’) and
      write what it printed under it, in a comment (‘<!-- results: hi
      -->’ for ‘echo hi’); what the program wrote on its error output is
-     in the comment too (‘<!-- results: [stderr: err] -->’).  The status
-     line says ‘Executed LANGUAGE block (exit CODE)’.  A language that
-     is not read by its whole name: the status line says ‘Unsupported
-     language: LANGUAGE’.  The block is found from the nearest line of
-     three backquotes at or above the cursor to the next one under it:
-     with none at or above the cursor, or none under it, the status line
-     says ‘Not in a code block’ (measured outside a block and on the
-     closing line of the only block).  On this head, measured, the
-     comment takes the place of the closing line of three backquotes:
-     the comment and the three backquotes end on one line.  What the
-     keys find then depends on the fences that follow: with another
-     fence under, a second ‘, e’ takes lines of the block that follows
-     for code; with none under, it says ‘Not in a code block’.
+     in the comment too (‘<!-- results: [stderr: err] -->’); a comment
+     of results that stands already under the block is replaced (read in
+     the code).  The status line says ‘Executed LANGUAGE block (exit
+     CODE)’.  A language that is not read by its whole name: the status
+     line says ‘Unsupported language: LANGUAGE’.  The block is found
+     from the nearest line of three backquotes at or above the cursor to
+     the next one under it: with none at or above the cursor, or none
+     under it, the status line says ‘Not in a code block’ (measured
+     outside a block and on the closing line of the only block).  On
+     this head, measured, the comment takes the place of the closing
+     line of three backquotes: the comment and the three backquotes end
+     on one line.  What the keys find then depends on the fences that
+     follow: on the closing line of a block with another fence under it
+     (also after ‘, e’), that line is taken for the first line of a
+     block of no language, and ‘, e’ says ‘Unsupported language: ’ with
+     no name (measured); with no fence under, it says ‘Not in a code
+     block’.
 ‘, E’
      Try to execute the blocks of the buffer
      (‘markdown-execute-all-blocks’): every line that begins with three
      backquotes followed at once by ‘sh’, ‘bash’, ‘js’, ‘jsx’, ‘ts’,
-     ‘tsx’, ‘py’ or ‘python’ is taken for the first line of a block, and
-     the command of ‘, e’ runs on each.  The status line says ‘Executed
-     N blocks’, the count of the tries, made or not (measured: blocks
-     named ‘json’ and ‘python3’, which begin like ‘js’ and ‘py’, gave
-     the count 2 and were left alone; a block named ‘foo’, which begins
-     like none of them, is not counted).
+     ‘tsx’, ‘py’ or ‘python’ is taken for the first line of a block, the
+     cursor is put on that line, and the command of ‘, e’ runs on each.
+     The status line says ‘Executed N blocks’, the count of the tries,
+     made or not, and the cursor stays on the last line tried (measured:
+     blocks named ‘json’ and ‘python3’, which begin like ‘js’ and ‘py’,
+     gave the count 2, were left alone, and the cursor ended on the
+     second fence; a block named ‘foo’, which begins like none of them,
+     is not counted).
 ‘, k c’
      Take the comment of the results under the block away
      (‘markdown-clear-results’): the status line says ‘Cleared results’
@@ -4420,8 +4447,8 @@ the shell as it is; ‘js’, ‘jsx’, ‘ts’ and ‘tsx’ to ‘bun run -�
      ‘No results to clear’; with no fence at or above the cursor, or
      none under it, ‘Not in a code block’ (measured in a buffer without
      block).  The block is found as for ‘, e’: between two blocks, or on
-     a closing line with another fence under, the key says ‘No results
-     to clear’ (measured), also after ‘, e’ on this head.
+     a closing line with another fence under it, the key says ‘No
+     results to clear’ (measured), also after ‘, e’ on this head.
 ‘, t’
      Align the table under the cursor, column by column
      (‘markdown-align-table’): the status line says ‘Table aligned (N
@@ -4565,7 +4592,7 @@ listed when its folder is named, or when it is the current one.
 14.2 The list
 =============
 
-One row by run, newest first.  A row says ‘ended’ when the ledger holds
+One row by run, newest first.  A row reads ‘ended’ when the ledger holds
 a ‘run-end’ record and ‘no end recorded’ otherwise: the view says what
 the file says, and never that a run is going.  Then the project, the
 workspace and the run, the issues, the requests with what the end record
@@ -4577,12 +4604,14 @@ request in words.
      Open the run of the row (‘adw-enter’), in the buffer ‘*ADW
      WORKSPACE/RUN*’, named after the ledger of the run for a run of a
      tab (read in the code).  On a line that is no row of a run (the
-     title, the summary, the header, the hint), the status line says
-     ‘That run is no longer listed: g reads the list again’.
+     title, the summary, the header, the hint), and on the row of a run
+     whose ledger is gone, the status line says ‘That run is no longer
+     listed: g reads the list again’.
 ‘g’
      Read the files again (‘adw-refresh’): the status line says ‘ADW:
-     read again’.  From a row, the cursor stays on it; from another
-     line, it goes to the first line.
+     read again’.  From a row whose run is still listed after the
+     reading, the cursor stays on it; from any other line, it goes to
+     the first line.
 ‘r’
      Turn follow on or off (‘adw-toggle-follow’; see Follow below): the
      status line says ‘ADW: follow STATE’ (‘off’ or ‘on’) and the
@@ -4634,9 +4663,10 @@ it is named after that ledger (read in the code).
      buffer of a file, it says the same.
 ‘g’
      Read the files again (‘adw-refresh’): the status line says ‘ADW:
-     read again’; the cursor stays on a row of ‘FILES’ and goes to the
-     first line from any other line.  In the buffer of a file, the key
-     reads that file again.
+     read again’; the cursor stays on a row of ‘FILES’ whose file is
+     still there after the reading, and goes to the first line from any
+     other line.  In the buffer of a file, the key reads that file
+     again.
 ‘r’
      Turn follow on or off (‘adw-toggle-follow’), in the buffer of a run
      as in the buffer of a file.
@@ -5439,7 +5469,7 @@ Index
 * basic usage:                           Basic Usage.        (line    6)
 * bindings, troubleshooting:             Troubleshooting.    (line   23)
 * block-wise selection:                  Visual Mode.        (line   15)
-* bold:                                  Markdown.           (line  120)
+* bold:                                  Markdown.           (line  121)
 * buffer index:                          The Index of a Buffer.
                                                              (line    6)
 * buffer management:                     Buffer Management.  (line    6)
@@ -5463,7 +5493,7 @@ Index
 * client commands:                       Daemon/Client Architecture.
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
-* code blocks, markdown:                 Markdown.           (line  352)
+* code blocks, markdown:                 Markdown.           (line  371)
 * comint-mode:                           Minor Modes.        (line   19)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
@@ -5483,7 +5513,7 @@ Index
                                                              (line    6)
 * daemon, won't start:                   Troubleshooting.    (line    9)
 * daemon/client:                         Introduction.       (line   33)
-* daily note:                            Markdown.           (line  429)
+* daily note:                            Markdown.           (line  454)
 * defmacro:                              Configuration.      (line  250)
 * defun:                                 Configuration.      (line  248)
 * delete operator:                       Operators and Text Objects.
@@ -5515,11 +5545,11 @@ Index
 * evaluating buffer contents:            Configuration.      (line   64)
 * ex commands:                           Command Mode.       (line    6)
 * exiting insert mode:                   Insert Mode.        (line   11)
-* export, markdown:                      Markdown.           (line  429)
+* export, markdown:                      Markdown.           (line  454)
 * FAQ:                                   Troubleshooting.    (line    6)
 * file-local variables:                  Mode Detection.     (line    6)
 * first steps:                           Basic Usage.        (line   24)
-* folds, markdown:                       Markdown.           (line   72)
+* folds, markdown:                       Markdown.           (line   73)
 * Frame:                                 Daemon/Client Architecture.
                                                              (line  112)
 * frames:                                Daemon/Client Architecture.
@@ -5534,16 +5564,16 @@ Index
 * help:                                  Pages of Help.      (line    6)
 * help <1>:                              Troubleshooting.    (line   68)
 * help buffer:                           Pages of Help.      (line   17)
-* help source:                           Pages of Help.      (line   96)
+* help source:                           Pages of Help.      (line   98)
 * help system:                           Introduction.       (line   39)
-* helpgrep:                              Pages of Help.      (line  119)
+* helpgrep:                              Pages of Help.      (line  121)
 * i:                                     Insert Mode.        (line    9)
 * if:                                    Configuration.      (line  242)
 * implementation, buffer:                Buffer Management.  (line   76)
 * incremental search:                    Search and Replace. (line    9)
 * index of a buffer:                     The Index of a Buffer.
                                                              (line    6)
-* Info:                                  Pages of Help.      (line  142)
+* Info:                                  Pages of Help.      (line  144)
 * Info reader:                           Pages of Help.      (line    6)
 * init file:                             Configuration.      (line    6)
 * init file <1>:                         Configuration.      (line   13)
@@ -5556,7 +5586,7 @@ Index
 * interactive evaluation:                Command Reference.  (line  179)
 * interchangeable frontends:             Frontends.          (line    6)
 * introduction:                          Introduction.       (line    6)
-* italic:                                Markdown.           (line  120)
+* italic:                                Markdown.           (line  121)
 * JSON-RPC:                              Daemon/Client Architecture.
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
@@ -5572,8 +5602,8 @@ Index
 * launcher scripts:                      Installation.       (line   36)
 * let:                                   Configuration.      (line  244)
 * line-wise selection:                   Visual Mode.        (line   13)
-* links, markdown:                       Markdown.           (line  191)
-* lists, markdown:                       Markdown.           (line  120)
+* links, markdown:                       Markdown.           (line  196)
+* lists, markdown:                       Markdown.           (line  121)
 * LSP diagnostics:                       Introduction.       (line   46)
 * M-x examples:                          M-x Mode.           (line   15)
 * M-x mode:                              M-x Mode.           (line    6)
@@ -5582,7 +5612,7 @@ Index
 * macros, keyboard:                      Configuration.      (line  100)
 * magic mode detection:                  Mode Detection.     (line    6)
 * major modes:                           Major Modes.        (line    6)
-* man:                                   Pages of Help.      (line  214)
+* man:                                   Pages of Help.      (line  216)
 * man page:                              Pages of Help.      (line    6)
 * markdown:                              Markdown.           (line    6)
 * Messages buffer:                       Introduction.       (line   47)
@@ -5665,15 +5695,15 @@ Index
 * status line:                           Basic Usage.        (line   59)
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
-* subtree, markdown:                     Markdown.           (line  286)
+* subtree, markdown:                     Markdown.           (line  300)
 * switching buffers:                     Buffer Management.  (line   25)
 * T-Lisp:                                Introduction.       (line   11)
 * T-Lisp interpreter:                    Introduction.       (line   28)
 * T-Lisp REPL:                           The Buffer of the REPL.
                                                              (line    6)
 * T-Lisp testing:                        Command Reference.  (line  151)
-* tables, markdown:                      Markdown.           (line  352)
-* tags, markdown:                        Markdown.           (line  191)
+* tables, markdown:                      Markdown.           (line  371)
+* tags, markdown:                        Markdown.           (line  196)
 * terminal frontend:                     Frontends.          (line   14)
 * terminal view:                         The View of a Terminal.
                                                              (line    6)
@@ -5712,7 +5742,7 @@ Index
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
 * which-key <2>:                         Key Bindings.       (line 1883)
-* wiki links:                            Markdown.           (line  191)
+* wiki links:                            Markdown.           (line  196)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -5741,23 +5771,23 @@ Node: Built-in Major Modes26145
 Node: The Index of a Buffer30166
 Node: Mode Detection31162
 Node: Buffers of the Tools34068
-Node: The Buffer of the REPL63600
-Node: Pages of Help66603
-Node: Minor Modes80297
-Node: Key Bindings81490
-Node: Operators and Text Objects182818
-Node: Search and Replace185140
-Node: Kill Ring186734
-Node: Buffer Management188505
-Node: Dired190977
-Node: Markdown197554
-Node: The ADW View226038
-Node: Configuration232782
-Node: Plugin System240117
-Node: Frontends242317
-Node: Troubleshooting244391
-Node: Command Reference246860
-Node: Index253474
+Node: The Buffer of the REPL63601
+Node: Pages of Help66604
+Node: Minor Modes80413
+Node: Key Bindings81606
+Node: Operators and Text Objects182934
+Node: Search and Replace185256
+Node: Kill Ring186850
+Node: Buffer Management188621
+Node: Dired191093
+Node: Markdown197670
+Node: The ADW View228030
+Node: Configuration234927
+Node: Plugin System242262
+Node: Frontends244462
+Node: Troubleshooting246536
+Node: Command Reference249005
+Node: Index255619
 
 End Tag Table
 

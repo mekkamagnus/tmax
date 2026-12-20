@@ -1503,7 +1503,7 @@ Begin a creation (@code{stagehand-stash-z}): the status line says
 untracked files too (@kbd{-u} of git; @code{stagehand-stash-u}), and
 @kbd{z k} the flag that keeps the changes of the index in the working
 folder (@kbd{-k} of git; @code{stagehand-stash-k}): the first line then
-says @code{ON} or @code{off}, and the status line @code{Stagehand:
+reads @code{ON} or @code{off}, and the status line @code{Stagehand:
 toggle set}.  @kbd{z z} makes the stash with the two flags
 (@code{stagehand-stash-create}), closes the popup and reads the status
 buffer again; the status line says @code{Stagehand: stashed
@@ -1671,9 +1671,10 @@ on the page}.  A word that no row holds: the status line says
 @code{This page has no list of keys or names: / searches the page of a
 mode, apropos and apropos-documentation}.
 @item ESC
-Show every row of the page again when its rows are kept by a word, and
-stay in the buffer; leave the buffer as @kbd{q} does when every row is
-on the page (@code{help-escape}).
+Show every row of the page again when its rows are kept by a word (the
+status line then says @code{Every row is on the page}), and stay in the
+buffer; leave the buffer as @kbd{q} does when every row is on the page
+(@code{help-escape}).
 @item s
 On the page of a function defined in T-Lisp, open the text that was
 loaded in a buffer of its own (@code{help-view-source}): see the next
@@ -1688,7 +1689,8 @@ definition of a function: s opens the text that was loaded}.
 @item q
 Leave the help (@code{help-bury}): @code{*Help*} is buried and the
 buffer that was shown when this visit began is shown again, the cursor
-where it was; when that buffer is gone, @code{*scratch*} is shown.  A
+where it was; when that buffer is gone, @code{*scratch*} is shown; the
+status line is cleared (read in the code).  A
 page opened from a page by @kbd{RET} does not change that buffer: one
 @kbd{q} leaves the help.  The history of this visit is cleared.
 @end table
@@ -4395,13 +4397,13 @@ For the keys that go from one heading to another, a heading is a line
 that begins with @samp{#} (a line that begins with a tag is one too),
 and its level is the number of @samp{#} at the start of the line.
 @kbd{g O} and @kbd{, T} (the table of the contents) ask for one or
-more @samp{#} followed by a blank; the keys of the folds and of the
-subtrees for one to six @samp{#} and a blank.  The keys that go from
-one heading to another put the cursor on the first character of the
-heading, and the status line gives the number of its line in the
-buffer, counted from 1.  A count typed before them is not read:
-@kbd{2 ] h} goes one heading.
-@samp{#} at its start.
+more @samp{#} followed by a blank; @kbd{, h} and @kbd{, H} for a run
+of @samp{#} of any length followed by a blank (read in the code); the
+keys of the folds and of the subtrees for one to six @samp{#} and a
+blank.  The keys that go from one heading to another put the cursor on
+the first character of the heading, and the status line gives the
+number of its line in the buffer, counted from 1.  A count typed before
+them is not read: @kbd{2 ] h} goes one heading.
 
 @table @kbd
 @item @kbd{] h}
@@ -4516,16 +4518,18 @@ Put @code{~~} around the word under the cursor
 Put a backquote on each side of the word under the cursor
 (@code{markdown-toggle-code}).
 @item @kbd{, X}
-Wrap lines in a block of code (@code{markdown-toggle-code-block}): a
-line of three backquotes is written above the line under the cursor,
+Wrap lines in a block of code (@code{markdown-toggle-code-block}):
+a line of three backquotes is written above the line under the cursor,
 and the closing one two lines under the cursor, so that the line under
 the cursor and the one after it are in the block (an empty line
 counts); the cursor goes to the line under the block and the status
-line says @code{Wrapped in code block}.  When the buffer has no line
-two lines under the cursor (the line is the last one, or one empty
-line alone follows it), the closing line is not written and the status
-line holds a failure of the insertion (measured).  On a line of three
-backquotes, that line is taken off with the first line of three
+line says @code{Wrapped in code block}.  The wrapping needs at least
+two lines under the line of the cursor, empty ones counted.  With
+fewer (the line is the last of the buffer; one line alone follows it,
+empty or not), the opening line is written, the closing one is not,
+and the status line holds the failure of the insertion (measured:
+@samp{Failed to insert text: Line N is out of bounds}).  On a line of
+three backquotes, that line is taken off with the first line of three
 backquotes under it (@code{Removed code block}, the cursor on the
 column of the line that stays); when no such line follows, with the
 nearest one above it instead (measured: on the closing line of a block
@@ -4551,19 +4555,21 @@ heading}.  The heading is joined to the line under it, as with
 Begin a new item under the one under the cursor
 (@code{markdown-insert-list-item}), with the same marker (@samp{-},
 @samp{*} or @samp{+}) or the next number and the same separator, and
-the same indent.  On an item that has no text, the marker is taken off:
-the item is ended.  On a line that is no item, the status line says
-@code{Not on a list item}.  On this head, measured: when the item is
-not the last line of the buffer, the new marker is written at the start
-of the line under the item and joined to its text (@samp{- item one}
-over @samp{- item two} gives @samp{- - item two}), and the cursor goes
-to the line under that marker (measured: line 2 when the marker stands
-on line 1); when it is the last text line of the buffer, with an empty
-line under it (measured), the new item is a line of its own, the cursor
-after its marker.  An item numbered with a bracket (@samp{1) one}) is
-not read: the key changes nothing and the status line says
-@samp{length requires string or list argument}, an error of the
-interpreter.
+the same indent.  On an item that has no text, the line is taken off
+(the item is ended; with its break of line when another line follows).
+On a line that is no item, the status line says @code{Not on a list
+item}.  On this head, measured: when another line follows the item,
+the new marker is written at the start of that line and joined to its
+text (@samp{- item one} over @samp{- item two} gives @samp{- - item
+two}), and the cursor goes to the line under the marker (line 2 when
+the marker stands on line 1); when the item is the last text line of
+the buffer, with an empty line under it, the new item is a line of its
+own, and the cursor goes to the line under it (on the new item when
+nothing stands under it: then before the blank of a numbered marker,
+@samp{6. @ }, and at the end of a line marked @samp{- }).  An item
+numbered with a bracket (@samp{1) one}) is not read: the key changes
+nothing and the status line says @samp{length requires string or list
+argument}, an error of the interpreter.
 @end table
 
 @section The Links, the Tags and the Contents
@@ -4574,38 +4580,47 @@ interpreter.
 @table @kbd
 @item @kbd{g x}
 Do what the line under the cursor offers (@code{markdown-do}), the
-first of these that holds.  A link (@samp{[other](Other Note.md)}) with
-the cursor inside it is followed (@code{markdown-follow-link}): the
-file opens, the cursor on its first line and the status line saying
-@code{Opened @var{path}} (measured on a plain file; a target that ends
-with @samp{#} and a name of a heading goes to that heading of the file,
-and says @code{No heading matching #@var{heading}} when there is none:
-measured); a target that begins with @samp{#} goes to the heading of
-the buffer, the cursor on the first column of that line and the status
-line saying @code{Jumped to heading at line @var{line}}, or @code{No
-heading matching #@var{heading}} (measured); an address of the web is
-given to the command that opens a browser (read in the code; not
-pressed).  A wiki link (@samp{[[Other Note]]}) with the cursor inside
-it opens its file the same way; when that file is not there, the
-minibuffer asks @samp{Follow or create [@var{target}]: } (a prompt
-built around the name of the link): its first choice creates the note
-and rewrites the link as a link to its file (@samp{[Nope](nope.md)}),
-measured; the other choices are the notes that exist, by likeness of
-their name (read in the code).  A link elsewhere on the line, with the
-cursor outside it, is not followed (measured).  On a line that begins
-with @samp{#}, the line is folded or unfolded, as @kbd{z c} does.  On
-the line of a task (@samp{- [ ] buy milk}), wherever the cursor stands
-on it, the box is ticked or ticked off.  On a line that offers none of
-these, the status line says @code{Nothing to do at point}.
+first of these that holds.
+A link (@samp{[other](Other Note.md)}) with the cursor inside it is
+followed (@code{markdown-follow-link}): the file opens, the cursor on
+its first line and the status line saying @code{Opened @var{path}}
+(measured on a plain file; a target that ends with @samp{#} and a name
+of a heading goes to that heading of the file, and says @code{No
+heading matching #@var{heading}} when there is none: measured); a
+target that begins with @samp{#} goes to the heading of the buffer, the
+cursor on the first column of that line and the status line saying
+@code{Jumped to heading at line @var{line}}, or @code{No heading
+matching #@var{heading}} (measured); an address of the web is given to
+the command that opens a browser (read in the code; not pressed).
+A wiki link (@samp{[[Other Note]]}) with the cursor inside it, or
+right after its closing brackets (measured), opens its file the same
+way.  When that file is not there, the minibuffer asks
+@samp{Follow or create [@var{target}]: } (a prompt built around the
+name of the link).  Its first choice creates the note, opens it and
+says @code{Created note: @var{path}}, and the link becomes a link to
+that file (@samp{[Nope](nope.md)}: measured; the setting
+@code{markdown-slugify-note-names} decides the name of the file and
+the shape of the new link: read in the code).  A choice that names an
+existing note opens it and rewrites the link to the name of that note;
+a choice that names no note says @code{No such note: @var{name}} (read
+in the code).
+On a line that begins with @samp{#}, the line is folded or unfolded,
+as @kbd{z c} does.  On the line of a task (@samp{- [ ] buy milk}),
+wherever the cursor stands on it, the box is ticked or ticked off
+(measured with the cursor off the link of that line: the task wins).
+On a line that offers none of these, the status line says
+@code{Nothing to do at point}.
 @item @kbd{g b}
 Search the files of markdown (@file{*.md}) under the working folder of
-the editor for the name of the file of the buffer without its
-extension, written after two opening brackets (@code{markdown-backlinks}):
-the end of the name is not looked at, so a wiki link to @samp{notes-old}
-counts for @file{notes.md} (measured), and a file that links by an
-ordinary link alone is not listed (measured).  The status line says
-@code{Backlinks: @var{files}}, or @code{No backlinks found}.  In a
-buffer with no file, it says @code{No file associated with buffer}.
+the editor for the name of the file of the buffer with a final
+@file{.md} taken off, written after two opening brackets
+(@code{markdown-backlinks}): the end of the name is not looked at, so
+a wiki link to @samp{notes-old} counts for @file{notes.md} (measured);
+a file named @file{.markdown} or @file{.mdx} keeps its extension in
+the search (read in the code).  A file that links by an ordinary link
+alone is not listed (measured).  The status line says @code{Backlinks:
+@var{files}}, or @code{No backlinks found}.  In a buffer with no file,
+it says @code{No file associated with buffer}.
 @item @kbd{g r}
 Go back to the place a link was followed from (@code{markdown-jump-back}):
 the buffer, the line and the column are those the follow left, and the
@@ -4614,17 +4629,19 @@ status line says @code{Returned to @var{buffer}:@var{line}:@var{column}}
 says @code{No previous position}.
 @item @kbd{] l}
 Go to the next wiki link after the cursor (@code{markdown-next-wiki-link}),
-on its first bracket; the status line says @code{Link: [[@var{name}]]}.
-After the last, it says @code{No next wiki-link}.
+the cursor on the first character inside the brackets (measured: the
+@samp{O} of @samp{[[Other Note]]}); the status line says @code{Link:
+[[@var{name}]]}.  After the last, it says @code{No next wiki-link}.
 @item @kbd{[ l}
-Go to the previous wiki link (@code{markdown-prev-wiki-link}); the
-status line says @code{Link: [[@var{name}]]}.  Before the first, it
-says @code{No previous wiki-link}.
+Go to the previous wiki link (@code{markdown-prev-wiki-link}), the
+cursor on the same character; the status line says @code{Link:
+[[@var{name}]]}.  Before the first, it says @code{No previous
+wiki-link}.
 @item @kbd{] t}
 Go to the next tag after the cursor (@code{markdown-next-tag}): a tag
-is @samp{#} followed by a letter, an underscore or a hyphen, then
-letters, digits, underscores or hyphens, at the start of a line or
-after a blank; the lines of a block of code are not read, the
+is @samp{#} followed by an ASCII letter, an underscore or a hyphen,
+then ASCII letters, digits, underscores or hyphens, at the start of a
+line or after a blank; the lines of a block of code are not read, the
 frontmatter is (read in the code).  The cursor goes to the character
 after the @samp{#} and the status line says @code{Tag: #@var{tag}}.
 After the last, it says @code{No next tag}.
@@ -4634,23 +4651,25 @@ them; the status line says @code{Tag: #@var{tag}}.  Before the first,
 it says @code{No previous tag}.
 @item @kbd{] f}
 Go to the next footnote after the cursor (@code{markdown-next-footnote}):
-a footnote is @samp{[^} and a name of letters, digits or underscores,
-closed by @samp{]}, a reference (@samp{[^1]}) or its definition
-(@samp{[^1]:}), in the order of the text; the cursor on its first
-character and nothing said.  After the last, the status line says
-@code{No next footnote}.
+a footnote is @samp{[^} and a name of ASCII letters, digits or
+underscores, closed by @samp{]}, a reference (@samp{[^1]}) or its
+definition (@samp{[^1]:}), in the order of the text; the cursor on its
+first character and nothing said.  After the last, the status line
+says @code{No next footnote}.
 @item @kbd{[ f}
 Go to the previous footnote (@code{markdown-prev-footnote}), as
-@kbd{] f} reads them.  Before the first, the status line says @code{No
-previous footnote}.
+@kbd{] f} reads them.  On this head, measured, on a line that holds
+two footnotes the key lands on a wrong column (the end of the first
+one, where the second was due).  Before the first, the status line
+says @code{No previous footnote}.
 @item @kbd{, m}
 Write the pairs of the frontmatter on the status line
 (@code{markdown-frontmatter-show}): the frontmatter is the first line
 of the buffer when it is @samp{---}, up to the next line @samp{---};
-a pair is a line that begins with a name of letters, underscores or
-hyphens, a colon and a blank (read in the code).  The status line says
-@code{Frontmatter: @var{pairs}}, the pairs separated by @samp{|}.  In
-a buffer with no frontmatter, it says @code{No frontmatter}; in a
+a pair is a line that begins with a name of ASCII letters, underscores
+or hyphens, a colon and a blank (read in the code).  The status line
+says @code{Frontmatter: @var{pairs}}, the pairs separated by @samp{|}.
+In a buffer with no frontmatter, it says @code{No frontmatter}; in a
 frontmatter with no pair, @code{Empty frontmatter}.
 @item @kbd{, T}
 Insert a table of the contents after the frontmatter
@@ -4690,24 +4709,28 @@ subtree at line @var{line}} and the buffer does not change.  On this
 head, measured, @kbd{p} then pastes nothing.
 @item @kbd{, m s}
 On this head, measured, the key is not reached: @kbd{, m} runs first
-(it writes the frontmatter on the status line, or @code{No
-frontmatter}), and @kbd{s} then changes the character under the cursor
-and enters the insert state.  The command it was bound for,
-@code{markdown-move-subtree-up}, was never run.  Read in the code: it
-collects the headings of the level of the one under the cursor; with
-fewer than two of them it says @code{No sibling to swap with}; else it
-moves the subtree above the section before it, or says @code{No
-previous sibling} when there is none.
+(it writes the frontmatter on the status line, or @code{No frontmatter}
+or @code{Empty frontmatter}), and @kbd{s} then changes the character
+under the cursor and enters the insert state.  The command it was bound
+for, @code{markdown-move-subtree-up}, was never run by its key.  Called
+once by itself, for the measure, it said @code{Moved subtree up} and
+scrambled the lines of the two sections (at fault).  Read in the code:
+it collects the headings of the level of the one under the cursor; with
+fewer than two of them it says @code{No sibling to swap with} (so on a
+section alone), else it moves the subtree above the section before it,
+or says @code{No previous sibling} when there is none.
 @item @kbd{, m S}
 On this head, measured, the key is not reached: @kbd{, m} runs first
-(it writes the frontmatter on the status line, or @code{No
-frontmatter}), and @kbd{S} then changes the whole line, which is left
-empty, and enters the insert state.  The command it was bound for,
-@code{markdown-move-subtree-down}, was never run.  Read in the code:
-it collects the headings of the level of the one under the cursor; with
-fewer than two of them it says @code{No sibling to swap with}; else it
-moves the subtree below the section after it, or says @code{No next
-sibling} when there is none.
+(it writes the frontmatter on the status line, or @code{No frontmatter}
+or @code{Empty frontmatter}), and @kbd{S} then changes the whole line,
+which is left empty, and enters the insert state.  The command it was
+bound for, @code{markdown-move-subtree-down}, was never run by its key.
+Called once by itself, for the measure, it said @code{Moved subtree
+down} and scrambled the lines of the two sections (at fault).  Read in
+the code: it collects the headings of the level of the one under the
+cursor; with fewer than two of them it says @code{No sibling to swap
+with}; else it moves the subtree below the section after it, or says
+@code{No next sibling} when there is none (measured).
 @item @kbd{, p s}
 Take one @samp{#} off every heading of the subtree whose level is more
 than one (@code{markdown-promote-subtree}); a heading of the first
@@ -4748,30 +4771,35 @@ is given to the shell as it is; @samp{js}, @samp{jsx}, @samp{ts} and
 Execute the block under the cursor (@code{markdown-execute-block}) and
 write what it printed under it, in a comment (@samp{<!-- results: hi -->}
 for @samp{echo hi}); what the program wrote on its error output is in
-the comment too (@samp{<!-- results:  [stderr: err] -->}).  The status
-line says @code{Executed @var{language} block (exit @var{code})}.  A
-language that is not read by its whole name: the status line says
-@code{Unsupported language: @var{language}}.  The block is found from
-the nearest line of three backquotes at or above the cursor to the next
-one under it: with none at or above the cursor, or none under it, the
-status line says @code{Not in a code block} (measured outside a block
-and on the closing line of the only block).  On this head, measured,
-the comment takes the place of the closing line of three backquotes:
-the comment and the three backquotes end on one line.  What the keys
-find then depends on the fences that follow: with another fence under,
-a second @kbd{, e} takes lines of the block that follows for code;
-with none under, it says @code{Not in a code block}.
+the comment too (@samp{<!-- results:  [stderr: err] -->}); a comment of
+results that stands already under the block is replaced (read in the
+code).  The status line says @code{Executed @var{language} block (exit
+@var{code})}.  A language that is not read by its whole name: the
+status line says @code{Unsupported language: @var{language}}.  The
+block is found from the nearest line of three backquotes at or above
+the cursor to the next one under it: with none at or above the cursor,
+or none under it, the status line says @code{Not in a code block}
+(measured outside a block and on the closing line of the only block).
+On this head, measured, the comment takes the place of the closing
+line of three backquotes: the comment and the three backquotes end on
+one line.  What the keys find then depends on the fences that follow:
+on the closing line of a block with another fence under it (also
+after @kbd{, e}), that line is taken for the first line of a block of
+no language, and @kbd{, e} says @code{Unsupported language: } with no
+name (measured); with no fence under, it says @code{Not in a code
+block}.
 @item @kbd{, E}
 Try to execute the blocks of the buffer (@code{markdown-execute-all-blocks}):
 every line that begins with three backquotes followed at once by
 @samp{sh}, @samp{bash}, @samp{js}, @samp{jsx}, @samp{ts}, @samp{tsx},
-@samp{py} or @samp{python} is taken for the first line of a block, and
-the command of @kbd{, e} runs on each.  The status line says
-@code{Executed @var{n} blocks}, the count of the tries, made or not
+@samp{py} or @samp{python} is taken for the first line of a block, the
+cursor is put on that line, and the command of @kbd{, e} runs on each.
+The status line says @code{Executed @var{n} blocks}, the count of the
+tries, made or not, and the cursor stays on the last line tried
 (measured: blocks named @samp{json} and @samp{python3}, which begin
-like @samp{js} and @samp{py}, gave the count 2 and were left alone; a
-block named @samp{foo}, which begins like none of them, is not
-counted).
+like @samp{js} and @samp{py}, gave the count 2, were left alone, and
+the cursor ended on the second fence; a block named @samp{foo}, which
+begins like none of them, is not counted).
 @item @kbd{, k c}
 Take the comment of the results under the block away
 (@code{markdown-clear-results}): the status line says @code{Cleared
@@ -4779,9 +4807,9 @@ results} (read in the code: not met on this head); with no comment
 there, @code{No results to clear}; with no fence at or above the
 cursor, or none under it, @code{Not in a code block} (measured in a
 buffer without block).  The block is found as for @kbd{, e}: between
-two blocks, or on a closing line with another fence under, the key says
-@code{No results to clear} (measured), also after @kbd{, e} on this
-head.
+two blocks, or on a closing line with another fence under it, the key
+says @code{No results to clear} (measured), also after @kbd{, e} on
+this head.
 @item @kbd{, t}
 Align the table under the cursor, column by column
 (@code{markdown-align-table}): the status line says @code{Table aligned
@@ -4932,7 +4960,7 @@ is listed when its folder is named, or when it is the current one.
 
 @section The list
 
-One row by run, newest first.  A row says @samp{ended} when the ledger
+One row by run, newest first.  A row reads @samp{ended} when the ledger
 holds a @code{run-end} record and @samp{no end recorded} otherwise:
 the view says what the file says, and never that a run is going.  Then
 the project, the workspace and the run, the issues, the requests with
@@ -4945,12 +4973,14 @@ last record came, and the request in words.
 Open the run of the row (@code{adw-enter}), in the buffer
 @code{*ADW @var{workspace}/@var{run}*}, named after the ledger of the
 run for a run of a tab (read in the code).  On a line that is no row of a
-run (the title, the summary, the header, the hint), the status line says
+run (the title, the summary, the header, the hint), and on the row of
+a run whose ledger is gone, the status line says
 @code{That run is no longer listed: g reads the list again}.
 @item g
 Read the files again (@code{adw-refresh}): the status line says
-@code{ADW: read again}.  From a row, the cursor stays on it; from
-another line, it goes to the first line.
+@code{ADW: read again}.  From a row whose run is still listed after
+the reading, the cursor stays on it; from any other line, it goes to
+the first line.
 @item r
 Turn follow on or off (@code{adw-toggle-follow}; see Follow below): the
 status line says @code{ADW: follow @var{state}} (@samp{off} or
@@ -5005,7 +5035,8 @@ run, the status line says @code{Nothing to open on this line}; in the
 buffer of a file, it says the same.
 @item g
 Read the files again (@code{adw-refresh}): the status line says
-@code{ADW: read again}; the cursor stays on a row of @samp{FILES} and
+@code{ADW: read again}; the cursor stays on a row of @samp{FILES}
+whose file is still there after the reading, and
 goes to the first line from any other line.  In the
 buffer of a file, the key reads that file again.
 @item r
