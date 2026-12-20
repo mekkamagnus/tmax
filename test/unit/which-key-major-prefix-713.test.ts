@@ -299,22 +299,35 @@ describe("#713 — the rows of the popup, in the editor of the process", () => {
     expect(String(executeTlisp(editor, "(buffer-text)")?.value)).not.toContain("**");
   });
 
-  test("a mode a user writes gets the same popup; a row of it is no row in a buffer of another mode", { timeout: 30_000 }, async () => {
-    // the table of the keys is that of ONE editor: each editor here is given the row
-    const bind = (ed: Editor): unknown => executeTlisp(ed, '(key-bind ", Z" "(editor-set-status \\"TEXT-713\\")" "normal" "text")');
+  test("a mode a user writes gets the same popup; a row of another mode under the same comma is no row here, and a key two modes bind is ONE row", { timeout: 30_000 }, async () => {
+    // the table of the keys is that of ONE editor: each editor here is given the rows. `, b` is bound
+    // by the mode "text" too: the key the mode markdown binds under the same name.
+    const bind = (ed: Editor): unknown => executeTlisp(ed, '(progn (key-bind ", Z" "(editor-set-status \\"TEXT-713\\")" "normal" "text") (key-bind ", b" "(editor-set-status \\"TEXT-713-B\\")" "normal" "text"))');
     bind(editor);
     const inMarkdown = await popupAfter(editor, ",");
+    // twenty-one rows still: `, b` once, with the command of markdown; `, Z` of the other mode is no row
     expect(inMarkdown.rows.length).toBe(21);
-    expect(inMarkdown.rows.some(([key]) => key === "Z")).toBe(false);
+    expect(inMarkdown.rows.filter(([key]) => key === "Z")).toEqual([]);
+    expect(inMarkdown.rows.filter(([key]) => key === "b")).toEqual([["b", "markdown-toggle-bold"]]);
     await editor.handleKey("Escape");
     const text = await textEditor("hello world\n");
     bind(text);
     const inText = await popupAfter(text, ",");
     expect(inText.label).toBe(",");
-    expect(inText.rows).toEqual([["Z", "editor-set-status"]]);
+    // in the order of the table: the key, then its command
+    expect(inText.rows.map(([key]) => key).sort()).toEqual(["Z", "b"]);
+    expect(inText.rows.every(([, command]) => command === "editor-set-status")).toBe(true);
     await text.handleKey("Z");
     expect(text.getState().statusMessage).toBe("TEXT-713");
     expect(text.getState().whichKeyActive).toBe(false);
+  });
+
+  test("the press of a prefix of the major mode clears the status line at once", { timeout: 30_000 }, async () => {
+    executeTlisp(editor, '(editor-set-status "A MESSAGE THAT STAYS OTHERWISE")');
+    expect(editor.getState().statusMessage).toBe("A MESSAGE THAT STAYS OTHERWISE");
+    await editor.handleKey(",");
+    // read before the delay of the popup: the message is gone at the press, not when the popup fires
+    expect(editor.getState().statusMessage).toBe("");
   });
 
   test("in a buffer whose mode binds no comma `,` runs at once: no prefix, no popup, no unbound key", { timeout: 30_000 }, async () => {
