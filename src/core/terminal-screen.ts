@@ -91,7 +91,9 @@ export function createTerminalScreen(rows: number, cols: number, historyLimit: n
     // the last line kept may go on in the first row of the screen
     const open = history.openRow;
     const live = linesOf(liveRows());
-    if (open.length > 0) groups.push([...open, ...(live.shift() ?? [])]);
+    // the last line kept goes on in the first row of the screen only when the screen says so: after a clear of
+    // the screen, or a switch to the alternate screen, that row is another line
+    if (open.length > 0) groups.push(screen.isContinuedRow(0) ? [...open, ...(live.shift() ?? [])] : open);
     groups.push(...live);
     lines = groups.map(lineOfRows);
     madeFor = version;

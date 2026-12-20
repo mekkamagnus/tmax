@@ -188,10 +188,12 @@ describe("#681 — the line the program wrote: rows the width wrapped are one li
 
   test("a line the width wrapped whose first rows left the top, then a clear of the whole screen: the first line written after the clear is a line of its own", () => {
     const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
-    // the long line begins on the last row of the screen: its first rows leave the top as the short lines follow
+    // the long line is 450 characters: five rows of the screen
     t.feed(Array.from({ length: 28 }, (_, i) => `short ${i + 1}\r\n`).join(""));
     t.feed(`${"x".repeat(450)}\r\n`);
-    t.feed(Array.from({ length: 6 }, (_, i) => `after ${i + 1}\r\n`).join(""));
+    // 27 lines follow: the first rows of the long line leave the top, its last rows are on the screen
+    t.feed(Array.from({ length: 27 }, (_, i) => `after ${i + 1}\r\n`).join(""));
+    expect(t.keptRows(0, t.keptCount()).some((row) => row.wrapped)).toBe(true);
     expect(t.keptCount()).toBeGreaterThan(0);
     t.feed("\x1b[H\x1b[2Jprompt");
     const lines = textsOf(t);
@@ -204,7 +206,9 @@ describe("#681 — the line the program wrote: rows the width wrapped are one li
     const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
     t.feed(Array.from({ length: 28 }, (_, i) => `short ${i + 1}\r\n`).join(""));
     t.feed(`${"x".repeat(450)}\r\n`);
-    t.feed(Array.from({ length: 6 }, (_, i) => `after ${i + 1}\r\n`).join(""));
+    // 27 lines follow: the first rows of the long line leave the top, its last rows are on the screen
+    t.feed(Array.from({ length: 27 }, (_, i) => `after ${i + 1}\r\n`).join(""));
+    expect(t.keptRows(0, t.keptCount()).some((row) => row.wrapped)).toBe(true);
     t.feed("\x1b[?1049hfirst row of the program");
     const lines = textsOf(t);
     expect(lines.filter((line) => /^x{100}/.test(line)).length).toBe(1);

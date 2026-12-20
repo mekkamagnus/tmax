@@ -2459,6 +2459,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           buffers: () => ctx.access.getModel().buffers as Map<string, TextBuffer>,
           shownBuffer: () => ctx.access.getModel().currentBuffer ?? null,
           showBuffer: (buffer) => ctx.setCurrentBuffer(buffer),
+          mode: () => String(ctx.access.getModel().mode),
         });
         for (const [name, impl] of view) ops.set(name, impl);
         return ops;

@@ -158,15 +158,17 @@ function render(state: EditorState, banner?: string) {
   if (liveView) {
     // #640, #681: the display is never erased here: every row is written in place and its end is erased, and
     // nothing is written while the frame did not change.
-    const status = renderStatusLine(state, width);
-    const frame = JSON.stringify([lines, state.statusMessage, state.transientSegment, state.commandLine, state.mxCommand, banner ?? null, minibuffer ? state.minibufferView : null, state.whichKeyActive ? state.whichKeyPopup : null]);
-    if (frame === viewFrameOnScreen) return;
-    viewFrameOnScreen = frame;
-    if (hasTabBar) writeAt(0, 0, `${renderTabBarAnsi(state.tabs!, state.currentTabIndex ?? 0, width)}\x1b[K`);
-    // every row is written again, the last row of the buffer among them: it covers a message the frame before
-    // drew there (a status message draws over the last row of the buffer, when there is one — written below)
-    lines.forEach((line, i) => writeAt(i + tabBarHeight, 0, `${line}\x1b[K`));
-    writeAt(height - 1, 0, `${status}\x1b[K`);
+    // The key holds everything the rows show: the lines, the message, the command line, the minibuffer, the popup,
+    // the banner, the size of the terminal and the bar of the tabs. It does not stop the rest of the frame: the
+    // status line and the place of the cursor are written below at every frame, as for any buffer.
+    const frame = JSON.stringify([lines, state.statusMessage, state.transientSegment, state.commandLine, state.mxCommand, banner ?? null, minibuffer ? state.minibufferView : null, state.whichKeyActive ? state.whichKeyPopup : null, width, height, state.tabs, state.currentTabIndex]);
+    if (frame !== viewFrameOnScreen) {
+      viewFrameOnScreen = frame;
+      if (hasTabBar) writeAt(0, 0, `${renderTabBarAnsi(state.tabs!, state.currentTabIndex ?? 0, width)}\x1b[K`);
+      // every row is written again, the last row of the buffer among them: it covers a message the frame before
+      // drew there (a status message draws over the last row of the buffer, when there is one — written below)
+      lines.forEach((line, i) => writeAt(i + tabBarHeight, 0, `${line}\x1b[K`));
+    }
   } else {
   clearScreen();
   if (hasTabBar) {
@@ -174,6 +176,8 @@ function render(state: EditorState, banner?: string) {
   }
   lines.forEach((line, i) => writeAt(i + tabBarHeight, 0, line));
   }
+  // #681: the display of a live view is never erased, so the end of its status line is erased with each frame
+  const endOfRow = liveView ? "\x1b[K" : "";
 
   if (minibuffer) {
     const start = height - 1 - minibuffer.lines.length;
@@ -194,7 +198,7 @@ function render(state: EditorState, banner?: string) {
     writeAt(height - 2, 0, msg + "\x1b[K");
   }
 
-  writeAt(height - 1, 0, renderStatusLine(state, width));
+  writeAt(height - 1, 0, `${renderStatusLine(state, width)}${endOfRow}`);
 
   // Which-key popup overlay on bottom of buffer area
   if (state.whichKeyActive && state.whichKeyPopup) {

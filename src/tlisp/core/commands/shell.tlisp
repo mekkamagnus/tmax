@@ -141,6 +141,16 @@ shown (it is the mode of the buffer shown)."
   "Return t if the buffer shown is the view of a terminal."
   (if (terminal-view-terminal) t nil))
 
+(defun terminal-view-to-the-end ()
+  "The cursor on the last line of the view, and the top of the view where the last line is the last row.
+A frame clamps the top it draws from to the line of the cursor when the model keeps a
+top above it: with the top at the first line of a long view every motion of the cursor
+scrolls the window and the cursor stays on its row."
+  (jump-to-last-line)
+  (let ((top (+ (- (buffer-line-count) (terminal-height-get)) 1)))
+    (viewport-top-set (if (> top 0) top 0))
+    nil))
+
 (defun terminal-view-show (id)
   "Show the view of the terminal ID: its text up to date, the cursor on the last line, the normal mode.
 Gives the name of the view, or nil when that terminal has no view."
@@ -151,7 +161,7 @@ Gives the name of the view, or nil when that terminal has no view."
           (if (not (string= (major-mode-get) "terminal-view-mode"))
               (major-mode-set "terminal-view-mode"))
           (terminal-view-sync name)
-          (jump-to-last-line)
+          (terminal-view-to-the-end)
           (editor-set-mode "normal")
           ;; a status message draws over the last row of the buffer, where the cursor of the view is: the message of
           ;; the terminal mode ends here (the status line names the mode of the view)
@@ -171,7 +181,7 @@ when lines stop being kept above, it goes up with them, to the first line."
               (on-last (= (+ (cursor-line) 1) (buffer-line-count))))
           (let ((dropped (terminal-view-sync name)))
             (if on-last
-                (jump-to-last-line)
+                (terminal-view-to-the-end)
               (if (and (numberp dropped) (> dropped 0) (> (cursor-line) 0))
                   (progn
                     (cursor-move (- (cursor-line) dropped) (cursor-column))

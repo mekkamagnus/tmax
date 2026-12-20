@@ -247,6 +247,8 @@ export class Editor {
   /** #681: the buffer shown is the view of a terminal of this editor (it is live: it is drawn again while the
    *  program writes, and brought up to date before each key and each time the state is read). */
   terminalViewShown(): boolean {
+    // in the terminal mode the view is on no screen, though it is the buffer shown: its keys go to the program
+    if (this.model.mode === "terminal") return false;
     const tm = this.shellTerminals();
     if (!tm || tm.views.size === 0 || tm.list().length === 0) return false;
     const shown = this.model.currentBuffer;
@@ -267,6 +269,8 @@ export class Editor {
    * style of its cells.
    */
   terminalViewFor(buffer: TextBuffer | null | undefined, top: number): EditorState["terminalView"] {
+    // the terminal mode draws the screen of the program: no line of the view goes into that frame
+    if (this.model.mode === "terminal") return undefined;
     const tm = this.shellTerminals();
     if (!tm || !buffer || buffer !== this.model.currentBuffer) return undefined;
     const answer = this.interpreter.execute("(terminal-view-current-terminal)") as unknown as { _tag?: string; right?: { type?: string; value?: unknown } };
@@ -275,8 +279,10 @@ export class Editor {
     const height = Math.max(24, this.apiContext?.terminal.getSize().height ?? 24);
     const cursor = this.model.cursorPosition.line;
     const span = height * 2 + 40;
-    const from = cursor - top > span ? Math.max(0, cursor - span) : Math.max(0, top - 40);
-    const count = Math.max(0, Math.min(tm.viewLineCount(id) - from, Math.max(top, cursor) - from + span));
+    // the top a frame draws from: the top the model keeps, clamped to the cursor as every frame clamps it
+    const shownFrom = Math.min(top, Math.max(0, cursor - (height - 2)));
+    const from = Math.max(0, shownFrom - 40);
+    const count = Math.max(0, Math.min(tm.viewLineCount(id) - from, Math.max(shownFrom, cursor) - from + span));
     return { terminalId: id, version: tm.versionOf(id), from, lines: tm.getViewLines(id, from, count) };
   }
 

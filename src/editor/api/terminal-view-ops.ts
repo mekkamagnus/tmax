@@ -29,6 +29,8 @@ export interface TerminalViewHost {
   shownBuffer: () => TextBuffer | null;
   /** The buffer shown is another object with the same name (an edit of it made a new buffer). */
   showBuffer: (buffer: TextBuffer) => void;
+  /** The mode of the editor: in the terminal mode the view is on no screen, though it is the buffer shown. */
+  mode: () => string;
 }
 
 /** The error of an argument of a primitive, or the string the argument holds. */
@@ -49,8 +51,9 @@ export function createTerminalViewOps(terminalManager: TerminalManager, host: Te
    *  difference with the next reading is the number of lines that stopped being kept since (the limit was reached). */
   const syncedDropped = new Map<string, number>();
 
-  /** The name of the buffer shown, when it is the buffer of a view. */
+  /** The name of the buffer shown, when it is the buffer of a view that is on a screen. */
   const viewShown = (): { name: string; id: string } | undefined => {
+    if (host.mode() === "terminal") return undefined;
     const shown = host.shownBuffer();
     if (!shown) return undefined;
     for (const [name, id] of terminalOfBuffer) {

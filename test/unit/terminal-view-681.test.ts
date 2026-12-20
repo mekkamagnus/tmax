@@ -228,8 +228,10 @@ describe("#681 — the line the program wrote, its colours, and the copy", () =>
     // the line is one line of 691 characters: seven rows on the terminal
     expect(text.length).toBe(691);
     expect(val(s.ed, "(buffer-line-count)")).toBe(viewLines(s.ed).length);
-    // the place where its rows ended is known to the view: six breaks in one line
-    const view = s.ed.getEditorState().terminalView;
+    // the place where its rows ended is known to the view: six breaks in one line (the state carries the lines of
+    // the window a frame shows: the cursor goes to the line first)
+    executeTlisp(s.ed, `(cursor-move ${index} 0)`);
+    const view = s.ed.getState().terminalView;
     expect(view).toBeDefined();
     const decorated = view!.lines.find((line) => line.text === text);
     expect(decorated!.breaks).toEqual([100, 200, 300, 400, 500, 600]);
