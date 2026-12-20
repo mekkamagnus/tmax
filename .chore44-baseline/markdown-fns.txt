@@ -1,3 +1,4 @@
+# #681 — the view of a terminal: no function of the markdown; the defuns that the pieces before added and did not write here are written as the sources have them.
 markdown-align-table
 markdown-align-tables-in-buffer
 markdown-anchor-slug
@@ -26,8 +27,13 @@ markdown-do
 markdown-edit-src
 markdown-edit-src-abort
 markdown-edit-src-abort-pending
+markdown-edit-src-anchors-match-p
+markdown-edit-src-candidates
 markdown-edit-src-commit
+markdown-edit-src-content-matches-p
 markdown-edit-src-ensure-keymap
+markdown-edit-src-join-lines
+markdown-edit-src-locate
 markdown-embed-target-at-point
 markdown-execute-all-blocks
 markdown-execute-block
@@ -114,6 +120,7 @@ markdown-src-block-at-point
 markdown-src-block-content
 markdown-src-edit-active-p
 markdown-src-fence-language
+markdown-src-fence-len
 markdown-src-fence-p
 markdown-src-lang-ext
 markdown-src-mode-for-language

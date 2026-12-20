@@ -6309,32 +6309,34 @@ its own runs in one, and what it draws is read back line by line.
 ‘shell’ starts one, ‘shell-send’ writes to it, ‘shell-get-lines’ reads
 what it shows and ‘shell-kill’ ends it.  Each terminal is known by its
 number, a string that ‘shell’ gives.  The command ‘shell-start’ of the
-core (SPC !)  starts one and gives the keys to it; ‘C-\’ gives the keys
-back to the editor while the terminal keeps running, and ‘C-\’ again
-returns to it (the command ‘shell-resume’ of the core).  A program that
-needs no terminal is started by ‘comint-run’ (see the section Comint
-Buffers), which also puts what it writes into a buffer.
+core (SPC !)  starts one and gives the keys to it; ‘C-\’ leaves it: the
+editor is then in its normal mode on the view of that terminal (the
+section below), and the terminal keeps running.  A program that needs no
+terminal is started by ‘comint-run’ (see the section Comint Buffers),
+which also puts what it writes into a buffer.
 
- -- Function: shell &optional cwd
+ -- Function: shell &optional cwd history-limit
      Start a terminal and give its number as a string: ‘term-’ and eight
      letters or digits, another at each call.  The program of the
      terminal is the one the variable ‘SHELL’ of the environment names,
      started in the folder CWD when it is given, else in the working
      folder of the editor.  The terminal has the width of the terminal
-     of the editor and one row less than its height.  The editor does
-     not change its mode: the command ‘shell-start’ of the core does.
-     ‘shell-kill’ ends the terminal by its number, and the program of
-     the terminal with every process that program started; what that
-     call can leave behind is read under ‘shell-kill’.  The examples
-     start a terminal in the folder CWD and end it at once: they do not
-     show that folder, which a reader sees by typing ‘pwd’ in the
-     terminal.  CWD is not checked: a value that is not a string is not
-     read.  A folder that does not exist is an error whose text is the
-     system's, raised by Bun when it starts the program; the text names
-     the program of the variable ‘SHELL’.  On a machine whose ‘SHELL’ is
-     ‘/bin/zsh’ it is ‘ENOENT: no such file or directory, posix_spawn
-     '/bin/zsh'’: it is not written in the examples, for it is not the
-     same on another machine.
+     of the editor and one row less than its height.  It keeps at most
+     HISTORY-LIMIT rows above its screen, for its view (a whole number
+     from 0; 10,000 when it is not given).  The editor does not change
+     its mode: the command ‘shell-start’ of the core does.  ‘shell-kill’
+     ends the terminal by its number, and the program of the terminal
+     with every process that program started; what that call can leave
+     behind is read under ‘shell-kill’.  The examples start a terminal
+     in the folder CWD and end it at once: they do not show that folder,
+     which a reader sees by typing ‘pwd’ in the terminal.  CWD is not
+     checked: a value that is not a string is not read.  A folder that
+     does not exist is an error whose text is the system's, raised by
+     Bun when it starts the program; the text names the program of the
+     variable ‘SHELL’.  On a machine whose ‘SHELL’ is ‘/bin/zsh’ it is
+     ‘ENOENT: no such file or directory, posix_spawn '/bin/zsh'’: it is
+     not written in the examples, for it is not the same on another
+     machine.
           (shell-kill (shell))                          ; => nil
           (shell-kill (let ((cwd "/")) (shell cwd)))     ; => nil
 
@@ -6472,21 +6474,136 @@ Buffers), which also puts what it writes into a buffer.
 
  -- Function: shell-resume &optional id
      Return to a terminal that runs: the one ID names when it is given,
-     else the terminal last left with ‘C-\’.  The editor is in its
-     terminal mode again, the keys go to that terminal, and its number
-     is given back.  When that terminal does not run (it was ended, or
-     none was left), nothing is started: the editor stays in its mode,
-     ‘nil’ is given, and the status line says that no terminal is
-     running.  A number is read with ‘shell-list’.
+     else the terminal last left from the terminal mode.  The editor is
+     in its terminal mode again, the keys go to that terminal, and its
+     number is given back.  When that terminal does not run (it was
+     ended, or none was left), nothing is started: the editor stays in
+     its mode, ‘nil’ is given, and the status line says that no terminal
+     is running.  A number is read with ‘shell-list’.
 
-     The command ‘shell-resume’ of the core is what ‘C-\’ runs in the
-     normal state; in the terminal mode the same key leaves it and the
-     terminal keeps running.  ‘shell-start’ (‘SPC !’) always starts a
-     terminal of its own.  The examples end every terminal they start.
+     In the view of a terminal, ‘i’ and ‘a’ run it (the command
+     ‘terminal-view-attach’ of the core): they give the keys back to the
+     program.  ‘C-\’ is bound to nothing in the normal state: in the
+     terminal mode it leaves the terminal (‘shell-exit’).  ‘shell-start’
+     (‘SPC !’) always starts a terminal of its own.  The examples end
+     every terminal they start.
           (shell-resume)                                                             ; => nil
           (let ((id (shell-start))) (shell-exit) (let ((same (equal id (shell-resume)))) (shell-exit) (shell-kill id) same))   ; => t
           (let ((id (shell-start))) (shell-exit) (let ((in-mode (progn (shell-resume) (shell-mode-active-p)))) (shell-exit) (shell-kill id) in-mode))   ; => t
           (let ((id (shell-start))) (shell-exit) (shell-kill id) (shell-resume))     ; => nil
+
+ -- Command: shell-exit
+     Leave the terminal mode: the editor is in its normal mode on the
+     view of that terminal, with the cursor on the last line of the
+     view.  The program keeps running.  ‘C-\’ runs it in the terminal
+     mode.  With no terminal left from the terminal mode, the editor
+     stays in its normal mode and says that there is nothing to show.
+
+ -- Command: terminal-view-attach
+     Give the keys back to the program of the view shown: the editor is
+     in its terminal mode again.  When that program has ended, the
+     editor stays on the view and the status line says so: the text of
+     the view stays.  In the view ‘i’, ‘a’, ‘I’ and ‘A’ run it.
+
+ -- Command: terminal-view-up
+     In the view of a terminal, move up one line, or as many as a count
+     says.  On the first line of the view, with no line of the program
+     kept above, the key of the scroll goes to the program instead
+     (‘terminal-view-scroll-keys’).  ‘k’ runs it in the view.
+
+ -- Major Mode: terminal-view-mode
+     The mode of the buffer of the view of a terminal: read-only, it
+     holds the lines its program wrote as they were drawn (a line the
+     width wrapped over several rows is one line).  In the normal state
+     of this mode ‘i’, ‘a’, ‘I’ and ‘A’ run ‘terminal-view-attach’ and
+     ‘k’ runs ‘terminal-view-up’; every other key is the key of the
+     normal state.
+
+ -- Function: terminal-view-p
+     Give ‘t’ when the buffer shown is the view of a terminal, else
+     ‘nil’.  A buffer is the view of a terminal from the start of that
+     terminal: ‘C-\’ shows the view, it does not make it.
+          (terminal-view-p)                                                    ; => nil
+
+ -- Function: terminal-view-terminal
+     Give the number of the terminal whose view is the buffer shown,
+     else ‘nil’.
+
+ -- Function: terminal-view-name id
+     Give the name of the buffer that is the view of the terminal ID,
+     else ‘nil’ when that terminal has no view.
+
+ -- Function: terminal-view-register name id
+     Make the buffer NAME the view of the terminal ID.  The command
+     ‘shell-start’ does it for each terminal it starts, with the buffer
+     the function ‘terminal-view-free-name’ of its module names.
+
+ -- Function: terminal-view-current-terminal
+     Give the number of the terminal whose view is the buffer shown,
+     else ‘nil’: what ‘terminal-view-terminal’ gives.
+
+ -- Function: terminal-view-sync name
+     Bring the text of the buffer NAME up to date with what the terminal
+     it is the view of holds: the lines the program wrote.  Give how
+     many whole lines stopped being kept above the screen by this update
+     (the limit was reached), else 0; ‘nil’ when the buffer is not the
+     view of a terminal.  The cursor does not move by this call.
+
+ -- Function: terminal-view-behind-p
+     Give ‘t’ when the terminal of the view shown wrote since the text
+     of the view was last brought up to date, else ‘nil’.
+
+ -- Function: terminal-view-kept-count &optional id
+     Give how many rows the terminal ID keeps above its screen; with no
+     ID, the terminal of the view shown (0 when the buffer shown is not
+     the view of a terminal).
+          (terminal-view-kept-count)                                           ; => 0
+
+ -- Function: terminal-view-scroll-bytes id key
+     Give the bytes a terminal sends to the program of the terminal ID
+     for the key KEY, named as the editor names a key (‘Up’, ‘PageUp’,
+     ‘C-u’, ...): the arrows go as the program asked for them.  ‘nil’
+     for a name that is not a key a terminal sends.
+
+ -- Function: terminal-view-refresh
+     Bring the view shown up to date with what its program wrote, by the
+     follow rule: the cursor on the last line stays on the last line
+     (the view follows the new output); higher, it stays on the same
+     text.  Give ‘t’, or ‘nil’ when the buffer shown is not the view of
+     a terminal.  The editor runs it before each key and each time its
+     state is read.
+
+ -- Function: terminal-view-sync-if-behind
+     Run ‘terminal-view-refresh’ when the view shown is behind its
+     terminal (‘terminal-view-behind-p’): give what it gave, else ‘nil’.
+
+ -- Function: terminal-view-set-scroll-keys key
+     Set the key of the scroll to KEY and give KEY.  Takes effect at the
+     next ‘k’.
+          (editor/commands/shell/terminal-view-set-scroll-keys "PageUp")       ; => "PageUp"
+
+ -- Function: terminal-view-set-history-limit rows
+     Set ‘terminal-view-history-limit’ to ROWS and give ROWS.  A
+     terminal started from now on keeps that many rows; one already
+     started keeps its own limit.
+          (editor/commands/shell/terminal-view-set-history-limit 5000)        ; => 5000
+
+ -- Variable: terminal-view-scroll-keys
+     The key sent to the program when ‘k’ is pressed on the first line
+     of the view and the terminal keeps no line above: a string, the
+     name the editor gives a key.  ‘"Up"’ by default.  It is sent as a
+     terminal sends that key to the program
+     (‘terminal-view-scroll-bytes’).  It is a variable of the module
+     ‘editor/commands/shell’: set it with the function
+     ‘terminal-view-set-scroll-keys’, read it by its qualified name
+     ‘editor/commands/shell/terminal-view-scroll-keys’.
+
+ -- Variable: terminal-view-history-limit
+     How many rows a terminal keeps above its screen, for its view:
+     ‘10000’ by default.  Read when a terminal is started.  It is a
+     variable of the module ‘editor/commands/shell’: set it with the
+     function ‘terminal-view-set-history-limit’, read it by its
+     qualified name ‘editor/commands/shell/terminal-view-history-limit’.
 
 
 File: tlisp.info,  Node: Editor API --- Folds,  Next: Editor API --- Key Bindings,  Prev: Editor API --- Processes,  Up: Top
@@ -8692,11 +8809,11 @@ event that ripgrep writes.  The commands of a project (‘project-root’,
 ‘project-find-file’, ‘project-search-cmd’) are built on three names that
 find the root of a project, list its files and search them.
 ‘project-find-file’ and ‘project-search-cmd’ pass ‘project-files-walk’
-and ‘project-search’ an ignores list that the two names refuse, so those
-two commands fail on this head.  The event of ripgrep is made here with
-‘json-encode’; the result of ‘rg-event->hit’ is a hashmap, read with
-‘hashmap-get’, and a path that depends on the machine is compared with
-‘string-suffix-p’.
+and ‘project-search’ an ignores list: ‘project-search’ takes it (a third
+argument), ‘project-files-walk’ refuses it, so ‘project-find-file’ fails
+on this head.  The event of ripgrep is made here with ‘json-encode’; the
+result of ‘rg-event->hit’ is a hashmap, read with ‘hashmap-get’, and a
+path that depends on the machine is compared with ‘string-suffix-p’.
 
  -- Function: exec-lookup name
      Give ‘t’ when a program of the name NAME, a string, is found in the
@@ -8806,30 +8923,41 @@ two commands fail on this head.  The event of ripgrep is made here with
           (project-files-walk 1)                ; => error "project-files-walk requires a string for argument at position 1"
           (project-files-walk "walk" (list "sub"))  ; => error "project-files-walk requires exactly 1 argument"
 
- -- Function: project-search root pattern
+ -- Function: project-search root pattern &optional ignores
      Give the list of the lines of the files under the folder ROOT that
      hold PATTERN, a string of characters as it is written (no regular
      expression, and the case matters).  Each line found is a list of
      the path of the file (as ‘project-files-walk’ gives it), its number
      (from 1) and its text without the blanks at its ends, in the order
-     of ‘project-files-walk’.  An empty PATTERN is in every line.  The
-     files are those of ‘project-files-walk’, read as UTF-8; a file that
-     cannot be read is passed over in silence.  The examples make a
-     folder under the working folder: type them in one of no
-     consequence.
+     of ‘project-files-walk’.  An empty PATTERN is in every line.
+     IGNORES, when it is given, is a list of names: a folder of one of
+     these names is not entered and a file of one is not searched, on
+     top of the names ‘project-files-walk’ already ignores; an element
+     that is not a string is passed over, and a third argument that is
+     not a list ignores nothing more.  The files are those of
+     ‘project-files-walk’, read as UTF-8; a file that cannot be read is
+     passed over in silence.  The examples make a folder under the
+     working folder: type them in one of no consequence.
           ;; in an empty folder:
-          (let ((root "no-such-469") (pattern "a")) (project-search root pattern))  ; => ()
-          (file-mkdir "walk")
-          (file-mkdir "walk/sub")
-          (write-file-content "walk/a.txt" "alpha has it")
-          (write-file-content "walk/sub/b.txt" "beta")
-          (project-search "walk" "has")          ; => (("walk/a.txt" 1 "alpha has it"))
-          (project-search "walk" "HAS")          ; => ()
-          (length (project-search "walk" ""))    ; => 2
-          (write-file-content "walk/sub/c.txt" "gamma has it")
-          (length (project-search "walk" "has")) ; => 2
-          (project-search "walk")                ; => error "project-search requires exactly 2 arguments"
-          (project-search "walk" 1)              ; => error "project-search requires a string for argument at position 2"
+          (let ((root "no-such-469") (pattern "a") (ignores (list))) (project-search root pattern ignores))  ; => ()
+          (project-search "no" "a")              ; => ()
+          (project-search "no" "a" (list "x"))   ; => ()
+          (file-mkdir "w")
+          (file-mkdir "w/s")
+          (write-file-content "w/a.txt" "alpha has it")
+          (write-file-content "w/s/b.txt" "beta")
+          (project-search "w" "has")             ; => (("w/a.txt" 1 "alpha has it"))
+          (project-search "w" "HAS")             ; => ()
+          (length (project-search "w" ""))       ; => 2
+          (write-file-content "w/s/c.txt" "gamma has it")
+          (length (project-search "w" "has"))    ; => 2
+          (project-search "w" "has" (list "s"))  ; => (("w/a.txt" 1 "alpha has it"))
+          (write-file-content "w/d" "delta has it")
+          (project-search "w" "delt")            ; => (("w/d" 1 "delta has it"))
+          (project-search "w" "delt" (list "d")) ; => ()
+          (project-search "w")                   ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
+          (project-search "w" "has" (list) 1)    ; => error "project-search requires 2 or 3 arguments: root, pattern, [ignores]"
+          (project-search "w" 1)                 ; => error "project-search requires a string for argument at position 2"
           (project-search 1 "a")                 ; => error "project-search requires a string for argument at position 1"
 
 43.7 The Last Command, a String Read and the Notes of a Vault
@@ -10179,7 +10307,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  646)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  814)
+                                                             (line  825)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -10253,31 +10381,31 @@ Node: Editor API --- Modes266634
 Node: Editor API --- Files267823
 Node: Editor API --- JSON284159
 Node: Editor API --- Processes289256
-Node: Editor API --- Folds334872
-Node: Editor API --- Key Bindings342325
-Node: Editor API --- Modules342691
-Node: Editor API --- Hooks349470
-Node: Editor API --- Loading350260
-Node: Editor API --- Syntax351175
-Node: Editor API --- Major Modes368361
-Node: Editor API --- Minor Modes384735
-Node: Editor API --- Plugins390846
-Node: Editor API --- Windows391815
-Node: Editor API --- Registers392610
-Node: Editor API --- LSP393409
-Node: Editor API --- Navigation395403
-Node: Editor API --- Count Prefix413394
-Node: Editor API --- Dired413847
-Node: Editor API --- Replace424557
-Node: Editor API --- Indent425377
-Node: Editor API --- Miscellaneous426002
-Node: Editor API --- AST494945
-Node: Editor API --- Clipboard497817
-Node: Editor API --- Terminal & Viewport498554
-Node: Editor API --- Browse URL504641
-Node: Editor API --- Confirmations508989
-Node: Testing Framework526257
-Node: Index527636
+Node: Editor API --- Folds340957
+Node: Editor API --- Key Bindings348410
+Node: Editor API --- Modules348776
+Node: Editor API --- Hooks355555
+Node: Editor API --- Loading356345
+Node: Editor API --- Syntax357260
+Node: Editor API --- Major Modes374446
+Node: Editor API --- Minor Modes390820
+Node: Editor API --- Plugins396931
+Node: Editor API --- Windows397900
+Node: Editor API --- Registers398695
+Node: Editor API --- LSP399494
+Node: Editor API --- Navigation401488
+Node: Editor API --- Count Prefix419479
+Node: Editor API --- Dired419932
+Node: Editor API --- Replace430642
+Node: Editor API --- Indent431462
+Node: Editor API --- Miscellaneous432087
+Node: Editor API --- AST501977
+Node: Editor API --- Clipboard504849
+Node: Editor API --- Terminal & Viewport505586
+Node: Editor API --- Browse URL511673
+Node: Editor API --- Confirmations516021
+Node: Testing Framework533289
+Node: Index534668
 
 End Tag Table
 

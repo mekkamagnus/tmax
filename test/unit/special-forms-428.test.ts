@@ -215,6 +215,16 @@ const rowsOf447 = (lines: string[]): string[] => OF_447.map((name) => `[${name}]
  *  helpgrep: shell-start and shell-exit now say how to come back, and shell-resume is new. */
 const ROWS_OF_641 = ["[shell-start]", "[shell-exit]", "[shell-resume]"];
 
+/** The rows that #681 (the view of a terminal) adds to a page of apropos or of helpgrep, or changes: shell-start and
+ *  shell-exit say how the keys come back now; the view has its functions, its primitives and its mode. */
+const ROWS_OF_681 = [
+  ...ROWS_OF_641,
+  "[terminal-view-attach]", "[terminal-view-up]", "[terminal-view-p]", "[terminal-view-terminal]", "[terminal-view-refresh]",
+  "[terminal-view-sync-if-behind]", "[terminal-view-set-scroll-keys]", "[terminal-view-set-history-limit]", "[terminal-view-mode]",
+  "[terminal-view-register]", "[terminal-view-current-terminal]", "[terminal-view-name]", "[terminal-view-sync]",
+  "[terminal-view-behind-p]", "[terminal-view-kept-count]", "[terminal-view-scroll-bytes]",
+];
+
 const formData = (ed: Editor, name: string): unknown => ev(ed, `(describe-form-data "${name}")`);
 /** A page with the brackets around its names taken off: what the page is before `help-linkify` puts them. */
 const withoutBrackets = (page: string): string => page.replace(/\[([a-zA-Z][-a-zA-Z0-9]*)\]/g, "$1");
@@ -741,7 +751,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           const live = text.split("\n");
           // (and round 1 of the repair of the run, R3: the first sentence of shell-start on the page, read by sentenceOfShellStart)
           const record = sentenceOfShellStart(MAIN_PAGE(label), live.join("\n")).split("\n");
-          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_641]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_641]).join("\n"));
+          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_681]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_681]).join("\n"));
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
           // the row of the page is the header and the three lines of the docstring, WRITTEN here (never read from
@@ -786,7 +796,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // #641: the search of the page reaches three rows of the shell: shell-start (its docstring says how to come
       // back), shell-exit (it says that the terminal keeps running) and shell-resume (new). Without the three the
       // page is the record.
-      const rowsOf641 = ROWS_OF_641;
+      const rowsOf641 = ROWS_OF_681;
       const liveDefun = withoutRows(page(ed, callOf("helpgrep-run defun")).split("\n"), rowsOf641).join("\n");
       const recordDefun = withoutRows(MAIN_PAGE("helpgrep-run defun").split("\n"), rowsOf641).join("\n");
       expect(withoutLineNumbers(liveDefun)).toBe(withoutLineNumbers(recordDefun));

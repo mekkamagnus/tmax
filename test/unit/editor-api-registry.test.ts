@@ -93,7 +93,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #503: 478 -> 480 — tab-width-set / tab-width-get (the width of a tab: the setting the renderer reads).
     // #503, round 2: 480 -> 481 — string-display-width moves from the builtins of the stdlib to the API (it reads
     // the width of a tab of the config in an editor).
-    expect(live.length).toBe(481);
+    // #681: 481 -> 488 — the seven primitives of the view of a terminal (terminal-view-register, terminal-view-current-terminal,
+    // terminal-view-name, terminal-view-sync, terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes).
+    expect(live.length).toBe(488);
     expect(live).toEqual(expected);
   });
 

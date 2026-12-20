@@ -19,17 +19,19 @@ describe("#681 — the reference of T-Lisp (docs/tmax/tlisp.texinfo)", () => {
 
   test("shell-exit: the entry says that the editor is in its normal mode on the view of the terminal", () => {
     expect(reference).toContain("@deffn Command shell-exit");
-    expect(reference).toMatch(/@deffn Command shell-exit[\s\S]{0,600}?normal mode on the view of that terminal/);
+    expect(reference).toMatch(/@deffn Command shell-exit[\s\S]{0,600}?normal mode on the view of\s+that terminal/);
   });
 
-  test("shell-resume: the entry says that i or a gives it no key and that it is bound to no key", () => {
+  test("shell-resume: the entry says that i or a in the view of a terminal runs it, and that C-\\ is bound to no key", () => {
     expect(reference).toMatch(/@deffn Function shell-resume[\s\S]{0,900}?In the view of a terminal[\s\S]{0,200}?@kbd\{i\}/);
     expect(reference).toMatch(/@deffn Function shell-resume[\s\S]{0,1200}?bound to nothing in the normal state/);
   });
 
   test("the view has its entries: the mode, the keys of the scroll, the limit of the rows kept", () => {
     expect(reference).toContain("@deffn {Major Mode} terminal-view-mode");
-    expect(reference).toMatch(/@defvar terminal-view-scroll-keys[\s\S]{0,400}?\(setq terminal-view-scroll-keys/);
+    // the setting is a variable of a module: it is changed by its function, from an init file
+    expect(reference).toMatch(/@defvar terminal-view-scroll-keys[\s\S]{0,600}?terminal-view-set-scroll-keys/);
+    expect(reference).not.toMatch(/\(setq terminal-view-scroll-keys/);
     expect(reference).toMatch(/@defvar terminal-view-history-limit[\s\S]{0,300}?10,000|@defvar terminal-view-history-limit[\s\S]{0,300}?10000/);
     expect(reference).toMatch(/@deffn Function terminal-view-p[\s\S]{0,200}?@kbd\{C-\\\}/);
   });
@@ -38,7 +40,7 @@ describe("#681 — the reference of T-Lisp (docs/tmax/tlisp.texinfo)", () => {
 describe("#681 — the manual of the editor (docs/tmax/tmax.texinfo)", () => {
   test("the key C-\\ leaves the terminal mode and the editor is in its normal mode on the view", () => {
     expect(manual).not.toMatch(/^@item C-\\\nReturn to the terminal last left/m);
-    expect(manual).toMatch(/^@item C-\\\nLeave the terminal mode: the editor is in its normal mode on the view of the terminal/m);
+    expect(manual).toMatch(/^@item C-\\\nLeave the terminal mode: the editor is in its normal mode on the view of the\s+terminal/m);
   });
 
   test("the view of a terminal is a section of the manual: what it shows, i or a, the keys of the scroll, the limit", () => {

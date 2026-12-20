@@ -47,6 +47,7 @@ const TEST_FILES: Record<string, TestWay> = {
   "test/unit/workspace-major-mode-live-496.test.ts": "settings",
   // #640: the embedded editor and the client in pseudo-terminals, each with its private HOME, TMPDIR and socket.
   "test/unit/terminal-repaint-640.test.ts": "settings",
+  "test/unit/terminal-view-681.test.ts": "settings",
   // #641: the embedded editor in a pseudo-terminal, with its private HOME, TMPDIR and socket.
   "test/unit/shell-resume-641.test.ts": "settings",
 };
@@ -240,9 +241,10 @@ describe("#502: the scripts of the repository that call a door", () => {
     const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md"), "utf8");
     const said = /^\| The callers of the repository whose call is guarded \| ([0-9]+) \|/m.exec(spec)?.[1];
     expect(said).toBeDefined();
-    // Six scripts (WAY_OF), eleven tests outside the pieces with the three settings (the live file of #504 since 2026-12-19, the live file of #496, the files of #640 and #641 since 2026-12-20), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
+    // Six scripts (WAY_OF), twelve tests outside the pieces with the three settings (the live file of #504 since 2026-12-19, the live file of #496, the files of #640 and #641, the file of #681 since 2026-12-20), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
     expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings" || way === "flag").length + 1);
-    expect(Number(said)).toBe(19);
+    // #681 adds its file: the 20.
+    expect(Number(said)).toBe(20);
     expect(Object.keys(WAY_OF).length).toBe(6);
   });
 
@@ -255,7 +257,7 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(files).toEqual(Object.keys(TEST_FILES).sort());
     // A test of the way "settings" carries a private HOME and a private TMPDIR itself.
     const withSettings = Object.entries(TEST_FILES).filter(([, way]) => way === "settings");
-    expect(withSettings.length).toBe(11);
+    expect(withSettings.length).toBe(12);
     // The check is SEEN to refuse (round 3, F-58): a source without its HOME settings does not
     // pass. It reads the FILE: the environment of each spawn of a TypeScript call is not read
     // here (SPEC-505 says so under Open).

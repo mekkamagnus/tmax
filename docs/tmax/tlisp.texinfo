@@ -7186,19 +7186,20 @@ runs in one, and what it draws is read back line by line.  @code{shell} starts
 one, @code{shell-send} writes to it, @code{shell-get-lines} reads what it shows
 and @code{shell-kill} ends it.  Each terminal is known by its number, a string
 that @code{shell} gives.  The command @code{shell-start} of the core (SPC !)
-starts one and gives the keys to it; @kbd{C-\} gives the keys back to the editor
-while the terminal keeps running, and @kbd{C-\} again returns to it (the
-command @code{shell-resume} of the core).  A program that needs no terminal is
+starts one and gives the keys to it; @kbd{C-\} leaves it: the editor is then in
+its normal mode on the view of that terminal (the section below), and the
+terminal keeps running.  A program that needs no terminal is
 started by @code{comint-run} (see the section Comint Buffers), which also puts
 what it writes into a buffer.
 
-@deffn Function shell &optional cwd
+@deffn Function shell &optional cwd history-limit
 Start a terminal and give its number as a string: @code{term-} and eight
 letters or digits, another at each call.  The program of the terminal is the
 one the variable @code{SHELL} of the environment names, started in the folder
 @var{cwd} when it is given, else in the working folder of the editor.  The
 terminal has the width of the terminal of the editor and one row less than its
-height.  The editor does not change its mode: the command @code{shell-start} of
+height.  It keeps at most @var{history-limit} rows above its screen, for its
+view (a whole number from 0; 10,000 when it is not given).  The editor does not change its mode: the command @code{shell-start} of
 the core does.  @code{shell-kill} ends the terminal by its number, and the
 program of the terminal with every process that program started; what that
 call can leave behind is read under @code{shell-kill}.  The examples start a
@@ -7362,16 +7363,18 @@ terminal survives that end, as it does when any terminal closes.
 
 @deffn Function shell-resume &optional id
 Return to a terminal that runs: the one @var{id} names when it is given, else
-the terminal last left with @kbd{C-\}.  The editor is in its terminal mode
+the terminal last left from the terminal mode.  The editor is in its terminal mode
 again, the keys go to that terminal, and its number is given back.  When that
 terminal does not run (it was ended, or none was left), nothing is started:
 the editor stays in its mode, @code{nil} is given, and the status line says
 that no terminal is running.  A number is read with @code{shell-list}.
 
-The command @code{shell-resume} of the core is what @kbd{C-\} runs in the
-normal state; in the terminal mode the same key leaves it and the terminal
-keeps running.  @code{shell-start} (@kbd{SPC !}) always starts a terminal of
-its own.  The examples end every terminal they start.
+In the view of a terminal, @kbd{i} and @kbd{a} run it (the command
+@code{terminal-view-attach} of the core): they give the keys back to the
+program.  @kbd{C-\} is bound to nothing in the normal state: in the terminal
+mode it leaves the terminal (@code{shell-exit}).  @code{shell-start}
+(@kbd{SPC !}) always starts a terminal of its own.  The examples end every
+terminal they start.
 @example
 (shell-resume)                                                             ; => nil
 (let ((id (shell-start))) (shell-exit) (let ((same (equal id (shell-resume)))) (shell-exit) (shell-kill id) same))   ; => t
@@ -7379,6 +7382,144 @@ its own.  The examples end every terminal they start.
 (let ((id (shell-start))) (shell-exit) (shell-kill id) (shell-resume))     ; => nil
 @end example
 @end deffn
+
+@deffn Command shell-exit
+Leave the terminal mode: the editor is in its normal mode on the view of
+that terminal, with the cursor on the last line of the view.  The program
+keeps running.  @kbd{C-\} runs it in the terminal mode.  With no terminal
+left from the terminal mode, the editor stays in its normal mode and says
+that there is nothing to show.
+@end deffn
+
+@deffn Command terminal-view-attach
+Give the keys back to the program of the view shown: the editor is in its
+terminal mode again.  When that program has ended, the editor stays on the
+view and the status line says so: the text of the view stays.  In the view
+@kbd{i}, @kbd{a}, @kbd{I} and @kbd{A} run it.
+@end deffn
+
+@deffn Command terminal-view-up
+In the view of a terminal, move up one line, or as many as a count says.
+On the first line of the view, with no line of the program kept above, the
+key of the scroll goes to the program instead (@code{terminal-view-scroll-keys}).
+@kbd{k} runs it in the view.
+@end deffn
+
+@deffn {Major Mode} terminal-view-mode
+The mode of the buffer of the view of a terminal: read-only, it holds the
+lines its program wrote as they were drawn (a line the width wrapped over
+several rows is one line).  In the normal state of this mode @kbd{i},
+@kbd{a}, @kbd{I} and @kbd{A} run @code{terminal-view-attach} and @kbd{k}
+runs @code{terminal-view-up}; every other key is the key of the normal
+state.
+@end deffn
+
+@deffn Function terminal-view-p
+Give @code{t} when the buffer shown is the view of a terminal, else
+@code{nil}.  A buffer is the view of a terminal from the start of that
+terminal: @kbd{C-\} shows the view, it does not make it.
+@example
+(terminal-view-p)                                                    ; => nil
+@end example
+@end deffn
+
+@deffn Function terminal-view-terminal
+Give the number of the terminal whose view is the buffer shown, else
+@code{nil}.
+@end deffn
+
+@deffn Function terminal-view-name id
+Give the name of the buffer that is the view of the terminal @var{id}, else
+@code{nil} when that terminal has no view.
+@end deffn
+
+@deffn Function terminal-view-register name id
+Make the buffer @var{name} the view of the terminal @var{id}.  The command
+@code{shell-start} does it for each terminal it starts, with the buffer the
+function @code{terminal-view-free-name} of its module names.
+@end deffn
+
+@deffn Function terminal-view-current-terminal
+Give the number of the terminal whose view is the buffer shown, else
+@code{nil}: what @code{terminal-view-terminal} gives.
+@end deffn
+
+@deffn Function terminal-view-sync name
+Bring the text of the buffer @var{name} up to date with what the terminal
+it is the view of holds: the lines the program wrote.  Give how many whole
+lines stopped being kept above the screen by this update (the limit was
+reached), else 0; @code{nil} when the buffer is not the view of a terminal.
+The cursor does not move by this call.
+@end deffn
+
+@deffn Function terminal-view-behind-p
+Give @code{t} when the terminal of the view shown wrote since the text of
+the view was last brought up to date, else @code{nil}.
+@end deffn
+
+@deffn Function terminal-view-kept-count &optional id
+Give how many rows the terminal @var{id} keeps above its screen; with no
+@var{id}, the terminal of the view shown (0 when the buffer shown is not the
+view of a terminal).
+@example
+(terminal-view-kept-count)                                           ; => 0
+@end example
+@end deffn
+
+@deffn Function terminal-view-scroll-bytes id key
+Give the bytes a terminal sends to the program of the terminal @var{id} for
+the key @var{key}, named as the editor names a key (@code{Up},
+@code{PageUp}, @code{C-u}, @dots{}): the arrows go as the program asked for
+them.  @code{nil} for a name that is not a key a terminal sends.
+@end deffn
+
+@deffn Function terminal-view-refresh
+Bring the view shown up to date with what its program wrote, by the follow
+rule: the cursor on the last line stays on the last line (the view follows
+the new output); higher, it stays on the same text.  Give @code{t}, or
+@code{nil} when the buffer shown is not the view of a terminal.  The editor
+runs it before each key and each time its state is read.
+@end deffn
+
+@deffn Function terminal-view-sync-if-behind
+Run @code{terminal-view-refresh} when the view shown is behind its terminal
+(@code{terminal-view-behind-p}): give what it gave, else @code{nil}.
+@end deffn
+
+@deffn Function terminal-view-set-scroll-keys key
+Set the key of the scroll to @var{key} and give @var{key}.  Takes effect at
+the next @kbd{k}.
+@example
+(editor/commands/shell/terminal-view-set-scroll-keys "PageUp")       ; => "PageUp"
+@end example
+@end deffn
+
+@deffn Function terminal-view-set-history-limit rows
+Set @code{terminal-view-history-limit} to @var{rows} and give @var{rows}.
+A terminal started from now on keeps that many rows; one already started
+keeps its own limit.
+@example
+(editor/commands/shell/terminal-view-set-history-limit 5000)        ; => 5000
+@end example
+@end deffn
+
+@defvar terminal-view-scroll-keys
+The key sent to the program when @kbd{k} is pressed on the first line of
+the view and the terminal keeps no line above: a string, the name the editor
+gives a key.  @code{"Up"} by default.  It is sent as a terminal sends that
+key to the program (@code{terminal-view-scroll-bytes}).  It is a variable of
+the module @code{editor/commands/shell}: set it with the function
+@code{terminal-view-set-scroll-keys}, read it by its qualified name
+@code{editor/commands/shell/terminal-view-scroll-keys}.
+@end defvar
+
+@defvar terminal-view-history-limit
+How many rows a terminal keeps above its screen, for its view:
+@code{10000} by default.  Read when a terminal is started.  It is a variable
+of the module @code{editor/commands/shell}: set it with the function
+@code{terminal-view-set-history-limit}, read it by its qualified name
+@code{editor/commands/shell/terminal-view-history-limit}.
+@end defvar
 
 @node Editor API --- Folds
 @chapter Editor API --- Folds

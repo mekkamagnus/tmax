@@ -1,4 +1,5 @@
 # #406: 466 -> 467 — module-reload (a module that is loaded can be loaded again from a file).
+# #681 — the view of a terminal: 481 -> 488 — the seven primitives of the view (terminal-view-register, terminal-view-current-terminal, terminal-view-name, terminal-view-sync, terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes).
 # #393: 463 -> 466 — form completeness, top-level form at point, and undo-history-forget (the
 # history of the undo of one buffer begins anew: fixed lines (ADR-0334) are the 461 -> 463 above).
 # #375 (grading round 3): 448 -> 450 — buffer-id + buffer-id-name (the identity of a
@@ -35,7 +36,6 @@
 # of it; the setting the renderer, set-tab-width and insert-tab read).
 # #503, round 2: 480 -> 481 — string-display-width (it was a builtin of the stdlib; in an editor the entry of the API
 # answers, with the width of a tab of the config).
-
 add-hook
 append-file
 aref
@@ -73,7 +73,6 @@ buffer-delete
 buffer-delete-range
 buffer-face-clear
 buffer-faces
-buffer-languages
 buffer-filename
 buffer-fixed-lines
 buffer-get-char-at-position
@@ -85,6 +84,7 @@ buffer-id-name
 buffer-insert
 buffer-insert-at-position
 buffer-kill
+buffer-languages
 buffer-line
 buffer-line-count
 buffer-line-matches
@@ -99,8 +99,8 @@ buffer-scan-backward-from
 buffer-scan-forward-from
 buffer-set-face
 buffer-set-fixed-lines
-buffer-set-line-indent
 buffer-set-languages
+buffer-set-line-indent
 buffer-set-read-only
 buffer-sexp-before-point
 buffer-switch
@@ -137,6 +137,7 @@ clipboard-available?
 clipboard-get
 clipboard-set
 column-after-chars
+column-at-display-column
 column-before-chars
 comint-buffer-p
 comint-history-next
@@ -160,6 +161,7 @@ confirmation-token-mint
 confirmation-token-revoke
 current-module
 cursor-column
+cursor-display-columns
 cursor-line
 cursor-move
 cursor-position
@@ -207,6 +209,8 @@ documentation-list
 documentation-search
 downcase
 echo
+editor-adw-timer-start
+editor-adw-timer-stop
 editor-command-line
 editor-enter-command-mode
 editor-eval-tlisp
@@ -283,6 +287,7 @@ kill-ring-rotate
 kill-ring-save
 kill-ring-yank
 last-command
+line-display-width
 line-first-column
 line-first-non-blank
 line-last-column
@@ -395,9 +400,9 @@ search-clear-highlights
 search-direction-get
 search-find-all-matches
 search-forward
+search-incremental-active-p
 search-incremental-backspace
 search-incremental-cancel
-search-incremental-active-p
 search-incremental-finish
 search-incremental-start
 search-incremental-update
@@ -423,6 +428,10 @@ shell-kill
 shell-list
 shell-resize
 shell-send
+sidescroll-get
+sidescroll-set
+sidescrolloff-get
+sidescrolloff-set
 signal
 snippet-current-field
 snippet-exit-internal
@@ -435,6 +444,7 @@ snippet-parse-body
 snippet-prev-field-internal
 snippet-reload
 snippet-start-expansion
+string-display-width
 string-match
 string-match-spans-all
 symbol-at-cursor
@@ -448,7 +458,16 @@ syntax-highlight-line
 syntax-highlight-toggle
 syntax-set-language
 syntax-tokenize-line
+tab-width-get
+tab-width-set
 terminal-height-get
+terminal-view-behind-p
+terminal-view-current-terminal
+terminal-view-kept-count
+terminal-view-name
+terminal-view-register
+terminal-view-scroll-bytes
+terminal-view-sync
 terminal-width-get
 text-object-region
 tlisp-form-complete-p
@@ -505,15 +524,3 @@ yank-register-get
 yank-register-set
 yank-to-line-end
 yank-word
-editor-adw-timer-start
-editor-adw-timer-stop
-cursor-display-columns
-column-at-display-column
-line-display-width
-sidescroll-set
-sidescroll-get
-sidescrolloff-set
-sidescrolloff-get
-tab-width-set
-tab-width-get
-string-display-width

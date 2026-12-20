@@ -1,4 +1,5 @@
 # Refrozen 107->109 (issue #298): +getClientLaunchDir/+setClientLaunchDir — the
+# #681 — the view of a terminal: + terminalViewFor, terminalViewShown, refreshTerminalView (the view of a terminal is live); the methods of the pieces before that were not in this file are written here as the editor has them.
 # client's launch directory (connect-frame handshake) feeds fikra's
 # client-context thread-root resolution.
 # Refrozen 109->110 (issue #318): +tlispInterpreter — the typed read-only
@@ -15,13 +16,18 @@ applyWorkspace
 associateBufferFilename
 attachFileBuffer
 buryBuffer
+callDebuggerHook
 classifyCommand
 clearModifiedFlags
 clearSelection
 collectVisibleGlobalBindings
 commandHead
+commandScope
+computeWindowEdgeMarks
+computeWindowWrap
 consumeCount
 createBuffer
+deliveredName
 drainCommands
 enqueueCmd
 ensureCoreBindingsLoaded
@@ -34,6 +40,7 @@ executeCommandAsync
 exportWorkspace
 findBufferName
 flushLog
+followTheCursor
 getAllGlobalBindings
 getAutoModeRules
 getBufferDetails
@@ -69,6 +76,8 @@ handleKey
 initializeAPI
 isCountActive
 isRunning
+keyName
+keyScope
 killBuffer
 loadBindingsFromFile
 loadCoreBindings
@@ -82,6 +91,7 @@ logMessage
 logProgram
 lookupGlobalBinding
 markBuffersModified
+migrateModeState
 minibufferViewFromTlisp
 normalizeKey
 notifyStateChange
@@ -91,9 +101,11 @@ openOrCreateFile
 pickKillSurvivor
 rebindFocusedWindowRecord
 recomputeHighlights
+refreshTerminalView
 registerMinorMode
 renameBuffer
 reportCommandError
+reportError
 resetCount
 resolveCallable
 saveFile
@@ -110,6 +122,8 @@ start
 stop
 switchBufferSilent
 switchWindow
+terminalViewFor
+terminalViewShown
 tlispInterpreter
 toAppError
 touchBuffer
