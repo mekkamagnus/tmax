@@ -342,8 +342,10 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
       seen[file] = headings.length;
       expect({ file, index: await index() }).toEqual({ file, index: nest(headings) });
     }
-    // the setup proves itself: every file has headings (511 outside every fence on the ten at the measure, M-75)
+    // the setup proves itself: every file has headings (the ten hold 511 outside every fence, as the line below reads)
     expect(Object.values(seen).every((n) => n >= 10)).toBe(true);
+    // and their number is the one of the measure (M-30, and M-75 corrected by M-80): 511 headings on the ten files
+    expect(Object.values(seen).reduce((sum, n) => sum + n, 0)).toBe(511);
   });
 
   test("C-3 the index is made again at each call: a heading typed after one call is in the next (Q-2)", LIMIT, async () => {
@@ -676,6 +678,19 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
     expect(await refusal("(ast-parse-buffer)")).toContain("Expected identifier after package");
     expect(await index()).toBeNull();
     expect(await ev("(buffer-current)")).toBe(fixture("go", "main.go"));
+  });
+
+  test("C-7 a tree older than the buffer is not read: after one character on a parsed file the index is nil while the tree is still in the cache, and it comes back with the next parse", LIMIT, async () => {
+    await open(fixture("python", "shapes.py"));
+    await parse();
+    const before = leaves((await index())!);
+    expect(before.length).toBeGreaterThan(0);
+    expect(await refusal('(progn (cursor-move 0 0) (buffer-insert "x") nil)')).toBe("");
+    // the tree of the text before the character is in the cache still (its count is not 0): its lines are not those of the buffer
+    expect([Number(await ev("(ast-count-nodes)")) > 0, await index()]).toEqual([true, null]);
+    // the next parse reads the text of now: the index is back, a line lower nowhere
+    expect(String(await ev("(ast-parse-buffer)")).match(/^([a-z-]+):/)?.[1]).toBe("ast");
+    expect(leaves((await index())!)).toEqual(before);
   });
 
   test("C-8 a buffer of a language without a parser (JSON, CSS, shell, text) and the scratch buffer answer nil", LIMIT, async () => {

@@ -489,16 +489,19 @@ export function createAstOps(deps: AstOpsDeps): Map<string, TLispFunctionImpl> {
    * ast-definitions — the named places of the tree in the cache of the current buffer, as entries.
    * Usage: (ast-definitions)
    * Each entry is a hashmap with name, line, column, kind, level and children, nested as the tree
-   * nests them. Answers nil when the buffer has no tree in the cache: no parse is started.
+   * nests them. Answers nil when the buffer has no tree in the cache, and when the tree is older than
+   * the text of the buffer (an edit empties no cache): no parse is started.
    */
   api.set("ast-definitions", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const argsV = validateArgsCount(args, 0, "ast-definitions");
     if (Either.isLeft(argsV)) return Either.left(argsV.left);
 
+    const text = deps.getBufferText();
     const cached = getCachedAST(deps.getBufferName());
-    if (!cached) return Either.right(createNil());
+    // the places of a tree are those of the text it was parsed from: of another text they say nothing
+    if (!cached || cached.sourceHash !== sourceHash(text)) return Either.right(createNil());
 
-    const definitions = definitionsOf(cached.tree, cached.tree.language, deps.getBufferText());
+    const definitions = definitionsOf(cached.tree, cached.tree.language, text);
     if (definitions.length === 0) return Either.right(createNil());
     return Either.right(createList(definitions.map((definition) => definitionToValue(definition, 1))));
   });
