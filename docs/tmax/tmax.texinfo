@@ -4765,12 +4765,13 @@ with none under, it says @code{Not in a code block}.
 Try to execute the blocks of the buffer (@code{markdown-execute-all-blocks}):
 every line that begins with three backquotes followed at once by
 @samp{sh}, @samp{bash}, @samp{js}, @samp{jsx}, @samp{ts}, @samp{tsx},
-@samp{py} or @samp{python} is taken for the first line of a block (so a
-line named @samp{json} or @samp{python3} counts too), and the command
-of @kbd{, e} runs on each.  The status line says @code{Executed @var{n}
-blocks}, the count of the tries: a block of another language is left
-alone and counted (measured: @samp{json} and @samp{python3} gave
-@code{Executed @var{n} blocks} with the count 2 and nothing executed).
+@samp{py} or @samp{python} is taken for the first line of a block, and
+the command of @kbd{, e} runs on each.  The status line says
+@code{Executed @var{n} blocks}, the count of the tries, made or not
+(measured: blocks named @samp{json} and @samp{python3}, which begin
+like @samp{js} and @samp{py}, gave the count 2 and were left alone; a
+block named @samp{foo}, which begins like none of them, is not
+counted).
 @item @kbd{, k c}
 Take the comment of the results under the block away
 (@code{markdown-clear-results}): the status line says @code{Cleared
@@ -4791,7 +4792,8 @@ On this head, measured, the key is not reached: @kbd{, t} runs first
 (it aligns the table, or @code{Not in a table} is said) and @kbd{f}
 then waits for a character to find.  The command it was bound for,
 @code{markdown-table-eval-formula}, evaluates the formulas written in
-comments under the table (@code{Not in a table} elsewhere), lines such
+comments under the table (@code{Not in a table} when the table is not
+found: read in the code), lines such
 as @samp{<!-- tblfm: @@2$3=@@2$1+@@2$2 -->} (row 2, column 3 is the sum
 of its columns 1 and 2): it looks from the line of the cursor down for
 a line that begins with @samp{<!-- tblfm:}, and tries up to ten times

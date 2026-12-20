@@ -4407,12 +4407,12 @@ the shell as it is; ‘js’, ‘jsx’, ‘ts’ and ‘tsx’ to ‘bun run -�
      Try to execute the blocks of the buffer
      (‘markdown-execute-all-blocks’): every line that begins with three
      backquotes followed at once by ‘sh’, ‘bash’, ‘js’, ‘jsx’, ‘ts’,
-     ‘tsx’, ‘py’ or ‘python’ is taken for the first line of a block (so
-     a line named ‘json’ or ‘python3’ counts too), and the command of ‘,
-     e’ runs on each.  The status line says ‘Executed N blocks’, the
-     count of the tries: a block of another language is left alone and
-     counted (measured: ‘json’ and ‘python3’ gave ‘Executed N blocks’
-     with the count 2 and nothing executed).
+     ‘tsx’, ‘py’ or ‘python’ is taken for the first line of a block, and
+     the command of ‘, e’ runs on each.  The status line says ‘Executed
+     N blocks’, the count of the tries, made or not (measured: blocks
+     named ‘json’ and ‘python3’, which begin like ‘js’ and ‘py’, gave
+     the count 2 and were left alone; a block named ‘foo’, which begins
+     like none of them, is not counted).
 ‘, k c’
      Take the comment of the results under the block away
      (‘markdown-clear-results’): the status line says ‘Cleared results’
@@ -4432,19 +4432,19 @@ the shell as it is; ‘js’, ‘jsx’, ‘ts’ and ‘tsx’ to ‘bun run -�
      (it aligns the table, or ‘Not in a table’ is said) and ‘f’ then
      waits for a character to find.  The command it was bound for,
      ‘markdown-table-eval-formula’, evaluates the formulas written in
-     comments under the table (‘Not in a table’ elsewhere), lines such
-     as ‘<!-- tblfm: @2$3=@2$1+@2$2 -->’ (row 2, column 3 is the sum of
-     its columns 1 and 2): it looks from the line of the cursor down for
-     a line that begins with ‘<!-- tblfm:’, and tries up to ten times
-     while such a line stands anywhere in the buffer; each try counts,
-     even when it says ‘Invalid formula: FORMULA’, ‘Row N out of range’
-     or ‘Column N out of range’, and the last message can cover those
-     (read in the code).  The status line then says ‘Evaluated N
-     formula(s)’, the count of the tries, or ‘No formula found below
-     table’.  Called once by itself, for the measure, on a table that
-     holds the comment the other key writes, it said ‘Evaluated N
-     formula(s)’ with the count 1 and wrote ‘ERR’ in the row of the
-     marks of the table (at fault).
+     comments under the table (‘Not in a table’ when the table is not
+     found: read in the code), lines such as ‘<!-- tblfm: @2$3=@2$1+@2$2
+     -->’ (row 2, column 3 is the sum of its columns 1 and 2): it looks
+     from the line of the cursor down for a line that begins with ‘<!--
+     tblfm:’, and tries up to ten times while such a line stands
+     anywhere in the buffer; each try counts, even when it says ‘Invalid
+     formula: FORMULA’, ‘Row N out of range’ or ‘Column N out of range’,
+     and the last message can cover those (read in the code).  The
+     status line then says ‘Evaluated N formula(s)’, the count of the
+     tries, or ‘No formula found below table’.  Called once by itself,
+     for the measure, on a table that holds the comment the other key
+     writes, it said ‘Evaluated N formula(s)’ with the count 1 and wrote
+     ‘ERR’ in the row of the marks of the table (at fault).
 ‘, t i’
      On this head, measured, the key is not reached: ‘, t’ runs first
      and ‘i’ then enters the insert state.  The command it was bound
@@ -5751,13 +5751,13 @@ Node: Kill Ring186734
 Node: Buffer Management188505
 Node: Dired190977
 Node: Markdown197554
-Node: The ADW View226004
-Node: Configuration232748
-Node: Plugin System240083
-Node: Frontends242283
-Node: Troubleshooting244357
-Node: Command Reference246826
-Node: Index253440
+Node: The ADW View226038
+Node: Configuration232782
+Node: Plugin System240117
+Node: Frontends242317
+Node: Troubleshooting244391
+Node: Command Reference246860
+Node: Index253474
 
 End Tag Table
 
