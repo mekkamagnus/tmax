@@ -6,8 +6,9 @@
  * bring the text of the view up to date with it.
  *
  * Provides: terminal-view-register, terminal-view-current-terminal, terminal-view-name, terminal-view-sync,
- * terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-keys, terminal-view-set-scroll-keys,
- * terminal-view-history-limit, terminal-view-set-history-limit.
+ * terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes.
+ * (The two settings of the view — terminal-view-scroll-keys, terminal-view-history-limit — and the functions that set
+ * them are T-Lisp, in shell.tlisp.)
  * @see SPEC-681 terminal-view
  */
 
