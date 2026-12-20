@@ -155,6 +155,32 @@ socket, temp folder and home typed in its command line.
   lead names the path of the recording of CodeBuddy. The capture of Claude Code (`agent-claude-code.raw`) stays under
   the fixture as the first recording; no row reads it until then.
 
+## Seen red (C-9)
+
+- R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
+  through `scripts/run-bounded.ts`): 31 rows fail and the file of the history cannot load ("Cannot find module
+  ../../src/core/terminal-screen.ts"). Two rows of the real path were red for a wrong setup (a wait on a row that had
+  left the screen; a client that took no key because no buffer was on it): their setup was corrected, and both were
+  seen red for the defect (`red-before-2.log`): after `C-\` the screen shows the buffer of before, not the view.
+- R-2. 2026-12-20 at 19:10, on a disposable copy of `1544bd99` (a temp folder; `node_modules` linked) with the FINAL
+  rows of the branch — the six files of the piece, the rows of #641 as corrected, and the two assertions added to the
+  decision to repaint — (`red-final-on-1544bd99.log`, `junit.xml` read by `GRADE/681/measure/junit-passes.ts`):
+  46 rows ran, 36 fail, 10 pass; the file of the history cannot load. Of the 10: seven are rows that were already in
+  `test/unit/repaint-decision.test.ts` (not of this piece), two are rows of #641 kept as they were (`shell-resume
+  starts no terminal …`, `the manual of the editor names C-\`), and one was a row of the draw file that proved
+  nothing on the old code ("the rows the frame shows begin at the top of its view"). That row was strengthened
+  (the cursor counted in rows as drawn) and seen red on the copy after (`junit-draw.xml`: the draw file has 9 rows,
+  0 pass) and green on the branch.
+- R-3. The 17 rows of the history file cannot run one by one on the code before: the module they read does not exist
+  there. They were seen red at the first runs with the module present and before its rules were right: 6 red
+  (`green-core-3.log`), 5 (`green-core-4.log`), 2 (`green-core-5.log`: a wrap at a carriage return), 2
+  (`green-core-8.log`), 5 (`green-core-9.log`: the marker a shell prints for a line without its newline), 0
+  (`green-core-10.log`).
+- M-25. main moved under the tab: `origin/main` is `2fcbdfb2` at 19:02, when the clock was read (it was `1544bd99` at the start). On a
+  disposable copy of it, `test/unit/chore44-baseline-inventory.test.ts` is red by two names before this piece:
+  "Editor public method surface" and "Markdown public command inventory" (eleven methods and six functions that
+  pieces before added without writing the baselines).
+
 ## Round 1 — not yet
 
 ## Evidence (written once, at the end)

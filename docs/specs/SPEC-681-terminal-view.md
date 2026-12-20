@@ -39,6 +39,10 @@ last line and stays where it was put when it is not. Both frontends show the sam
   repository and a row reads only a copy with the key parts and the personal data replaced); Q-4 "1 but it should
   be noted that Claude Code can be put into scroll mode" (the alternate screen is another piece; the note is the
   word of the user, not a measure: the record holds it so).
+- 2026-12-20 at 17:45 (the second dialog of the lead, the comment on #681): Q-5 "the Up arrow, one by k, as one setting
+  that can be changed"; Q-6 "they return to the program too, as i and a do"; Q-11 "the view stays in the list with its
+  text, and i says that the program has ended". Q-7 to Q-10 were not put to the user: they stand on the recommended
+  options of the tab.
 
 ## Criteria
 
@@ -84,26 +88,19 @@ text. Every point marked "asks" is built on its recommended option.
 - **Q-2** DECIDED 2026-12-20 at 17:40: "10,000" (one value, easy to change: `terminal-view-history-limit`).
 - **Q-3** DECIDED 2026-12-20 at 17:40: "BOTH recordings, BEFORE GOING ON".
 - **Q-4** DECIDED 2026-12-20 at 17:40: "1 but it should be noted that Claude Code can be put into scroll mode".
-- **Q-5 (asks)** Which keys are "the scroll keys" sent to the program. (a) the Up arrow, one by
-  `k`, a value a person can set (`terminal-view-scroll-keys`); (b) Page Up; (c) the reports of a
-  mouse wheel. Recommended: (a): a pager reads it, and a shell takes it as its own key. State:
-  open.
-- **Q-6 (asks)** `I` and `A` in the view. (a) they return to the program too (they enter the
-  insert mode elsewhere); (b) they do nothing. Recommended: (a). State: open.
-- **Q-7 (asks)** The numbers of lines in the view. (a) none: a row of the width of the terminal
-  could not be drawn as it was drawn beside them; (b) the numbers of the editor. Recommended:
-  (a). State: open.
-- **Q-8 (asks)** A tab in a copy. (a) as the cells hold it: blanks to the stop of the tab, as
-  every terminal copies; (b) the character of the tab. Recommended: (a). State: open.
-- **Q-9 (asks)** The blank cells at the end of a row. (a) kept when they carry a style (a
-  background, a reverse video: a bar drawn by a program), dropped otherwise; (b) always kept;
-  (c) always dropped. Recommended: (a). State: open.
-- **Q-10 (asks)** Where the cursor is when `C-\` shows the view. (a) on the last line, column 1,
-  so that the view follows from then; (b) where the cursor of the program was. Recommended: (a).
-  State: open.
-- **Q-11 (asks)** When the program of a view ends (it exits, or its terminal is killed). (a) the
-  view stays in the list with its text, and `i` says that the program has ended; (b) the view
-  goes with it. Recommended: (a). State: open.
+- **Q-5** DECIDED 2026-12-20 at 17:45: "the Up arrow, one by k, as one setting that can be changed" (`terminal-view-scroll-keys`, a
+  key by its name; changed with `terminal-view-set-scroll-keys`).
+- **Q-6** DECIDED 2026-12-20 at 17:45: "they return to the program too, as i and a do".
+- **Q-7** No numbers of lines in the view: the recommended option stands (not put to the user).
+  State: settled on the recommended option.
+- **Q-8** A tab in a copy as blanks up to the stop of the tab: the recommended option stands (not put to the user).
+  State: settled on the recommended option.
+- **Q-9** A blank cell at the end of a row kept only when it carries a colour: the recommended option stands (not
+  put to the user). State: settled on the recommended option.
+- **Q-10** The cursor on the last line, column 1, when the view opens: the recommended option stands (not put to
+  the user). State: settled on the recommended option.
+- **Q-11** DECIDED 2026-12-20 at 17:45: "the view stays in the list with its text, and i says that the program has
+  ended".
 - **Q-12** A program that writes while a command of the view runs is at most one tick (100 ms)
   behind the view; a command whose answer depends on the first line (`k`) brings the view up to
   date before it decides. Recommended: leave. State: open.
@@ -113,6 +110,9 @@ text. Every point marked "asks" is built on its recommended option.
 - **Q-14** After this piece `C-\` is bound to nothing in the normal state, as before #641. A
   terminal is reached from its view with `i`, and the view from the list of buffers.
   Recommended: leave. State: open.
+
+- **Q-15** The rows of the frame below the last line of the view are blank, not `~` as in a file (a terminal has
+  none). Recommended: blank. State: open.
 
 ## Out of this piece
 
@@ -138,7 +138,22 @@ scroll mode". What that piece needs from this one: every change of the alternate
 (`scrollUp`, the condition of the full primary screen); a program there scrolls by drawing its screen again, so
 the piece compares the rows before and after a change, which this piece does not record.
 
-Found on the way, for the lead to file:
+Found on the way by the building of the piece, for the lead to file:
+
+- A status message draws over the LAST row of the buffer (`src/client/tui-client.ts`, the row `height - 2` in
+  `render`; the embedded editor likewise): in a view the cursor is on the last line by design, so a message hides
+  the cursor until the next message. The view says no message when it opens for that reason (it ends the message of
+  the terminal mode).
+- The switch of a buffer puts the cursor on its first line (#127, `src/editor/api/buffer-ops.ts`, `buffer-switch`):
+  one who comes back to a view by the list of buffers is at its first line, not where the program writes now.
+- The primitive `key-binding` with a state answers the first mapping of the key in that state, whatever the major
+  mode of the buffer shown (`src/editor/editor.ts`): with one state bound by two major modes its answer depended on
+  the order of the loads. This piece makes it answer the binding of the major mode shown; without a state it still
+  answers the first mapping.
+- The pin of the baselines of CHORE-44 was red on main by two names before this piece (measured 2026-12-20 at 19:00
+  on a copy of `origin/main` `2fcbdfb2`: "Editor public method surface" — eleven methods; "Markdown public command
+  inventory" — six functions); this piece wrote the baselines again as the editor has them.
+
 
 - `ScreenBuffer.apply` with a `cursorMove` whose row is −1 puts the cursor on row −1 when the op is
   applied as it is; the translation lives in the caller (`src/core/terminal-manager.ts:49-55`;

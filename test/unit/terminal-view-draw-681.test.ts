@@ -101,8 +101,15 @@ describe("#681 — the view is drawn as it was drawn", () => {
     expect(getWrappedCursorColumn(viewState({ line: 1, column: 2 }), 100)).toBe(2);
   });
 
-  test("the rows the frame shows begin at the top of its view: a view scrolled by one line starts with the second", () => {
-    const rows = rowsOf(viewState({ line: 2, column: 0 }, { viewportTop: 1 }), 100);
-    expect(rows.slice(0, 2)).toEqual(["second", "third"]);
+  test("the rows the frame shows begin at the line of the top of the view, and the cursor is counted in rows as drawn", () => {
+    // the cursor on the second line: the first line takes two rows, so the cursor is on the third
+    const below = viewState({ line: 1, column: 2 }, { viewportTop: 0 });
+    expect(rowsOf(below, 100).slice(0, 4)).toEqual([LONG.slice(0, 100), LONG.slice(100), "second", "third"]);
+    expect(getWrappedCursorRow(below, 6, 100)).toBe(2);
+    expect(getCursorScreenOffset(below, 6, 100)).toEqual({ row: 2, col: 2 });
+    // a view scrolled by one line does not show the line of two rows at all
+    const scrolled = viewState({ line: 2, column: 0 }, { viewportTop: 1 });
+    expect(rowsOf(scrolled, 100).slice(0, 2)).toEqual(["second", "third"]);
+    expect(getWrappedCursorRow(scrolled, 6, 100)).toBe(1);
   });
 });
