@@ -1,6 +1,6 @@
 # SPEC-691 — a buffer index per major mode (#691)
 
-Status: planned
+Status: built on 2026-12-21 (steps 4 and 5 on `issue-691`); the grading loop has not run
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-691-buffer-index.md` beside this file. This file changes only when the goal, a
