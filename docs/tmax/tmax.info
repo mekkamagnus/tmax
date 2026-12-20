@@ -633,17 +633,18 @@ File: tmax.info,  Node: The View of a Terminal,  Prev: M-x Mode,  Up: Editing Mo
 5.7 The View of a Terminal
 ==========================
 
-In the terminal mode ‘C-\’ leaves the program: the editor is in its
-normal mode on a read-only view of that terminal.  The view is a buffer
-of its own (‘*terminal*’) that holds the lines the program wrote, as
-they were drawn: their colours are kept, and a line the width of the
-terminal wrapped over several rows is one line, drawn where its rows
-ended.  The program keeps running, and the view is live: it follows what
-the program writes while the cursor is on the last line, and it stays
-where it was put when the cursor is higher; at the limit of what the
-terminal keeps, a cursor that is higher goes up with the lines that stop
-being kept, to the first line.  In the view, ‘i’ or ‘a’ gives the keys
-back to the program.
+In the terminal mode ‘C-\’ leaves the program (‘shell-exit’): the editor
+is in its normal mode on a read-only view of that terminal, in the major
+mode ‘terminal-view-mode’.  The view is a buffer of its own
+(‘*terminal*’) that holds the lines the program wrote, as they were
+drawn: their colours are kept, and a line the width of the terminal
+wrapped over several rows is one line, drawn where its rows ended.  The
+program keeps running, and the view is live: it follows what the program
+writes while the cursor is on the last line, and it stays where it was
+put when the cursor is higher; at the limit of what the terminal keeps,
+a cursor that is higher goes up with the lines that stop being kept, to
+the first line.  In the view, ‘i’ or ‘a’ gives the keys back to the
+program.
 
    Every command of the normal state works in the view: the motions, the
 visual mode and its copy, a search, ‘:’ and ‘SPC ;’.  The text is
@@ -689,6 +690,7 @@ commands.
 
 * Built-in Major Modes::   The language modes shipped with tmax.
 * Mode Detection::         How tmax chooses a mode automatically.
+* Buffers of the Tools::   The modes of the buffers that open on no file.
 * Minor Modes::            Optional behaviors layered on a major mode.
 
 
@@ -738,7 +740,7 @@ Mode             Extensions                    Highlighter
 *note Mode Detection:: for how to change that.
 
 
-File: tmax.info,  Node: Mode Detection,  Next: Minor Modes,  Prev: Built-in Major Modes,  Up: Major Modes
+File: tmax.info,  Node: Mode Detection,  Next: Buffers of the Tools,  Prev: Built-in Major Modes,  Up: Major Modes
 
 6.2 Mode Detection
 ==================
@@ -795,9 +797,379 @@ major modes; ‘v’ shows that list and hides it again.  With the editor in
 another state than normal, the page lists no key.
 
 
-File: tmax.info,  Node: Minor Modes,  Prev: Mode Detection,  Up: Major Modes
+File: tmax.info,  Node: Buffers of the Tools,  Next: Minor Modes,  Prev: Mode Detection,  Up: Major Modes
 
-6.3 Minor Modes
+6.3 The Modes of the Buffers of the Tools
+=========================================
+
+Not every buffer opens on a file: a command makes some of them, and each
+of these is in a major mode of its own.  Such a mode binds no key by
+name.  Its buffer carries a “keymap of its own”, and a key of that
+keymap wins over the key of the editor state that is spelled the same.
+The keys told here are therefore keys of these buffers alone: pressed in
+any other buffer, they do what the chapter *note Key Bindings:: says.  A
+command is named here by its short name; in the code its name begins
+with the name of its module (‘stagehand/status/stagehand-status-next’
+for ‘stagehand-status-next’).  *note Dired:: has its own chapter.  The
+rest are the buffer of the results of a search, the buffer of an error
+report, and the six buffers of “Stagehand”, the interface of the editor
+to a repository of ‘git’.
+
+6.3.1 The Buffer of the Results of a Search
+-------------------------------------------
+
+The buffer ‘*grep*’ is in the major mode ‘grep’.  The command
+‘grep-search’ fills it with the hits of a pattern: it takes the pattern
+and, as its second argument, the folder to search (the working folder of
+the editor when none is given).  A new search ends the one that ran
+before it.  On this head no key bound in the core calls the command.
+The buffer shows one hit a line, ‘file:line:column:text’, and is
+read-only; with no hit it holds the line ‘no matches for PATTERN’.
+
+‘Enter’
+     Open the hit under the cursor (‘grep-ret’): the file in a buffer,
+     the cursor on the line and the column of the hit, and the status
+     line says ‘grep: landed at LINE’.  On a line without a hit the
+     status line says ‘grep: no hit on this line’; with no hit at all,
+     ‘grep: no hits’.
+‘n’
+     Go to the next hit, around the end (‘grep-next’).  The status line
+     says ‘grep: hit J of N’.  A count typed before the key is the
+     stride: ‘2 n’ goes two hits further.
+‘p’
+     Go to the previous hit, around the end (‘grep-prev’).
+‘g’
+     Run the search again with its pattern and its folder
+     (‘grep-rerun’); the cursor returns to the first line.  The order of
+     the hits may differ from the first run.
+‘q’
+     End the search if it still runs and close the buffer (‘grep-quit’);
+     the status line says ‘grep: closed’.
+
+6.3.2 The Buffer of an Error Report
+-----------------------------------
+
+When a command written in T-Lisp ends in an error that nothing caught,
+the editor opens the report of the error in the buffer
+‘*Backtrace:OWNER*’, which is in the major mode ‘backtrace’.  OWNER
+names the frame that ran the command; in an editor started alone the
+name is ‘editor’.  The first line is the error (‘[TL1001] Undefined
+symbol: ...’); then one row a call, ‘N NAME FILE:LINE (ARGUMENTS)’, the
+call that failed first and then the calls that led to it.  A report can
+hold the first line alone.  The buffer is read-only.
+
+‘j’
+     Move down one line of the report (‘backtrace-next’); on the last
+     line the cursor stays.
+‘k’
+     Move up one line (‘backtrace-prev’); on the first line the cursor
+     stays.
+‘Enter’
+     Open in a second window the place the row names
+     (‘backtrace-enter’): on the first line, the place of the failure;
+     on the row of a call, the place where it was made.  On another row
+     the status line says ‘No frame on this line’.
+‘Tab’
+     On the row of a call, show under the row its arguments one a line
+     (‘arg 1: ...’) and the local variables of that moment (‘local NAME:
+     ...’); ‘Tab’ again folds them (‘backtrace-toggle’).  On the first
+     line the key does nothing.
+‘q’
+     Close the window of the source that ‘Enter’ opened, and go back to
+     the buffer and the position the editor had when the report opened
+     (‘backtrace-quit’).  The report itself stays: ‘M-x
+     debugger-last-error’ opens it again.
+
+6.3.3 The Buffers of Stagehand
+------------------------------
+
+Stagehand gives the status, the log, the differences and the stashes of
+a repository of ‘git’ in six buffers, each in a major mode of its own:
+‘*Stagehand*’, ‘*Commit-Message*’, ‘*Stagehand-Diff*’,
+‘*Stagehand-Log*’, ‘*Stagehand-Show*’ and ‘*Stagehand-Stash*’.  ‘SPC g’
+opens the first; the other five open from it.  The repository is the one
+that holds the file of the current buffer, else the one of the folder
+the client was started in.  With no repository the status line says
+‘Stagehand: not in a repository’ and no buffer opens.
+
+   Some keys ask a question in the minibuffer before they act.  ‘y’ then
+‘Enter’ carries the action out; ‘Enter’ alone answers no, since ‘n’ is
+the answer chosen first.
+
+6.3.3.1 The Status Buffer
+.........................
+
+The buffer ‘*Stagehand*’ is in the major mode ‘stagehand-status’.  It is
+read-only.  Two lines of header give the root of the repository and its
+state (‘unborn: BRANCH’ with no commit, ‘HEAD detached at SHA’ with no
+branch, ‘BRANCH no upstream’); then four sections, each with a header
+line ‘NAME (count)’ and one row a file with the two letters of the
+status of git before its name (‘?? untracked.txt’; a space and ‘M’ for a
+file changed in the working folder only): Untracked, Unstaged, Staged,
+Conflicted.  With nothing in the four sections a last line says ‘nothing
+to commit, working tree clean’.  The cursor stands on the header of the
+first section.  After a key changes the index or the files, the buffer
+is read again and the cursor stays on the row of its rank.
+
+‘Tab’
+     On a header, hide the rows of the section and show them again
+     (‘stagehand-status-fold-toggle’); the header stays, with its count.
+     On a file row the status line says ‘Stagehand: TAB folds section
+     headers’.  The folds are kept by ‘g’ and by the next ‘SPC g’ of the
+     same editor.
+‘n’
+     Go to the next visible row, around the end
+     (‘stagehand-status-next’).  The headers are rows too; the rows of a
+     hidden section are passed over.
+‘p’
+     Go to the previous visible row, around the end
+     (‘stagehand-status-prev’).
+‘Enter’
+     On a file row, open the file (‘stagehand-status-open-file’).  On a
+     header the status line says ‘Stagehand: no file on this row’.
+‘d’
+     Open the diff buffer for the row under the cursor
+     (‘stagehand-status-diff’): a row of Unstaged gives the changes of
+     the files, a row of Staged the changes in the index, and a header
+     gives one diff for the files of its section.  On a row of
+     Untracked, or on the header Untracked, the status line says
+     ‘untracked file --- no diff’ (‘untracked files --- no diff’); on an
+     empty section, ‘Stagehand: nothing to diff in this section’.
+‘s’
+     Put the file of the row in the index (‘stagehand-stage-file’), on a
+     row of Untracked or of Unstaged: the row moves to Staged and the
+     status line says ‘Stagehand: done’.  On a row of Staged it says
+     ‘Stagehand: s stages Untracked/Unstaged rows’; on a header,
+     ‘Stagehand: s stages file rows’.
+‘u’
+     Take the file of the row out of the index
+     (‘stagehand-unstage-file’), on a row of Staged.  On a row of
+     another section the status line says ‘Stagehand: u unstages Staged
+     rows’.  On the header of Staged the key is not refused: what was
+     measured, with one file in the index, is that the file was taken
+     out.
+‘D’
+     Throw away the changes of the file in the working folder, the file
+     itself staying, on a row of Unstaged (‘stagehand-discard-file’):
+     the minibuffer asks ‘Discard worktree changes to FILE? (y/n)’.  On
+     a row of Untracked the status line says ‘refusing to discard
+     untracked file’; on a row of Staged, ‘Stagehand: D discards
+     unstaged changes’.
+‘S’
+     Put in the index every row of the section under the cursor, a
+     header or a file row (‘stagehand-stage-section’), in Untracked or
+     Unstaged only: the status line says ‘applied N of N visited’.  On
+     the header of another section it says ‘Stagehand: nothing to do for
+     NAME’.
+‘U’
+     Take out of the index every row of the section Staged, from its
+     header or from one of its rows (‘stagehand-unstage-section’).  On
+     the header of another section the status line says ‘Stagehand:
+     nothing to do for NAME’.
+‘c’
+     Open the buffer of the commit message, empty
+     (‘stagehand-commit-new’); it needs a file in the index, else the
+     status line says ‘nothing staged’.  It works in a repository with
+     no commit.
+‘C’
+     Open the buffer of the commit message with the message of the last
+     commit (‘stagehand-commit-amend’): the commit replaces it.  With no
+     commit the status line says ‘no commits to amend’.
+‘R’
+     Open the buffer of the commit message as ‘C’ does
+     (‘stagehand-commit-reword’); on this head the two keys differ only
+     in the note of the status line.
+‘l’
+     Open the log buffer (‘stagehand-log-open’).  With no commit the
+     status line says ‘no commits yet’.
+‘Z’
+     Open the popup of the stashes (‘stagehand-stash’).
+‘g’
+     Read the repository again (‘stagehand-status-refresh’): the cursor
+     stays on the row of its rank and the folds stay.
+‘q’
+     Close the buffer (‘stagehand-status-quit’).
+
+6.3.3.2 The Buffer of the Commit Message
+........................................
+
+The buffer ‘*Commit-Message*’ is in the major mode ‘stagehand-commit’.
+‘c’, ‘C’ or ‘R’ in the status buffer opens it, and the editor is then in
+the insert state.  The status line says ‘commit (new): C-c C-c commits,
+C-c C-k aborts’, with ‘amend’ or ‘reword’ for the other two keys.
+
+‘C-c C-c’
+     Make the commit with the message of the buffer
+     (‘stagehand-commit-dispatch’): the buffer closes and the editor is
+     in the state normal again.  After ‘C’ or ‘R’ the commit replaces
+     the last one, with the index as it stands.  An empty message is
+     refused: the status line says ‘empty message’ and the buffer stays.
+     When git fails, the status line says ‘commit failed (EXIT) LINE’
+     and the buffer stays, for a second try.
+‘C-c C-k’
+     Close the buffer with no commit (‘stagehand-commit-abort’).
+‘C-g’
+     Close the buffer with no commit, as ‘C-c C-k’ does
+     (‘stagehand-commit-abort’).
+
+6.3.3.3 The Diff Buffer
+.......................
+
+The buffer ‘*Stagehand-Diff*’ is in the major mode ‘stagehand-diff’.
+‘d’ in the status buffer opens it, read-only.  Its first line is a title
+(‘Stagehand-Diff: FILE’); then the output of ‘git diff --no-color’, with
+colours: the lines that name the files, the lines ‘@’ that begin a hunk,
+the lines added and the lines removed.  The view is on one side: the
+changes of the files (“worktree view”) or the changes in the index
+(“cached view”).
+
+‘n’
+     Go to the next line ‘@’ (‘stagehand-diff-next’), around the end.
+     With one hunk the cursor stays.
+‘p’
+     Go to the previous line ‘@’ (‘stagehand-diff-prev’), around the
+     end.
+‘s’
+     Put the hunk under the cursor in the index
+     (‘stagehand-diff-stage-hunk’), in the worktree view: the status
+     line says ‘Stagehand: hunk applied’, the diff is read again and the
+     cursor is on the title line.  With the cursor on the title or on
+     the lines that name a file, the status line says ‘Stagehand: no
+     hunk at point’.  In the cached view it says ‘Stagehand: s stages
+     worktree hunks (open with d)’.
+‘u’
+     Take the hunk under the cursor out of the index
+     (‘stagehand-diff-unstage-hunk’), in the cached view.  In the
+     worktree view the status line says ‘Stagehand: u unstages cached
+     hunks’.
+‘D’
+     Throw away the hunk under the cursor in the files
+     (‘stagehand-diff-discard-hunk’), in the worktree view: the
+     minibuffer asks ‘Discard this hunk in the worktree? (y/n)’.  In the
+     cached view the status line says ‘Stagehand: D discards worktree
+     hunks’.
+‘g’
+     Read the diff again on the same side
+     (‘stagehand-diff-refresh-view’).  When nothing is left on that side
+     the buffer holds one line, ‘Stagehand-Diff: FILE --- no changes on
+     this side’.
+‘q’
+     Close the buffer (‘stagehand-diff-quit’).
+
+6.3.3.4 The Log Buffer
+......................
+
+The buffer ‘*Stagehand-Log*’ is in the major mode ‘stagehand-log’.  ‘l’
+in the status buffer runs ‘git log’ and writes its lines into the buffer
+as they come: one row a commit, ‘GRAPHSHA REFS SUBJECT’, with the first
+ten characters of the sha and the references that point to it; the rows
+of the graph stand between them.  When the run ends the status line says
+‘Stagehand: log --- N commits’ and the buffer is read-only.
+
+‘n’
+     Go to the next commit, around the end (‘stagehand-log-next’).  The
+     rows of the graph are passed over; from such a row, ‘n’ goes to the
+     commit below it.
+‘p’
+     Go to the previous commit, around the end (‘stagehand-log-prev’).
+‘Enter’
+     Open the show buffer for the commit under the cursor
+     (‘stagehand-log-show’).  On a row of the graph the status line says
+     ‘Stagehand: no commit on this row’.
+‘b’
+     Check out the commit under the cursor (‘stagehand-log-checkout’):
+     the minibuffer asks ‘Checkout SHA? (y/n)’.  When a branch points to
+     the commit the branch is checked out and the status line says
+     ‘checked out BRANCH’; else ‘detached at SHA’.
+‘c’
+     Apply the commit under the cursor on the branch that is checked out
+     (‘stagehand-log-cherry-pick’): the minibuffer asks ‘Cherry-pick
+     SHA? (y/n)’.  The status line says ‘cherry-picked SHA’, or
+     ‘Stagehand: cherry-pick failed (EXIT) LINE’.  The log is not read
+     again: ‘g’ does it.
+‘r’
+     Make a commit that undoes the commit under the cursor
+     (‘stagehand-log-revert’): the minibuffer asks ‘Revert SHA? (y/n)’.
+     The status line says ‘reverted SHA’, or ‘Stagehand: revert failed
+     (EXIT) LINE’.
+‘g’
+     Run the log again (‘stagehand-log-rerun’); the cursor returns to
+     the first row.
+‘q’
+     Close the buffer (‘stagehand-log-quit’).
+
+6.3.3.5 The Show Buffer
+.......................
+
+The buffer ‘*Stagehand-Show*’ is in the major mode ‘stagehand-show’.
+‘Enter’ in the log buffer fills it, read-only, with ‘git show --no-color
+SHA’, coloured like the diff buffer.
+
+‘n’
+     Go to the commit below in the log, which is older
+     (‘stagehand-show-next’).  At the oldest commit the status line says
+     ‘Stagehand: oldest commit’.
+‘p’
+     Go to the commit above in the log, which is newer
+     (‘stagehand-show-prev’).  At the newest commit the status line says
+     ‘Stagehand: newest commit’.
+‘q’
+     Close the buffer and go back to the log buffer
+     (‘stagehand-show-quit’).
+
+6.3.3.6 The Popup of the Stashes
+................................
+
+The buffer ‘*Stagehand-Stash*’ is in the major mode ‘stagehand-stash’.
+‘Z’ in the status buffer opens it, read-only.  Its first line shows the
+two flags of a creation (‘[{u}]ntracked off’, ‘[{k}]eep-index off’);
+then one row a stash, ‘stash@{0} WIP on BRANCH: SHA SUBJECT’, or the
+line ‘no stashes’.  The cursor stands on the first row.
+
+‘n’
+     Move down one line (‘stagehand-stash-next’), and no further than
+     the last line of the buffer, which is an empty line after the last
+     row.
+‘a’
+     Apply the stash under the cursor, which stays in the list
+     (‘stagehand-stash-apply’): the minibuffer asks ‘Stagehand: Apply
+     this stash? (may conflict) (y/n)’; the status line then says
+     ‘Stagehand: stash apply stash@{0} done’.  With no stash it says
+     ‘Stagehand: no stashes’.
+‘p’
+     Apply the stash under the cursor and drop it from the list
+     (‘stagehand-stash-pop’): the minibuffer asks ‘Stagehand: Pop this
+     stash? (may conflict) (y/n)’.
+‘D’
+     Drop the stash under the cursor (‘stagehand-stash-drop’): the
+     minibuffer asks ‘Stagehand: Drop this stash? <stash@{0}> (y/n)’.
+‘z’
+     Begin a creation (‘stagehand-stash-z’): the status line says
+     ‘Stagehand: z u (untracked) z k (keep-index) z z (create)’.  ‘z u’
+     turns the flag of the untracked files (‘stagehand-stash-u’) and ‘z
+     k’ the flag of the index (‘stagehand-stash-k’): the first line then
+     says ‘ON’.  ‘z z’ makes the stash with the two flags and closes the
+     popup; the status line says ‘Stagehand: stashed stash@{0}’, or
+     ‘Stagehand: nothing to stash’ when the working folder is clean.  A
+     key other than ‘z’ between two ‘z’ ends the beginning.
+‘u’
+‘k’
+     Without a ‘z’ before, the status line says ‘Stagehand: z first (the
+     creation prefix)’ (‘stagehand-stash-u’, ‘stagehand-stash-k’).
+‘g’
+     Read the list again (‘stagehand-stash-refresh’): the cursor goes to
+     the first row and the status line says ‘Stagehand: stash list
+     refreshed’.
+‘q’
+     Close the popup (‘stagehand-stash-quit’).
+
+   After ‘a’, ‘p’ or ‘D’ was answered yes, the cursor stands on the
+first line.
+
+
+File: tmax.info,  Node: Minor Modes,  Prev: Buffers of the Tools,  Up: Major Modes
+
+6.4 Minor Modes
 ===============
 
 Minor modes layer optional behavior on top of a major mode.  Notable
@@ -876,10 +1248,6 @@ File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: 
      its name in the minibuffer, with completion (*note M-x Mode::).  A
      count typed before it is not used and is not cleared: it stays for
      the key that follows.
-‘C-\’
-     Leave the terminal mode: the editor is in its normal mode on the
-     view of the terminal (‘shell-exit’).  The program keeps running;
-     ‘i’ or ‘a’ in the view gives it the keys again.
 
 7.1.3 Editing
 -------------
@@ -2997,39 +3365,48 @@ File: tmax.info,  Node: Dired,  Next: The ADW View,  Prev: Buffer Management,  U
 ********
 
 “Dired” lists a directory in the read-only buffer ‘*Dired*’, one entry a
-line, and manages the entries with vim-motion keys.  Open it with ‘SPC d
-d’, ‘M-x dired’ or ‘:dired’: the folder of the current file, or the
-working folder when the buffer has no file.  With ‘:dired’ DIR, that
-folder is listed; a relative name counts from the folder of the current
-file.  ‘SPC p d’ lists the root of the project.  The destinations of
-‘R’, ‘C’ and ‘+’ count from the listed folder in the same way.
+line, and manages the entries with vim-motion keys.  The buffer is in
+the major mode ‘dired’, and it carries a keymap of its own: the keys
+below are keys of the listing, and the key of the editor state that is
+spelled the same does not run there.  Open it with ‘SPC d d’, ‘M-x
+dired’ or ‘:dired’: the folder of the current file, or the working
+folder when the buffer has no file.  With ‘:dired’ DIR, that folder is
+listed; a relative name counts from the folder of the current file.
+‘SPC p d’ lists the root of the project.  The destinations of ‘R’, ‘C’
+and ‘+’ count from the listed folder in the same way.
 
 ‘j’
-     Move down an entry.
+     Move down an entry (‘dired-next-entry’).
 ‘k’
-     Move up an entry.
+     Move up an entry (‘dired-prev-entry’).
 ‘l’
-     Open the entry: a file in a buffer, a directory in its own listing.
-     <RET> and ‘o’ do the same.
+‘<RET>’
+‘o’
+     Open the entry: a file in a buffer, a directory in its own listing
+     (‘dired-open-entry’).
 ‘h’
-     Go up to the parent directory.
+     Go up to the parent directory (‘dired-up’).
 ‘g’
-     Read the directory again.
+     Read the directory again (‘dired-refresh’).
 ‘d’
-     Mark the entry for deletion (a ‘D’ before its name) and move down.
+     Mark the entry for deletion (a ‘D’ before its name) and move down
+     (‘dired-mark-delete’).  On the entry ‘..’ the status line says
+     ‘dired: cannot mark ..’ and nothing is marked.
 ‘u’
-     Take the mark off the entry and move down.
+     Take the mark off the entry and move down (‘dired-unmark’).
 ‘x’
      Show the plan for the marked entries, in the buffer
-     ‘*Dired-Delete-Plan*’.
+     ‘*Dired-Delete-Plan*’ (‘dired-execute-deletions’).  With no marked
+     entry the status line says ‘No marked entries’.
 ‘+’
-     Make a directory.
+     Make a directory (‘dired-create-directory’): the minibuffer asks
+     its name, and starts with the listed folder.
 ‘R’
-     Rename the entry.
+     Rename the entry (‘dired-rename-entry’).
 ‘C’
-     Copy the entry.
+     Copy the entry (‘dired-copy-entry’).
 ‘q’
-     Close the listing and return to the previous buffer.
+     Close the listing and return to the previous buffer (‘dired-quit’).
 
 12.1 A mark belongs to the entry
 ================================
@@ -3054,12 +3431,15 @@ content changed.  An entry that was removed takes its mark with it.
 their marks.  In the plan buffer:
 
 ‘y’
-     Ask the question.  It opens with an empty input.  <RET> on the
-     empty input cancels; the word ‘yes’ deletes the planned entries.
+     Ask the question (‘dired-execute-ask’).  It opens with an empty
+     input.  <RET> on the empty input cancels: nothing is deleted, the
+     marks are kept, and the listing is shown again.  The word ‘yes’
+     deletes the planned entries and reads the listing again.
 ‘n’
 ‘q’
 ‘<ESC>’
-     Leave the plan.  Nothing is deleted and the marks stay.
+     Leave the plan (‘dired-plan-cancel’).  Nothing is deleted and the
+     marks stay.
 
    The root directory, the home directory and the working directory are
 never deleted.
@@ -3940,12 +4320,18 @@ Index
 * auto-daemon-start:                     Daemon/Client Architecture.
                                                              (line   21)
 * auto-mode:                             Mode Detection.     (line    6)
+* backtrace:                             Buffers of the Tools.
+                                                             (line   53)
 * basic usage:                           Basic Usage.        (line    6)
 * bindings, troubleshooting:             Troubleshooting.    (line   23)
 * block-wise selection:                  Visual Mode.        (line   15)
 * buffer management:                     Buffer Management.  (line    6)
+* buffer-local keymap:                   Buffers of the Tools.
+                                                             (line    6)
 * buffer-switch:                         Buffer Management.  (line   25)
 * buffers:                               Buffer Management.  (line    6)
+* buffers of the tools:                  Buffers of the Tools.
+                                                             (line    6)
 * building from source:                  Installation.       (line   21)
 * built-in functions:                    Configuration.      (line  122)
 * built-in major modes:                  Built-in Major Modes.
@@ -3967,12 +4353,12 @@ Index
 * cond:                                  Configuration.      (line  254)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   84)
-* count prefix:                          Key Bindings.       (line  101)
+* count prefix:                          Key Bindings.       (line   97)
 * count prefix, operators:               Operators and Text Objects.
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1867)
+* custom key bindings:                   Key Bindings.       (line 1863)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -4002,6 +4388,8 @@ Index
 * entering insert mode:                  Insert Mode.        (line    9)
 * entering M-x mode:                     M-x Mode.           (line   12)
 * entering normal mode:                  Normal Mode.        (line   11)
+* error report:                          Buffers of the Tools.
+                                                             (line   53)
 * eval-buffer:                           Configuration.      (line   64)
 * eval-init-file:                        Configuration.      (line   53)
 * evaluating buffer contents:            Configuration.      (line   64)
@@ -4018,6 +4406,8 @@ Index
 * frontends <1>:                         Frontends.          (line    6)
 * gap buffer:                            Buffer Management.  (line   76)
 * git clone:                             Installation.       (line   21)
+* grep:                                  Buffers of the Tools.
+                                                             (line   22)
 * help:                                  Troubleshooting.    (line   68)
 * help system:                           Introduction.       (line   39)
 * i:                                     Insert Mode.        (line    9)
@@ -4039,7 +4429,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1867)
+* key-bind:                              Key Bindings.       (line 1863)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -4069,7 +4459,7 @@ Index
 * normal mode:                           Normal Mode.        (line    6)
 * normal mode key bindings:              Key Bindings.       (line    9)
 * normal mode, returning to:             Basic Usage.        (line   28)
-* numeric prefix:                        Key Bindings.       (line  101)
+* numeric prefix:                        Key Bindings.       (line   97)
 * observability:                         Basic Usage.        (line   78)
 * opening buffers:                       Buffer Management.  (line   13)
 * operators:                             Operators and Text Objects.
@@ -4082,7 +4472,7 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1887)
+* prefix keys:                           Key Bindings.       (line 1883)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  252)
@@ -4111,6 +4501,20 @@ Index
                                                              (line   88)
 * SPC ;:                                 M-x Mode.           (line    6)
 * special buffers:                       Buffer Management.  (line   36)
+* Stagehand:                             Buffers of the Tools.
+                                                             (line    6)
+* stagehand:                             Buffers of the Tools.
+                                                             (line   87)
+* stagehand diff:                        Buffers of the Tools.
+                                                             (line  219)
+* stagehand log:                         Buffers of the Tools.
+                                                             (line  263)
+* stagehand show:                        Buffers of the Tools.
+                                                             (line  305)
+* stagehand stash:                       Buffers of the Tools.
+                                                             (line  324)
+* stagehand status:                      Buffers of the Tools.
+                                                             (line  103)
 * standard library:                      Configuration.      (line  122)
 * starting daemon:                       Daemon/Client Architecture.
                                                              (line   15)
@@ -4157,7 +4561,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1887)
+* which-key <2>:                         Key Bindings.       (line 1883)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -4181,23 +4585,24 @@ Node: Visual Mode19327
 Node: Command Mode20185
 Node: M-x Mode21816
 Node: The View of a Terminal22773
-Node: Major Modes24899
-Node: Built-in Major Modes25514
-Node: Mode Detection27803
-Node: Minor Modes30699
-Node: Key Bindings31893
-Node: Operators and Text Objects133436
-Node: Search and Replace135758
-Node: Kill Ring137352
-Node: Buffer Management139123
-Node: Dired141595
-Node: The ADW View144156
-Node: Configuration148861
-Node: Plugin System156196
-Node: Frontends158396
-Node: Troubleshooting160470
-Node: Command Reference162939
-Node: Index169553
+Node: Major Modes24962
+Node: Built-in Major Modes25651
+Node: Mode Detection27940
+Node: Buffers of the Tools30845
+Node: Minor Modes48692
+Node: Key Bindings49892
+Node: Operators and Text Objects151220
+Node: Search and Replace153542
+Node: Kill Ring155136
+Node: Buffer Management156907
+Node: Dired159379
+Node: The ADW View162838
+Node: Configuration167543
+Node: Plugin System174878
+Node: Frontends177078
+Node: Troubleshooting179152
+Node: Command Reference181621
+Node: Index188235
 
 End Tag Table
 
