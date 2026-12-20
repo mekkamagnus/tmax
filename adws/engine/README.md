@@ -746,7 +746,7 @@ Tests: `test/unit/adw-flow.test.ts`, "the checks of the round are told to the re
 
 ## The engine recovers from its own failures (SPEC-560, 2026-12-20)
 
-Decided by the user on 2026-12-20 ("Make it self-healing first"), after the pilot: two issues landed (#484 on its second run, #481 on its third) and one failed twice (#499). Each change below is proved by a row that was red without it: `test/unit/adw-flow.test.ts`, the blocks "the coach is asked before the block", "a fix proves itself before its review", "a blocked loop is reopened in place", "the research measures, sizes and stops early on a blocker" and "the limit of a job comes from the committed ledgers".
+Decided by the user on 2026-12-20 ("Make it self-healing first"), after the pilot: two issues landed (#484 on its second run, #481 on its third) and one failed twice (#499). Each change below is proved by a row that was red without it: `test/unit/adw-flow.test.ts`, the blocks "the coach is asked before the block", "a fix proves itself before its review", "a blocked loop is reopened in place", "the research measures, sizes and names a blocker outside the issue in its report" and "the limit of a job comes from the committed ledgers".
 
 ### (a) The coach is asked before the block (#560), and told the whole of what the check printed (#556)
 
@@ -817,7 +817,7 @@ bun $B flow preview --recipe bugfix --input "…" --check-verify "…"      # sa
 
 DECIDED by the user on 2026-12-20 (SPEC-560, Q-2, Q-4 and Q-5): "Report only" for a blocker outside the issue (the run goes on and names it in its report); "Keep both" for the margin (× 1.5) and for the folder the limits are read from.
 
-PureScript: `ADW.Flow.Research`, `ADW.Flow.Limits`. Tests: `Test.ADW.Research` (6), `Test.ADW.Limits` (4); `test/unit/adw-flow.test.ts`, "the research measures, sizes and stops early on a blocker" (7) and "the limit of a job comes from the committed ledgers" (3).
+PureScript: `ADW.Flow.Research`, `ADW.Flow.Limits`. Tests: `Test.ADW.Research` (6), `Test.ADW.Limits` (4); `test/unit/adw-flow.test.ts`, "the research measures, sizes and names a blocker outside the issue in its report" (7) and "the limit of a job comes from the committed ledgers" (3).
 
 
 ## The documentation step — `--docs` (RFC-056, checkpoint 8) — opt-in

@@ -1348,7 +1348,7 @@ describe("adw flow, graded: the checks of the round are told to the review, the 
 //       check printed, or a window of it (#556);
 //   (b) a fix proves itself before its review (#562);
 //   (c) a blocked loop is reopened in place, and a step tried again is told its try before (#519, #559);
-//   (d) the research measures, sizes and stops early on a blocker (#561, #563), and the limit of a job comes from the
+//   (d) the research measures, sizes and names a blocker outside the issue in its report (#561, #563), and the limit of a job comes from the
 //       committed ledgers (#555, #559).
 
 /** A plan of the stand-in that covers the findings the engine makes of a failed check or build: `C1`, `C2`…, one by failing name. */
@@ -2040,7 +2040,7 @@ function plantLedgers(b: Pick<Box, "agents" | "folder">): string {
   return dir;
 }
 
-describe("adw flow, graded: the research measures, sizes and stops early on a blocker (#561, #563; 2026-12-20)", () => {
+describe("adw flow, graded: the research measures, sizes and names a blocker outside the issue in its report (#561, #563; 2026-12-20)", () => {
   // -- round 3 of the grading (F-16, F-22, F-23): a new run beside a run blocked by its research, or by a blocker
 
   test("a research that does not stand at EACH of its tries blocks the run for good: the refusal of a new run beside it names `--fresh` alone, and the status names the rule", 120_000, () => {
