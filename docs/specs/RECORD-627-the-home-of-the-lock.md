@@ -14,10 +14,10 @@ their round.
 
 | ID | Round | Criterion | Severity | The finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-3 | MINOR | a SECOND reader of the home of the account, under a name the tree already exports: `src/cli/daemon-call-guard-deps.ts` has `accountHomeOf` (#502: `dscacheutil` on macOS, `getent` on Linux, two seconds at most). The piece adds another, for macOS alone, with no limit of time. The census does not know the one in the tree and Q-4 speaks of a reader without a measure while one with rows is there | fixed after round 1, to close at round 2 |
-| F-2 | 1 | C-3 | MINOR | the row of C-3 cannot fail when the environment reaches the reader: it compares the account with a folder that is never the HOME of the test process. "A reader run with NO environment" has no row of its own | fixed after round 1, to close at round 2 |
-| F-3 | 1 | C-2 | MINOR | a reason that names a reader that was not run: when the home of the account cannot be read, the reason names `/usr/bin/perl` whatever reader was given | fixed after round 1, to close at round 2 |
-| F-4 | 1 | — | MINOR (a text) | M-11 says that three logs begin with `6faacf52`: `green-whole-file-lead-watch-2.log` begins with `78cd482d` and tracked files changed (the grader read two; the log lists seven) | fixed after round 1, to close at round 2 |
+| F-1 | 1 | C-3 | MINOR | a SECOND reader of the home of the account, under a name the tree already exports: `src/cli/daemon-call-guard-deps.ts` has `accountHomeOf` (#502: `dscacheutil` on macOS, `getent` on Linux, two seconds at most). The piece adds another, for macOS alone, with no limit of time. The census does not know the one in the tree and Q-4 speaks of a reader without a measure while one with rows is there | fixed after round 1 |
+| F-2 | 1 | C-3 | MINOR | the row of C-3 cannot fail when the environment reaches the reader: it compares the account with a folder that is never the HOME of the test process. "A reader run with NO environment" has no row of its own | fixed after round 1 |
+| F-3 | 1 | C-2 | MINOR | a reason that names a reader that was not run: when the home of the account cannot be read, the reason names `/usr/bin/perl` whatever reader was given | fixed after round 1 |
+| F-4 | 1 | — | MINOR (a text) | M-11 says that three logs begin with `6faacf52`: `green-whole-file-lead-watch-2.log` begins with `78cd482d` and tracked files changed (the grader read two; the log lists seven) | fixed after round 1 |
 
 ## Measured before round 1
 
