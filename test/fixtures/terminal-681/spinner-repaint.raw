@@ -1,0 +1,58 @@
+e[1m[7m%[27m[1m[0m                                                                                                    [0m[27m[24m[J[K[?2004h[Keecho 'before the loop'[?2004l
+before the loop
+[1m[7m%[27m[1m[0m                                                                                                    [0m[27m[24m[J[K[?2004h[Kii=0; while (( i < 12 )); do printf '\033[2J\033[H\033[1;32mworking %s\033[0m %d\n' $(printf '%%.0s.' [K  $(seq 1 $((i % 5 + 1)))) $i; sleep 0.4; (( i++ )); done; echo 'after the loop'[?2004l
+[2J[H[1;32mworking %.0s.[0m 0
+[2J[H[1;32mworking %.0s.[0m 1
+[2J[H[1;32mworking %.0s.[0m 2
+[2J[H[1;32mworking %.0s.[0m 3
+[2J[H[1;32mworking %.0s.[0m 4
+[2J[H[1;32mworking %.0s.[0m 5
+[2J[H[1;32mworking %.0s.[0m 6
+[2J[H[1;32mworking %.0s.[0m 7
+[2J[H[1;32mworking %.0s.[0m 8
+[2J[H[1;32mworking %.0s.[0m 9
+[2J[H[1;32mworking %.0s.[0m 10
+[2J[H[1;32mworking %.0s.[0m 11
+after the loop
+[1m[7m%[27m[1m[0m                                                                                                    [0m[27m[24m[J[K[?2004h[Ksseq 1 40[?2004l
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+[1m[7m%[27m[1m[0m                                                                                                    [0m[27m[24m[J[K[?2004h[K

@@ -1,0 +1,54 @@
+import { describe, test, expect } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * #681 — the reference of T-Lisp and the manual of the editor say what the code does after the piece.
+ */
+
+const REPO = join(import.meta.dir, "../..");
+const reference = readFileSync(join(REPO, "docs/tmax/tlisp.texinfo"), "utf8");
+const manual = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8");
+
+describe("#681 — the reference of T-Lisp (docs/tmax/tlisp.texinfo)", () => {
+  test("no sentence says any more that C-\\ returns to a terminal", () => {
+    expect(reference).not.toContain("@kbd{C-\\} again returns to it");
+    expect(reference).not.toContain("of the core is what @kbd{C-\\} runs in the");
+    expect(reference).not.toContain("terminal last left with @kbd{C-\\}");
+  });
+
+  test("shell-exit: the entry says that the editor is in its normal mode on the view of the terminal", () => {
+    expect(reference).toContain("@deffn Command shell-exit");
+    expect(reference).toMatch(/@deffn Command shell-exit[\s\S]{0,600}?normal mode on the view of that terminal/);
+  });
+
+  test("shell-resume: the entry says that i or a gives it no key and that it is bound to no key", () => {
+    expect(reference).toMatch(/@deffn Function shell-resume[\s\S]{0,900}?In the view of a terminal[\s\S]{0,200}?@kbd\{i\}/);
+    expect(reference).toMatch(/@deffn Function shell-resume[\s\S]{0,1200}?bound to nothing in the normal state/);
+  });
+
+  test("the view has its entries: the mode, the keys of the scroll, the limit of the rows kept", () => {
+    expect(reference).toContain("@deffn {Major Mode} terminal-view-mode");
+    expect(reference).toMatch(/@defvar terminal-view-scroll-keys[\s\S]{0,400}?\(setq terminal-view-scroll-keys/);
+    expect(reference).toMatch(/@defvar terminal-view-history-limit[\s\S]{0,300}?10,000|@defvar terminal-view-history-limit[\s\S]{0,300}?10000/);
+    expect(reference).toMatch(/@deffn Function terminal-view-p[\s\S]{0,200}?@kbd\{C-\\\}/);
+  });
+});
+
+describe("#681 — the manual of the editor (docs/tmax/tmax.texinfo)", () => {
+  test("the key C-\\ leaves the terminal mode and the editor is in its normal mode on the view", () => {
+    expect(manual).not.toMatch(/^@item C-\\\nReturn to the terminal last left/m);
+    expect(manual).toMatch(/^@item C-\\\nLeave the terminal mode: the editor is in its normal mode on the view of the terminal/m);
+  });
+
+  test("the view of a terminal is a section of the manual: what it shows, i or a, the keys of the scroll, the limit", () => {
+    expect(manual).toMatch(/@node The View of a Terminal\n/);
+    const section = manual.slice(manual.indexOf("@node The View of a Terminal\n"));
+    const body = section.slice(0, section.indexOf("\n@node ", 10) > 0 ? section.indexOf("\n@node ", 10) : undefined);
+    expect(body).toContain("@kbd{i} or @kbd{a}");
+    expect(body).toMatch(/sends the scroll keys to the program/);
+    expect(body).toContain("@code{terminal-view-scroll-keys}");
+    expect(body).toContain("@code{terminal-view-history-limit}");
+    expect(body).toMatch(/read-only/);
+  });
+});
