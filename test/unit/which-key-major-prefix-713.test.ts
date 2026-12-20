@@ -133,8 +133,9 @@ describe("#713 — the popup of which-key after a prefix of the major mode, thro
       const comma = await client.waitForFrame((f) => f.text.includes("markdown-toggle-bold"), "the popup after the comma", mark, 20_000);
       const commaRows = rowsOf(comma);
       const text = commaRows.join("\n");
-      for (const command of ["markdown-toggle-bold", "markdown-toggle-italic", "markdown-toggle-strikethrough", "markdown-toggle-code"]) {
-        expect(text).toContain(command);
+      // each key NEXT TO ITS OWN command: a popup with two commands swapped fails here
+      for (const [key, command] of [["b", "markdown-toggle-bold"], ["i", "markdown-toggle-italic"], ["s", "markdown-toggle-strikethrough"], ["x", "markdown-toggle-code"]] as const) {
+        expect(new RegExp(`(?<![A-Za-z0-9-])${key}\\s*:\\s*${command}(?![A-Za-z0-9-])`).test(text)).toBe(true);
       }
       expect(new RegExp(`(?<![A-Za-z0-9-])k\\s*:\\s*prefix(?![A-Za-z0-9-])`).test(text)).toBe(true);
       expect(commaRows.filter((row) => row.trim() === ",").length).toBe(1);
@@ -282,12 +283,17 @@ describe("#713 — the rows of the popup, in the editor of the process", () => {
     await editor.handleKey(",");
     // the one function says which level took the comma: the keymap of the buffer, not the major mode
     expect(String(executeTlisp(editor, '(nth 0 (key-binding-resolve ","))')?.value)).toBe("buffer");
-    await sleep(TIMEOUT * 4);
+    // the popup IS up when its rows are read
+    await popupAfter(editor);
+    expect(editor.getState().whichKeyActive).toBe(true);
     expect(editor.getState().whichKeyPrefix).toBe(",");
     const popup = popupOf(editor);
-    // no row of the mode: the popup after a prefix of an inner level lists the rows of the chain
-    // alone (which hold none here: the finding "Out of this piece" of the spec)
-    expect(popup.rows.some(([key]) => key === "i" || key === "s" || key === "X")).toBe(false);
+    // no key of the mode is a row under its command of the mode: EVERY key the source binds after the
+    // comma is looked for, and the one the inner level binds (`, b`) may be a row only with the command
+    // of that level. (Today the popup after a prefix of an inner level lists the rows of the chain
+    // alone, which hold none here: the finding "Out of this piece" of the spec.)
+    expect(popup.rows.filter(([key, command]) => commaKeysFromSource().has(key) && command !== "editor-set-status")).toEqual([]);
+    expect(popup.rows.filter(([key]) => key === "b").every(([, command]) => command === "editor-set-status")).toBe(true);
     await editor.handleKey("b");
     expect(editor.getState().statusMessage).toBe("INNER-713");
     expect(String(executeTlisp(editor, "(buffer-text)")?.value)).not.toContain("**");

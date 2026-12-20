@@ -54,7 +54,7 @@ commit of its own that says why.
 
 | Class | Count | Where the list comes from |
 |---|---|---|
-| The branches of the handler that set a prefix | ONE place in `src/editor/handlers/normal-handler.ts` (`act?.kind === "prefix"`): before the change the branch `major` returned early; now the two levels (the major mode, the chain) share it and differ in the rows only | `rg -n 'SetWhichKeyPrefix' src/editor/handlers` |
+| The places of the handler of the normal mode that SET a prefix after the lookup | ONE (`src/editor/handlers/normal-handler.ts`, `act?.kind === "prefix"`): before the change the branch `major` returned early; now the two levels (the major mode, the chain) share it and differ in the rows only | `rg -n 'SetWhichKeyPrefix' src/editor/handlers` gives 7 rows: in the normal handler the one that sets the prefix of a lookup, the one that sets it after a command (`schedulePrefixPopup`), and two that clear it; three in `insert-handler.ts` (the insert state sets a prefix and schedules no popup) |
 | The major modes that bind their own keys by a call of `key-bind` with a major mode | 13: `adw`, `go`, `help`, `help-source`, `helpgrep`, `info`, `lisp`, `man`, `markdown`, `python`, `terminal-view-mode`, `tlisp-repl-mode`, `typescript`; 106 rows | `rg -n 'key-bind [^\n]*"normal" "[a-z][a-z0-9-]*"\)' src/tlisp` (the script of the record, M-1) |
 | The rows of those modes with more than one key | 61: 57 of `markdown`, and `g =` in each of `go`, `lisp`, `python`, `typescript` | the same search |
 | The beginnings of those rows that come from a MAJOR mode (the keymap of the state has no prefix there and no level inner to it knows the key) | 5, all of Markdown: `,`, `, c`, `, d`, `, k`, `, p`. The other beginnings are prefixes of the STATE (`g`, `z`, `[`, `]` are bound in `bindings/normal.tlisp`): `g` in the four programming modes and `g`, `z`, `[`, `]` in Markdown take the other branch | `key-binding-resolve` asked for each beginning of the 61 rows: M-2 in the record (`GRADE/713/measure-prefixes.test.ts`) |
@@ -86,15 +86,17 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
   `typescript`. After them the popup lists the rows of the state alone and no row of the mode
   (`src/editor/handlers/normal-handler.ts`, the branch of the chain; `tLispPrefixBindings` asks
   `keymap-prefix-bindings` of the keymap of the state only). The keys run: `]` `h` jumps to the
-  next heading. A row of the mode under a prefix of the state is left out as a candidate only when
-  the state binds the same whole key (the mode wins there: `major … command` before `state`).
-- The fifteen sequences of three keys of Markdown under `, x`, `, t`, `, m`, `, N` are reached by
-  no press: the command of the two keys runs on the second key. Filed with #470 piece 4 (the ten
-  keys of three that are unreachable); the issue says to read it here, and C-5 keeps how the key
-  runs.
+  next heading. A key of the mode under such a prefix still runs (the binding the mode declares
+  itself is asked before the keymap of the state: `major … command`); the popup does not name it.
+- Ten sequences of three keys of Markdown (under `, x`, `, t`, `, m`, `, N`: `, x e`, `, x h`, `, x t`,
+  `, x l`, `, t f`, `, t i`, `, m s`, `, m S`, `, N d`, `, N m`) are reached by no press: the command
+  of the two keys runs on the second key. Filed with #470 piece 4 (the ten keys of three that are
+  unreachable); the issue says to read it here, and C-5 keeps how the key runs.
 - A prefix of the major mode clears the status line at the press (`SetStatusMessage ""`), whatever
   the message says; a prefix of the chain keeps the message until the popup writes its line
   (`src/editor/handlers/normal-handler.ts`, the branch `major`). Kept as it was.
+- In the INSERT state no prefix opens the popup: `src/editor/handlers/insert-handler.ts` (lines 42
+  to 44 and 185 to 187) sets the prefix of a chord and returns, and never schedules which-key.
 
 ## Where the rest is
 

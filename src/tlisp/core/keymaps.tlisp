@@ -588,8 +588,9 @@ candidate whose last key no press gives a name to is left out."
 ;; markdown), the shape keymap-prefix-bindings answers for a prefix of the keymap chain.
 ;; The keys asked are those the levels hold whole (keymap-bound-keys), each spelled as the
 ;; key handler names it; the beginnings of a sequence are made for the keys under PREFIX
-;; alone, where keymap-all-keys makes them for every key of the editor (measured under a
-;; load of 37: 26 ms for the one, 2 ms for the other; RECORD-713, M-5).
+;; alone, where keymap-all-keys makes them for every key of the editor (RECORD-713, M-5: the
+;; first form, over keymap-all-keys, took 84 ms under a load of 37; the form that stands took
+;; 13 to 15 ms in the same editor at a load of 8 to 29).
 (defun keymap-key-after-prefix (key prefix)
   "The shortest beginning of KEY, spelled as the key handler names it (key-handler-name),
 that is PREFIX and ONE key more; nil when KEY is not under PREFIX. A key that is PREFIX
