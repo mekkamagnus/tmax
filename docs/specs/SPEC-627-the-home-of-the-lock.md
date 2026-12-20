@@ -1,6 +1,6 @@
 # SPEC-627 — The home of the lock: under a private HOME no lock is taken (#627, piece 2)
 
-Status: in grading, branch `issue-627` (round 1 to come)
+Status: in grading, branch `issue-627` (round 1: 9/10, three MINOR and one line of the record fixed after it; round 2 reads that head)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-627-the-home-of-the-lock.md` beside this file. This file changes only when the goal, a criterion, a
@@ -23,8 +23,10 @@ beside every heavy run of the machine. After this piece:
    folder of a lock is made under that HOME.
 2. A folder named — by `--lock-dir` or by `TMAX_HEAVY_LOCK_DIR` — admits any HOME: the rows of the tests and
    the engine work as before.
-3. The home of the account is read from the table of the users, never from `HOME`. When it cannot be read, and
-   a HOME is given, the script refuses too: the lock is not taken on a guess.
+3. The home of the account is read by the ONE reader of the tree (`accountHomeOf` of
+   `src/cli/daemon-call-guard-deps.ts`, #502: the table of the users), never from `HOME`. When it could not be
+   read, and a HOME is given, the script refuses too and says why the reader could not: the lock is not taken
+   on a guess.
 4. The two other doors that read the folder of the lock from an environment refuse the same way, by the same
    function: `main-baseline make` (before it makes anything) and `lead-watch --live`.
 
@@ -45,8 +47,8 @@ The labels are quoted; the place is named.
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | `lockDirOf` gives the folder: the flag, else the environment name, whatever `HOME` is. With neither: `machineLockDir()` when no `HOME` is given (the system then names the home of the account), when `HOME` is empty, and when `HOME` IS the home of the account — the same folder on the disk, so a trailing slash, a dot and a link to it are that home | `test/unit/heavy-run.test.ts` row "the folder of the lock: the flag, else the environment name, whatever HOME is…" |
-| C-2 | With no folder named, `lockDirOf` REFUSES under a `HOME` that is not the home of the account: another folder, one that is not there, a file, a link that leads nowhere. The reason names `HOME` and the home of the account, says that nothing was done, and says what to do (a folder for a test; the private settings of a command after the `--`). When the home of the account cannot be read it refuses too, and says that it cannot be said whether `HOME` is a private one | row "with no folder named, under a HOME that is not the home of the account the folder is refused…" |
-| C-3 | The home of the account is read from the table of the users (`getpwuid`) by a reader that is run with NO environment: `HOME` cannot reach it. It names a folder that is there, whatever `HOME` the test itself runs under. A reader that cannot be run, ends by another exit than 0, or names no folder, reads nothing | row "the home of the account is read from the table of the users, with NO environment…" |
+| C-2 | With no folder named, `lockDirOf` REFUSES under a `HOME` that is not the home of the account: another folder, one that is not there, a file, a link that leads nowhere. The reason names `HOME` and the home of the account, says that nothing was done, and says what to do (a folder for a test; the private settings of a command after the `--`). When the home of the account could not be read it refuses too: the reason says WHY, in the words of the reader, and that it cannot be said whether `HOME` is a private one | row "with no folder named, under a HOME that is not the home of the account the folder is refused…" |
+| C-3 | The home of the account is read by the reader of the tree (`accountHomeOf` of `src/cli/daemon-call-guard-deps.ts`, #502), which does not read `HOME`: with the HOME of the test switched to a private folder, the reader names the same folder, and that is not the private one. A source that does not answer, is not there, or has no record makes the answer "not known" with its why, never a guess (the rows of the reader; the piece did not change them) | `test/unit/heavy-run.test.ts` row "the home of the account is read by the reader of the tree (#502)…"; `test/unit/daemon-call-guard.test.ts` rows "macOS: the home of the account by dscacheutil…", "Linux: the home of the account by getent…", "C-13, C-22: a source that does not answer, is not there, or has no record…" |
 | C-4 | `bun scripts/heavy-run.ts <verb>` with no folder named and a HOME that is not the home of the account: `take`, `status`, `release` and `acquire` refuse with exit 2; the line names `HOME` and the home of the account and says what to do; nothing is written on the output; the command of `take` does not run; no folder of a lock is made under that HOME | row "with no folder named and a HOME that is not the home of the account, the four verbs refuse…" |
 | C-5 | A folder named admits a private HOME: by the environment name alone, `take`, `status`, `acquire --as` and `release --as` work on THAT folder and nothing is made under the HOME | row "a folder named by the environment name admits a private HOME…" |
 | C-6 | `main-baseline make` reads the folder of the lock from its own environment through the same function: under a HOME that is not the home of the account, with no folder named, it REFUSES (exit 2) BEFORE it makes anything — no suite runs, no baseline and no log are written, no trio is left; the same make with a folder named takes THAT folder | `test/unit/main-baseline.test.ts` row "the lock the suite of make takes is named by make to the suite from ITS OWN environment…" |
@@ -67,7 +69,7 @@ Every member by a search of the code on `main` `78cd482d` (`rg`), and what this 
 | Doors that read the folder of the lock from an environment, in `scripts` | 3 | `rg -n "lockDirOf\(" scripts`: `scripts/heavy-run.ts` (`main`), `scripts/lead-watch.ts` (`main`), `scripts/main-baseline.ts` (`lockFolderForTheSuite`). All three refuse now, by the one function (C-4, C-6, C-7) |
 | Places that make the folder of the lock follow `HOME` | 1 | `rg -n "homedir\(\)" scripts`: `machineLockDir` in `scripts/heavy-run.ts`. It is kept: it is the folder under the home of the account, reached now only when `HOME` is that home or is not given. (`scripts/run-tmax-private.ts` reads `homedir()` for the git configuration: not the lock) |
 | Ways the two facts of Bun about a home were measured | 3 | `os.homedir()`, `os.userInfo().homedir` (both follow `HOME`), and no `HOME` (the system names the home of the account). The record, M-2 |
-| Readers of the home of the account that do not follow `HOME`, measured | 2 | `/usr/bin/perl` (`getpwuid`): the one taken (C-3). `/bin/sh` with `~<name>`: bash 3.2 answers the literal text when the name is built at run time, so it is not a reader (the record, M-3). `dscacheutil` names the same folder as perl (M-3) |
+| Readers of the home of the account in the tree | 1 on `main`, 1 at the head | `rg -n "accountHomeOf\|getpwuid\|dscacheutil\|getent" src scripts test`: `accountHomeOf` of `src/cli/daemon-call-guard-deps.ts` (#502: `dscacheutil` on macOS, `getent` on Linux, two seconds at most), with its rows in `test/unit/daemon-call-guard.test.ts`. The first head of the piece built a SECOND reader (`/usr/bin/perl`): it is removed after round 1 (F-1), and the lock script uses the one of the tree. `/bin/sh` with `~<name>` is no reader: bash 3.2 answers the literal text when the name is built at run time (the record, M-3) |
 | Verbs of the script that refuse | 4 | `take`, `status`, `release`, `acquire`: all four read the folder at the one line of `main` |
 | Files of `scripts` and `test` that NAME the script | 6 on `main` and at the head | `git grep -l 'heavy-run\.ts"' 78cd482d -- scripts test`: `lead-watch.ts`, `main-baseline.ts`, and the rows `adw-flow`, `heavy-run`, `lead-watch`, `main-baseline`. Each starts it, or is it, with a folder named by the flag or by the environment name |
 | Doors of the tests that start one of the three scripts | 3 | `heavy()` in `test/unit/heavy-run.test.ts`, `watch()` in `test/unit/lead-watch.test.ts`, `mb()` in `test/unit/main-baseline.test.ts`. The first two gain the way to open with no folder, under a private HOME (C-8); the third already let a row take the name away by its environment |
@@ -95,9 +97,9 @@ A point under Open is not a finding. "asks" marks a point whose answer changes t
   Recommended: (a): the lock is not taken on a guess, and nothing is refused when no HOME is given. On this
   machine `/usr/bin/perl` is in the base system (the record, M-3). The way out on a machine without it is
   `TMAX_HEAVY_LOCK_DIR="$HOME/.heavy-run"` in the profile. State: open — built on (a).
-- **Q-4** The reader is `/usr/bin/perl` alone: Linux is not measured by this project. A second reader for it
-  (`getent passwd`) is not built: it would be a reader without a measure. Recommended: leave — file an issue
-  if the script is ever run on Linux. State: open.
+- **Q-4** Linux. The reader of the tree names the home of the account by `getent` there (the rows of
+  `test/unit/daemon-call-guard.test.ts` answer for it), and no machine with Linux was measured by this tab.
+  Recommended: leave — measure on a machine with Linux before the script is relied on there. State: open.
 
 ## Out of this piece
 
@@ -107,8 +109,9 @@ A point under Open is not a finding. "asks" marks a point whose answer changes t
   refuses it now, so the row would name the refusal. For the lead, with the `correct` skill.
 - A take that names by `--lock-dir` a folder under a private HOME takes a lock there, as it is asked to: the
   flag is the way of the tests, and nothing can tell a folder of a test from a mistake. Not a defect.
-- `os.userInfo().homedir` follows `HOME` in Bun 1.4.5 (measured, M-2): not what Node does. If a script of the
-  tree ever needs the home of the account, `accountHomeOf` in `scripts/heavy-run.ts` is the reader.
+- The reader of the home of the account is the one of `src/cli/daemon-call-guard-deps.ts` (#502); its header
+  said already that `os.userInfo().homedir` follows `HOME` in Bun (measured on 2026-12-16, and again by M-2).
+  A script that needs it imports it, as the lock script does now.
 - The kit of a tab may type a private HOME in front of `take`: from now on that take is refused with the line
   of C-4. The scripts under `GRADE/` are not in the tree; the lead tells the tabs.
 - #630: a take that waits says its place every second (piece 3 of the order).
