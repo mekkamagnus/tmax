@@ -50,8 +50,10 @@
  * - Row 3: every key of such a mode is an item of its section; each table of the section tells the keys of ONE keymap
  *   of the mode in ONE state, and says the state when it is not `normal`; EVERY item that names a key names, in
  *   `@code{…}`, a function that a form bound to that key in that keymap or in that state calls (by its name as the
- *   code spells it or by its short name); and each key of each keymap has an item that names a function of ITS form.
- *   What the item SAYS of the command is read by a reader, not by this test.
+ *   code spells it or by its short name); and each key of each keymap has an item that names a function of ITS form.  When the form
+ *   of a key calls more than one function, the item names THE command of the key (`THE_COMMAND_OF`), not a function the form calls in
+ *   passing.  A table whose items tell the keys of two states is refused.  What the item SAYS of the command is read by a reader,
+ *   not by this test.
  * - Row 4: no item of the section of a mode names a key that is not a key of that mode; no item stands outside a
  *   table, and no `@itemx` stands apart from every item.
  * - Row 5: every keymap initialised under `src` is classed exactly once: a keymap of the section of a mode, one of the
@@ -59,7 +61,9 @@
  * - Row 6: every message the section of such a mode quotes is printed by the code (a sequence of the literals of ONE call
  *   that prints, each `@var{…}` of the manual standing for a value the call computes); a message built in another function
  *   than the call that prints it stands in `WRITTEN_ELSEWHERE` with its file, and each part of it is held by a literal of
- *   that file.
+ *   that file.  A prompt the section quotes in `@samp{…}` (a text that ends with a colon) is a literal of a call that asks.  The
+ *   reader does not tell which command prints a message it recognises: a message quoted under an item that does not print it is
+ *   read by a reader, not by this test.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -318,6 +322,21 @@ const functionsCalledIn = (form: string): string[] =>
 
 /** The short name of a function of a module: `stagehand/status/stagehand-status-next` is `stagehand-status-next`. The manual names a command by its short name. */
 const shortName = (fn: string): string => fn.slice(fn.lastIndexOf("/") + 1);
+/**
+ * The command of a key whose form calls more than one function, by mode and by key as the code spells it: its item names THAT command
+ * (by its name as the code spells it or by its short name), not a function the form calls in passing (`set-prefix`, `cursor-line`,
+ * `read-string`). A form that calls more than one function and is not here fails row 1.
+ */
+const THE_COMMAND_OF: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  markdown: {
+    "z 1": "markdown-fold-by-level", "z 2": "markdown-fold-by-level", "z 3": "markdown-fold-by-level", "z 4": "markdown-fold-by-level", "z 5": "markdown-fold-by-level", "z 6": "markdown-fold-by-level",
+    "z o": "fold-open",
+    ", f": "markdown-sparse-tree-regex",
+    ", N d": "markdown-new-from-template",
+    ", N m": "markdown-new-from-template",
+  },
+  "tlisp-repl-mode": { "C-j": "buffer-insert" },
+};
 /** Whether a list of names holds a function of a form, by its name as the code spells it or by its short name. */
 const namesAFunctionOf = (names: string[], forms: string[]): boolean => forms.some((form) => functionsCalledIn(form).some((fn) => names.includes(fn) || names.includes(shortName(fn))));
 
@@ -376,11 +395,26 @@ const says = (printed: string, quoted: string): boolean => {
   const pattern = (atStart ? `${GAP}?` : "") + middle.map((part) => escapeRe(part).replace(/ /g, ` ${GAP}?`)).join(GAP) + (atEnd ? `${GAP}?` : "");
   return new RegExp(`^${pattern}$`).test(printed);
 };
-/** Every message the span quotes in `@code{…}`, its lines joined by a space (a message can be cut by the end of a line). */
+/** Every message the span quotes in `@code{…}`, its lines joined by a space (a message can be cut by the end of a line): one word of several, or one word alone that begins with a capital (`Collapsed`). */
 const messagesOf = (span: Span): string[] =>
   [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@code\{((?:@var\{[^}]*\}|@dots\{\}|@.|[^{}])*)\}/g)]
     .map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""))
-    .filter((c) => c.includes(" ") && MESSAGE_STARTS.test(c));
+    .filter((c) => (c.includes(" ") || /^[A-Z]/.test(c)) && MESSAGE_STARTS.test(c));
+/** The heads of the calls that ask a question in the minibuffer. */
+const ASKING_HEADS = ["(completing-read", "(read-from-minibuffer", "(read-string "];
+/** Every literal of the calls of the core that ask a question, their ends blank: the prompts the code opens. */
+const PROMPT_LITERALS: string[] = CORE_FILES.flatMap((file) => {
+  const text = readFileSync(join(REPO, file), "utf8");
+  return ASKING_HEADS.flatMap((head) => {
+    const out: string[] = [];
+    for (let from = text.indexOf(head); from >= 0; from = text.indexOf(head, from + head.length)) out.push(...[...formAt(text, from).matchAll(LITERAL)].map((m) => literalOf(m[1]!).replace(/\s+$/, "")));
+    return out;
+  });
+});
+/** Every prompt the span quotes in `@samp{…}`: a text that ends with a colon and the blank the code prints after it (the manual writes a question of the minibuffer so; a sample such as `* Name::` is no prompt). */
+const promptsOf = (span: Span): string[] =>
+  [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@samp\{([^{}]*: )\}/g)]
+    .map((m) => fromTexinfo(m[1] ?? "").replace(/\s+$/, ""));
 /** Whether the code prints a message the manual quotes. */
 const printedSomewhere = (quoted: string): boolean => {
   // the first word of the message (with the space after it): every literal of the code that begins a such message begins with it
@@ -424,6 +458,14 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(textOf(outsideItems(itemLines)).includes("major mode @code{info}"), "a statement in the body of an item is not").toBe(false);
     // the reader of the keymaps proves itself: two events on one line are both read
     expect(KEYMAP_EVENT.test === KEYMAP_EVENT.test && [...'(keymap-init "a") (keymap-set-key k "j" "(x)")'.matchAll(KEYMAP_EVENT)].length, "an initialisation and a key on one line").toBe(2);
+    // every key whose form calls more than one function has its command in THE_COMMAND_OF, and that command is one of the functions of the form
+    const several = LANDED_MODES.flatMap((mode) => keysOf(mode).filter((k) => functionsCalledIn(k.form).length > 1).map((k) => ({ mode, k })));
+    expect(several.length, "the keys whose form calls more than one function").toBeGreaterThan(6);
+    for (const { mode, k } of several) {
+      const command = THE_COMMAND_OF[mode]?.[k.key];
+      expect(command, `${mode} ${k.key}: its form calls ${functionsCalledIn(k.form).join(", ")}, and THE_COMMAND_OF names no command`).toBeDefined();
+      expect(namesAFunctionOf([command!], [k.form]), `${mode} ${k.key}: ${command} is not a function of its form`).toBe(true);
+    }
   });
 
   test("row 2: every major mode that has a key of its own has ONE section in the manual", () => {
@@ -450,6 +492,12 @@ describe("#470 — a major mode that has keys of its own has its section in the 
           for (const x of fitting) { origins.add(x.by); states.add(x.state); }
         }
         if (origins.size > 1) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): its items tell the keys of ${origins.size} places (${[...origins].join(", ")})`);
+        if (states.size > 1) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): its items tell the keys of ${states.size} states (${[...states].join(", ")})`);
+        // the command of a key whose form calls more than one function: its item names THAT command, not a function the form calls in passing
+        for (const item of ofTable) for (const key of item.keys) {
+          const commands = keys.filter((x) => sameKey(x.key) === key).map((x) => THE_COMMAND_OF[mode]?.[x.key]).filter((c): c is string => c !== undefined);
+          for (const command of commands) if (!item.codeNames.includes(command)) wrong.push(`${mode} ${key} (line ${String(item.line)}): its item does not name ${command}, the command of its form`);
+        }
         // a table of keys bound in a state that is not the normal state says its state
         for (const state of states) if (state !== "" && state !== "normal" && !new RegExp(`@code\\{${state}\\}\\s+state\\b`).test(ofTable[0]!.leadIn)) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): its keys are bound in the state ${state}, which the text before the table does not say`);
       }
@@ -494,6 +542,8 @@ describe("#470 — a major mode that has keys of its own has its section in the 
         count++;
         if (!printedSomewhere(message)) notPrinted.push(`${mode}: ${message}`);
       }
+      // a prompt the section quotes in @samp{…} is a literal of a call of the core that asks
+      for (const prompt of new Set(promptsOf(sectionOf(mode).span!))) if (!PROMPT_LITERALS.includes(prompt)) notPrinted.push(`${mode}: the prompt "${prompt}" is no literal of a call that asks`);
     }
     const sections = new Map(LANDED_MODES.map((mode) => [mode, messagesOf(sectionOf(mode).span!)]));
     for (const [message, where] of Object.entries(WRITTEN_ELSEWHERE)) {
