@@ -452,6 +452,7 @@ behavior.
 * Visual Mode::      Selecting text.
 * Command Mode::     Vim-style ex commands.
 * M-x Mode::        Execute T-Lisp functions by name.
+* The View of a Terminal::  Normal mode on the screen of a running program.
 
 
 File: tmax.info,  Node: Normal Mode,  Next: Insert Mode,  Up: Editing Modes
@@ -596,7 +597,7 @@ refused only when a buffer already knew that file and it changed since.
    Press ‘Enter’ to execute the command.  Press ‘Escape’ to cancel.
 
 
-File: tmax.info,  Node: M-x Mode,  Prev: Command Mode,  Up: Editing Modes
+File: tmax.info,  Node: M-x Mode,  Next: The View of a Terminal,  Prev: Command Mode,  Up: Editing Modes
 
 5.6 M-x Mode
 ============
@@ -625,6 +626,52 @@ Examples:
      Reload the init file.
 
    Press ‘Escape’ to cancel M-x mode without executing a command.
+
+
+File: tmax.info,  Node: The View of a Terminal,  Prev: M-x Mode,  Up: Editing Modes
+
+5.7 The View of a Terminal
+==========================
+
+In the terminal mode ‘C-\’ leaves the program: the editor is in its
+normal mode on a read-only view of that terminal.  The view is a buffer
+of its own (‘*terminal*’) that holds the lines the program wrote, as
+they were drawn: their colours are kept, and a line the width of the
+terminal wrapped over several rows is one line, drawn where its rows
+ended.  The program keeps running, and the view is live: it follows what
+the program writes while the cursor is on the last line, and it stays
+where it was put when the cursor is higher; at the limit of what the
+terminal keeps, a cursor that is higher goes up with the lines that stop
+being kept, to the first line.  In the view, ‘i’ or ‘a’ gives the keys
+back to the program.
+
+   Every command of the normal state works in the view: the motions, the
+visual mode and its copy, a search, ‘:’ and ‘SPC ;’.  The text is
+read-only: no command changes it.
+
+‘i’
+‘a’
+‘I’
+‘A’
+     Give the keys back to the program: the editor is in its terminal
+     mode again.  When the program has ended, the view stays with its
+     text and the status line says so.
+‘k’
+     Move up one line.  On the first line of the view, when the terminal
+     keeps no line above it, the editor sends the scroll keys to the
+     program (by default the Up arrow).
+
+   A terminal keeps the rows that leave the top of its screen, at most
+‘terminal-view-history-limit’ of them (10,000 by default); at the limit
+the oldest go first: a cursor higher than the last line then goes up
+with the lines that stop being kept, to the first line.  The key of the
+scroll is one setting, ‘terminal-view-scroll-keys’, changed from an init
+file with ‘(editor/commands/shell/terminal-view-set-scroll-keys
+"PageUp")’.
+
+   A program that draws on the alternate screen (a pager such as ‘less’)
+has nothing kept above its screen: the view shows its live screen, and
+‘k’ on the first line sends the scroll keys to the program.
 
 
 File: tmax.info,  Node: Major Modes,  Next: Key Bindings,  Prev: Editing Modes,  Up: Top
@@ -830,9 +877,9 @@ File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: 
      count typed before it is not used and is not cleared: it stays for
      the key that follows.
 ‘C-\’
-     Return to the terminal last left with this key (‘shell-resume’).
-     In the terminal mode the same key leaves it, and the terminal keeps
-     running.
+     Leave the terminal mode: the editor is in its normal mode on the
+     view of the terminal (‘shell-exit’).  The program keeps running;
+     ‘i’ or ‘a’ in the view gives it the keys again.
 
 7.1.3 Editing
 -------------
@@ -4076,6 +4123,8 @@ Index
 * T-Lisp interpreter:                    Introduction.       (line   28)
 * T-Lisp testing:                        Command Reference.  (line  151)
 * terminal frontend:                     Frontends.          (line   14)
+* terminal view:                         The View of a Terminal.
+                                                             (line    6)
 * testing framework:                     Command Reference.  (line  151)
 * text objects:                          Operators and Text Objects.
                                                              (line    6)
@@ -4100,6 +4149,8 @@ Index
 * unresponsive:                          Troubleshooting.    (line   36)
 * UTF-8:                                 Troubleshooting.    (line   47)
 * verification:                          Installation.       (line   47)
+* view of a terminal:                    The View of a Terminal.
+                                                             (line    6)
 * vim key bindings:                      Introduction.       (line   25)
 * visual mode:                           Visual Mode.        (line    6)
 * visual mode IS IMPLEMENTED:            Visual Mode.        (line    6)
@@ -4123,29 +4174,30 @@ Node: Installation7070
 Node: Daemon/Client Architecture9206
 Node: Basic Usage13057
 Node: Editing Modes16042
-Node: Normal Mode16546
-Node: Insert Mode17151
-Node: Characters17732
-Node: Visual Mode19251
-Node: Command Mode20109
-Node: M-x Mode21740
-Node: Major Modes22666
-Node: Built-in Major Modes23281
-Node: Mode Detection25570
-Node: Minor Modes28466
-Node: Key Bindings29660
-Node: Operators and Text Objects131159
-Node: Search and Replace133481
-Node: Kill Ring135075
-Node: Buffer Management136846
-Node: Dired139318
-Node: The ADW View141879
-Node: Configuration146584
-Node: Plugin System153919
-Node: Frontends156119
-Node: Troubleshooting158193
-Node: Command Reference160662
-Node: Index167276
+Node: Normal Mode16622
+Node: Insert Mode17227
+Node: Characters17808
+Node: Visual Mode19327
+Node: Command Mode20185
+Node: M-x Mode21816
+Node: The View of a Terminal22773
+Node: Major Modes24899
+Node: Built-in Major Modes25514
+Node: Mode Detection27803
+Node: Minor Modes30699
+Node: Key Bindings31893
+Node: Operators and Text Objects133436
+Node: Search and Replace135758
+Node: Kill Ring137352
+Node: Buffer Management139123
+Node: Dired141595
+Node: The ADW View144156
+Node: Configuration148861
+Node: Plugin System156196
+Node: Frontends158396
+Node: Troubleshooting160470
+Node: Command Reference162939
+Node: Index169553
 
 End Tag Table
 
