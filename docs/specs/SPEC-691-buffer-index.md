@@ -1,6 +1,7 @@
 # SPEC-691 — a buffer index per major mode (#691)
 
-Status: built on 2026-12-21 (steps 4 and 5 on `issue-691`); the grading loop has not run
+Status: graded 9 at round 1 on 2026-12-21 (glm-5.4[1m]); the fixes after the 9 are made; the heavy runs of the end
+(step 7) and the landing (step 8) have not run
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-691-buffer-index.md` beside this file. This file changes only when the goal, a
@@ -14,8 +15,8 @@ names one function, `<mode>-index`, and `(buffer-index)` calls it. An entry carr
 line and column, its kind or its level, and its children. Markdown gives its headings, from ONE
 definition of "a heading" that the outline, the fold and the heading motions share: a `#` line
 inside a fenced code block is a heading in none of them. The five languages the editor parses give
-their definitions, read from the tree the editor already parsed. A mode that defines no index, and
-a buffer whose tree was never parsed, answer `nil`: that one answer is how every caller learns
+their definitions, read from the tree the editor already parsed. A mode that defines no index, a
+buffer whose tree was never parsed and a buffer whose tree is older than its text, answer `nil`: that one answer is how every caller learns
 that there is no index for this buffer. `(document-symbols)` stays as it is and says what it is.
 
 What was measured to write this is in the record, under "Measured before round 1". Three measures
@@ -101,6 +102,9 @@ Variables and imports are left out until asked for. The kinds are those the pars
 gives a kind that is not in this table, the node is passed and its descendants are read. The first
 draft of this table named `type`, `namespace` and `module` for TypeScript and `typedef` for C: the
 parser gives no node of those kinds (M-70), and the draft is corrected here before round 1.
+One limit of the table (the record, F-2 of round 1): the parser gives one label to a function without a name
+and to a function so named. A definition whose name is one of the eight words above (`fn`, `async`, `const`
+and the like) is not in the index.
 
 ## The census of each class
 
@@ -114,7 +118,7 @@ parser gives no node of those kinds (M-70), and the draft is corrected here befo
 | The modes whose language has a parser | 5 of 38 registered | typescript, python, lisp, c, go (`rg 'major-mode-register' src/tlisp/core/modes`) |
 | The real Markdown files of the measure | 10 of 996 | the ten paths of the record, M-30 |
 | The sample files of code of the measure | 5 by language | TypeScript, Python, T-Lisp: files of the repository; C, Go: `test/fixtures/index-691/` (the repository holds none: `git ls-files` gives 0 and 0) |
-| The sample files of code of the rows of C-6 | 26, and the 5 real files of T-Lisp of the measure | `test/fixtures/index-691/`: 5 of TypeScript, 5 of Python, 5 of C, 5 of Go, 1 of T-Lisp; each seen to parse alone in a child, because the parser crashes or never answers on the real files of TypeScript and of Python (the record, M-71, M-72) |
+| The sample files of code of the rows of C-6 | 25 (21 files under the fixtures, and the 5 real files of T-Lisp of the measure; `go/main.go` is under the fixtures and is not a sample) | `test/fixtures/index-691/`: 5 of TypeScript, 5 of Python, 5 of C, 5 of Go, 1 of T-Lisp; each seen to parse alone in a child, because the parser crashes or never answers on the real files of TypeScript and of Python (the record, M-71, M-72; corrected from 26 under the fixtures by M-80) |
 | The functions of the reference and of the inventory the piece adds | 3 | `buffer-index`, `markdown-headings`, `ast-definitions` |
 
 ## Open (proposals, until the user decides)
