@@ -311,13 +311,14 @@ type Loop =
   , built :: Int -- the round whose build ended well (-1: none): a round with a build command opens only after it
   , buildFails :: Int -- the builds that failed in a row
   , candidate :: String -- the candidate the round pinned
+  , builtOn :: String -- the tree the last build left, as Git names it ("" when none was built)
   , reopened :: Int -- the times a blocked loop was opened again in this run
   , coach :: Maybe CoachAsked -- the coach asked last
   , seqOf :: Int
   }
 
 emptyLoop :: Loop
-emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, built: -1, buildFails: 0, candidate: "", reopened: 0, coach: Nothing, seqOf: -1 }
+emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, built: -1, buildFails: 0, candidate: "", builtOn: "", reopened: 0, coach: Nothing, seqOf: -1 }
 
 blankEvent :: Event
 blankEvent =
@@ -426,10 +427,15 @@ step l e = do
     OpenRound r, "build" ->
       if e.round /= r then unexpected (phaseName l'.phase)
       else if l'.built == r then Left ("event " <> show e.seq <> ": a second build for round " <> show r)
-      else if e.exitCode == 0 then Right l' { built = r, buildFails = 0 }
-      else if l'.buildFails + 1 >= 3 then Right l' { round = r, phase = Over "blocked" "build-failed-thrice", buildFails = l'.buildFails + 1 }
-      else if l'.buildFails + 1 >= 2 then Right l' { round = r, phase = CoachRound "build-failed", buildFails = l'.buildFails + 1 }
-      else Right l' { round = r, phase = CorrectRound "build-failed", buildFails = l'.buildFails + 1 }
+      -- The event carries the tree the build left: the fold keeps it (`builtOn`). A loop blocked
+      -- at the build of a round pinned no candidate, and the reopening is refused on that tree
+      -- (SPEC-560, round 4).
+      else case l' { builtOn = e.candidate } of
+        l2
+          | e.exitCode == 0 -> Right l2 { built = r, buildFails = 0 }
+          | l2.buildFails + 1 >= 3 -> Right l2 { round = r, phase = Over "blocked" "build-failed-thrice", buildFails = l2.buildFails + 1 }
+          | l2.buildFails + 1 >= 2 -> Right l2 { round = r, phase = CoachRound "build-failed", buildFails = l2.buildFails + 1 }
+          | otherwise -> Right l2 { round = r, phase = CorrectRound "build-failed", buildFails = l2.buildFails + 1 }
     -- A check that fails: the first time, one correction told by what the check printed; the
     -- second time in a row, the COACH reads what the checks printed and one correction follows
     -- its plan (#560); the third time the loop is over.

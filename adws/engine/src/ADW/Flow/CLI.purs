@@ -42,12 +42,12 @@ import Effect.Unsafe (unsafePerformEffect)
 import Node.Process (setExitCode)
 
 import ADW.Args (Flags, givenOrNothing, on, parse, refuseWith, valueOf, valuesOf)
-import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, extraChecks, flowOf, hasLoop, knownChecks, plan, promptText, recipes, recipeOf, scopeOf, withDocs)
+import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, extraChecks, flowOf, givenCheckNames, hasLoop, knownChecks, plan, promptText, recipes, recipeOf, scopeOf, withDocs)
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
 import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
 import ADW.Flow.Baseline (failuresOf, fresh, isNoneGiven, namesOf, noneGiven) as B
-import ADW.Flow.Printed (headerOf, windowOf) as P
+import ADW.Flow.Printed (apartOf, headerOf, windowOf) as P
 import ADW.Flow.Research (Research, parseResearch, researchText, toMeasure) as R
 import ADW.Flow.Limits (limitOf, limits, minutesText, mostOf, needsOf, recipesIn, stagesOf, usesOf) as Lm
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
@@ -103,8 +103,10 @@ usage =
     <> "                       with the raw events of its API, and the job is told to end when the usage its\n"
     <> "                       calls report reaches n (capped at what remains of the allowance of the task).\n"
     <> "                       The call in flight is not in it: a bound, not a hard cap. Give it again at a resume\n"
-    <> "                       Without it (the default) the stream is asked and the job ends at what remains of\n"
-    <> "                       the allowance of tokens of the task; a task without one has no limit\n"
+    <> "                       Without it (the default) a job of a flow takes the limit of its stage, measured from\n"
+    <> "                       the committed ledgers of the run (`flow limits`); where none is measured, the stream is\n"
+    <> "                       asked and the job ends at what remains of the allowance of the task; a task without\n"
+    <> "                       one has no limit\n"
     <> "  --no-token-limit     says that no limit is asked and no stream either: the CLI of GLM answers once,\n"
     <> "                       at its end\n"
     <> "  --quota-limit <pct>  before a job of GLM is launched, the window of five hours of the plan is read (docs/glm-usage.md,\n"
@@ -367,16 +369,8 @@ flowFrom base flags graded docs = do
 
   -- A command given for a check this recipe has not is refused, as the preview refuses it (a
   -- build to a recipe without a loop, the validation of a documentation to a run without one):
-  -- it is not read, neither kept nor run. One door for a start and for the preview (`knownChecks`).
-  _ <-
-    knownChecks (extraChecks r.name graded docs) r.name
-      ( filter
-          (\c -> length c.argv > 0)
-          ( map
-              (\name -> { name, argv: wordsOf (f ("check-" <> name) "" flags) })
-              [ "build", "final", "docs", "prove" ]
-          )
-      )
+  -- it is not read, neither kept nor run. One door for a start and for the preview (`checkFlagsOf`).
+  _ <- checkFlagsOf r.name flags graded docs
   checks <- traverse (\name -> Right { name, argv: wordsOf (f ("check-" <> name) "" flags) }) names
   fl <- flowOf
     { recipe: bare.recipe
@@ -445,7 +439,7 @@ writerOf r = case last (takeWhile (\x -> not (isLoopStep x.kind)) r.steps) of
 -- the run is blocked (`fix-unproven`). `denied`: the task controls refused the proof, so no round
 -- opens until it is asked again (SPEC-560, round 1). One reading for the three places that say it:
 -- the driver, the status and the refusal of a new run.
-proofStateOf :: Recipe -> Flow -> Task -> L.Loop -> Maybe { step :: String, request :: String, exitCode :: Int, denied :: Boolean, atCap :: Boolean }
+proofStateOf :: Recipe -> Flow -> Task -> L.Loop -> Maybe { step :: String, request :: String, exitCode :: Maybe Int, denied :: Boolean, atCap :: Boolean }
 proofStateOf r fl t l
   | not fl.graded || l.seqOf >= 0 || length (commandOf fl "prove") == 0 = Nothing
   | otherwise = case writerOf r of
@@ -454,9 +448,9 @@ proofStateOf r fl t l
         Just a, Just st -> case findAttempt t ("prove." <> show a.attempt) of
           Just p
             | p.state == "settled" && p.exitCode /= 0 ->
-                Just { step: step.name, request: "prove." <> show a.attempt, exitCode: p.exitCode, denied: false, atCap: st.attempts >= attemptCap }
+                Just { step: step.name, request: "prove." <> show a.attempt, exitCode: Just p.exitCode, denied: false, atCap: st.attempts >= attemptCap }
             | p.state == "denied" ->
-                Just { step: step.name, request: "prove." <> show a.attempt, exitCode: 0, denied: true, atCap: false }
+                Just { step: step.name, request: "prove." <> show a.attempt, exitCode: Nothing, denied: true, atCap: false }
           _ -> Nothing
         _, _ -> Nothing
 
@@ -595,13 +589,19 @@ previewOf flags graded docs = orStop (previewOfFlags flags graded docs) \{ recip
         (\name -> Right { name, argv: wordsOf (f ("check-" <> name) "" fs) })
         -- A graded run has the final checks too.
         (checkNames r <> extraChecks bare.recipe isGraded hasDocs)
-    -- A command given for a check this recipe has not is refused, as a start refuses it.
-    given <-
-      traverse
-        (\name -> Right { name, argv: wordsOf (f ("check-" <> name) "" fs) })
-        (nub (concatMap checkNames recipes) <> [ "final", "prove" ])
-    _ <- knownChecks (extraChecks bare.recipe bare.graded bare.docs) bare.recipe (filter (\c -> length c.argv > 0) given)
+    -- A command given for a check this recipe has not is refused, as a start refuses it: one door.
+    _ <- checkFlagsOf bare.recipe fs isGraded hasDocs
     pure { recipe: r, flow: bare { checks = checks } }
+
+-- The door of the `--check-<name>` flags, ONE for a start and for the preview: every name a flag can
+-- carry (`givenCheckNames`) is read, and a command given for a check the recipe chosen has not is
+-- refused by its cause (`knownChecks`). Until SPEC-560 (round 4) the start read four names and the
+-- preview the checks of every recipe: a build alone was let through by the preview, and a command
+-- for a check of ANOTHER recipe by a start.
+checkFlagsOf :: String -> Flags -> Boolean -> Boolean -> Either String Unit
+checkFlagsOf recipe flags graded docs =
+  knownChecks (extraChecks recipe graded docs) recipe
+    (filter (\c -> length c.argv > 0) (map (\name -> { name, argv: wordsOf (f ("check-" <> name) "" flags) }) givenCheckNames))
 
 -- -- -- a run and its files
 
@@ -892,7 +892,13 @@ stoppedIn ctx kept t l d found = case blocked of
     _, _, Just b, _ -> b.place
     _, _, _, Just s ->
       "at its step `" <> s.name <> "` "
-        <> (if s.state == "denied" then "was denied by the task controls" else "(failed with exit code " <> show s.exitCode <> ")")
+        <> ( case map (_.kind) (find (\x -> x.name == s.name) kept.recipe.steps), d.phase of
+              -- A documentation that is over is said as its report says it: over, and by which rule.
+              Just DocsStep, D.Over state docRule ->
+                ": the documentation is over, " <> (if state == "failed" then "FAILED" else "BLOCKED") <> " (" <> docRule <> ")"
+              _, _ ->
+                if s.state == "denied" then "was denied by the task controls" else "(failed with exit code " <> show s.exitCode <> ")"
+          )
     _, _, _, _ -> ""
 
   way = case proof, rule, research, step of
@@ -1068,11 +1074,13 @@ reopenLoop ctx flags kept
                 case nowE of
                   Left why -> pure (Left ("adw-flow: the candidate of the worktree cannot be read: " <> why))
                   Right now
-                    | now == l.candidate ->
+                    -- The tree is compared with the candidate the round pinned, or where none was pinned
+                    -- (a loop blocked at the BUILD of its first round), with the tree the last build left.
+                    | now == l.candidate || now == l.builtOn ->
                         pure
                           ( Left
-                              ( "the loop of the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is NOT opened: the candidate in the worktree is the candidate of round "
-                                  <> show l.round
+                              ( "the loop of the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is NOT opened: the candidate in the worktree is "
+                                  <> (if l.candidate /= "" then "the candidate of round " <> show l.round else "the tree the build of round " <> show l.round <> " left")
                                   <> ", and nothing changed since the round before. Change the worktree first, by hand; then `flow resume --id "
                                   <> ctx.workspace
                                   <> " --run "
@@ -1346,36 +1354,50 @@ drive ctx flags r fl wt retry = do
     _ <- mirror ctx flags
     drive ctx flags r fl wt false
 
--- What a step of a model tried again is told of the try before (#519): how it ended, and what it
--- left in the worktree. Nothing for a first try.
+-- What a step of a model tried again is told of the tries before (#519): how each ended, and what
+-- they left in the worktree. Nothing for a first try. A try the task controls denied is said as
+-- denied, and one that never settled as that: never as an exit code (SPEC-560, round 4).
 triedBeforeOf :: Worktree -> String -> Int -> Task -> Effect String
-triedBeforeOf wt name n t
-  | n <= 1 = pure ""
-  | otherwise = case latestOf t name of
-      Nothing -> pure ""
-      Just a -> do
-        statusR <- gitIn wt.path [ "status", "--short" ]
-        statR <- gitIn wt.path [ "diff", "--stat" ]
-        let
-          linesOf r =
-            if r.code /= 0 then [ "(git ended with " <> show r.code <> ")" ]
-            else filter (\x -> x /= "") (split (Pattern "\n") r.out)
-        pure
-          ( joinWith "\n"
-              ( [ ""
-                , ""
-                , "## The try before"
-                , ""
-                , "`" <> a.request <> "` was tried before this one and ended with exit code " <> show a.exitCode
-                    <> ". What it left in this checkout (`git status --short`, then `git diff --stat`):"
-                , ""
-                , "```"
-                ]
-                  <> linesOf statusR
-                  <> linesOf statR
-                  <> [ "```" ]
-              )
-          )
+triedBeforeOf wt name n t = case triesBefore name n t of
+  [] -> pure ""
+  tries -> do
+      statusR <- gitIn wt.path [ "status", "--short" ]
+      statR <- gitIn wt.path [ "diff", "--stat" ]
+      let
+        linesOf r =
+          if r.code /= 0 then [ "(git ended with " <> show r.code <> ")" ]
+          else filter (\x -> x /= "") (split (Pattern "\n") r.out)
+
+        said a
+          | a.state == "denied" = "`" <> a.request <> "` was DENIED by the task controls before this one: it never ran."
+          | a.state == "settled" = "`" <> a.request <> "` was tried before this one and ended with exit code " <> show a.exitCode <> "."
+          | otherwise = "`" <> a.request <> "` was asked before this one and never settled."
+
+        -- One try before: how it ended and what it left on one line. Several: one line by try,
+        -- then what they left together.
+        told = case uncons tries of
+          Just { head: a, tail: [] } -> [ said a <> " What it left in this checkout (`git status --short`, then `git diff --stat`):" ]
+          _ -> map said tries <> [ "What they left in this checkout (`git status --short`, then `git diff --stat`):" ]
+      pure
+        ( joinWith "\n"
+            ( [ ""
+              , ""
+              , "## The try before"
+              , ""
+              ]
+                <> told
+                <> [ ""
+                  , "```"
+                  ]
+                <> linesOf statusR
+                <> linesOf statR
+                <> [ "```" ]
+            )
+        )
+
+-- The tries of a step before the one asked (n), in their order.
+triesBefore :: String -> Int -> Task -> Array Attempt
+triesBefore name n t = filter (\a -> Str.take (Str.length name + 1) a.request == name <> "." && a.attempt < n) t.attempts
 
 stepLine :: Recipe -> StepState -> Int -> String
 stepLine r s n =
@@ -1770,8 +1792,9 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
               <> rule
               <> "): "
               <> D.ruleSaid rule
-          , "The documentation step is not opened again by `--retry`: another try is a new run (`flow start --id " <> ctx.workspace
-              <> " --fresh …`), and that is a decision. The candidate that was verified is kept as it was."
+            -- One reading of the ways of a blocked step: the report of a documentation, the report
+            -- of any other step and the refusal of a new run beside it (SPEC-560, round 4).
+          , "The candidate that was verified is kept as it was. " <> capitalize (stepWays ctx (Just step) s)
           ]
       _ -> stop 3 [ "adw-flow: the documentation stands in the middle: `flow resume` goes on from its journal" ]
     -- The loop is over: what ended it is on record. A BLOCKED loop is opened again by `--retry`
@@ -1949,7 +1972,7 @@ statusOf flags ctx =
                   <> ( if pf.denied then
                         "DENIED (" <> pf.request <> ") — the task controls refused it: no round opens until the proof is asked again and runs; the run is blocked before its loop"
                       else
-                        "FAILED (" <> pf.request <> ", exit code " <> show pf.exitCode <> ")"
+                        "FAILED (" <> pf.request <> ", exit code " <> show (fromMaybe 0 pf.exitCode) <> ")"
                           <> (if pf.atCap then " — the step has no try left: the run is blocked before its loop (fix-unproven)" else " — the step is tried again, told what the proof printed; the loop is not opened until a try is proven")
                     )
               ]
@@ -1992,9 +2015,6 @@ statusOf flags ctx =
                                 <> joinWith ", " (map (\x -> "`" <> x.name <> "`") others)
                         Nothing -> ""
                     )
-                  <> "; "
-                  <> show (length rs.blockers)
-                  <> " blocker(s) outside the issue"
                   <> "; "
                   <> show (length rs.blockers)
                   <> " blocker(s) outside the issue"
@@ -2202,8 +2222,12 @@ statusLine r t i s = case find (\x -> x.name == s.name) r.steps, latestOf t s.na
 -- The exit code of an attempt, as far as it is known. Of an attempt that is not settled nothing is
 -- known: its job runs, or waits for its turn. It is said so: the line read `exit 0` for a build still
 -- running, as if it had ended well (RFC-056, 2026-12-14).
+-- An attempt the task controls denied is said as denied: it never ran (SPEC-560, round 4).
 exitOf :: Attempt -> String
-exitOf a = if a.state == "settled" then "exit " <> show a.exitCode else "exit pending"
+exitOf a
+  | a.state == "settled" = "exit " <> show a.exitCode
+  | a.state == "denied" = "denied: it never ran"
+  | otherwise = "exit pending"
 
 -- A job that used more than it reserved: said with the ratio (the reservation is the estimate the
 -- ledger charged; a job of a model can use many times it).
@@ -2319,7 +2343,7 @@ jsonOf ctx kept state t p l dd live researchM found = stringify (enc fields)
     , { k: "loop", v: loopJson }
     , { k: "docs", v: docsJson }
     , { k: "live", v: live }
-    , { k: "proof", v: fromMaybe jNull (map (\pf -> enc [ { k: "step", v: jStr pf.step }, { k: "request", v: jStr pf.request }, { k: "exitCode", v: jInt pf.exitCode }, { k: "denied", v: jBool pf.denied }, { k: "atCap", v: jBool pf.atCap } ]) (proofStateOf kept.recipe kept.flow t l)) }
+    , { k: "proof", v: fromMaybe jNull (map (\pf -> enc [ { k: "step", v: jStr pf.step }, { k: "request", v: jStr pf.request }, { k: "exitCode", v: fromMaybe jNull (map jInt pf.exitCode) }, { k: "denied", v: jBool pf.denied }, { k: "atCap", v: jBool pf.atCap } ]) (proofStateOf kept.recipe kept.flow t l)) }
     , { k: "research", v: researchJson }
     , { k: "budget", v: budgetJson t }
     , { k: "steps", v: jArr (mapWithIndex (\i s -> stepJson i s) p.steps) }
@@ -2851,9 +2875,12 @@ printedOf file = do
     ls = filter (\x -> x /= "") (split (Pattern "\n") text)
 
     w = P.windowOf ls (\l -> B.failuresOf l /= [] || Str.contains (Pattern "error") (Str.toLower l))
+
+    -- A window that leaves lines out is followed by every failing test it names, apart (#560).
+    apart = P.apartOf w (B.failuresOf text)
   pure
     if length ls == 0 then "(the check left no output)"
-    else joinWith "\n" ([ P.headerOf w file, "", "```" ] <> w.lines <> [ "```" ])
+    else joinWith "\n" ([ P.headerOf w file, "", "```" ] <> w.lines <> [ "```" ] <> apart)
 
 -- The request of a phase of the loop, as the ledger of the run knows it. Its question
 -- names the round, so no two rounds ask the same thing.
@@ -3129,7 +3156,16 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
       | toBuild l n ->
           withRequestOf ("build." <> show n) l t "build-failed"
             (launchBuild l n)
-            (\a -> pure (Right (blankEvent { kind = "build", round = n, request = "build." <> show n, exitCode = a.exitCode })))
+            -- The event carries the tree the build left (SPEC-560, round 4): a loop blocked at the
+            -- build of a round pinned no candidate, and the reopening is refused on that tree.
+            ( \a -> do
+                treeE <- candidateOf wt.path (loopIndex ctx)
+                let
+                  event = case treeE of
+                    Left why -> Left ("the tree of the worktree cannot be read after the build: " <> why)
+                    Right tree -> Right (blankEvent { kind = "build", round = n, request = "build." <> show n, exitCode = a.exitCode, candidate = tree })
+                pure event
+            )
             (\why -> end l "blocked" "build-failed" why)
       | otherwise ->
           orStopM (candidateOf wt.path (loopIndex ctx)) \cand ->

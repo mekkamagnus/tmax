@@ -10,7 +10,7 @@ import Data.Array (all, any, drop, elem, filter, length, take, (..))
 import Data.String (contains) as Str
 import Data.String.Pattern (Pattern(..))
 
-import ADW.Flow.Printed (headerOf, wholeLimit, windowOf)
+import ADW.Flow.Printed (apartOf, headerOf, wholeLimit, windowOf)
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
 cases :: Array Case
@@ -80,4 +80,16 @@ cases = describe "what a prompt carries of what a check printed (#556)"
         w = windowOf ls (\l -> l == "L201" || l == "L243")
       expectTrue "the one line is kept" (all (\l -> elem l w.lines) [ "L211", "L212", "L213" ])
       expectEq "two cuts are said" 2 (length (filter (\l -> Str.contains (Pattern "lines left out") l) w.lines))
+  , it "the failing tests are listed apart UNDER a window that leaves lines out (SPEC-560, round 4): every name, in their order; nothing when the whole is carried or when none is named" do
+      let
+        ls = map (\i -> "L" <> show i) (1 .. 1200)
+
+        window = windowOf ls (\_ -> false)
+
+        whole = windowOf [ "a", "b" ] (\_ -> false)
+
+        names = [ "row 30 is red", "row 60 is red" ]
+      expectEq "under a window that leaves lines out: a blank line, then every name" [ "", "The failing tests this check names (2), every one of them: row 30 is red; row 60 is red" ] (apartOf window names)
+      expectEq "the whole is carried: its lines hold every name already" [] (apartOf whole names)
+      expectEq "no failing test named" [] (apartOf window [])
   ]

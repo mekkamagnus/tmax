@@ -7,7 +7,7 @@ module Test.ADW.Flow (cases) where
 
 import Prelude
 
-import Data.Array ((!!), all, filter, length, nub, take, uncons)
+import Data.Array ((!!), all, any, drop, elem, filter, find, length, nub, take, uncons)
 import Data.Either (Either(..))
 import Data.Maybe (Maybe(..))
 import Data.String (contains, replace) as Str
@@ -16,6 +16,7 @@ import Effect (Effect)
 import Effect.Exception (throwException, error)
 
 import ADW.Flow (Check, Flow, Recipe, StepKind(..), attemptCap, checkNames, decodeFlow, encodeFlow, flowOf, plan, promptText, recipes, recipeOf)
+import ADW.Flow.Loop (withLoop)
 import ADW.Route (Role(..))
 import ADW.Task.Ledger (Line, blank, foldLines, unknownCredits, unknownTokens)
 import ADW.Workspace (checkStage)
@@ -193,8 +194,27 @@ cases =
         expectTrue "a review reads only" (case review.kind of
           Model Review _ -> true
           _ -> false)
-    ]
-  where
+    , it "no recipe that has a loop keeps another step named as a request of its loop (SPEC-560, round 4, F-28): one id, one request" do
+        let
+          requests = [ "build", "verify", "review", "coach", "correct", "final" ]
+
+          hasALoop r = any (isALoop <<< _.kind) (withLoop r).steps
+
+          isALoop (Loop _) = true
+          isALoop _ = false
+
+          offender r = case find (\x -> elem x.name requests) (withLoop r).steps of
+            Just x
+              | hasALoop r -> r.name <> ": `" <> x.name <> "` is named as a request of the loop"
+              | otherwise -> ""
+            Nothing -> ""
+        expectEq "no recipe offends" [] (filter (\t -> t /= "") (map offender recipes))
+        -- the two recipes that once had a step named `build` name it `implement` now
+        implement <- recipeOf' "implement"
+        delivery <- recipeOf' "delivery"
+        expectEq "the steps of `implement`" [ "implement", "verify", "review" ] (map (_.name) implement.steps)
+        expectEq "the steps of `delivery` end as `patch` does" [ "rfc", "rfc-check", "spec", "implement", "verify", "review" ] (drop 1 (map (_.name) delivery.steps))
+    ]  where
   recipeOf' name = case recipeOf name of
     Right r -> pure r
     Left why -> throwException (error why)

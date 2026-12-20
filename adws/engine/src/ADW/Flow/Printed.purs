@@ -12,12 +12,14 @@ module ADW.Flow.Printed
   , wholeLimit
   , windowOf
   , headerOf
+  , apartOf
   ) where
 
 import Prelude
 
 import Data.Array ((:), concatMap, cons, filter, length, mapMaybe, nub, sort, uncons, (!!), (..))
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.String.Common (joinWith)
 
 -- The most lines a prompt carries whole.
 wholeLimit :: Int
@@ -129,3 +131,12 @@ headerOf w file
     | otherwise =
         "; " <> show (w.anchors - w.shown) <> " more of the " <> show w.anchors
           <> " lines that name a failure or carry `error` are not in the window (every failing test the check names is listed apart)"
+
+-- The failing tests a check names, listed apart UNDER its window: the header promises them, and
+-- until SPEC-560 (round 4) the coach alone was told. Nothing when the whole is carried (every
+-- line is there) or when the check names none. Every reader of the window gets the same list.
+apartOf :: Window -> Array String -> Array String
+apartOf w names
+  | w.total > wholeLimit && length names > 0 =
+      [ "", "The failing tests this check names (" <> show (length names) <> "), every one of them: " <> joinWith "; " names ]
+  | otherwise = []

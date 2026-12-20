@@ -32,6 +32,7 @@ module ADW.Flow
   , hasLoop
   , pairedSteps
   , extraChecks
+  , givenCheckNames
   , scopeOf
   , flowOf
   , knownChecks
@@ -193,7 +194,7 @@ recipes =
   , { name: "implement"
     , said: "built, checked and reviewed: not graded, and not landed"
     , steps:
-        [ build "build" "implement the specification" "Implement the specification in the worktree, in the style of the code around it. Add the tests the specification asks for, and run them if your tools let you."
+        [ build "implement" "implement the specification" "Implement the specification in the worktree, in the style of the code around it. Add the tests the specification asks for, and run them if your tools let you."
         , check "verify" verifyTitle
         , reviewStep
         ]
@@ -229,7 +230,7 @@ recipes =
         , build "rfc" "write the RFC" "Write the RFC of the request under `docs/rfcs/`, in the form of the RFCs that are there, with the next free number. Add its row to `docs/rfcs/index.md`."
         , check "rfc-check" "the checks of the RFC the operator named"
         , build "spec" "write the specification" "Write the specification of the RFC under `docs/specs/`, in the form of the specifications that are there, with the next free number."
-        , build "build" "implement the specification" "Implement the specification in the worktree, in the style of the code around it. Add the tests the specification asks for, and run them if your tools let you."
+        , build "implement" "implement the specification" "Implement the specification in the worktree, in the style of the code around it. Add the tests the specification asks for, and run them if your tools let you."
         , check "verify" verifyTitle
         , reviewStep
         ]
@@ -337,6 +338,12 @@ extraChecks recipe graded docs = (if graded && loops then [ "build", "final", "p
   loops = case recipeOf recipe of
     Right r -> pairedSteps r
     Left _ -> true -- said by the recipe itself
+
+-- Every name a `--check-<name>` flag can carry on a command line: the checks of EVERY recipe, and those a
+-- graded or documented run has beside its own. ONE LIST for a start and for the preview: a door that reads
+-- a shorter one lets through a command nobody asked for (SPEC-560, rounds 3 and 4).
+givenCheckNames :: Array String
+givenCheckNames = nub (concatMap checkNames recipes) <> [ "build", "final", "docs", "prove" ]
 
 -- A command given belongs to a check of the recipe: a command nobody asked for is refused.
 knownChecks :: Array String -> String -> Array Check -> Either String Unit
