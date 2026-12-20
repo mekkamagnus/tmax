@@ -2871,8 +2871,8 @@ of a Markdown buffer, and @code{typescript-index}, @code{python-index},
 file the editor parsed.
 Each entry is a hashmap with @code{name}, @code{line}, @code{column} (from 0),
 @code{level} and @code{children}; an entry of code has @code{kind} too.
-Return @code{nil} when the mode has no such function.
-The arguments are not read.
+Return @code{nil} when the mode has no such function.  This function takes
+no argument.
 The manual of the editor says how a mode declares its index, under
 @samp{The Index of a Buffer}.
 @example
@@ -10858,7 +10858,10 @@ as the tree nests them: the functions, the classes, the types and the like
 that the parser of the language names.
 An entry is a hashmap with @code{name}, @code{kind}, @code{line},
 @code{column}, @code{level} and @code{children}.
-Return @code{nil} when no tree is in the cache: this name starts no parse, @code{ast-parse-buffer} does.  The arguments are not read.
+Return @code{nil} when no tree is in the cache, and when the tree is older
+than the text of the buffer (an edit empties no cache): the places of a tree
+are those of the text it was parsed from.  This name starts no parse,
+@code{ast-parse-buffer} does.  The arguments are not read.
 @example
 (ast-definitions)  ; => nil
 @end example

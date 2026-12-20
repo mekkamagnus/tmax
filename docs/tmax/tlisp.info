@@ -2392,7 +2392,7 @@ File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  P
      definitions of a file the editor parsed.  Each entry is a hashmap
      with ‘name’, ‘line’, ‘column’ (from 0), ‘level’ and ‘children’; an
      entry of code has ‘kind’ too.  Return ‘nil’ when the mode has no
-     such function.  The arguments are not read.  The manual of the
+     such function.  This function takes no argument.  The manual of the
      editor says how a mode declares its index, under ‘The Index of a
      Buffer’.
           (buffer-index)  ; => nil
@@ -9585,9 +9585,11 @@ is a hashmap with keys ‘kind’ (symbol),
      buffer, nested as the tree nests them: the functions, the classes,
      the types and the like that the parser of the language names.  An
      entry is a hashmap with ‘name’, ‘kind’, ‘line’, ‘column’, ‘level’
-     and ‘children’.  Return ‘nil’ when no tree is in the cache: this
-     name starts no parse, ‘ast-parse-buffer’ does.  The arguments are
-     not read.
+     and ‘children’.  Return ‘nil’ when no tree is in the cache, and
+     when the tree is older than the text of the buffer (an edit empties
+     no cache): the places of a tree are those of the text it was parsed
+     from.  This name starts no parse, ‘ast-parse-buffer’ does.  The
+     arguments are not read.
           (ast-definitions)  ; => nil
 
  -- Function: ast-root-kinds
@@ -10428,44 +10430,44 @@ Node: Tail Call Optimization98996
 Node: Standalone Runtime99678
 Node: Module System117163
 Node: Editor API --- Buffer118617
-Node: Editor API --- Cursor148972
-Node: Editor API --- Text Editing154384
-Node: Editor API --- Strings and Arrays178540
-Node: Editor API --- Search185036
-Node: Editor API --- Regular Expressions193553
-Node: Editor API --- Visual204966
-Node: Editor API --- Text Objects208664
-Node: Editor API --- Kill Ring251740
-Node: Editor API --- Undo/Redo252597
-Node: Editor API --- Modes267395
-Node: Editor API --- Files268584
-Node: Editor API --- JSON284920
-Node: Editor API --- Processes290017
-Node: Editor API --- Folds342035
-Node: Editor API --- Key Bindings351214
-Node: Editor API --- Modules351580
-Node: Editor API --- Hooks358359
-Node: Editor API --- Loading359149
-Node: Editor API --- Syntax360064
-Node: Editor API --- Major Modes377250
-Node: Editor API --- Minor Modes393624
-Node: Editor API --- Plugins399735
-Node: Editor API --- Windows400704
-Node: Editor API --- Registers401499
-Node: Editor API --- LSP402298
-Node: Editor API --- Navigation404467
-Node: Editor API --- Count Prefix422458
-Node: Editor API --- Dired422911
-Node: Editor API --- Replace433621
-Node: Editor API --- Indent434441
-Node: Editor API --- Miscellaneous435066
-Node: Editor API --- AST504956
-Node: Editor API --- Clipboard508368
-Node: Editor API --- Terminal & Viewport509105
-Node: Editor API --- Browse URL515192
-Node: Editor API --- Confirmations519540
-Node: Testing Framework536808
-Node: Index538187
+Node: Editor API --- Cursor148977
+Node: Editor API --- Text Editing154389
+Node: Editor API --- Strings and Arrays178545
+Node: Editor API --- Search185041
+Node: Editor API --- Regular Expressions193558
+Node: Editor API --- Visual204971
+Node: Editor API --- Text Objects208669
+Node: Editor API --- Kill Ring251745
+Node: Editor API --- Undo/Redo252602
+Node: Editor API --- Modes267400
+Node: Editor API --- Files268589
+Node: Editor API --- JSON284925
+Node: Editor API --- Processes290022
+Node: Editor API --- Folds342040
+Node: Editor API --- Key Bindings351219
+Node: Editor API --- Modules351585
+Node: Editor API --- Hooks358364
+Node: Editor API --- Loading359154
+Node: Editor API --- Syntax360069
+Node: Editor API --- Major Modes377255
+Node: Editor API --- Minor Modes393629
+Node: Editor API --- Plugins399740
+Node: Editor API --- Windows400709
+Node: Editor API --- Registers401504
+Node: Editor API --- LSP402303
+Node: Editor API --- Navigation404472
+Node: Editor API --- Count Prefix422463
+Node: Editor API --- Dired422916
+Node: Editor API --- Replace433626
+Node: Editor API --- Indent434446
+Node: Editor API --- Miscellaneous435071
+Node: Editor API --- AST504961
+Node: Editor API --- Clipboard508530
+Node: Editor API --- Terminal & Viewport509267
+Node: Editor API --- Browse URL515354
+Node: Editor API --- Confirmations519702
+Node: Testing Framework536970
+Node: Index538349
 
 End Tag Table
 
