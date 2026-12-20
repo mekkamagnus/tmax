@@ -1,0 +1,32 @@
+(defmodule editor/commands/sample-691
+  (export sample-add sample-scale make-counter)
+
+;; commands.tlisp - a sample of what a module of commands holds.
+
+(defvar sample-ring (list)
+  "The places gone to, the last first.")
+
+(defun sample-add (a b)
+  "Add A and B."
+  (+ a b))
+
+(defun sample-scale (factor &optional origin)
+  "Multiply FACTOR, from ORIGIN."
+  (let ((base (or origin 0)))
+    (lambda (x) (+ base (* factor x)))))
+
+(defun make-counter ()
+  "Make a function that counts from zero."
+  (let ((n 0))
+    (setq n (+ n 1))
+    (lambda () n)))
+
+(defmacro sample-twice (form)
+  "Evaluate FORM twice."
+  (list 'progn form form))
+
+(deftest sample-add-adds ()
+  (should-equal 4 (sample-add 2 2)))
+
+(provide "sample-commands")
+)
