@@ -1,6 +1,6 @@
 # SPEC-634 — The hour of the holder: `status` says from when a holder HOLDS, and a pid alone frees no lock (#634, piece 1)
 
-Status: in grading, branch `issue-634`
+Status: landed on 2026-12-20 on `main` (the head of the piece: `e56007db`; the commit of the Evidence follows it); grade 9 at round 1 (glm-5.4[1m]), and 9 at each of the four reads of the heads that followed; F-15 to F-18 are MINOR and open, for the lead to file
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the record file:
 `RECORD-634-the-hour-of-the-holder.md` beside this file. This file changes only when the goal, a criterion, a
@@ -54,7 +54,7 @@ The labels are quoted; the place is named.
 | C-7 | The takes of the night whose log exists: each arrived at the hour `status` gave it and took the lock later; no two holds overlap; they were served by arrival | `GRADE/634/measure/night.txt` and the logs it names (record) |
 | C-8 | The rows of the piece were seen red on `main` `c4e17774`: seven at the assertion of the defect; the eighth, that calls the function which is the change, cannot load there (the record says so). They are green at the head; the whole file is green alone at the head | `GRADE/634/red/`, `GRADE/634/logs/` (record) |
 | C-9 | The typechecks pass: `bun run typecheck:src`, `typecheck:test`, `typecheck` | the logs of the landing (record) |
-| C-11 | Three rows of `test/unit/main-baseline.test.ts` count only the folders their own `make` made: each works in a short private base of the temp files, removed at the end of the file by a validated operand. While a folder `mb-*` of ANOTHER is made and removed twice a second in the base the rows read, the OLD rows were red and these are green | `GRADE/634/measure/654.ts` → `GRADE/634/logs/rows-654-old.log`, `rows-654-new.log`; the rows "…ended by a signal removes the trio it made…" (two) and "a trio the script makes itself…" |
+| C-11 | Three rows of `test/unit/main-baseline.test.ts` count only the folders their own `make` made: each works in a short private base of the temp files, removed at the end of the file by a validated operand. Under a folder `mb-*` of ANOTHER made and removed twice a second in the base the OLD rows read, they were red; the rows of the head read a base of their own, where nothing of another is made, and are green (F-16 of round 5) | `GRADE/634/measure/654.ts` → `GRADE/634/logs/rows-654-old.log`, `rows-654-new.log`; the rows "…ended by a signal removes the trio it made…" (two) and "a trio the script makes itself…" |
 | C-10 | The full unit suite and the sweep ran under the lock at the head that lands, compared by name with the baseline of main; the mutation run was made once and every mutant was killed | the record, under Evidence (record) |
 
 ## The census of each class
@@ -69,7 +69,7 @@ Every member by a search of the code on `main` `c4e17774` (`rg`), and what this 
 | Doors of the script that remove the folder of a holder | 3 | `removeRecordDir(join(lockDir, HOLDER))`: `takeOver` (the same dead record, pid and start time, under the guard), `releaseHolder` (pid and start time), `release --as` (the pid alone: changed by C-4) |
 | Files of `scripts` and `test` that NAME the script | 6 on `main` and at the head | `git grep -l 'heavy-run\.ts"' c4e17774 -- scripts test`. Five import its functions: `scripts/lead-watch.ts`, `scripts/main-baseline.ts`, and the rows `heavy-run`, `lead-watch`, `main-baseline`. The sixth, `test/unit/adw-flow.test.ts` (line 809 on `main`), builds the path of the script and starts it with `take` under the test hooks of the engine, in a folder of its own. `lead-watch` carries the `since` of a holder into its model and says nowhere an hour of it; the hour of a WAITER (its arrival) is not changed (F-7 of round 2 corrected the count of this row) |
 | Rows that pin the lock with real takes, before this piece | 4 | `test/unit/heavy-run.test.ts`: "at no moment do two heavy runs overlap…", "in order of arrival…", "a run that arrives does not pass a waiter…", "two takers of one dead lock at once…" |
-| Rows of `test/unit/main-baseline.test.ts` that count the folders `mb-*` of a base of the temp files | 3 on `main`, 3 at the head (in a base of their own) | `rg -n 'startsWith\("mb-"\)' test/unit/main-baseline.test.ts`: the lines of the three rows. On `main` they read the real base of the account (`realTempBase()`); at the head `privateBase()` (#654) |
+| Rows of `test/unit/main-baseline.test.ts` that count the folders `mb-*` of a base of the temp files | 3 on `main`, 3 at the head (in a base of their own) | `rg -n 'startsWith\("mb-"\)' test/unit/main-baseline.test.ts`: five lines — 182 is the check of the operand in `afterAll`; 532 and 790 the two rows of SIGTERM; 885 and 895 the row of the trio (F-18 of round 5). On `main` they read the real base of the account (`realTempBase()`); at the head `privateBase()` (#654) |
 | Copies of the script in the worktrees of the machine | 10 | `shasum` of `scripts/heavy-run.ts` and `scripts/run-bounded.ts` in every worktree that holds one: all identical to `main` (the record, M-1) |
 
 ## Open (proposals, until the user decides)
@@ -105,6 +105,7 @@ A point under Open is not a finding. "asks" marks a point whose answer changes t
   of its leader, a `sleep 30` started a moment before the table is read). Red alone four times at loads of 176,
   37, 25 and 54, green nine times after (the record, M-11). The file and `scripts/run-bounded.ts` have the same
   bytes on `main`: not of this piece. For the lead to file.
+- OPEN after the 9, MINOR, for the lead to file (the record, round 5): F-15 — `releaseAs` compares nothing between its second read and its removal (a few file reads), and a folder gone at its `readdirSync` ends the script with no line (`scripts/heavy-run.ts`); F-17 — a comment above `trios()` in `test/unit/main-baseline.test.ts` still says "under the base of the machine".
 - 135 folders `mb-*` were in the real base of the temp files of the account at 07:05 on 2026-12-20 (`ls …/T | grep -c '^mb-'`):
   trios that runs left behind, of this tab among them (the folders named in `.private-folders-of-634.txt`). For the
   lead to judge: a trio made by a run that does not end it stays.
