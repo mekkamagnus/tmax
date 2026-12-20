@@ -71,7 +71,7 @@ of them holds.
 
 | Class | Count | Where the list comes from |
 |---|---|---|
-| The ways a row leaves the top of a screen | 2 doors in `ScreenBuffer`: a scroll of the whole primary screen (kept), a scroll of a region or of the alternate screen (not kept) | `src/core/screen-buffer.ts`, `scrollUp` |
+| The ways a row leaves the top of a screen | 2 doors in `ScreenBuffer`, and both keep the row: a scroll whose region begins at row 0 of the primary screen, whatever its bottom (`scrollUp`; a bar at the bottom of the program stays out of what is kept), and lines the program deletes on row 0 (`deleteLines`). A scroll of a region that begins lower, or of the alternate screen, keeps nothing: those rows leave the region, not the screen | `src/core/screen-buffer.ts`: `onRowLeaving?.(` (two calls) |
 | The places that build a text of several lines for a copy | 8 joins or splits in 2 files: `yank-ops.ts` (4), `visual-ops.ts` (4) | `rg "join\('\\n'\)|split\('\\n'\)" src/editor/api/yank-ops.ts src/editor/api/visual-ops.ts` — none changes: the line the program wrote is the line of the buffer |
 | The doors that draw a buffer | 2 frontends, one shared renderer | `src/steep/assam.ts` and `src/client/tui-client.ts` over `src/frontend/render/buffer-lines.ts` (the breaks of a line: `makeTableWrap`) |
 | The keys that leave or return to a terminal | 3: `C-\` in the terminal mode leaves; `i` and `a` in the view return | `src/editor/handlers/terminal-handler.ts`; `src/tlisp/core/commands/shell.tlisp` |
@@ -139,6 +139,14 @@ scroll mode". What that piece needs from this one: every change of the alternate
 the piece compares the rows before and after a change, which this piece does not record.
 
 Found on the way by the building of the piece, for the lead to file:
+
+- A write on a row BELOW the scroll region of the primary screen scrolls the region and writes on its last row
+  (`src/core/screen-buffer.ts`, `writeChar`: `if (this.cursor.row > this.scrollRegion.bottom) { this.scrollUp(1); … }`): a
+  program that sets a region under a bar and then writes on the bar loses the bar (seen with `GRADE/681/measure/probe-bar.test.ts`:
+  the bar read `eHE BAR`). Before this piece.
+- Bringing the view up to date at the limit of 10,000 rows costs about 14 ms by update, of which 13 ms are the lines
+  of the view made again at each output (`src/core/terminal-screen.ts`, `allLines`), while the rows kept do not
+  change (the record, M-27). The lines of the kept rows could be made once and kept until a row is dropped.
 
 - A status message draws over the LAST row of the buffer (`src/client/tui-client.ts`, the row `height - 2` in
   `render`; the embedded editor likewise): in a view the cursor is on the last line by design, so a message hides
