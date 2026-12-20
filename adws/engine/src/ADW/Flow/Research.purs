@@ -32,10 +32,10 @@ module ADW.Flow.Research
 import Prelude
 
 import Data.Argonaut.Core (Json, toArray)
-import Data.Array (concatMap, drop, filter, findLastIndex, length, uncons)
-import Data.Either (Either(..), note)
-import Data.Maybe (Maybe(..), fromMaybe)
-import Data.String (lastIndexOf, startsWith, take) as Str
+import Data.Array ((:), concatMap, drop, filter, foldl, length, uncons)
+import Data.Either (Either(..), either, note)
+import Data.Maybe (Maybe(..))
+import Data.String (drop, indexOf, lastIndexOf, take) as Str
 import Data.String.Common (joinWith, split, trim)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
@@ -89,7 +89,7 @@ firstPiece r = case uncons r.size.pieces of
 -- What the research is asked to end its answer with: the shape, so that nothing is guessed.
 researchFormat :: String
 researchFormat = joinWith "\n"
-  [ "End your final answer with ONE JSON object, and nothing after it: the last line that begins with `{` opens it, and it is read as it is written."
+  [ "End your final answer with ONE JSON object, and nothing after it (printed on one line or on several lines, in a fence or without one): it is read as it is written, strictly."
   , "{\"research\":{\"facts\":[{\"named\":\"<a fact the change stands on>\",\"how\":\"<the command, or the read, that measures it>\",\"measured\":<true or false>,\"found\":\"<what the measure gave; nothing when it is not measured>\"}],"
       <> "\"size\":{\"files\":<n>,\"lines\":<n>,\"pieces\":[{\"name\":\"<a piece>\",\"files\":[\"<path>\"]}]},"
       <> "\"blockers\":[{\"what\":\"<a defect outside this issue>\",\"where\":\"<file:line>\",\"issue\":\"<the text of the issue to file>\"}]}}"
@@ -102,22 +102,46 @@ researchFormat = joinWith "\n"
   , "- `blockers`: a defect OUTSIDE this issue without which the fix is impossible or wrong, as a caller that gives an argument a primitive refuses, or a test of another piece that pins the stub. The run STOPS before anything is written, and writes the issue for the operator. Name none but what you read. None: `[].`"
   ]
 
--- The object at the end of an answer: the last line that begins with `{` opens it; nothing follows
--- its closing brace but a closing fence. The answer may hold prose and code before it.
+-- The object at the end of an answer: the ONE object that closes the last of it, found by its
+-- balance and not by a line that begins with `{`. An object printed on several lines has such a
+-- line for every fact, piece and blocker (SPEC-560, round 1): the last of them is not where the
+-- object opens. Of every `{` of the answer the LAST one from which the rest is one object is
+-- taken: a brace inside a value is no brace of the object, and nothing follows the object but a
+-- closing fence. The answer may hold prose and code before it.
 objectAtEnd :: String -> Either String (Object Json)
-objectAtEnd text = case findLastIndex (\l -> Str.startsWith (Pattern "{") (trim l)) ls of
-  Nothing -> Left "the answer does not end with a JSON object: no line of it begins with `{`"
-  Just i ->
-    let
-      opened = joinWith "\n" (drop i ls)
-
-      body = case Str.lastIndexOf (Pattern "```") opened of
-        Just at -> Str.take at opened
-        Nothing -> opened
-    in
-      parse body >>= decObj "the object at the end of the answer is not one that can be read"
+objectAtEnd text = case opened of
+  [] -> Left "the answer does not end with a JSON object: no line of it begins with `{`"
+  _ -> case foldl one Nothing opened of
+    Just o -> Right o
+    Nothing -> Left "the answer does not end with a JSON object: what follows its last `{` is not one object to the end"
   where
-  ls = filter (\l -> trim l /= "") (split (Pattern "\n") text)
+  whole = joinWith "\n" (filter (\l -> trim l /= "") (split (Pattern "\n") text))
+
+  -- Every rest of the answer that begins with a brace, the first of the answer first.
+  opened = rests whole
+
+  rests t = case Str.indexOf (Pattern "{") t of
+    Nothing -> []
+    Just i ->
+      let
+        rest = Str.drop i t
+      in
+        rest : rests (Str.drop 1 rest)
+
+  -- A rest up to its closing fence, when it has one after the brace; and nothing stands after that
+  -- fence but whitespace.
+  unfenced rest = case Str.lastIndexOf (Pattern "```") rest of
+    Just at ->
+      let
+        after = trim (Str.drop (at + 3) rest)
+      in
+        if after == "" then Just (Str.take at rest) else Nothing
+    Nothing -> Just rest
+
+  -- The last rest that is one object to its end.
+  one found rest = case unfenced rest >>= \body -> either (const Nothing) Just (parse body >>= decObj "the object at the end of the answer is not one that can be read") of
+    Just o -> Just o
+    Nothing -> found
 
 -- The structured part of the research, read strictly: a field that is missing or of another kind
 -- refuses the answer; a fact that is measured says what it found, one that is not says how to

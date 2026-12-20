@@ -26,7 +26,7 @@ module ADW.Flow.CLI
 
 import Prelude
 
-import Data.Array ((!!), any, concatMap, drop, elem, filter, find, foldl, head, init, last, length, mapMaybe, mapWithIndex, nub, take, uncons)
+import Data.Array ((!!), any, concatMap, drop, elem, filter, find, foldl, head, init, last, length, mapMaybe, mapWithIndex, nub, take, takeWhile, uncons)
 import Data.Either (Either(..), either)
 import Data.Int (floor, fromString, round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
@@ -437,22 +437,26 @@ isLoopStep :: StepKind -> Boolean
 isLoopStep (Loop _) = true
 isLoopStep _ = false
 
--- The step of a recipe whose change the proof proves (#562): the last one before the loop, when it
--- is a step of a model that writes.
+-- The step of a recipe whose change the proof proves (#562): the last one BEFORE the loop, when it
+-- is a step of a model that writes. The steps that follow the loop (`document`, under `--docs`)
+-- are never it: the proof runs before the first round (SPEC-560, round 1).
 isWriterStep :: StepKind -> Boolean
 isWriterStep (Model Build _) = true
 isWriterStep _ = false
 
 writerOf :: Recipe -> Maybe Step
-writerOf r = case last (filter (\x -> not (isLoopStep x.kind)) r.steps) of
+writerOf r = case last (takeWhile (\x -> not (isLoopStep x.kind)) r.steps) of
   Just step
     | isWriterStep step.kind -> Just step
   _ -> Nothing
 
 -- Where the proof of the step that writes stands in a run (#562): Nothing when no command was
 -- given, when the loop began (the proof is before the first round alone), or when the proof ended
--- well. `atCap`: the step has no try left, so the run is blocked (`fix-unproven`).
-proofStateOf :: Recipe -> Flow -> Task -> L.Loop -> Maybe { step :: String, request :: String, exitCode :: Int, atCap :: Boolean }
+-- well or is still to run. `atCap`: the proof failed at every try, the step has no try left, so
+-- the run is blocked (`fix-unproven`). `denied`: the task controls refused the proof, so no round
+-- opens until it is asked again (SPEC-560, round 1). One reading for the three places that say it:
+-- the driver, the status and the refusal of a new run.
+proofStateOf :: Recipe -> Flow -> Task -> L.Loop -> Maybe { step :: String, request :: String, exitCode :: Int, denied :: Boolean, atCap :: Boolean }
 proofStateOf r fl t l
   | not fl.graded || l.seqOf >= 0 || length (commandOf fl "prove") == 0 = Nothing
   | otherwise = case writerOf r of
@@ -461,7 +465,9 @@ proofStateOf r fl t l
         Just a, Just st -> case findAttempt t ("prove." <> show a.attempt) of
           Just p
             | p.state == "settled" && p.exitCode /= 0 ->
-                Just { step: step.name, request: "prove." <> show a.attempt, exitCode: p.exitCode, atCap: st.attempts >= attemptCap }
+                Just { step: step.name, request: "prove." <> show a.attempt, exitCode: p.exitCode, denied: false, atCap: st.attempts >= attemptCap }
+            | p.state == "denied" ->
+                Just { step: step.name, request: "prove." <> show a.attempt, exitCode: 0, denied: true, atCap: false }
           _ -> Nothing
         _, _ -> Nothing
 
@@ -800,42 +806,62 @@ stoppedOf agents wsid = do
               pure (tE >>= \t -> lE >>= \l -> stoppedIn ctx kept t l)
 
 -- Whether the latest run of the workspace blocks a new one beside it: the proof of its step that
--- writes failed at every try (#562), or a step of it failed or was denied (a blocked loop is a
--- step that failed, as its recipe goes). Nothing blocks (Right unit) otherwise.
+-- writes failed at every try or was denied (#562), or a step of it failed or was denied (a blocked
+-- loop is a step that failed, as its recipe goes). Nothing blocks (Right unit) otherwise.
+-- The refusal names the ways that REMAIN in that run (SPEC-560, round 1): `--retry` while a try
+-- or a reopening is left in it, never where it would try nothing; `--fresh` always.
 stoppedIn :: Ctx -> Kept -> Task -> L.Loop -> Either String Unit
-stoppedIn ctx kept t l = case proofStateOf kept.recipe kept.flow t l of
-  Just p
-    | p.atCap ->
-        Left
-          ( "the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED before its loop: the proof of what `" <> p.step
-              <> "` wrote failed at each of its tries (fix-unproven): its research, its candidate and what passed are kept there. The step has no try left. To begin from nothing, give --fresh: a new run beside a blocked one is refused without it."
-          )
-  _ -> case (plan kept.recipe t { loop: loopStateOf l, docs: "" }).current of
-                  Just s
-                    | s.state == "failed" || s.state == "denied" ->
-                        let
-                          place =
-                            case kept.flow.graded, l.phase of
-                              true, L.Over "blocked" rule -> "(" <> rule <> ")"
-                              _, _ ->
-                                "at its step `" <> s.name <> "` "
-                                  <> (if s.state == "denied" then "was denied by the task controls" else "(failed with exit code " <> show s.exitCode <> ")")
+stoppedIn ctx kept t l = case blocked of
+  true -> Left ("the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED " <> place <> ": its research, its candidate and what passed are kept there. " <> way <> fresh)
+  false -> Right unit
+  where
+  ws = ctx.workspace
 
-                          way =
-                            case kept.flow.graded, l.phase of
-                              true, L.Over "blocked" _ ->
-                                "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run
-                                  <> " --retry` opens one round more on the candidate that is in the worktree"
-                              _, _ ->
-                                "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --retry` tries that step once more"
-                        in
-                          Left
-                            ( "the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED " <> place
-                                <> ": its research, its candidate and what passed are kept there. "
-                                <> way
-                                <> ". To begin from nothing all the same, give --fresh: a new run beside a blocked one is refused without it."
-                            )
-                  _ -> Right unit
+  run = ctx.run
+
+  proof = proofStateOf kept.recipe kept.flow t l
+
+  rule = case kept.flow.graded, l.phase of
+    true, L.Over "blocked" r -> Just r
+    _, _ -> Nothing
+
+  step = do
+    s <- (plan kept.recipe t { loop: loopStateOf l, docs: "" }).current
+    if s.state == "failed" || s.state == "denied" then Just s else Nothing
+
+  blocked = (case proof of
+    Just p -> p.atCap || p.denied
+    Nothing -> false) || isJust rule || isJust step
+
+  place = case proof, rule, step of
+    Just p, _, _ ->
+      "before its loop: the proof of what `" <> p.step <> "` wrote "
+        <> ( if p.atCap then "failed at each of its tries (fix-unproven)"
+              else "was denied by the task controls (" <> p.request <> ")"
+          )
+    _, Just r, _ -> "(" <> r <> ")"
+    _, _, Just s ->
+      "at its step `" <> s.name <> "` "
+        <> (if s.state == "denied" then "was denied by the task controls" else "(failed with exit code " <> show s.exitCode <> ")")
+    _, _, _ -> ""
+
+  way = case proof, rule, step of
+    Just p, _, _
+      | p.denied -> "`flow resume --id " <> ws <> " --run " <> run <> " --retry` asks the proof again now. "
+      | otherwise -> "The step has no try left: another try is a new run. "
+    _, Just _, _
+      | l.reopened < L.reopenCap ->
+          "`flow resume --id " <> ws <> " --run " <> run <> " --retry` opens one round more on the candidate that is in the worktree. "
+      | otherwise -> "The loop was opened again three times in this run: it is not opened again. "
+    _, _, Just s
+      | s.state == "denied" && s.attempts < attemptCap ->
+          "What ends the refusal is on record (`task status --id " <> ws <> " --run " <> run <> "` says by which rule); `flow resume --id " <> ws <> " --run " <> run <> " --retry` asks that step again. "
+      | s.state == "denied" -> "What ends the refusal is on record (`task status --id " <> ws <> " --run " <> run <> "` says by which rule). "
+      | s.attempts < attemptCap -> "`flow resume --id " <> ws <> " --run " <> run <> " --retry` tries that step once more. "
+      | otherwise -> "It was tried " <> show s.attempts <> " times in this run: another try is a new run. "
+    _, _, _ -> ""
+
+  fresh = "To begin from nothing, give --fresh: a new run beside a blocked one is refused without it."
 
 -- Gives a run its flow: a new run of the workspace, or the one named (which must have
 -- none). Everything is checked before anything is made: the allowances a new run needs
@@ -1184,8 +1210,10 @@ drive ctx flags r fl wt retry = do
             Nothing -> launchProof step a.attempt
             Just p
               | p.state == "open" -> launchProof step a.attempt
-              | p.state /= "settled" ->
-                  blockedUnproven step a.attempt ("the request `prove." <> show a.attempt <> "` was refused by the task controls")
+              -- Refused by the task controls: said as it is, never as a proof that failed at every
+              -- try. `--retry` asks the proof again (a request the ledger merely denied is launched).
+              | p.state == "denied" && retry -> launchProof step a.attempt
+              | p.state == "denied" -> proofDenied step a.attempt
               | p.exitCode == 0 -> next unit
               -- It failed, and the step that wrote has a try left: it is tried again, told what the proof printed.
               | st.attempts < attemptCap -> do
@@ -1242,6 +1270,20 @@ drive ctx flags r fl wt retry = do
           <> " --fresh …`), and that is a decision."
       ]
 
+  -- A proof the task controls DENIED (SPEC-560, round 1): said as it is. Nothing failed: the
+  -- proof never ran, and no round opens. `--retry` asks it again.
+  proofDenied step attempt = do
+    _ <- mirror ctx flags
+    stop 4
+      [ "the flow `" <> r.name <> "` in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED before its loop: the proof of what `"
+          <> step.name
+          <> "` wrote was DENIED by the task controls (prove."
+          <> show attempt
+          <> "). No round was opened."
+      , "what the step wrote is in the worktree " <> wt.path <> "; `task status --id " <> ctx.workspace <> " --run " <> ctx.run
+          <> "` says by which rule the proof was refused"
+      , "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --retry` asks the proof again now. To begin from nothing all the same, give --fresh: a new run beside a blocked one is refused without it."
+      ]
   proofRequest _step attempt =
     (requestOf flags r { name: "prove", title: "the proof of what the step that writes produced", kind: Check "prove" } attempt)
       { question = "the proof of what the step that writes produced (attempt " <> show attempt <> ")" }
@@ -1690,7 +1732,12 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
           , "rounds: " <> show l.round <> "; scores: " <> scoresText l <> "; the candidate last pinned: " <> Str.take 12 l.candidate
           , -- A BLOCKED loop is opened again IN PLACE (#519, #559); a FAILED one is not: the final
             -- checks do not run twice in one run.
-            if state == "blocked" then
+            -- Opened again as many times as a run allows: not once more, and `--retry` is not named (SPEC-560, round 1).
+            if state == "blocked" && l.reopened >= L.reopenCap then
+              "The loop was opened again three times in this run: it is not opened again. To begin from nothing: `flow start --id "
+                <> ctx.workspace
+                <> " --fresh …` (the research and the fix are made again). What the review and the coach said is kept with the run, under the attempts of `review` and `coach`."
+            else if state == "blocked" then
               "To go on IN THIS RUN: `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --retry` opens one round more on the candidate that is in the worktree (reopened "
                 <> show l.reopened
                 <> " of "
@@ -1820,12 +1867,15 @@ statusOf flags ctx =
 
           docsState = docsStateOf dd
 
-          -- A proof that failed at every try of the step that writes (#562): no round can open.
-          unproven = fromMaybe false (map (_.atCap) (proofStateOf kept.recipe kept.flow t l))
+          -- A proof that failed at every try of the step that writes (#562), or that the task controls
+          -- denied: no round can open.
+          proofBlocked = case proofStateOf kept.recipe kept.flow t l of
+            Just pf -> pf.atCap || pf.denied
+            Nothing -> false
 
           state
             | isJust t.held = "held"
-            | unproven || researchBlocked = "blocked"
+            | proofBlocked || researchBlocked = "blocked"
             | otherwise = case p.current of
                 Nothing -> "done"
                 Just s
@@ -1848,8 +1898,13 @@ statusOf flags ctx =
             false, _ -> []
             _, Nothing -> []
             _, Just pf ->
-              [ "the proof of `" <> pf.step <> "`: FAILED (" <> pf.request <> ", exit code " <> show pf.exitCode <> ")"
-                  <> (if pf.atCap then " — the step has no try left: the run is blocked before its loop (fix-unproven)" else " — the step is tried again, told what the proof printed; the loop is not opened until a try is proven")
+              [ "the proof of `" <> pf.step <> "`: "
+                  <> ( if pf.denied then
+                        "DENIED (" <> pf.request <> ") — the task controls refused it: no round opens until the proof is asked again and runs; the run is blocked before its loop"
+                      else
+                        "FAILED (" <> pf.request <> ", exit code " <> show pf.exitCode <> ")"
+                          <> (if pf.atCap then " — the step has no try left: the run is blocked before its loop (fix-unproven)" else " — the step is tried again, told what the proof printed; the loop is not opened until a try is proven")
+                    )
               ]
           loopLines = case kept.flow.graded, loopState of
             false, _ -> []
@@ -2181,7 +2236,7 @@ jsonOf ctx kept state t p l dd live researchM = stringify (enc fields)
     , { k: "loop", v: loopJson }
     , { k: "docs", v: docsJson }
     , { k: "live", v: live }
-    , { k: "proof", v: fromMaybe jNull (map (\pf -> enc [ { k: "step", v: jStr pf.step }, { k: "request", v: jStr pf.request }, { k: "exitCode", v: jInt pf.exitCode }, { k: "atCap", v: jBool pf.atCap } ]) (proofStateOf kept.recipe kept.flow t l)) }
+    , { k: "proof", v: fromMaybe jNull (map (\pf -> enc [ { k: "step", v: jStr pf.step }, { k: "request", v: jStr pf.request }, { k: "exitCode", v: jInt pf.exitCode }, { k: "denied", v: jBool pf.denied }, { k: "atCap", v: jBool pf.atCap } ]) (proofStateOf kept.recipe kept.flow t l)) }
     , { k: "research", v: fromMaybe jNull (map (\rs -> enc [ { k: "factsToMeasure", v: jInt (length (R.toMeasure rs)) }, { k: "files", v: jInt rs.size.files }, { k: "lines", v: jInt rs.size.lines }, { k: "pieces", v: jArr (map (\piece -> jStr piece.name) rs.size.pieces) }, { k: "blockers", v: jInt (length rs.blockers) } ]) researchM) }
     , { k: "budget", v: budgetJson t }
     , { k: "steps", v: jArr (mapWithIndex (\i s -> stepJson i s) p.steps) }

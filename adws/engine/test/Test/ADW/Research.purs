@@ -17,7 +17,7 @@ import Data.String.Pattern (Pattern(..))
 
 import ADW.Flow.Research (Research, firstPiece, oversized, parseResearch, toMeasure)
 import ADW.Flow.Research (blockerText, researchText) as R
-import Test.Support (Case, describe, expectEq, expectTrue, failWith, it)
+import Test.Support (Case, describe, expectEq, expectTrue, it)
 
 -- A fact as a research may write it: measured, with what the measure gave.
 measured :: String
@@ -47,13 +47,19 @@ blocker =
 answer :: String -> String -> String -> String
 answer facts size blockers =
   "## What is there\n\n`read-string` writes the prompt to the status line (src/editor/tlisp-api.ts:4120).\n\n"
-    <> "{\"research\":{\"facts\":"
+    <> "```json\n{\"research\":{\"facts\":"
     <> facts
     <> ",\"size\":"
     <> size
     <> ",\"blockers\":"
     <> blockers
-    <> "}}\n"
+    <> "}}\n```\n"
+
+-- The object of `answer` (a fact measured, a fact not measured, the small size, one blocker), as a model prints it
+-- with indentation: a brace by fact and by blocker, a line by field. Made from the same literals.
+prettyObject :: String
+prettyObject =
+  "{\n  \"research\": {\n    \"facts\": [\n      {\n        \"named\": \"project-search takes two arguments\",\n        \"how\": \"read src/editor/api/project-ops.ts:86\",\n        \"measured\": true,\n        \"found\": \"line 86: requires exactly 2 arguments\"\n      },\n      {\n        \"named\": \"the real client sends one key and waits\",\n        \"how\": \"read src/client/input.ts:40\",\n        \"measured\": false,\n        \"found\": \"\"\n      }\n    ],\n    \"size\": {\n      \"files\": 2,\n      \"lines\": 80,\n      \"pieces\": []\n    },\n    \"blockers\": [\n      {\n        \"what\": \"project-search-cmd gives three arguments to project-search\",\n        \"where\": \"src/tlisp/core/commands/project.tlisp:68\",\n        \"issue\": \"SPC p s fails after its prompt: the command gives a third argument the primitive refuses.\"\n      }\n    ]\n  }\n}"
 
 -- Whether an answer is refused, saying a part of why.
 refused :: String -> String -> Boolean
@@ -84,6 +90,8 @@ cases = describe "the structured part of the research (#561, #563)"
         (fromMaybe { what: "", at: "", issue: "" } (head r.blockers))
   , it "refused, saying why: no object at the end; no `research` in it; a fact measured that says nothing it found; a fact not measured that says not how; a negative size; a piece over the bound with no piece; a blocker without its issue; a piece without a file" do
       expectTrue "prose only" (refused "Only prose, and no object." "no line of it begins")
+      -- an object with no fence around it is read as one in a fence
+      _ <- parsed ("## What is there\n\n" <> "{\"research\":{\"facts\":[],\"size\":" <> small <> ",\"blockers\":[]}}" <> "\n")
       expectTrue "an object of another kind" (refused "{\"verdict\":{\"score\":9}}\n" "no `research`")
       expectTrue "a field missing" (refused ("{\"research\":{\"size\":" <> small <> ",\"blockers\":[]}}\n") "`facts`")
       expectTrue "measured, nothing found" (refused (answer ("[" <> measured <> "," <> "{\"named\":\"x\",\"how\":\"\",\"measured\":true,\"found\":\" \"}" <> "]") small "[]") "is measured and says nothing")
@@ -131,4 +139,23 @@ cases = describe "the structured part of the research (#561, #563)"
       expectTrue "what" (Str.contains (Pattern "## project-search-cmd gives three arguments to project-search") text)
       expectTrue "where" (Str.contains (Pattern "- Where: `src/tlisp/core/commands/project.tlisp:68`") text)
       expectTrue "the issue" (Str.contains (Pattern "- The issue to file:\n\nSPC p s fails after its prompt: the command gives a third argument the primitive refuses.") text)
+  , it "an object printed on SEVERAL LINES is read as the one on a line (SPEC-560, round 1, F-3): by its balance, from the brace that opens the object which closes the last of the answer; in a fence and without one" do
+      let
+        oneLine = answer ("[" <> measured <> "," <> notMeasured <> "]") small ("[" <> blocker <> "]")
+
+        -- The same object as a model prints it with indentation: a brace by fact and by blocker, a line by field.
+        several = "## What is there\n\nThe change stands on two facts.\n\n```json\n" <> prettyObject <> "\n```\n"
+
+        bare = "## What is there\n\n" <> prettyObject <> "\n"
+      fromSeveral <- parsed several
+      fromOneLine <- parsed oneLine
+      expectEq "the same research as on one line" fromOneLine fromSeveral
+      _ <- parsed bare
+      -- A brace inside a value is no brace of the object: the object is the one that closes the last of the answer.
+      braced <- parsed (answer ("[" <> "{\"named\":\"a call\",\"how\":\"read it\",\"measured\":true,\"found\":\"the call is {x} on line 4, and } again\"}" <> "]") small ("[" <> blocker <> "]"))
+      expectEq "the fact with braces in its value" [ "a call" ] (map (_.named) braced.facts)
+  , it "nothing follows the object but a closing fence: prose after the object, and prose after its closing fence, refuse the answer (SPEC-560, round 1)" do
+      expectTrue "prose after the closing fence" (refused (answer "[]" small "[]" <> "So that is the plan.\n") "does not end with a JSON object")
+      expectTrue "prose after the object, without a fence" (refused ("## What is there\n\n" <> "{\"research\":{\"facts\":[],\"size\":" <> small <> ",\"blockers\":[]}}\n" <> "So that is the plan.\n") "does not end with a JSON object")
+      expectTrue "a closing fence alone stands" (not (refused (answer "[]" small "[]") "does not end with a JSON object"))
   ]

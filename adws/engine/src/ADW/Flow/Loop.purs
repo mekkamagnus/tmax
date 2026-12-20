@@ -449,9 +449,15 @@ step l e = do
       else if l'.round >= maxRounds + l'.reopened then Right l' { phase = Over "blocked" "rounds-exhausted", scores = scores }
       else Right l' { phase = CoachRound "below-the-bar", scores = scores }
     -- The event of the coach names the reason it was asked.
-    CoachRound why, "coach" ->
-      if e.why == why then Right l' { phase = CorrectRound why, coach = Just { round: e.round, why } }
-      else Left ("event " <> show e.seq <> ": the coach was asked for " <> why <> ", and its event says " <> e.why)
+    -- A journal written under the rule before SPEC-560 says no reason (`why` is ""): the coach
+    -- was asked then for a review below the bar alone, a loop being blocked at the second failure
+    -- of a check or of a build. Such an event is read as that coach; an event that names another
+    -- reason refuses the journal.
+    CoachRound why, "coach"
+      | e.why == why || (e.why == "" && why == "below-the-bar") ->
+          Right l' { phase = CorrectRound why, coach = Just { round: e.round, why } }
+      | otherwise ->
+          Left ("event " <> show e.seq <> ": the coach was asked for " <> why <> ", and its event says " <> e.why)
     CorrectRound _, "corrected" -> Right l' { phase = OpenRound (l'.round + 1) }
     FinalChecks, "final" ->
       if e.exitCode == 0 then Right l' { phase = Over "verified" "verified" }
@@ -494,7 +500,7 @@ ruleSaid rule = case rule of
   "verify-failed-thrice" -> "the check failed three times in a row: a correction told by the check did not make it pass, nor one after the coach read what the checks printed"
   "build-failed-thrice" -> "the build failed three times in a row: a correction told by the build did not make it pass, nor one after the coach read what the builds printed"
   "grade-stalled" -> "the same score three rounds in a row, below the bar"
-  "rounds-exhausted" -> "ten rounds without acceptance"
+  "rounds-exhausted" -> "the cap of rounds without acceptance was reached: ten rounds, and one more by each time the loop was opened again"
   "verdict-invalid" -> "the answer of the review is not a verdict that stands"
   "coach-invalid" -> "the answer of the coach is not a plan that covers the findings"
   "candidate-unchanged" -> "the correction changed nothing: the candidate of this round is the candidate of the round before"

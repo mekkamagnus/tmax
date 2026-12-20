@@ -7,17 +7,18 @@ module Test.ADW.Loop (cases) where
 
 import Prelude
 
-import Data.Array ((!!), take)
-import Data.Either (Either(..))
+import Data.Array ((!!), length, take)
+import Data.Either (Either(..), either)
 import Data.Int (even)
 import Data.Maybe (Maybe(..))
 import Effect (Effect)
 import Effect.Exception (throwException, error)
 import Data.String (contains, replace) as Str
 import Data.String.Pattern (Pattern(..), Replacement(..))
+import Data.Traversable (traverse)
 
 import ADW.Flow (Criterion, Recipe, StepKind(..), parseCriterion, recipeOf)
-import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, blankEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, ruleSaid, withLoop)
+import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, blankEvent, decodeEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, ruleSaid, withLoop)
 import Test.Support (Case, describe, expectEq, expectTrue, failWith, it)
 
 c1 :: Criterion
@@ -28,6 +29,21 @@ c2 = { id: "C2", text: "nothing else changed" }
 
 pinned :: Array Criterion
 pinned = [ c1, c2 ]
+
+-- The journal of run `b30cd8e3` of the workspace `d60f71f3` (run 2 of #499), as the rule before SPEC-560 wrote
+-- it: seven lines, copied from `agents/d60f71f3/runs/b30cd8e3/loop.jsonl` on 2026-12-20, the two candidates
+-- shortened to their first eight signs. It was blocked by `verify-failed-twice`, a rule the fold computed:
+-- the journal holds no event of it.
+journalOfB30cd8e3 :: Array String
+journalOfB30cd8e3 =
+  [ "{\"v\":1,\"seq\":0,\"at\":1797607705093,\"kind\":\"build\",\"round\":1,\"request\":\"build.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":1,\"at\":1797607705319,\"kind\":\"round\",\"round\":1,\"request\":\"\",\"exitCode\":0,\"candidate\":\"452b4e50\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":2,\"at\":1797608138983,\"kind\":\"verify\",\"round\":1,\"request\":\"verify.1\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":3,\"at\":1797608649043,\"kind\":\"corrected\",\"round\":1,\"request\":\"correct.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":4,\"at\":1797608649267,\"kind\":\"build\",\"round\":2,\"request\":\"build.2\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":5,\"at\":1797608649386,\"kind\":\"round\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"d55035ae\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":6,\"at\":1797609393252,\"kind\":\"verify\",\"round\":2,\"request\":\"verify.2\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  ]
 
 -- A verdict as a review may write it: at a score, about both criteria met, with one finding
 -- of a severity (none when the severity is empty).
@@ -282,6 +298,53 @@ cases =
         expectTrue "the end, twice" (refusedJournal ([ at 0 "over" (_ { state = "blocked", rule = "x" }), at 1 "over" (_ { state = "blocked", rule = "y" }) ]) "over already")
         expectTrue "an end without its rule" (refusedJournal ([ at 0 "over" (_ { state = "blocked" }) ]) "names its state and its rule")
         expectTrue "what the driver found ends the loop" (not (refusedJournal ([ at 0 "round" (_ { round = 1, candidate = "a" }), at 1 "over" (_ { state = "blocked", rule = "verdict-invalid", why = "not a verdict" }) ]) ""))
+    , it "a journal written under the RULE BEFORE is read as this rule reads its own (SPEC-560, round 1, F-1): the coach was asked then for a review below the bar alone, and its event says no reason" do
+        let
+          -- The rule before wrote `why` as "" on every event.
+          before = map (\e -> e { why = "" }) (roundBelow 0 1 8 "aaaa")
+        l <- folded (take 4 before)
+        expectEq "the correction after the coach" (CorrectRound "below-the-bar") l.phase
+        expectEq "the reason is remembered" (Just { round: 1, why: "below-the-bar" }) l.coach
+        -- with its correction, the journal stands where any journal of this rule stands
+        expectEq "then the opening of round 2" (OpenRound 2) =<< phaseOf before
+        -- A whole run that landed under the rule before: a round below the bar, its coach and its correction, a round accepted, the final checks.
+        landed <-
+          folded
+            ( map (\e -> e { why = "" })
+                ( roundBelow 0 1 7 "aaaa"
+                    <> [ at 5 "round" (_ { round = 2, candidate = "bbbb" })
+                       , at 6 "verify" (_ { round = 2 })
+                       , at 7 "verdict" (_ { round = 2, score = 9, minor = 1 })
+                       , at 8 "final" (_ { round = 2, request = "final.1" })
+                       ]
+                )
+            )
+        expectEq "verified, as it ended then" (Over "verified" "verified") landed.phase
+        expectEq "its scores" [ 7, 9 ] landed.scores
+        -- A coach that says no reason where the coach was asked for a FAILED CHECK is refused: the rule before never wrote one (it blocked at the second failure).
+        expectTrue "no reason at the coach of a failed check"
+          ( refusedJournal
+              [ at 0 "round" (_ { round = 1, candidate = "aaaa" })
+              , at 1 "verify" (_ { round = 1, exitCode = 1 })
+              , at 2 "corrected" (_ { round = 1 })
+              , at 3 "round" (_ { round = 2, candidate = "bbbb" })
+              , at 4 "verify" (_ { round = 2, exitCode = 1 })
+              , at 5 "coach" (_ { round = 2, request = "coach.2", why = "" })
+              ]
+              "asked for verify-failed"
+          )
+    , it "the journal of run 2 of #499 (b30cd8e3), as the rule before wrote it: blocked then at its second failed check; under this rule it stands at the coach of round 2, and no coach was asked yet (SPEC-560, Q-3)" do
+        events <-
+          either (\why -> throwException (error ("a line of the journal cannot be read: " <> why))) pure
+            (traverse decodeEvent journalOfB30cd8e3)
+        expectEq "seven events" 7 (length events)
+        l <- folded events
+        expectEq "at the coach of round 2, for a check that failed twice" (CoachRound "verify-failed") l.phase
+        expectEq "two checks failed in a row" 2 l.verifyFails
+        expectEq "no coach yet" Nothing l.coach
+        expectEq "round 2" 2 l.round
+    , it "what the rules that end the loop say: the cap of rounds is ten, one more by each reopening" do
+        expectTrue "rounds-exhausted" (Str.contains (Pattern "ten rounds, and one more by each time the loop was opened again") (ruleSaid "rounds-exhausted"))
     ]
   <> describe "the loop: the recipe"
     [ it "where a check is followed by a review, the two are one step, the loop; the rest of the recipe stands" do
