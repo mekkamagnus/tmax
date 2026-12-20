@@ -1,6 +1,8 @@
 # SPEC-560 — the engine recovers from its own failures (#560; with #556, #562, #519, #559, #561, #563, #555)
 
-Status: in grading, branch `self-healing`
+Status: **landed on 2026-12-21, grade 9 at round 6** (glm-5.4[1m]; rounds 1 to 5: 6, 8, 8, 6, 8). The head `0696302b`, on main `2c65b6c5` before the push:
+F-1 to F-46 of the record are closed; F-47 to F-57 are MINOR and open, for the lead to file (four at an edge of
+code the piece owns, seven texts, a shape and a count). The proofs of the landing are in the record, under Evidence.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-560-the-engine-recovers-from-its-own-failures.md` beside this file. This file
