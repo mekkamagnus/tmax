@@ -178,6 +178,11 @@ socket, temp folder and home typed in its command line.
   lead names the path of the recording of CodeBuddy. The capture of Claude Code (`agent-claude-code.raw`) stays under
   the fixture as the first recording; no row reads it until then.
 
+- M-25. main moved under the tab: `origin/main` is `2fcbdfb2` at 19:02, when the clock was read (it was `1544bd99` at the start). On a
+  disposable copy of it, `test/unit/chore44-baseline-inventory.test.ts` is red by two names before this piece:
+  "Editor public method surface" and "Markdown public command inventory" (eleven methods and six functions that
+  pieces before added without writing the baselines).
+
 - M-26. The "scroll mode" of Claude Code, measured because the order asked to (W-3), 2026-12-20 between 19:16 and 19:36
   (the clock of the logs): it is the setting "Auto-scroll" of `/config` (the search of the settings answers the row
   "Auto-scroll on"; the Down key gives the list its focus and Enter switches the row, which then says "off":
@@ -239,11 +244,6 @@ socket, temp folder and home typed in its command line.
   (`green-core-3.log`), 5 (`green-core-4.log`), 2 (`green-core-5.log`: a wrap at a carriage return), 2
   (`green-core-8.log`), 5 (`green-core-9.log`: the marker a shell prints for a line without its newline), 0
   (`green-core-10.log`).
-- M-25. main moved under the tab: `origin/main` is `2fcbdfb2` at 19:02, when the clock was read (it was `1544bd99` at the start). On a
-  disposable copy of it, `test/unit/chore44-baseline-inventory.test.ts` is red by two names before this piece:
-  "Editor public method surface" and "Markdown public command inventory" (eleven methods and six functions that
-  pieces before added without writing the baselines).
-
 ## Round 1 — 2026-12-20 at 19:51
 
 - **Head:** `3d924c2c`, "docs(specs): RECORD-681 — the measure of the \"scroll mode\" of Claude Code (Q-4)". **Grader:** glm-5.4[1m].
