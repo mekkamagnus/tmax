@@ -30,6 +30,15 @@ last line and stays where it was put when it is not. Both frontends show the sam
   thing under the cursor is "ANOTHER piece of development"; the nine points of the prompt (the capture, the
   experiment of the two ways, the wrapped line, the colours and the copy, the follow rule, the keys of the scroll,
   the limit, both frontends, red before green).
+- 2026-12-20 at 16:54 (a dialog of the lead after the tab started, the comment on #681): a key that runs ONE tmax
+  command and returns to the program is "LEFT OUT" ("Leave it out"); the view reads "ONLY WHAT THE TERMINAL
+  received" ("Only the terminal"): no saved session of any agent on the disk.
+- 2026-12-20 at 17:40 (a dialog of the lead on the questions of the tab, the comment on #681): Q-2 "10,000"; Q-3
+  "BOTH recordings, BEFORE GOING ON" (the tab waits for a recording of CodeBuddy that the user makes in his own
+  terminal before the rows that replay the bytes of an agent are written; that recording stays outside the
+  repository and a row reads only a copy with the key parts and the personal data replaced); Q-4 "1 but it should
+  be noted that Claude Code can be put into scroll mode" (the alternate screen is another piece; the note is the
+  word of the user, not a measure: the record holds it so).
 
 ## Criteria
 
@@ -38,7 +47,7 @@ of them holds.
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| C-1 | (1) The raw bytes of one real session with a coding agent are in the tree, made in a private home, temp folder and working folder; the file holds no token of the provider (neither whole, nor its last twelve characters); a row replays it and states what the agent does: the alternate screen on and off, the rows that left the top of each screen | `test/unit/terminal-history-681.test.ts`, rows "THE CAPTURE" |
+| C-1 | (1) The raw bytes of a real session with EACH of the two coding agents are in the tree under a fixture (Claude Code, made by the tab in a private home, temp folder and working folder; CodeBuddy, recorded by the user in his own terminal: only a copy with the key parts and the personal data replaced); no fixture holds a token of a provider (neither whole, nor its last twelve characters); a row replays each and states what the agent does: the alternate screen on and off, the rows that left the top of each screen. The rows of the agents are written when BOTH recordings are there (the word of 17:40) | `test/unit/terminal-history-681.test.ts`, the describe of the agents — NOT WRITTEN YET |
 | C-2 | (2) A row that leaves the top of the PRIMARY screen is kept AS IT WAS DRAWN: its text (no continuation cell of a wide character, no trailing blank without a style), its runs of style, a flag that says the width ended it, and the width it was drawn at. The raw stream is not kept. On the captures: the shell that prints in order keeps one row by row that left the top, each equal to the row the screen drew; `less` and `top` (the alternate screen) keep none; after a change of size every kept row keeps the width it was drawn at | the same file, the rows of "what is kept" |
 | C-3 | (3) A line the program wrapped over several rows is ONE line of the view (the line the program wrote); the view draws it as it was drawn (the rows of the view are the rows the screen drew, at the width of the frame of the capture); the copy gives ONE line | `test/unit/terminal-view-681.test.ts`, rows "a line the width wrapped"; the drawing: `test/unit/terminal-view-draw-681.test.ts` |
 | C-4 | (4) The view keeps its colours: every cell that carried a style in the capture carries it in the state of the editor (the palette, the truecolour, bold, italic, underline, reverse) and on the screen of a real client; the copy gives plain text, equal to the lines of the capture (each without its trailing blanks) | the state: `test/unit/terminal-view-681.test.ts`, row "the colours"; the screen of a client: `test/unit/terminal-view-tui-681.test.ts` |
@@ -64,34 +73,17 @@ of them holds.
 | The keys that leave or return to a terminal | 3: `C-\` in the terminal mode leaves; `i` and `a` in the view return | `src/editor/handlers/terminal-handler.ts`; `src/tlisp/core/commands/shell.tlisp` |
 | The commands of the shell | 3, unchanged by name: `shell-start`, `shell-exit`, `shell-resume` | `src/tlisp/core/commands/shell.tlisp` |
 | The places that said that `C-\` returns | the row "THE TOGGLE" and the row of the manuals of #641, one binding, the reference, the manual | `test/unit/shell-resume-641.test.ts`, `shell.tlisp`, `docs/tmax/tlisp.texinfo`, `docs/tmax/tmax.texinfo` |
-| The captures | 6: an agent, a shell, a loop that repaints on the primary screen, `less`, `top`, a change of size | `test/fixtures/terminal-681/*.raw` |
+| The captures | 5 now, 6 when the recording of CodeBuddy is there: a shell, a loop that repaints on the primary screen, `less`, `top`, a change of size (and the copy of a session of Claude Code, whose rows wait for the recording of CodeBuddy) | `test/fixtures/terminal-681/*.raw` |
 
 ## Open (proposals, until the user decides)
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text. Every point marked "asks" is built on its recommended option.
 
-- **Q-1 (asks)** May the view also read the record an agent keeps on disk (for CodeBuddy:
-  `~/.codebuddy/sessions`, `history.jsonl`)? (a) no: only what the terminal received; (b) yes, for
-  an agent whose record is known. Recommended: (a) — the record of an agent is the private data of
-  the user. State: open.
-- **Q-2 (asks)** The number of the limit, in rows kept by terminal. (a) 10,000; (b) 50,000; (c)
-  1,000. Recommended: (a): 4.5 MB at the limit for rows of 100 columns (50,000: 21 MB), 0.4 ms to
-  bring the view up to date at the limit and 1 ms to make its buffer again from nothing (the
-  record, "At the limit"). State: open.
-- **Q-3 (asks)** The agent of the capture. It is Claude Code: it is the one coding agent on the
-  PATH of this account whose program is not under a private folder of the user. CodeBuddy Code
-  was NOT run: its program is under `~/.codebuddy`, where the order forbids to read, and under a
-  private home it has no login. (a) the lead, with the word of the user, captures one session of
-  CodeBuddy in the editor of the user (`script -q -F <file> codebuddy` in a terminal of tmax, or
-  the like) and the rows take a second capture; (b) the capture of Claude Code is enough.
-  Recommended: (a). State: open.
-- **Q-4 (asks)** An agent that draws on the ALTERNATE screen (measured: Claude Code switches it on
-  when its prompt appears and off at its end, and scrolls by drawing its screen again). Nothing
-  leaves the top of the primary screen there: the view shows the live screen of the agent after
-  the lines kept before it, and `k` on its first line sends the scroll keys to the agent. (a) this
-  piece keeps nothing of the alternate screen, as a terminal does; a later piece keeps what
-  leaves its top; (b) this piece keeps it. Recommended: (a). State: open.
+- **Q-1** DECIDED 2026-12-20 at 16:54: "Only the terminal".
+- **Q-2** DECIDED 2026-12-20 at 17:40: "10,000" (one value, easy to change: `terminal-view-history-limit`).
+- **Q-3** DECIDED 2026-12-20 at 17:40: "BOTH recordings, BEFORE GOING ON".
+- **Q-4** DECIDED 2026-12-20 at 17:40: "1 but it should be noted that Claude Code can be put into scroll mode".
 - **Q-5 (asks)** Which keys are "the scroll keys" sent to the program. (a) the Up arrow, one by
   `k`, a value a person can set (`terminal-view-scroll-keys`); (b) Page Up; (c) the reports of a
   mouse wheel. Recommended: (a): a pager reads it, and a shell takes it as its own key. State:
@@ -138,6 +130,13 @@ what this one gives:
   terminal does not report it; the folder the terminal was started in is not where its shell is
   now); and for a program on the alternate screen, what left its top (Q-4: it needs every change
   of that screen, which the screen buffer applies today without keeping any).
+
+Another piece (the word of the user, 2026-12-20 at 17:40): what leaves the top of the ALTERNATE screen. This
+piece keeps nothing there, as a terminal does. The word of the user, not a measure: "Claude Code can be put into
+scroll mode". What that piece needs from this one: every change of the alternate screen passes through
+`ScreenBuffer.apply`, where a row that leaves the top of a region or of the alternate screen is dropped today
+(`scrollUp`, the condition of the full primary screen); a program there scrolls by drawing its screen again, so
+the piece compares the rows before and after a change, which this piece does not record.
 
 Found on the way, for the lead to file:
 

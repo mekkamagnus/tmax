@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createTerminalScreen, DEFAULT_HISTORY_LIMIT, type TerminalScreen } from "../../src/core/terminal-screen.ts";
 
@@ -9,11 +9,10 @@ import { createTerminalScreen, DEFAULT_HISTORY_LIMIT, type TerminalScreen } from
  *
  * What is proved, on the captures of `test/fixtures/terminal-681/` (the raw bytes of a pseudo-terminal; no agent
  * runs in a row):
- * 1. THE CAPTURE: the raw bytes of one session of a coding agent, and what that agent does.
- * 2. What is kept: a row as it was drawn (its text, its runs of style, the flag of the width, its width); nothing
+ * 1. What is kept: a row as it was drawn (its text, its runs of style, the flag of the width, its width); nothing
  *    on the alternate screen; the width each row was drawn at after a change of the size of the terminal.
- * 3. The line the program wrote: rows the width wrapped are one line, with the places where the rows ended.
- * 4. The limit.
+ * 2. The line the program wrote: rows the width wrapped are one line, with the places where the rows ended.
+ * 3. The limit.
  */
 
 const FIXTURES = join(import.meta.dir, "../fixtures/terminal-681");
@@ -26,43 +25,9 @@ const shapeOf = (t: TerminalScreen, from = 0, count = t.lineCount()): { text: st
   t.viewLines(from, count).map((line) => ({ text: line.text, breaks: line.breaks }));
 const textsOf = (t: TerminalScreen): string[] => shapeOf(t).map((line) => line.text);
 
-describe("#681 — the capture of a session of a coding agent", () => {
-  test("THE CAPTURE: the raw bytes are in the tree, whole and without a token; the agent draws on the alternate screen and repaints in place", () => {
-    expect(existsSync(join(FIXTURES, "agent-claude-code.raw"))).toBe(true);
-    const raw = rawOf("agent-claude-code");
-    // more than 30,000 bytes of one session; the one place where the program printed a part of a key is neutral
-    expect(Buffer.byteLength(raw, "utf8")).toBeGreaterThan(30_000);
-    expect(raw.split("REDACTED-TERM681-XXX").length - 1).toBe(1);
-    expect(raw).not.toContain("sk-ant-");
-    // what the agent does: the alternate screen is switched on after its pages of a first run and off at its end
-    const on = raw.indexOf("\x1b[?1049h");
-    const off = raw.indexOf("\x1b[?1049l");
-    expect(on).toBeGreaterThan(7_000);
-    expect(on).toBeLessThan(9_000);
-    expect(off).toBeGreaterThan(30_000);
-    expect(off).toBeGreaterThan(on);
-    // it repaints in place: it moves its cursor up and down far more often than it feeds a line
-    expect((raw.match(/\x1b\[\d*A/g) ?? []).length).toBeGreaterThan(20);
-    expect((raw.match(/\x1b\[\d*B/g) ?? []).length).toBeGreaterThan(300);
-  });
-
-  test("THE CAPTURE replayed: 8 rows left the top of the primary screen (the pages of a first run) and none of the alternate screen", () => {
-    const raw = rawOf("agent-claude-code");
-    const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
-    const on = raw.indexOf("\x1b[?1049h");
-    const off = raw.indexOf("\x1b[?1049l");
-    t.feed(raw.slice(0, on));
-    const beforeTheAgent = t.keptCount();
-    t.feed(raw.slice(on, off));
-    // while the agent drew its whole conversation nothing was kept: the alternate screen has no lines above
-    expect(t.keptCount()).toBe(beforeTheAgent);
-    t.feed(raw.slice(off));
-    expect(beforeTheAgent).toBe(8);
-    expect(t.keptCount()).toBe(8);
-    // the view shows what the agent left on the primary screen after what was kept before it
-    expect(t.lineCount()).toBeGreaterThan(8);
-  });
-});
+// The rows that replay the bytes of a coding agent (the recordings of Claude Code and of CodeBuddy) are written
+// when BOTH recordings are there: the word of the user of 2026-12-20 at 17:40 on Q-3 of the spec. Until then this
+// file replays the captures of the shell, of the loop that repaints, of less, of top and of the change of size.
 
 describe("#681 — what is kept: a row as it was drawn", () => {
   test("a row that leaves the top of the screen is kept once: its text, no run of style, not ended by the width, the width of the terminal", () => {

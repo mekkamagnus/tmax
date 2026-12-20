@@ -137,6 +137,24 @@ socket, temp folder and home typed in its command line.
   `experiment-memory.ts`): each was refused by its own check (`0 rows`, `4971 rows for 5000`, a row that is not an
   object) before a number was written.
 
+## The word of the user after the start (not measures)
+
+- W-1. 2026-12-20 at 16:54 (the comment on #681; the end of TERM681-ORDER.md): a key that runs ONE tmax command and returns
+  to the program is "LEFT OUT"; the view reads "ONLY WHAT THE TERMINAL received".
+- W-2. 2026-12-20 at 17:40 (the comment on #681; the end of TERM681-ORDER.md): the limit is 10,000 lines by terminal; the
+  alternate screen is ANOTHER PIECE; the recordings of BOTH agents come BEFORE GOING ON: the tab waits for a recording of
+  CodeBuddy that the user makes in his own terminal, which stays outside the repository;
+  "BOTH recordings, BEFORE GOING ON".
+- W-3. The word of the user, as it was said and NOT as a measure: "Claude Code can be put into scroll mode". What this
+  tab measured of Claude Code (M-2) is its way on the alternate screen; the scroll mode was not measured when this line
+  was written.
+- M-24. A correction of the tab, by the clock of its commits: the two rows that replay the bytes of Claude Code ("THE
+  CAPTURE", "THE CAPTURE replayed") were committed in `99a6e010` at 17:41:47, two minutes after the word of 17:40,
+  which the tab had not read (the message of the lead reached it after the commit). They are taken out of
+  `test/unit/terminal-history-681.test.ts` in the commit that follows; the rows of BOTH recordings are written when the
+  lead names the path of the recording of CodeBuddy. The capture of Claude Code (`agent-claude-code.raw`) stays under
+  the fixture as the first recording; no row reads it until then.
+
 ## Round 1 — not yet
 
 ## Evidence (written once, at the end)
