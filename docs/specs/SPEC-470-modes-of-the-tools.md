@@ -1,6 +1,7 @@
 # SPEC-470 — The modes of the buffers of the tools have their section in the manual of the editor (#470, piece 3)
 
-Status: in grading, branch `docs-470-p3`
+Status: landed on 2026-12-21 on `main`, grade 8 at round 3 (the rounds gave 6, 7, 8; landed at 8 by word 23 of
+`MANUALS-ORDER.md`, "Land at 8"); branch `docs-470-p3`; the Evidence in the record
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-470-modes-of-the-tools.md` beside this file. This file changes only when the
