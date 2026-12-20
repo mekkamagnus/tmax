@@ -78,6 +78,7 @@ text editor.
 * Kill Ring::                   Emacs-style clipboard history.
 * Buffer Management::           Working with multiple buffers.
 * Dired::                        Managing the files of a directory.
+* Markdown::                     The keys of a buffer of markdown.
 * The ADW View::                 Browsing the runs of the agent workflows.
 * Configuration::              Customizing tmax with init files.
 * Plugin System::               Extending tmax with plugins.
@@ -654,13 +655,14 @@ read-only: no command changes it.
 ‘a’
 ‘I’
 ‘A’
-     Give the keys back to the program: the editor is in its terminal
-     mode again.  When the program has ended, the view stays with its
-     text and the status line says so.
+     Give the keys back to the program (‘terminal-view-attach’): the
+     editor is in its terminal mode again.  When the program has ended,
+     the view stays with its text and the status line says ‘The program
+     of this view has ended: its text stays here’.
 ‘k’
-     Move up one line.  On the first line of the view, when the terminal
-     keeps no line above it, the editor sends the scroll keys to the
-     program (by default the Up arrow).
+     Move up one line (‘terminal-view-up’).  On the first line of the
+     view, when the terminal keeps no line above it, the editor sends
+     the scroll keys to the program (by default the Up arrow).
 
    A terminal keeps the rows that leave the top of its screen, at most
 ‘terminal-view-history-limit’ of them (10,000 by default); at the limit
@@ -692,6 +694,8 @@ commands.
 * The Index of a Buffer::  The named places of a buffer, by its major mode.
 * Mode Detection::         How tmax chooses a mode automatically.
 * Buffers of the Tools::   The modes of the buffers that open on no file.
+* The Buffer of the REPL::  The live prompt of T-Lisp.
+* Pages of Help::           The page of help, its source, helpgrep, Info, a man page.
 * Minor Modes::            Optional behaviors layered on a major mode.
 
 
@@ -739,6 +743,29 @@ Mode             Extensions                    Highlighter
 
    ‘fundamental-mode’ is the default when nothing else matches; see
 *note Mode Detection:: for how to change that.
+
+The Reindent Key
+----------------
+
+In a buffer of the major mode ‘go’, of the major mode ‘lisp’, of the
+major mode ‘python’ or of the major mode ‘typescript’, one key is bound
+in addition to the keys of every buffer, in the normal state alone: in
+the visual state ‘=’ after ‘g’ says ‘Unbound key: =’.
+
+‘g =’
+     Indent every line of the buffer again by the rules of the mode
+     (‘reindent-buffer’): the indent the mode computes for a line is put
+     on it, from the first line to the last.  The cursor does not move.
+     The change is not in the history of the undo: ‘u’ after it says
+     ‘Already at oldest change’.  A count typed before it changes
+     nothing.  On this head, measured: in ‘typescript’ a line under a
+     line that ends with ‘{’ or ‘[’ gets four spaces and a closing ‘}’
+     goes back to the column of the line that opened it; in ‘go’ the
+     body of a ‘func’ gets eight spaces and its closing brace eight; in
+     ‘python’ the indent a line already has is added to; in ‘lisp’ the
+     indent of the lines of a nested form is taken off.  In a buffer of
+     another major mode the key is bound to nothing: ‘g’ ‘=’ says
+     ‘Unbound key: g =’.
 
 
 File: tmax.info,  Node: The Index of a Buffer,  Next: Mode Detection,  Prev: Built-in Major Modes,  Up: Major Modes
@@ -819,7 +846,7 @@ major modes; ‘v’ shows that list and hides it again.  With the editor in
 another state than normal, the page lists no key.
 
 
-File: tmax.info,  Node: Buffers of the Tools,  Next: Minor Modes,  Prev: Mode Detection,  Up: Major Modes
+File: tmax.info,  Node: Buffers of the Tools,  Next: The Buffer of the REPL,  Prev: Mode Detection,  Up: Major Modes
 
 6.4 The Modes of the Buffers of the Tools
 =========================================
@@ -1352,9 +1379,291 @@ not the one the list showed any more, the list is read again and the
 status line says ‘Stagehand: stash list changed — reselect’.
 
 
-File: tmax.info,  Node: Minor Modes,  Prev: Buffers of the Tools,  Up: Major Modes
+File: tmax.info,  Node: The Buffer of the REPL,  Next: Pages of Help,  Prev: Buffers of the Tools,  Up: Major Modes
 
-6.5 Minor Modes
+6.5 The Buffer of the REPL
+==========================
+
+‘M-x’ ‘tlisp-repl’ opens the live prompt of T-Lisp in the buffer
+‘*tlisp-repl*’, in the major mode ‘tlisp-repl-mode’.  The editor is then
+in the insert state, the cursor at the end of the prompt ‘TLISP> ’.  A
+form evaluated at the prompt stays in the buffer with what it gave under
+it, and a new prompt follows: the value (‘=> ’ and the value) or the
+error (‘Error: MESSAGE’).  ‘SPC l l’ in a buffer of T-Lisp evaluates the
+form under the cursor and prints it in this buffer too
+(‘tlisp-repl-eval-at-point’); in the REPL itself and in a buffer of
+another language that key does nothing and the status line says why
+(*note Key Bindings::).
+
+   The keys in the normal state:
+
+‘A’
+‘o’
+     Go to the prompt (‘tlisp-repl-resume’): the insert state, the
+     cursor at the end of the last line.
+‘q’
+     Leave the REPL (‘tlisp-repl-quit’): the buffer is buried and the
+     buffer from which the REPL was opened is shown again, the cursor
+     where it was there.  Opened again, the REPL shows the buffer as it
+     was left, a draft included.
+
+   The keys in the ‘insert’ state:
+
+‘RET’
+     Evaluate the form typed at the prompt when it is complete
+     (‘tlisp-repl-enter’): the form, then ‘=> ’ and its value (or
+     ‘Error: MESSAGE’) are written in the buffer, and a new prompt
+     follows with the cursor at its end.  When the form is not complete,
+     a line is added under the cursor and no prompt stands on it: the
+     form goes on over several lines and is evaluated as one.  On an
+     empty prompt, a line is added.
+‘C-j’
+     Add a line under the cursor (‘buffer-insert’), in a complete form
+     too.
+‘Up’
+‘M-p’
+     Put at the prompt the input before the one shown, from the history
+     of the forms evaluated (‘tlisp-repl-arrow’, ‘tlisp-repl-recall’),
+     and go to its end.  Before the first input nothing changes.  A
+     draft typed at the prompt is kept and comes back with ‘Down’ after
+     the last input.
+‘Down’
+‘M-n’
+     Put at the prompt the input after the one shown, from the same
+     history (‘tlisp-repl-arrow’, ‘tlisp-repl-recall’); after the last
+     input, the draft, then nothing changes.
+
+   On a line of a draft of several lines that is not the last, ‘Up’ and
+‘Down’ move the cursor one line up or down and recall nothing.
+
+
+File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The Buffer of the REPL,  Up: Major Modes
+
+6.6 The Modes of the Pages of Help
+==================================
+
+The commands of help write what they show in buffers that open on no
+file: a page of the help in ‘*Help*’, the text that was loaded for a
+definition, the manuals in ‘*Info*’, a man page in ‘*Man*’.  Each of
+these buffers is in a major mode of its own, read-only, and binds the
+keys told here; every other key is the key of the normal state that it
+is in any buffer.  A command is named by its short name; in the code its
+name begins with the name of its module.
+
+6.6.1 The Page of Help
+----------------------
+
+‘SPC h f’ asks ‘Describe function: ’ and shows the page of a function in
+‘*Help*’; ‘SPC h v’ the page of a variable, ‘SPC h m’ the page of the
+mode of the buffer, ‘SPC h k’ the page of a key, ‘SPC h a’ and ‘SPC h A’
+the lists of apropos.  The same pages open under the cursor of a page by
+‘RET’.  The cursor stands on the title of the page, its first line.  A
+page of a function, of a variable, of a mode or of a key is in the major
+mode ‘help’.
+
+‘RET’
+     Open what is under the cursor (‘help-follow’).  On the page of a
+     function, the name in brackets of the line under the title opens
+     the page of that function.  On any other word of a page that is not
+     the page of a mode, the page of a function of that name, defined or
+     not.  On the page of a mode, only a name in brackets is opened: on
+     the title, or on a cell that is no link (the row of a prefix), the
+     status line says ‘Nothing to open here: Enter follows a name in
+     brackets’.  On an empty line, it says ‘No symbol at cursor’.
+‘Tab’
+     Put the cursor on the first character of the next name in brackets
+     (‘help-next-ref’).  After the last, the status line says ‘No next
+     reference’.
+‘S-TAB’
+     Put the cursor on the first character of the previous name in
+     brackets (‘help-prev-ref’).  Before the first, the status line says
+     ‘No previous reference’.
+‘l’
+     Go back one page in the history of this visit (‘help-back’): the
+     page shown before the one shown now, as ‘RET’ or a command of help
+     left it.  On the first page, nothing changes.
+‘r’
+     Go forward one page (‘help-forward’): the page ‘l’ left.  On the
+     last, nothing changes.
+‘v’
+     On the page of a variable, put its value on one line, however long,
+     when it is broken where the window ends, and break it again
+     (‘help-value-toggle’).  On the page of a mode, show the list of the
+     other major modes and hide it again.  On another page, the status
+     line says ‘This page has no value of a variable: v puts it on one
+     line, and back’.
+‘/’
+     Keep the rows of the page that hold a word (‘help-filter’): the
+     minibuffer asks ‘Keep the rows that hold: ’.  This is the page of a
+     mode, of apropos and of apropos-documentation; a line under the
+     title of the page says how many of its rows are kept.  ‘/’ again
+     with no word shows every row again and the status line says ‘Every
+     row is on the page’.  A word that no row holds: the status line
+     says ‘This page has no row to keep’.  On another page, it says
+     ‘This page has no list of keys or names: / searches the page of a
+     mode, apropos and apropos-documentation’.
+‘ESC’
+     Show every row of the page again when its rows are kept by a word,
+     and stay in the buffer; leave the buffer as ‘q’ does when every row
+     is on the page (‘help-escape’).
+‘s’
+     On the page of a function defined in T-Lisp, open the text that was
+     loaded in a buffer of its own (‘help-view-source’): see the next
+     subsection.  On the page of a function of TypeScript, the status
+     line says ‘No text to open for NAME: it is a function of
+     TypeScript’.  On another page, it says ‘This page has no definition
+     of a function: s opens the text that was loaded’.
+‘q’
+     Leave the help (‘help-bury’): ‘*Help*’ is buried and the buffer
+     that was shown when this visit began is shown again, the cursor
+     where it was; when that buffer is gone, ‘*scratch*’ is shown.  A
+     page opened from a page by ‘RET’ does not change that buffer: one
+     ‘q’ leaves the help.  The history of this visit is cleared.
+
+6.6.2 The Source of a Definition
+--------------------------------
+
+On the page of a function defined in T-Lisp, ‘s’ opens the text that was
+loaded when the editor read its module: the whole module for a
+definition a module holds, read-only, with no file name
+(‘help-view-source’).  The buffer is named after the path the page gives
+(‘*Source: commands/man.tlisp*’), or ‘*Source: evaluated live*’ for a
+form evaluated in the editor.  It is in the major mode ‘help-source’.
+The cursor stands on the line of the definition, and that line is the
+first line of the window.  Never the file as it is on disk.  Pressed
+again on the page, ‘s’ writes the same buffer again when it still holds
+the text ‘s’ wrote there; else a new buffer, with a number in its name.
+
+‘q’
+‘ESC’
+     Leave the source (‘help-source-bury’): the buffer is buried and the
+     page it was opened from is shown again, the cursor where it was and
+     from the first line it was shown from.
+
+6.6.3 The Results of Helpgrep
+-----------------------------
+
+‘M-x’ ‘helpgrep’ asks for a regular expression and searches the manuals
+of tmax and of T-Lisp for it.  The matches are written in ‘*Help*’, one
+by line as the file, the line and the text (‘tmax.texinfo:1519: Move
+cursor left ...’), under a title that counts them; the cursor stands on
+the title.  This page is in the major mode ‘helpgrep’.
+
+‘RET’
+     Open the manual the row names at the line it gives
+     (‘helpgrep-jump’): the file of the manual under the folder of its
+     documentation, the cursor on that line; the status line says
+     ‘Opened PATH’.  On the title, or on a line that is not a row of a
+     match, nothing changes.
+
+   Only ‘RET’ is bound by this mode.  On this page ‘q’ is the key of the
+normal state in any buffer: it begins the recording of a macro and
+leaves nothing.  A page of help opened from there, and ‘l’ pressed on
+it, shows the page of helpgrep again, with the keys of the page of help.
+
+6.6.4 The Reader of Info
+------------------------
+
+‘M-x’ ‘info’ opens the manual of tmax in ‘*Info*’, at its node ‘Top’;
+‘M-x’ ‘info-tlisp’ opens the manual of T-Lisp (‘info’).  The buffer is
+read-only, each node begins with a line ‘Node: NAME’, and it is in the
+major mode ‘info’.  The cursor stands on the first line.  Every move
+that shows another node is kept in a history of this visit.
+
+‘n’
+     Go to the next node of the same level (‘info-next’), as the file of
+     the manual orders them: from a chapter its next chapter, from a
+     section its next section.  After the last node, the status line
+     says ‘No next node’.
+‘p’
+     Go to the previous node of the same level (‘info-prev’).  On the
+     first, the status line says ‘No previous node’.
+‘u’
+     Go to the node above (‘info-up’): the chapter of a section.  On
+     ‘Top’, nothing changes.
+‘t’
+     Go to the node ‘Top’ of the manual (‘info-top’).
+‘RET’
+     Follow the reference under the cursor (‘info-follow’): an item of
+     the menu of the node (a line ‘* Name::’) or a cross-reference (a
+     ‘*note Name::’ of the text) opens the node it names.  On a line
+     without a reference, the status line says ‘No reference on this
+     line’.
+‘l’
+     Go back one node in the history (‘info-back’).  At the start, the
+     status line says ‘Nothing before this in the history’.
+‘r’
+     Go forward one node in the history (‘info-forward’): the node ‘l’
+     left.  At its end, the status line says ‘Nothing after this in the
+     history’.
+‘m’
+     Show an item of the menu of the node (‘info-menu’): the minibuffer
+     asks ‘Menu item: ’ and completes the items.  ‘RET’ alone opens the
+     first item.  A node without a menu: the status line says ‘No menu
+     items in this node’.
+‘i’
+     Show a node by its name (‘info-goto-node’): the minibuffer asks
+     ‘Info node (Enter: the Index): ’ and completes the names of every
+     node of the manual.  ‘RET’ alone opens the node ‘Index’.
+‘d’
+     Open a manual at its node ‘Top’ (‘info-open-manual’): the
+     minibuffer asks ‘Manual: ’ and offers the two manuals, tmax and
+     tlisp.  ‘RET’ alone opens the first, tmax.
+‘q’
+‘ESC’
+     Leave the reader (‘info-bury’): ‘*Info*’ is buried and the buffer
+     that was shown when it was opened is shown again, the cursor where
+     it was.  The history of nodes is cleared.
+
+   A name that is no node of the manual (‘m’ or ‘i’) leaves the reader
+where it is and the status line says ‘Info: node 'NAME' not found’.
+‘ESC’ at a prompt closes it and changes nothing.  A manual that is not
+installed, or a name that is not one of the two, opens nothing: the
+status line says ‘info: no manual named 'NAME' (manuals: MANUALS)’.
+
+6.6.5 The Page of a Man Page
+----------------------------
+
+‘K’ opens the man page of the word under the cursor (‘man’), in any
+buffer; ‘:’ ‘man’ with a topic (‘:man printf’, ‘:man 3 printf’) and
+‘M-x’ ‘man’, which asks ‘Man page: ’, do the same (‘man-run’).  The page
+is in ‘*Man*’, read-only, in the major mode ‘man’; the cursor stands on
+its first line, the title.  A line of capitals alone (NAME, SYNOPSIS,
+...) is a section header.
+
+‘{’
+     Go to the previous section header (‘man-prev-section’), on its
+     first character.  Before the first, the status line says ‘No
+     previous section’.
+‘}’
+     Go to the next section header (‘man-next-section’).  After the
+     last, the status line says ‘No next section’.
+‘RET’
+     Open the man page of the first name of a reference on the line
+     under the cursor (‘man-follow’): a reference is a name and a
+     section in brackets, as ‘printf(3)’.  Where the cursor stands on
+     the line does not count: on ‘echo(1)’ of the line ‘builtin(1),
+     echo(1)’, the page of builtin opens.  On a line without a
+     reference, the status line says ‘No man-page reference on this
+     line’.  When there is no page for the name, it says ‘No manual
+     entry for NAME’ and the buffer keeps its page.
+‘s’
+     Search the page for a word (‘man-search’): the minibuffer asks
+     ‘Search man: ’ and the cursor goes to the first line, from the line
+     of the cursor on, that holds the word, capitals counted.  A word
+     that no line holds: the status line says ‘Not found: WORD’.  An
+     empty answer moves nothing.
+‘q’
+‘ESC’
+     Leave the page (‘man-quit’): ‘*Man*’ is buried and the buffer that
+     was shown when it was opened is shown again, the cursor where it
+     was.  A page opened from a page by ‘RET’ does not change that
+     buffer: one ‘q’ leaves the man pages.
+
+
+File: tmax.info,  Node: Minor Modes,  Prev: Pages of Help,  Up: Major Modes
+
+6.7 Minor Modes
 ===============
 
 Minor modes layer optional behavior on top of a major mode.  Notable
@@ -3544,7 +3853,7 @@ cursor moves the gap, which is an O(n) operation where n is the distance
 moved.
 
 
-File: tmax.info,  Node: Dired,  Next: The ADW View,  Prev: Buffer Management,  Up: Top
+File: tmax.info,  Node: Dired,  Next: Markdown,  Prev: Buffer Management,  Up: Top
 
 12 Dired
 ********
@@ -3674,18 +3983,411 @@ their marks.  In the plan buffer:
 never deleted.
 
 
-File: tmax.info,  Node: The ADW View,  Next: Configuration,  Prev: Dired,  Up: Top
+File: tmax.info,  Node: Markdown,  Next: The ADW View,  Prev: Dired,  Up: Top
 
-13 The ADW View
+13 Markdown
+***********
+
+A buffer of a file ‘.md’, ‘.markdown’ or ‘.mdx’ is in the major mode
+‘markdown’.  The mode gives the buffer the colours of markdown and, when
+it comes on, aligns every table of the buffer (measured: a table out of
+line in the file is aligned once the mode is set).  It binds keys of its
+own, in the normal state of that buffer alone.  Four of them (‘g h’, ‘g
+O’, ‘g x’ and ‘g b’) are bound in every buffer too, and are told with
+their keys in *note Key Bindings::; in a buffer of another major mode
+the same keys do what that chapter says.  The keys are told here by what
+they work on.  A key written ‘, k s’ is three keys typed one after the
+other.
+
+   On this head a key of three is not reached when its first two keys
+are a key of the mode: ‘, t’, ‘, x’ and ‘, N’ are bound, so each runs as
+soon as its second key is pressed, and the third key then acts alone.
+This is the case of ‘, t f’, ‘, t i’, ‘, x e’, ‘, x h’, ‘, x t’, ‘, x
+l’, ‘, N d’ and ‘, N m’: what a press does instead is told with each.
+
+13.1 The Headings and the Outline
+=================================
+
+A heading is a line that begins with one to six ‘#’ and a blank.  The
+keys that go from one heading to another put the cursor on the first
+character of the heading, and the status line gives the number of its
+line in the buffer, counted from 1.  A count typed before them is not
+read: ‘2 ] h’ goes one heading.
+
+‘] h’
+     Go to the next heading (‘markdown-next-heading’); the status line
+     says ‘Heading at line LINE’.  After the last heading, it says ‘No
+     next heading’.
+‘[ h’
+     Go to the previous heading (‘markdown-prev-heading’); the status
+     line says ‘Heading at line LINE’.  Before the first heading, it
+     says ‘No previous heading’.
+‘] H’
+     Go to the next heading of the level of the one under the cursor, or
+     of a higher level (‘markdown-next-same-level-heading’): from a
+     sub-subsection, the next sub-subsection, a subsection or a section.
+     After the last, the status line says ‘No next heading at level
+     LEVEL’; on a line that is no heading, it says the same with the
+     level 0.
+‘[ H’
+     Go to the previous heading of the same level or of a higher one
+     (‘markdown-prev-same-level-heading’); before the first, the status
+     line says ‘No previous heading at level LEVEL’.
+‘g h’
+     Go to the heading that holds the one under the cursor
+     (‘markdown-up-heading’): from a sub-subsection to the subsection
+     above it, then to the section.  The status line says ‘Parent
+     heading at line LINE’.  On a heading of the first level, or on a
+     line that is no heading, it says ‘No parent heading’.
+‘g O’
+     Write the headings on the status line (‘markdown-heading-outline’),
+     each with the number of its line: ‘Headings: 5: # One | 7: ## Two’.
+     No list opens and the cursor does not move.  With no heading in the
+     buffer, the status line says ‘No headings found’.
+
+13.2 The Folds and the Tab
+==========================
+
+A heading is “folded” when the lines under it are hidden, up to the next
+heading of its own level or of a higher one; the heading stays on the
+screen.  The cursor enters a hidden part with ‘j’ or ‘k’: the fold that
+hid it then opens.
+
+‘z c’
+     Fold the heading under the cursor, or unfold it
+     (‘markdown-fold-toggle’).  On a line that is no heading, nothing
+     changes.
+‘z o’
+     Unfold the heading under the cursor (‘fold-open’).  When no fold
+     begins there, nothing changes.
+‘z M’
+     Fold every heading of the buffer (‘markdown-fold-close-all’); the
+     status line says ‘All headings folded’.
+‘z R’
+     Unfold every heading (‘markdown-fold-open-all’); the status line
+     says ‘All folds opened’.
+‘z 1’
+‘z 2’
+‘z 3’
+‘z 4’
+‘z 5’
+‘z 6’
+     Fold every heading deeper than the level
+     (‘markdown-fold-by-level’): ‘z 2’ folds the headings of level 3 and
+     more, ‘z 1’ every heading under the first level.  The status line
+     says ‘Folded headings deeper than level LEVEL’; when no heading is
+     that deep (‘z 6’ in a buffer of three levels), it says the same and
+     folds nothing.
+‘<Tab>’
+     On a row of a table, align the table (‘markdown-tab’), as ‘, t’
+     does.  Else cycle the visibility of the heading under the cursor: a
+     heading that is not folded is folded and the status line says
+     ‘Collapsed’; a folded one is unfolded and it says ‘Subheadings
+     visible’.  On a line that is no heading and no row of a table, it
+     says ‘Not on a heading’.
+
+13.3 The Styles, the Levels and the Lists
+=========================================
+
+The four styles put two marks around the word under the cursor, the run
+of characters that are not blanks around it (measured: on ‘*a* **b**
+*c*’, with the cursor on ‘b’, the marks go around ‘**b**’); the cursor
+stands then on the first character inside the marks.  On an empty line,
+the marks alone are written, the cursor between them.  On this head the
+marks are never taken off: a word that carries them already gets a
+second pair (measured: ‘**bold**’ becomes ‘****bold****’).
+
+‘, b’
+     Put ‘**’ around the word under the cursor (‘markdown-toggle-bold’).
+‘, i’
+     Put ‘*’ around the word under the cursor
+     (‘markdown-toggle-italic’).
+‘, s’
+     Put ‘~~’ around the word under the cursor
+     (‘markdown-toggle-strikethrough’).
+‘, x’
+     Put a backquote on each side of the word under the cursor
+     (‘markdown-toggle-code’).
+‘, X’
+     Wrap the line under the cursor in a block of code
+     (‘markdown-toggle-code-block’): a line of three backquotes is
+     written above it and one below, the cursor goes to the line under
+     the block and the status line says ‘Wrapped in code block’.  On a
+     line of three backquotes that opens or closes a block, both lines
+     are taken off and the status line says ‘Removed code block’.  On
+     this head, measured, the key is at fault on two lines: on a line
+     inside a block it wraps a second block inside the first; on a line
+     under a block it writes a line of three backquotes and no closing
+     one.
+‘, h’
+     Take one ‘#’ off the heading under the cursor
+     (‘markdown-promote-heading’); the status line says ‘Promoted to
+     level LEVEL’.  On a heading of the first level, it says ‘Already at
+     level 1’; on a line that is no heading, ‘Not on a heading’.  On
+     this head, measured, the heading is written again without the break
+     of its line: it is joined to the line under it.
+‘, H’
+     Add one ‘#’ to the heading under the cursor
+     (‘markdown-demote-heading’); the status line says ‘Demoted to level
+     LEVEL’.  On a heading of the sixth level, it says ‘Already at level
+     6’; on a line that is no heading, ‘Not on a heading’.  The heading
+     is joined to the line under it, as with ‘, h’.
+‘, l’
+     Begin a new item under the one under the cursor
+     (‘markdown-insert-list-item’), with the same marker (‘-’, ‘*’ or
+     ‘+’) or the next number and the same separator, and the same
+     indent.  On an item that has no text, the marker is taken off: the
+     item is ended.  On a line that is no item, the status line says
+     ‘Not on a list item’.  On this head, measured: when the item is not
+     the last line of the buffer, the new marker is written at the start
+     of the line under the item and joined to its text (‘- item one’
+     over ‘- item two’ gives ‘- - item two’); when it is the last line,
+     the new item is a line of its own, the cursor on it.  An item
+     numbered with a bracket (‘1) one’) is not read: the key changes
+     nothing and the status line holds an error of the interpreter.
+
+13.4 The Links, the Tags and the Contents
+=========================================
+
+‘g x’
+     Do what the line under the cursor offers (‘markdown-do’).  On a
+     wiki link (‘[[Other Note]]’) or a link to a file (‘[other](Other
+     Note.md)’), open that file: the cursor stands on its first line and
+     the status line says ‘Opened PATH’.  On a link whose target begins
+     with ‘#’, go to the heading it names (read in the code).  On a link
+     to an address of the web, give the address to the command that
+     opens a browser (read in the code; not pressed).  On a heading,
+     fold it or unfold it, as ‘z c’ does.  On the box of a task (‘- [ ]
+     buy milk’), tick it or tick it off.  On a line that offers none of
+     these, the status line says ‘Nothing to do at point’.
+‘g b’
+     Find the files of the folder of the buffer that link to it
+     (‘markdown-backlinks’): the status line says ‘Backlinks: FILES’, or
+     ‘No backlinks found’.  In a buffer with no file, it says ‘No file
+     associated with buffer’.
+‘g r’
+     Go back to the place a link was followed from
+     (‘markdown-jump-back’): the buffer, the line and the column are
+     those the follow left, and the status line says ‘Returned to
+     BUFFER:LINE:COLUMN’ (the line counted from 1, the column from 0).
+     With no such place, it says ‘No previous position’.
+‘] l’
+     Go to the next wiki link after the cursor
+     (‘markdown-next-wiki-link’), on its first bracket; the status line
+     says ‘Link: [[NAME]]’.  After the last, it says ‘No next
+     wiki-link’.
+‘[ l’
+     Go to the previous wiki link (‘markdown-prev-wiki-link’); the
+     status line says ‘Link: [[NAME]]’.  Before the first, it says ‘No
+     previous wiki-link’.
+‘] t’
+     Go to the next tag after the cursor (‘markdown-next-tag’), a word
+     of the text that begins with ‘#’ (the tags of the frontmatter are
+     not tags), on the character after the ‘#’; the status line says
+     ‘Tag: #TAG’.  After the last, it says ‘No next tag’.
+‘[ t’
+     Go to the previous tag (‘markdown-prev-tag’); the status line says
+     ‘Tag: #TAG’.  Before the first, it says ‘No previous tag’.
+‘] f’
+     Go to the next reference of a footnote after the cursor
+     (‘markdown-next-footnote’), as ‘[^1]’, and then to its definition,
+     as ‘[^1]:’; nothing is said.  After the last, the status line says
+     ‘No next footnote’.
+‘[ f’
+     Go to the previous reference of a footnote
+     (‘markdown-prev-footnote’).  Before the first, the status line says
+     ‘No previous footnote’.
+‘, m’
+     Write the pairs of the frontmatter on the status line
+     (‘markdown-frontmatter-show’): ‘Frontmatter: PAIRS’, the pairs
+     separated by ‘|’.  In a buffer with no frontmatter, it says ‘No
+     frontmatter’; in a frontmatter with no pair, ‘Empty frontmatter’.
+‘, T’
+     Insert a table of the contents after the frontmatter
+     (‘markdown-generate-toc’): one row by heading, indented by its
+     level, each a link to its heading; the cursor goes to the first
+     line under the table and the status line says ‘Generated TOC with N
+     entries’.  With no heading in the buffer, it says ‘No headings
+     found’.  On this head, measured, the target of each link loses the
+     first character of the first word of the heading (‘[One](#-ne)’ for
+     the heading ‘# One’).
+
+13.5 The Subtrees
+=================
+
+A “subtree” is a heading with the lines under it, up to the next heading
+of its own level or of a higher one.  On a line that is no heading, the
+keys that kill, copy, promote and demote a subtree say ‘Not on a
+heading’.
+
+‘, k s’
+     Take the subtree under the cursor out of the buffer
+     (‘markdown-kill-subtree’); the status line says ‘Killed subtree at
+     line LINE’, counted from 1, and the cursor goes to the first column
+     of that line.  On this head, measured: ‘p’ then pastes nothing; and
+     in a buffer of three sections the key took the section that
+     followed away too, leaving the third alone.
+‘, c s’
+     Copy the subtree under the cursor (‘markdown-copy-subtree’); the
+     status line says ‘Copied subtree at line LINE’ and the buffer does
+     not change.  On this head, measured, ‘p’ then pastes nothing.
+‘, m s’
+     Move the subtree under the cursor above the section before it
+     (‘markdown-move-subtree-up’); when there is none of its level, the
+     status line says ‘No previous sibling’.  On this head, measured,
+     the key is at fault: the text of the heading is cut from the cursor
+     on, the editor passes to the insert state, and the keys typed next
+     are written in the buffer.
+‘, m S’
+     Move the subtree under the cursor below the section after it
+     (‘markdown-move-subtree-down’); when there is none of its level,
+     the status line says ‘No next sibling’.  At fault as ‘, m s’,
+     measured: the line of the heading is left empty and the editor
+     passes to the insert state.
+‘, p s’
+     Take one ‘#’ off every heading of the subtree
+     (‘markdown-promote-subtree’); the status line says ‘Promoted
+     subtree’.  On this head, measured: the cursor moves to the last
+     heading changed, and in a buffer of three sections the change went
+     past the subtree: the section after it and its subsection lost one
+     ‘#’ too.
+‘, d s’
+     Add one ‘#’ to every heading of the subtree
+     (‘markdown-demote-subtree’); the status line says ‘Demoted
+     subtree’.  On this head, measured, the change goes past the subtree
+     as the promotion does: on the first heading of a buffer of three
+     sections every heading of the buffer was demoted.
+‘, f’
+     Fold every heading, then unfold those whose heading holds a word
+     (‘markdown-sparse-tree-regex’): the status line says ‘Sparse tree:
+     matching WORD’.  On this head, measured, no prompt opens: the word
+     is read as empty, no fold changes, and the keys typed next go into
+     the buffer.
+
+13.6 The Blocks of Code and the Tables
+======================================
+
+A block of code is a line of three backquotes with the name of a
+language, the lines of the code, and a line of three backquotes.  A
+block is executed by a program: the code of ‘sh’ and ‘bash’ is given to
+the shell as it is; ‘js’, ‘jsx’, ‘ts’ and ‘tsx’ to ‘bun run -’; ‘py’ and
+‘python’ to ‘python3’.
+
+‘, e’
+     Execute the block under the cursor (‘markdown-execute-block’) and
+     write what it printed under it, in a comment (‘<!-- results: hi
+     -->’ for ‘echo hi’); what the program wrote on its error output is
+     in the comment too (‘<!-- results: [stderr: err] -->’).  The status
+     line says ‘Executed LANGUAGE block (exit CODE)’.  A language that
+     is not read: the status line says ‘Unsupported language: LANGUAGE’.
+     Outside a block, and on the line of three backquotes that closes
+     it: ‘Not in a code block’.  On this head, measured, the comment
+     takes the place of the closing line of three backquotes: the
+     comment and the three backquotes end on one line, and a second ‘,
+     e’ then takes lines of the blocks that follow for code.
+‘, E’
+     Execute every block of the buffer (‘markdown-execute-all-blocks’),
+     each as ‘, e’ does; the status line says ‘Executed N blocks’.  With
+     no block, it says the same with the count 0.
+‘, k c’
+     Take the comment of the results under the block away
+     (‘markdown-clear-results’): the status line says ‘Cleared results’;
+     with no comment there, ‘No results to clear’; outside a block, ‘Not
+     in a code block’.  On this head, measured, the key says ‘Not in a
+     code block’ after ‘, e’: the block is no longer found once its
+     closing line is displaced.
+‘, t’
+     Align the table under the cursor, column by column
+     (‘markdown-align-table’): the status line says ‘Table aligned (N
+     lines adjusted)’, or ‘Table already aligned’.  Not on a row of a
+     table: ‘Not in a table’.
+‘, t f’
+     Evaluate every formula written in a comment under the table
+     (‘markdown-table-eval-formula’), a line such as ‘<!-- tblfm:
+     @2$3=@2$1+@2$2 -->’ (row 2, column 3 is the sum of its columns 1
+     and 2): the status line says ‘Evaluated N formula(s)’, or ‘No
+     formula found below table’.  On this head, measured, the key is not
+     reached: ‘, t’ runs first and ‘f’ then waits for a character to
+     find.
+‘, t i’
+     Write under the table a comment that holds a formula to fill
+     (‘markdown-table-insert-formula’), and the status line says
+     ‘Inserted formula template’.  On this head, measured, the key is
+     not reached: ‘, t’ runs first and ‘i’ then enters the insert state.
+
+13.7 The Export, the Preview and the Notes
+==========================================
+
+‘, x e’
+     Say on the status line how to export (‘markdown-export-dispatch’):
+     ‘Export: call markdown-export-to-html / -text / -latex directly (,
+     x h / , x t / , x l)’.  On this head, measured, the key is not
+     reached: ‘, x’ runs first, putting a backquote on each side of the
+     word under the cursor, and ‘e’ then goes to the end of the word.
+‘, x h’
+     Export the buffer to a file of HTML beside its file, with the same
+     name and the extension ‘.html’ (‘markdown-export-to-html’); the
+     status line says ‘Exported to PATH’.  In a buffer with no file, it
+     says ‘No file associated with buffer’.  On this head, measured, the
+     key is not reached: ‘, x’ runs first and ‘h’ then moves the cursor
+     one character left.
+‘, x t’
+     Export the buffer to a file of plain text
+     (‘markdown-export-to-text’), as ‘, x h’ does.  On this head,
+     measured, the key is not reached: ‘, x’ runs first and ‘t’ then
+     waits for a character.
+‘, x l’
+     Export the buffer to a file of LaTeX (‘markdown-export-to-latex’),
+     as ‘, x h’ does.  On this head, measured, the key is not reached:
+     ‘, x’ runs first and ‘l’ then moves the cursor one character right.
+‘, P’
+     Preview the buffer (‘markdown-preview’): the command runs ‘glow’ on
+     the file of the buffer (else ‘cat’ on it) and the status line says
+     ‘Preview: PATH’.  In a buffer with no file, it says ‘No file
+     associated with buffer’.
+‘, n’
+     Open the note of the day (‘markdown-daily-note’), ‘daily/<date>.md’
+     under the working folder of the editor: when the file is not there,
+     it is created with the date as its title and two sections, ‘##
+     Tasks’ and ‘## Notes’.  The status line says ‘Daily note: PATH’.
+‘, N’
+     Open a new note named after the date
+     (‘markdown-new-from-template’), ‘<date>.md’: a buffer with the date
+     as its title, in no file of the disk until it is saved.  A template
+     of the name ‘blank.md’ under ‘~/.config/tmax/templates/’ is used
+     when there is one.  The status line says ‘Created note: PATH’.
+‘, N d’
+     Open the new note from the template of a daily note
+     (‘markdown-new-from-template’ with the name ‘daily’: the title and
+     the sections ‘## Tasks’ and ‘## Notes’; a file ‘daily.md’ under
+     ‘~/.config/tmax/templates/’ wins).  On this head, measured, the key
+     is not reached: ‘, N’ runs first and ‘d’ then is the operator ‘d’,
+     which waits for a motion.
+‘, N m’
+     Open the new note from the template of a meeting
+     (‘markdown-new-from-template’ with the name ‘meeting’: the title
+     and the sections Attendees, Agenda, Notes and Action Items; a file
+     ‘meeting.md’ under ‘~/.config/tmax/templates/’ wins).  On this
+     head, measured, the key is not reached: ‘, N’ runs first and ‘m’
+     then acts as the key it is in every buffer.
+
+
+File: tmax.info,  Node: The ADW View,  Next: Configuration,  Prev: Markdown,  Up: Top
+
+14 The ADW View
 ***************
 
 The “ADW view” reads what the agent workflows of a project wrote and
 shows it in tmax, read only: the runs of the projects, and for each one
 its progress, its usage and cost, and its review history.  It starts no
 run, writes no file and calls no daemon: going on with a run is done by
-the commands of the pipeline, outside the editor (#407, RFC-049).
+the commands of the pipeline, outside the editor (#407, RFC-049).  Every
+buffer of the view is in the major mode ‘adw’ and is read-only: a change
+asked of it says ‘Buffer is read-only’.  The keys of the view are told
+with each buffer; every other key is the key of the normal state that it
+is in any buffer.
 
-13.1 Opening the view
+14.1 Opening the view
 =====================
 
 ‘M-x adw’ opens the buffer ‘*ADW*’.  With nothing set up it lists the
@@ -3703,7 +4405,7 @@ written by the pipeline of RFC-056) or by run of a tab
 (‘<tab-label>-<date>.jsonl’).  Nothing is searched for: a project is
 listed when its folder is named, or when it is the current one.
 
-13.2 The list
+14.2 The list
 =============
 
 One row by run, newest first.  A row says ‘ended’ when the ledger holds
@@ -3715,16 +4417,26 @@ when one was reported, how long ago the last record came, and the
 request in words.
 
 ‘RET’
-     Open the run of the row.
+     Open the run of the row (‘adw-enter’), in the buffer ‘*ADW
+     WORKSPACE/RUN*’.  On a line that is no row of a run (the title, the
+     summary, the header, the hint), the status line says ‘That run is
+     no longer listed: g reads the list again’.
 ‘g’
-     Read the files again.  The cursor stays on its row.
+     Read the files again (‘adw-refresh’): the status line says ‘ADW:
+     read again’.  From a row, the cursor stays on it; from another
+     line, it goes to the first line.
 ‘r’
-     Turn follow on or off (see Follow below).
+     Turn follow on or off (‘adw-toggle-follow’; see Follow below): the
+     status line says ‘ADW: follow STATE’ (‘off’ or ‘on’) and the
+     summary line says the same.  Follow is one setting for the whole
+     view.
 ‘q’
-     Leave: every buffer of the view is closed, and the buffer that was
-     shown before is shown where it was.
+‘ESC’
+     Leave (‘adw-quit’): every buffer of the view is closed, and the
+     buffer that was shown before is shown where it was, the cursor
+     where it was.  The status line says ‘ADW: closed’.
 
-13.3 A run
+14.3 A run
 ==========
 
 The buffer of a run says what its ledger holds and, when the folder of
@@ -3755,16 +4467,23 @@ journals hold.
 
 ‘RET’
      On a row of ‘FILES’: open that file, read only, in the buffer ‘*ADW
-     file*’.
+     file*’ (‘adw-enter’), with the cursor on its first line.  On any
+     other line of the run, the status line says ‘Nothing to open on
+     this line’.
 ‘g’
-     Read the files again.
+     Read the files again (‘adw-refresh’): the status line says ‘ADW:
+     read again’ and the cursor goes to the first line.  In the buffer
+     of a file, the key reads that file again.
 ‘r’
-     Turn follow on or off.
+     Turn follow on or off (‘adw-toggle-follow’), in the buffer of a run
+     as in the buffer of a file.
 ‘q’
-     Go back one step: from a file to its run, from a run to the list,
-     on the row it came from.  <ESC> does the same.
+‘ESC’
+     Go back one step (‘adw-quit’): from a file to its run, from a run
+     to the list, on the row it came from.  In the buffer of a file, the
+     cursor of the run is put back on the row of the file.
 
-13.4 Follow
+14.4 Follow
 ===========
 
 While follow is on and a buffer of the view is open, a timer of one
@@ -3775,7 +4494,7 @@ stops the timer, and the timer stops by itself when the last buffer of
 the view is closed another way: a closed view costs nothing.
 ‘(adw-set-follow nil)’ in the init file starts with follow off.
 
-13.5 What the view does not do
+14.5 What the view does not do
 ==============================
 
 The view reads files and writes buffers, nothing else.  It does not
@@ -3789,14 +4508,14 @@ the ledger: the titles of the issues on the board are not fetched.
 
 File: tmax.info,  Node: Configuration,  Next: Plugin System,  Prev: The ADW View,  Up: Top
 
-14 Configuration
+15 Configuration
 ****************
 
 tmax is configured through T-Lisp scripts.  The primary configuration
 file is ‘~/.config/tmax/init.tlisp’, which is loaded automatically when
 the editor starts.
 
-14.1 The Init File
+15.1 The Init File
 ==================
 
 Create or edit ‘~/.config/tmax/init.tlisp’ to customize tmax.  This file
@@ -3825,7 +4544,7 @@ environment, so you have access to the full T-Lisp editor API.
 
      (key-bind "zz" "(center-cursor)" "normal")
 
-14.2 Custom Init File Path
+15.2 Custom Init File Path
 ==========================
 
 You can specify a custom init file on the command line:
@@ -3836,7 +4555,7 @@ You can specify a custom init file on the command line:
 
      tmax --init-file /dev/null
 
-14.3 Reloading Configuration
+15.3 Reloading Configuration
 ============================
 
 To reload your init file without restarting the editor:
@@ -3847,7 +4566,7 @@ To reload your init file without restarting the editor:
 
      tmax -e '(eval-init-file)'
 
-14.4 Evaluating a Buffer
+15.4 Evaluating a Buffer
 ========================
 
 You can evaluate the contents of the current buffer as T-Lisp code:
@@ -3857,7 +4576,7 @@ You can evaluate the contents of the current buffer as T-Lisp code:
    This is particularly useful with the ‘*scratch*’ buffer for testing
 T-Lisp expressions interactively.
 
-14.5 Init File T-Lisp Functions
+15.5 Init File T-Lisp Functions
 ===============================
 
 ‘(init-file-path)’
@@ -3867,7 +4586,7 @@ T-Lisp expressions interactively.
 ‘(eval-buffer)’
      Evaluate the current buffer's text as T-Lisp code.
 
-14.6 Editor Settings
+15.6 Editor Settings
 ====================
 
 The editor state includes the following configurable settings:
@@ -3883,7 +4602,7 @@ The editor state includes the following configurable settings:
 ‘auto-save’
      Whether to automatically save changes (default: false).
 
-14.7 Macro Recording and Playback
+15.7 Macro Recording and Playback
 =================================
 
 tmax supports Vim-style keyboard macro recording:
@@ -3905,14 +4624,14 @@ tmax supports Vim-style keyboard macro recording:
      q         Stop recording
      @a       Replay the macro
 
-14.8 T-Lisp Standard Library
+15.8 T-Lisp Standard Library
 ============================
 
 The T-Lisp interpreter includes a standard library of built-in
 functions.  These are available in the global environment without any
 imports.
 
-14.8.1 Arithmetic
+15.8.1 Arithmetic
 -----------------
 
 ‘(+ A B ...)’
@@ -3942,7 +4661,7 @@ imports.
 ‘(max A B ...)’
      Maximum.
 
-14.8.2 Comparison
+15.8.2 Comparison
 -----------------
 
 ‘(= A B)’
@@ -3954,7 +4673,7 @@ imports.
 ‘(eq A B)’
      Identity/equality test.
 
-14.8.3 List Operations
+15.8.3 List Operations
 ----------------------
 
 ‘(cons A B)’
@@ -3978,7 +4697,7 @@ imports.
 ‘(length SEQ)’
      Return the length of a list or string.
 
-14.8.4 String Operations
+15.8.4 String Operations
 ------------------------
 
 ‘(substring STR START END)’
@@ -3996,7 +4715,7 @@ imports.
 ‘(string-downcase STR)’
      Convert to lowercase.
 
-14.8.5 Predicates
+15.8.5 Predicates
 -----------------
 
 ‘(null X)’
@@ -4022,7 +4741,7 @@ imports.
 ‘(not X)’
      Logical negation.
 
-14.8.6 Special Forms
+15.8.6 Special Forms
 --------------------
 
 ‘(quote X)’
@@ -4042,7 +4761,7 @@ imports.
 ‘(cond (TEST1 EXPR1) (TEST2 EXPR2) ...)’
      Multi-branch conditional.
 
-14.8.7 Quasiquote
+15.8.7 Quasiquote
 -----------------
 
 ‘`TEMPLATE’
@@ -4054,7 +4773,7 @@ imports.
      Unquote-splicing: evaluate EXPR and splice the resulting list into
      the surrounding list.
 
-14.8.8 Hash Maps
+15.8.8 Hash Maps
 ----------------
 
 ‘(hashmap KEY1 VAL1 ...)’
@@ -4070,7 +4789,7 @@ imports.
 ‘(hashmap-has-key? MAP KEY)’
      Return true if MAP contains KEY.
 
-14.8.9 Keymaps
+15.8.9 Keymaps
 --------------
 
 ‘(defkeymap NAME)’
@@ -4082,7 +4801,7 @@ imports.
 ‘(keymap-lookup KEYMAP KEY)’
      Look up a key binding, following parent keymap chains.
 
-14.8.10 I/O
+15.8.10 I/O
 -----------
 
 ‘(print X)’
@@ -4091,14 +4810,14 @@ imports.
 
 File: tmax.info,  Node: Plugin System,  Next: Frontends,  Prev: Configuration,  Up: Top
 
-15 Plugin System
+16 Plugin System
 ****************
 
 tmax supports a plugin system through the TLPA (T-Lisp Package Archive)
 repository.  Plugins are T-Lisp scripts that extend the editor's
 functionality.
 
-15.1 Plugin Management
+16.1 Plugin Management
 ======================
 
 Plugins are managed through T-Lisp functions:
@@ -4114,14 +4833,14 @@ Plugins are managed through T-Lisp functions:
 ‘(plugin-info NAME)’
      Return metadata about an installed plugin.
 
-15.2 Plugin Installation Directory
+16.2 Plugin Installation Directory
 ==================================
 
 Installed plugins are stored in ‘~/.config/tmax/tlpa/’.  Each plugin is
 a T-Lisp file (or a directory containing a main T-Lisp file) that is
 loaded into the editor's T-Lisp environment.
 
-15.3 Available Plugins
+16.3 Available Plugins
 ======================
 
 The TLPA repository includes plugins such as:
@@ -4139,7 +4858,7 @@ The TLPA repository includes plugins such as:
 ‘example-plugin’
      Example plugin demonstrating the plugin API.
 
-15.4 Creating Plugins
+16.4 Creating Plugins
 =====================
 
 To create a plugin, write a T-Lisp script that defines functions, key
@@ -4156,7 +4875,7 @@ submit it to the TLPA repository.
 
      (key-bind "SPC tn" "(toggle-line-numbers)" "normal")
 
-15.5 Submitting Plugins
+16.5 Submitting Plugins
 =======================
 
 Plugins can be submitted to the TLPA repository for inclusion.  Each
@@ -4166,7 +4885,7 @@ license, and optional homepage URL.
 
 File: tmax.info,  Node: Frontends,  Next: Troubleshooting,  Prev: Plugin System,  Up: Top
 
-16 Frontends
+17 Frontends
 ************
 
 tmax supports multiple interchangeable frontends.  All frontends
@@ -4174,7 +4893,7 @@ communicate with the editor core through the same interface, and the
 daemon/client architecture enables remote frontends via JSON-RPC over
 Unix sockets.
 
-16.1 TUI Frontend (Default)
+17.1 TUI Frontend (Default)
 ===========================
 
 The default frontend is a TUI (Terminal User Interface) client that
@@ -4195,7 +4914,7 @@ frameworks or dependencies.
      tmaxclient --tui  Start TUI connected to running daemon
      bun run tui       Start TUI directly
 
-16.2 Ink Frontend (React)
+17.2 Ink Frontend (React)
 =========================
 
 The Ink frontend uses the Ink (https://github.com/vadimdemedes/ink)
@@ -4206,14 +4925,14 @@ more complex UI layouts.
    The Ink frontend is located in ‘src/frontend/’ and uses the same
 editor core API as the TUI frontend.
 
-16.3 Steep Frontend
+17.3 Steep Frontend
 ===================
 
 The Steep frontend is an experimental native terminal frontend that
 provides an alternative rendering approach.  It is under active
 development.
 
-16.4 Selecting a Frontend
+17.4 Selecting a Frontend
 =========================
 
 The frontend is determined by how you launch tmax:
@@ -4229,10 +4948,10 @@ customization.
 
 File: tmax.info,  Node: Troubleshooting,  Next: Command Reference,  Prev: Frontends,  Up: Top
 
-17 Troubleshooting
+18 Troubleshooting
 ******************
 
-17.1 The Daemon Will Not Start
+18.1 The Daemon Will Not Start
 ==============================
 
 If ‘tmax --daemon’ fails:
@@ -4246,7 +4965,7 @@ If ‘tmax --daemon’ fails:
           which bun
           bun --version
 
-17.2 Key Bindings Not Working
+18.2 Key Bindings Not Working
 =============================
 
 If custom key bindings from your init file are not taking effect:
@@ -4259,7 +4978,7 @@ If custom key bindings from your init file are not taking effect:
    • Check the ‘*Messages*’ buffer for error messages:
           tmaxclient --messages
 
-17.3 The Editor Freezes or Does Not Respond
+18.3 The Editor Freezes or Does Not Respond
 ===========================================
 
    • Make sure you are not in command mode or M-x mode with a pending
@@ -4270,7 +4989,7 @@ If custom key bindings from your init file are not taking effect:
           tmax --stop
           tmax
 
-17.4 File Encoding Issues
+18.4 File Encoding Issues
 =========================
 
 tmax reads and writes files using UTF-8 encoding.  If you encounter
@@ -4279,7 +4998,7 @@ encoding issues, verify that your terminal is configured for UTF-8:
      echo $LANG
      Should contain "UTF-8"
 
-17.5 Init File Errors
+18.5 Init File Errors
 =====================
 
 If the init file contains errors, tmax will log them to the ‘*Messages*’
@@ -4291,7 +5010,7 @@ buffer but will still start.  Check the messages:
 
      tmax --init-file /dev/null
 
-17.6 Getting Help
+18.6 Getting Help
 =================
 
 tmax includes a built-in help system:
@@ -4314,14 +5033,14 @@ tmax includes a built-in help system:
 
 File: tmax.info,  Node: Command Reference,  Next: Index,  Prev: Troubleshooting,  Up: Top
 
-18 Command Reference
+19 Command Reference
 ********************
 
 This chapter provides a brief summary of available commands.  For full
 documentation of each function, use the built-in help system (*note
 Troubleshooting::).
 
-18.1 Editor API Categories
+19.1 Editor API Categories
 ==========================
 
 The T-Lisp editor API is organized into the following modules:
@@ -4398,7 +5117,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘Macro Persistence (macro-persistence)’
      Save and load macros to/from files.
 
-18.2 Cursor Functions
+19.2 Cursor Functions
 =====================
 
 ‘(cursor-position)’
@@ -4410,7 +5129,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(cursor-column)’
      Return the current column number (zero-indexed).
 
-18.3 Mode Functions
+19.3 Mode Functions
 ===================
 
 ‘(editor-mode)’
@@ -4425,7 +5144,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(editor-quit)’
      Quit the editor.
 
-18.4 File Functions
+19.4 File Functions
 ===================
 
 ‘(read-file-content FILENAME)’
@@ -4433,7 +5152,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(write-file-content FILENAME CONTENT)’
      Write CONTENT to FILENAME.
 
-18.5 LSP Diagnostics Functions
+19.5 LSP Diagnostics Functions
 ==============================
 
 ‘(lsp-diagnostics-list)’
@@ -4449,7 +5168,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(lsp-diagnostics-has-errors)’
      Return true if there are any error-level diagnostics.
 
-18.6 Hook Functions
+19.6 Hook Functions
 ===================
 
 ‘(add-hook HOOK-NAME FUNCTION)’
@@ -4459,7 +5178,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(run-hooks HOOK-NAME)’
      Execute all functions attached to the named hook.
 
-18.7 Testing Framework
+19.7 Testing Framework
 ======================
 
 The T-Lisp interpreter includes a built-in testing framework:
@@ -4487,7 +5206,7 @@ The T-Lisp interpreter includes a built-in testing framework:
 ‘(deftest-suite NAME () BODY)’
      Define a test suite.
 
-18.8 T-Lisp REPL
+19.8 T-Lisp REPL
 ================
 
 The standalone ‘tlisp’ CLI provides a REPL, one-shot evaluation, script
@@ -4554,6 +5273,7 @@ Index
 * basic usage:                           Basic Usage.        (line    6)
 * bindings, troubleshooting:             Troubleshooting.    (line   23)
 * block-wise selection:                  Visual Mode.        (line   15)
+* bold:                                  Markdown.           (line  107)
 * buffer index:                          The Index of a Buffer.
                                                              (line    6)
 * buffer management:                     Buffer Management.  (line    6)
@@ -4577,6 +5297,7 @@ Index
 * client commands:                       Daemon/Client Architecture.
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
+* code blocks, markdown:                 Markdown.           (line  285)
 * comint-mode:                           Minor Modes.        (line   19)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
@@ -4596,10 +5317,12 @@ Index
                                                              (line    6)
 * daemon, won't start:                   Troubleshooting.    (line    9)
 * daemon/client:                         Introduction.       (line   33)
+* daily note:                            Markdown.           (line  336)
 * defmacro:                              Configuration.      (line  250)
 * defun:                                 Configuration.      (line  248)
 * delete operator:                       Operators and Text Objects.
                                                              (line   13)
+* describe function:                     Pages of Help.      (line   17)
 * describe-function:                     Troubleshooting.    (line   68)
 * describe-key:                          Troubleshooting.    (line   68)
 * describe-mode:                         Mode Detection.     (line   47)
@@ -4626,9 +5349,11 @@ Index
 * evaluating buffer contents:            Configuration.      (line   64)
 * ex commands:                           Command Mode.       (line    6)
 * exiting insert mode:                   Insert Mode.        (line   11)
+* export, markdown:                      Markdown.           (line  336)
 * FAQ:                                   Troubleshooting.    (line    6)
 * file-local variables:                  Mode Detection.     (line    6)
 * first steps:                           Basic Usage.        (line   24)
+* folds, markdown:                       Markdown.           (line   66)
 * Frame:                                 Daemon/Client Architecture.
                                                              (line  112)
 * frames:                                Daemon/Client Architecture.
@@ -4639,14 +5364,21 @@ Index
 * git clone:                             Installation.       (line   21)
 * grep:                                  Buffers of the Tools.
                                                              (line   23)
-* help:                                  Troubleshooting.    (line   68)
+* headings, markdown:                    Markdown.           (line   26)
+* help:                                  Pages of Help.      (line    6)
+* help <1>:                              Troubleshooting.    (line   68)
+* help buffer:                           Pages of Help.      (line   17)
+* help source:                           Pages of Help.      (line   87)
 * help system:                           Introduction.       (line   39)
+* helpgrep:                              Pages of Help.      (line  107)
 * i:                                     Insert Mode.        (line    9)
 * if:                                    Configuration.      (line  242)
 * implementation, buffer:                Buffer Management.  (line   76)
 * incremental search:                    Search and Replace. (line    9)
 * index of a buffer:                     The Index of a Buffer.
                                                              (line    6)
+* Info:                                  Pages of Help.      (line  128)
+* Info reader:                           Pages of Help.      (line    6)
 * init file:                             Configuration.      (line    6)
 * init file <1>:                         Configuration.      (line   13)
 * init file errors:                      Troubleshooting.    (line   56)
@@ -4658,6 +5390,7 @@ Index
 * interactive evaluation:                Command Reference.  (line  179)
 * interchangeable frontends:             Frontends.          (line    6)
 * introduction:                          Introduction.       (line    6)
+* italic:                                Markdown.           (line  107)
 * JSON-RPC:                              Daemon/Client Architecture.
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
@@ -4668,9 +5401,13 @@ Index
 * kill ring <1>:                         Kill Ring.          (line    6)
 * lambda:                                Configuration.      (line  246)
 * language modes:                        Major Modes.        (line    6)
+* language modes, keys:                  Built-in Major Modes.
+                                                             (line   49)
 * launcher scripts:                      Installation.       (line   36)
 * let:                                   Configuration.      (line  244)
 * line-wise selection:                   Visual Mode.        (line   13)
+* links, markdown:                       Markdown.           (line  167)
+* lists, markdown:                       Markdown.           (line  107)
 * LSP diagnostics:                       Introduction.       (line   46)
 * M-x examples:                          M-x Mode.           (line   15)
 * M-x mode:                              M-x Mode.           (line    6)
@@ -4679,6 +5416,9 @@ Index
 * macros, keyboard:                      Configuration.      (line  100)
 * magic mode detection:                  Mode Detection.     (line    6)
 * major modes:                           Major Modes.        (line    6)
+* man:                                   Pages of Help.      (line  188)
+* man page:                              Pages of Help.      (line    6)
+* markdown:                              Markdown.           (line    6)
 * Messages buffer:                       Introduction.       (line   47)
 * messages buffer:                       Basic Usage.        (line   78)
 * minor modes:                           Minor Modes.        (line    6)
@@ -4719,8 +5459,12 @@ Index
 * React frontend:                        Frontends.          (line   35)
 * reference:                             Command Reference.  (line    6)
 * REGISTER:                              Configuration.      (line  100)
+* reindent buffer:                       Built-in Major Modes.
+                                                             (line   49)
 * reloading configuration:               Configuration.      (line   53)
 * REPL:                                  Command Reference.  (line  179)
+* REPL buffer:                           The Buffer of the REPL.
+                                                             (line    6)
 * replace:                               Search and Replace. (line    6)
 * replace <1>:                           Search and Replace. (line   27)
 * replace-yes:                           Search and Replace. (line   27)
@@ -4755,10 +5499,15 @@ Index
 * status line:                           Basic Usage.        (line   59)
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
+* subtree, markdown:                     Markdown.           (line  233)
 * switching buffers:                     Buffer Management.  (line   25)
 * T-Lisp:                                Introduction.       (line   11)
 * T-Lisp interpreter:                    Introduction.       (line   28)
+* T-Lisp REPL:                           The Buffer of the REPL.
+                                                             (line    6)
 * T-Lisp testing:                        Command Reference.  (line  151)
+* tables, markdown:                      Markdown.           (line  285)
+* tags, markdown:                        Markdown.           (line  167)
 * terminal frontend:                     Frontends.          (line   14)
 * terminal view:                         The View of a Terminal.
                                                              (line    6)
@@ -4767,6 +5516,8 @@ Index
                                                              (line    6)
 * text objects <1>:                      Operators and Text Objects.
                                                              (line   27)
+* tlisp-repl:                            The Buffer of the REPL.
+                                                             (line    6)
 * TLPA:                                  Plugin System.      (line    6)
 * tmax --daemon:                         Daemon/Client Architecture.
                                                              (line   15)
@@ -4795,6 +5546,7 @@ Index
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
 * which-key <2>:                         Key Bindings.       (line 1883)
+* wiki links:                            Markdown.           (line  167)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -4806,37 +5558,40 @@ Index
 
 Tag Table:
 Node: Top1309
-Node: Introduction4332
-Node: Installation7070
-Node: Daemon/Client Architecture9206
-Node: Basic Usage13057
-Node: Editing Modes16042
-Node: Normal Mode16622
-Node: Insert Mode17227
-Node: Characters17808
-Node: Visual Mode19327
-Node: Command Mode20185
-Node: M-x Mode21816
-Node: The View of a Terminal22773
-Node: Major Modes24962
-Node: Built-in Major Modes25727
-Node: The Index of a Buffer28023
-Node: Mode Detection29019
-Node: Buffers of the Tools31925
-Node: Minor Modes61446
-Node: Key Bindings62646
-Node: Operators and Text Objects163974
-Node: Search and Replace166296
-Node: Kill Ring167890
-Node: Buffer Management169661
-Node: Dired172133
-Node: The ADW View178714
-Node: Configuration183419
-Node: Plugin System190754
-Node: Frontends192954
-Node: Troubleshooting195028
-Node: Command Reference197497
-Node: Index204111
+Node: Introduction4399
+Node: Installation7137
+Node: Daemon/Client Architecture9273
+Node: Basic Usage13124
+Node: Editing Modes16109
+Node: Normal Mode16689
+Node: Insert Mode17294
+Node: Characters17875
+Node: Visual Mode19394
+Node: Command Mode20252
+Node: M-x Mode21883
+Node: The View of a Terminal22840
+Node: Major Modes25147
+Node: Built-in Major Modes26053
+Node: The Index of a Buffer29610
+Node: Mode Detection30606
+Node: Buffers of the Tools33512
+Node: The Buffer of the REPL63044
+Node: Pages of Help65608
+Node: Minor Modes77027
+Node: Key Bindings78220
+Node: Operators and Text Objects179548
+Node: Search and Replace181870
+Node: Kill Ring183464
+Node: Buffer Management185235
+Node: Dired187707
+Node: Markdown194284
+Node: The ADW View214673
+Node: Configuration220778
+Node: Plugin System228113
+Node: Frontends230313
+Node: Troubleshooting232387
+Node: Command Reference234856
+Node: Index241470
 
 End Tag Table
 
