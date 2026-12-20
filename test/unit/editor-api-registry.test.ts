@@ -95,7 +95,8 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // the width of a tab of the config in an editor).
     // #681: 481 -> 488 — the seven primitives of the view of a terminal (terminal-view-register, terminal-view-current-terminal,
     // terminal-view-name, terminal-view-sync, terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes).
-    expect(live.length).toBe(488);
+    // #691: 488 -> 490 — markdown-headings and ast-definitions (the index of a buffer: its headings, its definitions).
+    expect(live.length).toBe(490);
     expect(live).toEqual(expected);
   });
 

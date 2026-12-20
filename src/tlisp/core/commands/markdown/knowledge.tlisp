@@ -44,19 +44,14 @@
 (defun markdown-generate-toc ()
   "Generate a table of contents from all headings."
   (interactive)
-  (let ((toc-lines '())
-        (total (buffer-line-count))
-        (i 0))
-    (while (< i total)
-      (let ((text (buffer-get-line i)))
-        (if (string-match "^\(#+\)\\\\s+\(.*\)" text)
-            (let* ((level (length (match-string 1 text)))
-                   (title (match-string 2 text))
-                   (anchor (downcase (replace-regexp-in-string "[^a-z0-9]+" "-" (string-trim title))))
-                   (indent (make-string (* (- level 1) 2) 32))
-                   (link (format "%s- [%s](#%s)" indent title anchor)))
-              (set! toc-lines (cons link toc-lines)))))
-      (set! i (+ i 1)))
+  (let ((toc-lines (list)))
+    (dolist (heading (markdown-headings-flat))
+      (let* ((level (nth 2 heading))
+             (title (nth 3 heading))
+             (anchor (downcase (replace-regexp-in-string "[^a-z0-9]+" "-" (string-trim title))))
+             (indent (make-string (* (- level 1) 2) 32))
+             (link (format "%s- [%s](#%s)" indent title anchor)))
+        (set! toc-lines (cons link toc-lines))))
     (if (> (length toc-lines) 0)
         (let ((insert-line (markdown-skip-front-matter)))
           (cursor-move insert-line 0)
@@ -64,6 +59,7 @@
           (buffer-insert "\n")
           (message "Generated TOC with %d entries" (length toc-lines)))
         (message "No headings found"))))
+
 
 ;;; ── Sparse tree filtering ─────────────────────────────────────────────
 

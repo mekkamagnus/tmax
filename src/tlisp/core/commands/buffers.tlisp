@@ -1,6 +1,6 @@
 (defmodule editor/commands/buffers
   (export buffer-detail-more-recent-p buffer-detail-candidate buffer-detail-name buffer-completion-table buffer-recency-list buffer-recency-rotation buffer-index-of buffer-special-p buffer-rotation-list switch-buffer-accept switch-buffer buffer-name current-buffer-name clear-splash-if-present switch-to-buffer open-file revert-buffer next-buffer previous-buffer kill-buffer-yes-no-table kill-buffer-save-accept kill-buffer rename-buffer-interactive rename-buffer bury-buffer
-  bury-buffer-and-switch)
+  bury-buffer-and-switch buffer-index)
 
 ;; buffers.tlisp --- Interactive buffer completion
 
@@ -351,4 +351,14 @@ name."
 (key-bind "SPC x z" "(bury-buffer)" "normal")
 ;; SPC x r opens the rename minibuffer (rename-buffer-interactive).
 (key-bind "SPC x r" "(rename-buffer-interactive)" "normal")
+
+;; The index of a buffer: its major mode names the function that answers the named places of the
+;; buffer (its headings in Markdown, its definitions in a language the editor parses).
+(defun buffer-index ()
+  "Answer the named places of the current buffer by asking its major mode: each entry is a hashmap with name, line, column, level and children (and kind for code); nil when the mode has no index."
+  (let ((index-function (intern (concat (major-mode-get) "-index"))))
+    (if (fboundp index-function)
+        (funcall index-function)
+      nil)))
+
 )

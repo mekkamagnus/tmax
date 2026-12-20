@@ -23,7 +23,7 @@ export class Row {
 }
 
 export class Grid {
-  private rows: Row[];
+  private rows: Row[] = new Array();
 
   constructor(public width: number, public height: number) {
     for (let line = 0; line < height; line++) {
@@ -57,7 +57,7 @@ export class Grid {
 
 function parseAddress(text: string): Address {
   const parts = text.split(",").map((part) => Number(part));
-  return { line: parts[0], column: parts[1] };
+  return { line: parts[0] ?? 0, column: parts[1] ?? 0 };
 }
 
 function makeGrid(width: number, height: number): Grid {

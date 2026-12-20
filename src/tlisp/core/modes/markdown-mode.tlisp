@@ -1,5 +1,5 @@
 (defmodule editor/modes/markdown
-  (export)
+  (export markdown-index)
 
 ;; markdown-mode.tlisp — Markdown major mode (SPEC-018)
 ;; Provides heading navigation, fold operations, and syntax highlighting
@@ -114,6 +114,11 @@
 (key-bind ", N m" "(markdown-new-from-template \"meeting\")" "normal" "markdown")
 (key-bind "] l" "(markdown-next-wiki-link)" "normal" "markdown")
 (key-bind "[ l" "(markdown-prev-wiki-link)" "normal" "markdown")
+
+
+(defun markdown-index ()
+  "Answer the headings of the current buffer as the index of the Markdown mode; nil when the buffer has none."
+  (markdown-headings))
 
 (major-mode-doc "markdown" "Markdown rich-text editing")
 (provide "markdown-mode")

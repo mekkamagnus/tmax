@@ -2,6 +2,7 @@
   (export markdown-next-heading markdown-prev-heading
     markdown-next-same-level-heading markdown-prev-same-level-heading
     markdown-up-heading markdown-heading-outline
+    markdown-headings-flat markdown-heading-at markdown-heading-level
     markdown-fold-toggle markdown-fold-close-all markdown-fold-open-all
     markdown-fold-by-level markdown-visibility-cycle
     markdown-next-tag markdown-prev-tag markdown-scan-tags markdown-tag-list
@@ -12,101 +13,115 @@
 ;; CHORE-44 Change 11: split from markdown.tlisp (move only — no logic changes).
 
 ;;; ── Heading navigation ──────────────────────────────────────────────
+;; Every function of the outline, of the motions and of the other commands of Markdown that asks
+;; whether a line is a heading, or what its level or its name is, asks the one scanner of the editor,
+;; (markdown-headings). Nothing here matches a heading with a pattern of its own.
+
+(defun markdown-headings-flat ()
+  "Answer every heading of the current buffer in the order of the buffer, as a list of (line column level name)."
+  (let ((flat (list))
+        (stack (or (markdown-headings) (list))))
+    (while (> (length stack) 0)
+      (let ((entry (car stack)))
+        (set! stack (cdr stack))
+        (set! flat
+              (cons (list (hashmap-get entry "line")
+                          (hashmap-get entry "column")
+                          (hashmap-get entry "level")
+                          (hashmap-get entry "name"))
+                    flat))
+        ;; the headings this one holds come next, then those that were waiting
+        (set! stack (append (hashmap-get entry "children") stack))))
+    (reverse flat)))
+
+(defun markdown-heading-at (line)
+  "Answer the heading of the current buffer on LINE as (line column level name), or nil when the line is not a heading."
+  (let ((found nil))
+    (dolist (heading (markdown-headings-flat))
+      (if (= (nth 0 heading) line)
+          (set! found heading)))
+    found))
+
+(defun markdown-heading-level (line)
+  "Answer the level of the heading on LINE, or nil when the line is not a heading."
+  (let ((heading (markdown-heading-at line)))
+    (if heading (nth 2 heading) nil)))
 
 (defun markdown-next-heading ()
   "Move cursor to next heading line."
   (interactive)
-  (let ((line (+ (cursor-line) 1))
-        (total (buffer-line-count)))
-    (while (and (< line total)
-                (not (string-match "^#" (buffer-get-line line))))
-      (set! line (+ line 1)))
-    (if (< line total)
-        (progn (cursor-move line 0)
-               (message "Heading at line %d" (+ line 1)))
+  (let ((found nil)
+        (here (cursor-line)))
+    (dolist (heading (markdown-headings-flat))
+      (if (and (null found) (> (nth 0 heading) here))
+          (set! found heading)))
+    (if found
+        (progn (cursor-move (nth 0 found) 0)
+               (message "Heading at line %d" (+ (nth 0 found) 1)))
         (message "No next heading"))))
 
 (defun markdown-prev-heading ()
   "Move cursor to previous heading line."
   (interactive)
-  (let ((line (- (cursor-line) 1)))
-    (while (and (>= line 0)
-                (not (string-match "^#" (buffer-get-line line))))
-      (set! line (- line 1)))
-    (if (>= line 0)
-        (progn (cursor-move line 0)
-               (message "Heading at line %d" (+ line 1)))
+  (let ((found nil)
+        (here (cursor-line)))
+    ;; the headings are in the order of the buffer: the last one before the cursor is kept
+    (dolist (heading (markdown-headings-flat))
+      (if (< (nth 0 heading) here)
+          (set! found heading)))
+    (if found
+        (progn (cursor-move (nth 0 found) 0)
+               (message "Heading at line %d" (+ (nth 0 found) 1)))
         (message "No previous heading"))))
 
 (defun markdown-next-same-level-heading ()
   "Move to next heading of same or higher level."
   (interactive)
-  (let* ((current (buffer-get-line (cursor-line)))
-         (level (if (string-match "^\(#+\)" current)
-                    (length (match-string 1))
-                    0))
-         (line (+ (cursor-line) 1))
-         (total (buffer-line-count)))
-    (while (and (< line total)
-                (let ((text (buffer-get-line line)))
-                  (or (not (string-match "^\(#+\)" text))
-                      (let ((ll (length (match-string 1))))
-                        (> ll level)))))
-      (set! line (+ line 1)))
-    (if (< line total)
-        (progn (cursor-move line 0)
-               (message "Heading at line %d" (+ line 1)))
+  (let* ((found nil)
+        (here (cursor-line))
+        (level (or (markdown-heading-level here) 0)))
+    (dolist (heading (markdown-headings-flat))
+      (if (and (null found) (> (nth 0 heading) here) (<= (nth 2 heading) level))
+          (set! found heading)))
+    (if found
+        (progn (cursor-move (nth 0 found) 0)
+               (message "Heading at line %d" (+ (nth 0 found) 1)))
         (message "No next heading at level %d" level))))
 
 (defun markdown-prev-same-level-heading ()
   "Move to previous heading of same or higher level."
   (interactive)
-  (let* ((current (buffer-get-line (cursor-line)))
-         (level (if (string-match "^\(#+\)" current)
-                    (length (match-string 1))
-                    0))
-         (line (- (cursor-line) 1)))
-    (while (and (>= line 0)
-                (let ((text (buffer-get-line line)))
-                  (or (not (string-match "^\(#+\)" text))
-                      (let ((ll (length (match-string 1))))
-                        (> ll level)))))
-      (set! line (- line 1)))
-    (if (>= line 0)
-        (progn (cursor-move line 0)
-               (message "Heading at line %d" (+ line 1)))
+  (let* ((found nil)
+        (here (cursor-line))
+        (level (or (markdown-heading-level here) 0)))
+    (dolist (heading (markdown-headings-flat))
+      (if (and (< (nth 0 heading) here) (<= (nth 2 heading) level))
+          (set! found heading)))
+    (if found
+        (progn (cursor-move (nth 0 found) 0)
+               (message "Heading at line %d" (+ (nth 0 found) 1)))
         (message "No previous heading at level %d" level))))
 
 (defun markdown-up-heading ()
   "Move to parent heading (fewer #s)."
   (interactive)
-  (let* ((current (buffer-get-line (cursor-line)))
-         (level (if (string-match "^\(#+\)" current)
-                    (length (match-string 1))
-                    0))
-         (line (- (cursor-line) 1)))
-    (while (and (>= line 0)
-                (let ((text (buffer-get-line line)))
-                  (or (not (string-match "^\(#+\)" text))
-                      (let ((ll (length (match-string 1))))
-                        (>= ll level)))))
-      (set! line (- line 1)))
-    (if (>= line 0)
-        (progn (cursor-move line 0)
-               (message "Parent heading at line %d" (+ line 1)))
+  (let* ((found nil)
+        (here (cursor-line))
+        (level (or (markdown-heading-level here) 0)))
+    (dolist (heading (markdown-headings-flat))
+      (if (and (< (nth 0 heading) here) (< (nth 2 heading) level))
+          (set! found heading)))
+    (if found
+        (progn (cursor-move (nth 0 found) 0)
+               (message "Parent heading at line %d" (+ (nth 0 found) 1)))
         (message "No parent heading"))))
 
 (defun markdown-heading-outline ()
   "Show all headings in the minibuffer."
   (interactive)
-  (let ((lines '())
-        (total (buffer-line-count))
-        (i 0))
-    (while (< i total)
-      (let ((text (buffer-get-line i)))
-        (if (string-match "^\(#+\)\\\\s+\(.*\)" text)
-            (set! lines (cons (format "%d: %s" (+ i 1) text) lines))))
-      (set! i (+ i 1)))
+  (let ((lines (list)))
+    (dolist (heading (markdown-headings-flat))
+      (set! lines (cons (format "%d: %s" (+ (nth 0 heading) 1) (buffer-get-line (nth 0 heading))) lines)))
     (if (> (length lines) 0)
         (message "Headings: %s" (string-join " | " (reverse lines)))
         (message "No headings found"))))
@@ -140,9 +155,8 @@
 (defun markdown-visibility-cycle ()
   "Tab cycle: collapsed -> subheadings visible -> fully expanded."
   (interactive)
-  (let* ((line (cursor-line))
-         (text (buffer-get-line line)))
-    (if (not (string-match "^#" text))
+  (let ((line (cursor-line)))
+    (if (null (markdown-heading-level line))
         (message "Not on a heading")
         (if (fold-is-collapsed line)
             (progn (fold-open line)

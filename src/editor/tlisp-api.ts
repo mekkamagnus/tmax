@@ -13,7 +13,7 @@
  */
 
 import type { TLispValue, TLispFunctionImpl } from "../tlisp/types.ts";
-import { createNil, createNumber, createString, createBoolean, createList } from "../tlisp/values.ts";
+import { createNil, createNumber, createString, createBoolean, createList, createHashmap } from "../tlisp/values.ts";
 import { renameSync, writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, resolve } from "node:path";
@@ -73,6 +73,7 @@ import { createModuleOps } from "./api/module-ops.ts";
 import { ModuleRegistry } from "../tlisp/module-registry.ts";
 import { createAstOps } from "./api/ast-ops.ts";
 import { createNavigationOps } from "./api/navigation-ops.ts";
+import { scanHeadings, nestHeadings, type NestedHeading } from "./api/markdown-headings.ts";
 import type { EditorAPIContext } from "./runtime/editor-api-context.ts";
 import { foldToggle, foldOpen, foldClose, foldCloseAll, foldOpenAll, foldByLevel, foldIsCollapsed, foldGetRanges, findHeadingRanges } from "./api/fold-ops.ts";
 import { createBrowseUrlOps, tsOpenExternalOutcome, type BrowseUrlPrimitiveDeps } from "./api/browse-url-ops.ts";
@@ -125,6 +126,18 @@ export interface EditorOperations {
  *              hooks)
  * @returns Map of function names to implementations
  */
+/**
+ * One heading of a Markdown buffer as T-Lisp reads it (#691): its name, its line and column (from 0), its
+ * level (the number of its hashes) and the headings it holds.
+ */
+const headingToValue = (heading: NestedHeading): TLispValue =>
+  createHashmap([
+    ["name", createString(heading.name)],
+    ["line", createNumber(heading.line)],
+    ["column", createNumber(heading.column)],
+    ["level", createNumber(heading.level)],
+    ["children", createList(heading.children.map(headingToValue))],
+  ] as [string, TLispValue][]);
 export function createEditorAPI(ctx: EditorAPIContext): Map<string, TLispFunctionImpl> {
   const result = registerContributions(ctx, buildEditorAPIContributions());
   if (Either.isLeft(result)) {
@@ -1353,6 +1366,15 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           return Either.right(createList(headingRanges.map(r =>
             createList([createNumber(r.start), createNumber(r.end), createNumber(r.level)])
           )));
+        });
+
+        ops.set('markdown-headings', (_args: TLispValue[]): Either<AppError, TLispValue> => {
+          const count = getBufferLineCount();
+          const lines: string[] = [];
+          for (let i = 0; i < count; i++) lines.push(getBufferLine(i));
+          const headings = nestHeadings(scanHeadings(lines));
+          if (headings.length === 0) return Either.right(createNil());
+          return Either.right(createList(headings.map(headingToValue)));
         });
 
         return ops;

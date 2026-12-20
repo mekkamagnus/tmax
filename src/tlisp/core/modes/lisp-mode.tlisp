@@ -1,11 +1,16 @@
 (defmodule editor/modes/lisp
-  (export)
+  (export lisp-index)
 
 ;; lisp-mode.tlisp — Lisp/T-Lisp major mode
 ;; #151: 4-backslash escapes (see typescript-mode.tlisp).
 (major-mode-register "lisp" '(".tlisp" ".lisp" ".el" ".clj") "lisp"
   '("\\\\($" "defun$" "let$" "if$" "when$" "unless$" "progn$" "cond$" "do$")
   '("^\\\\s*[)]"))
+
+(defun lisp-index ()
+  "Answer the definitions of the tree the editor parsed for the current buffer, as the index of the Lisp mode; nil when no tree was parsed."
+  (ast-definitions))
+
 (major-mode-doc "lisp" "Lisp dialects (T-Lisp, Emacs Lisp, Clojure)")
 )
 

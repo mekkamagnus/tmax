@@ -1,3 +1,4 @@
+# #691 — the index of a buffer: 488 -> 490 — markdown-headings (the headings of the current buffer as entries) and ast-definitions (the named places of the tree in the cache).
 # #406: 466 -> 467 — module-reload (a module that is loaded can be loaded again from a file).
 # #681 — the view of a terminal: 481 -> 488 — the seven primitives of the view (terminal-view-register, terminal-view-current-terminal, terminal-view-name, terminal-view-sync, terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes).
 # #393: 463 -> 466 — form completeness, top-level form at point, and undo-history-forget (the
@@ -41,6 +42,7 @@ append-file
 aref
 aset
 ast-count-nodes
+ast-definitions
 ast-enclosing-block
 ast-enclosing-function
 ast-goto-node
@@ -321,6 +323,7 @@ make-backup-file
 make-process
 make-string
 make-vector
+markdown-headings
 markdown-vault-notes
 match-beginning
 match-bracket-position

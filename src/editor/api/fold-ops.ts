@@ -9,6 +9,7 @@
 
 import { State } from "../../utils/state.ts";
 import type { EditorModel } from "../functional/model.ts";
+import { scanHeadings } from "./markdown-headings.ts";
 
 const EMPTY_MAP: ReadonlyMap<number, number> = new Map();
 
@@ -96,14 +97,9 @@ export function findHeadingRanges(
   getLine: (line: number) => string,
   totalLines: number,
 ): { start: number; end: number; level: number }[] {
-  const headings: { line: number; level: number }[] = [];
-  for (let i = 0; i < totalLines; i++) {
-    const text = getLine(i);
-    const match = text?.match(/^(#{1,6})\s/);
-    if (match) {
-      headings.push({ line: i, level: match[1]!.length });
-    }
-  }
+  const lines: string[] = [];
+  for (let i = 0; i < totalLines; i++) lines.push(getLine(i) ?? "");
+  const headings = scanHeadings(lines);
 
   return headings.map((h, i) => {
     const nextHeading = headings[i + 1];

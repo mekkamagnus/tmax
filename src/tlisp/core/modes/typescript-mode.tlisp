@@ -1,5 +1,5 @@
 (defmodule editor/modes/typescript
-  (export)
+  (export typescript-index)
 
 ;; typescript-mode.tlisp — TypeScript/TSX major mode
 ;; #151: indent rules use 4-backslash escapes so they survive the (tokenizer+
@@ -8,6 +8,11 @@
 (major-mode-register "typescript" '(".ts" ".tsx" ".js" ".jsx" ".mjs") "typescript"
   '("\\\\{$" "\\\\($" "\\\\[$" "=>$" "else$" "catch$" "finally$")
   '("^\\\\s*}" "^\\\\s*[)]" "^\\\\s*]" "^\\\\s*else" "^\\\\s*catch" "^\\\\s*finally"))
+
+(defun typescript-index ()
+  "Answer the definitions of the tree the editor parsed for the current buffer, as the index of the TypeScript mode; nil when no tree was parsed."
+  (ast-definitions))
+
 (major-mode-doc "typescript" "TypeScript and JavaScript editing")
 )
 

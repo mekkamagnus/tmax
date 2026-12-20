@@ -26,6 +26,7 @@ import { SymbolTable } from "../../syntax/ast/scope.ts";
 import { runModel, readModelField, type EditorModelAccess } from "./state-context.ts";
 import { getParserForLanguage, getParserForFile, getScopeBuilder, getLanguageForFile } from "../../syntax/ast/registry.ts";
 import { serializeForAI } from "../../syntax/ast/serializer.ts";
+import { definitionsOf, type Definition } from "../../syntax/ast/definitions.ts";
 import { sourceHash, invalidate, evictCache } from "../../syntax/ast/incremental.ts";
 import type { EditorRuntimeCaches, CachedAST } from "../runtime/caches.ts";
 
@@ -484,7 +485,40 @@ export function createAstOps(deps: AstOpsDeps): Map<string, TLispFunctionImpl> {
     return Either.right(createNumber(all.length));
   });
 
+  /**
+   * ast-definitions — the named places of the tree in the cache of the current buffer, as entries.
+   * Usage: (ast-definitions)
+   * Each entry is a hashmap with name, line, column, kind, level and children, nested as the tree
+   * nests them. Answers nil when the buffer has no tree in the cache: no parse is started.
+   */
+  api.set("ast-definitions", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const argsV = validateArgsCount(args, 0, "ast-definitions");
+    if (Either.isLeft(argsV)) return Either.left(argsV.left);
+
+    const cached = getCachedAST(deps.getBufferName());
+    if (!cached) return Either.right(createNil());
+
+    const definitions = definitionsOf(cached.tree, cached.tree.language, deps.getBufferText());
+    if (definitions.length === 0) return Either.right(createNil());
+    return Either.right(createList(definitions.map((definition) => definitionToValue(definition, 1))));
+  });
+
   return api;
+}
+
+/**
+ * One named place of a tree as T-Lisp reads it: its name, its line and column (from 0), its kind (a
+ * string), its level (1 at the top) and the named places it holds.
+ */
+function definitionToValue(definition: Definition, level: number): TLispValue {
+  return createHashmap([
+    ["name", createString(definition.node.label ?? "")],
+    ["kind", createString(definition.kind)],
+    ["line", createNumber(definition.node.span.start.line)],
+    ["column", createNumber(definition.node.span.start.column)],
+    ["level", createNumber(level)],
+    ["children", createList(definition.children.map((child) => definitionToValue(child, level + 1)))],
+  ] as [string, TLispValue][]);
 }
 
 function nodeToValue(node: ASTNode, source: string): TLispValue {

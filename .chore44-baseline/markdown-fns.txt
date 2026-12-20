@@ -1,4 +1,4 @@
-# #681 — the view of a terminal: no function of the markdown; the defuns that the pieces before added and did not write here are written as the sources have them.
+# #691 — the index of a buffer: markdown-heading-at, markdown-heading-level and markdown-headings-flat join the public functions of the markdown (navigation.tlisp asks the one scanner of the headings). The note of #681 before this one said that the defuns the pieces before added are written as the sources have them.
 markdown-align-table
 markdown-align-tables-in-buffer
 markdown-anchor-slug
@@ -58,7 +58,10 @@ markdown-frontmatter-set
 markdown-frontmatter-show
 markdown-generate-toc
 markdown-get-subtree-text
+markdown-heading-at
+markdown-heading-level
 markdown-heading-outline
+markdown-headings-flat
 markdown-inline-to-html
 markdown-insert-heading
 markdown-insert-link

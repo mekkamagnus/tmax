@@ -1,11 +1,16 @@
 (defmodule editor/modes/go
-  (export)
+  (export go-index)
 
 ;; go-mode.tlisp — Go major mode
 ;; #151: 4-backslash escapes (see typescript-mode.tlisp).
 (major-mode-register "go" '(".go") "go"
   '("\\\\{$" "\\\\(" "\\\\[$" "=>$")
   '("^\\\\s*}" "^\\\\s*[)]" "^\\\\s*]"))
+
+(defun go-index ()
+  "Answer the definitions of the tree the editor parsed for the current buffer, as the index of the Go mode; nil when no tree was parsed."
+  (ast-definitions))
+
 (major-mode-doc "go" "Go source code editing")
 )
 
