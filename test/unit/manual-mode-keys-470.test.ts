@@ -16,7 +16,8 @@
  * of a heading (`@chapter`, `@section`, `@subsection`, `@subsubsection`, or the `…heading` forms) that holds its
  * STATEMENT — the words `major mode` followed by `@code{MODE}` — up to the next heading of the same or a higher
  * level; of the spans that hold the statement the deepest one is the section, there is ONE, and no shallower heading
- * holds a statement of its own outside it. A line of comment of texinfo (`@c …` or `@comment …`) is read as nothing.
+ * holds a statement of its own outside it. A comment of texinfo (`@c …` or `@comment …`, a whole line or the end
+ * of a line) is read as nothing.
  * A key is written whole between `@kbd{…}` or `@key{…}` (`@item @kbd{C-c C-c}`, `@item @key{RET}`), or as the first
  * word of the item, and keeps its case and its characters (`S` is not `s`); a line `@itemx` that follows an item line
  * at once continues that item, and its key is a key of it. Three keys are read under one name whatever their spelling
@@ -26,8 +27,12 @@
  * A MESSAGE is what the section of a mode quotes in `@code{…}` and what begins with one of the words of
  * `MESSAGE_STARTS`: a note of the status line, a question of the minibuffer, a line of a buffer. The code prints a
  * message by a call of `editor-set-status`, `message`, `completing-read`, `read-from-minibuffer`, `read-string` or
- * `buffer-append` in a file `*.tlisp` under `src/tlisp/core`: a message is PRINTED when it equals a run of the
- * literals of one call, what stands between two literals being anything (a `@var{…}` of the manual stands there).
+ * `buffer-append` in a file `*.tlisp` under `src/tlisp/core`: a message is PRINTED when it equals a sequence of the
+ * literals of one call (each kept or left out: a call with branches prints several messages), and between two parts
+ * of the manual that a `@var{…}` separates stands exactly one GAP (a value the call computes); a `@var{…}` at an end
+ * of the manual's message stands for a GAP or for nothing, and after a space of a part a GAP can stand (a branch of
+ * the call can hold the next word whole). The reader cannot tell two literals of two branches apart: that limit is
+ * named here.
  *
  * Rows:
  * - Row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code (the row
@@ -106,10 +111,16 @@ const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
 const KEYMAPS_OF_THE_STATES: string[] = ["normal", "insert", "visual", "command"];
 
 /** The words a message quoted in the manual begins with: a note of the status line, a question of the minibuffer, a line of a buffer. */
-const MESSAGE_STARTS = /^(Stagehand|grep|dired|untracked|checked|detached|cherry|revert|applied|nothing|no |empty|resolve|refusing|Discard|Checkout|Cherry|Revert|Drop|Delete|Make directory|Rename|Copy|Not |Deleted|Deletion|mkdir|unborn|HEAD |commit |No |Source|WIP)/;
-/** A message the manual quotes that no ONE call of the core prints, with the file whose literals hold each part of it and why; a message written by another program (git) names no file. */
+const MESSAGE_STARTS = /^(Stagehand|grep|dired|untracked|checked|detached|cherry|revert|applied|nothing|no |empty|resolve|refusing|Discard|Checkout|Cherry|Revert|Drop|Delete|Make directory|Created|Renamed|Copy|Copied|Not |Deleted|Deletion|mkdir|unborn|HEAD |commit |No |Source|WIP|binary|rename hunks|copy hunks|mode-only|— |Opened)/;
+/** A message the manual quotes that no ONE call of the core prints, with the file whose literals hold each word of it and why; a message written by the code of TypeScript or by another program names no file. */
 const WRITTEN_ELSEWHERE: Readonly<Record<string, { file: string; why: string }>> = {
   "WIP on @var{branch}: @var{sha} @var{subject}": { file: "", why: "the subject of a stash is written by git: the code prints it as it came (stagehand-stash-emit)" },
+  "Opened @var{path}": { file: "", why: "the note of a file opened is written by the code of TypeScript (find-file-open), not by a call of T-Lisp" },
+  "Renamed @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a rename is built where the rename is carried out, and messaged by the function of Dired that called it" },
+  "Copied @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a copy is built where the copy is carried out, and messaged by the function of Dired that called it" },
+  "no source": { file: "commands/debugger.tlisp", why: "the place of a failure is written by debugger-location-text, in another function than the call that writes the first line" },
+  "binary files not supported (hunk ops)": { file: "stagehand/diff.tlisp", why: "the reason of a refusal is returned by stagehand-diff-refusal-reason, and messaged by the operation that called it" },
+  "rename hunks: use file-level ops (#287)": { file: "stagehand/diff.tlisp", why: "the reason of a refusal is returned by stagehand-diff-refusal-reason, and messaged by the operation that called it" },
   "Stagehand: Apply this stash? (may conflict) (y/n)": { file: "stagehand/stash.tlisp", why: "the words of the question are a literal given to stagehand-stash-act, which builds the prompt in another function" },
   "Stagehand: Pop this stash? (may conflict) (y/n)": { file: "stagehand/stash.tlisp", why: "the words of the question are a literal given to stagehand-stash-act, which builds the prompt in another function" },
   "Stagehand: Drop this stash? <@var{ref}> (y/n)": { file: "stagehand/stash.tlisp", why: "the words of the question are a literal given to stagehand-stash-act, which builds the prompt in another function" },
@@ -158,23 +169,22 @@ const REGISTERED_MODES: string[] = [...new Set(SOURCE_FILES.flatMap((f) => [...s
 /** Every keymap initialised under `src`, with the keys set in it: a `keymap-set-key` line belongs to the nearest `keymap-init` above it in the file. */
 type Key = { key: string; form: string } & Place;
 type Keymap = { name: string; keys: Key[] } & Place;
+/** On a line of the core: an initialisation of a keymap, or a key set in a keymap (every one of them is read, in the order of the line). */
+const KEYMAP_EVENT = new RegExp(`keymap-init "([^"]*)"|\\((?:editor\\/keymaps\\/)?keymap-set-key\\s+[a-zA-Z0-9_/?*-]+\\s+${STRING}\\s+${STRING}`, "g");
 const KEYMAPS: Keymap[] = (() => {
   const out = new Map<string, Keymap>();
   for (const file of SOURCE_FILES) {
     let current: Keymap | undefined;
     for (const { text, line } of sourceLines(file)) {
       if (/^\s*\(defun /.test(text)) current = undefined;
-      const init = text.match(/keymap-init "([^"]*)"/);
-      if (init) {
-        const name = init[1]!;
-        if (!out.has(name)) out.set(name, { name, file, line, keys: [] });
-        current = out.get(name);
-        continue;
-      }
-      const set = text.match(/\((?:editor\/keymaps\/)?keymap-set-key\s+[a-zA-Z0-9_/?*-]+\s+(.*)$/);
-      if (set && current) {
-        const m = set[1]!.match(new RegExp(`^${STRING}\\s+${STRING}`));
-        if (m) current.keys.push({ key: fromSource(m[1]!), form: m[2]!, file, line });
+      for (const m of text.matchAll(KEYMAP_EVENT)) {
+        if (m[1] !== undefined) {
+          const name = m[1];
+          if (!out.has(name)) out.set(name, { name, file, line, keys: [] });
+          current = out.get(name);
+          continue;
+        }
+        if (current) current.keys.push({ key: fromSource(m[2]!), form: m[3]!, file, line });
       }
     }
   }
@@ -203,7 +213,8 @@ const sameKey = (key: string): string => {
 
 /** The spelling of texinfo read back: `@@` is `@`, `@{` is `{`, `@}` is `}`. */
 const fromTexinfo = (s: string): string => s.replace(/@([@{}])/g, "$1");
-/** A line of comment of texinfo (`@c …`, `@comment …`): it is read as nothing. */
+/** A comment of texinfo: `@c …` or `@comment …`, a whole line or the end of a line. A line of comment is read as nothing. */
+const COMMENT = /@(c|comment)(\s|$).*$/;
 const isComment = (l: string): boolean => /^@(c|comment)(\s|$)/.test(l);
 
 /** The level of a heading of the manual; a line that is no heading gives 0. */
@@ -232,10 +243,10 @@ const SPANS: Span[] = (() => {
     return { level: h.level, title: h.title, start: h.line, end };
   });
 })();
-/** The statement of a mode: the words `major mode` followed by `@code{MODE}` (the words can be cut by the end of a line). */
-const statementOf = (mode: string): RegExp => new RegExp(`major mode\\s+@code\\{${mode.replace(/[-]/g, "\\-")}\\}`);
-/** The lines of a text that are not comments, joined: a statement or a message can be cut by the end of a line. */
-const textOf = (lines: string[]): string => lines.filter((l) => !isComment(l)).join("\n");
+/** The statement of a mode: the words `major mode` followed by `@code{MODE}` (the words can be cut by the end of a line; `nonmajor mode` is not the words). */
+const statementOf = (mode: string): RegExp => new RegExp(`\\bmajor\\s+mode\\s+@code\\{${mode.replace(/[-]/g, "\\-")}\\}`);
+/** The lines of a text without their comments, joined: a statement or a message can be cut by the end of a line. */
+const textOf = (lines: string[]): string => lines.filter((l) => !isComment(l)).map((l) => l.replace(COMMENT, "")).join("\n");
 /** The section of a mode: the deepest span that holds its statement, when exactly one does and no shallower heading holds a statement of its own outside it; else undefined (and `why` says which). */
 function sectionOf(mode: string): { span: Span | undefined; why: string } {
   const re = statementOf(mode);
@@ -347,8 +358,17 @@ const LITERALS_OF: Readonly<Record<string, string[]>> = Object.fromEntries(
 );
 /** Whether a message of the code (a sequence of literals of one call) says what the manual quotes: each `@var{…}` or `@dots{}` of the manual stands for a GAP or for nothing, and a GAP can stand between two parts of the manual too (a branch of the call holds the value). */
 const PLACEHOLDER = /@var\{[^}]*\}|@dots\{\}/;
-const ANY_GAP = `${GAP}?`;
-const says = (printed: string, quoted: string): boolean => new RegExp(`^${quoted.split(PLACEHOLDER).map(escapeRe).join(ANY_GAP)}$`).test(printed);
+/** Whether a message of the code (a sequence of the literals of one call) says what the manual quotes: between two parts of the manual stands exactly one GAP (a value the call computes); a placeholder at the END of the manual's message stands for a GAP or for nothing. */
+const says = (printed: string, quoted: string): boolean => {
+  const parts = quoted.split(PLACEHOLDER);
+  // a placeholder at an end leaves an empty part there: it stands for a GAP or for nothing
+  const atStart = parts.length > 1 && parts[0] === "";
+  const atEnd = parts.length > 1 && parts[parts.length - 1] === "";
+  const middle = parts.slice(atStart ? 1 : 0, atEnd ? parts.length - 1 : undefined);
+  // after a space of a part of the manual a GAP can stand too: a branch of a call can hold the next word whole
+  const pattern = (atStart ? `${GAP}?` : "") + middle.map((part) => escapeRe(part).replace(/ /g, ` ${GAP}?`)).join(GAP) + (atEnd ? `${GAP}?` : "");
+  return new RegExp(`^${pattern}$`).test(printed);
+};
 /** Every message the span quotes in `@code{…}`, its lines joined by a space (a message can be cut by the end of a line). */
 const messagesOf = (span: Span): string[] =>
   [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@code\{((?:@var\{[^}]*\}|@dots\{\}|@.|[^{}])*)\}/g)]
@@ -359,8 +379,7 @@ const printedSomewhere = (quoted: string): boolean => {
   // the first word of the message (with the space after it): every literal of the code that begins a such message begins with it
   const first = quoted.split(/@var\{|@dots\{/)[0] ?? "";
   const word = first.includes(" ") ? first.slice(0, first.indexOf(" ") + 1) : first;
-  // the values of a branch of a call are not always between the parts the manual quotes: the message is read with its gaps and without them
-  return PRINTED.some((p) => p.startsWith(word) && (says(p, quoted) || says(p.split(GAP).join(""), quoted)));
+  return PRINTED.some((p) => p.startsWith(word) && says(p, quoted));
 };
 
 describe("#470 — a major mode that has keys of its own has its section in the manual, its keys are items there, and its messages are printed by the code", () => {
@@ -381,7 +400,15 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(printedSomewhere("Stagehand: nothing to do for @var{name}"), "the code prints Stagehand: nothing to do for with a value after").toBe(true);
     expect(printedSomewhere("Stagehand: done now"), "the code does not print Stagehand: done now").toBe(false);
     expect(printedSomewhere("Stagehand: nothing to do for"), "a message that stops before the value of the code is not printed").toBe(false);
+    expect(printedSomewhere("Stagehand: git failed () @var{line}"), "a message that leaves out the exit code the code prints is not printed").toBe(false);
+    expect(printedSomewhere("Stagehand: git failed (@var{exit}) @var{line}"), "the code prints Stagehand: git failed with its exit code and its line").toBe(true);
     expect(messagesOf(sectionOf("grep").span!).length, "the messages the section of the search quotes").toBeGreaterThan(5);
+    // the reader of the comments and of the statement proves itself
+    expect(textOf(["No action. @c @code{grep-next}", "@comment a whole line", "@code{x}"]), "a comment at the end of a line, and a line of comment, are read as nothing").toBe("No action. \n@code{x}");
+    expect(statementOf("grep").test("major\nmode @code{grep}"), "the words of a statement can be cut by the end of a line").toBe(true);
+    expect(statementOf("grep").test("nonmajor mode @code{grep}"), "nonmajor mode is not the words").toBe(false);
+    // the reader of the keymaps proves itself: two events on one line are both read
+    expect(KEYMAP_EVENT.test === KEYMAP_EVENT.test && [...'(keymap-init "a") (keymap-set-key k "j" "(x)")'.matchAll(KEYMAP_EVENT)].length, "an initialisation and a key on one line").toBe(2);
   });
 
   test("row 2: every major mode that has a key of its own has ONE section in the manual, save the modes of the piece not landed", () => {
@@ -456,7 +483,7 @@ describe("#470 — a major mode that has keys of its own has its section in the 
       expect(where.why.length, `the reason of "${message}"`).toBeGreaterThan(20);
       expect([...sections.values()].some((messages) => messages.includes(message)), `"${message}" is quoted in the manual`).toBe(true);
       if (where.file === "") {
-        expect(where.why, `the reason of "${message}" names git`).toContain("git");
+        expect(/git|TypeScript/.test(where.why), `the reason of "${message}" names who writes it (git, or the code of TypeScript)`).toBe(true);
         continue;
       }
       // the parts of such a message are cut by the literals of the file: each WORD of a part is held by a literal of it
