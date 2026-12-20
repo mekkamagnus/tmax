@@ -8,11 +8,13 @@
 //            commits nothing): the file FAKE_MODEL_WRITES names, with FAKE_MODEL_CONTENT;
 //   a review changes nothing; its answer is what it gives.
 //   FAKE_MODEL_FAIL=1       the job fails (the answer says an error, as a failed job does)
+//   FAKE_MODEL_FAIL_WRITES=1  the job WRITES what a build writes, then fails: a try that left something behind
 //   FAKE_MODEL_HOSTILE=1    a review that writes although it may not: the tests show where
 //                           (FAKE_MODEL_HOSTILE_ROLE=<role> narrows it to that role)
 //                           the boundary is (the provider's own, not this runner's)
 //   FAKE_MODEL_ECHO=<file>  what it was asked, one JSON line (its arguments, its folder)
 //   FAKE_MODEL_REPORTS      the model the answer names (that of the reservation)
+//   FAKE_MODEL_RESEARCH_PLAIN=1  a research answers what its script says, with no structured part appended (SPEC-560)
 //   FAKE_MODEL_ANSWERS=<file>  a JSON file of a test, the answers of a loop by role, in order,
 //                           one by invocation: { "build": ["<what to write>"], "verdict":
 //                           ["<a verdict>"], "coach": ["<a plan>"], "review": ["<an answer>"] }
@@ -66,9 +68,15 @@ if (!review && process.env.FAKE_MODEL_FAIL !== "1") {
 }
 
 const modelUse = (costUSD: number) => ({ inputTokens: 100, outputTokens: 300, cacheReadInputTokens: 200, cacheCreationInputTokens: 50, costUSD, contextWindow: 200_000 });
+// The research step is asked to end its answer with ONE JSON object (#561). A script may give it in
+// `review`; one that gives none gets the least that stands, after its text.
+const research = review && input.includes("## The structured end of your answer");
+const RESEARCH_END = JSON.stringify({ research: { facts: [], size: { files: 1, lines: 10, pieces: [] }, blockers: [] } });
+const plain = process.env.FAKE_MODEL_RESEARCH_PLAIN === "1";
+
 const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 300 };
 const base = { type: "result", duration_ms: 1234, duration_api_ms: 1000, num_turns: 3, session_id: "fake-flow-1" };
-const failed = process.env.FAKE_MODEL_FAIL === "1";
+const failed = process.env.FAKE_MODEL_FAIL === "1" || process.env.FAKE_MODEL_FAIL_WRITES === "1";
 console.log(
   JSON.stringify({
     ...base,
@@ -77,7 +85,9 @@ console.log(
     result:
       failed ? ""
       : !review ? `BUILD-MARKER: changed ${file}`
-      : answer || (role === "review" ? "REVIEW-MARKER: 2 findings, both minor" : ""),
+      : research && !plain && !answer.includes('"research":')
+        ? (answer || "REVIEW-MARKER: 2 findings, both minor") + "\n" + RESEARCH_END
+        : answer || (role === "review" ? "REVIEW-MARKER: 2 findings, both minor" : ""),
     total_cost_usd: 0.0123,
     usage,
     modelUsage: { [reported]: modelUse(0.0123) },

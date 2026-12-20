@@ -42,8 +42,8 @@ module ADW.Flow
 import Prelude
 
 import Data.Argonaut.Core (toArray, toObject)
-import Data.Array (all, concatMap, elem, filter, find, last, length, nub)
-import Data.Either (Either(..), note)
+import Data.Array (all, concatMap, elem, filter, find, last, length, nub, take)
+import Data.Either (Either(..), either, note)
 import Data.Foldable (traverse_)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.String (contains, drop, indexOf, length, startsWith, take) as Str
@@ -52,6 +52,7 @@ import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
 import Foreign.Object (lookup)
 
+import ADW.Flow.Research (researchFormat)
 import ADW.Json (compact, decArrStr, decBool, decInt, decObj, decStr, enc, jArr, jBool, jInt, jStr, parse, stringify)
 import ADW.Route (Role(..), routeOf)
 import ADW.Task.Ledger (Task)
@@ -122,6 +123,7 @@ type Flow =
   , graded :: Boolean -- whether the run is graded: the bounded loop of build, verify, review and correct (ADW.Flow.Loop)
   , criteria :: Array Criterion -- what a graded run is held to; empty when it is not graded
   , docs :: Boolean -- whether the documentation of the change is made after the others (`--docs`)
+  , fileBlocker :: Array String -- the command of the OPERATOR that files the issue of a blocker outside the issue the research names (#563); none when empty
   }
 
 -- What a prompt of a step needs to know of where the run works.
@@ -155,7 +157,12 @@ check name title = { name, title, kind: Check name }
 
 researchStep :: Step
 researchStep = read "research" "answer the question from what the repository holds"
-  "Answer the request from the code, the tests and the documents of this checkout. Read narrowly: the files, the symbols and the tests that the request names, then what they call. Do not change anything. Your final answer states what is there, what is missing, and the files a change would touch, each with its path."
+  ( "Answer the request from the code, the tests and the documents of this checkout. Read narrowly: the files, the symbols and the tests that the request names, then what they call. Do not change anything. Your final answer states what is there, what is missing, and the files a change would touch, each with its path."
+      <> "\n\n"
+      -- What the research holds for the steps after it (#561, #563): the facts with how to measure them, the size, the blockers.
+      <> "## The structured end of your answer\n\n"
+      <> researchFormat
+  )
 
 reviewStep :: Step
 reviewStep = read "review" "review what the run changed"
@@ -264,7 +271,7 @@ isIssue text =
 -- the recipe is known, the request is said, the issues are numbers, a command given
 -- belongs to a check of the recipe (a command nobody asked for is not kept), the base is
 -- the full id of a commit, and the route is one the job knows.
-scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String } -> Either String Flow
+scopeOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String, fileBlocker :: Array String } -> Either String Flow
 scopeOf given = do
   _ <- recipeOf given.recipe
   _ <- if trim given.request == "" then Left "no --input <text>: what the work is" else Right unit
@@ -292,12 +299,13 @@ scopeOf given = do
     , graded: given.graded
     , criteria
     , docs: given.docs
+    , fileBlocker: given.fileBlocker
     }
 -- The checks a run has beside those of its recipe: a graded run has a build (a command of the
--- operator that runs before each round; optional) and the final checks; a run that documents its
--- change has their validation.
+-- operator that runs before each round; optional), the final checks, and a proof of what the step
+-- that writes produced (optional; #562); a run that documents its change has their validation.
 extraChecks :: Boolean -> Boolean -> Array String
-extraChecks graded docs = (if graded then [ "build", "final" ] else []) <> (if docs then [ "docs" ] else [])
+extraChecks graded docs = (if graded then [ "build", "final", "prove" ] else []) <> (if docs then [ "docs" ] else [])
 
 -- A command given belongs to a check of the recipe: a command nobody asked for is refused.
 knownChecks :: Array String -> String -> Array Check -> Either String Unit
@@ -311,7 +319,7 @@ knownChecks extra recipe cs = case recipeOf recipe of
 
 -- The record of a flow a run is started with: its scope, and every check of the recipe
 -- with its command.
-flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String } -> Either String Flow
+flowOf :: { recipe :: String, request :: String, spec :: String, issues :: Array String, checks :: Array Check, base :: String, by :: String, route :: String, codex :: String, glm :: String, graded :: Boolean, docs :: Boolean, criteria :: Array String, fileBlocker :: Array String } -> Either String Flow
 flowOf given = do
   fl <- scopeOf given
   r <- recipeOf fl.recipe
@@ -319,6 +327,7 @@ flowOf given = do
   _ <- if given.codex /= "" && given.glm /= "" then Right unit else Left "no executable was named for a job of a model"
   _ <- absolute "codex" given.codex
   _ <- absolute "glm" given.glm
+  _ <- traverse (absolute "file-blocker") (take 1 given.fileBlocker)
   _ <- traverse (hasCommand r) (checkNames r)
   _ <-
     if not fl.docs || isJust (find (\c -> c.name == "docs" && length c.argv > 0) given.checks) then Right unit
@@ -360,6 +369,7 @@ encodeFlow fl = stringify
       , { k: "graded", v: jBool fl.graded }
       , { k: "docs", v: jBool fl.docs }
       , { k: "criteria", v: jArr (map (\c -> enc [ { k: "id", v: jStr c.id }, { k: "text", v: jStr c.text } ]) fl.criteria) }
+      , { k: "fileBlocker", v: jArr (map jStr fl.fileBlocker) }
       ]
   ) <> "\n"
 
@@ -383,9 +393,11 @@ decodeFlow text = do
   glm <- decStr "glm" o
   graded <- decBool "graded" o
   docs <- decBool "docs" o
+  -- Not in the record of a run started before 2026-12-20: none was given.
+  fileBlocker <- pure (either (const []) identity (decArrStr "fileBlocker" o))
   criteriaJs <- note "field `criteria`: missing, or not an array" (lookup "criteria" o >>= toArray)
   criteriaTexts <- traverse criterionText criteriaJs
-  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, docs, criteria: criteriaTexts }
+  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, docs, criteria: criteriaTexts, fileBlocker }
   where
   criterionText j = do
     c <- parse (compact j) >>= decObj "a criterion"

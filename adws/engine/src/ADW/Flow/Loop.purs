@@ -15,11 +15,13 @@ module ADW.Flow.Loop
   ( Finding
   , Verdict
   , Coach
+  , CoachAsked
   , Phase(..)
   , Event
   , Loop
   , bar
   , maxRounds
+  , reopenCap
   , severities
   , blankEvent
   , emptyLoop
@@ -61,6 +63,11 @@ bar = 9
 
 maxRounds :: Int
 maxRounds = 10
+
+-- The times a blocked loop is opened again in one run (#519, #559: a blocked run is continued,
+-- never begun again). Then the command is refused and a new run is a decision.
+reopenCap :: Int
+reopenCap = 3
 
 severities :: Array String
 severities = [ "blocking", "major", "minor" ]
@@ -248,7 +255,10 @@ data Phase
   = OpenRound Int -- the round is to be opened: the candidate is pinned, then the check runs
   | VerifyRound -- the check of the round runs, once
   | ReviewRound -- the candidate of the round is reviewed
-  | CoachRound -- below the bar: the coach compares every place of each class
+  -- The coach is asked: `below-the-bar` after a review under the bar; `verify-failed` and
+  -- `build-failed` after a check or a build of the operator failed twice in a row (#560: the
+  -- coach reads what was printed before the block, and one correction follows its plan).
+  | CoachRound String
   | CorrectRound String -- a correction is made: the text is what it answers
   | FinalChecks -- accepted: the final checks run once, on the candidate that was accepted
   | Over String String -- the loop is over: verified | failed | blocked, and by which rule
@@ -260,7 +270,7 @@ instance showPhase :: Show Phase where
   show (OpenRound r) = "(OpenRound " <> show r <> ")"
   show VerifyRound = "VerifyRound"
   show ReviewRound = "ReviewRound"
-  show CoachRound = "CoachRound"
+  show (CoachRound why) = "(CoachRound " <> show why <> ")"
   show (CorrectRound why) = "(CorrectRound " <> show why <> ")"
   show FinalChecks = "FinalChecks"
   show (Over state rule) = "(Over " <> show state <> " " <> show rule <> ")"
@@ -269,7 +279,7 @@ phaseName :: Phase -> String
 phaseName (OpenRound r) = "the opening of round " <> show r
 phaseName VerifyRound = "the check of the round"
 phaseName ReviewRound = "the verdict of the round"
-phaseName CoachRound = "the plan of the coach"
+phaseName (CoachRound _) = "the plan of the coach"
 phaseName (CorrectRound why) = "the correction (" <> why <> ")"
 phaseName FinalChecks = "the final checks"
 phaseName (Over _ _) = "nothing: the loop is over"
@@ -277,7 +287,7 @@ phaseName (Over _ _) = "nothing: the loop is over"
 type Event =
   { seq :: Int
   , at :: Number
-  , kind :: String -- round | build | verify | verdict | coach | corrected | final | over
+  , kind :: String -- round | build | verify | verdict | coach | corrected | final | over | reopened
   , round :: Int
   , request :: String
   , exitCode :: Int
@@ -301,11 +311,13 @@ type Loop =
   , built :: Int -- the round whose build ended well (-1: none): a round with a build command opens only after it
   , buildFails :: Int -- the builds that failed in a row
   , candidate :: String -- the candidate the round pinned
+  , reopened :: Int -- the times a blocked loop was opened again in this run
+  , coach :: Maybe CoachAsked -- the coach asked last
   , seqOf :: Int
   }
 
 emptyLoop :: Loop
-emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, built: -1, buildFails: 0, candidate: "", seqOf: -1 }
+emptyLoop = { round: 0, phase: OpenRound 1, scores: [], verifyFails: 0, built: -1, buildFails: 0, candidate: "", reopened: 0, coach: Nothing, seqOf: -1 }
 
 blankEvent :: Event
 blankEvent =
@@ -333,7 +345,7 @@ requestId :: Loop -> String
 requestId l = case l.phase of
   VerifyRound -> "verify." <> show l.round
   ReviewRound -> "review." <> show l.round
-  CoachRound -> "coach." <> show l.round
+  CoachRound _ -> "coach." <> show l.round
   CorrectRound _ -> "correct." <> show l.round
   FinalChecks -> "final.1"
   _ -> ""
@@ -369,7 +381,7 @@ decodeEvent text = do
   seq <- decInt "seq" o
   at <- decNum "at" o
   kind <- decStr "kind" o
-  _ <- if elem kind [ "round", "build", "verify", "verdict", "coach", "corrected", "final", "over" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
+  _ <- if elem kind [ "round", "build", "verify", "verdict", "coach", "corrected", "final", "over", "reopened" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
   round <- decInt "round" o
   request <- decStr "request" o
   exitCode <- decInt "exitCode" o
@@ -405,17 +417,23 @@ step l e = do
     -- operator, run in the worktree after the fix or the correction and before the round pins its
     -- candidate — a file that is built and committed is rebuilt by it, so what is checked and
     -- reviewed is the built tree. Once by round. It ends well: the round opens as it would have.
-    -- It fails: the round goes to a correction told by what it printed; twice in a row the loop is
-    -- over. No check and no review ran on a round whose build failed.
+    -- It fails: the round goes to a correction told by what it printed; the second time in a row
+    -- the coach reads what it printed and a correction follows its plan (#560); the third time
+    -- the loop is over. No check and no review ran on a round whose build failed.
     OpenRound r, "build" ->
       if e.round /= r then unexpected (phaseName l'.phase)
       else if l'.built == r then Left ("event " <> show e.seq <> ": a second build for round " <> show r)
       else if e.exitCode == 0 then Right l' { built = r, buildFails = 0 }
-      else if l'.buildFails + 1 >= 2 then Right l' { round = r, phase = Over "blocked" "build-failed-twice", buildFails = l'.buildFails + 1 }
+      else if l'.buildFails + 1 >= 3 then Right l' { round = r, phase = Over "blocked" "build-failed-thrice", buildFails = l'.buildFails + 1 }
+      else if l'.buildFails + 1 >= 2 then Right l' { round = r, phase = CoachRound "build-failed", buildFails = l'.buildFails + 1 }
       else Right l' { round = r, phase = CorrectRound "build-failed", buildFails = l'.buildFails + 1 }
+    -- A check that fails: the first time, one correction told by what the check printed; the
+    -- second time in a row, the COACH reads what the checks printed and one correction follows
+    -- its plan (#560); the third time the loop is over.
     VerifyRound, "verify" ->
       if e.exitCode == 0 then Right l' { phase = ReviewRound, verifyFails = 0 }
-      else if l'.verifyFails + 1 >= 2 then Right l' { phase = Over "blocked" "verify-failed-twice", verifyFails = l'.verifyFails + 1 }
+      else if l'.verifyFails + 1 >= 3 then Right l' { phase = Over "blocked" "verify-failed-thrice", verifyFails = l'.verifyFails + 1 }
+      else if l'.verifyFails + 1 >= 2 then Right l' { phase = CoachRound "verify-failed", verifyFails = l'.verifyFails + 1 }
       else Right l' { phase = CorrectRound "verify-failed", verifyFails = l'.verifyFails + 1 }
     ReviewRound, "verdict" -> do
       _ <- if e.score >= 0 && e.score <= 10 then Right unit else Left ("event " <> show e.seq <> ": a score out of scale")
@@ -426,13 +444,27 @@ step l e = do
         stalled = length scores >= 3 && all (\s -> s == e.score) (drop (length scores - 3) scores)
       if e.score >= bar then Right l' { phase = FinalChecks, scores = scores }
       else if stalled then Right l' { phase = Over "blocked" "grade-stalled", scores = scores }
-      else if l'.round >= maxRounds then Right l' { phase = Over "blocked" "rounds-exhausted", scores = scores }
-      else Right l' { phase = CoachRound, scores = scores }
-    CoachRound, "coach" -> Right l' { phase = CorrectRound "below-the-bar" }
+      -- The cap of rounds is raised by one by each reopening of the loop: a reopening opens ONE
+      -- round more (#519).
+      else if l'.round >= maxRounds + l'.reopened then Right l' { phase = Over "blocked" "rounds-exhausted", scores = scores }
+      else Right l' { phase = CoachRound "below-the-bar", scores = scores }
+    -- The event of the coach names the reason it was asked.
+    CoachRound why, "coach" ->
+      if e.why == why then Right l' { phase = CorrectRound why, coach = Just { round: e.round, why } }
+      else Left ("event " <> show e.seq <> ": the coach was asked for " <> why <> ", and its event says " <> e.why)
     CorrectRound _, "corrected" -> Right l' { phase = OpenRound (l'.round + 1) }
     FinalChecks, "final" ->
       if e.exitCode == 0 then Right l' { phase = Over "verified" "verified" }
       else Right l' { phase = Over "failed" "final-checks-failed" }
+    -- A BLOCKED loop is opened again, in place (#519, #559): one round more on the candidate
+    -- that is in the worktree. What settled stays settled. Bounded by `reopenCap`; a loop
+    -- that was verified, or failed its final checks, is not opened again: those are over.
+    _, "reopened" -> case l'.phase of
+      Over "blocked" _
+        | l'.reopened >= reopenCap -> Left ("event " <> show e.seq <> ": the loop was opened again " <> show reopenCap <> " times in this run already")
+        | otherwise -> Right (l' { phase = OpenRound (l'.round + 1), reopened = l'.reopened + 1, verifyFails = 0, buildFails = 0 })
+      Over state _ -> Left ("event " <> show e.seq <> ": the loop is over as " <> state <> ": it is not opened again")
+      _ -> unexpected (phaseName l'.phase)
     _, "over" ->
       -- What the driver found and could not write as any other event: an answer that is
       -- not a verdict, a candidate that changed, a job that failed.
@@ -444,6 +476,12 @@ step l e = do
   isOver (Over _ _) = true
   isOver _ = false
 
+-- The coach the loop asked last: in which round, and for what reason.
+type CoachAsked =
+  { round :: Int
+  , why :: String -- below-the-bar | verify-failed | build-failed
+  }
+
 -- The journal, folded.
 foldEvents :: Array Event -> Either String Loop
 foldEvents events = foldl (\acc e -> acc >>= \l -> step l e) (Right emptyLoop) events
@@ -453,8 +491,8 @@ ruleSaid :: String -> String
 ruleSaid rule = case rule of
   "verified" -> "the candidate was accepted and the final checks passed on it"
   "final-checks-failed" -> "the final checks failed on the candidate that was accepted"
-  "verify-failed-twice" -> "the check failed twice in a row: a correction did not make it pass"
-  "build-failed-twice" -> "the build failed twice in a row: a correction did not make it pass"
+  "verify-failed-thrice" -> "the check failed three times in a row: a correction told by the check did not make it pass, nor one after the coach read what the checks printed"
+  "build-failed-thrice" -> "the build failed three times in a row: a correction told by the build did not make it pass, nor one after the coach read what the builds printed"
   "grade-stalled" -> "the same score three rounds in a row, below the bar"
   "rounds-exhausted" -> "ten rounds without acceptance"
   "verdict-invalid" -> "the answer of the review is not a verdict that stands"

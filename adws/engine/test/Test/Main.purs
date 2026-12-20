@@ -17,6 +17,9 @@ import Test.ADW.Document (cases) as Document
 import Test.ADW.Ledger (cases) as Ledger
 import Test.ADW.Flow (cases) as Flow
 import Test.ADW.Loop (cases) as Loop
+import Test.ADW.Printed (cases) as Printed
+import Test.ADW.Research (cases) as Research
+import Test.ADW.Limits (cases) as Limits
 import Test.ADW.Docs (cases) as Docs
 import Test.ADW.JobReport (cases) as JobReport
 import Test.ADW.Trigger (cases) as Trigger
@@ -29,4 +32,4 @@ import Test.ADW.Baseline (cases) as Baseline
 import Test.Support (run)
 
 main :: Effect Unit
-main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases <> Workspace.cases <> Document.cases <> Ledger.cases <> Flow.cases <> Loop.cases <> Docs.cases <> Trigger.cases <> JobReport.cases <> Baseline.cases)
+main = run (Rules.cases <> Issue452.cases <> Recording.cases <> Gate.cases <> Task.cases <> Glm.cases <> Codex.cases <> Route.cases <> Workspace.cases <> Document.cases <> Ledger.cases <> Flow.cases <> Loop.cases <> Printed.cases <> Research.cases <> Limits.cases <> Docs.cases <> Trigger.cases <> JobReport.cases <> Baseline.cases)

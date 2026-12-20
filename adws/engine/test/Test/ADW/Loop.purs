@@ -7,7 +7,7 @@ module Test.ADW.Loop (cases) where
 
 import Prelude
 
-import Data.Array ((!!))
+import Data.Array ((!!), take)
 import Data.Either (Either(..))
 import Data.Int (even)
 import Data.Maybe (Maybe(..))
@@ -17,7 +17,7 @@ import Data.String (contains, replace) as Str
 import Data.String.Pattern (Pattern(..), Replacement(..))
 
 import ADW.Flow (Criterion, Recipe, StepKind(..), parseCriterion, recipeOf)
-import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, blankEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, withLoop)
+import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, blankEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, ruleSaid, withLoop)
 import Test.Support (Case, describe, expectEq, expectTrue, failWith, it)
 
 c1 :: Criterion
@@ -64,7 +64,7 @@ roundBelow from round score cand =
   [ at from "round" (_ { round = round, candidate = cand })
   , at (from + 1) "verify" (_ { round = round, request = "verify." <> show round })
   , at (from + 2) "verdict" (_ { round = round, request = "review." <> show round, score = score, major = 1 })
-  , at (from + 3) "coach" (_ { round = round, request = "coach." <> show round })
+  , at (from + 3) "coach" (_ { round = round, request = "coach." <> show round, why = "below-the-bar" })
   , at (from + 4) "corrected" (_ { round = round, request = "correct." <> show round })
   ]
 
@@ -169,13 +169,31 @@ cases =
         expectEq "the check of the round" VerifyRound l0.phase
         l1 <- folded (roundAccepted 0 1 "a")
         expectEq "the final checks" FinalChecks l1.phase
-    , it "a check that fails twice in a row blocks the loop: a correction did not make it pass" do
-        p <- phaseOf [ at 0 "round" (_ { round = 1, candidate = "aaaa" }), at 1 "verify" (_ { round = 1, exitCode = 1 }), at 2 "corrected" (_ { round = 1 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }), at 4 "verify" (_ { round = 2, exitCode = 1 }) ]
-        expectEq "blocked" (Over "blocked" "verify-failed-twice") p
-        -- One failure, then a pass: the run goes on to the review.
-        p2 <- phaseOf [ at 0 "round" (_ { round = 1, candidate = "aaaa" }), at 1 "verify" (_ { round = 1, exitCode = 1 }), at 2 "corrected" (_ { round = 1 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }), at 4 "verify" (_ { round = 2 }) ]
-        expectEq "at the review" ReviewRound p2
-    , it "the build of a round (the user, 2026-12-17: \"A build step in the engine\"): it comes before the round pins its candidate, once by round; one that fails sends the round to a correction, and twice in a row blocks the loop" do
+    , it "a check that fails is told by ONE correction (#560, the user 2026-12-20); the SECOND time in a row the coach is asked and one correction follows its plan; the THIRD time the loop is blocked" do
+        let
+          failed =
+            [ at 0 "round" (_ { round = 1, candidate = "aaaa" })
+            , at 1 "verify" (_ { round = 1, exitCode = 1 })
+            , at 2 "corrected" (_ { round = 1 })
+            , at 3 "round" (_ { round = 2, candidate = "bbbb" })
+            , at 4 "verify" (_ { round = 2, exitCode = 1 })
+            ]
+
+          coached = failed <> [ at 5 "coach" (_ { round = 2, request = "coach.2", why = "verify-failed" }) ]
+
+          blocked = coached <> [ at 6 "corrected" (_ { round = 2 }), at 7 "round" (_ { round = 3, candidate = "cccc" }), at 8 "verify" (_ { round = 3, exitCode = 1 }) ]
+        expectEq "the first failure: the correction, told by the check" (CorrectRound "verify-failed") =<< phaseOf (take 2 failed)
+        expectEq "the second failure: the coach" (CoachRound "verify-failed") =<< phaseOf failed
+        -- The event of the coach names the reason it was asked; one of another reason refuses the journal.
+        expectTrue "a coach event of another reason" (refusedJournal (failed <> [ at 5 "coach" (_ { round = 2, request = "coach.2", why = "below-the-bar" }) ]) "asked for verify-failed")
+        l <- folded coached
+        expectEq "one correction follows the plan" (CorrectRound "verify-failed") l.phase
+        expectEq "the loop remembers what the coach was asked for" (Just { round: 2, why: "verify-failed" }) l.coach
+        expectEq "the third failure: blocked" (Over "blocked" "verify-failed-thrice") =<< phaseOf blocked
+        expectTrue "what the rule says" (Str.contains (Pattern "three times in a row") (ruleSaid "verify-failed-thrice"))
+        -- One failure, then a pass: the run goes on to the review, and no coach is asked.
+        expectEq "at the review" ReviewRound =<< phaseOf (take 4 failed <> [ at 4 "verify" (_ { round = 2 }) ])
+    , it "the build of a round (the user, 2026-12-17: \"A build step in the engine\"): it comes before the round pins its candidate, once by round; one that fails sends the round to a correction, the second time to the coach, and the third time blocks the loop (#560)" do
         -- It ends well: the round opens as it would have, and pins its candidate after it.
         l1 <- folded [ at 0 "build" (_ { round = 1, request = "build.1" }), at 1 "round" (_ { round = 1, candidate = "aaaa" }) ]
         expectEq "the round is pinned after its build" VerifyRound l1.phase
@@ -187,17 +205,64 @@ cases =
         l2 <- folded [ at 0 "build" (_ { round = 1, request = "build.1", exitCode = 2 }) ]
         expectEq "the correction" (CorrectRound "build-failed") l2.phase
         expectEq "the round is the one being opened" 1 l2.round
-        p <- phaseOf [ at 0 "build" (_ { round = 1, exitCode = 2 }), at 1 "corrected" (_ { round = 1 }), at 2 "build" (_ { round = 2, exitCode = 2 }) ]
-        expectEq "blocked" (Over "blocked" "build-failed-twice") p
+        let
+          twice = [ at 0 "build" (_ { round = 1, exitCode = 2 }), at 1 "corrected" (_ { round = 1 }), at 2 "build" (_ { round = 2, exitCode = 2 }) ]
+
+          thrice = twice <> [ at 3 "coach" (_ { round = 2, request = "coach.2", why = "build-failed" }), at 4 "corrected" (_ { round = 2 }), at 5 "build" (_ { round = 3, exitCode = 2 }) ]
+        expectEq "the second failure: the coach" (CoachRound "build-failed") =<< phaseOf twice
+        expectEq "the third: blocked" (Over "blocked" "build-failed-thrice") =<< phaseOf thrice
+        expectEq "the rule before this one is said by none" "a request of the loop did not end well" (ruleSaid "build-failed-twice")
         -- It fails once, then ends well: the next round opens after its own build.
         p2 <- phaseOf [ at 0 "build" (_ { round = 1, exitCode = 2 }), at 1 "corrected" (_ { round = 1 }), at 2 "build" (_ { round = 2 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }) ]
         expectEq "at the check of round 2" VerifyRound p2
+    , it "a BLOCKED loop is opened again, IN PLACE (#519, #559): `reopened` opens one round more on the candidate that is there, the counts of failures start again and the cap of rounds is raised by one; at most three times, and never a loop that is verified or failed" do
+        let
+          blocked = roundBelow 0 1 8 "same" <> [ at 5 "round" (_ { round = 2, candidate = "same" }) ] -- the correction changed nothing
+          reopen k from = [ at from "reopened" (_ { round = k }), at (from + 1) "round" (_ { round = k + 1, candidate = "same" }) ]
+          again = blocked <> reopen 2 6 <> reopen 3 8 <> reopen 4 10
+        expectEq "blocked before" (Over "blocked" "candidate-unchanged") =<< phaseOf blocked
+        l1 <- folded (blocked <> [ at 6 "reopened" (_ { round = 2 }) ])
+        expectEq "one round more, at the opening" (OpenRound 3) l1.phase
+        expectEq "the candidate is kept" "same" l1.candidate
+        expectEq "reopened once" 1 l1.reopened
+        expectEq "a candidate that did not change is not entered again" (Over "blocked" "candidate-unchanged") =<< phaseOf (blocked <> reopen 2 6)
+        l3 <- folded again
+        expectEq "three times" 3 l3.reopened
+        expectTrue "a fourth is refused by the journal" (refusedJournal (again <> [ at 12 "reopened" (_ { round = 5 }) ]) "3 times in this run already")
+        -- Not opened again: a loop that is over as verified or as failed, and a loop that is not over.
+        expectTrue "verified" (refusedJournal (roundAccepted 0 1 "a" <> [ at 3 "final" (_ { request = "final.1" }), at 4 "reopened" (_ { round = 1 }) ]) "not opened again")
+        expectTrue "failed" (refusedJournal (roundAccepted 0 1 "a" <> [ at 3 "final" (_ { exitCode = 1 }), at 4 "reopened" (_ { round = 1 }) ]) "not opened again")
+        expectTrue "in progress" (refusedJournal [ at 0 "round" (_ { round = 1, candidate = "a" }), at 1 "reopened" (_ { round = 1 }) ] "waited for")
+        -- The counts of failures start again: a check that failed twice before the block fails once after
+        -- the reopening, and it is a correction that follows, not the coach.
+        let
+          thrice =
+            [ at 0 "round" (_ { round = 1, candidate = "a" }), at 1 "verify" (_ { round = 1, exitCode = 1 }), at 2 "corrected" (_ { round = 1 })
+            , at 3 "round" (_ { round = 2, candidate = "b" }), at 4 "verify" (_ { round = 2, exitCode = 1 })
+            , at 5 "coach" (_ { round = 2, request = "coach.2", why = "verify-failed" }), at 6 "corrected" (_ { round = 2 })
+            , at 7 "round" (_ { round = 3, candidate = "c" }), at 8 "verify" (_ { round = 3, exitCode = 1 })
+            ]
+        expectEq "a correction again, not the block" (CorrectRound "verify-failed") =<< phaseOf (thrice <> [ at 9 "reopened" (_ { round = 3 }), at 10 "round" (_ { round = 4, candidate = "d" }), at 11 "verify" (_ { round = 4, exitCode = 1 }) ])
+        -- The cap of rounds is raised by one by each reopening: after one, the tenth round is reviewed
+        -- below the bar and the coach is asked, where a loop never reopened would be over.
+        let
+          after =
+            roundBelow 0 1 8 "a"
+              <> [ at 5 "round" (_ { round = 2, candidate = "a" }) ]
+              <> [ at 6 "reopened" (_ { round = 2 }) ]
+              <> join (map (\k -> roundBelow (7 + 5 * k) (3 + k) (if even k then 7 else 8) (show k)) (range 0 7))
+        l10 <- folded after
+        -- The tenth round was reviewed below the bar, its coach was asked and its correction made: the
+        -- eleventh is to open. Without the reopening the tenth verdict would have ended the loop.
+        expectEq "after the tenth round, reopened once" (OpenRound 11) l10.phase
+        expectEq "ten rounds" 10 l10.round
+        expectEq "reopened once" 1 l10.reopened
     , it "the same score three rounds in a row, below the bar, stalls the grade" do
         p <- phaseOf (roundBelow 0 1 8 "a" <> roundBelow 5 2 8 "b" <> [ at 10 "round" (_ { round = 3, candidate = "c" }), at 11 "verify" (_ { round = 3 }), at 12 "verdict" (_ { round = 3, score = 8, major = 1 }) ])
         expectEq "stalled" (Over "blocked" "grade-stalled") p
         -- 8, 7, 8 is not three in a row: the coach is asked.
         p7 <- phaseOf (roundBelow 0 1 8 "a" <> [ at 5 "round" (_ { round = 2, candidate = "b" }), at 6 "verify" (_ { round = 2 }), at 7 "verdict" (_ { round = 2, score = 7, major = 1 }) ])
-        expectEq "the plan of the coach" CoachRound p7
+        expectEq "the plan of the coach" (CoachRound "below-the-bar") p7
     , it "ten rounds without acceptance end the loop" do
         let
           nine = join (map (\k -> roundBelow (k * 5) (k + 1) (if even k then 8 else 7) (show k)) (range 0 8))

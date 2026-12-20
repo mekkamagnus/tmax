@@ -106,6 +106,9 @@ bun test test/unit/adw-replay-bundle.test.ts   # the committed bundle, run as a 
 | `src/ADW/Flow.purs`, `src/ADW/Flow/Worktree.purs`, `src/ADW/Flow/CLI.purs` | The workflows of typed steps: the recipes and the plan computed from the ledger; the worktree of a run, made and verified; `flow recipes|preview|start|resume|status`. |
 | `src/ADW/Flow/Loop.purs` | The graded loop: the typed verdict and the plan of the coach, read strictly; the append-only journal of the loop and its fold; the rules that say what happens next. |
 | `src/ADW/Flow/Docs.purs` | The documentation step: the typed impact, the judge of what the writing changed, the append-only journal of the step and its fold. |
+| `src/ADW/Flow/Printed.purs` | The window of what a check printed that a prompt carries: the whole of it while it is short; its head, the lines around each failure and its end beyond (#556). |
+| `src/ADW/Flow/Research.purs` | The structured part of the answer of the research: the facts and how to measure them, the size of the piece and its pieces, the blockers outside the issue (#561, #563). |
+| `src/ADW/Flow/Limits.purs` | The limit of a job of a model from the committed ledgers, by stage; what the runs of a recipe needed; `flow limits` (#555, #559). |
 
 The replay has no foreign code: its host calls come from the `node-fs` and `node-process` libraries. The gate stage and the task controls have one file of foreign code (`src/ADW/Host.js`).
 
@@ -569,9 +572,10 @@ bun $B flow resume  --id $W --agents-dir $A --retry
 | `flow recipes` | The eight recipes and their steps: `research` (an answer), `rfc` (research, the RFC, a check), `planning` (a specification, a review: it ends at *planned*), `implement` (build on a specification, a check, a review), `bugfix` (research, fix, a check, a review), `patch`, `docs`, `delivery` (research to review). |
 | `flow preview [--recipe <name>] …` | The recipe as it would run, with the command of each check or that it lacks one. Nothing is read of a repository and nothing is written. What a start refuses, it refuses: an unknown recipe, an issue that is not a number, a command for a check the recipe has not, no `--input`. |
 | `flow preview --id <workspace> [--run <run>] --shadow` | On a run: what would be decided for each step that did not end well, through the shadow paths of the task controls, as its record stands. Nothing is written and nothing is started. `--id` with `--recipe` is refused: a preview is of a recipe or of a run, never of both. |
-| `flow start …` | Makes the workspace (unless `--id` is given) and a run (unless `--run` is given), a worktree for the run, opens the task of the run with the allowances given (`--calls`, `--time-ms`, `--tokens`; a run that has them keeps them), and works the steps. Everything is checked before anything is made. |
-| `flow resume --id <workspace> [--run <run>] [--retry]` | Goes on where the run stands. `--retry` lets a step that failed be tried once more. |
+| `flow start …` | Makes the workspace (unless `--id` is given) and a run (unless `--run` is given), a worktree for the run, opens the task of the run with the allowances given (`--calls`, `--time-ms`, `--tokens`; a run that has them keeps them), and works the steps. Everything is checked before anything is made. A new run beside a BLOCKED one is refused unless `--fresh` is given (below). |
+| `flow resume --id <workspace> [--run <run>] [--retry]` | Goes on where the run stands. `--retry` lets a step that failed be tried once more, and opens a BLOCKED loop again in place ("The engine recovers from its own failures", below). |
 | `flow status --id <workspace> [--run <run>] [--json]` | Read only: the recipe, the base, the worktree as recorded, each step with its state, its tries, its request, its exit code, its usage and whether the outcome of its job was recorded. An attempt that is not settled says `exit pending`, its tokens `reserved` and `cost pending` — never `exit 0` and `cost 0.0`, which read as a job that ended well for nothing; in the JSON its `exitCode` and `credits` are null (as an unknown count is) and `open` is true. |
+| `flow limits [--agents-dir <folder>] [--ledger-dir <folder>] [--json]` | Read only: what the jobs of a model used, by stage, in the committed ledgers, and the limit that comes from it (the most × 1.5, rounded up to a thousand). Without `--max-tokens`, a start or a resume gives each job the limit of its stage ("The engine recovers from its own failures", below). |
 
 **The worktree of a run.** A run never works in the folder of whoever started it, and two runs never share one. `flow start` reads the base (`--base <rev>`, HEAD by default) from the source checkout (`--repo`, this folder by default: it is **read, never written**), and adds a worktree at a path decided by the runner and never given: a sibling of the source, `<source>.adw-<run>`, on a branch of its own, `adw/<workspace>-<run>`, at the base. The source keeps its commit, its status and its files; what it does not commit is not in the worktree. On every `resume` the worktree is read again and checked against `worktree.json` of the run, and the run is **refused** when: the source or the worktree is not there any more; either is not at the path recorded (a link took its place, or it was moved); the worktree is not registered in that source (removed, pruned, made by hand, or on another branch); it is detached; it is not on the commit it started from (rebased or reset); or its two records disagree.
 
@@ -640,13 +644,13 @@ bun $B flow status  --id $W --agents-dir $A            # says where the loop sta
 | In a round | Request | What ends it, and what the rules make of it |
 |---|---|---|
 | The candidate is pinned | — | The tree of the worktree as it stands: what `git add -A` followed by `git write-tree` gives there, read without touching the index of the worktree (a private index starts as a copy of it). A file that is **tracked although ignored stays** in the tree (from an empty index it was left out: the fault of the pilot), and what is staged is part of it. The candidate is read again before the review and **after the final checks, before VERIFIED**: a worktree that changed under either loses the review or the acceptance (`candidate-changed`), and the checks of a settled final that was never taken are not run again. A candidate equal to the one of the round before does not enter the round: the correction changed nothing (`candidate-unchanged`). |
-| The check runs | `verify.<round>` | The exit code of its receipt. Pass: the review. Fail: a correction with what the check printed. **Failed twice in a row**: blocked (`verify-failed-twice`). |
+| The check runs | `verify.<round>` | The exit code of its receipt. Pass: the review. Fail: a correction with what the check printed; the **second** time in a row the coach reads what the checks printed; **the third time**: blocked (`verify-failed-thrice`). |
 | The candidate is reviewed | `review.<round>` | A **verdict**, read strictly (below). At 9 or 10: the final checks. Below: the coach. |
-| The coach compares | `coach.<round>` | A **plan** that covers every finding of the verdict, by its id, with its defect class, every location of that class and the smallest correction that covers the class. A plan that does not: blocked (`coach-invalid`). |
+| The coach compares | `coach.<round>` | A **plan** that covers every finding of the verdict, by its id, with its defect class, every location of that class and the smallest correction that covers the class. Asked too at the second failure in a row of a check or of a build of the operator, when it reads what they printed ("The engine recovers from its own failures", below). A plan that does not: blocked (`coach-invalid`). |
 | The checkout is corrected | `correct.<round>` | The next round, on a new candidate. |
 | The final checks run | `final.1` | **Once**, on the candidate that was accepted, under the heavy lock (below). The candidate is read again after they ended: one that changed is `candidate-changed`, never VERIFIED. Pass: **verified**. Fail: **failed** (`final-checks-failed`), and they are not run again in this run. Recorded in the round that was accepted. |
 
-**What stops the loop, on record.** The same score three rounds in a row below the bar (`grade-stalled`); ten rounds without acceptance (`rounds-exhausted`); a review or a coach whose answer does not stand (`verdict-invalid`, `coach-invalid`); a job of the loop that failed; a candidate that changed or did not change; the allowances of the task (a **hold**, exit 6: the command ends at once and is not asked again; a recorded extension lets `flow resume` go on from the journal). A loop that is over is **not opened again by `--retry`**: another round is a new run, and that is a decision. The last verdict, the scores and the candidate are in `flow status` and in the journal.
+**What stops the loop, on record.** The same score three rounds in a row below the bar (`grade-stalled`); ten rounds without acceptance (`rounds-exhausted`); a review or a coach whose answer does not stand (`verdict-invalid`, `coach-invalid`); a job of the loop that failed; a candidate that changed or did not change; the allowances of the task (a **hold**, exit 6: the command ends at once and is not asked again; a recorded extension lets `flow resume` go on from the journal). A loop that is BLOCKED is **opened again in place** by `flow resume … --retry` ("The engine recovers from its own failures", below); a loop that was verified, or failed its final checks, is not. The last verdict, the scores and the candidate are in `flow status` and in the journal.
 
 **The verdict** is the final answer of the review, ONE JSON object:
 
@@ -724,7 +728,7 @@ bun $B flow start --graded --recipe bugfix … --check-verify "…" --check-fina
 
 - What is checked and reviewed is the **built** tree: the candidate the round pins is read after the build.
 - It is a check of the task (a receipt, `receipts/build.<round>.log`; no tokens; no heavy lock) and an event of the journal, `build`, once by round.
-- It ends well: the round opens as it would have. It fails: the round goes to a correction told by the end of what the build printed, and no check and no review ran; **twice in a row the loop is BLOCKED** (`build-failed-twice`).
+- It ends well: the round opens as it would have. It fails: the round goes to a correction told by what the build printed, and no check and no review ran; the second time in a row the coach reads what the builds printed; **the third time the loop is BLOCKED** (`build-failed-thrice`).
 - Without `--check-build` nothing changes: every journal of every run before reads as before. A `--check-build` given to a recipe that has no loop is refused (as is now, at a start, any command given for a check its recipe has not: before, such a command was not read).
 - The command runs with no shell and a copy of the environment of the engine: its words are split on spaces.
 
@@ -734,11 +738,87 @@ PureScript: `ADW.Flow.Loop` (`built`, `buildFails`; the event `build` at the ope
 
 No step of a model has a shell. A review that is told nothing of the check of its round judges "nothing was run": in the pilot, the review of the second run of #481 scored 5 and marked its three criteria not met, while the check of its round had just run seven test files (233 pass, 0 fail) and both typechecks — its single finding was "no run backs the candidate … the score stands for that, not for a defect I observed". The same loop would have said it again each round.
 
-The prompts of the loop — the review, the coach and the correction — carry now a section, **"The checks of this round, as they ended"**: for the build of the operator (when one was given) and the check of the round, their command, their exit code, what the loop made of them (a failure allowed by name against the baseline says so), and the end of what they printed (the last 60 lines of the receipt). Nothing is summed and nothing is judged there: the receipt is given as it is. A review is told the checks of **its** round only.
+The prompts of the loop — the review, the coach and the correction — carry now a section, **"The checks of this round, as they ended"**: for the build of the operator (when one was given) and the check of the round, their command, their exit code, what the loop made of them (a failure allowed by name against the baseline says so), and what they printed: the whole of it while it is short, or a window of it ("The engine recovers from its own failures", below; until 2026-12-20, the last 60 lines). Nothing is summed and nothing is judged there: the receipt is given as it is. A review is told the checks of **its** round only.
 
 Built on the recommended option of the question the tab `work-adw-056` posted on 2026-12-18 (a question no longer stops a tab: the lead, 13:12 the day before); the user has not decided it yet (RFC-056, section 7).
 
 Tests: `test/unit/adw-flow.test.ts`, "the checks of the round are told to the review, the coach and the correction" (1): the section is in the four prompts, with the command, `exit code 0` and what the check printed; a review is not told the check of the round before. Red on the bundle of the commit before.
+
+## The engine recovers from its own failures (SPEC-560, 2026-12-20)
+
+Decided by the user on 2026-12-20 ("Make it self-healing first"), after the pilot: two issues landed (#484 on its second run, #481 on its third) and one failed twice (#499). Each change below is proved by a row that was red without it: `test/unit/adw-flow.test.ts`, the blocks "the coach is asked before the block", "a fix proves itself before its review", "a blocked loop is reopened in place", "the research measures, sizes and stops early on a blocker" and "the limit of a job comes from the committed ledgers".
+
+### (a) The coach is asked before the block (#560), and told the whole of what the check printed (#556)
+
+- A check that fails is told, the first time, by ONE correction given what it printed (as before). The **second** time in a row the **coach** is asked: its prompt holds each failed check of the row (its request, its command, its exit code and the failing tests it names) and what the last one printed. The coach has no verdict of a review to read there, so the engine makes one of the failures: one finding by failing test (`C1`, `C2`…, at most 20; with a baseline of main, by the failures `main` has not), and the plan of the coach has to cover them as it covers the findings of a review. ONE correction follows the plan (the plan first, then what the check printed). The loop is **BLOCKED at the third failure** (`verify-failed-thrice`). A build of the operator goes the same way (`build-failed-thrice`). A check that fails once and then passes asks no coach.
+- What a check printed is carried **whole** into the prompts of the loop while it holds at most 400 lines. Beyond, a window of it: its head (40 lines), the 30 lines before and the 10 after each line that names a failing test or carries `error`, and its end (40 lines); a line says how many lines were left out and where the whole of it is. Until this day the prompts carried the last 60 lines: a typecheck that failed at its first file was told by its summary.
+- The journal: the event `coach` says why the coach was asked (`why`: `below-the-bar`, `verify-failed`, `build-failed`), and an event of another reason refuses the journal. `flow status` says which coach was asked last, and how many times the loop was opened again (`coach`, `reopened` in the JSON).
+- **A journal blocked under the rule before** by `verify-failed-twice` or `build-failed-twice` holds no event of that rule (the fold computed it): under this rule it stands at the coach of that round, and a resume asks the coach. Run 2 of #499 (`b30cd8e3`) is such a run (SPEC-560, Q-3).
+
+PureScript: `ADW.Flow.Printed` (the window), `ADW.Flow.Loop` (the phases and the fold). Tests: `Test.ADW.Printed` (5), `Test.ADW.Loop`; `test/unit/adw-flow.test.ts`, "the coach is asked before the block" (5).
+
+### (b) A fix proves itself before its review (#562)
+
+```sh
+bun $B flow start --graded --recipe bugfix … --check-verify "…" --check-final "…" \
+                  --check-prove "bun <the typechecks, the tests of the change, its red witness>"
+```
+
+- A command of the OPERATOR (optional), run in the worktree right after the step of the model that writes before the loop (`fix`, `patch`, `build`) ended well, and **before the loop opens its first round**. It is where the red witness lives, as `pilot-check.ts` makes it: no step of a model has a shell, so a fix that wrote three type errors into its own test file went to its review in the pilot, and a round was spent on it.
+- Its request is `prove.<attempt of that step>`, a check of the task with a receipt (`receipts/prove.<n>.log`). The journal of the loop holds **no event** of a proof: no round is spent on one.
+- It ends well: the loop begins. It fails and the step has a try left: the step is **tried again** (attempt 2, then 3), and its prompt carries "The proof of what you wrote" — what the proof is, its exit code and what it printed (whole, or a window of it) — after "The try before". It failed at **every** try: the run is **BLOCKED** before its loop (`fix-unproven`), no check and no review ran, `flow status` says it (`proof` in the JSON), a resume stays there, and a new run beside it is refused like one beside any blocked run.
+- Without `--check-prove` nothing changes. Given to a recipe that is not graded, it is refused as `--check-build` is.
+
+Tests: `test/unit/adw-flow.test.ts`, "a fix proves itself before its review" (4).
+
+### (c) A blocked loop is reopened in place (#519, #559)
+
+```sh
+bun $B flow resume --id $W --run <run> --retry     # on a run whose loop is BLOCKED
+bun $B flow start  --id $W --fresh …               # a new run in the workspace, from nothing
+```
+
+- `--retry` on a run whose loop is **BLOCKED** writes `reopened` in the journal and opens **ONE round more** on the candidate that is in the worktree. The research, the step that wrote and every request that settled stay: nothing is made again (no second research, no second fix). The candidate is read as in any round, so one that did not change since the round before is not entered (`candidate-unchanged`): the worktree is changed first, by hand. A round opened again is a round as the others: its build, its check, its review, and below the bar a coach and a correction.
+- At most **three** reopenings in a run; then the command is refused (exit 2) and a new run is a decision. Each reopening raises the cap of rounds by one (ten, then eleven), and the counts of failed checks and builds start again. A loop that was VERIFIED, or FAILED its final checks, is not opened again: the final checks do not run twice in one run.
+- A step of a model that is **tried again** (its attempt 2 or 3) is told its try before, under "The try before": how it ended (its exit code) and what it left in the worktree (`git status --short`, then `git diff --stat`).
+- **A new run beside a blocked one is refused.** `flow start --id <workspace>` that would make a new run, when the latest run of the workspace is blocked (its loop, a step before the loop, or a proof at its cap), exits 2 and names the two ways: `flow resume … --retry`, or `--fresh`. With `--fresh` the new run starts from nothing. A run named with `--run` is started as before. Every report of a block names the two ways.
+
+Built on the recommended option of the question the tab `work-rfc056-adw-engine` posted on 2026-12-20 (SPEC-560, Q-1); the user has not answered.
+
+Tests: `test/unit/adw-flow.test.ts`, "a blocked loop is reopened in place" (4); `Test.ADW.Loop`.
+
+### (d) The research measures, sizes, and the run stops early on a blocker (#561, #563); the limit of a job comes from the ledgers (#555, #559)
+
+The research (the first step of `research`, `bugfix` and `delivery`) ends its answer with ONE JSON object, read strictly as a verdict is:
+
+```json
+{"research":{"facts":[{"named":"<a fact the change stands on>","how":"<the command, or the read, that measures it>","measured":false,"found":""}],"size":{"files":2,"lines":80,"pieces":[]},"blockers":[]}}
+```
+
+| Part | What the engine makes of it |
+|---|---|
+| `facts` | Each has `named`, `how`, `measured` and `found`. A fact **measured** says what it found; one **not measured** says how to measure it (anything else is refused). Every fact not measured is carried to the step that writes under **"Things to measure before you fix"**, each with its `how`. |
+| `size` | `files`, `lines`, `pieces`. Above **5 files or 200 lines** the research must give `pieces`, each with `name` and `files`: the run does the **FIRST** — its files alone are named to the step that writes, and the others are said to be out of this run — and `flow status` names them. Over the bound with no piece: `research-invalid`. |
+| `blockers` | Each has `what`, `where`, `issue`. One or more: the run is **BLOCKED before the fix is written** (`blocker-outside-the-issue`). `blocker.md` in the folder of the run holds the text of each issue; `--file-blocker "<command>"`, when given, is run once with the path of that file for its last argument (the engine has no shell: filing is the operator's); `flow resume … --past-blocker` lets the run go on from the research, and the file says so. |
+
+- A structured part that does not stand — no object at the end of the answer, a field missing or of another kind, a rule of the table broken — blocks the run after the research (`research-invalid`): nothing is written after it. `flow resume … --retry` asks the research again (its attempt 2, then 3), its prompt told "Why the answer before was refused" and its try before.
+- The answer of a research that was **not asked** for the part (a run started before 2026-12-20) is read as it was: prose alone stands.
+- `flow status` says what the research holds (`research` in the JSON): the facts not measured, the size, the pieces, the blockers.
+
+**The limit of a job comes from the ledgers.** The committed ledgers (`agents/ledger/*.jsonl`) hold, in a `telemetry` record by usage, what every unit of every run used. `flow limits` reads them and gives, by stage, the jobs of a model that reported their usage, the most tokens one used, the longest one took, and **a limit: the most × 1.5, rounded up to a thousand**. `flow start` and `flow resume` without `--max-tokens` give each job of a model the limit of **its** stage, and the line of its launch says where it comes from (`from the ledgers: 3 job(s) of fix, the most 6994545`); with no job of that stage in the ledgers the job ends at what remains of the allowance of the task, said as such. `--max-tokens` given is kept, and `--no-token-limit` is as before. `--ledger-dir <folder>` names another folder (default: `<agents>/ledger`). `flow preview --recipe <name>` says what the runs of that recipe needed: how many, and the tokens and the minutes of the run that used the most — or that there is none. Nothing is estimated, and a record that cannot be read is counted and read by none.
+
+```sh
+B=adws/engine/bundle/adw-gate.js; A=agents; W=0f0e0d0c
+bun $B flow limits [--agents-dir $A] [--ledger-dir $A/ledger] [--json]
+bun $B flow preview --recipe bugfix --input "…" --check-verify "…"      # says, at its end, what the ledgers hold for `bugfix`
+bun $B flow start --graded --recipe bugfix … --file-blocker "gh issue create --title <title> --body-file"   # optional: the path is its last argument
+bun $B flow resume --id $W --run <run> --past-blocker                    # the operator says the blocker is mended, or was not one
+```
+
+Built on the recommended option of the question the tab `work-rfc056-adw-engine` posted on 2026-12-20 (SPEC-560, Q-2); the user has not answered. The margin (× 1.5) and the folder the limits are read from are open points (SPEC-560, Q-4 and Q-5).
+
+PureScript: `ADW.Flow.Research`, `ADW.Flow.Limits`. Tests: `Test.ADW.Research` (5), `Test.ADW.Limits` (4); `test/unit/adw-flow.test.ts`, "the research measures, sizes and stops early on a blocker" (5) and "the limit of a job comes from the committed ledgers" (3).
+
 
 ## The documentation step — `--docs` (RFC-056, checkpoint 8) — opt-in
 
