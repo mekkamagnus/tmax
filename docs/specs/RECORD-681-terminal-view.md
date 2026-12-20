@@ -155,6 +155,19 @@ socket, temp folder and home typed in its command line.
   lead names the path of the recording of CodeBuddy. The capture of Claude Code (`agent-claude-code.raw`) stays under
   the fixture as the first recording; no row reads it until then.
 
+- M-26. The "scroll mode" of Claude Code, measured because the order asked to (W-3), 2026-12-20 between 19:16 and 19:36
+  (the clock of the logs): it is the setting "Auto-scroll" of `/config` (the search of the settings answers the row
+  "Auto-scroll on"; the Down key gives the list its focus and Enter switches the row, which then says "off":
+  `GRADE/681/capture/agent-claude-code-scroll-mode.log`). With it off, a conversation that prints 120 lines and then 26
+  (`GRADE/681/capture/agent-claude-code-scroll-mode.raw`: 46,280 bytes; the token is not in it) still draws on the
+  ALTERNATE screen: it is switched on at the byte 7,993 and off at 46,068; the capture holds 87 line feeds, all in the
+  pages of the first run and none in the conversation; 8 rows left the top of the primary screen and 0 of the alternate
+  screen (`analyse-capture.ts`). The default mode with the same conversation (`agent-claude-code-long.raw`: 47,391
+  bytes): on at 7,993, off at 47,179, the same counts. So in that mode the agent does not print in order either: nothing
+  leaves the top of the primary screen for it. The page `/help` and the first rows of `/config` speak of no other
+  scroll mode (`agent-scroll-screens.txt`, `agent-scroll2-screens.txt`). The seven private homes that held the
+  settings file with the route were removed by their exact names after the measure.
+
 ## Seen red (C-9)
 
 - R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
