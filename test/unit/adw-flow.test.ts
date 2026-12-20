@@ -2283,6 +2283,11 @@ describe("adw flow: the limit of a job comes from the committed ledgers (#555, #
     expect(r.all).toContain("the limit of tokens in flight of this job: 1644000 (from the ledgers: 2 job(s) of research, the most 1095681)");
     expect(r.all).toContain("the limit of tokens in flight of this job: 10492000 (from the ledgers: 2 job(s) of fix, the most 6994545)");
     expect(r.all).toContain("no limit of tokens in flight is given or measured for a job of `review`: it ends at what remains of the allowance of tokens of the task");
+    // (the landing, 2026-12-21: the mutant C10 survived this row) the limit the JOB was given is read in what the job
+    // says of its bound: the most × 1.5, rounded up to a thousand — not only in the line that says it.
+    expect(r.all).toContain("the job is bounded in flight: it ends when its provider reports 1644000 tokens (--max-tokens)");
+    expect(r.all).toContain("the job is bounded in flight: it ends when its provider reports 10492000 tokens (--max-tokens)");
+    expect(r.all).not.toContain("tokens (--max-tokens, the smaller"); // the task has no allowance: the limit of the stage is the bound
     // Given on the command line, it is kept.
     const t = source();
     plantLedgers(t);
