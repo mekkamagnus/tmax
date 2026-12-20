@@ -106,3 +106,33 @@ The LAST CONFIRMATION (said in its prompt): the fix made after round 3 and the r
 - **Fix after the 9 of round 4:** the paragraph of the entry is filled again, no line past the width of its neighbours (`tlisp.info` rebuilt; `make -C docs/tmax validate` exit 0 on that text, `logs/make-validate-3.log`). No grader has read that fix: the loop stopped at its fourth 9, as the prompt of round 4 said it would.
 - **Tokens (bytes / 4):** prompt 9365, spec 1946, verdict 757, coach 0.
 - **Apart, by the grader (about the record):** the section "Seen red on the code of main" names `r2` with the titles of before round 1. Its corrections stand (rounds 2 and 3); for the file as committed at the head the witness is the one named under Evidence.
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec (C-7 and C-8) are judged from these lines. The logs are under `GRADE/564/` (not
+committed); the heavy runs were made once, at the 9, under the lock of the machine (`rules/machine.md`).
+
+- **Seen red on the code of main (C-7):** the test file as it is committed after round 3 — 0 pass, 4 fail on the code of `main`
+  `3e221b75` (the file of the primitive of `main` written in, the fix put back, `cmp` equal): `logs/red-on-head-r6.log`; green on
+  the fix: 4 pass (`logs/green-7.log`). The first witness of the file before round 1: `logs/red-on-head-r2.log` (4 of 4).
+- **Full unit suite (C-8):** on `64027ab1` (the piece on `main` `c3194092`): "Ran 9349 tests across 471 files" (1460 s), 9315 pass,
+  23 fail. Against the baseline of `c3194092` (24 fail of 9345 rows, `GRADE/564/landing/baseline.log`) BY NAME: 20 AS ON MAIN, 4
+  GONE, 3 NEW (`GRADE/564/landing/compare.log`); the three NEW, each green alone on the tree of `main` (`alone.log`). Told apart
+  on the HEAD, alone, under the lock (`GRADE/564/landing/apart-b.out`): `hscroll-497-client.test.ts` 24 of 24;
+  `main-baseline.test.ts` 31 of 31; `stagehand-log.test.ts` 20 of 21 once, then 21 of 21 three times out of three
+  (`apart-s290-head-1..3.log`), while the same file on the tree of `main` `c3194092`, alone under the same lock, was red two
+  times out of three — once on `#290 … refs/tags precedence`, once on `#290 … refs/remotes` (`apart-s290-main-1..3.log`). So the
+  three names are rows of chance of files that `main` holds as they are; none is of the piece. (Those six logs are under
+  `GRADE/056/trial-stop/` of the tab, beside the suite's log.) Log: `GRADE/564/landing/suite-unit.log`.
+- **Sweep:** 62 passed, 2 failed — `eval-27-eval-last-sexp-buffer.yaml` and `eval-47-tabs-viewport-misc.yaml`, the two playbooks
+  red on `main` in every sweep of the tab since 2026-12-17. Log: `GRADE/056/landing/chain-b.out`.
+- **Mutations:** 13 of 13 killed, the control green (the head `64027ab1` copied into a disposable folder). Log:
+  `GRADE/564/logs/mutations.log`, by mutant `GRADE/564/logs/mutation-M<n>.log`.
+- **Typechecks:** `bun run typecheck` (src, test, tmax-use, bench): exit 0 (`logs/typecheck-3.log`); `typecheck:test` after the
+  row of round 3: exit 0 (`logs/typecheck-test-4.log`). `make -C docs/tmax validate`: exit 0 on the final text of the manual
+  (`logs/make-validate-3.log`). The reader of the reference: `tlisp-reference-469.test.ts` 30 of 30 on the examples of round 2
+  (`logs/ref-7.log`).
+- **Landing:** main `<the head is named in the comment of the issue and in the Status of the spec>`, grade 9 at rounds 1, 2, 3
+  and 4 (9, 9, 9, 9). Left open for the lead: F-4 (MINOR, the witness line of the entry cannot stand in the column); the extra
+  names that can never be given (`*project-ignore-extra*`, under "Out of this piece" of the spec); the two rows of chance of
+  `stagehand-log.test.ts` on `main`.
