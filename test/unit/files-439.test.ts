@@ -942,7 +942,7 @@ describe("SPEC-439: load", () => {
     expect(unlocated.message).toContain(":3: read-file failed");
   });
 
-  test("S-32c the diagnostic of a failure in another source names the loaded file and the form of the file that was running: its place is not a line of the other source", () => {
+  test("S-32c the diagnostic of a failure in another source names the loaded file and the form of the file that was running: its place is that whole form, from its first character to its last, not a place of the other source", () => {
     // read-1 of codex: the source of the diagnostic named the loaded file while its place stayed in the module
     put("s32c-mods/m7-439.tlisp", `(defmodule m7-439
   (export m-inside)
@@ -957,6 +957,9 @@ describe("SPEC-439: load", () => {
     const failed = errorOf(fresh({ cwd: join(privateTmp, "s32c-mods") }), `(load ${L(file)})`);
     expect(failed.message).toBe(`load: ${file}:3: Undefined symbol: zz-undefined-in-the-module-439`);
     expect({ message: failed.diagnostic?.message, source: failed.diagnostic?.source?.name, line: failed.diagnostic?.primarySpan?.start.line, column: failed.diagnostic?.primarySpan?.start.column }).toEqual({ message: failed.message, source: file, line: 2, column: 0 });
+    // the place is the WHOLE form (m7/m-inside), 13 characters: from column 0 to column 13 of its line, counted from 0
+    // (the reading before the rebase of 2026-12-13 gave the end of the first token: column 1)
+    expect({ line: failed.diagnostic?.primarySpan?.start.line, start: failed.diagnostic?.primarySpan?.start.column, endLine: failed.diagnostic?.primarySpan?.end.line, end: failed.diagnostic?.primarySpan?.end.column }).toEqual({ line: 2, start: 0, endLine: 2, end: 13 });
   });
 
   test("S-32d the error load answers is a copy of the error of the form: the variant and the details are those of that error, and the snapshot too when that error has one (an error that has none gets one at the call of load, from the evaluator); the diagnostic is a copy that differs in its message and its source, and in its place for a failure in another source; and the diagnostic is another object, the error of the form is equal to a copy of it taken when it was made, and it is not changed", () => {
