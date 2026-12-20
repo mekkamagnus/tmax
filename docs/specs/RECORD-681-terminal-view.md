@@ -278,6 +278,29 @@ socket, temp folder and home typed in its command line.
   Three rows written and seen green on the head (`landing-mutant-rows-green.log`: 54 pass, 0 fail in the three
   files); the walk runs again on the head that holds them.
 
+- M-37. THE MUTATION WALK of the head `30829a2a` (under the lock, 22:26 to 22:36; the log
+  `GRADE/681/logs/mutations-landing-2/mutations.log`): 26 killed of 26, 0 survived; the control green (exit 0, 54 pass, 0 fail, 34859 ms).
+  A FAULT OF THE TAB: the first walk (M-36) wrote its logs under `GRADE/681/logs/mutations-landing/`, and the second
+  walk, started with the same label, wrote over them (its `mutations.log` is made again at each start). The lines of
+  the first walk are in M-36 and in the transcript of the tab; its files are gone. The second walk was moved to
+  `mutations-landing-2/` after it ended.
+- M-38. THE FULL UNIT SUITE AND THE SWEEP of `30829a2a` (under the lock, 22:36 to 23:00; the logs
+  `GRADE/681/landing/suite-branch-2.log` and `sweep-branch-2.log`). The suite: 9453 pass, 16 fail, 9480 rows in
+  482 files. Compared by name with the baseline of main `2fcbdfb2` (`bun scripts/main-baseline.ts compare`):
+  14 AS ON MAIN, 2 NEW, 5 GONE. The two NEW, each read against its error in the log:
+  - `#469 — the T-Lisp reference: piece 5 … the signature line of an entry fits the form that names it and the calls
+    made of it by the row`: the entry `shell &optional cwd history-limit` had no checked line calling it with both
+    arguments. One is added to the reference.
+  - `#681 — the real path of the client …`: the row started the client BEFORE the buffer was made by the socket, and a
+    frame keeps the buffer it was connected on: whenever the client connected first (under the load of the suite) it
+    kept the scratch buffer. The buffer is made first and read back; then the client starts. The row had passed 6 times
+    alone: its setup depended on a race (the learnings: "a test proves its own setup").
+  Both fixed in `41a97520`; the suite and the sweep run again on that head. The 5 GONE: three rows of a real client
+  of main (`#426 … THE PROOF (M10)`, `#428 … the page of a macro of the global scope`, `#497 … tab-g$-cut`) that were
+  red in the suite of the baseline and green in this one; and the two baselines of CHORE-44 this piece wrote again (M-25).
+  The sweep: 62 passed, 2 failed (364.04 s) — the playbooks that failed: eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml
+  (the same two as on the landings of #627, #630 and #641).
+
 ## Seen red (C-9)
 
 - R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
@@ -358,11 +381,21 @@ socket, temp folder and home typed in its command line.
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+The criteria marked `(record)` in the spec are judged from these lines. Every number is read from its log by
+`GRADE/681/measure/edit-evidence.ts`. A run this piece does not make is written `none`, with its reason in a clause.
+The dates are those of the logs: the third chain ended on 2026-12-20 at 23:56.
 
-- **Full unit suite:** none yet.
-- **Sweep:** none yet.
-- **Mutations:** none yet.
-- **Typechecks:** none yet.
-- **Landing:** none yet.
+- **The heads the chains ran on.** THREE chains under the lock (`GRADE/681/landing/`; each ends with `END CHAIN 681` in
+  its `take-N.log`): the first on `6f643f9f` (22:12 to 22:22: the walk stopped it — three mutants survived, M-36); the
+  second on `30829a2a` (22:26 to 23:00: the walk, the suite, the sweep); the third on `41a97520` (23:30 to 23:56: the
+  suite and the sweep on the head that lands, after the fix of the two names the suite called NEW, M-38). The head that
+  lands is the commit of this Evidence; since `41a97520` only the record and the spec changed.
+- **Mutations:** every mutant killed (26 of 26); the control green (exit 0, 54 pass, 0 fail, 34859 ms) — 26 lines "killed", on `30829a2a`. Log:
+  `GRADE/681/logs/mutations-landing-2/mutations.log`; a log by mutant beside it. The walk of `6f643f9f` killed 23 of 26 (M-36).
+- **Full unit suite:** 9455 pass, 14 fail (its first line `head 41a97520 on 2026-12-20T15:30:55.635Z;`; the leader ran 19m38s) — on `41a97520`, under a short private temp folder, under the lock. Log:
+  `GRADE/681/landing/suite-branch.log`.
+- **Compared by name with the baseline of `main` `2fcbdfb2`** (`bun scripts/main-baseline.ts compare`; log `GRADE/681/landing/compare.log`; its last line: `14 as on main, 0 new, 5 gone; baseline 2fcbdfb25b772cd5ca439c8a1581b77cf5bb8674 (the merge base of the head the log names (41a9752) and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)); exit 0`): 14 AS ON MAIN, 0 NEW, 5 GONE. No name is NEW, so none was run alone. The suite of `30829a2a` (9453 pass, 16 fail (its first line `head 30829a2a on 2026-12-20T14:36:24.840Z;`; the leader ran 18m17s)) had 2 names NEW (`GRADE/681/landing/suite-branch-2.log`), both read against their error and fixed in `41a97520` (M-38). The 5 GONE: three rows of a real client of main (`#426 … THE PROOF (M10)`, `#428 … the page of a macro of the global scope`, `#497 … tab-g$-cut`) red in the suite of the baseline and green here; the two baselines of CHORE-44 this piece wrote again (M-25).
+- **Sweep:** 62 passed, 2 failed (360.26 s) — the playbooks that failed: eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml (the same two as on the landings of #627, #630 and #641) — on `41a97520`. Log: `GRADE/681/landing/sweep-branch.log`. On `30829a2a`: 62 passed, 2 failed (364.04 s) — the playbooks that failed: eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml (the same two as on the landings of #627, #630 and #641).
+- **Typechecks:** `bun run typecheck` (src, test, tmax-use, bench) on `41a97520`: exit 0. Log: `GRADE/681/landing/typecheck-final.log`.
+- **Seen red (C-9):** R-1 to R-4: on a disposable copy of `1544bd99` with the final rows of the first commit of rows, 36 red of 46 and the ten that pass named; the rows added by the rounds seen red before each fix (`round-1-red-before-fix.log`: 8 red; `round-2-red-before-fix.log`: 4 red; the three rows of the mutants green on the head and each mutant killed after).
+- **Landing:** the head that lands is the commit of this Evidence. The commit that follows the landing names it here with the comment on the issue (as #630 did).
