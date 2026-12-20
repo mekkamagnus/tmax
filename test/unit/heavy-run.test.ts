@@ -30,13 +30,14 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 type LockRecord = import("../../scripts/heavy-run.ts").LockRecord;
 type ProcRow = import("../../scripts/run-bounded.ts").ProcRow;
+/** What the reader of the home of the account answers (`src/cli/daemon-call-guard-deps.ts`). */
+type SystemFolder = import("../../src/cli/daemon-call-guard-deps.ts").SystemFolder;
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { endTreeOfPid, isAlive, psOf, readProcessTable, startTimeOf, treeOf } from "../../scripts/run-bounded.ts";
 import {
-  ACCOUNT_HOME_READER,
   DEFAULT_HOLD_MS,
   EXIT_AS_GONE,
   LOCK_DIR_ENV,
@@ -871,7 +872,7 @@ describe("heavy-run: the parts, by the function", () => {
   test("the folder of the lock: the flag, else the environment name, whatever HOME is; with neither, the folder of the home when no HOME is given, or HOME is the home of the account", () => {
     // The home of the account is a folder of this row: the reader the row gives names it.
     const account = mkdtempSync(join(DIR, "the-home-of-the-account-"));
-    const readAccountHome = (): string => account;
+    const readAccountHome = (): SystemFolder => ({ folder: account, why: "" });
     expect(lockDirOf("/a", {}, readAccountHome)).toEqual({ folder: "/a" });
     expect(lockDirOf(undefined, { [LOCK_DIR_ENV]: "/b" }, readAccountHome)).toEqual({ folder: "/b" });
     expect(lockDirOf("/a", { [LOCK_DIR_ENV]: "/b" }, readAccountHome)).toEqual({ folder: "/a" });
@@ -898,8 +899,10 @@ describe("heavy-run: the parts, by the function", () => {
     writeFileSync(file, "a file is not a home");
     const deadLink = join(DIR, "a-link-that-leads-nowhere");
     symlinkSync(notThere, deadLink);
+    /** What the reader answers when it knows the folder. */
+    const known = (folder: string): SystemFolder => ({ folder, why: "" });
     /** The reason the row reads (it fails when the folder is not refused). */
-    const why = (home: string, readAccountHome: () => string | undefined = (): string => account): string => {
+    const why = (home: string, readAccountHome: () => SystemFolder = (): SystemFolder => known(account)): string => {
       const answer = lockDirOf(undefined, { HOME: home }, readAccountHome);
       if (!("reason" in answer)) throw new Error(`not refused: ${JSON.stringify(answer)}`);
       return answer.reason;
@@ -913,28 +916,34 @@ describe("heavy-run: the parts, by the function", () => {
       expect(said).toContain("after the `--` of take");
     }
     // A home of the account that is another folder now (named by the reader, and not there): still not the one HOME names.
-    expect(why(PRIVATE_HOME, (): string => notThere).startsWith(`HOME is ${PRIVATE_HOME}, not the home of the account (${notThere}). `)).toBe(true);
-    // The home of the account cannot be read: it cannot be said whether HOME is private, and nothing is done on a guess.
-    const unknown = why(PRIVATE_HOME, () => undefined);
-    expect(unknown.startsWith(`HOME is ${PRIVATE_HOME}, and the home of the account could not be read (/usr/bin/perl): so it cannot be said whether HOME is a private one. `), unknown).toBe(true);
+    expect(why(PRIVATE_HOME, (): SystemFolder => known(notThere)).startsWith(`HOME is ${PRIVATE_HOME}, not the home of the account (${notThere}). `)).toBe(true);
+    // The home of the account could not be read: the reason says WHY, in the words of the reader; it cannot be said whether
+    // HOME is private, and nothing is done on a guess.
+    const unknown = why(PRIVATE_HOME, (): SystemFolder => ({ folder: undefined, why: "dscacheutil did not name it (exit 1)" }));
+    expect(unknown.startsWith(`HOME is ${PRIVATE_HOME}, and the home of the account could not be read (dscacheutil did not name it (exit 1)): so it cannot be said whether HOME is a private one. `), unknown).toBe(true);
     expect(unknown).toContain("Nothing was done.");
+    expect(unknown).not.toContain("not the home of the account");
   });
 
-  test("the home of the account is read from the table of the users, with NO environment: a folder that is there, whatever HOME this test runs under; a reader that cannot be run, ends by another exit than 0, or names no folder, reads nothing", () => {
-    const account = accountHomeOf();
-    expect(account).toBeDefined();
-    expect(account!.startsWith("/")).toBe(true);
-    expect(statSync(account!).isDirectory(), `the home of the account is a folder that is there: ${account}`).toBe(true);
-    // It is another folder than the private HOME of this file, whatever HOME this test itself runs under (a private one under the runner of a tab).
-    expect(realpathSync(account!)).not.toBe(realpathSync(PRIVATE_HOME));
-    expect(ACCOUNT_HOME_READER[0]).toBe("/usr/bin/perl");
-    expect(accountHomeOf(["/usr/bin/perl", "-e", "print +(getpwuid $<)[7]"])).toBe(account);
-    expect(accountHomeOf([join(DIR, "a-folder-without-the-reader", "perl")])).toBeUndefined();
-    expect(accountHomeOf(["/usr/bin/perl", "-e", "exit 3"])).toBeUndefined();
-    // A reader that names a folder and ends by another exit than 0 has not read it.
-    expect(accountHomeOf(["/usr/bin/perl", "-e", 'print "/a/folder"; exit 3'])).toBeUndefined();
-    expect(accountHomeOf(["/usr/bin/perl", "-e", "print q()"])).toBeUndefined();
-    expect(accountHomeOf(["/usr/bin/perl", "-e", "print q(not-a-folder)"])).toBeUndefined();
+  test("the home of the account is read by the reader of the tree (#502), which does not read HOME: with the HOME of this test switched to the private folder of this file, it names the same folder, and that is not the private one", () => {
+    const before = accountHomeOf();
+    expect(before.why, "the home of the account is known on this machine").toBe("");
+    expect(before.folder?.startsWith("/")).toBe(true);
+    expect(statSync(before.folder!).isDirectory(), `the home of the account is a folder that is there: ${before.folder}`).toBe(true);
+    // The HOME of THIS process is switched to the private folder of this file while the reader is asked: a reader that
+    // follows HOME (`os.homedir()` does) would name that folder now. The HOME is put back on every way out.
+    const home = process.env.HOME;
+    process.env.HOME = PRIVATE_HOME;
+    let under: SystemFolder | undefined;
+    try {
+      under = accountHomeOf();
+    } finally {
+      if (home === undefined) delete process.env.HOME;
+      else process.env.HOME = home;
+    }
+    expect(under).toEqual(before);
+    expect(realpathSync(under!.folder!)).not.toBe(realpathSync(PRIVATE_HOME));
+    expect(process.env.HOME).toBe(home);
   });
 
   test("the command line: what each verb needs, and what does not stand", () => {

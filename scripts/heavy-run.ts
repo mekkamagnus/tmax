@@ -39,8 +39,9 @@
  * home of the ACCOUNT every verb REFUSES (exit 2, and says why): another lock would be taken
  * there, and a heavy run would go beside the others (#627). A test names its own folder; a run
  * that needs a private HOME gives it to its COMMAND, after the `--` of take. The home of the
- * account is read from the table of the users (`getpwuid`, through /usr/bin/perl), never from
- * HOME: `os.homedir()` follows HOME, and so does `os.userInfo().homedir` in Bun 1.4.5.
+ * account is read by the reader of the tree (`src/cli/daemon-call-guard-deps.ts`, #502: the
+ * table of the users, by `dscacheutil` on macOS and `getent` on Linux), never from HOME:
+ * `os.homedir()` follows HOME, and so does `os.userInfo().homedir` in Bun 1.4.5.
  *
  * How it is made:
  * - The holder is a directory made alone (mkdir answers "exists" to everybody else). It
@@ -64,6 +65,8 @@
 import { mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { accountHomeOf as accountHomeByTheSystem, realSystemRunner } from "../src/cli/daemon-call-guard-deps.ts";
+import type { SystemFolder } from "../src/cli/daemon-call-guard-deps.ts";
 import { codeOfSignal, endTreeOfPid, formatDuration, isAlive, parseDuration, parseStartTime, psOf, receiptOf, runBounded, startTimeOf } from "./run-bounded.ts";
 
 /** The name in the environment that gives the folder of the lock (for the tests). */
@@ -72,25 +75,14 @@ export const LOCK_DIR_ENV = "TMAX_HEAVY_LOCK_DIR";
 /** The folder of the lock in the home: one lock by machine. */
 export const machineLockDir = (): string => join(homedir(), ".heavy-run");
 
-/** How the home of the account is read: perl's `getpwuid` names the folder of the entry of this uid in the table of the users. An absolute path: a PATH of its own hides nothing. */
-export const ACCOUNT_HOME_READER = ["/usr/bin/perl", "-e", "print +(getpwuid $<)[7]"] as const;
-
 /**
- * The home of the ACCOUNT: the folder the table of the users gives to the uid of this process.
- * It does not follow HOME (`os.homedir()` and `os.userInfo().homedir` do, in Bun 1.4.5: measured
- * 2026-12-20): the reader is run with NO environment, so that HOME cannot reach it. `undefined`
- * when it could not be read: the reader cannot be run, ends by another exit than 0, or names no
- * folder. `reader` is the command that is run (the rows give their own).
+ * The home of the ACCOUNT: the folder the table of the users gives to the uid of this process,
+ * read by the ONE reader of the tree (`accountHomeOf` of `src/cli/daemon-call-guard-deps.ts`,
+ * #502: `dscacheutil` on macOS, `getent` on Linux, two seconds at most). That reader does not
+ * read HOME (`os.homedir()` and `os.userInfo().homedir` do, in Bun 1.4.5). `folder` is
+ * `undefined` when it could not be read, and `why` says why: never a guess.
  */
-export const accountHomeOf = (reader: readonly string[] = ACCOUNT_HOME_READER): string | undefined => {
-  try {
-    const out = Bun.spawnSync([...reader], { env: {}, stdin: "ignore", stdout: "pipe", stderr: "ignore" });
-    const text = out.exitCode === 0 ? new TextDecoder().decode(out.stdout).trim() : "";
-    return text.startsWith("/") ? text : undefined;
-  } catch {
-    return undefined;
-  }
-};
+export const accountHomeOf = (): SystemFolder => accountHomeByTheSystem(process.platform, process.getuid?.(), realSystemRunner);
 
 /** Whether two paths name ONE folder on the disk: the file itself is compared (its device and its inode), so a link, another case or a trailing slash name the same folder. What cannot be read is not the same folder. */
 export const sameFolder = (a: string, b: string): boolean => {
@@ -110,15 +102,15 @@ export type LockFolder = { folder: string } | { reason: string };
  * The folder of the lock: the flag, else the environment, else the folder of the home.
  *
  * With neither, the folder follows HOME, and the lock is ONE BY MACHINE: so HOME must be the
- * home of the account. Under another HOME — or when the home of the account cannot be read, so
- * that it cannot be said — the answer is the reason, and nothing is done with a lock. With no
- * HOME the system itself names the home of the account. `readAccountHome` names how the home of
- * the account is read (the rows give their own).
+ * home of the account. Under another HOME — or when the home of the account could not be read
+ * (the reader says why), so that it cannot be said — the answer is the reason, and nothing is
+ * done with a lock. With no HOME the system itself names the home of the account.
+ * `readAccountHome` reads the home of the account (the rows give their own).
  */
 export const lockDirOf = (
   flag: string | undefined,
   env: Record<string, string | undefined> = process.env,
-  readAccountHome: () => string | undefined = (): string | undefined => accountHomeOf(),
+  readAccountHome: () => SystemFolder = accountHomeOf,
 ): LockFolder => {
   const named = flag || env[LOCK_DIR_ENV];
   if (named) return { folder: named };
@@ -126,8 +118,9 @@ export const lockDirOf = (
   if (home) {
     const account = readAccountHome();
     const what = `The folder of the lock follows HOME, and the lock is ONE by machine: under another HOME a heavy run would go beside the others (#627). Nothing was done. A test names a folder of its own (--lock-dir <folder>, or ${LOCK_DIR_ENV}); a run that needs a private HOME gives it to its command, after the \`--\` of take.`;
-    if (account === undefined) return { reason: `HOME is ${home}, and the home of the account could not be read (${ACCOUNT_HOME_READER[0]}): so it cannot be said whether HOME is a private one. ${what}` };
-    if (!sameFolder(home, account)) return { reason: `HOME is ${home}, not the home of the account (${account}). ${what}` };
+    // What is said is what the reader said: why the home of the account is not known, in its words.
+    if (account.folder === undefined) return { reason: `HOME is ${home}, and the home of the account could not be read (${account.why}): so it cannot be said whether HOME is a private one. ${what}` };
+    if (!sameFolder(home, account.folder)) return { reason: `HOME is ${home}, not the home of the account (${account.folder}). ${what}` };
   }
   return { folder: machineLockDir() };
 };
