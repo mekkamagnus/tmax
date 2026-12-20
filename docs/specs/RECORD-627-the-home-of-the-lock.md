@@ -14,7 +14,10 @@ their round.
 
 | ID | Round | Criterion | Severity | The finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-3 | MINOR | a SECOND reader of the home of the account, under a name the tree already exports: `src/cli/daemon-call-guard-deps.ts` has `accountHomeOf` (#502: `dscacheutil` on macOS, `getent` on Linux, two seconds at most). The piece adds another, for macOS alone, with no limit of time. The census does not know the one in the tree and Q-4 speaks of a reader without a measure while one with rows is there | fixed after round 1, to close at round 2 |
+| F-2 | 1 | C-3 | MINOR | the row of C-3 cannot fail when the environment reaches the reader: it compares the account with a folder that is never the HOME of the test process. "A reader run with NO environment" has no row of its own | fixed after round 1, to close at round 2 |
+| F-3 | 1 | C-2 | MINOR | a reason that names a reader that was not run: when the home of the account cannot be read, the reason names `/usr/bin/perl` whatever reader was given | fixed after round 1, to close at round 2 |
+| F-4 | 1 | — | MINOR (a text) | M-11 says that three logs begin with `6faacf52`: `green-whole-file-lead-watch-2.log` begins with `78cd482d` and tracked files changed (the grader read two; the log lists seven) | fixed after round 1, to close at round 2 |
 
 ## Measured before round 1
 
@@ -38,6 +41,8 @@ No measure took the lock of the machine: each used private homes, or was a read.
 | M-12 | The typechecks at `ff799325` | `bun run typecheck:src`, `typecheck:test`, `typecheck` → `GRADE/627/typecheck/*-4.log` | `typecheck:src`: exit 0; `typecheck:test`: exit 0; `typecheck`: exit 0 (09:31 to 09:36; no line of error). The runs before: `test.log` and `test-2.log` name four errors of the tab (a call of the reader with an argument, a type that kept a narrowing open, a property read on a union), each fixed before the commit |
 | M-13 | A trial of the walk of mutations, on its control alone | `MUT627_ONLY=control bun GRADE/627/mutations.ts trial-control`, 09:38:39 to 09:38:43 → `GRADE/627/logs/mutations-trial-control/` | The head copied into a disposable folder; the three files of rows: 5 pass, 1 pass, 1 pass, 0 fail in each; the control green (7 pass); the copy removed by its validated name (no folder `mut627-` left in the temp folder). The walk itself is made once, at 9, under the lock |
 | M-14 | The whole files at the head that is pushed, with no tracked file changed | `bun GRADE/627/one.ts final-<file> <file>` for the four files, 09:39:54 to 09:44:43 → `GRADE/627/logs/final-heavy-run.log`, `final-lead-watch.log`, `final-main-baseline.log`, `final-adw-flow.log` (each names `2418b23f` in its first line and no tracked file changed) | `test/unit/heavy-run.test.ts`: 50 pass, 0 fail; `test/unit/lead-watch.test.ts`: 30 pass, 0 fail; `test/unit/main-baseline.test.ts`: 31 pass, 0 fail; `test/unit/adw-flow.test.ts`: 50 pass, 0 fail (193 s; the load read at 09:44: 9, 10, 16). `run-bounded.test.ts` is not run whole again: its one row is read by name in M-10 |
+| M-15 | A CORRECTION of M-11 (F-4 of round 1) | the first lines of `green-whole-file-heavy-run-4.log`, `green-whole-file-lead-watch-2.log`, `green-whole-file-main-baseline-2.log`, read again at 09:50 | All three ran BEFORE the first commit of the piece: each begins with `78cd482d` and lists seven tracked files changed (`rules/machine.md`, the three scripts, the three files of tests). M-11 named `6faacf52` for the three: true of none of them. What the lines say of the runs stands (M-8, M-11) |
+| M-16 | The fix after round 1: the reader of the tree | `/usr/bin/env HOME=<a private folder> /usr/bin/dscacheutil -q user -a uid 501`, and the same under `env -i`; ten runs of it; `bun GRADE/627/one.ts after-r1-heavy-run` for four files, 09:52:05 to 09:53:29 | `dscacheutil` names `/Users/mekael` under the private HOME and with no environment; ten runs take 0.07 s (about 7 ms by read). After the fix: `test/unit/heavy-run.test.ts` 50 pass, 0 fail; `test/unit/lead-watch.test.ts` 30 pass, 0 fail; `test/unit/main-baseline.test.ts` 31 pass, 0 fail; `test/unit/daemon-call-guard.test.ts` (the rows of the reader: not changed by the piece) 29 pass, 0 fail. A trial of the walk made then, on a tree with the fix not committed, is no reading: the walk copies HEAD and puts the files of the worktree back — the walk is made at the chain, on a clean tree at the head |
 
 ## Slips of the tab
 
@@ -61,6 +66,15 @@ No measure took the lock of the machine: each used private homes, or was a read.
 The rows of the piece on the scripts of `main` `78cd482d`: M-7. Three rows red at the assertion of the defect
 (`GRADE/627/red/`), one green there by design, one red by the leftover of the defect. The measure of the defect
 itself with the script of `main`: M-4.
+
+## Round 1 — 2026-12-20
+
+- **Head:** `a0580ebe`, `docs(specs): #627 — RECORD-627: M-10 to M-14 …`. **Grader:** glm-5.4[1m] (09:45:32 to 09:49:01; `GRADE/627/round-1/`).
+- **Verdict:** C-1: MET; C-2: MET; C-3: MET; C-4: MET; C-5: MET; C-6: MET; C-7: MET; C-8: MET; C-9: MET; C-10: DEFERRED; C-11: DEFERRED; C-12: DEFERRED; C-13: DEFERRED; `GRADE: 9/10`.
+- **Coach:** none (the bar was met at round 1; a coach runs in a round below the bar).
+- **Classes:** four, all MINOR. (a) A HELPER THAT IS IN THE TREE IS RE-INVENTED (F-1): the reader of the home of the account existed since #502; the tab had searched `scripts` alone. (b) A ROW THAT CANNOT FAIL (F-2): the row of C-3 held whatever the reader read. (c) A REASON NAMES WHAT WAS NOT RUN (F-3): the class of piece 1, "a line says what is not known". (d) A LINE OF THE RECORD SAYS ANOTHER THING THAN ITS LOG (F-4).
+- **Fix:** `d158b44e`, `fix(scripts): #627 — after round 1 …`: the lock script imports the reader of the tree (`accountHomeOf` and `realSystemRunner` of `src/cli/daemon-call-guard-deps.ts`); its perl reader is gone; the reason says WHY the reader could not read the home of the account, in its words; the row of C-3 switches the HOME of the test process to the private folder while the reader is asked, and reads that it names the same folder; three mutants of the walk follow (H8, H9, H10). `f6956bf3`, `docs(specs): #627 — C-3 changes …`: C-3 names the reader of the tree and its rows, C-2 asks for the why, the census counts the readers of the tree, Q-4 speaks of Linux as the reader of the tree answers it.
+- **Tokens (bytes / 4):** prompt 12327, spec 3911, verdict 803, coach 0.
 
 ## Evidence (written once, at the end)
 
