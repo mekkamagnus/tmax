@@ -1,7 +1,8 @@
 # SPEC-691 — a buffer index per major mode (#691)
 
 Status: graded 9 at round 1 on 2026-12-21 (glm-5.4[1m]); the fixes after the 9 are made; the branch is rebased on
-main `ed05e8a4`; the heavy runs of the end (step 7) and the landing (step 8) have not run
+main `ed05e8a4`; the heavy runs of the end are made on `f54184c4` (the record, Evidence); the landing (step 8)
+has not run
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-691-buffer-index.md` beside this file. This file changes only when the goal, a
@@ -246,6 +247,10 @@ are under `GRADE/691/measure/` (not committed; a copy is in the papers of the ta
     anchor lost the capital letters of the title (`[Title](#-itle)`, `markdown-generate-toc`,
     `src/tlisp/core/commands/markdown/knowledge.tlisp`). The tab of #470 (piece 4) lists them among the keys of
     Markdown that destroy text. The row of the edits of one heading reads its edits on the last line of the buffer.
+24. A row of #681 is red in the full unit suite of `f54184c4` and green alone on the tree of main and on the tree
+    of the branch (`test/unit/terminal-view-tui-681.test.ts`, lines 125 and 126: a fixed sleep of 200 ms, then the
+    row of the cursor of the terminal; the suite read 28 where 29 was expected). The piece changes no file of the
+    view of a terminal. The record, Evidence.
 
 ## Where the rest is
 

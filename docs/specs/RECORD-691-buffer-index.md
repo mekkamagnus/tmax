@@ -89,6 +89,8 @@ The scripts are under `GRADE/691/measure/` and the logs under `GRADE/691/logs/` 
 | `GRADE/691/logs/rebase-makeinfo.log`, `rebased-green.log`, `rebased-neighbours-a.log`, `-b`, `-c`, `rebased-neighbours-469.log`, `rebased-neighbours-473.log`, `rebased-typecheck.log` |
 | M-82 | The rebased head read by the file of the piece; then three pins written before the walk of mutations | The row of C-3, where the sum of the headings of the ten files was pinned to 511, was red on the rebased head: "Received: 516". The ten files live: a landing elsewhere adds a heading to one of them (`adws/engine/README.md` grew on main). The pin is taken out; the row compares every heading of every file with its reader, and 511 stays what the measure read at `58bcba7d` (M-30). F-5 stays open in its second half. The pins: a fence is closed by a line of as many of the same marks and nothing else, and a line of backticks with a backtick after them opens none (C-3); a subtree holds a heading of six hashes, which the demote leaves, and its first heading of one hash, which the promote leaves (C-4); Tab on a line shaped like a heading inside a fence says "Not on a heading" (C-4). On the rebased head: 31 rows, 31 pass, 0 fail, in 40.67 s while the chain of the tab of #470 held the lock of the machine (the lock read at 04:32; the same file ran in 8.19 s at 04:30, before that chain grew heavy); on the tree before the change: 31 red by name, 0 pass, in 24.55 s | `rebased-green.log`, `rebased-2-green.log` (one expectation of the new pin wrong: "# Next" is the sibling), `rebased-3-green.log`, `rebased-3-red-on-ab16ac4a.log` |
 
+| M-83 | The mutation walk at 9, under the lock (`GRADE/691/heavy-691-mutations.sh take-mutations at-9`), on `f54184c4`, in a disposable copy made from `git archive HEAD` (`GRADE/691/mutations.ts`) | 38 mutants, 38 killed; the control (the head as it is; `buffer-index-691` and `markdown-commands` whole) exit 0, 64 pass, 0 fail, 8554 ms. The lock taken at 05:01:47 (the walk waited behind the baseline of main `ed05e8a4` from 04:47:28); the leader ran 5m29s; `END MUTATIONS 691` at 05:07:17. The slowest mutant ran 10695 ms, the quickest 6178 ms. | `GRADE/691/logs/mutations-at-9/mutations.log` (a log by mutant beside it), `GRADE/691/landing/take-mutations.log` |
+
 ## Round 1 — 2026-12-21 at 04:16
 
 - **Head:** `c6be0c67`, "docs(specs): #691 — before round 1: four rows and one fix of the piece (M-77), two keys of Markdown that change text wrongly (M-78, point 23), C-10 measured (M-79), Q-10". **Grader:** glm-5.4[1m].
@@ -100,5 +102,53 @@ The scripts are under `GRADE/691/measure/` and the logs under `GRADE/691/logs/` 
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+The criteria marked `(record)` in the spec are judged from these lines. Every number is read from its
+log. The dates are those of the logs: 2026-12-21, between 04:54 and 05:36 (the logs carry the hour of
+UTC, 20:54 to 21:36). A run this piece does not make is written `none`, with its reason in a clause.
+
+- **The heads the takes ran on.** TWO takes under the lock, both on the rebased head `f54184c4`
+  ("test(index): #691 — after the rebase …"; since it only the record and the spec changed): the mutation
+  walk (05:01:47 to 05:07:17; `GRADE/691/landing/take-mutations.log`, which ends with `END MUTATIONS 691`)
+  and the chain (05:07:18 to 05:35:30; `chain-1-take.log`, which ends with `END CHAIN 691`): the suite, the
+  sweep, the comparison. Both waited from 04:47 behind the baseline of main `ed05e8a4`, made by the tab
+  work-manuals from 04:37:55: one baseline by head, and that one is compared with.
+- **C-13, the mutations:** every mutant killed (38 of 38); the control green (exit 0, 64 pass, 0 fail,
+  8554 ms), on `f54184c4`: nine of the scanner (S1 to S9), six of the table of kinds (D1 to D6), six of the
+  primitives and the fold (A1 to A3, T1, T2, F1), three of `buffer-index` and of the mode (B1, B2, X1), seven
+  of the motions, the outline and the cycle (N1 to N7), five of the promote, the demote and the context key
+  (P1 to P5), two of the table of contents and of the anchor (K1, K2). The walk ran once. Log:
+  `GRADE/691/logs/mutations-at-9/mutations.log`; a log by mutant beside it.
+- **C-13, the full unit suite:** 9489 pass, 17 fail, 10 skip, 1 todo (its first line `head
+  f54184c469f8372d3e4dfad74b47e962f9df76d0 on 2026-12-20T21:07:18.254Z;`; the leader ran 21m27s), on
+  `f54184c4`, under a short private temp folder, under the lock. Log: `GRADE/691/landing/chain-1-suite.log`.
+- **C-13, compared by name with the baseline of `main` `ed05e8a4`** (`bun scripts/main-baseline.ts alone`;
+  log `GRADE/691/landing/chain-1-compare.log`; its last line: `main-baseline: 16 as on main, 1 new, 7 gone;
+  1 ran alone, 0 of them red, 1 named with the separator of the log made wide; … exit 1`): 16 AS ON MAIN,
+  7 GONE, 1 NEW. The 16: eight rows of #210, one of #374, one of #428, the two rows of the boundaries of the
+  Markdown (point 22 of the spec), one of CHORE-44 Change 12, the loading of the bindings of the normal mode,
+  `Editor.saveFile` (BUG-77) and the source of a primitive of TypeScript. The 7 GONE: three rows of a real
+  client (#399, #426 twice, #497) and four of #502, red in the suite of main and green here.
+  The name NEW is `#681 — the real path of the client … C-\ shows the view with the rows and the colours of
+  the program …` (`test/unit/terminal-view-tui-681.test.ts`, its line 126: the row sleeps 200 ms and reads
+  the cursor of the terminal; the suite read the row 28 where it expected 29). The tool ran it alone on the
+  tree of main: 1 pass. The tab ran the file alone on the tree of the branch (`GRADE/691/logs/landing-new-name-alone.log`:
+  1 pass, 0 fail, 15.99 s, at 05:36 while another tab held the lock): the row is red in the full suite only.
+  The piece changes no file of the view of a terminal. The name is not called new; point 24 of "Out of this
+  piece" of the spec names the row for the lead.
+- **C-13, the sweep:** 62 passed, 2 failed (389.59 s; the leader ran 6m30s): the playbooks that failed are
+  eval-27-eval-last-sexp-buffer.yaml and eval-47-tabs-viewport-misc.yaml (the same two as on the landings
+  before this one), on `f54184c4`. Log: `GRADE/691/landing/chain-1-sweep.log`.
+- **Typechecks:** `bun run typecheck` (src, test, tmax-use, bench) on the tree of `f54184c4`: exit 0. Log:
+  `GRADE/691/logs/rebased-2-typecheck.log`.
+- **C-10 (the time on a file of 10,000 lines with 770 headings):** twenty calls each read by the clock of the
+  editor, three times: the medians 2, 1 and 1 ms; 1.850 ms a call over twenty calls, the median of seven runs
+  (M-79). MET: at most 10 ms.
+- **C-12 (every new row seen red on the code before its change, by name):** the 25 rows of step 3, 25 red on
+  `6dffc7ef` (M-73); the file at the end of step 4, 25 red on a copy of `ab16ac4a` (M-76); the four rows
+  written before round 1, red by name on `ab16ac4a` (M-77), and one of them red on the head for the defect
+  of the piece it found; the row of F-1 red on the head before its fix (the section of round 1;
+  `round-1-red-before-the-fix.log`); the file as it lands, 31 rows, 31 red by name on `ab16ac4a`
+  (`rebased-3-red-on-ab16ac4a.log`, M-82). The assertions that pin a behaviour which was already right (the
+  three written before the walk, M-82) were seen red only inside their rows, on the tree before the change.
+- **Landing:** none yet: this Evidence is written before the push; the line is completed by the commit that
+  names the head of main.
