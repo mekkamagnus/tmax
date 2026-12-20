@@ -5,26 +5,30 @@
  *
  * A key is a key OF A MAJOR MODE in two ways, both read from the code:
  * - by a binding that names the mode: `(key-bind "KEY" "FORM" "STATE" "MAJOR-MODE")` in a file `*.tlisp` under
- *   `src/tlisp/core`, on a line that is not a comment;
+ *   `src/tlisp/core`, on a line that is not a comment (every call of a line is read);
  * - by the buffer-local keymap that the buffer of the mode carries: `(keymap-init "NAME")` then
  *   `(keymap-set-key kmap "KEY" "FORM")` lines below it in the same function. Which keymaps belong to which mode is
  *   read in the code and written once in `KEYMAPS_OF_A_SECTION` (the buffer a mode fills is the buffer the keymap is
- *   attached to); row 6 refuses a keymap of `src` that is classed nowhere.
+ *   attached to); row 5 refuses a keymap of `src` that is classed nowhere.
  *
- * A key is NAMED IN A MODE when it is an item of the SECTION of that mode. The section of a mode is the span of a
- * heading (`@chapter`, `@section`, `@subsection`, `@subsubsection`, or the `…heading` forms) that holds its
+ * A key is NAMED IN A MODE when it is an item of a table in the SECTION of that mode. The section of a mode is the span
+ * of a heading (`@chapter`, `@section`, `@subsection`, `@subsubsection`, or the `…heading` forms) that holds its
  * STATEMENT — the words `major mode` followed by `@code{MODE}` — up to the next heading of the same or a higher
- * level; of the spans that hold the statement the deepest one is the section, and there is ONE. A key is written
- * whole between `@kbd{…}` or `@key{…}` (`@item @kbd{C-c C-c}`, `@item @key{RET}`), or as the first word of the
- * item; a line `@itemx` continues the item before it, and its key is a key of that item. Three keys are read under one
- * name whatever their spelling in the code or in the manual: Enter (`Enter`,
- * `RET`, `Return`), Tab (`Tab`, `TAB`) and Escape (`Escape`, `ESC`).
+ * level; of the spans that hold the statement the deepest one is the section, there is ONE, and no shallower heading
+ * holds a statement of its own outside it. A line of comment of texinfo (`@c …`) is read neither as a statement nor as
+ * the description of an item. A key is written whole between `@kbd{…}` or `@key{…}` (`@item @kbd{C-c C-c}`,
+ * `@item @key{RET}`), or as the first word of the item; a line `@itemx` continues the item before it, and its key is
+ * a key of that item. Three keys are read under one name whatever their spelling in the code or in the manual: Enter
+ * (`Enter`, `RET`, `Return`), Tab (`Tab`, `TAB`) and Escape (`Escape`, `ESC`, `Esc`). Every other key keeps its case:
+ * `S` and `s` are two keys.
  *
  * Rows:
- * - Row 1: the search finds the modes, the bindings, the keymaps and the sections (the row cannot pass on nothing).
+ * - Row 1: the search finds the modes, the bindings, the keymaps and the sections (the row cannot pass on nothing), and
+ *   the reader keeps the case of a key.
  * - Row 2: every major mode that has a key of its own, save the modes of `MODES_WITH_KEYS_NOT_LANDED`, has one section.
- * - Row 3: every key of such a mode is an item of its section, and the item names, in `@code{…}`, a function that a form bound to
- *   that key calls, by its name as the code spells it or by its short name. What the item SAYS of the command is read by a reader, not by this test.
+ * - Row 3: every key of such a mode is an item of its section, and EVERY item that names the key names, in `@code{…}`, a
+ *   function that a form bound to that key in that mode calls, by its name as the code spells it or by its short name.
+ *   What the item SAYS of the command is read by a reader, not by this test.
  * - Row 4: no item of the section of a mode names a key that is not a key of that mode: a table that is not a table
  *   of its keys cannot stand there.
  * - Row 5: every keymap initialised under `src` is classed exactly once: a keymap of the section of a mode, one of the
@@ -60,7 +64,7 @@ const MODES_WITH_KEYS_NOT_LANDED: string[] = [
 
 /**
  * The keymaps of the buffers whose keys the section of a mode documents, by mode. `dired-delete-plan` is the keymap
- * of the plan buffer that `x` opens from the listing of `dired`.
+ * of the plan buffer that `x` opens from the listing of `dired` (that buffer is in no major mode of its own).
  */
 const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
   backtrace: ["backtrace"],
@@ -109,15 +113,15 @@ function sourceLines(rel: string): { text: string; line: number }[] {
 }
 
 const STRING = `"((?:[^"\\\\]|\\\\.)*)"`;
+const BINDING = new RegExp(`\\(key-bind ${STRING}\\s+${STRING}(?:\\s+"([^"]*)")?(?:\\s+"([^"]*)")?`, "g");
 const fromSource = (s: string): string => s.replace(/\\(.)/g, "$1");
 
 /** Every binding of the core that names a major mode: the key, the form, the state, the mode. */
 type ModeBinding = { key: string; form: string; state: string; mode: string } & Place;
 const MODE_BINDINGS: ModeBinding[] = CORE_FILES.flatMap((file) =>
-  sourceLines(file).flatMap(({ text, line }) => {
-    const m = text.match(new RegExp(`\\(key-bind ${STRING}\\s+${STRING}(?:\\s+"([^"]*)")?(?:\\s+"([^"]*)")?`));
-    return m && m[4] ? [{ key: fromSource(m[1]!), form: m[2]!, state: m[3] ?? "", mode: m[4], file, line }] : [];
-  }),
+  sourceLines(file).flatMap(({ text, line }) =>
+    [...text.matchAll(BINDING)].flatMap((m) => (m[4] ? [{ key: fromSource(m[1]!), form: m[2]!, state: m[3] ?? "", mode: m[4], file, line }] : [])),
+  ),
 );
 
 /** Every major mode registered in the source. */
@@ -161,17 +165,19 @@ const keysOf = (mode: string): ModeKey[] => [
 /** Every major mode that has a key of its own. */
 const MODES_WITH_KEYS: string[] = REGISTERED_MODES.filter((mode) => keysOf(mode).length > 0);
 
-/** The keys the manual and the code spell under one name. */
+/** The keys the manual and the code spell under one name; every other key keeps its case (`S` is not `s`). */
 const sameKey = (key: string): string => {
-  const k = key.replace(/^<|>$/g, "").toLowerCase();
-  if (["enter", "ret", "return"].includes(k)) return "enter";
-  if (["tab"].includes(k)) return "tab";
-  if (["escape", "esc"].includes(k)) return "escape";
+  const k = key.replace(/^<|>$/g, "");
+  if (k === "Enter" || k === "RET" || k === "Return") return "Enter";
+  if (k === "Tab" || k === "TAB") return "Tab";
+  if (k === "Escape" || k === "ESC" || k === "Esc") return "Escape";
   return k;
 };
 
 /** The spelling of texinfo read back: `@@` is `@`, `@{` is `{`, `@}` is `}`. */
 const fromTexinfo = (s: string): string => s.replace(/@([@{}])/g, "$1");
+/** A line of comment of texinfo (`@c …`): it is read neither as a statement nor as the description of an item. */
+const isComment = (l: string): boolean => /^@c\s/.test(l);
 
 /** The level of a heading of the manual; a line that is no heading gives 0. */
 const LEVELS: Readonly<Record<string, number>> = {
@@ -199,16 +205,22 @@ const SPANS: Span[] = (() => {
     return { level: h.level, title: h.title, start: h.line, end };
   });
 })();
-const statementOf = (mode: string): RegExp => new RegExp(`major modes?\\s+@code\\{${mode.replace(/[-]/g, "\\-")}\\}`);
-/** The section of a mode: the deepest span that holds its statement, when exactly one does; else undefined (and `why` says which). */
+/** The statement of a mode: the words `major mode` followed by `@code{MODE}`, on the lines of a span that are not comments. */
+const statementOf = (mode: string): RegExp => new RegExp(`major mode\\s+@code\\{${mode.replace(/[-]/g, "\\-")}\\}`);
+const linesOf = (span: Span): string[] => MANUAL_LINES.slice(span.start, span.end).filter((l) => !isComment(l));
+/** The section of a mode: the deepest span that holds its statement, when exactly one does and no shallower heading holds a statement of its own; else undefined (and `why` says which). */
 function sectionOf(mode: string): { span: Span | undefined; why: string } {
   const re = statementOf(mode);
-  const holding = SPANS.filter((s) => re.test(MANUAL_LINES.slice(s.start, s.end).join("\n")));
+  const holding = SPANS.filter((s) => re.test(linesOf(s).join("\n")));
   if (holding.length === 0) return { span: undefined, why: "no heading of the manual holds the statement of the mode" };
   const deepest = Math.max(...holding.map((s) => s.level));
   const found = holding.filter((s) => s.level === deepest);
   if (found.length !== 1) return { span: undefined, why: `${found.length} headings hold the statement of the mode (${found.map((s) => `@ ${s.title} (line ${String(s.start + 1)})`).join("; ")})` };
-  return { span: found[0]!, why: "" };
+  const span = found[0]!;
+  // a shallower heading that holds a statement OUTSIDE the section: a second statement of its own
+  const own = holding.find((s) => s.end > s.start && MANUAL_LINES.slice(s.start, s.end).some((l, i) => !isComment(l) && re.test(l) && !(s.start + i >= span.start && s.start + i < span.end)));
+  if (own) return { span: undefined, why: `the statement stands also under the shallower heading "@ ${own.title}" (line ${String(own.start + 1)})` };
+  return { span, why: "" };
 }
 
 /** One line `@item …` or `@itemx …` of the manual: the key it names (under one name with the spellings of the code) and whether it continues the item before it. */
@@ -221,19 +233,22 @@ const itemLine = (n: number): { key: string; continues: boolean } | undefined =>
   return { key: sameKey(fromTexinfo(spelled)), continues: m[1] === "itemx" };
 };
 
-/** An item of a table of the manual: the keys it names and the names it gives between the braces of `@code`. A line `@itemx` continues the item before it: its key is one of the keys of that item, and the description after the last of these lines is the item's. */
+/** An item of a table of the manual: the keys it names and the names it gives between the braces of `@code`. A line `@itemx` continues the item before it: its key is one of the keys of that item, and the description after the last of these lines is the item's. An `@item` that stands outside a table (`@table … @end table`) is no item. */
 type Item = { keys: string[]; codeNames: string[]; line: number };
 const itemsOf = (span: Span): Item[] => {
   const out: Item[] = [];
+  let inTable = false;
   for (let n = span.start; n < span.end; n++) {
+    if (/^@table\b/.test(MANUAL_LINES[n]!)) inTable = true;
+    if (/^@end table\b/.test(MANUAL_LINES[n]!)) inTable = false;
     const line = itemLine(n);
-    if (!line || line.continues) continue;
+    if (!inTable || !line || line.continues) continue;
     const keys = [line.key];
     let last = n;
     while (last + 1 < span.end && itemLine(last + 1)?.continues) { last++; keys.push(itemLine(last)!.key); }
     let end = last + 1;
     while (end < span.end && !/^@item|^@end table/.test(MANUAL_LINES[end]!)) end++;
-    const body = MANUAL_LINES.slice(last + 1, end).join("\n");
+    const body = MANUAL_LINES.slice(last + 1, end).filter((l) => !isComment(l)).join("\n");
     out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1 });
   }
   return out;
@@ -250,12 +265,14 @@ const functionsCalledIn = (form: string): string[] =>
 
 /** The short name of a function of a module: `stagehand/status/stagehand-status-next` is `stagehand-status-next`. The manual names a command by its short name. */
 const shortName = (fn: string): string => fn.slice(fn.lastIndexOf("/") + 1);
+/** Whether a list of names holds a function of a form, by its name as the code spells it or by its short name. */
+const namesAFunctionOf = (names: string[], forms: string[]): boolean => forms.some((form) => functionsCalledIn(form).some((fn) => names.includes(fn) || names.includes(shortName(fn))));
 
 /** The major modes whose section this piece writes: those with a key of their own that are not of the list of the pieces not landed. */
 const LANDED_MODES: string[] = MODES_WITH_KEYS.filter((mode) => !MODES_WITH_KEYS_NOT_LANDED.includes(mode));
 
 describe("#470 — a major mode that has keys of its own has its section in the manual, and its keys are items there", () => {
-  test("row 1: the search finds the modes, the bindings, the keymaps and the sections", () => {
+  test("row 1: the search finds the modes, the bindings, the keymaps and the sections, and the reader keeps the case of a key", () => {
     expect(REGISTERED_MODES.length).toBeGreaterThan(30);
     expect(MODE_BINDINGS.length).toBeGreaterThan(100);
     expect(KEYMAPS.length).toBeGreaterThan(15);
@@ -263,6 +280,9 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(LANDED_MODES).toEqual([...LANDED_MODES].sort());
     expect(LANDED_MODES.length).toBeGreaterThan(5);
     expect(MODES_WITH_KEYS_NOT_LANDED.length).toBeGreaterThan(0);
+    expect(sameKey("S"), "S is not s").not.toBe(sameKey("s"));
+    expect(sameKey("RET"), "RET is Enter").toBe(sameKey("Enter"));
+    expect(itemsOf(sectionOf("grep").span!).map((i) => i.keys.join("/")), "the items of the table of the search").toEqual(["Enter", "n", "p", "g", "q"]);
   });
 
   test("row 2: every major mode that has a key of its own has ONE section in the manual, save the modes of the piece not landed", () => {
@@ -273,7 +293,7 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(keyless, "names of the tables that are no major mode registered").toEqual([]);
   });
 
-  test("row 3: every key of such a mode is an item of its section, and the item names a function that a form bound to the key calls", () => {
+  test("row 3: every key of such a mode is an item of its section, and every item that names the key names a function that a form bound to the key calls", () => {
     const wrong: string[] = [];
     let count = 0;
     for (const mode of LANDED_MODES) {
@@ -282,7 +302,10 @@ describe("#470 — a major mode that has keys of its own has its section in the 
         count++;
         const mine = items.filter((i) => i.keys.includes(sameKey(k.key)));
         if (mine.length === 0) wrong.push(`${mode} ${k.key}: no item of its section`);
-        else if (!mine.some((i) => functionsCalledIn(k.form).some((fn) => i.codeNames.includes(fn) || i.codeNames.includes(shortName(fn))))) wrong.push(`${mode} ${k.key}: its item names none of ${functionsCalledIn(k.form).join(", ")}`);
+        else {
+          const forms = keysOf(mode).filter((x) => sameKey(x.key) === sameKey(k.key)).map((x) => x.form);
+          for (const item of mine) if (!namesAFunctionOf(item.codeNames, forms)) wrong.push(`${mode} ${k.key} (line ${String(item.line)}): its item names none of ${forms.flatMap(functionsCalledIn).join(", ")}`);
+        }
       }
     }
     expect(count, "the keys of the modes whose section is written").toBeGreaterThan(60);
