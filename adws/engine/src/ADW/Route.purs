@@ -31,6 +31,7 @@ module ADW.Route
   , replyIds
   , utcMs
   , utcStamp
+  , stampMs
   , shanghaiOf
   , isPeak
   , autoModel
@@ -108,6 +109,9 @@ foreign import utcMs :: Int -> Int -> Int -> Int -> Int -> Number
 
 -- `2026-12-12T09:40:05.000Z`
 foreign import utcStamp :: Number -> String
+
+-- The milliseconds of such a stamp; NaN when the text is no stamp.
+foreign import stampMs :: String -> Number
 
 -- The clock of Shanghai (UTC+8, no saving time) at a moment.
 type Shanghai =

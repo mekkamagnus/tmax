@@ -1638,37 +1638,51 @@ const FACT_MEASURED = { named: "read-string gives the empty string", how: "read 
 const FACT_NOT_MEASURED = { named: "the real client sends one key and waits for its answer", how: "read src/client/input.ts:40", measured: false, found: "" };
 const SIZE_SMALL = { files: 2, lines: 80, pieces: [] };
 
-/** A `telemetry` record of a committed ledger, in the convention of agents/ledger/README.md (the shape of the pilot). */
-const telemetry = (ws: string, run: string, kind: string, stage: string, tokens: number | null, minutes: number): string =>
-  JSON.stringify({
-    event: "telemetry",
-    ts: "2026-12-18T15:28:19.252Z",
-    "wall-minutes": minutes,
-    "active-minutes": null,
-    "in-tokens": null,
-    "out-tokens": null,
-    "ctx-remaining-pct": null,
-    source: "adw-receipt",
-    adw: {
-      key: `record-${stage}-${tokens}`, workspace: ws, run, request: `record-${stage}`, kind, stage, attempt: 1, role: kind === "delegate" ? "build" : "check", provider: kind === "delegate" ? "glm" : "", model: kind === "delegate" ? "glm-5.4" : "",
-      calls: 1, "time-reserved-ms": 1200000, "tokens-reserved": kind === "delegate" ? 100000 : 1, route: "glm-auto", "route-outcome": "glm", tokens, "tokens-reported": tokens !== null, "cached-tokens": null,
-      credits: null, "cost-source": "", "exit-code": 0, how: "receipt", result: "exit-0", parents: [], children: [], related: [], issues: [], documents: [],
-    },
-  });
+/** The part `adw` of a record of a committed ledger: what the ledger knows of the unit beyond the event. */
+const adwOf = (ws: string, run: string, key: string, request: string, kind: string, stage: string, tokens: number | null): Record<string, unknown> => ({
+  key, workspace: ws, run, request, kind, stage, attempt: 1, role: kind === "delegate" ? "build" : "check", provider: kind === "delegate" ? "glm" : "", model: kind === "delegate" ? "glm-5.4" : "",
+  calls: 1, "time-reserved-ms": kind === "delegate" ? 1200000 : 600000, "tokens-reserved": kind === "delegate" ? 100000 : 1, route: "glm-auto", "route-outcome": "glm", tokens, "tokens-reported": tokens !== null, "cached-tokens": null,
+  credits: null, "cost-source": "", "exit-code": 0, how: "receipt", result: "exit-0", parents: [], children: [], related: [], issues: [], documents: [],
+});
 
-/** The ledgers of the pilot of #499 under the folder of the agents of a box: run 2 (b30cd8e3) and run 1 (6d74a91e) of the workspace d60f71f3, and one line that is no record. */
+/** The `run-start` record of a committed ledger. */
+const runStart = (ws: string, run: string, ts: string): string => JSON.stringify({ event: "run-start", ts, label: `adw-${ws}-${run}`, adw: { ...adwOf(ws, run, "record-0", "record-0", "check", "", null), result: "opened" } });
+
+/** One unit of a run as the committed ledger holds it (agents/ledger/README.md): a `unit-start` record at the start of
+ *  its reservation, and a `telemetry` record at its settlement with what it used and with the CLOCK of the run there
+ *  (`wall-minutes`: the minutes since the run opened). The two are joined by `adw.request`. `n` counts the units of
+ *  the run from 1: their records are numbered from it. */
+const unit = (ws: string, run: string, n: number, kind: string, stage: string, tokens: number | null, start: string, end: string, clock: number): string[] => [
+  JSON.stringify({ event: "unit-start", ts: start, unit: `adw-${ws}-${run}/${stage}/attempt-00${n}`, adw: { ...adwOf(ws, run, `record-${2 * n - 1}`, `record-${2 * n - 1}`, kind, stage, null), result: "reserved" } }),
+  JSON.stringify({ event: "telemetry", ts: end, "wall-minutes": clock, "active-minutes": null, "in-tokens": null, "out-tokens": null, "ctx-remaining-pct": null, source: "adw-receipt", adw: adwOf(ws, run, `record-${2 * n}`, `record-${2 * n - 1}`, kind, stage, tokens) }),
+];
+
+/** The two ledgers of the pilot of #499 under the folder of the agents of a box, as they were committed on 2026-12-18
+ *  (`agents/ledger/adw-d60f71f3-b30cd8e3.jsonl`: run 2, six units; `adw-d60f71f3-6d74a91e.jsonl`: run 1, two units and
+ *  one line that is no record): their stamps, their clocks and their tokens. A time taken is nowhere in them: it is the
+ *  two stamps of a unit. */
 function plantLedgers(b: Pick<Box, "agents" | "folder">): string {
   const dir = join(b.agents, "ledger");
   mkdirSync(dir, { recursive: true });
+  const W = "d60f71f3";
+  const D = "2026-12-18T";
   writeFileSync(
     join(dir, "adw-d60f71f3-b30cd8e3.jsonl"),
     [
-      telemetry("d60f71f3", "b30cd8e3", "delegate", "research", 610000, 3.25),
-      telemetry("d60f71f3", "b30cd8e3", "delegate", "fix", 6994545, 17.5),
-      telemetry("d60f71f3", "b30cd8e3", "check", "verify", null, 5.0),
+      runStart(W, "b30cd8e3", `${D}15:10:47.938Z`),
+      ...unit(W, "b30cd8e3", 1, "delegate", "research", 540431, `${D}15:10:48.723Z`, `${D}15:13:24.289Z`, 2.60585),
+      ...unit(W, "b30cd8e3", 2, "delegate", "fix", 6994545, `${D}15:13:25.605Z`, `${D}15:28:19.252Z`, 17.5219),
+      ...unit(W, "b30cd8e3", 3, "check", "build", null, `${D}15:28:19.707Z`, `${D}15:28:25.091Z`, 17.619216666666667),
+      ...unit(W, "b30cd8e3", 4, "check", "verify", null, `${D}15:28:25.331Z`, `${D}15:35:38.962Z`, 24.8504),
+      ...unit(W, "b30cd8e3", 5, "delegate", "correct", 2655768, `${D}15:35:40.146Z`, `${D}15:44:08.941Z`, 33.35005),
+      ...unit(W, "b30cd8e3", 6, "check", "build", null, `${D}15:44:09.080Z`, `${D}15:44:09.265Z`, 33.35545),
+      ...unit(W, "b30cd8e3", 7, "check", "verify", null, `${D}15:44:09.402Z`, `${D}15:56:33.235Z`, 45.75495),
     ].join("\n") + "\n",
   );
-  writeFileSync(join(dir, "adw-d60f71f3-6d74a91e.jsonl"), [telemetry("d60f71f3", "6d74a91e", "delegate", "research", 540431, 2.5), telemetry("d60f71f3", "6d74a91e", "delegate", "fix", 4098599, 21.5), "{ not a record"].join("\n") + "\n");
+  writeFileSync(
+    join(dir, "adw-d60f71f3-6d74a91e.jsonl"),
+    [runStart(W, "6d74a91e", `${D}14:41:46.566Z`), ...unit(W, "6d74a91e", 1, "delegate", "research", 1095681, `${D}14:41:47.279Z`, `${D}14:44:55.405Z`, 3.1473166666666668), ...unit(W, "6d74a91e", 2, "delegate", "fix", 4098599, `${D}14:44:56.925Z`, `${D}15:03:30.873Z`, 21.73845), "{ not a record"].join("\n") + "\n",
+  );
   return dir;
 }
 
@@ -1756,21 +1770,33 @@ describe("adw flow, graded: the research measures, sizes and stops early on a bl
 });
 
 describe("adw flow: the limit of a job comes from the committed ledgers (#555, #559; 2026-12-20)", () => {
-  test("`flow limits` reads the ledgers by stage: the jobs, the most one used, the longest one took, and the limit; a line that is no record is counted and read by none", 60000, () => {
+  // The minutes are read from the two stamps of a unit (round 1 of the grading, F-4): `wall-minutes` is the clock of the
+  // run at a record, not a time taken. Run 1 of #499: its research ran 14:41:47.279 to 14:44:55.405 (3.14 minutes) and
+  // its fix 14:44:56.925 to 15:03:30.873 (18.57); the clocks of its records were 3.15 and 21.74.
+  test("`flow limits` reads the ledgers by stage: the jobs, the most one used, the LONGEST ONE TOOK (from the two stamps of each unit), and the limit; a job whose start is not in the ledger has no time, and it is said; a line that is no record is counted and read by none", 60000, () => {
     const s = source();
     const dir = plantLedgers(s);
+    // A usage given by hand: a settlement with no reservation before it.
+    writeFileSync(join(dir, "adw-2ea7fd08-6a9032d4.jsonl"), JSON.stringify({ event: "telemetry", ts: "2026-12-18T17:40:02.000Z", "wall-minutes": 12.0, "active-minutes": null, "in-tokens": null, "out-tokens": null, "ctx-remaining-pct": null, source: "hand", adw: { ...adwOf("2ea7fd08", "6a9032d4", "record-9", "record-9", "delegate", "coach", 198366), result: "reported" } }) + "\n");
     writeFileSync(join(dir, "adw-d60f71f3-b30cd8e3.jsonl"), text(join(dir, "adw-d60f71f3-b30cd8e3.jsonl")) + "{ not a record\n");
     const r = cmd(["flow", "limits", "--ledger-dir", dir]);
     expect([r.code, r.out]).toEqual([
       0,
-      `the limits of a job of a model, measured from the committed ledgers under ${dir}\n  fix: 2 job(s); the most used 6994545 token(s); the longest took 21.5 minute(s); the limit 10492000 token(s)\n  research: 2 job(s); the most used 610000 token(s); the longest took 3.25 minute(s); the limit 915000 token(s)\n2 record(s) there could not be read: none of them is counted\n`,
+      `the limits of a job of a model, measured from the committed ledgers under ${dir}\n`
+        + "  coach: 1 job(s); the most used 198366 token(s); the time it took is not known (the ledger holds no start of its reservation); the limit 298000 token(s)\n"
+        + "  correct: 1 job(s); the most used 2655768 token(s); the longest took 8.48 minute(s); the limit 3984000 token(s)\n"
+        + "  fix: 2 job(s); the most used 6994545 token(s); the longest took 18.57 minute(s); the limit 10492000 token(s)\n"
+        + "  research: 2 job(s); the most used 1095681 token(s); the longest took 3.14 minute(s); the limit 1644000 token(s)\n"
+        + "2 record(s) there could not be read: none of them is counted\n",
     ]);
     expect(JSON.parse(cmd(["flow", "limits", "--ledger-dir", dir, "--json"]).out)).toEqual({
       v: 1,
       ledgerDir: dir,
       stages: [
-        { stage: "fix", jobs: 2, most: 6994545, minutes: 21.5, limit: 10492000 },
-        { stage: "research", jobs: 2, most: 610000, minutes: 3.25, limit: 915000 },
+        { stage: "coach", jobs: 1, most: 198366, minutes: null, limit: 298000 },
+        { stage: "correct", jobs: 1, most: 2655768, minutes: 8.48, limit: 3984000 },
+        { stage: "fix", jobs: 2, most: 6994545, minutes: 18.57, limit: 10492000 },
+        { stage: "research", jobs: 2, most: 1095681, minutes: 3.14, limit: 1644000 },
       ],
       unread: 2,
     });
@@ -1784,7 +1810,7 @@ describe("adw flow: the limit of a job comes from the committed ledgers (#555, #
     script(s, { review: [researchAnswer([FACT_MEASURED], SIZE_SMALL)], build: versions.slice(0, 1), verdict: [V(9, "")] });
     const { r } = startWith(s, BUGFIX);
     expect(r.code).toBe(0);
-    expect(r.all).toContain("the limit of tokens in flight of this job: 915000 (from the ledgers: 2 job(s) of research, the most 610000)");
+    expect(r.all).toContain("the limit of tokens in flight of this job: 1644000 (from the ledgers: 2 job(s) of research, the most 1095681)");
     expect(r.all).toContain("the limit of tokens in flight of this job: 10492000 (from the ledgers: 2 job(s) of fix, the most 6994545)");
     expect(r.all).toContain("no limit of tokens in flight is given or measured for a job of `review`: it ends at what remains of the allowance of tokens of the task");
     // Given on the command line, it is kept.
@@ -1800,6 +1826,7 @@ describe("adw flow: the limit of a job comes from the committed ledgers (#555, #
     expect([bare.code, bare.all]).toEqual([0, expect.stringContaining("no limit of tokens in flight is given or measured for a job of `research`: it ends at what remains of the allowance of tokens of the task")]);
   });
 
+  // The minutes of a run are its LENGTH: the clock of its last record since it opened (45.75 for run 2), never a sum of clocks (F-4).
   test("a preview says what the runs of its recipe needed in the ledgers: how many, and the tokens and the minutes of the run that used the most; or that there is none", 60000, () => {
     const s = source();
     const dir = plantLedgers(s);
@@ -1812,7 +1839,7 @@ describe("adw flow: the limit of a job comes from the committed ledgers (#555, #
       );
     }
     const r = cmd(["flow", "preview", "--recipe", "bugfix", "--agents-dir", s.agents, "--input", "x", "--check-verify", "true"]);
-    expect([r.code, r.out]).toEqual([0, expect.stringContaining(`in the ledgers under ${dir}: 2 run(s) of \`bugfix\`; the run that used the most took 7604545 token(s) in 25.75 minute(s)`)]);
+    expect([r.code, r.out]).toEqual([0, expect.stringContaining(`in the ledgers under ${dir}: 2 run(s) of \`bugfix\`; the run that used the most took 10190744 token(s) in 45.75 minute(s)`)]);
     const other = cmd(["flow", "preview", "--recipe", "patch", "--agents-dir", s.agents, "--input", "x", "--check-verify", "true"]);
     expect([other.code, other.out]).toEqual([0, expect.stringContaining(`no run of \`patch\` is in the ledgers under ${dir}: nothing is estimated`)]);
   });

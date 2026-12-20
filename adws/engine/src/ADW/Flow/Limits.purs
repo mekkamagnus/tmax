@@ -17,6 +17,7 @@ module ADW.Flow.Limits
   , Stage
   , Need
   , margin
+  , latest
   , limitOf
   , stagesOf
   , limitFor
@@ -36,20 +37,21 @@ import Data.Argonaut.Core (Json)
 import Data.Array (concat, filter, find, foldl, length, mapMaybe, nub, sort, uncons)
 import Data.Either (Either(..), either, note)
 import Data.Int (ceil, round, toNumber)
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, maybe)
 import Data.String.Common (joinWith, split)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (setExitCode)
-import Foreign.Object (Object, lookup)
+import Foreign.Object (Object, empty, insert, lookup)
 
 import ADW.Args (Flags, on, valueOf)
 import ADW.Flow (decodeFlow)
 import ADW.Host (listDir, pathExists, readText)
-import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNum, jStr, parse, stringify)
+import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 import ADW.Ledger (isLedgerFile)
+import ADW.Route (stampMs)
 import ADW.Workspace (isHexOf, newIdLength)
 
 -- How far over the most a limit sits.
@@ -69,7 +71,8 @@ type Use =
   , kind :: String -- delegate (a job of a model) | check
   , stage :: String
   , tokens :: Maybe Int -- what the job reported; Nothing when it reported none
-  , minutes :: Number -- the wall minutes of its record
+  , clock :: Maybe Number -- the `wall-minutes` of its record: the minutes since the run OPENED, read at its settlement; Nothing when the record says null
+  , minutes :: Maybe Number -- the time the unit TOOK: its two stamps, the start of its reservation and its settlement; Nothing when no start of it was met in the ledgers
   }
 
 -- What the jobs of one stage used, at the most.
@@ -77,7 +80,7 @@ type Stage =
   { stage :: String
   , jobs :: Int -- the jobs of a model that reported their usage
   , most :: Int -- the most tokens one of them used
-  , minutes :: Number -- the longest one of them took
+  , minutes :: Maybe Number -- the longest time one of them took; Nothing when no record of the stage holds it
   }
 
 -- What one run of a recipe used.
@@ -86,8 +89,14 @@ type Need =
   , workspace :: String
   , run :: String
   , tokens :: Int
-  , minutes :: Number
+  , minutes :: Maybe Number -- the LENGTH of the run: the clock of its last record, since the run opened; never a sum of clocks
   }
+
+-- The greater of two that are there (the later of two clocks, the longest of two times).
+latest :: Maybe Number -> Maybe Number -> Maybe Number
+latest (Just a) (Just b) = Just (max a b)
+latest Nothing other = other
+latest other Nothing = other
 
 -- By stage, over the jobs of a model that reported their usage, in the order of their names.
 stagesOf :: Array Use -> Array Stage
@@ -104,7 +113,7 @@ stagesOf uses = map one (nub (sort (map (_.stage) jobs)))
       { stage
       , jobs: length tokens
       , most: foldl max 0 tokens
-      , minutes: foldl max 0.0 (map (_.minutes) mine)
+      , minutes: foldl latest Nothing (map (_.minutes) mine)
       }
 
 -- The limit measured for a stage: Nothing when no job of it is in the ledgers.
@@ -113,8 +122,9 @@ limitFor stages stage = case uncons (filter (\s -> s.stage == stage) stages) of
   Just { head: s } -> Just (limitOf s.most)
   Nothing -> Nothing
 
--- What each run used: its tokens and its wall minutes, summed over its records. The recipe of a
--- run is read beside (`recipesIn`); "" when it is not known.
+-- What each run used: its tokens, summed over its jobs of a model; and its minutes, the clock of
+-- its last record (the length of the run since it opened): never a sum of clocks (SPEC-560, round
+-- 1). The recipe of a run is read beside (`recipesIn`); "" when it is not known.
 needsOf :: Array { workspace :: String, run :: String, recipe :: String } -> Array Use -> Array Need
 needsOf recipes uses = map one (nub (map (\u -> { workspace: u.workspace, run: u.run }) uses))
   where
@@ -128,7 +138,7 @@ needsOf recipes uses = map one (nub (map (\u -> { workspace: u.workspace, run: u
       , workspace: key.workspace
       , run: key.run
       , tokens: foldl (+) 0 (mapMaybe (_.tokens) (filter (\u -> u.kind == "delegate") mine))
-      , minutes: foldl (+) 0.0 (map (_.minutes) mine)
+      , minutes: foldl latest Nothing (map (_.clock) mine)
       }
 
 -- The runs of a recipe, and the one of them that used the most tokens: how many, and its tokens
@@ -139,8 +149,11 @@ mostOf recipe needs = case uncons (filter (\n -> n.recipe == recipe) needs) of
     Just { runs: length rest + 1, need: foldl (\a b -> if b.tokens > a.tokens then b else a) first rest }
   Nothing -> Nothing
 
--- Every record of usage in the ledgers of a folder: a `telemetry` record by line. A line that is
--- not a record of the convention, or a record of telemetry that cannot be read, is counted in
+-- Every record of usage in the ledgers of a folder. A `unit-start` record holds the start of a
+-- reservation and a `telemetry` record its settlement and what the unit used; they are joined by
+-- `adw.request`, and the time the unit took is the difference of their two stamps (SPEC-560, round
+-- 1: `wall-minutes` is a CLOCK, the minutes since the run opened, not a time taken). A line that
+-- is not a record of the convention, or a record of telemetry that cannot be read, is counted in
 -- `unread`: none of them is guessed.
 usesOf :: String -> Effect (Either String { uses :: Array Use, unread :: Int })
 usesOf dir = do
@@ -149,22 +162,44 @@ usesOf dir = do
   else do
     names <- listDir dir
     texts <- traverse (\n -> readText (dir <> "/" <> n)) (filter isLedgerFile names)
-    pure (Right (foldl ofText { uses: [], unread: 0 } texts))
+    pure (Right ((\folded -> { uses: folded.uses, unread: folded.unread }) (foldl ofText { uses: [], unread: 0, starts: empty } texts)))
   where
   ofText acc text = foldl ofLine acc (filter (\l -> l /= "") (split (Pattern "\n") text))
 
   ofLine acc line = case parse line >>= decObj "a record" of
     Left _ -> acc { unread = acc.unread + 1 }
     Right o -> case decStr "event" o of
-      Right "telemetry" -> case telemetryOf o of
+      Right "unit-start" -> case keyOf o, stampOf o of
+        Just key, Just at -> acc { starts = insert key at acc.starts }
+        _, _ -> acc
+      Right "telemetry" -> case telemetryOf o (keyOf o >>= \key -> lookup key acc.starts) of
         Just u -> acc { uses = acc.uses <> [ u ] }
         Nothing -> acc { unread = acc.unread + 1 }
       _ -> acc
 
+  -- A record names its unit by its workspace, its run and the request of its reservation.
+  keyOf o = do
+    a <- either (const Nothing) Just (note "no `adw`" (lookup "adw" o) >>= \j -> parse (compact j) >>= decObj "adw")
+    workspace <- either (const Nothing) Just (decStr "workspace" a)
+    run <- either (const Nothing) Just (decStr "run" a)
+    request <- either (const Nothing) Just (decStr "request" a)
+    pure (workspace <> "/" <> run <> "/" <> request)
+
+-- The milliseconds of the `ts` of a record; Nothing when it is not a stamp (NaN is not equal to itself).
+stampOf :: Object Json -> Maybe Number
+stampOf o = case decStr "ts" o of
+  Right s ->
+    let
+      ms = stampMs s
+    in
+      if ms /= ms then Nothing else Just ms
+  Left _ -> Nothing
+
 -- A record of telemetry as a use: its run, its kind, its stage, the tokens a job reported (Nothing
--- when it reported none), and its wall minutes.
-telemetryOf :: Object Json -> Maybe Use
-telemetryOf o = case decStr "event" o of
+-- when it reported none), the clock of the run at its settlement, and the time the unit took when
+-- the start of its reservation was met before it in the ledgers.
+telemetryOf :: Object Json -> Maybe Number -> Maybe Use
+telemetryOf o started = case decStr "event" o of
   Right "telemetry" -> do
     a <- either (const Nothing) Just (note "no `adw`" (lookup "adw" o) >>= \j -> parse (compact j) >>= decObj "adw")
     workspace <- either (const Nothing) Just (decStr "workspace" a)
@@ -176,8 +211,13 @@ telemetryOf o = case decStr "event" o of
 
       tokens = if reported then either (const Nothing) Just (decInt "tokens" a) else Nothing
 
-      minutes = either (const 0.0) identity (decNum "wall-minutes" o)
-    Just { workspace, run, kind, stage, tokens, minutes }
+      clock = either (const Nothing) Just (decNum "wall-minutes" o)
+
+      took = case started, stampOf o of
+        Just from, Just to
+          | to >= from -> Just ((to - from) / 60000.0)
+        _, _ -> Nothing
+    pure { workspace, run, kind, stage, tokens, clock, minutes: took }
   _ -> Nothing
 
 -- The recipe of every run under a folder of the agents that was given a flow: read from the
@@ -223,10 +263,16 @@ stagesText :: Array Stage -> Array String
 stagesText = map one
   where
   one s =
-    "  " <> s.stage <> ": " <> show s.jobs <> " job(s); the most used " <> show s.most <> " token(s); the longest took " <> minutesText s.minutes
-      <> " minute(s); the limit " <> show (limitOf s.most) <> " token(s)"
+    "  " <> s.stage <> ": " <> show s.jobs <> " job(s); the most used " <> show s.most <> " token(s); " <> minutesSaid s.minutes
+      <> "; the limit "
+      <> show (limitOf s.most)
+      <> " token(s)"
 
--- The stages as JSON (version 1).
+  -- The longest time one of them took; said when no record of the stage holds it (honest: never estimated).
+  minutesSaid (Just m) = "the longest took " <> minutesText m <> " minute(s)"
+  minutesSaid Nothing = "the time it took is not known (the ledger holds no start of its reservation)"
+
+-- The stages as JSON (version 1). `minutes` is to a hundredth, as the text; null when it is not known.
 stagesJson :: String -> Array Stage -> Int -> Json
 stagesJson dir stages unread =
   ( enc
@@ -242,7 +288,7 @@ stagesJson dir stages unread =
       [ { k: "stage", v: jStr s.stage }
       , { k: "jobs", v: jInt s.jobs }
       , { k: "most", v: jInt s.most }
-      , { k: "minutes", v: jNum s.minutes }
+      , { k: "minutes", v: maybe jNull (\m -> jNum (toNumber (round (m * 100.0)) / 100.0)) s.minutes }
       , { k: "limit", v: jInt (limitOf s.most) }
       ]
 

@@ -573,7 +573,11 @@ previewOf flags graded docs = orStop (previewOfFlags flags graded docs) \{ recip
         <> ( case needs of
               Just n ->
                 [ "in the ledgers under " <> f "ledger-dir" (f "agents-dir" "agents" flags <> "/ledger") flags <> ": " <> show n.runs <> " run(s) of `" <> r.name
-                    <> "`; the run that used the most took " <> show n.tokens <> " token(s) in " <> Lm.minutesText n.minutes <> " minute(s)"
+                    <> "`; the run that used the most took " <> show n.tokens <> " token(s) "
+                    <> ( case n.minutes of
+                          Just m -> "in " <> Lm.minutesText m <> " minute(s)"
+                          Nothing -> "in a time that is not known (no record of that run carries the clock of it)"
+                      )
                 ]
               Nothing ->
                 [ "no run of `" <> r.name <> "` is in the ledgers under " <> f "ledger-dir" (f "agents-dir" "agents" flags <> "/ledger") flags <> ": nothing is estimated" ]
@@ -1445,7 +1449,7 @@ jobArgs ctx stage flags fl wt role prompt = do
               pure (args { maxTokens = Lm.limitOf s.most })
 
 -- What the runs of a recipe needed in the committed ledgers (#555): how many, and the one that used the most.
-needsIn :: String -> String -> String -> Effect (Maybe { runs :: Int, tokens :: Int, minutes :: Number })
+needsIn :: String -> String -> String -> Effect (Maybe { runs :: Int, tokens :: Int, minutes :: Maybe Number })
 needsIn ledgerDir recipe agents = do
   usesE <- Lm.usesOf ledgerDir
   case usesE of

@@ -18,6 +18,8 @@ export const utcMs = (year) => (month) => (day) => (hour) => (minute) => Date.UT
 
 // `2026-12-12T09:40:05.000Z`
 export const utcStamp = (ms) => new Date(ms).toISOString();
+// The milliseconds of a stamp of the form above (NaN when the text is no stamp).
+export const stampMs = (text) => Date.parse(text);
 
 // The clock of Shanghai (UTC+8, no saving time) at a moment: the day of the week (0 Sunday),
 // the minutes of the day, and a stamp.
