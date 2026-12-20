@@ -88,4 +88,4 @@ The criteria marked `(record)` in the spec are judged from these lines. Every nu
 - **Sweep:** on 5438fa39; 62 passed, 2 failed (363.85s) — the playbooks that failed: eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml (the same two as on the landings of #627). Log: `GRADE/630/landing/sweep-branch.log`.
 - **Typechecks at the head that lands:** `typecheck:src` exit 0, `typecheck:test` exit 0, `typecheck` exit 0. Logs: `GRADE/630/typecheck/landing-*.log`.
 - **The files of the lock, whole, at the head that lands** (`GRADE/630/logs/landing-files.log`, HEAD 5438fa39): `heavy-run.test.ts` 52 pass, 0 fail; `lead-watch.test.ts` 30 pass, 0 fail.
-- **Landing:** `main` `98153097` before the push; the head that lands is the commit of this Evidence. Grade 9 at round 2 (7 at round 1; glm-5.4[1m]). The comment on the issue: <link>.
+- **Landing:** `main` `98153097` before the push; landed at `e4846125` on 2026-12-20 at 14:24 (a fast-forward). Grade 9 at round 2 (7 at round 1; glm-5.4[1m]). The comment on the issue: https://github.com/mekkamagnus/tmax/issues/630#issuecomment-7881848038 (the issue is closed).
