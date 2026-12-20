@@ -326,8 +326,9 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
   const act = keyAct(exec, escape, lookupKey, true);
 
   if (act?.kind === "prefix") {
-    // Major-mode prefix (e.g. "," is a prefix of ", b" in markdown): the rows of
-    // the popup are those of the major mode (major-mode-prefix-bindings,
+    // A prefix of the major mode (a key that begins a sequence the mode binds,
+    // as a comma is the beginning of a comma-and-a-letter): the rows of the
+    // popup are those of the major mode (major-mode-prefix-bindings,
     // keymaps.tlisp; #713). A FULL binding of an inner level shadows this prefix
     // (the Emacs rule), like it shadows the global one — and so does a PREFIX of
     // an inner level: the first level that knows the key decides (grading round

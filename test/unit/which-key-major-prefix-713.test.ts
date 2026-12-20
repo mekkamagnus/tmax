@@ -381,6 +381,8 @@ describe("#713 — the manual", () => {
     const paragraph = section.slice(0, section.indexOf("@node"));
     expect(paragraph).toContain("@kbd{,} lists @kbd{b} (@code{markdown-toggle-bold}), @kbd{i}, @kbd{s},");
     expect(paragraph).toContain("a row shown as @code{prefix} (@kbd{,} then\n@kbd{k})");
+    // the sentence itself is in the SOURCE, read with its lines joined
+    expect(paragraph.replace(/\s+/g, " ").includes(sentence)).toBe(true);
     // the built file says the same, read with its lines joined and without the quotes it puts
     // around each key and each code
     const info = readFileSync(join(REPO, "docs/tmax/tmax.info"), "utf8");
