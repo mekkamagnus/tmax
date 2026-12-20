@@ -424,6 +424,8 @@ const loopOf = (b: Box): Record<string, any> => statusJson(b).loop;
 const versions = ["version one\n", "version two\n", "version three\n", "version four\n", "version five\n", "version six\n", "version seven\n", "version eight\n", "version nine\n", "version ten\n", "version eleven\n"];
 
 /** The environment of every command on a graded box: the stand-in with its script of answers. */
+/** The ways a text names, read from the commands it holds (`--retry`, `--fresh`). */
+const waysOf = (text: string): string[] => [/`flow resume --id \w+ --run \w+ --retry`/.test(text) ? "--retry" : "", text.includes("--fresh") ? "--fresh" : ""].filter((x) => x !== "");
 const gradedEnv = (b: Pick<Box, "echo" | "answers">, more: Record<string, string> = {}): Record<string, string> => ({ ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo, FAKE_MODEL_ANSWERS: b.answers, ...more });
 
 describe("adw flow, graded: the bounded loop of build, verify, review and correct", () => {
@@ -1805,6 +1807,9 @@ describe("adw flow: a blocked loop is reopened in place, and a step tried again 
     const status = cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b));
     expect(status.out).toContain("patch  denied  patch.2  denied: it never ran"); // (F-36) never "exit pending"
     expect(status.out).not.toContain("exit pending");
+    expect(status.out).toContain("  its way: `task status --id 0f0e0d0c --run aaaaaaaa` says by which rule"); // (round 5, F-40)
+    expect([statusJson(b).rule, waysOf(String(statusJson(b).way))]).toEqual(["denied", ["--retry", "--fresh"]]); // (F-45)
+    expect(cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b)).all).toContain("--retry` asks that step again");
     // `--retry` asks `patch.3`; its prompt says the try that was denied as denied, and the try that failed as it ended.
     const third = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
     expect([third.code, third.all]).toEqual([0, expect.stringContaining("is DONE: 3 of 3 steps")]);
@@ -1816,6 +1821,54 @@ describe("adw flow: a blocked loop is reopened in place, and a step tried again 
 
   });
 
+
+  // -- round 5 of the grading (F-40, F-44, F-45): the status names the rule and the way of EACH block
+
+  test("the status names the rule and the way of each block — a loop, a step, a documentation, a proof — under its line, the same ways its report and the refusal of a new run name; the JSON of the status holds `rule` and `way`", 240_000, () => {
+    const head = ["flow", "status"];
+    // (a) the loop, blocked after its coach
+    const s = source();
+    script(s, { build: versions.slice(0, 3), coach: [planOf(["C1"])] });
+    const { box: a, r } = startWith(s, gradedOn("false"));
+    expect(r.all).toContain("is BLOCKED (verify-failed-thrice)");
+    const loop = cmd([...head, ...withRun(a, [])], gradedEnv(a));
+    // under the lines of the loop: its way, as the report of the block and the refusal of a new run name it
+    expect(loop.out).toMatch(/the loop: [^\n]*\n(?:[^\n]*\n)*?  its way: `flow resume --id 0f0e0d0c --run aaaaaaaa --retry` opens one round more/); // the way itself: its report says "To go on IN THIS RUN" before it
+    expect(waysOf(loop.out)).toEqual(["--retry", "--fresh"]);
+    expect(loop.out.match(/its way:/g)).toHaveLength(1); // the loop is said once: never as a step under its line
+    expect([statusJson(a).rule, waysOf(String(statusJson(a).way))]).toEqual(["verify-failed-thrice", ["--retry", "--fresh"]]);
+    const beside = cmd(started(s, ["--id", a.ws, "--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"]), gradedEnv(a), ["dddddddd"]);
+    expect([beside.code, waysOf(beside.err)]).toEqual([2, waysOf(loop.out)]);
+    // (b) a step that failed, a try left
+    const p = source();
+    script(p, { build: versions.slice(0, 2) });
+    const { box: b } = startWith(p, ["--recipe", "patch", "--input", "make the change", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"], { FAKE_MODEL_FAIL_WRITES: "1", FAKE_MODEL_WRITES: "count.c" });
+    const step = cmd([...head, ...withRun(b, [])], gradedEnv(b));
+    expect(step.out).toMatch(/1\. patch[^\n]*\n  its way: fix the cause, then `flow resume --id 0f0e0d0c --run aaaaaaaa --retry` tries the step once more \(attempt 2 of 3\)/);
+    expect(waysOf(step.out)).toEqual(["--retry", "--fresh"]);
+    expect(statusJson(b).rule).toBe("failed");
+    // (c) a documentation that is over
+    const d = source();
+    script(d, { build: ["version one\n", "FILES " + JSON.stringify({ [MANUAL]: "one\n", "count.c": "int n = 1;\n" })], verdict: [V(9, "")], impact: [IMPACT([{ path: MANUAL, change: "say one" }])] });
+    const { box: c, r: docs } = startWith(d, DOCS);
+    expect(docs.all).toContain("BLOCKED (docs-overreach)");
+    const over = cmd([...head, ...withRun(c, [])], gradedEnv(c));
+    expect(over.out).toMatch(/\d\. document[^\n]*\n  its way: the documentation step is not opened again by `--retry`/);
+    expect(waysOf(over.out)).toEqual(["--fresh"]);
+    expect([statusJson(c).rule, waysOf(String(statusJson(c).way))]).toEqual(["docs-overreach", ["--fresh"]]);
+    // (d) a proof the task controls denied: one reading for its report and for the status
+    const q = source();
+    script(q, { build: versions.slice(0, 1), verdict: [V(9, "minor")] });
+    const { box: e } = startWith(q, swapped(gradedOn("true", ["--check-prove", "true"]), gradedOn("true").indexOf("--calls"), 2, "--calls", "1"));
+    expect(cmd(["task", "ask", ...withRun(e, ["--request", "prove.1", "--kind", "check", "--estimate-ms", "0"]), "--no-ledger", "--", "true"], gradedEnv(e)).code).toBe(4);
+    expect(cmd(["task", "extend", ...withRun(e, ["--by", "coordinator", "--calls", "1", "--reason", "the proof needs its call"]), "--no-ledger"], gradedEnv(e)).code).toBe(0);
+    const denied = cmd(["flow", "resume", ...withRun(e, [])], gradedEnv(e));
+    expect(denied.all).toContain("was DENIED by the task controls (prove.1)");
+    const proof = cmd([...head, ...withRun(e, [])], gradedEnv(e));
+    expect(proof.out).toMatch(/the proof of `patch`: DENIED \(prove\.1\)[^\n]*\n  its way: `flow resume --id 0f0e0d0c --run aaaaaaaa --retry` asks the proof again now\. To begin from nothing, give --fresh/);
+    expect([waysOf(proof.out), waysOf(denied.all)]).toEqual([["--retry", "--fresh"], ["--retry", "--fresh"]]);
+    expect([statusJson(e).rule, statusJson(e).way]).toEqual(["proof-denied", expect.stringContaining("--retry")]);
+  });
 
   test("a new run in a workspace whose latest run is blocked is refused, and the two ways are named; --fresh starts one from nothing", 120_000, () => {
     const s = source();
@@ -1860,6 +1913,12 @@ describe("adw flow, graded: a fix proves itself before its review (#562; 2026-12
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED before its loop: the proof of what `patch` wrote FAILED at each of its 3 tries (fix-unproven). No round was opened.")]);
     expect(statusJson(b)).toMatchObject({ state: "blocked", proof: { step: "patch", request: "prove.3", exitCode: 1, denied: false, atCap: true } });
     expect(cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b)).out).toContain("the proof of `patch`: FAILED (prove.3, exit code 1) — the step has no try left: the run is blocked before its loop (fix-unproven)");
+    // (round 5, F-40, F-44, F-45) the way of the proof at its cap: one reading for its report, the status and the refusal of a new run.
+    const capStatus = cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b));
+    expect(capStatus.out).toContain("  its way: The step has no try left: another try is a new run. To begin from nothing, give --fresh: a new run beside a blocked one is refused without it.");
+    expect(capStatus.out).not.toContain("--retry");
+    expect([statusJson(b).rule, waysOf(String(statusJson(b).way))]).toEqual(["fix-unproven", ["--fresh"]]);
+    expect(waysOf(r.all)).toEqual(waysOf(capStatus.out)); // its report at the start and the status: one reading
     expect(docsJournal(b)).toEqual([]); // nothing was documented: nothing was verified
     const refused = cmd(started(s, ["--id", b.ws, "--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"]), gradedEnv(b), ["dddddddd"]);
     expect([refused.code, refused.err]).toEqual([2, expect.stringContaining("is BLOCKED before its loop: the proof of what `patch` wrote failed at each of its tries (fix-unproven)")]);
@@ -1884,6 +1943,9 @@ describe("adw flow, graded: a fix proves itself before its review (#562; 2026-12
     expect(again.all).not.toContain("fix-unproven"); // nothing failed: the proof never ran
     expect(statusJson(b)).toMatchObject({ state: "blocked", proof: { step: "patch", request: "prove.1", denied: true, atCap: false }, loop: { state: "not-begun" } });
     expect(cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b)).out).toContain("the proof of `patch`: DENIED (prove.1) — the task controls refused it");
+    // (round 5, F-40, F-45) under the line of the proof: its way; and its rule in the JSON.
+    expect(cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b)).out).toContain("  its way: `flow resume --id 0f0e0d0c --run aaaaaaaa --retry` asks the proof again now. To begin from nothing, give --fresh");
+    expect([statusJson(b).rule, waysOf(String(statusJson(b).way))]).toEqual(["proof-denied", ["--retry", "--fresh"]]);
     expect(statusJson(b).proof).toMatchObject({ denied: true, exitCode: null }); // (F-37) a proof denied never ran: no exit code
     const refused = cmd(started(s, ["--id", b.ws, "--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"]), gradedEnv(b), ["dddddddd"]);
     expect([refused.code, refused.err]).toEqual([2, expect.stringContaining("is BLOCKED before its loop: the proof of what `patch` wrote was denied by the task controls (prove.1)")]);
@@ -1933,6 +1995,12 @@ describe("adw flow, graded: a fix proves itself before its review (#562; 2026-12
     expect([again.code, again.all, asked(b).length]).toEqual([1, expect.stringContaining("(fix-unproven)"), 3]); // the step has no try left
     expect(loopOf(b)).toMatchObject({ state: "not-begun" });
     expect(cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b)).out).toContain("the proof of `patch`: FAILED (prove.3, exit code 1) — the step has no try left: the run is blocked before its loop (fix-unproven)");
+    // (round 5, F-40, F-44, F-45) the way of the proof at its cap: one reading for its report, the status and the refusal of a new run.
+    const capStatus = cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b));
+    expect(capStatus.out).toContain("  its way: The step has no try left: another try is a new run. To begin from nothing, give --fresh: a new run beside a blocked one is refused without it.");
+    expect(capStatus.out).not.toContain("--retry");
+    expect([statusJson(b).rule, waysOf(String(statusJson(b).way))]).toEqual(["fix-unproven", ["--fresh"]]);
+    expect(waysOf(r.all)).toEqual(waysOf(capStatus.out)); // its report at the start and the status: one reading
     expect(statusJson(b)).toMatchObject({ state: "blocked", proof: { step: "patch", request: "prove.3", exitCode: 1, atCap: true } });
     // a new run beside it is refused, as beside any blocked run
     const refused = cmd(started(s, ["--id", b.ws, "--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"]), gradedEnv(b), ["dddddddd"]);
@@ -1964,6 +2032,7 @@ describe("adw flow, graded: a fix proves itself before its review (#562; 2026-12
       const startedNoLoop = cmd(started(t, ["--graded", "--recipe", "planning", "--input", "x", "--criterion", "C1: one", "--check-final", "true", flag, "true", "--calls", "12", "--time-ms", "3600000"]), gradedEnv(t), ids("0f0e0d0c", "aaaaaaaa"));
       expect([flag, startedNoLoop.code, startedNoLoop.all]).toEqual([flag, 2, expect.stringContaining(said)]);
       expect(existsSync(t.agents)).toBe(false); // nothing was made
+    }
     // Round 4 (F-27, F-35): the preview refuses what a start refuses, with the same sentence.
     const buildAlone = cmd(["flow", "preview", "--graded", "--recipe", "planning", "--input", "x", "--criterion", "C1: one", "--check-build", "true"]);
     expect([buildAlone.code, buildAlone.all]).toEqual([2, expect.stringContaining("the recipe `planning` has no loop: --check-build")]);
@@ -1975,12 +2044,11 @@ describe("adw flow, graded: a fix proves itself before its review (#562; 2026-12
     expect([ofAnother.code, ofAnother.err]).toEqual([2, expect.stringContaining("--check-docs-check was given, and the recipe `bugfix` has no such check")]);
     const startedOther = cmd(started(s, ["--recipe", "bugfix", "--input", "x", "--check-verify", "true", "--check-docs-check", "true", "--calls", "3", "--time-ms", "3600000"]), gradedEnv(s), ids("0f0e0d0c", "aaaaaaaa"));
     expect([startedOther.code, startedOther.all]).toEqual([2, expect.stringContaining("--check-docs-check was given, and the recipe `bugfix` has no such check")]);
-    }
     expect(existsSync(s.agents)).toBe(false);
   });
 });
 
-// -- (d) THE RESEARCH MEASURES, SIZES AND STOPS EARLY on a blocker (#561, #563); the limit of a job comes from the ledgers (#555, #559)
+// -- (d) THE RESEARCH MEASURES, SIZES AND NAMES A BLOCKER OUTSIDE THE ISSUE IN ITS REPORT (#561, #563); the limit of a job comes from the ledgers (#555, #559)
 
 /** The graded `bugfix` of these rows: research, fix, the loop. */
 const BUGFIX = ["--graded", "--recipe", "bugfix", "--input", "fix the count", "--criterion", "C1: the file says version two", "--check-verify", "true", "--check-final", "true", "--calls", "24", "--time-ms", "7200000"];

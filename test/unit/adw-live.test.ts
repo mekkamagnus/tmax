@@ -418,7 +418,8 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     const asJson = JSON.parse(status(b, ["--json"]).out);
     // (RFC-056, 2026-12-14: the status gains `budget`: what the task allowed, what is used, whether an allowance is passed)
     // (SPEC-560, 2026-12-20: the status gains `proof`, where the proof of the step that writes stands, and `research`, what the research holds)
-    expect(Object.keys(asJson).sort()).toEqual(["base", "budget", "current", "docs", "live", "loop", "proof", "recipe", "research", "run", "state", "steps", "v", "workspace", "worktree"]);
+    // (SPEC-560, round 5: `rule` and `way` of the block of the run, null when nothing blocks it)
+    expect(Object.keys(asJson).sort()).toEqual(["base", "budget", "current", "docs", "live", "loop", "proof", "recipe", "research", "rule", "run", "state", "steps", "v", "way", "workspace", "worktree"]);
   }, 60_000);
   test("a job that runs long and writes nothing is not left in silence: each minute its state is said again — still running, how long, how much written; a state, never a proof of progress", () => {
     const b = box();

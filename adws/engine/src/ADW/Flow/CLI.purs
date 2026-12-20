@@ -849,75 +849,112 @@ researchBlockOf ctx r t found = case found of
   where
   fresh = "To begin from nothing, give --fresh: a new run beside a blocked one is refused without it."
 
--- Whether the latest run of the workspace blocks a new one beside it: the proof of its step that
--- writes failed at every try or was denied (#562), a step of it failed or was denied (a blocked
--- loop is a step that failed, as its recipe goes), its documentation is over, or its research
--- does not stand (SPEC-560, round 3). Nothing blocks (Right unit) otherwise.
--- The refusal names the ways that REMAIN in that run (SPEC-560, round 1): `--retry` while a try
--- or a reopening is left in it, never where it would try nothing; `--fresh` always. Each kind of
--- block reads its place and its ways in ONE place, with its report: `stepWays` for a step,
--- `loopWays` for a loop, `researchBlockOf` for a research.
-stoppedIn :: Ctx -> Kept -> Task -> L.Loop -> D.Docs -> Either String (Maybe (Either String R.Research)) -> Either String Unit
-stoppedIn ctx kept t l d found = case blocked of
-  true -> Left ("the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED " <> place <> ": its research, its candidate and what passed are kept there. " <> way)
-  false -> Right unit
+-- The ways of a proof that blocks a run before its loop (#562; SPEC-560, round 5): ONE reading for
+-- the four that say them — the report of the proof (`blockedUnproven`, `proofDenied`), the refusal of
+-- a new run beside the run, the text of the status and its JSON. A proof DENIED by the task controls
+-- is asked again by `--retry` (a request the ledger merely denied is launched); one that failed at
+-- every try leaves the step no try: another try is a new run. `--fresh` always.
+proofWays :: Ctx -> { step :: String, denied :: Boolean } -> String
+proofWays ctx p =
+  let
+    fresh = "To begin from nothing, give --fresh: a new run beside a blocked one is refused without it."
+  in
+    if p.denied then
+      "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --retry` asks the proof again now. " <> fresh
+    else
+      "The step has no try left: another try is a new run. " <> fresh
+
+-- The BLOCKS of a run: ONE reading of what blocks it — its kind, its rule, its place and its way —
+-- for the four that say them (SPEC-560, round 5): the refusal of a new run beside the run (the FIRST
+-- of them, as it always did), the text of `flow status` (the way under the line of each block), its
+-- JSON (`rule`, `way`) and the report of a block. Each block reads its way where its report does:
+-- `proofWays`, `loopWays`, `researchBlockOf`, `stepWays`. Until round 5 the status named a way for a
+-- research alone, and the ways of a proof were written apart in three places.
+type Block =
+  { block :: String -- proof | loop | research | step
+  , rule :: String
+  , place :: String
+  , way :: String
+  }
+
+blocksOf :: Ctx -> Kept -> Task -> L.Loop -> D.Docs -> Either String (Maybe (Either String R.Research)) -> Array Block
+blocksOf ctx kept t l d found = proof <> loop <> research <> step
   where
-  ws = ctx.workspace
+  proof = case proofStateOf kept.recipe kept.flow t l of
+    Just p
+      | p.atCap || p.denied ->
+          [ { block: "proof"
+            , rule: if p.denied then "proof-denied" else "fix-unproven"
+            , place:
+                "before its loop: the proof of what `" <> p.step <> "` wrote "
+                  <> ( if p.atCap then "failed at each of its tries (fix-unproven)"
+                        else "was denied by the task controls (" <> p.request <> ")"
+                    )
+            , way: proofWays ctx { step: p.step, denied: p.denied }
+            } ]
+    _ -> []
 
-  run = ctx.run
+  loop = case kept.flow.graded, l.phase of
+    true, L.Over "blocked" r ->
+      [ { block: "loop"
+        , rule: r
+        , place: "(" <> r <> ")"
+        , way: (if l.reopened < L.reopenCap then (loopWays ctx l).retry else (loopWays ctx l).capped) <> fresh
+        } ]
+    _, _ -> []
 
-  proof = proofStateOf kept.recipe kept.flow t l
+  research = case researchBlockOf ctx kept.recipe t found of
+    Just b -> [ { block: "research", rule: b.rule, place: b.place, way: b.way } ]
+    Nothing -> []
 
-  rule = case kept.flow.graded, l.phase of
-    true, L.Over "blocked" r -> Just r
-    _, _ -> Nothing
-
-  research = researchBlockOf ctx kept.recipe t found
-
-  step = do
-    s <- (plan kept.recipe t { loop: loopStateOf l, docs: docsStateOf d }).current
-    if s.state == "failed" || s.state == "denied" then Just s else Nothing
-
-  blocked = (case proof of
-    Just p -> p.atCap || p.denied
-    Nothing -> false) || isJust rule || isJust step || isJust research
-
-  place = case proof, rule, research, step of
-    Just p, _, _, _ ->
-      "before its loop: the proof of what `" <> p.step <> "` wrote "
-        <> ( if p.atCap then "failed at each of its tries (fix-unproven)"
-              else "was denied by the task controls (" <> p.request <> ")"
-          )
-    _, Just r, _, _ -> "(" <> r <> ")"
-    _, _, Just b, _ -> b.place
-    _, _, _, Just s ->
-      "at its step `" <> s.name <> "` "
-        <> ( case map (_.kind) (find (\x -> x.name == s.name) kept.recipe.steps), d.phase of
-              -- A documentation that is over is said as its report says it: over, and by which rule.
-              Just DocsStep, D.Over state docRule ->
-                ": the documentation is over, " <> (if state == "failed" then "FAILED" else "BLOCKED") <> " (" <> docRule <> ")"
-              _, _ ->
-                if s.state == "denied" then "was denied by the task controls" else "(failed with exit code " <> show s.exitCode <> ")"
-          )
-    _, _, _, _ -> ""
-
-  way = case proof, rule, research, step of
-    Just p, _, _, _
-      | p.denied ->
-          "`flow resume --id " <> ws <> " --run " <> run <> " --retry` asks the proof again now. " <> fresh
-      | otherwise -> "The step has no try left: another try is a new run. " <> fresh
-    _, Just _, _, _ ->
-      capitalize
-        ( if l.reopened < L.reopenCap then (loopWays ctx l).retry
-          else (loopWays ctx l).capped
-        )
-        <> fresh
-    _, _, Just b, _ -> capitalize b.way
-    _, _, _, Just s -> capitalize (stepWays ctx (find (\x -> x.name == s.name) kept.recipe.steps) s)
-    _, _, _, _ -> ""
+  -- A step of the recipe that failed or was denied before the loop (a documentation that is over is
+  -- that step, under `--docs`). The step that IS the loop is said by the loop, never by `stepWays`.
+  step = case (plan kept.recipe t { loop: loopStateOf l, docs: docsStateOf d }).current of
+    Just s -> case map (_.kind) (find (\x -> x.name == s.name) kept.recipe.steps) of
+      kind
+        | not ((s.state == "failed" || s.state == "denied") && not (isLoop kind)) -> []
+        | otherwise ->
+            [ { block: "step"
+              , rule:
+                  if s.state == "denied" then
+                    "denied"
+                  else
+                    case kind, d.phase of
+                      Just DocsStep, D.Over _ docRule -> docRule
+                      _, _ -> "failed"
+              , place:
+                  "at its step `" <> s.name <> "` "
+                    <> ( case kind, d.phase of
+                          -- A documentation that is over is said as its report says it: over, and by which rule.
+                          Just DocsStep, D.Over state docRule ->
+                            ": the documentation is over, " <> (if state == "failed" then "FAILED" else "BLOCKED") <> " (" <> docRule <> ")"
+                          _, _ ->
+                            if s.state == "denied" then "was denied by the task controls" else "(failed with exit code " <> show s.exitCode <> ")"
+                      )
+              , way: stepWays ctx (find (\x -> x.name == s.name) kept.recipe.steps) s
+              } ]
+    Nothing -> []
+    where
+    isLoop (Just (Loop _)) = true
+    isLoop _ = false
 
   fresh = "To begin from nothing, give --fresh: a new run beside a blocked one is refused without it."
 
+-- Whether the latest run of the workspace blocks a new one beside it: the proof of its step that
+-- writes failed at every try or was denied (#562), its loop is over, a step of it failed or was
+-- denied, its documentation is over, or its research does not stand (SPEC-560, round 3). The
+-- refusal names the FIRST of its blocks (`blocksOf`), its place and the ways that REMAIN in that
+-- run (round 1): `--retry` while a try or a reopening is left in it, never where it would try
+-- nothing; `--fresh` always. Nothing blocks (Right unit) otherwise.
+stoppedIn :: Ctx -> Kept -> Task -> L.Loop -> D.Docs -> Either String (Maybe (Either String R.Research)) -> Either String Unit
+stoppedIn ctx kept t l d found = case uncons (blocksOf ctx kept t l d found) of
+  Just { head: b } ->
+    Left
+      ( "the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED " <> b.place
+          <> ": its research, its candidate and what passed are kept there. "
+          <> capitalize b.way
+      )
+  Nothing -> Right unit
 
 -- Gives a run its flow: a new run of the workspace, or the one named (which must have
 -- none). Everything is checked before anything is made: the allowances a new run needs
@@ -1291,8 +1328,7 @@ drive ctx flags r fl wt retry = do
           <> " tries (fix-unproven). No round was opened."
           <> (if why == "" then "" else " " <> why)
       , "what the proof printed is in " <> ctx.dir <> "/receipts/prove." <> show attempt <> ".log; what the step wrote is in the worktree " <> wt.path
-      , "The step was tried " <> show attemptCap <> " times in this run: another try is a new run (`flow start --id " <> ctx.workspace
-          <> " --fresh …`), and that is a decision."
+      , proofWays ctx { step: step.name, denied: false }
       ]
 
   -- A proof the task controls DENIED (SPEC-560, round 1): said as it is. Nothing failed: the
@@ -1307,7 +1343,7 @@ drive ctx flags r fl wt retry = do
           <> "). No round was opened."
       , "what the step wrote is in the worktree " <> wt.path <> "; `task status --id " <> ctx.workspace <> " --run " <> ctx.run
           <> "` says by which rule the proof was refused"
-      , "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --retry` asks the proof again now. To begin from nothing all the same, give --fresh: a new run beside a blocked one is refused without it."
+      , proofWays ctx { step: step.name, denied: true }
       ]
   proofRequest _step attempt =
     (requestOf flags r { name: "prove", title: "the proof of what the step that writes produced", kind: Check "prove" } attempt)
@@ -1732,12 +1768,12 @@ doneOf ctx flags r fl wt = do
 
 -- A step did not end well, and nothing more is tried on this command: what happened,
 -- where to look, and what can be done.
--- The ways out of a BLOCKED STEP: ONE reading for the two places that say them, the report of the
--- block (`blockedOf`) and the refusal of a new run beside it (`stoppedIn`), which wrote them apart and
--- named different ways (SPEC-560, rounds 1 and 2). `--retry` while a try is left: it tries a failed
--- step once more, or asks again a step the task controls denied (a request the ledger merely denied
--- is launched). `--fresh` always; a run out of tries names it itself. A documentation that is over
--- is not opened again by `--retry`: `--fresh` alone, and the reason.
+-- The ways out of a BLOCKED STEP: ONE reading for the places that say them: the report of the block
+-- (`blockedOf`), the refusal of a new run beside it and the status (`blocksOf`, both), which wrote
+-- them apart and named different ways (SPEC-560, rounds 1, 2 and 5). `--retry` while a try is left: it
+-- tries a failed step once more, or asks again a step the task controls denied (a request the ledger
+-- merely denied is launched). `--fresh` always; a run out of tries names it itself. A documentation
+-- that is over is not opened again by `--retry`: `--fresh` alone, and the reason.
 stepWays :: Ctx -> Maybe Step -> StepState -> String
 stepWays ctx step s =
   let
@@ -1914,8 +1950,9 @@ statusOf flags ctx =
     orStopM (readLedger ctx) \t ->
       orStopM (readLoop ctx) \l ->
       orStopM (readDocs ctx) \dd -> do
-        -- What the research of the run holds (#561, #563): a research that does not stand, or names a blocker the
-        -- operator has not passed, blocks the run as a failed step does.
+        -- What the research of the run holds (#561, #563): a research that does not stand blocks the
+        -- run, and the status names its rule and its way; a blocker outside the issue blocks nothing
+        -- (the user, 2026-12-20, "Report only"): it is named below.
         researchM <- researchIn ctx kept.recipe t
         researchOfE <- researchOf ctx kept.recipe t
         let
@@ -1949,7 +1986,7 @@ statusOf flags ctx =
                   | s.state == "pending" || s.state == "open" -> "in-progress"
                   | otherwise -> "blocked"
 
-          -- A research that does not stand, or a blocker: named by its rule, not by a step that is pending.
+          -- A research that does not stand: named by its rule, not by a step that is pending.
           current = case researchRule of
             Just rule -> " (" <> rule <> ")"
             Nothing -> case p.current of
@@ -1963,7 +2000,21 @@ statusOf flags ctx =
             _ -> "IN PROGRESS"
 
           -- A graded run says where its loop stands: the next action, or the rule that ended it.
+          -- The blocks of the run, read in ONE place with the refusal of a new run (`blocksOf`); under the
+          -- line of each block in the status: its way (SPEC-560, round 5). The research says its way in its lines.
+          blocks = blocksOf ctx kept t l dd researchOfE
+
+          wayOf kind = case find (\b -> b.block == kind) blocks of
+            Just b -> [ "  its way: " <> b.way ]
+            Nothing -> []
+
+          -- The line of a step, and under the line of the CURRENT step its way when a step is what blocks.
+          stepLines s = [ statusLine kept.recipe t (positionOf kept.recipe s.name) s ] <> (case p.current of
+            Just c | c.name == s.name -> wayOf "step"
+            _ -> [])
+
           -- A proof that failed (#562): the loop is not opened until a try of the step that writes is proven.
+          -- Under the line of a proof that blocks the run: its way.
           proofLines = case kept.flow.graded, proofStateOf kept.recipe kept.flow t l of
             false, _ -> []
             _, Nothing -> []
@@ -1976,6 +2027,7 @@ statusOf flags ctx =
                           <> (if pf.atCap then " — the step has no try left: the run is blocked before its loop (fix-unproven)" else " — the step is tried again, told what the proof printed; the loop is not opened until a try is proven")
                     )
               ]
+                <> (if pf.atCap || pf.denied then wayOf "proof" else [])
           loopLines = case kept.flow.graded, loopState of
             false, _ -> []
             _, "" -> [ "the loop: not begun" ]
@@ -1989,6 +2041,7 @@ statusOf flags ctx =
                       Just c -> [ "the coach was asked in round " <> show c.round <> " for " <> reasonSaid c.why ]
                   )
                 <> (if l.reopened > 0 then [ "opened again in this run: " <> show l.reopened <> " of " <> show L.reopenCap <> " time(s)" ] else [])
+                <> wayOf "loop"
 
           -- What the research of the run holds (#561, #563), when it ended well.
           researchLines =
@@ -2056,7 +2109,7 @@ statusOf flags ctx =
                     , "base " <> Str.take 12 kept.flow.base <> "; the worktree " <> kept.worktree.path <> " (branch " <> kept.worktree.branch
                         <> "), as it was recorded: this command does not read it"
                     ]
-                      <> mapWithIndex (\i s -> statusLine kept.recipe t (i + 1) s) p.steps
+                      <> concatMap stepLines p.steps
                       <> budgetLines t
                       <> baselineLines
                       <> live.lines
@@ -2338,6 +2391,10 @@ jsonOf ctx kept state t p l dd live researchM found = stringify (enc fields)
     , { k: "recipe", v: jStr kept.recipe.name }
     , { k: "state", v: jStr state }
     , { k: "current", v: fromMaybe jNull (map (\s -> jStr s.name) p.current) }
+      -- The block of the run (the first of them, as the refusal names it), its rule and its way
+      -- (SPEC-560, round 5): null when nothing blocks it.
+    , { k: "rule", v: fromMaybe jNull (map (\b -> jStr b.rule) (head (blocksOf ctx kept t l dd found))) }
+    , { k: "way", v: fromMaybe jNull (map (\b -> jStr b.way) (head (blocksOf ctx kept t l dd found))) }
     , { k: "base", v: jStr kept.flow.base }
     , { k: "worktree", v: enc [ { k: "path", v: jStr kept.worktree.path }, { k: "branch", v: jStr kept.worktree.branch }, { k: "source", v: jStr kept.worktree.source } ] }
     , { k: "loop", v: loopJson }
