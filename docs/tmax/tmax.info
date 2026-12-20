@@ -824,17 +824,20 @@ The buffer ‘*grep*’ is in the major mode ‘grep’.  The function
 and, as its second argument, the file or the folder to search (the
 working folder of the editor when none is given).  For example,
 ‘(grep-search "needle" ".")’ searches the working folder.  The search is
-made by ‘rg’; when ‘rg’ is not found, nothing is searched and the status
-line says ‘grep: no search backend: rg missing (grep fallback pending
-#309)’.  On this head no key bound in the core calls the function, and
-‘M-x grep-search’ alone ends in an error, since it gives the function no
-argument.  A new search ends the one that ran before it.  The buffer
-shows one hit a line, ‘file:line:column:text’, and is read-only.  When
-the search ends, the status line says ‘grep: N hits’, ‘grep: no matches’
-or ‘grep: error’.  With no hit the buffer holds the line ‘no matches for
-PATTERN’.  When the search fails before any hit came, the buffer holds
-the line ‘grep error: MESSAGE’; when hits came before the failure, they
-stay and a last line, ‘— error: MESSAGE’, is added.
+made by ‘rg’.  When the backend is the automatic one and ‘rg’ is not
+found, nothing is searched and the status line says ‘grep: no search
+backend: rg missing (grep fallback pending #309)’.  On this head no key
+bound in the core calls the function, and ‘M-x grep-search’ alone ends
+in an error, since it gives the function no argument.  A new search ends
+the one that ran before it.  While the hits come the buffer holds one
+line, ‘grep PATTERN — searching…’, which the first hit replaces (a
+pattern left empty is shown as ‘<glob-only>’); then one hit a line,
+‘file:line:column:text’.  The buffer is read-only.  When the search
+ends, the status line says ‘grep: N hits’, ‘grep: no matches’ or ‘grep:
+error’.  With no hit the buffer holds the line ‘no matches for PATTERN’.
+When the search fails before any hit came, the buffer holds the line
+‘grep error: MESSAGE’; when hits came before the failure, they stay and
+a last line, ‘— error: MESSAGE’, is added.
 
 ‘Enter’
      Open the hit under the cursor (‘grep-ret’): the file in a buffer,
@@ -851,12 +854,15 @@ stay and a last line, ‘— error: MESSAGE’, is added.
      stride: ‘2 n’ goes two hits further.  With no hit the status line
      says ‘grep: no hits’.
 ‘p’
-     Go to the previous hit, around the end (‘grep-prev’).  With no hit
-     the status line says ‘grep: no hits’.
+     Go to the previous hit, around the end (‘grep-prev’), with the
+     count and the note of ‘n’.  With no hit the status line says ‘grep:
+     no hits’.
 ‘g’
      Run the search again with the same pattern and the same file or
      folder (‘grep-rerun’); the cursor returns to the first line.  The
-     order of the hits may differ from the first run.
+     order of the hits may differ from the first run.  When the search
+     that filled the buffer left no way to run it again, the status line
+     says ‘grep: no rerun registered’.
 ‘q’
      End the search if it still runs and close the buffer (‘grep-quit’);
      the status line says ‘grep: closed’.
@@ -873,12 +879,15 @@ error again while its report is shown (then the first line counts the
 times it was seen).  After ‘q’ closed the report, the same error again
 only sets the status line.
 
-   The first line of the report is the error (‘[TL1001] Undefined
-symbol: ...’); then one row a call, ‘N NAME FILE:LINE (ARGUMENTS)’, the
+   The first line of the report is the error with its code (‘[TL1001]
+Undefined symbol: ...’), the phase of the editor, the place of the
+failure (‘no source’ when none is known) and the number of times the
+error was seen; then one row a call, ‘N NAME FILE:LINE (ARGUMENTS)’, the
 call that failed first and then the calls that led to it.  Each run of
 calls of the editor itself is gathered in one folded row (‘… N editor
-frames …’).  A report can hold the first line alone.  The buffer is
-read-only.
+frames …’).  Last come the lines that say what the limits of the capture
+left out (‘… N older frames were not captured’).  A report can hold the
+first line alone.  The buffer is read-only.
 
 ‘j’
      Move down one line of the report (‘backtrace-next’); on the last
@@ -897,11 +906,12 @@ read-only.
      ‘Source of MODULE is not available (revision NAME)’.
 ‘Tab’
      On the row of a call, show under the row its arguments one a line
-     (‘arg 1: ...’) and the local variables of that moment (‘local NAME:
-     ...’); on a folded row, show the calls of the editor it gathers.
-     ‘Tab’ again folds them (‘backtrace-toggle’).  On the first line, on
-     a line shown under a row, and on a call of the editor that a folded
-     row showed, the key does nothing.
+     (‘arg 1: ...’), the local variables of that moment (‘local NAME:
+     ...’) and what was not captured (‘not captured: ...’); on a folded
+     row, show the calls of the editor it gathers.  ‘Tab’ again folds
+     them (‘backtrace-toggle’).  On the first line, on a line shown
+     under a row, and on a call of the editor that a folded row showed,
+     the key does nothing.
 ‘q’
      Close the window of the source that ‘Enter’ opened, and go back to
      the buffer and the position the editor had when the report opened;
@@ -945,9 +955,11 @@ file in conflict): Untracked, Unstaged, Staged, Conflicted.  With
 nothing in the four sections a last line says ‘nothing to commit,
 working tree clean’.  The cursor stands on the header of the first
 section.  When a key of this buffer changes the index or the files (‘s’,
-‘u’, ‘D’, ‘S’, ‘U’), the buffer is read again and the cursor stays on
-the row of its rank (on the last row when fewer remain).  A change made
-in another buffer is seen after ‘g’.
+‘u’, ‘D’, ‘S’, ‘U’), the status of git is read again and the cursor
+stays on the row of its rank (on the last row when fewer remain).  A
+change made in another buffer is seen after ‘g’.  When the status of git
+cannot be read, the buffer keeps what it had and the status line says
+‘Stagehand: git status failed (EXIT) LINE’.
 
 ‘Tab’
      On a header, hide the rows of the section and show them again
@@ -964,8 +976,9 @@ in another buffer is seen after ‘g’.
      (‘stagehand-status-prev’).
 ‘Enter’
      On a file row, open the file of the repository
-     (‘stagehand-status-open-file’).  On a header the status line says
-     ‘Stagehand: no file on this row’.
+     (‘stagehand-status-open-file’): the status line then says ‘Opened
+     PATH’.  On a header the status line says ‘Stagehand: no file on
+     this row’.
 ‘d’
      Open the diff buffer for the row under the cursor
      (‘stagehand-status-diff’): a row of Staged gives the changes in the
@@ -976,38 +989,43 @@ in another buffer is seen after ‘g’.
      status line says ‘untracked file — no diff’ (‘untracked files — no
      diff’); on another empty section, ‘Stagehand: nothing to diff in
      this section’.  When git returns no diff, the status line says
-     ‘Stagehand: empty diff’ and no buffer opens.
+     ‘Stagehand: empty diff’ and no buffer opens; when git fails,
+     ‘Stagehand: git diff failed (EXIT) LINE’, and the buffer does not
+     change.
 ‘s’
      Put the change of the file in the index (‘stagehand-stage-file’),
-     on a row of Untracked or of Unstaged: the row moves to Staged and
-     the status line says ‘Stagehand: done’.  On a row of Conflicted,
-     and on the header Conflicted, it says ‘resolve conflicts first’; on
-     a row of Staged, ‘Stagehand: s stages Untracked/Unstaged rows’; on
-     another header, ‘Stagehand: s stages file rows’.  When git fails,
-     ‘Stagehand: git failed (EXIT) LINE’.
+     on a row of Untracked or of Unstaged: git adds the file, the status
+     of git is read again and the status line says ‘Stagehand: done’ (in
+     the measure, the row then stood in the section Staged).  On a row
+     of Conflicted, and on the header Conflicted, it says ‘resolve
+     conflicts first’; on a row of Staged, ‘Stagehand: s stages
+     Untracked/Unstaged rows’; on another header, ‘Stagehand: s stages
+     file rows’.  When git fails, ‘Stagehand: git failed (EXIT) LINE’.
 ‘u’
      Unstage the change of the file (‘stagehand-unstage-file’), on a row
      of Staged: the entry of the file in the index is read again from
-     the last commit (‘git restore --staged’; in a repository with no
-     commit, ‘git rm --cached’), the row leaves Staged and the status
-     line says ‘Stagehand: done’.  On a row of Conflicted it says
-     ‘resolve conflicts first’; on a row or a header of another section,
-     ‘Stagehand: u unstages Staged rows’.  On the header of Staged the
-     key is not refused: what was measured, with one file newly added in
-     the index, is that the file left it.  When git fails, ‘Stagehand:
-     git failed (EXIT) LINE’.
+     the last commit (‘git restore --staged’, with both paths of a
+     rename that was staged; in a repository with no commit, ‘git rm
+     --cached’), the status of git is read again and the status line
+     says ‘Stagehand: done’.  On a row of Conflicted, and on the header
+     Conflicted, it says ‘resolve conflicts first’; on a row or a header
+     of another section, ‘Stagehand: u unstages Staged rows’.  On the
+     header of Staged the key is not refused: what was measured, with
+     one file newly added in the index, is that the file left it.  When
+     git fails, ‘Stagehand: git failed (EXIT) LINE’.
 ‘D’
      Throw away the changes of the file in the working folder, the file
      itself staying, on a row of Unstaged (‘stagehand-discard-file’):
      the minibuffer asks ‘Discard worktree changes to FILE? (y/n)’.  ‘y’
      then ‘Enter’ restores the file from the index and the status line
-     says ‘Stagehand: done’; ‘Enter’ alone answers no (‘Stagehand:
-     discard cancelled’).  On a row or a header of Conflicted the status
-     line says ‘resolve conflicts first’; on a row or a header of
-     Untracked, ‘refusing to discard untracked file’; on a row or a
-     header of Staged, ‘Stagehand: D discards unstaged changes’.  On the
-     header Unstaged the question opens with no file named, and ‘y’ then
-     says ‘Stagehand: no discard pending’.
+     says ‘Stagehand: done’, or ‘Stagehand: git failed (EXIT) LINE’ when
+     git fails; ‘Enter’ alone answers no (‘Stagehand: discard
+     cancelled’).  On a row or a header of Conflicted the status line
+     says ‘resolve conflicts first’; on a row or a header of Untracked,
+     ‘refusing to discard untracked file’; on a row or a header of
+     Staged, ‘Stagehand: D discards unstaged changes’.  On the header
+     Unstaged the question opens with no file named, and ‘y’ then says
+     ‘Stagehand: no discard pending’.
 ‘S’
      Put in the index every row of the section under the cursor, a
      header or a file row (‘stagehand-stage-section’), in Untracked or
@@ -1041,8 +1059,8 @@ in another buffer is seen after ‘g’.
 ‘Z’
      Open the popup of the stashes (‘stagehand-stash’).
 ‘g’
-     Read the repository again (‘stagehand-status-refresh’): the cursor
-     stays on the row of its rank and the folds stay.
+     Read the status of git again (‘stagehand-status-refresh’): the
+     cursor stays on the row of its rank and the folds stay.
 ‘q’
      Close the buffer (‘stagehand-status-quit’); the editor then shows
      the buffer it picks after a buffer is killed.
@@ -1100,12 +1118,14 @@ in the same file.
 ‘s’
      Put the hunk under the cursor in the index
      (‘stagehand-diff-stage-hunk’), in the worktree view: the status
-     line says ‘Stagehand: hunk applied’ and the diff is read again.
-     While a diff remains, the cursor is on the line after the title.
-     When the hunk was the last one on that side, the buffer holds the
-     line ‘Stagehand-Diff: FILE — no changes on this side’, followed by
-     an empty line, and the cursor is on the first.  In the cached view
-     the status line says ‘Stagehand: s stages worktree hunks (open with
+     line says ‘Stagehand: applying hunk…’ while git applies the hunk,
+     then ‘Stagehand: hunk applied’, and the diff is read again.  While
+     a diff remains, the cursor is on the line after the title.  When
+     the diff read again is empty (the hunk was the last change on that
+     side), the buffer holds the line ‘Stagehand-Diff: FILE — no changes
+     on this side’ (FILE is the first file of the view), followed by an
+     empty line, and the cursor is on the first.  In the cached view the
+     status line says ‘Stagehand: s stages worktree hunks (open with
      d)’.
 ‘u’
      Take the change of the hunk under the cursor out of the index
@@ -1123,7 +1143,7 @@ in the same file.
 ‘g’
      Read the diff again on the same side
      (‘stagehand-diff-refresh-view’): while a diff remains, the cursor
-     is on the line after the title.  When nothing is left on that side
+     is on the line after the title.  When the diff read again is empty
      the buffer holds the line ‘Stagehand-Diff: FILE — no changes on
      this side’, followed by an empty line, and the status line says
      ‘Stagehand: no changes on this side’; when git fails, ‘Stagehand:
@@ -1131,18 +1151,20 @@ in the same file.
 ‘q’
      Close the buffer (‘stagehand-diff-quit’).
 
-   The three operations on a hunk (‘s’, ‘u’, ‘D’) refuse before anything
-else a file that is binary, renamed, copied, or whose mode alone changed
-(for example ‘binary files not supported (hunk ops)’, ‘rename hunks: use
-file-level ops (#287)’), then a cursor on the title line or on the lines
-that name a file (‘Stagehand: no hunk at point’).  While one of them
-runs, another is refused (‘Stagehand: an apply is still running’).  When
-the view was replaced or closed while the question of ‘D’ was open, the
-discard is refused (‘Stagehand: the view changed — discard cancelled’);
-when it was while an operation ran, the status line says ‘Stagehand:
-hunk applied (the view changed — press g to refresh)’.  When git fails
-to apply a hunk, the status line says ‘Stagehand: apply failed (EXIT)
-LINE — refresh and retry’.
+   The three operations on a hunk (‘s’, ‘u’, ‘D’) refuse in this order:
+while one of them runs, another (‘Stagehand: an apply is still
+running’); a view of the other side; a file that is binary, renamed,
+copied, or whose mode alone changed (for example ‘binary files not
+supported (hunk ops)’, ‘rename hunks: use file-level ops (#287)’); a
+cursor on the title line or on the lines that name a file (‘Stagehand:
+no hunk at point’).  When the view was replaced or closed while the
+question of ‘D’ was open, the discard is refused (‘Stagehand: the view
+changed — discard cancelled’).  When it was while an operation ran and
+git applied the hunk, the status line says ‘Stagehand: hunk applied (the
+view changed — press g to refresh)’.  When git applied the hunk but the
+diff could not be read again, the status line says ‘Stagehand: refresh
+failed’.  When git failed to apply a hunk, the status line says
+‘Stagehand: apply failed (EXIT) LINE — refresh and retry’.
 
 6.3.3.4 The Log Buffer
 ......................
@@ -1232,6 +1254,10 @@ SHA’, coloured like the diff buffer.
      Close the buffer and go back to the log buffer
      (‘stagehand-show-quit’).
 
+   When git fails to show the commit asked by ‘n’ or ‘p’, the buffer
+keeps the commit it shows and the status line says ‘Stagehand: git show
+failed (EXIT) LINE’.
+
 6.3.3.6 The Popup of the Stashes
 ................................
 
@@ -1240,8 +1266,9 @@ The buffer ‘*Stagehand-Stash*’ is in the major mode ‘stagehand-stash’.
 header that shows the two flags of a creation (‘[u]ntracked off’,
 ‘[k]eep-index off’); then one row a stash, its reference (‘stash@{0}’)
 and the subject git gives it (measured: ‘WIP on BRANCH: SHA SUBJECT’),
-or the line ‘no stashes’.  The two flags are off each time the popup
-opens; the cursor stands on the first row.
+or the line ‘no stashes’ (a listing of git that fails shows that line
+too).  The two flags are off each time the popup opens; the cursor
+stands on the first row.
 
 ‘n’
      Move down one line (‘stagehand-stash-next’), and no further than
@@ -3519,8 +3546,11 @@ and ‘+’ count from the listed folder in the same way.
 ‘<RET>’
 ‘o’
      Open the entry: a file in a buffer, a directory in its own listing
-     (‘dired-open-entry’).  An entry that is gone since the listing was
-     made is refused: the status line says ‘dired: no such entry: NAME’.
+     (‘dired-open-entry’); for a file the status line then says ‘Opened
+     PATH’, for a folder that cannot be read the listing stays and the
+     status line says ‘dired: cannot read DIR’.  An entry that is gone
+     since the listing was made is refused: the status line says ‘dired:
+     no such entry: NAME’.
 ‘h’
      Go up to the parent directory (‘dired-up’).  At the root the status
      line says ‘dired: already at root’.
@@ -3538,7 +3568,7 @@ and ‘+’ count from the listed folder in the same way.
      Take the mark off the entry and move down (‘dired-unmark’).
 ‘x’
      Show the plan for the marked entries, in the read-only buffer
-     ‘*Dired-Delete-Plan*’, which is in no major mode of its own
+     ‘*Dired-Delete-Plan*’, which is in the major mode ‘fundamental’
      (‘dired-execute-deletions’): one line by entry, its name and its
      kind (‘two.txt (file)’; a folder with content is ‘directory,
      deleted RECURSIVELY’), then two lines that say what ‘y’ and ‘q’ do.
@@ -3547,18 +3577,28 @@ and ‘+’ count from the listed folder in the same way.
      Make a directory (‘dired-create-directory’): the minibuffer asks
      ‘Make directory: ’, with the listed folder already typed.  A name
      that is already there is refused (‘mkdir: PATH already exists’).
+     The listing is read again and the status line says ‘Created
+     directory PATH’.
 ‘R’
      Rename the entry (‘dired-rename-entry’): the minibuffer asks
-     ‘Rename PATH to: ’, with the path of the entry already typed; a
-     destination that is already there is refused (‘dired: rename
-     refused — destination exists: PATH’), and so is an entry replaced
-     since the listing was made.
+     ‘Rename PATH to: ’, with the path of the entry already typed; an
+     entry replaced while the question is open is refused (‘dired:
+     rename refused — the source changed: PATH’), and a destination that
+     is already there (‘dired: rename refused — destination exists:
+     PATH’).  A protected folder as the source (the root, the home or
+     the working folder) opens a second question: the word ‘yes’ alone
+     carries the rename out, and an empty answer cancels it.  The
+     listing is then read again and the status line says ‘Renamed SOURCE
+     to DEST’.
 ‘C’
      Copy the entry (‘dired-copy-entry’): the minibuffer asks ‘Copy PATH
-     to: ’, with the path of the entry already typed; a destination that
-     is already there is refused (‘dired: copy refused — destination
-     exists: PATH’), and so is an entry replaced since the listing was
-     made.
+     to: ’, with the path of the entry already typed; an entry replaced
+     while the question is open is refused (‘dired: copy refused — the
+     source changed: PATH’), and a destination that is already there
+     (‘dired: copy refused — destination exists: PATH’); what a link
+     points to is checked too.  A protected folder as the source opens a
+     second question, as for ‘R’.  The listing is then read again and
+     the status line says ‘Copied SOURCE to DEST’.
 ‘q’
      Close the listing (‘dired-quit’): the marks are cleared, and the
      buffer that was current when the listing opened is shown again
@@ -3587,18 +3627,19 @@ content changed.  An entry that was removed takes its mark with it.
 their marks.  In the plan buffer:
 
 ‘y’
-     Ask the question (‘dired-execute-ask’).  It opens with an empty
-     input.  The word ‘yes’ alone deletes the planned entries: the
-     listing is read again and the status line says how many were
-     deleted, refused and failed (‘Deleted N entries (R refused, F
-     failed)’; in the measure: one entry deleted, none refused, none
-     failed); an entry replaced since it was marked is refused and
-     counted so.  When the folder listed was replaced since the plan
-     opened, nothing is deleted: the status line says ‘dired: the
-     listing directory changed — nothing deleted’.  Any other answer
-     deletes nothing and keeps the marks; on <RET> and on ‘y’ the plan
+     Open the question (‘dired-execute-ask’), in the minibuffer, with an
+     empty input.  The answer is submitted with <RET>.  The word ‘yes’
+     alone deletes the planned entries: the listing is read again and
+     the status line says how many were deleted, refused and failed
+     (‘Deleted N entries (R refused, F failed)’; in the measure: one
+     entry deleted, none refused, none failed); an entry replaced since
+     it was marked is refused and counted so.  When the folder listed
+     was replaced since the plan opened, nothing is deleted: the status
+     line says ‘dired: the listing directory changed — nothing deleted’.
+     Any other answer deletes nothing and keeps the marks: the plan
      closes and the status line says ‘Not confirmed (type the full word
-     yes) — nothing deleted, the marks are kept’.
+     yes) — nothing deleted, the marks are kept’ (measured for <RET> on
+     the empty input and for ‘y’ submitted alone).
 ‘n’
 ‘q’
 ‘<ESC>’
@@ -4487,7 +4528,7 @@ Index
                                                              (line   21)
 * auto-mode:                             Mode Detection.     (line    6)
 * backtrace:                             Buffers of the Tools.
-                                                             (line   68)
+                                                             (line   74)
 * basic usage:                           Basic Usage.        (line    6)
 * bindings, troubleshooting:             Troubleshooting.    (line   23)
 * block-wise selection:                  Visual Mode.        (line   15)
@@ -4555,7 +4596,7 @@ Index
 * entering M-x mode:                     M-x Mode.           (line   12)
 * entering normal mode:                  Normal Mode.        (line   11)
 * error report:                          Buffers of the Tools.
-                                                             (line   68)
+                                                             (line   74)
 * eval-buffer:                           Configuration.      (line   64)
 * eval-init-file:                        Configuration.      (line   53)
 * evaluating buffer contents:            Configuration.      (line   64)
@@ -4670,17 +4711,17 @@ Index
 * Stagehand:                             Buffers of the Tools.
                                                              (line    6)
 * stagehand:                             Buffers of the Tools.
-                                                             (line  117)
+                                                             (line  127)
 * stagehand diff:                        Buffers of the Tools.
-                                                             (line  282)
+                                                             (line  300)
 * stagehand log:                         Buffers of the Tools.
-                                                             (line  351)
+                                                             (line  373)
 * stagehand show:                        Buffers of the Tools.
-                                                             (line  420)
+                                                             (line  442)
 * stagehand stash:                       Buffers of the Tools.
-                                                             (line  439)
+                                                             (line  465)
 * stagehand status:                      Buffers of the Tools.
-                                                             (line  137)
+                                                             (line  147)
 * standard library:                      Configuration.      (line  122)
 * starting daemon:                       Daemon/Client Architecture.
                                                              (line   15)
@@ -4755,20 +4796,20 @@ Node: Major Modes24962
 Node: Built-in Major Modes25651
 Node: Mode Detection27940
 Node: Buffers of the Tools30845
-Node: Minor Modes58595
-Node: Key Bindings59795
-Node: Operators and Text Objects161123
-Node: Search and Replace163445
-Node: Kill Ring165039
-Node: Buffer Management166810
-Node: Dired169282
-Node: The ADW View174875
-Node: Configuration179580
-Node: Plugin System186915
-Node: Frontends189115
-Node: Troubleshooting191189
-Node: Command Reference193658
-Node: Index200272
+Node: Minor Modes60366
+Node: Key Bindings61566
+Node: Operators and Text Objects162894
+Node: Search and Replace165216
+Node: Kill Ring166810
+Node: Buffer Management168581
+Node: Dired171053
+Node: The ADW View177634
+Node: Configuration182339
+Node: Plugin System189674
+Node: Frontends191874
+Node: Troubleshooting193948
+Node: Command Reference196417
+Node: Index203031
 
 End Tag Table
 
