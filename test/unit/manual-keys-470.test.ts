@@ -59,17 +59,13 @@ const STATES = ["normal", "insert", "visual", "command"] as const;
  * four states that loses its item.
  */
 const KEYS_NOT_LANDED: string[] = [];
-/** The major modes of the piece of the row that is not landed: they alone may miss a name. */
-const MODES_NOT_LANDED: string[] = [
-  "backtrace",
-  "grep",
-  "stagehand-commit",
-  "stagehand-diff",
-  "stagehand-log",
-  "stagehand-show",
-  "stagehand-stash",
-  "stagehand-status",
-];
+/**
+ * The major modes of the pieces of the row that are not landed: they alone may miss a name. The list is EMPTY: the modes of the
+ * languages were named first, the other buffers that have a chapter, and piece 3 the eight modes of the tools (the buffer of the
+ * results of a search, of an error report, and the six buffers of Stagehand). It is kept so that the two rows that read it still
+ * refuse a registered mode that loses its name.
+ */
+const MODES_NOT_LANDED: string[] = [];
 /** The minor modes of the piece of the row that is not landed: they alone may miss a name. */
 const MINOR_MODES_NOT_LANDED: string[] = [
   "abbrev",
