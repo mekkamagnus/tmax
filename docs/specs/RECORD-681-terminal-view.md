@@ -246,6 +246,25 @@ socket, temp folder and home typed in its command line.
   rows of the history file ("a program that keeps a bar at the bottom …", "rows the program deletes at the top …") go
   with it, and the census of the spec.
 
+- M-34. THE REBASE of the branch on main `2fcbdfb2` (2026-12-20 between 22:00 and 22:04). The 21 commits
+  of the branch are renamed; the shas this record names before this line are those BEFORE the rebase. The commits it
+  names, with their new sha: `33080a1c` "the five MAJOR findings closed by class" → `bf84ba1a`;
+  `38af38e9` "the rows of round 2, seen red" → `01ff6c13`; `0a20678a` "the two MAJOR findings and their members
+  closed by class" → `20072a8d`; `9cfd5691` (the head of round 3) → `6cf47fe6`. The whole map, by subject, is
+  `GRADE/681/rebase-map.md` (not committed). Main's delta beside the base of the branch touches
+  `docs/tmax/tmax.texinfo` and `docs/tmax/tmax.info` (the chapter of the keys of #470, piece 2) and no source of the
+  piece. The texinfo merged by itself; the built manual took the version of main at the two conflicts and was built
+  again from the merged texinfo (`1b7604d2`).
+- M-35. AFTER THE REBASE two rows of `test/unit/manual-keys-470.test.ts` were RED BY THIS PIECE (`GRADE/681/logs/
+  landing-after-rebase.log`: 4 pass, 2 fail): row 5 — the item `C-\` of the table of the keys of the NORMAL state
+  named a key bound in no buffer of that state since this piece; row 3 — the mode `terminal-view-mode` was not named
+  in the manual. Corrected in `0b69cc56`: the item leaves the table "Mode Switching"; the key is named where the
+  terminal mode is described, with `shell-exit` and the major mode `terminal-view-mode`. The two rows that read
+  the item (the manuals file of this piece, and the row of #641 as this piece corrected it) read the sentence; a
+  row reads that the table holds no item `C-\` and that the mode is named. Green after:
+  `landing-manual-keys-2.log` (43 pass, 0 fail in five files). The grader did not read this correction (the loop
+  had stopped at its 9): it is a change of the manual and of two rows, read by the rows of #470.
+
 ## Seen red (C-9)
 
 - R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
