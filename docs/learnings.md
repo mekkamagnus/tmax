@@ -562,3 +562,33 @@ and says the line when it changes (`SPEC-630-the-place-that-speaks.md`).
 
 **Rule:** before a read of a piece, the coach has read the round before; every number of a row is one the row
 counts; every line of a record is read from its log.
+
+## A number of living files is no pin; a probe is read before the code (#691, the tab `work-691-buffer-index`, 2026-12-21)
+
+The loop of #691 ended at its first round (9/10). Five things cost time on the way, and one was a wrong number in
+a criterion that nobody had asserted (`RECORD-691-buffer-index.md`, M-77 to M-83).
+
+1. **A number of LIVING files is no pin.** A row pinned the sum of the headings of ten Markdown files of the
+   repository to 511; after a rebase it was red ("Received: 516"): a landing elsewhere had added a heading. A row
+   compares each value with its reader; a count of a measure names the head it was read at.
+2. **When a row refuses a number of the record, the probe is read before the code.** "515 by the rule" came from
+   a probe that read the information string of a fence from its FIRST mark (`raw.slice(open[1].length)`), so a
+   fence written with three spaces before its marks never opened. The scanner under test was right from its first
+   version.
+3. **A wrong number in a new row is checked against the table of the file before the editor is probed.** A row
+   named the lines 12, 13 and 17 of a fixture where its own table says 11, 12 and 16: five probes of a private
+   editor and a quarter of an hour, and the editor was right each time.
+4. **A time read while another tab holds the lock is no time.** The same file ran in 8.19 s and in 40.67 s five
+   minutes apart. `bun scripts/heavy-run.ts status` is read beside every timing.
+5. **Rebase BEFORE the heavy runs of the end.** The suite and the sweep run once: on the head that lands. The two
+   built Info files conflict at the commit of the reference; take the files of main, build both from the merged
+   sources, and compare each with a build made under its own name in a private folder.
+6. **A launcher that redirects into a folder makes the folder first**, and a waiter (`until …; do sleep 5; done`)
+   has a count of looks: the first take of the walk never started (the shell refused the redirect into the folder
+   the script itself makes), and a waiter with no end was stopped by hand.
+7. **A row that sleeps a fixed time and reads a terminal is red in a full suite and green alone**: a row of #681
+   was the one name NEW in the suite of `f54184c4`, green alone on the tree of main and on the tree of the branch
+   (point 24 of `SPEC-691-buffer-index.md`).
+
+**Rule:** a row of living files compares values and pins no sum; a number of a record that a row refuses is read
+in the probe that gave it before the code is touched; a heavy run of the end is made on the rebased head.
