@@ -1146,7 +1146,7 @@ describe("SPEC-439: load", () => {
     expect(value(disabled, "zz-made-by-load-439")).toBe(0);
   });
 
-  test("S-36 a TLispInterpreterImpl made alone has no load, and the load of an Editor keeps its own answers; doc gives a docstring, which begins with its one parameter and holds the phrases of its docstring listed in the row; apropos gives the name once", async () => {
+  test("S-36 a TLispInterpreterImpl made alone has no load, and the load of an Editor keeps its own answers; the API of an Editor binds no for-each-line; doc gives a docstring, which begins with its one parameter and holds the phrases of its docstring listed in the row; apropos gives the name once", async () => {
     const alone = new TLispInterpreterImpl().execute("(load \"x\")");
     expect(alone._tag).toBe("Left");
     if (Either.isLeft(alone)) expect(alone.left.message).toContain("Undefined symbol: load");
@@ -1155,6 +1155,8 @@ describe("SPEC-439: load", () => {
     const fixture = await createEditorFixture({ start: false, loadRealCoreBindings: false });
     try {
       const editor = fixture.editor.getInterpreter();
+      // for-each-line is bound by the standalone runtime profile alone (the manual says it: S-45)
+      expect(editor.globalEnv.lookup("for-each-line")).toBeUndefined();
       const loaded = editor.execute(`(load ${L(put("s36-lib.tlisp", "(defun zz-editor-439 () 1)\n"))})`);
       expect(loaded).toEqual({ _tag: "Right", right: createNil() });
       const missing = editor.execute("(load \"zz-no-such-file-439\")");
@@ -1317,7 +1319,7 @@ describe("SPEC-439: the folder of the script in the search of require-module", (
 });
 
 describe("SPEC-439: the manual", () => {
-  test("S-45 the manual has a section Files in its chapter Standalone Runtime with an entry for each of the three names and with the phrases of the section listed in the row; its section Standalone Module Loading lists the folder of the script as the third of six items and holds the phrases of the list written in the row; its section I/O has append-file and for-each-line, the phrase of its sentence and the sentence that sends to the section Files; the section Files holds no line with the word defun; tlisp.info has the three entries and the folder of the script", () => {
+  test("S-45 the manual has a section Files in its chapter Standalone Runtime with the entry of for-each-line and with the phrases of the section listed in the row; append-file and load are said there in prose and have no entry there: each of the three names has ONE entry in the manual (for-each-line in that section, append-file under Editor API --- Files and load under Editor API --- Loading, and those two say that the standalone runtime profile binds them); its section Standalone Module Loading lists the folder of the script as the third of six items and holds the phrases of the list written in the row; its section I/O has no entry of append-file nor of for-each-line and sends to the section Files; the section Files holds no line with the word defun; tlisp.info has each of the three entries once, the two sentences of the standalone and the folder of the script", () => {
     const texinfo = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const start = texinfo.indexOf("@node Standalone Runtime");
     const end = texinfo.indexOf("\n@node ", start + 1);
@@ -1327,9 +1329,12 @@ describe("SPEC-439: the manual", () => {
     const section = chapter.slice(sectionStart, sectionEnd);
     expect(sectionStart).toBeGreaterThan(0);
     expect(sectionEnd).toBeGreaterThan(sectionStart);
-    for (const entry of ["@deffn Function load file", "@deffn Function append-file path content", "@deffn Function for-each-line function file"]) {
-      expect(section.split(entry).length - 1).toBe(1);
-    }
+    // A name has ONE entry in the manual (the rule of the reference, test/unit/tlisp-reference-469.test.ts, its rows 1 and 7).
+    // In this section: the entry of for-each-line; append-file and load are said in prose, their entries are those of the editor.
+    const entryLines = (text: string, name: string): number => (text.match(new RegExp(`^@deffn Function ${name}( |$)`, "gm")) ?? []).length;
+    expect(["append-file", "for-each-line", "load"].map((name) => [name, entryLines(section, name)])).toEqual([["append-file", 0], ["for-each-line", 1], ["load", 0]]);
+    expect(section).toContain("In the standalone runtime profile, @code{append-file} adds");
+    expect(section).toContain("In the standalone runtime profile, @code{load} reads @var{file} and");
     expect(section.includes("defun")).toBe(false);
     // the sentences of the section whose truth the rows of this file assert
     const sentences = [
@@ -1347,17 +1352,50 @@ describe("SPEC-439: the manual", () => {
       "held whole.  Reading stops at the first read that brings no bytes", // S-14c
       "A file that loads itself at its top level", // S-47
       "The write is complete when the call", // S-3
+      "The file is made when it is not there; the folder of", // S-1, S-2
       "names a function of the global scope.  @var{function} is looked up\nonce, before the file is read:", // S-10b
       "file is a character of the first line.  A line is given to", // S-15c
       "says the file, a line and the message", // S-24
       "read stops the load before any form is evaluated.", // S-24b
       "as it is written: a tilde is not the home folder, as for", // S-4
       "of @code{read-file}, and the shebang not being taken away are built and", // what is built and not decided (section 5 of the spec)
-
     ];
     expect(sentences.filter((sentence) => !section.includes(sentence))).toEqual([]);
-    // each of the three entries says it: the phrase on one line, a line break allowed after "the"
-    expect(section.match(/Available in the\s+standalone runtime profile\./g)?.length).toBe(3);
+    // the one entry of the section says it
+    expect(section.match(/Available in the\s+standalone runtime profile\./g)?.length).toBe(1);
+
+    // each of the three names has ONE entry in the manual, and each entry stands under the node named
+    expect(["append-file", "for-each-line", "load"].map((name) => [name, entryLines(texinfo, name)])).toEqual([["append-file", 1], ["for-each-line", 1], ["load", 1]]);
+    /** The entry of a name in the manual: its text (to its @end deffn) and the last node before it. */
+    const entryOf = (name: string): { text: string; node: string } => {
+      const at = texinfo.search(new RegExp(`^@deffn Function ${name}( |$)`, "m"));
+      if (at < 0) throw new Error(`no entry of ${name}`);
+      const nodeAt = texinfo.slice(0, at).lastIndexOf("\n@node ");
+      return { text: texinfo.slice(at, texinfo.indexOf("\n@end deffn", at)), node: texinfo.slice(nodeAt + "@node ".length + 1, texinfo.indexOf("\n", nodeAt + 1)) };
+    };
+    const forEachLine = entryOf("for-each-line");
+    expect(forEachLine.node).toBe("Standalone Runtime");
+    // the entry of append-file is the one of the editor, and it says what the standalone runtime profile does with the name
+    const appendFile = entryOf("append-file");
+    expect(appendFile.node).toBe("Editor API --- Files");
+    const appendFilePhrases = [
+      "The standalone runtime profile binds @code{append-file} too", // S-1: the standalone binds the name
+      "written: a tilde is not the home folder.", // S-4
+      "An argument that is not a string gives @samp{append-file requires a\nstring argument}", // S-4
+      "a write that fails gives @samp{append-file failed}", // S-4
+      "file system gives @samp{append-file filesystem access is disabled}", // S-4
+      // not in this list: "written as the replacement character, as write-file writes it": built and not decided (section 5 of the spec)
+    ];
+    expect(appendFilePhrases.filter((phrase) => !appendFile.text.includes(phrase))).toEqual([]);
+    // the entry of load is the one of the editor, and it says that the standalone runtime profile has another function under the name
+    const loadEntry = entryOf("load");
+    expect(loadEntry.node).toBe("Editor API --- Loading");
+    const loadPhrases = [
+      "In the standalone runtime profile @code{load} is another function: it", // S-36: the load of the editor keeps its own answers
+      "when no file has that name), evaluates each form in the global scope", // S-19, S-22
+      "and gives @code{t}; the section Files of @ref{Standalone Runtime}", // S-18
+    ];
+    expect(loadPhrases.filter((phrase) => !loadEntry.text.includes(phrase))).toEqual([]);
 
     const loadingStart = chapter.indexOf("@section Standalone Module Loading");
     const loading = chapter.slice(loadingStart, chapter.indexOf("@section ", loadingStart + 1));
@@ -1374,19 +1412,27 @@ describe("SPEC-439: the manual", () => {
     expect({ count: items.length, third: items[2] }).toEqual({ count: 6, third: "@item When a script runs, the folder of that script." });
     const ioStart = texinfo.indexOf("@section I/O");
     const io = texinfo.slice(ioStart, texinfo.indexOf("\n@section ", ioStart + 1));
-    expect(io).toContain("@deffn Function append-file path content");
-    expect(io).toContain("@deffn Function for-each-line function file");
-    expect(io).toContain("Add @var{content} at the end of the file @var{path}, making the file\nwhen it is not there.");
-    expect(io).toContain("Files of @ref{Standalone Runtime}.");
+    // no entry of append-file nor of for-each-line in I/O: each has its one entry elsewhere
+    expect([entryLines(io, "append-file"), entryLines(io, "for-each-line"), entryLines(io, "load")]).toEqual([0, 0, 0]);
+    const ioSentences = [
+      "In the standalone runtime profile, @code{append-file} adds to a file",
+      "and @code{for-each-line} reads a file line by line, as the section",
+      "@code{append-file} is under @ref{Editor API --- Files}",
+      "and evaluates them in the global scope; it is described in the section", // S-19
+      "Files of @ref{Standalone Runtime}.",
+    ];
+    expect(ioSentences.filter((sentence) => !io.includes(sentence))).toEqual([]);
 
     const info = readFileSync(join(ROOT, "docs/tmax/tlisp.info"), "utf8");
     const infoStart = info.indexOf("Node: Standalone Runtime,");
     const infoEnd = info.indexOf("Node: Module System,", infoStart);
     expect(infoStart).toBeGreaterThan(0);
     const infoChapter = info.slice(infoStart, infoEnd);
-    for (const entry of ["-- Function: load file", "-- Function: append-file path content", "-- Function: for-each-line function file"]) {
-      expect(infoChapter.split(entry).length - 1).toBe(1);
-    }
+    const infoEntries = (text: string, name: string): number => (text.match(new RegExp(`^ -- Function: ${name}( |$)`, "gm")) ?? []).length;
+    // each of the three entries once in the whole file; in the chapter, the one of for-each-line
+    expect(["append-file", "for-each-line", "load"].map((name) => [name, infoEntries(info, name), infoEntries(infoChapter, name)])).toEqual([["append-file", 1, 0], ["for-each-line", 1, 1], ["load", 1, 0]]);
+    // the two sentences of the standalone, in their entries (@code is a quotation in the .info)
+    expect([/The standalone runtime profile binds .append-file. too/.test(info), /the standalone runtime profile .load. is another function: it takes/.test(info)]).toEqual([true, true]);
     expect(infoChapter).toContain("the folder of the script");
   });
 });

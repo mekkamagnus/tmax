@@ -15,12 +15,12 @@ A script of the standalone runtime adds to a file, reads a file line by line, lo
 - **`load`** reads a file and evaluates each form in the global environment, as Common Lisp does. An error stops the load and says the file and the line.
 - **The folder of the script** is searched by `require-module` before the working directory.
 
-The three names are primitives of TypeScript: they reach the file system, and `load` evaluates code (`L1-ORDER.md`: "TypeScript keeps … the file system"). They are bound by the standalone profile only. The `append-file` and the `load` of the editor do not change.
+The three names are primitives of TypeScript: they reach the file system, and `load` evaluates code (`L1-ORDER.md`: "TypeScript keeps … the file system"). In the standalone runtime profile the three names are bound by that profile alone: none is bound by a `TLispInterpreterImpl` made alone. The editor binds `append-file` and `load` to other functions, which do not change.
 
 What the row changes beside the four points:
 
 - **The interpreter** has a method `executeEach`, and `execute` is a call to it (section 3.4): `load` needs to know the form of the file that was running when an error was made.
-- **The manual** has a section, Files, in its chapter Standalone Runtime, two entries more in its section I/O, and the folder of the script in its list of the search in Standalone Module Loading; `tlisp.info` is rebuilt.
+- **The manual** has a section, Files, in its chapter Standalone Runtime (the entry of `for-each-line`; `append-file` and `load` in prose), a paragraph in the entry of the editor's `append-file` and a sentence in the entry of its `load` that say what the standalone runtime profile does with the names, and the folder of the script in its list of the search in Standalone Module Loading; `tlisp.info` is rebuilt (section 3.8).
 - **`cli.ts`** gives the folder of the script to the interpreter.
 
 ## 2. What is on main today (`9f3a1ce6`)
@@ -87,12 +87,18 @@ The row was begun and graded on `main` `9f3a1ce6` (round 1: 8.5 by codex; round 
 
 **The second rebase (2026-12-21).** The twelve commits of the branch, from `b24657ee` onto `main` `07ca1374` (809 commits), by the word of the user ("do l1 row 7 in place of working on the manual"). Two files were in conflict:
 
-- `docs/tmax/tlisp.info`, a built file, at five commits: the side of `main` was taken at each of them, and the file was built again from the merged `docs/tmax/tlisp.texinfo` (`makeinfo --no-split`, texinfo 7.3) in the commit that follows the twelve. A build of the merged source under its own name in a private folder is the same file: identical after the header, which names the output, and in the tag table, whose byte offsets shift with the length of that header (`info-compare-2.log`). The `tlisp.info` of `main` `07ca1374` is itself the build of its `texinfo` (the same comparison).
+- `docs/tmax/tlisp.info`, a built file, at five commits: the side of `main` was taken at each of them, and the file was built again from the merged `docs/tmax/tlisp.texinfo` (`makeinfo --no-split`, texinfo 7.3) in the commit that follows the twelve, and again after each change of the texinfo since. A build of the merged source under its own name in a private folder is the same file: identical after the header, which names the output, and in the tag table, whose byte offsets shift with the length of that header (`info-compare-2.log`). The `tlisp.info` of `main` `07ca1374` is itself the build of its `texinfo` (the same comparison).
 - `src/tlisp/module-loader.ts`, at the first commit, read on both sides: `main` builds the list of the search roots in `resolveModuleLoaderOptions` (#406), and the folder of the script (`scriptDir`) is the first of that list, where the row had it.
 
-**On the rebased head** (`458fdd84`, with the row S-32c extended and before that was committed): the typechecks of the four projects are clean; the test file gives 68 pass and 0 fail (`green-rebase-3.log`); the file of mutations holds 140, each text found once in its file (`tools/check-mutations.ts`); the texts of the three mutations of the loader stand two spaces deeper, as `main` indented the list.
+**The manual under the rules of the reference.** Between the two heads `main` gained the reference of T-Lisp (#469) with rows that read the manual (`test/unit/tlisp-reference-469.test.ts`): a name has ONE entry; a count of the names the standalone binds; the 52 names of the editor API are bound in the editor and not in the standalone. On the rebased head that file was red (`touched-469-reference-1.log`): `append-file` had three entries and `load` and `for-each-line` two; the standalone bound 167 names for 164; the standalone bound `append-file`. What was done, by the rule of `main` (`GRADE/439/decisions.md`, row 17):
 
-**No grading round ran on the code of either rebase.** The loop of the row was over before the first; the change of the reading was made by the word of the lead. What changed since the grade of round 2 is this section alone: the reading of the place, the rebuilt `tlisp.info`, and the place of the folder of the script in the list of the loader. The chain of the end on the rebased code is what remains before the landing (section 7, when it is written).
+- The manual has one entry by name (section 3.8): `for-each-line` keeps the entry of the section Files; `append-file` and `load` keep the entry of the editor, and a paragraph and a sentence say what the standalone runtime profile does with the name; the two texts of the row are prose in the section Files; I/O has no entry of the three names.
+- The row of S-45 was written again for that shape (it also asserts the one entry by name and the node of each); S-36 asserts that the API of an Editor binds no `for-each-line`.
+- Two rows of `test/unit/tlisp-reference-469.test.ts` were changed, each by a name: the count of the names the standalone binds is 167, and the three of #439 are looked for by name (`NAMES_SINCE_439`); the row "not in the standalone" leaves `append-file` out by name (`BOUND_IN_THE_STANDALONE_TOO`). Its other rows are not changed.
+
+**On the rebased head.** The typechecks of the four projects are clean (`typecheck-rebase-3.log`, and `typecheck:test` again after the change of the two test files: `typecheck-rebase-4.test.out`); the test file gives 68 pass and 0 fail (`green-rebase-5.log`); the file of mutations holds 143, each text found once in its file (`tools/check-mutations.ts`). The test of the reference on this head gives 30 pass and 0 fail (`touched-469-reference-3.log`: 465 s, on `dfebc079` with the five files of that change not yet committed).
+
+**No grading round ran on the code of either rebase.** The loop of the row was over before the first; the change of the reading was made by the word of the lead. What changed since the grade of round 2 is this section alone: the reading of the place, the rebuilt `tlisp.info`, the place of the folder of the script in the list of the loader, and the shape of the manual under the rules of the reference. The chain of the end on the rebased code is what remains before the landing (section 7, when it is written).
 
 ## 3. The rule
 
@@ -196,13 +202,16 @@ The folder is that of the path of the script as it is written: a relative path i
 
 ### 3.8 The manual
 
-`docs/tmax/tlisp.texinfo`:
+`docs/tmax/tlisp.texinfo`. A name has ONE entry in the manual: that is the rule of the reference since #469 (`test/unit/tlisp-reference-469.test.ts`, its rows 1 and 7), and the manual of this row is written under it (section 2.6).
 
-- The chapter Standalone Runtime has a section, Files, between Standalone Module Loading and Formatting Output, with the entries `append-file path content`, `for-each-line function file` and `load file`, and what is built and not decided.
-- Its section Standalone Module Loading lists the search as the `tlisp` command makes it (six items, the folder of the script the third) and says what that folder is. On main the list named three roots.
-- Its section I/O of the reference of the functions has the entries `append-file path content` and `for-each-line function file`, and a sentence that sends to the section Files for `load`. The entry `load file` of the chapter Editor API --- Loading is the editor's and is not changed.
+- The chapter Standalone Runtime has a section, Files, between Standalone Module Loading and Formatting Output. It holds the entry `for-each-line function file`, which is the one entry of that name in the manual, and the texts of `append-file` and of `load` in prose: each sentence is as it was, but neither text is an entry, because the one entry of each of those names is the entry of the editor.
+- `append-file` keeps the entry of the editor, under Editor API --- Files. Its line and its block of examples are those of `main`. A paragraph was added: the standalone runtime profile binds the name too; there a path is taken as it is written (a tilde is not the home folder), a lone half of a surrogate is written as the replacement character, as `write-file` writes it, and the errors are those of section 3.2.
+- `load` keeps the entry of the editor, under Editor API --- Loading. A sentence was added: in the standalone runtime profile `load` is another function, which takes FILE as it is written (the name with `.tlisp` appended when no file has that name), evaluates each form in the global scope and gives `t`; the section Files says the rest.
+- The section Files says that the three names are bound by the standalone runtime profile, `for-each-line` by it alone, and that the `append-file` and the `load` of the editor are other functions, with their places.
+- Its section Standalone Module Loading lists the search as the `tlisp` command makes it (six items, the folder of the script the third) and says what that folder is. On `main` `9f3a1ce6` the list named three roots.
+- Its section I/O has no entry of the three names (before 2026-12-21 it had two: `append-file path content` and `for-each-line function file`). It says that the section Files describes `append-file` and `for-each-line`, where their entries are, and that the `load` of the standalone runtime profile is described there.
 
-`docs/tmax/tlisp.info` is built from it with `makeinfo --no-split`. It keeps its 45 nodes: a section is not a node.
+`docs/tmax/tlisp.info` is built from it with `makeinfo --no-split`. It has the 51 nodes of the manual of `main` `07ca1374`: a section is not a node (the branch has one section more, Files, and as many nodes).
 
 ## 4. Completion Criteria
 
@@ -267,7 +276,7 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 - **S-34 — each call reads the text again.** Loaded twice, the forms run twice and a spy sees two reads of the path; changed between two loads, the new text is evaluated.
 - **S-34b — the same failing file twice.** A failure inside a function of the file names the same line at the first load and at the second.
 - **S-35 — the errors.** No argument and two arguments: `load requires exactly 1 argument`. A number: `load requires a string argument`. A disabled file system: `load filesystem access is disabled`, and no form of the file is evaluated.
-- **S-36 — the name, the editor, the docstring.** A `TLispInterpreterImpl` made alone has no `load`. In an Editor, `load` gives nil on a synchronous call and keeps its own error. `(doc 'load)` begins with `load (file)` and holds phrases of its docstring. `apropos` gives the name once.
+- **S-36 — the name, the editor, the docstring.** A `TLispInterpreterImpl` made alone has no `load`. In an Editor, `load` gives nil on a synchronous call and keeps its own error; the API of an Editor binds no `for-each-line`. `(doc 'load)` begins with `load (file)` and holds phrases of its docstring. `apropos` gives the name once.
 - **S-46 — a shebang.** A file that begins with one: the shebang is not taken away, and the evaluation fails with `#!/usr/bin/env` as an undefined symbol at line 1.
 - **S-47 — a file that loads itself.** The entry point exits with 1, and the error names the file at two loads.
 - **S-48 — a function of the script.** The line is that of the form of the file that called it.
@@ -289,7 +298,7 @@ Each criterion but S-50 and S-51 is one test or more in `test/unit/files-439.tes
 
 - **S-44b — a module loaded before.** A module loaded from the working folder is the module a later ask gives under another alias: its file is read once, and it is given even when its file is gone. An interpreter that never loaded it does not find it.
 - **S-10b — FUNCTION is looked up once.** A function defined again under the name given to `for-each-line` during the reading does not get the lines after.
-- **S-45 — the manual and its info file.** The section Files with its three entries and its phrases; the list of the search with the folder of the script as the third item of the list, and its phrases; the two entries of I/O, the phrase of its sentence, and the sentence that sends to the section Files for `load`; no line with the word `defun` in the section Files; the three entries and the folder of the script in `tlisp.info`.
+- **S-45 — the manual and its info file.** The section Files: the entry of `for-each-line` alone, `append-file` and `load` in prose, no line with the word `defun`, and its phrases. Each of the three names has ONE entry in the manual: `for-each-line` in that section, under the node Standalone Runtime; `append-file` under Editor API --- Files and `load` under Editor API --- Loading, and those two say that the standalone runtime profile binds the name (their phrases are listed in the row). The list of the search with the folder of the script as the third item of six, and its phrases. I/O has no entry of the three names and sends to the section Files. `tlisp.info` has each of the three entries once (in the chapter Standalone Runtime, the one of `for-each-line`), the two sentences of the standalone runtime profile and the folder of the script.
 
 **The docstrings**
 

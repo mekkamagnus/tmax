@@ -1596,16 +1596,11 @@ Write @var{content} to @var{path}.  Available in the standalone runtime
 profile.
 @end deffn
 
-@deffn Function append-file path content
-Add @var{content} at the end of the file @var{path}, making the file
-when it is not there.  Available in the standalone runtime profile
-(@ref{Standalone Runtime}).
-@end deffn
-
-@deffn Function for-each-line function file
-Call @var{function} with each line of @var{file}.  Available in the
-standalone runtime profile (@ref{Standalone Runtime}).
-@end deffn
+In the standalone runtime profile, @code{append-file} adds to a file
+and @code{for-each-line} reads a file line by line, as the section
+Files of @ref{Standalone Runtime} says.  The entry of
+@code{append-file} is under @ref{Editor API --- Files}, and the one of
+@code{for-each-line} is in that section.
 
 @deffn Function file-exists? path
 Return true when @var{path} exists.  Available in the standalone runtime
@@ -2497,7 +2492,10 @@ module names is rejected.
 
 The standalone runtime adds to a file, reads a file line by line and
 loads a file of forms.  The three names are bound by the standalone
-runtime profile only.
+runtime profile; @code{for-each-line} by it alone.  The
+@code{append-file} and the @code{load} of the editor are other
+functions: their entries are under @ref{Editor API --- Files} and
+@ref{Editor API --- Loading}.
 
 @example
 @group
@@ -2513,8 +2511,8 @@ last line gives its text when the file does not end with a newline.
 @code{for-each-line} reads the file in pieces of 65,536 bytes and gives
 a line to its function when the piece that holds its end has been read.
 
-@deffn Function append-file path content
-Add @var{content}, a string, at the end of the file @var{path} and give
+In the standalone runtime profile, @code{append-file} adds
+@var{content}, a string, at the end of the file @var{path} and gives
 @code{nil}.  The file is made when it is not there; the folder of
 @var{path} must be there.  The write is complete when the call
 returns: the next read of the file gives the text.  Nothing else is
@@ -2523,9 +2521,7 @@ as it is written: a tilde is not the home folder, as for
 @code{write-file}.  It takes two arguments exactly.  An argument that
 is not a string is an error.  A file that cannot be written makes an
 error whose message is @code{append-file failed} and whose details hold
-@var{path} and the message of the system.  Available in the
-standalone runtime profile.
-@end deffn
+@var{path} and the message of the system.
 
 @deffn Function for-each-line function file
 Call @var{function} with each line of @var{file}, a string, from the
@@ -2561,9 +2557,9 @@ takes two arguments exactly.  The name is built and not decided.
 Available in the standalone runtime profile.
 @end deffn
 
-@deffn Function load file
-Read @var{file} and evaluate each of its forms in the global scope, as
-the top level of a script does; give @code{t}.  The value of the last
+In the standalone runtime profile, @code{load} reads @var{file} and
+evaluates each of its forms in the global scope, as the top level of a
+script does, and gives @code{t}.  The value of the last
 form is not given.  A function the file defines and a variable made at
 its top level are seen by the code after the load; a function of a
 module does not see them.  The module the file loads stays loaded.
@@ -2595,14 +2591,13 @@ symbols, and, when the rest of the file reads, the evaluation fails at
 line 1.  A file that is not there makes the error
 @code{load: file not found 'FILE'}.  The @code{load} of the editor
 (@ref{Editor API --- Loading}) gives @code{nil} and searches a load
-path.  Available in the standalone runtime profile.
+path.
 
 The value @code{t}, the name with @file{.tlisp} appended, the line of
 the form that was running for an error that places no expression of
 the file, a return being part of a line, the text of a file being that
 of @code{read-file}, and the shebang not being taken away are built and
 not decided.
-@end deffn
 
 @section Formatting Output
 
@@ -6345,6 +6340,15 @@ one) is replaced by U+FFFD before the write.  A path that begins with
 @code{~} names the home folder.  The file is read with
 @code{read-file-content}.
 
+The standalone runtime profile binds @code{append-file} too
+(@ref{Standalone Runtime}).  There @var{filename} is taken as it is
+written: a tilde is not the home folder.  A lone half of a surrogate is
+written as the replacement character, as @code{write-file} writes it.
+An argument that is not a string gives @samp{append-file requires a
+string argument}; a write that fails gives @samp{append-file failed},
+with the path and the message of the system in the details; a disabled
+file system gives @samp{append-file filesystem access is disabled}.
+
 A count of arguments other than two is the error
 @samp{append-file requires exactly 2 arguments}; an argument that is not a
 string gives @samp{append-file requires a string for argument at position
@@ -8083,6 +8087,11 @@ as values such as @code{#<lambda>} rather than raw object strings.
 @deffn Function load file
 Read and evaluate a T-Lisp file.  @var{file} may be absolute, relative
 to the current working directory, or resolvable from @code{load-path}.
+In the standalone runtime profile @code{load} is another function: it
+takes @var{file} as it is written (the name with @file{.tlisp} appended
+when no file has that name), evaluates each form in the global scope
+and gives @code{t}; the section Files of @ref{Standalone Runtime}
+says the rest.
 @end deffn
 
 @deffn Function load-path-add directory
