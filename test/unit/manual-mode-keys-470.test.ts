@@ -1,7 +1,8 @@
 /**
  * @file manual-mode-keys-470.test.ts
  * @description #470: a major mode that has keys of its own has its section in the manual of the editor
- * (`docs/tmax/tmax.texinfo`), and every one of its keys is an item there with the command it runs.
+ * (`docs/tmax/tmax.texinfo`), every one of its keys is an item there with the command it runs, and every message an item
+ * quotes is a message the code prints.
  *
  * A key is a key OF A MAJOR MODE in two ways, both read from the code:
  * - by a binding that names the mode: `(key-bind "KEY" "FORM" "STATE" "MAJOR-MODE")` in a file `*.tlisp` under
@@ -15,24 +16,35 @@
  * of a heading (`@chapter`, `@section`, `@subsection`, `@subsubsection`, or the `…heading` forms) that holds its
  * STATEMENT — the words `major mode` followed by `@code{MODE}` — up to the next heading of the same or a higher
  * level; of the spans that hold the statement the deepest one is the section, there is ONE, and no shallower heading
- * holds a statement of its own outside it. A line of comment of texinfo (`@c …`) is read neither as a statement nor as
- * the description of an item. A key is written whole between `@kbd{…}` or `@key{…}` (`@item @kbd{C-c C-c}`,
- * `@item @key{RET}`), or as the first word of the item; a line `@itemx` continues the item before it, and its key is
- * a key of that item. Three keys are read under one name whatever their spelling in the code or in the manual: Enter
- * (`Enter`, `RET`, `Return`), Tab (`Tab`, `TAB`) and Escape (`Escape`, `ESC`, `Esc`). Every other key keeps its case:
- * `S` and `s` are two keys.
+ * holds a statement of its own outside it. A line of comment of texinfo (`@c …` or `@comment …`) is read as nothing.
+ * A key is written whole between `@kbd{…}` or `@key{…}` (`@item @kbd{C-c C-c}`, `@item @key{RET}`), or as the first
+ * word of the item, and keeps its case and its characters (`S` is not `s`); a line `@itemx` that follows an item line
+ * at once continues that item, and its key is a key of it. Three keys are read under one name whatever their spelling
+ * in the code or in the manual: Enter (`Enter`, `RET`, `Return`), Tab (`Tab`, `TAB`) and Escape (`Escape`, `ESC`,
+ * `Esc`).
+ *
+ * A MESSAGE is what the section of a mode quotes in `@code{…}` and what begins with one of the words of
+ * `MESSAGE_STARTS`: a note of the status line, a question of the minibuffer, a line of a buffer. The code prints a
+ * message by a call of `editor-set-status`, `message`, `completing-read`, `read-from-minibuffer`, `read-string` or
+ * `buffer-append` in a file `*.tlisp` under `src/tlisp/core`: a message is PRINTED when it equals a run of the
+ * literals of one call, what stands between two literals being anything (a `@var{…}` of the manual stands there).
  *
  * Rows:
- * - Row 1: the search finds the modes, the bindings, the keymaps and the sections (the row cannot pass on nothing), and
- *   the reader keeps the case of a key.
+ * - Row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code (the row
+ *   cannot pass on nothing), and the reader keeps the case of a key.
  * - Row 2: every major mode that has a key of its own, save the modes of `MODES_WITH_KEYS_NOT_LANDED`, has one section.
- * - Row 3: every key of such a mode is an item of its section, and EVERY item that names the key names, in `@code{…}`, a
- *   function that a form bound to that key in that mode calls, by its name as the code spells it or by its short name.
- *   What the item SAYS of the command is read by a reader, not by this test.
- * - Row 4: no item of the section of a mode names a key that is not a key of that mode: a table that is not a table
- *   of its keys cannot stand there.
+ * - Row 3: every key of such a mode is an item of its section; each table of the section tells the keys of ONE keymap
+ *   of the mode; EVERY item that names a key names, in `@code{…}`, a function that a form bound to that key in that
+ *   keymap calls (by its name as the code spells it or by its short name); and each key of each keymap has an item
+ *   that names a function of ITS form. What the item SAYS of the command is read by a reader, not by this test.
+ * - Row 4: no item of the section of a mode names a key that is not a key of that mode; no item stands outside a
+ *   table, and no `@itemx` stands apart from every item.
  * - Row 5: every keymap initialised under `src` is classed exactly once: a keymap of the section of a mode, one of the
  *   states of the editor, or one of `KEYMAPS_OF_NO_MAJOR_MODE`; and every name the tables hold is in the code.
+ * - Row 6: every message the section of such a mode quotes is printed by the code (a sequence of the literals of ONE call
+ *   that prints, each `@var{…}` of the manual standing for a value the call computes); a message built in another function
+ *   than the call that prints it stands in `WRITTEN_ELSEWHERE` with its file, and each part of it is held by a literal of
+ *   that file.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -93,6 +105,21 @@ const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
 /** The keymaps of the four states of the editor, filled by the bindings of every buffer (`keymaps.tlisp`): their keys are the items of the chapter "Key Bindings". */
 const KEYMAPS_OF_THE_STATES: string[] = ["normal", "insert", "visual", "command"];
 
+/** The words a message quoted in the manual begins with: a note of the status line, a question of the minibuffer, a line of a buffer. */
+const MESSAGE_STARTS = /^(Stagehand|grep|dired|untracked|checked|detached|cherry|revert|applied|nothing|no |empty|resolve|refusing|Discard|Checkout|Cherry|Revert|Drop|Delete|Make directory|Rename|Copy|Not |Deleted|Deletion|mkdir|unborn|HEAD |commit |No |Source|WIP)/;
+/** A message the manual quotes that no ONE call of the core prints, with the file whose literals hold each part of it and why; a message written by another program (git) names no file. */
+const WRITTEN_ELSEWHERE: Readonly<Record<string, { file: string; why: string }>> = {
+  "WIP on @var{branch}: @var{sha} @var{subject}": { file: "", why: "the subject of a stash is written by git: the code prints it as it came (stagehand-stash-emit)" },
+  "Stagehand: Apply this stash? (may conflict) (y/n)": { file: "stagehand/stash.tlisp", why: "the words of the question are a literal given to stagehand-stash-act, which builds the prompt in another function" },
+  "Stagehand: Pop this stash? (may conflict) (y/n)": { file: "stagehand/stash.tlisp", why: "the words of the question are a literal given to stagehand-stash-act, which builds the prompt in another function" },
+  "Stagehand: Drop this stash? <@var{ref}> (y/n)": { file: "stagehand/stash.tlisp", why: "the words of the question are a literal given to stagehand-stash-act, which builds the prompt in another function" },
+  "unborn: @var{branch}": { file: "stagehand/status.tlisp", why: "the second line of the status buffer is built by stagehand-head-line, in another function than the call that appends it" },
+  "HEAD detached at @var{sha}": { file: "stagehand/status.tlisp", why: "the second line of the status buffer is built by stagehand-head-line, in another function than the call that appends it" },
+  "Stagehand-Diff: section: @var{name}": { file: "stagehand/status.tlisp", why: "the title of the view of a section is built where d asks for it, and given to stagehand-diff-open" },
+};
+/** The parts of a message between its placeholders, their ends blank, the empty ones left out. */
+const partsOf = (message: string): string[] => message.split(/@var\{[^}]*\}|@dots\{\}/).map((part) => part.replace(/^\s+|\s+$/g, "")).filter((part) => part !== "");
+
 /** Every file under a folder of the repository, by a walk. */
 function walk(rel: string, out: string[] = []): string[] {
   for (const name of readdirSync(join(REPO, rel))) {
@@ -114,6 +141,7 @@ function sourceLines(rel: string): { text: string; line: number }[] {
 
 const STRING = `"((?:[^"\\\\]|\\\\.)*)"`;
 const BINDING = new RegExp(`\\(key-bind ${STRING}\\s+${STRING}(?:\\s+"([^"]*)")?(?:\\s+"([^"]*)")?`, "g");
+const LITERAL = new RegExp(STRING, "g");
 const fromSource = (s: string): string => s.replace(/\\(.)/g, "$1");
 
 /** Every binding of the core that names a major mode: the key, the form, the state, the mode. */
@@ -154,30 +182,29 @@ const KEYMAPS: Keymap[] = (() => {
 })();
 const keymapNamed = (name: string): Keymap | undefined => KEYMAPS.find((k) => k.name === name);
 
-/** One key of a mode: its spelling as the code spells it, the form it runs, the state it is bound in ("" for the key of a buffer-local keymap). */
-type ModeKey = { key: string; form: string; state: string; mode: string };
+/** A key of a mode with the place it comes from: `by` is the name of the keymap of its buffer, or `(key-bind)` for a binding that names the mode. */
+type ModeKey = { key: string; form: string; state: string; mode: string; by: string };
 const keymapsOf = (mode: string): readonly string[] => KEYMAPS_OF_A_SECTION[mode] ?? [];
 /** Every key of a major mode: the keys of its keymaps and the bindings that name it. */
 const keysOf = (mode: string): ModeKey[] => [
-  ...keymapsOf(mode).flatMap((name) => (keymapNamed(name)?.keys ?? []).map((k) => ({ key: k.key, form: k.form, state: "", mode }))),
-  ...MODE_BINDINGS.filter((b) => b.mode === mode).map((b) => ({ key: b.key, form: b.form, state: b.state, mode })),
+  ...keymapsOf(mode).flatMap((name) => (keymapNamed(name)?.keys ?? []).map((k) => ({ key: k.key, form: k.form, state: "", mode, by: name }))),
+  ...MODE_BINDINGS.filter((b) => b.mode === mode).map((b) => ({ key: b.key, form: b.form, state: b.state, mode, by: "(key-bind)" })),
 ];
 /** Every major mode that has a key of its own. */
 const MODES_WITH_KEYS: string[] = REGISTERED_MODES.filter((mode) => keysOf(mode).length > 0);
 
-/** The keys the manual and the code spell under one name; every other key keeps its case (`S` is not `s`). */
+/** The keys the manual and the code spell under one name; every other key keeps its case and its characters (`S` is not `s`). */
 const sameKey = (key: string): string => {
-  const k = key.replace(/^<|>$/g, "");
-  if (k === "Enter" || k === "RET" || k === "Return") return "Enter";
-  if (k === "Tab" || k === "TAB") return "Tab";
-  if (k === "Escape" || k === "ESC" || k === "Esc") return "Escape";
-  return k;
+  if (key === "Enter" || key === "RET" || key === "Return") return "Enter";
+  if (key === "Tab" || key === "TAB") return "Tab";
+  if (key === "Escape" || key === "ESC" || key === "Esc") return "Escape";
+  return key;
 };
 
 /** The spelling of texinfo read back: `@@` is `@`, `@{` is `{`, `@}` is `}`. */
 const fromTexinfo = (s: string): string => s.replace(/@([@{}])/g, "$1");
-/** A line of comment of texinfo (`@c …`): it is read neither as a statement nor as the description of an item. */
-const isComment = (l: string): boolean => /^@c\s/.test(l);
+/** A line of comment of texinfo (`@c …`, `@comment …`): it is read as nothing. */
+const isComment = (l: string): boolean => /^@(c|comment)(\s|$)/.test(l);
 
 /** The level of a heading of the manual; a line that is no heading gives 0. */
 const LEVELS: Readonly<Record<string, number>> = {
@@ -205,21 +232,25 @@ const SPANS: Span[] = (() => {
     return { level: h.level, title: h.title, start: h.line, end };
   });
 })();
-/** The statement of a mode: the words `major mode` followed by `@code{MODE}`, on the lines of a span that are not comments. */
+/** The statement of a mode: the words `major mode` followed by `@code{MODE}` (the words can be cut by the end of a line). */
 const statementOf = (mode: string): RegExp => new RegExp(`major mode\\s+@code\\{${mode.replace(/[-]/g, "\\-")}\\}`);
-const linesOf = (span: Span): string[] => MANUAL_LINES.slice(span.start, span.end).filter((l) => !isComment(l));
-/** The section of a mode: the deepest span that holds its statement, when exactly one does and no shallower heading holds a statement of its own; else undefined (and `why` says which). */
+/** The lines of a text that are not comments, joined: a statement or a message can be cut by the end of a line. */
+const textOf = (lines: string[]): string => lines.filter((l) => !isComment(l)).join("\n");
+/** The section of a mode: the deepest span that holds its statement, when exactly one does and no shallower heading holds a statement of its own outside it; else undefined (and `why` says which). */
 function sectionOf(mode: string): { span: Span | undefined; why: string } {
   const re = statementOf(mode);
-  const holding = SPANS.filter((s) => re.test(linesOf(s).join("\n")));
+  const holding = SPANS.filter((s) => re.test(textOf(MANUAL_LINES.slice(s.start, s.end))));
   if (holding.length === 0) return { span: undefined, why: "no heading of the manual holds the statement of the mode" };
   const deepest = Math.max(...holding.map((s) => s.level));
   const found = holding.filter((s) => s.level === deepest);
   if (found.length !== 1) return { span: undefined, why: `${found.length} headings hold the statement of the mode (${found.map((s) => `@ ${s.title} (line ${String(s.start + 1)})`).join("; ")})` };
   const span = found[0]!;
-  // a shallower heading that holds a statement OUTSIDE the section: a second statement of its own
-  const own = holding.find((s) => s.end > s.start && MANUAL_LINES.slice(s.start, s.end).some((l, i) => !isComment(l) && re.test(l) && !(s.start + i >= span.start && s.start + i < span.end)));
-  if (own) return { span: undefined, why: `the statement stands also under the shallower heading "@ ${own.title}" (line ${String(own.start + 1)})` };
+  // a shallower heading that holds a statement of its own: one on a line of its span OUTSIDE the section
+  for (const s of holding) {
+    if (s.level >= span.level) continue;
+    const outside = textOf([...MANUAL_LINES.slice(s.start, span.start), ...MANUAL_LINES.slice(span.end, s.end)]);
+    if (re.test(outside)) return { span: undefined, why: `the statement stands also under the shallower heading "@ ${s.title}" (line ${String(s.start + 1)})` };
+  }
   return { span, why: "" };
 }
 
@@ -233,23 +264,27 @@ const itemLine = (n: number): { key: string; continues: boolean } | undefined =>
   return { key: sameKey(fromTexinfo(spelled)), continues: m[1] === "itemx" };
 };
 
-/** An item of a table of the manual: the keys it names and the names it gives between the braces of `@code`. A line `@itemx` continues the item before it: its key is one of the keys of that item, and the description after the last of these lines is the item's. An `@item` that stands outside a table (`@table … @end table`) is no item. */
-type Item = { keys: string[]; codeNames: string[]; line: number };
+/** An item of a table of the manual: the keys it names, the names it gives between the braces of `@code`, the number of its table in the section (-1 outside a table), and what is wrong with its place ("" when nothing). A line `@itemx` that follows an item line at once continues that item: its key is one of the keys of the item, and the description after the last of these lines is the item's. */
+type Item = { keys: string[]; codeNames: string[]; line: number; table: number; wrong: string };
 const itemsOf = (span: Span): Item[] => {
   const out: Item[] = [];
-  let inTable = false;
+  let inTable = -1;
+  let table = 0;
   for (let n = span.start; n < span.end; n++) {
-    if (/^@table\b/.test(MANUAL_LINES[n]!)) inTable = true;
-    if (/^@end table\b/.test(MANUAL_LINES[n]!)) inTable = false;
+    if (/^@table\b/.test(MANUAL_LINES[n]!)) inTable = table++;
+    if (/^@end table\b/.test(MANUAL_LINES[n]!)) inTable = -1;
     const line = itemLine(n);
-    if (!inTable || !line || line.continues) continue;
+    if (!line) continue;
+    // a continuation that follows an item line at once is read with that item
+    if (line.continues && itemLine(n - 1)) continue;
     const keys = [line.key];
     let last = n;
     while (last + 1 < span.end && itemLine(last + 1)?.continues) { last++; keys.push(itemLine(last)!.key); }
     let end = last + 1;
     while (end < span.end && !/^@item|^@end table/.test(MANUAL_LINES[end]!)) end++;
-    const body = MANUAL_LINES.slice(last + 1, end).filter((l) => !isComment(l)).join("\n");
-    out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1 });
+    const body = textOf(MANUAL_LINES.slice(last + 1, end));
+    const wrong = [line.continues ? "an @itemx apart from every item" : "", inTable < 0 ? "an item outside a table" : ""].filter((w) => w !== "").join(", ");
+    out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1, table: inTable, wrong });
   }
   return out;
 };
@@ -271,11 +306,69 @@ const namesAFunctionOf = (names: string[], forms: string[]): boolean => forms.so
 /** The major modes whose section this piece writes: those with a key of their own that are not of the list of the pieces not landed. */
 const LANDED_MODES: string[] = MODES_WITH_KEYS.filter((mode) => !MODES_WITH_KEYS_NOT_LANDED.includes(mode));
 
-describe("#470 — a major mode that has keys of its own has its section in the manual, and its keys are items there", () => {
-  test("row 1: the search finds the modes, the bindings, the keymaps and the sections, and the reader keeps the case of a key", () => {
+// ---- the messages the code prints -----------------------------------------------------------------------------------------------------
+const PRINTING_HEADS = ["(editor-set-status", "(message ", "(completing-read", "(read-from-minibuffer", "(read-string ", "(buffer-append"];
+/** The balanced form that begins at `at` in `text` (a string or a comment of a line is skipped). */
+function formAt(text: string, at: number): string {
+  let depth = 0;
+  for (let end = at; end < text.length; end++) {
+    const ch = text[end];
+    if (ch === '"') { end++; while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1; continue; }
+    if (ch === ";") { while (end < text.length && text[end] !== "\n") end++; continue; }
+    if (ch === "(") depth++;
+    if (ch === ")") { depth--; if (depth === 0) return text.slice(at, end + 1); }
+  }
+  return text.slice(at);
+}
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A literal of T-Lisp as the reader reads it: `\\n` is a line break, `\\t` a tab, another letter after a backslash is that letter. */
+const literalOf = (s: string): string => s.replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c === "t" ? "\t" : c));
+/** What stands between two literals of a call in the list of the messages of the code: a value the call computes. */
+const GAP = "\u0001";
+/** Every sequence in order of the literals of every call that prints in the core (each literal kept or left out: a call with branches prints several messages), its literals joined by GAP: what stands between two literals of the code is a value the call computes (a `@var{…}` of the manual stands there). A line break is no part of a message. A call of more than twelve literals gives its runs of six consecutive literals only. */
+const PRINTED: string[] = CORE_FILES.flatMap((file) => {
+  const text = readFileSync(join(REPO, file), "utf8");
+  return PRINTING_HEADS.flatMap((head) => {
+    const out: string[] = [];
+    for (let from = text.indexOf(head); from >= 0; from = text.indexOf(head, from + head.length)) {
+      const literals = [...formAt(text, from).matchAll(LITERAL)].map((m) => literalOf(m[1]!).replace(/\n/g, ""));
+      if (literals.length > 12) {
+        for (let i = 0; i < literals.length; i++) for (let j = i; j < Math.min(literals.length, i + 6); j++) out.push(literals.slice(i, j + 1).join(GAP));
+        continue;
+      }
+      for (let mask = 1; mask < 2 ** literals.length; mask++) out.push(literals.filter((_, k) => (mask & (1 << k)) !== 0).join(GAP));
+    }
+    return out;
+  });
+});
+/** The literals of the files named by WRITTEN_ELSEWHERE, as the reader reads them, their line breaks left out. */
+const LITERALS_OF: Readonly<Record<string, string[]>> = Object.fromEntries(
+  [...new Set(Object.values(WRITTEN_ELSEWHERE).map((w) => w.file))].filter((file) => file !== "").map((file) => [file, [...readFileSync(join(REPO, "src/tlisp/core", file), "utf8").matchAll(LITERAL)].map((m) => literalOf(m[1]!).replace(/\n/g, ""))]),
+);
+/** Whether a message of the code (a sequence of literals of one call) says what the manual quotes: each `@var{…}` or `@dots{}` of the manual stands for a GAP or for nothing, and a GAP can stand between two parts of the manual too (a branch of the call holds the value). */
+const PLACEHOLDER = /@var\{[^}]*\}|@dots\{\}/;
+const ANY_GAP = `${GAP}?`;
+const says = (printed: string, quoted: string): boolean => new RegExp(`^${quoted.split(PLACEHOLDER).map(escapeRe).join(ANY_GAP)}$`).test(printed);
+/** Every message the span quotes in `@code{…}`, its lines joined by a space (a message can be cut by the end of a line). */
+const messagesOf = (span: Span): string[] =>
+  [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@code\{((?:@var\{[^}]*\}|@dots\{\}|@.|[^{}])*)\}/g)]
+    .map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""))
+    .filter((c) => c.includes(" ") && MESSAGE_STARTS.test(c));
+/** Whether the code prints a message the manual quotes. */
+const printedSomewhere = (quoted: string): boolean => {
+  // the first word of the message (with the space after it): every literal of the code that begins a such message begins with it
+  const first = quoted.split(/@var\{|@dots\{/)[0] ?? "";
+  const word = first.includes(" ") ? first.slice(0, first.indexOf(" ") + 1) : first;
+  // the values of a branch of a call are not always between the parts the manual quotes: the message is read with its gaps and without them
+  return PRINTED.some((p) => p.startsWith(word) && (says(p, quoted) || says(p.split(GAP).join(""), quoted)));
+};
+
+describe("#470 — a major mode that has keys of its own has its section in the manual, its keys are items there, and its messages are printed by the code", () => {
+  test("row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code, and the reader keeps the case of a key", () => {
     expect(REGISTERED_MODES.length).toBeGreaterThan(30);
     expect(MODE_BINDINGS.length).toBeGreaterThan(100);
     expect(KEYMAPS.length).toBeGreaterThan(15);
+    expect(PRINTED.length).toBeGreaterThan(1000);
     for (const name of Object.values(KEYMAPS_OF_A_SECTION).flat()) expect(keymapNamed(name)?.keys.length, `the keys of the keymap ${name}`).toBeGreaterThan(0);
     expect(LANDED_MODES).toEqual([...LANDED_MODES].sort());
     expect(LANDED_MODES.length).toBeGreaterThan(5);
@@ -283,6 +376,12 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(sameKey("S"), "S is not s").not.toBe(sameKey("s"));
     expect(sameKey("RET"), "RET is Enter").toBe(sameKey("Enter"));
     expect(itemsOf(sectionOf("grep").span!).map((i) => i.keys.join("/")), "the items of the table of the search").toEqual(["Enter", "n", "p", "g", "q"]);
+    // the reader of the messages proves itself: one message the code prints, one with a value it computes, and two it does not
+    expect(printedSomewhere("Stagehand: done"), "the code prints Stagehand: done").toBe(true);
+    expect(printedSomewhere("Stagehand: nothing to do for @var{name}"), "the code prints Stagehand: nothing to do for with a value after").toBe(true);
+    expect(printedSomewhere("Stagehand: done now"), "the code does not print Stagehand: done now").toBe(false);
+    expect(printedSomewhere("Stagehand: nothing to do for"), "a message that stops before the value of the code is not printed").toBe(false);
+    expect(messagesOf(sectionOf("grep").span!).length, "the messages the section of the search quotes").toBeGreaterThan(5);
   });
 
   test("row 2: every major mode that has a key of its own has ONE section in the manual, save the modes of the piece not landed", () => {
@@ -293,32 +392,44 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(keyless, "names of the tables that are no major mode registered").toEqual([]);
   });
 
-  test("row 3: every key of such a mode is an item of its section, and every item that names the key names a function that a form bound to the key calls", () => {
+  test("row 3: every key of such a mode is an item of its section; each table tells the keys of one keymap; every item of a key names its command, and each key of each keymap has an item that names its form", () => {
     const wrong: string[] = [];
     let count = 0;
     for (const mode of LANDED_MODES) {
       const items = itemsOf(sectionOf(mode).span!);
-      for (const k of keysOf(mode)) {
+      const keys = keysOf(mode);
+      for (const table of new Set(items.map((i) => i.table))) {
+        const ofTable = items.filter((i) => i.table === table);
+        // the places the keys of this table come from, told by the command each item names: ONE
+        const origins = new Set<string>();
+        for (const item of ofTable) for (const key of item.keys) {
+          const fitting = keys.filter((x) => sameKey(x.key) === key && namesAFunctionOf(item.codeNames, [x.form]));
+          if (fitting.length === 0) wrong.push(`${mode} ${key} (line ${String(item.line)}): its item names none of ${keys.filter((x) => sameKey(x.key) === key).flatMap((x) => functionsCalledIn(x.form)).join(", ")}`);
+          for (const x of fitting) origins.add(x.by);
+        }
+        if (origins.size > 1) wrong.push(`${mode} (the table of the line ${String(ofTable[0]!.line)}): its items tell the keys of ${origins.size} places (${[...origins].join(", ")})`);
+      }
+      for (const k of keys) {
         count++;
         const mine = items.filter((i) => i.keys.includes(sameKey(k.key)));
         if (mine.length === 0) wrong.push(`${mode} ${k.key}: no item of its section`);
-        else {
-          const forms = keysOf(mode).filter((x) => sameKey(x.key) === sameKey(k.key)).map((x) => x.form);
-          for (const item of mine) if (!namesAFunctionOf(item.codeNames, forms)) wrong.push(`${mode} ${k.key} (line ${String(item.line)}): its item names none of ${forms.flatMap(functionsCalledIn).join(", ")}`);
-        }
+        else if (!mine.some((i) => namesAFunctionOf(i.codeNames, [k.form]))) wrong.push(`${mode} ${k.key} (of ${k.by}): no item names a function of its form ${functionsCalledIn(k.form).join(", ")}`);
       }
     }
     expect(count, "the keys of the modes whose section is written").toBeGreaterThan(60);
     expect(wrong).toEqual([]);
   });
 
-  test("row 4: no item of the section of a mode names a key that is not a key of that mode", () => {
+  test("row 4: no item of the section of a mode names a key that is not a key of that mode; no item stands outside a table or apart from every item", () => {
     const stray: string[] = [];
     for (const mode of LANDED_MODES) {
       const bound = new Set(keysOf(mode).map((k) => sameKey(k.key)));
-      for (const item of itemsOf(sectionOf(mode).span!)) for (const key of item.keys) if (!bound.has(key)) stray.push(`${mode} line ${String(item.line)}: ${key}`);
+      for (const item of itemsOf(sectionOf(mode).span!)) {
+        if (item.wrong !== "") stray.push(`${mode} line ${String(item.line)}: ${item.wrong}`);
+        for (const key of item.keys) if (!bound.has(key)) stray.push(`${mode} line ${String(item.line)}: ${key}`);
+      }
     }
-    expect(stray, "items of the sections of the modes that name no key of their mode").toEqual([]);
+    expect(stray, "items of the sections of the modes that name no key of their mode, or that stand in a wrong place").toEqual([]);
   });
 
   test("row 5: every keymap initialised under src is classed exactly once, and every name of the tables is in the code", () => {
@@ -328,5 +439,30 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(initialised.filter((n) => classed(n) > 1), "keymaps classed more than once").toEqual([]);
     const stale = [...Object.values(KEYMAPS_OF_A_SECTION).flat(), ...KEYMAPS_OF_THE_STATES, ...KEYMAPS_OF_NO_MAJOR_MODE].filter((n) => !initialised.includes(n));
     expect(stale, "names of the tables that the source does not initialise").toEqual([]);
+  });
+
+  test("row 6: every message the section of such a mode quotes is printed by the code, or is held by the literals of the file it names", () => {
+    const notPrinted: string[] = [];
+    let count = 0;
+    for (const mode of LANDED_MODES) {
+      for (const message of new Set(messagesOf(sectionOf(mode).span!))) {
+        if (message in WRITTEN_ELSEWHERE) continue;
+        count++;
+        if (!printedSomewhere(message)) notPrinted.push(`${mode}: ${message}`);
+      }
+    }
+    const sections = new Map(LANDED_MODES.map((mode) => [mode, messagesOf(sectionOf(mode).span!)]));
+    for (const [message, where] of Object.entries(WRITTEN_ELSEWHERE)) {
+      expect(where.why.length, `the reason of "${message}"`).toBeGreaterThan(20);
+      expect([...sections.values()].some((messages) => messages.includes(message)), `"${message}" is quoted in the manual`).toBe(true);
+      if (where.file === "") {
+        expect(where.why, `the reason of "${message}" names git`).toContain("git");
+        continue;
+      }
+      // the parts of such a message are cut by the literals of the file: each WORD of a part is held by a literal of it
+      expect(partsOf(message).flatMap((part) => part.split(" ")).filter((word) => word !== "" && !(LITERALS_OF[where.file] ?? []).some((literal) => literal.includes(word))), `the words of "${message}" that no literal of ${where.file} holds`).toEqual([]);
+    }
+    expect(count, "the messages the sections quote").toBeGreaterThan(80);
+    expect(notPrinted, "messages quoted that no call of the core prints").toEqual([]);
   });
 });
