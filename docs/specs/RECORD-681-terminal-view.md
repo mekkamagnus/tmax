@@ -235,6 +235,17 @@ socket, temp folder and home typed in its command line.
   without a break, the second stale. A script of the tab replaced the wrong half of the line. The line is one
   statement again, with the numbers it held: prompt 15511, spec 4813, verdict 1314, coach 1884.
 
+- M-33. THE SCOPE OF A POINT, chosen by the LEAD and not by the user (2026-12-20 at 19:55, the end of
+  `TERM681-ORDER.md`; read by the tab at 21:55): the rows that leave the top of a SCROLL REGION THAT STARTS AT ROW 0
+  are KEPT — a program that keeps a bar at the bottom of the primary screen and scrolls the rows above it. The tab
+  took that way at the fix of round 1 (F-4) by the word of the user "tmax keeps the lines that leave the top of the
+  screen" and said so to the lead at 21:26 as a decision taken without asking; the lead made it its choice under the
+  window of the user (the one window of 2026-12-20, 17:48 to about 23:48). It is REVERSIBLE: a real terminal (xterm)
+  keeps nothing of a scroll of a region. To put the way of the terminal back: one condition in
+  `ScreenBuffer.scrollUp` (the bottom of the region is the last row again) and the door `deleteLines` closed; the two
+  rows of the history file ("a program that keeps a bar at the bottom …", "rows the program deletes at the top …") go
+  with it, and the census of the spec.
+
 ## Seen red (C-9)
 
 - R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
@@ -256,6 +267,11 @@ socket, temp folder and home typed in its command line.
   (`green-core-3.log`), 5 (`green-core-4.log`), 2 (`green-core-5.log`: a wrap at a carriage return), 2
   (`green-core-8.log`), 5 (`green-core-9.log`: the marker a shell prints for a line without its newline), 0
   (`green-core-10.log`).
+- R-4. The rows of the scope of M-33 were seen RED before their change: the two rows of `test/unit/terminal-history-681.test.ts`
+  ("a program that keeps a bar at the bottom of the primary screen …", "rows the program deletes at the top of the
+  primary screen …") fail in `GRADE/681/logs/round-1-red-before-fix.log` (2 rows red by their titles, read from
+  the log by the script that wrote this line), before the fix of F-4.
+
 ## Round 1 — 2026-12-20 at 19:51
 
 - **Head:** `3d924c2c`, "docs(specs): RECORD-681 — the measure of the \"scroll mode\" of Claude Code (Q-4)". **Grader:** glm-5.4[1m].
