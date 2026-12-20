@@ -1,7 +1,9 @@
-# RFC-062: jump, then act — a jump to a visible place, and `totem`, to act on a thing under the cursor
+# RFC-062: `dart`, then act — a jump to a visible place, and `totem`, to act on a thing under the cursor
 
-**Status:** PROPOSED on 2026-12-21 at 05:05 (the clock was read at 05:00). Proposed by the lead, at the word of the user.
-**Tracking issues:** #743 (the jump: MADE FIRST) and #702 (`totem`: it waits for #743).
+**Status:** PROPOSED on 2026-12-21 at 05:05 (the clock was read at 05:00); the words of the user of about 05:41 added at
+05:44 (the clock was read at 05:43). Proposed by the lead, at the word of the user. The pull request that holds it (#744) is merged at the word of
+the user ("Merge it now"): the STATUS stays PROPOSED until the user accepts the two pieces.
+**Tracking issues:** #743 (`dart`, the jump: MADE FIRST) and #702 (`totem`: it waits for #743).
 
 This RFC is asked for by the user so that "we can have a trail of the provenance": where each idea of the two pieces
 comes from, what was taken from each source, and what was left. What the user decided is quoted with its date. The rest
@@ -21,6 +23,7 @@ is a proposal of the lead.
 | 2026-12-21 at about 04:55 | "yes. Also include write up in the rfc about these other workflow patterns that were used as inspiration so that we can have a trail of the providence" | The shape `act` / `act-dwim` is the proposed shape; this RFC |
 | 2026-12-21 at about 04:57 | "We also need a name and a ticket for the avy 'jump to any key' functionality that I have set to [SPC '] in emacs. This functionality needs to be made before the act functionality" | The jump is a piece of its own (#743), made FIRST |
 | 2026-12-21 at about 05:00 | "also know that act should also work on minibuffer selections." | `act` works on a row chosen in the minibuffer |
+| 2026-12-21 at about 05:41 | A dialog of the lead: "dart" (for the name of the jump), "SPC ', as in my Emacs" (for its key), "Choose it later" (for the key of `act-dwim`) | The jump is named `dart` and starts on `SPC '`; no key is given to `act-dwim` now |
 
 ## Problem
 
@@ -35,15 +38,15 @@ is a proposal of the lead.
 
 ## The two pieces, in the order of the user
 
-### Piece 1 — the jump (#743)
+### Piece 1 — `dart`, the jump (#743)
 
 Type a few characters; a short label appears at each visible match; press the keys of a label and the cursor lands
 there. Escape cancels. By lines and by words as well.
 
-- **Decided by the user:** it is made before piece 2. In the Emacs of the user the key is `SPC '`.
-- **Not decided:** the name. The lead recommends `rune` (the candidates and what was read are in #743).
-- **Proposed by the lead:** the same key in tmax (`SPC '`); the labels from a short list of keys; a timer as in Avy;
-   the buffer shown only in this piece; the actions after the jump are left to piece 2.
+- **Decided by the user:** it is made before piece 2; its name is `dart`; its key is `SPC '`, as in the Emacs of the
+  user. (`rune`, the recommendation of the lead, was not taken; the candidates and what was read are in #743.)
+- **Proposed by the lead:** the commands named from it (`dart`, `dart-line`, `dart-word`); the labels from a short
+  list of keys; a timer as in Avy; the buffer shown only in this piece; the actions after the jump are left to piece 2.
 
 ### Piece 2 — `totem`: act on a thing (#702)
 
@@ -113,7 +116,7 @@ defines a default.
 | Command | What it does | Key |
 |---|---|---|
 | `act` | Opens the menu of actions for the totem. Enter runs the default action. | `SPC .` (decided by the user) |
-| `act-dwim` | Runs the default action with no menu, only where the default is harmless (a link, a file path, an image, a video: open). On any other totem it shows the menu. | `SPC RET` (a recommendation of the lead: in the Emacs of the user `SPC RET` is the action key of Hyperbole). Not decided |
+| `act-dwim` | Runs the default action with no menu, only where the default is harmless (a link, a file path, an image, a video: open). On any other totem it shows the menu. | NO KEY for now (decided by the user: "Choose it later"). `SPC RET` stays a proposal of the lead, to pick when the piece is tried |
 
 Four rules keep it safe:
 
@@ -146,13 +149,13 @@ Where `act` finds its totem:
 
 **For the user**
 
-- The name of the jump (#743).
-- The key of `act-dwim`.
-- The key of the jump in tmax (`SPC '`, as in the Emacs of the user?).
+- The key of `act-dwim`, when the piece is tried (the user chose "Choose it later" on 2026-12-21).
+- The acceptance of the two pieces (the status of this RFC).
 
 **For the tabs that build the pieces** (each is posted as a question with its recommended option)
 
-- The names of the commands and of the function that answers a totem and its kind.
+- The names of the commands of `dart` (`dart`, `dart-line`, `dart-word`).
+- The names of the commands of `totem` and of the function that answers a totem and its kind.
 - The kinds of the first version, and the default action of each.
 - Where an image or a video opens.
 - What the labels of the jump are, and whether more than one window is searched.
