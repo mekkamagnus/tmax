@@ -63,6 +63,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { LOCK_DIR_ENV, lockDirOf } from "./heavy-run.ts";
+import type { LockFolder } from "./heavy-run.ts";
 import { EXIT_ENDED_BY_LIMIT, LIMIT_MS, codeOfSignal, formatDuration } from "./run-bounded.ts";
 
 /** At most this many bytes for the private temp folder of a suite or of a run alone (SPEC-533 p2, C-8). */
@@ -383,8 +384,10 @@ a sha without a baseline): 0 and 1 say what a comparison found.
 One heavy run at a time (rules/machine.md): the suite of make takes the lock of the machine
 (scripts/heavy-run.ts take): the folder TMAX_HEAVY_LOCK_DIR names, else the one of the home of the
 machine. make reads that folder from ITS OWN environment and names it to the suite, which runs
-under a private home: run make under the home of the machine. A test names a folder of its own by
-TMAX_HEAVY_LOCK_DIR. A row that runs alone goes through scripts/run-bounded.ts.`;
+under a private home: run make under the home of the machine. Under a home that is not the home of
+the account, with no folder named, make REFUSES (exit 2): the suite would take another lock (#627).
+A test names a folder of its own by TMAX_HEAVY_LOCK_DIR. A row that runs alone goes through
+scripts/run-bounded.ts.`;
 
 /** The options that take a value. */
 const OPTIONS = ["--sha", "--tree", "--baselines", "--tmp", "--from-log"] as const;
@@ -478,8 +481,9 @@ export const whySuiteDidNotEnd = (exit: number): string | undefined => SUITE_DID
 /**
  * The folder of the lock the suite of `make` takes, read from the environment of `make` itself (a folder
  * named by TMAX_HEAVY_LOCK_DIR; else the one of the home of the machine). A test names a folder of its own.
+ * Under a HOME that is not the home of the account, with no folder named: the reason, and `make` runs nothing (#627).
  */
-export const lockFolderForTheSuite = (env: Record<string, string | undefined> = process.env): string => lockDirOf(undefined, env);
+export const lockFolderForTheSuite = (env: Record<string, string | undefined> = process.env): LockFolder => lockDirOf(undefined, env);
 
 /**
  * The exits of THE STEP UNDER THE LOCK, which `make` reads: another `make` wrote the baseline; the tree
@@ -587,6 +591,13 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
     process.stdout.write(`main-baseline: the baseline of ${sha} is there already: ${path}: nothing runs.\n`);
     return 0;
   }
+  // The folder of the lock is read from the environment of MAKE and NAMED to the chain: the lock of piece 1
+  // lives under the home, so with the private home of the trio it would be a lock of that home alone, and the
+  // suite would run beside every other heavy run of the machine (seen on 2026-12-19 at 09:32). It is read
+  // BEFORE anything is made: under a HOME that is not the home of the account, with no folder named, make
+  // refuses and leaves nothing behind (#627).
+  const lock = lockFolderForTheSuite(process.env);
+  if ("reason" in lock) return refuse(2, lock.reason, "make reads the folder of the lock from ITS OWN environment: run it under the home of the account, or name a folder by TMAX_HEAVY_LOCK_DIR: nothing runs.");
   const suite = suiteCommand();
   if ("reason" in suite) return refuse(2, `${suite.reason}: nothing runs.`);
   const trio = trioFor(command.tmp);
@@ -596,13 +607,9 @@ const makeBySuite = async (command: Command, baselines: string, cwd: string): Pr
   // The chain: the lock, then THE STEP UNDER IT (this script), then the runner and the suite.
   const chain = [HEAVY_RUN, "take", "--label", `main-baseline ${sha}`, "--", process.execPath, SELF, UNDER_THE_LOCK, path, sha, tree, log, "--", process.execPath, RUNNER, "--kind", "suite", "--", ...suite.command];
   process.stderr.write(`main-baseline: the suite of ${sha} will run in ${tree}, under the lock and the runner (a limit of ${formatDuration(LIMIT_MS.suite)}): its log will be ${log}\n`);
-  // The folder of the lock is read from the environment of MAKE and NAMED to the chain: the lock of piece 1
-  // lives under the home, so with the private home of the trio it would be a lock of that home alone, and the
-  // suite would run beside every other heavy run of the machine (seen on 2026-12-19 at 09:32).
-  const lock = lockFolderForTheSuite(process.env);
-  process.stderr.write(`main-baseline: the lock the suite takes is ${lock}.\n`);
+  process.stderr.write(`main-baseline: the lock the suite takes is ${lock.folder}.\n`);
   // The two streams of the chain are those of make: the log is opened by the step under the lock alone.
-  const proc = Bun.spawn([process.execPath, ...chain], { cwd: tree, env: { ...envWith(trio), [LOCK_DIR_ENV]: lock }, stdin: "ignore", stdout: "inherit", stderr: "inherit" });
+  const proc = Bun.spawn([process.execPath, ...chain], { cwd: tree, env: { ...envWith(trio), [LOCK_DIR_ENV]: lock.folder }, stdin: "ignore", stdout: "inherit", stderr: "inherit" });
   started = proc;
   trioMade = trio;
   const exit = await proc.exited;

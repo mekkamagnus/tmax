@@ -35,6 +35,13 @@
  * is named by `--lock-dir <folder>` or by the environment name TMAX_HEAVY_LOCK_DIR, for the
  * tests: a test NEVER takes the lock of the machine, so a test gives a folder of its own.
  *
+ * With NO folder named, the folder of the lock follows HOME. So under a HOME that is not the
+ * home of the ACCOUNT every verb REFUSES (exit 2, and says why): another lock would be taken
+ * there, and a heavy run would go beside the others (#627). A test names its own folder; a run
+ * that needs a private HOME gives it to its COMMAND, after the `--` of take. The home of the
+ * account is read from the table of the users (`getpwuid`, through /usr/bin/perl), never from
+ * HOME: `os.homedir()` follows HOME, and so does `os.userInfo().homedir` in Bun 1.4.5.
+ *
  * How it is made:
  * - The holder is a directory made alone (mkdir answers "exists" to everybody else). It
  *   holds the pid, the start time, the label, the worktree and the moment of the holder.
@@ -65,9 +72,65 @@ export const LOCK_DIR_ENV = "TMAX_HEAVY_LOCK_DIR";
 /** The folder of the lock in the home: one lock by machine. */
 export const machineLockDir = (): string => join(homedir(), ".heavy-run");
 
-/** The folder of the lock: the flag, else the environment, else the folder of the home. */
-export const lockDirOf = (flag: string | undefined, env: Record<string, string | undefined> = process.env): string =>
-  flag || env[LOCK_DIR_ENV] || machineLockDir();
+/** How the home of the account is read: perl's `getpwuid` names the folder of the entry of this uid in the table of the users. An absolute path: a PATH of its own hides nothing. */
+export const ACCOUNT_HOME_READER = ["/usr/bin/perl", "-e", "print +(getpwuid $<)[7]"] as const;
+
+/**
+ * The home of the ACCOUNT: the folder the table of the users gives to the uid of this process.
+ * It does not follow HOME (`os.homedir()` and `os.userInfo().homedir` do, in Bun 1.4.5: measured
+ * 2026-12-20): the reader is run with NO environment, so that HOME cannot reach it. `undefined`
+ * when it could not be read: the reader cannot be run, ends by another exit than 0, or names no
+ * folder. `reader` is the command that is run (the rows give their own).
+ */
+export const accountHomeOf = (reader: readonly string[] = ACCOUNT_HOME_READER): string | undefined => {
+  try {
+    const out = Bun.spawnSync([...reader], { env: {}, stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+    const text = out.exitCode === 0 ? new TextDecoder().decode(out.stdout).trim() : "";
+    return text.startsWith("/") ? text : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Whether two paths name ONE folder on the disk: the file itself is compared (its device and its inode), so a link, another case or a trailing slash name the same folder. What cannot be read is not the same folder. */
+export const sameFolder = (a: string, b: string): boolean => {
+  try {
+    const x = statSync(a);
+    const y = statSync(b);
+    return x.dev === y.dev && x.ino === y.ino;
+  } catch {
+    return false;
+  }
+};
+
+/** The folder of the lock, or the reason why none is given (#627). */
+export type LockFolder = { folder: string } | { reason: string };
+
+/**
+ * The folder of the lock: the flag, else the environment, else the folder of the home.
+ *
+ * With neither, the folder follows HOME, and the lock is ONE BY MACHINE: so HOME must be the
+ * home of the account. Under another HOME — or when the home of the account cannot be read, so
+ * that it cannot be said — the answer is the reason, and nothing is done with a lock. With no
+ * HOME the system itself names the home of the account. `readAccountHome` names how the home of
+ * the account is read (the rows give their own).
+ */
+export const lockDirOf = (
+  flag: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+  readAccountHome: () => string | undefined = (): string | undefined => accountHomeOf(),
+): LockFolder => {
+  const named = flag || env[LOCK_DIR_ENV];
+  if (named) return { folder: named };
+  const home = env.HOME;
+  if (home) {
+    const account = readAccountHome();
+    const what = `The folder of the lock follows HOME, and the lock is ONE by machine: under another HOME a heavy run would go beside the others (#627). Nothing was done. A test names a folder of its own (--lock-dir <folder>, or ${LOCK_DIR_ENV}); a run that needs a private HOME gives it to its command, after the \`--\` of take.`;
+    if (account === undefined) return { reason: `HOME is ${home}, and the home of the account could not be read (${ACCOUNT_HOME_READER[0]}): so it cannot be said whether HOME is a private one. ${what}` };
+    if (!sameFolder(home, account)) return { reason: `HOME is ${home}, not the home of the account (${account}). ${what}` };
+  }
+  return { folder: machineLockDir() };
+};
 
 /** The names inside the folder of the lock. */
 export const HOLDER = "holder";
@@ -682,6 +745,11 @@ export const USAGE = `Usage:
   --lock-dir <folder>   another folder for the lock. The tests give one of their own: a
                         test never takes the lock of the machine. TMAX_HEAVY_LOCK_DIR names one too.
 
+With no folder named, the folder of the lock follows HOME. Under a HOME that is not the home of
+the account every verb REFUSES (exit 2): another lock would be taken there, and a heavy run would
+go beside the others (#627). Run with the home of the account, and give a private HOME to the
+COMMAND of take, after its \`--\`.
+
 One heavy run at a time. Who runs is decided by the lock alone, in order of arrival.
 A test command goes through bun scripts/run-bounded.ts. Rule: rules/machine.md.`;
 
@@ -783,7 +851,10 @@ const main = async (): Promise<never> => {
   };
   const parsed = readCommand(process.argv.slice(2));
   if ("reason" in parsed) stopWith(2, `heavy-run: ${parsed.reason}`, USAGE);
-  const lockDir = lockDirOf(parsed.lockDir);
+  const lock = lockDirOf(parsed.lockDir);
+  // Under a HOME that is not the home of the account, with no folder named, no verb does anything (#627).
+  if ("reason" in lock) stopWith(2, `heavy-run: ${lock.reason}`, USAGE);
+  const lockDir = lock.folder;
 
   if (parsed.verb === "status") {
     for (const line of statusLines(lockDir)) process.stdout.write(`${line}\n`);

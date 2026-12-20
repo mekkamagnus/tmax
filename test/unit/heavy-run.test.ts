@@ -10,11 +10,16 @@
  *   holder "taken" at the hour of its ARRIVAL, for as long as it had waited: read as a second
  *   chain holding beside the first. The hour in the folder of a holder is the moment of the take.
  *
+ *   #627: the folder of the lock followed HOME. Under a HOME that is not the home of the account,
+ *   and with no folder named, every verb of the script REFUSES: another lock would be taken, and a
+ *   heavy run would go beside the others.
+ *
  *   A TEST NEVER TAKES THE LOCK OF THE MACHINE (`~/.heavy-run`). Every run of the script in
  *   this file goes through ONE door, `heavy()`, which gives a private folder by the flag and
  *   by the environment name; the last row reads this file and keeps it so. Bun marks a test
  *   run in no way (measured 2026-12-18), so the door is what stands between a row and the
- *   lock of the user's machine.
+ *   lock of the user's machine. The rows of #627 open the door with NO folder, to read the
+ *   refusal: the door then gives a HOME of its own, a private one.
  *
  *   Every process a row starts is remembered, and ended by pid at the end of the file if
  *   the row did not end it.
@@ -26,15 +31,17 @@ type Subprocess = import("bun").Subprocess<"ignore", "pipe", "pipe">;
 type LockRecord = import("../../scripts/heavy-run.ts").LockRecord;
 type ProcRow = import("../../scripts/run-bounded.ts").ProcRow;
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { endTreeOfPid, isAlive, psOf, readProcessTable, startTimeOf, treeOf } from "../../scripts/run-bounded.ts";
 import {
+  ACCOUNT_HOME_READER,
   DEFAULT_HOLD_MS,
   EXIT_AS_GONE,
   LOCK_DIR_ENV,
   WRITTEN_GRACE_MS,
+  accountHomeOf,
   isGone,
   livenessOf,
   makeRecordDir,
@@ -83,20 +90,30 @@ writeFileSync(
 const WITH_WORKER = join(DIR, "with-worker.ts");
 writeFileSync(WITH_WORKER, ['import { spawn } from "node:child_process";', 'spawn(process.execPath, ["-e", \'void "the-worker"; setInterval(() => {}, 1000)\'], { detached: true, stdio: "ignore" });', "setInterval(() => {}, 1000)", ""].join("\n"));
 
+/** A HOME that is not the home of the account: a private folder of this file (#627). */
+const PRIVATE_HOME = join(DIR, "a-home-that-is-not-the-home-of-the-account");
+mkdirSync(PRIVATE_HOME);
+
 /** Every process of the script this file started. */
 const STARTED: Subprocess[] = [];
 
 /**
  * THE door to the script: the private folder of the lock is given by the flag AND by the
  * environment name, whatever the arguments say.
+ *
+ * `noFolder` opens the door with NO folder, for the rows of #627 that read the refusal: the
+ * HOME is then the private one of this file. Under it the script cannot reach the lock of the
+ * machine, not even were the refusal gone. The door REFUSES a row that gives a HOME of its own
+ * with `noFolder`.
  */
-const heavy = (args: string[], env: Record<string, string> = {}): Subprocess => {
-  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--lock-dir", LOCK], {
+const heavy = (args: string[], env: Record<string, string> = {}, noFolder = false): Subprocess => {
+  if (noFolder && env.HOME !== undefined) throw new Error(`a row opened the door with no folder and gave a HOME of its own: ${env.HOME}`);
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, ...(noFolder ? [] : ["--lock-dir", LOCK])], {
     cwd: DIR,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, [LOCK_DIR_ENV]: LOCK, ...env },
+    env: { ...process.env, [LOCK_DIR_ENV]: noFolder ? undefined : LOCK, ...(noFolder ? { HOME: PRIVATE_HOME } : {}), ...env },
   });
   STARTED.push(proc);
   return proc;
@@ -190,6 +207,8 @@ const sweep = (): void => {
   for (const proc of STARTED) if (proc.exitCode === null && proc.signalCode === null) void proc.exited;
   rmSync(LOG, { force: true });
   rmSync(LOCK, { recursive: true, force: true });
+  // What a take under the private HOME of this file may have left under it (the rows of #627 read that nothing is).
+  rmSync(join(PRIVATE_HOME, ".heavy-run"), { recursive: true, force: true });
 };
 
 beforeEach(sweep);
@@ -798,14 +817,124 @@ describe("heavy-run: acquire and release", () => {
   });
 });
 
+describe("heavy-run: the folder of the lock does not follow a private HOME (#627)", () => {
+  test("with no folder named and a HOME that is not the home of the account, the four verbs refuse: exit 2, the line names HOME and the home of the account and says what to do, the command of take does not run, and no folder of a lock is made under that HOME", { timeout: 60_000 }, async () => {
+    const marker = join(DIR, "the-command-of-the-take-ran");
+    const calls: string[][] = [
+      ["take", "--label", "under a private HOME", "--", "/bin/sh", "-c", `/usr/bin/touch ${marker}`],
+      ["status"],
+      ["release"],
+      ["acquire", "--as", String(process.pid), "--label", "under a private HOME"],
+    ];
+    for (const args of calls) {
+      const answer = await settled(heavy(args, {}, true));
+      // The call does not stand: the exit of a command line that does not stand.
+      expect(answer.exit, `${args[0]}: ${answer.stderr}`).toBe(2);
+      expect(answer.out, `${args[0]} said on its output`).toBe("");
+      // What is said is what is known: HOME, the home of the account (another folder, and a folder that is there), and what to do.
+      expect(answer.stderr).toContain(`heavy-run: HOME is ${PRIVATE_HOME}, not the home of the account (`);
+      const account = /not the home of the account \(([^)]+)\)/.exec(answer.stderr)?.[1];
+      expect(account, answer.stderr).toBeDefined();
+      expect(account, "the home of the account must not be the private HOME").not.toBe(PRIVATE_HOME);
+      expect(account !== undefined && existsSync(account) && statSync(account).isDirectory(), `the home of the account is a folder that is there: ${account}`).toBe(true);
+      expect(answer.stderr).toContain("Nothing was done.");
+      expect(answer.stderr).toContain(`--lock-dir <folder>, or ${LOCK_DIR_ENV}`);
+      expect(answer.stderr).toContain("after its `--`");
+    }
+    // The command of take did not run; nothing was taken, read or removed: no folder of a lock under that HOME, and the folder of this file is free.
+    expect(existsSync(marker)).toBe(false);
+    expect(existsSync(join(PRIVATE_HOME, ".heavy-run"))).toBe(false);
+    expect(await status()).toContain("holder: none");
+  });
+
+  test("a folder named by the environment name admits a private HOME: take, status, acquire --as and release --as work on THAT folder, and nothing is made under the HOME", { timeout: 60_000 }, async () => {
+    const byName = { [LOCK_DIR_ENV]: LOCK };
+    const took = await settled(heavy(["take", "--label", "by the environment name", "--", "/bin/sh", "-c", "exit 0"], byName, true));
+    expect(took.exit).toBe(0);
+    expect(took.stderr).toContain('the lock is taken for "by the environment name"');
+    expect((await settled(heavy(["status"], byName, true))).out).toContain(`heavy-run: lock: ${LOCK}`);
+    const subject = liveProcess();
+    try {
+      const pid = subject.pid!;
+      expect((await settled(heavy(["acquire", "--as", String(pid), "--label", "by the environment name"], byName, true))).exit).toBe(0);
+      expect((await settled(heavy(["release", "--as", String(pid)], byName, true))).exit).toBe(0);
+    } finally {
+      subject.kill();
+      await subject.exited;
+    }
+    expect(existsSync(join(PRIVATE_HOME, ".heavy-run"))).toBe(false);
+    expect(await status()).toContain("holder: none");
+  });
+});
+
 describe("heavy-run: the parts, by the function", () => {
-  test("the folder of the lock: the flag, else the environment name, else the folder of the home", () => {
-    expect(lockDirOf("/a", {})).toBe("/a");
-    expect(lockDirOf(undefined, { [LOCK_DIR_ENV]: "/b" })).toBe("/b");
-    expect(lockDirOf("/a", { [LOCK_DIR_ENV]: "/b" })).toBe("/a");
-    expect(lockDirOf(undefined, {})).toBe(machineLockDir());
+  test("the folder of the lock: the flag, else the environment name, whatever HOME is; with neither, the folder of the home when no HOME is given, or HOME is the home of the account", () => {
+    // The home of the account is a folder of this row: the reader the row gives names it.
+    const account = mkdtempSync(join(DIR, "the-home-of-the-account-"));
+    const readAccountHome = (): string => account;
+    expect(lockDirOf("/a", {}, readAccountHome)).toEqual({ folder: "/a" });
+    expect(lockDirOf(undefined, { [LOCK_DIR_ENV]: "/b" }, readAccountHome)).toEqual({ folder: "/b" });
+    expect(lockDirOf("/a", { [LOCK_DIR_ENV]: "/b" }, readAccountHome)).toEqual({ folder: "/a" });
+    // A folder named admits a private HOME.
+    expect(lockDirOf("/a", { HOME: PRIVATE_HOME }, readAccountHome)).toEqual({ folder: "/a" });
+    expect(lockDirOf(undefined, { [LOCK_DIR_ENV]: "/b", HOME: PRIVATE_HOME }, readAccountHome)).toEqual({ folder: "/b" });
+    expect(lockDirOf(undefined, {}, readAccountHome)).toEqual({ folder: machineLockDir() });
+    expect(lockDirOf(undefined, { HOME: "" }, readAccountHome)).toEqual({ folder: machineLockDir() });
+    expect(lockDirOf(undefined, { HOME: account }, readAccountHome)).toEqual({ folder: machineLockDir() });
+    // The same folder under another spelling: a trailing slash, a dot, and a link to it.
+    expect(lockDirOf(undefined, { HOME: `${account}/` }, readAccountHome)).toEqual({ folder: machineLockDir() });
+    expect(lockDirOf(undefined, { HOME: join(account, ".") }, readAccountHome)).toEqual({ folder: machineLockDir() });
+    const link = join(DIR, "a-link-to-the-home-of-the-account");
+    symlinkSync(account, link);
+    expect(lockDirOf(undefined, { HOME: link }, readAccountHome)).toEqual({ folder: machineLockDir() });
     expect(machineLockDir()).toBe(join(process.env.HOME!, ".heavy-run"));
     expect(LOCK_DIR_ENV).toBe("TMAX_HEAVY_LOCK_DIR");
+  });
+
+  test("with no folder named, under a HOME that is not the home of the account the folder is refused and the reason names both: another folder, a folder that is not there, a file, a link that leads nowhere; when the home of the account cannot be read, it is refused and says that it cannot be said", () => {
+    const account = mkdtempSync(join(DIR, "the-home-of-the-account-"));
+    const notThere = join(DIR, "a-home-that-is-not-there");
+    const file = join(DIR, "a-home-that-is-a-file");
+    writeFileSync(file, "a file is not a home");
+    const deadLink = join(DIR, "a-link-that-leads-nowhere");
+    symlinkSync(notThere, deadLink);
+    /** The reason the row reads (it fails when the folder is not refused). */
+    const why = (home: string, readAccountHome: () => string | undefined = (): string => account): string => {
+      const answer = lockDirOf(undefined, { HOME: home }, readAccountHome);
+      if (!("reason" in answer)) throw new Error(`not refused: ${JSON.stringify(answer)}`);
+      return answer.reason;
+    };
+    for (const home of [PRIVATE_HOME, notThere, file, deadLink]) {
+      const said = why(home);
+      // What is said is what is known: HOME, the home of the account, that nothing was done, and what to do.
+      expect(said.startsWith(`HOME is ${home}, not the home of the account (${account}). `), said).toBe(true);
+      expect(said).toContain("Nothing was done.");
+      expect(said).toContain(`--lock-dir <folder>, or ${LOCK_DIR_ENV}`);
+      expect(said).toContain("after the `--` of take");
+    }
+    // A home of the account that is another folder now (named by the reader, and not there): still not the one HOME names.
+    expect(why(PRIVATE_HOME, (): string => notThere).startsWith(`HOME is ${PRIVATE_HOME}, not the home of the account (${notThere}). `)).toBe(true);
+    // The home of the account cannot be read: it cannot be said whether HOME is private, and nothing is done on a guess.
+    const unknown = why(PRIVATE_HOME, () => undefined);
+    expect(unknown.startsWith(`HOME is ${PRIVATE_HOME}, and the home of the account could not be read (/usr/bin/perl): so it cannot be said whether HOME is a private one. `), unknown).toBe(true);
+    expect(unknown).toContain("Nothing was done.");
+  });
+
+  test("the home of the account is read from the table of the users, with NO environment: a folder that is there, whatever HOME this test runs under; a reader that cannot be run, ends by another exit than 0, or names no folder, reads nothing", () => {
+    const account = accountHomeOf();
+    expect(account).toBeDefined();
+    expect(account!.startsWith("/")).toBe(true);
+    expect(statSync(account!).isDirectory(), `the home of the account is a folder that is there: ${account}`).toBe(true);
+    // It is another folder than the private HOME of this file, whatever HOME this test itself runs under (a private one under the runner of a tab).
+    expect(realpathSync(account!)).not.toBe(realpathSync(PRIVATE_HOME));
+    expect(ACCOUNT_HOME_READER[0]).toBe("/usr/bin/perl");
+    expect(accountHomeOf(["/usr/bin/perl", "-e", "print +(getpwuid $<)[7]"])).toBe(account);
+    expect(accountHomeOf([join(DIR, "a-folder-without-the-reader", "perl")])).toBeUndefined();
+    expect(accountHomeOf(["/usr/bin/perl", "-e", "exit 3"])).toBeUndefined();
+    // A reader that names a folder and ends by another exit than 0 has not read it.
+    expect(accountHomeOf(["/usr/bin/perl", "-e", 'print "/a/folder"; exit 3'])).toBeUndefined();
+    expect(accountHomeOf(["/usr/bin/perl", "-e", "print q()"])).toBeUndefined();
+    expect(accountHomeOf(["/usr/bin/perl", "-e", "print q(not-a-folder)"])).toBeUndefined();
   });
 
   test("the command line: what each verb needs, and what does not stand", () => {
@@ -1096,7 +1225,7 @@ describe("heavy-run: the parts, by the function", () => {
     expect(worktreeOf(DIR)).toBe(DIR);
   });
 
-  test("a test never takes the lock of the machine: the script is started in ONE door, and the door gives the private folder twice", () => {
+  test("a test never takes the lock of the machine: the script is started in ONE door, and the door gives the private folder twice, or a private HOME when a row opens it with no folder", () => {
     // What is searched is the file BEFORE this row: a row that searches its own lines counts itself.
     const all = readFileSync(import.meta.path, "utf8").split("\n");
     const lines = all.slice(0, all.findIndex((l) => l.includes("the script is started in ONE door")));
@@ -1111,10 +1240,14 @@ describe("heavy-run: the parts, by the function", () => {
     const uses = (l: string): boolean => word.test(l) && !l.includes("const SCRIPT") && !l.includes("expect(");
     const starts = lines.map((l, i) => ({ l, i })).filter(({ l, i }) => uses(l) && code(i));
     expect(starts.length).toBe(1);
-    expect(starts[0]!.l).toContain('Bun.spawn([process.execPath, SCRIPT, ...args, "--lock-dir", LOCK]');
-    // The door sets the environment name too.
-    const door = lines.slice(starts[0]!.i, starts[0]!.i + 8).join("\n");
-    expect(door).toContain("[LOCK_DIR_ENV]: LOCK");
+    expect(starts[0]!.l).toContain('Bun.spawn([process.execPath, SCRIPT, ...args, ...(noFolder ? [] : ["--lock-dir", LOCK])]');
+    // The door sets the environment name too; opened with no folder (the rows of #627), it gives the private HOME of this file BEFORE what a row adds.
+    // (The slice begins one line above the start: the line that refuses a HOME of a row.)
+    const door = lines.slice(starts[0]!.i - 1, starts[0]!.i + 8).join("\n");
+    expect(door).toContain("[LOCK_DIR_ENV]: noFolder ? undefined : LOCK");
+    expect(door.indexOf("...(noFolder ? { HOME: PRIVATE_HOME } : {}), ...env")).toBeGreaterThan(-1);
+    // And it refuses a row that would give a HOME of its own then.
+    expect(door).toContain("if (noFolder && env.HOME !== undefined) throw");
     // No other way to START it: a path of the script in a string that is not the import of its functions, or a shell.
     const paths = lines.filter((l, i) => /scripts\/heavy-run|"heavy-run"|bun scripts\/heavy/.test(l) && !l.includes('from "') && !l.includes('import(') && code(i));
     expect(paths).toEqual([]);

@@ -37,9 +37,11 @@
  *   Every part is optional: a part that is not there is empty.
  *
  * The script writes nothing, sends no signal, starts no process of its own (ps is asked through
- * scripts/run-bounded.ts) and runs no command of tmux or of herdr. The exit is 0 when the model was
+ * scripts/run-bounded.ts, and the home of the account through scripts/heavy-run.ts) and runs no
+ * command of tmux or of herdr. The exit is 0 when the model was
  * read, with or without findings; 2 when it was not (a usage that does not stand, a file that
- * cannot be read).
+ * cannot be read, a HOME that is not the home of the account with no folder of the lock named:
+ * the lock script refuses it, #627).
  *
  * The job of launchd is a template, scripts/lead-watch.plist.template: {{REPO}}, {{BUN}} and
  * {{LOG}} are its placeholders. NO job is loaded by this script: the lead installs it after the
@@ -518,7 +520,9 @@ export const USAGE = `Usage:
   A holder or a waiter whose pid is dead is not in the model of --live: it waits no longer (its
                         folder stays until the next take removes it).
   --lock-dir <folder>   another folder for the lock. A test gives one of its own: it never takes
-                        the lock of the machine. TMAX_HEAVY_LOCK_DIR names one too.
+                        the lock of the machine. TMAX_HEAVY_LOCK_DIR names one too. With no folder
+                        named, under a HOME that is not the home of the account, the watch refuses
+                        (exit 2): the lock is one by machine (#627).
 
 What is said, one line by finding (nothing when there is none):
   HUNG TEST                a process of a test whose tree uses 90% of a core or more, 15 minutes
@@ -590,10 +594,15 @@ const main = (): never => {
     process.stderr.write(`lead-watch: ${parsed.reason}\n${USAGE}\n`);
     process.exit(2);
   }
+  // The folder of the lock, as every verb of scripts/heavy-run.ts reads it: under a HOME that is not the home
+  // of the account, with no folder named, it is REFUSED (#627). The watch then says why, and reads no other lock.
+  const lock = lockDirOf(parsed.lockDir);
   const model =
     parsed.input !== undefined
       ? modelFromFile(parsed.input)
-      : liveModel({ lockDir: lockDirOf(parsed.lockDir), refusals: parsed.refusals, panes: parsed.panes });
+      : "reason" in lock
+        ? lock
+        : liveModel({ lockDir: lock.folder, refusals: parsed.refusals, panes: parsed.panes });
   if ("reason" in model) {
     process.stderr.write(`lead-watch: ${model.reason}\n`);
     process.exit(2);

@@ -24,7 +24,9 @@ and pieces that were done waited hours for a gate (RFC-060, "Problem").
    A test gives a folder of its own: `--lock-dir <folder>`, or the environment name
    `TMAX_HEAVY_LOCK_DIR`. In a test file the script is started in ONE place, and a row keeps
    it so (`test/unit/heavy-run.test.ts`). The engine, under its test hooks, refuses a run that
-   names no folder.
+   names no folder. With no folder named the lock follows `HOME`: under a `HOME` that is not
+   the home of the account every verb of the script REFUSES (exit 2, #627). A private `HOME`
+   goes to the COMMAND of a take, after its `--`, never in front of the script.
 5. **A process is ended by its pid, after its start time was read.** Never by a name, never
    by a pattern, never what another tab or the user started. A pid alone is not a process:
    the same pid with another start time is another process.

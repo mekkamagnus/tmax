@@ -896,28 +896,48 @@ describe("the suite of make", () => {
     expect(baselineOf(sha)?.sha).toBe(sha);
   });
 
-  test("the lock the suite of make takes is the lock of the home that runs make, named by make to the suite: a make under a private home takes the lock under THAT home, and none under the home of its trio", { timeout: 60_000 }, async () => {
+  test("the lock the suite of make takes is named by make to the suite from ITS OWN environment: a make under a home that is not the home of the account, with no folder named, refuses before it makes anything; one that names a folder takes THAT folder", { timeout: 60_000 }, async () => {
     const repo = join(DIR, "repo-c10c");
     const sha = repoAt(repo, { "a.txt": "one\n" });
     const seen = join(DIR, "seen-c10c.txt");
-    // No folder of the lock is named to make: it reads the one of the home it runs under (a PRIVATE home of this row).
+    // No folder of the lock is named to make, and its HOME is a private home of this row: the suite would take the lock
+    // under THAT home alone, beside every heavy run of the machine (#627). So make refuses, and before it makes anything.
     const home = join(DIR, "home-for-make");
     mkdirSync(home, { recursive: true });
-    const answer = await run(["make", "--tmp", shortPrivateFolder()], { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", WATCHER, seen, SUITE]), [LOCK_DIR_ENV]: undefined, HOME: home }, repo);
+    const base = privateBase();
+    const before = readdirSync(base).filter((name) => name.startsWith("mb-")).length;
+    const command = { MAIN_BASELINE_SUITE_COMMAND: JSON.stringify(["/bin/sh", WATCHER, seen, SUITE]) };
+    const refused = await run(["make"], { ...command, [LOCK_DIR_ENV]: undefined, HOME: home, TMPDIR: base }, repo);
+    expect(refused.exit).toBe(2);
+    expect(refused.stderr).toContain(`HOME is ${home}, not the home of the account (`);
+    expect(refused.stderr).toContain("nothing runs");
+    // Nothing ran and nothing stayed: no suite was seen, no baseline and no log were written, no trio was left, and no folder of a lock is under that home.
+    expect(existsSync(seen)).toBe(false);
+    expect(existsSync(join(BASE, `${sha}.json`))).toBe(false);
+    expect(existsSync(join(BASE, `${sha}.log`))).toBe(false);
+    expect(readdirSync(base).filter((name) => name.startsWith("mb-")).length).toBe(before);
+    expect(existsSync(join(home, ".heavy-run"))).toBe(false);
+    // The same make under that home, with a folder named: the suite takes THAT folder, and none under the home.
+    const answer = await run(["make", "--tmp", shortPrivateFolder()], { ...command, [LOCK_DIR_ENV]: LOCK, HOME: home }, repo);
     expect(answer.exit).toBe(0);
-    expect(answer.stderr).toContain(`the lock the suite takes is ${join(home, ".heavy-run")}`);
+    expect(answer.stderr).toContain(`the lock the suite takes is ${LOCK}`);
     const saw = seenIn(seen);
-    expect(saw.lock_dir).toBe(join(home, ".heavy-run"));
+    expect(saw.lock_dir).toBe(LOCK);
     expect(saw.home_lock).toBe("none");
     expect(saw.holder_pid).toBe(saw.great!.split(" ")[0]);
     expect(saw.holder_label).toBe(`main-baseline ${sha}`);
-    // The lock was taken under that home (its folder is there, empty once the run is over), and not in the folder of this test.
-    expect(existsSync(join(home, ".heavy-run"))).toBe(true);
-    expect(readdirSync(join(home, ".heavy-run"))).not.toContain("holder");
     expect(lockFree()).toBe(true);
-    // The folder of the lock, read from an environment: the one named, else the one of the home of the process.
-    expect(lockFolderForTheSuite({ [LOCK_DIR_ENV]: "/a/private/lock" })).toBe("/a/private/lock");
-    expect(lockFolderForTheSuite({ [LOCK_DIR_ENV]: undefined })).toBe(join(homedir(), ".heavy-run"));
+    expect(existsSync(join(home, ".heavy-run"))).toBe(false);
+    // The folder of the lock, read from an environment: the one named, else the one of the home of the process; under a private HOME, the reason.
+    const folderOf = (env: Record<string, string | undefined>): string => {
+      const read = lockFolderForTheSuite(env);
+      if (!("folder" in read)) throw new Error(`refused: ${read.reason}`);
+      return read.folder;
+    };
+    expect(folderOf({ [LOCK_DIR_ENV]: "/a/private/lock" })).toBe("/a/private/lock");
+    expect(folderOf({ [LOCK_DIR_ENV]: undefined })).toBe(join(homedir(), ".heavy-run"));
+    const why = lockFolderForTheSuite({ HOME: home });
+    expect("reason" in why && why.reason.startsWith(`HOME is ${home}, not the home of the account (`), JSON.stringify(why)).toBe(true);
   });
 
 

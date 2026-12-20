@@ -42,7 +42,9 @@ mkdirSync(LOCK, { recursive: true });
 const STARTED: Subprocess[] = [];
 const LIVE: import("bun").Subprocess<"ignore", "ignore", "ignore">[] = [];
 
-/** THE door to the script: the private folder of the lock is given by the flag AND by the environment name. */
+/** A HOME that is not the home of the account: a private folder of this file (#627). */
+const PRIVATE_HOME = join(DIR, "a-home-that-is-not-the-home-of-the-account");
+mkdirSync(PRIVATE_HOME);
 
 /** A pid no process can have (the machine gives at most five figures): a record of it is dead without asking ps. */
 const DEAD = 999997;
@@ -53,13 +55,19 @@ const liveRecord = (label: string): LockRecord => {
   LIVE.push(proc);
   return { pid: proc.pid!, started: startTimeOf(proc.pid!)!, label, worktree: DIR, since: new Date().toISOString() };
 };
-const watch = (args: string[]): Subprocess => {
-  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, "--lock-dir", LOCK], {
+/**
+ * THE door to the script: the private folder of the lock is given by the flag AND by the environment name.
+ *
+ * `noFolder` opens it with NO folder, for the row of #627 that reads the refusal: the HOME is
+ * then the private one of this file, under which no lock of the machine can be read.
+ */
+const watch = (args: string[], noFolder = false): Subprocess => {
+  const proc = Bun.spawn([process.execPath, SCRIPT, ...args, ...(noFolder ? [] : ["--lock-dir", LOCK])], {
     cwd: DIR,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    env: { ...process.env, [LOCK_DIR_ENV]: LOCK },
+    env: { ...process.env, [LOCK_DIR_ENV]: noFolder ? undefined : LOCK, ...(noFolder ? { HOME: PRIVATE_HOME } : {}) },
   });
   STARTED.push(proc);
   return proc;
@@ -600,12 +608,24 @@ describe("the job of launchd", () => {
     expect(source).toContain("psOf");
   });
 
-  test("a test never takes the lock of the machine: the script is started in ONE place, and that door gives a private folder of the lock", () => {
+  test("under a HOME that is not the home of the account, with no folder of the lock named, the watch refuses and says why: it reads no other lock and does not say that the lock is free (#627)", { timeout: 30_000 }, async () => {
+    const answer = await settled(watch(["--live"], true));
+    expect(answer.exit).toBe(2);
+    expect(answer.out).toBe("");
+    expect(answer.stderr).toContain(`lead-watch: HOME is ${PRIVATE_HOME}, not the home of the account (`);
+    expect(answer.stderr).toContain("Nothing was done.");
+    // No folder of a lock was read or made under that HOME.
+    expect(existsSync(join(PRIVATE_HOME, ".heavy-run"))).toBe(false);
+  });
+
+  test("a test never takes the lock of the machine: the script is started in ONE place, and that door gives a private folder of the lock, or a private HOME when a row opens it with no folder", () => {
     const text = readFileSync(import.meta.path, "utf8");
     expect(text.match(/\[process\.execPath, SCRIPT, /g)?.length).toBe(1);
     const door = text.slice(text.indexOf("const watch = ("), text.indexOf("/** What a run of the script answered. */"));
     expect(door).toContain('"--lock-dir", LOCK');
-    expect(door).toContain("[LOCK_DIR_ENV]: LOCK");
+    // Opened with no folder (the row of #627), the door gives the private HOME of this file.
+    expect(door).toContain("[LOCK_DIR_ENV]: noFolder ? undefined : LOCK");
+    expect(door).toContain("...(noFolder ? { HOME: PRIVATE_HOME } : {})");
     // launchctl is called by no row: the word is in a string of the script (the usage) and of this file alone as text.
     expect(text.match(/spawnSync\(\[process\.execPath|Bun\.spawn\(\["launchctl/g)).toBeNull();
   });
