@@ -340,14 +340,17 @@ blankEvent =
   }
 
 -- The id of the request the phase waits for, as the ledger of the run knows it ("" when
--- the phase waits for none: an opening, or the end).
+-- the phase waits for none: an opening, or the end). The final checks of a round are asked
+-- under the id of THAT round, as its check and its review are (SPEC-560, round 2): a loop that
+-- is opened again accepts a candidate in a new round, and the final check of the round before
+-- must never be read as the check of that tree.
 requestId :: Loop -> String
 requestId l = case l.phase of
   VerifyRound -> "verify." <> show l.round
   ReviewRound -> "review." <> show l.round
   CoachRound _ -> "coach." <> show l.round
   CorrectRound _ -> "correct." <> show l.round
-  FinalChecks -> "final.1"
+  FinalChecks -> "final." <> show l.round
   _ -> ""
 
 encodeEvent :: Event -> String

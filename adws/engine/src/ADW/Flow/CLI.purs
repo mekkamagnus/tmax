@@ -31,8 +31,8 @@ import Data.Either (Either(..), either)
 import Data.Int (floor, fromString, round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust)
 import Data.Number (fromString) as Number
-import Data.String (contains, endsWith, length, startsWith, take, toLower) as Str
-import Data.String.Common (joinWith, split, trim)
+import Data.String (contains, drop, endsWith, length, startsWith, take, toLower) as Str
+import Data.String.Common (joinWith, split, toUpper, trim)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (sequence, traverse)
 import Effect (Effect)
@@ -803,16 +803,22 @@ stoppedOf agents wsid = do
             Right kept -> do
               tE <- readLedger ctx
               lE <- readLoop ctx
-              pure (tE >>= \t -> lE >>= \l -> stoppedIn ctx kept t l)
+              dE <- readDocs ctx
+              pure (tE >>= \t -> lE >>= \l -> dE >>= \d -> stoppedIn ctx kept t l d)
+
+-- The first letter of a text in capitals: the advice of a step stands in a sentence of the refusal.
+capitalize :: String -> String
+capitalize text = toUpper (Str.take 1 text) <> Str.drop 1 text
 
 -- Whether the latest run of the workspace blocks a new one beside it: the proof of its step that
 -- writes failed at every try or was denied (#562), or a step of it failed or was denied (a blocked
--- loop is a step that failed, as its recipe goes). Nothing blocks (Right unit) otherwise.
+-- loop is a step that failed, as its recipe goes), or its documentation is over. Nothing blocks
+-- (Right unit) otherwise.
 -- The refusal names the ways that REMAIN in that run (SPEC-560, round 1): `--retry` while a try
 -- or a reopening is left in it, never where it would try nothing; `--fresh` always.
-stoppedIn :: Ctx -> Kept -> Task -> L.Loop -> Either String Unit
-stoppedIn ctx kept t l = case blocked of
-  true -> Left ("the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED " <> place <> ": its research, its candidate and what passed are kept there. " <> way <> fresh)
+stoppedIn :: Ctx -> Kept -> Task -> L.Loop -> D.Docs -> Either String Unit
+stoppedIn ctx kept t l d = case blocked of
+  true -> Left ("the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED " <> place <> ": its research, its candidate and what passed are kept there. " <> way)
   false -> Right unit
   where
   ws = ctx.workspace
@@ -826,7 +832,7 @@ stoppedIn ctx kept t l = case blocked of
     _, _ -> Nothing
 
   step = do
-    s <- (plan kept.recipe t { loop: loopStateOf l, docs: "" }).current
+    s <- (plan kept.recipe t { loop: loopStateOf l, docs: docsStateOf d }).current
     if s.state == "failed" || s.state == "denied" then Just s else Nothing
 
   blocked = (case proof of
@@ -847,18 +853,14 @@ stoppedIn ctx kept t l = case blocked of
 
   way = case proof, rule, step of
     Just p, _, _
-      | p.denied -> "`flow resume --id " <> ws <> " --run " <> run <> " --retry` asks the proof again now. "
-      | otherwise -> "The step has no try left: another try is a new run. "
+      | p.denied ->
+          "`flow resume --id " <> ws <> " --run " <> run <> " --retry` asks the proof again now. " <> fresh
+      | otherwise -> "The step has no try left: another try is a new run. " <> fresh
     _, Just _, _
       | l.reopened < L.reopenCap ->
-          "`flow resume --id " <> ws <> " --run " <> run <> " --retry` opens one round more on the candidate that is in the worktree. "
-      | otherwise -> "The loop was opened again three times in this run: it is not opened again. "
-    _, _, Just s
-      | s.state == "denied" && s.attempts < attemptCap ->
-          "What ends the refusal is on record (`task status --id " <> ws <> " --run " <> run <> "` says by which rule); `flow resume --id " <> ws <> " --run " <> run <> " --retry` asks that step again. "
-      | s.state == "denied" -> "What ends the refusal is on record (`task status --id " <> ws <> " --run " <> run <> "` says by which rule). "
-      | s.attempts < attemptCap -> "`flow resume --id " <> ws <> " --run " <> run <> " --retry` tries that step once more. "
-      | otherwise -> "It was tried " <> show s.attempts <> " times in this run: another try is a new run. "
+          "`flow resume --id " <> ws <> " --run " <> run <> " --retry` opens one round more on the candidate that is in the worktree. " <> fresh
+      | otherwise -> "The loop was opened again three times in this run: it is not opened again. " <> fresh
+    _, _, Just s -> capitalize (stepWays ctx (find (\x -> x.name == s.name) kept.recipe.steps) s)
     _, _, _ -> ""
 
   fresh = "To begin from nothing, give --fresh: a new run beside a blocked one is refused without it."
@@ -1699,6 +1701,51 @@ doneOf ctx flags r fl wt = do
 
 -- A step did not end well, and nothing more is tried on this command: what happened,
 -- where to look, and what can be done.
+-- The ways out of a BLOCKED STEP: ONE reading for the two places that say them, the report of the
+-- block (`blockedOf`) and the refusal of a new run beside it (`stoppedIn`), which wrote them apart and
+-- named different ways (SPEC-560, rounds 1 and 2). `--retry` while a try is left: it tries a failed
+-- step once more, or asks again a step the task controls denied (a request the ledger merely denied
+-- is launched). `--fresh` always; a run out of tries names it itself. A documentation that is over
+-- is not opened again by `--retry`: `--fresh` alone, and the reason.
+stepWays :: Ctx -> Maybe Step -> StepState -> String
+stepWays ctx step s =
+  let
+    ws = ctx.workspace
+
+    run = ctx.run
+
+    isDocs = case map (_.kind) step of
+      Just DocsStep -> true
+      _ -> false
+
+    fresh = " To begin from nothing all the same, give --fresh: a new run beside a blocked one is refused without it."
+  in
+    case unit of
+      _
+        | isDocs ->
+            "the documentation step is not opened again by `--retry`: another try is a new run (`flow start --id " <> ws <> " --fresh …`), and that is a decision"
+        | s.state == "denied" && s.attempts < attemptCap ->
+            "`task status --id " <> ws <> " --run " <> run <> "` says by which rule; what ends it is on record (an extension, an approval), then `flow resume --id " <> ws
+              <> " --run "
+              <> run
+              <> " --retry` asks that step again (attempt "
+              <> show (s.attempts + 1)
+              <> " of "
+              <> show attemptCap
+              <> ")."
+              <> fresh
+        | s.state == "denied" ->
+            "`task status --id " <> ws <> " --run " <> run <> "` says by which rule; what ends it is on record (an extension, an approval)." <> fresh
+        | s.attempts < attemptCap ->
+            "fix the cause, then `flow resume --id " <> ws <> " --run " <> run <> " --retry` tries the step once more (attempt "
+              <> show (s.attempts + 1)
+              <> " of "
+              <> show attemptCap
+              <> ")."
+              <> fresh
+        | otherwise ->
+            "it was tried " <> show s.attempts <> " times in this run: another try is a new run (`flow start --id " <> ws <> " --fresh …`), and that is a decision"
+
 blockedOf :: Ctx -> Recipe -> StepState -> L.Loop -> Effect Unit
 blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
   Nothing -> stop 3 [ "adw-flow: the step `" <> s.name <> "` is not a step of the recipe `" <> r.name <> "`" ]
@@ -1767,20 +1814,8 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
             Loop _ -> ""
             DocsStep -> ""
 
-        canRetry = not refused && s.attempts < attemptCap
-
-        advice =
-          if canRetry then
-            "fix the cause, then `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --retry` tries the step once more (attempt "
-              <> show (s.attempts + 1)
-              <> " of "
-              <> show attemptCap
-              <> ")"
-          else if refused then
-            "`task status --id " <> ctx.workspace <> " --run " <> ctx.run <> "` says by which rule; what ends it is on record (an extension, an approval)"
-          else
-            "it was tried " <> show s.attempts <> " times in this run: another try is a new run (`flow start --id " <> ctx.workspace
-              <> " --fresh …`), and that is a decision"
+        -- The ways out of this block: the same that the refusal of a new run beside it names.
+        advice = stepWays ctx (Just step) s
       stop (if refused then 4 else 1)
         [ "the flow `" <> r.name <> "` in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED at step "
             <> show (positionOf r s.name) <> " of " <> show (length r.steps) <> ": `" <> s.name <> "` " <> what <> " ("
@@ -1932,7 +1967,12 @@ statusOf flags ctx =
                   <> show (length rs.size.pieces)
                   <> " piece(s) named"
                   <> ( case uncons rs.size.pieces of
-                        Just { head: piece } -> ": this run does piece 1, `" <> piece.name <> "`"
+                        -- every piece with its number; the ones after the first are out of this run
+                        Just { head: piece, tail: others }
+                          | length others == 0 -> ": this run does piece 1 of 1, `" <> piece.name <> "`"
+                          | otherwise ->
+                              ": this run does piece 1 of " <> show (length rs.size.pieces) <> ", `" <> piece.name <> "`; out of this run: "
+                                <> joinWith ", " (map (\x -> "`" <> x.name <> "`") others)
                         Nothing -> ""
                     )
                   <> "; "
@@ -3133,7 +3173,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
             <> (if stage == "final" then " (once, on the candidate that was accepted)" else "")
         )
       -- The final checks are a heavy run: one at a time on the machine, under ITS lock
-      -- (RFC-060, S2). The lock is taken BEFORE the reservation of `final.1` and released
+      -- (RFC-060, S2). The lock is taken BEFORE the reservation of `final.<round>` and released
       -- when the check settled: the wait in the queue of the machine is spent here, outside
       -- the time of the request. A run WAITS its turn; it is paused only when the lock could
       -- not be taken at all.

@@ -442,11 +442,11 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     expect(j.map((e) => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect([at(0).candidate, at(5).candidate]).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), expect.stringMatching(/^[0-9a-f]{40}$/)]);
     expect(at(0).candidate).not.toBe(at(5).candidate);
-    expect([at(2).score, at(2).major, at(7).score, at(7).minor, at(8).round, at(8).request, at(8).exitCode]).toEqual([8, 1, 9, 1, 2, "final.1", 0]); // the final checks are recorded in their round
+    expect([at(2).score, at(2).major, at(7).score, at(7).minor, at(8).round, at(8).request, at(8).exitCode]).toEqual([8, 1, 9, 1, 2, "final.2", 0]); // the final checks are recorded in their round
     expect(String(asked(b)[1]?.stdin)).toContain("Report only what you verified"); // the reviewer is told to verify what it reports
     expect(String(asked(b)[1]?.stdin)).toContain("Leave out what you did not verify, what is a guess");
     // Every request is one reservation in the ledger of the run: the final checks once.
-    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.1"]);
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.2"]);
     expect(roles(b)).toEqual(["build", "verdict", "coach", "build", "verdict"]);
     const prompts = asked(b).map((x) => String(x.stdin));
     expect(prompts[1]).toContain("## The criteria this candidate is held to\n- C1: the file says version two");
@@ -493,7 +493,7 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
       expect(r.all).toContain(said);
       expect(loopOf(b)).toMatchObject({ state: "blocked", rule: "verdict-invalid", scores: [] });
       expect(journal(b).at(-1)).toMatchObject({ kind: "over", state: "blocked", rule: "verdict-invalid" });
-      expect(reserved(b)).not.toContain("final.1"); // nothing runs finally on a candidate nobody accepted
+      expect(reserved(b).filter((x) => x.startsWith("final."))).toEqual([]); // nothing runs finally on a candidate nobody accepted
     }
   });
 
@@ -523,7 +523,7 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     writeFileSync(join(b.wt, "made-by-hand.txt"), "somebody changed the worktree\n");
     const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
     expect([again.code, again.all]).toEqual([1, expect.stringContaining("BLOCKED (candidate-changed): the worktree changed under the loop")]);
-    expect(reserved(b)).not.toContain("final.1");
+    expect(reserved(b).filter((x) => x.startsWith("final."))).toEqual([]);
     expect(journal(b).at(-1)).toMatchObject({ kind: "over", rule: "candidate-changed" });
   });
 
@@ -539,7 +539,7 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     expect([reserved(b), asked(b).map((x) => x.role)]).toEqual([["patch.1", "verify.1", "review.1", "coach.1"], ["build", "verdict", "coach"]]);
     const done = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
     expect([done.code, done.all]).toEqual([0, expect.stringContaining("is VERIFIED")]);
-    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.1"]);
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.2"]);
     expect(loopOf(b).scores).toEqual([8, 9]);
     // The journal was only appended to: its first events are those of the first command.
     expect(journal(b).map((e) => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
@@ -693,6 +693,13 @@ describe("adw flow, graded: the corrections the pilot of #402 asked for", () => 
     const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
     expect([again.code, again.all]).toEqual([1, expect.stringContaining("BLOCKED (candidate-changed)")]);
     expect([again.all.includes("is VERIFIED"), reserved(b).filter((x) => x.startsWith("final.")), journal(b).some((e) => e.kind === "final")]).toEqual([false, ["final.1"], false]);
+    // Opened again (SPEC-560, round 2, F-12): the new round asks the final checks under the id of ITS round, on the tree
+    // that is there now; the stale `final.1` is never read as the check of that tree.
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, ""), V(9, "")] });
+    const retried = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([retried.code, retried.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    expect(reserved(b).filter((x) => x.startsWith("final."))).toEqual(["final.1", "final.2"]);
+    expect(journal(b).at(-1)).toMatchObject({ kind: "final", round: 2, request: "final.2", exitCode: 0 });
   });
 
   test("a branch of the run's name that is there already is never touched when git refuses; the lock of the adding is not left behind", 60000, () => {
@@ -799,7 +806,7 @@ describe("adw flow, graded: the corrections the pilot of #402 asked for", () => 
     const end = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
     expect([end.code, loopOf(b).state, end.all.includes("round 1:")]).toEqual([0, "verified", false]); // nothing worked again
     expect(journal(b).map((e) => e.seq)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]); // each event once, in order
-    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.1"]);
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "coach.1", "correct.1", "verify.2", "review.2", "final.2"]);
     expect(asked(b).length).toBe(5);
     expect(existsSync(join(s.agents, b.ws, `flow-${b.run}.lock`))).toBe(false); // the lock is released when a command ends
   });
@@ -1486,6 +1493,60 @@ describe("adw flow, graded: the coach is asked before the block (#560), told the
 });
 
 describe("adw flow: a blocked loop is reopened in place, and a step tried again is told its try before (#519, #559; 2026-12-20)", () => {
+  // -- round 2 of the grading (F-12, F-13, F-15): the final checks under the id of their round; one reading of the ways
+
+  test("the final checks of a round are asked under the id of THAT round: a loop opened again after its final checks changed the tree checks the candidate it accepts under its own id, and never reads the `final.1` of the candidate before", 180_000, () => {
+    const s = source();
+    // A final check that edits a tracked file the FIRST time it runs, as a suite that generates a file once can.
+    const once = shellScript(s.folder, "final-once.sh", '#!/bin/sh\nif [ ! -f "$0.done" ]; then printf "/* changed by the final checks */\\n" >> count.c; : > "$0.done"; fi\n');
+    script(s, { build: versions.slice(0, 1), verdict: [V(9, ""), V(9, "")] });
+    const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, `sh ${once}`));
+    expect(r.all).toContain("BLOCKED (candidate-changed)");
+    expect(reserved(b).filter((x) => x.startsWith("final."))).toEqual(["final.1"]);
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    // The success is the second check's own: it was reserved, it ran, and it is in the journal under ITS round. (Before
+    // the fix the loop read the settled `final.1` as the check of round 2, and said VERIFIED with one final check.)
+    expect(reserved(b).filter((x) => x.startsWith("final."))).toEqual(["final.1", "final.2"]);
+    // the block the driver found is an event of the journal, before the reopening
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "verdict", "over", "reopened", "round", "verify", "verdict", "final"]);
+    expect(journal(b).at(-1)).toMatchObject({ kind: "final", round: 2, request: "final.2", exitCode: 0 });
+    expect(loopOf(b)).toMatchObject({ state: "verified", round: 2, reopened: 1, scores: [9, 9] });
+  });
+
+  test("the report of a blocked step names the same ways as the refusal of a new run beside it: a step that failed with a try left (both), a step the task controls denied with a try left (both), a documentation that is over (`--fresh` alone)", 180_000, () => {
+    // The ways a text names, read from the commands it holds: `flow resume … --retry` (a way that leads somewhere), `--fresh`.
+    const ways = (text: string): string[] => [/`flow resume --id \w+ --run \w+ --retry`/.test(text) ? "--retry" : "", text.includes("--fresh") ? "--fresh" : ""].filter((x) => x !== "");
+    const s = source();
+    const fresh = ["--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"];
+    const { box: b, r } = startWith(s, ["--recipe", "patch", "--input", "make the change", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"], { FAKE_MODEL_FAIL_WRITES: "1", FAKE_MODEL_WRITES: "count.c" });
+    expect(r.all).toContain("is BLOCKED at step 1 of 3: `patch` failed");
+    const failing = gradedEnv(b, { FAKE_MODEL_FAIL_WRITES: "1", FAKE_MODEL_WRITES: "count.c" });
+    // (a) failed, a try left: the report of a resume and the refusal of a new run name both
+    const report = cmd(["flow", "resume", ...withRun(b, [])], failing);
+    expect([report.code, ways(report.all)]).toEqual([1, ["--retry", "--fresh"]]);
+    expect(report.all).toContain("`flow resume --id 0f0e0d0c --run aaaaaaaa --retry` tries the step once more");
+    const refused = cmd(started(s, ["--id", b.ws, ...fresh]), gradedEnv(b), ["dddddddd"]);
+    expect([refused.code, ways(refused.err)]).toEqual([2, ["--retry", "--fresh"]]);
+    // (b) denied by the task controls, a try left: a denial of the next try is put on record, as the controls write one.
+    const denied = cmd(["task", "ask", ...withRun(b, ["--request", "patch.2", "--kind", "delegate", "--estimate-ms", "0"]), "--no-ledger", "--", "true"], gradedEnv(b));
+    expect([denied.code, denied.out + denied.err]).toEqual([4, expect.stringContaining("delegation-needs-a-justification")]);
+    const report2 = cmd(["flow", "resume", ...withRun(b, [])], failing);
+    expect([report2.code, report2.all]).toEqual([4, expect.stringContaining("is BLOCKED at step 1 of 3: `patch` was DENIED by the task controls")]); // a denial is reported with its exit
+    expect(ways(report2.all)).toEqual(["--retry", "--fresh"]);
+    const refused2 = cmd(started(s, ["--id", b.ws, ...fresh]), gradedEnv(b), ["dddddddd"]);
+    expect([refused2.code, ways(refused2.err)]).toEqual([2, ["--retry", "--fresh"]]);
+    // (c) a documentation that is over: `--retry` opens nothing there, and neither text offers it
+    const d = source();
+    script(d, { build: ["version one\n", "FILES " + JSON.stringify({ [MANUAL]: "one\n", "count.c": "int n = 1;\n" })], verdict: [V(9, "")], impact: [IMPACT([{ path: MANUAL, change: "say one" }])] });
+    const { box: c, r: docs } = startWith(d, DOCS);
+    expect(docs.all).toContain("BLOCKED (docs-overreach)");
+    const wayReport = cmd(["flow", "resume", ...withRun(c, [])], gradedEnv(c));
+    expect(ways(wayReport.all)).toEqual(["--fresh"]);
+    const refused3 = cmd(started(d, ["--id", c.ws, ...fresh]), gradedEnv(c), ["dddddddd"]);
+    expect([refused3.code, ways(refused3.err)]).toEqual([2, ["--fresh"]]);
+  });
+
   // -- round 1 of the grading (F-1, F-8, F-5): a journal of the rule before, and the ways a report names
 
   test("a journal written under the RULE BEFORE is read as this rule reads its own: its coach events say no reason, the status says where the loop stands, and --retry opens it in place", 180_000, () => {
@@ -1544,7 +1605,7 @@ describe("adw flow: a blocked loop is reopened in place, and a step tried again 
     expect(r.all).toContain("is BLOCKED at step 1 of 3: `patch` failed");
     const withTries = cmd(started(s, ["--id", b.ws, ...fresh]), gradedEnv(b), ["dddddddd"]);
     expect(withTries.code).toBe(2);
-    expect(withTries.err).toContain("`flow resume --id 0f0e0d0c --run aaaaaaaa --retry` tries that step once more");
+    expect(withTries.err).toContain("`flow resume --id 0f0e0d0c --run aaaaaaaa --retry` tries the step once more");
     expect(withTries.err).toContain("--fresh");
     // Two tries more: the step has no try left.
     // Each try fails in its turn: the stand-in that fails is given to each resume.
@@ -1554,7 +1615,7 @@ describe("adw flow: a blocked loop is reopened in place, and a step tried again 
     const outOfTries = cmd(started(s, ["--id", b.ws, ...fresh]), gradedEnv(b), ["dddddddd"]);
     expect(outOfTries.code).toBe(2);
     expect(outOfTries.err).toContain("is BLOCKED at its step `patch` (failed with exit code 1)");
-    expect(outOfTries.err).toContain("It was tried 3 times in this run: another try is a new run. To begin from nothing, give --fresh");
+    expect(outOfTries.err).toContain("It was tried 3 times in this run: another try is a new run (`flow start --id 0f0e0d0c --fresh …`)"); // as its report says it
     expect(outOfTries.err).not.toContain("--retry");
     // and the report of a resume, as the refusal
     const report = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b, { FAKE_MODEL_FAIL_WRITES: "1", FAKE_MODEL_WRITES: "count.c" }));
@@ -1583,7 +1644,7 @@ describe("adw flow: a blocked loop is reopened in place, and a step tried again 
     expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify", "coach", "corrected", "round", "verify", "reopened", "round", "verify", "verdict", "final"]);
     // round 4, on the candidate that is in the worktree now: another than the one round 3 pinned
     expect([journal(b)[9]!.round, journal(b)[10]!.round, journal(b)[10]!.candidate !== journal(b)[7]!.candidate]).toEqual([3, 4, true]);
-    expect(reserved(b).slice(before)).toEqual(["verify.4", "review.4", "final.1"]);
+    expect(reserved(b).slice(before)).toEqual(["verify.4", "review.4", "final.4"]);
     expect(reserved(b).filter((x) => x.startsWith("patch.") || x.startsWith("correct."))).toEqual(["patch.1", "correct.1", "correct.2"]);
     expect(asked(b).length).toBe(askedBefore + 1); // one review more, and nothing else
     expect(loopOf(b)).toMatchObject({ state: "verified", round: 4, scores: [9], reopened: 1 });
@@ -1860,6 +1921,8 @@ describe("adw flow, graded: the research measures, sizes and stops early on a bl
     const fix = String(asked(b)[1]!.stdin);
     expect(fix).toContain("THIS RUN DOES PIECE 1 OF 2: `the primitive`, and its files alone:\n- `src/editor/api/minibuffer.ts`\nOut of this run, for runs of their own: `the callers` (a.tlisp, b.tlisp)");
     expect(statusJson(b).research).toMatchObject({ pieces: ["the primitive", "the callers"], files: 14, lines: 900 });
+    // and the TEXT of the status names every piece, with its number (SPEC-560, round 2, F-14)
+    expect(cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b)).out).toContain("in 2 piece(s) named: this run does piece 1 of 2, `the primitive`; out of this run: `the callers`");
   });
 
   test("a structured part that does not stand blocks the run after its research (research-invalid): nothing is written; --retry asks the research again, told why and told its try before", 120_000, () => {
