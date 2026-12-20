@@ -75,6 +75,7 @@ describe("CHORE-44 Change 12 — editor fixture isolation", () => {
       ["test/unit/editor-open-file.test.ts", "wraps Editor in TmaxServer + startEditor to test open-file through the server; createEditorFixture is standalone (no server)"],
       ["test/unit/fikra-thread-context.test.ts", "#298: INJECTS a real Editor into TmaxServer (the constructor seam) to assert the connect-frame clientCwd handshake lands on the serving editor — untestable through createStartedEditor (no server)"],
       ["test/unit/workspace-keep-saved-text-504.test.ts", "#504: INJECTS a real Editor into TmaxServer (the constructor seam) to assert the EMBEDDED editor is told, in its status line and in *Messages*, that its session is saved in no workspace — untestable through createStartedEditor (no server, no embedded mode)"],
+      ["test/unit/save-changed-file-624-table.test.ts", "#624: INJECTS a real Editor into TmaxServer (the constructor seam) to assert that the EDITOR OF A TERMINAL (the file opened before the bindings are loaded) comes to know the time of its file at the start; createEditorFixture is standalone (no server)"],
     ]);
     const offenders: string[] = [];
     for (const file of files) {
