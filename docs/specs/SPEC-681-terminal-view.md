@@ -1,0 +1,171 @@
+# SPEC-681 — normal mode ON the screen of a program: `C-\` leaves it, `i` or `a` returns, the view scrolls through the lines tmax kept (#681)
+
+Status: in grading, branch `issue-681`
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-681-terminal-view.md` beside this file. This file changes only when the goal, a
+criterion, a decision, the census, a point under Open, a point under "Out of this piece" or
+"Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
+
+## Goal
+
+In the terminal mode `C-\` leaves the program and the editor is in its normal mode ON a read-only
+view of that terminal: a buffer of its own in the list, where every tmax command works (motions,
+visual selection, copy, search, `:` and M-x). The program keeps running; `i` or `a` in the view
+gives it the keys back. tmax keeps each line that leaves the top of the screen as it was drawn
+(with its colours) and the view scrolls through those lines, sending no key to the program; only
+when the cursor is on the first line and nothing is kept above does `k` send the scroll keys to the
+program in the terminal. The view is live: it follows the new output while the cursor is on the
+last line and stays where it was put when it is not. Both frontends show the same view.
+
+## Decisions of the user
+
+- 2026-12-20 at 13:19, after the filing (a pane of the lead): Q-2 "back to the keys of the program: `i` or `a`
+  only. `C-\` only leaves the program"; Q-3 "the view is a buffer of its own"; Q-4 "live, and it follows".
+- 2026-12-20 at 14:19 (the pane of the lead, "change it"): Q-1 "tmax KEEPS THE LINES THAT LEAVE THE TOP OF THE
+  SCREEN, as they were drawn (rendered, styled lines), and the view scrolls through them, sending no key to the
+  program. Only when the cursor is on the top line and no line is kept above does `k` send the scroll keys to THE
+  PROGRAM IN THE TERMINAL, whatever it is".
+- 2026-12-20 at 14:36 (`/sharpen`, the comment on #681): the goal is "the SCROLLING view only"; the action on the
+  thing under the cursor is "ANOTHER piece of development"; the nine points of the prompt (the capture, the
+  experiment of the two ways, the wrapped line, the colours and the copy, the follow rule, the keys of the scroll,
+  the limit, both frontends, red before green).
+
+## Criteria
+
+The nine points of the prompt are C-1 to C-9; the decisions of the user are C-10 to C-13. "Done when" every one
+of them holds.
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | (1) The raw bytes of one real session with a coding agent are in the tree, made in a private home, temp folder and working folder; the file holds no token of the provider (neither whole, nor its last twelve characters); a row replays it and states what the agent does: the alternate screen on and off, the rows that left the top of each screen | `test/unit/terminal-history-681.test.ts`, rows "THE CAPTURE" |
+| C-2 | (2) A row that leaves the top of the PRIMARY screen is kept AS IT WAS DRAWN: its text (no continuation cell of a wide character, no trailing blank without a style), its runs of style, a flag that says the width ended it, and the width it was drawn at. The raw stream is not kept. On the captures: the shell that prints in order keeps one row by row that left the top, each equal to the row the screen drew; `less` and `top` (the alternate screen) keep none; after a change of size every kept row keeps the width it was drawn at | the same file, the rows of "what is kept" |
+| C-3 | (3) A line the program wrapped over several rows is ONE line of the view (the line the program wrote); the view draws it as it was drawn (the rows of the view are the rows the screen drew, at the width of the frame of the capture); the copy gives ONE line | `test/unit/terminal-view-681.test.ts`, rows "a line the width wrapped"; the drawing: `test/unit/terminal-view-draw-681.test.ts` |
+| C-4 | (4) The view keeps its colours: every cell that carried a style in the capture carries it in the state of the editor (the palette, the truecolour, bold, italic, underline, reverse) and on the screen of a real client; the copy gives plain text, equal to the lines of the capture (each without its trailing blanks) | the state: `test/unit/terminal-view-681.test.ts`, row "the colours"; the screen of a client: `test/unit/terminal-view-tui-681.test.ts` |
+| C-5 | (5) The follow rule, with a program that keeps writing through a real pseudo-terminal: the cursor on the last line — the view follows (the cursor is on the new last line and it is on the screen); the cursor higher — the view stays where it was put (the same text under the cursor and at the top of the view) | `test/unit/terminal-view-681.test.ts`, rows "follows" and "stays" |
+| C-6 | (6) The cursor on the first line and no line kept above: `k` sends the scroll keys to the program (real `less`, which scrolls: its top row changes); while kept lines remain above, NO byte reaches the program (a witness that writes every byte it receives to a file: the file stays empty and the cursor moves up) | the same file, rows "the keys of the scroll go" and "no key goes" |
+| C-7 | (7) A limit on the rows kept: a number a person can set; at the limit the oldest row goes first; the memory and the time at the limit are in the record `(record)` | `test/unit/terminal-history-681.test.ts`, rows "the limit"; the numbers: the record |
+| C-8 | (8) Both frontends show the SAME view on the real path, by the bytes of a pseudo-terminal where a person acts: `C-\` shows the view (the rows of the program, the colours, the status line of the normal mode), `i` returns to the program, which answers | the embedded editor: `test/unit/terminal-view-681.test.ts`, the describe "the real path"; the client: `test/unit/terminal-view-tui-681.test.ts` |
+| C-9 | (9) Every row of the four files is seen RED on the code before the change, and GREEN after `(record)` | the record: "Seen red" |
+| C-10 | `C-\` in the terminal mode leaves the program: the mode is `normal`, the buffer shown is the view of that terminal, the program keeps running; `i` and `a` in the view return the keys to the SAME program; `C-\` is bound to nothing in the normal state; the view is in the list of buffers and one switches away and back while the program runs | `test/unit/terminal-view-681.test.ts`, rows "C-\\ leaves", "i and a return", "a buffer of its own" |
+| C-11 | Nothing of the text of the view is changed by a command: the view is read-only (`buffer-read-only-p`), and `x`, `dd`, `p`, `r`, `c`, `:w` leave its text what the program wrote | the same file, row "read-only" |
+| C-12 | Every command of the editor works in the view: a motion, a selection of the visual mode and its copy, a search (`/`), `:` and M-x; a search finds a pattern that spans the break of a wrapped line | the same file, rows "every command" |
+| C-13 | The entries of the reference and of the manual say what the code does: `shell-exit` shows the view, `shell-resume` returns the keys and is bound to no key, `i`/`a` in the view return to the program, the mode `terminal-view`; the rows that said that `C-\` returns are corrected | `test/unit/terminal-view-manuals-681.test.ts` |
+| C-14 | The four typechecks pass | `bun run typecheck` (exit 0) |
+| C-15 | The full unit suite, the sweep and the mutation run pass as on main, by name; the pins of the docstrings and of the inventory are brought up to date `(record)` | the Evidence of the record |
+
+## The census of each class
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| The ways a row leaves the top of a screen | 2 doors in `ScreenBuffer`: a scroll of the whole primary screen (kept), a scroll of a region or of the alternate screen (not kept) | `src/core/screen-buffer.ts`, `scrollUp` |
+| The places that build a text of several lines for a copy | 8 joins or splits in 2 files: `yank-ops.ts` (4), `visual-ops.ts` (4) | `rg "join\('\\n'\)|split\('\\n'\)" src/editor/api/yank-ops.ts src/editor/api/visual-ops.ts` — none changes: the line the program wrote is the line of the buffer |
+| The doors that draw a buffer | 2 frontends, one shared renderer | `src/steep/assam.ts` and `src/client/tui-client.ts` over `src/frontend/render/buffer-lines.ts` (the breaks of a line: `makeTableWrap`) |
+| The keys that leave or return to a terminal | 3: `C-\` in the terminal mode leaves; `i` and `a` in the view return | `src/editor/handlers/terminal-handler.ts`; `src/tlisp/core/commands/shell.tlisp` |
+| The commands of the shell | 3, unchanged by name: `shell-start`, `shell-exit`, `shell-resume` | `src/tlisp/core/commands/shell.tlisp` |
+| The places that said that `C-\` returns | the row "THE TOGGLE" and the row of the manuals of #641, one binding, the reference, the manual | `test/unit/shell-resume-641.test.ts`, `shell.tlisp`, `docs/tmax/tlisp.texinfo`, `docs/tmax/tmax.texinfo` |
+| The captures | 6: an agent, a shell, a loop that repaints on the primary screen, `less`, `top`, a change of size | `test/fixtures/terminal-681/*.raw` |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
+text. Every point marked "asks" is built on its recommended option.
+
+- **Q-1 (asks)** May the view also read the record an agent keeps on disk (for CodeBuddy:
+  `~/.codebuddy/sessions`, `history.jsonl`)? (a) no: only what the terminal received; (b) yes, for
+  an agent whose record is known. Recommended: (a) — the record of an agent is the private data of
+  the user. State: open.
+- **Q-2 (asks)** The number of the limit, in rows kept by terminal. (a) 10,000; (b) 50,000; (c)
+  1,000. Recommended: (a): 4.5 MB at the limit for rows of 100 columns (50,000: 21 MB), 0.4 ms to
+  bring the view up to date at the limit and 1 ms to make its buffer again from nothing (the
+  record, "At the limit"). State: open.
+- **Q-3 (asks)** The agent of the capture. It is Claude Code: it is the one coding agent on the
+  PATH of this account whose program is not under a private folder of the user. CodeBuddy Code
+  was NOT run: its program is under `~/.codebuddy`, where the order forbids to read, and under a
+  private home it has no login. (a) the lead, with the word of the user, captures one session of
+  CodeBuddy in the editor of the user (`script -q -F <file> codebuddy` in a terminal of tmax, or
+  the like) and the rows take a second capture; (b) the capture of Claude Code is enough.
+  Recommended: (a). State: open.
+- **Q-4 (asks)** An agent that draws on the ALTERNATE screen (measured: Claude Code switches it on
+  when its prompt appears and off at its end, and scrolls by drawing its screen again). Nothing
+  leaves the top of the primary screen there: the view shows the live screen of the agent after
+  the lines kept before it, and `k` on its first line sends the scroll keys to the agent. (a) this
+  piece keeps nothing of the alternate screen, as a terminal does; a later piece keeps what
+  leaves its top; (b) this piece keeps it. Recommended: (a). State: open.
+- **Q-5 (asks)** Which keys are "the scroll keys" sent to the program. (a) the Up arrow, one by
+  `k`, a value a person can set (`terminal-view-scroll-keys`); (b) Page Up; (c) the reports of a
+  mouse wheel. Recommended: (a): a pager reads it, and a shell takes it as its own key. State:
+  open.
+- **Q-6 (asks)** `I` and `A` in the view. (a) they return to the program too (they enter the
+  insert mode elsewhere); (b) they do nothing. Recommended: (a). State: open.
+- **Q-7 (asks)** The numbers of lines in the view. (a) none: a row of the width of the terminal
+  could not be drawn as it was drawn beside them; (b) the numbers of the editor. Recommended:
+  (a). State: open.
+- **Q-8 (asks)** A tab in a copy. (a) as the cells hold it: blanks to the stop of the tab, as
+  every terminal copies; (b) the character of the tab. Recommended: (a). State: open.
+- **Q-9 (asks)** The blank cells at the end of a row. (a) kept when they carry a style (a
+  background, a reverse video: a bar drawn by a program), dropped otherwise; (b) always kept;
+  (c) always dropped. Recommended: (a). State: open.
+- **Q-10 (asks)** Where the cursor is when `C-\` shows the view. (a) on the last line, column 1,
+  so that the view follows from then; (b) where the cursor of the program was. Recommended: (a).
+  State: open.
+- **Q-11 (asks)** When the program of a view ends (it exits, or its terminal is killed). (a) the
+  view stays in the list with its text, and `i` says that the program has ended; (b) the view
+  goes with it. Recommended: (a). State: open.
+- **Q-12** A program that writes while a command of the view runs is at most one tick (100 ms)
+  behind the view; a command whose answer depends on the first line (`k`) brings the view up to
+  date before it decides. Recommended: leave. State: open.
+- **Q-13** The name of the view: `*terminal*`, then `*terminal*<2>`, `*terminal*<3>`; the major
+  mode `terminal-view-mode`, shown as `terminal-view` on the status line. Recommended: leave.
+  State: open.
+- **Q-14** After this piece `C-\` is bound to nothing in the normal state, as before #641. A
+  terminal is reached from its view with `i`, and the view from the list of buffers.
+  Recommended: leave. State: open.
+
+## Out of this piece
+
+For a later piece — the action on the thing under the cursor (a path, a directory, a link,
+`file:line`), as the packages `embark` and Hyperbole of Emacs do. What it needs from this one, and
+what this one gives:
+
+- The view is an ordinary buffer: the thing under the cursor is read from its text as from any
+  buffer (`buffer-scan-forward-from`, `buffer-get-char-at-position`); a match can be marked with a
+  face. The text of the view is the line the program wrote, so a path is never cut by the wrap of
+  the terminal.
+- The terminal of the view is known to T-Lisp (`terminal-view-terminal`): its id and the lines
+  kept above (Q-4: none for a program on the alternate screen).
+- Not given, to be built there: the working folder of the program at the moment of the action (a
+  terminal does not report it; the folder the terminal was started in is not where its shell is
+  now); and for a program on the alternate screen, what left its top (Q-4: it needs every change
+  of that screen, which the screen buffer applies today without keeping any).
+
+Found on the way, for the lead to file:
+
+- `ScreenBuffer.apply` with a `cursorMove` whose row is −1 puts the cursor on row −1 when the op is
+  applied as it is; the translation lives in the caller (`src/core/terminal-manager.ts:49-55`;
+  `src/core/screen-buffer.ts:148`). Measured: a whole stream of lines fed that way stays on row 0
+  and nothing leaves the top. Three measures of this tab fell into it before a door of the
+  terminal fed the parser (`GRADE/681/measure/tab-and-minus-one.ts`).
+- A tab is "eight cells forward", not "to the next stop of eight": after `ab` a tab lands on
+  column 10, after `abcdef` on column 14 (`src/syntax/ansi-parser.ts:76`; measured by the same
+  script).
+- `shell-get-lines` gives the continuation cell of a wide character as a space: `日 本 語`
+  (`src/core/terminal-manager.ts:150`, `src/core/screen-buffer.ts:359`; measured before round 1).
+- The rows of cells the screen buffer keeps are capped at 10,000 by a `shift()` of the array at
+  every scroll past the cap (`src/core/screen-buffer.ts:216-217`), and each costs about 17 KB at
+  100 columns (measured: 162 MB for 10,000). This piece keeps the view's rows in another form and
+  leaves that cap to the leads of #649.
+- `ScreenBuffer.resize` changes the screen that is shown; the rows of the primary screen it keeps
+  while the alternate screen is on are not resized (`src/core/screen-buffer.ts:343-355`). Read,
+  not measured.
+- The message of the shell mode loses its backslash on the status line (`C-\` shows as `C-`):
+  #680.
+- `less` and `top` of macOS switch the alternate screen on from their first byte and off at their
+  last (measured before round 1): a view has nothing kept above for them.
+
+## Where the rest is
+
+- The record of the run: `RECORD-681-terminal-view.md`.
+- The order of the tab: `TERM681-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches, the scripts of the measures): `GRADE/681/` (not
+  committed; a copy in `~/.cache/tmax-tabs/work-681-terminal-view/papers/`).
