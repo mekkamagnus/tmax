@@ -504,3 +504,41 @@ Two rows of #498, when a mutant left a process behind, ended every process in th
 4. **A log is never written over.** A runner of one file gave the second run the name of the first, and a red run was lost: a second run has `-2`, `-3`.
 5. **A row that reads what a child printed makes the child say it before the state changes**: a line is said once a second by a poll, so the row gives the child more than one look, and reads that the state is still the one it needs.
 6. **A door that removes reads its operand again right before it removes** (`takeOver` did; `release --as` did not): a look at a process is a call of `ps`, long enough for another to take the lock.
+
+## The lock does not follow a private HOME; a helper that is in the tree is the one to use (#627, the tab `work-627-lock-home`, 2026-12-20)
+
+With no folder named, the folder of the lock was `homedir()/.heavy-run`, and `homedir()` follows HOME. Two
+takes started under two private HOMEs took the lock both at once and ran beside each other (measured with the
+script of `main` `78cd482d`, in a disposable copy: `start alpha` at +158 ms, `start beta` at +290 ms, the first
+still running). `status` under a private HOME said of that other lock "holder: none (the lock is free)" while the
+lock of the machine was held. Now `lockDirOf` answers a folder or a reason: with no folder named and a HOME that
+is not the home of the account, every verb of `scripts/heavy-run.ts` refuses (exit 2), and `main-baseline make`
+and `lead-watch --live` with it (`SPEC-627-the-home-of-the-lock.md`).
+
+1. **A private HOME goes to the COMMAND of a take, after its `--`, never in front of the script.** A test names
+   a folder of its own (`--lock-dir <folder>`, or `TMAX_HEAVY_LOCK_DIR`), whatever its HOME is. The kit of a tab
+   that typed `HOME=$(mktemp -d)` in front of `take` gets the refusal from now on, with the line that says why.
+2. **In Bun 1.4.5 `os.homedir()` AND `os.userInfo().homedir` follow HOME** (measured by #502 on 2026-12-16 and
+   again on 2026-12-20: with a private HOME typed, both print that folder). The home of the account is read by
+   `accountHomeOf` of `src/cli/daemon-call-guard-deps.ts` (`dscacheutil` on macOS, `getent` on Linux, two seconds
+   at most, a source that does not answer is "not known").
+3. **Before a helper is built, the WHOLE tree is searched for it** (`src`, `scripts`, `test`, `bin`, `adws`), not
+   the folder the work is in. The first head of #627 built a second reader of the home of the account, by
+   `/usr/bin/perl`, after a search of `scripts` alone; round 1 found it (F-1).
+4. **`bun test <path>` takes its path as a FILTER.** A copy of a tree made UNDER the worktree (under `GRADE/`)
+   made every run of that file there run twice ("Ran 2 tests across 2 files"). A copy goes to the temp folder,
+   as the walk of mutations makes it. A count that does not add up is read before a run is called green.
+5. **A path is never taken from "the last line of a file".** The file of the private folders of a tab has lines
+   of two shapes (a path; a name and a path). A take by hand with a HOME of two words made a folder inside the
+   worktree, under that name: it was listed level by level and removed by its exact literal name.
+6. **A script that writes a line of a record makes a dry run first**, and a correction is read from the LOG,
+   never from the reading of a grader. In one record of #627 a line was wrong against its log (M-11), its
+   correction was wrong too (M-15), and the second correction would have been (a reader that counted `M ` and not
+   ` M `: the first line of a list loses its space) without the dry run (M-17).
+7. **Two paths are compared as the folders they name** (`sameFolder` in `scripts/heavy-run.ts`: the device and
+   the inode of the file): a trailing slash, a dot and a link name the same folder; what cannot be read is not
+   the same folder.
+
+**Rule:** a heavy run is started under the HOME of the account; the private settings of the command go after the
+`--`. Before a helper is built the whole tree is searched for it; before a line of a record is written, what it
+says is read from its log by a script, in a dry run first.
