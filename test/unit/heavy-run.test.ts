@@ -587,44 +587,62 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
     const first = liveProcess();
     const newHolder = liveProcess();
     try {
+      // The holder is 100 s old: every line of wait behind it names an age in minutes and seconds, and a line said
+      // a second later names an OLDER age: the age is that of the moment of the line, never that of the arrival.
+      writeFileSync(join(LOCK, "holder", "since"), new Date(Date.now() - 100_000).toISOString());
       const said: string[] = [];
+      let looks = 0;
       const me = { pid: process.pid, started, label: "the waiter", worktree: DIR, since: new Date().toISOString() };
       const watch = { pid: newHolder.pid!, started: startTimeOf(newHolder.pid!)!, label: "", worktree: "", since: "" };
       let held: boolean | undefined;
-      const waiting = acquireLock(LOCK, me, { limitMs: 60_000, pollMs: 20, watch, say: (line) => said.push(line) }).then((answer) => {
+      // Every look at the holder goes through `askPs`: the row counts the looks it gives.
+      const waiting = acquireLock(LOCK, me, { limitMs: 60_000, pollMs: 20, watch, askPs: (args) => (looks++, psOf(args)), say: (line) => said.push(line) }).then((answer) => {
         held = answer;
         return answer;
       });
       /** The lines of wait said until now. */
       const lines = (): string[] => said.filter((line) => line.includes("waiting"));
-      // Thirty looks at least (one every 20 ms): a line by look would be thirty lines.
-      await Bun.sleep(600);
+      /** The age a line of wait names, in seconds. */
+      const ageOf = (line: string): number => {
+        const age = /\((?:(\d+)m)?(\d+)s ago\)/.exec(line);
+        if (!age) throw new Error(`no age in: ${line}`);
+        return Number(age[1] ?? 0) * 60 + Number(age[2]);
+      };
+      /** Gives the waiter at least ten looks (a second and a tenth: a look every 20 ms, about 35 ms a look with its calls of ps). */
+      const aWindow = async (): Promise<void> => {
+        const before = looks;
+        await Bun.sleep(1100);
+        expect(looks - before, "the looks the window gave").toBeGreaterThanOrEqual(10);
+      };
+      await aWindow();
       expect(held).toBeUndefined();
-      expect(lines().length, said.join("\n")).toBe(1);
+      expect(lines().length, said.join("\n")).toBe(1); // ten looks at least, ONE line: a line by look would be ten or more
       expect(lines()[0]).toContain(`waiting behind "a live holder by hand" — pid ${process.pid}, taken `);
-      expect(lines()[0]).toMatch(/\(\d[^)]*ago\)/); // the age of the holder is said, at the moment of the line
       expect(lines()[0]).toContain("place 1 of 1 in the queue.");
       // A second waiter arrives BEHIND: the number of waiters changes.
       expect(makeRecordDir(join(LOCK, "queue", `00000009-${second.pid}`), { pid: second.pid!, started: startTimeOf(second.pid!)!, label: "the second", worktree: DIR, since: new Date().toISOString() })).toBe(true);
-      await Bun.sleep(600);
+      await aWindow();
       expect(lines().length, said.join("\n")).toBe(2);
       expect(lines().at(-1)).toContain("place 1 of 2 in the queue.");
+      expect(ageOf(lines().at(-1)!)).toBeGreaterThan(ageOf(lines().at(-2)!));
       // The ORDER changes and the number does not: the second is taken out of the queue, and one that LIVES arrives AHEAD.
       expect(removeRecordDir(join(LOCK, "queue", `00000009-${second.pid}`))).toBe(true);
       expect(makeRecordDir(join(LOCK, "queue", `00000000-${first.pid}`), { pid: first.pid!, started: startTimeOf(first.pid!)!, label: "the first", worktree: DIR, since: new Date().toISOString() })).toBe(true);
-      await Bun.sleep(600);
+      await aWindow();
       expect(lines().length, said.join("\n")).toBe(3);
       expect(lines().at(-1)).toContain("place 2 of 2 in the queue.");
+      expect(ageOf(lines().at(-1)!)).toBeGreaterThan(ageOf(lines().at(-2)!));
       // The one ahead is gone: the order and the number change.
       first.kill();
       await first.exited;
-      await Bun.sleep(600);
+      await aWindow();
       expect(lines().length, said.join("\n")).toBe(4);
       expect(lines().at(-1)).toContain("place 1 of 1 in the queue.");
+      expect(ageOf(lines().at(-1)!)).toBeGreaterThan(ageOf(lines().at(-2)!));
       // The holder is another now.
       expect(removeRecordDir(join(LOCK, "holder"))).toBe(true);
       writeHolder(newHolder.pid!, startTimeOf(newHolder.pid!)!, "the new holder");
-      await Bun.sleep(600);
+      await aWindow();
       expect(held).toBeUndefined();
       expect(lines().length, said.join("\n")).toBe(5);
       expect(lines().at(-1)).toContain('waiting behind "the new holder"');
@@ -645,7 +663,7 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
     writeHolder(process.pid, startTimeOf(process.pid)!, "a live holder by hand");
     const waiting = heavy(["take", "--label", "the patient", "--", "/bin/sh", "-c", "exit 0"]);
     await until("the take is in the queue", () => waiterNamed("the patient") !== undefined);
-    // Three looks more at least (one a second): a line by look would be four lines.
+    // Three seconds: two looks more at least (one a second): a line by look would give THREE lines.
     await Bun.sleep(3000);
     waiting.kill();
     const answer = await settled(waiting);
@@ -653,8 +671,12 @@ describe("heavy-run: a take that waits speaks when its place changes (#630)", ()
     const lines = answer.stderr.split("\n").filter((line) => line.includes("heavy-run: waiting"));
     expect(lines.length, answer.stderr).toBe(1);
     expect(lines[0]).toContain('waiting behind "a live holder by hand"');
+    expect(lines[0]).toMatch(/\(\d[^)]*ago\)/); // the age of the holder, at the moment of the line
     expect(lines[0]).toContain("place 1 of 1 in the queue.");
     expect(answer.stderr).toContain("it left the queue");
+    // And it did leave it: the queue holds no waiter of that name (read from the folder, not from the line of the script).
+    expect(waiterNamed("the patient")).toBeUndefined();
+    expect((await status()).includes('"the patient"')).toBe(false);
   });
 });
 
