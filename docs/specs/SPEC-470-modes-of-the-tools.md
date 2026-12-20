@@ -23,12 +23,9 @@ and is committed with it.
 
 ## Decisions of the user
 
-- 2026-12-15: "Lighter loop for docs" (a dialog of the lead; word 13 of `MANUALS-ORDER.md`): a documentation
-  piece has at most three rounds, the coach after round 2 only, the mutation run once at the end.
-- 2026-12-17: "Land at 8" (a dialog of the lead; word 23 of `MANUALS-ORDER.md`): a documentation row
-  at 8 after its three rounds lands at 8 with a note; a row below 8 asks.
-- 2026-12-17: "Recommended options at once" (a dialog of the lead; word 26 of `MANUALS-ORDER.md`): a question no
-  longer stops a row; the text is built on the recommended options.
+- 2026-12-15: "Lighter loop for docs" (a dialog of the lead; word 13 of `MANUALS-ORDER.md`): a documentation piece has at most three rounds, the coach after round 2 only, the mutation run once at the end.
+- 2026-12-17: "Land at 8" (a dialog of the lead; word 23 of `MANUALS-ORDER.md`): a documentation row at 8 after its three rounds lands at 8 with a note; a row below 8 asks.
+- 2026-12-17: "Recommended options at once" (a dialog of the lead; word 26 of `MANUALS-ORDER.md`): a question no longer stops a row; the text is built on the recommended options.
 
 ## Criteria
 
@@ -109,43 +106,20 @@ brings the questions to the user.
 
 ## Out of this piece
 
-For the lead, seen while the keys of the piece were measured in a fresh editor (2026-12-20; the
-logs are under "Measured before round 1" of the record, `GRADE/470-p3/probe-*.log`). The items of
-the piece say what each key does on this head; nothing of the code is changed here.
+For the lead, seen while the keys of the piece were measured in a fresh editor (2026-12-20; the logs are named in the table of the measures of the record, `GRADE/470-p3/probe-*.log`). The items of the piece say what each key does on this head; nothing of the code is changed here.
 
-- `D` on the HEADER Unstaged of the status buffer of Stagehand asks `Discard worktree changes to
-  ? (y/n)` with no file, and `y` then says `Stagehand: no discard pending`: a header is not refused
-  as `s` refuses it (`src/tlisp/core/stagehand/stage.tlisp`, `stagehand-discard-file`). Cases B3,
-  B3b.
-- `u` on the header Staged hands git the path `:(literal)` with no name (`stagehand-unstage-argv`
-  of a header row): the status line says `Stagehand: done` and, measured with one file in the index,
-  the file left the index — the effect of `U`. Case B2b.
-- After `C-c C-c` in the buffer of the commit message the commit is made but no note says so: the
-  status line keeps `commit (new): C-c C-c commits, C-c C-k aborts`; the editor stands in the buffer
-  it picks after a kill (in the fixture: the buffer that was current before the status buffer), and
-  the status buffer is not read again. Case C1.
-- `c` (cherry-pick) in the log on a commit that HEAD already contains fails with exit 1 (`The
-  previous cherry-pick is now empty…`): every row of a log run from the branch that is checked out
-  is such a commit. The key succeeds after `b` on an older commit (case D14). After a cherry-pick
-  that succeeds the log is not read again: its rows keep `(HEAD -> main)` until `g`.
-- In the popup of the stashes `n` goes to the empty line after the last row, where `a`, `p` and `D`
-  say `Stagehand: no stash selected`; after `a`, `p` or `D` answered yes the cursor stands on the
-  first line (cases E1, E5, E6).
-- `R` in the status buffer does what `C` does on this head (both commit with `--amend`): its
-  docstring says "the rows of the log own the general case, a commit that is not HEAD", and the log
-  binds `r` to a revert: no key rewords a commit that is not the last (cases C4, C5).
-- In the compose buffer a `C-c` that waits, then `C-g`, is read as the chord `C-c C-g` (`Unbound
-  key: C-c C-g`): the abort by `C-g` alone works only when no `C-c` is pending (case C3, the first
-  run of the probe).
-- No key bound in the core calls `grep-search` on this head: the buffer of the results of a search
-  opens by `M-x grep-search` alone (a search of the code; for #471).
-- The reader of `test/unit/manual-keys-470.test.ts` (pieces 1 and 2) reads the FIRST call of
-  `key-bind` of a line alone: two lines of `src/tlisp/core/bindings/normal.tlisp` hold two calls
-  (184: `^` and `-`; 209: `X` and `D`), so `-` and `D` are not fenced by that test (both are items
-  of the manual today).
-- In an error report of one line, pressing `n` (a key of the state normal) reported an error and
-  the first line of the report said it was seen one more time (case L3): not read further.
-
+- `D` on the HEADER Unstaged of the status buffer of Stagehand asks `Discard worktree changes to ? (y/n)` with no file, and `y` then says `Stagehand: no discard pending`: a header is not refused as `s` refuses it (`src/tlisp/core/stagehand/stage.tlisp`, `stagehand-discard-file`; cases B3, B3b).
+- `u` on the header Staged hands git the path `:(literal)` with no name (`stagehand-unstage-argv` of a header row): the status line says `Stagehand: done` and, measured with one file in the index, the file left the index — the effect of `U` (case B2b).
+- After `C-c C-c` in the buffer of the commit message the commit is made but no note says so: the status line keeps `commit (new): C-c C-c commits, C-c C-k aborts`; the editor stands in the buffer it picks after a kill (in the fixture: the buffer that was current before the status buffer), and the status buffer is not read again (case C1).
+- `c` (cherry-pick) in the log on a commit that the commit checked out already contains fails with exit 1 (`The previous cherry-pick is now empty…`): every row of a log run from the branch that is checked out is such a commit. The key succeeds after `b` on an older commit (case D14). After a cherry-pick that succeeds the log is not read again: its rows keep `(HEAD -> main)` until `g`.
+- In the popup of the stashes `n` goes to the empty line after the last row, where `a`, `p` and `D` say `Stagehand: no stash selected`; after `a`, `p` or `D` was carried out the cursor stands on the first line (cases E1, E5, E6, O5).
+- In the popup of the stashes `k` is the second key of `z k`, not the motion up: it says `Stagehand: z first (the creation prefix)` and moves nothing; the first line of the popup is reached by no key of it when the cursor is below (case N9).
+- `R` in the status buffer does what `C` does on this head (both commit with `--amend`): its docstring says "the rows of the log own the general case, a commit that is not HEAD", and the log binds `r` to a revert: no key rewords a commit that is not the last (cases C4, C5).
+- In the compose buffer a `C-c` that waits, then `C-g`, is read as the chord `C-c C-g` (`Unbound key: C-c C-g`): the abort by `C-g` alone works only when no `C-c` is pending (case C3, the first run of the probe).
+- No key bound in the core calls `grep-search` on this head, and `M-x grep-search` alone ends in `lambda expects 1-2 arguments, got 0`: the buffer of the results of a search opens only when the function is called with its arguments (case N8; for #471).
+- The reader of `test/unit/manual-keys-470.test.ts` (pieces 1 and 2) reads the FIRST call of `key-bind` of a line alone: two lines of `src/tlisp/core/bindings/normal.tlisp` hold two calls (184: `^` and `-`; 209: `X` and `D`), so `-` and `D` are not fenced by that test (both are items of the manual today).
+- In an error report of one line, pressing `n` (a key of the state normal) reported an error and the first line of the report said it was seen one more time (case L3): not read further.
+- The comment of `stagehand-log-nav` (`src/tlisp/core/stagehand/log.tlisp`) says a cursor on a row of the graph "uses the position of the commit BEFORE it, matching the row's visual grouping": measured, the row is taken for the commit ABOVE it in the buffer (cases O1, P1) — the same thing read from the other end, and nothing to change; the item says what was measured.
 ## Where the rest is
 
 - The record of the run: `RECORD-470-modes-of-the-tools.md`.

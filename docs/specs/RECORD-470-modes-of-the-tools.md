@@ -15,7 +15,34 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-4 | HIGH | The three measures of the show buffer describe presses in the log buffer (D2 opened the show buffer before the lines of the log had come); no logged press established n and p of the show | fixed after round 1 |
+| F-2 | 1 | C-3 | HIGH | The item Enter of the search says that with no hit at all the status line says `grep: no hits`: it says `grep: no hit on this line` (the guard of the index runs first) | fixed after round 1 |
+| F-3 | 1 | C-3 | HIGH | The paragraph of the error report says that an uncaught error opens one always: an error of the editor's own code opens nothing, a repeat while the report is shown counts, a repeat after q sets the status line alone; the frames of the editor share a folded row | fixed after round 1 |
+| F-4 | 1 | C-3 | HIGH | The item Enter of the error report: on a folded row the location of the frame nearest the failure opens, and Tab can expand that row; `No frame on this line` is not said of every other row | fixed after round 1 |
+| F-5 | 1 | C-3 | HIGH | The items s and u of the status buffer: on a row of Conflicted both say `resolve conflicts first` before any other refusal (and D the same) | fixed after round 1 |
+| F-6 | 1 | C-3 | HIGH | The item c of the status buffer: a new commit needs a change in the index, not `a file in the index` | fixed after round 1 |
+| F-7 | 1 | C-3 | HIGH | The hunk marker is written `@@` in the source: the built manual prints `@` (the source needs `@@@@`) | fixed after round 1 |
+| F-8 | 1 | C-3 | HIGH | The items n and s of the diff buffer: with one hunk n goes to its header unless already there; after an operation the cursor is on the line after the title, not on the title; the record says the same | fixed after round 1 |
+| F-9 | 1 | C-3 | HIGH | The item s of the diff buffer: the promise of `no hunk at point` on the lines that head a file is false for a binary, a rename, a copy or a change of mode alone, which have their own refusals | fixed after round 1 |
+| F-10 | 1 | C-3 | HIGH | The item b of the log: with no branch pointing to the commit, a tag or a remote branch can be checked out (`checked out <ref>`); `detached at <sha>` is not the only fallback | fixed after round 1 |
+| F-11 | 1 | C-3 | HIGH | The items c and r of the log leave out the outcome of a conflict; a cherry-pick on a detached HEAD works; conflicts already there refuse the operation | fixed after round 1 |
+| F-12 | 1 | C-3 | HIGH | The built header of the popup of the stashes reads `[{u}]ntracked`; the buffer reads `[u]ntracked`; the subject of a stash is the one git gives | fixed after round 1 |
+| F-13 | 1 | C-3 | HIGH | The items a and D of the popup: they act on the stash under the cursor, not always on `stash@{0}`; a successful action reads the lists again and returns to the first line | fixed after round 1 |
+| F-14 | 1 | C-3 | HIGH | The item z of the popup: the flags toggle both ways, and `any other key ends the beginning` is wider than the code (a key the popup does not bind leaves it armed) | fixed after round 1 |
+| F-15 | 1 | C-3 | HIGH | The introduction says the same keys in any other buffer do what the chapter Key Bindings says: another of these buffers binds them its own way | fixed after round 1 |
+| F-16 | 1 | C-6 | HIGH | The reader of the test folds the case of every key: S written s, U written u, C written c or D written d stays green | fixed after round 1 |
+| F-17 | 1 | C-3 | MEDIUM | The opening of the buffer of the search gives no call with a pattern, and leaves out the failure of the backend, a file gone, and the notes of n and p with no hit | fixed after round 1 |
+| F-18 | 1 | C-3 | MEDIUM | The error report: the window of the source is used again, the cursor stays in the report, a missing source has its own note, and q can fall back to *scratch* | fixed after round 1 |
+| F-19 | 1 | C-3 | MEDIUM | The status buffer leaves out the header with an upstream, the cursor put back on the last row, the side of Conflicted for d, the question of D on the header Unstaged, and the run of S and U stopped by a failure | fixed after round 1 |
+| F-20 | 1 | C-3 | MEDIUM | The item C-c C-c leaves out the message of spaces, the note that does not change and the buffer where the editor stands after; C-g aborts as a standalone key alone | fixed after round 1 |
+| F-21 | 1 | C-3 | MEDIUM | The diff buffer leaves out `no hunks`, an apply still running, an apply that fails, a refresh that fails, and the missing hunk for u and D | fixed after round 1 |
+| F-22 | 1 | C-3 | MEDIUM | The log leaves out p and n on a row of the graph, the refusals of b, c and r without a commit, the notes of cancellation, a checkout that fails, and the status read again after a cherry-pick | fixed after round 1 |
+| F-23 | 1 | C-3 | MEDIUM | The popup of the stashes leaves out `no stash selected` on the last line, `no stashes` for p and D, the stale selection and the failures | fixed after round 1 |
+| F-24 | 1 | C-3 | MEDIUM | Dired leaves out a missing entry, the root, the cursor after g, the destination already typed by R and C, and the summary of a deletion; the plan does not say that y is not yes | fixed after round 1 |
+| F-25 | 1 | C-6 | MEDIUM | The reader accepts a plural statement, reads a comment as a statement or as the description of an item, does not ask for a table, overlooks a statement at a shallower heading, and accepts a right item beside a copy with another command | fixed after round 1 |
+| F-26 | 1 | C-4 | MEDIUM | Four logs cited by the rows of the measures are the wrong file (I8, L1, E5, E6); the measures are in the logs named by the correction | fixed after round 1 |
+| F-27 | 1 | C-6 | LOW | The head comment of the test calls the classification of the keymaps row 6; it is row 5 | fixed after round 1 |
+| F-28 | 1 | (the spec) | LOW | The decisions and the points under Out of this piece are one bullet on several lines of the source; the template and the rule ask one line by point | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -112,6 +139,42 @@ Each key was pressed in a fresh editor started in a disposable repository of git
 - The four typechecks exit 0 on the bytes that were committed (`GRADE/470-p3/typecheck-*-1.log`).
 - `docs/tmax/tmax.info` (206,328 bytes) is byte for byte a second build of the same source under the same name in another folder (`GRADE/470-p3/again-1/`: makeinfo exit 0, `cmp` exit 0).
 
-## Round 1
+### Corrections after the verdict of round 1 (2026-12-20)
 
-(not run yet)
+A correction is a new line that says what it corrects; the rows above stand as they were written.
+
+- A CORRECTION of the three rows of the show buffer (`n`, `p`, `q`), which cite `D2` with `probe-b-1.log`: in `D2` the key `Enter` was pressed before the lines of the log had come, so the show buffer did not open and the presses of `n` and `p` ran in the LOG (finding 1 of round 1). The measure of `n` and `p` in the show buffer is `N1` (`probe-h-1.log`); the measure of `q` is `D3` and the last step of `N1`.
+- A CORRECTION of the rows of the diff buffer (`n`, `s`, `u`, `D`, `g`), which say "the cursor is on the title line": the cursor stands on the line AFTER the title (line 1, the first line of the output of git; the title is line 0), when the buffer opens, after `g`, and after an operation on a hunk that leaves a diff (finding 8 of round 1). The logs say so (`cursor 1 0`): `probe-c-1.log` (F2, F4), `probe-d-1.log` (F2, F4, F6).
+- A CORRECTION of the rows `n` and `p` of the log, which say nothing of a press on a row of the graph, and of the manual of the first writing, which said `n` goes to the commit below such a row: measured in round 1 (below), `n` goes to the commit AFTER the one above the row, and `p` to the commit before it.
+- A CORRECTION of four logs cited by the rows above (finding 26 of round 1): the case `I8` is in `probe-d-1.log` (the row `l`, `Enter`, `o` cites `probe-c-1.log` alone); `L1` is in `probe-f-1.log` (the row `C` cites `probe-a-6.log`); `E5` and `E6` are in `probe-c-1.log` (the rows `p` and `D` of the stash cite `probe-b-1.log`). The measures stand; their logs are these.
+- A CORRECTION of the row `z` of the stash, whose last sentence ("a key other than `z` between two `z` ends the arming") is wider than the code: the keys of the popup end it; a key the popup does not bind leaves it armed (case `N9`, below).
+
+### Measured in round 1 (2026-12-20)
+
+The keys pressed again after the verdict of round 1, in the probes `probe-h.test.ts`, `probe-i.test.ts` and `probe-j.test.ts` (`probe-h-1.log`, `probe-i-1.log`, `probe-j-1.log`). Two cases of `probe-h` were pressed on the wrong row and are not cited: the steps after `q` of `N3`, and `N11` before its last step.
+
+| Mode | Key | Command | What a press did (measured in round 1) | Cases | Logs |
+|---|---|---|---|---|---|
+| `stagehand-show` | `n`, `p` | `stagehand-show-next`, `stagehand-show-prev` | in the show buffer: `n` passes to the commit below in the log (the merge, then `side`, `fourth`, `third`, `second`), and a sixth time says `Stagehand: oldest commit`; `p` goes back up; `q` returns to the log | `N1` | `probe-h-1.log` |
+| `stagehand-log` | `n`, `p` on a row of the graph | `stagehand-log-next`, `stagehand-log-prev` | from the row under `fourth` (line 4): `p` goes to `side` (the commit before the one above the row) and `n` to `third` (the commit after it); from the row under the first commit (line 1), `p` goes around to the last commit | `O1`, `N2`, `P1` | `probe-i-1.log`, `probe-h-1.log`, `probe-j-1.log` |
+| `stagehand-log` | `c` with a conflict | `stagehand-log-cherry-pick` | after `b` on the first commit (detached), `c` on the third: the status buffer opens and the status line says `Stagehand: cherry-pick conflict — resolve in the Conflicted section, then continue; abort: git cherry-pick --abort` | `N3` | `probe-h-1.log` |
+| `stagehand-log` | `r` with a conflict | `stagehand-log-revert` | `r` on a commit that undoes with a conflict: the status buffer opens and the status line says `Stagehand: revert conflict — resolve in the Conflicted section, then continue; abort: git revert --abort` | `N4` | `probe-h-1.log` |
+| `stagehand-log` | `b` on a tagged commit | `stagehand-log-checkout` | with a clean working folder: `checked out v-first`; with changes in the working folder: `Stagehand: checkout failed (1) error: Your local changes to the following files would be overwritten by checkout:` | `O3`, `N5` | `probe-i-1.log`, `probe-h-1.log` |
+| `stagehand-status` | `d` on a row of Conflicted | `stagehand-status-diff` | the diff buffer opens on the side of the files (`diff --cc base.txt`) | `N3` | `probe-h-1.log` |
+| `stagehand-status` | `s`, `u`, `D` on a row of Conflicted | `stagehand-stage-file`, `stagehand-unstage-file`, `stagehand-discard-file` | each says `resolve conflicts first` and changes nothing | `O2` | `probe-i-1.log` |
+| `stagehand-status` | `Enter` on a row of Conflicted | `stagehand-status-open-file` | the file opens, with the marks of the conflict in its text | `O2` | `probe-i-1.log` |
+| `grep` | the opening | `grep-search` | `M-x grep-search` alone ends in `lambda expects 1-2 arguments, got 0` and opens an error report; the second argument can be a file (`hits.txt`: one hit) | `N8`, `N6`, `N7`, `O4` | `probe-h-1.log`, `probe-i-1.log` |
+| `grep` | `p` | `grep-prev` | with one hit: `grep: hit 1 of 1`; with no match: `grep: no hits` | `N6`, `O4` | `probe-h-1.log`, `probe-i-1.log` |
+| `grep` | `Enter` on a hit whose file is gone | `grep-ret` | the status line says `grep: file gone: hits.txt` | `N7` | `probe-h-1.log` |
+| `stagehand-stash` | `z`, another key, `z` | `stagehand-stash-z` | `z`, `l` (a key the popup does not bind), `z`: the stash is made (`Stagehand: stashed stash@{0}`) | `N9` | `probe-h-1.log` |
+| `stagehand-stash` | `k`, and `p`/`D` on the last line | `stagehand-stash-k`, `stagehand-stash-pop`, `stagehand-stash-drop` | `k` says `Stagehand: z first (the creation prefix)` and moves nothing; `j` goes down to the empty line after the last row, where `p` and `D` say `Stagehand: no stash selected` | `N9`, `O5` | `probe-h-1.log`, `probe-i-1.log` |
+| `dired-delete-plan` | `y` for `yes` | `dired-execute-ask` | `y` and `Enter`: `Not confirmed (type the full word yes) — nothing deleted, the marks are kept` | `N11` | `probe-h-1.log` |
+
+## Round 1 — 2026-12-20
+
+- **Head:** `5019414a`, `docs(specs): RECORD-470 (piece 3) — the red of the final test on the manual before the text, the green of the four readers and the typechecks on the bytes committed, the built file compared`. **Grader:** codex (`gpt-6.3-astra`, the model of its config; its probe answered at 18:32; start 18:32:19, end 18:37:35).
+- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET; C-4 NOT MET (record); C-5 MET; C-6 MET (record); C-7 MET (record); C-8 MET (record); C-9 MET (record); C-10 MET (record); `GRADE: 6/10`. The whole verdict is `GRADE/470-p3/round-1/grade.md` (28 findings: 16 HIGH, 9 MEDIUM, 3 LOW).
+- **Coach:** none (the lighter loop: no coach after round 1).
+- **Classes:** (1) a sentence WIDER than the code or the measure (sixteen findings, among them the three of the record): a refusal that runs first, a case the code gives and the sentence does not, a word of texinfo printed otherwise, a cursor said on the wrong line; (2) a refusal or a note of the status line the item LEAVES OUT (eight); (3) the READER of the test: the case of a key folded, a statement or a description read in a comment, an item outside a table, a second statement at a shallower heading, a copy of an item with another command (three); (4) the FORM of the spec: one bullet on several lines (one).
+- **Fix:** by class. Every claim of the verdict was read against its log or its code, and the measures that were missing were made in a fresh editor (`GRADE/470-p3/probe-h-1.log`, `probe-i-1.log`, `probe-j-1.log`; the table "Measured in round 1" above): the show buffer, the rows of the graph in the log, a cherry-pick and a revert that end in a conflict, the keys on a row of Conflicted, a commit that a tag points to, a hit whose file is gone, `M-x grep-search` alone, a key between two `z`. (1) and (2): the section of the tools written again from one block (`GRADE/470-p3/block-p3-r1.texinfo`), and five items of the chapter Dired; the criterion C-6 says what the mutation run is to show, in a commit of its own. (3) the reader of the test written again: the case kept, one statement by mode, no comment, the items of a table only, every item of a key naming its command — which named at once the item of `C-g`. The commits: `dafd5843` `docs(specs): SPEC-470 (piece 3) — C-6 says what the mutation run is to show…`; `6e3c8a4a` `docs(manuals): #470 piece 3 after round 1 — every sentence of the section of the tools narrowed to the code or to the measure, and the refusals named`; `0f83552f` `test(manuals): #470 piece 3 after round 1 — the reader keeps the case of a key…`; the head of the fix `0f83552f`. (4) this commit. On the head of the fix: the four readers of the manual 32 pass, 0 fail (`GRADE/470-p3/green-r1c.log`); the four typechecks exit 0 (`typecheck-*-r1.log`); `tmax.info` (213,043 bytes) is byte for byte a second build (`again-r1/`).
+- **Tokens (bytes / 4):** prompt 21610, spec 3391, verdict 8744, coach 0.
