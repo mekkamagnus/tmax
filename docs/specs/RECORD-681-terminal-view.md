@@ -38,6 +38,9 @@ their round.
 | F-22 | 2 | none | MINOR | MEMBER-4 of the coach: the primitives of the view (`terminal-view-p`, `terminal-view-behind-p`, `terminal-view-current-terminal`, `terminal-view-kept-count`) and `terminalViewFor` answered for the view under the terminal mode (`src/editor/api/terminal-view-ops.ts`, `src/editor/editor.ts`) | fixed after round 2 |
 | F-23 | 2 | C-8, C-12 | MAJOR | Found by the tab after the fix of F-15, by its own row: the top the model kept stayed at the first line of the view, every frame clamped it to the cursor, and `k` scrolled the window with the cursor on its row (`shell.tlisp`, `terminal-view-show` and `terminal-view-refresh`) | fixed after round 2 |
 | F-24 | 2 | C-4 | MINOR | Found by the tab after the fix of F-23, by the row of the wrapped line: the window of the lines of the view did not follow a cursor far above the top the model keeps (`src/editor/editor.ts`, `terminalViewFor`) | fixed after round 2 |
+| F-25 | 3 | none | MINOR | The section of round 2 said "six rows red" of its log: the log holds four (2, 1 and 1 in the three files) | fixed after round 3 |
+| F-26 | 3 | none | MINOR | The line of the tokens of round 2 held two statements joined without a break, the second stale ("coach pending"): a line a script of the tab mangled | fixed after round 3 |
+| F-27 | 3 | none | MINOR | The header of `src/editor/api/terminal-view-ops.ts` listed four names the file does not make (the settings and their functions, which are T-Lisp) and not `terminal-view-scroll-bytes` | fixed after round 3 |
 
 ## Measured before round 1
 
@@ -223,6 +226,15 @@ socket, temp folder and home typed in its command line.
   does not exist under `GRADE/681/logs/`: the three files were first green together in `green-set-4.log` (250 pass,
   0 fail). The two rows of the marker of the shell were red in `green-core-7.log` and `green-core-8.log`.
 
+- M-31. A CORRECTION of the section of round 2 (round 3, F-25): it says "six rows red" of
+  `round-2-red-before-fix.log`. The log holds FOUR red rows, read from it: `terminal-history-681.test.ts` 19 pass,
+  2 fail; `terminal-view-681.test.ts` 19 pass, 1 fail; `terminal-view-tui-681.test.ts` 0 pass, 1 fail. The six counted
+  the rows and the blocks written; the two rows of the limit were green already at the commit `38af38e9` (the road
+  they read worked).
+- M-32. A REPAIR of a line of the record (round 3, F-26): the line of the tokens of round 2 held two statements joined
+  without a break, the second stale. A script of the tab replaced the wrong half of the line. The line is one
+  statement again, with the numbers it held: prompt 15511, spec 4813, verdict 1314, coach 1884.
+
 ## Seen red (C-9)
 
 - R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
@@ -266,7 +278,7 @@ socket, temp folder and home typed in its command line.
 - **Found by the fix, outside the findings:** the tab ran a destructive git command by a slip (M-29).
 - **Tokens (bytes / 4):** prompt 12309, spec 4556, verdict 1520, coach 2450.
 
-## Round 2 — 2026-12-20 at 20:44
+## Round 2 — 2026-12-20 at 20:44 (M-31 and M-32 correct two of its lines)
 
 - **Head:** `e66300e5`, "docs(specs): RECORD-681 — round 1 (6/10 by glm-5.4[1m]) …". **Grader:** glm-5.4[1m].
 - **Verdict:** C-1 DEFERRED (the recording of CodeBuddy); C-2 MET; C-3 NOT MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 NOT MET; C-9 DEFERRED; C-10 MET; C-11 MET; C-12 NOT MET; C-13 MET; C-14 MET; C-15 DEFERRED. `GRADE: 8/10`. The answer whole: `GRADE/681/round-2/grade.md` (72 lines).
@@ -283,7 +295,18 @@ socket, temp folder and home typed in its command line.
   - MEMBER-4 | none | MINOR | src/editor/api/terminal-view-ops.ts:53-60 | the class of F-18 in the primitives | ROW: the view file: the primitives answer nil in the terminal mode.
 - **Classes:** a cache of the frame of a view that leaves out what the frame shows (F-15, F-19, F-20, F-23 that the row of the fix found); a join that does not ask whether the row goes on (F-16, F-21); "the view is shown" answered from the buffer alone (F-18, F-22); numbers of the record (F-17); a window that does not follow the top a frame draws from (F-24).
 - **Fix:** the rows written first and seen red (`GRADE/681/logs/round-2-red-before-fix.log`: six rows red; committed red in `38af38e9` before the fix), then, in `0a20678a`: the key of the frame of the view holds the lines, the message, the command line, the minibuffer, the popup, the banner, the size of the terminal and the tabs, and the branch no longer returns — the status line and the cursor are written at every frame; the view keeps its top where its last line is the last row (`terminal-view-to-the-end`); `allLines` joins the open row only when the screen says its row 0 goes on; in the terminal mode the view is on no screen (the editor and the primitives); the window of the lines follows the top a frame draws from. A block of the row of the client (the bar of the tabs) was taken out: its case cannot be built through the doors of the editor (F-20).
-- **Tokens (bytes / 4):** prompt 15511, spec 4813, verdict 1314, coach 1884.- **Tokens (bytes / 4):** prompt 15511, spec 4813, verdict 1314, coach pending.
+- **Tokens (bytes / 4):** prompt 15511, spec 4813, verdict 1314, coach 1884.
+
+## Round 3 — 2026-12-20 at 21:37
+
+- **Head:** `9cfd5691`, "docs(specs): RECORD-681 — the line M-25 stands before M-26 …". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 DEFERRED (the recording of CodeBuddy); C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 DEFERRED; C-10 to C-14 MET; C-15 DEFERRED. Three findings, MINOR: two lines of the record (F-25, F-26) and the header of the primitives (F-27). `GRADE: 9/10`. The answer whole: `GRADE/681/round-3/grade.md` (53 lines).
+- **The rows carried:** the grader named the twelve rows fixed after round 2 and not closed (F-9, F-10, F-15 to F-19, F-21 to F-24) and closed the twelve. F-20 has no row (its case cannot be built): it stays "fixed after round 2, no row".
+- **Coach:** none (the loop stops at the first 9: rules/specs.md).
+- **Classes:** a count written on a log without reading it (F-25: the class of F-7, F-8, F-17); a line a script mangled (F-26: the class of the three dropped rows, M-31); a header that lists what a file does not make (F-27).
+- **Fix:** the header of the primitives says what the file makes; the line of the tokens of round 2 is one statement again; a correction line for the count (M-31). The commit is named under Evidence.
+- **Tokens (bytes / 4):** prompt 15583, spec 4813, verdict 541, coach 0.
+- **What the 9 does not close:** C-1 waits for the recording of CodeBuddy the user makes in his own terminal (the word of 17:40). When the lead names its path, its rows are written, seen red and green; if the code changes for them, the piece is graded again. The heavy runs of the end (the mutation walk, the full unit suite, the sweep) are made on the head that lands.
 
 ## Evidence (written once, at the end)
 
