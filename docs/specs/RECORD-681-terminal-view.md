@@ -265,6 +265,19 @@ socket, temp folder and home typed in its command line.
   `landing-manual-keys-2.log` (43 pass, 0 fail in five files). The grader did not read this correction (the loop
   had stopped at its 9): it is a change of the manual and of two rows, read by the rows of #470.
 
+- M-36. THE MUTATION WALK of the head `6f643f9f` (under the lock, 22:12 to 22:22; the log
+  `GRADE/681/logs/mutations-landing/mutations.log`): 26 mutants; the control green (exit 0, 51 pass, 0 fail, 33970 ms);
+  23 killed, 3 SURVIVED: S3, L1b, R5. The chain stopped before the suite and the sweep (by
+  its rule: a mutant that survives is a row that proves nothing). Of each:
+  - S3 (rows that leave the alternate screen are kept too): the mutant CHANGED NOTHING — its second branch sat
+    inside the very condition that made it dead (an equivalent mutant). It is written again as one condition dropped.
+  - L1b (the top of the view is not put where its last line is the last row): no row of the editor read the top of
+    the view; only the row of the client had seen it (F-23). A row reads it now.
+  - R5 (the rows below the last line of the view are the `~` of a file): no row read the rows below the last line.
+    A row reads them now.
+  Three rows written and seen green on the head (`landing-mutant-rows-green.log`: 54 pass, 0 fail in the three
+  files); the walk runs again on the head that holds them.
+
 ## Seen red (C-9)
 
 - R-1. 2026-12-20 before 17:41 (the commit of the rows, by the clock of git), on `1544bd99` with the rows as they were first written (`GRADE/681/logs/red-before-1.log`,
