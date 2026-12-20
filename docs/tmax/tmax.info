@@ -689,12 +689,13 @@ commands.
 * Menu:
 
 * Built-in Major Modes::   The language modes shipped with tmax.
+* The Index of a Buffer::  The named places of a buffer, by its major mode.
 * Mode Detection::         How tmax chooses a mode automatically.
 * Buffers of the Tools::   The modes of the buffers that open on no file.
 * Minor Modes::            Optional behaviors layered on a major mode.
 
 
-File: tmax.info,  Node: Built-in Major Modes,  Next: Mode Detection,  Up: Major Modes
+File: tmax.info,  Node: Built-in Major Modes,  Next: The Index of a Buffer,  Up: Major Modes
 
 6.1 Built-in Major Modes
 ========================
@@ -740,9 +741,30 @@ Mode             Extensions                    Highlighter
 *note Mode Detection:: for how to change that.
 
 
-File: tmax.info,  Node: Mode Detection,  Next: Buffers of the Tools,  Prev: Built-in Major Modes,  Up: Major Modes
+File: tmax.info,  Node: The Index of a Buffer,  Next: Mode Detection,  Prev: Built-in Major Modes,  Up: Major Modes
 
-6.2 Mode Detection
+6.2 The Index of a Buffer
+=========================
+
+‘buffer-index’ gives the named places of the current buffer: the
+headings of a Markdown file, the definitions of a file of code.  An
+entry carries its name, its line and column, its level and the entries
+it holds.
+
+   A major mode declares what the named places of its buffers are with
+one function, named ‘MODE-index’.  The modes ‘markdown’, ‘typescript’,
+‘python’, ‘lisp’, ‘c’ and ‘go’ have one.  A mode without such a function
+has no index, and ‘buffer-index’ gives ‘nil’.  A function of that name
+gives the entries itself or reads one of two primitives:
+‘markdown-headings’ for the headings of the buffer, ‘ast-definitions’
+for the definitions of the tree the editor parsed.  The reference of
+T-Lisp describes ‘buffer-index’ and the two primitives under their
+names.
+
+
+File: tmax.info,  Node: Mode Detection,  Next: Buffers of the Tools,  Prev: The Index of a Buffer,  Up: Major Modes
+
+6.3 Mode Detection
 ==================
 
 When a buffer is opened (or saved to a new file), tmax chooses its major
@@ -799,7 +821,7 @@ another state than normal, the page lists no key.
 
 File: tmax.info,  Node: Buffers of the Tools,  Next: Minor Modes,  Prev: Mode Detection,  Up: Major Modes
 
-6.3 The Modes of the Buffers of the Tools
+6.4 The Modes of the Buffers of the Tools
 =========================================
 
 Not every buffer opens on a file: a command makes some of them, and each
@@ -816,7 +838,7 @@ are the buffer of the results of a search, the buffer of an error
 report, and the six buffers of “Stagehand”, the interface of the editor
 to a repository of ‘git’.
 
-6.3.1 The Buffer of the Results of a Search
+6.4.1 The Buffer of the Results of a Search
 -------------------------------------------
 
 The buffer ‘*grep*’ is in the major mode ‘grep’.  The function
@@ -867,7 +889,7 @@ a last line, ‘— error: MESSAGE’, is added.
      End the search if it still runs and close the buffer (‘grep-quit’);
      the status line says ‘grep: closed’.
 
-6.3.2 The Buffer of an Error Report
+6.4.2 The Buffer of an Error Report
 -----------------------------------
 
 When a command of T-Lisp ends in an error that nothing caught, the
@@ -920,7 +942,7 @@ first line alone.  The buffer is read-only.
      number of times it was seen: ‘M-x debugger-last-error’ opens it
      again.
 
-6.3.3 The Buffers of Stagehand
+6.4.3 The Buffers of Stagehand
 ------------------------------
 
 Stagehand gives the status, the log, the differences and the stashes of
@@ -940,7 +962,7 @@ buffer found.
 the answer chosen first.  What the status line says when a command of
 git fails is told with each key.
 
-6.3.3.1 The Status Buffer
+6.4.3.1 The Status Buffer
 .........................
 
 The buffer ‘*Stagehand*’ is in the major mode ‘stagehand-status’.  It is
@@ -1065,7 +1087,7 @@ cannot be read, the buffer keeps what it had and the status line says
      Close the buffer (‘stagehand-status-quit’); the editor then shows
      the buffer it picks after a buffer is killed.
 
-6.3.3.2 The Buffer of the Commit Message
+6.4.3.2 The Buffer of the Commit Message
 ........................................
 
 The buffer ‘*Commit-Message*’ is in the major mode ‘stagehand-commit’.
@@ -1093,7 +1115,7 @@ C-c C-k aborts’, with ‘new’, ‘amend’ or ‘reword’ for the three key
      (‘stagehand-commit-abort’), when no ‘C-c’ is waiting: after a ‘C-c’
      alone, ‘C-g’ is read as the chord ‘C-c C-g’, which is not bound.
 
-6.3.3.3 The Diff Buffer
+6.4.3.3 The Diff Buffer
 .......................
 
 The buffer ‘*Stagehand-Diff*’ is in the major mode ‘stagehand-diff’.
@@ -1166,7 +1188,7 @@ diff could not be read again, the status line says ‘Stagehand: refresh
 failed’.  When git failed to apply a hunk, the status line says
 ‘Stagehand: apply failed (EXIT) LINE — refresh and retry’.
 
-6.3.3.4 The Log Buffer
+6.4.3.4 The Log Buffer
 ......................
 
 The buffer ‘*Stagehand-Log*’ is in the major mode ‘stagehand-log’.  ‘l’
@@ -1235,7 +1257,7 @@ says ‘Stagehand: git log failed (EXIT)’.
 ‘q’
      Close the buffer (‘stagehand-log-quit’).
 
-6.3.3.5 The Show Buffer
+6.4.3.5 The Show Buffer
 .......................
 
 The buffer ‘*Stagehand-Show*’ is in the major mode ‘stagehand-show’.
@@ -1258,7 +1280,7 @@ SHA’, coloured like the diff buffer.
 keeps the commit it shows and the status line says ‘Stagehand: git show
 failed (EXIT) LINE’.
 
-6.3.3.6 The Popup of the Stashes
+6.4.3.6 The Popup of the Stashes
 ................................
 
 The buffer ‘*Stagehand-Stash*’ is in the major mode ‘stagehand-stash’.
@@ -1332,7 +1354,7 @@ status line says ‘Stagehand: stash list changed — reselect’.
 
 File: tmax.info,  Node: Minor Modes,  Prev: Buffers of the Tools,  Up: Major Modes
 
-6.4 Minor Modes
+6.5 Minor Modes
 ===============
 
 Minor modes layer optional behavior on top of a major mode.  Notable
@@ -4532,6 +4554,8 @@ Index
 * basic usage:                           Basic Usage.        (line    6)
 * bindings, troubleshooting:             Troubleshooting.    (line   23)
 * block-wise selection:                  Visual Mode.        (line   15)
+* buffer index:                          The Index of a Buffer.
+                                                             (line    6)
 * buffer management:                     Buffer Management.  (line    6)
 * buffer-local keymap:                   Buffers of the Tools.
                                                              (line    6)
@@ -4621,6 +4645,8 @@ Index
 * if:                                    Configuration.      (line  242)
 * implementation, buffer:                Buffer Management.  (line   76)
 * incremental search:                    Search and Replace. (line    9)
+* index of a buffer:                     The Index of a Buffer.
+                                                             (line    6)
 * init file:                             Configuration.      (line    6)
 * init file <1>:                         Configuration.      (line   13)
 * init file errors:                      Troubleshooting.    (line   56)
@@ -4793,23 +4819,24 @@ Node: Command Mode20185
 Node: M-x Mode21816
 Node: The View of a Terminal22773
 Node: Major Modes24962
-Node: Built-in Major Modes25651
-Node: Mode Detection27940
-Node: Buffers of the Tools30845
-Node: Minor Modes60366
-Node: Key Bindings61566
-Node: Operators and Text Objects162894
-Node: Search and Replace165216
-Node: Kill Ring166810
-Node: Buffer Management168581
-Node: Dired171053
-Node: The ADW View177634
-Node: Configuration182339
-Node: Plugin System189674
-Node: Frontends191874
-Node: Troubleshooting193948
-Node: Command Reference196417
-Node: Index203031
+Node: Built-in Major Modes25727
+Node: The Index of a Buffer28023
+Node: Mode Detection29019
+Node: Buffers of the Tools31925
+Node: Minor Modes61446
+Node: Key Bindings62646
+Node: Operators and Text Objects163974
+Node: Search and Replace166296
+Node: Kill Ring167890
+Node: Buffer Management169661
+Node: Dired172133
+Node: The ADW View178714
+Node: Configuration183419
+Node: Plugin System190754
+Node: Frontends192954
+Node: Troubleshooting195028
+Node: Command Reference197497
+Node: Index204111
 
 End Tag Table
 

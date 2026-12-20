@@ -2863,6 +2863,23 @@ Return name of current buffer, or nil.
 Return list of all buffer names.
 @end deffn
 
+@deffn Function buffer-index
+Return the named places of the current buffer, by asking its major mode for a
+function named @code{@var{mode}-index}: @code{markdown-index} gives the headings
+of a Markdown buffer, and @code{typescript-index}, @code{python-index},
+@code{lisp-index}, @code{c-index} and @code{go-index} give the definitions of a
+file the editor parsed.
+Each entry is a hashmap with @code{name}, @code{line}, @code{column} (from 0),
+@code{level} and @code{children}; an entry of code has @code{kind} too.
+Return @code{nil} when the mode has no such function.
+The arguments are not read.
+The manual of the editor says how a mode declares its index, under
+@samp{The Index of a Buffer}.
+@example
+(buffer-index)  ; => nil
+@end example
+@end deffn
+
 @deffn Function buffer-text
 Return entire buffer content as string.
 @end deffn
@@ -7545,11 +7562,45 @@ where a line number or a level is asked for.  Arguments after the last one
 named are ignored.  The folds are read with @code{fold-get-ranges} and
 @code{fold-is-collapsed}.
 
+@deffn Function markdown-headings
+Return the headings of the current buffer as entries, nested: a heading is a
+child of the last heading before it with fewer hashes.
+An entry is a hashmap with @code{name}, @code{line}, @code{column} (the
+column of the first hash), @code{level} (the number of hashes) and
+@code{children}.
+A heading is a line with up to three spaces, one to six hashes, then a space,
+a tab or the end of the line; its name is the text after the hashes, without
+the closing hashes.
+A line inside a fenced code block is not a heading: a fence is a line with up
+to three spaces and three or more backticks or tildes, closed by a line of as
+many of the same character and nothing else.
+Return @code{nil} when the buffer has no heading.  The arguments are not read.
+The outline of a Markdown buffer, its fold and its heading motions all read
+these headings.
+@example
+;; the buffer holds these lines:
+;; # Title
+;; text
+;;   ## Part ##
+;; ```sh
+;; # not a heading
+;; ```
+(length (markdown-headings))  ; => 1
+(hashmap-get (car (markdown-headings)) "name")  ; => "Title"
+(hashmap-get (car (markdown-headings)) "line")  ; => 0
+(length (hashmap-get (car (markdown-headings)) "children"))  ; => 1
+(hashmap-get (car (hashmap-get (car (markdown-headings)) "children")) "name")  ; => "Part"
+(hashmap-get (car (hashmap-get (car (markdown-headings)) "children")) "column")  ; => 2
+(hashmap-get (car (hashmap-get (car (markdown-headings)) "children")) "level")  ; => 2
+@end example
+@end deffn
+
 @deffn Function find-heading-ranges
 Give, for each heading of the current buffer, a list of three: the line of
 the heading, the last line before the next heading of any level (the last
 line of the buffer for the last heading), and the level of the heading.  A
 buffer without a heading gives the empty list.  The arguments are not read.
+The headings are those that @code{markdown-headings} reads.
 @example
 ;; the buffer holds these lines:
 ;; # Title
@@ -8830,6 +8881,8 @@ The following functions operate on the buffer's parsed AST (@pxref{Editor API --
 
 @deffn Function document-symbols
 Return all top-level symbols from the document's AST symbol table, as a list of @code{(name kind line column)} hashmaps, or nil.
+This is a flat list of the bindings of the root scope, imports and variables among them.
+It is not the index of the buffer, which @code{buffer-index} answers.
 @end deffn
 
 @deffn Function symbol-at-cursor
@@ -10797,6 +10850,18 @@ Parse the current buffer into an AST for @var{lang}, inferring the language from
 
 @deffn Function ast-invalidate
 Clear the AST and parse-tree cache for the current buffer.  Returns nil.
+@end deffn
+
+@deffn Function ast-definitions
+Return the named places of the tree in the cache of the current buffer, nested
+as the tree nests them: the functions, the classes, the types and the like
+that the parser of the language names.
+An entry is a hashmap with @code{name}, @code{kind}, @code{line},
+@code{column}, @code{level} and @code{children}.
+Return @code{nil} when no tree is in the cache: this name starts no parse, @code{ast-parse-buffer} does.  The arguments are not read.
+@example
+(ast-definitions)  ; => nil
+@end example
 @end deffn
 
 @deffn Function ast-root-kinds

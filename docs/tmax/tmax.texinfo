@@ -796,6 +796,7 @@ language-specific key bindings and commands.
 
 @menu
 * Built-in Major Modes::   The language modes shipped with tmax.
+* The Index of a Buffer::  The named places of a buffer, by its major mode.
 * Mode Detection::         How tmax chooses a mode automatically.
 * Buffers of the Tools::   The modes of the buffers that open on no file.
 * Minor Modes::            Optional behaviors layered on a major mode.
@@ -842,6 +843,25 @@ ship without one).
 
 @code{fundamental-mode} is the default when nothing else matches; see
 @ref{Mode Detection} for how to change that.
+
+@node The Index of a Buffer
+@section The Index of a Buffer
+@cindex index of a buffer
+@cindex buffer index
+
+@code{buffer-index} gives the named places of the current buffer: the
+headings of a Markdown file, the definitions of a file of code.  An entry
+carries its name, its line and column, its level and the entries it holds.
+
+A major mode declares what the named places of its buffers are with one
+function, named @code{@var{mode}-index}.  The modes @code{markdown},
+@code{typescript}, @code{python}, @code{lisp}, @code{c} and @code{go} have
+one.  A mode without such a function has no index, and @code{buffer-index}
+gives @code{nil}.  A function of that name gives the entries itself or reads
+one of two primitives: @code{markdown-headings} for the headings of the
+buffer, @code{ast-definitions} for the definitions of the tree the editor
+parsed.  The reference of T-Lisp describes @code{buffer-index} and the two
+primitives under their names.
 
 @node Mode Detection
 @section Mode Detection

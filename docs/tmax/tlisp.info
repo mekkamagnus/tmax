@@ -2384,6 +2384,19 @@ File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  P
  -- Function: buffer-list
      Return list of all buffer names.
 
+ -- Function: buffer-index
+     Return the named places of the current buffer, by asking its major
+     mode for a function named ‘MODE-index’: ‘markdown-index’ gives the
+     headings of a Markdown buffer, and ‘typescript-index’,
+     ‘python-index’, ‘lisp-index’, ‘c-index’ and ‘go-index’ give the
+     definitions of a file the editor parsed.  Each entry is a hashmap
+     with ‘name’, ‘line’, ‘column’ (from 0), ‘level’ and ‘children’; an
+     entry of code has ‘kind’ too.  Return ‘nil’ when the mode has no
+     such function.  The arguments are not read.  The manual of the
+     editor says how a mode declares its index, under ‘The Index of a
+     Buffer’.
+          (buffer-index)  ; => nil
+
  -- Function: buffer-text
      Return entire buffer content as string.
 
@@ -6629,12 +6642,42 @@ numbers where a line number or a level is asked for.  Arguments after
 the last one named are ignored.  The folds are read with
 ‘fold-get-ranges’ and ‘fold-is-collapsed’.
 
+ -- Function: markdown-headings
+     Return the headings of the current buffer as entries, nested: a
+     heading is a child of the last heading before it with fewer hashes.
+     An entry is a hashmap with ‘name’, ‘line’, ‘column’ (the column of
+     the first hash), ‘level’ (the number of hashes) and ‘children’.  A
+     heading is a line with up to three spaces, one to six hashes, then
+     a space, a tab or the end of the line; its name is the text after
+     the hashes, without the closing hashes.  A line inside a fenced
+     code block is not a heading: a fence is a line with up to three
+     spaces and three or more backticks or tildes, closed by a line of
+     as many of the same character and nothing else.  Return ‘nil’ when
+     the buffer has no heading.  The arguments are not read.  The
+     outline of a Markdown buffer, its fold and its heading motions all
+     read these headings.
+          ;; the buffer holds these lines:
+          ;; # Title
+          ;; text
+          ;;   ## Part ##
+          ;; ```sh
+          ;; # not a heading
+          ;; ```
+          (length (markdown-headings))  ; => 1
+          (hashmap-get (car (markdown-headings)) "name")  ; => "Title"
+          (hashmap-get (car (markdown-headings)) "line")  ; => 0
+          (length (hashmap-get (car (markdown-headings)) "children"))  ; => 1
+          (hashmap-get (car (hashmap-get (car (markdown-headings)) "children")) "name")  ; => "Part"
+          (hashmap-get (car (hashmap-get (car (markdown-headings)) "children")) "column")  ; => 2
+          (hashmap-get (car (hashmap-get (car (markdown-headings)) "children")) "level")  ; => 2
+
  -- Function: find-heading-ranges
      Give, for each heading of the current buffer, a list of three: the
      line of the heading, the last line before the next heading of any
      level (the last line of the buffer for the last heading), and the
      level of the heading.  A buffer without a heading gives the empty
-     list.  The arguments are not read.
+     list.  The arguments are not read.  The headings are those that
+     ‘markdown-headings’ reads.
           ;; the buffer holds these lines:
           ;; # Title
           ;; text
@@ -7747,7 +7790,10 @@ buffer.
 
  -- Function: document-symbols
      Return all top-level symbols from the document's AST symbol table,
-     as a list of ‘(name kind line column)’ hashmaps, or nil.
+     as a list of ‘(name kind line column)’ hashmaps, or nil.  This is a
+     flat list of the bindings of the root scope, imports and variables
+     among them.  It is not the index of the buffer, which
+     ‘buffer-index’ answers.
 
  -- Function: symbol-at-cursor
      Look up the symbol at the cursor in the scope chain.  Returns
@@ -9534,6 +9580,16 @@ is a hashmap with keys ‘kind’ (symbol),
      Clear the AST and parse-tree cache for the current buffer.  Returns
      nil.
 
+ -- Function: ast-definitions
+     Return the named places of the tree in the cache of the current
+     buffer, nested as the tree nests them: the functions, the classes,
+     the types and the like that the parser of the language names.  An
+     entry is a hashmap with ‘name’, ‘kind’, ‘line’, ‘column’, ‘level’
+     and ‘children’.  Return ‘nil’ when no tree is in the cache: this
+     name starts no parse, ‘ast-parse-buffer’ does.  The arguments are
+     not read.
+          (ast-definitions)  ; => nil
+
  -- Function: ast-root-kinds
      Return the kinds of all top-level nodes in the current AST, as a
      list of symbols.
@@ -10372,44 +10428,44 @@ Node: Tail Call Optimization98996
 Node: Standalone Runtime99678
 Node: Module System117163
 Node: Editor API --- Buffer118617
-Node: Editor API --- Cursor148211
-Node: Editor API --- Text Editing153623
-Node: Editor API --- Strings and Arrays177779
-Node: Editor API --- Search184275
-Node: Editor API --- Regular Expressions192792
-Node: Editor API --- Visual204205
-Node: Editor API --- Text Objects207903
-Node: Editor API --- Kill Ring250979
-Node: Editor API --- Undo/Redo251836
-Node: Editor API --- Modes266634
-Node: Editor API --- Files267823
-Node: Editor API --- JSON284159
-Node: Editor API --- Processes289256
-Node: Editor API --- Folds341274
-Node: Editor API --- Key Bindings348727
-Node: Editor API --- Modules349093
-Node: Editor API --- Hooks355872
-Node: Editor API --- Loading356662
-Node: Editor API --- Syntax357577
-Node: Editor API --- Major Modes374763
-Node: Editor API --- Minor Modes391137
-Node: Editor API --- Plugins397248
-Node: Editor API --- Windows398217
-Node: Editor API --- Registers399012
-Node: Editor API --- LSP399811
-Node: Editor API --- Navigation401805
-Node: Editor API --- Count Prefix419796
-Node: Editor API --- Dired420249
-Node: Editor API --- Replace430959
-Node: Editor API --- Indent431779
-Node: Editor API --- Miscellaneous432404
-Node: Editor API --- AST502294
-Node: Editor API --- Clipboard505166
-Node: Editor API --- Terminal & Viewport505903
-Node: Editor API --- Browse URL511990
-Node: Editor API --- Confirmations516338
-Node: Testing Framework533606
-Node: Index534985
+Node: Editor API --- Cursor148972
+Node: Editor API --- Text Editing154384
+Node: Editor API --- Strings and Arrays178540
+Node: Editor API --- Search185036
+Node: Editor API --- Regular Expressions193553
+Node: Editor API --- Visual204966
+Node: Editor API --- Text Objects208664
+Node: Editor API --- Kill Ring251740
+Node: Editor API --- Undo/Redo252597
+Node: Editor API --- Modes267395
+Node: Editor API --- Files268584
+Node: Editor API --- JSON284920
+Node: Editor API --- Processes290017
+Node: Editor API --- Folds342035
+Node: Editor API --- Key Bindings351214
+Node: Editor API --- Modules351580
+Node: Editor API --- Hooks358359
+Node: Editor API --- Loading359149
+Node: Editor API --- Syntax360064
+Node: Editor API --- Major Modes377250
+Node: Editor API --- Minor Modes393624
+Node: Editor API --- Plugins399735
+Node: Editor API --- Windows400704
+Node: Editor API --- Registers401499
+Node: Editor API --- LSP402298
+Node: Editor API --- Navigation404467
+Node: Editor API --- Count Prefix422458
+Node: Editor API --- Dired422911
+Node: Editor API --- Replace433621
+Node: Editor API --- Indent434441
+Node: Editor API --- Miscellaneous435066
+Node: Editor API --- AST504956
+Node: Editor API --- Clipboard508368
+Node: Editor API --- Terminal & Viewport509105
+Node: Editor API --- Browse URL515192
+Node: Editor API --- Confirmations519540
+Node: Testing Framework536808
+Node: Index538187
 
 End Tag Table
 
