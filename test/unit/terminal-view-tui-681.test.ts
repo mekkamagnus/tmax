@@ -87,9 +87,11 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       // C-\: the view, in the normal mode
       mark = tui.mark();
       tui.write(CTRL_BACKSLASH);
-      const view = await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && rowsOf(f).includes("200") && rowsOf(f).at(-2) === "sh-3.2$", "the view after C-\\", mark, 20_000);
-      expect(rowsOf(view).at(-1)).toContain("*terminal*");
+      // the view opens on its last line: the rows of the program, no number of lines, the row of the cursor empty
+      const view = await tui.waitForFrame((f) => rowsOf(f).at(-1)?.includes("*terminal*") === true && rowsOf(f).includes("200"), "the view after C-\\", mark, 20_000);
       expect(rowsOf(view).at(-1)).toMatch(/--NORMAL--/);
+      expect(rowsOf(view).at(-2)).toBe("");
+      expect(rowsOf(view).some((row) => /^\s*\d+\s*│/.test(row))).toBe(false);
       // the first line the program wrote had left the screen: gg brings it into the view
       mark = tui.mark();
       await type("gg");
@@ -98,6 +100,11 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       // a search finds a coloured line and the colour of the program is on its cells
       mark = tui.mark();
       await type("/nobody\r");
+      await tui.waitForFrame((f) => rowsOf(f).at(-2) === "Found: nobody", "the search found its match", mark, 20_000);
+      // the match is on the last row of the view, where the cursor followed; a status message draws over the last
+      // row of a buffer (the way of the editor), so the view is centred on the cursor to read the cells
+      mark = tui.mark();
+      await type("zz");
       const found = await tui.waitForFrame((f) => rowsOf(f).some((row) => row.startsWith("11:nobody:")), "the line of grep in the view", mark, 20_000);
       const match = rowCellsOf(found, "11:nobody");
       expect(match).toBeDefined();
@@ -106,7 +113,7 @@ describe("#681 — the real path of the client: the terminal client in a pseudo-
       // the end of the view; i: the keys go back; the program answers
       mark = tui.mark();
       await type("G");
-      await tui.waitForFrame((f) => rowsOf(f).includes("200") && rowsOf(f).at(-2) === "sh-3.2$", "the end of the view", mark, 20_000);
+      await tui.waitForFrame((f) => rowsOf(f).includes("200") && rowsOf(f).at(-2) === "", "the end of the view", mark, 20_000);
       await type("i");
       mark = tui.mark();
       await tui.waitForFrame((f) => f.text.includes("--TERMINAL--"), "the terminal mode after i", mark, 20_000);

@@ -324,6 +324,16 @@ export function editorStateToJson(
     faceSpans: state.faceSpans
       ? Object.fromEntries(Object.entries(state.faceSpans).map(([line, spans]) => [line, spans.map((s) => ({ start: s.start, end: s.end, style: s.style, face: s.face }))]))
       : undefined,
+    // #681: the view of a terminal — the lines of its window with the places where their rows ended and the
+    // style of their cells (the buffer of the frame carries the text only).
+    terminalView: state.terminalView
+      ? {
+        terminalId: state.terminalView.terminalId,
+        version: state.terminalView.version,
+        from: state.terminalView.from,
+        lines: state.terminalView.lines.map((line) => ({ text: line.text, breaks: [...line.breaks], spans: line.spans.map((s) => ({ start: s.start, end: s.end, style: s.style })) })),
+      }
+      : undefined,
     // SPEC-422: the matches of the search on the rows the wire carries, never those of the whole
     // buffer (a letter of a pattern can have a match on every line). None when there is no match.
     searchMatches: state.searchMatches && state.searchMatches.length > 0
@@ -510,6 +520,8 @@ export function jsonToEditorState(json: SerializedEditorState | Record<string, u
     // TUI client's render merge + poll edge-check are dead code (verify-gate B).
     flashSpans: (record.flashSpans as EditorState["flashSpans"]) ?? undefined,
     faceSpans: (record.faceSpans as EditorState["faceSpans"]) ?? undefined,
+    // #681: the view of a terminal must survive the round-trip, or a client draws its lines as any buffer's.
+    terminalView: (record.terminalView as EditorState["terminalView"] | undefined) ?? undefined,
     bufferLanguages: (record.bufferLanguages as EditorState["bufferLanguages"] | undefined) ?? undefined,
     languageSpans: (record.languageSpans as EditorState["languageSpans"] | undefined) ?? undefined,
     ghostText: (record.ghostText as string | undefined) ?? undefined,

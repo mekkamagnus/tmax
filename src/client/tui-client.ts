@@ -72,6 +72,10 @@ function drawBanner(banner: string | undefined, row: number, width: number): voi
  *  while the next frame is the same, nothing is written. Cleared when another mode draws. */
 let terminalFrameOnScreen: string | undefined;
 
+/** #681: the frame of the view of a terminal the screen holds: while the next frame is the same, nothing is
+ *  written (the view is live: a program that writes would make it blink). */
+let viewFrameOnScreen: string | undefined;
+
 function render(state: EditorState, banner?: string) {
   const { width, height } = getDims();
 
@@ -98,6 +102,9 @@ function render(state: EditorState, banner?: string) {
     return;
   }
   terminalFrameOnScreen = undefined;
+  // #681: the view of a terminal is drawn live, like the terminal mode
+  const liveView = state.terminalView !== undefined;
+  if (!liveView) viewFrameOnScreen = undefined;
 
   const hasTabBar = (state.tabs?.length ?? 0) > 1;
   const tabBarHeight = hasTabBar ? 1 : 0;
@@ -117,7 +124,8 @@ function render(state: EditorState, banner?: string) {
     const r = state.currentBuffer?.getLine(ln);
     return r && Either.isRight(r) ? r.right : "";
   };
-  let spans = state.currentBuffer
+  // #681: the lines of the view of a terminal carry their own style; no token of a language is made for them
+  let spans = state.currentBuffer && !liveView
     ? computeHighlightSpans(
         getLine,
         vt,
@@ -145,11 +153,24 @@ function render(state: EditorState, banner?: string) {
   // per window by renderBufferLines (a pane draws the faces of its own buffer).
   const lines = renderBufferLines(state, width, bufferHeight, spans, state.faceSpans);
 
+  if (liveView) {
+    // #640, #681: the display is never erased here: every row is written in place and its end is erased, and
+    // nothing is written while the frame did not change.
+    const status = renderStatusLine(state, width);
+    const frame = JSON.stringify([lines, state.statusMessage, state.transientSegment, state.commandLine, state.mxCommand, banner ?? null, minibuffer ? state.minibufferView : null, state.whichKeyActive ? state.whichKeyPopup : null]);
+    if (frame === viewFrameOnScreen) return;
+    viewFrameOnScreen = frame;
+    if (hasTabBar) writeAt(0, 0, `${renderTabBarAnsi(state.tabs!, state.currentTabIndex ?? 0, width)}\x1b[K`);
+    lines.forEach((line, i) => writeAt(i + tabBarHeight, 0, `${line}\x1b[K`));
+    writeAt(height - 2, 0, `\x1b[K`);
+    writeAt(height - 1, 0, `${status}\x1b[K`);
+  } else {
   clearScreen();
   if (hasTabBar) {
     writeAt(0, 0, renderTabBarAnsi(state.tabs!, state.currentTabIndex ?? 0, width));
   }
   lines.forEach((line, i) => writeAt(i + tabBarHeight, 0, line));
+  }
 
   if (minibuffer) {
     const start = height - 1 - minibuffer.lines.length;

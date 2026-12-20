@@ -124,7 +124,8 @@ export class SteepFrontend implements Frontend {
         // (getState/getEditorState CLONE the whole state, and the tick runs
         // for the frontend's lifetime even outside terminal mode).
         // verify-gate #201 retries 1+2.
-        if (editor.getMode() !== "terminal") return;
+        // #681: the view of a terminal is live too: the program writes while the user types nothing
+        if (editor.getMode() !== "terminal" && !editor.terminalViewShown()) return;
         state = editor.getEditorState();
         // #640: once a second the frame is written again even when it did not change.
         if (++ticks % 10 === 0) onScreen = undefined;

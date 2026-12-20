@@ -124,7 +124,33 @@ export function wrapModesActive(modes: readonly string[]): boolean {
  * window — derives the same answer for the buffer it is displaying.
  */
 export function wordWrapActive(state: EditorState): boolean {
-  return wrapModesActive(state.activeMinorModes ?? []);
+  // #681: the view of a terminal is always drawn in rows: a line breaks where its rows ended on the terminal
+  return wrapModesActive(state.activeMinorModes ?? []) || state.terminalView !== undefined;
+}
+
+/** #681: the breaks of the lines of the view of a terminal a frame shows (undefined for any other buffer): the
+ *  string indexes where the rows of the line ended on the terminal, for the lines of its window. */
+function viewBreaksOf(state: EditorState): ((ln: number) => number[] | undefined) | undefined {
+  const view = state.terminalView;
+  if (!view) return undefined;
+  return (ln: number): number[] | undefined => view.lines[ln - view.from]?.breaks;
+}
+
+/** #681: the style of the cells of the lines of the view of a terminal, as the tokens of a buffer are given to the
+ *  renderer: by the number of the line. undefined for any other buffer. */
+function viewSpansOf(state: EditorState): HighlightSpan[][] {
+  const out: HighlightSpan[][] = [];
+  state.terminalView?.lines.forEach((line, i) => {
+    if (line.spans.length > 0) out[state.terminalView!.from + i] = line.spans;
+  });
+  return out;
+}
+
+/** #681: the gutter of a frame: none for the view of a terminal (a row as wide as the terminal could not be drawn
+ *  as it was drawn beside the numbers of its lines). */
+const NO_GUTTER: GutterConfig = { showLineNumbers: false, relativeLineNumbers: false };
+function gutterOf(state: EditorState): GutterConfig {
+  return state.terminalView !== undefined ? NO_GUTTER : gutterConfigFromState(state.activeMinorModes, state.config);
 }
 
 /**
@@ -174,6 +200,7 @@ export function makeDisplayFoldAwareRowsOf(
     (text: string) => withTabStops(text, wikiDisplayActive(state) ? transformWikiLine(text, undefined) : undefined, tabWidthOf(state.config)),
     state.foldRanges,
     tabWidthOf(state.config),
+    viewBreaksOf(state),
   );
 }
 
@@ -191,6 +218,7 @@ export function makeRowsOfDisplay(
   transform: (text: string) => { changed: boolean; text: string; mapCol: (column: number) => number },
   foldRanges?: Map<number, number>,
   tabWidth: number = TAB_WIDTH_DEFAULT,
+  declared?: (ln: number) => number[] | undefined,
 ): (ln: number) => number {
   const hidden = new Set<number>();
   const starts = new Set<number>();
@@ -203,7 +231,7 @@ export function makeRowsOfDisplay(
   // SPEC-417: a table row breaks where its table breaks, as the renderer
   // breaks it (one context for this walk). #503: a tab counts in a cell's width
   // (the breaks are mapped onto the display text by `wrapDisplayLine`).
-  const tableBreaks = makeTableWrap(getRawLine, cw, tabWidth);
+  const tableBreaks = makeTableWrap(getRawLine, cw, tabWidth, declared);
   return (ln: number) => {
     if (hidden.has(ln)) return 0;
     if (starts.has(ln)) return 1; // the renderer emits ONE "... [N lines]" row
@@ -244,7 +272,7 @@ export function advanceWrappedTop(
 export function getWrappedViewportTop(state: EditorState, visibleLines: number, width: number): number {
   if (!wordWrapActive(state)) return getVisibleViewportTop(state, visibleLines);
   const totalLines = getLineCount(state);
-  const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
+  const gutterCfg = gutterOf(state);
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, width - gw);
   return advanceWrappedTop(
@@ -328,7 +356,7 @@ function wrappedCursorLine(state: EditorState, rawLine: string, cw: number): { s
   const disp = withTabStops(rawLine, displayLineForWrap(state, rawLine), tabWidth);
   const dispLine = disp.changed ? disp.text : rawLine;
   const column = state.cursorPosition.column;
-  const segs = wrapDisplayLine(rawLine, disp, cw, makeTableWrap((ln: number) => getLine(state, ln), cw, tabWidth)(state.cursorPosition.line));
+  const segs = wrapDisplayLine(rawLine, disp, cw, makeTableWrap((ln: number) => getLine(state, ln), cw, tabWidth, viewBreaksOf(state))(state.cursorPosition.line));
   // #379 rule 2: a column inside a character unit is that unit's start; a column past the end of the line is
   // clamped to the end of the line (as it always was under wrap)
   const at = disp.mapCol(Math.min(column, rawLine.length));
@@ -352,7 +380,7 @@ export function getWrappedCursorRow(
     return Math.max(0, Math.min(bufferHeight - 1, state.cursorPosition.line - top));
   }
   const totalLines = getLineCount(state);
-  const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
+  const gutterCfg = gutterOf(state);
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, width - gw);
   const rowsOf = makeDisplayFoldAwareRowsOf(state, cw);
@@ -369,7 +397,7 @@ export function getWrappedCursorRow(
 export function getWrappedCursorColumn(state: EditorState, width: number): number {
   if (!wordWrapActive(state)) return state.cursorPosition.column;
   const totalLines = getLineCount(state);
-  const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
+  const gutterCfg = gutterOf(state);
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, width - gw);
   const rawLine = getLine(state, state.cursorPosition.line) ?? "";
@@ -384,6 +412,8 @@ export function getWrappedCursorColumn(state: EditorState, width: number): numbe
 }
 
 export function getCursorScreenOffset(state: EditorState, bufferHeight: number, contentWidth: number): { row: number; col: number } {
+  // #681: on the view of a terminal the cursor is on the row and the cell of its line among its rows
+  if (state.terminalView) return { row: getWrappedCursorRow(state, bufferHeight, contentWidth), col: getWrappedCursorColumn(state, contentWidth) };
   const viewportTop = getVisibleViewportTop(state, bufferHeight);
   // #248: the rendered frame prefixes every buffer line with the gutter
   // (` N │`), and the drawn block cursor sits at gutter + content column.
@@ -392,7 +422,7 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // screen column so the hardware cursor the frontends position via moveTo()
   // lands on the same cell the frame painted. Gutter off → gw = 0 →
   // byte-identical to the old behavior.
-  const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
+  const gutterCfg = gutterOf(state);
   const gw = gutterDisplayWidth(getLineCount(state), gutterCfg);
   // #497: the first column the rows are drawn from is the one the calculation gives (the same the rows
   // take in renderBufferLines), and the row the cursor's cell is placed on is the row the renderer draws
@@ -560,13 +590,15 @@ function withUnderSpans(
  * has none of its own (SPEC-421). An underline is drawn for a span of a face only (the path of a
  * Source line); the theme gives an underline to the tokens `link` and `wiki-link`, and no token
  * was ever drawn underlined (SPEC-423). */
-function spanStyle(span: HighlightSpan, bgUnder?: AnsiColor): { fg?: AnsiColor; bg?: AnsiColor; bold?: boolean; dim?: boolean; underline?: boolean } {
-  const opts: { fg?: AnsiColor; bg?: AnsiColor; bold?: boolean; dim?: boolean; underline?: boolean } = {};
+function spanStyle(span: HighlightSpan, bgUnder?: AnsiColor): { fg?: AnsiColor; bg?: AnsiColor; bold?: boolean; dim?: boolean; italic?: boolean; underline?: boolean } {
+  const opts: { fg?: AnsiColor; bg?: AnsiColor; bold?: boolean; dim?: boolean; italic?: boolean; underline?: boolean } = {};
   if (span.style.fg) opts.fg = span.style.fg as AnsiColor;
   const bg = (span.style.bg as AnsiColor | undefined) ?? bgUnder;
   if (bg) opts.bg = bg;
   if (span.style.bold) opts.bold = true;
   if (span.style.dim) opts.dim = true;
+  // #681: the italic of a cell a program drew
+  if (span.style.italic) opts.italic = true;
   if (span.style.underline && span.face !== undefined) opts.underline = true;
   return opts;
 }
@@ -1072,7 +1104,17 @@ function tableWrapBreaks(lines: readonly string[], pipes: readonly (readonly num
  * walk that made it (a render, a top advance, a cursor helper): the next
  * walk sees the buffer as it is then.
  */
-function makeTableWrap(getLine: (ln: number) => string, cw: number, tabWidth: number = TAB_WIDTH_DEFAULT): (ln: number) => number[] | undefined {
+function makeTableWrap(
+  getLine: (ln: number) => string,
+  cw: number,
+  tabWidth: number = TAB_WIDTH_DEFAULT,
+  // #681: the breaks a line declares itself (the view of a terminal): they come before the rule of the tables
+  declared?: (ln: number) => number[] | undefined,
+): (ln: number) => number[] | undefined {
+  if (declared) {
+    const table = makeTableWrap(getLine, cw, tabWidth);
+    return (ln: number): number[] | undefined => declared(ln) ?? table(ln);
+  }
   const cache = new Map<number, number[] | undefined>();
   const pipesOf = (ln: number): number[] | undefined => {
     const line = getLine(ln) ?? "";
@@ -1213,6 +1255,8 @@ function renderSingleWindowWrapped(
   under?: UnderSpans,
   // #503: the width of a tab (the config of the editor)
   tabWidth?: number,
+  // #681: the breaks the lines declare (the view of a terminal); the rows below the last line are then blank
+  declared?: (ln: number) => number[] | undefined,
 ): string[] {
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
   const cw = Math.max(1, contentWidth - gw);
@@ -1253,13 +1297,14 @@ function renderSingleWindowWrapped(
           (text: string) => withTabStops(text, wikiDisplay ? transformWikiLine(text, undefined) : undefined, widthOfTab),
           foldRanges,
           widthOfTab,
+          declared,
         ),
       )
     : viewportTop;
 
   // SPEC-417: the breaks of every table on the screen, one context for
   // this render.
-  const tableBreaks = makeTableWrap((ln: number) => getLineForBuffer(buffer, ln), cw, widthOfTab);
+  const tableBreaks = makeTableWrap((ln: number) => getLineForBuffer(buffer, ln), cw, widthOfTab, declared);
   let logicalLine = top;
   while (screenRow < visibleLines && logicalLine < totalLines) {
     if (hiddenLines.has(logicalLine)) { logicalLine++; continue; }
@@ -1390,7 +1435,7 @@ function renderSingleWindowWrapped(
   }
 
   while (screenRow < visibleLines) {
-    lines.push(renderEmptyGutter(totalLines, gutterCfg) + fitToWidth("~", cw));
+    lines.push(renderEmptyGutter(totalLines, gutterCfg) + (declared ? " ".repeat(cw) : fitToWidth("~", cw)));
     screenRow++;
   }
 
@@ -1424,8 +1469,9 @@ export function renderBufferLines(
     const declared = state.languageSpans;
     // the declared tokens are cut around the tokens of the file: on every cell where both have
     // one, the token of the file is drawn; the faces go under both
-    const spans = mergeUnderSpans(mergeUnderSpans(highlightSpans, declared), faceSpans);
-    const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
+    // #681: the view of a terminal draws the style of its own cells, and no token of a language
+    const spans = state.terminalView ? viewSpansOf(state) : mergeUnderSpans(mergeUnderSpans(highlightSpans, declared), faceSpans);
+    const gutterCfg = gutterOf(state);
     const gw = gutterDisplayWidth(getLineCount(state), gutterCfg);
     const cw = Math.max(1, width - gw);
 
@@ -1448,6 +1494,7 @@ export function renderBufferLines(
         wikiDisp,
         underSpansOf(state, state.cursorPosition),
         tabWidthOf(state.config),
+        viewBreaksOf(state),
       );
       spliceGhost(rows, state, width, getWrappedCursorRow(state, height, width));
       return rows;
@@ -1480,7 +1527,7 @@ export function renderBufferLines(
   // nested mixed-axis panes; legacy states fall back to the flat layout).
   const cells = computeLayout(windows, width, height, state.windowLayout);
   const seps = renderSeparators(cells, width, height, state.windowLayout);
-  const gutterCfg = gutterConfigFromState(state.activeMinorModes, state.config);
+  const gutterCfg = gutterOf(state);
 
   // Build a screen-sized output, one string per terminal row
   const screen: string[] = Array.from({ length: height }, () => " ".repeat(width));
@@ -1513,7 +1560,7 @@ export function renderBufferLines(
     // shows. A pane on another buffer is drawn without them: they are the colours of the words
     // of another text, and over the faces of the pane they would hide them. (A window carries
     // no file name of its buffer, so a pane cannot make the tokens of its own buffer today.)
-    const ownSpans = buf === state.currentBuffer ? highlightSpans : undefined;
+    const ownSpans = buf === state.currentBuffer ? (state.terminalView ? viewSpansOf(state) : highlightSpans) : undefined;
     // SPEC-423, piece 2: the tokens of the lines the buffer of the pane declares in a language, whoever is
     // focused: made where the whole buffer is, as for the single window (a window on the wire carries an empty
     // buffer and draws no text: it declares nothing, and nothing is tokenized).
@@ -1530,6 +1577,7 @@ export function renderBufferLines(
           cell.width, cell.height, gutterCfg, isFocused, paneSpans,
           undefined, isFocused && wikiDisp, paneUnder,
           tabWidthOf(state.config),
+          buf === state.currentBuffer ? viewBreaksOf(state) : undefined,
         )
       : renderSingleWindow(
           buf, cursorLine, cursorColumn, totalLines, viewportTop,

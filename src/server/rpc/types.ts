@@ -219,6 +219,8 @@ export interface SerializedEditorState {
   /** SPEC-423: the spans of the ranges of the buffer marked with a face, by the number of their
    * line (the keys are strings on the wire, as every key of a JSON object is). */
   faceSpans?: EditorState["faceSpans"];
+  /** #681: the view of a terminal, while the buffer of the frame is one. */
+  terminalView?: EditorState["terminalView"];
   /** SPEC-421: the selection of the visual mode (absent outside that mode). */
   visualSelection?: EditorState["visualSelection"];
   /** SPEC-422: the matches of the search, on the rows the wire carries only (absent when there is none). */

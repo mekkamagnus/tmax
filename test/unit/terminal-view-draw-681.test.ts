@@ -76,12 +76,15 @@ describe("#681 — the view is drawn as it was drawn", () => {
   });
 
   test("the colours are spans of the line: the cells 3 to 6 are bold and red, on the row that holds them", () => {
-    const rows = renderBufferLines(viewState({ line: 2, column: 0 }), 100);
+    const rows = renderBufferLines(viewState({ line: 2, column: 0 }), 100, 6);
     const row = rows[0]!;
     const first = cells(row);
-    expect(first.slice(0, 3).every((cell) => !colour(cell) && !has(cell, BOLD_RED))).toBe(true);
-    expect(first.slice(3, 6).every((cell) => colour(cell) && has(cell, BOLD_RED) && cell.codes.includes(RED_FG))).toBe(true);
-    expect(first.slice(6, 20).every((cell) => !colour(cell) && !has(cell, BOLD_RED))).toBe(true);
+    // the first cells carry no code; the three of the span are bold and red; the cells after it carry none
+    expect(first.slice(0, 3).map((cell) => cell.codes)).toEqual([[], [], []]);
+    expect(first.slice(3, 6).map((cell) => cell.codes.join(" "))).toEqual(Array(3).fill(`${BOLD_RED} ${RED_FG}`));
+    expect(first.slice(6, 20).every((cell) => cell.codes.length === 0)).toBe(true);
+    // the second row of the same line (the row that ended at the break) has no code either
+    expect(cells(rows[1]!).every((cell) => cell.codes.length === 0)).toBe(true);
   });
 
   test("the cursor is placed on the cell of its row: column 125 of the line is on row 1, column 25", () => {

@@ -25,6 +25,7 @@ const base: RepaintSnapshot = {
   searchJson: undefined, // SPEC-422: the matches of the search
   languageJson: undefined, // SPEC-423, piece 2: the tokens of the lines a buffer declares in a language
   transientSegment: undefined,
+  terminalViewVersion: undefined, // #681: the version of the terminal whose view is shown
 };
 const snap = (over: Partial<RepaintSnapshot> = {}): RepaintSnapshot => ({ ...base, ...over });
 
@@ -55,6 +56,9 @@ describe("#318 — the pure repaint decision", () => {
     expect(shouldRepaint(snap(), snap({ transientSegment: "✓ reading · 4 chunks · 1s" }))).toBe(true);
     expect(shouldRepaint(snap({ transientSegment: "✓ reading · 4 chunks · 1s" }), snap())).toBe(true);
     expect(shouldRepaint(snap({ transientSegment: "✓ reading · 4 chunks · 1s" }), snap({ transientSegment: "✓ editing · 4 chunks · 1s" }))).toBe(true);
+    // #681: the terminal of the view shown wrote (its colours can change while its text does not): onset and change.
+    expect(shouldRepaint(snap(), snap({ terminalViewVersion: 1 }))).toBe(true);
+    expect(shouldRepaint(snap({ terminalViewVersion: 1 }), snap({ terminalViewVersion: 2 }))).toBe(true);
   });
 
   test("repaintSnapshot maps the state + BOTH counters (the poll's inputs)", () => {

@@ -38,6 +38,8 @@ export interface RepaintSnapshot {
    * served change repaint (a frozen frame the client never displays
    * must not slip through on an unchanged counter pair). */
   transientSegment: string | undefined;
+  /** #681: the version of the terminal whose view is shown (undefined for any other buffer). */
+  terminalViewVersion: number | undefined;
 }
 
 export function repaintSnapshot(
@@ -60,6 +62,8 @@ export function repaintSnapshot(
     searchJson: JSON.stringify(state.searchMatches),
     languageJson: JSON.stringify(state.languageSpans),
     transientSegment: state.transientSegment,
+    // #681: the version of the terminal of the view shown: its colours can change while its text does not
+    terminalViewVersion: state.terminalView?.version,
   };
 }
 
@@ -83,7 +87,8 @@ export function shouldRepaint(prev: RepaintSnapshot, next: RepaintSnapshot): boo
     prev.languageJson !== next.languageJson ||
     // #319: segment onset (undefined → frozen string), clear (→
     // undefined), and any served change.
-    prev.transientSegment !== next.transientSegment
+    prev.transientSegment !== next.transientSegment ||
+    prev.terminalViewVersion !== next.terminalViewVersion
   );
 }
 
