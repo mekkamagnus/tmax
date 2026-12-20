@@ -29,6 +29,9 @@ export class ANSIParser {
   private buffer = "";
   private outputCb: (op: ScreenOp) => void;
   private sgr = defaultSGR();
+  /** #681: the mode of the keys of an application (DECCKM, `ESC [ ? 1 h`): while it is on a terminal sends its
+   *  arrows as `ESC O A` to `ESC O D`, not as `ESC [ A` to `ESC [ D`. */
+  applicationCursorKeys = false;
 
   constructor(outputCallback: (op: ScreenOp) => void) {
     this.outputCb = outputCallback;
@@ -105,6 +108,7 @@ export class ANSIParser {
     // ESC c — reset
     if (next === "c") {
       this.sgr = defaultSGR();
+      this.applicationCursorKeys = false;
       this.outputCb({ type: "eraseDisplay", mode: 2 });
       this.outputCb({ type: "cursorMove", row: 0, col: 0 });
       return 2;
@@ -238,6 +242,7 @@ export class ANSIParser {
     for (const p of params) {
       switch (p) {
         case 25: this.outputCb({ type: "cursorVisible", visible: enable }); break;
+        case 1: this.applicationCursorKeys = enable; break;
         case 1049: // Alternate screen
         case 1047:
         case 1048:

@@ -41,6 +41,25 @@ export interface EditorConfig {
   tabWidth?: number;
 }
 
+/** #681: a line of the view of a terminal as the frame draws it. */
+export interface TerminalViewLine {
+  text: string;
+  /** The string indexes of TEXT where its rows ended on the terminal. */
+  breaks: number[];
+  /** The style of the cells of the line. */
+  spans: HighlightSpan[];
+}
+
+/** #681: the view of a terminal a frame shows. */
+export interface TerminalViewState {
+  terminalId: string;
+  /** Changes at every output of the program: what tells a frame the view changed. */
+  version: number;
+  /** The number of the first buffer line the window of LINES holds. */
+  from: number;
+  lines: TerminalViewLine[];
+}
+
 /**
  * Which-key binding display information.
  */
@@ -60,6 +79,8 @@ export interface ANSIStyle {
   bold?: boolean;
   underline?: boolean;
   dim?: boolean;
+  /** #681: a cell a program drew in italics (SGR 3); the cells of a terminal carry it. */
+  italic?: boolean;
 }
 
 /**
@@ -254,6 +275,10 @@ export interface EditorState {
    *  injected by Editor.getEditorState, carried on the daemon wire). */
   terminalLines?: string[];
   terminalCursor?: { row: number; col: number };
+  /** #681: the view of a terminal, while the buffer shown is one: the lines the program wrote that the frame can
+   *  reach (from the buffer line `from` on), each with the places where its rows ended on the terminal and the
+   *  style of its cells. The buffer holds the text of the view; this carries what the text alone cannot. */
+  terminalView?: TerminalViewState;
   statusMessage: string;
   /** #318: the viewed thread transient spinner segment (render-only). */
   transientSegment?: string;

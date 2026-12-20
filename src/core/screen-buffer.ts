@@ -129,6 +129,22 @@ export class ScreenBuffer {
   sgr: SGRState = defaultSGR();
   scrollback: Line[] = [];
 
+  /**
+   * #681: the rows that BEGAN by the wrap of the width (the cursor came to their first column because the row
+   * above was full), by the identity of their array: a row keeps its identity while it is moved (a scroll, an
+   * inserted or a deleted line), so the mark follows it. A row that a program addresses as a line of its own
+   * (it puts the cursor on its first column by a position that names the row) loses the mark.
+   */
+  private continuedRows = new WeakSet<Line>();
+  /**
+   * #681: called for each row that leaves the top of the whole PRIMARY screen by a scroll (the rows a terminal
+   * keeps above its screen): the row as it was drawn, and whether the row that follows it on the screen began by
+   * the wrap of the width. Nothing is called for a scroll of a region or of the alternate screen.
+   */
+  onRowLeaving: ((cells: Line, wrapped: boolean) => void) | null = null;
+  /** #681: called when a program clears what is kept above the screen (ESC [ 3 J), as it clears `scrollback`. */
+  onScrollbackCleared: (() => void) | null = null;
+
   private altBuffer: ScreenBuffer | null = null;
   private primaryBuffer: ScreenBuffer | null = null;
 
@@ -145,7 +161,14 @@ export class ScreenBuffer {
     switch (op.type) {
       case "write": this.writeChar(op.char); break;
       case "newline": this.lineFeed(); break;
-      case "cursorMove": this.cursor.row = Math.min(op.row, this.rows - 1); this.cursor.col = Math.min(op.col, this.cols - 1); break;
+      // #681: -1 keeps the row (or the column) of the cursor: a carriage return ends the line like a newline
+      // does, and the row below a wrapped one stays its end. Only a position GIVEN for the row (a program that
+      // paints that row) makes the row a line of its own.
+      case "cursorMove":
+        this.cursor.row = Math.min(op.row === -1 ? this.cursor.row : op.row, this.rows - 1);
+        this.cursor.col = Math.min(op.col === -1 ? this.cursor.col : op.col, this.cols - 1);
+        if (op.row !== -1) this.addressedAsALine();
+        break;
       case "cursorUp": this.cursor.row = Math.max(this.scrollRegion.top, this.cursor.row - op.n); break;
       case "cursorDown": this.cursor.row = Math.min(this.scrollRegion.bottom, this.cursor.row + op.n); break;
       case "cursorForward": this.cursor.col = Math.min(this.cols - 1, this.cursor.col + op.n); break;
@@ -169,9 +192,34 @@ export class ScreenBuffer {
     }
   }
 
+  /**
+   * #681: the cursor is on the first column of a row by a position that names the row, or a character is written
+   * there: the program addresses that row as a line of its own, so the row is no longer the end of the line above
+   * it. A program that comes to the row at another column writes in the line that runs through it.
+   */
+  private addressedAsALine(): void {
+    const line = this.cells[this.cursor.row];
+    if (this.cursor.col === 0 && line !== undefined) this.continuedRows.delete(line);
+  }
+
+  /** #681: whether ROW began by the wrap of the width: it is the end of the line of the row above it. */
+  isContinuedRow(row: number): boolean {
+    const line = this.cells[row];
+    return line !== undefined && this.continuedRows.has(line);
+  }
+
   /** Write a character at the cursor position and advance. */
   private writeChar(char: string): void {
-    if (this.cursor.col >= this.cols) { this.lineFeed(); }
+    if (this.cursor.col >= this.cols) {
+      this.lineFeed();
+      // #681: the row the cursor came to began by the wrap of the width
+      const row = this.cells[this.cursor.row];
+      if (row) this.continuedRows.add(row);
+    } else if (this.cursor.col === 0) {
+      // #681: a program that writes in the first column of a row which began by a wrap addresses that row as a
+      // line of its own (a shell marks a line that has no newline, then writes its prompt in the row after it)
+      this.addressedAsALine();
+    }
     if (this.cursor.row > this.scrollRegion.bottom) { this.scrollUp(1); this.cursor.row = this.scrollRegion.bottom; }
     this.cells[this.cursor.row]![this.cursor.col] = {
       char,
@@ -213,6 +261,9 @@ export class ScreenBuffer {
     for (let i = 0; i < n; i++) {
       // Push top line to scrollback (only if primary buffer + full screen region)
       if (top === 0 && bottom === this.rows - 1 && !this.altBuffer) {
+        // #681: the row leaves the screen as it was drawn; the row that follows it on the screen tells whether
+        // the line goes on there
+        this.onRowLeaving?.(this.cells[top]!, this.isContinuedRow(top + 1));
         this.scrollback.push(this.cells[top]!);
         if (this.scrollback.length > MAX_SCROLLBACK) this.scrollback.shift();
       }
@@ -301,7 +352,10 @@ export class ScreenBuffer {
       case 2: // entire screen
       case 3: // entire screen + scrollback
         this.cells = Array.from({ length: this.rows }, () => blankLine(this.cols, this.sgr));
-        if (mode === 3) this.scrollback = [];
+        if (mode === 3) {
+          this.scrollback = [];
+          this.onScrollbackCleared?.();
+        }
         break;
     }
   }
@@ -346,12 +400,18 @@ export class ScreenBuffer {
     this.cols = cols;
     this.cells = Array.from({ length: rows }, (_, r) => {
       const old = oldCells[r] ?? blankLine(cols, this.sgr);
-      if (old.length >= cols) return old.slice(0, cols);
-      return [...old, ...Array.from({ length: cols - old.length }, () => blankCell(this.sgr))];
+      if (old.length >= cols) return this.withMarkOf(old, old.slice(0, cols));
+      return this.withMarkOf(old, [...old, ...Array.from({ length: cols - old.length }, () => blankCell(this.sgr))]);
     });
     this.scrollRegion = { top: 0, bottom: rows - 1 };
     this.cursor.row = Math.min(this.cursor.row, rows - 1);
     this.cursor.col = Math.min(this.cursor.col, cols - 1);
+  }
+
+  /** #681: a row made again from OLD by a resize keeps the mark of OLD (a row that began by the wrap). */
+  private withMarkOf(old: Line, fresh: Line): Line {
+    if (this.continuedRows.has(old)) this.continuedRows.add(fresh);
+    return fresh;
   }
 
   /** Get a line as a plain string (for rendering/testing). */

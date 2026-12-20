@@ -1,23 +1,23 @@
 /**
  * @file terminal-manager.ts
  * @description Manages PTY-backed terminal instances for shell-mode.
- * Each terminal = PTY (Bun.spawn terminal) + ANSI parser + screen buffer + scrollback.
+ * Each terminal = PTY (Bun.spawn terminal) + its screen with what it keeps (#681: `TerminalScreen`).
  * @see SPEC-097 RFC-014A
  */
 
 import { spawn, type PTYHandle } from "./pty.ts";
 import { DEFAULT_TREE_OPTIONS, NOTHING_TO_END, endProcessTree, realProcessTreeDeps, type ProcessTreeEnd } from "./process-tree.ts";
-import { ScreenBuffer, type ScreenOp } from "./screen-buffer.ts";
-import { ANSIParser } from "../syntax/ansi-parser.ts";
-import { createScrollbackBuffer, addLine, getVisibleLines, type ScrollbackBufferState } from "./scrollback.ts";
+import { createTerminalScreen, type TerminalScreen } from "./terminal-screen.ts";
+import type { KeptRow, ViewLine } from "./terminal-history.ts";
 
 /** A managed terminal instance (PTY + screen buffer + scrollback). */
 export interface TerminalInstance {
   id: string;
   pty: PTYHandle;
-  screen: ScreenBuffer;
-  scrollback: ScrollbackBufferState;
-  parser: ANSIParser;
+  /** The screen of the terminal and what it keeps (#681). */
+  core: TerminalScreen;
+  /** #681: THE door for the output of the program: the bytes its pseudo-terminal wrote, as they came. */
+  feed: (data: string) => void;
   alive: boolean;
   /** #498: the end of the process tree, once `shell-kill` or a destroy started it. */
   ending?: Promise<ProcessTreeEnd>;
@@ -30,32 +30,19 @@ export interface TerminalInstance {
  */
 export class TerminalManager {
   private terminals = new Map<string, TerminalInstance>();
+  /** #681: the views of these terminals: the name of the buffer of a view, and the terminal it shows. */
+  readonly views = new Map<string, string>();
 
-  /** Create a new terminal (spawns $SHELL in a PTY). Returns the terminal ID. */
-  createTerminal(opts?: { cols?: number; rows?: number; cwd?: string }): string {
+  /** Create a new terminal (spawns $SHELL in a PTY). Returns the terminal ID. `historyLimit`: how many rows it keeps above its screen. */
+  createTerminal(opts?: { cols?: number; rows?: number; cwd?: string; historyLimit?: number }): string {
     // Security: use random ID (not predictable counter) + only spawn $SHELL
     // (no arbitrary command parameter) — see ADR-0195.
     const id = `term-${crypto.randomUUID().slice(0, 8)}`;
     const cols = opts?.cols ?? 80;
     const rows = opts?.rows ?? 24;
 
-    const screen = new ScreenBuffer(rows, cols);
-    const scrollback = createScrollbackBuffer(50000);
-
-    // The ANSI parser writes parsed ops to the screen buffer
-    const parser = new ANSIParser((op: ScreenOp) => {
-      // Handle cursorMove with row=-1 (current row, from CR/CHA) or col=-1
-      // (current col, from VPA). The screen buffer can't handle -1 values.
-      if (op.type === "cursorMove") {
-        screen.apply({
-          type: "cursorMove",
-          row: op.row === -1 ? screen.cursor.row : op.row,
-          col: op.col === -1 ? screen.cursor.col : op.col,
-        });
-        return;
-      }
-      screen.apply(op);
-    });
+    const core = createTerminalScreen(rows, cols, opts?.historyLimit);
+    const screen = core.screen;
 
     // Security (#164 review): only spawn the user's $SHELL — no arbitrary command.
     // If a custom command is needed in future, gate behind an allowlist.
@@ -68,21 +55,14 @@ export class TerminalManager {
     const instance: TerminalInstance = {
       id,
       pty,
-      screen,
-      scrollback,
-      parser,
+      core,
+      feed: (data: string) => core.feed(data),
       alive: true,
     };
 
-    // Wire PTY output → ANSI parser → screen buffer
-    pty.onOutput((data: string) => {
-      parser.feed(data);
-      // Also feed scrollback (line-based history for search/scrollback view)
-      const newLines = data.split("\n");
-      for (const line of newLines) {
-        if (line.trim()) addLine(scrollback, line);
-      }
-    });
+    // The output of the program goes to the screen through ONE door (#681): the parser writes the cells, and the
+    // screen keeps each row that leaves the top.
+    pty.onOutput(instance.feed);
 
     pty.onExit((_code) => {
       instance.alive = false;
@@ -103,7 +83,7 @@ export class TerminalManager {
     const term = this.terminals.get(id);
     if (term?.alive) {
       term.pty.resize(cols, rows);
-      term.screen.resize(rows, cols);
+      term.core.resize(cols, rows);
     }
   }
 
@@ -143,32 +123,55 @@ export class TerminalManager {
 
   /** Get visible screen lines as PLAIN text (T-Lisp/text consumers). */
   getVisibleLines(id: string): string[] {
-    const term = this.terminals.get(id);
-    if (!term) return [];
-    const lines: string[] = [];
-    for (let r = 0; r < term.screen.rows; r++) {
-      lines.push(term.screen.getLine(r));
-    }
-    return lines;
+    return this.get(id)?.core.screen.cells.map((row) => row.map((c) => c.char).join("")) ?? [];
   }
 
   /** #202: visible screen lines as ANSI-styled strings (the render path —
    *  colors survive exactly as the child program wrote them). */
   getVisibleStyledLines(id: string): string[] {
-    const term = this.terminals.get(id);
-    if (!term) return [];
-    const lines: string[] = [];
-    for (let r = 0; r < term.screen.rows; r++) {
-      lines.push(term.screen.getStyledLine(r));
-    }
-    return lines;
+    const screen = this.get(id)?.core.screen;
+    if (!screen) return [];
+    return screen.cells.map((_row, r) => screen.getStyledLine(r));
   }
 
-  /** Get scrollback lines (for terminal-normal mode scrollback view). */
-  getScrollbackLines(id: string, offset: number, count: number): string[] {
-    const term = this.terminals.get(id);
-    if (!term) return [];
-    return getVisibleLines(term.scrollback, count);
+  /** #681: the lines of the view of a terminal (what it keeps and its live screen), from FROM, at most COUNT. */
+  getViewLines(id: string, from: number, count: number): ViewLine[] {
+    return this.get(id)?.core.viewLines(from, count) ?? [];
+  }
+
+  /** #681: the text of the view of a terminal: its lines joined by a newline. */
+  getViewText(id: string): string {
+    return this.get(id)?.core.viewText() ?? "";
+  }
+
+  /** #681: how many lines the view of a terminal has. */
+  viewLineCount(id: string): number {
+    return this.get(id)?.core.lineCount() ?? 0;
+  }
+
+  /** #681: how many rows a terminal keeps above its screen. */
+  keptRowCount(id: string): number {
+    return this.get(id)?.core.keptCount() ?? 0;
+  }
+
+  /** #681: the rows a terminal keeps above its screen, from FROM, at most COUNT. */
+  keptRows(id: string, from: number, count: number): KeptRow[] {
+    return this.get(id)?.core.keptRows(from, count) ?? [];
+  }
+
+  /** #681: how many whole lines a terminal keeps above its screen. */
+  keptLineCount(id: string): number {
+    return this.get(id)?.core.keptLineCount() ?? 0;
+  }
+
+  /** #681: the program of the terminal asked for the keys of an application (DECCKM): its arrows are ESC O A to ESC O D. */
+  applicationCursorKeys(id: string): boolean {
+    return this.get(id)?.core.applicationCursorKeys === true;
+  }
+
+  /** #681: what tells a view it is behind its terminal: it changes at every output. */
+  versionOf(id: string): number {
+    return this.get(id)?.core.version ?? -1;
   }
 
   /** Check if a terminal is alive. */

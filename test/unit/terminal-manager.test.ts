@@ -73,8 +73,9 @@ describe("TerminalManager", () => {
     mgr.resize(id, 120, 40);
 
     const term = mgr.get(id);
-    expect(term?.screen.cols).toBe(120);
-    expect(term?.screen.rows).toBe(40);
+    // #681: the screen of a terminal is held by its screen-with-history (`core`)
+    expect(term?.core.screen.cols).toBe(120);
+    expect(term?.core.screen.rows).toBe(40);
 
     mgr.destroy(id);
   });

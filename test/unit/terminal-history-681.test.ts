@@ -19,7 +19,13 @@ const FIXTURES = join(import.meta.dir, "../fixtures/terminal-681");
 const rawOf = (name: string): string => readFileSync(join(FIXTURES, `${name}.raw`), "utf8");
 /** The colours a frame starts from when a program reverses video on cells of the default colours. */
 const DEFAULTS = { fg: "#abb2bf", bg: "#282c34" };
-const plain = (cells: { char: string }[]): string => cells.map((c) => c.char).join("").trimEnd();
+/** The row the screen drew, as a terminal shows it: a character by cell, none for the continuation cell of a wide
+ *  character; its trailing blanks cut. */
+const plain = (cells: { char: string }[]): string => {
+  let out = "";
+  cells.forEach((c, i) => { if (!(i > 0 && c.char === " " && Bun.stringWidth(cells[i - 1]!.char) === 2)) out += c.char; });
+  return out.trimEnd();
+};
 /** The text of each line of the view, and where its rows ended. */
 const shapeOf = (t: TerminalScreen, from = 0, count = t.lineCount()): { text: string; breaks: number[] }[] =>
   t.viewLines(from, count).map((line) => ({ text: line.text, breaks: line.breaks }));
@@ -30,17 +36,17 @@ const textsOf = (t: TerminalScreen): string[] => shapeOf(t).map((line) => line.t
 // file replays the captures of the shell, of the loop that repaints, of less, of top and of the change of size.
 
 describe("#681 — what is kept: a row as it was drawn", () => {
-  test("a row that leaves the top of the screen is kept once: its text, no run of style, not ended by the width, the width of the terminal", () => {
+  test("a row that leaves the top of the screen is kept, the oldest first: its text, no run of style, not ended by the width, the width of the terminal", () => {
     const t = createTerminalScreen(3, 10, 100, DEFAULTS);
     t.feed("one\r\ntwo\r\nthree\r\n");
-    expect(t.keptCount()).toBe(0);
-    t.feed("\r\n");
     expect(t.keptCount()).toBe(1);
+    t.feed("\r\n");
+    expect(t.keptCount()).toBe(2);
     const [row] = t.keptRows(0, 1);
-    expect(row.text).toBe("one");
-    expect(row.runs).toEqual([]);
-    expect(row.wrapped).toBe(false);
-    expect(row.width).toBe(10);
+    expect(row!.text).toBe("one");
+    expect(row!.runs).toEqual([]);
+    expect(row!.wrapped).toBe(false);
+    expect(row!.width).toBe(10);
   });
 
   test("the colours survive as they were written: the palette, the truecolour, bold, italic, underline; a trailing blank is kept when it carries a background and dropped otherwise", () => {
@@ -52,20 +58,20 @@ describe("#681 — what is kept: a row as it was drawn", () => {
     const [a, b, c] = t.keptRows(0, 3);
     expect(a!.text).toBe("red plain b");
     expect(a!.runs).toEqual([
-      { from: 0, to: 3, style: { fg: "#cd0000" } },
-      { from: 9, to: 10, style: { bold: true, bg: "#0000cd" } },
+      { start: 0, end: 3, style: { fg: "#cd0000" } },
+      { start: 10, end: 11, style: { bold: true, bg: "#0000ee" } },
     ]);
     expect(b!.text).toBe("t");
-    expect(b!.runs).toEqual([{ from: 0, to: 1, style: { fg: "#0a141e", italic: true, underline: true } }]);
+    expect(b!.runs).toEqual([{ start: 0, end: 1, style: { fg: "#0a141e", italic: true, underline: true } }]);
     // the blanks the background painted are kept, the default blanks after the reset are not
     expect(c!.text).toBe("ab    ");
-    expect(c!.runs).toEqual([{ from: 0, to: 6, style: { bg: "#0000cd" } }]);
+    expect(c!.runs).toEqual([{ start: 0, end: 6, style: { bg: "#0000ee" } }]);
   });
 
   test("a reversed cell of the default colours has the background as its colour and the colour as its background", () => {
     const t = createTerminalScreen(2, 20, 100, DEFAULTS);
     t.feed("\x1b[7mrv\x1b[0m\r\n\r\n");
-    expect(t.keptRows(0, 1)[0]!.runs).toEqual([{ from: 0, to: 2, style: { fg: "#282c34", bg: "#abb2bf" } }]);
+    expect(t.keptRows(0, 1)[0]!.runs).toEqual([{ start: 0, end: 2, style: { fg: "#282c34", bg: "#abb2bf" } }]);
   });
 
   test("a wide character is one character of the text: its continuation cell is not a space", () => {
@@ -77,14 +83,18 @@ describe("#681 — what is kept: a row as it was drawn", () => {
   test("nothing is kept on the alternate screen: less and top switch it on from their first byte and off at their last", () => {
     for (const name of ["less-repaint", "top-repaint"]) {
       const raw = rawOf(name);
+      expect(raw.startsWith("\x1b[?1049h")).toBe(true);
       const t = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
       t.feed(raw);
       expect(t.keptCount()).toBe(0);
-      // what less drew is the live part of the view while it is on
-      const less = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
-      less.feed(raw.slice(0, raw.length - 40));
-      expect(textsOf(less).join("\n")).toContain("line ");
     }
+  });
+
+  test("while a program has the alternate screen on, the view shows what it draws there as its live part", () => {
+    const raw = rawOf("less-repaint");
+    const less = createTerminalScreen(30, 100, DEFAULT_HISTORY_LIMIT, DEFAULTS);
+    less.feed(raw.slice(0, raw.length - 40));
+    expect(textsOf(less).some((text) => /^line \d+: lorem/.test(text))).toBe(true);
   });
 
   test("a loop that repaints in place on the primary screen keeps what had left the screen before it, and each row is the row the screen drew", () => {
@@ -106,7 +116,10 @@ describe("#681 — the captures: the rows kept are the rows the screen drew", ()
     const drew = t.screen.scrollback.map(plain);
     expect(drew.length).toBeGreaterThan(150);
     expect(t.keptCount()).toBe(drew.length);
-    expect(t.keptRows(0, t.keptCount()).map((row) => row.text)).toEqual(drew);
+    // the blanks at the end of a row the line goes on from are cells the program filled (a space it wrote): they stay
+    expect(t.keptRows(0, t.keptCount()).map((row) => row.text.trimEnd())).toEqual(drew);
+    // the marker a shell prints for a line without its newline (`e%` and a padding that wraps) is a line of its own
+    expect(t.keptRows(0, 1)[0]).toMatchObject({ text: "e%", wrapped: false });
   });
 
   test("after a change of the size of the terminal every kept row keeps the width it was drawn at", () => {
@@ -135,6 +148,8 @@ describe("#681 — the line the program wrote: rows the width wrapped are one li
       { text: "0123456789ABCDEF", breaks: [10] },
       { text: "x", breaks: [] },
       { text: "y", breaks: [] },
+      // the row of the cursor of the program, empty: the line it writes next
+      { text: "", breaks: [] },
     ]);
   });
 
@@ -154,6 +169,7 @@ describe("#681 — the line the program wrote: rows the width wrapped are one li
       { text: "x", breaks: [] },
       { text: "y", breaks: [] },
       { text: "z", breaks: [] },
+      { text: "", breaks: [] },
     ]);
   });
 
@@ -186,21 +202,22 @@ describe("#681 — the limit of the rows kept", () => {
     const t = createTerminalScreen(3, 10, 3, DEFAULTS);
     t.feed(["1", "2", "3", "4", "5", "6", "7", "8"].map((n) => `${n}\r\n`).join(""));
     expect(t.keptCount()).toBe(3);
-    expect(t.keptRows(0, 3).map((row) => row.text)).toEqual(["5", "6", "7"]);
-    expect(textsOf(t)).toEqual(["5", "6", "7", "8"]);
+    // lines 1 to 8 were written on a screen of 3 rows: 1 to 6 left it, 7 and 8 are on it, and the cursor is on the row below them
+    expect(t.keptRows(0, 3).map((row) => row.text)).toEqual(["4", "5", "6"]);
+    expect(textsOf(t)).toEqual(["4", "5", "6", "7", "8", ""]);
   });
 
-  test("a line wrapped over rows that reaches the limit loses its first rows first", () => {
+  test("a line wrapped over rows that reaches the limit loses its first row: the line that is left begins with the first row still kept", () => {
     const t = createTerminalScreen(2, 4, 3, DEFAULTS);
     t.feed("aaaabb\r\nccccdddd\r\ne\r\n");
-    expect(t.keptRows(0, t.keptCount()).map((row) => `${row.text}${row.wrapped ? ">" : "|"}`)).toEqual(["bbbb|", "cccc>", "dddd|"]);
-    expect(textsOf(t)).toEqual(["bbbb", "ccccdddd", "e"]);
+    expect(t.keptRows(0, t.keptCount()).map((row) => `${row.text}${row.wrapped ? ">" : "|"}`)).toEqual(["bb|", "cccc>", "dddd|"]);
+    expect(textsOf(t)).toEqual(["bb", "ccccdddd", "e", ""]);
   });
 
   test("the program clears what is kept (ESC [ 3 J): nothing is kept any more", () => {
     const t = createTerminalScreen(3, 10, 100, DEFAULTS);
     t.feed("one\r\ntwo\r\nthree\r\n\r\n");
-    expect(t.keptCount()).toBe(1);
+    expect(t.keptCount()).toBe(2);
     t.feed("\x1b[3J");
     expect(t.keptCount()).toBe(0);
   });
