@@ -4393,17 +4393,24 @@ does instead is told with each.
 @section The Headings and the Outline
 @cindex headings, markdown
 
-For the keys that go from one heading to another, a heading is a line
-that begins with @samp{#} (a line that begins with a tag is one too),
-and its level is the number of @samp{#} at the start of the line.
-@kbd{g O} and @kbd{, T} (the table of the contents) ask for one or
-more @samp{#} followed by a blank; @kbd{, h} and @kbd{, H} for a run
-of @samp{#} of any length followed by a blank (read in the code); the
-keys of the folds and of the subtrees for one to six @samp{#} and a
-blank.  The keys that go from one heading to another put the cursor on
-the first character of the heading, and the status line gives the
-number of its line in the buffer, counted from 1.  A count typed before
-them is not read: @kbd{2 ] h} goes one heading.
+Every key of this chapter that asks whether a line is a heading, or what
+its level or its name is — the keys that go from one heading to another,
+@kbd{g O}, @kbd{, T}, the keys of the folds and of the subtrees — asks
+one scanner of the editor (@code{markdown-headings}).  By its rule
+(measured on a document that tells each case): a heading is a line with
+up to three blanks, then one to six @samp{#}, then a blank, a tab (read
+in the code) or the end of the line, outside every block fenced with
+three backquotes or three tildes.  So a line that begins with a tag, a
+line of seven @samp{#}, a line with four blanks before them, and a line
+inside a fence are no headings; a @samp{#} alone on a line is a heading
+of the first level with no name.  The level is the number of @samp{#};
+the name is what follows them, without the hashes that close it.  A
+heading underlined with a line of @samp{=} or @samp{-} is not read (read
+in the code).  The keys that go from one heading to another put the
+cursor on the first column of the line (before the blanks of a heading
+that has them: measured), and the status line gives the number of its
+line in the buffer, counted from 1.  A count typed before them is not
+read: @kbd{2 ] h} goes one heading.
 
 @table @kbd
 @item @kbd{] h}
@@ -4433,8 +4440,9 @@ heading at line @var{line}}.  On a heading of the first level, or on a
 line that is no heading, it says @code{No parent heading}.
 @item @kbd{g O}
 Write the headings on the status line (@code{markdown-heading-outline}),
-each line that begins with one or more @samp{#} and a blank, with the
-number of its line: @samp{Headings: 5: # One | 7: ## Two}.
+each line that the scanner reads as a heading, with the number of its
+line and its text as it stands in the buffer (measured):
+@samp{Headings: 5: # One | 7: ## Two}.
 No list opens and the cursor does not move.  With no heading in the
 buffer, the status line says @code{No headings found}.
 @end table
@@ -4442,7 +4450,10 @@ buffer, the status line says @code{No headings found}.
 @section The Folds and the Tab
 @cindex folds, markdown
 
-A heading is @dfn{folded} when the lines under it are hidden, up to the
+The folds and the subtrees read a heading by the rule of the scanner
+given with the headings (measured: a heading with two blanks before its
+hashes folds; a line of seven hashes is no heading).  A heading is
+@dfn{folded} when the lines under it are hidden, up to the
 line before the next heading of any level; the heading stays on the
 screen.  The cursor enters a hidden part with @kbd{j} or @kbd{k}: the
 fold that hid it then opens.  The keys @kbd{z M}, @kbd{z R} and
@@ -4481,13 +4492,10 @@ On a row of a table, align the table (@code{markdown-tab}), as
 @kbd{, t} does.  Else cycle the visibility of the heading under the
 cursor: a heading that is not folded is folded and the status line says
 @code{Collapsed}; a folded one is unfolded and it says @code{Subheadings
-visible}.  The heading is known to this key by a @samp{#} at the start
-of the line alone: on a line that begins with @samp{#} and is no
-heading of one to six @samp{#} and a blank (a tag at the start of a
-line, seven @samp{#}), the status line says @code{Collapsed} and no
-fold is made (read in the code).  On a line that does not begin with
-@samp{#} and is no row of a table, it says @code{Not on a heading}
-(measured).
+visible}.  On a line that is no heading and no row of a table, it says
+@code{Not on a heading} (measured also on lines that begin with
+@samp{#} and are no heading: a tag, seven @samp{#}, a line inside a
+fence).
 @end table
 
 @section The Styles, the Levels and the Lists
@@ -4539,18 +4547,21 @@ found} (read in the code).  On a line inside a block, a second block is
 wrapped inside the first.
 @item @kbd{, h}
 Take one @samp{#} off the heading under the cursor
-(@code{markdown-promote-heading}); the status line says @code{Promoted
-to level @var{level}}.  On a heading of the first level, it says
-@code{Already at level 1}; on a line that is no heading, @code{Not on a
-heading}.  On this head, measured, the heading is written again without
-the break of its line: it is joined to the line under it.
+(@code{markdown-promote-heading}); the status line says
+@code{Promoted to level @var{level}}.  On a heading of the first
+level, it says
+@code{Already at level 1}; on a line that is no heading (a tag at the
+start of the line, seven hashes: measured), @code{Not on a heading}.
+On this head, measured, the heading is written again without the break
+of its line: it is joined to the line under it (the blanks before the
+hashes are kept).
 @item @kbd{, H}
 Add one @samp{#} to the heading under the cursor
 (@code{markdown-demote-heading}); the status line says @code{Demoted to
 level @var{level}}.  On a heading of the sixth level, it says
-@code{Already at level 6}; on a line that is no heading, @code{Not on a
-heading}.  The heading is joined to the line under it, as with
-@kbd{, h}.
+@code{Already at level 6} (measured); on a line that is no heading
+(measured), @code{Not on a heading}.  The heading is joined to the line
+under it, as with @kbd{, h}.
 @item @kbd{, l}
 Begin a new item under the one under the cursor
 (@code{markdown-insert-list-item}), with the same marker (@samp{-},
@@ -4604,10 +4615,14 @@ the shape of the new link: read in the code).  A choice that names an
 existing note opens it and rewrites the link to the name of that note;
 a choice that names no note says @code{No such note: @var{name}} (read
 in the code).
-On a line that begins with @samp{#}, the line is folded or unfolded,
-as @kbd{z c} does.  On the line of a task (@samp{- [ ] buy milk}),
-wherever the cursor stands on it, the box is ticked or ticked off
-(measured with the cursor off the link of that line: the task wins).
+On a heading (by the rule of the scanner; on a line that begins with
+@samp{#} and is no heading, it says @code{Nothing to do at point}:
+measured on a tag, seven hashes and a line inside a fence), the line is
+folded or unfolded, as @kbd{z c} does, and the status line is not
+changed (measured).  On the line of a task
+(@samp{- [ ] buy milk}), wherever the cursor stands on it, the box is
+ticked or ticked off (measured with the cursor off the link of that
+line: the task wins).
 On a line that offers none of these, the status line says
 @code{Nothing to do at point}.
 @item @kbd{g b}
@@ -4641,9 +4656,11 @@ wiki-link}.
 Go to the next tag after the cursor (@code{markdown-next-tag}): a tag
 is @samp{#} followed by an ASCII letter, an underscore or a hyphen,
 then ASCII letters, digits, underscores or hyphens, at the start of a
-line or after a blank; the lines of a block of code are not read, the
-frontmatter is (read in the code).  The cursor goes to the character
-after the @samp{#} and the status line says @code{Tag: #@var{tag}}.
+line or after a blank; the lines of a block fenced with three
+backquotes are not read, a block fenced with three tildes is read
+(measured), and the frontmatter is read (read in the code).  The
+cursor goes to the character after the @samp{#} and the status line
+says @code{Tag: #@var{tag}}.
 After the last, it says @code{No next tag}.
 @item @kbd{[ t}
 Go to the previous tag (@code{markdown-prev-tag}), as @kbd{] t} reads
@@ -4673,14 +4690,16 @@ In a buffer with no frontmatter, it says @code{No frontmatter}; in a
 frontmatter with no pair, @code{Empty frontmatter}.
 @item @kbd{, T}
 Insert a table of the contents after the frontmatter
-(@code{markdown-generate-toc}): one row by line that begins with one or
-more @samp{#} and a blank (a heading without the blank is not one:
-measured), indented by its level, each a link to its heading; the
-cursor goes to the first line under the table and the status line says
-@code{Generated TOC with @var{n} entries}.  With no heading in the
-buffer, it says @code{No headings found}.  On this head, measured, the
-capital letters of the heading are left out of the target of its link
-(@samp{[One](#-ne)} for the heading @samp{# One}).
+(@code{markdown-generate-toc}): one row by heading, by the rule of the
+scanner (measured: a heading with blanks before its hashes has its row;
+a @samp{#} alone gives a row with no name, @samp{- [](#)}), indented by
+its level, each a link to its heading; the cursor goes to the first
+line under the table and the status line says @code{Generated TOC with
+@var{n} entries}.  With no heading in the buffer (also when every line
+of hashes is no heading: measured), it says @code{No headings found}.
+On this head, measured, the capital letters of the heading are left out
+of the target of its link (@samp{[One](#-ne)} for the heading
+@samp{# One}).
 @end table
 
 @section The Subtrees

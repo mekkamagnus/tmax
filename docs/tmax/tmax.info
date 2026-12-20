@@ -4057,16 +4057,23 @@ press does instead is told with each.
 13.1 The Headings and the Outline
 =================================
 
-For the keys that go from one heading to another, a heading is a line
-that begins with ‘#’ (a line that begins with a tag is one too), and its
-level is the number of ‘#’ at the start of the line.  ‘g O’ and ‘, T’
-(the table of the contents) ask for one or more ‘#’ followed by a blank;
-‘, h’ and ‘, H’ for a run of ‘#’ of any length followed by a blank (read
-in the code); the keys of the folds and of the subtrees for one to six
-‘#’ and a blank.  The keys that go from one heading to another put the
-cursor on the first character of the heading, and the status line gives
-the number of its line in the buffer, counted from 1.  A count typed
-before them is not read: ‘2 ] h’ goes one heading.
+Every key of this chapter that asks whether a line is a heading, or what
+its level or its name is — the keys that go from one heading to another,
+‘g O’, ‘, T’, the keys of the folds and of the subtrees — asks one
+scanner of the editor (‘markdown-headings’).  By its rule (measured on a
+document that tells each case): a heading is a line with up to three
+blanks, then one to six ‘#’, then a blank, a tab (read in the code) or
+the end of the line, outside every block fenced with three backquotes or
+three tildes.  So a line that begins with a tag, a line of seven ‘#’, a
+line with four blanks before them, and a line inside a fence are no
+headings; a ‘#’ alone on a line is a heading of the first level with no
+name.  The level is the number of ‘#’; the name is what follows them,
+without the hashes that close it.  A heading underlined with a line of
+‘=’ or ‘-’ is not read (read in the code).  The keys that go from one
+heading to another put the cursor on the first column of the line
+(before the blanks of a heading that has them: measured), and the status
+line gives the number of its line in the buffer, counted from 1.  A
+count typed before them is not read: ‘2 ] h’ goes one heading.
 
 ‘] h’
      Go to the next heading (‘markdown-next-heading’); the status line
@@ -4095,20 +4102,24 @@ before them is not read: ‘2 ] h’ goes one heading.
      line that is no heading, it says ‘No parent heading’.
 ‘g O’
      Write the headings on the status line (‘markdown-heading-outline’),
-     each line that begins with one or more ‘#’ and a blank, with the
-     number of its line: ‘Headings: 5: # One | 7: ## Two’.  No list
-     opens and the cursor does not move.  With no heading in the buffer,
-     the status line says ‘No headings found’.
+     each line that the scanner reads as a heading, with the number of
+     its line and its text as it stands in the buffer (measured):
+     ‘Headings: 5: # One | 7: ## Two’.  No list opens and the cursor
+     does not move.  With no heading in the buffer, the status line says
+     ‘No headings found’.
 
 13.2 The Folds and the Tab
 ==========================
 
-A heading is “folded” when the lines under it are hidden, up to the line
-before the next heading of any level; the heading stays on the screen.
-The cursor enters a hidden part with ‘j’ or ‘k’: the fold that hid it
-then opens.  The keys ‘z M’, ‘z R’ and ‘z 1’ to ‘z 6’ replace the folds
-of the buffer by those they make: a fold made by ‘z c’ stays only when
-its heading is one of them.
+The folds and the subtrees read a heading by the rule of the scanner
+given with the headings (measured: a heading with two blanks before its
+hashes folds; a line of seven hashes is no heading).  A heading is
+“folded” when the lines under it are hidden, up to the line before the
+next heading of any level; the heading stays on the screen.  The cursor
+enters a hidden part with ‘j’ or ‘k’: the fold that hid it then opens.
+The keys ‘z M’, ‘z R’ and ‘z 1’ to ‘z 6’ replace the folds of the buffer
+by those they make: a fold made by ‘z c’ stays only when its heading is
+one of them.
 
 ‘z c’
      Fold the heading under the cursor, or unfold it
@@ -4141,12 +4152,9 @@ its heading is one of them.
      does.  Else cycle the visibility of the heading under the cursor: a
      heading that is not folded is folded and the status line says
      ‘Collapsed’; a folded one is unfolded and it says ‘Subheadings
-     visible’.  The heading is known to this key by a ‘#’ at the start
-     of the line alone: on a line that begins with ‘#’ and is no heading
-     of one to six ‘#’ and a blank (a tag at the start of a line, seven
-     ‘#’), the status line says ‘Collapsed’ and no fold is made (read in
-     the code).  On a line that does not begin with ‘#’ and is no row of
-     a table, it says ‘Not on a heading’ (measured).
+     visible’.  On a line that is no heading and no row of a table, it
+     says ‘Not on a heading’ (measured also on lines that begin with ‘#’
+     and are no heading: a tag, seven ‘#’, a line inside a fence).
 
 13.3 The Styles, the Levels and the Lists
 =========================================
@@ -4194,15 +4202,18 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      Take one ‘#’ off the heading under the cursor
      (‘markdown-promote-heading’); the status line says ‘Promoted to
      level LEVEL’.  On a heading of the first level, it says ‘Already at
-     level 1’; on a line that is no heading, ‘Not on a heading’.  On
-     this head, measured, the heading is written again without the break
-     of its line: it is joined to the line under it.
+     level 1’; on a line that is no heading (a tag at the start of the
+     line, seven hashes: measured), ‘Not on a heading’.  On this head,
+     measured, the heading is written again without the break of its
+     line: it is joined to the line under it (the blanks before the
+     hashes are kept).
 ‘, H’
      Add one ‘#’ to the heading under the cursor
      (‘markdown-demote-heading’); the status line says ‘Demoted to level
      LEVEL’.  On a heading of the sixth level, it says ‘Already at level
-     6’; on a line that is no heading, ‘Not on a heading’.  The heading
-     is joined to the line under it, as with ‘, h’.
+     6’ (measured); on a line that is no heading (measured), ‘Not on a
+     heading’.  The heading is joined to the line under it, as with ‘,
+     h’.
 ‘, l’
      Begin a new item under the one under the cursor
      (‘markdown-insert-list-item’), with the same marker (‘-’, ‘*’ or
@@ -4249,11 +4260,14 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      name of the file and the shape of the new link: read in the code).
      A choice that names an existing note opens it and rewrites the link
      to the name of that note; a choice that names no note says ‘No such
-     note: NAME’ (read in the code).  On a line that begins with ‘#’,
-     the line is folded or unfolded, as ‘z c’ does.  On the line of a
-     task (‘- [ ] buy milk’), wherever the cursor stands on it, the box
-     is ticked or ticked off (measured with the cursor off the link of
-     that line: the task wins).  On a line that offers none of these,
+     note: NAME’ (read in the code).  On a heading (by the rule of the
+     scanner; on a line that begins with ‘#’ and is no heading, it says
+     ‘Nothing to do at point’: measured on a tag, seven hashes and a
+     line inside a fence), the line is folded or unfolded, as ‘z c’
+     does, and the status line is not changed (measured).  On the line
+     of a task (‘- [ ] buy milk’), wherever the cursor stands on it, the
+     box is ticked or ticked off (measured with the cursor off the link
+     of that line: the task wins).  On a line that offers none of these,
      the status line says ‘Nothing to do at point’.
 ‘g b’
      Search the files of markdown (‘*.md’) under the working folder of
@@ -4286,10 +4300,11 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      Go to the next tag after the cursor (‘markdown-next-tag’): a tag is
      ‘#’ followed by an ASCII letter, an underscore or a hyphen, then
      ASCII letters, digits, underscores or hyphens, at the start of a
-     line or after a blank; the lines of a block of code are not read,
-     the frontmatter is (read in the code).  The cursor goes to the
-     character after the ‘#’ and the status line says ‘Tag: #TAG’.
-     After the last, it says ‘No next tag’.
+     line or after a blank; the lines of a block fenced with three
+     backquotes are not read, a block fenced with three tildes is read
+     (measured), and the frontmatter is read (read in the code).  The
+     cursor goes to the character after the ‘#’ and the status line says
+     ‘Tag: #TAG’.  After the last, it says ‘No next tag’.
 ‘[ t’
      Go to the previous tag (‘markdown-prev-tag’), as ‘] t’ reads them;
      the status line says ‘Tag: #TAG’.  Before the first, it says ‘No
@@ -4318,14 +4333,16 @@ second pair (measured: ‘**bold**’ becomes ‘****bold****’).
      with no pair, ‘Empty frontmatter’.
 ‘, T’
      Insert a table of the contents after the frontmatter
-     (‘markdown-generate-toc’): one row by line that begins with one or
-     more ‘#’ and a blank (a heading without the blank is not one:
-     measured), indented by its level, each a link to its heading; the
-     cursor goes to the first line under the table and the status line
-     says ‘Generated TOC with N entries’.  With no heading in the
-     buffer, it says ‘No headings found’.  On this head, measured, the
-     capital letters of the heading are left out of the target of its
-     link (‘[One](#-ne)’ for the heading ‘# One’).
+     (‘markdown-generate-toc’): one row by heading, by the rule of the
+     scanner (measured: a heading with blanks before its hashes has its
+     row; a ‘#’ alone gives a row with no name, ‘- [](#)’), indented by
+     its level, each a link to its heading; the cursor goes to the first
+     line under the table and the status line says ‘Generated TOC with N
+     entries’.  With no heading in the buffer (also when every line of
+     hashes is no heading: measured), it says ‘No headings found’.  On
+     this head, measured, the capital letters of the heading are left
+     out of the target of its link (‘[One](#-ne)’ for the heading ‘#
+     One’).
 
 13.5 The Subtrees
 =================
@@ -5469,7 +5486,7 @@ Index
 * basic usage:                           Basic Usage.        (line    6)
 * bindings, troubleshooting:             Troubleshooting.    (line   23)
 * block-wise selection:                  Visual Mode.        (line   15)
-* bold:                                  Markdown.           (line  121)
+* bold:                                  Markdown.           (line  129)
 * buffer index:                          The Index of a Buffer.
                                                              (line    6)
 * buffer management:                     Buffer Management.  (line    6)
@@ -5493,7 +5510,7 @@ Index
 * client commands:                       Daemon/Client Architecture.
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
-* code blocks, markdown:                 Markdown.           (line  371)
+* code blocks, markdown:                 Markdown.           (line  388)
 * comint-mode:                           Minor Modes.        (line   19)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
@@ -5513,7 +5530,7 @@ Index
                                                              (line    6)
 * daemon, won't start:                   Troubleshooting.    (line    9)
 * daemon/client:                         Introduction.       (line   33)
-* daily note:                            Markdown.           (line  454)
+* daily note:                            Markdown.           (line  471)
 * defmacro:                              Configuration.      (line  250)
 * defun:                                 Configuration.      (line  248)
 * delete operator:                       Operators and Text Objects.
@@ -5545,11 +5562,11 @@ Index
 * evaluating buffer contents:            Configuration.      (line   64)
 * ex commands:                           Command Mode.       (line    6)
 * exiting insert mode:                   Insert Mode.        (line   11)
-* export, markdown:                      Markdown.           (line  454)
+* export, markdown:                      Markdown.           (line  471)
 * FAQ:                                   Troubleshooting.    (line    6)
 * file-local variables:                  Mode Detection.     (line    6)
 * first steps:                           Basic Usage.        (line   24)
-* folds, markdown:                       Markdown.           (line   73)
+* folds, markdown:                       Markdown.           (line   81)
 * Frame:                                 Daemon/Client Architecture.
                                                              (line  112)
 * frames:                                Daemon/Client Architecture.
@@ -5586,7 +5603,7 @@ Index
 * interactive evaluation:                Command Reference.  (line  179)
 * interchangeable frontends:             Frontends.          (line    6)
 * introduction:                          Introduction.       (line    6)
-* italic:                                Markdown.           (line  121)
+* italic:                                Markdown.           (line  129)
 * JSON-RPC:                              Daemon/Client Architecture.
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
@@ -5602,8 +5619,8 @@ Index
 * launcher scripts:                      Installation.       (line   36)
 * let:                                   Configuration.      (line  244)
 * line-wise selection:                   Visual Mode.        (line   13)
-* links, markdown:                       Markdown.           (line  196)
-* lists, markdown:                       Markdown.           (line  121)
+* links, markdown:                       Markdown.           (line  207)
+* lists, markdown:                       Markdown.           (line  129)
 * LSP diagnostics:                       Introduction.       (line   46)
 * M-x examples:                          M-x Mode.           (line   15)
 * M-x mode:                              M-x Mode.           (line    6)
@@ -5695,15 +5712,15 @@ Index
 * status line:                           Basic Usage.        (line   59)
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
-* subtree, markdown:                     Markdown.           (line  300)
+* subtree, markdown:                     Markdown.           (line  317)
 * switching buffers:                     Buffer Management.  (line   25)
 * T-Lisp:                                Introduction.       (line   11)
 * T-Lisp interpreter:                    Introduction.       (line   28)
 * T-Lisp REPL:                           The Buffer of the REPL.
                                                              (line    6)
 * T-Lisp testing:                        Command Reference.  (line  151)
-* tables, markdown:                      Markdown.           (line  371)
-* tags, markdown:                        Markdown.           (line  196)
+* tables, markdown:                      Markdown.           (line  388)
+* tags, markdown:                        Markdown.           (line  207)
 * terminal frontend:                     Frontends.          (line   14)
 * terminal view:                         The View of a Terminal.
                                                              (line    6)
@@ -5742,7 +5759,7 @@ Index
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
 * which-key <2>:                         Key Bindings.       (line 1883)
-* wiki links:                            Markdown.           (line  196)
+* wiki links:                            Markdown.           (line  207)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -5781,13 +5798,13 @@ Node: Kill Ring186850
 Node: Buffer Management188621
 Node: Dired191093
 Node: Markdown197670
-Node: The ADW View228030
-Node: Configuration234927
-Node: Plugin System242262
-Node: Frontends244462
-Node: Troubleshooting246536
-Node: Command Reference249005
-Node: Index255619
+Node: The ADW View229113
+Node: Configuration236010
+Node: Plugin System243345
+Node: Frontends245545
+Node: Troubleshooting247619
+Node: Command Reference250088
+Node: Index256702
 
 End Tag Table
 
