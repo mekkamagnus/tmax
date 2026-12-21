@@ -113,6 +113,7 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
 
 ## Out of this piece
 
+- In an editor of the process `buffer-modified-p` answers the ONE flag of the model, and a switch of buffer does not reload it (M-23 of the record; the same on main `f5c1a5f5`; `reload.tlisp` reads the list of the buffers for it, #406): `kill-buffer` of a buffer that is not current switches to it and asks that flag. The agenda reads the list of the buffers (`buffer-list-details`) and asks no flag. To file.
 - The index of a buffer reads NO heading of a file written with the line endings of Windows: the lines of the buffer keep the carriage return, and the scanner of the buffer (`src/editor/api/markdown-headings.ts`) is given them so (measured in round 1, `GRADE/826/probe-6a.test.ts`). The agenda reads the file; the two disagree there, on purpose in this piece.
 - The dates (`Due:`, `Sch:`, `Closed:`) and every grouping by day (RFC-063, 11.2).
 - The view that follows the changes of the files (the live refresh).
