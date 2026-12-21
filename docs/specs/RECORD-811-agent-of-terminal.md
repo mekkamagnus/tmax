@@ -150,3 +150,38 @@ Each line names the tree it was read on. The logs are under `GRADE/811/logs/` (n
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
+
+- **Full unit suite:** once under the lock (the chain e1, on `4d824690`, started 22:44:36, 21m30s): 9651 pass, 10 skip,
+  17 fail, across 491 files (9679 rows). Compared by name with the baseline of `88d4d03b` (the nearest ancestor of main
+  that had one when the chain started): 14 AS ON MAIN, 3 NEW, 5 GONE (`landing/e1-compare-88d4d03b.log`); and with the
+  baseline of `f5c1a5f5`, the true merge base, made by another tab while this chain waited (01:07, with a clone of that
+  sha): 14 AS ON MAIN, the same 3 NEW, 1 GONE (`landing/e1-compare-f5c1a5f5.log`). The three NEW are rows of the
+  inventories of the callables (`command-docstrings-429` S-3 and S-4; `tlisp-repl-393`, the names of the REPL): OF THE
+  PIECE — the primitive is a callable of the editor (the 1685), and those two files were not among the neighbours run
+  before the chain. Fixed in `50be774a`; the two files green alone after it (22 and 25 pass; `logs/after-chain-3.log`,
+  `logs/after-walk-e2-inventories.log`). The suite did NOT run again after `4d824690`: the three commits after it
+  change files of rows and of inventories alone, and no file of `src/` differs from the head the suite ran on.
+- **Sweep:** once under the lock (e1): 62 passed, 2 failed — `eval-27` and `eval-47`, the two known — in 6m06s
+  (`landing/e1-chain-sweep.log`). Not run again after `4d824690`, for the same reason.
+- **Mutations:** three walks. e1 (`4d824690`): 30 of 32 killed; A11 and D2 SURVIVED — the row of the blank rows fed
+  twenty, which leave the footer the last row of the view (measured: forty put fifteen blank rows under it;
+  `logs/probe-blank-2.log`), and the row of the reference accepted `exited` from a sentence other than the list of the
+  states. e2 (`50be774a`): 33 of 34 killed; D6 SURVIVED — the row read the word "trace" and not the sentence. e3
+  (`54e48f9c`): its line is the last of this Evidence.
+- **The file of the piece alone under the lock** (e1; `logs/e1-piece.log`, HEAD `4d824690`, the tree clean): 15 pass;
+  one call of the primitive with two terminals 112.0 ms, one read of the table of processes.
+- **The neighbours alone on `54e48f9c`** (`logs/after-walk-e2-inventories.log`): `command-docstrings-429` (22 pass),
+  `tlisp-repl-393` (25), `chore44-baseline-inventory` (7), `editor-api-registry` (12), `tlisp-reference-473` (3),
+  `tlisp-reference-469` (30): six files green. The same head: `agent-of-terminal-811` 15 pass
+  (`logs/after-walk-e2.log`); `shell-resume-641`, `process-tree-498`, `shell-kill-498` and `architecture-boundaries`
+  green on `ef8a86f7` (`logs/round-2-piece.log`), whose `src/` is that of the head that lands.
+- **Typechecks:** src, test and whole: exit 0 in the chain e1; again on the head that lands.
+- **Mutations, the end of their line:** e3 (`54e48f9c`): 33 of 34 killed; D3 SURVIVED — the sentence "or when the
+  agent left its trace on the screen of the terminal" was read by no row. The row now reads every sentence the six
+  mutants of the reference take out (`1c1d6f92`). e4 (`1c1d6f92`, the log `mutations-e4-docs`, 01:51 to 02:10): **34
+  of 34 killed; the control green, each file of rows alone** (`landing/e4-docs-walk.log`). That walk was meant to hold
+  the six mutants of the reference alone: the launcher passed their ids under a name the walker does not read (that of
+  the piece before), so every mutant ran again — the fuller proof, on the head that lands.
+- **A slip of the tab in the queue** (01:06): the launcher of the walk e3 was typed twice; the second take (pid 7923,
+  its start time read first) was ended by SIGTERM and left the queue, running nothing. Its script wrote its end line
+  into `e3-walk.log`; the result of the first is in `e3-walk.log.part` and `logs/mutations-e3/`.
