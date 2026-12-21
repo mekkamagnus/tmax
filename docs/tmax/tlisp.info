@@ -8844,13 +8844,14 @@ the log and replaces the text of ‘*Messages*’ alone.
 ======================
 
 The commands that evaluate T-Lisp (‘eval-expression’, ‘eval-last-sexp’,
-the REPL of the editor) are built on four names: one evaluates a string
-in the interpreter of the editor, two find a form in the buffer, one
-tells whether a string is a whole form.  ‘editor-eval-tlisp’ and the two
-names that scan the buffer give a hashmap, read with ‘hashmap-get’; a
-line and a column of the buffer are counted from 0.  The examples that
-evaluate a form change the buffer shown as that form says, and define a
-name: type them in a buffer of no consequence.
+‘eval-defun’ and ‘eval-print-last-sexp’ (#805), the REPL of the editor)
+are built on four names: one evaluates a string in the interpreter of
+the editor, two find a form in the buffer, one tells whether a string is
+a whole form.  ‘editor-eval-tlisp’ and the two names that scan the
+buffer give a hashmap, read with ‘hashmap-get’; a line and a column of
+the buffer are counted from 0.  The examples that evaluate a form change
+the buffer shown as that form says, and define a name: type them in a
+buffer of no consequence.
 
  -- Function: editor-eval-tlisp form &optional filename
      Evaluate FORM, a string of T-Lisp, in the interpreter of the
@@ -10570,7 +10571,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  646)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  825)
+                                                             (line  826)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -10662,13 +10663,13 @@ Node: Editor API --- Dired435668
 Node: Editor API --- Replace446378
 Node: Editor API --- Indent447198
 Node: Editor API --- Miscellaneous447823
-Node: Editor API --- AST517713
-Node: Editor API --- Clipboard521282
-Node: Editor API --- Terminal & Viewport522019
-Node: Editor API --- Browse URL528106
-Node: Editor API --- Confirmations532454
-Node: Testing Framework549722
-Node: Index551101
+Node: Editor API --- AST517769
+Node: Editor API --- Clipboard521338
+Node: Editor API --- Terminal & Viewport522075
+Node: Editor API --- Browse URL528162
+Node: Editor API --- Confirmations532510
+Node: Testing Framework549778
+Node: Index551157
 
 End Tag Table
 
