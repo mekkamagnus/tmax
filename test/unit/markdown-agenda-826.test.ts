@@ -17,9 +17,9 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { scanHeadings } from "../../src/editor/api/markdown-headings.ts";
 import { Either } from "../../src/utils/task-either.ts";
@@ -562,6 +562,10 @@ describe("#826: the scan of folders (markdown-agenda-scan-folders)", () => {
       '(markdown-agenda-state-tags-set "todo")',
       '(markdown-agenda-state-tags-set (list "todo" ""))',
       '(markdown-agenda-folders-set "~/nowhere")',
+      // a name no tag can spell: from then no heading would ever be a task
+      '(markdown-agenda-state-tags-set (list "to do"))',
+      '(markdown-agenda-state-tags-set (list "to.do"))',
+      '(markdown-agenda-state-tags-set (list "terminé"))',
     ]) {
       expect(() => executeTlisp(ed, form), form).toThrow();
     }
@@ -718,6 +722,54 @@ describe("#826: the view (*Agenda*)", () => {
       agenda(ed);
       expect(lines(ed)[1]).toMatch(/^Not saved.*\bdaily\.md$/);
     });
+  });
+
+  test("a set of folders made empty by the user is read as empty: the journal of the editor is not followed, and the view says there is no task", async () => {
+    const ed = (await editor()).editor;
+    executeTlisp(ed, "(markdown-agenda-folders-set (list))");
+    executeTlisp(ed, `(markdown-journal-dir-set ${lit(folder)})`);
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[0]).toBe("Agenda: "); // no folder, so no count
+    expect(lines(ed).some((line) => /^No task/.test(line))).toBe(true);
+    expect((js(ed, "(buffer-list)") as string[]).filter((name) => name.endsWith(".md"))).toEqual([]);
+  });
+
+  test("Enter on a file that is open by a path through a link shows that buffer too: a file is one buffer", async () => {
+    const ed = (await editor()).editor;
+    // a link to the folder of the fixture, put under that folder (the walk does not enter a link)
+    symlinkSync(folder, inFolder("link"));
+    const byLink = inFolder("link", "daily.md");
+    executeTlisp(ed, `(find-file-open ${lit(byLink)})`);
+    const count = js(ed, "(buffer-count)") as number;
+    agenda(ed);
+    executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
+    await ed.handleKey("Enter");
+    expect(js(ed, "(buffer-current)")).toBe(byLink);
+    expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "## call the bank #next"));
+    expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+  });
+
+  test("Enter on a file that is open by a path under ~ shows that buffer too: a file is one buffer", async () => {
+    // ~ is expanded when the path is USED, each time from the HOME of the process: so the HOME of this row names the
+    // folder of the fixture for the whole row, through a segment that the system folds, and is given back at every exit
+    const home = process.env.HOME;
+    const tilde = join(dirname(folder), ".", basename(folder));
+    process.env.HOME = tilde;
+    try {
+      const ed = (await editor()).editor;
+      executeTlisp(ed, '(find-file-open "~/daily.md")');
+      expect(js(ed, "(buffer-current)")).toBe("~/daily.md");
+      expect(inFolder("daily.md")).not.toBe("~/daily.md"); // the setup proves itself: another spelling than the walk's
+      const count = js(ed, "(buffer-count)") as number;
+      agenda(ed);
+      executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
+      await ed.handleKey("Enter");
+      expect(js(ed, "(buffer-current)")).toBe("~/daily.md");
+      expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "## call the bank #next"));
+      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+    } finally {
+      process.env.HOME = home;
+    }
   });
 
   test("g rebuilds the view from the disk: a task typed in a file is a row and a task gone is no row; the cursor stays on its line", async () => {

@@ -68,10 +68,10 @@
       (list (if (string= journal "") "." journal)))))
 
 (defun markdown-agenda-state-tags-set (tags)
-  "Set the tags that make a heading a task: TAGS, a list of names without the hash; the groups of the view stand in this order."
-  (if (and (agenda-strings-p tags) (not (agenda-hash-first-p tags)))
+  "Set the tags that make a heading a task: TAGS, a list of names without the hash, each a name that a tag can spell (letters, digits, a hyphen or an underscore); the groups of the view stand in this order."
+  (if (and (agenda-strings-p tags) (agenda-tag-names-p tags))
     (progn (setq agenda-state-tags tags) t)
-    (error "markdown-agenda-state-tags-set wants a list of names without the hash")))
+    (error "markdown-agenda-state-tags-set wants a list of names that a tag can spell: letters, digits, a hyphen or an underscore, as one word")))
 
 (defun agenda-strings-p (items)
   "Whether ITEMS is a list and every one of its items is a string that is not empty."
@@ -84,15 +84,15 @@
       (setq i (+ i 1)))
     ok))
 
-(defun agenda-hash-first-p (tags)
-  "Whether one of TAGS begins with the hash."
-  (let ((found nil)
+(defun agenda-tag-names-p (tags)
+  "Whether every one of TAGS is a name that a tag can spell: one or more letters, digits, hyphens or underscores, and nothing else (the pattern of the tags in agenda-spans-of). A name with a blank, a dot, a hash or a letter outside ASCII is no tag: no heading could ever carry it."
+  (let ((ok t)
         (i 0))
-    (while (and (null found) (< i (length tags)))
-      (if (string-prefix-p "#" (nth i tags))
-        (setq found t))
+    (while (and ok (< i (length tags)))
+      (if (null (string-match "^[A-Za-z0-9_-]+$" (nth i tags)))
+        (setq ok nil))
       (setq i (+ i 1)))
-    found))
+    ok))
 
 ;; ── a heading and its tags ──────────────────────────────────────────────
 
