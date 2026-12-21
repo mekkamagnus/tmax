@@ -257,11 +257,58 @@ Every number is read from a log under `GRADE/690p2/landing/` or `GRADE/690p2/log
   - The measure of C-9 on the head that lands (17:14:46 to 17:14:53, `logs/e1-c9.log`): at 500 headings the opening
     22.3 ms (median of 5; least 19.2), the keys 18.5 and 5.5 ms; at 10,000, 741.5 ms and 166.3/77.1 ms; the cursor
     and the top back after every C-g. The measure alone remains M-8 (both trees, side by side).
-- **The chain e2 — the second walk.** Started by the take of the piece after the chain e1
-  (`landing/e2-walk.log`): the control runs EACH FILE of rows alone (the shape of a mutant) and the 27 mutants run
-  again with it. Its verdict is the verdict of the mutations of this piece.
+- **The chain e2 — the second walk** (the take queued at 17:18:29 behind the sweep of the engine tab and two takes
+  of RFC-054; the walk ran at 17:34 to 17:53 on `35b2b55d`, whose `src/` is that of `050665ea`;
+  `landing/e2-walk.log`, `logs/mutations-e2/mutations.log`): the CONTROL GREEN — each file of rows alone,
+  the shape of a mutant: the file of the piece 13 pass, 0 fail (24.0 s); `markdown-spec-039` 55 pass, 0 fail;
+  `command-docstrings-429` 22 pass; `tlisp-repl-393` 25 pass.
+  - **26 mutants killed; T6 SURVIVED** — and T6 had survived in e1 too (its e1 line reads SURVIVED as well; the
+    red of e1's control masked it). The rows of the piece never pinned that the list of the tags takes a ROW and
+    not free text: Enter on an input that no tag row matches was an answer, and the accept function read a place
+    out of it. The same class as the eleventh row of piece 1.
+  - **The row that kills T6**, committed as `5ed5733e` ("test(completion): #690 piece 2 — a row for the mutant
+    that makes the list of the tags take free text …"): after the narrowing, the input `zz` matches no row; Enter
+    leaves the list open with the input as typed (`mx`, the input `revzz`), and `C-g` gives the line, the column
+    and the top of the opening back. SEEN red on the mutant and green on the head in ONE trial
+    (`logs/mutations-trial-t6-3/`, 17:55, on `5ed5733e`): T6 killed (12 pass, 1 fail), the control green, each
+    file alone (the file of the piece 13 pass, 0 fail on the head).
+  - **The verdict of the mutations: 27 of 27 killed** — the 26 of e2 on the rows as they were, T6 by the row of
+    `5ed5733e`. A first trial of T6 against the UNCOMMITTED row proved nothing (the copy is of HEAD:
+    `logs/mutations-trial-t6-2/`); the row was committed and the trial run again.
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. Not written: the piece has not
-reached its first 9.
+The criteria marked `(record)` in the spec are judged from these lines.
+
+- **C-11 (red seen first):** MET. M-4: the file of twelve rows on the branch with no `src/` change gave 10 fail,
+  2 pass, by name (`logs/red-first-2.log`); the first run's two false reds are said in M-4. After the change the
+  file is green (13 rows on the fix of round 1; 13 on the head that lands, with the row for T6 added to the row of
+  the tags: `logs/mutations-trial-t6-3/`, the control of the trial).
+- **Mutations (C-12):** 27 of 27 killed (the chain e2, 26, on `35b2b55d`; T6 by the row of `5ed5733e`, tried alone:
+  `logs/mutations-trial-t6-3/`). The control green, each file of rows alone — the shape of a mutant. Logs:
+  `GRADE/690p2/logs/mutations-e2/`, `landing/e1-chain-mutations.log` (the first walk: 27 killed against a control
+  red by its own timeouts, four files whole in one process; superseded by e2).
+- **Full unit suite (C-12):** 9625 rows across 487 files: 9598 pass, 10 skip, 1 todo, 16 fail, in 1339.38 s under
+  the lock (the chain e1, 16:43:06 to 17:05:26, on `050665ea`). Compared by name with the baseline of the merge
+  base `b09bd781`: 15 AS ON MAIN, 1 NEW, 2 GONE (`landing/e1-compare-b09bd781.log`). The NEW is a row of the real
+  client of #426, green alone on the branch (`logs/e1-new-alone.log`: 2 pass, 0 fail); the GONE are two rows of the
+  real client red on main and green here.
+- **Sweep (C-12):** 62 passed, 2 failed in 405.90 s (the chain e1, 17:05:26 to 17:12:13): the two known on main,
+  `playbooks/eval-27-eval-last-sexp-buffer.yaml` and `playbooks/eval-47-tabs-viewport-misc.yaml`.
+  Log: `GRADE/690p2/landing/e1-chain-sweep.log`.
+- **Typechecks (C-12):** `typecheck:src` exit 0 (17:12:21), `typecheck:test` exit 0 (17:12:43), `typecheck` exit 0
+  (17:13:51), on `050665ea`; and again on the head that lands, just before the push (the line of the landing below).
+  The PureScript tests: none, by the rule (the piece does not touch `adws/`).
+- **The measure (C-9):** M-8, both trees, side by side (the take c9-1, the lock held by the piece): at 500 headings
+  the opening 35.1 ms and the keys 7.1/4.6 ms WITH the preview; 30.7 and 7.2/4.7 WITHOUT it (main `b09bd781`); the
+  bound of 50 holds on both sides. Again on the head that lands in the chain e1 (`logs/e1-c9.log`): 22.3 ms and
+  18.5/5.5 ms at 500.
+- **Landing:** see the line at the end of this file's landing commit; the push `issue-690-p2:main` WITHOUT force,
+  a fast-forward from `709dbb18`, the three typechecks and the content check on the head that lands just before it.
+  One comment on #690, written from this record; the issue stays open (piece 3 remains).
+- **What did NOT run again on the head that lands, and why.** After the chain e1 and the walk e2, two commits land:
+  the papers of the chains (`35b2b55d`, docs only) and the row for T6 (`5ed5733e`, one test file). The suite, the
+  sweep and the walks ran on `050665ea`, whose `src/` is the code that lands. The file of the piece and the three
+  other files of the control ran green ALONE on `5ed5733e` (the control of `mutations-trial-t6-3`); the three
+  typechecks and the content check run on the head that lands just before the push. A whole chain again would have
+  held the lock of the machine for over an hour more behind two other tabs.
