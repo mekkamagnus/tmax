@@ -3278,11 +3278,17 @@ A count typed before it is a percentage of the line: with @kbd{75 g M}
 the cursor goes three quarters along the text; @kbd{100 g M} puts it on
 the last character; a count past 100 gives the middle.
 @item @kbd{g O}
-Write the headings of the buffer on the status line
-(@code{markdown-heading-outline}): their line numbers and their text, as
-@samp{Headings: 1: # One | 3: ## Two}.  On this head no list opens and
-the cursor does not move: the key pressed next acts in the buffer.  With
-no heading in the buffer, the status line says @samp{No headings found}.
+Pick a heading from a list (@code{markdown-heading-outline}, which asks
+@code{buffer-index-pick}): the list opens in the completion stack, one row
+by heading in the order of the buffer, without its @samp{#} marks,
+indented two cells by level and with the number of its line beside it,
+as @samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the
+rows that hold what is typed.  @kbd{Enter} puts the cursor on the heading
+picked, at its first column; @kbd{C-g} closes the list and leaves the
+cursor and the viewport as they were, and the command prints no message.
+In a buffer of another major mode the list is that of the named
+places of that mode (@ref{The Index of a Buffer}); when there are none,
+the message @samp{No headings found} is shown and no list opens.
 In a buffer of the major mode @code{markdown} the key is bound again, to
 the same command.
 A count typed before it is not used and is not cleared: it stays for the
@@ -4444,12 +4450,16 @@ above it, then to the section.  The status line says @code{Parent
 heading at line @var{line}}.  On a heading of the first level, or on a
 line that is no heading, it says @code{No parent heading}.
 @item @kbd{g O}
-Write the headings on the status line (@code{markdown-heading-outline}),
-each line that the scanner reads as a heading, with the number of its
-line and its text as it stands in the buffer (measured):
-@samp{Headings: 5: # One | 7: ## Two}.
-No list opens and the cursor does not move.  With no heading in the
-buffer, the status line says @code{No headings found}.
+Pick a heading (@code{markdown-heading-outline}): the list of the
+headings of the buffer opens in the completion stack, one row by heading
+in the order of the buffer, without its @samp{#} marks, indented two
+cells by level and with the number of its line beside it, as
+@samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the rows
+that hold what is typed.  @kbd{Enter} puts the cursor on the heading
+picked, at its first column; @kbd{C-g} closes the list and leaves the
+cursor and the viewport as they were.  With no heading in the buffer,
+the message @code{No headings found} is shown and no list opens
+(@ref{Key Bindings}, @kbd{g O}, for a buffer of another major mode).
 @end table
 
 @section The Folds and the Tab

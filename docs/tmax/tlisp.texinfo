@@ -3017,6 +3017,16 @@ The manual of the editor says how a mode declares its index, under
 @end example
 @end deffn
 
+@deffn Command buffer-index-pick
+Open a list of the entries that @code{buffer-index} gives, one row by entry,
+and wait for a choice: the name of the entry without its marks, indented two
+cells by its level, then the number of its line from 1.  Typing narrows the
+list; @kbd{Enter} puts the cursor on the line and the column of the entry
+picked; @kbd{C-g} closes the list and moves nothing.  When the buffer has no
+entry, the message is @samp{No headings found} and no list opens.  This
+command takes no argument.
+@end deffn
+
 @deffn Function buffer-text
 Return entire buffer content as string.
 @end deffn

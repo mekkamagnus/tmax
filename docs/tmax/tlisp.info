@@ -2521,6 +2521,15 @@ File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  P
      Buffer’.
           (buffer-index)  ; => nil
 
+ -- Command: buffer-index-pick
+     Open a list of the entries that ‘buffer-index’ gives, one row by
+     entry, and wait for a choice: the name of the entry without its
+     marks, indented two cells by its level, then the number of its line
+     from 1.  Typing narrows the list; ‘Enter’ puts the cursor on the
+     line and the column of the entry picked; ‘C-g’ closes the list and
+     moves nothing.  When the buffer has no entry, the message is ‘No
+     headings found’ and no list opens.  This command takes no argument.
+
  -- Function: buffer-text
      Return entire buffer content as string.
 
@@ -10571,44 +10580,44 @@ Node: Tail Call Optimization99482
 Node: Standalone Runtime100164
 Node: Module System124659
 Node: Editor API --- Buffer126113
-Node: Editor API --- Cursor156473
-Node: Editor API --- Text Editing161885
-Node: Editor API --- Strings and Arrays186041
-Node: Editor API --- Search192537
-Node: Editor API --- Regular Expressions201054
-Node: Editor API --- Visual212467
-Node: Editor API --- Text Objects216165
-Node: Editor API --- Kill Ring259241
-Node: Editor API --- Undo/Redo260098
-Node: Editor API --- Modes274896
-Node: Editor API --- Files276085
-Node: Editor API --- JSON293005
-Node: Editor API --- Processes298102
-Node: Editor API --- Folds350120
-Node: Editor API --- Key Bindings359299
-Node: Editor API --- Modules359665
-Node: Editor API --- Hooks366444
-Node: Editor API --- Loading367234
-Node: Editor API --- Syntax368455
-Node: Editor API --- Major Modes385641
-Node: Editor API --- Minor Modes402015
-Node: Editor API --- Plugins408126
-Node: Editor API --- Windows409095
-Node: Editor API --- Registers409890
-Node: Editor API --- LSP410689
-Node: Editor API --- Navigation412858
-Node: Editor API --- Count Prefix430849
-Node: Editor API --- Dired431302
-Node: Editor API --- Replace442012
-Node: Editor API --- Indent442832
-Node: Editor API --- Miscellaneous443457
-Node: Editor API --- AST513347
-Node: Editor API --- Clipboard516916
-Node: Editor API --- Terminal & Viewport517653
-Node: Editor API --- Browse URL523740
-Node: Editor API --- Confirmations528088
-Node: Testing Framework545356
-Node: Index546735
+Node: Editor API --- Cursor157018
+Node: Editor API --- Text Editing162430
+Node: Editor API --- Strings and Arrays186586
+Node: Editor API --- Search193082
+Node: Editor API --- Regular Expressions201599
+Node: Editor API --- Visual213012
+Node: Editor API --- Text Objects216710
+Node: Editor API --- Kill Ring259786
+Node: Editor API --- Undo/Redo260643
+Node: Editor API --- Modes275441
+Node: Editor API --- Files276630
+Node: Editor API --- JSON293550
+Node: Editor API --- Processes298647
+Node: Editor API --- Folds350665
+Node: Editor API --- Key Bindings359844
+Node: Editor API --- Modules360210
+Node: Editor API --- Hooks366989
+Node: Editor API --- Loading367779
+Node: Editor API --- Syntax369000
+Node: Editor API --- Major Modes386186
+Node: Editor API --- Minor Modes402560
+Node: Editor API --- Plugins408671
+Node: Editor API --- Windows409640
+Node: Editor API --- Registers410435
+Node: Editor API --- LSP411234
+Node: Editor API --- Navigation413403
+Node: Editor API --- Count Prefix431394
+Node: Editor API --- Dired431847
+Node: Editor API --- Replace442557
+Node: Editor API --- Indent443377
+Node: Editor API --- Miscellaneous444002
+Node: Editor API --- AST513892
+Node: Editor API --- Clipboard517461
+Node: Editor API --- Terminal & Viewport518198
+Node: Editor API --- Browse URL524285
+Node: Editor API --- Confirmations528633
+Node: Testing Framework545901
+Node: Index547280
 
 End Tag Table
 
