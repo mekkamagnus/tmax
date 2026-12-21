@@ -1,0 +1,99 @@
+# SPEC-811 — the facts primitive `agent-of-terminal`: the agent of a terminal and its live state (#811)
+
+Status: in grading, branch `issue-811`; piece 1 of #811 (then the minibuffer list on `SPC x a`, then the `*Agents*`
+buffer).
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-811-agent-of-terminal.md` beside this file. This file changes only when the goal, a
+criterion, a decision, the census, a point under Open, a point under "Out of this piece" or "Where the
+rest is" changes, or its Status. Rule: `rules/specs.md`.
+
+## Goal
+
+`agent-of-terminal` answers a FACT about each terminal of the editor: which coding agent runs in it and what that
+agent is doing. The agent is the name of a program of the family of processes of the terminal (the program the shell
+started, and what it started); the state is read from the last rows of the screen the editor already keeps for that
+terminal. Nothing is decided in TypeScript: the primitive answers `id`, `agent`, `status`, `folder` and `alive`, and
+the list of #811 (piece 2) decides what to do with it.
+
+`(agent-of-terminal)` answers the list of the terminals that run an agent, or ran one in this session (the agent is
+remembered after its program ended: the status is then `exited`). `(agent-of-terminal id)` answers one of them, or
+`nil`. No key is bound and no timer runs: the piece costs one read of the table of processes by call.
+
+**The split of #811 by meaning** (the lesson of #408: a part too large for one reading): piece 1, this primitive;
+piece 2, the minibuffer list on `SPC x a` (the live rows first, the virtual rows, the preview, Enter; the key measured
+in a real client); piece 3, the `*Agents*` buffer.
+
+## Decisions of the user
+
+- 2026-12-21, about 15:57: "I'd prefer not to crowd the screen with a sidebar for now… Better to have an agent buffer
+  and/or a minibuffer list" (the issue quotes it).
+- 2026-12-21, about 15:58: "sort of like a buffer list but for running agents 'SPC x b'-like but for agents" (a
+  comment on #811).
+- 2026-12-21, about 16:05: "let's get the yes merge the features" (the design of counsel's buffer list: a comment on #811).
+- 2026-12-21, about 15:00: "every key is measured in a REAL client before it is bound, never assumed from an Emacs key
+  name" (`WHICH713-ORDER.md`): the standing note for piece 2.
+- 2026-12-21, at 20:55: the lead sends this tab to #811 ("Go on with the next piece of your order: #811"); #805 is
+  the piece of another tab.
+
+## Criteria
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | The agent of a terminal is the NAME of a program of its family: a program named `claude` started in the shell of a terminal makes it answer the agent `claude`, with its folder and `alive`; a program whose ARGUMENT holds the name of an agent is no agent | `test/unit/agent-of-terminal-811.test.ts`: a stand-in (a copy of `sleep` named `claude`) read by the REAL table of processes; the reader of a command line, asked alone |
+| C-2 | The state is read from the last rows of the screen, on the REAL capture of Claude Code that is in the tree: waiting at the byte 8192 of the capture, done at 16384, working at 24576 | the rows that feed the capture into a terminal whose family runs the stand-in |
+| C-3 | An agent whose markers are not known answers by its output alone: working while it writes, idle when it is quiet; an agent whose markers are known is read by them alone | a stand-in named `codebuddy` (no marker), then one named `claude` with a blank screen and a write just now |
+| C-4 | After the program of the agent ended, the terminal answers the agent with the status `exited`, and its folder | the stand-in that ends by itself (one second) |
+| C-5 | A terminal whose family has no agent answers `nil` and is not in the list | a shell alone beside a shell that runs the stand-in |
+| C-6 | With an id the primitive answers one hashmap of `id`, `agent`, `status`, `folder`, `alive`; without one, the list; an id that is no terminal answers `nil`; an argument that is not a string is the error of the primitive | the rows of the editor of the process |
+| C-7 | The cost: ONE read of the table of processes by call, whatever the number of terminals; only the last rows of a screen are read; the time is printed by the row | the row that counts the calls through the runner the module takes; the numbers measured alone are in the record |
+| C-8 | The primitive is in the inventories of the API (the frozen list and the count of the registry); the reference has its entry and the `.info` is built from it | `.chore44-baseline/api-names-static.txt`, `test/unit/editor-api-registry.test.ts`, `docs/tmax/tlisp.texinfo`, `docs/tmax/tlisp.info` |
+| C-9 | The rows of the piece are SEEN red on the code before the change `(record)` | the record, "Measured before round 1" |
+| C-10 | At 9: the mutation run once (every mutant killed); the full unit suite once and the sweep once under the lock, compared by name with the baseline of main; the typechecks `(record)` | the record, "Evidence" |
+
+Every criterion has one ID that no round changes. A criterion that must change is changed in a commit
+of its own that says why.
+
+## The census of each class
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| The terminals and what they keep | `TerminalInstance` (`src/core/terminal-manager.ts:14`): `id`, `pty` (its pid), `core` (the screen and what it keeps), `feed`, `alive`, `ending?`; the folder is passed to the spawn and not kept; no time of the last output | `src/core/terminal-manager.ts:14-53` |
+| The primitives of a terminal | 7: `shell`, `shell-send`, `shell-resize`, `shell-kill`, `shell-get-lines`, `shell-alive-p`, `shell-list` (ids alone); the piece adds `agent-of-terminal` | `src/editor/api/shell-ops.ts`; `rg -n 'api.set\("shell-' src/editor/api/shell-ops.ts` |
+| The readers of the table of processes | 3 before: `readProcessTable` (`pid`, `ppid`, start time: NO command line; `src/core/process-tree.ts:148`), the sweep's `callPs` (with command lines; `src/server/sweep.ts:539`) and `cmdline` (`src/cli/stop-sequence-deps.ts:97`); none is exposed to T-Lisp; the piece reads the table with command lines in its own module, through a runner the rows replace | `rg -n '"ps"|ps -' src` |
+| The markers of Claude Code, read on the real capture | 3: the footer with `esc to interrupt` (working); a row with `· done ` (done); the footer or the box `❯` without `esc to interrupt` (waiting); nothing of them (idle) | RECORD, M-1; `test/fixtures/terminal-681/agent-claude-code.raw` |
+| The capture of an agent in the tree | 1: Claude Code; none of CodeBuddy (the recording the user was to make for #681 never came) | `ls test/fixtures/terminal-681` |
+| The programs that are agents | 2 in the table: `claude`, `codebuddy`; on this machine `claude` is a program of its own (29 rows of the table hold the word, one is an editor with a path in its arguments) | RECORD, M-2 |
+| The keys of the piece | none: no key is bound (`SPC x a` is the piece 2; it is free today) | `rg -n 'SPC x a' src` (nothing) |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the text.
+The piece goes on at once on the recommended option.
+
+- **Q-1 (asks)** How a program is told an agent. (a) by the NAME of the program: the last word of the path of the first
+  word of the command line, or — when that first word is an interpreter (`node`, `bun`, `sh`, `bash`) — of the
+  script it runs; (b) by a search of the whole command line. Recommended: (a): an editor opened on a path that holds
+  the word is not an agent (M-2). Built on (a) (C-1). State: open.
+- **Q-2 (asks)** The window of "quiet" for an agent without markers: (a) three seconds; (b) one; (c) ten.
+  Recommended: (a). Built on (a). State: open.
+- **Q-3** How many rows of a screen are read: the last 12. Recommended: leave (the footer of Claude Code stands in
+  the last three). State: open.
+- **Q-4** A terminal whose agent ended stays in the list with `exited` as long as the editor lives (the manager keeps
+  its terminal): "this session". Recommended: leave. State: open.
+
+## Out of this piece
+
+- The minibuffer list on `SPC x a`, the virtual rows, the live preview and Enter: piece 2 of #811.
+- The `*Agents*` buffer (Enter, `k`, `g`) and its slow timer: piece 3 of #811.
+- The markers of CodeBuddy: no capture exists. When one is in the tree, a row adds them to the table.
+- The state of an agent whose window shows a permission prompt (a question of the agent): not read; it answers
+  `waiting` today, as the input box does.
+- The alternate screen of Claude Code (its scroll mode): #681, Q-4 of its spec.
+
+## Where the rest is
+
+- The record of the run: `RECORD-811-agent-of-terminal.md`.
+- The map, the measures and the design of the three pieces: `GRADE/811/DESIGN.md` (not committed).
+- The order of the tab: `WHICH713-ORDER.md` (not committed); the issue: #811.
+- The evidence (logs, verdicts, coaches): `GRADE/811/` (not committed).
