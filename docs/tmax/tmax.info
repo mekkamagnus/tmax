@@ -4661,7 +4661,12 @@ below it, with ‘.git’ and ‘node_modules’ left out.  No file is opened in
 a buffer.  A heading typed and not saved is not in the agenda until it
 is saved; when a scanned file has a buffer with changes not saved, the
 first lines of the view say so.  The first line names the folders and
-the number of the tasks; a folder that cannot be read is said there.
+the number of the tasks; a folder that is not there or cannot be listed
+is said there as ‘cannot read’, and beside the count it names the files
+and the folders under a folder that could not be read (‘not read:
+NAMES’): a file in another encoding than UTF-8, a folder without the
+right to list it.  A file written on Windows (a carriage return at the
+end of its lines) is read like any other.
 
    The folders are set in the init file (*note Configuration::) with
 ‘markdown-agenda-folders-set’; by default the agenda reads
@@ -5906,13 +5911,13 @@ Node: Buffer Management190173
 Node: Dired192645
 Node: Markdown199222
 Node: The Markdown Agenda231260
-Node: The ADW View234965
-Node: Configuration241873
-Node: Plugin System249208
-Node: Frontends251408
-Node: Troubleshooting253482
-Node: Command Reference255951
-Node: Index262565
+Node: The ADW View235296
+Node: Configuration242204
+Node: Plugin System249539
+Node: Frontends251739
+Node: Troubleshooting253813
+Node: Command Reference256282
+Node: Index262896
 
 End Tag Table
 

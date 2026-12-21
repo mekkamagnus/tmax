@@ -44,6 +44,12 @@
 (defvar agenda-rows (hashmap)
   "The rows of the view as it was built: by the number of its line, the file of the task and the line of its heading (from 0). Built once by each build of the view; the keys read it and never a file.")
 
+(defvar agenda-closing-marks (concat "(^|" (make-string 1 92) "s+)#+[ \t]*$")
+  "The search for the marks that close a heading (`Title ###`), the pattern of the scanner of the buffer: blanks of any kind before the marks, then spaces or tabs. A backslash is made here without a literal (the reader of T-Lisp takes the backslashes of a literal out).")
+
+(defvar agenda-carriage-return (make-string 1 13)
+  "A carriage return, made without a literal: it ends a line of a file written on Windows.")
+
 ;; ── the user's settings ─────────────────────────────────────────────────
 
 (defun markdown-agenda-folders-set (folders)
@@ -90,9 +96,9 @@
     nil))
 
 (defun agenda-without-closing-marks (name)
-  "NAME without the marks that close a heading (`Title ###`)."
+  "NAME without the marks that close a heading (`Title ###`), by the search of the scanner of the buffer."
   (if (and (string-contains-p "#" name)
-           (string-match "(^|[ \t]+)#+[ \t]*$" name))
+           (string-match agenda-closing-marks name))
     (string-trim (substring name 0 (match-beginning 0)))
     name))
 
@@ -115,9 +121,9 @@
     nil))
 
 (defun agenda-spans-of (name)
-  "Where the tags of NAME stand, as (start end) pairs. A tag is a hash followed by letters, digits, a hyphen or an underscore, at the start of the name or after a character that is none of these: so a hash inside a word is no tag. The character before the hash is part of the span."
+  "Where the tags of NAME stand, as (start end) pairs, each from the hash to the end of the tag. A tag is a hash followed by letters, digits, a hyphen or an underscore, at the start of the name or after a character that is none of these: so a hash inside a word is no tag. The positions are counted in the units of the text (`substring` and `length` count so too; `string-char-at` counts characters): the span is read with `substring` alone, never with `string-char-at`."
   (if (string-contains-p "#" name)
-    (string-match-spans "(^|[^A-Za-z0-9_-])#[A-Za-z0-9_-]+" name)
+    (string-match-spans "(?<![A-Za-z0-9_-])#[A-Za-z0-9_-]+" name)
     (list)))
 
 (defun agenda-tags-of (name spans)
@@ -125,12 +131,8 @@
   (let ((tags (list))
         (i 0))
     (while (< i (length spans))
-      (let* ((span (nth i spans))
-             (start (car span))
-             (end (car (cdr span)))
-             (found (substring name start end)))
-        ;; at the start of the name the span is the tag alone; after a character, the character and the tag
-        (setq tags (cons (substring found (if (string-prefix-p "#" found) 1 2)) tags)))
+      (let ((span (nth i spans)))
+        (setq tags (cons (substring name (+ (car span) 1) (car (cdr span))) tags)))
       (setq i (+ i 1)))
     (reverse tags)))
 
@@ -140,13 +142,9 @@
         (last 0)
         (i 0))
     (while (< i (length spans))
-      (let* ((span (nth i spans))
-             (start (car span))
-             (end (car (cdr span)))
-             ;; the character before the hash stays in the text
-             (kept (+ start (if (string= (string-char-at name start) "#") 0 1))))
-        (setq parts (cons (substring name last kept) parts))
-        (setq last end))
+      (let ((span (nth i spans)))
+        (setq parts (cons (substring name last (car span)) parts))
+        (setq last (car (cdr span))))
       (setq i (+ i 1)))
     (setq parts (cons (substring name last) parts))
     (agenda-squeeze (agenda-join (reverse parts)))))
@@ -163,7 +161,7 @@
 (defun agenda-squeeze (text)
   "TEXT trimmed, with one blank where more stood."
   (let ((out (string-trim text)))
-    (while (string-contains-p out "  ")
+    (while (string-contains-p "  " out)
       (setq out (string-replace out "  " " ")))
     out))
 
@@ -199,7 +197,11 @@
     (setq count (length lines))
     (while (< i count)
       (let* ((raw (nth i lines))
-             (line (if (string-contains-p raw "\r") (string-replace raw "\r" "") raw))
+             ;; the carriage return that ends a line of a file written on Windows is no part of the heading;
+             ;; one in the middle of a line stays, as the line of the buffer keeps it
+             (line (if (string-suffix-p agenda-carriage-return raw)
+                     (substring raw 0 (- (length raw) 1))
+                     raw))
              (mark (agenda-mark-of line))
              ;; inside a fence no fence opens and no heading is read
              (opened (if (and mark (null fence)) (agenda-fence-opened line) nil))
@@ -240,27 +242,47 @@
 
 ;; ── the files of the folders ────────────────────────────────────────────
 
-(defun agenda-markdown-files (dir acc)
-  "The files of DIR whose name ends in .md, and those of the folders under it (agenda-skipped-folders left out), in the order of their names, read backwards into ACC."
-  (let ((entries (read-dir dir)))
-    (if entries
-      (let* ((sorted (stable-sort (lambda (a b) (string< (hashmap-get a "name") (hashmap-get b "name"))) entries))
-             (out acc)
-             (i 0))
-        (while (< i (length sorted))
-          (let* ((entry (nth i sorted))
-                 (name (hashmap-get entry "name"))
-                 (path (concat dir "/" name)))
-            (cond
-              ((hashmap-get entry "isFile")
-                (if (string-suffix-p ".md" name)
-                  (setq out (cons path out))))
-              ((hashmap-get entry "isDirectory")
-                (if (not (member name agenda-skipped-folders))
-                  (setq out (agenda-markdown-files path out)))))
-            (setq i (+ i 1)))
-        out))
-      acc)))
+(defun agenda-walk-entry (entry dir root out)
+  "One entry of a listing for the walk, read into OUT: a file whose name ends in .md is kept; a folder that is not one of agenda-skipped-folders is walked; anything else is left."
+  ;; let*: the path is made of the name, bound on the line before
+  (let* ((name (hashmap-get entry "name"))
+         (path (concat dir "/" name)))
+    (cond
+      ((hashmap-get entry "isFile")
+        (if (string-suffix-p ".md" name)
+          (cons path out)
+          out))
+      ((hashmap-get entry "isDirectory")
+        (if (member name agenda-skipped-folders)
+          out
+          (agenda-markdown-files path root (read-dir path) out)))
+      (t out))))
+
+(defun agenda-walk-entries (entries dir root acc)
+  "The entries of one listing, each read into ACC by agenda-walk-entry, in their order."
+  (let ((out acc)
+        (i 0))
+    (while (< i (length entries))
+      (setq out (agenda-walk-entry (nth i entries) dir root out))
+      (setq i (+ i 1)))
+    out))
+
+(defun agenda-by-name (entries)
+  "The entries of a listing by their names."
+  (stable-sort (lambda (a b) (string< (hashmap-get a "name") (hashmap-get b "name"))) entries))
+
+(defun agenda-markdown-files (dir root entries acc)
+  "The files under DIR whose name ends in .md and those of the folders under it (agenda-skipped-folders left out), in the order of their names, read backwards into ACC with the folders that could not be listed. ENTRIES is the listing of DIR as read-dir answers it. A file is its path (a string). A folder whose listing failed is (not read, its path), and nothing under it is read. The folder of the set itself is read by agenda-scan-folder, whose line says (cannot read) when its listing fails."
+  (if entries
+    (agenda-walk-entries (agenda-by-name entries) dir root acc)
+    ;; the listing failed: nil is not the empty list of a folder that is empty
+    (if (string= dir root)
+      acc
+      (cons (list "not read" dir) acc))))
+
+(defun agenda-sorted (items)
+  "ITEMS by their names."
+  (stable-sort (lambda (a b) (string< a b)) items))
 
 (defun agenda-tasks-of-file (root file text)
   "The tasks of the text of FILE, whose folder is ROOT: the headings of TEXT that carry a state, each with its file and its folder."
@@ -275,19 +297,36 @@
     (reverse tasks)))
 
 (defun agenda-scan-folder (folder)
-  "One folder of the set as the disk holds it: (its path as the system names it, its tasks), in the order of its files. The path is empty when the folder cannot be read."
-  (let ((root (file-canonical-path folder)))
-    (if (string= root "")
-      (list "" (list))
-      (let ((files (reverse (agenda-markdown-files root (list))))
-            (tasks (list))
-            (i 0))
-        (while (< i (length files))
-          (let ((text (read-file-content (nth i files))))
-            (if text
-              (setq tasks (append tasks (agenda-tasks-of-file root (nth i files) text)))))
-          (setq i (+ i 1)))
-        (list root tasks)))))
+  "One folder of the set as the disk holds it: (its path as the system names it, its tasks, the paths under it that could not be read), in the order of its files. The path is empty when the folder is not there or cannot be listed: nil from read-dir is not the empty list of a folder that holds no file."
+  (let* ((there (file-canonical-path folder))
+         (entries (read-dir there))
+         ;; the folder is not there, is a file, or cannot be listed: its line says (cannot read)
+         (root (if entries there ""))
+         ;; the folder of the set: its line says (cannot read) when nothing can be listed
+         (walked (if entries
+                  (reverse (agenda-markdown-files root root entries (list)))
+                  (list)))
+         (files (list))
+         (not-read (list))
+         (tasks (list))
+         (i 0))
+    (while (< i (length walked))
+      (let ((entry (nth i walked)))
+        (if (stringp entry)
+          (setq files (cons entry files))
+          (setq not-read (cons (car (cdr entry)) not-read))))
+      (setq i (+ i 1)))
+    (setq files (reverse files))
+    (setq i 0)
+    (while (< i (length files))
+      (let* ((file (nth i files))
+             (text (read-file-content file)))
+        ;; a file that is not there any more, that cannot be read or that is not UTF-8 answers nil: it is named
+        (if text
+          (setq tasks (append tasks (agenda-tasks-of-file root file text)))
+          (setq not-read (cons file not-read))))
+      (setq i (+ i 1)))
+    (list root tasks (agenda-sorted not-read))))
 
 (defun markdown-agenda-scan-folders (folders)
   "Read the Markdown files of FOLDERS from the disk and give their tasks: every heading that carries a state, each with its file (the path as the system names it), in the order of the folders and of their files."
@@ -381,12 +420,20 @@
          (i 0)
          (lines (list)))
     (while (< i (length scanned))
-      (let ((root (car (nth i scanned))))
+      (let* ((root (car (nth i scanned)))
+             (count (length (car (cdr (nth i scanned)))))
+             ;; what could not be read is named from the folder of the set, as the rows name their files
+             (not-read (mapcar (lambda (path) (string-replace path (concat root "/") ""))
+                               (car (cdr (cdr (nth i scanned)))))))
         (setq folders
           (cons (concat (nth i agenda-folders)
                         (if (string= root "")
                           " (cannot read)"
-                          (concat " (" (number-to-string (length (car (cdr (nth i scanned))))) " tasks)")))
+                          (concat " (" (number-to-string count) " tasks"
+                                  (if (> (length not-read) 0)
+                                    (concat "; not read: " (string-join ", " not-read))
+                                    "")
+                                  ")")))
                 folders)))
       (setq i (+ i 1)))
     (setq lines (list (concat "Agenda: " (string-join ", " (reverse folders)))))

@@ -4735,7 +4735,6 @@ of the target of its link (@samp{[One](#-ne)} for the heading
 @samp{# One}).
 @end table
 
-
 @section The Subtrees
 @cindex subtree, markdown
 
@@ -5040,8 +5039,13 @@ folders below it, with @file{.git} and @file{node_modules} left out.
 No file is opened in a buffer.  A heading typed and not saved is not
 in the agenda until it is saved; when a scanned file has a buffer with
 changes not saved, the first lines of the view say so.  The first line
-names the folders and the number of the tasks; a folder that cannot be
-read is said there.
+names the folders and the number of the tasks; a folder that is not
+there or cannot be listed is said there as @samp{cannot read}, and
+beside the count it names the files and the folders under a folder that
+could not be read (@samp{not read: @var{names}}): a file in another
+encoding than UTF-8, a folder without the right to list it.  A file
+written on Windows (a carriage return at the end of its lines) is read
+like any other.
 
 The folders are set in the init file (@pxref{Configuration}) with
 @code{markdown-agenda-folders-set}; by default the agenda reads

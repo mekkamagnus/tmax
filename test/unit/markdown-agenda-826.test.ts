@@ -17,7 +17,7 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
@@ -88,8 +88,10 @@ const removeFixture = (path: string): void => {
 };
 
 const writeFixture = (): void => {
-  // a row makes a folder of its own under the fixture: the next row finds the fixture as its tables say
-  removeFixture(join(folder, "plain"));
+  // every row finds the fixture as its tables say: a row that made a folder or a file of its own under the
+  // fixture (a folder without the right to read, a file in another encoding) finds it gone
+  removeFixture(folder);
+  mkdirSync(folder);
   mkdirSync(inFolder("project"), { recursive: true });
   mkdirSync(inFolder(".git"), { recursive: true });
   writeFileSync(inFolder("daily.md"), `${DAILY.join("\n")}\n`, "utf-8");
@@ -123,8 +125,8 @@ const toJs = (value: TLispValue): unknown => {
   }
 };
 
-/** A text as a literal of T-Lisp. */
-const lit = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
+/** A text as a literal of T-Lisp (a text with a backslash is never sent through it: see the row of parity). */
+const lit = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r")}"`;
 
 const js = (ed: Editor, form: string): unknown => toJs(executeTlisp(ed, form));
 
@@ -234,6 +236,49 @@ describe("#826: the scan of a text (markdown-agenda-scan-text)", () => {
   test("a tag is read as it is written: #TODO is not the state todo", async () => {
     const ed = (await editor()).editor;
     expect(scanText(ed, "## write the renderer spike #TODO")[0]).toMatchObject({ state: null, tags: ["TODO"] });
+  });
+
+  test("a character outside the BMP before a tag, beside it or right against it: the tag and the text are read by the units of the text", async () => {
+    const ed = (await editor()).editor;
+    const texts = ["## 🚀#todo ship it", "## 🚀 ship, #todo", "## 🚀 #tmax #next", "## a🚀b #todo", "## 𝐞#done #doing"];
+    const scanned = texts.flatMap((text) => scanText(ed, text));
+    expect(scanned.map((h) => [h.state, h.tags, h.text])).toEqual([
+      ["todo", [], "🚀 ship it"],
+      ["todo", [], "🚀 ship,"],
+      ["next", ["tmax"], "🚀"],
+      ["todo", [], "a🚀b"],
+      ["doing", ["done"], "𝐞"],
+    ]);
+  });
+
+  test("a file with the line endings of Windows (CRLF) is read: the carriage return at the end of a line is no part of the heading", async () => {
+    const ed = (await editor()).editor;
+    const text = "## one #todo\r\n\r\n### two #next\r\n";
+    expect(scanText(ed, text).map((h) => [h.line, h.level, h.name, h.state, h.text])).toEqual([
+      [0, 2, "one #todo", "todo", "one"],
+      [2, 3, "two #next", "next", "two"],
+    ]);
+    // a carriage return in the middle of a line is a character of the line: no heading, as the buffer reads it
+    expect(scanText(ed, "## one\r #todo\n")).toEqual([]);
+  });
+
+  test("a heading made of its marks alone is a heading with no name and no tag, and the scan goes on", async () => {
+    const ed = (await editor()).editor;
+    const LINES = ["## one #todo", "#", "## ", "###\t", "## two #next"];
+    const scanned = scanText(ed, `${LINES.join("\n")}\n`);
+    expect(scanned.map((h) => [h.line, h.level, h.name, h.state, h.text])).toEqual([
+      [0, 2, "one #todo", "todo", "one"],
+      [1, 1, "", null, ""],
+      [2, 2, "", null, ""],
+      [3, 3, "", null, ""],
+      [4, 2, "two #next", "next", "two"],
+    ]);
+  });
+
+  test("the blanks left where tags stood are one blank", async () => {
+    const ed = (await editor()).editor;
+    expect(scanText(ed, "## a #t b #t2 c #todo")[0]?.text).toBe("a b c");
+    expect(scanText(ed, "## a  b #todo")[0]?.text).toBe("a b");
   });
 
   test("a heading with two state tags takes the first of the list of the states", async () => {
@@ -346,6 +391,38 @@ describe("#826: one definition of a heading", () => {
     console.log(`#826: ${headings} headings of ${files.length} files read alike by the two scanners`);
     expect(headings).toBeGreaterThan(3 * files.length); // every file holds headings: the row cannot pass on nothing
   });
+
+  test("on lines written to catch the rule of a heading — the marks that close it after a blank that is not a space, a tab, blanks before the marks — the two scanners answer the same headings, each way", async () => {
+    const ed = (await editor()).editor;
+    const LINES = [
+      "## Title ###",
+      "## Title\u00a0###", // a no-break space before the closing marks: a blank for the rule of the buffer
+      "## Title\u000c###", // a form feed
+      "## Title\t ###",
+      "## Title",
+      "## Title #",
+      "## #todo Title ##",
+      "### Deep #next ###",
+      "   ## Three blanks before ###",
+      "    ## Four blanks before ###",
+      "## Tab\tafter ###",
+      "#\t",
+      "####### Seven marks ###",
+      "## Closed ### #todo",
+    ];
+    // the text reaches the scanner as the editor reads a file (never through a literal)
+    writeFileSync(inFolder("crafted.md"), `${LINES.join("\n")}\n`, "utf-8");
+    const ofTheBuffer = scanHeadings(LINES).map((h): [number, number, number, string] => [h.line, h.column, h.level, h.name]);
+    // the column is of the buffer alone
+    const ofTheAgenda = (js(ed, `(markdown-agenda-scan-text (read-file-content ${lit(inFolder("crafted.md"))}))`) as Heading[]).map((h): [number, string] => [h.line, h.name]);
+    // line by line: a heading for one is a heading for the other, with the same name
+    const byLine = new Map(ofTheBuffer.map((h) => [h[0], h[3]]));
+    expect(ofTheAgenda.length).toBeGreaterThan(5); // the row cannot pass on nothing
+    for (const [line, name] of byLine) expect(ofTheAgenda.find((h) => h[0] === line)?.[1], `line ${line}: ${JSON.stringify(LINES[line])}`).toBe(name);
+    for (const [line, name] of ofTheAgenda) expect(byLine.get(line), `line ${line}: ${JSON.stringify(LINES[line])}`).toBe(name);
+    expect(ofTheAgenda.map((h) => h[0])).toEqual([...byLine.keys()]);
+    expect([...byLine.keys()].length).toBeGreaterThan(5);
+  });
 });
 
 // ── the scan of folders ────────────────────────────────────────────────────────────────────────────────────
@@ -428,6 +505,23 @@ describe("#826: the scan of folders (markdown-agenda-scan-folders)", () => {
       executeTlisp(ed, '(markdown-agenda-state-tags-set (list "todo" "next" "doing" "completed" "cancelled"))');
     }
     expect(scanFolders(ed).length).toBe(10);
+  });
+
+  test("a file with the line endings of Windows (CRLF) is read from the disk at its lines", async () => {
+    const ed = (await editor()).editor;
+    const CR = "\r";
+    const LINES = ["# Daily", "", "## one #todo", "", "### two #next"];
+    mkdirSync(inFolder("crlf"), { recursive: true });
+    const windows = inFolder("crlf", "windows.md");
+    writeFileSync(windows, `${LINES.map((line) => `${line}${CR}`).join("\n")}\n`, "utf-8");
+    mkdirSync(inFolder("set"), { recursive: true });
+    writeFileSync(inFolder("set", "a.md"), "## a #todo\n", "utf-8");
+    const scanned = scanFolders(ed, [inFolder("crlf"), join(folder, "set")]).map((t) => [t.file, t.line, t.text, t.state]);
+    expect(scanned).toEqual([
+      [windows, LINES.indexOf("## one #todo"), "one", "todo"],
+      [windows, LINES.indexOf("### two #next"), "two", "next"],
+      [join(folder, "set", "a.md"), 0, "a", "todo"],
+    ]);
   });
 
   test("the two setters refuse what is not theirs and keep what stood", async () => {
@@ -610,6 +704,27 @@ describe("#826: the view (*Agenda*)", () => {
     executeTlisp(ed, "(set-buffer-modified-p false)");
     executeTlisp(ed, "(markdown-agenda)");
     expect(lines(ed)[1]).toBe("");
+  });
+
+  test("what cannot be read is named in the first line beside the count — a path of the set that is a file, a folder under the set without the right to list it, a file in another encoding — and the rest is shown", async () => {
+    const ed = (await editor()).editor;
+    mkdirSync(inFolder("closed"));
+    writeFileSync(inFolder("closed", "c.md"), "## in a closed folder #todo\n", "utf-8");
+    // the bytes of a text in Latin-1: the reader of the editor refuses what is not UTF-8
+    writeFileSync(inFolder("latin.md"), Buffer.from("## café #todo\n", "latin1"));
+    writeFileSync(inFolder("a-file.md"), "## a file where a folder is named\n", "utf-8");
+    chmodSync(inFolder("closed"), 0o000);
+    try {
+      expect(readFileSync(inFolder("latin.md"), "utf-8").includes("�")).toBe(true); // the setup proves its bytes
+      agenda(ed, [inFolder("a-file.md"), folder]);
+      expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("a-file.md")} (cannot read), ${folder} (10 tasks; not read: closed, latin.md)`);
+      expect(lines(ed).some((line) => line.endsWith("call the bank"))).toBe(true);
+      // nothing of what could not be read is a row
+      expect(lines(ed).slice(1).some((line) => line.includes("closed") || line.includes("caf"))).toBe(false);
+    } finally {
+      // the right is put back: the removal of the fixture at the next row needs it
+      chmodSync(inFolder("closed"), 0o755);
+    }
   });
 
   test("a folder that cannot be read is said in the first line, and the files that can be read are shown", async () => {
