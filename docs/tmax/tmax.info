@@ -1751,11 +1751,9 @@ head the other nineteen commands of a mode are not (measured): a name
 that M-x does not list gives no candidate when it is typed whole, and
 ‘Enter’ leaves the prompt open.  Such a command is run by a key bound to
 it in the configuration file (*note Configuration::), or by a form
-evaluated in the REPL (*note The Buffer of the REPL::).  For example, to
-turn ‘overwrite’ on and off with ‘SPC o’, put this line in the file
-‘init.tlisp’:
-
-     (key-bind "SPC o" "(overwrite-mode)" "normal")
+evaluated in the REPL (*note The Buffer of the REPL::).  For example,
+‘(overwrite-mode)’ turns the mode on or off in the buffer where it is
+evaluated.
 
    No minor mode has a keymap of its own on this head.  Two are reached
 by a key bound in every buffer, ‘SPC v’ and the keys of Fikra; their
@@ -5768,7 +5766,7 @@ Index
 * /:                                     Search and Replace. (line    9)
 * ~/.config/tmax/init.tlisp:             Configuration.      (line   13)
 * ~/.config/tmax/tlpa/:                  Plugin System.      (line   29)
-* abbrev-mode:                           Minor Modes.        (line  259)
+* abbrev-mode:                           Minor Modes.        (line  257)
 * ADW view:                              The ADW View.       (line    6)
 * agent workflows, browsing:             The ADW View.       (line    6)
 * ANSI terminal:                         Frontends.          (line   14)
@@ -5779,9 +5777,9 @@ Index
                                                              (line    6)
 * auto-daemon-start:                     Daemon/Client Architecture.
                                                              (line   21)
-* auto-fill-mode:                        Minor Modes.        (line   90)
+* auto-fill-mode:                        Minor Modes.        (line   88)
 * auto-mode:                             Mode Detection.     (line    6)
-* auto-save-mode:                        Minor Modes.        (line  259)
+* auto-save-mode:                        Minor Modes.        (line  257)
 * backtrace:                             Buffers of the Tools.
                                                              (line   74)
 * basic usage:                           Basic Usage.        (line    6)
@@ -5812,7 +5810,7 @@ Index
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
 * code blocks, markdown:                 Markdown.           (line  388)
-* comint-mode:                           Minor Modes.        (line   60)
+* comint-mode:                           Minor Modes.        (line   58)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
@@ -5844,15 +5842,15 @@ Index
 * development scripts:                   Installation.       (line   61)
 * directory editor:                      Dired.              (line    6)
 * dired:                                 Dired.              (line    6)
-* edge-marks-mode:                       Minor Modes.        (line   90)
+* edge-marks-mode:                       Minor Modes.        (line   88)
 * editing modes:                         Introduction.       (line   27)
 * editing modes <1>:                     Editing Modes.      (line    6)
 * editing workflow:                      Basic Usage.        (line   44)
 * editor API:                            Introduction.       (line   31)
 * editor freezes:                        Troubleshooting.    (line   36)
 * editor settings:                       Configuration.      (line   84)
-* electric-indent-mode:                  Minor Modes.        (line  151)
-* electric-pair-mode:                    Minor Modes.        (line  151)
+* electric-indent-mode:                  Minor Modes.        (line  149)
+* electric-pair-mode:                    Minor Modes.        (line  149)
 * emoji:                                 Characters.         (line    6)
 * encoding:                              Troubleshooting.    (line   47)
 * entering command mode:                 Command Mode.       (line    9)
@@ -5868,13 +5866,13 @@ Index
 * exiting insert mode:                   Insert Mode.        (line   11)
 * export, markdown:                      Markdown.           (line  471)
 * FAQ:                                   Troubleshooting.    (line    6)
-* Fikra:                                 Minor Modes.        (line  235)
-* fikra-mode:                            Minor Modes.        (line  235)
+* Fikra:                                 Minor Modes.        (line  233)
+* fikra-mode:                            Minor Modes.        (line  233)
 * file-local variables:                  Mode Detection.     (line    6)
 * first steps:                           Basic Usage.        (line   24)
-* flymake-mode:                          Minor Modes.        (line  259)
+* flymake-mode:                          Minor Modes.        (line  257)
 * folds, markdown:                       Markdown.           (line   81)
-* font-lock-mode:                        Minor Modes.        (line  259)
+* font-lock-mode:                        Minor Modes.        (line  257)
 * Frame:                                 Daemon/Client Architecture.
                                                              (line  112)
 * frames:                                Daemon/Client Architecture.
@@ -5892,12 +5890,12 @@ Index
 * help source:                           Pages of Help.      (line   98)
 * help system:                           Introduction.       (line   39)
 * helpgrep:                              Pages of Help.      (line  121)
-* highlight-changes-mode:                Minor Modes.        (line  259)
+* highlight-changes-mode:                Minor Modes.        (line  257)
 * i:                                     Insert Mode.        (line    9)
 * if:                                    Configuration.      (line  242)
 * implementation, buffer:                Buffer Management.  (line   76)
 * incremental search:                    Search and Replace. (line    9)
-* indent-tabs-mode:                      Minor Modes.        (line  151)
+* indent-tabs-mode:                      Minor Modes.        (line  149)
 * index of a buffer:                     The Index of a Buffer.
                                                              (line    6)
 * Info:                                  Pages of Help.      (line  144)
@@ -5929,7 +5927,7 @@ Index
 * launcher scripts:                      Installation.       (line   36)
 * let:                                   Configuration.      (line  244)
 * lighter:                               Minor Modes.        (line   27)
-* line-numbers-mode:                     Minor Modes.        (line   90)
+* line-numbers-mode:                     Minor Modes.        (line   88)
 * line-wise selection:                   Visual Mode.        (line   13)
 * links, markdown:                       Markdown.           (line  207)
 * lists, markdown:                       Markdown.           (line  129)
@@ -5965,7 +5963,7 @@ Index
                                                              (line    6)
 * operators <1>:                         Operators and Text Objects.
                                                              (line    9)
-* overwrite-mode:                        Minor Modes.        (line  151)
+* overwrite-mode:                        Minor Modes.        (line  149)
 * package archive:                       Plugin System.      (line    6)
 * PATH:                                  Installation.       (line   36)
 * plugin directory:                      Plugin System.      (line   29)
@@ -5984,13 +5982,13 @@ Index
 * quitting:                              Basic Usage.        (line   35)
 * quote:                                 Configuration.      (line  240)
 * React frontend:                        Frontends.          (line   35)
-* read-only buffer:                      Minor Modes.        (line  151)
-* read-only-mode:                        Minor Modes.        (line  151)
+* read-only buffer:                      Minor Modes.        (line  149)
+* read-only-mode:                        Minor Modes.        (line  149)
 * reference:                             Command Reference.  (line    6)
 * REGISTER:                              Configuration.      (line  100)
 * reindent buffer:                       Built-in Major Modes.
                                                              (line   49)
-* relative-line-numbers-mode:            Minor Modes.        (line   90)
+* relative-line-numbers-mode:            Minor Modes.        (line   88)
 * reloading configuration:               Configuration.      (line   53)
 * REPL:                                  Command Reference.  (line  179)
 * REPL buffer:                           The Buffer of the REPL.
@@ -6003,9 +6001,9 @@ Index
 * search:                                Search and Replace. (line    6)
 * server:                                Daemon/Client Architecture.
                                                              (line    6)
-* show-paren-mode:                       Minor Modes.        (line  259)
-* snippet-mode:                          Minor Modes.        (line  151)
-* snippets:                              Minor Modes.        (line  195)
+* show-paren-mode:                       Minor Modes.        (line  257)
+* snippet-mode:                          Minor Modes.        (line  149)
+* snippets:                              Minor Modes.        (line  193)
 * socket:                                Daemon/Client Architecture.
                                                              (line   88)
 * SPC ;:                                 M-x Mode.           (line    6)
@@ -6032,7 +6030,7 @@ Index
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
 * subtree, markdown:                     Markdown.           (line  317)
-* subword-mode:                          Minor Modes.        (line  259)
+* subword-mode:                          Minor Modes.        (line  257)
 * switching buffers:                     Buffer Management.  (line   25)
 * T-Lisp:                                Introduction.       (line   11)
 * T-Lisp interpreter:                    Introduction.       (line   28)
@@ -6059,7 +6057,7 @@ Index
 * tmaxclient command:                    Daemon/Client Architecture.
                                                              (line   54)
 * troubleshooting:                       Troubleshooting.    (line    6)
-* truncate-lines-mode:                   Minor Modes.        (line   90)
+* truncate-lines-mode:                   Minor Modes.        (line   88)
 * TUI frontend:                          Frontends.          (line   14)
 * turning a minor mode on and off:       Minor Modes.        (line   13)
 * tutorial:                              Basic Usage.        (line   24)
@@ -6078,22 +6076,22 @@ Index
 * visual mode:                           Visual Mode.        (line    6)
 * visual mode IS IMPLEMENTED:            Visual Mode.        (line    6)
 * visual mode operations:                Visual Mode.        (line   17)
-* visual-line-mode:                      Minor Modes.        (line   71)
+* visual-line-mode:                      Minor Modes.        (line   69)
 * which-key:                             Introduction.       (line   41)
-* which-key <1>:                         Minor Modes.        (line  259)
-* which-key <2>:                         Minor Modes.        (line  312)
+* which-key <1>:                         Minor Modes.        (line  257)
+* which-key <2>:                         Minor Modes.        (line  310)
 * which-key <3>:                         Key Bindings.       (line 1883)
-* whitespace-mode:                       Minor Modes.        (line  259)
+* whitespace-mode:                       Minor Modes.        (line  257)
 * wiki links:                            Markdown.           (line  207)
-* wiki-link-complete-mode:               Minor Modes.        (line  151)
-* wiki-link-display-mode:                Minor Modes.        (line   90)
-* wrap:                                  Minor Modes.        (line   71)
+* wiki-link-complete-mode:               Minor Modes.        (line  149)
+* wiki-link-display-mode:                Minor Modes.        (line   88)
+* wrap:                                  Minor Modes.        (line   69)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
                                                              (line   17)
 * yank-pop:                              Kill Ring.          (line   41)
-* yasnippet:                             Minor Modes.        (line  151)
+* yasnippet:                             Minor Modes.        (line  149)
 * zero dependencies:                     Introduction.       (line   19)
 
 
@@ -6119,20 +6117,20 @@ Node: Buffers of the Tools34068
 Node: The Buffer of the REPL63601
 Node: Pages of Help66604
 Node: Minor Modes80413
-Node: Key Bindings99123
-Node: Operators and Text Objects200768
-Node: Search and Replace203090
-Node: Kill Ring204684
-Node: Buffer Management206455
-Node: Dired208927
-Node: Markdown215504
-Node: The ADW View246947
-Node: Configuration253844
-Node: Plugin System261179
-Node: Frontends263379
-Node: Troubleshooting265453
-Node: Command Reference267922
-Node: Index274536
+Node: Key Bindings99058
+Node: Operators and Text Objects200703
+Node: Search and Replace203025
+Node: Kill Ring204619
+Node: Buffer Management206390
+Node: Dired208862
+Node: Markdown215439
+Node: The ADW View246882
+Node: Configuration253779
+Node: Plugin System261114
+Node: Frontends263314
+Node: Troubleshooting265388
+Node: Command Reference267857
+Node: Index274471
 
 End Tag Table
 

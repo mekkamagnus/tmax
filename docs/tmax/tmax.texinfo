@@ -1915,13 +1915,9 @@ On this head the other nineteen commands of a mode are not (measured): a
 name that M-x does not list gives no candidate when it is typed whole, and
 @kbd{Enter} leaves the prompt open.  Such a command is run by a key bound
 to it in the configuration file (@ref{Configuration}), or by a form
-evaluated in the REPL (@ref{The Buffer of the REPL}).  For example, to
-turn @code{overwrite} on and off with @kbd{SPC o}, put this line in the
-file @file{init.tlisp}:
-
-@example
-(key-bind "SPC o" "(overwrite-mode)" "normal")
-@end example
+evaluated in the REPL (@ref{The Buffer of the REPL}).  For example,
+@code{(overwrite-mode)} turns the mode on or off in the buffer where it
+is evaluated.
 
 No minor mode has a keymap of its own on this head.  Two are reached by a
 key bound in every buffer, @kbd{SPC v} and the keys of Fikra; their tables

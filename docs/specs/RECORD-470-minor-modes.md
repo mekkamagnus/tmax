@@ -107,6 +107,10 @@ read here. The four modes that a fresh editor has on in every buffer are written
 - `probe-d-1.log`, D1: `SPC` in the insert state is the key name of the fixture: a space typed as a space is measured in C1c.
 - `probe-d3-1.log`, D9: `(describe-key "SPC v")` opened no page in the fixture; nothing is said of the buffers of help.
 
+### A correction before round 1
+
+- The first commit of the text (`f5d39b0b`) held, in the introduction, an example with a line `(key-bind …)`. Three files of `test/` compare the page of helpgrep for that word with what `main` records (`help-text-424`, `variable-page-425`, `special-forms-428`): two rows went red (`GRADE/470-p5/readers-quick-3.log`: SPEC-424 H-3 and SPEC-425 V-8). The example was replaced by the form to evaluate; with the three files the tests of the piece give 95 pass (`green-2.log`). No new line of the manual holds `key-bind` or `defun`.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
