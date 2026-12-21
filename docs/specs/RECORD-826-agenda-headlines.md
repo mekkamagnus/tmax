@@ -114,6 +114,73 @@ lock was held by other tabs (the baseline of `main` for the tab of #805 from 20:
 - **Fix after round 3, with no new round** (`6a8c9165` "fix(agenda): #826, the two MINOR of round 3 …"): the docstring names the four things a folder is answered with; the row keeps one sentence, and its comment says why the built text is read with its blanks made one. The files that can see them ran alone on the head after the commit (`logs/after-round-3/`, 22:34, a load of 5 to 18): the file of the piece 46 pass; `description-rules-447` 15 pass; `docstring-reader-448` 10 pass; `command-docstrings-429` 22 pass. The three typechecks: exit 0.
 - **Tokens (bytes / 4):** prompt 11799, spec 3822, verdict 457, coach 0.
 
+## The change of Q-1 and the chain of the end, read — 2026-12-22
+
+After the 9 of round 3, before the landing. The logs are under `GRADE/826/kit/logs/` and
+`GRADE/826/kit/landing/` (not committed). The commits are named as the rebase of this day left them.
+
+- **The word of the user on Q-1** (about 00:27, a dialog of the lead; the block of the order quotes the label):
+  "Follow the setting (Recommended)", the option (b). The folder the agenda reads by default follows
+  `markdown-journal-dir`. Q-2 to Q-6 stand as built. The change is more than one line, so the piece is
+  graded again on the new head (round 4).
+- **M-17 — the chain e1 on `e2ddc9f0`** (under the lock from 23:13:39 to 23:52:51; it had waited behind the
+  chain of #811 since 22:37). The mutation run (23:13 to 23:23): the control 81 pass, 0 fail; 46 of 49 killed,
+  3 SURVIVED (M-18). The full unit suite (22 m 21 s): 9710 rows across 491 files, 9683 pass, 10 skip, 16 fail;
+  against the baseline of `f5c1a5f5`: 15 as on main, 1 new, 0 gone (`e1-chain-suite-compare.log`; M-19). The
+  sweep (373.70 s): 63 passed, 2 failed, `eval-27-eval-last-sexp-buffer` and `eval-47-tabs-viewport-misc`,
+  the two that the records of #469 and #495 name as the two of main. The three typechecks: exit 0.
+- **M-18 — the three survivors, read against the code before a row was written.** S10 (`>=` made `=` when a
+  fence closes): the row of fences held a fence of four marks closed by three, never the other way; the row "a
+  fence is closed by as many marks as opened it or more" is written. V2 (a state with no task has a group): the
+  title of a row claimed it and its fixture held all five states; the row takes that half, with a sixth state
+  set by the user and `next` set before `todo`, so that the order of the groups shows the setter took. S1
+  (`(null fence)` taken out of the binding of `heading`): EQUIVALENT by reading. The `cond` reads its clause
+  `fence` first, so a heading bound inside a fence was never read; and `(null opened)` was dead twice over (a
+  line that opens a fence begins with a backtick or a tilde). A dead guard makes its own removal unseeable: the
+  two guards are taken out of the module and S1 is written as the true one (the clause of the fence read after
+  the clause of the heading). Seen: `mutations-survivors-1` (00:32, head `19b6cdb6`): the control 82 pass; S10
+  killed, 46 pass, 1 fail; V2 killed, 46 pass, 1 fail; in each the row written for it. `mutations-q1-trials`
+  (01:01, head `c1eb51b2` before the rebase): the control 84 pass; S1 killed by the two rows of fences and the
+  row of parity (3 fail); J1 (the folders of the user never read) by 18 rows of the view; J2 (an empty path is
+  not the working folder) by that row alone; J3 and X1 by the three rows that follow the journal. The list holds
+  53 mutants.
+- **M-19 — the one name NEW in the suite of e1 is green alone on both trees.** `definition-source-426-real`,
+  THE PROOF (M10): "timed out waiting for the page of help-follow on the screen" after 71 s. Alone on the
+  branch (`alone-426-branch-1.log`, 00:28): 2 pass, 8189 ms. Alone on a tree of main `f5c1a5f5`
+  (`tmax.wt-main-826`, by `main-baseline.ts alone`; `e1-chain-suite-alone.log`): 1 pass, 4.54 s. A chance row of
+  the suite. It is read again in the suite of the chain that lands.
+- **M-20 — the variable of the journal: how a module reads it.** `probe-10a` (00:33): `markdown-journal-dir`
+  answers `Undefined symbol` by its bare name and by its qualified name, before and after the setter (it is not
+  exported). `file-canonical-path` answers the empty string for a path that is not there and for the empty path;
+  `read-dir ""` answers nil; `.` answers the working folder. `probe-10b` (the variable added to the export list
+  of its module, on a trial): read by both names, `daily`, then `~/probe-journal` after the setter. So the
+  variable is exported and the agenda reads it by its module's name; no reader function is added. Exported
+  variables have a precedent in the repo (`global-snippet-mode` and the like).
+- **M-21 — the rows of Q-1 are SEEN red on the code before it.** `red-q1-rows-1.log` (00:35, head `19b6cdb6`,
+  the rows not committed, the module as it stood): 46 pass, 3 fail, the three rows of the change. Two slips of
+  the tab on the way to green: `green-q1-1` (26 pass, 23 fail), the parameter of `agenda-first-lines` was
+  named `folders`, the name its accumulator holds, and read as `given` (one `Undefined symbol`); `green-q1-2`
+  (48 pass, 1 fail), the new row said 10 tasks where the fixture held 11, the eleventh made by the row itself.
+  `green-q1-3`: 49 pass.
+- **M-22 — after the change.** `q1-neighbors-1` (00:44 to 00:51, the lock held by the landing of #805, a load of
+  53 at 00:40): the file of the piece 49 pass; `command-docstrings-429` 22; `tlisp-repl-393` 25;
+  `chore44-baseline-inventory` 7; `manual-mode-keys-470` 6; `manual-keys-470` 6; `description-rules-447` 15;
+  `docstring-reader-448` 10; `helpgrep` 5; `editor-api-registry` 12; `architecture-boundaries` 7;
+  `markdown-mx-discoverability` 4; `markdown-commands` 33; `pick-a-heading-690` 13; `buffer-index-691` 31;
+  `markdown-daily-note` 4; `bundled-asset-roots` 3; `terminal-view-manuals-681` 8; `docs-dir-332` 6;
+  `narrow-by-a-level-690` 13. `q1-neighbors-2` (00:52): `markdown-spec-039` 55; `reload-module-406` 16;
+  `capture-daily` 28; `markdown-module-boundaries` 3 pass, 2 fail, as on main. The typechecks: exit 0. The
+  e2e (`GRADE/826/logs/e2e-q1/`, 01:00): 1 passed in 5.19 s. The `.info` built with `makeinfo --no-split`
+  (exit 0, no warning), and once more under its own name: the same text, the wrap of the first line apart.
+- **The commits of this section, as the rebase left them:** `19b6cdb6` "test(agenda): #826, the rows of two
+  survivors of the mutation run …"; `49ca01d8` "refactor(agenda): #826, after the mutation run — the binding of
+  a heading carries no dead guard …"; `05a55888` "docs(specs): SPEC-826 — the decision of the user on Q-1 …";
+  `c1eb51b2` "feat(agenda): #826, Q-1 — with no folder set the agenda follows the journal of the editor …".
+- **The rebase on main `b3caa41e`** (01:04, RFC-063 merged): clean, no conflict. Main had moved by five files
+  under `docs/rfcs/`, none of the piece. Fifteen commits; `git diff --numstat origin/main..HEAD`: thirteen
+  files, those of the census. The branch is not pushed by force after a rebase (the order): the landing pushes
+  `issue-826:main`.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines.
