@@ -1,6 +1,8 @@
 # SPEC-690 — `g O` picks a heading: piece 1, the list (#690)
 
-Status: planned, branch `issue-690-p1`
+Status: landed on main `eda9c116` on 2026-12-21 at 13:10, grade 9 at round 2; piece 1 of 3 — the
+issue #690 stays open for piece 2 (the preview) and piece 3 (the narrowing by a level). The branch was
+`issue-690-p1`.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-690-pick-a-heading.md` beside this file. This file changes only when the goal, a
