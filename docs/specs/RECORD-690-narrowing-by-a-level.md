@@ -121,3 +121,29 @@ Each line names the tree it was read on. The logs are under `GRADE/690p3/logs/` 
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
+
+- **Full unit suite:** once under the lock (the chain e2, on `3bb69364`, started 19:24:36, 24m20s): 9634 pass,
+  10 skip, 19 fail, across 490 files (9664 rows). Against the baseline of `b09bd781` — the nearest ancestor of main
+  `88d4d03b` that has one; none has been made for the 27 commits after it — compared by name: 15 AS ON MAIN, 4 NEW,
+  2 GONE. Of the four NEW: three are in files the piece does not touch (`#308 … SIGNAL-KILLED rg` in
+  `grep-backend.test.ts`, and two rows of #497 in `hscroll-497-client.test.ts`), green ALONE on the tree of the
+  baseline and on the branch (25 pass and 24 pass; `logs/e2-new-alone.log`): red in the suite alone. One was OF THE
+  PIECE: `test-suite contracts > editor key handling uses the current one-argument contract` — red alone on the
+  branch, because the row C-9 named the key inside the call of `handleKey`; fixed in `8a8b6ae7`, and the file is
+  green alone after it (2 pass; `logs/e2-new-alone-2.log`). The two GONE: a row of #428 (`deftest`) and a row of
+  #497 (`tab-ts4-zs`), red on main at `b09bd781` and not on the branch. Logs: `GRADE/690p3/landing/e2-chain-suite.log`
+  and `e2-compare-b09bd781.log`. The suite did NOT run again after `8a8b6ae7`: that commit changes the file of rows
+  alone, and no file of `src/` differs from the head the suite ran on; what ran after it is written below.
+- **Sweep:** once under the lock (e2): 62 passed, 2 failed — `eval-27` and `eval-47`, the two known — in 6m17s.
+  Log: `GRADE/690p3/landing/e2-chain-sweep.log`. Not run again after `8a8b6ae7`, for the same reason.
+- **Mutations:** two walks. The first (e2, on `3bb69364`): 15 of 17 killed; L4 and R2 SURVIVED — no row typed a
+  single letter and a blank, and the entry of the style was read under any text after its name. The second (e3, on
+  `8a8b6ae7`, with the two rows strengthened): 17 of 17 killed; the control green, each file of rows alone. Logs:
+  `landing/e2-chain-mutations.log` and `landing/e3-walk.log`.
+- **After `8a8b6ae7`:** the file of the piece alone (13 pass) and the file of the contract (2 pass), the second
+  walk, and the typechecks (src, test, whole: exit 0) at the landing.
+- **The measure under the lock** (e2, the file alone, the load 6.71; `logs/e2-piece.log`): at 500 headings the
+  opening 19.6 ms, the key `3` 4.5 ms, the key after it 3.7 ms; the keys are those of M-5.
+- **The chain e1** (19:18:49) counts for nothing: it was started inside a tool call and the tab stopped it at two
+  minutes by the pids of its processes, read with their start times; its take ended its four processes itself (the
+  receipt in `landing/e1-take.log`) and its disposable copy was removed by its exact name.
