@@ -14,14 +14,17 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-11 | MAJOR | Four neighbours the piece turns red were not searched for: `markdown-src-block.test.ts:144` presses `SPC e` and expects `*Src-Edit:js*`; `server-start-editor.test.ts:101-107` expects the splash and its read-only; `buffer-index-691.test.ts:722` expects `*scratch*` in `fundamental`; the playbook `eval-23-save-some-buffers.yaml:100` calls `clear-splash-if-present` | fixed after round 1 |
-| F-2 | 1 | C-10 | MAJOR | The measure of the keys has no log (`GRADE/805/measure/` holds two probes and no output); `SPC b s` is never typed in a client; `C-M-x` was measured on the tree before the piece only | fixed after round 1 |
-| F-3 | 1 | C-8 | MAJOR | `workspaceToData` skips `*scratch*` by name alone: after `:w PATH` in `*scratch*` the buffer keeps its name and gains a file, and its edits made after the last save are lost at the exit | fixed after round 1 |
-| F-4 | 1 | record | MINOR | "Exit 0 each" is false for two logs named in the summary (`final-command-docstrings-429.log` is 1 fail / 1 error; `final-symbols-436.log` is 1 fail): most `final-*` logs predate the last edits of the tree | fixed after round 1 |
-| F-5 | 1 | C-9 | MINOR | `tmax.texinfo:913-919` and `:4258`, and the doc of the mode (`lisp-mode.tlisp:23`), name `C-M-x` without naming `SPC e f`, which Q-5 asked for | fixed after round 1 |
-| F-6 | 1 | C-3 | MINOR | Stale names of the splash: the orphan comment `buffers.tlisp:98-104`, the comment `keymaps.tlisp:380`, the comment `server.ts:1640`, the method `showSplashIfEmpty` (`editor.ts:4122`) | fixed after round 1 |
-| F-7 | 1 | C-3 | MINOR | The initial message marks `*scratch*` modified (`buffer-ops.ts:417`; no `set-buffer-modified-p` in `scratch.tlisp`) | fixed after round 1 |
-| F-8 | 1 | C-4 | MINOR | The indent rules of the lisp mode are the same literal twice (`lisp-mode.tlisp:7` and `:19`) | fixed after round 1 |
+| F-1 | 1 | C-11 | MAJOR | Four neighbours the piece turns red were not searched for: `markdown-src-block.test.ts:144` presses `SPC e` and expects `*Src-Edit:js*`; `server-start-editor.test.ts:101-107` expects the splash and its read-only; `buffer-index-691.test.ts:722` expects `*scratch*` in `fundamental`; the playbook `eval-23-save-some-buffers.yaml:100` calls `clear-splash-if-present` | fixed after round 1, closed round 2 |
+| F-2 | 1 | C-10 | MAJOR | The measure of the keys has no log (`GRADE/805/measure/` holds two probes and no output); `SPC b s` is never typed in a client; `C-M-x` was measured on the tree before the piece only | fixed after round 1, closed round 2 |
+| F-3 | 1 | C-8 | MAJOR | `workspaceToData` skips `*scratch*` by name alone: after `:w PATH` in `*scratch*` the buffer keeps its name and gains a file, and its edits made after the last save are lost at the exit | fixed after round 1, closed round 2 |
+| F-4 | 1 | record | MINOR | "Exit 0 each" is false for two logs named in the summary (`final-command-docstrings-429.log` is 1 fail / 1 error; `final-symbols-436.log` is 1 fail): most `final-*` logs predate the last edits of the tree | fixed after round 1, closed round 2 |
+| F-5 | 1 | C-9 | MINOR | `tmax.texinfo:913-919` and `:4258`, and the doc of the mode (`lisp-mode.tlisp:23`), name `C-M-x` without naming `SPC e f`, which Q-5 asked for | fixed after round 1, closed round 2 |
+| F-6 | 1 | C-3 | MINOR | Stale names of the splash: the orphan comment `buffers.tlisp:98-104`, the comment `keymaps.tlisp:380`, the comment `server.ts:1640`, the method `showSplashIfEmpty` (`editor.ts:4122`) | fixed after round 1, closed round 2 |
+| F-7 | 1 | C-3 | MINOR | The initial message marks `*scratch*` modified (`buffer-ops.ts:417`; no `set-buffer-modified-p` in `scratch.tlisp`) | fixed after round 1, closed round 2 |
+| F-8 | 1 | C-4 | MINOR | The indent rules of the lisp mode are the same literal twice (`lisp-mode.tlisp:7` and `:19`) | fixed after round 1, closed round 2 || F-9 | 2 | C-5 | MINOR | `C-j` reads the line of the cursor alone: with the cursor at column 0 of the empty line after a form (where Enter leaves it) the status says that no sexp is before the point; Emacs evaluates the form there. The rows put the cursor at the end of the line of the form | open — under "Out of this piece" of the spec, with #818 (a form of several lines) |
+| F-10 | 2 | record | MINOR | The section of round 2 said "every number read from its log" and three times and one count came from elsewhere (the playbooks 4.67 / 7.87 / 10.09 s and 19 lines `KEY805`: the numbers of `trial-5-playbooks.log` and a count typed from memory) | corrected by the lines of round 2; no round read the correction |
+| F-11 | 2 | record | MINOR | `new-names-alone-daca5fb7.log`, a launch that ran no test, was counted by the summary among the eight logs of evidence | corrected by the lines of round 2; no round read the correction |
+| F-12 | 2 | C-11 | MINOR | `Editor.saveFile(<file>.md) re-detects markdown-mode` is red on the branch and on main (`compare-2.log:15`, AS ON MAIN); the record did not name it among the red it read | corrected by the lines of round 2; no round read the correction |
 
 ## Measured before round 1
 
@@ -102,12 +105,18 @@ their round.
 
 ## Round 2 — 2026-12-21
 
-- **Head:** named in the commit after this section (it holds this section). **Grader:** glm-5.4[1m]. **The evidence was made on `daca5fb7`** (a clean tree: no tracked change), under the lock of the machine, from 21:44:33 to 22:28:09 (`GRADE/805/landing/`); the summary `GRADE/805/round-2/SUMMARY.md` is written by `GRADE/805/summarize.ts 2 daca5fb7` from the logs.
-- **Verdict:** pending.
-- **Coach:** pending.
-- **Classes:** pending.
-- **Fix:** pending.
-- **Tokens (bytes / 4):** pending.
+- **Head:** `186e23ec`, `docs(specs): RECORD-805 — round 2: what was measured (…)`. **Grader:** glm-5.4[1m]. **The evidence was made on `daca5fb7`** (a clean tree: no tracked change), under the lock of the machine, from 21:44:33 to 22:28:09 (`GRADE/805/landing/`); the summary `GRADE/805/round-2/SUMMARY.md` is written by `GRADE/805/summarize.ts 2 daca5fb7` from the logs.
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET (finding F-9); C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET (finding F-12); C-12 MET. F-1 to F-8 CLOSED at the head. `GRADE: 9/10` — the bar, at round 2; the loop stops at the first 9 (no coach, no fix).
+- **Coach:** none (a round at the bar).
+- **Classes:** none open in the piece. Read outside the criteria by the grader, not built (the loop stopped at 9): the cursor stands at (0, 0) after the message, where Emacs puts it after the message (Q-6 of the spec); "value only, one line" is not pinned for a value that holds a newline.
+- **Fix:** none. The spec gains, in a commit of its own, the points that belong to other issues (F-9; the value with a newline; the two raw NUL bytes of each Info file, which main holds too).
+- **Tokens (bytes / 4):** prompt 12741, spec 2755, verdict 1471, coach 0.
+- **Corrections of this section, by the grader of round 2 (F-10, F-11, F-12):**
+  - The playbooks at the head `daca5fb7` took 4.23 s, 6.88 s and 9.28 s (`logs/playbooks-daca5fb7.log`: `_smoke`, `eval-23-save-some-buffers`, `eval-27-eval-last-sexp-buffer`; 3 passed in 20.39 s). The times written above (4.67, 7.87, 10.09) are those of `logs/trial-5-playbooks.log`, a run of the tree of `b317363d`.
+  - `logs/neighbours-a-daca5fb7.log` holds 21 lines `KEY805`, not 19.
+  - `logs/new-names-alone-daca5fb7.log` ran no test (three names passed as three unsplit words); it is NOT evidence. The logs of evidence of the head are the other seven: `measure-keys-after-3`, `neighbours-a`, `neighbours-b`, `neighbours-c`, `new-names-alone-daca5fb7-2`, `playbooks-daca5fb7`, `typechecks-daca5fb7`.
+  - Among the red of `neighbours-c-daca5fb7.log` (4 pass, 1 fail) is `Editor.saveFile(<file>.md) re-detects markdown-mode — the \` :w <file>\` path (BUG-77)`: AS ON MAIN (`landing/compare-2.log`, the baseline of `88d4d03b`). The piece changed a comment of that file and none of its rows.
+  - Lesson, the third time in this repository's records: a number is copied from ITS log by a command, never typed from memory or from the log of another head.
 
 ### Measured for round 2 (every number read from its log)
 
