@@ -161,6 +161,17 @@ const scanText = (ed: Editor, text: string): Heading[] => js(ed, `(markdown-agen
 const scanFolders = (ed: Editor, folders: string[] = [folder]): Task[] =>
   js(ed, `(markdown-agenda-scan-folders (list ${folders.map(lit).join(" ")}))`) as Task[];
 
+/** Runs BODY with the folder of the fixture as the working folder of the process, and gives the working folder back at every exit. */
+const inFixtureFolder = async (body: () => Promise<void>): Promise<void> => {
+  const before = process.cwd();
+  try {
+    process.chdir(folder);
+    await body();
+  } finally {
+    process.chdir(before);
+  }
+};
+
 const at = (table: readonly string[], text: string): number => {
   const found = table.indexOf(text);
   if (found < 0) throw new Error(`"${text}" is not a line of the table`);
@@ -662,6 +673,53 @@ describe("#826: the view (*Agenda*)", () => {
     expect(js(ed, "(cursor-line)")).toBe(0);
   });
 
+  test("Enter on a file that is open under another spelling than the path of the walk shows that buffer: the file is never in two buffers (a relative path, as the daily note is opened)", async () => {
+    const ed = (await editor()).editor;
+    await inFixtureFolder(async () => {
+      executeTlisp(ed, '(find-file-open "daily.md")');
+      // the setup proves itself: the buffer is named by the path it was given, which is not the path of the walk
+      expect(js(ed, "(buffer-current)")).toBe("daily.md");
+      expect(js(ed, "(buffer-filename)")).not.toBe(inFolder("daily.md"));
+      const count = js(ed, "(buffer-count)") as number;
+      agenda(ed);
+      executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
+      await ed.handleKey("Enter");
+      expect(js(ed, "(buffer-current)")).toBe("daily.md");
+      expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "## call the bank #next"));
+      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+    });
+  });
+
+  test("Enter on a file that is open under another spelling with changes not saved shows that buffer with its text, as it is", async () => {
+    const ed = (await editor()).editor;
+    await inFixtureFolder(async () => {
+      executeTlisp(ed, '(find-file-open "daily.md")');
+      executeTlisp(ed, '(buffer-insert "x")');
+      expect(js(ed, "(buffer-modified-p)")).toBe(true);
+      const count = js(ed, "(buffer-count)") as number;
+      agenda(ed);
+      executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
+      await ed.handleKey("Enter");
+      expect(js(ed, "(buffer-current)")).toBe("daily.md");
+      // the typed text is there: the buffer is shown as it is. (The flag is not asked after the switch:
+      // `buffer-modified-p` answers one flag of the editor, which a switch does not reload — #406.)
+      expect(js(ed, "(buffer-text)") as string).toMatch(/^x#/);
+      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+    });
+  });
+
+  test("a scanned file that is open under another spelling than the path of the walk, with changes not saved, is named in the line of what is not saved", async () => {
+    const ed = (await editor()).editor;
+    await inFixtureFolder(async () => {
+      executeTlisp(ed, '(find-file-open "daily.md")');
+      executeTlisp(ed, '(buffer-insert "x")');
+      expect(js(ed, "(buffer-current)")).toBe("daily.md");
+      expect(js(ed, "(buffer-filename)")).not.toBe(inFolder("daily.md"));
+      agenda(ed);
+      expect(lines(ed)[1]).toMatch(/^Not saved.*\bdaily\.md$/);
+    });
+  });
+
   test("g rebuilds the view from the disk: a task typed in a file is a row and a task gone is no row; the cursor stays on its line", async () => {
     const ed = (await editor()).editor;
     agenda(ed);
@@ -724,7 +782,10 @@ describe("#826: the view (*Agenda*)", () => {
     expect(lines(ed)[1]).toContain("daily.md");
     expect(lines(ed)[1]).toMatch(/^Not saved.*daily\.md$/);
     expect(lines(ed)[lineOf(ed, "call the bank")]?.endsWith("call the bank")).toBe(true);
+    // the buffer is saved: ITS flag is set in ITS buffer, and the line is gone at the next build
+    executeTlisp(ed, `(switch-to-buffer ${lit(inFolder("daily.md"))})`);
     executeTlisp(ed, "(set-buffer-modified-p false)");
+    executeTlisp(ed, `(switch-to-buffer ${lit(AGENDA)})`);
     executeTlisp(ed, "(markdown-agenda)");
     expect(lines(ed)[1]).toBe("");
   });
@@ -743,6 +804,16 @@ describe("#826: the view (*Agenda*)", () => {
     expect(lines(ed)[1]).toMatch(/^Not saved.*empty\.md$/);
     expect(lines(ed)[1]).not.toContain("hidden.md");
     expect(lines(ed).some((line) => line.endsWith("new #todo"))).toBe(false); // the typed heading is not on the disk
+  });
+
+  test("the line of what is not saved asks each buffer for its own flag: a scanned file that is open and clean is not named while another has changes not saved", async () => {
+    const ed = (await editor()).editor;
+    executeTlisp(ed, `(find-file-open ${lit(inFolder("daily.md"))})`);
+    executeTlisp(ed, `(find-file-open ${lit(inFolder("empty.md"))})`);
+    executeTlisp(ed, '(buffer-insert "x")');
+    agenda(ed);
+    expect(lines(ed)[1]).toMatch(/^Not saved.*empty\.md$/);
+    expect(lines(ed)[1]).not.toContain("daily.md");
   });
 
   test("a row names its file from the folder of the set, the start of the path cut once: a path that holds the path of the folder a second time keeps it", async () => {
@@ -840,16 +911,11 @@ describe("#826: the view (*Agenda*)", () => {
 
   test("a journal of the editor set to an empty path (a flat journal) is the working folder for the agenda", async () => {
     const ed = (await editor()).editor;
-    // only the folder of the fixture is the working folder of this row, and it is given back at every exit
-    const before = process.cwd();
-    try {
-      process.chdir(folder);
+    await inFixtureFolder(async () => {
       executeTlisp(ed, '(markdown-journal-dir-set "")');
       executeTlisp(ed, "(markdown-agenda)");
       expect(lines(ed)[0]).toBe("Agenda: . (10 tasks)");
-    } finally {
-      process.chdir(before);
-    }
+    });
   });
 
   test("no key opens the agenda in this piece: the module binds none, and with nothing set the agenda reads the journal of the editor, daily by default", async () => {
@@ -861,6 +927,10 @@ describe("#826: the view (*Agenda*)", () => {
     expect(source).not.toContain("md-journal");
     executeTlisp(ed, "(markdown-agenda)");
     expect(lines(ed)[0]?.startsWith("Agenda: daily (")).toBe(true);
+    // the line M-x shows (the docstring of the command) and the comment of the file say where the agenda reads
+    // until the user sets its folders
+    expect(source).toMatch(/\(defun markdown-agenda \(\)\n  "[^"\n]*markdown-journal-dir/);
+    expect(source.slice(0, source.indexOf("(defvar "))).toContain("markdown-journal-dir");
     for (const key of ["SPC a", "SPC m a", "SPC x a", "g a"]) {
       const binding = js(ed, `(key-binding-resolve ${lit(key)})`);
       expect(JSON.stringify(binding), key).not.toContain("markdown-agenda");
@@ -888,6 +958,10 @@ describe("#826: the manual", () => {
     expect(source).toContain("follows the journal of the editor");
     expect(built).toContain("follows the journal of the editor");
     expect(built).toContain("markdown-journal-dir-set");
+    // the literal path of a user's journal is typed in no text file of the change: an example names a folder of its own
+    for (const file of [MODULE, "docs/tmax/tmax.texinfo", "docs/tmax/tmax.info"]) {
+      expect(readFileSync(join(import.meta.dir, "../..", file), "utf-8"), file).not.toContain("md-journal");
+    }
     // the manual names the keys of the view, as the chapter of Dired names its own
     for (const word of ["Enter", "Close the agenda", "Read the files again", "Open the file of the task under the cursor"]) expect(built, word).toContain(word);
   });

@@ -4630,8 +4630,10 @@ Markdown::): a line inside a fenced block of code is not a heading.
 
 ‘Enter’
      Open the file of the task under the cursor, with the cursor on its
-     heading (‘markdown-agenda-jump’).  On a line that is no task, the
-     status line says ‘No task on this line’.
+     heading (‘markdown-agenda-jump’).  A buffer that holds that file
+     already is shown as it is, whatever the path it was opened by: a
+     file is one buffer.  On a line that is no task, the status line
+     says ‘No task on this line’.
 ‘g’
      Read the files again (‘markdown-agenda-refresh’); the cursor stays
      on its line.
@@ -4640,7 +4642,7 @@ Markdown::): a line inside a fenced block of code is not a heading.
 
    Each row shows the state tag, the other tags, the file and the line
 of its heading, and the text of the heading without its tags:
-     Agenda: ~/Documents/md-journal (3 tasks)
+     Agenda: ~/journal (3 tasks)
 
      Todo (2)
      #todo  #tmax  daily.md:14  fix the parser crash on lambdas
@@ -4675,7 +4677,7 @@ the journal of the editor: it reads the folder that
 folder by default), as the journal stands each time the view is built.
 The state tags, in the order of the groups, are set with
 ‘markdown-agenda-state-tags-set’, as names without the hash:
-     (markdown-agenda-folders-set '("~/Documents/md-journal" "~/notes"))
+     (markdown-agenda-folders-set '("~/work" "~/notes"))
      (markdown-agenda-state-tags-set '("open" "doing" "done"))
 
    The dates under a headline (‘Due:’, ‘Sch:’, ‘Closed:’), a view that
@@ -5913,13 +5915,13 @@ Node: Buffer Management190173
 Node: Dired192645
 Node: Markdown199222
 Node: The Markdown Agenda231260
-Node: The ADW View235479
-Node: Configuration242387
-Node: Plugin System249722
-Node: Frontends251922
-Node: Troubleshooting253996
-Node: Command Reference256465
-Node: Index263079
+Node: The ADW View235576
+Node: Configuration242484
+Node: Plugin System249819
+Node: Frontends252019
+Node: Troubleshooting254093
+Node: Command Reference256562
+Node: Index263176
 
 End Tag Table
 

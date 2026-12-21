@@ -5005,8 +5005,10 @@ heading.
 @table @kbd
 @item Enter
 Open the file of the task under the cursor, with the cursor on its
-heading (@code{markdown-agenda-jump}).  On a line that is no task,
-the status line says @code{No task on this line}.
+heading (@code{markdown-agenda-jump}).  A buffer that holds that file
+already is shown as it is, whatever the path it was opened by: a file
+is one buffer.  On a line that is no task, the status line says
+@code{No task on this line}.
 @item g
 Read the files again (@code{markdown-agenda-refresh}); the cursor
 stays on its line.
@@ -5017,7 +5019,7 @@ Close the agenda (@code{markdown-agenda-quit}).
 Each row shows the state tag, the other tags, the file and the line of
 its heading, and the text of the heading without its tags:
 @example
-Agenda: ~/Documents/md-journal (3 tasks)
+Agenda: ~/journal (3 tasks)
 
 Todo (2)
 #todo  #tmax  daily.md:14  fix the parser crash on lambdas
@@ -5056,7 +5058,7 @@ view is built.  The state tags, in the order of the
 groups, are set with @code{markdown-agenda-state-tags-set}, as names
 without the hash:
 @example
-(markdown-agenda-folders-set '("~/Documents/md-journal" "~/notes"))
+(markdown-agenda-folders-set '("~/work" "~/notes"))
 (markdown-agenda-state-tags-set '("open" "doing" "done"))
 @end example
 

@@ -11,7 +11,9 @@
 ;; only.
 ;;
 ;; The files of the folders are READ FROM THE DISK at each build of the view: no buffer is opened, and a heading
-;; typed and not saved is not in the view until it is saved (the first lines of the view say so).
+;; typed and not saved is not in the view until it is saved (the first lines of the view say so). Until the user
+;; sets the folders (markdown-agenda-folders-set), the agenda follows the journal of the editor: it reads the
+;; folder that markdown-journal-dir names (the module markdown/knowledge), as it stands at each build.
 ;;
 ;; T-Lisp owns the logic. TypeScript answers three questions of the file system here, with the primitives that
 ;; stand: `read-dir` lists a folder, `read-file-content` reads a file and `file-canonical-path` names the path
@@ -383,26 +385,36 @@
 
 ;; ── what is not on the disk yet ─────────────────────────────────────────
 
-(defun agenda-unsaved-among (files)
-  "The names of the buffers that hold one of FILES with changes not saved. Each buffer is shown in turn without a trace on the order of the buffers (buffer-switch-silent), and the buffer that was current is shown again."
-  (let ((here (buffer-current))
-        (names (buffer-list))
-        (found (list))
+;; #406: `buffer-modified-p` answers one flag of the editor; the flag of each buffer is read in the list of the
+;; buffers, and no buffer is shown to read it.
+(defun agenda-buffers-holding (files)
+  "The buffers that hold one of FILES (paths as the system names them), each as (its name, whether it has changes not saved), in the order of the buffers. A buffer is asked by the file it DENOTES, never by the spelling of its path: a buffer opened by a relative path, with ~ or through a link holds the file the system names. The list of the buffers is read (buffer-list-details) and no buffer is shown: the flag of a buffer that is not current is read there, for `buffer-modified-p` answers one flag of the editor."
+  (let ((found (list))
+        (details (buffer-list-details))
         (i 0))
-    (while (< i (length names))
-      (let ((name (nth i names))
-            (file nil))
-        (buffer-switch-silent name)
-        (setq file (buffer-filename))
-        (if (and file
-                 (not (string= file ""))
-                 (buffer-modified-p)
-                 (let ((named (file-canonical-path file)))
-                   (and (not (string= named "")) (member named files))))
-          (setq found (cons name found))))
+    (while (< i (length details))
+      (let ((buffer (nth i details))
+            (file nil)
+            (named ""))
+        (setq file (hashmap-get buffer "filename"))
+        (if (and (stringp file) (not (string= file "")))
+          (setq named (file-canonical-path file)))
+        (if (and (not (string= named "")) (member named files))
+          (setq found (cons (list (hashmap-get buffer "name") (hashmap-get buffer "modified")) found))))
       (setq i (+ i 1)))
-    (buffer-switch-silent here)
     (reverse found)))
+
+(defun agenda-unsaved-among (files)
+  "The names of the buffers that hold one of FILES with changes not saved (agenda-buffers-holding), in the order of the buffers."
+  (let ((names (list))
+        (holding (agenda-buffers-holding files))
+        (i 0))
+    (while (< i (length holding))
+      (let ((held (nth i holding)))
+        (if (car (cdr held))
+          (setq names (cons (car held) names))))
+      (setq i (+ i 1)))
+    (reverse names)))
 
 ;; ── the lines of the view ───────────────────────────────────────────────
 
@@ -551,7 +563,7 @@
     t))
 
 (defun markdown-agenda ()
-  "Show the agenda: the headings of the folders that carry a state tag, grouped by state, in the buffer *Agenda*. The files are read from the disk. Enter on a row opens its file on the heading, g reads the files again and q closes the view. The folders are set with markdown-agenda-folders-set and the state tags with markdown-agenda-state-tags-set."
+  "Show the agenda: the headings of the folders that carry a state tag, grouped by state, in the buffer *Agenda*. The files are read from the disk. Until the folders are set, the agenda follows the journal of the editor (markdown-journal-dir). Enter on a row opens its file on the heading, or shows the buffer that holds it; g reads the files again and q closes the view. The folders are set with markdown-agenda-folders-set and the state tags with markdown-agenda-state-tags-set."
   (interactive)
   (agenda-render t))
 
@@ -563,14 +575,17 @@
     (message "Not in the agenda")))
 
 (defun markdown-agenda-jump ()
-  "Open the file of the task under the cursor on its heading (Enter). On a line that is no row, nothing is opened."
+  "Open the file of the task under the cursor on its heading (Enter). A buffer that holds that file, under whatever spelling it was opened, is shown as it is, with its changes not saved: a file is one buffer. A file no buffer holds is opened. On a line that is no row, nothing is opened."
   (interactive)
   (if (not (string= (buffer-current) agenda-buffer-name))
     (message "Not in the agenda")
     (let ((row (hashmap-get agenda-rows (number-to-string (cursor-line)))))
       (if row
-        (progn
-          (find-file-open (car row))
+        (let ((holding (agenda-buffers-holding (list (car row)))))
+          ;; the buffer that holds the file comes first: find-file-open knows a buffer by the spelling of its path
+          (if (> (length holding) 0)
+            (buffer-switch (car (car holding)))
+            (find-file-open (car row)))
           (jump-to-line (+ (car (cdr row)) 1)))
         (message "No task on this line")))))
 
