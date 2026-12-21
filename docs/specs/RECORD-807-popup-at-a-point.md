@@ -68,6 +68,15 @@ The logs are under `GRADE/807/logs/` (not committed).
   `src/server/server.ts:1532`). On the tree of the spike every frame was sent the popup of the editor
   (`atPointPopup: shared.atPointPopup`, the commit `9ade83a7`), and `syncEditorToFrame` saved none: the
   keys of one frame acted on the popup of another.
+- **M-12 — the rows red on the code before the change** (2026-12-22 at 07:52 and 07:53; the branch at
+  `4c0c1540`, whose `src/` is that of main `c1fb14c9`; `red-first-3.log`): `test/unit/at-point-popup-807.test.ts`
+  0 pass, 24 fail; `test/unit/at-point-popup-client-807.test.ts` 0 pass, 7 fail. Every one of the 31 rows is
+  red for `Undefined symbol: popup-at-point-show` (one for the name of a row of the popup, inside that call).
+  The two runs before it (`red-first-1.log`, `red-first-2.log`) were red for the SETUP of three rows, not for
+  the defect, and the rows were corrected: an import missing; the message of the start of the editor
+  (`Welcome to tmax`) drawn on the last row of the buffer, as any message is, which hid the line of a row; and a
+  window put at the end of a file by its top alone, where the renderer keeps the line of the cursor in view
+  (the row moves the cursor to the last line first).
 
 ## Evidence (written once, at the end)
 
