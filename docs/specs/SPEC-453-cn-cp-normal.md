@@ -163,6 +163,7 @@ recommended option and goes on.
 ## Out of this piece
 
 - `d Down` and `d Up` are `Unsupported operator` on `main` (Q-3): for the lead, an issue or not.
+- `r C-n` writes the three letters `C-n` over the character under the cursor (`src/tlisp/core/commands/vim-replace.tlisp:80-87`); it does the same on `main` (seen by the grader of round 1, not of this piece).
 - The message of a key a state does not bind is worded by a rule of four handlers (D8). It is not of this piece: the piece only makes `C-p` known to it.
 - The column that was wanted and the rows of the screen for `j`, `k`, `C-n`, `C-p`: #455 (Q-4).
 - The mode of a buffer that binds `j` or `k` does not bind `C-n` or `C-p` (Q-2): if the user chooses the other option, each of the five modes gains a binding.

@@ -14,6 +14,10 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-9 | MINOR | The half of the row of the page of the mode that compares the description compares two rows that both read `Unnamed action    -` (M-7): it passes for nothing. The wrong code it lets through: a `C-n` bound in the normal state to a command other than `j`'s would still show `Unnamed action    -` beside `j`. The page of the mode shows the name of a command only when it is a named function; the two bindings run the same string as `j` and `k`, and the other row of C-9 (key-binding-resolve) pins the command. | open (the bar is reached; a fix after the 9 is not graded again) |
+| F-2 | 1 | none (a line of the record) | MINOR | M-4 does not name the second list of twenty files beside (`beside2-branch-1.log`, 20 pass on the tree of the head). | corrected after round 1 (a new line in the table below) |
+
+A correction to M-4 (round 1, F-2): the files beside are TWO lists of twenty on the tree of the head. List 1: 19 pass and 1 fail before the item of the manual was corrected, then the five files that read the manual again: 5 pass. List 2: 20 pass (`which-key`, `terminal-view`, `count-prefix`, `vim-dispatch`, `vim-bindings-smoke`, `describe-key` and twelve more). Logs: `beside-branch-2.summary`, `beside-branch-3.summary`, `beside2-branch-1.summary`.
 
 ## Measured before round 1
 
@@ -44,6 +48,15 @@ The faults of the ROWS found before round 1, and what each became (none is a fin
 - The row of `describe-key` replaced `\bj\b` in the page of `k`.
 - The real path of C-4 waited for `L2 C1`; `d j` from line 1 leaves the cursor on `L1 C1`.
 - The item of the manual: `@itemx` under `j` fails row 6 of `test/unit/manual-keys-470.test.ts`; each key has an item of its own (M-4).
+
+## Round 1 — 2026-12-21
+
+- **Head:** `4f03a507`, `docs(specs): SPEC-453 and RECORD-453 — C-n and C-p in the normal state are j and k (#453)`. **Grader:** `glm-5.4[1m]` (the order of the lead, rule 8; the probe of codex was not made: codex is at its usage limit until Dec 17 4:04 PM by the record of 2026-12-12, and the verifier of the round is named by the order).
+- **Verdict:** C-1 to C-12 MET; C-13 to C-16 DEFERRED (they ask for the record of a run, judged once at the end). `GRADE: 9/10`. No MAJOR finding.
+- **Coach:** none (the coach runs in every round below the bar; the bar was reached in round 1).
+- **Findings:** F-1, F-2 (the table above). Seen by the grader and not of this piece: `r C-n` writes the three letters `C-n` over the character under the cursor (`src/tlisp/core/commands/vim-replace.tlisp:80-87`); it does the same on `main`, and C-7 does not name it (in the spec, "Out of this piece").
+- **Fix:** none. The bar is reached in round 1; a fix made after the 9 is not graded again (the order of the lead, rule 8).
+- **Tokens (bytes / 4):** prompt 39405 → 9851, spec 16922 → 4231, verdict 2494 → 624, coach 0.
 
 ## Evidence (written once, at the end)
 
