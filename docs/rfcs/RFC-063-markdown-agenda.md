@@ -286,3 +286,37 @@ The variants of §1 and the "where the tags stand" table of §10.2 are reduced t
 | Its subtasks | the headings under it that carry a state tag |
 
 The examples in `examples/agenda/` are rewritten to this shape.
+
+## 12. The first piece is narrowed (the word of the user, 2026-12-21 at about 19:16) — THE HEADLINES ONLY
+
+> "For now let's focus on the tags and headline showing in agenda view. Due Date Sch we can work on later. I want
+> just enough to see the current state of headlines that have the keyword tags"
+
+**Piece 1 is now: the agenda view shows the headlines that carry a state tag. Nothing else.**
+
+### 12.1 In the piece
+
+- The scanner reads the files of a folder set **from disk** (default: the journal folder; set by the user). A
+  **heading** is a task when one of the state tags is in its tag list (§10.1; §11.1).
+- The command `markdown-agenda` opens the special buffer `*Agenda*`, in the family of `*Stagehand*` and `*Dired*`.
+  **No key is bound in this piece** (the key is measured in a real client first, §12.3).
+- **The rows are grouped by STATE**, since there are no dates yet: `Todo`, `Next`, `Doing`; `Completed` and
+  `Cancelled` come last. A subtask (a task heading under a task heading) is shown indented under its parent. A
+  heading without a state tag is not shown and does not break the tree: a task under it is shown at its own level.
+- A row shows: the state, the other tags, the file and the line, and the text of the heading without its tags.
+- `Enter` on a row jumps to that heading in its file. `g` rebuilds the view.
+- The editor logic is T-Lisp (the rule of the architecture); a TypeScript builtin is added only where no T-Lisp
+  function can read a folder's files, and it is small and tested.
+
+### 12.2 Not in the piece (each is its own piece later)
+
+The dates (`Due:`, `Sch:`, `Closed:`) and the grouping by day; the live refresh; writing back from the view
+(toggle, state changes); the note-as-task reader; a key binding.
+
+### 12.3 Open points of the piece (the tab posts them with its recommended option and goes on)
+
+- **The key**: recommended, none in this piece; `SPC m a` or `SPC x a`-family candidates measured later in a real
+  client against the which-key census.
+- **Files that are open in the editor with unsaved changes**: the scanner reads from disk, so a heading typed and not
+  saved is not in the view until it is saved. Recommended: say so in the first line of the view when a scanned file
+  has an unsaved buffer.
