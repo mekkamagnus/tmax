@@ -35,6 +35,10 @@ their round.
 | F-19 | 4 | none (a line of the record) | MINOR | M-17 gave the suite of e1 as 9683 pass, 10 skip, 16 fail, of 9710: its log also holds `1 todo` | fixed after round 4 |
 | F-20 | 4 (the tab) | C-11 | MAJOR | The line of what is not saved showed each buffer in turn and asked `buffer-modified-p`, the ONE flag of the editor: every scanned buffer was named, or none, by the flag of the buffer the user stood in (`agenda-unsaved-among`) | fixed after round 4 |
 | F-21 | 4 (the tab) | C-11 | MINOR | The last lines of a row of round 1 made the line go away by a flag set in the buffer of the agenda, not in the buffer that was not saved (`markdown-agenda-826.test.ts`) | fixed after round 4 |
+| F-22 | 5 | C-7 | MINOR | `markdown-agenda-state-tags-set` took a name that no tag can spell (a blank, a dot, a letter outside ASCII): from then no heading was ever a task (`agenda.tlisp:72`) | fixed after round 5, no row |
+| F-23 | 5 | C-9 | MINOR | The criterion named three spellings; the rows built the view with the relative one alone: no row opened the file by `~` or through a link and pressed `Enter` | fixed after round 5 |
+| F-24 | 5 | none (a sentence of a docstring) | MINOR | The docstring of `agenda-folders-of` said that an empty set reads nothing, and no row built the view with the set empty | fixed after round 5 |
+| F-25 | 5 | none (a line of the spec) | MINOR | The census of the spec said 52 rows where the file held 53: the edit of the tab after round 4 did not match the line | fixed after round 5, no row |
 
 ## Measured before round 1
 
@@ -262,6 +266,46 @@ of more than one line is graded again).
   lock when the grader answered 8/10: nothing of it ran (`e2-chain.log`: `take exit 143`, `END TAKE 826`). The
   chain of the end is made again on the head that lands.
 - **Tokens (bytes / 4):** prompt 14627, spec 4044, verdict 876, coach 1398.
+
+## Round 5 — 2026-12-22
+
+- **Head:** `3f7089b4`, "docs(specs): RECORD-826 — round 4: the verdict 8/10 …". **Grader:** glm-5.4[1m]
+  (a separate headless read-only session; started 01:59:04, ended 02:02:50).
+- **Verdict:** the twenty-one rows carried (F-1 to F-21) are closed, by the grader's reading of each. C-1 to C-15
+  MET; C-16 to C-18 DEFERRED. Four findings, all MINOR, none on a criterion not met. `GRADE: 9/10`. The bar is
+  reached again, on the head that holds the change of Q-1. The loop stops. The whole answer is
+  `GRADE/826/kit/round-5/grade.md` (38 lines; the first two are lines of the harness).
+- **Coach:** none (a round at the bar carries no coach).
+- **Classes:** four MINOR. (1) A name the setter could refuse and did not (F-22). (2) A criterion that names
+  more than its rows build (F-23). (3) A sentence of a docstring that no row asks (F-24). (4) A count of the
+  spec left behind by an edit (F-25).
+- **M-27 — the rows of the fix are SEEN red first.** `red-round-5-1.log` (02:04, head `3f7089b4`, the rows not
+  committed, the setter as it stood): 52 pass, 3 fail. The row of the setter by its three new refusals (F-22).
+  The two others by two faults of the rows themselves, read before the code was touched: the row of the empty
+  set expected a count where there is no folder to count (the first line is `Agenda: `), and the row of `~`
+  changed the HOME of the process after the editor was made. Two facts were measured on the way: in an editor
+  of the process `~` is expanded each time the path is USED, from the HOME of the process, never when the buffer
+  is made (the buffer keeps the name it was given); and the link to the folder of the fixture, put under that
+  folder, is not walked (Q-7). `green-round-5-3`: 56 pass.
+- **Fix after round 5, with no new round** (as after round 3). The spec first, in a commit of its own
+  (`3f63a2cf` "docs(specs): SPEC-826 — after round 5 (9/10, four MINOR) …"): C-7 says that the setter refuses a
+  name that no tag can spell and that a set made empty reads no folder; the evidence of C-7 and C-9 counts its
+  rows; the census says 56. The code (`d4b71a32` "fix(agenda): #826, the four MINOR of round 5 …"): the setter
+  asks of every name the pattern of the tags (`agenda-tag-names-p`, in the place of `agenda-hash-first-p`, which
+  it covers); three rows: the empty set, a path through a link, a path under `~`; three refusals in the row of
+  the setters.
+- **M-28 — the mutants that pin the three rows round 5 asked for** (`mutations-after-round-5-trials`, 02:11,
+  head `d4b71a32`): the control 91 pass; J5 (an empty set follows the journal) killed by the row of the empty
+  set alone; T1 (the setter takes any name) and T2 (a blank in a name) by the row of the setters; E2 (a buffer
+  matched by its spelling) now by five rows, the link and `~` among them. The list holds 60 mutants.
+- **After the fix** (`logs/after-round-5.log`, 02:07, the tree of `d4b71a32`): the file of the piece 56 pass;
+  `command-docstrings-429` 22; `tlisp-repl-393` 25; `chore44-baseline-inventory` 7; `manual-mode-keys-470` 6;
+  `manual-keys-470` 6; `description-rules-447` 15; `docstring-reader-448` 10; `helpgrep` 5; `editor-api-registry`
+  12; `architecture-boundaries` 7; `markdown-mx-discoverability` 4; `markdown-commands` 33; `pick-a-heading-690`
+  13; `buffer-index-691` 31; `markdown-daily-note` 4; `bundled-asset-roots` 3; `terminal-view-manuals-681` 8;
+  `docs-dir-332` 6; `narrow-by-a-level-690` 13. The three typechecks: exit 0. The e2e
+  (`GRADE/826/logs/e2e-round-5-fix/`, 02:09): 1 passed in 2.71 s.
+- **Tokens (bytes / 4):** prompt 17174, spec 4166, verdict 786, coach 0.
 
 ## Evidence (written once, at the end)
 
