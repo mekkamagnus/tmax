@@ -185,3 +185,24 @@ make is written `none`, with its reason in a clause.
 - **A slip of the tab in the queue** (01:06): the launcher of the walk e3 was typed twice; the second take (pid 7923,
   its start time read first) was ended by SIGTERM and left the queue, running nothing. Its script wrote its end line
   into `e3-walk.log`; the result of the first is in `e3-walk.log.part` and `logs/mutations-e3/`.
+- **The landing (2026-12-22):** two rebases, for main moved while the sweep waited in the queue.
+  - The first, at 02:12, on main `b3caa41e` (one commit of docs after `f5c1a5f5`; none of the files of the piece): the
+    head `adceb4e3`, then `e0a57715` (the spec with the decision on Q-5). The tree of the piece was byte for byte
+    that of the walked head `1c1d6f92` (`git diff 1c1d6f92 HEAD -- src test docs/tmax .chore44-baseline` is
+    empty). The three typechecks and the content check: exit 0. The eleven files that can see the piece, each alone:
+    green (`logs/landing-alone.log`). The sweep once more under the lock (`l1`, in the queue from 02:13:09 to
+    04:20 behind the chains of three other tabs): 62 passed, 2 failed — `eval-27` and `eval-47`, the two known — in
+    6m16s (`landing/l1-sweep.log`).
+  - The second, at 04:27, on main `4c37075d` (twenty-five commits: #826 landed). A conflict in the two inventories
+    of the callables, where #826 added its names: settled with the files of main and the name of this piece beside
+    theirs (the callables are the 1693; the subject of that commit still says 1685: it was written before). The
+    reference merged clean and its merged `.info` equals the build of the merged source (no difference after
+    `makeinfo`). The head `8dd5d5f2`. The three typechecks and the content check: exit 0. The lighter set again:
+    twelve files alone — the eleven and the file of #826 — green (`logs/landing-alone-2.log` and
+    `landing-alone-3.log`): the reader of the reference `tlisp-reference-469` was ended by its limit of ten minutes
+    in the first run, under the load of a suite of another tab (47 to 59; the lock was held by a baseline), and
+    passed alone in 14m12s under a limit of twenty-five minutes (30 pass). The suite and the sweep did NOT run again
+    after this rebase: the delta of #826 is a module of T-Lisp with its tests, the reference and the two inventories,
+    and touches no file of the primitive; what ran is written above.
+- **The decision of the user on Q-5** (2026-12-22, about 02:27): "Only when seen running (Recommended)" — as built.
+  **Q-6 is open**: the user did not choose; piece 2 of #811 waits for their answer.
