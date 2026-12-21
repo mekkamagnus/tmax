@@ -90,6 +90,12 @@ family lives under `SPC e` with no Meta key required for any new key.
   manual that `SPC e f` is the reachable key. State: built on the recommended option; the measure (the
   record, M-3) says no byte sequence arrives as `C-M-x`, and the manual, the reference and the doc of the
   mode name `SPC e f` beside it.
+- **Q-6 (asks)** Where the cursor stands at a bare start, after the message. (a) After the message, on the
+  empty line under it, as Emacs does (`initial-scratch-message` leaves its point under the message); (b) at
+  (0, 0), on the first comment line, as built: a form typed there lands on that line
+  (`(+ 1 2);; This buffer is for…`). Recommended: (a), by the word "follow the emacs model". State: open —
+  posted after round 2 (9/10; the loop stopped at the bar), not built; an answer (a) is a change of
+  `scratch-seed` (`cursor-move 0 0` goes) and of the rows that read the place of the cursor.
 
 ## Out of this piece
 
@@ -97,6 +103,9 @@ family lives under `SPC e` with no Meta key required for any new key.
   (#818); the indent of the lisp mode (#819); the colour of a form while it is written (#820); the
   completion of symbols (#821); the help at a point (#822).
 - The debugger: left out by the user (comment 2 on #805).
+- `C-j` (`eval-print-last-sexp`) and `SPC e e` read the line of the cursor alone: with the cursor at column 0 of the empty line after a form the status says that no sexp is before the point, where Emacs evaluates the form there (round 2, F-9); with #818 (a form of several lines at the point).
+- "The value only, one line" of `C-j` is not held for a value that holds a newline (`valueToString` prints it raw; read by the grader of round 2).
+- Both Info files (`docs/tmax/tmax.info`, `docs/tmax/tlisp.info`) hold two raw NUL bytes each; main `88d4d03b` holds the same (read by the grader of round 2): a built file of the repository, not of this piece.
 - The argument string of `(interactive)` (#805 body; `form-shapes.ts:353`).
 - The hard-coded `TS_COMMAND_NAMES` (`src/editor/editor.ts:55`).
 - Fikra's own scratch use, the REPL polish beyond `SPC e z`.
