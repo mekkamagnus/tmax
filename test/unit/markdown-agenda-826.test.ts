@@ -367,6 +367,16 @@ describe("#826: the scan of a text (markdown-agenda-scan-text)", () => {
       WITH_BACKTICK.indexOf("## b #todo"),
     ]);
   });
+
+  test("a fence is closed by as many marks as opened it or more: a fence of three backticks by four, a fence of three tildes by five", async () => {
+    const ed = (await editor()).editor;
+    const MORE = ["## a #todo", "```", "## inside #next", "````", "## b #todo", "~~~", "## inside too #next", "~~~~~", "## c #completed"];
+    expect(scanText(ed, MORE.join("\n")).filter((h) => h.state !== null).map((h) => [h.line, h.state])).toEqual([
+      [MORE.indexOf("## a #todo"), "todo"],
+      [MORE.indexOf("## b #todo"), "todo"],
+      [MORE.indexOf("## c #completed"), "completed"],
+    ]);
+  });
 });
 
 describe("#826: one definition of a heading", () => {
@@ -582,6 +592,11 @@ describe("#826: the view (*Agenda*)", () => {
     const ed = (await editor()).editor;
     agenda(ed);
     expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Todo (4)", "Next (2)", "Doing (1)", "Completed (2)", "Cancelled (1)"]);
+    // a state of the user's list that no heading carries stands nowhere in the view; next before todo: the
+    // order of the groups shows that the list of the user's was taken
+    executeTlisp(ed, '(markdown-agenda-state-tags-set (list "next" "waiting" "todo" "doing" "completed" "cancelled"))');
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Next (2)", "Todo (4)", "Doing (1)", "Completed (2)", "Cancelled (1)"]);
   });
 
   test("a row shows the state, the other tags, the file and its line, and the text of the heading without its tags", async () => {
