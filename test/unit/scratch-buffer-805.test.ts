@@ -127,7 +127,10 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     // in the real client: a form typed at once lands on the empty line under the message
     const tui = startTuiInPty(harness.sockPath, harness.home, 100, 30);
     const type = async (text: string): Promise<void> => {
+      const from = tui.mark();
       for (const ch of text) { tui.write(ch); await sleep(25); }
+      await tui.waitForFrame(() => true, "a frame drawn after the keys typed", from, 10_000);
+      await sleep(300);
     };
     await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("L3 C1"), "the cursor under the message on the screen", tui.mark(), 40_000);
     await tookKeysFromUnderTheMessage(tui);
@@ -152,12 +155,16 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev("(buffer-current)"))).toBe("*scratch*");
     const tui = startTuiInPty(harness.sockPath, harness.home, 100, 30);
     const type = async (text: string): Promise<void> => {
+      const from = tui.mark();
       for (const ch of text) { tui.write(ch); await sleep(25); }
+      await tui.waitForFrame(() => true, "a frame drawn after the keys typed", from, 10_000);
+      await sleep(300);
     };
     // A key TYPED to the terminal of the client. One printed line by key (C-10, the measure of a key in a real
     // client): the key as intended, the bytes written (hex), the buffer and the major mode it was typed in, the
     // name the handler gives to the last key written, what the status line said, and the effect read back.
     const typed = async (key: string, bytes: string, effect: () => Promise<unknown>): Promise<unknown> => {
+      const mark = tui.mark(); // before anything is written: the frame that proves the key was taken comes after it
       const inBuffer = String(await ev('(concat (buffer-current) "/" (major-mode-get))'));
       // the name of the key as the keymaps spell it, and the binding that name resolves to, read from the
       // live editor before the key is typed (the name of a key the client sends is the client's)
@@ -168,7 +175,10 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
       // it are written apart. Every other key is written one by one, as a hand types a sequence.
       if (key.startsWith("M-")) { tui.write(bytes); await sleep(25); }
       else for (const ch of bytes) { tui.write(ch); await sleep(25); }
-      await sleep(800);
+      // no fixed sleep: wait for a frame the client drew AFTER the keys (under the load of a suite the frame of
+      // the last key came later than 800 ms once: the row was red inside the suite and green alone, round 4)
+      await tui.waitForFrame(() => true, "a frame drawn after the key", mark, 10_000);
+      await sleep(300);
       const status = String(await ev("(editor-status)"));
       const result = await effect();
       console.log(`KEY805 key=${key} bytes=${Buffer.from(bytes, "utf8").toString("hex")} typed-in=${inBuffer} binding=${binding} status=${JSON.stringify(status)} effect=${JSON.stringify(result)}`);
@@ -223,13 +233,19 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev("(buffer-text)"))).toBe("(* 6 7)\n42\n");
 
     // C-7: SPC e E is eval-expression (the minibuffer opens); Escape closes it
-    await typed("SPC e E", " eE", async () => tui.frame().text.includes("Eval:"));
-    expect(tui.frame().text).toContain("Eval:");
+    {
+      const mark = tui.mark();
+      await typed("SPC e E", " eE", () => ev("(editor-mode)"));
+      await tui.waitForFrame((f) => f.text.includes("Eval:"), "the minibuffer of eval-expression on the screen", mark, 10_000);
+    }
     await typed("Escape", "\x1b", () => ev("(editor-mode)"));
 
     // C-7: M-: keeps working (the minibuffer opens); Escape closes it
-    await typed("M-:", "\x1b:", async () => tui.frame().text.includes("Eval:"));
-    expect(tui.frame().text).toContain("Eval:");
+    {
+      const mark = tui.mark();
+      await typed("M-:", "\x1b:", () => ev("(editor-mode)"));
+      await tui.waitForFrame((f) => f.text.includes("Eval:"), "the minibuffer of M-: on the screen", mark, 10_000);
+    }
     await typed("Escape", "\x1b", () => ev("(editor-mode)"));
 
     // C-7: SPC e z goes to the REPL; q comes back
@@ -253,12 +269,19 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev("(buffer-current)"))).toBe("note");
     const tui = startTuiInPty(harness.sockPath, harness.home, 100, 30);
     const type = async (text: string): Promise<void> => {
+      const from = tui.mark();
       for (const ch of text) { tui.write(ch); await sleep(25); }
+      await tui.waitForFrame(() => true, "a frame drawn after the keys typed", from, 10_000);
+      await sleep(300);
     };
     const typed = async (key: string, bytes: string, effect: () => Promise<unknown>): Promise<unknown> => {
+      const mark = tui.mark(); // before anything is written: the frame that proves the key was taken comes after it
       const inBuffer = String(await ev('(concat (buffer-current) "/" (major-mode-get))'));
       for (const ch of bytes) { tui.write(ch); await sleep(25); }
-      await sleep(800);
+      // no fixed sleep: wait for a frame the client drew AFTER the keys (under the load of a suite the frame of
+      // the last key came later than 800 ms once: the row was red inside the suite and green alone, round 4)
+      await tui.waitForFrame(() => true, "a frame drawn after the key", mark, 10_000);
+      await sleep(300);
       const status = String(await ev("(editor-status)"));
       const result = await effect();
       console.log(`KEY805 key=${key} bytes=${Buffer.from(bytes, "utf8").toString("hex")} typed-in=${inBuffer} status=${JSON.stringify(status)} effect=${JSON.stringify(result)}`);
