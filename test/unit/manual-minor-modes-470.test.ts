@@ -25,8 +25,10 @@
  * to the line before the next `@item` or `@end table`): a statement in an item of the section "Minor Modes" (a list of the modes and
  * their commands) is not the section of a mode. A comment of texinfo (`@c …`, `@comment …`) is read as nothing. Several modes can
  * share one section (the modes that change how a line is drawn): each has its own paragraph there.
- * In its section, outside the items, the manual names the command `@code{NAME-mode}` of every mode and, when the file defines it,
- * `@code{global-NAME-mode}`; and the section quotes the lighter of the mode in `@samp{…}`. `@code{NAME-mode}` is not
+ * In the PARAGRAPHS OF THE MODE — the paragraph that holds its statement and those after it, up to the paragraph that holds the statement
+ * of another mode; a blank line or a table ends a paragraph — the manual names the command `@code{NAME-mode}` of every mode and, when the
+ * file defines it, `@code{global-NAME-mode}`, and quotes the lighter of the mode in `@samp{…}`. A command or a lighter written in the
+ * paragraph of another mode of the same section does not count (round 1 of the piece named that gap). `@code{NAME-mode}` is not
  * `@code{global-NAME-mode}`, and a longer name is neither.
  * A TABLE OF KEYS is introduced by `@table @kbd` (or `@table @key`); a table introduced by another mark tells no key. A key is written
  * whole on the line of its item, between `@kbd{…}` or `@key{…}` or as the first word, and keeps its case and its characters; a line
@@ -46,9 +48,9 @@
  * Rows:
  * - Row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code (the row cannot pass on
  *   nothing); the reader keeps the case of a key, and its readers prove themselves.
- * - Row 2: every minor mode defined under `src` has ONE section in the manual that names its command, its command for every buffer
- *   when the file defines one, and its lighter (the twenty-four on `main` `730030b7`; the four that were named before this piece are
- *   held as the twenty that were not).
+ * - Row 2: every minor mode defined under `src` has ONE section in the manual whose paragraphs of the mode name its command, its
+ *   command for every buffer when the file defines one, and quote its lighter (the twenty-four on `main` `730030b7`; the four that
+ *   were named before this piece are held as the twenty that were not).
  * - Row 3: every key of a minor mode is an item of a table of keys in the section of its mode, and the item names, in `@code{…}`, the
  *   function of the mode that its key runs; a table says the state of its keys when it is not `normal`, and tells one state; no item
  *   of the section of a mode names a key that is not a key of that mode; no item stands outside a table, no `@itemx` apart from every
@@ -56,6 +58,16 @@
  *   this test.
  * - Row 4: every message the section of a minor mode quotes is printed by the code, or is written by the code of TypeScript as
  *   `WRITTEN_ELSEWHERE` says; a prompt quoted in `@samp{…}` is a literal of a call that asks.
+ *
+ * THE LIMITS OF THIS FILE, named here (round 1 of the piece named them):
+ * - The registry of the modes is the SEARCH of the source, as in `manual-keys-470.test.ts`. A mode that the search loses (a definition
+ *   rewritten in a shape the pattern does not read) is lost by this file and by that one alike: row 1 holds lower bounds only, and no
+ *   row can see what is not there. The registry of a RUNNING editor (`(minor-mode-list-all)`: 23 modes on this head, the file of
+ *   `which-key` being loaded by nothing) is read by the census of the piece, not here. A minor mode defined later is seen by both files
+ *   until it is named in the manual.
+ * - A message is recognised by its first word (`MESSAGE_STARTS`) or by the verb before it (`says`, `gives the error`, `is refused with`);
+ *   a quote that begins with another word and follows another verb is not read. The file does not tell WHICH command prints a message:
+ *   a message printed anywhere in the core satisfies row 4.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -89,14 +101,18 @@ const fromSource = (s: string): string => s.replace(/\\(.)/g, "$1");
 
 type Mode = { name: string; description: string; lighter: string; global: boolean; file: string; line: number; commands: string[] };
 /** Every minor mode defined under `src`; `commands` are the functions its file defines. */
-const MODES: Mode[] = SOURCE_FILES.flatMap((file) =>
-  sourceLines(file).flatMap(({ text, line }) => {
-    const m = text.match(/\(define-minor-mode "([a-z0-9-]+)" "((?:[^"\\]|\\.)*)"(?: "((?:[^"\\]|\\.)*)")?(?: (t|nil))?\)/);
+const MODES: Mode[] = SOURCE_FILES.flatMap((file) => {
+  const lines = sourceLines(file);
+  return lines.flatMap(({ text, line }, i) => {
+    if (!/^\(define-minor-mode\s+"/.test(text)) return [];
+    // the call is read from its line and the three lines after it (a definition can be cut by the ends of its lines); the description
+    // and the lighter are the two strings that follow the name
+    const m = lines.slice(i, i + 4).map((l) => l.text).join(" ").match(/\(define-minor-mode\s+"([a-z0-9-]+)"(?:\s+"((?:[^"\\]|\\.)*)")?(?:\s+"((?:[^"\\]|\\.)*)")?/);
     if (!m) return [];
     const name = m[1]!;
-    return [{ name, description: fromSource(m[2]!), lighter: fromSource(m[3] ?? name), global: m[4] === "t", file, line, commands: [] }];
-  }),
-).sort((a, b) => a.name.localeCompare(b.name));
+    return [{ name, description: fromSource(m[2] ?? ""), lighter: fromSource(m[3] ?? name), global: false, file, line, commands: [] }];
+  });
+}).sort((a, b) => a.name.localeCompare(b.name));
 for (const mode of MODES) {
   mode.commands = sourceLines(mode.file).flatMap(({ text }) => [text.match(/^\(defun ([a-zA-Z0-9_/?-]+)/)?.[1] ?? ""].filter((n) => n !== ""));
 }
@@ -219,6 +235,38 @@ const statementOf = (mode: string): RegExp => new RegExp(`\\bminor\\s+mode\\s+@c
 const codeNamed = (name: string): RegExp => new RegExp(`@code\\{${name}\\}`);
 /** The text of the span, outside the items of its tables. */
 const outsideOf = (span: Span): string => textOf(outsideItems(MANUAL_LINES.slice(span.start, span.end)));
+/** The paragraphs of a span outside its tables: the lines between two blank lines, a comment of texinfo being nothing, each joined by one space. A table of keys stands apart. */
+const paragraphsOf = (span: Span): string[] => {
+  const out: string[] = [];
+  let current: string[] = [];
+  const flush = (): void => { if (current.length > 0) out.push(textOf(current).replace(/\s+/g, " ")); current = []; };
+  let inTable = false;
+  for (const l of MANUAL_LINES.slice(span.start, span.end)) {
+    if (/^@table\b/.test(l)) { flush(); inTable = true; continue; }
+    if (/^@end table\b/.test(l)) { inTable = false; continue; }
+    if (inTable) continue;
+    if (l.trim() === "") { flush(); continue; }
+    if (isComment(l)) continue;
+    current.push(l);
+  }
+  flush();
+  return out;
+};
+/**
+ * The text of a mode in its section: the paragraph that holds its statement and the paragraphs after it, up to the paragraph that holds
+ * the statement of ANOTHER mode (undefined when the mode has no section). A command or a lighter written in the paragraph of another
+ * mode of the same section does not count for this one.
+ */
+function ownTextOf(mode: string): string | undefined {
+  const span = sectionOf(mode).span;
+  if (!span) return undefined;
+  const paragraphs = paragraphsOf(span);
+  const at = paragraphs.findIndex((p) => statementOf(mode).test(p));
+  if (at < 0) return "";
+  const others = MODES.filter((m) => m.name !== mode).map((m) => statementOf(m.name));
+  const end = paragraphs.findIndex((p, i) => i > at && others.some((re) => re.test(p)));
+  return paragraphs.slice(at, end < 0 ? undefined : end).join("\n");
+}
 /** The section of a mode: the deepest span that holds its statement, when exactly one does and no shallower heading holds a statement of its own outside it; else undefined (and `why` says which). */
 function sectionOf(mode: string): { span: Span | undefined; why: string } {
   const re = statementOf(mode);
@@ -341,6 +389,7 @@ const WRITTEN_ELSEWHERE: Readonly<Record<string, { file: string; why: string }>>
   "[TL1001] Undefined symbol: word-before-cursor": { file: "", why: "the note of an error of the interpreter is written by the code of TypeScript (the evaluator), not by a call of T-Lisp" },
   "[TL1001] Undefined symbol: global-relative-line-numbers-mode": { file: "", why: "the note of an error of the interpreter is written by the code of TypeScript (the evaluator), not by a call of T-Lisp" },
   "Undefined symbol: which-key-mode": { file: "", why: "the error of the interpreter for a name that nothing defines is written by the code of TypeScript (the evaluator), not by a call of T-Lisp" },
+  "minor-mode-toggle: unknown mode 'which-key'": { file: "", why: "the refusal of a primitive for a name that is not registered is written by the code of TypeScript (minor-mode-ops), not by a call of T-Lisp" },
 };
 /**
  * Every message the span quotes, its lines joined by a space (a message can be cut by the end of a line). Two ways of recognising
@@ -352,7 +401,8 @@ const messagesOf = (span: Span): string[] => {
   const byItsFirstWord = [...text.matchAll(/@code\{((?:@var\{[^}]*\}|@dots\{\}|@.|[^{}])*)\}/g)]
     .map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""))
     .filter((c) => (c.includes(" ") || /^[A-Z]/.test(c)) && MESSAGE_STARTS.test(c));
-  const afterSays = [...text.matchAll(/\bsay(?:s|ing) @(?:code|samp)\{((?:@var\{[^}]*\}|@.|[^{}])*)\}/g)].map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""));
+  // a refusal of a primitive is written in the manual as what a call `is refused with`, an error as what a call `gives`
+  const afterSays = [...text.matchAll(/(?:\bsay(?:s|ing)|\bgives the error|\bis refused with) @(?:code|samp)\{((?:@var\{[^}]*\}|@.|[^{}])*)\}/g)].map((m) => fromTexinfo(m[1] ?? "").replace(/^\s+/, ""));
   return [...byItsFirstWord, ...afterSays];
 };
 /** Whether the code prints a message the manual quotes. */
@@ -411,6 +461,11 @@ describe("#470 — every minor mode has its section in the manual, its keys are 
     expect(codeNamed("overwrite-mode").test("The command @code{overwrite-mode} turns it on"), "the command of the mode is named").toBe(true);
     expect(codeNamed("overwrite-mode").test("@code{global-overwrite-mode}"), "the command for every buffer does not name the command of the buffer").toBe(false);
     expect(codeNamed("overwrite-mode").test("@code{overwrite-mode-thing}"), "a longer name names no command").toBe(false);
+    // the reader of the paragraphs proves itself: a command or a lighter of another mode of the same section does not count for a mode
+    expect(ownTextOf("overwrite"), "the paragraphs of overwrite").toContain("@samp{Ovwrt}");
+    expect(ownTextOf("overwrite"), "the paragraphs of overwrite hold not the lighter of electric-pair").not.toContain("@samp{Pair}");
+    expect(ownTextOf("overwrite"), "the paragraphs of overwrite hold not the command of electric-pair").not.toContain("@code{electric-pair-mode}");
+    expect(ownTextOf("truncate-lines"), "the paragraphs of truncate-lines hold the lighter of auto-fill not").not.toContain("@samp{Fill}");
     // the reader of the items proves itself: a statement in an item is read as nothing, a statement outside an item is read
     const itemLines = ["@table @code", "@item overwrite-mode", "The minor mode @code{overwrite} replaces.", "@end table", "The minor mode @code{subword} stops the motion."];
     expect(textOf(outsideItems(itemLines)).includes("minor mode @code{overwrite}"), "a statement in an item of a list is not read").toBe(false);
@@ -426,11 +481,11 @@ describe("#470 — every minor mode has its section in the manual, its keys are 
     for (const mode of MODES) {
       const { span, why } = sectionOf(mode.name);
       if (!span) { wrong.push(`${mode.name}: ${why}`); continue; }
-      const outside = outsideOf(span);
-      if (!codeNamed(`${mode.name}-mode`).test(outside)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its section names no command @code{${mode.name}-mode}`);
-      if (mode.commands.includes(`global-${mode.name}-mode`) && !codeNamed(`global-${mode.name}-mode`).test(outside)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its file defines global-${mode.name}-mode and its section names it not`);
-      const text = textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ");
-      if (!new RegExp(`@samp\\{${escapeRe(mode.lighter)}\\}`).test(text)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its section does not quote its lighter "${mode.lighter}"`);
+      // the command, the command for every buffer and the lighter are read in the PARAGRAPHS OF THE MODE, not anywhere in its section
+      const own = ownTextOf(mode.name) ?? "";
+      if (!codeNamed(`${mode.name}-mode`).test(own)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its section names no command @code{${mode.name}-mode}`);
+      if (mode.commands.includes(`global-${mode.name}-mode`) && !codeNamed(`global-${mode.name}-mode`).test(own)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its file defines global-${mode.name}-mode and its section names it not`);
+      if (!new RegExp(`@samp\\{${escapeRe(mode.lighter)}\\}`).test(own)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its section does not quote its lighter "${mode.lighter}"`);
     }
     expect(wrong, "minor modes without their section, or whose section lacks its command or its lighter").toEqual([]);
     // the four modes named before this piece are still held
