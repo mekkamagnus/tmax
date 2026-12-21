@@ -140,8 +140,9 @@ const OF_713 = ["major-mode-prefix-bindings"];
 /** #690 (`g O` picks a heading from a list over the index of the buffer): one command enters M-x, `buffer-index-pick`
  *  (buffers.tlisp), and with it two functions that are not commands enter the callables — the table of its prompt
  *  (`buffer-index-table`) and the function that accepts a row (`buffer-index-accept`). The commands are the 274 and
- *  the callables the 1681 (the 1678 after #713 and these three). */
-const OF_690 = ["buffer-index-accept", "buffer-index-pick", "buffer-index-table"];
+ *  the callables the 1683 (the 1678 after #713 and these five: piece 2 of #690 adds `buffer-index-preview` and
+ *  `markdown-tag-table`, the table of the list of the tags). */
+const OF_690 = ["buffer-index-accept", "buffer-index-pick", "buffer-index-preview", "buffer-index-table", "markdown-tag-table"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
@@ -230,7 +231,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 274 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407, the nine of #497 and the one of #690) and the 1681 callables (#690 adds its three: buffer-index-pick, buffer-index-table and buffer-index-accept; #713 adds its one: major-mode-prefix-bindings; the 1677 of #691, the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497, the two of #503, the two of #504, the two of #624 and the twelve of #691)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 274 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407, the nine of #497 and the one of #690) and the 1683 callables (#690 adds its five: buffer-index-pick, buffer-index-table, buffer-index-accept and, in its piece 2, buffer-index-preview and markdown-tag-table; #713 adds its one: major-mode-prefix-bindings; the 1677 of #691, the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497, the two of #503, the two of #504, the two of #624 and the twelve of #691)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -249,7 +250,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1681 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1683 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

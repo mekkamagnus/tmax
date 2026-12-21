@@ -204,22 +204,24 @@ describe("#690 piece 2 — the preview of the list of the headings, through the 
     }
   });
 
-  test("with the preview one key of the list draws at most four screens (it prints its count)", { timeout: 120_000 }, async () => {
+  test("after one key of the list every screen the client draws shows the heading under the cursor: no screen shows a state in between (it prints its counts)", { timeout: 120_000 }, async () => {
     const c = await clientOn("long.md", LONG);
     try {
       await c.cursorAway();
       await c.openHeadings();
-      // a screen is one erase of the display (`ESC [ 2 J`) in the output of the client since the mark. The wait does
-      // not depend on the preview: the count is read on the code before the change too (the row prints it)
-      const mark = c.tui.mark();
-      c.tui.write(DOWN);
-      await sleep(600);
-      const output = c.tui.outputSince(mark);
-      const screens = output.split("\u001b[2J").length - 1;
-      console.log(`#690 piece 2 on the real path: one key of the list (Down) with the preview drew ${screens} screens (${output.length} bytes)`);
-      // the setup proves itself: the key reached the list (the selection is on the second row)
-      expect(await c.evalIn('(hashmap-get (minibuffer-state-get) "selection")')).toBe("1");
-      expect(screens).toBeLessThanOrEqual(4);
+      // a screen is one erase of the display (`ESC [ 2 J`) in the output of the client since the mark; the client
+      // draws again at each poll of 200 ms, with or without a key (RECORD-690, M-5). What is asked is that every
+      // screen of the window after a key shows the line of the heading under the cursor
+      for (const [name, key, line] of [["Down", DOWN, 3], ["Down again", DOWN, 5], ["Up", "\x1b[A", 3]] as const) {
+        const mark = c.tui.mark();
+        c.tui.write(key);
+        await sleep(800);
+        const output = c.tui.outputSince(mark);
+        const firstLines = output.split("\u001b[2J").slice(1).map((screen) => Number(/(?:^|\n) *(\d+) │/.exec(screen.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, ""))?.[1] ?? -1));
+        console.log(`#690 piece 2 on the real path: after ${name}, ${firstLines.length} screens in 800 ms, their first lines ${JSON.stringify(firstLines)}`);
+        expect(firstLines.length).toBeGreaterThanOrEqual(2);
+        expect(firstLines.every((first) => first === line)).toBe(true);
+      }
     } finally {
       await c.tui.stop();
     }

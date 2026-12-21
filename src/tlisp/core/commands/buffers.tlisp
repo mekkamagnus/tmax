@@ -1,6 +1,6 @@
 (defmodule editor/commands/buffers
   (export buffer-detail-more-recent-p buffer-detail-candidate buffer-detail-name buffer-completion-table buffer-recency-list buffer-recency-rotation buffer-index-of buffer-special-p buffer-rotation-list switch-buffer-accept switch-buffer buffer-name current-buffer-name clear-splash-if-present switch-to-buffer open-file revert-buffer next-buffer previous-buffer kill-buffer-yes-no-table kill-buffer-save-accept kill-buffer rename-buffer-interactive rename-buffer bury-buffer
-  bury-buffer-and-switch buffer-index buffer-index-pick buffer-index-table buffer-index-accept)
+  bury-buffer-and-switch buffer-index buffer-index-pick buffer-index-table buffer-index-preview buffer-index-accept)
 
 ;; buffers.tlisp --- Interactive buffer completion
 
@@ -389,10 +389,20 @@ name."
     (set! tree (cdr tree))))
 
 (defun buffer-index-table (input action)
-  "The completion table of the pick-list over the index: its category, or the rows built at the opening."
+  "The completion table of the pick-list over the index: its category and the name of its preview, or the rows built at the opening."
   (if (string= action "metadata")
-    (hashmap "category" "plain")
+    (hashmap "category" "plain" "preview" "buffer-index-preview")
     buffer-index-rows))
+
+;; The preview of the list (#690): the stack asks it with the value of the selected row on every change of the
+;; selection and puts the cursor and the top back itself when no row is selected and when the prompt closes.
+(defun buffer-index-preview (value)
+  "Show the place VALUE (its line and its column, both from 1) as the preview of the row that holds it: the cursor goes there and the top of the viewport to its line, so that the row is the first of the window."
+  (let ((place (string-split value ":")))
+    (let ((line (- (string-to-number (nth 0 place)) 1)))
+      (progn
+        (cursor-move line (- (string-to-number (nth 1 place)) 1))
+        (viewport-top-set line)))))
 
 (defun buffer-index-accept (value)
   "Put the cursor on the entry of the index whose row had VALUE (its line and column, both from 1)."

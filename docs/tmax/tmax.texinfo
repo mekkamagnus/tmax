@@ -3284,9 +3284,11 @@ by heading in the order of the buffer, without its @samp{#} marks,
 indented two cells by level after the first and with the number of its
 line beside it,
 as @samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the
-rows that hold what is typed.  @kbd{Enter} puts the cursor on the heading
-picked, at its first column; @kbd{C-g} closes the list and leaves the
-cursor and the viewport as they were, and the command prints no message.
+rows that hold what is typed.  While the selection moves, the buffer shows
+the heading under the cursor, on the first row of the window.  @kbd{Enter}
+puts the cursor on the heading picked, at its first column; @kbd{C-g}
+closes the list and leaves the cursor and the viewport as they were, and
+the command prints no message.
 In a buffer of another major mode the list is that of the named
 places of that mode (@ref{The Index of a Buffer}); when there are none,
 the message @samp{No headings found} is shown and no list opens.
@@ -4454,11 +4456,13 @@ line that is no heading, it says @code{No parent heading}.
 Pick a heading (@code{markdown-heading-outline}): the list of the
 headings of the buffer opens in the completion stack, one row by heading
 in the order of the buffer, without its @samp{#} marks, indented two
-cells by level and with the number of its line beside it, as
-@samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the rows
-that hold what is typed.  @kbd{Enter} puts the cursor on the heading
-picked, at its first column; @kbd{C-g} closes the list and leaves the
-cursor and the viewport as they were.  With no heading in the buffer,
+cells by level after the first and with the number of its line beside it,
+as @samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the rows
+that hold what is typed.  While the selection moves, the buffer shows
+the heading under the cursor, on the first row of the window.  @kbd{Enter}
+puts the cursor on the heading picked, at its first column; @kbd{C-g}
+closes the list and leaves the cursor and the viewport as they were.  With
+no heading in the buffer,
 the message @code{No headings found} is shown and no list opens
 (@ref{Key Bindings}, @kbd{g O}, for a buffer of another major mode).
 @end table

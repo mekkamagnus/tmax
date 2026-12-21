@@ -123,14 +123,13 @@ Another line with #urgent`;
     expect(line).toBeGreaterThan(0);
   });
 
-  test("markdown-tag-list finds unique tags", async () => {
+  test("markdown-tag-list lists the unique tags of the buffer to pick one: one row by tag in the completion stack, with the number of its line (a list since piece 2 of #690; one message before)", async () => {
     const editor = await setupMdEditor(doc);
-    const result = executeTlisp(editor, `(markdown-tag-list)`);
-    expect(result.type).toBe("string");
-    const msg = expectTlispString(result);
-    expect(msg).toContain("important");
-    expect(msg).toContain("review");
-    expect(msg).toContain("urgent");
+    executeTlisp(editor, `(markdown-tag-list)`);
+    const displays = executeTlisp(editor, `(mapcar (lambda (row) (hashmap-get row "display")) (hashmap-get (minibuffer-state-get) "matches"))`);
+    expect((displays.value as { value: unknown }[]).map((row) => row.value)).toEqual(["#important  2", "#review  2", "#urgent  3"]);
+    executeTlisp(editor, `(minibuffer-cancel)`);
+    expect(editor.getState().mode).toBe("normal");
   });
 
   test("markdown-prev-tag moves backward", async () => {

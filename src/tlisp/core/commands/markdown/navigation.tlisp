@@ -5,7 +5,7 @@
     markdown-headings-flat markdown-heading-at markdown-heading-level
     markdown-fold-toggle markdown-fold-close-all markdown-fold-open-all
     markdown-fold-by-level markdown-visibility-cycle
-    markdown-next-tag markdown-prev-tag markdown-scan-tags markdown-tag-list
+    markdown-next-tag markdown-prev-tag markdown-scan-tags markdown-tag-list markdown-tag-table
     markdown-next-footnote markdown-prev-footnote
     markdown-push-position markdown-jump-back)
 
@@ -229,24 +229,57 @@ Skips lines inside fenced code blocks (edge fix)."
           (message "Tag: #%s" (nth 2 found)))
         (message "No previous tag"))))
 
+(defvar markdown-tag-rows nil
+  "The rows of the list of the unique tags of the buffer, in the order of their first occurrence.")
+
+(defun tag-known-p (tag names)
+  "Answer t when TAG is one of NAMES, a list of names of tags. A helper of the list of the tags: its name names no command of Markdown."
+  (if (null names)
+    nil
+    (if (string= tag (car names)) t (tag-known-p tag (cdr names)))))
+
+(defun tag-rows-build (tags)
+  "Make the rows of the list from TAGS, the answer of `markdown-scan-tags': one row by tag, at its first occurrence. The value of a row is the place of that occurrence (its line and the column of the first letter of the tag, both from 1), as the value of a row of the pick-list over the index; its display is the tag and the number of its line. A helper of the list of the tags: its name names no command of Markdown."
+  (let ((rows (list))
+        (names (list)))
+    (while (not (null tags))
+      (let* ((found (car tags))
+             (tag (nth 2 found))
+             (line (number-to-string (+ (nth 0 found) 1))))
+        (if (null (tag-known-p tag names))
+          (progn
+            (set! names (cons tag names))
+            (set! rows
+              (cons
+                (hashmap
+                  "value" (concat line ":" (number-to-string (+ (nth 1 found) 1)))
+                  "display" (concat "#" tag "  " line))
+                rows)))))
+      (set! tags (cdr tags)))
+    (reverse rows)))
+
+(defun markdown-tag-table (input action)
+  "The completion table of the tags of the buffer: its category and the name of its preview, or the rows built at the opening."
+  (if (string= action "metadata")
+    (hashmap "category" "plain" "preview" "buffer-index-preview")
+    markdown-tag-rows))
+
+;; The list of the unique tags (#690): the one other list that declares the preview of the completion stack. Its
+;; preview and its accept function are those of the pick-list over the index: both read a place.
 (defun markdown-tag-list ()
-  "List all unique tags in the buffer."
+  "List the unique tags of the buffer to pick one: one row by tag with the number of the line of its first occurrence; the buffer shows the tag under the cursor, Enter puts the cursor on it, C-g leaves the buffer as it was. With no tag, the message `No tags found` and no list."
   (interactive)
-  (let ((tags (markdown-scan-tags))
-        (unique '())
-        (i 0))
-    (while (< i (length tags))
-      (let ((tag (nth 2 (nth i tags)))
-            (already nil)
-            (j 0))
-        (while (and (< j (length unique)) (not already))
-          (if (string= (nth j unique) tag)
-              (set! already t))
-          (set! j (+ j 1)))
-        (if (not already)
-            (set! unique (cons tag unique))))
-      (set! i (+ i 1)))
-    (message "Tags: %s" (string-join " " (reverse unique)))))
+  (set! markdown-tag-rows (tag-rows-build (markdown-scan-tags)))
+  (if (null markdown-tag-rows)
+    (message "No tags found")
+    (completing-read
+      "Tag: "
+      "markdown-tag-table"
+      nil
+      t
+      ""
+      "markdown-tag-history"
+      "buffer-index-accept")))
 
 ;;; ── Footnote navigation ───────────────────────────────────────────────
 

@@ -60,8 +60,37 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
       index
       (minibuffer-exact-selection-index-recursive input (cdr matches) (+ index 1)))))
 
+;; THE PREVIEW OF A LIST (#690). A table that answers "preview" in its metadata names a FUNCTION (a
+;; name: a session is public, serializable data). The stack asks it with the value of the selected
+;; row on every refresh of the session, so that the buffer shows the row under the cursor. The
+;; function is asked again by a key that changes nothing in the selection (`Left`, `Right`): it
+;; shows a row and never toggles. The STACK keeps the place of the opening in the session
+;; ("preview-return": the line of the cursor, its column and the top of the viewport) and is the
+;; one that puts the cursor and the top back: when no row is selected, when the prompt closes
+;; (on Enter too: the accept function starts from the place of the opening) and when another
+;; prompt is opened over this one. So "C-g leaves the cursor and the viewport as they were" holds
+;; for every list, whatever its preview does.
+
+(defun minibuffer-preview-return (session)
+  "Put the cursor and the top of the viewport where they were at the opening of SESSION, when it is a session that keeps a place of return."
+  (if (hashmapp session)
+    (let ((place (hashmap-get session "preview-return")))
+      (if place
+        (progn
+          (cursor-move (nth 0 place) (nth 1 place))
+          (viewport-top-set (nth 2 place)))))))
+
+(defun minibuffer-preview (session)
+  "Show the selected row of SESSION: ask the preview it names with the value of that row or, with no row selected, put the cursor and the top back."
+  (let ((preview (hashmap-get session "preview-function")))
+    (if preview
+      (let ((candidate (vertico-selected-candidate)))
+        (if candidate
+          (funcall preview (hashmap-get candidate "value"))
+          (minibuffer-preview-return session))))))
+
 (defun minibuffer-replace-session (session)
-  "Replace the active semantic session and republish it."
+  "Replace the active semantic session, show its selected row and republish it."
   (let ((selected (hashmap-get session "selection")))
     (let ((scroll (minibuffer-scroll-for-selection
                     selected
@@ -70,6 +99,7 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
       (let ((updated (hashmap-set session "scroll" scroll)))
         (progn
           (minibuffer-state-set updated)
+          (minibuffer-preview updated)
           (minibuffer-set (hashmap-get updated "input"))
           (vertico-publish))))))
 
@@ -95,10 +125,13 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
             "selection" selection)))))))
 
 (defun completing-read (prompt table predicate require-match initial-input history accept-function)
-  "Start a named, serializable completion read."
+  "Start a named, serializable completion read. When the metadata of TABLE answers `preview`, that names the function asked with the value of the selected row, and the session keeps the place of return."
   (setq minibuffer-generation (+ minibuffer-generation 1))
   (setq minibuffer-opened minibuffer-generation)
-  (let ((metadata (completion-table-dispatch table initial-input "metadata")))
+  (let* ((metadata (completion-table-dispatch table initial-input "metadata"))
+         (preview (completion-metadata-get metadata "preview")))
+    ;; a prompt opened over one that kept a place of return gives that place back first
+    (minibuffer-preview-return (minibuffer-state-get))
     (let ((session
             (hashmap
               "prompt" prompt
@@ -117,6 +150,8 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
               "return-mode" (editor-mode)
               "return-focus" (editor-cursor-focus)
               "accept-function" accept-function
+              "preview-function" preview
+              "preview-return" (if preview (list (cursor-line) (cursor-column) (viewport-top-get)))
               ;; RFC-029 §8.7 badge: filtered/total. The unfiltered count is
               ;; taken once at open (input "" sees every candidate).
               "total-count" (length (completion-all-completions "" table predicate))
@@ -259,6 +294,8 @@ its own opening; a handler called by hand gets nil."
 (defun minibuffer-close ()
   (let ((session (minibuffer-state-get)))
     (progn
+      ;; a prompt that kept a place of return gives it back, on Enter as on C-g
+      (minibuffer-preview-return session)
       (minibuffer-state-clear)
       (minibuffer-view-clear)
       (minibuffer-clear)

@@ -1,3 +1,4 @@
+# #690 piece 2 — the preview of a list: markdown-tag-table joins the public functions (the table of the list of the tags, found by name through the completion stack). Its two helpers of the list are named tag-known-p and tag-rows-build (no markdown- prefix: they are not commands).
 # #691 — the index of a buffer: markdown-heading-at, markdown-heading-level and markdown-headings-flat join the public functions of the markdown (navigation.tlisp asks the one scanner of the headings). The note of #681 before this one said that the defuns the pieces before added are written as the sources have them.
 markdown-align-table
 markdown-align-tables-in-buffer
@@ -139,6 +140,7 @@ markdown-table-reduce
 markdown-table-row-p
 markdown-table-to-latex
 markdown-tag-list
+markdown-tag-table
 markdown-toggle-bold
 markdown-toggle-checkbox
 markdown-toggle-code

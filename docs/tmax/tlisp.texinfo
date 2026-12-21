@@ -3021,8 +3021,15 @@ The manual of the editor says how a mode declares its index, under
 Open a list of the entries that @code{buffer-index} gives, one row by entry,
 and wait for a choice: the name of the entry without its marks, indented two
 cells by its level after the first, then the number of its line from 1.  Typing narrows the
-list; @kbd{Enter} puts the cursor on the line and the column of the entry
-picked; @kbd{C-g} closes the list and moves nothing.  When the buffer has no
+list.
+While the selection moves, the buffer shows the entry under the cursor.  The
+preview is not code of this command: the table of the list answers
+@code{"preview"} in its metadata, which names a function
+(@code{buffer-index-preview}) that the completion stack asks with the value
+of the selected row; the stack itself puts the cursor and the viewport back
+when no row is selected and when the prompt closes.  @kbd{Enter} puts the
+cursor on the line and the column of the entry picked; @kbd{C-g} closes the
+list and moves nothing.  When the buffer has no
 entry, the message is @samp{No headings found} and no list opens.  This
 command takes no argument.
 @end deffn
