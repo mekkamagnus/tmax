@@ -14,7 +14,8 @@ round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | | |
+| F-1 | 1 | C-9 | MAJOR | The measure alone that C-9 names is written nowhere: the record holds no time at 500 headings with and without the preview, no line that says the lock or the load; the only numbers are those the row of piece 1 prints among its 13 rows (`round-1-piece.log:210`, `step5-batch-1.log:75`), the least of three, not a measure alone | fixed after round 1 (M-8) |
+| F-2 | 1 | C-9 | MINOR | The window of the row of the keys on the real path begins at the key and not at the first sign of its effect: the client draws five times a second while nothing is pressed (M-5), so a screen drawn between the mark and the effect of the key shows the line of before the key and is refused — a red that is false, never a green that is false (seen twice of three keys in `probe-screens-2.log:16` and `:27`) | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -167,9 +168,19 @@ landed there and there is no preview). The scripts are `GRADE/690p2/` (not commi
   enters the callables; the change answers 1683 where the census gave 1681 + 1: the stack finds a TABLE by name,
   so `markdown-tag-table` enters beside `buffer-index-preview`. The spec's census names both since
   (`bd80f3f8`), with the search that gives them.
-## Round 1
+## Round 1 — 2026-12-21
 
-Not run.
+- **Head:** `a4c28678` (the code as `04de83a8`, "feat(completion): #690 piece 2 — the preview of a list: a hook in the completion stack, the headings and the tags show what is under the cursor"; the rows as `78d73a04`). **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-8 and C-10 MET; C-9 NOT MET (findings 1 and 2); C-11 and C-12 DEFERRED. `GRADE: 8/10`. The whole answer is `GRADE/690p2/round-1/grade.md` (40 lines; started 14:12:06, ended 14:17:46).
+- **Coach:** glm-5.4[1m], two lines by finding and two members (`GRADE/690p2/round-1/COACH.md`, 4 lines; 14:19 to 14:22). Each line was read against the code before the fix; all four confirm.
+- **Classes:** two in the piece. (1) A number that a criterion names has no measure alone, written (F-1, MEMBER-1: the script of the measure was written but never run, measured WITH the preview only, headed its lines "M-5" — a name the record gives to the measure of the screens, timed two keys as one, and printed a least where the comparison prints medians). (2) The window of a read on the real path begins at the key and not at the first sign of its effect (F-2, MEMBER-2: the row of Enter slept a fixed 300 ms and then read the place, with no frame waited for).
+- **Fix after round 1, by class:**
+  1. `GRADE/690p2/measure-preview.test.ts` is the measure of C-9 (its lines are headed "M-8"), one number by key, the median beside the least, every line naming the tree it was read on by its head; `GRADE/690p2/measure-c9-chain.sh` runs it twice INSIDE one take of the lock of the machine: on the head of the branch (the preview in) and on a clone of main `b09bd781` at the literal folder `/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/c690p2` (the preview out), so the two numbers stand side by side (M-8). The Evidence of C-9 in the spec names M-8.
+  2. The reader of the screens is `readScreens`, taken out of the row of the keys: the screens at the head of the window that still show the state before the key are the idle cadence and are left out; what is refused is a screen AFTER the first one of the key whose first line is another. Three rows pin it (the idle head then three of the key reads no state in between; new, old, new reads one in between; a window where the key never shows counts nothing). The row of Enter waits for the frame that shows the second heading on the first row of the window, where it slept a fixed 300 ms.
+- **The red of the fix:** the fix changes rows of the real client and adds a row; the file ran whole on the fix (`logs/fix-rows-1.log`, 14:24): 13 pass, 0 fail. What the fix guards was SEEN in the probes (`probe-screens-2.log:16` and `:27`: the first screen of a window held the state before the key, on two keys of three).
+- **A trial of the script of the mutation run** (`logs/mutations-trial-control-3/`, 14:13): the copy is made and checked, the control started — and hit its own limit of ten minutes (exit 124 at 607 s) under the load of the baseline of another tab that held the lock. The trial proves the mechanics of the script, not a green control; the control green is the first line of the chain of the end, which runs under the lock of the piece itself.
+- **Commits of the fix:** `2d3f58d4`, "test(completion): #690 piece 2 — after round 1: the window of a read on the real path begins at the first sign of the key"; then the commit of the Evidence of C-9 in the spec and the commit of this record.
+- **Tokens (bytes / 4):** prompt 10671, spec 3960, summary 1045, measured 3674, verdict 780, coach 1329.
 
 ## Evidence (written once, at the end)
 
