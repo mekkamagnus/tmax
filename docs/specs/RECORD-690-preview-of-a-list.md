@@ -77,6 +77,34 @@ landed there and there is no preview). The scripts are `GRADE/690p2/` (not commi
   `minibuffer-accept`; `minibuffer-cancel` has one caller besides its own defun, the dispatch of `C-g` and `Escape`.
   `completing-read` is called on 7 lines and `read-from-minibuffer` on 16; no line changes in the piece. The items
   of `g O` are at `tmax.texinfo:3280` and `:4453`; the entry `buffer-index-pick` at `tlisp.texinfo:3020`.
+  - Read for the place of return: the session of a prompt is carried to the frame of the client and set back into
+    the editor at the next key, as JSON (`src/server/server.ts:1215` and `:1242`, `cloneJsonValue`). So the place is
+    three numbers in a list in the session, a JSON value, and the rows through the real client prove that it
+    survives the trip.
+- **M-4 — the red of the rows on the code of today (C-11).** The file `test/unit/preview-of-a-list-690.test.ts`,
+  twelve rows, through `GRADE/690p2/one.ts` on `31b02a39` (the branch holds the spec and the record; no file of `src/`
+  differs from main `b09bd781`; `logs/red-first-2.log`, 13:42): 10 fail, 2 pass.
+  - Red by name: through the real client, "while the selection moves the screen shows the heading" (the wait for the
+    first heading on the first row of the window timed out: the screen began at line 98, the cursor on line 120);
+    "Enter puts the cursor on the heading picked" (after `Down` the editor read `120:5:80` where the row asks
+    `2:0:2`: no preview moved the cursor); "the one other list" (after `M-x markdown-tag-list` the screen held the
+    message `Tags: important review` and no list: the wait for `Tag:` timed out). In the editor of the process: "a
+    table that declares a preview is asked with the value" (the session names no preview function: `nil`); "the
+    opening and each move of the selection put the cursor and the top" (`120:5:80` for `0:0:0`); "`C-g` and `Escape`
+    each give the line, the column and the top back" (`120:5:80` for `2:0:2` after `Down`); "a prompt without a
+    preview opened over a previewed one" (the same read); "the one other list" (no session: `nil`); "a buffer with no
+    tag" (the status line says `Tags: ` and not `No tags found`); "the manual says at its two items `g O`" (the
+    items do not say that the buffer shows the heading).
+  - Green on that code: two rows that pin what stays. "With the preview one key of the list draws at most four
+    screens": without a preview one `Down` drew 3 screens (11,448 bytes; a screen is one `ESC [ 2 J` in the output
+    of the client since the mark) — the same number as M-1, counted here by the erase alone. "A prompt WITHOUT a
+    preview is as before": its session holds neither key, `Down` moves nothing, and a cursor moved by a command
+    stays moved after `C-g`.
+  - A first run of the same file (`logs/red-first.log`, 13:40) gave 12 fail, and two of them were not the red of
+    the defect: the row of the tags through the real client waited for a word (`intro`) that its buffer does not
+    hold, so its setup failed before the command ran; and the row of the prompt without a preview read a key the
+    session does not hold as `undefined` where the editor answers `nil`. Both were changed and the file ran again
+    under a new name: the red above is the second run.
 
 ## Round 1
 
