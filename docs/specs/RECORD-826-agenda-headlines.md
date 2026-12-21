@@ -311,4 +311,32 @@ of more than one line is graded again).
 
 The criteria marked `(record)` in the spec are judged from these lines.
 
-- **C-17 (red seen first):** MET. M-2.
+- **C-16 (the cost measured):** MET. M-4 to M-7, measured before round 1: the scan of the journal of the user
+  26.7 ms of the processor and the whole view 23.8 (M-4); the growth with the set (M-5: 1000 tasks, 449 ms the
+  scan and 677 the view; 5000 tasks, 2288 and 6318); a line by its kind (M-6); the keys of the view (M-7). The
+  code of the scan did not change after round 2. `Enter` changed in round 4 (it reads the list of the buffers
+  before it opens or shows a file) and was not measured again: it reads no file.
+- **C-17 (red seen first):** MET. M-2 (the file of rows on the source of main: 0 pass, 37 fail); M-14 (round 1:
+  seven rows on the module before the fix); M-16 (round 2: three); M-18 (the rows of the two survivors of the
+  mutation run, each red on its mutant); M-21 (the three rows of Q-1); M-24 (round 4: four, then one); M-27 (the
+  row of the setter, round 5).
+- **C-18 (the end):** MET.
+  - **The chain e3 under the lock**, 03:34:13 to 04:20:25 on 2026-12-22 (it had waited in the queue since
+    02:12:06), on `d5bcf202`: the code is that of `d4b71a32`, and the commits after it touch the spec and the
+    record alone. The logs are under `GRADE/826/kit/landing/` (`e3-chain.log.part` says the hours).
+  - **The mutation run** (03:34 to 03:47): 60 mutants, 60 killed; the control 91 pass, 0 fail. The survivor of e1
+    that no row could kill, S1, was a dead guard of the module (M-18).
+  - **The full unit suite** (25 m 4 s): 9720 rows across 491 files: 9691 pass, 10 skip, 1 todo, 18 fail. By name
+    against the baseline of `f5c1a5f5`, named with `--sha` (the merge base `b3caa41e` has no baseline, and what
+    main brought since is five files under `docs/rfcs/`): 14 as on main; 1 as on main alone (the row of #374 "the
+    daily note from a buffer in another folder": red alone on the tree of main and on the branch, the same error);
+    3 green alone on both trees (two rows of #428 and one of RFC-043: chance rows of the suite); 1 gone. The logs:
+    `e3-chain-suite-compare.log`, `e3-chain-suite-alone.log` and `kit/logs/e3-alone-branch.log`,
+    `e3-alone-branch-2.log`.
+  - **The sweep** (385.05 s): 63 passed, 2 failed, `eval-27-eval-last-sexp-buffer` and `eval-47-tabs-viewport-misc`,
+    the two known on main (M-17).
+  - **The typechecks:** `typecheck:src`, `typecheck:test` and `typecheck` exit 0.
+  - **The content check** (`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`): exit 0 just
+    before the push of `issue-826:main`, without force.
+  - **The first chain of the end**, e1 on `e2ddc9f0`, is M-17; its one name NEW was green alone on both trees
+    (M-19), and it was not red in e3.

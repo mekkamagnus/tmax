@@ -1,6 +1,6 @@
 # SPEC-826 — the agenda shows the headlines that carry a state tag (RFC-063, piece 1) (#826)
 
-Status: in grading, branch `issue-826`
+Status: landed on 2026-12-22, grade 9 at round 5 (glm-5.4[1m]); the code head `d4b71a32`, the heavy runs of the end on `d5bcf202`; the branch `issue-826`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-826-agenda-headlines.md` beside this file. This file changes only when
