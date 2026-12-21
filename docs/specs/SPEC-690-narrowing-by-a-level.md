@@ -1,6 +1,7 @@
 # SPEC-690 — the narrowing by a level: a digit typed at the head of the input keeps the rows of one level (#690)
 
-Status: in grading, branch `issue-690-p3`; piece 3 of 3, the last of #690.
+Status: landed on main `8ed09b58` on 2026-12-21 at 20:11, grade 9 at round 1 (the bar reached at its first round);
+piece 3 of 3, the last of #690. The branch was `issue-690-p3`; it started from main `88d4d03b` and was not rebased.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-690-narrowing-by-a-level.md` beside this file. This file changes only when the

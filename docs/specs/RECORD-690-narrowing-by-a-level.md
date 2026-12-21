@@ -147,3 +147,7 @@ make is written `none`, with its reason in a clause.
 - **The chain e1** (19:18:49) counts for nothing: it was started inside a tool call and the tab stopped it at two
   minutes by the pids of its processes, read with their start times; its take ended its four processes itself (the
   receipt in `landing/e1-take.log`) and its disposable copy was removed by its exact name.
+- **Typechecks:** src, test and whole: exit 0 in the chain e2 and again on `8ed09b58` before the landing
+  (`landing/landing-typecheck-*.log`). The content check from `origin/main` to the head: exit 0.
+- **Landing:** main `8ed09b58`, on 2026-12-21 at 20:11 — a fast-forward from `88d4d03b` (main had not moved: no
+  rebase), the push `issue-690-p3:main` without force. Grade 9 at round 1.
