@@ -79,6 +79,7 @@ text editor.
 * Buffer Management::           Working with multiple buffers.
 * Dired::                        Managing the files of a directory.
 * Markdown::                     The keys of a buffer of markdown.
+* The Markdown Agenda::         The headings that carry a state tag.
 * The ADW View::                 Browsing the runs of the agent workflows.
 * Configuration::              Customizing tmax with init files.
 * Plugin System::               Extending tmax with plugins.
@@ -4053,7 +4054,7 @@ their marks.  In the plan buffer:
 never deleted.
 
 
-File: tmax.info,  Node: Markdown,  Next: The ADW View,  Prev: Dired,  Up: Top
+File: tmax.info,  Node: Markdown,  Next: The Markdown Agenda,  Prev: Dired,  Up: Top
 
 13 Markdown
 ***********
@@ -4603,9 +4604,81 @@ the shell as it is; ‘js’, ‘jsx’, ‘ts’ and ‘tsx’ to ‘bun run -�
      wins).
 
 
-File: tmax.info,  Node: The ADW View,  Next: Configuration,  Prev: Markdown,  Up: Top
+File: tmax.info,  Node: The Markdown Agenda,  Next: The ADW View,  Prev: Markdown,  Up: Top
 
-14 The ADW View
+14 The Markdown Agenda
+**********************
+
+“The agenda” lists, in the read-only buffer ‘*Agenda*’, the headings of
+the Markdown files of a set of folders that carry a “state tag”, one
+heading a row, grouped by state.  A heading is a task for the agenda
+when one of the state tags is among its tags.  Open it with ‘M-x’ and
+the name ‘markdown-agenda’: no key is bound to it.  The buffer is in the
+major mode ‘agenda’ and carries a keymap of its own: the keys below are
+keys of the agenda; the other keys are those of the normal state.
+
+   A “tag” is a word after ‘#’: letters, digits, a hyphen or an
+underscore, at the start of the heading or after a character that is
+none of these.  ‘#todo’ is a tag; ‘#todolist’ is a tag of another name;
+a ‘#’ inside a word is no tag (‘C#’, ‘issue#12’); the marks of a heading
+are no tag.  A tag is read as it is written: ‘#TODO’ is not ‘#todo’.
+The “state tags” are ‘todo’, ‘next’, ‘doing’, ‘completed’ and
+‘cancelled’.  The agenda reads headings only: a checkbox line is never a
+task, with a state tag or without.  A heading is read by the rule of the
+scanner of the buffer, as the headings of a buffer are read (*note
+Markdown::): a line inside a fenced block of code is not a heading.
+
+‘Enter’
+     Open the file of the task under the cursor, with the cursor on its
+     heading (‘markdown-agenda-jump’).  On a line that is no task, the
+     status line says ‘No task on this line’.
+‘g’
+     Read the files again (‘markdown-agenda-refresh’); the cursor stays
+     on its line.
+‘q’
+     Close the agenda (‘markdown-agenda-quit’).
+
+   Each row shows the state tag, the other tags, the file and the line
+of its heading, and the text of the heading without its tags:
+     Agenda: ~/Documents/md-journal (3 tasks)
+
+     Todo (2)
+     #todo  #tmax  daily.md:14  fix the parser crash on lambdas
+       #todo  daily.md:18  write the failing row first
+     Next (1)
+     #next  daily.md:11  call the bank
+   The groups stand in the order of the state tags; a state with no task
+has no group.  A “subtask” is a task under a task heading, at any deeper
+level up to the next heading of a level at or above the task; it is
+indented under its parent.  A heading without a state tag is no task and
+does not break the tree: a task under it keeps the nearest task heading
+above it as its parent.  A task whose parent stands in another group
+keeps its indent.
+
+   The files are read from the disk each time the view is built: every
+file whose name ends in ‘.md’ under each folder and under the folders
+below it, with ‘.git’ and ‘node_modules’ left out.  No file is opened in
+a buffer.  A heading typed and not saved is not in the agenda until it
+is saved; when a scanned file has a buffer with changes not saved, the
+first lines of the view say so.  The first line names the folders and
+the number of the tasks; a folder that cannot be read is said there.
+
+   The folders are set in the init file (*note Configuration::) with
+‘markdown-agenda-folders-set’; by default the agenda reads
+‘~/Documents/md-journal’.  The state tags, in the order of the groups,
+are set with ‘markdown-agenda-state-tags-set’, as names without the
+hash:
+     (markdown-agenda-folders-set '("~/Documents/md-journal" "~/notes"))
+     (markdown-agenda-state-tags-set '("open" "doing" "done"))
+
+   The dates under a headline (‘Due:’, ‘Sch:’, ‘Closed:’), a view that
+follows the changes of the files, and a change of state made from the
+view are not read yet.
+
+
+File: tmax.info,  Node: The ADW View,  Next: Configuration,  Prev: The Markdown Agenda,  Up: Top
+
+15 The ADW View
 ***************
 
 The “ADW view” reads what the agent workflows of a project wrote and
@@ -4618,7 +4691,7 @@ asked of it says ‘Buffer is read-only’.  The keys of the view are told
 with each buffer; every other key is the key of the normal state that it
 is in any buffer.
 
-14.1 Opening the view
+15.1 Opening the view
 =====================
 
 ‘M-x adw’ opens the buffer ‘*ADW*’.  With nothing set up it lists the
@@ -4636,7 +4709,7 @@ written by the pipeline of RFC-056) or by run of a tab
 (‘<tab-label>-<date>.jsonl’).  Nothing is searched for: a project is
 listed when its folder is named, or when it is the current one.
 
-14.2 The list
+15.2 The list
 =============
 
 One row by run, newest first.  A row reads ‘ended’ when the ledger holds
@@ -4671,7 +4744,7 @@ request in words.
      where it was, or ‘*scratch*’ when that buffer is gone (read in the
      code).  The status line says ‘ADW: closed’.
 
-14.3 A run
+15.3 A run
 ==========
 
 The buffer of a run says what its ledger holds and, when the folder of
@@ -4726,7 +4799,7 @@ it is named after that ledger (read in the code).
      the cursor of the list goes to the row of that run, or to the first
      row when the run is no longer listed (read in the code).
 
-14.4 Follow
+15.4 Follow
 ===========
 
 While follow is on and a buffer of the view is open, a timer of one
@@ -4737,7 +4810,7 @@ stops the timer, and the timer stops by itself when the last buffer of
 the view is closed another way: a closed view costs nothing.
 ‘(adw-set-follow nil)’ in the init file starts with follow off.
 
-14.5 What the view does not do
+15.5 What the view does not do
 ==============================
 
 The view reads files and writes buffers, nothing else.  It does not
@@ -4751,14 +4824,14 @@ the ledger: the titles of the issues on the board are not fetched.
 
 File: tmax.info,  Node: Configuration,  Next: Plugin System,  Prev: The ADW View,  Up: Top
 
-15 Configuration
+16 Configuration
 ****************
 
 tmax is configured through T-Lisp scripts.  The primary configuration
 file is ‘~/.config/tmax/init.tlisp’, which is loaded automatically when
 the editor starts.
 
-15.1 The Init File
+16.1 The Init File
 ==================
 
 Create or edit ‘~/.config/tmax/init.tlisp’ to customize tmax.  This file
@@ -4787,7 +4860,7 @@ environment, so you have access to the full T-Lisp editor API.
 
      (key-bind "zz" "(center-cursor)" "normal")
 
-15.2 Custom Init File Path
+16.2 Custom Init File Path
 ==========================
 
 You can specify a custom init file on the command line:
@@ -4798,7 +4871,7 @@ You can specify a custom init file on the command line:
 
      tmax --init-file /dev/null
 
-15.3 Reloading Configuration
+16.3 Reloading Configuration
 ============================
 
 To reload your init file without restarting the editor:
@@ -4809,7 +4882,7 @@ To reload your init file without restarting the editor:
 
      tmax -e '(eval-init-file)'
 
-15.4 Evaluating a Buffer
+16.4 Evaluating a Buffer
 ========================
 
 You can evaluate the contents of the current buffer as T-Lisp code:
@@ -4819,7 +4892,7 @@ You can evaluate the contents of the current buffer as T-Lisp code:
    This is particularly useful with the ‘*scratch*’ buffer for testing
 T-Lisp expressions interactively.
 
-15.5 Init File T-Lisp Functions
+16.5 Init File T-Lisp Functions
 ===============================
 
 ‘(init-file-path)’
@@ -4829,7 +4902,7 @@ T-Lisp expressions interactively.
 ‘(eval-buffer)’
      Evaluate the current buffer's text as T-Lisp code.
 
-15.6 Editor Settings
+16.6 Editor Settings
 ====================
 
 The editor state includes the following configurable settings:
@@ -4845,7 +4918,7 @@ The editor state includes the following configurable settings:
 ‘auto-save’
      Whether to automatically save changes (default: false).
 
-15.7 Macro Recording and Playback
+16.7 Macro Recording and Playback
 =================================
 
 tmax supports Vim-style keyboard macro recording:
@@ -4867,14 +4940,14 @@ tmax supports Vim-style keyboard macro recording:
      q         Stop recording
      @a       Replay the macro
 
-15.8 T-Lisp Standard Library
+16.8 T-Lisp Standard Library
 ============================
 
 The T-Lisp interpreter includes a standard library of built-in
 functions.  These are available in the global environment without any
 imports.
 
-15.8.1 Arithmetic
+16.8.1 Arithmetic
 -----------------
 
 ‘(+ A B ...)’
@@ -4904,7 +4977,7 @@ imports.
 ‘(max A B ...)’
      Maximum.
 
-15.8.2 Comparison
+16.8.2 Comparison
 -----------------
 
 ‘(= A B)’
@@ -4916,7 +4989,7 @@ imports.
 ‘(eq A B)’
      Identity/equality test.
 
-15.8.3 List Operations
+16.8.3 List Operations
 ----------------------
 
 ‘(cons A B)’
@@ -4940,7 +5013,7 @@ imports.
 ‘(length SEQ)’
      Return the length of a list or string.
 
-15.8.4 String Operations
+16.8.4 String Operations
 ------------------------
 
 ‘(substring STR START END)’
@@ -4958,7 +5031,7 @@ imports.
 ‘(string-downcase STR)’
      Convert to lowercase.
 
-15.8.5 Predicates
+16.8.5 Predicates
 -----------------
 
 ‘(null X)’
@@ -4984,7 +5057,7 @@ imports.
 ‘(not X)’
      Logical negation.
 
-15.8.6 Special Forms
+16.8.6 Special Forms
 --------------------
 
 ‘(quote X)’
@@ -5004,7 +5077,7 @@ imports.
 ‘(cond (TEST1 EXPR1) (TEST2 EXPR2) ...)’
      Multi-branch conditional.
 
-15.8.7 Quasiquote
+16.8.7 Quasiquote
 -----------------
 
 ‘`TEMPLATE’
@@ -5016,7 +5089,7 @@ imports.
      Unquote-splicing: evaluate EXPR and splice the resulting list into
      the surrounding list.
 
-15.8.8 Hash Maps
+16.8.8 Hash Maps
 ----------------
 
 ‘(hashmap KEY1 VAL1 ...)’
@@ -5032,7 +5105,7 @@ imports.
 ‘(hashmap-has-key? MAP KEY)’
      Return true if MAP contains KEY.
 
-15.8.9 Keymaps
+16.8.9 Keymaps
 --------------
 
 ‘(defkeymap NAME)’
@@ -5044,7 +5117,7 @@ imports.
 ‘(keymap-lookup KEYMAP KEY)’
      Look up a key binding, following parent keymap chains.
 
-15.8.10 I/O
+16.8.10 I/O
 -----------
 
 ‘(print X)’
@@ -5053,14 +5126,14 @@ imports.
 
 File: tmax.info,  Node: Plugin System,  Next: Frontends,  Prev: Configuration,  Up: Top
 
-16 Plugin System
+17 Plugin System
 ****************
 
 tmax supports a plugin system through the TLPA (T-Lisp Package Archive)
 repository.  Plugins are T-Lisp scripts that extend the editor's
 functionality.
 
-16.1 Plugin Management
+17.1 Plugin Management
 ======================
 
 Plugins are managed through T-Lisp functions:
@@ -5076,14 +5149,14 @@ Plugins are managed through T-Lisp functions:
 ‘(plugin-info NAME)’
      Return metadata about an installed plugin.
 
-16.2 Plugin Installation Directory
+17.2 Plugin Installation Directory
 ==================================
 
 Installed plugins are stored in ‘~/.config/tmax/tlpa/’.  Each plugin is
 a T-Lisp file (or a directory containing a main T-Lisp file) that is
 loaded into the editor's T-Lisp environment.
 
-16.3 Available Plugins
+17.3 Available Plugins
 ======================
 
 The TLPA repository includes plugins such as:
@@ -5101,7 +5174,7 @@ The TLPA repository includes plugins such as:
 ‘example-plugin’
      Example plugin demonstrating the plugin API.
 
-16.4 Creating Plugins
+17.4 Creating Plugins
 =====================
 
 To create a plugin, write a T-Lisp script that defines functions, key
@@ -5118,7 +5191,7 @@ submit it to the TLPA repository.
 
      (key-bind "SPC tn" "(toggle-line-numbers)" "normal")
 
-16.5 Submitting Plugins
+17.5 Submitting Plugins
 =======================
 
 Plugins can be submitted to the TLPA repository for inclusion.  Each
@@ -5128,7 +5201,7 @@ license, and optional homepage URL.
 
 File: tmax.info,  Node: Frontends,  Next: Troubleshooting,  Prev: Plugin System,  Up: Top
 
-17 Frontends
+18 Frontends
 ************
 
 tmax supports multiple interchangeable frontends.  All frontends
@@ -5136,7 +5209,7 @@ communicate with the editor core through the same interface, and the
 daemon/client architecture enables remote frontends via JSON-RPC over
 Unix sockets.
 
-17.1 TUI Frontend (Default)
+18.1 TUI Frontend (Default)
 ===========================
 
 The default frontend is a TUI (Terminal User Interface) client that
@@ -5157,7 +5230,7 @@ frameworks or dependencies.
      tmaxclient --tui  Start TUI connected to running daemon
      bun run tui       Start TUI directly
 
-17.2 Ink Frontend (React)
+18.2 Ink Frontend (React)
 =========================
 
 The Ink frontend uses the Ink (https://github.com/vadimdemedes/ink)
@@ -5168,14 +5241,14 @@ more complex UI layouts.
    The Ink frontend is located in ‘src/frontend/’ and uses the same
 editor core API as the TUI frontend.
 
-17.3 Steep Frontend
+18.3 Steep Frontend
 ===================
 
 The Steep frontend is an experimental native terminal frontend that
 provides an alternative rendering approach.  It is under active
 development.
 
-17.4 Selecting a Frontend
+18.4 Selecting a Frontend
 =========================
 
 The frontend is determined by how you launch tmax:
@@ -5191,10 +5264,10 @@ customization.
 
 File: tmax.info,  Node: Troubleshooting,  Next: Command Reference,  Prev: Frontends,  Up: Top
 
-18 Troubleshooting
+19 Troubleshooting
 ******************
 
-18.1 The Daemon Will Not Start
+19.1 The Daemon Will Not Start
 ==============================
 
 If ‘tmax --daemon’ fails:
@@ -5208,7 +5281,7 @@ If ‘tmax --daemon’ fails:
           which bun
           bun --version
 
-18.2 Key Bindings Not Working
+19.2 Key Bindings Not Working
 =============================
 
 If custom key bindings from your init file are not taking effect:
@@ -5221,7 +5294,7 @@ If custom key bindings from your init file are not taking effect:
    • Check the ‘*Messages*’ buffer for error messages:
           tmaxclient --messages
 
-18.3 The Editor Freezes or Does Not Respond
+19.3 The Editor Freezes or Does Not Respond
 ===========================================
 
    • Make sure you are not in command mode or M-x mode with a pending
@@ -5232,7 +5305,7 @@ If custom key bindings from your init file are not taking effect:
           tmax --stop
           tmax
 
-18.4 File Encoding Issues
+19.4 File Encoding Issues
 =========================
 
 tmax reads and writes files using UTF-8 encoding.  If you encounter
@@ -5241,7 +5314,7 @@ encoding issues, verify that your terminal is configured for UTF-8:
      echo $LANG
      Should contain "UTF-8"
 
-18.5 Init File Errors
+19.5 Init File Errors
 =====================
 
 If the init file contains errors, tmax will log them to the ‘*Messages*’
@@ -5253,7 +5326,7 @@ buffer but will still start.  Check the messages:
 
      tmax --init-file /dev/null
 
-18.6 Getting Help
+19.6 Getting Help
 =================
 
 tmax includes a built-in help system:
@@ -5276,14 +5349,14 @@ tmax includes a built-in help system:
 
 File: tmax.info,  Node: Command Reference,  Next: Index,  Prev: Troubleshooting,  Up: Top
 
-19 Command Reference
+20 Command Reference
 ********************
 
 This chapter provides a brief summary of available commands.  For full
 documentation of each function, use the built-in help system (*note
 Troubleshooting::).
 
-19.1 Editor API Categories
+20.1 Editor API Categories
 ==========================
 
 The T-Lisp editor API is organized into the following modules:
@@ -5360,7 +5433,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘Macro Persistence (macro-persistence)’
      Save and load macros to/from files.
 
-19.2 Cursor Functions
+20.2 Cursor Functions
 =====================
 
 ‘(cursor-position)’
@@ -5372,7 +5445,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(cursor-column)’
      Return the current column number (zero-indexed).
 
-19.3 Mode Functions
+20.3 Mode Functions
 ===================
 
 ‘(editor-mode)’
@@ -5387,7 +5460,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(editor-quit)’
      Quit the editor.
 
-19.4 File Functions
+20.4 File Functions
 ===================
 
 ‘(read-file-content FILENAME)’
@@ -5395,7 +5468,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(write-file-content FILENAME CONTENT)’
      Write CONTENT to FILENAME.
 
-19.5 LSP Diagnostics Functions
+20.5 LSP Diagnostics Functions
 ==============================
 
 ‘(lsp-diagnostics-list)’
@@ -5411,7 +5484,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(lsp-diagnostics-has-errors)’
      Return true if there are any error-level diagnostics.
 
-19.6 Hook Functions
+20.6 Hook Functions
 ===================
 
 ‘(add-hook HOOK-NAME FUNCTION)’
@@ -5421,7 +5494,7 @@ The T-Lisp editor API is organized into the following modules:
 ‘(run-hooks HOOK-NAME)’
      Execute all functions attached to the named hook.
 
-19.7 Testing Framework
+20.7 Testing Framework
 ======================
 
 The T-Lisp interpreter includes a built-in testing framework:
@@ -5449,7 +5522,7 @@ The T-Lisp interpreter includes a built-in testing framework:
 ‘(deftest-suite NAME () BODY)’
      Define a test suite.
 
-19.8 T-Lisp REPL
+20.8 T-Lisp REPL
 ================
 
 The standalone ‘tlisp’ CLI provides a REPL, one-shot evaluation, script
@@ -5501,6 +5574,8 @@ Index
 * ~/.config/tmax/init.tlisp:             Configuration.      (line   13)
 * ~/.config/tmax/tlpa/:                  Plugin System.      (line   29)
 * ADW view:                              The ADW View.       (line    6)
+* agenda, markdown:                      The Markdown Agenda.
+                                                             (line    6)
 * agent workflows, browsing:             The ADW View.       (line    6)
 * ANSI terminal:                         Frontends.          (line   14)
 * API categories:                        Command Reference.  (line   13)
@@ -5739,6 +5814,8 @@ Index
 * starting daemon:                       Daemon/Client Architecture.
                                                              (line   15)
 * starting tmax:                         Basic Usage.        (line    9)
+* state tag:                             The Markdown Agenda.
+                                                             (line    6)
 * status line:                           Basic Usage.        (line   59)
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
@@ -5801,40 +5878,41 @@ Index
 
 Tag Table:
 Node: Top1309
-Node: Introduction4399
-Node: Installation7137
-Node: Daemon/Client Architecture9273
-Node: Basic Usage13124
-Node: Editing Modes16109
-Node: Normal Mode16689
-Node: Insert Mode17294
-Node: Characters17875
-Node: Visual Mode19394
-Node: Command Mode20252
-Node: M-x Mode21883
-Node: The View of a Terminal22840
-Node: Major Modes25239
-Node: Built-in Major Modes26145
-Node: The Index of a Buffer30166
-Node: Mode Detection31162
-Node: Buffers of the Tools34068
-Node: The Buffer of the REPL63601
-Node: Pages of Help66604
-Node: Minor Modes80413
-Node: Key Bindings81606
-Node: Operators and Text Objects184417
-Node: Search and Replace186739
-Node: Kill Ring188333
-Node: Buffer Management190104
-Node: Dired192576
-Node: Markdown199153
-Node: The ADW View231184
-Node: Configuration238081
-Node: Plugin System245416
-Node: Frontends247616
-Node: Troubleshooting249690
-Node: Command Reference252159
-Node: Index258773
+Node: Introduction4468
+Node: Installation7206
+Node: Daemon/Client Architecture9342
+Node: Basic Usage13193
+Node: Editing Modes16178
+Node: Normal Mode16758
+Node: Insert Mode17363
+Node: Characters17944
+Node: Visual Mode19463
+Node: Command Mode20321
+Node: M-x Mode21952
+Node: The View of a Terminal22909
+Node: Major Modes25308
+Node: Built-in Major Modes26214
+Node: The Index of a Buffer30235
+Node: Mode Detection31231
+Node: Buffers of the Tools34137
+Node: The Buffer of the REPL63670
+Node: Pages of Help66673
+Node: Minor Modes80482
+Node: Key Bindings81675
+Node: Operators and Text Objects184486
+Node: Search and Replace186808
+Node: Kill Ring188402
+Node: Buffer Management190173
+Node: Dired192645
+Node: Markdown199222
+Node: The Markdown Agenda231260
+Node: The ADW View234965
+Node: Configuration241873
+Node: Plugin System249208
+Node: Frontends251408
+Node: Troubleshooting253482
+Node: Command Reference255951
+Node: Index262565
 
 End Tag Table
 

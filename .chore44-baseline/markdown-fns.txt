@@ -1,5 +1,14 @@
+# #826 — the agenda of the headings that carry a state tag (markdown/agenda.tlisp): four commands (markdown-agenda, markdown-agenda-jump, markdown-agenda-quit, markdown-agenda-refresh), two setters (markdown-agenda-folders-set, markdown-agenda-state-tags-set) and two scans (markdown-agenda-scan-folders, markdown-agenda-scan-text) join the public functions. The helpers of the module are named agenda- (no markdown- prefix: they are not commands).
 # #690 piece 2 — the preview of a list: markdown-tag-table joins the public functions (the table of the list of the tags, found by name through the completion stack). Its two helpers of the list are named tag-known-p and tag-rows-build (no markdown- prefix: they are not commands).
 # #691 — the index of a buffer: markdown-heading-at, markdown-heading-level and markdown-headings-flat join the public functions of the markdown (navigation.tlisp asks the one scanner of the headings). The note of #681 before this one said that the defuns the pieces before added are written as the sources have them.
+markdown-agenda
+markdown-agenda-folders-set
+markdown-agenda-jump
+markdown-agenda-quit
+markdown-agenda-refresh
+markdown-agenda-scan-folders
+markdown-agenda-scan-text
+markdown-agenda-state-tags-set
 markdown-align-table
 markdown-align-tables-in-buffer
 markdown-anchor-slug

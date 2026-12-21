@@ -82,6 +82,7 @@ const MANUAL_LINES = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8").
  * of the plan buffer that `x` opens from the listing of `dired` (that buffer is in no major mode of its own).
  */
 const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
+  agenda: ["agenda"],
   backtrace: ["backtrace"],
   dired: ["dired", "dired-delete-plan"],
   grep: ["grep-results"],

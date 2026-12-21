@@ -1,0 +1,692 @@
+/**
+ * @file markdown-agenda-826.test.ts
+ * @description #826 (RFC-063, piece 1): the agenda shows the headlines that carry a state tag.
+ *
+ * A heading is a task for the agenda when one of the STATE TAGS is among its tags (RFC-063, 10.1); a checkbox line
+ * is never a task (11.1). The command `markdown-agenda` opens the special buffer `*Agenda*`; its rows are grouped
+ * by state. No key is bound in this piece.
+ *
+ * The rows drive an editor of the process. The folder of the fixture is made under the private temp folder of the
+ * run and removed at the end by an operand that is checked first.
+ *
+ * Two readers are written HERE, apart from the code of the editor, and are the expected values of the rows:
+ * - the TABLES below: every line of the two files of the fixture, so that a number of a line is read from its
+ *   table and never typed by hand;
+ * - `scanHeadings` (`src/editor/api/markdown-headings.ts`), the one scanner of the headings of a buffer: the
+ *   headings the agenda reads in a text are those the buffer reads, at their line, their level and their name.
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Editor } from "../../src/editor/editor.ts";
+import { scanHeadings } from "../../src/editor/api/markdown-headings.ts";
+import { Either } from "../../src/utils/task-either.ts";
+import { createString } from "../../src/tlisp/values.ts";
+import type { TLispValue } from "../../src/tlisp/types.ts";
+import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+
+// ── the fixture ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The lines of `daily.md`. A row reads a number of a line from this table (`DAILY.indexOf(…)`). */
+const DAILY = [
+  "# 2026-12-21",
+  "",
+  "## Journal",
+  "",
+  "Tested the scrolling view today.",
+  "",
+  "## fix the parser crash on lambdas #todo #tmax",
+  "Due: 2026-12-24",
+  "",
+  "### write the failing row first #todo",
+  "",
+  "- [ ] a checkbox with a state tag #next",
+  "- [x] a checkbox that is done #completed",
+  "",
+  "## call the bank #next",
+  "Sch: 2026-12-22",
+  "",
+  "### notes on the measure",
+  "",
+  "#### a subtask two levels under a task #todo",
+  "",
+  "## write the agenda RFC #completed",
+  "",
+];
+/** The lines of `project/note.md`, a folder under the folder of the fixture. */
+const NOTE = [
+  "# Project: the completion prototype",
+  "",
+  "## Write the renderer spike #tmax #next",
+  "Due: 2026-12-24",
+  "",
+  "### measure the gathering cost first #todo",
+  "",
+  "### notes on the measure",
+  "",
+  "## file the issue #tmax #completed",
+  "Closed: 2026-12-21",
+  "",
+  "### learn C# #doing",
+  "",
+  "### fix issue#12 #cancelled",
+];
+
+const AGENDA = "*Agenda*";
+const MODULE = "src/tlisp/core/commands/markdown/agenda.tlisp";
+
+/** The folder of the fixture, canonical (the path the system answers: on macOS `/var` is `/private/var`). */
+let folder = "";
+const inFolder = (...parts: string[]): string => join(folder, ...parts);
+
+/** Removes the folder of the fixture. The operand is read and compared with what it is expected to be, first. */
+const removeFixture = (path: string): void => {
+  if (!path.startsWith(join(realpathSync(tmpdir()), "tmax-agenda-"))) throw new Error(`refused to remove "${path}"`);
+  rmSync(path, { recursive: true, force: true });
+};
+
+const writeFixture = (): void => {
+  // a row makes a folder of its own under the fixture: the next row finds the fixture as its tables say
+  removeFixture(join(folder, "plain"));
+  mkdirSync(inFolder("project"), { recursive: true });
+  mkdirSync(inFolder(".git"), { recursive: true });
+  writeFileSync(inFolder("daily.md"), `${DAILY.join("\n")}\n`, "utf-8");
+  writeFileSync(join(folder, "project", "note.md"), `${NOTE.join("\n")}\n`, "utf-8");
+  writeFileSync(inFolder("empty.md"), "No heading in this file.\n", "utf-8");
+  writeFileSync(inFolder("daily.md~"), "## a backup of the editor #todo\n", "utf-8");
+  writeFileSync(inFolder("project", "notes.txt"), "## not a Markdown file #todo\n", "utf-8");
+  writeFileSync(inFolder(".git", "hidden.md"), "## a file of the repository #todo\n", "utf-8");
+};
+
+// ── reading T-Lisp ─────────────────────────────────────────────────────────────────────────────────────────
+
+type Flat = { type: string; value: unknown };
+
+/** A value of T-Lisp as JavaScript: nil is null, a list an array, a hashmap an object. */
+const toJs = (value: TLispValue): unknown => {
+  const flat = value as unknown as Flat;
+  switch (flat.type) {
+    case "string":
+    case "number":
+    case "boolean":
+      return flat.value;
+    case "nil":
+      return null;
+    case "list":
+      return (flat.value as TLispValue[]).map(toJs);
+    case "hashmap":
+      return Object.fromEntries([...(flat.value as Map<string, TLispValue>)].map(([key, held]) => [key, toJs(held)]));
+    default:
+      return flat.type;
+  }
+};
+
+/** A text as a literal of T-Lisp. */
+const lit = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n")}"`;
+
+const js = (ed: Editor, form: string): unknown => toJs(executeTlisp(ed, form));
+
+/** One editor of the process, the markdown commands loaded (the aggregator loads the agenda with them). */
+const editor = async (): Promise<EditorFixture> => {
+  const fixture = await createEditorFixture();
+  executeTlisp(fixture.editor, '(require-module "editor/commands/markdown")');
+  return fixture;
+};
+
+/** The agenda on the folder of the fixture. */
+const agenda = (ed: Editor, folders: string[] = [folder]): void => {
+  executeTlisp(ed, `(markdown-agenda-folders-set (list ${folders.map(lit).join(" ")}))`);
+  executeTlisp(ed, "(markdown-agenda)");
+};
+
+const lines = (ed: Editor): string[] => (js(ed, "(buffer-text)") as string).split("\n");
+
+/** The rows of the view: its lines that carry a task, by the end of their text. */
+const lineOf = (ed: Editor, text: string): number => {
+  const found = lines(ed).findIndex((line) => line.endsWith(text));
+  if (found < 0) throw new Error(`no line of the agenda ends with "${text}": ${JSON.stringify(lines(ed))}`);
+  return found;
+};
+
+/** One heading as `markdown-agenda-scan-text` answers it. */
+type Heading = { line: number; level: number; name: string; state: string | null; tags: string[]; text: string; depth: number };
+/** One task as `markdown-agenda-scan-folders` answers it: a heading, its file and the folder of the set that holds it. */
+type Task = Heading & { file: string; root: string };
+
+const scanText = (ed: Editor, text: string): Heading[] => js(ed, `(markdown-agenda-scan-text ${lit(text)})`) as Heading[];
+const scanFolders = (ed: Editor, folders: string[] = [folder]): Task[] =>
+  js(ed, `(markdown-agenda-scan-folders (list ${folders.map(lit).join(" ")}))`) as Task[];
+
+const at = (table: readonly string[], text: string): number => {
+  const found = table.indexOf(text);
+  if (found < 0) throw new Error(`"${text}" is not a line of the table`);
+  return found;
+};
+
+beforeAll(() => {
+  folder = realpathSync(mkdtempSync(join(tmpdir(), "tmax-agenda-")));
+});
+
+beforeEach(writeFixture);
+
+afterAll(() => removeFixture(folder));
+
+// ── the scan of a text ─────────────────────────────────────────────────────────────────────────────────────
+
+describe("#826: the scan of a text (markdown-agenda-scan-text)", () => {
+  test("a heading is a task when a state tag stands anywhere in its tag list; its text is the heading without its tags", async () => {
+    const ed = (await editor()).editor;
+    const texts = [
+      "## #todo write the renderer spike",
+      "## write the renderer spike #todo",
+      "## write the renderer spike #tmax #todo",
+      "## write the renderer spike #todo #tmax",
+    ];
+    const scanned = texts.flatMap((text) => scanText(ed, text));
+    expect(scanned.map((h) => [h.state, h.tags, h.text])).toEqual([
+      ["todo", [], "write the renderer spike"],
+      ["todo", [], "write the renderer spike"],
+      ["todo", ["tmax"], "write the renderer spike"],
+      ["todo", ["tmax"], "write the renderer spike"],
+    ]);
+    expect(scanned.every((h) => h.level === 2 && h.depth === 0)).toBe(true);
+  });
+
+  test("the five states are read: todo, next, doing, completed, cancelled", async () => {
+    const ed = (await editor()).editor;
+    const text = "## a #todo\n## b #next\n## c #doing\n## d #completed\n## e #cancelled\n";
+    expect(scanText(ed, text).map((h) => h.state)).toEqual(["todo", "next", "doing", "completed", "cancelled"]);
+  });
+
+  test("#todolist is a tag of another name: not the state todo", async () => {
+    const ed = (await editor()).editor;
+    const [h] = scanText(ed, "## write the renderer spike #todolist");
+    expect(h?.state).toBeNull();
+    expect(h?.tags).toEqual(["todolist"]);
+    expect(h?.text).toBe("write the renderer spike");
+  });
+
+  test("a # inside a word is no tag: C# and issue#12", async () => {
+    const ed = (await editor()).editor;
+    expect(scanText(ed, "## learn C#")[0]).toMatchObject({ state: null, tags: [], text: "learn C#" });
+    expect(scanText(ed, "## fix issue#12")[0]).toMatchObject({ state: null, tags: [], text: "fix issue#12" });
+    expect(scanText(ed, "## learn C# #doing")[0]).toMatchObject({ state: "doing", tags: [], text: "learn C#" });
+  });
+
+  test("the marks of a heading are not a tag: a heading named todo is not a task", async () => {
+    const ed = (await editor()).editor;
+    expect(scanText(ed, "## todo")[0]).toMatchObject({ level: 2, name: "todo", state: null, tags: [] });
+    expect(scanText(ed, "#### next")[0]).toMatchObject({ level: 4, state: null, tags: [] });
+    expect(scanText(ed, "## #next write")[0]).toMatchObject({ state: "next", tags: [], text: "write" });
+  });
+
+  test("a checkbox line is never a task, with a state tag or without", async () => {
+    const ed = (await editor()).editor;
+    expect(scanText(ed, "- [ ] call the bank #next\n- [x] a checkbox that is done #completed\n")).toEqual([]);
+    // Under a task, between two of its headings: it is no task and no parent.
+    const text = "## write the renderer spike #next\n- [ ] a checkbox under the task #todo\n### a subtask #todo\n";
+    const scanned = scanText(ed, text);
+    expect(scanned.map((h) => [h.line, h.state, h.depth])).toEqual([[0, "next", 0], [2, "todo", 1]]);
+  });
+
+  test("a tag is read as it is written: #TODO is not the state todo", async () => {
+    const ed = (await editor()).editor;
+    expect(scanText(ed, "## write the renderer spike #TODO")[0]).toMatchObject({ state: null, tags: ["TODO"] });
+  });
+
+  test("a heading with two state tags takes the first of the list of the states", async () => {
+    const ed = (await editor()).editor;
+    expect(scanText(ed, "## write the renderer spike #next #todo")[0]).toMatchObject({ state: "todo", tags: ["next"], text: "write the renderer spike" });
+  });
+
+  test("a heading without a state tag is no task and does not break the tree: the parent of a task is the nearest task heading above it", async () => {
+    const ed = (await editor()).editor;
+    const text = "## call the bank #next\n### notes on the measure\n#### a subtask under the notes #todo\n";
+    // The depth is counted for every heading (it is shown for a task alone): the notes are under one task.
+    expect(scanText(ed, text).map((h) => [h.line, h.level, h.state, h.depth])).toEqual([[0, 2, "next", 0], [1, 3, null, 1], [2, 4, "todo", 1]]);
+  });
+
+  test("a subtask two levels under its parent is at depth 2; a heading of a level at or above the parent ends its family", async () => {
+    const ed = (await editor()).editor;
+    const text = [
+      "# Project",
+      "## write the spike #next",
+      "### measure the cost #todo",
+      "#### draft the overlay #doing",
+      "### notes",
+      "#### a second draft #todo",
+      "## file the issue #completed",
+    ].join("\n");
+    expect(scanText(ed, text).map((h) => [h.line, h.state, h.depth])).toEqual([
+      [0, null, 0],
+      [1, "next", 0],
+      [2, "todo", 1],
+      [3, "doing", 2],
+      // `### notes` has the level of the task above it: that family ends here, under a heading with no state.
+      [4, null, 1],
+      [5, "todo", 1],
+      [6, "completed", 0],
+    ]);
+  });
+
+  test("a text with no heading answers an empty list; a heading of the first line and a text with no newline at its end are read", async () => {
+    const ed = (await editor()).editor;
+    expect(scanText(ed, "No heading here.\n\n- [ ] not one either #todo\n")).toEqual([]);
+    expect(scanText(ed, "# top #todo").map((h) => [h.line, h.level, h.state])).toEqual([[0, 1, "todo"]]);
+  });
+
+  test("a line inside a fenced block is not a heading; the heading after the fence is", async () => {
+    const ed = (await editor()).editor;
+    const FENCE = [
+      "## before the fence #todo",
+      "```md",
+      "## inside the fence #next",
+      "### deeper inside #todo",
+      "```",
+      "## after the fence #todo",
+      "~~~",
+      "## inside the tildes #todo",
+      "~~~",
+      "#### with more marks",
+      "````",
+      "```",
+      "## still inside #todo",
+      "````",
+      "## the last #completed",
+    ];
+    const text = FENCE.join("\n");
+    const taskOn = (line: string): [number, string] => [FENCE.indexOf(line), line.slice(line.lastIndexOf("#") + 1)];
+    // Three backticks close neither a fence of four nor the tildes; the marks of the headings `####` open none.
+    expect(scanText(ed, text).filter((h) => h.state !== null).map((h) => [h.line, h.state])).toEqual([
+      taskOn("## before the fence #todo"),
+      taskOn("## after the fence #todo"),
+      taskOn("## the last #completed"),
+    ]);
+  });
+
+  test("a line of backticks whose information holds a backtick opens no fence", async () => {
+    const ed = (await editor()).editor;
+    const WITH_BACKTICK = ["## a #todo", "```x`y", "## b #todo"];
+    expect(scanText(ed, WITH_BACKTICK.join("\n")).filter((h) => h.state !== null).map((h) => h.line)).toEqual([
+      WITH_BACKTICK.indexOf("## a #todo"),
+      WITH_BACKTICK.indexOf("## b #todo"),
+    ]);
+  });
+});
+
+describe("#826: one definition of a heading", () => {
+  test("every heading the scanner of a buffer reads in the Markdown files of the repository is a heading of the agenda, at its line, its level and its name", async () => {
+    const ed = (await editor()).editor;
+    const root = join(import.meta.dir, "../..");
+    const files = [
+      "README.md",
+      "CLAUDE.md",
+      "CONTEXT.md",
+      "docs/learnings.md",
+      "docs/specs/SPEC-691-buffer-index.md",
+      "docs/specs/RECORD-713-which-key-major-prefix.md",
+      "src/tlisp/CLAUDE.md",
+      "docs/templates/graded-spec-template.md",
+      "docs/specs/SPEC-713-which-key-major-prefix.md",
+    ].map((rel) => join(root, rel));
+    expect(files.length).toBeGreaterThan(5);
+    let headings = 0;
+    for (const file of files) {
+      const text = readFileSync(file, "utf-8");
+      // The text reaches the scanner as the editor reads a file (never through a literal: the reader of T-Lisp
+      // turns `\\n` in a literal into a newline, measured 2026-12-21 in GRADE/826/probe-4a.test.ts).
+      const agenda = (js(ed, `(markdown-agenda-scan-text (read-file-content ${lit(file)}))`) as Heading[]).map((h) => [h.line, h.level, h.name]);
+      const ofTheBuffer = scanHeadings(text.split("\n")).map((h) => [h.line, h.level, h.name]);
+      expect(agenda, file).toEqual(ofTheBuffer);
+      headings += agenda.length;
+    }
+    // What was compared is printed by the row (living files: a count names no number); nothing is pinned as a sum.
+    console.log(`#826: ${headings} headings of ${files.length} files read alike by the two scanners`);
+    expect(headings).toBeGreaterThan(3 * files.length); // every file holds headings: the row cannot pass on nothing
+  });
+});
+
+// ── the scan of folders ────────────────────────────────────────────────────────────────────────────────────
+
+describe("#826: the scan of folders (markdown-agenda-scan-folders)", () => {
+  /** The task on LINE of the table of its file under ROOT, as the scan answers it: its line, its level (the marks of the line), its name (the line without them), and what is given. */
+  const taskIn = (table: readonly string[], root: string, relative: string, line: string, state: string, tags: string[], depth: number): Task => {
+    const level = /^#+/.exec(line)![0]!.length;
+    const name = line.slice(level + 1);
+    return {
+      line: at(table, line),
+      level,
+      name,
+      state,
+      tags,
+      text: [state, ...tags].reduce((held, tag) => held.replace(` #${tag}`, ""), name),
+      depth,
+      file: join(root, relative),
+      root,
+    };
+  };
+  const daily = (line: string, state: string, tags: string[], depth: number): Task => taskIn(DAILY, folder, "daily.md", line, state, tags, depth);
+  // the folder of a task is the folder of the set that was read (the row names the file from there), not the folder of the file
+  const note = (line: string, state: string, tags: string[], depth: number): Task => taskIn(NOTE, folder, join("project", "note.md"), line, state, tags, depth);
+
+  test("the tasks of the folder, in the order of its files: the .md files, the folders under it, not .git, not a backup, not another extension", async () => {
+    const ed = (await editor()).editor;
+    expect(scanFolders(ed)).toEqual([
+      daily("## fix the parser crash on lambdas #todo #tmax", "todo", ["tmax"], 0),
+      daily("### write the failing row first #todo", "todo", [], 1),
+      daily("## call the bank #next", "next", [], 0),
+      // two levels under its task, through a heading with no state tag of the level between
+      daily("#### a subtask two levels under a task #todo", "todo", [], 1),
+      daily("## write the agenda RFC #completed", "completed", [], 0),
+      note("## Write the renderer spike #tmax #next", "next", ["tmax"], 0),
+      note("### measure the gathering cost first #todo", "todo", [], 1),
+      note("## file the issue #tmax #completed", "completed", ["tmax"], 0),
+      note("### learn C# #doing", "doing", [], 1),
+      note("### fix issue#12 #cancelled", "cancelled", [], 1),
+    ]);
+  });
+
+  test("the files are read from the disk at each scan: a task typed after one scan is in the next", async () => {
+    const ed = (await editor()).editor;
+    expect(scanFolders(ed).length).toBe(10);
+    appendFileSync(inFolder("daily.md"), "\n## read the paper #todo\n", "utf-8");
+    const scanned = scanFolders(ed);
+    expect(scanned.length).toBe(11);
+    // the order is that of the files: the new task of daily.md comes before the tasks of the folder under it
+    expect(scanned[5]).toMatchObject({ file: inFolder("daily.md"), state: "todo", text: "read the paper", depth: 0 });
+    expect(scanned[6]).toMatchObject({ file: join(folder, "project", "note.md"), text: "Write the renderer spike" });
+  });
+
+  test("a folder that is not there answers no task; the folders are read in the order of the list", async () => {
+    const ed = (await editor()).editor;
+    mkdirSync(inFolder("plain"), { recursive: true });
+    writeFileSync(inFolder("plain", "b.md"), "## in the plain folder #todo\n", "utf-8");
+    expect(scanFolders(ed, [inFolder("nowhere")])).toEqual([]);
+    expect(scanFolders(ed, [join(folder, "project"), inFolder("nowhere"), inFolder("plain")]).map((t) => t.text)).toEqual([
+      "Write the renderer spike",
+      "measure the gathering cost first",
+      "file the issue",
+      "learn C#",
+      "fix issue#12",
+      "in the plain folder",
+    ]);
+    expect(scanFolders(ed, [inFolder("plain"), join(folder, "project")]).map((t) => t.text).slice(0, 2)).toEqual([
+      "in the plain folder",
+      "Write the renderer spike",
+    ]);
+  });
+
+  test("the state tags are the user's: with other tags, only those make a task", async () => {
+    const ed = (await editor()).editor;
+    executeTlisp(ed, '(markdown-agenda-state-tags-set (list "doing" "completed"))');
+    try {
+      // the order of the scan, not of the states
+      expect(scanFolders(ed).map((t) => t.state)).toEqual(["completed", "completed", "doing"]);
+    } finally {
+      executeTlisp(ed, '(markdown-agenda-state-tags-set (list "todo" "next" "doing" "completed" "cancelled"))');
+    }
+    expect(scanFolders(ed).length).toBe(10);
+  });
+
+  test("the two setters refuse what is not theirs and keep what stood", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    const before = lines(ed)[0];
+    for (const form of [
+      '(markdown-agenda-state-tags-set (list "#todo"))',
+      '(markdown-agenda-state-tags-set "todo")',
+      '(markdown-agenda-state-tags-set (list "todo" ""))',
+      '(markdown-agenda-folders-set "~/nowhere")',
+    ]) {
+      expect(() => executeTlisp(ed, form), form).toThrow();
+    }
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[0]).toBe(before);
+    expect(() => executeTlisp(ed, '(markdown-agenda-state-tags-set (list))')).not.toThrow();
+    expect(scanFolders(ed)).toEqual([]);
+  });
+});
+
+// ── the view ───────────────────────────────────────────────────────────────────────────────────────────────
+
+describe("#826: the view (*Agenda*)", () => {
+  test("markdown-agenda opens the buffer *Agenda*: read-only, not modified, in the mode agenda and the normal state", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
+    expect(js(ed, "(major-mode-get)")).toBe("agenda");
+    expect(js(ed, "(buffer-read-only-p)")).toBe(true);
+    expect(js(ed, "(buffer-modified-p)")).toBe(false);
+    expect(js(ed, "(editor-mode)")).toBe("normal");
+  });
+
+  test("the scan reads the disk and opens no buffer: no file of the folder is in the list of the buffers", async () => {
+    const ed = (await editor()).editor;
+    const before = js(ed, "(buffer-list)") as string[];
+    agenda(ed);
+    const after = js(ed, "(buffer-list)") as string[];
+    expect(after.filter((name) => !before.includes(name))).toEqual([AGENDA]);
+  });
+
+  test("the first line names the folders and the number of the tasks", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (10 tasks)`);
+  });
+
+  test("the groups stand in the order of the states, each with its count; a state with no task has no group", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Todo (4)", "Next (2)", "Doing (1)", "Completed (2)", "Cancelled (1)"]);
+  });
+
+  test("a row shows the state, the other tags, the file and its line, and the text of the heading without its tags", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    const row = lines(ed)[lineOf(ed, "fix the parser crash on lambdas")];
+    expect(row).toBe(`#todo  #tmax  daily.md:${at(DAILY, "## fix the parser crash on lambdas #todo #tmax") + 1}  fix the parser crash on lambdas`);
+    expect(lines(ed)[lineOf(ed, "call the bank")]).toBe(`#next  daily.md:${at(DAILY, "## call the bank #next") + 1}  call the bank`);
+    expect(lines(ed)[lineOf(ed, "learn C#")]).toBe(`  #doing  project/note.md:${at(NOTE, "### learn C# #doing") + 1}  learn C#`);
+  });
+
+  test("a subtask is shown indented under its parent, and the rows of a group come in the order of the scan", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    const parent = lineOf(ed, "fix the parser crash on lambdas");
+    const child = lineOf(ed, "write the failing row first");
+    expect(lines(ed)[parent]?.startsWith("#todo")).toBe(true);
+    expect(child).toBe(parent + 1);
+    expect(lines(ed)[child]?.startsWith("  #todo")).toBe(true);
+    // A task under a heading with no state tag keeps its place in the tree: depth 1, shown with one indent.
+    expect(lines(ed)[lineOf(ed, "a subtask two levels under a task")]?.startsWith("  #todo")).toBe(true);
+    // A subtask whose parent is in another group keeps its depth.
+    expect(lines(ed)[lineOf(ed, "measure the gathering cost first")]?.startsWith("  #todo")).toBe(true);
+  });
+
+  test("the cursor stands on the first task when the view opens; a line that is no row is no task", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    const first = lineOf(ed, "fix the parser crash on lambdas");
+    expect(js(ed, "(cursor-line)")).toBe(first);
+    expect(lines(ed).slice(0, first).some((line) => line.endsWith("write the failing row first"))).toBe(false);
+  });
+
+  test("Enter on a row opens the file of the task and puts the cursor on its heading line; the agenda stays", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    const row = lineOf(ed, "a subtask two levels under a task");
+    executeTlisp(ed, `(cursor-move ${row} 0)`);
+    await ed.handleKey("Enter");
+    expect(js(ed, "(buffer-current)")).toBe(inFolder("daily.md"));
+    expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "#### a subtask two levels under a task #todo"));
+    expect(js(ed, "(cursor-column)")).toBe(0);
+    expect(js(ed, "(editor-mode)")).toBe("normal");
+    expect((js(ed, "(buffer-list)") as string[]).includes(AGENDA)).toBe(true);
+  });
+
+  test("Enter on a file that is open already switches to its buffer; Enter on a line that is no row stays in the agenda", async () => {
+    const ed = (await editor()).editor;
+    executeTlisp(ed, `(find-file-open ${lit(join(folder, "project", "note.md"))})`);
+    const before = js(ed, "(buffer-count)") as number;
+    agenda(ed);
+    const row = lineOf(ed, "file the issue");
+    executeTlisp(ed, `(cursor-move ${row} 0)`);
+    await ed.handleKey("Enter");
+    expect(js(ed, "(buffer-current)")).toBe(join(folder, "project", "note.md"));
+    expect(js(ed, "(cursor-line)")).toBe(at(NOTE, "## file the issue #tmax #completed"));
+    expect(js(ed, "(buffer-count)")).toBe(before + 1); // the agenda alone was added
+
+    executeTlisp(ed, `(switch-to-buffer ${lit(AGENDA)})`);
+    executeTlisp(ed, "(cursor-move 0 0)");
+    await ed.handleKey("Enter");
+    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
+    expect(js(ed, "(cursor-line)")).toBe(0);
+  });
+
+  test("g rebuilds the view from the disk: a task typed in a file is a row and a task gone is no row; the cursor stays on its line", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    const row = lineOf(ed, "call the bank");
+    executeTlisp(ed, `(cursor-move ${row} 0)`);
+    appendFileSync(inFolder("daily.md"), "\n## read the paper #todo\n", "utf-8");
+    await ed.handleKey("g");
+    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
+    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (11 tasks)`);
+    const typed = lineOf(ed, "read the paper");
+    const onDisk = readFileSync(inFolder("daily.md"), "utf-8").split("\n");
+    expect(lines(ed)[typed]).toBe(`#todo  daily.md:${onDisk.indexOf("## read the paper #todo") + 1}  read the paper`);
+    expect(lines(ed).slice(0, typed).some((line) => line === "Next (2)")).toBe(false); // it stands in its group, before Next
+    // the cursor stays on its line: the new row above moved the row of the bank one line down
+    expect(js(ed, "(cursor-line)")).toBe(row);
+    expect(lines(ed)[row + 1]?.endsWith("call the bank")).toBe(true);
+
+    // the file is written again from its table, without the bank and without the task typed above: 9 tasks
+    writeFileSync(inFolder("daily.md"), `${DAILY.filter((line) => !line.includes("call the bank")).join("\n")}\n`, "utf-8");
+    await ed.handleKey("g");
+    expect(lines(ed).some((line) => line.endsWith("call the bank"))).toBe(false);
+    expect(lines(ed).some((line) => line.endsWith("read the paper"))).toBe(false);
+    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (9 tasks)`);
+    expect(js(ed, "(buffer-modified-p)")).toBe(false);
+  });
+
+  test("the rows are built once per rebuild, never per key: a press of j, k or Enter reads no file, g reads the files again", async () => {
+    const ed = (await editor()).editor;
+    let reads = 0;
+    ed.getInterpreter().defineBuiltin("read-file-content", (args: TLispValue[]) => {
+      reads += 1;
+      return Either.right(createString(readFileSync(args[0]!.value as string, "utf-8")));
+    });
+    agenda(ed);
+    // The setup proves itself: the counter saw the rebuild read the three .md files of the fixture
+    // (daily.md, empty.md, project/note.md).
+    expect(reads).toBe(3);
+    const row = lineOf(ed, "call the bank");
+    await ed.handleKey("k");
+    await ed.handleKey("j");
+    executeTlisp(ed, `(cursor-move ${row} 0)`);
+    expect(reads).toBe(3); // j and k read nothing
+    await ed.handleKey("Enter");
+    // Enter reads ONE file: the file it opens (find-file-open reads it); the agenda reads none.
+    expect(reads).toBe(4);
+    expect(js(ed, "(buffer-current)")).toBe(inFolder("daily.md"));
+    executeTlisp(ed, `(switch-to-buffer ${lit(AGENDA)})`);
+    await ed.handleKey("g");
+    expect(reads).toBe(7); // g reads the three .md files again
+  });
+
+  test("the first line under the title says when a scanned file has a buffer with changes not saved, and says nothing when none has", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    expect(lines(ed)[1]).toBe("");
+    executeTlisp(ed, `(find-file-open ${lit(inFolder("daily.md"))})`);
+    executeTlisp(ed, '(buffer-insert "x")');
+    expect(js(ed, "(buffer-modified-p)")).toBe(true);
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[1]).toContain("daily.md");
+    expect(lines(ed)[1]).toMatch(/^Not saved.*daily\.md$/);
+    expect(lines(ed)[lineOf(ed, "call the bank")]?.endsWith("call the bank")).toBe(true);
+    executeTlisp(ed, "(set-buffer-modified-p false)");
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[1]).toBe("");
+  });
+
+  test("a folder that cannot be read is said in the first line, and the files that can be read are shown", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed, [inFolder("nowhere"), join(folder, "project")]);
+    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("nowhere")} (cannot read), ${join(folder, "project")} (5 tasks)`);
+    expect(lines(ed).some((line) => line.endsWith("file the issue"))).toBe(true);
+  });
+
+  test("no task at all: the view says so and Enter moves nothing", async () => {
+    const ed = (await editor()).editor;
+    mkdirSync(inFolder("plain"), { recursive: true });
+    writeFileSync(inFolder("plain", "a.md"), "## a heading with no state tag\n", "utf-8");
+    agenda(ed, [inFolder("plain")]);
+    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("plain")} (0 tasks)`);
+    expect(lines(ed).some((line) => /^No task/.test(line))).toBe(true);
+    await ed.handleKey("Enter");
+    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
+    expect(js(ed, "(cursor-line)")).toBe(0);
+  });
+
+  test("q closes the agenda; the command called again rebuilds the one buffer", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    executeTlisp(ed, "(markdown-agenda)");
+    expect((js(ed, "(buffer-list)") as string[]).filter((name) => name === AGENDA).length).toBe(1);
+    expect(lines(ed).filter((line) => line.startsWith("Agenda:")).length).toBe(1);
+    await ed.handleKey("q");
+    expect((js(ed, "(buffer-list)") as string[]).includes(AGENDA)).toBe(false);
+    expect(js(ed, "(buffer-current)")).not.toBe(AGENDA);
+    agenda(ed);
+    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
+    expect(js(ed, "(major-mode-get)")).toBe("agenda");
+    expect(lines(ed).some((line) => line.endsWith("call the bank"))).toBe(true);
+  });
+
+  test("the keys of the view are Enter, g and q in a keymap of the buffer; the state tags and the groups follow what the user set", async () => {
+    const ed = (await editor()).editor;
+    agenda(ed);
+    const keys = js(ed, '(mapcar (lambda (entry) (nth 0 entry)) (keymap-bindings-local (editor/keymaps/buffer-keymap "*Agenda*")))');
+    expect([...(keys as string[])].sort()).toEqual(["Enter", "g", "q"]);
+    executeTlisp(ed, '(markdown-agenda-state-tags-set (list "cancelled" "next"))');
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Cancelled (1)", "Next (2)"]);
+  });
+
+  test("no key opens the agenda in this piece: the module binds none, and the default folder is the journal of the user", async () => {
+    const ed = (await editor()).editor;
+    const source = readFileSync(join(import.meta.dir, "../..", MODULE), "utf-8");
+    expect(source).toContain("(defmodule editor/commands/markdown/agenda");
+    expect((source.match(/\(\s*key-bind\s/g) ?? []).length).toBe(0);
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[0]?.startsWith("Agenda: ~/Documents/md-journal")).toBe(true);
+    for (const key of ["SPC a", "SPC m a", "SPC x a", "g a"]) {
+      const binding = js(ed, `(key-binding-resolve ${lit(key)})`);
+      expect(JSON.stringify(binding), key).not.toContain("markdown-agenda");
+    }
+  });
+});
+
+describe("#826: the manual", () => {
+  test("the manual of the editor names the mode agenda and the command markdown-agenda, and its .info says the same", () => {
+    const sentence = "A heading is a task for the agenda when one of the state tags is among its tags.";
+    const sentenceBuilt = "A heading is a task for the agenda when one of the state tags is among its tags.";
+    const source = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf-8");
+    // the build fills a paragraph: its lines are compared with one blank where the build broke them
+    const built = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.info"), "utf-8").replace(/\s+/g, " ");
+    // a chapter of its own: the chapter Markdown is the span of the mode `markdown`, and a table of keys in it
+    // would be read as keys of that mode (test/unit/manual-mode-keys-470.test.ts)
+    expect(source).toContain("@chapter The Markdown Agenda");
+    expect(source).toContain("@code{markdown-agenda}");
+    expect(source).toContain(sentence);
+    expect(built).toContain("The Markdown Agenda");
+    expect(source).toContain("major mode @code{agenda}"); // the statement of the mode, as the section of a mode is found
+    expect(built).toContain("markdown-agenda");
+    expect(built).toContain(sentenceBuilt);
+    // the manual names the keys of the view, as the chapter of Dired names its own
+    for (const word of ["Enter", "Close the agenda", "Read the files again", "Open the file of the task under the cursor"]) expect(built, word).toContain(word);
+  });
+});
