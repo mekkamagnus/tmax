@@ -1,6 +1,6 @@
 # SPEC-453 — `C-n` and `C-p` in the normal state are `j` and `k` (#453)
 
-Status: in grading, branch `rfc054-u2`
+Status: landed on main `7f56a745` on 2026-12-21 at 18:2x, grade 9 at round 1 (`glm-5.4[1m]`); the branch `rfc054-u2`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-453-cn-cp-normal.md` beside this file. This file changes only when the goal, a
