@@ -638,7 +638,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         "  Load the module NAME again into the running editor, from the file PATH. Without PATH, from the file the module was loaded from; in a binary, when that is not a file on the disk, from the first file of the module that the loader finds there. The new definitions take effect at once; a defvar keeps its value; a form that fails leaves the module as it was. With NAME nil, the module is the one the file PATH declares. Answers t; an error of the file is signaled with its place. Without NAME, in a T-Lisp file buffer: the same as SPC l r.",
         // #805: the doc of the interaction mode holds the word too, and sorts after the functions
         "", "[lisp-interaction]  (major-mode)",
-        "  T-Lisp interaction (the *scratch* buffer): C-j prints the value of the form before the point into the buffer; the defun at the point is evaluated by C-M-x.",
+        "  T-Lisp interaction (the *scratch* buffer): C-j prints the value of the form before the point into the buffer; the defun at the point is evaluated by C-M-x, and in a buffer of any mode by SPC e f.",
       ]);
       expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",
@@ -809,8 +809,10 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       const theThreeOf805 = (t: string): string => t
         .replace("tmax.texinfo: Evaluate the top-level form at the cursor (@code{eval-defun}): the form\n", "")
         .replace("tmax.texinfo: Evaluate the top-level form at the cursor (@code{eval-defun}): the form\n", "")
-        .replace("tmax.texinfo: top-level form at the cursor by @kbd{SPC e f} (@code{eval-defun});\n", "");
-      expect(theThreeOf805(withoutLineNumbers(liveDefun))).toBe(withoutLineNumbers(recordDefun).replace("Helpgrep: defun  (14 matches)", "Helpgrep: defun  (17 matches)"));
+        .replace("tmax.texinfo: top-level form at the cursor by @kbd{SPC e f} (@code{eval-defun});\n", "")
+        .replace("tmax.texinfo: status line says @samp{eval-defun: no-top-level-form-at-point}.\n", "")
+        .replace(/\ntlisp\.texinfo: @code\{eval-last-sexp\}, @code\{eval-defun\} and @code\{eval-print-last-sexp\}[^\n]*/, "");
+      expect(theThreeOf805(withoutLineNumbers(liveDefun))).toBe(withoutLineNumbers(recordDefun).replace("Helpgrep: defun  (14 matches)", "Helpgrep: defun  (19 matches)"));
     } finally { fixture.dispose(); }
   });
 

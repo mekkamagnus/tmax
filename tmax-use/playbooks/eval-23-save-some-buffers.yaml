@@ -94,10 +94,8 @@ steps:
 
   # --- file-less modified buffer is reported + skipped, file buffer still saved ---
   - name: modify a file-less buffer (scratch)
-    # #198: a fresh daemon seeds the *scratch* splash read-only; a real
-    # user's first keystroke clears it via clear-splash-if-present — do the
-    # same before inserting.
-    eval: '(progn (buffer-switch "*scratch*") (clear-splash-if-present) (cursor-move 0 0) (buffer-insert "scratch-edit"))'
+    # #805: *scratch* holds the initial message and is editable; the text goes in at its beginning.
+    eval: '(progn (buffer-switch "*scratch*") (cursor-move 0 0) (buffer-insert "scratch-edit"))'
     expect:
       buffer_contains: "scratch-edit"
 

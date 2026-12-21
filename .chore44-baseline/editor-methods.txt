@@ -10,6 +10,7 @@
 # scroll of the buffer shown before is not carried into it).
 activateMajorModeForFile
 activeTerminalId
+adoptScratchIfEmpty
 applyModel
 applyUpdate
 applyWorkspace
@@ -117,7 +118,6 @@ setCurrentMajorMode
 setEchoOnly
 setEditorState
 shellTerminals
-showSplashIfEmpty
 start
 stop
 switchBufferSilent

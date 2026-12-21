@@ -1,6 +1,6 @@
 /**
  * @file markdown-src-block.test.ts
- * @description RFC-037 (#335) — src-block editing. C-c ' / SPC e opens a
+ * @description RFC-037 (#335) — src-block editing. C-c ' opens a
  *   fenced block's content in a *Src-Edit:<lang>* buffer with the language's
  *   major mode; C-c C-c writes back between the fences; C-c C-k discards.
  *   Covers detection (boundaries, no language, unclosed, multiple blocks),
@@ -141,11 +141,12 @@ describe("RFC-037: markdown-edit-src (open)", () => {
     expect(str(editor, "(buffer-current)")).toBe("note.md");
   });
 
-  test("SPC e opens the block at point", async () => {
+  test("SPC e is no longer a command: the second key of the evaluation family waits for its own key (#805)", async () => {
     const editor = await setup();
     await editor.handleKey(" ");
     await editor.handleKey("e");
-    expect(str(editor, "(buffer-current)")).toBe("*Src-Edit:js*");
+    // the prefix alone opens nothing: the block is edited by C-c ' (the row before)
+    expect(str(editor, "(buffer-current)")).toBe("note.md");
   });
 
   test("C-c ' opens the block at point", async () => {
@@ -196,8 +197,8 @@ describe("RFC-037: C-c C-c write-back", () => {
 
   test("C-c C-c chord commits from the edit buffer", async () => {
     const editor = await setup();
-    await editor.handleKey(" ");
-    await editor.handleKey("e");
+    await editor.handleKey("C-c");
+    await editor.handleKey("'");
     setEditContent(editor, "viaChord()");
     await editor.handleKey("C-c");
     await editor.handleKey("C-c");
@@ -221,8 +222,8 @@ describe("RFC-037: C-c C-k abort", () => {
 
   test("C-c C-k chord aborts from the edit buffer", async () => {
     const editor = await setup();
-    await editor.handleKey(" ");
-    await editor.handleKey("e");
+    await editor.handleKey("C-c");
+    await editor.handleKey("'");
     setEditContent(editor, "THROWN AWAY");
     await editor.handleKey("C-c");
     await editor.handleKey("C-k");

@@ -103,8 +103,8 @@ const LONG_LINE = 1 + FILE_LINES.findIndex((l) => l.length >= 100 && l.length <=
 const showsLineFromStart = (row: string, n: number): boolean =>
   cells(row).trimEnd().startsWith(gutter(n) + FILE_LINES[n - 1]!.slice(0, 12));
 const divisions = (html: string): number => (html.match(/<div style="min-height:1\.2em">/g) ?? []).length;
-/** Show describe.tlisp with no message, so every text row is a padded file row (the
- *  splash of *scratch* has a short last row; the echo row of a message is one cell short). */
+/** Show describe.tlisp with no message, so every text row is a padded file row (a buffer whose
+ *  last row is short, as the echo row of a message is, changes what the size of the text proves). */
 const showFile = (socket: Socket): Promise<unknown> =>
   sendRpc(socket, "open", { filepath: DESCRIBE }).then(() => sendRpc(socket, "eval", { code: '(message "")' }));
 

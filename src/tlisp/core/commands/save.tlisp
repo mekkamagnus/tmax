@@ -147,9 +147,11 @@ Note: C-x is no prefix for files here: it decrements a number."
 ;; `special` flag on buffer-list-details — they have no associated file.
 (defun save-some-candidate-p (details)
   "Return non-nil if DETAILS describes a saveable modified buffer.
-A candidate is modified and not special (special buffers have no file)."
+A candidate is a modified buffer that is not special, or that has a file: a buffer between stars
+that gained a file (*scratch* after :w PATH) is a file buffer, and is offered like any other."
   (and (hashmap-get details "modified")
-       (not (hashmap-get details "special"))))
+       (or (hashmap-get details "filename")
+           (not (hashmap-get details "special")))))
 
 (defun save-some-name-of (details)
   "Extract the buffer name from a details hashmap."

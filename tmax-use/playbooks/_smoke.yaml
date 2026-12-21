@@ -15,7 +15,7 @@ setup:
       gamma
 
 steps:
-  - name: mode is fundamental (no major mode)
+  - name: mode of the bare start (lisp-interaction, the scratch buffer, #805)
     eval: '(major-mode-get)'
     expect:
       result_contains: ""

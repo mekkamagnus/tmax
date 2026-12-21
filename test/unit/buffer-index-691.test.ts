@@ -704,7 +704,7 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
     expect(leaves((await index())!)).toEqual(before);
   });
 
-  test("C-8 a buffer of a language without a parser (JSON, CSS, shell, text) and the scratch buffer answer nil", LIMIT, async () => {
+  test("C-8 a buffer of a language without a parser (JSON, CSS, shell, text) answers nil, and so does the scratch buffer: its interaction mode (#805) has a parser, but the buffer holds nothing but the comment lines of its message", LIMIT, async () => {
     const modes: Record<string, unknown> = {};
     const plain = await openText("note-plain.txt", "{\"not\": \"code\"}\n");
     for (const path of [...NO_PARSER_FILES, plain]) {
@@ -719,7 +719,7 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
       "website/app/globals.css": ["css", null],
       "adws/engine/build.sh": ["shell", null],
       [plain]: ["text", null],
-      "*scratch*": ["fundamental", null],
+      "*scratch*": ["lisp-interaction", null],
     });
   });
 

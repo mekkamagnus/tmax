@@ -32,7 +32,7 @@ describe("#805 the initial message of *scratch* (the splash is gone)", () => {
     try {
       // *scratch* is current with its message; a restored buffer takes the window
       f.editor.createBuffer("durable.ts", "restored");
-      f.editor.showSplashIfEmpty();
+      f.editor.adoptScratchIfEmpty();
       // The restored buffer stays current (the guard returns early); the adoption
       // did not displace it.
       expect(bufferText(f.editor)).toBe("restored");

@@ -81,12 +81,12 @@ test('cleanStart=true with no file lands on *scratch* (bare startup)', async () 
   }
 }, 30_000);
 
-// BUG-76: the bare-embedded path (main.ts → TmaxServer.startEditor) must seed
-// the read-only splash into *scratch* so the Steep TUI has something to render
-// on a fresh `tmax`. This pins the full server path (initializeWorkspaces →
-// cleanStart buffer-switch → showSplashIfEmpty), not just showSplashIfEmpty in
-// isolation (covered by show-splash.test.ts).
-test('cleanStart bare startup seeds the read-only splash into *scratch* (BUG-76)', async () => {
+// #805: the bare-embedded path (main.ts → TmaxServer.startEditor) adopts an empty current *scratch*
+// so the Steep TUI has the initial message to render on a fresh `tmax`: the message (two comment lines),
+// the lisp-interaction mode, no read-only. This pins the full server path (initializeWorkspaces →
+// cleanStart buffer-switch → adoptScratchIfEmpty), not just the adopter in isolation (covered by
+// scratch-adopt-805.test.ts).
+test('cleanStart bare startup puts the initial message into *scratch* and its interaction mode (#805)', async () => {
   const editor = new Editor(new TerminalIOImpl(true), new FileSystemImpl());
   editor.createBuffer('*scratch*', ''); // bare startup: empty *scratch*, current
 
@@ -94,18 +94,20 @@ test('cleanStart bare startup seeds the read-only splash into *scratch* (BUG-76)
   try {
     await server.startEditor();
     expect(currentBufferName(editor)).toBe('*scratch*');
-    // The current buffer (now *scratch*) must hold the splash text and be RO.
+    // The current buffer (now *scratch*) holds the initial message, in the interaction mode, and is editable.
     const text = editor.getInterpreter().execute('(buffer-text)');
     expect(text._tag).toBe('Right');
     if (text._tag === 'Right') {
-      expect(text.right.value).toContain('tmax — extensible terminal editor');
-      expect(text.right.value).toContain('Press any key to continue');
+      expect(text.right.value).toContain(';; This buffer is for text that is not saved, and for T-Lisp evaluation.');
+      expect(text.right.value).toContain(';; To create a file, visit it with :e FILE and enter text in its buffer.');
     }
     const ro = editor.getInterpreter().execute('(buffer-read-only-p)');
     expect(ro._tag).toBe('Right');
     if (ro._tag === 'Right') {
-      expect(ro.right.value).toBe(true);
+      expect(ro.right.value).toBe(false);
     }
+    const mode = editor.getInterpreter().execute('(major-mode-get)');
+    expect(mode._tag === 'Right' ? String(mode.right.value) : 'Left').toBe('lisp-interaction');
   } finally {
     try { await server.shutdown(); } catch { /* best-effort */ }
   }

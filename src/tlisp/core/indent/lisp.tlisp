@@ -1,10 +1,9 @@
 (defmodule editor/indent/lisp
   (export)
 
-;; lisp.tlisp — Lisp indent rules
-;; Increase indent after unmatched opening paren
-;; Decrease indent for closing paren
+;; lisp.tlisp — the indent rules of Lisp for the indent of the state
+;; The two lists are those of the mode (editor/modes/lisp), written there once (#805).
 (indent-set-rules
-  '("\\($" "defun$" "let$" "if$" "when$" "unless$" "progn$" "cond$" "do$")
-  '("^\\s*\\)"))
+  editor/modes/lisp/lisp-indent-increase
+  editor/modes/lisp/lisp-indent-decrease)
 )

@@ -296,12 +296,13 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         // SPEC-435: the comparison below takes the brackets off that one line; the line itself is read here
         if (name === NAME_INSIDE_A_NAME) expect({ name, signature: text.split("\n")[2] }).toEqual({ name, signature: "[split-window-below] ()" });
         if (name.startsWith("describe-function key-bind ")) {
-          // #393: the module of the REPL references key-bind, so the line of the references names it; #406: the
-          // module of the reload references it too, and is named after it, the last.
-          // Both are read apart and cut: the rest of the page is the record of main
+          // #393: the module of the REPL references key-bind, so the line of the references names it; #805: the
+          // module of the scratch references it too; #406: the module of the reload references it too, and is
+          // named after it, the last.
+          // The three are read apart and cut (as test/unit/variable-page-425.test.ts does): the rest of the page is the record of main
           const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
           expect({ name, lastReference: line?.split(", ").pop() }).toEqual({ name, lastReference: "editor/commands/reload" });
-          text = text.replace(/, editor\/commands\/tlisp-repl, editor\/commands\/reload(\n)/, "$1");
+          text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/commands\/reload(\n)/, "$1");
         }
         if (FUNCTION_PAGES_OF_426.includes(name)) {
           // the docstring of help-follow has two sentences more since SPEC-445: they are cut exactly (help-pages-445.ts)

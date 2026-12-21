@@ -25,7 +25,7 @@ const SYSTEM_TMP = tmpdir();
 const BUN_DIR = dirname(process.execPath);
 const REPL = "*tlisp-repl*";
 const SCRATCH_TEXT = "# Top\n\n## Next\ntext";
-/** A buffer without a file, made by a row: `*scratch*` holds the read-only splash of a daemon. */
+/** A buffer without a file, made by a row: `*scratch*` holds the initial message of the interaction mode (#805). */
 const DRAFT = "*draft-496*";
 
 interface Places { home: string; tmp: string; sock: string }

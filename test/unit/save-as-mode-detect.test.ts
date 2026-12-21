@@ -48,7 +48,7 @@ function currentMajorMode(editor: Editor): string {
 test('Editor.saveFile(<file>.md) re-detects markdown-mode — the `:w <file>` path (BUG-77)', async () => {
   const { editor, server } = await startedEditor();
   try {
-    // Fresh buffer is fundamental-mode (avoid the read-only splash buffer).
+    // Fresh buffer is fundamental-mode (a buffer other than the scratch, in the interaction mode).
     editor.executeCommand('(buffer-create "work")');
     editor.executeCommand('(buffer-switch "work")');
     expect(currentMajorMode(editor)).toBe('fundamental');

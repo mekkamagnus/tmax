@@ -95,13 +95,6 @@ list recomputed each call would ping-pong between the two most-recent buffers
   "Return the name of the current buffer (alias of buffer-current)."
   (buffer-current))
 
-;; BUG-76: clear the *scratch* splash screen on the first keystroke (vim-style
-;; intro). The splash is seeded read-only by Editor.showSplashIfEmpty; this
-;; lifts read-only and deletes all splash text so the keystroke lands in a
-;; clean, editable buffer. No-op unless *scratch* still shows the splash
-;; sentinel, so it is cheap to run on every keystroke from the normal and
-;; insert handlers. End line is lc-1 (lines are 0-indexed; lc is the count and
-;; would be out of bounds); column 99999 is clamped to end-of-line.
 (defun switch-to-buffer (name)
   "Switch to the buffer named NAME (alias of buffer-switch)."
   (interactive)

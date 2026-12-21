@@ -10037,7 +10037,8 @@ Return currently active keymap.
 @section Evaluating T-Lisp
 
 The commands that evaluate T-Lisp (@code{eval-expression},
-@code{eval-last-sexp}, the REPL of the editor) are built on four names:
+@code{eval-last-sexp}, @code{eval-defun} and @code{eval-print-last-sexp}
+(#805), the REPL of the editor) are built on four names:
 one evaluates a string in the interpreter of the editor, two find a form in
 the buffer, one tells whether a string is a whole form.
 @code{editor-eval-tlisp} and the two names that scan the buffer give a

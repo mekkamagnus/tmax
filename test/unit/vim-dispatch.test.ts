@@ -21,8 +21,8 @@ async function press(editor: Editor, keys: string): Promise<void> {
 
 describe("SPEC-005 Vim dispatcher", () => {
   test("starts without a file with a usable scratch buffer", async () => {
-    // Seed a clean buffer (BUG-70): the default *scratch* now carries the splash
-    // screen (ADR-0163), so pass "" to supplant it with an empty "test" buffer.
+    // Seed a clean buffer (BUG-70): the default *scratch* carries the initial message
+    // (#805; the splash of ADR-0163 before it), so pass "" to supplant it with an empty "test" buffer.
     const editor = await createStartedEditor("");
 
     expect(editor.getState().currentBuffer).toBeDefined();
@@ -31,7 +31,7 @@ describe("SPEC-005 Vim dispatcher", () => {
 
   test("handles insert-mode Enter, Backspace, and Tab through editor input", async () => {
     // Seed a clean buffer (BUG-70): run the insert sequence against an empty
-    // "test" buffer, not the splash *scratch*, so the toBe("a\n\t") holds.
+    // "test" buffer, not the *scratch* of the message, so the toBe("a\n\t") holds.
     const editor = await createStartedEditor("");
 
     await editor.handleKey("i");

@@ -25,6 +25,7 @@ import { createHash } from 'crypto';
 
 // N9: single source of truth for format version (defined in types.ts)
 import { CURRENT_WORKSPACE_FORMAT_VERSION } from './types.ts';
+import { isWrittenToWorkspace } from './contracts/workspace.ts';
 import { majorModeToData, rangesOfData, rangesToData } from './contracts/workspace.ts';
 import { expandHomePath, isThereAndNotARegularFile, textOfFileBytes } from './file-text.ts';
 export { CURRENT_WORKSPACE_FORMAT_VERSION };
@@ -146,7 +147,9 @@ const entryOfTheBuffer = (previous: SavedBuffer[], buffers: SavedBuffer[], buffe
 /**
  * Whether a buffer is the editor's own: between stars, but `*scratch*` (SPEC-504, round 9, F-51). Such a
  * buffer holds what the editor writes — the events of the connections, the output of a command — not the
- * text of a person: its changes cost no version of the workspace.
+ * text of a person: its changes cost no version of the workspace. A `*scratch*` that has no file is not
+ * in the data at all (#805, `isWrittenToWorkspace`), so it is not asked; one that has a file is the
+ * text of a person, as any file buffer.
  */
 const isOfTheEditor = (name: string): boolean => name !== '*scratch*' && name.startsWith('*') && name.endsWith('*');
 
@@ -157,7 +160,8 @@ const isOfTheEditor = (name: string): boolean => name !== '*scratch*' && name.st
  * the daemon changes at each connection), but `*scratch*`, which is where a person types. A buffer
  * renamed, its file renamed, an empty buffer made or killed change no text, and cost no version; a text
  * added, changed or lost moves the versions. The name of the buffer and the file are not part of it, nor
- * the cursor, the view, a mode or a date; the texts are sorted, so that no name orders the hash.
+ * the cursor, the view, a mode or a date; the texts are sorted, so that no name orders the hash. A
+ * `*scratch*` without a file has no row in the data (#805): typing in it moves no version.
  *
  * @param data - The data of the workspace to write
  * @returns The hash, as hex
@@ -1021,13 +1025,13 @@ export class WorkspaceManager {
         const buffers: WorkspaceData['buffers'] = [];
 
         for (const [name, buffer] of workspace.buffers.entries()) {
-          // #805: the text of *scratch* is not saved at exit ("follow the emacs model", the word of
-          // the user): the buffer is not written, and the restore makes it again — the invariant that
-          // a buffer named *scratch* exists stays with the core.
-          if (name === '*scratch*') continue;
           const meta = workspace.bufferMetadata.get(name);
           const modeState = workspace.bufferModeStates.get(name);
           const filename = meta?.filename;
+          // #805: a *scratch* that has no file is not written ("follow the emacs model", the word of the
+          // user); the restore makes the buffer again — the invariant that a buffer named *scratch*
+          // exists stays with the core. One with a file is written like any file buffer.
+          if (!isWrittenToWorkspace(name, filename)) continue;
 
           const contentResult = buffer.getContent();
           if (Either.isLeft(contentResult)) {

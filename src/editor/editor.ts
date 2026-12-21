@@ -3293,8 +3293,8 @@ export class Editor {
    * Create a new buffer
    * @param name - Buffer name
    * @param content - Initial content
-   * @param keepHistory - #452: the buffer is the SAME buffer shown again (the splash put back into an
-   *   emptied *scratch*; a file attached again under the name of the buffer that lives, read again
+   * @param keepHistory - #452: the buffer is the SAME buffer shown again (the initial message put back
+   *   into an emptied *scratch*; a file attached again under the name of the buffer that lives, read again
    *   from disk), and its undo history stays. By default a buffer made under a name that has
    *   one is another buffer (a tab, a buffer created anew under a name in use): the undo history of
    *   that name, and the edit begun in the buffer that had it, die with the old one.
@@ -4115,11 +4115,12 @@ export class Editor {
 
   /**
    * Adopt *scratch* if it exists, is empty, AND is the current buffer (no file was opened).
-   * Called by the daemon after all init. #805: the initial message and the lisp-interaction
-   * mode come from T-Lisp (scratch.tlisp::scratch-adopt); the buffer is editable text and no
-   * key clears it.
+   * Called by the daemon after all init. #805: the adoption is T-Lisp (scratch.tlisp::scratch-adopt):
+   * the initial message goes in and the buffer is put in the lisp-interaction mode; the buffer is
+   * editable text and no key clears it. It was named showSplashIfEmpty before #805 (the splash
+   * of ADR-0175 and BUG-76).
    */
-  showSplashIfEmpty(): void {
+  adoptScratchIfEmpty(): void {
     // Only adopt *scratch* if it is the current buffer — don't hijack
     // a file the user explicitly opened, and don't clobber a restored
     // name-only buffer (no filename) that owns the current window (BUG-65:

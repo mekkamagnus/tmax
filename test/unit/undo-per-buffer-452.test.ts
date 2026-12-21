@@ -554,7 +554,7 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
       // the buffer is emptied by a recorded edit
       executeTlisp(ed, '(progn (undo-begin) (buffer-delete-range 0 0 0 10) (undo-commit "erased") (message "") nil)');
       expect(textOf(ed, "*scratch*")).toBe("");
-      ed.showSplashIfEmpty(); // pressed by hand: the editor calls it once, at its start, after the init file (server.ts); here after two recorded edits
+      ed.adoptScratchIfEmpty(); // pressed by hand: the editor calls it once, at its start, after the init file (server.ts); here after two recorded edits
       // the message goes in as text of the SAME buffer (an insert with no bookends of its own: no item
       // of the history), the buffer is not read-only, and the recorded edits stay under it
       expect({ text: textOf(ed, "*scratch*").slice(0, 20), items: ev(ed, "(undo-history-count)"), readonly: ev(ed, '(buffer-read-only-p "*scratch*")') }).toEqual({ text: ";; This buffer is fo", items: 2, readonly: false });

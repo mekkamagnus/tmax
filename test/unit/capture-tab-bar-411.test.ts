@@ -239,7 +239,7 @@ describe("#411 piece 3: the tab bar of a capture on a frame of the real terminal
 
   test("P3-3: with the flag and exactly ONE tab the capture draws no bar, as the client draws none: the buffer is on row 0 and the status line is last, and the screen shows the same row 0", async () => {
     await waitForFrame(() => true, "the first frame", 20_000);
-    await key(ESC); // the splash takes the first key
+    await key(ESC); // the first key is spent on the buffer of the bare start
     await rpc(sockPath, "eval", { code: '(tab-new "alpha")' });
     expect(await rpc(sockPath, "eval", { code: "(tab-count)" })).toBe(1);
     expect(await rpc(sockPath, "eval", { code: "(tab-list)" })).toEqual([[0, "alpha"]]);

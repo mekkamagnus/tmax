@@ -217,7 +217,7 @@ describe("WorkspaceManager", () => {
 
       // SPEC-504 (#504, C-11): a write which changes no text replaces the file in place and leaves no
       // copy. The save below changes a text, so it leaves one.
-      workspace.buffers.set("*scratch*", TextBufferImpl.create("changed after the create\n"));
+      workspace.buffers.set("notes.txt", TextBufferImpl.create("changed after the create\n"));
       await manager.save(workspace).run();
 
       // Check both files exist
@@ -277,7 +277,7 @@ describe("WorkspaceManager", () => {
 
       // Modify workspace: a text (the date of access alone is no change of a text: SPEC-504, C-11)
       workspace.metadata.lastAccessed = new Date().toISOString();
-      workspace.buffers.set("*scratch*", TextBufferImpl.create("changed before the second save\n"));
+      workspace.buffers.set("notes.txt", TextBufferImpl.create("changed before the second save\n"));
 
       // Second save
       await manager.save(workspace).run();
@@ -296,7 +296,7 @@ describe("WorkspaceManager", () => {
       const workspace = unwrapRight(createResult);
 
       // Save workspace (a text changes: the copy which the recovery reads is made — SPEC-504, C-11)
-      workspace.buffers.set("*scratch*", TextBufferImpl.create("a text, so that the copy is made\n"));
+      workspace.buffers.set("notes.txt", TextBufferImpl.create("a text, so that the copy is made\n"));
       await manager.save(workspace).run();
 
       // Corrupt the main file

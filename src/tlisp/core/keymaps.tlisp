@@ -377,7 +377,7 @@ one key."
            ;; the binding the major mode declares itself: the handler of main returned here, before it linked the chain
            (own (list "major" major "command" own))
            ;; keymap-prefix-p on the keymap of the state alone: a binding of the state wins over a prefix of the
-           ;; state (SPC e is a command and the beginning of SPC e b), as it did in the walk of the chain
+           ;; state (a key that is a command and the beginning of a longer sequence), as it did in the walk of the chain
            ((keymap-prefix-p state key) (progn (keymap-link-for-press press) (list "state" (editor-mode) "prefix")))
            ((hashmap-get table "prefix") (progn (keymap-link-for-press press) (list "major" major "prefix")))
            (t (let ((here (keymap-ref-own state key)))

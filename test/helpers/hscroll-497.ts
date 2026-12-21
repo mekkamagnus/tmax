@@ -295,7 +295,7 @@ export const startHscrollSession = async (sockPath: string, textWidth: number, p
     server = new TmaxServer(sockPath, true);
     await server.start();
     const editor = (server as unknown as { editor: Editor }).editor;
-    // a witness buffer with real text BEFORE the client starts: the splash buffer is empty, and the witness
+    // a witness buffer with real text BEFORE the client starts: the scratch buffer holds only its message, and the witness
     // key `l` cannot move on an empty line
     executeTlisp(editor, '(progn (buffer-create "witness") (switch-to-buffer "witness") (buffer-insert-at-position 0 0 "witness line") (cursor-move 0 0) nil)');
     const state = editor.getState();

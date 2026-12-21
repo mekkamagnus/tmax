@@ -5,39 +5,48 @@
 ;;
 ;; The command `scratch-buffer' opens *scratch* and makes it when it is gone, as
 ;; `get-buffer-create' does in Emacs; `scratch-adopt' is the startup side of the same model
-;; (initial-scratch-message and initial-major-mode): the editor seeds an empty current *scratch*
+;; (initial-scratch-message and initial-major-mode): the editor adopts an empty current *scratch*
 ;; with the message and puts it in the interaction mode. The initial message is the message of
 ;; Emacs with the keys of tmax; it is editable text and no key clears it.
+;;
+;; The text of *scratch* is not saved with the workspace when the buffer has no file (the decision
+;; of the user). The core decides what is written (src/core/workspace.ts: a *scratch* with no file);
+;; after `:w PATH' the buffer has a file and is written like any file buffer.
 
 ;; The initial message. TWO LINES, the words of Emacs 30.1 with the file key of tmax (:e FILE in
-;; the place of C-x C-f). The text of *scratch* is not saved at exit (the decision of the user),
-;; so a bare start and every restore of an empty *scratch* carry it again.
-(defvar scratch--message ";; This buffer is for text that is not saved, and for T-Lisp evaluation.\n;; To create a file, visit it with :e FILE and enter text in its buffer.\n")
+;; the place of C-x C-f). It goes into *scratch* when the editor adopts an empty current *scratch*
+;; at its start, and when `scratch-buffer' opens a buffer that is empty.
+(defvar scratch-message ";; This buffer is for text that is not saved, and for T-Lisp evaluation.\n;; To create a file, visit it with :e FILE and enter text in its buffer.\n")
+
+;; Put the message into the current buffer, the cursor at the beginning, and leave no modified
+;; mark: the message is the editor's, not an edit of the person. The one place the message is inserted.
+(defun scratch-seed ()
+  (buffer-insert scratch-message)
+  (cursor-move 0 0)
+  (set-buffer-modified-p nil))
 
 (defun scratch-fresh-p ()
   "Say whether the current buffer is fresh: no text, or nothing but the initial message."
   (let ((text (buffer-text)))
-    (or (= (length text) 0) (string= text scratch--message))))
+    (or (= (length text) 0) (string= text scratch-message))))
 
 (defun scratch-adopt ()
-  "Adopt an empty current *scratch*: insert the initial message when the buffer is empty, and put it in the interaction mode when it is fresh. The cursor goes to the beginning, as in Emacs; a second call changes nothing."
+  "Adopt an empty current *scratch*: put the initial message in it when it holds no text, and put it in the interaction mode when it is fresh. The startup side of scratch-buffer; a second call changes nothing."
   (when (string= (buffer-current) "*scratch*")
     (when (= (length (buffer-text)) 0)
-      (buffer-insert scratch--message)
-      (cursor-move 0 0))
+      (scratch-seed))
     (when (scratch-fresh-p)
       (major-mode-set "lisp-interaction"))))
 
 (defun scratch-buffer ()
-  "Open the scratch buffer, making it when it is gone. When *scratch* does not exist it is made and carries the initial message; when the buffer is fresh (no text, or nothing but the message) it is put in the lisp-interaction mode; when it holds text, nothing of it is changed."
+  "Open the scratch buffer, making it when it is gone. When *scratch* does not exist it is made; when the buffer holds no text the initial message is put in it; when it is fresh (no text, or nothing but the message) it is put in the lisp-interaction mode; when it holds text, nothing of it is changed."
   (interactive)
   (unless (member "*scratch*" (buffer-list))
-    (buffer-create "*scratch*")
-    (buffer-switch "*scratch*")
-    (buffer-insert scratch--message)
-    (cursor-move 0 0))
+    (buffer-create "*scratch*"))
   (unless (string= (buffer-current) "*scratch*")
     (buffer-switch "*scratch*"))
+  (when (= (length (buffer-text)) 0)
+    (scratch-seed))
   (when (scratch-fresh-p)
     (major-mode-set "lisp-interaction")))
 

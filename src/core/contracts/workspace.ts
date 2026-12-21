@@ -227,6 +227,20 @@ export const rangesToData = (buffer: TextBuffer): BufferRangesData => {
 };
 
 /**
+ * Whether a buffer is WRITTEN to the file of a workspace (#805). Every buffer is, but the scratch
+ * buffer that has no file: its text is not saved ("follow the emacs model for the scratch buffer",
+ * the word of the user of 2026-12-21), and the reader makes the buffer again when it is gone. A
+ * buffer named `*scratch*` that gained a file (`:w PATH`) is a file buffer like any other: it is
+ * told from the scratch by its FILE, never by its name alone. The one door: both conversions of a
+ * workspace to its data ask it (`src/core/workspace.ts`, `src/server/serialize.ts`).
+ * @param name - The name of the buffer
+ * @param filename - The file of the buffer, or undefined when it has none
+ * @returns Whether the buffer has a row in the data of the workspace
+ */
+export const isWrittenToWorkspace = (name: string, filename: string | undefined): boolean =>
+  name !== '*scratch*' || filename !== undefined;
+
+/**
  * The major mode of a buffer as the data of a saved workspace carries it (SPEC-496, #496): the
  * first of the STATES given which names a mode other than the fundamental one — the state of the
  * modes of the buffer in the workspace, which is where the export of the editor writes it, and

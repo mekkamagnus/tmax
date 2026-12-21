@@ -178,7 +178,8 @@
 ;; by using M-x: (eval-init-file)
 ;; Or check which init file is loaded with: (init-file-path)
 ;;
-;; For testing T-Lisp code, you can use (eval-buffer) in the scratch buffer:
+;; For testing T-Lisp code, you can use (eval-buffer) in the scratch buffer
+;; (or C-j there: it evaluates the form before the cursor and prints the value):
 ;; 1. Write your T-Lisp code in *scratch* buffer
 ;; 2. Press M-x: (eval-buffer)
 ;; 3. Your code is executed immediately

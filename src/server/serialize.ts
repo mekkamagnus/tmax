@@ -5,7 +5,7 @@ import { displayLineOf, tabWidthOf } from "../frontend/render/width.ts";
 import { getVisibleViewportTop } from "../core/viewport.ts";
 import type { EditorState, Tab, Window } from "../core/contracts/editor.ts";
 import type { TextBuffer } from "../core/contracts/buffer.ts";
-import { majorModeToData, rangesOfData, rangesToData, type BufferRangesData } from "../core/contracts/workspace.ts";
+import { isWrittenToWorkspace, majorModeToData, rangesOfData, rangesToData, type BufferRangesData } from "../core/contracts/workspace.ts";
 import { Either } from "../utils/task-either.ts";
 import type { WorkspaceState, WorkspaceData, BufferMetadata, BufferModeState } from "../core/contracts/workspace.ts";
 import type { SerializedEditorState } from "./rpc/types.ts";
@@ -553,6 +553,8 @@ export function workspaceToData(workspace: WorkspaceState): WorkspaceData {
   for (const [name, buffer] of workspace.buffers.entries()) {
     const meta = workspace.bufferMetadata.get(name);
     const modeState = workspace.bufferModeStates.get(name);
+    // #805: a *scratch* that has no file is not written, here as in the manager (one door: isWrittenToWorkspace)
+    if (!isWrittenToWorkspace(name, meta?.filename)) continue;
 
     const contentResult = buffer.getContent();
     if (contentResult._tag === "Left") {

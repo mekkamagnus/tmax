@@ -209,7 +209,9 @@ Create an `init.tlisp` file in `~/.config/tmax/` to customize tmax:
 **Evaluate Buffer**:
 - Use `M-x: (eval-buffer)` to evaluate the current buffer as T-Lisp code
 - Perfect for testing functions and key bindings without saving
-- Works great with the `*scratch*` buffer
+- Works great with the `*scratch*` buffer, which also takes `C-j`: it evaluates the
+  form before the cursor and prints the value into the buffer (`SPC e e` shows
+  the value on the status line instead)
 
 **Custom Init File**:
 - Use `--init-file` flag to load a custom configuration:

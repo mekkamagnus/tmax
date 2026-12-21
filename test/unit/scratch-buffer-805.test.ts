@@ -1,4 +1,4 @@
-import { describe, test, expect, afterEach, beforeEach } from "bun:test";
+import { describe, test, expect, afterEach } from "bun:test";
 import { mkdtempSync, rmSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,7 +60,7 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     if (harness) { const h = harness; harness = undefined; await h.cleanup(); }
   });
 
-  test("C-1/C-2/C-3 the command: it opens *scratch*, makes it when gone, seeds the message only then, and sets the mode only when fresh", { timeout: 120_000 }, async () => {
+  test("C-1/C-2/C-3 the command: it opens *scratch*, makes it when gone, puts the message in an empty one, and sets the mode only when fresh; the message leaves no modified mark", { timeout: 120_000 }, async () => {
     harness = await makeEditor("cmd");
     const ev = harness.evalIn;
 
@@ -68,6 +68,8 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev("(buffer-current)"))).toBe("*scratch*");
     expect(String(await ev("(buffer-text)"))).toBe(MESSAGE);
     expect(String(await ev('(buffer-read-only-p "*scratch*")'))).not.toBe("true");
+    // the message of the editor is no edit of the person: the buffer is not modified
+    expect(String(await ev("(buffer-modified-p)"))).toBe("false");
 
     // C-2: the mode of a fresh *scratch* is the interaction mode
     expect(String(await ev("(major-mode-get)"))).toBe("lisp-interaction");
@@ -80,7 +82,13 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     // C-1: an existing buffer with the person's text keeps its text and its mode
     await ev('(progn (buffer-kill "*scratch*") nil)'); // gone
     expect(String(await ev("(scratch-buffer) (buffer-current)"))).toBe("*scratch*");
-    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE); // the message only on creation
+    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE); // the message goes in when the buffer is made
+    expect(String(await ev("(buffer-modified-p)"))).toBe("false");
+    // an *scratch* that exists and is EMPTY (a restore, a new workspace, the fallback of a kill) takes the
+    // message when the command opens it
+    await ev('(progn (buffer-kill "*scratch*") (buffer-create "*scratch*") (buffer-switch "other-805") nil)');
+    expect(String(await ev("(scratch-buffer) (buffer-text)"))).toBe(MESSAGE);
+    expect(String(await ev("(buffer-modified-p)"))).toBe("false");
 
     await ev('(progn (buffer-kill "*scratch*") (buffer-create "*scratch*") (buffer-switch "*scratch*") (buffer-insert-at-position 0 0 "text of the person") (major-mode-set "fundamental") nil)');
     expect(String(await ev("(scratch-buffer) (major-mode-get)"))).toBe("fundamental"); // C-2: no mode change on text
@@ -95,82 +103,138 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     const type = async (text: string): Promise<void> => {
       for (const ch of text) { tui.write(ch); await sleep(25); }
     };
-    let mark = tui.mark();
-    await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("T-Lisp evaluation"), "the message on the screen", mark, 40_000);
+    // A key TYPED to the terminal of the client. One printed line by key (C-10, the measure of a key in a real
+    // client): the key as intended, the bytes written (hex), the buffer and the major mode it was typed in, the
+    // name the handler gives to the last key written, what the status line said, and the effect read back.
+    const typed = async (key: string, bytes: string, effect: () => Promise<unknown>): Promise<unknown> => {
+      const inBuffer = String(await ev('(concat (buffer-current) "/" (major-mode-get))'));
+      // the name of the key as the keymaps spell it, and the binding that name resolves to, read from the
+      // live editor before the key is typed (the name of a key the client sends is the client's)
+      const binding = String(await ev(`(let ((found (key-binding ${JSON.stringify(key)} "normal"))) (if found (car found) "bound to nothing"))`));
+      // a Meta key reaches the client as ESC and its key IN ONE READ, as a terminal delivers it; written
+      // apart, even by 25 ms, two keys arrive (Escape, then the key: measured, #805). The other way round
+      // too: ESC and q in ONE read arrive as M-q (measured: "Unbound key: M-q"), so Escape and the key after
+      // it are written apart. Every other key is written one by one, as a hand types a sequence.
+      if (key.startsWith("M-")) { tui.write(bytes); await sleep(25); }
+      else for (const ch of bytes) { tui.write(ch); await sleep(25); }
+      await sleep(800);
+      const status = String(await ev("(editor-status)"));
+      const result = await effect();
+      console.log(`KEY805 key=${key} bytes=${Buffer.from(bytes, "utf8").toString("hex")} typed-in=${inBuffer} binding=${binding} status=${JSON.stringify(status)} effect=${JSON.stringify(result)}`);
+      return result;
+    };
+    await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("T-Lisp evaluation"), "the message on the screen", tui.mark(), 40_000);
     await tui.takeKeys();
 
     // C-3: a key does NOT clear the message (it is editable text)
-    await type("iX\x1b");
-    await sleep(400);
+    await typed("Escape", "iX\x1b", () => ev("(buffer-text)"));
     expect(String(await ev("(buffer-text)"))).toBe("X" + MESSAGE);
+    const text = (): Promise<unknown> => ev("(buffer-text)");
+    const erase = (put: string, column: number): Promise<unknown> =>
+      ev(`(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 ${JSON.stringify(put)}) (cursor-move 0 ${column}) nil)`);
 
     // C-5: C-j evaluates the form before the point and prints the value INTO the buffer
-    await ev('(progn (buffer-set-read-only nil) (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(+ 1 2)") (cursor-move 0 7) nil)');
-    mark = tui.mark();
-    tui.write("\n"); // the byte of C-j
-    await sleep(800);
+    await erase("(+ 1 2)", 7);
+    await typed("C-j", "\n", text);
     expect(String(await ev("(buffer-text)"))).toBe("(+ 1 2)\n3\n");
 
     // C-5: an error does not print into the buffer; it is said in *Messages* (and the status line)
-    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(no-such-fn-805)") (cursor-move 0 16) nil)');
-    mark = tui.mark();
-    tui.write("\n");
-    await sleep(800);
-    expect(String(await ev("(buffer-text)"))).toBe("(no-such-fn-805)");
     const messagesOf = '(progn (buffer-switch "*Messages*") (prog1 (buffer-text) (buffer-switch "*scratch*")))';
-    expect(String(await ev(messagesOf))).toContain("Undefined symbol");
+    await erase("(no-such-fn-805)", 16);
+    const before = String(await ev("(buffer-text)"));
+    const said = String(await typed("C-j", "\n", () => ev(messagesOf)));
+    expect(String(await ev("(buffer-text)"))).toBe(before);
+    expect(said).toContain("Undefined symbol");
 
     // C-5: no form before the point
     await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (cursor-move 0 0) nil)');
-    mark = tui.mark();
-    tui.write("\n");
-    await sleep(800);
-    expect(String(await ev(messagesOf))).toContain("no sexp before point");
+    expect(String(await typed("C-j", "\n", () => ev(messagesOf)))).toContain("no sexp before point");
 
-    // C-6: SPC e f evaluates the defun at the point
+    // C-6: SPC e f evaluates the defun at the point; with no form at the point the status line names the fault
     await ev('(progn (buffer-insert-at-position 0 0 "(defun eighty-805 () 42)\\n") (cursor-move 0 5) nil)');
-    await type(" ef");
-    await sleep(800);
+    await typed("SPC e f", " ef", () => ev("(editor-status)"));
     expect(String(await ev("(eighty-805)"))).toBe("42");
+    await erase(";; a comment holds no form", 8);
+    expect(String(await typed("SPC e f", " ef", () => ev("(editor-status)")))).toBe("eval-defun: no-top-level-form-at-point");
 
     // C-7: SPC e e works by key (#343/#611): the value of the form before the point
-    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(+ 1 2)") (cursor-move 0 7) nil)');
-    await type(" ee");
-    await sleep(800);
-    expect(tui.frame().text).toContain("=> 3");
+    await erase("(+ 1 2)", 7);
+    expect(String(await typed("SPC e e", " ee", () => ev("(editor-status)")))).toBe("=> 3");
 
     // C-7: SPC e b evaluates the whole buffer
-    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(defun eb-805 () 7)") (cursor-move 0 1) nil)');
-    await type(" eb");
-    await sleep(800);
+    await erase("(defun eb-805 () 7)", 1);
+    await typed("SPC e b", " eb", () => ev("(editor-status)"));
     expect(String(await ev("(eb-805)"))).toBe("7");
 
-    // C-7: SPC e j prints into the buffer from any buffer's key
-    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(* 6 7)") (cursor-move 0 7) nil)');
-    await type(" ej");
-    await sleep(800);
+    // C-7: SPC e j prints into the buffer, in any buffer
+    await erase("(* 6 7)", 7);
+    await typed("SPC e j", " ej", text);
     expect(String(await ev("(buffer-text)"))).toBe("(* 6 7)\n42\n");
 
-    // C-7: SPC e E is eval-expression (the minibuffer opens)
-    await type(" eE");
-    await sleep(800);
+    // C-7: SPC e E is eval-expression (the minibuffer opens); Escape closes it
+    await typed("SPC e E", " eE", async () => tui.frame().text.includes("Eval:"));
     expect(tui.frame().text).toContain("Eval:");
-    tui.write("\x1b");
-    await sleep(400);
+    await typed("Escape", "\x1b", () => ev("(editor-mode)"));
 
-    // C-7: M-: keeps working (the minibuffer opens)
-    tui.write("\x1b:");
-    await sleep(800);
+    // C-7: M-: keeps working (the minibuffer opens); Escape closes it
+    await typed("M-:", "\x1b:", async () => tui.frame().text.includes("Eval:"));
     expect(tui.frame().text).toContain("Eval:");
-    tui.write("\x1b");
-    await sleep(400);
+    await typed("Escape", "\x1b", () => ev("(editor-mode)"));
 
-    // C-7: SPC e z goes to the REPL
-    await type(" ez");
-    await sleep(1_000);
-    expect(tui.frame().text).toContain("TLISP>");
-    await type("\x1bq");
-    await sleep(600);
+    // C-7: SPC e z goes to the REPL; q comes back
+    expect(String(await typed("SPC e z", " ez", () => ev("(buffer-current)")))).toBe("*tlisp-repl*");
+    await typed("q", "\x1bq", () => ev("(buffer-current)"));
+    expect(String(await ev("(buffer-current)"))).toBe("*scratch*");
+
+    // C-5/C-6 in another major mode: C-j and C-M-x are keys of the interaction mode ALONE. Here C-j is the
+    // newline of the state (the byte opens a line in the insert mode; in the normal state it is bound to nothing)
+    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (cursor-move 0 0) (major-mode-set "fundamental") nil)');
+    await typed("C-j", "\n", text);
+    expect([String(await ev("(buffer-text)")), String(await ev("(editor-status)"))]).toEqual(["", "Unbound key: Enter"]);
+    await ev('(progn (major-mode-set "lisp-interaction") nil)');
+  });
+
+  test("C-1/C-7 in the real client: SPC b s opens *scratch* and makes it when it is gone; SPC e alone runs nothing; C-c ' still edits a block", { timeout: 180_000 }, async () => {
+    harness = await makeEditor("open");
+    const ev = harness.evalIn;
+    // the editor is started on another buffer (the way of #681: a buffer made by the socket before the client)
+    await ev('(progn (buffer-create "note") (switch-to-buffer "note") (buffer-insert-at-position 0 0 "hello world\\nsecond line\\n") (cursor-move 0 0) nil)');
+    expect(String(await ev("(buffer-current)"))).toBe("note");
+    const tui = startTuiInPty(harness.sockPath, harness.home, 100, 30);
+    const type = async (text: string): Promise<void> => {
+      for (const ch of text) { tui.write(ch); await sleep(25); }
+    };
+    const typed = async (key: string, bytes: string, effect: () => Promise<unknown>): Promise<unknown> => {
+      const inBuffer = String(await ev('(concat (buffer-current) "/" (major-mode-get))'));
+      for (const ch of bytes) { tui.write(ch); await sleep(25); }
+      await sleep(800);
+      const status = String(await ev("(editor-status)"));
+      const result = await effect();
+      console.log(`KEY805 key=${key} bytes=${Buffer.from(bytes, "utf8").toString("hex")} typed-in=${inBuffer} status=${JSON.stringify(status)} effect=${JSON.stringify(result)}`);
+      return result;
+    };
+    await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("second line"), "the buffer on the screen", tui.mark(), 40_000);
+    await tui.takeKeys();
+    const place = (): Promise<unknown> => ev('(concat (buffer-current) "/" (major-mode-get))');
+
+    // SPC e alone: the prefix of the evaluation family; nothing runs and the editor waits for the next key
+    expect(String(await typed("SPC e (the prefix alone)", " e", () => ev("(editor-status)")))).toBe("");
+    await typed("Escape (leaves the prefix)", "\x1b", () => ev("(buffer-current)"));
+
+    // SPC b s opens the scratch, which exists with its message
+    expect(String(await typed("SPC b s", " bs", place))).toBe("*scratch*/lisp-interaction");
+    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE);
+    // back on the note, the buffer killed: SPC b s makes it again, with the message and the mode
+    await ev('(progn (switch-to-buffer "note") (buffer-kill "*scratch*") nil)');
+    expect(String(await ev('(member "*scratch*" (buffer-list))'))).toBe("null");
+    expect(String(await typed("SPC b s (the buffer is gone)", " bs", place))).toBe("*scratch*/lisp-interaction");
+    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE);
+    expect(String(await ev('(buffer-read-only-p "*scratch*")'))).toBe("false");
+
+    // C-c ' still edits a block of a fence (the binding markdown-edit-src keeps)
+    const fence = "```js\nconsole.log(1);\n```\n";
+    await ev(`(progn (buffer-create "note-805.md") (switch-to-buffer "note-805.md") (buffer-insert-at-position 0 0 ${JSON.stringify(fence)}) (major-mode-set "markdown") (cursor-move 1 0) nil)`);
+    expect(String(await typed("C-c ' (edits the block)", "\x03'", place))).toBe("*Src-Edit:js*/typescript");
   });
 
   test("C-4/C-6/C-7 the bindings read from the live editor: the mode keys, the SPC e family, C-c ' kept, SPC e freed", { timeout: 120_000 }, async () => {
@@ -247,10 +311,69 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
       const ev2 = async (code: string): Promise<unknown> =>
         (obs2 as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code });
 
-      expect(String(await ev2('(member "*scratch*" (buffer-list))'))).not.toBe("nil");
+      expect(String(await ev2('(member "*scratch*" (buffer-list))'))).not.toBe("null");
       expect(String(await ev2("(buffer-current)"))).toBe("*scratch*");
       expect(String(await ev2("(buffer-text)"))).toBe(MESSAGE);
       expect(String(await ev2("(major-mode-get)"))).toBe("lisp-interaction");
+      await (second as unknown as { shutdown?: () => Promise<void> })?.shutdown?.();
+    } finally {
+      await cleanup();
+    }
+  });
+
+  test("C-8 a *scratch* that gained a file by :w PATH is a file buffer: it is written with the workspace, its unsaved edits come back after a restart, and save-some-buffers offers it", { timeout: 120_000 }, async () => {
+    const home = mkdtempSync(join(tmpdir(), "s805-file-home-"));
+    const vault = mkdtempSync(join(tmpdir(), "s805-file-vault-"));
+    const envBefore = { HOME: process.env.HOME, autosave: process.env.TMAX_WORKSPACE_AUTOSAVE_MS };
+    const previousCwd = process.cwd();
+    const cleanup = async (): Promise<void> => {
+      process.chdir(previousCwd);
+      restoreClientEnv(envBefore.HOME, envBefore.autosave);
+      rmSync(home, { recursive: true, force: true });
+      rmSync(vault, { recursive: true, force: true });
+    };
+    try {
+      process.env.HOME = home;
+      process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "250";
+      process.chdir(vault);
+      const first = new TmaxServer(testSocketPath("scratch-buffer-805-file"), true);
+      await first.start();
+      const sock1 = (first as unknown as { socketPath: string }).socketPath;
+      const obs1 = new RemoteEditor(sock1);
+      await obs1.start();
+      const ev1 = async (code: string): Promise<unknown> =>
+        (obs1 as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code });
+
+      // :w PATH in *scratch*: the buffer keeps its name and gains the file
+      const file = join(vault, "kept-805.txt");
+      expect(String(await ev1(`(progn (buffer-insert-at-position 0 0 "saved once") (save-buffer ${JSON.stringify(file)}) (buffer-filename))`))).toBe(file);
+      expect(String(await ev1("(buffer-current)"))).toBe("*scratch*");
+      // an edit after the save: the buffer is modified
+      await ev1('(progn (buffer-insert-at-position 0 0 "UNSAVED EDIT ") nil)');
+      expect(String(await ev1("(buffer-modified-p)"))).toBe("true");
+      // save-some-buffers offers it: a buffer with a file is a candidate whatever its name
+      expect(String(await ev1('(mapcar (lambda (d) (hashmap-get d "name")) (editor/commands/save/save-some-build-queue))'))).toContain("*scratch*");
+      await sleep(1_500); // the autosave of the workspace runs
+
+      // the written workspace carries the row of *scratch*, with the unsaved edit
+      const wsDir = join(home, ".config/tmax/workspaces");
+      const files = existsSync(wsDir) ? Array.from(new Bun.Glob("*.json").scanSync({ cwd: wsDir })) : [];
+      expect(files.length).toBeGreaterThan(0);
+      const data = JSON.parse(readFileSync(join(wsDir, files[0]!), "utf8")) as { buffers: { name: string; content: string; filename?: string }[] };
+      const row = data.buffers.find((b) => b.name === "*scratch*");
+      expect([row?.filename, row?.content]).toEqual([file, "UNSAVED EDIT saved once" + MESSAGE]);
+
+      await (first as unknown as { shutdown?: () => Promise<void> })?.shutdown?.();
+
+      // after a restart on the same home the edit is back
+      const second = new TmaxServer(testSocketPath("scratch-buffer-805-file-restore"), true);
+      await second.start();
+      const sock2 = (second as unknown as { socketPath: string }).socketPath;
+      const obs2 = new RemoteEditor(sock2);
+      await obs2.start();
+      const ev2 = async (code: string): Promise<unknown> =>
+        (obs2 as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code });
+      expect([String(await ev2('(progn (switch-to-buffer "*scratch*") (buffer-current))')), String(await ev2("(buffer-text)")), String(await ev2("(buffer-filename)"))]).toEqual(["*scratch*", "UNSAVED EDIT saved once" + MESSAGE, file]);
       await (second as unknown as { shutdown?: () => Promise<void> })?.shutdown?.();
     } finally {
       await cleanup();

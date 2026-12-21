@@ -1,11 +1,18 @@
 (defmodule editor/modes/lisp
-  (export lisp-index)
+  (export lisp-index lisp-indent-increase lisp-indent-decrease)
 
 ;; lisp-mode.tlisp — Lisp/T-Lisp major mode
+;;
+;; The indent rules of Lisp, written ONCE (#805): the lines that open a form (an unmatched open paren,
+;; or a head of a form whose body is indented) and the lines that go back to the column of the form
+;; they close. Both modes below are registered with them, and the rules of the indent of the state
+;; are set from them (editor/indent/lisp).
+(defvar lisp-indent-increase '("\\\\($" "defun$" "let$" "if$" "when$" "unless$" "progn$" "cond$" "do$"))
+(defvar lisp-indent-decrease '("^\\\\s*[)]"))
+
 ;; #151: 4-backslash escapes (see typescript-mode.tlisp).
 (major-mode-register "lisp" '(".tlisp" ".lisp" ".el" ".clj") "lisp"
-  '("\\\\($" "defun$" "let$" "if$" "when$" "unless$" "progn$" "cond$" "do$")
-  '("^\\\\s*[)]"))
+  lisp-indent-increase lisp-indent-decrease)
 
 (defun lisp-index ()
   "Answer the definitions of the tree the editor parsed for the current buffer, as the index of the Lisp mode; nil when no tree was parsed."
@@ -13,21 +20,21 @@
 
 ;; #805: the interaction mode of *scratch* — the Lisp major mode (its syntax language and its
 ;; indent rules) plus the keys of the Emacs scratch: C-j evaluates the form before the point and
-;; prints the value INTO the buffer, C-M-x evaluates the defun at the point. No extensions: the
-;; mode is never detected from a file name; `scratch-buffer' puts *scratch* in it.
+;; prints the value INTO the buffer; the top-level form at the point is evaluated by SPC e f, in
+;; a buffer of any mode, and by C-M-x here. No extensions: the mode is never detected from a file
+;; name; `scratch-buffer' puts *scratch* in it.
 (major-mode-register "lisp-interaction" '() "lisp"
-  '("\\\\($" "defun$" "let$" "if$" "when$" "unless$" "progn$" "cond$" "do$")
-  '("^\\\\s*[)]"))
+  lisp-indent-increase lisp-indent-decrease)
 
 (major-mode-doc "lisp" "Lisp dialects (T-Lisp, Emacs Lisp, Clojure)")
-(major-mode-doc "lisp-interaction" "T-Lisp interaction (the *scratch* buffer): C-j prints the value of the form before the point into the buffer; the defun at the point is evaluated by C-M-x.")
+(major-mode-doc "lisp-interaction" "T-Lisp interaction (the *scratch* buffer): C-j prints the value of the form before the point into the buffer; the defun at the point is evaluated by C-M-x, and in a buffer of any mode by SPC e f.")
 )
 
 ;; #151: per-mode keymap. g = re-indents the whole buffer using the mode rules.
 (key-bind "g =" "(reindent-buffer)" "normal" "lisp")
 
 ;; #805: the keys of the interaction mode, local to it (the keys of the Emacs scratch). The key
-;; C-M-x does not get through the terminal client today (the measure of #805): SPC e f is the
-;; key that reaches eval-defun everywhere, C-j reaches eval-print-last-sexp by SPC e j.
+;; C-M-x does not get through the terminal client today (the measure of #805): the key that reaches
+;; eval-defun is SPC e f, in a buffer of any mode; C-j reaches eval-print-last-sexp by SPC e j.
 (key-bind "C-j" "(eval-print-last-sexp)" "normal" "lisp-interaction")
 (key-bind "C-M-x" "(eval-defun)" "normal" "lisp-interaction")

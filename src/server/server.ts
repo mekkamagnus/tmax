@@ -1637,8 +1637,8 @@ export class TmaxServer {
     await this.editor.loadInitFilePublic(this.initFilePath);
     this.registerWorkspaceBuiltins();
 
-    // Show splash screen in *scratch* if it's empty (no file opened).
-    this.editor.showSplashIfEmpty();
+    // Adopt an empty current *scratch*: the initial message and the interaction mode (#805, in T-Lisp).
+    this.editor.adoptScratchIfEmpty();
 
     // SPEC-504 (round 2, F-11): the editor of a terminal which is no frame (the embedded editor)
     // never gets the sentence of the first frame. Its session is saved in no workspace — with or

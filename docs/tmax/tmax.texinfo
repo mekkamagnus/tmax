@@ -901,7 +901,11 @@ message); a buffer that holds text keeps its mode.
 
 In a buffer of the major mode @code{lisp-interaction}, two keys of the
 Emacs scratch are bound in the normal state, in addition to the keys of
-every buffer.  The mode has the colour and the indent of @code{lisp}.
+every buffer.  The mode has the colour and the indent of @code{lisp}.  The
+second of the two commands is reached in a buffer of any mode by
+@kbd{SPC e f} and the first by @kbd{SPC e j} (@pxref{Key Bindings}); a
+terminal sends no @kbd{C-M-x} that reaches the editor today (measured), so
+@kbd{SPC e f} is the key that gets through.
 
 @table @kbd
 @item @kbd{C-j}
@@ -910,14 +914,13 @@ the buffer at the cursor (@code{eval-print-last-sexp}): the value goes
 in as text on its own line and the cursor moves after it.  When the
 form fails, nothing goes into the buffer, and the status line says that
 it failed, with the error.  When no form ends before the cursor, the
-status line says that no form is before the cursor.
+status line says that no sexp is before the point.
 @item @kbd{C-M-x}
 Evaluate the top-level form at the cursor (@code{eval-defun}): the form
 is evaluated as if from the file of the buffer, and the result, or the
 error, is said on the status line; when no form is at the cursor, the
-status line names the fault.  A terminal sends no key of its own for
-this command today (measured): the key that gets through in a buffer of
-any major mode is the one the chapter of the key bindings tells.
+status line names the fault.  The key that reaches this command from a
+terminal is the one named before this table.
 @end table
 
 @node The Index of a Buffer
@@ -2881,7 +2884,7 @@ key that follows.
 Evaluate the top-level form at the cursor (@code{eval-defun}): the form
 is evaluated as if from the file of the buffer, and the result, or the
 error, is said on the status line; when no form is at the cursor, the
-status line says @samp{no-top-level-form-at-point}.
+status line says @samp{eval-defun: no-top-level-form-at-point}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC e j}
@@ -2890,7 +2893,7 @@ the buffer at the cursor (@code{eval-print-last-sexp}): the value goes
 in as text on its own line and the cursor moves after it.  When the
 form fails, nothing goes into the buffer: the status line says
 @samp{Eval error:} and the error.  When no form ends before the cursor,
-the status line says @samp{No sexp before point}.  In a buffer of the
+the status line says @samp{no sexp before point}.  In a buffer of the
 major mode @code{lisp-interaction} the same command is @kbd{C-j}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
@@ -4268,9 +4271,11 @@ Updated continuously as you use the editor.
 @item *scratch*
 A scratch buffer for temporary text and T-Lisp experimentation, in the
 major mode @code{lisp-interaction} (@pxref{Major Modes}): an empty one
-carries the initial message and takes @kbd{C-j} and @kbd{C-M-x}
-(@pxref{Built-in Major Modes}).  Its text is not saved when the editor
-leaves; @code{(eval-buffer)} evaluates its contents as T-Lisp code.
+carries the initial message, and @kbd{C-j} evaluates the form before
+the cursor (@pxref{Built-in Major Modes}); @kbd{SPC e f}, in a buffer of
+any mode, evaluates the top-level form at the cursor.  Its text is not
+saved when the editor leaves, unless a file was given to it with
+@kbd{:w}; @code{(eval-buffer)} evaluates its contents as T-Lisp code.
 @end table
 
 @section Buffer T-Lisp Functions

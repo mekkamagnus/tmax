@@ -686,9 +686,10 @@ describe("SPEC-436 S-22, S-23: the manual and the build", () => {
       expect({ entry, texinfo: section.split(entry).length - 1, info: between.split(infoEntries[i]!).length - 1 }).toEqual({ entry, texinfo: 1, info: 1 });
     }
     // the page of helpgrep-run defun is a recorded page: the lines of THIS manual (tlisp.texinfo) that hold
-    // the word are as many as on main (nine); the lines #805 added stand in tmax.texinfo, which helpgrep of
-    // the editor reads (the row of it is in special-forms-428)
-    expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(9);
+    // the word are the nine of main and the one line of #805, which names eval-defun among the commands that
+    // evaluate T-Lisp: ten. (The other lines #805 added stand in tmax.texinfo, which helpgrep of the editor
+    // reads: its row is in special-forms-428.)
+    expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(10);
     expect(section).not.toContain("defun");
     // the paragraph marks what is built and not decided
     expect(/are built and not decided\./.test(between)).toBe(true);
