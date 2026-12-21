@@ -819,13 +819,48 @@ describe("#826: the view (*Agenda*)", () => {
     expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Cancelled (1)", "Next (2)"]);
   });
 
-  test("no key opens the agenda in this piece: the module binds none, and the default folder is the journal of the user", async () => {
+  test("with no folder set by the user, the agenda follows the journal of the editor (markdown-journal-dir) as it stands at each build; a set made by markdown-agenda-folders-set stands above it", async () => {
+    const ed = (await editor()).editor;
+    mkdirSync(inFolder("plain"), { recursive: true });
+    writeFileSync(inFolder("plain", "b.md"), "## in the plain folder #todo\n", "utf-8");
+    executeTlisp(ed, `(markdown-journal-dir-set ${lit(inFolder("plain"))})`);
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("plain")} (1 tasks)`);
+    expect(lines(ed).some((line) => line.endsWith("in the plain folder"))).toBe(true);
+    // the next build reads the journal where it stands now (the ten tasks of the fixture and the one this row made)
+    executeTlisp(ed, `(markdown-journal-dir-set ${lit(folder)})`);
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (11 tasks)`);
+    // the folders the user set for the agenda are read, whatever the journal of the editor names
+    executeTlisp(ed, `(markdown-agenda-folders-set (list ${lit(inFolder("plain"))}))`);
+    executeTlisp(ed, `(markdown-journal-dir-set ${lit(folder)})`);
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("plain")} (1 tasks)`);
+  });
+
+  test("a journal of the editor set to an empty path (a flat journal) is the working folder for the agenda", async () => {
+    const ed = (await editor()).editor;
+    // only the folder of the fixture is the working folder of this row, and it is given back at every exit
+    const before = process.cwd();
+    try {
+      process.chdir(folder);
+      executeTlisp(ed, '(markdown-journal-dir-set "")');
+      executeTlisp(ed, "(markdown-agenda)");
+      expect(lines(ed)[0]).toBe("Agenda: . (10 tasks)");
+    } finally {
+      process.chdir(before);
+    }
+  });
+
+  test("no key opens the agenda in this piece: the module binds none, and with nothing set the agenda reads the journal of the editor, daily by default", async () => {
     const ed = (await editor()).editor;
     const source = readFileSync(join(import.meta.dir, "../..", MODULE), "utf-8");
     expect(source).toContain("(defmodule editor/commands/markdown/agenda");
     expect((source.match(/\(\s*key-bind\s/g) ?? []).length).toBe(0);
+    // the literal path of a user's journal is typed nowhere in the module
+    expect(source).not.toContain("md-journal");
     executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed)[0]?.startsWith("Agenda: ~/Documents/md-journal")).toBe(true);
+    expect(lines(ed)[0]?.startsWith("Agenda: daily (")).toBe(true);
     for (const key of ["SPC a", "SPC m a", "SPC x a", "g a"]) {
       const binding = js(ed, `(key-binding-resolve ${lit(key)})`);
       expect(JSON.stringify(binding), key).not.toContain("markdown-agenda");
@@ -849,6 +884,10 @@ describe("#826: the manual", () => {
     expect(source).toContain("major mode @code{agenda}"); // the statement of the mode, as the section of a mode is found
     expect(built).toContain("markdown-agenda");
     expect(built).toContain(sentence);
+    // the reference says what the agenda reads until the user sets its folders: the journal of the editor
+    expect(source).toContain("follows the journal of the editor");
+    expect(built).toContain("follows the journal of the editor");
+    expect(built).toContain("markdown-journal-dir-set");
     // the manual names the keys of the view, as the chapter of Dired names its own
     for (const word of ["Enter", "Close the agenda", "Read the files again", "Open the file of the task under the cursor"]) expect(built, word).toContain(word);
   });

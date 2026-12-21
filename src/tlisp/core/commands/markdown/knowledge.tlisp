@@ -19,7 +19,7 @@
     markdown-complete-at-point
     markdown-find-unlinked-mentions markdown-backlinks
     markdown-daily-note markdown-rename-note
-    markdown-journal-dir-set markdown-journal-path markdown-daily-note-init
+    markdown-journal-dir-set markdown-journal-path markdown-daily-note-init markdown-journal-dir
     markdown-sparse-tree-regex markdown-sparse-tree-level markdown-sparse-tree-tag)
 
 ;; markdown/knowledge.tlisp — frontmatter, wiki links, backlinks, templates,
@@ -788,7 +788,9 @@ Bug #6: unlinked mentions. Returns a message listing matching texts."
 ;; Journal layout (#271, org-journal's org-journal-dir analog): where dated
 ;; notes go. Default "daily" preserves #270; "." or "" = flat, cwd-relative;
 ;; absolute paths allowed. Exported setter (module defvars are not set!-able
-;; from outside — the ADR-0168 pattern).
+;; from outside — the ADR-0168 pattern). The variable is exported for the
+;; modules that FOLLOW the journal and never write it (#826: the agenda reads
+;; it by its module's name, at each build).
 (defvar markdown-journal-dir "daily")
 
 ;; #271.

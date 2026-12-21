@@ -32,8 +32,8 @@
 (defvar agenda-buffer-name "*Agenda*"
   "The buffer of the view.")
 
-(defvar agenda-folders (list "~/Documents/md-journal")
-  "The folders the agenda reads, in their order: the Markdown files under each, the folders .git and node_modules left out.")
+(defvar agenda-folders nil
+  "The folders the agenda reads when the user set them (markdown-agenda-folders-set), in their order: the Markdown files under each, the folders .git and node_modules left out. nil until then: the agenda then reads the journal of the editor, the folder that markdown-journal-dir names, as it stands at each build (agenda-folders-of).")
 
 (defvar agenda-state-tags (list "todo" "next" "doing" "completed" "cancelled")
   "The tags that make a heading a task, as names without the hash: the groups of the view stand in this order.")
@@ -53,10 +53,17 @@
 ;; ── the user's settings ─────────────────────────────────────────────────
 
 (defun markdown-agenda-folders-set (folders)
-  "Set the folders the agenda reads: FOLDERS, a list of paths (a path may begin with ~), read in their order."
+  "Set the folders the agenda reads: FOLDERS, a list of paths (a path may begin with ~), read in their order. From then on the agenda reads these folders and no longer follows the journal of the editor (markdown-journal-dir)."
   (if (agenda-strings-p folders)
     (progn (setq agenda-folders folders) t)
     (error "markdown-agenda-folders-set wants a list of paths")))
+
+(defun agenda-folders-of ()
+  "The folders a build of the view reads: agenda-folders when the user set them (an empty list is a set: nothing is read); else the journal of the editor, the folder that markdown-journal-dir names as it stands now. The variable is read at each build and by its module's name: the journal set in an init file or later is followed. An empty path is the working folder, as the journal reads it."
+  (if agenda-folders
+    agenda-folders
+    (let ((journal editor/commands/markdown/knowledge/markdown-journal-dir))
+      (list (if (string= journal "") "." journal)))))
 
 (defun markdown-agenda-state-tags-set (tags)
   "Set the tags that make a heading a task: TAGS, a list of names without the hash; the groups of the view stand in this order."
@@ -427,8 +434,8 @@
       (setq i (+ i 1)))
     tasks))
 
-(defun agenda-first-lines (scanned unsaved)
-  "The lines over the groups: the title of the view, the line of what is not saved (when a scanned file has a buffer with changes not saved) and a blank line."
+(defun agenda-first-lines (scanned given unsaved)
+  "The lines over the groups: the title of the view, the line of what is not saved (when a scanned file has a buffer with changes not saved) and a blank line. GIVEN is the list the scan was given, folder by folder with SCANNED: each is named as it was given."
   (let* ((folders (list))
          (i 0)
          (lines (list)))
@@ -439,7 +446,7 @@
              (not-read (mapcar (lambda (path) (agenda-relative path root))
                                (car (cdr (cdr (nth i scanned)))))))
         (setq folders
-          (cons (concat (nth i agenda-folders)
+          (cons (concat (nth i given)
                         (if (string= root "")
                           " (cannot read)"
                           (concat " (" (number-to-string count) " tasks"
@@ -456,11 +463,11 @@
                         lines)))
     (cons "" lines)))
 
-(defun agenda-view (scanned)
-  "The view of SCANNED, the answer of agenda-scan-folders: (its lines, its rows)."
+(defun agenda-view (scanned given)
+  "The view of SCANNED, the answer of agenda-scan-folders for the folders GIVEN: (its lines, its rows)."
   (let* ((tasks (agenda-tasks-of scanned))
          (unsaved (agenda-unsaved-among (agenda-scanned-files scanned)))
-         (lines (agenda-first-lines scanned unsaved))
+         (lines (agenda-first-lines scanned given unsaved))
          (rows (hashmap))
          (states agenda-state-tags)
          (i 0))
@@ -521,7 +528,9 @@
   "Build the view from the disk and draw it in the buffer of the view. With KEEP-LINE the cursor stays on the line it was, when the line is still there; else it stands on the first row. The rows are built here, once, and no key reads a file."
   (let* ((was-there (string= (buffer-current) agenda-buffer-name))
          (line-before (cursor-line))
-         (view (agenda-view (agenda-scan-folders agenda-folders)))
+         ;; read here, once by build: the scan and the first line name the same folders
+         (given (agenda-folders-of))
+         (view (agenda-view (agenda-scan-folders given) given))
          (lines (car view))
          (rows (car (cdr view))))
     (agenda-ensure-buffer)

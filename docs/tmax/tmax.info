@@ -4669,10 +4669,12 @@ right to list it.  A file written on Windows (a carriage return at the
 end of its lines) is read like any other.
 
    The folders are set in the init file (*note Configuration::) with
-‘markdown-agenda-folders-set’; by default the agenda reads
-‘~/Documents/md-journal’.  The state tags, in the order of the groups,
-are set with ‘markdown-agenda-state-tags-set’, as names without the
-hash:
+‘markdown-agenda-folders-set’.  Until they are set, the agenda follows
+the journal of the editor: it reads the folder that
+‘markdown-journal-dir-set’ names (the ‘daily’ folder under the working
+folder by default), as the journal stands each time the view is built.
+The state tags, in the order of the groups, are set with
+‘markdown-agenda-state-tags-set’, as names without the hash:
      (markdown-agenda-folders-set '("~/Documents/md-journal" "~/notes"))
      (markdown-agenda-state-tags-set '("open" "doing" "done"))
 
@@ -5911,13 +5913,13 @@ Node: Buffer Management190173
 Node: Dired192645
 Node: Markdown199222
 Node: The Markdown Agenda231260
-Node: The ADW View235296
-Node: Configuration242204
-Node: Plugin System249539
-Node: Frontends251739
-Node: Troubleshooting253813
-Node: Command Reference256282
-Node: Index262896
+Node: The ADW View235479
+Node: Configuration242387
+Node: Plugin System249722
+Node: Frontends251922
+Node: Troubleshooting253996
+Node: Command Reference256465
+Node: Index263079
 
 End Tag Table
 

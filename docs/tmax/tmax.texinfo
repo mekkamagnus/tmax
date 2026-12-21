@@ -5048,8 +5048,11 @@ written on Windows (a carriage return at the end of its lines) is read
 like any other.
 
 The folders are set in the init file (@pxref{Configuration}) with
-@code{markdown-agenda-folders-set}; by default the agenda reads
-@file{~/Documents/md-journal}.  The state tags, in the order of the
+@code{markdown-agenda-folders-set}.  Until they are set, the agenda
+follows the journal of the editor: it reads the folder that
+@code{markdown-journal-dir-set} names (the @file{daily} folder under
+the working folder by default), as the journal stands each time the
+view is built.  The state tags, in the order of the
 groups, are set with @code{markdown-agenda-state-tags-set}, as names
 without the hash:
 @example
