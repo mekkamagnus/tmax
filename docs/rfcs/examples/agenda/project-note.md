@@ -7,4 +7,5 @@ tags: [tmax, writing]
 
 The popup at the cursor, corfu-like. See #807.
 
-- [ ] the renderer spike #todo
+## the renderer spike #todo
+Due: 2026-12-26

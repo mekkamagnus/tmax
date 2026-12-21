@@ -7,10 +7,15 @@ Related: #691 (the buffer index), #811 (the agents list), #690 (the heading list
 
 ## 0. Summary
 
-An org-agenda-like view over the markdown files of the journal: tasks carry their state in **tags** (`#todo`, `#next`,
-`#completed`) on checkbox lines, and their dates in **inline fields** (`[due:: 2026-12-24]`) or **frontmatter**; a
-scanner reads a set of files from disk and an `*Agenda*` view aggregates the entries by day — overdue, today, this
-week, next — and rebuilds live as the files change (including changes made by coding agents working in terminals).
+An org-agenda-like view over the markdown files of the journal. **The shape that stands is the one of §11** (the last
+word of the user): a task is a **heading** whose tag list holds a **state tag** (`#todo`, `#next`, `#completed`…); its
+dates stand on `Due:` / `Sch:` / `Closed:` lines **right under the headline**, as org's planning line does; checkboxes
+are never tasks. A scanner reads a set of files from disk and an `*Agenda*` view aggregates the entries by day —
+overdue, today, this week, next — and rebuilds live as the files change (including changes made by coding agents
+working in terminals).
+
+**Read §10 and §11 first.** §1 to §9 are the first draft and keep the history of the variants: where they disagree
+with §10 and §11 (checkbox tasks, the inline fields `[due:: ]`), §10 and §11 win.
 
 ## Decisions of the user (the trail)
 
@@ -18,6 +23,8 @@ week, next — and rebuilds live as the files change (including changes made by 
 |---|---|---|
 | 2026-12-21 at about 15:45 | "What is the gap for a 'markdown agenda' in the vein of 'org-agenda' but for our markdown foundation. This way markdown files can be updated and an 'org-agenda'-like view would show current updates as these processes update the files" | The feature; the LIVE updates are named in the first ask |
 | 2026-12-21 at about 18:02 | "prototype the syntax files and open an rfc. I was thinking the system can be more based on frontmatter and tags rather than keywords i.e. '#todo #completed #next etc'" | The syntax direction: tags and frontmatter, NOT heading keywords |
+| 2026-12-21 at about 18:40 | "I see the headlines looking like '## Something Something #todo #other-tags #etc': if the keyword is found in the list of tags then it just applies to the agenda parsing" | §10: one rule, the tag list of the line |
+| 2026-12-21 at about 18:57 | "true checkboxes shouldn't count. Also let's keep the date below the headline like in org-mode." | §11: headings only; the dates on the lines under the headline |
 
 ## 1. The syntax, prototyped
 
@@ -123,8 +130,12 @@ Note tasks
 
 ## 7. Open questions
 
-- **The variant** (V1 recommended; V2 as the second reader or dropped).
-- **The date fields' exact spelling** (`[due:: ]` dataview-style is recommended; alternatives `@due(...)`, `due:2026-12-24`).
+*(Rewritten after §10 and §11.)*
+
+- **The note-as-task of Variant 2** (a whole note with `status:` in its frontmatter): kept as a second reader, or
+  dropped? Recommended: later, only if a note that is not a heading task is ever wanted.
+- **The spelling of the date words**: `Due:` / `Sch:` / `Closed:` (the org planning line, shortened) is recommended;
+  the alternative is the full org words `Deadline:` / `Scheduled:`. To be measured in the user's own files.
 - **The command and the key** (`markdown-agenda`; the key proposed by the tab against the which-key census).
 - **The folder set** the scanner reads by default (the journal folder recommended).
 
@@ -206,3 +217,72 @@ journal's existing checkboxes do not flood the agenda, and "add it to the agenda
 
 §1's three variants and V4 were ways of asking where the state lives. With §10 the answer is: in the tag list,
 wherever the line is. The example files (`examples/agenda/`) are updated to this one syntax.
+
+## 11. Two corrections (the word of the user, 2026-12-21 at about 19:00) — no checkboxes; the dates BELOW the headline
+
+> "true checkboxes shouldn't count. Also let's keep the date below the headline like in org-mode."
+
+### 11.1 Checkboxes are never agenda tasks
+
+A checkbox line (`- [ ]`, `- [x]`) is NOT read by the agenda scanner, state tag or not. It stays what it is today: a
+checkbox. **The agenda reads headings only.** §10.3 is closed by this (not "strict by default": never).
+
+```markdown
+- [ ] call the bank #next          ← a checkbox with a tag: still NOT an agenda task
+## Call the bank #next             ← an agenda task
+```
+
+### 11.2 The dates stand on their own line, right under the headline
+
+Org's **planning line** (`DEADLINE:`, `SCHEDULED:`) stands on the line immediately after the headline. The markdown
+form keeps that place and that order, with the tags' spelling:
+
+```markdown
+## Write the renderer spike #next #tmax
+Due: 2026-12-24
+Sch: 2026-12-22
+
+### a subtask #todo
+Due: 2026-12-26
+
+## file the issue #completed
+Closed: 2026-12-21
+```
+
+- The line of the headline holds the **state tag** and the **scope tags**; the lines right under it hold the **dates**.
+- A date line is `Word: YYYY-MM-DD` (or `Word: <ISO timestamp>`), capitalized, one date by line. The words:
+  `Due`, `Sch` (scheduled: when the work starts), `Closed`.
+- The scanner attaches a date line to the nearest heading above it, until the next heading; a date line under no
+  heading is ignored.
+- The inline form `[due:: 2026-12-24]` of the first examples is WITHDRAWN: one place for the dates, the org place.
+
+### 11.3 The question of the user: is frontmatter under a heading a convention?
+
+**No.** Read in the sources (pandoc's manual; the rules of CommonMark; Obsidian's Properties):
+
+| Tool | Where a YAML block may stand | What a block under a heading means |
+|---|---|---|
+| pandoc (`yaml_metadata_block`) | anywhere in the file, if preceded by a blank line | its fields join the **document's** metadata — they are NOT the properties of the heading above; two blocks that set one field: the last wins |
+| CommonMark, GFM (GitHub) | the **beginning of the file only**, one block | a block lower in the file is a thematic break and plain text, not metadata |
+| Jekyll, Hugo, Obsidian "Properties" | the top of the file (Obsidian shows it as the note's properties panel) | a block under a heading is shown as text; nothing reads it |
+
+So a `---` block under a heading **renders as an odd horizontal rule with text** in most viewers, and **no tool
+attaches its fields to that heading**. That is why §11.2 uses org's plain planning line: visible everywhere,
+harmless in any renderer, one heading away from its task.
+
+The frontmatter of a NOTE (the top of the file) stays what it is: the note's own properties (`tags`, `due` for the
+whole note) — read by the tools that already read it; the agenda may use a note's `tags` as inherited scope.
+
+### 11.4 What this replaces
+
+The variants of §1 and the "where the tags stand" table of §10.2 are reduced to ONE shape:
+
+| Part of a task | Where it stands |
+|---|---|
+| That it is a task, and its state | the state tag on the heading line |
+| Its scope | the other tags on the heading line |
+| Its dates | the `Due:` / `Sch:` / `Closed:` lines under the heading |
+| Its text | the heading, without the tags |
+| Its subtasks | the headings under it that carry a state tag |
+
+The examples in `examples/agenda/` are rewritten to this shape.
