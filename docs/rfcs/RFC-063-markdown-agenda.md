@@ -136,3 +136,26 @@ agents themselves); acting on a row beyond jump/toggle/state (#702).
 ## 9. Related
 
 #691, #690, #811, #813, #702; RFC-059 (the terminals the agents run in).
+### Variant 4 — headline tasks (the org shape, in markdown) — ADDED 18:09
+
+File: `examples/agenda/headline-tasks.md` — a heading IS the task; its state tag sits on the heading line:
+
+```markdown
+## #next Write the renderer spike #tmax [due:: 2026-12-24]
+Notes on the spike.
+
+### #todo measure the gathering cost first
+```
+
+- The state tag on the heading line (`#next`, `#todo`, `#completed`) makes the heading a task; sub-headings are its
+  SUBTASKS — the hierarchy is the project tree, for free.
+- Dates as the same inline fields (`[due:: ]`), scopes as tags.
+- What it gives: the org-agenda grouping BY HIERARCHY (a parent task holds its children); folding; and the #691 index
+  already reads headings (name, line, level, children) — the scanner reuses that shape for the buffer case and scans
+  files from disk for the file case.
+- What it costs: tasks spread across project notes instead of concentrating in dailies; a heading that only ORGANISES
+  (no state tag) is not a task — the state tag is the discriminator.
+
+**The scanner reads ALL of V1, V2 and V4** — the recommendation of this RFC after the user's question. org itself
+treats any heading as a potential task; the markdown mapping keeps that: a heading with a state tag is a task; a
+checkbox line with a state tag is a task; a note with frontmatter state is a task. The agenda aggregates all three.
