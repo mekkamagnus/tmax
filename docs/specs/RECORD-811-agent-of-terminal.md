@@ -112,7 +112,39 @@ Each line names the tree it was read on. The logs are under `GRADE/811/logs/` (n
   family from one index (three roots and a cycle); the footer above twenty blank rows; the reference, the `.info` and
   the frozen list. One false red of the fix itself: the row of the cycle asked that the root be in its own family (it
   is not). The commit is named in the section of round 2 (a rebase renames a sha).
-- **Tokens (bytes / 4):** prompt 5386, spec 2292, verdict 794, coach 1976.
+- **Tokens (bytes / 4):** prompt 5386, spec 2292, verdict 794, coach 1976. The fix is the commit \`ef8a86f7\`, \`fix(editor-api):
+  #811 piece 1, round 1 — an agent that ended is known by the trace it left on the screen of its terminal; …\`; and
+  \`2c4995fe\`, \`test(editor-api): #811 piece 1 — the row C-3 depends on no clock\` (under the load of another tab one
+  call of the primitive outlasted the window of 400 ms of that row: \`logs/round-2-piece.log\`; the row has a window of
+  a minute for "working" and none for "idle": \`logs/round-2-piece-2.log\`, 14 pass at the load 85).
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| F-12 | 2 | C-7 | MINOR | The module asks for 48 rows, but \`getViewLines\` under it (\`allLines\` in \`src/core/terminal-screen.ts\`, the module of #681) makes the text and the spans of every line kept the first time it is asked after the terminal changed | not of this piece: under "Out of this piece" of the spec (a reader of the end of a view is a change in the module of #681) |
+| F-13 | 2 | C-5 | MINOR | The trace is any text on a screen: a shell that merely shows the footer of an agent (\`cat\`, \`less\`, \`vim\` on a text that holds it) is answered that agent with \`exited\`, and no row read it | said by C-5 and by Q-6 after round 2 (built so); a row pins it |
+| F-14 | 2 | C-3 | MINOR | No row reads the window of three seconds of the quiet of an agent without markers (the row C-3 puts it at 60,000 and at 0) | fixed after round 2: the constant is pinned by the row C-8 |
+| F-15 | 2 | C-8 | MINOR | The entry of the reference names \`folder\` and \`alive\` and says what neither is | fixed after round 2 |
+| F-16 | 2 | none | MINOR | The green of 14 pass in \`2c4995fe\` was read at \`ef8a86f7\` with that file modified; no log named the committed head | closed after round 2: \`logs/round-2-after.log\` names HEAD \`2c4995fe\`, the tree clean (14 pass) |
+
+## Round 2 — 2026-12-21
+
+- **Head:** \`2c4995fe\`, \`test(editor-api): #811 piece 1 — the row C-3 depends on no clock\`. **Grader:** glm-5.4[1m].
+- **Verdict:** the rows carried: F-1, F-3 to F-11 closed; F-2 NOT closed (its finding 1: F-12). C-1 to C-8 MET (C-3, C-5,
+  C-7 and C-8 with a MINOR finding); C-9 DEFERRED; C-10 DEFERRED. \`GRADE: 9/10\`. The bar is reached at round 2:
+  no coach in a round at the bar.
+- **Coach:** none.
+- **Classes:** (1) a cost under a reader of another module (F-12); (2) a text on a screen read as a trace (F-13); (3) a
+  number of the spec that no row read (F-14); (4) the reference short of two facts (F-15); (5) a green read on a tree
+  that is not the head (F-16).
+- **After the 9:** (1) nothing in the code: the point is under "Out of this piece" of the spec. (2) The criterion C-5
+  says what the code answers, Q-6 asks the user (recommended: leave), the entry of the reference says it, and a row pins
+  it — a shell that printed a text that holds the footer is answered \`claude\`, \`exited\`. A first shape of that row
+  printed the whole capture: the capture ends with the welcome screen and nothing of the footer stays (\`logs/
+  round-2-after-2.log\`, one false red). (3) The row C-8 pins the window at 3000 ms. (4) The entry says what \`folder\`
+  and \`alive\` are. (5) The file ran alone on the committed head \`2c4995fe\`, the tree clean: 14 pass (\`logs/
+  round-2-after.log\`); with the rows after the 9: 15 pass (\`logs/round-2-after-3.log\`, the tree of the commit that
+  follows). The typechecks: exit 0. The suite and the sweep run once on the head that lands, in the chain.
+- **Tokens (bytes / 4):** prompt 8528, spec 2729, verdict 1044, coach 0.
 
 ## Evidence (written once, at the end)
 

@@ -7587,12 +7587,16 @@ terminal they start.
 @deffn Function agent-of-terminal &optional id
 Give the coding agents that run in the terminals of the editor, and what each
 is doing: a hashmap by terminal with @code{id}, @code{agent}, @code{status},
-@code{folder} and @code{alive}.  Without @var{id} the answer is the list of
+@code{folder} (the folder the terminal was opened in) and @code{alive} (whether
+the shell of the terminal runs: a terminal answers @code{exited} with
+@code{alive} true when the agent ended and its shell goes on).  Without @var{id}
+the answer is the list of
 the terminals that run an agent now or are known to have run one; with
 @var{id}, the hashmap of that terminal, or @code{nil} when no agent is known
 there.  A terminal is known to have run an agent when the primitive was asked
 while the agent ran (the terminal keeps it) or when the agent left its trace
-on the screen of the terminal (the footer of Claude Code).  The agent is the
+on the screen of the terminal (the footer of Claude Code; a terminal whose
+screen merely shows that footer is taken for one).  The agent is the
 name of a program started by the shell of the terminal, or by a program it
 started (@code{claude}, @code{codebuddy}): the name of the program alone, or
 the name of the script an interpreter runs (@code{node}, @code{bun},

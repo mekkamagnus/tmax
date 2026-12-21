@@ -47,7 +47,7 @@ in a real client); piece 3, the `*Agents*` buffer.
 | C-2 | The state is read from the last rows of the screen, on the REAL capture of Claude Code that is in the tree: waiting at the byte 12288 of the capture, done at 20480, working at 28672 | the rows that feed the capture into a terminal whose family runs the stand-in |
 | C-3 | An agent whose markers are not known answers by its output alone: working while it writes, idle when it is quiet; an agent whose markers are known is read by them alone | a stand-in named `codebuddy` (no marker), then one named `claude` with a blank screen and a write just now |
 | C-4 | After the program of the agent ended, the terminal answers the agent with the status `exited`, and its folder — also when no call saw it while it ran and it left its trace on the screen; when the table of processes cannot be read, a terminal that is alive answers `unknown` and one that ended `exited` | the stand-in that ends by itself (one second); the stand-in that ends before the first call, with the capture on its screen; a runner of the table that answers nothing (changed in a commit of its own after round 1: the promise was wider than the code) |
-| C-5 | A terminal whose family has no agent answers `nil` and is not in the list | a shell alone beside a shell that runs the stand-in |
+| C-5 | A terminal whose family has no agent and whose screen holds no trace of one answers `nil` and is not in the list; a terminal whose screen SHOWS the footer of an agent is answered as that agent, `exited` — the trace is a text on a screen, and a shell that printed it counts (round 2; Q-6) | a shell alone beside a shell that runs the stand-in; a shell that printed the capture of Claude Code (changed in a commit of its own after round 2: the criterion said less than the code answers) |
 | C-6 | With an id the primitive answers one hashmap of `id`, `agent`, `status`, `folder`, `alive`; without one, the list; an id that is no terminal answers `nil`; an argument that is not a string is the error of the primitive | the rows of the editor of the process |
 | C-7 | The cost: ONE read of the table of processes by call, whatever the number of terminals, and ONE index of it; only the last 48 rows of a view are fetched for the 12 that are read; the time is printed by the row | the rows that count the calls through the runner the module takes and the rows handed by the view of a terminal, and the family read from one index, asked alone; the numbers measured alone are in the record (changed in a commit of its own after round 1: the whole view was read) |
 | C-8 | The primitive is in the inventories of the API (the frozen list and the count of the registry); the reference describes it as the code answers it and the `.info` is built from it | `.chore44-baseline/api-names-static.txt`, `test/unit/editor-api-registry.test.ts`, `docs/tmax/tlisp.texinfo`, `docs/tmax/tlisp.info`; a row that reads them |
@@ -86,6 +86,12 @@ The piece goes on at once on the recommended option.
   State: open.
 - **Q-4** A terminal whose agent ended stays in the list with `exited` as long as the editor lives (the manager keeps
   its terminal): "this session". Recommended: leave. State: open.
+- **Q-6 (asks)** The trace is any text on a screen: a terminal where a shell merely printed the footer of an agent
+  (`cat` of a capture, a file that holds it, shown on the screen) is answered as that agent with `exited`, and stays
+  in the list for the session. (a) leave: the row of the list (piece 2) shows the folder of the terminal, and picking
+  it only shows that terminal; (b) read the trace only when the footer is the last row that is not blank (a shell
+  prompt printed under it would then hide a real trace); (c) no trace at all: an agent is known only by a call made
+  while it ran (Q-5). Recommended: (a). Built on (a) (C-5). State: open.
 - **Q-5 (asks)** An agent that started and ended between two calls of the primitive, and whose trace left the screen
   of its terminal: (a) not answered — the primitive sees a process only when it is asked (built so; round 1); (b) a
   slow timer asks the primitive while terminals run, so that every agent is seen (the issue names a timer for the
@@ -96,6 +102,10 @@ The piece goes on at once on the recommended option.
 
 - The minibuffer list on `SPC x a`, the virtual rows, the live preview and Enter: piece 2 of #811.
 - The `*Agents*` buffer (Enter, `k`, `g`) and its slow timer: piece 3 of #811.
+- The reader under `getViewLines` (`allLines`, `src/core/terminal-screen.ts`: the module of #681) makes the text and
+  the spans of every line kept the first time it is asked after the terminal changed (the limit is 10,000 rows): the
+  primitive asks for the last 48 rows, and pays that rebuild once by change. A reader of the end of a view that
+  walks nothing above is a change in the module of #681. Related: #681, #811.
 - The markers of CodeBuddy: no capture exists. When one is in the tree, a row adds them to the table.
 - The state of an agent whose window shows a permission prompt (a question of the agent): not read; it answers
   `waiting` today, as the input box does.

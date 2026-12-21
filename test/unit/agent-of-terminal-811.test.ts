@@ -223,6 +223,14 @@ describe("#811 piece 1 — what the primitive answers", () => {
     expect(val(piece.ed, "(agent-of-terminal)")).toEqual([agentOf(agent)]);
   });
 
+  test("C-5 the trace is a text on a screen: a shell that merely printed a text that holds the footer of Claude Code is answered claude, exited (Q-6: built so, said so)", { timeout: 40_000 }, async () => {
+    const shell = await terminalIn(join(piece.work, "two"));
+    writeFileSync(join(piece.work, "two", "footer.txt"), "  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt\n");
+    run(shell, "cat footer.txt");
+    await waitFor(() => managerOf(piece.ed).getVisibleLines(shell).join("\n"), (text) => text.includes("esc to interrupt"), "the footer on the screen of the shell", 15_000);
+    expect(agentOf(shell)).toMatchObject({ id: shell, agent: "claude", status: "exited", alive: true });
+  });
+
   test("C-6 with an id the primitive answers one hashmap, without one the list; an id that is no terminal answers nil; an argument that is not a string is its error", { timeout: 30_000 }, async () => {
     const id = await withStandIn();
     const agent = await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
@@ -290,6 +298,10 @@ describe("#811 piece 1 — the reference and the inventories", () => {
     expect(entry).toMatch(/the name of the program alone, or the name of the script an interpreter runs/);
     expect(entry).toMatch(/@code\{exited\}/);
     expect(entry).toMatch(/trace/);
+    expect(entry).toMatch(/the folder the terminal was opened in/);
+    expect(entry).toMatch(/whether the shell of the terminal runs/);
+    // the window of quiet of an agent without markers is the one the spec builds on (Q-2)
+    expect(agentDepsDefaultQuietMs).toBe(3000);
     const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8").replace(/[‘’]/g, "").replace(/\s+/g, " ");
     expect(info).toMatch(/agent-of-terminal/);
     expect(info).toMatch(/or the name of the script an interpreter runs/);

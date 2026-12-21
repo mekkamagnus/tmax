@@ -6677,23 +6677,27 @@ which also puts what it writes into a buffer.
  -- Function: agent-of-terminal &optional id
      Give the coding agents that run in the terminals of the editor, and
      what each is doing: a hashmap by terminal with ‘id’, ‘agent’,
-     ‘status’, ‘folder’ and ‘alive’.  Without ID the answer is the list
-     of the terminals that run an agent now or are known to have run
-     one; with ID, the hashmap of that terminal, or ‘nil’ when no agent
-     is known there.  A terminal is known to have run an agent when the
-     primitive was asked while the agent ran (the terminal keeps it) or
-     when the agent left its trace on the screen of the terminal (the
-     footer of Claude Code).  The agent is the name of a program started
-     by the shell of the terminal, or by a program it started (‘claude’,
-     ‘codebuddy’): the name of the program alone, or the name of the
-     script an interpreter runs (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘env’),
-     never a path or a word among its arguments.  The status is read
-     from the last rows of the screen of the terminal: ‘working’,
-     ‘waiting’ (for you), ‘done’, ‘idle’, ‘exited’ (the program of the
-     agent ended) or ‘unknown’ (the table of processes could not be read
-     and the terminal is alive).  One read of the table of processes is
-     made by call: the primitive is asked when a list opens, never at a
-     key.  The example names no terminal.
+     ‘status’, ‘folder’ (the folder the terminal was opened in) and
+     ‘alive’ (whether the shell of the terminal runs: a terminal answers
+     ‘exited’ with ‘alive’ true when the agent ended and its shell goes
+     on).  Without ID the answer is the list of the terminals that run
+     an agent now or are known to have run one; with ID, the hashmap of
+     that terminal, or ‘nil’ when no agent is known there.  A terminal
+     is known to have run an agent when the primitive was asked while
+     the agent ran (the terminal keeps it) or when the agent left its
+     trace on the screen of the terminal (the footer of Claude Code; a
+     terminal whose screen merely shows that footer is taken for one).
+     The agent is the name of a program started by the shell of the
+     terminal, or by a program it started (‘claude’, ‘codebuddy’): the
+     name of the program alone, or the name of the script an interpreter
+     runs (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘env’), never a path or a word
+     among its arguments.  The status is read from the last rows of the
+     screen of the terminal: ‘working’, ‘waiting’ (for you), ‘done’,
+     ‘idle’, ‘exited’ (the program of the agent ended) or ‘unknown’ (the
+     table of processes could not be read and the terminal is alive).
+     One read of the table of processes is made by call: the primitive
+     is asked when a list opens, never at a key.  The example names no
+     terminal.
           (agent-of-terminal "term-no-such-one")                                     ; => nil
 
  -- Command: shell-exit
@@ -10640,31 +10644,31 @@ Node: Editor API --- Modes277465
 Node: Editor API --- Files278654
 Node: Editor API --- JSON295574
 Node: Editor API --- Processes300671
-Node: Editor API --- Folds354222
-Node: Editor API --- Key Bindings363401
-Node: Editor API --- Modules363767
-Node: Editor API --- Hooks370546
-Node: Editor API --- Loading371336
-Node: Editor API --- Syntax372557
-Node: Editor API --- Major Modes389743
-Node: Editor API --- Minor Modes406117
-Node: Editor API --- Plugins412228
-Node: Editor API --- Windows413197
-Node: Editor API --- Registers413992
-Node: Editor API --- LSP414791
-Node: Editor API --- Navigation416960
-Node: Editor API --- Count Prefix434951
-Node: Editor API --- Dired435404
-Node: Editor API --- Replace446114
-Node: Editor API --- Indent446934
-Node: Editor API --- Miscellaneous447559
-Node: Editor API --- AST517449
-Node: Editor API --- Clipboard521018
-Node: Editor API --- Terminal & Viewport521755
-Node: Editor API --- Browse URL527842
-Node: Editor API --- Confirmations532190
-Node: Testing Framework549458
-Node: Index550837
+Node: Editor API --- Folds354486
+Node: Editor API --- Key Bindings363665
+Node: Editor API --- Modules364031
+Node: Editor API --- Hooks370810
+Node: Editor API --- Loading371600
+Node: Editor API --- Syntax372821
+Node: Editor API --- Major Modes390007
+Node: Editor API --- Minor Modes406381
+Node: Editor API --- Plugins412492
+Node: Editor API --- Windows413461
+Node: Editor API --- Registers414256
+Node: Editor API --- LSP415055
+Node: Editor API --- Navigation417224
+Node: Editor API --- Count Prefix435215
+Node: Editor API --- Dired435668
+Node: Editor API --- Replace446378
+Node: Editor API --- Indent447198
+Node: Editor API --- Miscellaneous447823
+Node: Editor API --- AST517713
+Node: Editor API --- Clipboard521282
+Node: Editor API --- Terminal & Viewport522019
+Node: Editor API --- Browse URL528106
+Node: Editor API --- Confirmations532454
+Node: Testing Framework549722
+Node: Index551101
 
 End Tag Table
 
