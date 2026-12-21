@@ -95,6 +95,39 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev("(buffer-text)"))).toBe("text of the person"); // C-1: no message insert
   });
 
+  test("Q-6 (the decision of the user of 2026-12-22: Under the message): at a bare start the cursor stands on the empty line UNDER the message, as Emacs does; a form typed at once lands there, and C-j prints its value under it", { timeout: 180_000 }, async () => {
+    harness = await makeEditor("under");
+    const ev = harness.evalIn;
+    // the place of the cursor: the empty line under the two lines of the message
+    expect(String(await ev("(buffer-line-count)"))).toBe("3");
+    expect(String(await ev("(list (cursor-line) (cursor-column))"))).toBe("2,0");
+    // the same place after the command opened a buffer that was gone, and after the adopter ran again
+    await ev('(progn (buffer-create "other-805") (buffer-switch "other-805") (buffer-kill "*scratch*") nil)');
+    await ev("(scratch-buffer)");
+    expect(String(await ev("(list (cursor-line) (cursor-column))"))).toBe("2,0");
+    await ev('(progn (buffer-kill "other-805") (switch-to-buffer "*scratch*") (cursor-move 2 0) nil)');
+
+    // in the real client: a form typed at once lands on the empty line under the message
+    const tui = startTuiInPty(harness.sockPath, harness.home, 100, 30);
+    const type = async (text: string): Promise<void> => {
+      for (const ch of text) { tui.write(ch); await sleep(25); }
+    };
+    await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("L3 C1"), "the cursor under the message on the screen", tui.mark(), 40_000);
+    await type("i(+ 1 2)\x1b");
+    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE + "(+ 1 2)"); // the form took the place of the empty line
+    // and C-j, the cursor after the form, prints its value under it
+    await ev("(cursor-move 2 7)");
+    const mark = tui.mark();
+    tui.write("\n");
+    await tui.waitForFrame((f) => f.text.includes("L5 C1"), "the cursor on the empty line under the value printed, on the screen", mark, 20_000);
+    console.log(`KEY805 key=C-j bytes=0a typed-in=*scratch*/lisp-interaction at the bare start binding=(eval-print-last-sexp) status=${JSON.stringify(String(await ev("(editor-status)")))} effect=${JSON.stringify(String(await ev("(buffer-text)")))}`);
+    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE + "(+ 1 2)\n3\n");
+    // a buffer that holds the message is fresh: the command keeps its text and does not set the place of its cursor again
+    await ev("(cursor-move 0 0)");
+    await ev("(scratch-buffer)");
+    expect(String(await ev("(list (cursor-line) (cursor-column))"))).toBe("0,0");
+  });
+
   test("C-3/C-5/C-6/C-7 the keys in the real client: the message is never cleared, C-j prints into the buffer, SPC e f/j/E/z work, SPC e e/b work by key", { timeout: 180_000 }, async () => {
     harness = await makeEditor("keys");
     const ev = harness.evalIn;
@@ -124,11 +157,25 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
       return result;
     };
     await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("T-Lisp evaluation"), "the message on the screen", tui.mark(), 40_000);
-    await tui.takeKeys();
+    // The client attaches its key listener after its first frame: a key written before is dropped. The witness
+    // of the helper (`l`, then `L1 C2`) cannot be read here: the cursor stands on the EMPTY line under the
+    // message (Q-6), where `l` moves nothing. Read from that place: `k` goes up one line, `j` comes back.
+    let taken = false;
+    for (let attempt = 0; attempt < 20 && !taken; attempt++) {
+      const mark = tui.mark();
+      tui.write("k");
+      taken = await tui.waitForFrame((f) => f.text.includes("L2 C1"), "the cursor one line up", mark, 1_500).then(() => true, () => false);
+    }
+    if (!taken) throw new Error("the client of the test never took a key");
+    {
+      const mark = tui.mark();
+      tui.write("j");
+      await tui.waitForFrame((f) => f.text.includes("L3 C1"), "the cursor back under the message", mark, 10_000);
+    }
 
     // C-3: a key does NOT clear the message (it is editable text)
     await typed("Escape", "iX\x1b", () => ev("(buffer-text)"));
-    expect(String(await ev("(buffer-text)"))).toBe("X" + MESSAGE);
+    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE + "X"); // typed on the empty line under the message (Q-6)
     const text = (): Promise<unknown> => ev("(buffer-text)");
     const erase = (put: string, column: number): Promise<unknown> =>
       ev(`(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 ${JSON.stringify(put)}) (cursor-move 0 ${column}) nil)`);

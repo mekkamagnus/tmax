@@ -895,7 +895,9 @@ which makes it when it is gone.  The buffer made carries the initial
 message, two comment lines: the buffer is for text that is not saved,
 and for T-Lisp evaluation; a file is visited with @kbd{:e}.  The text
 of @samp{*scratch*} is not saved when the editor leaves: what matters
-is saved to a file with @kbd{:w}.  The buffer is put in the major mode
+is saved to a file with @kbd{:w}.  The cursor stands on the empty line
+under the message, as in Emacs: a form typed at once lands there.  The
+buffer is put in the major mode
 @code{lisp-interaction} when it is fresh (empty, or nothing but the
 message); a buffer that holds text keeps its mode.
 

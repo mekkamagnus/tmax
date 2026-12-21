@@ -19,9 +19,11 @@ describe("#805 the initial message of *scratch* (the splash is gone)", () => {
       expect(bufferText(f.editor)).toBe(MESSAGE);
       expect(f.executeTlisp("(major-mode-get)").value).toBe("lisp-interaction");
       expect(f.executeTlisp('(buffer-read-only-p "*scratch*")').value).toBeFalsy();
-      // a key does NOT clear the message: it is editable text from the first character
+      // a key does NOT clear the message: it is editable text, and the cursor stands on the empty line
+      // under it (Q-6): a character typed at once lands there
+      expect(f.executeTlisp('(concat (number-to-string (cursor-line)) "," (number-to-string (cursor-column)))').value).toBe("2,0");
       f.executeTlisp('(insert-char "X")');
-      expect(bufferText(f.editor)).toBe("X" + MESSAGE);
+      expect(bufferText(f.editor)).toBe(MESSAGE + "X");
     } finally {
       f.dispose();
     }

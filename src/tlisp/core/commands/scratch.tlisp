@@ -18,11 +18,14 @@
 ;; at its start, and when `scratch-buffer' opens a buffer that is empty.
 (defvar scratch-message ";; This buffer is for text that is not saved, and for T-Lisp evaluation.\n;; To create a file, visit it with :e FILE and enter text in its buffer.\n")
 
-;; Put the message into the current buffer, the cursor at the beginning, and leave no modified
-;; mark: the message is the editor's, not an edit of the person. The one place the message is inserted.
+;; Put the message into the current buffer, the cursor on the empty line UNDER it, and leave no
+;; modified mark: the message is the editor's, not an edit of the person. As in Emacs, where the
+;; point of *scratch* stands under initial-scratch-message: a form typed at once lands under the
+;; message, not on its first line (the decision of the user of 2026-12-22: "Under the message").
+;; The one place the message is inserted.
 (defun scratch-seed ()
   (buffer-insert scratch-message)
-  (cursor-move 0 0)
+  (cursor-move (- (buffer-line-count) 1) 0)
   (set-buffer-modified-p nil))
 
 (defun scratch-fresh-p ()
