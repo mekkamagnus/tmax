@@ -772,13 +772,25 @@ function name (not just those with a docstring)."
 
 (defun describe-function-table (input action)
   "Completion table for the describe-function minibuffer. Sources every
-visible callable name from callable-command-details."
+visible callable name from callable-command-details. An input that no
+callable carries, but a page is shown for (a special construct of the
+language, a macro of the global scope), is a candidate of its own, the
+first: the name typed is offered as typed, and is not taken by a callable
+whose name ends with it (defun beside eval-defun). With no input, and for a
+part of a name, the callables alone."
   (if (string= action "metadata")
     (hashmap "category" "command")
-    (mapcar
-      (lambda (details)
-        (describe-function-candidate (hashmap-get details "name")))
-      (callable-command-details))))
+    (let ((rows (mapcar
+                  (lambda (details)
+                    (describe-function-candidate (hashmap-get details "name")))
+                  (callable-command-details))))
+      ;; #805: the command eval-defun made the input defun match one callable, and Enter opened its page
+      ;; where the page of the special form was asked for (the row THE PROOF of special-forms-428-real).
+      (if (and (> (length input) 0)
+               (describe-form-data input)
+               (not (member input (mapcar (lambda (row) (hashmap-get row "value")) rows))))
+        (cons (describe-function-candidate input) rows)
+        rows))))
 
 (defun describe-function-at-point ()
   "Prompt for a function name via the minibuffer and describe it in *Help*."

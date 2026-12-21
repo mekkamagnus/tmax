@@ -268,6 +268,23 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev('(keymap-ref-own normal-keymap "SPC b s")'))).toBe("(scratch-buffer)");
   });
 
+  test("C-11 the name of the command steals no input at the prompt of describe-function: defun is offered as defun, beside eval-defun; with no input the table is the list of the callables", { timeout: 120_000 }, async () => {
+    harness = await makeEditor("prompt");
+    const ev = harness.evalIn;
+    // measured at the landing (2026-12-22 at 01:45, a real client): the input defun had ONE candidate, eval-defun,
+    // and Enter opened its page; on main the input had none and was taken as typed (Special form: defun)
+    // the table answers its rows whole and the completion narrows them: read the rows in the editor itself
+    const TABLE = "editor/commands/describe/describe-function-table";
+    // the values of the rows of the table for an input
+    const names = (input: string): string => `(mapcar (lambda (row) (hashmap-get row "value")) (${TABLE} ${JSON.stringify(input)} ""))`;
+    const WHOLE = names("");
+    expect(String(await ev(`(car ${names("defun")})`))).toBe("defun"); // defun is the FIRST row
+    expect(String(await ev(`(equal (cdr ${names("defun")}) ${WHOLE})`))).toBe("true"); // the rest is the callables as they were
+    expect(String(await ev(`(and (member "eval-defun" ${WHOLE}) t)`))).toBe("true"); // the command is a candidate too, after the form
+    expect(String(await ev(`(equal ${names("eval-def")} ${WHOLE})`))).toBe("true"); // a part of a name names no form
+    expect(String(await ev(`(equal (length ${WHOLE}) (length (callable-command-details)))`))).toBe("true"); // with no input: the callables
+  });
+
   test("C-8 the text of *scratch* is not saved at exit; the restore still leaves a *scratch*", { timeout: 120_000 }, async () => {
     // its own harness: the SAME private home serves both servers, so the second start RESTORES
     // the workspace the first one saved

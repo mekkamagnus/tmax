@@ -847,6 +847,16 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           "Returns the buffer name. Used by every describe-* command so the",
           "surface is consistent.",
         ]],
+        // #805 writes the docstring of describe-function-table again (an input that no callable carries is a candidate of its own)
+        ["[describe-function-table]", [
+          "  Completion table for the describe-function minibuffer. Sources every",
+          "visible callable name from callable-command-details. An input that no",
+          "callable carries, but a page is shown for (a special construct of the",
+          "language, a macro of the global scope), is a candidate of its own, the",
+          "first: the name typed is offered as typed, and is not taken by a callable",
+          "whose name ends with it (defun beside eval-defun). With no input, and for a",
+          "part of a name, the callables alone.",
+        ]],
         ["[describe-mode]", [
           "  Show in *Help* the page of the mode of the current buffer: its major mode",
           "with its docstring, each minor mode that is on, and one row for each key that",
@@ -878,7 +888,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         // #426 and SPEC-445 write again, the page is the record of main without the row of
         // describe-binding-line (the record has it for `describe`)
         const names = rewritten.map(([name]) => name);
-        expect({ word, rowsReadApart: names.length }).toEqual({ word, rowsReadApart: 3 }); // three rows more for `form`, three rows written again for `describe`
+        expect({ word, rowsReadApart: names.length }).toEqual({ word, rowsReadApart: word === "form" ? 3 : 4 }); // three rows more for `form`; four rows written again for `describe` (the table of #805 with the three)
         // (#447: the rows of OF_447 are read apart by the test after this one)
         const of447 = rowsOf447(main);
         expect({ word, same: withoutRows(lines, [...(word === "form" ? names : ["[describe-form-data]", ...names]), ...of447]).join("\n") === withoutRows(main, [...names, ...of447, "[describe-binding-line]"]).join("\n") }).toEqual({ word, same: true });
