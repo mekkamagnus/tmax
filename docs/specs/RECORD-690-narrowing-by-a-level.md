@@ -61,6 +61,33 @@ Each line names the tree it was read on. The logs are under `GRADE/690p3/logs/` 
   level of a row from 0; the second (`m1-m3-main.log`, 18:35) ended on an error of its own (the 148th
   heading of level 3 asked: the file has 147; its lines M-1 hold). `probe-level-1b.log` reads why the file
   has 49, 147 and 294: the cut at 500 falls in the subsections of the last chapter.
+- **M-5 — way C on the code of the piece, and moving only** (the branch at `6e892d0a`, its commit of the code; the
+  row C-9 of `test/unit/narrow-by-a-level-690.test.ts` with its four ways, the file ALONE, the lock of the machine free
+  and the load 3.97 at the start and after; log `m5-m6-head.log`, 19:06). The same three headings of level 3.
+  - A, the word alone: 14 keys, 12 keys and 15 keys after `g O` (as M-2: 25 rows after the word, its place 1, 13 and 25).
+  - B, the level typed before the word: 16, 13 and 17 keys (15, 10 and 10 typed; 0, 2 and 6 moves). The rows after
+    the typing are 8, 7 and 7, every one of the third level; its place among them 1, 3 and 7. With a word typed the
+    narrowing SHORTENS NOTHING: the digit and its blank cost two keys, and the moves saved are at most one (the
+    heading in the middle of the file).
+  - C, no word typed, moving only from the whole list: 3, 33 and 57 keys (2, 32 and 56 moves; its place among the
+    500 rows 3, 258 and 498).
+  - D, no word typed, the level typed and moving only from the rows of the level: 3, 15 and 23 keys (147 rows; its
+    place among them 1, 76 and 147; 0, 12 and 20 moves). Moving with no word typed is where the narrowing pays: 18
+    and 34 keys less for the two headings far in the file.
+- **M-6 — what it costs at 500 headings** (the same run, the row C-10: the least of three): the opening 17.4 ms; the
+  key `3` 3.6 ms; the key after it 2.9 ms. Three runs under the load of other tabs read 46.5, 50.2, 92.6 and 123.1 ms
+  for the opening at loads of 28.5 to 37.8 (`step4-second.log`, `step4-third.log`, `step5-batch-1.log`,
+  `step5-batch-b.log`): no time under the lock of another is a time.
+- **M-7 — a defect of the stack that the piece is the first to meet** (the branch with the table and its style and the
+  stack as on main). With the digit `6` typed (a level the buffer does not have) the list kept its seven rows on every
+  key (`step4-second.log`, C-4 red; `probe-level-3.log`, key by key), and `(completion-all-completions "6 " …)` threw
+  `hashmap-get second argument must be a string` (`probe-level-3b.log`). Read in `completion-apply-styles`
+  (`src/tlisp/core/completion/completion.tlisp`): a style that answers no row falls through to the style after it, and
+  asks for it with `(cdr styles)` — the empty list when the category names ONE style, and an empty list is truthy in
+  T-Lisp, so `hashmap-get` is asked with `nil`. `completion-apply-styles` with a list and a candidate throws in the
+  same way (`probe-level-3c.log`). No category named one style before (the only one, `file`, names two). The piece
+  changes that one condition; its row ("the class in the stack") is green on main, where no category names one style,
+  and its red is that of C-4 on the branch before the condition changed; the mutant S1 takes the condition out again.
 
 ## Evidence (written once, at the end)
 

@@ -221,16 +221,18 @@ describe("#690 piece 3 — the keys and the cost, in the editor of the process",
     expect(plain(executeTlisp(ed, '(completion-apply-styles "6 a" "buffer-index" (list (hashmap "value" "a" "display" "a" "level" 1)))'))).toHaveLength(1);
   });
 
-  test("C-9 the keys to reach a heading of the third level in a file of 500 headings, each way driven: the word alone and the level typed before the word", { timeout: 60_000 }, async () => {
+  test("C-9 the keys to reach a heading of the third level in a file of 500 headings, each way driven: the word alone; the level typed before the word; moving only from the whole list and from the rows of the level", { timeout: 60_000 }, async () => {
     const file = fiveHundred();
     const ed = await setupMdEditor(file.text, "five-hundred-690p3.md");
     executeTlisp(ed, '(major-mode-set "markdown")');
     const third = file.headings.filter((heading) => heading.level === 3);
     expect(third.length).toBe(147);
     const targets = [third[0]!, third[75]!, third.at(-1)!];
-    const ways: { name: string; keys: (phrase: string) => string }[] = [
-      { name: "the word alone", keys: (phrase) => phrase },
-      { name: "the level typed before the word", keys: (phrase) => "3 " + phrase },
+    const ways: { name: string; keys: (phrase: string) => string; level: boolean }[] = [
+      { name: "A the word alone", keys: (phrase) => phrase, level: false },
+      { name: "B the level typed before the word", keys: (phrase) => "3 " + phrase, level: true },
+      { name: "C no word typed, moving only from the whole list", keys: () => "", level: false },
+      { name: "D no word typed, the level typed and moving only from the rows of the level", keys: () => "3 ", level: true },
     ];
     const lines: string[] = [];
     for (const target of targets) {
@@ -253,10 +255,8 @@ describe("#690 piece 3 — the keys and the cost, in the editor of the process",
         lines.push(`C-9 ${target.phrase} at line ${target.line + 1} (the heading of level 3 number ${third.indexOf(target) + 1} of ${third.length}) — ${way.name}: typed ${typedKeys.length} keys; rows after the typing ${afterTyping} (indentations ${levels.join(",")}); its place among them ${index + 1}; moves ${moves}; KEYS after g O: ${reached ? typedKeys.length + moves + 1 : "NOT REACHED"} (with Enter)`);
         expect(reached, lines.at(-1)).toBe(true);
         // with the level typed every row listed is of the third level (its indentation is four cells)
-        if (way.name.startsWith("the level")) {
-          expect(levels).toEqual([4]);
-          expect(afterTyping).toBeLessThan(25);
-        }
+        // with the level typed every row listed is of the third level (its indentation is four cells)
+        if (way.level) expect(levels).toEqual([4]);
         await ed.handleKey("C-g");
       }
     }
@@ -300,6 +300,8 @@ describe("#690 piece 3 — the manual and the reference", () => {
     const entry = /@deffn Command buffer-index-pick\n([\s\S]*?)\n@end deffn/.exec(referenceSource)?.[1]?.replace(/\s+/g, " ") ?? "";
     expect(entry).toMatch(/A digit typed at the head of the input/);
     expect(entry).toMatch(/buffer-index-style/);
+    // the docstring of the command says it too
+    expect(/\(defun buffer-index-pick \(\)\n  "([^"]*)"/.exec(readFileSync(join(REPO, "src/tlisp/core/commands/buffers.tlisp"), "utf8"))?.[1]).toMatch(/a digit typed first keeps the entries of that level alone/);
     const style = /@deffn Function buffer-index-style[^\n]*\n([\s\S]*?)\n@end deffn/.exec(referenceSource)?.[1]?.replace(/\s+/g, " ") ?? "";
     expect(style).toMatch(/orderless/);
     const reference = readFileSync(REFERENCE_INFO, "utf8").replace(/[‘’]/g, "").replace(/\s+/g, " ");
