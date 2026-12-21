@@ -165,7 +165,8 @@ describe("#811 piece 1 — the state by the rows of the screen", () => {
     const id = await withStandIn();
     await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
     captureUpTo(id, WORKING_AT);
-    managerOf(piece.ed).get(id)!.feed("\r\n".repeat(20));
+    // forty blank rows: the footer stands fifteen rows above the end and is still in the view (twenty leave it the last row: measured)
+    managerOf(piece.ed).get(id)!.feed("\r\n".repeat(40));
     expect(statusOf(id)).toBe("working");
   });
 
@@ -296,7 +297,8 @@ describe("#811 piece 1 — the reference and the inventories", () => {
     const entry = /@deffn Function agent-of-terminal[^\n]*\n([\s\S]*?)\n@end deffn/.exec(source)?.[1]?.replace(/\s+/g, " ") ?? "";
     expect(entry).toMatch(/agent-of-terminal/);
     expect(entry).toMatch(/the name of the program alone, or the name of the script an interpreter runs/);
-    expect(entry).toMatch(/@code\{exited\}/);
+    // the list of the states names exited (a mutant that takes it out of the list is not hidden by another sentence)
+    expect(entry).toMatch(/@code\{idle\}, @code\{exited\} \(the program of the agent ended\)/);
     expect(entry).toMatch(/trace/);
     expect(entry).toMatch(/the folder the terminal was opened in/);
     expect(entry).toMatch(/whether the shell of the terminal runs/);

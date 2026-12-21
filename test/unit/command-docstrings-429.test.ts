@@ -150,10 +150,12 @@ const OF_713 = ["major-mode-prefix-bindings"];
  *  `markdown-tag-table`, the table of the list of the tags; piece 3 adds `buffer-index-style`, the completion
  *  style of the list: the 1684). */
 const OF_690 = ["buffer-index-accept", "buffer-index-pick", "buffer-index-preview", "buffer-index-style", "buffer-index-table", "markdown-tag-table"];
+/** #811 adds its one (agent-of-terminal: the agents in the terminals, a fact): the 1693 with the eight of #826. */
+const OF_811 = ["agent-of-terminal"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
