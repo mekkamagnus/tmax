@@ -6674,6 +6674,23 @@ which also puts what it writes into a buffer.
           (let ((id (shell-start))) (shell-exit) (let ((in-mode (progn (shell-resume) (shell-mode-active-p)))) (shell-exit) (shell-kill id) in-mode))   ; => t
           (let ((id (shell-start))) (shell-exit) (shell-kill id) (shell-resume))     ; => nil
 
+ -- Function: agent-of-terminal &optional id
+     Give the coding agents that run in the terminals of the editor, and
+     what each is doing: a hashmap by terminal with ‘id’, ‘agent’,
+     ‘status’, ‘folder’ and ‘alive’.  Without ID the answer is the list
+     of every terminal that runs an agent or ran one since the editor
+     started; with ID, the hashmap of that terminal, or ‘nil’ when no
+     agent is known there.  The agent is the name of a program started
+     by the shell of the terminal, or by a program it started (‘claude’,
+     ‘codebuddy’): the name of the program alone, never a path or a word
+     among its arguments.  The status is read from the last rows of the
+     screen of the terminal: ‘working’, ‘waiting’ (for you), ‘done’,
+     ‘idle’, ‘exited’ (the program of the agent ended) or ‘unknown’ (the
+     table of processes could not be read).  One read of the table of
+     processes is made by call: the primitive is asked when a list
+     opens, never at a key.  The example names no terminal.
+          (agent-of-terminal "term-no-such-one")                                     ; => nil
+
  -- Command: shell-exit
      Leave the terminal mode: the editor is in its normal mode on the
      view of that terminal, with the cursor on the last line of the
@@ -10618,31 +10635,31 @@ Node: Editor API --- Modes277465
 Node: Editor API --- Files278654
 Node: Editor API --- JSON295574
 Node: Editor API --- Processes300671
-Node: Editor API --- Folds352689
-Node: Editor API --- Key Bindings361868
-Node: Editor API --- Modules362234
-Node: Editor API --- Hooks369013
-Node: Editor API --- Loading369803
-Node: Editor API --- Syntax371024
-Node: Editor API --- Major Modes388210
-Node: Editor API --- Minor Modes404584
-Node: Editor API --- Plugins410695
-Node: Editor API --- Windows411664
-Node: Editor API --- Registers412459
-Node: Editor API --- LSP413258
-Node: Editor API --- Navigation415427
-Node: Editor API --- Count Prefix433418
-Node: Editor API --- Dired433871
-Node: Editor API --- Replace444581
-Node: Editor API --- Indent445401
-Node: Editor API --- Miscellaneous446026
-Node: Editor API --- AST515916
-Node: Editor API --- Clipboard519485
-Node: Editor API --- Terminal & Viewport520222
-Node: Editor API --- Browse URL526309
-Node: Editor API --- Confirmations530657
-Node: Testing Framework547925
-Node: Index549304
+Node: Editor API --- Folds353865
+Node: Editor API --- Key Bindings363044
+Node: Editor API --- Modules363410
+Node: Editor API --- Hooks370189
+Node: Editor API --- Loading370979
+Node: Editor API --- Syntax372200
+Node: Editor API --- Major Modes389386
+Node: Editor API --- Minor Modes405760
+Node: Editor API --- Plugins411871
+Node: Editor API --- Windows412840
+Node: Editor API --- Registers413635
+Node: Editor API --- LSP414434
+Node: Editor API --- Navigation416603
+Node: Editor API --- Count Prefix434594
+Node: Editor API --- Dired435047
+Node: Editor API --- Replace445757
+Node: Editor API --- Indent446577
+Node: Editor API --- Miscellaneous447202
+Node: Editor API --- AST517092
+Node: Editor API --- Clipboard520661
+Node: Editor API --- Terminal & Viewport521398
+Node: Editor API --- Browse URL527485
+Node: Editor API --- Confirmations531833
+Node: Testing Framework549101
+Node: Index550480
 
 End Tag Table
 

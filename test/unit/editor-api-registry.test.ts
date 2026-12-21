@@ -96,7 +96,8 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #681: 481 -> 488 — the seven primitives of the view of a terminal (terminal-view-register, terminal-view-current-terminal,
     // terminal-view-name, terminal-view-sync, terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes).
     // #691: 488 -> 490 — markdown-headings and ast-definitions (the index of a buffer: its headings, its definitions).
-    expect(live.length).toBe(490);
+    // #811: 490 -> 491 — agent-of-terminal (the agents in the terminals of the editor and their state: a fact).
+    expect(live.length).toBe(491);
     expect(live).toEqual(expected);
   });
 

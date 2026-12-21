@@ -41,7 +41,7 @@ in a real client); piece 3, the `*Agents*` buffer.
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | The agent of a terminal is the NAME of a program of its family: a program named `claude` started in the shell of a terminal makes it answer the agent `claude`, with its folder and `alive`; a program whose ARGUMENT holds the name of an agent is no agent | `test/unit/agent-of-terminal-811.test.ts`: a stand-in (a copy of `sleep` named `claude`) read by the REAL table of processes; the reader of a command line, asked alone |
-| C-2 | The state is read from the last rows of the screen, on the REAL capture of Claude Code that is in the tree: waiting at the byte 8192 of the capture, done at 16384, working at 24576 | the rows that feed the capture into a terminal whose family runs the stand-in |
+| C-2 | The state is read from the last rows of the screen, on the REAL capture of Claude Code that is in the tree: waiting at the byte 12288 of the capture, done at 20480, working at 28672 | the rows that feed the capture into a terminal whose family runs the stand-in |
 | C-3 | An agent whose markers are not known answers by its output alone: working while it writes, idle when it is quiet; an agent whose markers are known is read by them alone | a stand-in named `codebuddy` (no marker), then one named `claude` with a blank screen and a write just now |
 | C-4 | After the program of the agent ended, the terminal answers the agent with the status `exited`, and its folder | the stand-in that ends by itself (one second) |
 | C-5 | A terminal whose family has no agent answers `nil` and is not in the list | a shell alone beside a shell that runs the stand-in |
@@ -77,8 +77,9 @@ The piece goes on at once on the recommended option.
   the word is not an agent (M-2). Built on (a) (C-1). State: open.
 - **Q-2 (asks)** The window of "quiet" for an agent without markers: (a) three seconds; (b) one; (c) ten.
   Recommended: (a). Built on (a). State: open.
-- **Q-3** How many rows of a screen are read: the last 12. Recommended: leave (the footer of Claude Code stands in
-  the last three). State: open.
+- **Q-3** How many rows of a screen are read: the last 12 that are not blank. Recommended: leave (the footer of
+  Claude Code stands in the last three; the welcome screen ends with blank rows above which the footer can stand).
+  State: open.
 - **Q-4** A terminal whose agent ended stays in the list with `exited` as long as the editor lives (the manager keeps
   its terminal): "this session". Recommended: leave. State: open.
 

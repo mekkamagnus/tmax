@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEditorFixture, executeTlisp } from "../helpers/editor-fixture.ts";
@@ -19,7 +19,7 @@ const REPO = join(import.meta.dir, "../..");
 const CAPTURE = join(REPO, "test/fixtures/terminal-681/agent-claude-code.raw");
 const RAW = readFileSync(CAPTURE);
 /** Where the capture shows each state (GRADE/811/DESIGN.md, M-1). */
-const WAITING_AT = 8192, DONE_AT = 16384, WORKING_AT = 24576;
+const WAITING_AT = 12288, DONE_AT = 20480, WORKING_AT = 28672;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A T-Lisp value as plain JavaScript (a list is an array, a hashmap an object). */
@@ -49,8 +49,11 @@ let fixture: { editor: Editor; dispose: () => void } | undefined;
 let shellWas: string | undefined;
 const opened: string[] = [];
 
-/** A program named NAME in the private folder of the bin: a copy of `sleep` (a binary: its name in the table of processes is NAME). */
-const standIn = (name: string): string => { const path = join(piece.bin, name); copyFileSync("/bin/sleep", path); return path; };
+/** A program named NAME in the private folder of the bin: a LINK named NAME to `sleep` — the program runs from its place (a platform
+ *  binary COPIED elsewhere is ended by macOS: "Killed: 9"), and its name in the table of processes is the name of the link. */
+const standInPath = (name: string): string => join(piece.bin, name);
+/** The links, once: to `sleep` for each name of the table. */
+const linkStandIns = (): void => { for (const name of ["claude", "codebuddy"]) symlinkSync("/bin/sleep", standInPath(name)); };
 /** A terminal opened in FOLDER by the primitive `shell`; its shell's prompt on the screen. */
 async function terminalIn(folder: string): Promise<string> {
   const id = String(val(piece.ed, `(shell ${JSON.stringify(folder)})`));
@@ -64,7 +67,7 @@ async function terminalIn(folder: string): Promise<string> {
 /** Run COMMAND in the shell of the terminal ID (written to its pseudo-terminal, as a person types it). */
 const run = (id: string, command: string): void => { executeTlisp(piece.ed, `(shell-send ${JSON.stringify(id)} ${JSON.stringify(command + "\r")})`); };
 /** The capture of Claude Code, up to its byte AT, in the terminal ID (through the one door of its output). */
-const captureUpTo = (id: string, at: number): void => { managerOf(piece.ed).get(id)!.feed(RAW.subarray(0, at)); };
+const captureUpTo = (id: string, at: number): void => { managerOf(piece.ed).get(id)!.feed(RAW.subarray(0, at).toString()); };
 const agentOf = (id: string): Record<string, unknown> | null => (val(piece.ed, `(agent-of-terminal ${JSON.stringify(id)})`) ?? null) as Record<string, unknown> | null;
 const statusOf = (id: string): unknown => agentOf(id)?.status;
 
@@ -76,6 +79,7 @@ beforeAll(async () => {
   mkdirSync(join(work, "one"));
   mkdirSync(join(work, "two"));
   piece = { ed: undefined as unknown as Editor, work, bin: join(work, "bin") };
+  linkStandIns();
 });
 beforeEach(async () => {
   // an editor of the process by test, as the rows of #681 make one; it is disposed after the test
@@ -101,7 +105,7 @@ const agentDepsDefaultQuietMs = agentDeps.quietMs;
 /** A terminal in the folder ONE whose shell runs a program named NAME for SECONDS; the terminal's id. */
 async function withStandIn(name = "claude", seconds = 30, folder = "one"): Promise<string> {
   const id = await terminalIn(join(piece.work, folder));
-  run(id, `${standIn(name)} ${seconds}`);
+  run(id, `${standInPath(name)} ${seconds}`);
   return id;
 }
 
@@ -116,8 +120,11 @@ describe("#811 piece 1 — the agent by the family of processes", () => {
     // the name is read from the program alone: what follows it on the command line is not looked at
     expect(agentNameOf("claude --dangerously-skip-permissions", ["claude", "codebuddy"])).toBe("claude");
     expect(agentNameOf("/Users/me/.local/bin/claude --continue", ["claude", "codebuddy"])).toBe("claude");
-    expect(agentNameOf("node /usr/local/lib/node_modules/@anthropic-ai/claude-code/cli.js", ["claude", "codebuddy"])).toBe("claude");
-    expect(agentNameOf("node /usr/local/lib/node_modules/@anthropic-ai/claude-code/cli.js", ["codebuddy"])).toBeUndefined();
+    // under an interpreter the agent is the SCRIPT it runs, by its name (the form the issue names: `node …/claude`)
+    expect(agentNameOf("node /usr/local/lib/node_modules/claude", ["claude", "codebuddy"])).toBe("claude");
+    expect(agentNameOf("env -i HOME=/h PATH=/p claude -p", ["claude", "codebuddy"])).toBe("claude");
+    // a script of another name is no agent, whatever its folder holds
+    expect(agentNameOf("node /usr/local/lib/node_modules/@anthropic-ai/claude-code/cli.js", ["claude", "codebuddy"])).toBeUndefined();
     expect(agentNameOf("tmax /Users/me/mock-ui/claude-instances.md", ["claude", "codebuddy"])).toBeUndefined();
     expect(agentNameOf("/bin/cat notes-claude.txt", ["claude", "codebuddy"])).toBeUndefined();
     expect(agentNameOf("codebuddy", ["claude", "codebuddy"])).toBe("codebuddy");
@@ -134,7 +141,7 @@ describe("#811 piece 1 — the agent by the family of processes", () => {
 const writeNote = (folder: string): void => { writeFileSync(join(folder, "claude-notes.txt"), "a note that is not an agent\n"); };
 
 describe("#811 piece 1 — the state by the rows of the screen", () => {
-  test("C-2 on the real capture of Claude Code: the capture to its byte 8192 answers waiting, to 16384 done, to 24576 working", { timeout: 40_000 }, async () => {
+  test("C-2 on the real capture of Claude Code: the capture to its byte 12288 answers waiting, to 20480 done, to 28672 working", { timeout: 40_000 }, async () => {
     const id = await withStandIn();
     await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
     captureUpTo(id, WAITING_AT);
@@ -183,7 +190,9 @@ describe("#811 piece 1 — what the primitive answers", () => {
     const agent = await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
     expect(Object.keys(agent!).sort()).toEqual(["agent", "alive", "folder", "id", "status"]);
     expect(val(piece.ed, '(agent-of-terminal "term-no-such-one")')).toBeNull();
-    expect(String(val(piece.ed, "(condition-case (agent-of-terminal 7) (error (quote caught)))"))).toBe("caught");
+    // an argument that is not a string: the error of the primitive (the helper of the tests throws on a Left)
+    expect(() => executeTlisp(piece.ed, "(agent-of-terminal 7)")).toThrow(/agent-of-terminal/);
+    expect(() => executeTlisp(piece.ed, '(agent-of-terminal "term-x" "term-y")')).toThrow(/agent-of-terminal/);
   });
 
   test("C-7 the cost: ONE read of the table of processes by call, whatever the number of terminals; the time is printed", { timeout: 40_000 }, async () => {
@@ -193,7 +202,7 @@ describe("#811 piece 1 — what the primitive answers", () => {
     await waitFor(() => agentOf(two), (a) => a?.agent === "codebuddy", "the second stand-in");
     let calls = 0;
     const real = agentDepsDefaultPs;
-    agentDeps.ps = (args: string[]) => { calls++; return real(args); };
+    agentDeps.ps = () => { calls++; return real(); };
     const t = performance.now();
     const all = val(piece.ed, "(agent-of-terminal)") as { agent: string }[];
     const ms = performance.now() - t;

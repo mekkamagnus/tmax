@@ -84,6 +84,7 @@ import { createOccurOps } from "./api/occur-ops.ts";
 import { createProjectOps } from "./api/project-ops.ts";
 import { createShellOps } from "./api/shell-ops.ts";
 import { createTerminalViewOps } from "./api/terminal-view-ops.ts";
+import { createAgentOps } from "./api/agent-ops.ts";
 import { TerminalManager } from "../core/terminal-manager.ts";
 import { createComintOps, ComintManager } from "./api/comint-ops.ts";
 import { createSnippetOps, SnippetManager } from "./api/snippet-ops.ts";
@@ -2485,6 +2486,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           mode: () => String(ctx.access.getModel().mode),
         });
         for (const [name, impl] of view) ops.set(name, impl);
+        // #811: the facts of the agents in the terminals (the list of the agents is T-Lisp)
+        for (const [name, impl] of createAgentOps(tm)) ops.set(name, impl);
         return ops;
       },
     },

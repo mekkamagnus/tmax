@@ -21,6 +21,12 @@ export interface TerminalInstance {
   alive: boolean;
   /** #498: the end of the process tree, once `shell-kill` or a destroy started it. */
   ending?: Promise<ProcessTreeEnd>;
+  /** #811: the folder the terminal was opened in. */
+  cwd?: string;
+  /** #811: when its program last wrote (the time of its last output); undefined before the first output. */
+  lastOutputAt?: number;
+  /** #811: the agent seen in this terminal while its program ran, kept so that it is answered after that program ended. */
+  agentSeen?: string;
 }
 
 /**
@@ -56,8 +62,13 @@ export class TerminalManager {
       id,
       pty,
       core,
-      feed: (data: string) => core.feed(data),
+      // #811: the output is also the fact "when did this program last write" (the state of an agent without markers)
+      feed: (data: string) => {
+        instance.lastOutputAt = Date.now();
+        core.feed(data);
+      },
       alive: true,
+      cwd: opts?.cwd ?? process.cwd(),
     };
 
     // The output of the program goes to the screen through ONE door (#681): the parser writes the cells, and the

@@ -7584,6 +7584,26 @@ terminal they start.
 @end example
 @end deffn
 
+@deffn Function agent-of-terminal &optional id
+Give the coding agents that run in the terminals of the editor, and what each
+is doing: a hashmap by terminal with @code{id}, @code{agent}, @code{status},
+@code{folder} and @code{alive}.  Without @var{id} the answer is the list of
+every terminal that runs an agent or ran one since the editor started; with
+@var{id}, the hashmap of that terminal, or @code{nil} when no agent is known
+there.  The agent is the name of a program started by the shell of the
+terminal, or by a program it started (@code{claude}, @code{codebuddy}): the
+name of the program alone, never a path or a word among its arguments.  The
+status is read from the last rows of the screen of the terminal:
+@code{working}, @code{waiting} (for you), @code{done}, @code{idle},
+@code{exited} (the program of the agent ended) or @code{unknown} (the table of
+processes could not be read).  One read of the table of processes is made by
+call: the primitive is asked when a list opens, never at a key.  The example
+names no terminal.
+@example
+(agent-of-terminal "term-no-such-one")                                     ; => nil
+@end example
+@end deffn
+
 @deffn Command shell-exit
 Leave the terminal mode: the editor is in its normal mode on the view of
 that terminal, with the cursor on the last line of the view.  The program

@@ -42,6 +42,26 @@ Each line names the tree it was read on. The logs are under `GRADE/811/logs/` (n
   `test/unit/agent-of-terminal-811.test.ts` alone through `GRADE/811/one.ts`; log `red-first.log`, 21:03): the file
   does not load — `Cannot find module '../../src/editor/api/agent-ops.ts'`: 0 pass, 1 fail. The primitive does not
   exist on main, so the red is the absence of its module and not a row by row.
+- **M-5 — the stand-in of the rows** (the branch with the module, `step4-first.log`, 21:07; `probe-standin-1.log`): a
+  COPY of the platform binary `sleep` named `claude` is ended at once by macOS (`Killed: 9` on the screen of the
+  shell), so the first run of the rows timed out on every stand-in. The stand-in is a LINK named `claude` to
+  `sleep`: the program runs from its place and its name in the table of processes is the name of the link. With it
+  C-1 is green against the REAL table (`step4-second.log`).
+- **M-1, a correction of its byte numbers** (21:10, `probe-rows-1.log`): the first probe printed the screen AFTER
+  the chunk that followed the byte it named (chunks of 4096 bytes), so its numbers were one chunk short. The states
+  hold at the END of the byte 12288 (waiting: the box `❯ Reply with exactly the word hello…` and the footer without
+  `esc to interrupt`), 20480 (done: `✻ Brewed for 5s · done 3:06 PM` above the box) and 28672 (working: `✢ Gusting…`
+  and the footer with `esc to interrupt`). The spec says these numbers since the commit that follows this line.
+- **M-6 — blank rows above nothing** (`probe-rows-1.log`): at the byte 8192 the fourteen last rows of the view are
+  blank (the welcome screen ends with blank rows). The rows read are the last twelve that are NOT blank.
+- **M-7 — what one call costs** (the row C-7, two terminals, one read of the table of processes by call, counted
+  through the runner): 136.0 ms with the lock of the machine free (`logs/round-1-piece.log`, 21:21, the file alone);
+  132.9, 216.8 and 257.4 ms in the runs before, under the load of other tabs. Almost all of it is `ps` (729 lines of
+  the table on this machine): the primitive is asked when a list opens, never at a key or by a fast timer.
+- **M-8 — three false reds of the rows themselves**, each corrected in the file of rows: an expectation asked that
+  the script `…/@anthropic-ai/claude-code/cli.js` be an agent (the name of a script is its own name: it is not; under
+  "Out of this piece"); `condition-case` was written without its variable; the error of a wrong argument is read as
+  the helper of the tests reads a Left (the call throws), not through `condition-case`.
 
 ## Evidence (written once, at the end)
 

@@ -38,6 +38,7 @@
 # #503, round 2: 480 -> 481 — string-display-width (it was a builtin of the stdlib; in an editor the entry of the API
 # answers, with the width of a tab of the config).
 add-hook
+agent-of-terminal
 append-file
 aref
 aset
