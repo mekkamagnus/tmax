@@ -43,6 +43,24 @@ const plain = (value: unknown): unknown => {
 };
 /** Three facts of an editor, as one string: the line of the cursor, its column and the top of the viewport (each from 0). */
 const PLACE = '(concat (number-to-string (cursor-line)) ":" (number-to-string (cursor-column)) ":" (number-to-string (viewport-top-get)))';
+const ERASE = "\u001b[2J";
+/** One screen of the output of the client, as the tests build it: an erase of the display, then the first row of the buffer with its number of the gutter. */
+const screenOf = (line: number): string => `${ERASE}\u001b[1;1H${String(line).padStart(3)} │the line ${line} of the buffer`;
+/** The first line of the buffer that a screen of the output of the client shows (-1 when it shows none). */
+const firstLineOf = (screen: string): number => Number(/(?:^|\n) *(\d+) │/.exec(screen.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, ""))?.[1] ?? -1);
+/**
+ * The screens of a stretch of the output of the client, read the way the row of the keys reads them. The client
+ * draws the whole screen at each poll of 200 ms, with or without a key (RECORD-690-preview-of-a-list, M-5), so the
+ * screens at the HEAD of the window that still show the state before the key are the idle cadence and are left
+ * out. What is refused is a screen AFTER the first one of the key whose first line is another: a state in between.
+ */
+function readScreens(output: string, lineBefore: number): { screens: number[]; inBetween: number[] } {
+  const all = output.split(ERASE).slice(1).map(firstLineOf);
+  const start = all.findIndex((first) => first !== lineBefore);
+  const screens = start < 0 ? [] : all.slice(start);
+  const inBetween = screens.filter((first) => first !== screens[0]);
+  return { screens, inBetween };
+}
 
 /** A Markdown buffer whose lines are known to the rows: four headings, one line shaped like a heading inside a fence. */
 const SHORT = ["# Top", "intro", "## Second", "body", "### Third deep", "```sh", "# not a heading", "```", "## Fourth", "end", ""].join("\n");
@@ -189,7 +207,9 @@ describe("#690 piece 2 — the preview of the list of the headings, through the 
       expect(topBefore).toBe("80");
       await c.openHeadings();
       c.tui.write(DOWN);
-      await sleep(300);
+      // the read waits for the frame that shows the second heading, never a fixed sleep: a key under the load of
+      // another tab is handled late, and a read of the place before it is handled is a red that is false (round 1, MEMBER-2)
+      await c.tui.waitForFrame((f) => /^ *3 │## Second/.test(c.firstRow(f)), "the second heading on the first row", c.tui.mark(), 20_000);
       // the preview has moved the cursor and the top: the second heading is on the first row of the window
       expect(await c.place()).toBe("2:0:2");
       const mark = c.tui.mark();
@@ -204,23 +224,25 @@ describe("#690 piece 2 — the preview of the list of the headings, through the 
     }
   });
 
-  test("after one key of the list every screen the client draws shows the heading under the cursor: no screen shows a state in between (it prints its counts)", { timeout: 120_000 }, async () => {
+  test("after one key of the list every screen the client draws from the first sign of the key shows the heading under the cursor: no screen shows a state in between (it prints its counts)", { timeout: 120_000 }, async () => {
     const c = await clientOn("long.md", LONG);
     try {
       await c.cursorAway();
       await c.openHeadings();
       // a screen is one erase of the display (`ESC [ 2 J`) in the output of the client since the mark; the client
-      // draws again at each poll of 200 ms, with or without a key (RECORD-690, M-5). What is asked is that every
-      // screen of the window after a key shows the line of the heading under the cursor
+      // draws again at each poll of 200 ms, with or without a key (RECORD-690, M-5), so the window begins at the
+      // FIRST SIGN of the key: the screens that still show the state before it are the idle cadence and are left
+      // out (readScreens); what is refused is a screen after the first one of the key whose first line is another
       for (const [name, key, line] of [["Down", DOWN, 3], ["Down again", DOWN, 5], ["Up", "\x1b[A", 3]] as const) {
+        const lineBefore = firstLineOf(c.firstRow(c.tui.frame()).replace(/^/, "\n"));
         const mark = c.tui.mark();
         c.tui.write(key);
         await sleep(800);
-        const output = c.tui.outputSince(mark);
-        const firstLines = output.split("\u001b[2J").slice(1).map((screen) => Number(/(?:^|\n) *(\d+) │/.exec(screen.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, ""))?.[1] ?? -1));
-        console.log(`#690 piece 2 on the real path: after ${name}, ${firstLines.length} screens in 800 ms, their first lines ${JSON.stringify(firstLines)}`);
-        expect(firstLines.length).toBeGreaterThanOrEqual(2);
-        expect(firstLines.every((first) => first === line)).toBe(true);
+        const read = readScreens(c.tui.outputSince(mark), lineBefore);
+        console.log(`#690 piece 2 on the real path: after ${name}, ${read.screens.length} screens from the first of the key, their first lines ${JSON.stringify(read.screens)}, ${read.inBetween.length} in between`);
+        expect(read.screens.length).toBeGreaterThanOrEqual(2);
+        expect(read.screens[0]).toBe(line);
+        expect(read.inBetween).toEqual([]);
       }
     } finally {
       await c.tui.stop();
@@ -280,6 +302,18 @@ describe("#690 piece 2 — the hook in the completion stack, in the editor of th
 
   beforeEach(async () => {
     editor = await md(SHORT);
+  });
+
+  test("readScreens reads a window of the output of the client: the screens of the state before the key at the head are the idle cadence; a screen of the old line after the first of the key is a state in between", () => {
+    // one screen of the line before the key (the idle cadence), then three of the line of the key: no state in between
+    const first = readScreens(screenOf(93) + screenOf(3) + screenOf(3) + screenOf(3), 93);
+    expect({ screens: first.screens, inBetween: first.inBetween }).toEqual({ screens: [3, 3, 3], inBetween: [] });
+    // one screen of the new line, then one of the old, then one of the new: the old one after the first of the key is in between
+    const bounced = readScreens(screenOf(3) + screenOf(93) + screenOf(3), 93);
+    expect({ screens: bounced.screens, inBetween: bounced.inBetween }).toEqual({ screens: [3, 93, 3], inBetween: [93] });
+    // a window where the key never shows: nothing is counted
+    const none = readScreens(screenOf(93) + screenOf(93), 93);
+    expect(none.screens).toEqual([]);
   });
 
   test("a table that declares a preview is asked with the VALUE of the selected row on every change of the selection: at the opening, on Down, on Up, after typing; and not when no row is selected", { timeout: 30_000 }, async () => {
