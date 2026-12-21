@@ -1,6 +1,6 @@
 (defmodule editor/commands/buffers
   (export buffer-detail-more-recent-p buffer-detail-candidate buffer-detail-name buffer-completion-table buffer-recency-list buffer-recency-rotation buffer-index-of buffer-special-p buffer-rotation-list switch-buffer-accept switch-buffer buffer-name current-buffer-name clear-splash-if-present switch-to-buffer open-file revert-buffer next-buffer previous-buffer kill-buffer-yes-no-table kill-buffer-save-accept kill-buffer rename-buffer-interactive rename-buffer bury-buffer
-  bury-buffer-and-switch buffer-index)
+  bury-buffer-and-switch buffer-index buffer-index-pick buffer-index-table buffer-index-accept)
 
 ;; buffers.tlisp --- Interactive buffer completion
 
@@ -360,5 +360,63 @@ name."
     (if (fboundp index-function)
         (funcall index-function)
       nil)))
+
+;; The pick-list over the index of a buffer (#690). Its rows are built ONCE, at the opening; the
+;; session of the prompt holds the NAME of the table and of the accept function, and the table answers
+;; the rows on every key. A row is one entry of the index. The number of the line is part of the
+;; DISPLAY of the row and not its annotation: an annotation comes from the annotator of the category
+;; of the table, which runs in T-Lisp once by row on every key (measured, RECORD-690, M-7: two to
+;; four times the time of a key at 500 rows).
+(defvar buffer-index-rows nil
+  "The rows of the pick-list over the index of a buffer, in the order of the buffer.")
+
+(defun buffer-index-row (entry)
+  "The row of the pick-list for ENTRY: its value is its place in the buffer (line and column, both from 1, as LINE:COLUMN), so that two rows never share a value; its display is its name without its marks, indented two cells by level after the first, then two blanks and the number of its line from 1."
+  (let ((line (number-to-string (+ (hashmap-get entry "line") 1))))
+    (hashmap
+      "value" (concat line ":" (number-to-string (+ (hashmap-get entry "column") 1)))
+      "display" (concat (string-repeat " " (* 2 (- (hashmap-get entry "level") 1)))
+                        (hashmap-get entry "name")
+                        "  "
+                        line))))
+
+(defun buffer-index-walk (tree)
+  "Add to `buffer-index-rows' a row for every entry of TREE and for every entry they hold, in the order of the buffer (the rows are kept reversed while the walk goes on)."
+  (while (not (null tree))
+    (let ((entry (car tree)))
+      (set! buffer-index-rows (cons (buffer-index-row entry) buffer-index-rows))
+      (buffer-index-walk (hashmap-get entry "children")))
+    (set! tree (cdr tree))))
+
+(defun buffer-index-table (input action)
+  "The completion table of the pick-list over the index: its category, or the rows built at the opening."
+  (if (string= action "metadata")
+    (hashmap "category" "plain")
+    buffer-index-rows))
+
+(defun buffer-index-accept (value)
+  "Put the cursor on the entry of the index whose row had VALUE (its line and column, both from 1)."
+  (let ((place (string-split value ":")))
+    (cursor-move (- (string-to-number (nth 0 place)) 1)
+                 (- (string-to-number (nth 1 place)) 1))))
+
+(defun buffer-index-pick ()
+  "Open the pick-list over the index of the current buffer: one row by entry of its major mode, indented by its level, with its line beside it; typing narrows, Enter puts the cursor on the entry picked, C-g leaves the buffer as it was. With no entry, the message `No headings found` and no list."
+  (interactive)
+  (let ((index (buffer-index)))
+    (if (null index)
+      (message "No headings found")
+      (progn
+        (set! buffer-index-rows (list))
+        (buffer-index-walk index)
+        (set! buffer-index-rows (reverse buffer-index-rows))
+        (completing-read
+          "Heading: "
+          "buffer-index-table"
+          nil
+          t
+          ""
+          "buffer-index-history"
+          "buffer-index-accept")))))
 
 )

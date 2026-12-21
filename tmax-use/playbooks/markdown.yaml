@@ -113,12 +113,22 @@ steps:
       cursor_line: 4
       status_message: "Parent heading at line 5"
 
-  # ── Heading outline: g O (real keys) ─────────────────────────────────
-  - name: "gO shows heading outline"
+  # ── Heading outline: g O picks a heading from a list (real keys) ──────
+  - name: "gO opens the list of the headings: the prompt is open and the mode is mx"
     setup_cursor: [0, 0]
     keys: "gO"
     expect:
-      status_message: "Headings:"
+      mode: mx
+
+  - name: "the list has one row by heading of the file, and no more"
+    eval: '(= (length (hashmap-get (minibuffer-state-get) "matches")) (length (markdown-headings-flat)))'
+    expect:
+      result_contains: "t"
+
+  - name: "C-g closes the list: the editor is in the normal state"
+    keys: "<C-g>"
+    expect:
+      mode: normal
 
   # ── Tag navigation: ]t / [t (real keys) ──────────────────────────────
   - name: "]t from top → #alpha (line 6)"

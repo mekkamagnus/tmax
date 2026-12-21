@@ -375,12 +375,15 @@ describe("#691 — (buffer-index) answers the named places of the current buffer
     }
   });
 
-  test("C-4 the outline has the headings of the buffer, which C-3 make the index: on each of the ten files (markdown-heading-outline) names every heading and no line inside a fence", LIMIT, async () => {
+  test("C-4 the outline has the headings of the buffer, which C-3 make the index: on each of the ten files (markdown-heading-outline) lists every heading and no line inside a fence", LIMIT, async () => {
     for (const file of MARKDOWN_FILES) {
       await open(join(REPO, file));
-      const outline = String(await ev("(markdown-heading-outline)"));
-      // "Headings: 1: # Title | 4: ## Next": the number before each colon is the line of a heading, from 1
-      const lines = [...outline.matchAll(/(?:Headings: | [|] )(\d+): /g)].map((match) => Number(match[1]) - 1);
+      // Since #690 the outline is a pick-list (#690): the rows are read from the session of the prompt it
+      // opens, and the value of a row is the place of its entry, LINE:COLUMN from 1
+      await ev("(markdown-heading-outline)");
+      const rows = (await ev('(hashmap-get (minibuffer-state-get) "matches")')) as { value: string }[];
+      await ev("(minibuffer-cancel)");
+      const lines = rows.map((row) => Number(row.value.split(":")[0]) - 1);
       expect({ file, lines }).toEqual({ file, lines: headingsOf(String(await ev("(buffer-text)"))).map((heading) => heading.line) });
     }
   });

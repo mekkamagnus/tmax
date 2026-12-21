@@ -117,14 +117,9 @@
         (message "No parent heading"))))
 
 (defun markdown-heading-outline ()
-  "Show all headings in the minibuffer."
+  "Pick a heading of the buffer from the list of them: the index of the buffer opens in the completion stack, one row by heading; Enter puts the cursor on the heading picked."
   (interactive)
-  (let ((lines (list)))
-    (dolist (heading (markdown-headings-flat))
-      (set! lines (cons (format "%d: %s" (+ (nth 0 heading) 1) (buffer-get-line (nth 0 heading))) lines)))
-    (if (> (length lines) 0)
-        (message "Headings: %s" (string-join " | " (reverse lines)))
-        (message "No headings found"))))
+  (funcall "buffer-index-pick"))
 
 ;;; ── Fold commands ───────────────────────────────────────────────────
 
