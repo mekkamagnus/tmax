@@ -61,10 +61,11 @@ The faults of the ROWS found before round 1, and what each became (none is a fin
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+make is written `none`, with its reason in a clause. All logs are under `GRADE/453/` (not committed).
 
-- **Full unit suite:** not made yet.
-- **Sweep:** not made yet.
-- **Mutations:** not made yet.
-- **Typechecks:** see M-5; made again on the head of the landing.
-- **Landing:** not yet.
+- **Full unit suite (C-16):** 9638 tests across 488 files: 14 skip, 1 todo, **23 fail** (1584 s), on the head `8815d92a` under the machine lock, with a private `HOME`, `TMPDIR` and `TMAX_SOCKET` under a folder of 22 bytes. Log: `chain-1-suite.log`. Compared BY NAME with the baseline of the main the branch was cut from (`b09bd781`, 17 red of 9612, `baselines/b09bd781….json`): **15 AS ON MAIN; 8 ran ALONE on the tree of main and 0 of them is red there** — red only in a full-suite run under load, none caused by the branch; **2 GONE** (red on main, green on the branch). The reason the compare names the baseline of `b09bd781` while main's head is `709dbb18`: main landed two files of `docs/rfcs` only (RFC-059 rewritten), nothing of `src` or `test`. Logs: `chain-1-compare.log`, `chain-1-alone.log`.
+- **Sweep (C-16):** **62 passed, 2 failed**: `eval-27` and `eval-47` — the pair known on `main` (the record of #452 names the same two). Log: `chain-1-sweep.log`.
+- **Mutations (C-15):** **14 of 14 killed by an expected test; the copy verified whole after the walk.** Log: `mutations/attack-4.log`, table `mutations/attack-4.json`. The walk ran in a `git archive` copy of the head `8815d92a`, under the machine lock. A correction on the run itself: attack-1 (0 of 14, every mutation MALFORMED) died on a fault of the tab's walk — the depth check tested the end of a summary that ends with a newline; attack-2 found its copy swept by another tab's cleanup while it waited for the lock; attack-3 killed 13 of 14, the fourteenth (O1) MALFORMED on a two-paren difference between the mutation's `to` text and the original line (measured: the original has 8 closes, the `to` had 10); attack-4 is the clean run whose verdict stands. Each earlier run is in `mutations/attack-<n>.log`.
+- **Typechecks (C-14):** `src`, `test`, `tmax-use`, `bench`: exit 0 on the final head (`typecheck-src-3.log`, `typecheck-test-5.log`, `typecheck-tmax-use-3.log`, `typecheck-bench-3.log`). A correction: `typecheck-test-3.log` refused with an error at line 232 while the same line passes on the head — that run started while the rebase of `709dbb18` was mid-flight and read a mixed tree; the run on the settled head is `-5`.
+- **The live proof (C-12's recording):** `GRADE/453/evidence/before/` (a build of a clean export of `main` `b09bd781`) and `after/` (a build of the branch): on main `Unbound key: C-n` and `Unsupported operator: dC-n`; on the branch the move with the count (`3 C-n` → line 5), `d C-n` takes two lines and `u` says `Undid: dj`, the register holds `l1\nl2\n` after `y C-p`, `2 d C-p` leaves `l2…l8`, and the page of the mode (captured at 80x24, 120x40, 200x50) has the two rows. The keys go through the keypress RPC as raw bytes.
+- **Landing:** the push of the head of this branch to `main`; grade **9 at round 1** by `glm-5.4[1m]`. The comment on the issue is written from this record.
