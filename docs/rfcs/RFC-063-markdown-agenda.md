@@ -159,3 +159,50 @@ Notes on the spike.
 **The scanner reads ALL of V1, V2 and V4** — the recommendation of this RFC after the user's question. org itself
 treats any heading as a potential task; the markdown mapping keeps that: a heading with a state tag is a task; a
 checkbox line with a state tag is a task; a note with frontmatter state is a task. The agenda aggregates all three.
+
+## 10. The rule of the tags (the word of the user, 2026-12-21 at about 18:40) — THE TAGS ARE THE TASKS
+
+> "I see the headlines looking like '## Something Something #todo #other-tags #etc': if the keyword is found in the
+> list of tags then it just applies to the agenda parsing."
+
+This is the rule the scanner keeps, and it simplifies §1: **there is ONE syntax, the tag list.**
+
+### 10.1 The rule
+
+A line (a heading or a checkbox line) carries any number of tags. **If one of the STATE tags is among them, the
+line is a task for the agenda; if none is, the line is not a task and the agenda ignores it.** The state tag can
+stand anywhere in the tag list, in any order, beside tags of scope (`#tmax`, `#work`):
+
+```markdown
+## Something Something #todo #other-tags #etc
+## Write the renderer spike #tmax #next [due:: 2026-12-24]
+### a heading that only organises          ← no state tag: not a task
+- [ ] call the bank #next [sch:: 2026-12-22]
+- [x] a checkbox with no state tag         ← a checkbox, not an agenda task (see 10.3)
+```
+
+- **The state tags** (the list is the user's, settable): `#todo`, `#next`, `#doing`, `#completed`, `#cancelled`.
+- **A tag is a word after `#`** at the end of a word boundary: `#todo` is a tag; `#todolist` is not; a `#` that
+  starts a heading (`## `) is the heading mark, not a tag; a `#` inside a word (`C#`, `issue#12`) is not a tag.
+- **Everything else on the line is the task's text.** The scanner strips the tags and the fields; what remains is
+  the name of the task.
+- **Dates are the same kind of thing**: an inline field `[due:: 2026-12-24]` anywhere on the line; a note's
+  frontmatter dates apply to a heading task under it (see 10.2).
+
+### 10.2 Where the tags stand
+
+| On a heading | the task is the heading; its sub-headings with a state tag are its subtasks (level + 1); the text
+|---|---|
+| On a checkbox line | the task is that line; the toggle of the checkbox does not change the tags |
+| In the frontmatter | the note is one task when `status:` is a state (`status: next`); its headings with tags are tasks too |
+
+### 10.3 One open point (the tab posts it with its recommended option)
+
+**A checkbox line with no state tag.** By the rule it is NOT an agenda task. Recommended: keep the rule strict
+(a bare `- [ ]` is a checkbox the way it is today; the agenda shows it only if a state tag is added) — so the
+journal's existing checkboxes do not flood the agenda, and "add it to the agenda" is always one tag.
+
+### 10.4 What this replaces
+
+§1's three variants and V4 were ways of asking where the state lives. With §10 the answer is: in the tag list,
+wherever the line is. The example files (`examples/agenda/`) are updated to this one syntax.
