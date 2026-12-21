@@ -255,7 +255,6 @@ describe("#690 piece 3 — the keys and the cost, in the editor of the process",
         lines.push(`C-9 ${target.phrase} at line ${target.line + 1} (the heading of level 3 number ${third.indexOf(target) + 1} of ${third.length}) — ${way.name}: typed ${typedKeys.length} keys; rows after the typing ${afterTyping} (indentations ${levels.join(",")}); its place among them ${index + 1}; moves ${moves}; KEYS after g O: ${reached ? typedKeys.length + moves + 1 : "NOT REACHED"} (with Enter)`);
         expect(reached, lines.at(-1)).toBe(true);
         // with the level typed every row listed is of the third level (its indentation is four cells)
-        // with the level typed every row listed is of the third level (its indentation is four cells)
         if (way.level) expect(levels).toEqual([4]);
         await ed.handleKey("C-g");
       }
