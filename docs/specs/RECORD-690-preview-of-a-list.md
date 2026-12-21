@@ -184,6 +184,11 @@ landed there and there is no preview). The scripts are `GRADE/690p2/` (not commi
     holds on both sides (each under 50 ms).
   - 10,000 headings, WITH: the opening 692.2 ms, the keys 144.6 and 64.0 ms. WITHOUT: 704.4 and 115.9/105.2 ms.
     No limit is proposed (as in piece 1, the 10,000 is measured and written, and no row asks for less).
+- **M-9 — a correction of the section of round 1 (round 2, its finding 2).** The first line of a log of `one.ts`
+  names its start by the UTC clock (`new Date().toISOString()`), and the section of round 1 read it as local: the
+  run of `logs/fix-rows-1.log` started at 06:26:10Z, which is 14:26 local, not the 14:24 written there; and the
+  numbers of M-8 were read at 06:59:28Z, which is 14:59:28 local, as its line says. The lines of M-8 and of the
+  section of round 1 that name 14:59 are right; the 14:24 of the section of round 1 reads as 14:26.
 ## Round 1 — 2026-12-21
 
 - **Head:** `a4c28678` (the code as `04de83a8`, "feat(completion): #690 piece 2 — the preview of a list: a hook in the completion stack, the headings and the tags show what is under the cursor"; the rows as `78d73a04`). **Grader:** glm-5.4[1m].
@@ -197,6 +202,16 @@ landed there and there is no preview). The scripts are `GRADE/690p2/` (not commi
 - **A trial of the script of the mutation run** (`logs/mutations-trial-control-3/`, 14:13): the copy is made and checked, the control started — and hit its own limit of ten minutes (exit 124 at 607 s) under the load of the baseline of another tab that held the lock. The trial proves the mechanics of the script, not a green control; the control green is the first line of the chain of the end, which runs under the lock of the piece itself.
 - **Commits of the fix:** `2d3f58d4`, "test(completion): #690 piece 2 — after round 1: the window of a read on the real path begins at the first sign of the key"; then the commit of the Evidence of C-9 in the spec and the commit of this record.
 - **Tokens (bytes / 4):** prompt 10671, spec 3960, summary 1045, measured 3674, verdict 780, coach 1329.
+
+## Round 2 — 2026-12-21
+
+- **Head:** `781f4ab8` (the code as `2d3f58d4`; the papers as `781f4ab8`). **Grader:** glm-5.4[1m] (no change of grader).
+- **Verdict:** the two rows carried are closed (F-2 by `readScreens`); C-1 to C-10 MET; C-11 and C-12 DEFERRED; two findings, both MINOR and neither on the code of `src/`. `GRADE: 9/10`. The bar is reached at round 2: the loop stops. The whole answer is `GRADE/690p2/round-2/grade.md` (started 15:02:10, ended 15:08:35).
+- **Coach:** none (a round at the bar carries no coach).
+- **Classes:** two in the papers. (1) The end of the window of the row of the keys is a fixed 800 ms from the write of the key, where its beginning is read from the first sign of the key: a key handled late under load draws fewer than two screens of the key inside the window and the row goes red for nothing (finding 1). (2) A time read from the first line of a log of `one.ts` is the UTC clock, read as local (finding 2, M-9).
+- **Fix after round 2, with no new round:** finding 1: the row waits for the frame whose first line is the line of the key (the limit of 20 s, as the other rows of the real client), then sleeps 400 ms and reads the window from the mark taken before the key; `readScreens` leaves the head out as before. Finding 2: M-9, a new line.
+- **Commits of the fix:** the rows, then this record. No file of `src/` changes.
+- **Tokens (bytes / 4):** prompt 11619, spec 3957, summary 339, measured 4075, verdict 582, coach 0.
 
 ## Evidence (written once, at the end)
 
