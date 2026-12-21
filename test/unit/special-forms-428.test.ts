@@ -659,7 +659,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         ["[macroexpand-1]", "  Give FORM expanded once by the macro bound to its head. The arguments of the macro are not"],
         ["[macroexpand]", "  Give FORM expanded by the macro bound to its head, then by the macro bound to the head of that"],
         // #805: the docstring of eval-defun holds the word `form`
-        ["[eval-defun]", "  Evaluate the top-level form at or before the point. The form is evaluated under the file of the buffer as its source name; the result, or the error, is echoed to *Messages* and the status line; with no form at the point the status line says so."],
+        ["[eval-defun]", "  Evaluate the top-level form at or before the point. The form is evaluated under the file of the buffer as its source name; when it fails, the status line and *Messages* say the error and, when the evaluator located it, its place in the buffer (the file, the line and the column), as the REPL does. When no form is at the point, the status line says so."],
       ]);
       const rowNames = [...docRows.keys()];
       expect({ rowsReadOneByOne: rowNames.length, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: rowNames.length + 2 }).toEqual({ rowsReadOneByOne: 10, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: 12 }); // the count of the title
@@ -810,7 +810,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         .replace("tmax.texinfo: Evaluate the top-level form at the cursor (@code{eval-defun}): the form\n", "")
         .replace("tmax.texinfo: Evaluate the top-level form at the cursor (@code{eval-defun}): the form\n", "")
         .replace("tmax.texinfo: top-level form at the cursor by @kbd{SPC e f} (@code{eval-defun});\n", "")
-        .replace("tmax.texinfo: status line says @samp{eval-defun: no-top-level-form-at-point}.\n", "")
+        .replace("tmax.texinfo: @samp{eval-defun: no-top-level-form-at-point}.\n", "")
         .replace(/\ntlisp\.texinfo: @code\{eval-last-sexp\}, @code\{eval-defun\} and @code\{eval-print-last-sexp\}[^\n]*/, "");
       expect(theThreeOf805(withoutLineNumbers(liveDefun))).toBe(withoutLineNumbers(recordDefun).replace("Helpgrep: defun  (14 matches)", "Helpgrep: defun  (19 matches)"));
     } finally { fixture.dispose(); }

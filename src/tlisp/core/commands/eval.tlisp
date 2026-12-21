@@ -97,14 +97,23 @@ same one M-: uses)."
 
 ;; ── #805: SPC e f eval-defun (the C-M-x of Emacs) ─────────────────────
 (defun eval-defun ()
-  "Evaluate the top-level form at or before the point. The form is evaluated under the file of the buffer as its source name; the result, or the error, is echoed to *Messages* and the status line; with no form at the point the status line says so."
+  "Evaluate the top-level form at or before the point. The form is evaluated under the file of the buffer as its source name; when it fails, the status line and *Messages* say the error and, when the evaluator located it, its place in the buffer (the file, the line and the column), as the REPL does. When no form is at the point, the status line says so."
   (interactive)
   (let ((form (buffer-top-level-form-at-point)))
     (if (hashmap-get form "ok")
-      (eval--echo-result (editor-eval-tlisp (hashmap-get form "source") (buffer-filename)) "eval-defun")
-      (progn
-        (editor-set-status (hashmap-get form "error"))
-        (log-message "warn" (concat "eval-defun: " (hashmap-get form "error")))))))
+      (let ((result (editor-eval-tlisp (hashmap-get form "source") (buffer-filename))))
+        (if (hashmap-get result "ok")
+          (eval--echo-result result "eval-defun")
+          ;; ONE write of the status (round 4, F-18): log-message writes the status line, so a write before it is never seen
+          (let ((diag (hashmap-get result "diagnostic")))
+            (log-message "error"
+              (concat "eval-defun: " (hashmap-get result "error")
+                      (if (and diag (hashmap-get diag "file") (hashmap-get diag "line"))
+                          (concat " at " (hashmap-get diag "file") ":"
+                                  (number-to-string (hashmap-get diag "line")) ":"
+                                  (number-to-string (hashmap-get diag "column")))
+                        ""))))))
+      (log-message "warn" (concat "eval-defun: " (hashmap-get form "error"))))))
 
 ;; ── #805: SPC e j eval-print-last-sexp (the C-j of the Emacs scratch) ─
 (defun eval-print-last-sexp ()
@@ -115,12 +124,9 @@ same one M-: uses)."
       (let ((result (editor-eval-tlisp (hashmap-get scan "sexp"))))
         (if (hashmap-get result "ok")
           (buffer-insert (concat (if (= (cursor-column) 0) "" "\n") (hashmap-get result "value") "\n"))
-          (progn
-            (editor-set-status (concat "Eval error: " (hashmap-get result "error")))
-            (log-message "error" (concat "eval-print-last-sexp: " (hashmap-get result "error"))))))
-      (progn
-        (editor-set-status "No sexp before point")
-        (log-message "warn" "eval-print-last-sexp: no sexp before point")))))
+          ;; ONE write of the status (round 4, F-18): log-message writes the status line
+          (log-message "error" (concat "eval-print-last-sexp: " (hashmap-get result "error")))))
+      (log-message "warn" "eval-print-last-sexp: no sexp before point"))))
 
 ;; ── Bindings (SPEC-067 aware, #805) ───────────────────────────────────
 ;; C-x is vim-decrement (SPEC-067), so the Emacs C-x C-e convention is
