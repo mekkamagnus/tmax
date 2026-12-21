@@ -1,7 +1,9 @@
 # SPEC-811 — the facts primitive `agent-of-terminal`: the agent of a terminal and its live state (#811)
 
-Status: in grading, branch `issue-811`; piece 1 of #811 (then the minibuffer list on `SPC x a`, then the `*Agents*`
-buffer).
+Status: landed on main `d130172b` on 2026-12-22 at 05:03, grade 9 at round 2 (round 1: 8); piece 1 of #811 — the
+issue stays open (piece 2, the minibuffer list on `SPC x a`, waits for the answer of the user on Q-6; piece 3, the
+`*Agents*` buffer). The branch was `issue-811`; it started from main `f5c1a5f5` and was rebased twice before the
+landing (main `b3caa41e`, then `4c37075d`).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-811-agent-of-terminal.md` beside this file. This file changes only when the goal, a
