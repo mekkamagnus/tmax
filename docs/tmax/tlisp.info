@@ -2524,11 +2524,12 @@ File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  P
  -- Command: buffer-index-pick
      Open a list of the entries that ‘buffer-index’ gives, one row by
      entry, and wait for a choice: the name of the entry without its
-     marks, indented two cells by its level, then the number of its line
-     from 1.  Typing narrows the list; ‘Enter’ puts the cursor on the
-     line and the column of the entry picked; ‘C-g’ closes the list and
-     moves nothing.  When the buffer has no entry, the message is ‘No
-     headings found’ and no list opens.  This command takes no argument.
+     marks, indented two cells by its level after the first, then the
+     number of its line from 1.  Typing narrows the list; ‘Enter’ puts
+     the cursor on the line and the column of the entry picked; ‘C-g’
+     closes the list and moves nothing.  When the buffer has no entry,
+     the message is ‘No headings found’ and no list opens.  This command
+     takes no argument.
 
  -- Function: buffer-text
      Return entire buffer content as string.
@@ -10580,44 +10581,44 @@ Node: Tail Call Optimization99482
 Node: Standalone Runtime100164
 Node: Module System124659
 Node: Editor API --- Buffer126113
-Node: Editor API --- Cursor157018
-Node: Editor API --- Text Editing162430
-Node: Editor API --- Strings and Arrays186586
-Node: Editor API --- Search193082
-Node: Editor API --- Regular Expressions201599
-Node: Editor API --- Visual213012
-Node: Editor API --- Text Objects216710
-Node: Editor API --- Kill Ring259786
-Node: Editor API --- Undo/Redo260643
-Node: Editor API --- Modes275441
-Node: Editor API --- Files276630
-Node: Editor API --- JSON293550
-Node: Editor API --- Processes298647
-Node: Editor API --- Folds350665
-Node: Editor API --- Key Bindings359844
-Node: Editor API --- Modules360210
-Node: Editor API --- Hooks366989
-Node: Editor API --- Loading367779
-Node: Editor API --- Syntax369000
-Node: Editor API --- Major Modes386186
-Node: Editor API --- Minor Modes402560
-Node: Editor API --- Plugins408671
-Node: Editor API --- Windows409640
-Node: Editor API --- Registers410435
-Node: Editor API --- LSP411234
-Node: Editor API --- Navigation413403
-Node: Editor API --- Count Prefix431394
-Node: Editor API --- Dired431847
-Node: Editor API --- Replace442557
-Node: Editor API --- Indent443377
-Node: Editor API --- Miscellaneous444002
-Node: Editor API --- AST513892
-Node: Editor API --- Clipboard517461
-Node: Editor API --- Terminal & Viewport518198
-Node: Editor API --- Browse URL524285
-Node: Editor API --- Confirmations528633
-Node: Testing Framework545901
-Node: Index547280
+Node: Editor API --- Cursor157039
+Node: Editor API --- Text Editing162451
+Node: Editor API --- Strings and Arrays186607
+Node: Editor API --- Search193103
+Node: Editor API --- Regular Expressions201620
+Node: Editor API --- Visual213033
+Node: Editor API --- Text Objects216731
+Node: Editor API --- Kill Ring259807
+Node: Editor API --- Undo/Redo260664
+Node: Editor API --- Modes275462
+Node: Editor API --- Files276651
+Node: Editor API --- JSON293571
+Node: Editor API --- Processes298668
+Node: Editor API --- Folds350686
+Node: Editor API --- Key Bindings359865
+Node: Editor API --- Modules360231
+Node: Editor API --- Hooks367010
+Node: Editor API --- Loading367800
+Node: Editor API --- Syntax369021
+Node: Editor API --- Major Modes386207
+Node: Editor API --- Minor Modes402581
+Node: Editor API --- Plugins408692
+Node: Editor API --- Windows409661
+Node: Editor API --- Registers410456
+Node: Editor API --- LSP411255
+Node: Editor API --- Navigation413424
+Node: Editor API --- Count Prefix431415
+Node: Editor API --- Dired431868
+Node: Editor API --- Replace442578
+Node: Editor API --- Indent443398
+Node: Editor API --- Miscellaneous444023
+Node: Editor API --- AST513913
+Node: Editor API --- Clipboard517482
+Node: Editor API --- Terminal & Viewport518219
+Node: Editor API --- Browse URL524306
+Node: Editor API --- Confirmations528654
+Node: Testing Framework545922
+Node: Index547301
 
 End Tag Table
 

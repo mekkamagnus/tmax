@@ -3044,19 +3044,19 @@ folder of the editor.
      Pick a heading from a list (‘markdown-heading-outline’, which asks
      ‘buffer-index-pick’): the list opens in the completion stack, one
      row by heading in the order of the buffer, without its ‘#’ marks,
-     indented two cells by level and with the number of its line beside
-     it, as ‘Top 1’ and ‘ Two 3’.  Typing narrows the list to the rows
-     that hold what is typed.  ‘Enter’ puts the cursor on the heading
-     picked, at its first column; ‘C-g’ closes the list and leaves the
-     cursor and the viewport as they were, and the command prints no
-     message.  In a buffer of another major mode the list is that of the
-     named places of that mode (*note The Index of a Buffer::); when
-     there are none, the message ‘No headings found’ is shown and no
-     list opens.  In a buffer of the major mode ‘markdown’ the key is
-     bound again, to the same command.  A count typed before it is not
-     used and is not cleared: it stays for the key that follows.  In a
-     buffer of the major mode ‘markdown’ it is discarded once the
-     command has run.
+     indented two cells by level after the first and with the number of
+     its line beside it, as ‘Top 1’ and ‘ Two 3’.  Typing narrows the
+     list to the rows that hold what is typed.  ‘Enter’ puts the cursor
+     on the heading picked, at its first column; ‘C-g’ closes the list
+     and leaves the cursor and the viewport as they were, and the
+     command prints no message.  In a buffer of another major mode the
+     list is that of the named places of that mode (*note The Index of a
+     Buffer::); when there are none, the message ‘No headings found’ is
+     shown and no list opens.  In a buffer of the major mode ‘markdown’
+     the key is bound again, to the same command.  A count typed before
+     it is not used and is not cleared: it stays for the key that
+     follows.  In a buffer of the major mode ‘markdown’ it is discarded
+     once the command has run.
 ‘g T’
      Go to the tab before the current one (‘tab-prev’), wrapping past
      the first.  With one tab nothing changes.  A count typed before it
@@ -5806,19 +5806,19 @@ Node: The Buffer of the REPL63601
 Node: Pages of Help66604
 Node: Minor Modes80413
 Node: Key Bindings81606
-Node: Operators and Text Objects183710
-Node: Search and Replace186032
-Node: Kill Ring187626
-Node: Buffer Management189397
-Node: Dired191869
-Node: Markdown198446
-Node: The ADW View230226
-Node: Configuration237123
-Node: Plugin System244458
-Node: Frontends246658
-Node: Troubleshooting248732
-Node: Command Reference251201
-Node: Index257815
+Node: Operators and Text Objects183726
+Node: Search and Replace186048
+Node: Kill Ring187642
+Node: Buffer Management189413
+Node: Dired191885
+Node: Markdown198462
+Node: The ADW View230242
+Node: Configuration237139
+Node: Plugin System244474
+Node: Frontends246674
+Node: Troubleshooting248748
+Node: Command Reference251217
+Node: Index257831
 
 End Tag Table
 

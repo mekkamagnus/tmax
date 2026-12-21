@@ -3281,7 +3281,8 @@ the last character; a count past 100 gives the middle.
 Pick a heading from a list (@code{markdown-heading-outline}, which asks
 @code{buffer-index-pick}): the list opens in the completion stack, one row
 by heading in the order of the buffer, without its @samp{#} marks,
-indented two cells by level and with the number of its line beside it,
+indented two cells by level after the first and with the number of its
+line beside it,
 as @samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the
 rows that hold what is typed.  @kbd{Enter} puts the cursor on the heading
 picked, at its first column; @kbd{C-g} closes the list and leaves the
