@@ -1,8 +1,8 @@
 # SPEC-439: files in the standalone runtime: `append-file`, `for-each-line`, `load`, and the folder of the script
 
-**Status:** Proposed (L1, row 7 of 8; issue #439)
+**Status:** landed, grade 9 (round 2, by `glm-5.4[1m]` headless; round 1: 8.5, by codex; both on the code before the two rebases of section 2.6), 2026-12-21 (L1, row 7 of 8; issue #439)
 **Date:** 2026-12-11
-**Branch:** `l1-439`, begun from `main` `9f3a1ce6`, rebased onto `main` `b24657ee` on 2026-12-13 and onto `main` `07ca1374` on 2026-12-21 (section 2.6); NOT landed
+**Branch:** `l1-439`, begun from `main` `9f3a1ce6`, rebased onto `main` `b24657ee` on 2026-12-13 and onto `main` `07ca1374` on 2026-12-21 (section 2.6)
 
 The measures, the decisions and the logs this spec names (`GRADE/439/…`, `L1-ORDER.md`) are records of the worktree and are not committed: every fact this spec states is written here. The user decided the goal, the place of the code and the first step (`L1-ORDER.md`). Nothing in section 5 is a decision of the user.
 
@@ -98,7 +98,7 @@ The row was begun and graded on `main` `9f3a1ce6` (round 1: 8.5 by codex; round 
 
 **On the rebased head.** The typechecks of the four projects are clean (`typecheck-rebase-3.log`, and `typecheck:test` again after the change of the two test files: `typecheck-rebase-4.test.out`); the test file gives 68 pass and 0 fail (`green-rebase-5.log`); the file of mutations holds 143, each text found once in its file (`tools/check-mutations.ts`). The test of the reference on this head gives 30 pass and 0 fail (`touched-469-reference-3.log`: 465 s, on `dfebc079` with the five files of that change not yet committed).
 
-**No grading round ran on the code of either rebase.** The loop of the row was over before the first; the change of the reading was made by the word of the lead. What changed since the grade of round 2 is this section alone: the reading of the place, the rebuilt `tlisp.info`, the place of the folder of the script in the list of the loader, and the shape of the manual under the rules of the reference. The chain of the end on the rebased code is what remains before the landing (section 7, when it is written).
+**No grading round ran on the code of either rebase.** The loop of the row was over before the first; the change of the reading was made by the word of the lead. What changed since the grade of round 2 is this section alone: the reading of the place, the rebuilt `tlisp.info`, the place of the folder of the script in the list of the loader, and the shape of the manual under the rules of the reference. The chain of the end ran on the rebased code on `1182a4d4`: section 7.
 
 ## 3. The rule
 
@@ -353,6 +353,22 @@ Facts of main `9f3a1ce6`, each measured or read for this row.
 7. **The `read-line` of the standalone reads all of the standard input** and keeps its first line (`src/tlisp/io-ops.ts:65`).
 8. **On main no primitive of `io-ops.ts` has a docstring**: `(doc 'read-file)` prints `read-file` and `(no docstring)` (`probes/doc-main-1.log`). `command-line-args` (`sys-ops.ts`) and the functions of the library have one. This row gives one to its three names.
 
+### 6.1 Out of the piece
+
+A finding that belongs to another issue: one line by point, for the lead to file.
+
+- **A row red under the load of the suite, green alone.** `test/unit/definition-source-426-real.test.ts`, the row M10 of #426 (the page of `help-follow` on the screen of a real client): it timed out in the full unit suite of this row (a wait of 60 s for that page: `GRADE/439/full-suite.log`) and is green alone on `main` `07ca1374` (`alone-final-3.log`) and on this branch, its whole file alone: 2 pass, 0 fail (`alone-426-file-branch-1.log`). By the word of the lead (2026-12-21) it is not a defect of this row; the file of that row is the file of `main`.
+- **A row of the same class.** `test/unit/special-forms-428-real.test.ts`, the proof through SPC h f on `defun` (#428): red alone on `main` `07ca1374` (`alone-final-3.log`: "AS ON MAIN, ALONE"), red in the suite of this row in a timed wait for the page; not in the baseline of `main` (green in the suite of `main`). The file of that row is the file of `main`.
+
 ## 7. The numbers of the end
 
-Written from the logs after the chain of the end, before the landing.
+Read from the logs under `GRADE/439/` (not committed) after the chain of the end `final-3`, on `1182a4d4`. The chain ran in two takes of the lock: `chain-lock.sh` stopped after the unit suite (the suite ended by itself with 17 rows red and gave exit 1, which the script read as a suite that did not end: a fault of the script, mended), and `chain-rest.sh` ran the sweep and the typechecks (`chain-final-3-rest.launcher.log`). The steps before the suite are those of the first take (`chain-final-3.launcher.log`).
+
+- **The test file `test/unit/files-439.test.ts`:** 68 pass, 0 fail (`green-final-3.log`: Ran 68 tests across 1 file.).
+- **Red before green**, the same file on the code of `main` `07ca1374` (`red-final-3.log`, `red-final-3.xml`): 5 pass, 63 fail. The 5 that pass there state what must stay: S-38, S-39, S-41, S-44b, S-45. (S-5, S-16 and S-36 pass in part: a `TLispInterpreterImpl` made alone has no such name on main either.)
+- **The attack on the tests by mutation:** ## 143 mutations: 143 killed by an expected test, 0 not (none) (`mutations/attack-final-3.md`).
+- **The 47 test files that read what the change touches**, each in its own process: 47 pass and 0 other (`touched-final-3.summary`).
+- **The typecheck of the four projects:** exit 0 (src), 0 (test), 0 (tmax-use), 0 (bench) (`typecheck-final-3.log`).
+- **The live proof on two binaries**, the same 20 commands: `evidence/before/report.txt` (the binary of `07ca1374`, built by `build-before.sh` from a clean export: `build-before-main-07ca1374.log`) and `evidence/after/report.txt` (the binary of this worktree, built from `1182a4d4`: `build-final-3.log`). The script is `evidence/live.ts`.
+- **The full unit suite, once**, on `1182a4d4`: 9557 pass, 10 skip, 1 todo, 17 fail; Ran 9585 tests across 485 files. (`full-suite.log`). The 17 rows red. Compared BY NAME with the baseline of `main` `07ca1374`, the failures of that head measured once (`scripts/main-baseline.ts compare`, `compare-final-3.log`; its last line): 15 as on main, 2 new, 1 gone; baseline 07ca1374902e135db9593a1058c5717e1bd2429d (the merge base of the head the log names (1182a4d) and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)); exit 1. Each name NEW was run alone on a checkout of `main` (`alone-final-3.log`; its last line): 16 as on main, 1 new, 1 gone; 2 ran alone, 1 of them red, 2 named with the separator of the log made wide; baseline 07ca1374902e135db9593a1058c5717e1bd2429d (the merge base of the head the log names (1182a4d) and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)); exit 1. The row of #428 (the proof through SPC h f on `defun`) is red alone on `main` too: as on main. The one name NEW is the row M10 of #426 (the page of `help-follow` on the screen of a real client): red in this suite, in a wait of 60 s for that page under the load of the suite (`full-suite.log`: "timed out waiting for the page of help-follow on the screen"); green alone on `main` (`alone-final-3.log`: "green alone") and green on the branch, its whole file alone: 2 pass, 0 fail (`alone-426-file-branch-1.log`). It is not a defect of this row (the word of the lead, 2026-12-21): the file of that row is the file of `main`. It is under Out of the piece.
+- **The e2e sweep, once:** 62 passed, 2 failed (359.67s) (`sweep.log`). The names that failed: eval-27-eval-last-sexp-buffer.yaml, eval-47-tabs-viewport-misc.yaml. The two of the record (#343 and #344): the same two as in the sweeps of the landings of #627, #630, #641 and #681 on `main` (the records of those pieces on `main` name them: `RECORD-627-the-home-of-the-lock.md`, `RECORD-630-the-place-that-speaks.md`, `RECORD-641-terminal-toggle.md`, `RECORD-681-terminal-view.md` under `docs/specs/`).

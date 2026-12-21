@@ -26,6 +26,12 @@
  * - TWO ROWS COMPARE THIS BRANCH WITH ITSELF, and say so in the row: S-29 asks the reader of this branch
  *   to agree with the messages recorded on main, and checks that load wraps them; S-15b takes its
  *   expected text from Node's readFileSync, which is what read-file is.
+ * - THE ROWS THAT PASS ON THE CODE OF MAIN. On `main` `07ca1374`, with the files of src that this branch
+ *   changes put back to it for one run (`GRADE/439/red-final-3.xml`): 5 pass and 63 fail. The five state what
+ *   must stay: S-38 (a module of the working folder is required when the folder of the script holds none),
+ *   S-39 (with -e a module that only a folder no expression names is not found), S-41 (an embedded module is
+ *   found before a module of the same name beside the script), S-44b (a module loaded before is the module a
+ *   later ask gives under another alias) and S-45 (the manual, which the red run leaves as it is).
  */
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
