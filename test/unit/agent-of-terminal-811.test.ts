@@ -299,7 +299,8 @@ describe("#811 piece 1 — the reference and the inventories", () => {
     expect(entry).toMatch(/the name of the program alone, or the name of the script an interpreter runs/);
     // the list of the states names exited (a mutant that takes it out of the list is not hidden by another sentence)
     expect(entry).toMatch(/@code\{idle\}, @code\{exited\} \(the program of the agent ended\)/);
-    expect(entry).toMatch(/trace/);
+    // the sentence itself (a mutant that denies it is not hidden by the word "trace" elsewhere in the entry)
+    expect(entry).toMatch(/a terminal whose screen merely shows that footer is taken for one/);
     expect(entry).toMatch(/the folder the terminal was opened in/);
     expect(entry).toMatch(/whether the shell of the terminal runs/);
     // the window of quiet of an agent without markers is the one the spec builds on (Q-2)
