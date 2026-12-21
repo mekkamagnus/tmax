@@ -9,14 +9,19 @@ module ADW.Flow.Baseline
   , normalize
   , noneGiven
   , isNoneGiven
+  , fileOf
+  , escapeRegex
+  , patternsFor
+  , ranOf
   ) where
 
 import Prelude
 
-import Data.Array (catMaybes, elem, filter, nub, sort)
+import Data.Array ((:), any, catMaybes, drop, elem, filter, last, length, nub, sort, uncons)
+import Data.Int (fromString)
 import Data.Maybe (Maybe(..))
-import Data.String (drop, endsWith, lastIndexOf, length, startsWith, take) as Str
-import Data.String.Common (split, trim)
+import Data.String (drop, endsWith, indexOf, lastIndexOf, length, startsWith, take) as Str
+import Data.String.Common (joinWith, split, trim)
 import Data.String.Pattern (Pattern(..))
 
 -- The name of a failing test, as the line gives it after `(fail)`: the time in brackets a reporter
@@ -68,3 +73,80 @@ noneGiven = "# no baseline of main was given: a failed check fails\n"
 
 isNoneGiven :: String -> Boolean
 isNoneGiven text = trim text == trim noneGiven
+
+-- -- -- a failure that the baseline has not, run ALONE
+--
+-- The rule of scripts/main-baseline.ts alone, as the engine keeps it (the word of the user of 2026-12-22 on question 11:
+-- "Fix the engine first"): a name that is new is run alone once before it is called new. The engine knows no runner:
+-- the OPERATOR gives the command of a row alone (`--check-alone`), and these say what goes in it.
+
+-- The file a log names for a failing test: the last line before its `(fail)` line that is a file of the unit tests,
+-- as the runner prints it before the rows of a file (`test/unit/<name>.test.ts:` alone on its line; a folder before
+-- `test/unit/` is dropped). "" when the log names none: the row cannot be run alone, and the name stays new.
+fileOf :: String -> String -> String
+fileOf text name = go "" (split (Pattern "\n") text)
+  where
+  wanted = normalize name
+
+
+  go file lines = case uncons lines of
+    Nothing -> ""
+    Just { head: l, tail: rest }
+      | Just f <- fileLine l -> go f rest
+      | failuresOf l == [ wanted ] -> file
+      | otherwise -> go file rest
+
+-- A line that is a file of the unit tests, alone: nothing but the path and a colon; no space in it.
+fileLine :: String -> Maybe String
+fileLine l
+  | not (Str.endsWith (Pattern ":") l) = Nothing
+  | otherwise =
+      let
+        s = Str.take (Str.length l - 1) l
+
+        -- Every place `test/unit/` begins in it: at its head, or after a slash. The last is the file (the
+        -- rule of the script: what precedes is the folder the command was given from).
+        places = go 0
+
+        go from = case Str.indexOf (Pattern "test/unit/") (Str.drop from s) of
+          Nothing -> []
+          Just i -> (from + i) : go (from + i + 1)
+
+        begins =
+          filter
+            (\i -> i == 0 || Str.take 1 (Str.drop (i - 1) s) == "/")
+            places
+      in
+        if Str.length s == 0 || blank s || not (Str.endsWith (Pattern ".test.ts") s) then Nothing
+        else map (\i -> Str.drop i s) (last begins)
+  where
+  blank s = any (\c -> elem c (split (Pattern "") " \t\r")) (split (Pattern "" ) s)
+
+-- A name as a pattern that names its row and no other for `bun test -t`: every character of a regular
+-- expression is escaped (`tab-g$-cut` named no row on 2026-12-21: a dollar unescaped is the end of the name).
+escapeRegex :: String -> String
+escapeRegex text = joinWith "" (map one (split (Pattern "") text))
+  where
+  one c = if elem c special then "\\" <> c else c
+
+  special = split (Pattern "") ".*+?^${}()|[]\\"
+
+-- The patterns that may name ONE row for `bun test --test-name-pattern`, the most exact first. A log prints the
+-- name of a row with ` > ` between its suite and it; the runner matches its pattern against the name with
+-- ANOTHER separator there (measured 2026-12-19 and 2026-12-22: `a > b` names no row, `a.*b` names the row).
+-- So a name under suites is tried as printed, then with the separator made wide.
+patternsFor :: String -> Array String
+patternsFor name = case split (Pattern " > ") name of
+  [ one ] -> [ escapeRegex one ]
+  parts -> [ escapeRegex name, joinWith ".*" (map escapeRegex parts) ]
+
+-- How many rows a run of the runner says it ran: its line of summary (`Ran <n> tests across …`). Nothing where
+-- the output says none: a pattern that named no row ends before any summary, and its exit alone says nothing
+-- of the row (it is 1, as a red row's is).
+ranOf :: String -> Maybe Int
+ranOf text = case filter (Str.startsWith (Pattern "Ran ")) (split (Pattern "\n") text) of
+  [ l ] -> case uncons (drop 1 (split (Pattern " ") l)) of
+    Just { head: n, tail: words }
+      | length words >= 2 -> fromString n -- `<n> test(s) across …`: a number, then the word of the runner
+    _ -> Nothing
+  _ -> Nothing

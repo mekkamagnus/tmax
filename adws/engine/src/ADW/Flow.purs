@@ -329,11 +329,12 @@ pairedSteps r = go r.steps
   isReview _ = false
 
 -- The checks a run has beside those of its recipe: a graded run has a build (a command of the
--- operator that runs before each round; optional), the final checks, and a proof of what the step
--- that writes produced (optional; #562) — where its recipe has a LOOP (SPEC-560, round 3: a flag
+-- operator that runs before each round; optional), the final checks, a proof of what the step
+-- that writes produced (optional; #562), and the command of a row alone (optional; the word of the
+-- user of 2026-12-22 on question 11, #829) — where its recipe has a LOOP (SPEC-560, round 3: a flag
 -- accepted where it does nothing is refused); a run that documents its change has their validation.
 extraChecks :: String -> Boolean -> Boolean -> Array String
-extraChecks recipe graded docs = (if graded && loops then [ "build", "final", "prove" ] else []) <> (if docs then [ "docs" ] else [])
+extraChecks recipe graded docs = (if graded && loops then [ "build", "final", "prove", "alone" ] else []) <> (if docs then [ "docs" ] else [])
   where
   loops = case recipeOf recipe of
     Right r -> pairedSteps r
@@ -343,7 +344,7 @@ extraChecks recipe graded docs = (if graded && loops then [ "build", "final", "p
 -- graded or documented run has beside its own. ONE LIST for a start and for the preview: a door that reads
 -- a shorter one lets through a command nobody asked for (SPEC-560, rounds 3 and 4).
 givenCheckNames :: Array String
-givenCheckNames = nub (concatMap checkNames recipes) <> [ "build", "final", "docs", "prove" ]
+givenCheckNames = nub (concatMap checkNames recipes) <> [ "build", "final", "docs", "prove", "alone" ]
 
 -- A command given belongs to a check of the recipe: a command nobody asked for is refused.
 knownChecks :: Array String -> String -> Array Check -> Either String Unit
@@ -353,11 +354,11 @@ knownChecks extra recipe cs = case recipeOf recipe of
   where
   one r c
     | elem c.name (checkNames r) || elem c.name extra = Right unit
-    -- A build, the final checks or a proof given to a recipe that never has a loop: said by its cause.
-    | elem c.name [ "build", "final", "prove" ] && not (hasLoop r) =
+    -- A build, the final checks, a proof or a row alone given to a recipe that never has a loop: said by its cause.
+    | elem c.name [ "build", "final", "prove", "alone" ] && not (hasLoop r) =
         Left
           ( "the recipe `" <> r.name
-              <> "` has no loop: --check-build, --check-final and --check-prove are refused there (a build, the final checks and a proof run in a loop)"
+              <> "` has no loop: --check-build, --check-final, --check-prove and --check-alone are refused there (a build, the final checks, a proof and a row alone run in a loop)"
           )
     | otherwise = Left ("--check-" <> c.name <> " was given, and the recipe `" <> r.name <> "` has no such check")
 
@@ -382,6 +383,11 @@ flowOf given = do
   _ <-
     if not fl.graded || isJust (find (\c -> c.name == "final" && length c.argv > 0) given.checks) then Right unit
     else Left "a graded run has final checks: --check-final \"<command>\" (run once, on the candidate that was accepted)"
+  -- The command of a row alone names the pattern that selects the row: a command without it would run the
+  -- same thing for every name, and say nothing of the row.
+  _ <-
+    if all (\c -> c.name /= "alone" || length c.argv == 0 || any (\w -> Str.contains (Pattern "{pattern}") w) c.argv) given.checks then Right unit
+    else Left "--check-alone is a command with {pattern} in it, the pattern that names the row: `--check-alone \"bun … {file} -t {pattern}\"`"
   pure fl
   where
   -- A job runs in the worktree of its run: an executable given by a relative path would be

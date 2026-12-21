@@ -323,7 +323,7 @@ phaseName (Over _ _) = "nothing: the loop is over"
 type Event =
   { seq :: Int
   , at :: Number
-  , kind :: String -- round | build | verify | verdict | coach | corrected | final | over | reopened | extended
+  , kind :: String -- round | build | verify | verdict | coach | corrected | final | over | reopened | extended | rejudged
   , round :: Int
   , request :: String
   , exitCode :: Int
@@ -439,7 +439,9 @@ decodeEvent text = do
   seq <- decInt "seq" o
   at <- decNum "at" o
   kind <- decStr "kind" o
-  _ <- if elem kind [ "round", "build", "verify", "verdict", "coach", "corrected", "final", "over", "reopened", "extended" ] then Right unit else Left ("unknown kind `" <> kind <> "`")
+  _ <-
+    if elem kind [ "round", "build", "verify", "verdict", "coach", "corrected", "final", "over", "reopened", "extended", "rejudged" ] then Right unit
+      else Left ("unknown kind `" <> kind <> "`")
   round <- decInt "round" o
   request <- decStr "request" o
   exitCode <- decInt "exitCode" o
@@ -540,6 +542,18 @@ step l e = do
     FinalChecks, "final" ->
       if e.exitCode == 0 then Right l' { phase = Over "verified" "verified" }
       else Right l' { phase = Over "failed" afterFinalChecks }
+    -- A loop that FAILED its final checks is RE-JUDGED before `--retry` opens a correction (the word of the user of
+    -- 2026-12-22 on question 11, #829): every failure the baseline of main has not is run ALONE in the worktree of the run,
+    -- and the event `rejudged` is the record of it. Its exit code says whether one stayed red. None did (0): the
+    -- failures were rows of chance, the candidate was accepted and stands VERIFIED — no correction is asked, no
+    -- reopening is spent, and the round is the one that failed. One did (1): the loop stays FAILED where it stood,
+    -- and the way of #797 follows it. The event names the final checks of THAT round, and comes once.
+    Over "failed" rule, "rejudged"
+      | rule /= afterFinalChecks -> Left ("event " <> show e.seq <> ": the loop failed by " <> rule <> ", not by its final checks: nothing is re-judged")
+      | e.request /= "final." <> show l'.round || e.round /= l'.round ->
+          Left ("event " <> show e.seq <> ": the re-judgement names `" <> e.request <> "` of round " <> show e.round <> ", not the final checks of round " <> show l'.round <> " (`final." <> show l'.round <> "`)")
+      | e.exitCode == 0 -> Right l' { phase = Over "verified" "rejudged" }
+      | otherwise -> Right l'
     -- A BLOCKED loop is opened again, in place (#519, #559): one round more on the candidate
     -- that is in the worktree. What settled stays settled. Bounded by `reopenCap`; a loop
     -- that was verified is not opened again: that is over.
@@ -606,6 +620,7 @@ ruleSaid :: String -> String
 ruleSaid rule = case rule of
   "verified" -> "the candidate was accepted and the final checks passed on it"
   "final-checks-failed" -> "the final checks failed on the candidate that was accepted"
+  "rejudged" -> "the final checks failed on failures that pass alone in the worktree of the run (rows of chance): the candidate was accepted and stands verified"
   "verify-failed-thrice" -> "the check failed three times in a row: a correction told by the check did not make it pass, nor one after the coach read what the checks printed"
   "build-failed-thrice" -> "the build failed three times in a row: a correction told by the build did not make it pass, nor one after the coach read what the builds printed"
   "grade-stalled" -> "the same score three rounds in a row, below the bar"

@@ -6,8 +6,9 @@ module Test.ADW.Baseline (cases) where
 import Prelude
 
 import Data.Array (length)
+import Data.Maybe (Maybe(..))
 
-import ADW.Flow.Baseline (failuresOf, fresh, namesOf, normalize)
+import ADW.Flow.Baseline (escapeRegex, failuresOf, fileOf, namesOf, normalize, patternsFor, ranOf, fresh)
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
 cases :: Array Case
@@ -45,4 +46,30 @@ cases =
     , it "the same test is the same name on both sides: a count is never compared"
         do
           expectEq "by name" ([] :: Array String) (fresh (failuresOf "(fail) test/unit/a.test.ts > one [9ms]\n") (namesOf "test/unit/a.test.ts > one\n"))
+    -- a failure that main has not, run ALONE (the word of the user of 2026-12-22 on question 11: the rule of scripts/main-baseline.ts alone)
+    , it "run alone — the file a log names for a failing test: the last line before its `(fail)` line that is a file of the unit tests, as the runner prints it before the rows of a file (a folder before it is dropped); nothing when the log names none"
+        do
+          let
+            log =
+              "bun test v1.4.5\n\ntest/unit/a.test.ts:\n(fail) test/unit/a.test.ts > one [3ms]\n\n/Users/x/test/unit/b.test.ts:\n(pass) test/unit/b.test.ts > other [1ms]\n(fail) ./test/unit/b.test.ts > two:\n"
+
+          expectEq "the file of the line before it, as the command was given" "test/unit/b.test.ts" (fileOf log "./test/unit/b.test.ts > two")
+          expectEq "the first file" "test/unit/a.test.ts" (fileOf log "test/unit/a.test.ts > one")
+          expectEq "the same name under two files: the first one, as the script keeps a name once" "test/unit/a.test.ts" (fileOf "test/unit/a.test.ts:\n(fail) test/unit/x.test.ts > one\ntest/unit/b.test.ts:\n(fail) test/unit/x.test.ts > one\n" "test/unit/x.test.ts > one")
+          expectEq "no line of a file before it" "" (fileOf "(fail) test/unit/c.test.ts > three [3ms]\n" "test/unit/c.test.ts > three")
+          expectEq "the name is not in the log" "" (fileOf log "test/unit/zz.test.ts > nowhere")
+          -- A line that says a file in passing is not the line of a file: the runner prints the file alone, then a colon.
+          expectEq "not alone on its line" "" (fileOf "error: test/unit/d.test.ts: at line 3\n(fail) test/unit/d.test.ts > four [3ms]\n" "test/unit/d.test.ts > four")
+    , it "run alone — a name as a pattern that names its row and no other for `bun test -t`: every character of a regular expression is escaped; a name printed with ` > ` is tried as printed, then with its separators made wide (the runner matches no ` > `, measured 2026-12-19 and again on 2026-12-22)"
+        do
+          expectEq "a dollar, a parenthesis, a bracket, a backslash" "tab-g\\$-cut \\(a tab\\): \"zlg\\$\" on \\[b\\] and a\\\\b" (escapeRegex "tab-g$-cut (a tab): \"zlg$\" on [b] and a\\b")
+          expectEq "a name with no separator: one pattern, escaped" [ "refs/remotes: a remote-only ref" ] (patternsFor "refs/remotes: a remote-only ref")
+          expectEq "a name under suites: as printed, then wide" [ "#290 — gate > refs/remotes: named", "#290 — gate.*refs/remotes: named" ] (patternsFor "#290 — gate > refs/remotes: named")
+          expectEq "two suites" [ "a > b > c", "a.*b.*c" ] (patternsFor "a > b > c")
+    , it "run alone — how many rows a run says it ran: its line of summary, `Ran <n> tests across …`; nothing where there is none (a pattern that named no row: the runner ends before any summary)"
+        do
+          expectEq "one" (Just 1) (ranOf " 1 pass\n 0 fail\nRan 1 test across 1 file. [799.00ms]\nrun-bounded: receipt: limit 4m\n")
+          expectEq "many" (Just 137) (ranOf "Ran 137 tests across 9 files. [2.30s]\n")
+          expectEq "no row named" Nothing (ranOf "error: regex \"x\" matched 0 tests. Searched 1 file (skipping 21 tests)\n")
+          expectEq "nothing printed" Nothing (ranOf "")
     ]

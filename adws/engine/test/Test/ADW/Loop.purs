@@ -103,6 +103,48 @@ journalOfB30cd8e3At0939 =
   , "{\"v\":1,\"seq\":24,\"at\":1797817168357,\"kind\":\"final\",\"round\":5,\"request\":\"final.5\",\"exitCode\":1,\"candidate\":\"b92a9883\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
   ]
 -- A verdict as a review may write it: at a score, about both criteria met, with one finding
+-- The journal of run `b30cd8e3` as the engine left it on 2026-12-21 at 19:01:03: thirty-two events, seq 0 to 31, copied from
+-- `agents/d60f71f3/runs/b30cd8e3/loop.jsonl`, the candidates shortened to their first eight signs. After the twenty-five
+-- lines of 09:39: the loop opened again after final checks that failed (#797: `reopened` at seq 25), one correction made
+-- (seq 26), round 6 built, pinned, checked (exit code 0), reviewed at 9 (seq 30) and its final checks FAILED AGAIN (seq 31:
+-- `final.6`, exit code 1). The engine then ended the loop `failed` (`final-checks-failed`) a second time. Two reopenings
+-- were spent (seq 8 and seq 25). Its final checks named 25 failures: 22 in the baseline of the run and 3 that main has
+-- not there; each of the three is green alone in the worktree of the run (measured 2026-12-22 at 00:40).
+journalOfB30cd8e3At1901 :: Array String
+journalOfB30cd8e3At1901 =
+  [ "{\"v\":1,\"seq\":0,\"at\":1797607705093,\"kind\":\"build\",\"round\":1,\"request\":\"build.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":1,\"at\":1797607705319,\"kind\":\"round\",\"round\":1,\"request\":\"\",\"exitCode\":0,\"candidate\":\"452b4e50\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":2,\"at\":1797608138983,\"kind\":\"verify\",\"round\":1,\"request\":\"verify.1\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":3,\"at\":1797608649043,\"kind\":\"corrected\",\"round\":1,\"request\":\"correct.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":4,\"at\":1797608649267,\"kind\":\"build\",\"round\":2,\"request\":\"build.2\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":5,\"at\":1797608649386,\"kind\":\"round\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"d55035ae\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":6,\"at\":1797609393252,\"kind\":\"verify\",\"round\":2,\"request\":\"verify.2\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":7,\"at\":1797795845896,\"kind\":\"over\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"blocked\",\"rule\":\"coach-failed\",\"why\":\"the request `coach.2` ended with exit code 125\"}"
+  , "{\"v\":1,\"seq\":8,\"at\":1797796038912,\"kind\":\"reopened\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":9,\"at\":1797796039146,\"kind\":\"build\",\"round\":3,\"request\":\"build.3\",\"exitCode\":0,\"candidate\":\"0b86cbd4\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":10,\"at\":1797796039230,\"kind\":\"round\",\"round\":3,\"request\":\"\",\"exitCode\":0,\"candidate\":\"0b86cbd4\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":11,\"at\":1797796399302,\"kind\":\"verify\",\"round\":3,\"request\":\"verify.3\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":12,\"at\":1797796735174,\"kind\":\"corrected\",\"round\":3,\"request\":\"correct.3\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":13,\"at\":1797796737937,\"kind\":\"build\",\"round\":4,\"request\":\"build.4\",\"exitCode\":0,\"candidate\":\"055d289d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":14,\"at\":1797796738032,\"kind\":\"round\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"055d289d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":15,\"at\":1797797093651,\"kind\":\"verify\",\"round\":4,\"request\":\"verify.4\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":16,\"at\":1797797136461,\"kind\":\"over\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"blocked\",\"rule\":\"coach-failed\",\"why\":\"the request `coach.4` ended with exit code 125\"}"
+  , "{\"v\":1,\"seq\":17,\"at\":1797806439116,\"kind\":\"extended\",\"round\":4,\"request\":\"coach.4\",\"exitCode\":125,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"limit-tokens\",\"why\":\"it is asked again as `coach.4.2`, bounded at 1451000 tokens\",\"limit\":1451000}"
+  , "{\"v\":1,\"seq\":18,\"at\":1797806518881,\"kind\":\"coach\",\"round\":4,\"request\":\"coach.4.2\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"verify-failed\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":19,\"at\":1797806557741,\"kind\":\"corrected\",\"round\":4,\"request\":\"correct.4\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":20,\"at\":1797806557975,\"kind\":\"build\",\"round\":5,\"request\":\"build.5\",\"exitCode\":0,\"candidate\":\"b92a9883\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":21,\"at\":1797806558068,\"kind\":\"round\",\"round\":5,\"request\":\"\",\"exitCode\":0,\"candidate\":\"b92a9883\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":22,\"at\":1797806951515,\"kind\":\"verify\",\"round\":5,\"request\":\"verify.5\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":23,\"at\":1797807150947,\"kind\":\"verdict\",\"round\":5,\"request\":\"review.5\",\"exitCode\":0,\"candidate\":\"\",\"score\":9,\"blocking\":0,\"major\":0,\"minor\":1,\"unmet\":0,\"findings\":[\"F1\"],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":24,\"at\":1797817168357,\"kind\":\"final\",\"round\":5,\"request\":\"final.5\",\"exitCode\":1,\"candidate\":\"b92a9883\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":25,\"at\":1797848732941,\"kind\":\"reopened\",\"round\":5,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":26,\"at\":1797848898355,\"kind\":\"corrected\",\"round\":6,\"request\":\"correct.6\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":27,\"at\":1797848898674,\"kind\":\"build\",\"round\":6,\"request\":\"build.6\",\"exitCode\":0,\"candidate\":\"1284583f\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":28,\"at\":1797848898774,\"kind\":\"round\",\"round\":6,\"request\":\"\",\"exitCode\":0,\"candidate\":\"1284583f\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":29,\"at\":1797849264295,\"kind\":\"verify\",\"round\":6,\"request\":\"verify.6\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":30,\"at\":1797849491819,\"kind\":\"verdict\",\"round\":6,\"request\":\"review.6\",\"exitCode\":0,\"candidate\":\"\",\"score\":9,\"blocking\":0,\"major\":0,\"minor\":1,\"unmet\":0,\"findings\":[\"F1\"],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":31,\"at\":1797850863277,\"kind\":\"final\",\"round\":6,\"request\":\"final.6\",\"exitCode\":1,\"candidate\":\"1284583f\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  ]
 -- of a severity (none when the severity is empty).
 verdictText :: Int -> String -> String
 verdictText score severity =
@@ -430,6 +472,35 @@ cases =
         expectEq "the candidate is kept" "b92a9883" opened.candidate
         expectEq "reopened twice: one is left" 2 opened.reopened
         expectEq "the coach asked last is still on record" (Just { round: 4, why: "verify-failed" }) opened.coach
+    , it "a failure that main has not is measured ALONE before the loop is said to have failed (the word of the user of 2026-12-22 on question 11, #829): the journal of run 2 of #499 (b30cd8e3) as the engine left it on 2026-12-21 at 19:01 takes ONE event more, `rejudged`, when `--retry` runs each of those failures alone in the worktree of the run: every one green makes the loop VERIFIED (`rejudged`), in the round that failed, with no correction and no reopening spent; one that stayed red leaves the loop FAILED at the way of #797; anywhere else the event refuses the journal" do
+        events <-
+          either (\why -> throwException (error ("a line of the journal cannot be read: " <> why))) pure
+            (traverse decodeEvent journalOfB30cd8e3At1901)
+        expectEq "thirty-two events" 32 (length events)
+        l <- folded events
+        expectEq "failed at the final checks of round 6" (Over "failed" "final-checks-failed") l.phase
+        expectEq "round 6, reopened twice: one is left" [ 6, 2 ] [ l.round, l.reopened ]
+        expectEq "reviewed twice, at 9" [ 9, 9 ] l.scores
+        expectEq "the candidate that was accepted" "1284583f" l.candidate
+        -- The event `flow resume --retry` writes when every name is green alone: the exit code says that none stayed red.
+        let
+          rejudged n exit = at n "rejudged" (_ { round = 6, request = "final.6", exitCode = exit, why = "3 names run alone: 3 green, 0 red" })
+        allGreen <- folded (events <> [ rejudged 32 0 ])
+        expectEq "verified by the re-judgement" (Over "verified" "rejudged") allGreen.phase
+        expectEq "the round that failed, and no reopening spent" [ 6, 2 ] [ allGreen.round, allGreen.reopened ]
+        expectEq "the candidate kept" "1284583f" allGreen.candidate
+        expectTrue "verified: the loop is over, and no event follows" (refusedJournal (events <> [ rejudged 32 0, at 33 "reopened" (_ { round = 6 }) ]) "over as verified")
+        -- One name red alone: the loop stays where it stood, FAILED, and the way of #797 is its way.
+        stillRed <- folded (events <> [ rejudged 32 1 ])
+        expectEq "still failed" (Over "failed" "final-checks-failed") stillRed.phase
+        let
+          thenCorrected = events <> [ rejudged 32 1, at 33 "reopened" (_ { round = 6 }) ]
+        expectEq "then one correction more, as before" (CorrectRound "final-checks-failed") =<< phaseOf thenCorrected
+        -- Refused: the final checks of another round; before the final checks; twice.
+        expectTrue "another request" (refusedJournal (events <> [ (rejudged 32 0) { request = "final.5" } ]) "final.6")
+        expectTrue "before the final checks" (refusedJournal (roundAccepted 0 1 "a" <> [ at 3 "rejudged" (_ { round = 1, request = "final.1" }) ]) "waited for")
+        expectTrue "twice" (refusedJournal (events <> [ rejudged 32 0, rejudged 33 0 ]) "the loop is over")
+        expectEq "what the rule says" "the final checks failed on failures that pass alone in the worktree of the run (rows of chance): the candidate was accepted and stands verified" (ruleSaid "rejudged")
     , it "the same score three rounds in a row, below the bar, stalls the grade" do
         p <- phaseOf (roundBelow 0 1 8 "a" <> roundBelow 5 2 8 "b" <> [ at 10 "round" (_ { round = 3, candidate = "c" }), at 11 "verify" (_ { round = 3 }), at 12 "verdict" (_ { round = 3, score = 8, major = 1 }) ])
         expectEq "stalled" (Over "blocked" "grade-stalled") p
