@@ -14,7 +14,9 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-11 | MINOR | The first example of `buffer-index-style` in the reference answers `"spans" ((10 12))` where the grader read `((11 13))` from the code | refused after round 1: measured (`probe-example.log`), the example is what the editor answers |
+| F-2 | 1 | none | MINOR | The last sentence of M-6 in this record says three runs and names four numbers | corrected after round 1 by the line "M-6, a correction" (a record is not reworded), closed round 1 |
+| F-3 | 1 | none | MINOR | A comment of the row C-9 is written twice (`narrow-by-a-level-690.test.ts`) | fixed after round 1, closed round 1 (`028f4317`, "a comment of the row C-9 is written once (F-3)") |
 
 ## Measured before round 1
 
@@ -92,6 +94,28 @@ Each line names the tree it was read on. The logs are under `GRADE/690p3/logs/` 
   load of other tabs are FIVE, not three. The opening read 124.4 ms (load 28.51; `step4-first.log`), 46.5 ms (33.07;
   `step4-second.log`), 123.1 ms (32.45; `step4-third.log`), 50.2 ms (36.11; `step5-batch-1.log`) and 92.6 ms (37.77;
   `step5-batch-b.log`). What that sentence says stands: no time read under the load of another is a time.
+
+## Round 1 — 2026-12-21
+
+- **Head:** `15ea69f5`, `docs(specs): RECORD-690 — a correction of one sentence of M-6 (five runs under load, not three)`.
+  **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-10 MET; C-11 MET (finding 1); C-12 DEFERRED; C-13 DEFERRED. `GRADE: 9/10`. The bar is
+  reached at round 1.
+- **Coach:** none (a round at the bar has no coach). Its whole answer is `GRADE/690p3/round-1/grade.md`.
+- **Classes:** none in the code. (1) A NUMBER read by the grader from the code and not from a run: the example of the
+  reference was measured (`GRADE/690p3/probe-example.test.ts`, `logs/probe-example.log`, 19:18: both examples answer
+  what the reference says, `(10 12)` and `(4 6)`; in `    Third deep  5` the `d` of `deep` stands at 10 — four blanks,
+  `Third`, ONE blank — where the grader counted two blanks). F-1 is refused by that log; nothing is changed. (2) A
+  sentence of the record that its own correction supersedes (F-2): the correction was committed at 19:10, before the
+  grader read; a record is not reworded (`rules/specs.md`). (3) A comment written twice in a row (F-3).
+- **Fix:** F-3 alone, the commit `028f4317`, `test(completion): #690 piece 3, round 1 — a comment of the row C-9 is
+  written once (F-3)`. F-1 and F-2: no change.
+- **A fault of the kit of the tab, read at 19:18:** the prompt of this round named main `71d385f0` (`MAIN` of
+  `GRADE/690p3/lib.ts`, typed by hand from a log read wrong: `88d4d03b` was the first line of that log and `71d385f0`
+  its fourth). The merge base of the branch is `88d4d03b`: the prompt showed three commits of #797 among those of the
+  piece and a `git diff --stat` that holds them. The verdict names only lines of the files of the piece. `MAIN` is
+  `88d4d03b` from here.
+- **Tokens (bytes / 4):** prompt 7785, spec 2790, verdict 627, coach 0.
 
 ## Evidence (written once, at the end)
 
