@@ -169,14 +169,16 @@ describe("#811 piece 1 — the state by the rows of the screen", () => {
     expect(statusOf(id)).toBe("working");
   });
 
-  test("C-3 an agent with no marker in its last rows answers idle when it is quiet, and working while it writes (the signal of the output)", { timeout: 40_000 }, async () => {
-    agentDeps.quietMs = 400;
+  test("C-3 an agent with no marker in its last rows answers working while its last output is inside the window of quiet, and idle when it is outside (the signal of the output)", { timeout: 40_000 }, async () => {
+    // the window of quiet is the seam: the row depends on no clock (under the load of another tab one call of the
+    // primitive outlasted a window of 400 ms: the state read "idle" at once)
+    agentDeps.quietMs = 60_000;
     // codebuddy has no marker in the table: its state is the coarse one
     const id = await withStandIn("codebuddy");
     await waitFor(() => agentOf(id), (a) => a?.agent === "codebuddy", "the stand-in in the family of the terminal");
     managerOf(piece.ed).get(id)!.feed("some output\r\n");
     expect(statusOf(id)).toBe("working");
-    await sleep(700);
+    agentDeps.quietMs = 0;
     expect(statusOf(id)).toBe("idle");
     // an agent WITH markers is read by them alone: claude with a blank screen and a write just now is idle
     const claude = await withStandIn("claude");
