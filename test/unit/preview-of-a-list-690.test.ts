@@ -426,6 +426,14 @@ describe("#690 piece 2 — the hook in the completion stack, in the editor of th
     await tagsByName(other);
     for (const ch of "rev") await other.handleKey(ch);
     expect(rowsOfPrompt(other).map((row) => row.display)).toEqual(["#review  8"]);
+    // the prompt takes a row, never free text: Enter on an input that no tag row matches leaves the list open
+    // with the input as typed, and C-g then gives the line, the column and the top of the opening back
+    for (const ch of "zz") await other.handleKey(ch);
+    expect(rowsOfPrompt(other)).toEqual([]);
+    await other.handleKey("Enter");
+    expect([other.getState().mode, plain(executeTlisp(other, '(hashmap-get (minibuffer-state-get) "input")'))]).toEqual(["mx", "revzz"]);
+    await other.handleKey("C-g");
+    expect([placeOf(other), other.getState().mode]).toEqual(["10:1:4", "normal"]);
   });
 
   test("a buffer with no tag: the message `No tags found` and no prompt", { timeout: 30_000 }, async () => {
