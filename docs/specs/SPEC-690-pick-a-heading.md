@@ -39,10 +39,10 @@ piece: 1 (checked only), 5, 7 and 8.
 | C-4 | `C-g` leaves the cursor and the viewport exactly as they were: line, column and the top of the viewport read before `g O` are those read after `C-g` | the real client, in a buffer longer than the screen with the cursor away from its top |
 | C-5 | `g O` writes nothing on the status line: no message `Headings: …` | the real client: the status line after `g O`; the playbook of the sweep that asserted `Headings:` is changed with the piece |
 | C-6 | The rows are the index: every heading of `(buffer-index)` is one row, in the order of the buffer, with its line; a `#` line inside a fenced block is no row | the rows of the editor of the process (on a buffer with a fence and on one of the ten files) |
-| C-7 | The rows are built ONCE, at the opening: on a key the table is asked for the rows and does not read the index again | the row of the editor of the process: the primitive `buffer-index` replaced in the editor of the test by a counter |
+| C-7 | The rows are built ONCE, at the opening: on a key the table is asked for the rows and does not read the index again | the row of the editor of the process: the function of the mode that `buffer-index` asks (`markdown-index`) replaced in the editor of the test by a counter — a defun of the top level named `buffer-index` is not seen from the module that defines it (M-6) |
 | C-8 | A buffer with no index answers a message and opens no prompt | the rows of the editor of the process (Markdown without a heading; a mode with no index) |
 | C-9 | In a buffer of another major mode the rows are the entries of the index of that mode (built on Q-1) | the row of the editor of the process: a mode made for the test, whose index has two entries |
-| C-10 | What it costs (the issue, point 5): at 500 headings the opening and a key are each under 50 ms in an editor of the process; at 10,000 the numbers are measured and written in the record, and no row asks for less | the row of 500 in the test file; the numbers of 10,000 under "Measured before round 1" (M-2) |
+| C-10 | What it costs (the issue, point 5): at 500 headings the opening and a key are each under 50 ms in an editor of the process; at 10,000 the numbers are measured and written in the record, and no row asks for less | the row of 500 in the test file (the least of three, under a second on purpose); the numbers measured under "Measured before round 1" (M-2, M-7) |
 | C-11 | The manual says what `g O` does: it lists the headings and Enter jumps; it no longer says that they are written on the status line | `docs/tmax/tmax.texinfo` at its two items `g O`; the `.info` built from it; a row that reads both |
 | C-12 | The command by name (`M-x markdown-heading-outline`) does what `g O` does | the row of the editor of the process |
 | C-13 | The rows of the piece are SEEN red on the code before the change, by name `(record)` | the record, "Measured before round 1" |
@@ -62,6 +62,9 @@ of its own that says why.
 | The rows of other pieces that read the message of today | 1: `test/unit/buffer-index-691.test.ts:378` (C-4 of #691 reads the outline as a message) | the same search in `test/` |
 | The entries of an index | `name`, `line`, `column`, `level`, `children` (measured, M-4) | `(buffer-index)` in an editor |
 | The modes that answer an index | those of SPEC-691; `(buffer-index)` answers nil when the mode has none or the buffer has no entry | SPEC-691 |
+| The names that enter the callables of the editor | 3: `buffer-index-pick` (a command, in M-x), `buffer-index-table`, `buffer-index-accept` (`src/tlisp/core/commands/buffers.tlisp`); the commands are the 274 and the callables the 1681 | `test/unit/command-docstrings-429.test.ts` (its lists `COMMANDS` and `ALL`), `test/unit/tlisp-repl-393.test.ts` (its count) |
+| The step of the sweep that read the message of today | 1: `tmax-use/playbooks/markdown.yaml`, `gO shows heading outline` (asserted `Headings:`) | `rg -n 'Headings:' tmax-use/playbooks` |
+| A test that drives `g O` or reads the outline | 2: `test/unit/pick-a-heading-690.test.ts` (the piece), `test/unit/buffer-index-691.test.ts` (its row C-4 of the outline) | `rg -n 'markdown-heading-outline' test` |
 
 ## Open (proposals, until the user decides)
 
@@ -92,11 +95,27 @@ The piece goes on at once on the recommended option.
   only (M-1): on the ten files 818 lines are shaped like a heading, 516 are in the index and 302 are
   not (the first of each file are lines of shell inside fenced blocks); no entry of the index is a line
   that is not shaped like one.
-- `Tab` in the list inserts the VALUE of the row (the number of its line, as `42`), not its text: the
+- `Tab` in the list inserts the VALUE of the row (the place of its entry, as `42:1`), not its text: the
   accept function of a prompt receives the value of the candidate alone (`minibuffer-accept`), so a
-  row whose place is not its text carries the place in its value. After `Tab` the input is that number
+  row whose place is not its text carries the place in its value. After `Tab` the input is that place
   and the rows are those whose text holds it (`src/tlisp/core/completion/minibuffer.tlisp`,
   `minibuffer-accept`; `vertico.tlisp`, `vertico-insert`).
+- The number of the line is part of the DISPLAY of a row (`src/tlisp/core/commands/buffers.tlisp`,
+  `buffer-index-row`), so digits typed also match the numbers of the lines. It is not the annotation
+  of the row: an annotation comes from the annotator of the category of the table, which runs in T-Lisp
+  once by row on every key and made a key two to four times longer at 500 rows (M-7). An annotation
+  that costs nothing by row (a bulk path of marginalia for a fourth category) would take the number
+  out of the text that is matched.
+- The message (`No headings found`) and the prompt (`Heading: `) say "headings" in a buffer of code,
+  where the rows are definitions (`buffer-index-pick`, `buffers.tlisp`). They are those of today: the
+  playbook and the row of C-8 read the message.
+- With `Enter` on an input that matches no row the list stays open: the prompt asks for a match
+  (`require-match` is true). Measured in the probe of step 4 (`GRADE/690/probe-1.test.ts`).
+- `test/unit/markdown-module-boundaries.test.ts` is red on main `730030b7` by itself: its two rows
+  AC11.1 (the public functions `markdown-*` of the modules of Markdown: 131 pinned by the test, 152
+  read) and AC11.2 (the aggregator `src/tlisp/core/commands/markdown.tlisp` requires a feature file
+  `src-blocks` that the list `FEATURE_FILES` of the test does not name). Not of this piece: the piece
+  changes no export of a module of Markdown (M-8).
 - At 10,000 headings one walk of the tree in T-Lisp takes 434 ms (M-2): the opening is about half a
   second. A faster walk (a primitive that flattens the index) is not built: `src/tlisp/core/commands/markdown/navigation.tlisp`.
 - The index of a mode of code is there only after the editor parsed the tree (SPEC-691, Q-6): in a
