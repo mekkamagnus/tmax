@@ -1874,33 +1874,371 @@ buffer: one @kbd{q} leaves the man pages.
 @section Minor Modes
 @cindex minor modes
 
-Minor modes layer optional behavior on top of a major mode.  Notable shipped
-minor modes:
 
-@table @code
-@item which-key-mode
-@cindex which-key
-Shows the available follow-up keys (with one-line descriptions) after a prefix
-pause, e.g.@: after pressing @kbd{SPC} or @kbd{C-h}.  Enabled by default.
-@item snippet-mode
-@cindex snippet-mode
-@cindex yasnippet
-Yasnippet-style template expansion: type a trigger and @kbd{Tab} expands it into
-a multi-line template with @code{$1}/@code{@{1:default@}} fill-in fields and a
-@code{$0} final position.  Templates are plain-text files under
-@file{~/.config/tmax/snippets/<mode>/}.
-@item comint-mode
+A @dfn{minor mode} is a switch that changes one thing in a buffer: how its
+long lines are drawn, what a typed character does, whether it can be
+changed.  Any number of them can be on in a buffer at once, beside its
+major mode.  The editor defines twenty-four, and the command of each has
+the name of the mode: @code{visual-line-mode} is the command of the mode
+@code{visual-line}.
+
+@cindex turning a minor mode on and off
+With no argument the command turns the mode on in the current buffer when
+it is off, and off when it is on.  With @code{t} or a positive number it
+turns the mode on; with @code{nil}, @code{0} or a negative number it turns
+the mode off.  For twenty-one of the modes the file of the mode defines a
+command for every buffer too, @code{global-NAME-mode}, which takes the same
+arguments: turned on, the mode comes on in every buffer and in each buffer
+made afterwards; turned off, the buffers that got it so lose it.  A buffer
+where the mode was turned off by hand is not reached by it until the mode
+is turned on there by hand again, and a buffer where it was turned on by
+hand keeps it.  @code{read-only}, @code{relative-line-numbers} and
+@code{fikra} have no command for every buffer.  Four modes are on in every
+buffer when the editor starts: @code{electric-indent},
+@code{wiki-link-complete}, @code{wiki-link-display} and @code{line-numbers}.
+
+@cindex lighter
+The status line shows the @dfn{lighter} of each mode that is on in the
+buffer, in one pair of parentheses after the major mode, in the order in
+which the modes came on: when the editor starts, the end of the status
+line reads @samp{[fundamental] (Indent Wiki WikiC Ln)}.  Each paragraph
+below gives the lighter of its mode.
+
+@cindex M-x and the minor modes
+@kbd{SPC ;} (@ref{M-x Mode}) lists a function only when it declared
+@code{interactive}.  Five commands of a mode are in its list:
+@code{edge-marks-mode}, @code{fikra-mode}, @code{visual-line-mode},
+@code{wiki-link-complete-mode} and @code{wiki-link-display-mode}, with the
+commands for every buffer of @code{edge-marks}, @code{truncate-lines},
+@code{visual-line}, @code{wiki-link-complete} and @code{wiki-link-display}.
+On this head the other nineteen commands of a mode are not (measured): a
+name that M-x does not list gives no candidate when it is typed whole, and
+@kbd{Enter} leaves the prompt open.  Such a command is run by a key bound
+to it in the configuration file (@ref{Configuration}), or by a form
+evaluated in the REPL (@ref{The Buffer of the REPL}).  For example, to
+turn @code{overwrite} on and off with @kbd{SPC o}, put this line in the
+file @file{init.tlisp}:
+
+@example
+(key-bind "SPC o" "(overwrite-mode)" "normal")
+@end example
+
+No minor mode has a keymap of its own on this head.  Two are reached by a
+key bound in every buffer, @kbd{SPC v} and the keys of Fikra; their tables
+are below.
+
+When a mode comes on or goes off, the editor runs the functions added to
+two hooks of that mode, @code{minor-mode-NAME-activate-hook} and
+@code{minor-mode-NAME-deactivate-hook} (@code{add-hook}); nothing of the
+editor adds one.  @code{(minor-mode-list-active)} gives the modes that are
+on in the buffer and @code{(minor-mode-list-all)} those that are defined;
+the @cite{T-Lisp Reference Manual} tells these functions.
+
 @cindex comint-mode
-A generalized command interpreter for running REPLs and build tools
-(@code{run-node}, @code{run-python}, @dots{}) in an editor buffer, with an
-input/edit region at the bottom, accumulating output above, and @kbd{M-p}/
-@kbd{M-n} history.
-@end table
-
-Separately, @code{terminal-mode} runs a full PTY-backed interactive shell
+The name @code{comint-mode} stands for a generalized command interpreter
+for running REPLs and build tools (@code{run-node}, @code{run-python},
+@dots{}) in an editor buffer, with an input/edit region at the bottom,
+accumulating output above, and @kbd{M-p}/@kbd{M-n} history.  Separately,
+@code{terminal-mode} runs a full PTY-backed interactive shell
 (@code{(shell)}), and @code{project-mode} adds project-root detection and
 project-wide file search/dired commands (@kbd{SPC p f}, @kbd{SPC p s},
 @kbd{SPC p d}).
+
+@subsection Visual-Line Mode
+@cindex visual-line-mode
+@cindex wrap
+
+The minor mode @code{visual-line} makes the long lines of the buffer
+@dfn{wrap}: a line wider than the window is drawn in several rows, each
+breaking at a word, and the text of the buffer is not changed.  With the
+mode off, as it is when the editor starts, such a line is cut at the edge
+of the window.  With the mode on, @kbd{j} and @kbd{k} move by line of the
+buffer, not by row; @kbd{0} goes to the first character of the line and
+@kbd{$} to the last.  The command of the buffer is
+@code{visual-line-mode}, the lighter is @samp{Wrap}, and
+@code{global-visual-line-mode} turns the mode on and off in every buffer.
+Both are commands of M-x.
+
+@table @kbd
+@item @kbd{SPC v}
+Turn the wrap of long lines on and off for the buffer
+(@code{visual-line-mode}).
+A count typed before it is not used and is not cleared: @kbd{2 SPC v}
+turns the wrap once and the count stays for the key that follows.
+@end table
+
+@subsection The Other Modes That Change How a Line Is Drawn
+@cindex truncate-lines-mode
+@cindex auto-fill-mode
+@cindex line-numbers-mode
+@cindex relative-line-numbers-mode
+@cindex edge-marks-mode
+@cindex wiki-link-display-mode
+
+The minor mode @code{truncate-lines} is the other answer to the wrap: with
+it on, the buffer does not wrap.  It changes nothing in a buffer that does
+not wrap already.  Turned on while @code{visual-line} is on in the buffer,
+it turns that mode off; turned off, the wrap does not come back.  The
+command for every buffer, @code{global-truncate-lines-mode}, does the
+same with @code{global-visual-line-mode}: the one turned on turns the
+other off.  The command of the buffer is @code{truncate-lines-mode} and
+the lighter is @samp{Trunc}.  Of the two commands, only
+@code{global-truncate-lines-mode} is a command of M-x.
+
+The minor mode @code{auto-fill} makes the screen wrap like
+@code{visual-line}, and does nothing more (on this head, measured): a
+long line typed with the mode on is one line still, never broken at a
+column.  The command of the buffer is @code{auto-fill-mode}, the lighter
+is @samp{Fill}, and @code{global-auto-fill-mode} is the command for every
+buffer.  The buffer of a conversation with Fikra has the mode on.  Neither
+command is a command of M-x.
+
+The minor mode @code{line-numbers} shows the number of each line in the
+gutter at the left of the window.  It is on in every buffer when the
+editor starts.  The command @code{line-numbers-mode} turns the numbers
+off in the current buffer and on again; the other buffers keep theirs.
+@code{global-line-numbers-mode} turns them off or on in every buffer, and
+the command line does the same with @code{:set nu} (or @code{:set number})
+and @code{:set nonu} (read in the code).  The lighter is @samp{Ln}.
+Neither command is a command of M-x.
+
+The minor mode @code{relative-line-numbers} makes the gutter show, on each
+line, its distance from the line of the cursor: @samp{1} on the line
+under it, @samp{2} on the next; the line of the cursor keeps its own
+number.  Turned on while @code{line-numbers} is off in the buffer, it
+turns that mode on; turned off, it leaves the numbers on, absolute again.
+The command of the buffer is @code{relative-line-numbers-mode} and the
+lighter is @samp{Rln}.  The mode has no command for every buffer, the
+command is not a command of M-x, and on this head @code{:set rnu} fails:
+the status line says @samp{[TL1001] Undefined symbol:
+global-relative-line-numbers-mode} (measured).
+
+The minor mode @code{edge-marks} marks the rows that the window cuts, in
+a buffer that does not wrap: a row whose line goes on past the window ends
+with @samp{..>}, and the first cell of a row reads @samp{<} when the
+beginning of its line is hidden to the left.  With the mode off such a row
+says nothing.  The command of the buffer is @code{edge-marks-mode}, the
+lighter is @samp{Marks}, and @code{global-edge-marks-mode} is the command
+for every buffer; both are commands of M-x.  The function
+@code{edge-marks-set} turns the mode on in every buffer when its argument
+is @code{t} or a positive number, and off otherwise; a buffer that turned
+the mode off by hand is not reached.
+
+The minor mode @code{wiki-link-display} makes the screen draw a wiki link
+@code{[[Other Note]]} as @samp{Other Note} and a link
+@code{[label](target)} as @samp{label}; the text of the buffer is not
+changed.  It is on in every buffer when the editor starts, and it acts
+only in a buffer of the mode @code{markdown} whose file ends in
+@file{.md}, @file{.markdown} or @file{.mdx}; a buffer with no file is
+drawn so too (read in the code).  The command of the buffer is
+@code{wiki-link-display-mode}, the lighter is @samp{Wiki}, and
+@code{global-wiki-link-display-mode} is the command for every buffer.
+Both are commands of M-x.
+
+@subsection The Modes That Change What Typing Does
+@cindex overwrite-mode
+@cindex electric-pair-mode
+@cindex electric-indent-mode
+@cindex indent-tabs-mode
+@cindex snippet-mode
+@cindex yasnippet
+@cindex wiki-link-complete-mode
+@cindex read-only-mode
+@cindex read-only buffer
+
+The minor mode @code{overwrite} makes a character typed in the insert
+state replace the character under the cursor: on @samp{abc}, with the
+cursor on @samp{b}, typing @kbd{X} and @kbd{Y} gives @samp{aXY}.  At the
+end of a line, and on an empty line, the character is inserted.  @kbd{Enter}
+inserts a line break and @kbd{Tab} a tab, as with the mode off, and the
+keys of the normal state (@kbd{x}, @kbd{dd}, @kbd{p}) are not changed.
+The command of the buffer is @code{overwrite-mode}, the lighter is
+@samp{Ovwrt}, and @code{global-overwrite-mode} is the command for every
+buffer.  Neither command is a command of M-x.
+
+The minor mode @code{electric-pair} makes an opening delimiter typed in
+the insert state bring its closing one, the cursor standing between the
+two: @kbd{(} gives @samp{()}, @kbd{[} gives @samp{[]}, a double quote
+gives two and a single quote gives two.  A closing delimiter typed is
+inserted again, not skipped.  With @code{overwrite} on too, the opening
+delimiter replaces the character under the cursor and the closing one is
+inserted after it: @kbd{(} on the first character of @samp{abc} gives
+@samp{()bc}.  The replace of the normal state (@kbd{r}) pairs nothing.
+The command of the buffer is @code{electric-pair-mode}, the lighter is
+@samp{Pair}, and @code{global-electric-pair-mode} is the command for
+every buffer.  Neither command is a command of M-x.
+
+The minor mode @code{electric-indent} makes @kbd{Enter} in the insert
+state indent the new line by the rules of the mode of the buffer.  It is
+on in every buffer when the editor starts.  On this head, measured, the
+cursor stays on the first column of the new line: in a buffer of Go,
+@kbd{Enter} at the end of a line that opens a block gives a new line of
+four spaces with the cursor before them, so the next character typed
+stands before the indent.  With the mode off the new line is empty.  The
+key @kbd{o} opens a line with no indent, with the mode on too.  In a
+buffer of the mode @code{markdown}, @kbd{Enter} at the end of an item of
+a list begins a new item, whether the mode is on or off.  The command of
+the buffer is @code{electric-indent-mode}, the lighter is @samp{Indent},
+and @code{global-electric-indent-mode} is the command for every buffer.
+Neither command is a command of M-x.
+
+The minor mode @code{indent-tabs} makes @kbd{Tab} in the insert state
+insert a tab character, whatever @code{expand-tabs} says.  With
+@code{expand-tabs} on (@code{:set et} at the command line) and the mode
+off, @kbd{Tab} inserts spaces up to the next multiple of the width of a
+tab; with the mode on, a tab character.  With @code{expand-tabs} off, the
+mode changes nothing.  The command of the buffer is
+@code{indent-tabs-mode}, the lighter is @samp{Tabs}, and
+@code{global-indent-tabs-mode} is the command for every buffer.  Neither
+command is a command of M-x.
+
+@cindex snippets
+The minor mode @code{snippet} is meant to expand an abbreviation into a
+template when @kbd{Tab} is typed after it in the insert state.  A
+template is a plain-text file under
+@file{~/.config/tmax/snippets/}, in a folder named after the mode of the
+buffer, or in the folder @file{text-mode} that every mode but
+@code{fundamental} also reads (read in the code); it may hold @code{$1},
+@code{$@{1:default@}} fields and @code{$0} as its last position.  On this
+head nothing is expanded (measured): with the mode on, @kbd{Tab} after
+the abbreviation inserts a tab and the status line says
+@samp{[TL1001] Undefined symbol: word-before-cursor}.  Called by itself,
+the expansion writes the template and puts the cursor on its first field;
+@kbd{Tab} then moves to the end of the template.  The command of the
+buffer is @code{snippet-mode}, the lighter is @samp{Snip}, and
+@code{global-snippet-mode} is the command for every buffer.  Neither
+command is a command of M-x.
+
+The minor mode @code{wiki-link-complete} opens the finder of the notes
+when the second @kbd{[} of @kbd{[[} is typed in the insert state of a
+buffer of the mode @code{markdown}.  It is on in every buffer when the
+editor starts.  The prompt asks @samp{Link to: } and lists the notes of
+the folder.  @kbd{Enter} on a note writes a link to its file,
+@code{[Other Note](Other Note.md)}, and the status line says
+@code{Linked: @var{name}}.  The candidate @code{+ Create} makes a note of
+the name typed, writes @code{[zzz](zzz.md)} and says
+@code{Created note: @var{name}}.  @kbd{Escape} returns to the insert
+state and leaves @kbd{[[} in the buffer.  With @code{electric-pair} on,
+@kbd{[[} gives @samp{[[]]} and opens nothing; in a buffer of another mode
+it opens nothing.  The command of the buffer is
+@code{wiki-link-complete-mode}, the lighter is @samp{WikiC}, and
+@code{global-wiki-link-complete-mode} is the command for every buffer.
+Both are commands of M-x.
+
+The command @code{read-only-mode} makes the buffer refuse every change: a
+typed character, @kbd{x}, @kbd{dd} and @kbd{u} write nothing and the
+status line says @code{Buffer is read-only}; a form that inserts or
+deletes gives an error of the same words.  The command turns the flag of
+the buffer and does not turn the minor mode @code{read-only} on: the
+status line shows no lighter.  The primitive
+@code{(minor-mode-toggle "read-only")} turns the mode on, with the
+lighter @samp{RO}, and protects nothing.  The command is not a command of
+M-x, and there is no command for every buffer.
+
+@subsection Fikra
+@cindex fikra-mode
+@cindex Fikra
+
+Fikra is the assistant of the editor; its keys are told in the table of
+the keys @kbd{SPC a} of the chapter @ref{Key Bindings}.  The minor mode
+@code{fikra} is on while the assistant is started.  Its command is
+@code{fikra-mode}: it starts the assistant or stops it, and opens no
+buffer; the status line says @code{Fikra mode started (@var{backend})}
+and @code{Fikra mode stopped}.  The command takes the same arguments as
+the command of any minor mode and is a command of M-x; the mode has no
+command for every buffer.  Its lighter as the file defines it is
+@samp{fikra}; while the assistant is started by its key, the status line
+shows in its place the backend and the state of the thread.  The primitive
+@code{(minor-mode-toggle "fikra")} turns the flag of the mode without
+starting or stopping the assistant.
+
+@table @kbd
+@item @kbd{SPC a a}
+Start Fikra and open its conversation buffer (@code{fikra-start}): the
+status line says @code{Fikra mode started (@var{backend})}, the mode is on
+in that buffer, which wraps its lines.
+@item @kbd{SPC a q}
+Stop Fikra (@code{fikra-stop}): the status line says @samp{Fikra mode
+stopped}.  It says so in an editor where Fikra was never started.
+@end table
+
+@subsection The Modes That Change Nothing on This Head
+@cindex abbrev-mode
+@cindex auto-save-mode
+@cindex flymake-mode
+@cindex font-lock-mode
+@cindex highlight-changes-mode
+@cindex show-paren-mode
+@cindex subword-mode
+@cindex whitespace-mode
+@cindex which-key
+
+These nine modes are defined, and each is turned on and off like the
+others; each paragraph says what was measured with the mode on.
+
+The minor mode @code{abbrev} is declared as ``Expand abbreviations as you
+type''.  With the mode on, a word typed and a space are written as typed
+(measured).  Its command is @code{abbrev-mode}, the lighter is
+@samp{Abbr}, and @code{global-abbrev-mode} is the command for every
+buffer.  Neither command is a command of M-x.
+
+The minor mode @code{auto-save} is declared as ``Periodic auto-save to a
+recovery file''.  With the mode on, a change in the buffer is not saved:
+the file on the disk is as it was two seconds after the change, and no
+other file is made (measured).  Its command is @code{auto-save-mode}, the
+lighter is @samp{AS}, and @code{global-auto-save-mode} is the command for
+every buffer.  Neither command is a command of M-x.
+
+The minor mode @code{flymake} is declared as ``On-the-fly linting''.  With
+the mode on, the screen of a buffer of Python is the same as with the mode
+off (measured).  Its command is @code{flymake-mode}, the lighter is
+@samp{Flym}, and @code{global-flymake-mode} is the command for every
+buffer.  Neither command is a command of M-x.
+
+The minor mode @code{font-lock} is declared as ``Syntax highlighting
+(font-lock)''.  With the mode on, the colours of a buffer of Lisp and of
+one of markdown are the same as with the mode off (measured).  Its
+command is @code{font-lock-mode}, the lighter is @samp{Font}, and
+@code{global-font-lock-mode} is the command for every buffer.  Neither
+command is a command of M-x.
+
+The minor mode @code{highlight-changes} is declared as ``Highlight unsaved
+edits''.  With the mode on, a changed line is drawn like the others
+(measured).  Its command is @code{highlight-changes-mode}, the lighter is
+@samp{Chg}, and @code{global-highlight-changes-mode} is the command for
+every buffer.  Neither command is a command of M-x.
+
+The minor mode @code{show-paren} is declared as ``Highlight matching
+paren''.  With the mode on, the cursor after an open parenthesis draws no
+highlight (measured).  Its command is @code{show-paren-mode}, the lighter
+is @samp{Paren}, and @code{global-show-paren-mode} is the command for
+every buffer.  Neither command is a command of M-x.
+
+The minor mode @code{subword} is declared as ``Word motion stops inside
+CamelCase''.  With the mode on, @kbd{w} stops at the end of the whole
+word @samp{CamelCaseWord}, as with the mode off (measured).  Its command
+is @code{subword-mode}, the lighter is @samp{SubW}, and
+@code{global-subword-mode} is the command for every buffer.  Neither
+command is a command of M-x.
+
+The minor mode @code{whitespace} is declared as ``Visualize whitespace''.
+With the mode on, tabs and trailing spaces are drawn as with the mode off
+(measured).  Its command is @code{whitespace-mode}, the lighter is
+@samp{WS}, and @code{global-whitespace-mode} is the command for every
+buffer.  Neither command is a command of M-x.
+
+@cindex which-key
+The minor mode @code{which-key} is declared as ``Show available key
+bindings after prefix pause'', in a file that the editor does not load
+(on this head, measured in the real editor): a fresh editor registers 23
+minor modes and not this one, and the commands @code{which-key-mode} and
+@code{global-which-key-mode} are undefined: @code{(which-key-mode)} gives
+the error @code{Undefined symbol: which-key-mode}, and
+@code{(minor-mode-toggle "which-key")} gives @samp{minor-mode-toggle:
+unknown mode 'which-key'}.  Its lighter as the file defines it is
+@samp{WK}.  The popup of which-key needs no mode: it opens in every editor
+after a prefix, and the section ``Which-Key Popup'' of the chapter
+@ref{Key Bindings} tells it.
 
 @c ============================================================
 @node Key Bindings

@@ -66,29 +66,13 @@ const KEYS_NOT_LANDED: string[] = [];
  * refuse a registered mode that loses its name.
  */
 const MODES_NOT_LANDED: string[] = [];
-/** The minor modes of the piece of the row that is not landed: they alone may miss a name. */
-const MINOR_MODES_NOT_LANDED: string[] = [
-  "abbrev",
-  "auto-fill",
-  "edge-marks",
-  "electric-indent",
-  "electric-pair",
-  "fikra",
-  "flymake",
-  "font-lock",
-  "highlight-changes",
-  "indent-tabs",
-  "line-numbers",
-  "overwrite",
-  "relative-line-numbers",
-  "show-paren",
-  "snippet",
-  "subword",
-  "truncate-lines",
-  "visual-line",
-  "wiki-link-complete",
-  "wiki-link-display",
-];
+/**
+ * The minor modes of the piece of the row that is not landed: they alone may miss a name. The list is EMPTY: piece 5 named the
+ * twenty that had no name (the four named before were `auto-save`, `read-only`, `which-key`, `whitespace`), each in a section of
+ * "Minor Modes" (`test/unit/manual-minor-modes-470.test.ts`). It is kept so that the two rows that read it still refuse a minor
+ * mode that loses its name.
+ */
+const MINOR_MODES_NOT_LANDED: string[] = [];
 
 type Binding = { key: string; form: string; state: string; majorMode: string };
 
