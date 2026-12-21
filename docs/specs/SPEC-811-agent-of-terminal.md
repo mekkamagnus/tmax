@@ -36,6 +36,10 @@ in a real client); piece 3, the `*Agents*` buffer.
 - 2026-12-21, about 16:05: "let's get the yes merge the features" (the design of counsel's buffer list: a comment on #811).
 - 2026-12-21, about 15:00: "every key is measured in a REAL client before it is bound, never assumed from an Emacs key
   name" (`WHICH713-ORDER.md`): the standing note for piece 2.
+- 2026-12-22, about 02:27, a dialog of the lead: **Q-5** "Only when seen running (Recommended)" — the primitive sees
+  a process only when it is asked; the timer is measured in piece 3 if its buffer needs it. On **Q-6** the user did
+  not choose: they asked how herdr identifies agents; the research of the lead is put to them (it is not a word of
+  the user).
 - 2026-12-21, at 20:55: the lead sends this tab to #811 ("Go on with the next piece of your order: #811"); #805 is
   the piece of another tab.
 
@@ -91,12 +95,15 @@ The piece goes on at once on the recommended option.
   in the list for the session. (a) leave: the row of the list (piece 2) shows the folder of the terminal, and picking
   it only shows that terminal; (b) read the trace only when the footer is the last row that is not blank (a shell
   prompt printed under it would then hide a real trace); (c) no trace at all: an agent is known only by a call made
-  while it ran (Q-5). Recommended: (a). Built on (a) (C-5). State: open.
+  while it ran (Q-5). Recommended: (a). Built on (a) (C-5). State: open — the user did not choose on 2026-12-22 (about 02:27): the lead
+  put the question again with a research on how herdr identifies an agent (the program the pane runs; the state by
+  rules in a manifest of data; no ended agent in a list). Piece 2 of #811 waits for that answer.
 - **Q-5 (asks)** An agent that started and ended between two calls of the primitive, and whose trace left the screen
   of its terminal: (a) not answered — the primitive sees a process only when it is asked (built so; round 1); (b) a
   slow timer asks the primitive while terminals run, so that every agent is seen (the issue names a timer for the
   `*Agents*` buffer, piece 3; it costs one read of the table of processes by tick). Recommended: (a) here, and (b) is
-  measured in piece 3 if its buffer needs it. State: open.
+  measured in piece 3 if its buffer needs it. DECIDED 2026-12-22, about 02:27: "Only when seen running
+  (Recommended)". State: closed as built.
 
 ## Out of this piece
 
@@ -106,6 +113,9 @@ The piece goes on at once on the recommended option.
   the spans of every line kept the first time it is asked after the terminal changed (the limit is 10,000 rows): the
   primitive asks for the last 48 rows, and pays that rebuild once by change. A reader of the end of a view that
   walks nothing above is a change in the module of #681. Related: #681, #811.
+- What the research of the lead names for the primitive (the program the terminal RUNS, kept by the terminal; the
+  title the program sets; the rules of the state in a file by agent): a second piece of the primitive or a reopening
+  of piece 1, the choice of the user (Q-6).
 - The markers of CodeBuddy: no capture exists. When one is in the tree, a row adds them to the table.
 - The state of an agent whose window shows a permission prompt (a question of the agent): not read; it answers
   `waiting` today, as the input box does.
