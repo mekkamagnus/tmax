@@ -27,6 +27,8 @@ their round.
 | F-11 | 2 | C-1 | MINOR | `agenda-squeeze` made one blank of every run of two blanks of the text: the blanks of the heading itself were made one too (`agenda.tlisp:164-165`) | fixed after round 2 |
 | F-12 | 2 (the coach, MEMBER-1) | C-8 | MINOR | The path of a file was cut at EVERY place where the path of the folder stands in it (`string-replace` is split and join): a file under a folder that holds the path of the set a second time was named short (`agenda.tlisp:397`, `:426`) | fixed after round 2 |
 | F-13 | 2 (the coach, MEMBER-2) | C-1 | MINOR | A tab left where a tag stood was not read as a blank: `## a<TAB>#todo<TAB><TAB>b` kept its three tabs (`agenda.tlisp:150`) | fixed after round 2 |
+| F-14 | 3 | none (a docstring of a helper) | MINOR | The docstring of `agenda-scan-folders` said each folder is answered as (its path, its tasks); four things are answered since round 2 (`agenda.tlisp:349`) | fixed after round 3 |
+| F-15 | 3 | none (a row of C-14 that is right) | MINOR | The row of the manual held two constants alike, `sentence` and `sentenceBuilt` (`markdown-agenda-826.test.ts:823-824`) | fixed after round 3 |
 
 ## Measured before round 1
 
@@ -102,6 +104,15 @@ lock was held by other tabs (the baseline of `main` for the tab of #805 from 20:
 - **After the fix** (`logs/after-round-2/`, 22:22 to 22:24, a load of 6 to 33): the file of the piece 46 pass; `command-docstrings-429` 22; `tlisp-repl-393` 25; `chore44-baseline-inventory` 7; `manual-mode-keys-470` 6; `manual-keys-470` 6; `description-rules-447` 15; `docstring-reader-448` 10; `helpgrep` 5; `editor-api-registry` 12; `architecture-boundaries` 7; `markdown-mx-discoverability` 4; `markdown-commands` 33; `pick-a-heading-690` 13; `buffer-index-691` 31; `markdown-daily-note` 4; `bundled-asset-roots` 3; `terminal-view-manuals-681` 8; `docs-dir-332` 6; `narrow-by-a-level-690` 13. The e2e (`logs/e2e-e6/`, 22:23): 1 passed in 2.30 s. The typechecks: `typecheck:src`, `typecheck:test` and `typecheck` exit 0.
 - **A removal through a variable (22:08, MY SLIP).** While the grader of this round read, the tab copied its papers outside the worktree and removed the copy of the hour before with `/bin/rm -rf $R/GRADE-826-at-2100`: a recursive removal through a shell variable, on a folder of its own, under the folder of the papers of the tab. The rule of the table of `CLAUDE.md` since 2026-12-01 says a literal name. Nothing else was touched: the copy of 22:08 is there (`~/.cache/tmax-tabs/work-826-agenda-headlines/papers/GRADE-826-at-2210/`).
 - **Tokens (bytes / 4):** prompt 11286, spec 3756, verdict 849, coach 870.
+
+## Round 3 — 2026-12-21
+
+- **Head:** `41b55f5b`, "docs(specs): RECORD-826 — round 2: the verdict 8/10 …". **Grader:** glm-5.4[1m] (started 22:28:40, ended 22:33:23).
+- **Verdict:** the thirteen rows carried (F-1 to F-13) are closed, by the grader's reading of each. C-1 to C-15 MET; C-16, C-17 and C-18 DEFERRED. Two findings, both MINOR, on no criterion. `GRADE: 9/10`. The bar is reached at round 3: the loop stops. The whole answer is `GRADE/826/kit/round-3/grade.md` (54 lines; the first two are lines of the harness).
+- **Coach:** none (a round at the bar carries no coach).
+- **Classes:** none not met. Two MINOR: a sentence left behind by a change (a docstring), and a row that held two constants alike.
+- **Fix after round 3, with no new round** (`6a8c9165` "fix(agenda): #826, the two MINOR of round 3 …"): the docstring names the four things a folder is answered with; the row keeps one sentence, and its comment says why the built text is read with its blanks made one. The files that can see them ran alone on the head after the commit (`logs/after-round-3/`, 22:34, a load of 5 to 18): the file of the piece 46 pass; `description-rules-447` 15 pass; `docstring-reader-448` 10 pass; `command-docstrings-429` 22 pass. The three typechecks: exit 0.
+- **Tokens (bytes / 4):** prompt 11799, spec 3822, verdict 457, coach 0.
 
 ## Evidence (written once, at the end)
 
