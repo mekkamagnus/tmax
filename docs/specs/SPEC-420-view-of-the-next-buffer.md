@@ -115,7 +115,7 @@ Each numbered, each with a test in `test/unit/view-of-next-buffer-420.test.ts` u
 - **V-2 — the reproduction in an editor, at the state.** The same keys in an editor of 80 by 24. After `SPC r t`: the top the daemon holds (`viewport-top-get`) is 0, the cursor is on line 1, column 1, and the first row a client receives is the first line of the note. After `j`, `j`, `k`: the cursor on line 2, 3, 2 (column 1), the top 0, the same first row. The entry is in the note.
 - **V-3 — the rule at every door.** For each door of section 2.3 — the five ways of the table, and one row for each of the five categories of `observability-buffer` — from a buffer of 60 lines with the cursor on line 5, column 26, and the view at top 4 and left 20, with a buffer to be shown next (a buffer of 10 lines; for `observability-buffer` the buffer of log lines, whose first line the row reads as it is):
   - after the door the top and the left are 0, the first row a client receives is the first line of the buffer shown, and the top every renderer shows is 0;
-  - the cursor is where the door leaves it: line 1, column 1 for `buffer-switch`; line 5, column 26 for the other doors;
+  - the cursor is where the door leaves it: line 1, column 1 for `buffer-switch`; line 5, column 26 for the other doors — changed by #805 (round 3, F-14, 2026-12-22) for the one door that MAKES a buffer (`createBuffer`): a buffer made starts at line 1, column 1, the cursor of the buffer before is not copied into it;
   - what a workspace keeps of the focused window (`exportWorkspace`) is the buffer shown with top 0 and left 0;
   - a pane split off after the door, when it takes the focus, shows the buffer from its first line and its first column.
   
