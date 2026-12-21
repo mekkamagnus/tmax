@@ -777,6 +777,42 @@ the visual state ‘=’ after ‘g’ says ‘Unbound key: =’ (measured in
      (measured) the key is bound to nothing: ‘g’ ‘=’ says ‘Unbound key:
      g =’.
 
+The Interaction Mode of the Scratch Buffer
+------------------------------------------
+
+The scratch buffer ‘*scratch*’ is where a person writes T-Lisp in the
+editor.  It is opened by ‘SPC b s’ (‘scratch-buffer’), which makes it
+when it is gone.  The buffer made carries the initial message, two
+comment lines: the buffer is for text that is not saved, and for T-Lisp
+evaluation; a file is visited with ‘:e’.  The text of ‘*scratch*’ is not
+saved when the editor leaves: what matters is saved to a file with ‘:w’.
+The cursor stands on the empty line under the message, as in Emacs: a
+form typed at once lands there.  The buffer is put in the major mode
+‘lisp-interaction’ when it is fresh (empty, or nothing but the message);
+a buffer that holds text keeps its mode.
+
+   In a buffer of the major mode ‘lisp-interaction’, two keys of the
+Emacs scratch are bound in the normal state, in addition to the keys of
+every buffer.  The mode has the colour and the indent of ‘lisp’.  The
+second of the two commands is reached in a buffer of any mode by ‘SPC e
+f’ and the first by ‘SPC e j’ (*note Key Bindings::); a terminal sends
+no ‘C-M-x’ that reaches the editor today (measured), so ‘SPC e f’ is the
+key that gets through.
+
+‘C-j’
+     Evaluate the form that ends before the cursor and print its value
+     into the buffer at the cursor (‘eval-print-last-sexp’): the value
+     goes in as text on its own line and the cursor moves after it.
+     When the form fails, nothing goes into the buffer, and the status
+     line says that it failed, with the error.  When no form ends before
+     the cursor, the status line says that no sexp is before the point.
+‘C-M-x’
+     Evaluate the top-level form at the cursor (‘eval-defun’): the form
+     is evaluated as if from the file of the buffer, and the result, or
+     the error, is said on the status line; when no form is at the
+     cursor, the status line names the fault.  The key that reaches this
+     command from a terminal is the one named before this table.
+
 
 File: tmax.info,  Node: The Index of a Buffer,  Next: Mode Detection,  Prev: Built-in Major Modes,  Up: Major Modes
 
@@ -2621,34 +2657,52 @@ the mode switching at the beginning of this section.
      read, the status line says ‘dired: cannot read’ and its name.  A
      count typed before it is not used and is not cleared: it stays for
      the key that follows.
-‘SPC e’
-     Edit a block of code in a fence (‘markdown-edit-src’): the text of
-     the block opens in a buffer named ‘*Src-Edit:’ followed by the
-     language of the fence (‘text’ when the fence names none).  ‘C-c
-     C-c’ writes the block back (‘src block updated’) and ‘C-c C-k’
-     leaves it (‘src edit aborted’).  With the cursor on no block, the
-     status line says ‘not in a source block’.  This key is bound on its
-     own, so it runs as soon as ‘e’ is pressed after ‘SPC’: ‘SPC e b’
-     and ‘SPC e e’ (the two items after this one) are reached by no
-     press.  A count typed before it is not used and is not cleared: it
-     stays for the key that follows.
+‘SPC b s’
+     Open the scratch buffer (‘scratch-buffer’), making it when it is
+     gone: the buffer made carries the initial message, two comment
+     lines (the buffer is for text that is not saved, and for T-Lisp
+     evaluation; a file is visited with ‘:e’), and sits in the major
+     mode ‘lisp-interaction’.  A buffer that holds text is shown as it
+     is (*note Built-in Major Modes::).  A count typed before it is not
+     used and is not cleared: it stays for the key that follows.
 ‘SPC e b’
      Evaluate the whole buffer as a T-Lisp program (‘eval-buffer’): the
      forms run one after the other, and the status line names the buffer
      (‘eval-buffer: probe evaluated’); when a form fails, it says ‘Eval
-     error:’ and the error.  On this head the key is reached by no
-     press: ‘SPC e’ is bound (the item before) and runs at the second
-     key, then ‘b’ moves the cursor one word back.  The command is run
-     by its name instead: ‘M-x eval-buffer’.  A count typed before it is
-     read by the ‘b’ that follows the ‘SPC e’.
+     error:’ and the error.  A count typed before it is not used and is
+     not cleared: it stays for the key that follows.
 ‘SPC e e’
      Evaluate the form that ends before the cursor on the line
      (‘eval-last-sexp’); when no form does, the status line says
-     ‘eval-last-sexp: no sexp before point’.  On this head the key is
-     reached by no press: ‘SPC e’ is bound and runs at the second key,
-     then ‘e’ moves the cursor to the end of the next word.  The command
-     is run by its name instead: ‘M-x eval-last-sexp’.  A count typed
-     before it is read by the ‘e’ that follows the ‘SPC e’.
+     ‘eval-last-sexp: no sexp before point’.  A count typed before it is
+     not used and is not cleared: it stays for the key that follows.
+‘SPC e f’
+     Evaluate the top-level form at the cursor (‘eval-defun’): the form
+     is evaluated as if from the file of the buffer, and the result, or
+     the error, is said on the status line; when no form is at the
+     cursor, the status line says ‘eval-defun:
+     no-top-level-form-at-point’.  A count typed before it is not used
+     and is not cleared: it stays for the key that follows.
+‘SPC e j’
+     Evaluate the form that ends before the cursor and print its value
+     into the buffer at the cursor (‘eval-print-last-sexp’): the value
+     goes in as text on its own line and the cursor moves after it.
+     When the form fails, nothing goes into the buffer: the status line
+     says ‘Eval error:’ and the error.  When no form ends before the
+     cursor, the status line says ‘no sexp before point’.  In a buffer
+     of the major mode ‘lisp-interaction’ the same command is ‘C-j’.  A
+     count typed before it is not used and is not cleared: it stays for
+     the key that follows.
+‘SPC e E’
+     Evaluate a form read in the minibuffer (‘eval-expression’): the
+     same command as ‘M-:’, which keeps working.  A count typed before
+     it is not used and is not cleared: it stays for the key that
+     follows.
+‘SPC e z’
+     Go to the REPL from a buffer of T-Lisp (‘tlisp-repl’; *note The
+     Buffer of the REPL::): the transcript keeps its text, and ‘q’ comes
+     back.  A count typed before it is not used and is not cleared: it
+     stays for the key that follows.
 ‘SPC g’
      Show the state of the project in the buffer ‘*Stagehand*’
      (‘stagehand/status/stagehand-status’): its folder, its branch and
@@ -3883,8 +3937,14 @@ tmax creates several special buffers automatically:
      A log of editor events, T-Lisp evaluations, and status messages.
      Updated continuously as you use the editor.
 ‘*scratch*’
-     A scratch buffer for temporary text and T-Lisp experimentation.
-     Use ‘(eval-buffer)’ to evaluate its contents as T-Lisp code.
+     A scratch buffer for temporary text and T-Lisp experimentation, in
+     the major mode ‘lisp-interaction’ (*note Major Modes::): an empty
+     one carries the initial message, and ‘C-j’ evaluates the form
+     before the cursor (*note Built-in Major Modes::); ‘SPC e f’, in a
+     buffer of any mode, evaluates the top-level form at the cursor.
+     Its text is not saved when the editor leaves, unless a file was
+     given to it with ‘:w’; ‘(eval-buffer)’ evaluates its contents as
+     T-Lisp code.
 
 11.4 Buffer T-Lisp Functions
 ============================
@@ -4899,7 +4959,12 @@ You can evaluate the contents of the current buffer as T-Lisp code:
      M-x eval-buffer
 
    This is particularly useful with the ‘*scratch*’ buffer for testing
-T-Lisp expressions interactively.
+T-Lisp expressions interactively.  The form that ends before the cursor
+is evaluated by ‘SPC e e’ (‘eval-last-sexp’); the top-level form at the
+cursor by ‘SPC e f’ (‘eval-defun’); ‘SPC e j’ (‘eval-print-last-sexp’)
+prints the value of the form into the buffer, which is what ‘C-j’ does
+in the scratch buffer (*note Built-in Major Modes::).  The scratch
+buffer itself is opened by ‘SPC b s’ (‘scratch-buffer’).
 
 16.5 Init File T-Lisp Functions
 ===============================
@@ -5611,7 +5676,7 @@ Index
 * buffers of the tools:                  Buffers of the Tools.
                                                              (line    6)
 * building from source:                  Installation.       (line   21)
-* built-in functions:                    Configuration.      (line  122)
+* built-in functions:                    Configuration.      (line  127)
 * built-in major modes:                  Built-in Major Modes.
                                                              (line    6)
 * Bun runtime:                           Installation.       (line    9)
@@ -5629,15 +5694,15 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* cond:                                  Configuration.      (line  254)
+* cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
-* configuration variables:               Configuration.      (line   84)
+* configuration variables:               Configuration.      (line   89)
 * count prefix:                          Key Bindings.       (line  105)
 * count prefix, operators:               Operators and Text Objects.
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1881)
+* custom key bindings:                   Key Bindings.       (line 1899)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -5645,8 +5710,8 @@ Index
 * daemon, won't start:                   Troubleshooting.    (line    9)
 * daemon/client:                         Introduction.       (line   33)
 * daily note:                            Markdown.           (line  479)
-* defmacro:                              Configuration.      (line  250)
-* defun:                                 Configuration.      (line  248)
+* defmacro:                              Configuration.      (line  255)
+* defun:                                 Configuration.      (line  253)
 * delete operator:                       Operators and Text Objects.
                                                              (line   13)
 * describe function:                     Pages of Help.      (line   17)
@@ -5662,7 +5727,7 @@ Index
 * editing workflow:                      Basic Usage.        (line   44)
 * editor API:                            Introduction.       (line   31)
 * editor freezes:                        Troubleshooting.    (line   36)
-* editor settings:                       Configuration.      (line   84)
+* editor settings:                       Configuration.      (line   89)
 * emoji:                                 Characters.         (line    6)
 * encoding:                              Troubleshooting.    (line   47)
 * entering command mode:                 Command Mode.       (line    9)
@@ -5687,7 +5752,7 @@ Index
                                                              (line  112)
 * frontends:                             Introduction.       (line   36)
 * frontends <1>:                         Frontends.          (line    6)
-* gap buffer:                            Buffer Management.  (line   76)
+* gap buffer:                            Buffer Management.  (line   82)
 * git clone:                             Installation.       (line   21)
 * grep:                                  Buffers of the Tools.
                                                              (line   23)
@@ -5699,8 +5764,8 @@ Index
 * help system:                           Introduction.       (line   39)
 * helpgrep:                              Pages of Help.      (line  121)
 * i:                                     Insert Mode.        (line    9)
-* if:                                    Configuration.      (line  242)
-* implementation, buffer:                Buffer Management.  (line   76)
+* if:                                    Configuration.      (line  247)
+* implementation, buffer:                Buffer Management.  (line   82)
 * incremental search:                    Search and Replace. (line    9)
 * index of a buffer:                     The Index of a Buffer.
                                                              (line    6)
@@ -5722,25 +5787,27 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1881)
+* key-bind:                              Key Bindings.       (line 1899)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
-* lambda:                                Configuration.      (line  246)
+* lambda:                                Configuration.      (line  251)
 * language modes:                        Major Modes.        (line    6)
 * language modes, keys:                  Built-in Major Modes.
                                                              (line   49)
 * launcher scripts:                      Installation.       (line   36)
-* let:                                   Configuration.      (line  244)
+* let:                                   Configuration.      (line  249)
 * line-wise selection:                   Visual Mode.        (line   13)
 * links, markdown:                       Markdown.           (line  215)
+* lisp-interaction:                      Built-in Major Modes.
+                                                             (line   79)
 * lists, markdown:                       Markdown.           (line  137)
 * LSP diagnostics:                       Introduction.       (line   46)
 * M-x examples:                          M-x Mode.           (line   15)
 * M-x mode:                              M-x Mode.           (line    6)
 * macro recording:                       Introduction.       (line   45)
-* macro recording <1>:                   Configuration.      (line  100)
-* macros, keyboard:                      Configuration.      (line  100)
+* macro recording <1>:                   Configuration.      (line  105)
+* macros, keyboard:                      Configuration.      (line  105)
 * magic mode detection:                  Mode Detection.     (line    6)
 * major modes:                           Major Modes.        (line    6)
 * man:                                   Pages of Help.      (line  216)
@@ -5772,20 +5839,20 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1901)
+* prefix keys:                           Key Bindings.       (line 1919)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
-* progn:                                 Configuration.      (line  252)
+* progn:                                 Configuration.      (line  257)
 * protocol:                              Daemon/Client Architecture.
                                                              (line   88)
-* q:                                     Configuration.      (line  100)
-* quasiquote:                            Configuration.      (line  260)
+* q:                                     Configuration.      (line  105)
+* quasiquote:                            Configuration.      (line  265)
 * query-replace:                         Search and Replace. (line   27)
 * quitting:                              Basic Usage.        (line   35)
-* quote:                                 Configuration.      (line  240)
+* quote:                                 Configuration.      (line  245)
 * React frontend:                        Frontends.          (line   35)
 * reference:                             Command Reference.  (line    6)
-* REGISTER:                              Configuration.      (line  100)
+* REGISTER:                              Configuration.      (line  105)
 * reindent buffer:                       Built-in Major Modes.
                                                              (line   49)
 * reloading configuration:               Configuration.      (line   53)
@@ -5797,6 +5864,8 @@ Index
 * replace-yes:                           Search and Replace. (line   27)
 * save-as mode detection:                Mode Detection.     (line   38)
 * saving:                                Basic Usage.        (line   29)
+* scratch buffer:                        Built-in Major Modes.
+                                                             (line   79)
 * search:                                Search and Replace. (line    6)
 * server:                                Daemon/Client Architecture.
                                                              (line    6)
@@ -5819,7 +5888,7 @@ Index
                                                              (line  465)
 * stagehand status:                      Buffers of the Tools.
                                                              (line  147)
-* standard library:                      Configuration.      (line  122)
+* standard library:                      Configuration.      (line  127)
 * starting daemon:                       Daemon/Client Architecture.
                                                              (line   15)
 * starting tmax:                         Basic Usage.        (line    9)
@@ -5831,6 +5900,8 @@ Index
 * subtree, markdown:                     Markdown.           (line  325)
 * switching buffers:                     Buffer Management.  (line   25)
 * T-Lisp:                                Introduction.       (line   11)
+* T-Lisp evaluation:                     Built-in Major Modes.
+                                                             (line   79)
 * T-Lisp interpreter:                    Introduction.       (line   28)
 * T-Lisp REPL:                           The Buffer of the REPL.
                                                              (line    6)
@@ -5861,8 +5932,8 @@ Index
 * Unicode:                               Characters.         (line    6)
 * unified CLI:                           Daemon/Client Architecture.
                                                              (line   30)
-* unquote:                               Configuration.      (line  263)
-* unquote-splicing:                      Configuration.      (line  265)
+* unquote:                               Configuration.      (line  268)
+* unquote-splicing:                      Configuration.      (line  270)
 * unresponsive:                          Troubleshooting.    (line   36)
 * UTF-8:                                 Troubleshooting.    (line   47)
 * verification:                          Installation.       (line   47)
@@ -5874,7 +5945,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1901)
+* which-key <2>:                         Key Bindings.       (line 1919)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -5901,27 +5972,27 @@ Node: M-x Mode21952
 Node: The View of a Terminal22909
 Node: Major Modes25308
 Node: Built-in Major Modes26214
-Node: The Index of a Buffer30235
-Node: Mode Detection31231
-Node: Buffers of the Tools34137
-Node: The Buffer of the REPL63670
-Node: Pages of Help66673
-Node: Minor Modes80482
-Node: Key Bindings81675
-Node: Operators and Text Objects184486
-Node: Search and Replace186808
-Node: Kill Ring188402
-Node: Buffer Management190173
-Node: Dired192645
-Node: Markdown199222
-Node: The Markdown Agenda231260
-Node: The ADW View235576
-Node: Configuration242484
-Node: Plugin System249819
-Node: Frontends252019
-Node: Troubleshooting254093
-Node: Command Reference256562
-Node: Index263176
+Node: The Index of a Buffer32310
+Node: Mode Detection33306
+Node: Buffers of the Tools36212
+Node: The Buffer of the REPL65745
+Node: Pages of Help68748
+Node: Minor Modes82557
+Node: Key Bindings83750
+Node: Operators and Text Objects187450
+Node: Search and Replace189772
+Node: Kill Ring191366
+Node: Buffer Management193137
+Node: Dired195997
+Node: Markdown202574
+Node: The Markdown Agenda234612
+Node: The ADW View238928
+Node: Configuration245836
+Node: Plugin System253583
+Node: Frontends255783
+Node: Troubleshooting257857
+Node: Command Reference260326
+Node: Index266940
 
 End Tag Table
 
