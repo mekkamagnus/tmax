@@ -2668,9 +2668,10 @@ the mode switching at the beginning of this section.
 ‘SPC e b’
      Evaluate the whole buffer as a T-Lisp program (‘eval-buffer’): the
      forms run one after the other, and the status line names the buffer
-     (‘eval-buffer: probe evaluated’); when a form fails, it says ‘Eval
-     error:’ and the error.  A count typed before it is not used and is
-     not cleared: it stays for the key that follows.
+     (‘eval-buffer: probe evaluated’); when a form fails, it names the
+     buffer and the error (‘eval-buffer (probe): ’ and the error).  A
+     count typed before it is not used and is not cleared: it stays for
+     the key that follows.
 ‘SPC e e’
      Evaluate the form that ends before the cursor on the line
      (‘eval-last-sexp’); when no form does, the status line says
@@ -2679,8 +2680,9 @@ the mode switching at the beginning of this section.
 ‘SPC e f’
      Evaluate the top-level form at the cursor (‘eval-defun’): the form
      is evaluated as if from the file of the buffer, and the result, or
-     the error, is said on the status line; when no form is at the
-     cursor, the status line says ‘eval-defun:
+     the error, is said on the status line; an error the evaluator
+     located says its place too (the file, the line and the column);
+     when no form is at the cursor, the status line says ‘eval-defun:
      no-top-level-form-at-point’.  A count typed before it is not used
      and is not cleared: it stays for the key that follows.
 ‘SPC e j’
@@ -2688,11 +2690,11 @@ the mode switching at the beginning of this section.
      into the buffer at the cursor (‘eval-print-last-sexp’): the value
      goes in as text on its own line and the cursor moves after it.
      When the form fails, nothing goes into the buffer: the status line
-     says ‘Eval error:’ and the error.  When no form ends before the
-     cursor, the status line says ‘no sexp before point’.  In a buffer
-     of the major mode ‘lisp-interaction’ the same command is ‘C-j’.  A
-     count typed before it is not used and is not cleared: it stays for
-     the key that follows.
+     says ‘eval-print-last-sexp:’ and the error.  When no form ends
+     before the cursor, the status line says ‘no sexp before point’.  In
+     a buffer of the major mode ‘lisp-interaction’ the same command is
+     ‘C-j’.  A count typed before it is not used and is not cleared: it
+     stays for the key that follows.
 ‘SPC e E’
      Evaluate a form read in the minibuffer (‘eval-expression’): the
      same command as ‘M-:’, which keeps working.  A count typed before
@@ -5702,7 +5704,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1899)
+* custom key bindings:                   Key Bindings.       (line 1901)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -5787,7 +5789,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1899)
+* key-bind:                              Key Bindings.       (line 1901)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -5839,7 +5841,7 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1919)
+* prefix keys:                           Key Bindings.       (line 1921)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -5945,7 +5947,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1919)
+* which-key <2>:                         Key Bindings.       (line 1921)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -5979,20 +5981,20 @@ Node: The Buffer of the REPL65745
 Node: Pages of Help68748
 Node: Minor Modes82557
 Node: Key Bindings83750
-Node: Operators and Text Objects187450
-Node: Search and Replace189772
-Node: Kill Ring191366
-Node: Buffer Management193137
-Node: Dired195997
-Node: Markdown202574
-Node: The Markdown Agenda234612
-Node: The ADW View238928
-Node: Configuration245836
-Node: Plugin System253583
-Node: Frontends255783
-Node: Troubleshooting257857
-Node: Command Reference260326
-Node: Index266940
+Node: Operators and Text Objects187595
+Node: Search and Replace189917
+Node: Kill Ring191511
+Node: Buffer Management193282
+Node: Dired196142
+Node: Markdown202719
+Node: The Markdown Agenda234757
+Node: The ADW View239073
+Node: Configuration245981
+Node: Plugin System253728
+Node: Frontends255928
+Node: Troubleshooting258002
+Node: Command Reference260471
+Node: Index267085
 
 End Tag Table
 
