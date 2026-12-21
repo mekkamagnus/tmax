@@ -41,14 +41,14 @@ family lives under `SPC e` with no Meta key required for any new key.
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| C-1 | `scratch-buffer` is an interactive T-Lisp command in `src/tlisp/core/commands/scratch.tlisp`: it switches to `*scratch*`, creates the buffer when it is gone, and inserts the initial message only then; an existing buffer keeps its text | `test/unit/scratch-buffer-805.test.ts` |
+| C-1 | `scratch-buffer` is an interactive T-Lisp command in `src/tlisp/core/commands/scratch.tlisp`: it switches to `*scratch*`, creates the buffer when it is gone, and puts the initial message in a buffer that holds no text (made or not — an empty `*scratch*` is also made by a restore, by a new workspace and by the fallback of a kill); a buffer that holds text keeps it | `test/unit/scratch-buffer-805.test.ts` |
 | C-2 | `scratch-buffer` puts `*scratch*` in the `lisp-interaction` major mode when the buffer is empty or newly created, and changes no mode when the buffer holds text | same file |
 | C-3 | The initial message is two comment lines (";; This buffer is for text that is not saved, and for T-Lisp evaluation." / ";; To create a file, visit it with :e FILE and enter text in its buffer."), is the text of an empty `*scratch*` at a bare start, is editable, and is never cleared by a key: the splash (`TextBufferImpl.SPLASH_TEXT`, `clear-splash-if-present`, the read-only seeding, the client dim) is removed | same file; `rg` finds no `SPLASH_TEXT`/`clear-splash` |
 | C-4 | The `lisp-interaction` major mode is registered beside the lisp mode (`src/tlisp/core/modes/lisp-mode.tlisp`) with the lisp syntax language and the lisp indent rules; `C-j` and `C-M-x` are bound in it in the normal state, local to the mode | same file |
 | C-5 | In `lisp-interaction`, `C-j` evaluates the balanced form before the cursor and inserts its value into the buffer at point (value only, one line; the cursor moves after it); on an error the buffer is unchanged and the status line says the error; with no form before the point the status line says so | same file |
 | C-6 | `eval-defun` (new, `(interactive)`) evaluates the top-level form at the point with the file of the buffer as its source name; `C-M-x` in `lisp-interaction` and `SPC e f` everywhere run it; with no form the status line says so | same file |
 | C-7 | `SPC e e` and `SPC e b` work by key for the first time (#343, #611); `SPC e j` runs the `C-j` command anywhere; `SPC e E` runs `eval-expression`; `M-:` keeps working; `SPC e z` opens the REPL; `markdown-edit-src` is on `C-c '` and no longer on `SPC e` | same file |
-| C-8 | The text of `*scratch*` is not saved at exit: a workspace written while `*scratch*` holds text carries no `*scratch*` buffer row, and the restore still leaves the editor with a `*scratch*` (the core invariant) | same file |
+| C-8 | The text of `*scratch*` is not saved at exit: a workspace written while `*scratch*` holds text carries no `*scratch*` buffer row, and the restore still leaves the editor with a `*scratch*` (the core invariant). A buffer named `*scratch*` that gained a file (`:w PATH`) is a file buffer: it is written, its unsaved edits come back after a restart, and save-some-buffers offers it | same file |
 | C-9 | The manual carries the command, its key, the mode, its keys and the message, and the rows agree with the live editor; the Info files are rebuilt | `manual-mode-keys-470` + the manual checks; `makeinfo --no-split` |
 | C-10 | Every key the piece binds is measured in a real client (a daemon of the test's own process on a private socket, a private HOME made before the editor) and the measure names the key that arrived | `(record)` — the measures of GRADE/805 |
 | C-11 | The inventories a new command turns red are updated by class (the places of the #681 lesson), and the neighbour rows agree: `command-docstrings-429`, `mode-page-445`, `tlisp-repl-393`, `variable-page-425`, `daemon-call-guard-scripts`, `description-rules-447`, `docstring-reader-448`, `special-forms-428` as far as each is touched | the runs of those files in the record |
@@ -63,7 +63,7 @@ family lives under `SPC e` with no Meta key required for any new key.
 | `SPC e` bindings today | 1 command + 2 unreachable | `(key-bind "SPC e" …)` `src-blocks.tlisp:479` (deleted); `SPC e e`/`SPC e b` `eval.tlisp:103-104` (become reachable) |
 | Evaluation defuns | 3 | `eval-expression`, `eval-last-sexp`, `eval-buffer` (`src/tlisp/core/commands/eval.tlisp`) — `eval-defun` and `eval-print-last-sexp` join them |
 | The evaluation primitives | 4, all present | `editor-eval-tlisp`, `buffer-sexp-before-point`, `buffer-top-level-form-at-point`, `tlisp-form-complete-p` (`src/editor/api/eval-ops.ts`) — no new TypeScript primitive |
-| Tests pinned on the splash | 3 files | `test/unit/show-splash.test.ts`, `test/unit/undo-per-buffer-452.test.ts:558`, the fixture `callables-of-main.json` (`clear-splash-if-present` at line 439) |
+| Tests pinned on the splash | 3 files by the search of the record; the whole class is found by the suite of the branch against a suite of main, by name (round 1, F-1) | `test/unit/show-splash.test.ts`, `test/unit/undo-per-buffer-452.test.ts:558`, the fixture `callables-of-main.json` (`clear-splash-if-present` at line 439); round 1: `markdown-src-block`, `server-start-editor`, `buffer-index-691`, `help-text-424`, `workspace-manager`, `eval-435`, `symbols-436`, `special-forms-428`, `description-rules-447`, `manual-mode-keys-470`, `chore44-baseline-inventory` (the method renamed), the comments of six files, and three playbooks (`eval-23`, the two `_smoke`) |
 | The state-page rows on `SPC e` | 4 rows | `test/unit/mode-page-445.test.ts:404-410` |
 
 ## Open (proposals, until the user decides)
@@ -85,10 +85,11 @@ family lives under `SPC e` with no Meta key required for any new key.
   and sets `lisp-interaction` — Emacs's `initial-major-mode`; (b) the buffer stays in the fundamental
   mode until `scratch-buffer` runs. Recommended: (a). State: DECIDED 2026-12-21: built on (a), the
   recommended option.
-- **Q-5** The `C-M-x` key of Emacs may not get through the terminal client (no `C-M-` name exists in
-  the client's names today). Recommended: bind `C-M-x` in the mode anyway, measure what arrives, and
-  say in the manual that `SPC e f` is the reachable key. State: open (the measure decides what the
-  manual says).
+- **Q-5** The `C-M-x` key of Emacs may not get through the terminal client (no `C-M-` name exists in the
+  client's names today). Recommended: bind `C-M-x` in the mode anyway, measure what arrives, and say in the
+  manual that `SPC e f` is the reachable key. State: built on the recommended option; the measure (the
+  record, M-3) says no byte sequence arrives as `C-M-x`, and the manual, the reference and the doc of the
+  mode name `SPC e f` beside it.
 
 ## Out of this piece
 
