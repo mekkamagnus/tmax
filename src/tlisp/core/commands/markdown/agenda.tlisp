@@ -346,7 +346,7 @@
   (agenda-tasks-of (agenda-scan-folders folders)))
 
 (defun agenda-scan-folders (folders)
-  "The folders of FOLDERS as the disk holds them, each as (its path, its tasks), in the order of the list."
+  "The folders of FOLDERS as the disk holds them, each as (its path, its tasks, the paths under it that could not be read, its files), in the order of the list."
   (let ((scanned (list))
         (i 0))
     (while (< i (length folders))

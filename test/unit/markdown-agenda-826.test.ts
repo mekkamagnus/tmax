@@ -821,9 +821,9 @@ describe("#826: the view (*Agenda*)", () => {
 describe("#826: the manual", () => {
   test("the manual of the editor names the mode agenda and the command markdown-agenda, and its .info says the same", () => {
     const sentence = "A heading is a task for the agenda when one of the state tags is among its tags.";
-    const sentenceBuilt = "A heading is a task for the agenda when one of the state tags is among its tags.";
     const source = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf-8");
-    // the build fills a paragraph: its lines are compared with one blank where the build broke them
+    // the build may break a line of the source at another place: every run of blanks is made one blank,
+    // so the sentence is looked for in the built text as in the source
     const built = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.info"), "utf-8").replace(/\s+/g, " ");
     // a chapter of its own: the chapter Markdown is the span of the mode `markdown`, and a table of keys in it
     // would be read as keys of that mode (test/unit/manual-mode-keys-470.test.ts)
@@ -833,7 +833,7 @@ describe("#826: the manual", () => {
     expect(built).toContain("The Markdown Agenda");
     expect(source).toContain("major mode @code{agenda}"); // the statement of the mode, as the section of a mode is found
     expect(built).toContain("markdown-agenda");
-    expect(built).toContain(sentenceBuilt);
+    expect(built).toContain(sentence);
     // the manual names the keys of the view, as the chapter of Dired names its own
     for (const word of ["Enter", "Close the agenda", "Read the files again", "Open the file of the task under the cursor"]) expect(built, word).toContain(word);
   });
