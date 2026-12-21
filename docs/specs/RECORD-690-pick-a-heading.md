@@ -19,6 +19,8 @@ round.
 | F-3 | 1 | C-8 | MINOR | The Evidence of C-8 named two rows (Markdown without a heading; a mode with no index); the file held the first alone | fixed after round 1 |
 | F-4 | 1 | none (the record) | MINOR | Two lines of the record (M-7 and M-8) pointed at a measure M-9 that was not written | fixed after round 1 |
 | F-5 | 1 | none (not a criterion) | MINOR | The history of the prompt keeps the VALUES of the rows (`3:1`), and `M-p` puts one in the input at the next opening: the list narrows to nothing until `M-n`, for no display of a row holds a colon. Not of this piece: the stack of the prompt keeps the value of a row, as for `Tab`; the spec says so under "Out of this piece" | open |
+| F-6 | 2 | none (the record, M-8) | MINOR | M-8 said "40 files": its two logs hold 40 runs of 37 distinct files (`command-docstrings-429`, `tlisp-repl-393` and `markdown-module-boundaries` ran in both batches) | fixed after round 2 |
+| F-7 | 2 | C-11 | MINOR | The two items of the manual and the entry of the reference said "indented two cells by level"; the code gives two cells by level AFTER the first (a heading of the first level gets no cell, one of the third level four) | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -65,6 +67,7 @@ scripts are `GRADE/690/` (not committed); their output is in `GRADE/690/logs/`.
   - The row of 500 prints its numbers since the fix of round 1: in `logs/round2-fix-first.log` (12:08) "the opening 21 ms, the keys 4 and 9 10 ms".
 - **M-10 — a correction of M-6 (its point 8), of M-7 and of M-8 (round 1: F-1, F-4 and MEMBER-2 of the coach).** Point 8 of M-6 and M-7 send the reader to "the numbers measured": those of the code of the piece, read alone, are M-9; M-7 stays as the measure under load that decided where the number of the line goes. M-8 ends with "they run again when the lock is free (M-9)": the two files are runs and not a measure; they ran green on `ce81cd85` at 11:55, the lock then held by the mutation run of this tab alone (`logs/round-1-neighbours.log`: `mode-page-445` 39 pass, `special-forms-428-real` 2 pass), and they run again under the lock at the end of the chain of the end.
 - **M-11 — the chain e1, stopped by the tab (not a measure of the piece: what became of a run).** The chain e1 was started at 11:54:07 on `ce81cd85`, before the verdict of round 1, and took the lock at 11:54:18. Its mutation run ended at 12:00:49 (`logs/mutations-e1/mutations.log`: the control green, 89 pass; 17 mutants, 17 killed). Round 1 asked for rows, so the head that lands would not be `ce81cd85`: at 12:01:27 the tab ended its own chain by the pids of its processes, each start time read first (`landing/e1-take.log`: the receipt names every process it ended; `take exit 143`), one minute after its suite had started. The chain of the end runs on the head that lands (the section "The chains of the end").
+- **M-12 — a correction of M-8 (round 2, F-6).** M-8 said "40 files": its two logs hold 40 RUNS of 37 distinct files — `command-docstrings-429`, `tlisp-repl-393` and `markdown-module-boundaries` each ran in both batches. The 37 are the 34 green by name (the 33 that M-8 names and the file of the piece) and the three red (`markdown-module-boundaries`, `mode-page-445`, `special-forms-428-real`).
 
 ## Round 1 — 2026-12-21
 
@@ -79,3 +82,13 @@ scripts are `GRADE/690/` (not committed); their output is in `GRADE/690/logs/`.
 - **The red of the rows of the fix:** on the source of main `730030b7` (`logs/red-final-round-2.log`, 12:09) the two rows of the status are red and the row of a mode with no index is green (it pins what stays, as the row of a buffer with no heading does). Against the eleven rows of `ce81cd85` the mutants `N2` and `B15` survived (`logs/mutations-trial-round-2/mutations.log`, 12:09); against the thirteen rows they are killed (`logs/mutations-trial-round-2-after/mutations.log`, 12:10: the control 91 pass).
 - **Commits of the fix:** `c0607c6b`, "test(markdown): #690 piece 1 — after round 1: the status line is read where it holds a message; a mode with no index function; the row of 500 prints its numbers"; then the commit of the spec and the commit of this record (their subjects: "docs(specs): SPEC-690 — after round 1 …" and "docs(specs): RECORD-690 — round 1 …"). No file of `src/` changes: the code of the head of round 2 is that of round 1.
 - **Tokens (bytes / 4):** prompt 9293, spec 2991, summary 1139, measured 3178, verdict 1023, coach 4934 (its answer 1396).
+
+## Round 2 — 2026-12-21
+
+- **Head:** `04da68cf` (the code as `81c04918`; the rows as `c0607c6b`). **Grader:** glm-5.4[1m].
+- **Verdict:** the five rows carried are closed (F-5 "closed as a finding": the behaviour stays and the spec says so under "Out of this piece"); C-1 to C-12 MET; C-13 and C-14 DEFERRED; two findings, both MINOR and neither on the code of `src/`. `GRADE: 9/10`. The bar is reached at round 2: the loop stops. The whole answer is `GRADE/690/round-2/grade.md` (38 lines; started 12:16:16, ended 12:20:48).
+- **Coach:** none (a round at the bar carries no coach).
+- **Classes:** two in the papers. (1) A count of runs was called a count of files (F-6). (2) A sentence of the manual and of the reference said "two cells by level" where the code gives two cells by level after the first (F-7).
+- **Fix after round 2, with no new round:** F-6 is corrected in M-12, a new line. F-7: the two items of the manual (`docs/tmax/tmax.texinfo`) and the entry of `buffer-index-pick` in the reference (`docs/tmax/tlisp.texinfo`) say "two cells by level after the first"; the two Info files are built again from their sources. The row of the manual reads the items again on the head that lands (the section "The chains of the end").
+- **Read by the grader and written as no finding:** after Enter on a heading outside the viewport the top stored by the editor does not move (`cursor-move`), and the client draws from the viewport that keeps the line of the cursor in view (`getVisibleViewportTop`). So the screen shows the heading picked.
+- **Tokens (bytes / 4):** prompt 11452, spec 3117, summary 1167, measured 3818, verdict 686, coach 0.
