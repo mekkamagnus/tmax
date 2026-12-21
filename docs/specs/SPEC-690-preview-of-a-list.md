@@ -51,7 +51,7 @@ gives nothing back after a move (the cursor stays where a command put it).
 | C-6 | `C-g` and `Escape` each give line, column and top back after the preview moved the cursor | the editor of the process, with the cursor and the top set away from 0: `g O`, `Down` (the cursor on the second heading), each of the two keys in its own opening |
 | C-7 | A prompt WITHOUT a preview is as before: its session names no preview function; the cursor does not move on `Down`; a cursor moved by a command while it is open stays moved after `C-g` (as today); a prompt without a preview opened over a previewed one gives the place back at its opening | the editor of the process: a table made for the row that answers no `preview`; `read-from-minibuffer` over the list of the headings |
 | C-8 | The one other list: `markdown-tag-list` opens the unique tags of a Markdown buffer in the completion stack — one row by tag in the order of its first occurrence, the tag and the number of that line (`#review  8`); the buffer shows the occurrence under the cursor; Enter puts the cursor on it; `C-g` gives the place back; with no tag the message `No tags found` and no prompt | the editor of the process (the rows, their values, Enter, `C-g`, a buffer with no tag); the real client (one row: the list from `M-x`, the line of the tag on the screen, Enter) |
-| C-9 | What it costs (the issue, point 3: "any flicker"; point 5). On the real path one key of the list draws at most FOUR screens with the preview (three without it, M-1); at 500 headings the opening and a key are each under 50 ms in an editor of the process, measured alone | the row of the real client that counts the screens of one `Down` (it prints its count); the row of 500 of the file of piece 1 (it prints its numbers); the numbers measured alone, with and without the preview, under "Measured before round 1" |
+| C-9 | What it costs (the issue, point 3: "any flicker"; point 5). On the real path, after one key of the list every screen the client draws shows the heading under the cursor: no screen shows a state in between. At 500 headings the opening and a key are each under 50 ms in an editor of the process, measured alone | the row of the real client that reads the first line of the buffer on every screen drawn in the 800 ms after `Down`, after `Down` again and after `Up` (it prints its counts); the row of 500 of the file of piece 1 (it prints its numbers); the numbers measured alone, with and without the preview, under "Measured before round 1" |
 | C-10 | The manual says, at its two items `g O`, that the buffer shows the heading under the cursor while the list is open; the reference says it at `buffer-index-pick` and names the hook: a table that answers `"preview"` in its metadata | `docs/tmax/tmax.texinfo`, `docs/tmax/tlisp.texinfo`, the `.info` files built from them; a row that reads them |
 | C-11 | The rows of the piece are SEEN red on the code before the change, by name `(record)` | the record, "Measured before round 1" |
 | C-12 | At 9: the mutation run once (every mutant killed); the full unit suite once and the sweep once under the lock, compared by name with the baseline of main; the typechecks `(record)` | the record, "Evidence" |
@@ -104,6 +104,14 @@ The piece goes on at once on the recommended option.
 
 ## Out of this piece
 
+- **The terminal client repaints the whole screen five times a second while the editor is idle (measured, RECORD
+  M-5).** `bufferRevision` of the render-state is `Date.now()` on every response
+  (`src/server/serialize.ts:370`; its comment at `:95` calls it "a per-response counter"), so the poll of the
+  client, every 200 ms (`src/client/tui-client.ts:417`, `shouldRepaint` in `repaint-decision.ts:70`), always sees a
+  change: 3 screens in each window of 600 ms and 10 in 2000 ms with no key. So "the screens a key draws" (M-1: two to
+  three) is this cadence, it is the same with and without the preview within the noise of a window, and it cannot
+  show a flicker of a key. C-9 asks what can be seen instead: no screen in between. The piece does not touch the
+  client or the serialization. To file.
 - **The scanner of tags (`markdown-scan-tags`, `src/tlisp/core/commands/markdown/navigation.tlisp:164`) has two
   defects on main (measured, RECORD M-2).** (1) It answers a tag again and again: `see #beta here` answers
   `#beta` five times and `# Top #top-of-title` answers its tag seven times. The check of the blank before the tag is
