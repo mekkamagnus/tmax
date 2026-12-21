@@ -561,15 +561,18 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     expect([going.code, going.all]).toEqual([0, expect.stringContaining("is VERIFIED")]);
   });
 
-  test("the final checks that fail end the loop as FAILED, once: a resume does not run them again", 60000, () => {
+  test("the final checks that fail end the loop as FAILED, once: a resume WITHOUT --retry does not run them again, and asks nothing", 60000, () => {
     const s = source();
     script(s, { build: versions.slice(0, 1), verdict: [V(9, "")] });
     const { box: b, r } = startWith(s, swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, "false"));
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("is FAILED (final-checks-failed)")]);
     expect(loopOf(b)).toMatchObject({ state: "failed", rule: "final-checks-failed", scores: [9] });
     expect(journal(b).find((e) => e.kind === "final")).toMatchObject({ round: 1, request: "final.1", exitCode: 1 }); // round 1, not 0
-    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
-    expect([again.code, reserved(b).filter((x) => x.startsWith("final.")), journal(b).filter((e) => e.kind === "final").length]).toEqual([1, ["final.1"], 1]);
+    const [before, askedBefore] = [reserved(b).length, asked(b).length];
+    const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([1, expect.stringContaining("the loop is over, FAILED (final-checks-failed)")]);
+    expect([reserved(b).length, asked(b).length, journal(b).filter((e) => e.kind === "final").length, journal(b).filter((e) => e.kind === "reopened").length]).toEqual([before, askedBefore, 1, 0]);
+    // What `--retry` does there is "one correction after the final checks", at the end of this file (#797).
   });
 
   test("a graded run is held to at least one criterion and has final checks; without --graded a run is not graded (the director's choice)", () => {
@@ -2475,5 +2478,173 @@ describe("adw flow, graded: a run the engine before #739 blocked on a coach its 
     expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "corrected", "round", "verify", "over", "extended", "coach", "corrected", "round", "verify"]);
     expect(loopOf(b)).toMatchObject({ state: "blocked", rule: "verify-failed-thrice", reopened: 0, again: 0 });
     expect(reserved(b)).toEqual(["research.1", "fix.1", "verify.1", "correct.1", "verify.2", "coach.2", "coach.2.2", "correct.2", "verify.3"]);
+  });
+});
+
+// -- ONE CORRECTION AFTER THE FINAL CHECKS (#797; 2026-12-21) ----------------------------------------------------------------
+//
+// The third run of #499 (b30cd8e3) reached a review at 9 and FAILED its final checks on one real name (a public defun
+// not exported by its module) and one of chance; the engine ended the run for good (`final-checks-failed`: "the final
+// checks do not run twice in one run"). Decided by the lead under the window of the user (ADW056-ORDER.md, question 10,
+// 2026-12-21 at 10:56; the recommended option of the tab): a run whose final checks fail on a failure that main has NOT
+// is not over. `flow resume … --retry` opens ONE correction more in place — told those failures by name, the first thing
+// in its prompt — then the build, the check, the review and the final checks of the next round, under the ids of that
+// round; bounded by the three reopenings. The fold: Test.ADW.Loop, on the journal of that run as the engine left it.
+
+const NEW_1 = "test/unit/new.test.ts > fresh";
+const NEW_2 = "test/unit/another.test.ts > newer";
+/** The first thing in the prompt of a correction after the final checks: the failures that main has not. */
+const LEAD = "## The failures that main has NOT: this correction makes them pass\n\n";
+/** What stands before the prompt of the step itself (`# <recipe>: …`): the lead. */
+const leadOf = (prompt: string): string => prompt.slice(0, Math.max(0, prompt.indexOf("\n\n# ")));
+
+/** A stand-in for the FINAL CHECKS of an operator: its call number `k` names the tests of `calls[k - 1]` as failing, as a
+ *  test run prints them, and exits with 1; a call whose entry is empty (the last entry repeats) ends well. Its calls are
+ *  counted in a file beside it. */
+function finalStandIn(b: Pick<Box, "folder">, calls: string[][]): string {
+  const file = join(b.folder, `final-${calls.length}.ts`);
+  writeFileSync(
+    file,
+    [
+      'import { existsSync, readFileSync, writeFileSync } from "node:fs";',
+      'import { dirname, join } from "node:path";',
+      'import { fileURLToPath } from "node:url";',
+      `const calls: string[][] = ${JSON.stringify(calls)};`,
+      `const count = join(dirname(fileURLToPath(import.meta.url)), "final-calls-${calls.length}.txt");`,
+      "const n = (existsSync(count) ? Number(readFileSync(count, 'utf8')) : 0) + 1;",
+      "writeFileSync(count, String(n));",
+      'console.log("bun test v1.4.5");',
+      "const names = calls[Math.min(n, calls.length) - 1] ?? [];",
+      "for (const name of names) console.log(`(fail) ${name} [3ms]`);",
+      "console.log(names.length === 0 ? ` ${n} pass` : ` ${names.length} fail`);",
+      'console.log("FINAL-MARK: the end of what the final checks printed");',
+      "process.exit(names.length === 0 ? 0 : 1);",
+      "",
+    ].join("\n"),
+  );
+  return file;
+}
+
+/** A flow whose final checks are the stand-in given: the graded flow of these tests with that one check replaced. */
+const gradedOnFinal = (final: string, more: string[] = []): string[] => [...swapped(GRADED, GRADED.indexOf("--check-final") + 1, 1, `bun ${final}`), ...more];
+const beside = (b: Box): Run => cmd(started(b, ["--id", b.ws, "--recipe", "patch", "--input", "x", "--check-verify", "true", "--calls", "12", "--time-ms", "3600000"]), gradedEnv(b), ["dddddddd"]);
+const WAY = "`flow resume --id 0f0e0d0c --run aaaaaaaa --retry` opens ONE correction more in place";
+
+describe("adw flow, graded: one correction after final checks that fail on a failure that main has not (#797; 2026-12-21)", () => {
+  test("`flow resume --retry` on a loop that FAILED its final checks opens ONE correction more in place, told the failures by name, the first thing in its prompt; the next round checks, reviews and finally checks the corrected candidate under its own ids: VERIFIED, and nothing that settled is made again", 180_000, () => {
+    const s = source();
+    const final = finalStandIn(s, [[NEW_1, NEW_2], []]); // the final checks fail once, naming two tests, and end well after
+    script(s, { build: [versions[0], "version two, mended by the correction\n"], verdict: [V(9, "minor"), V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOnFinal(final));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is FAILED (final-checks-failed)")]);
+    expect(loopOf(b)).toMatchObject({ state: "failed", rule: "final-checks-failed", round: 1, reopened: 0, scores: [9] });
+    expect(r.all).toContain(WAY); // the report of the failed loop names its way
+    const [before, askedBefore] = [reserved(b).length, asked(b).length];
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    expect(again.out).toContain("--retry: the loop is opened again in place (reopened 1 of 3): one correction more, told the failures that main has not");
+    const j = journal(b);
+    expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final", "reopened", "corrected", "round", "verify", "verdict", "final"]);
+    // the reopening is written after the round that failed; the correction is the FIRST request of the next round; that round's final check is its own
+    expect([j[4]!.round, j[5]!.round, j[5]!.request, j[6]!.round, j[9]!.round, j[9]!.request, j[9]!.exitCode]).toEqual([1, 2, "correct.2", 2, 2, "final.2", 0]);
+    expect(j[6]!.candidate === j[0]!.candidate).toBe(false);
+    expect(j[9]!.candidate).toBe(j[6]!.candidate);
+    expect(reserved(b).slice(before)).toEqual(["correct.2", "verify.2", "review.2", "final.2"]);
+    expect(roles(b).slice(askedBefore)).toEqual(["build", "verdict"]); // one correction and one review more: no second fix, no coach
+    expect(text(join(b.wt, "made-by-the-model.txt"))).toBe("version two, mended by the correction\n");
+    expect(loopOf(b)).toMatchObject({ state: "verified", rule: "verified", round: 2, reopened: 1, scores: [9, 9], next: "nothing: the loop is over" });
+    // What the correction was told. FIRST the failures, by name (no baseline was given: none is allowed by name).
+    const prompt = String(asked(b)[askedBefore]!.stdin);
+    expect(leadOf(prompt)).toBe(LEAD + `- ${NEW_2}\n- ${NEW_1}\n\n(No baseline of main was given to this run: no failure is allowed by name.)`);
+    // Then what the final checks printed, as a check of a round is told (whole here: it is short) …
+    expect(prompt).toContain("## What this correction answers\n\n## The checks of round 1, as they ended\n");
+    expect(prompt).toContain(`### \`final.1\` — \`bun ${final}\` — exit code 1\n`);
+    expect(prompt).toContain("(fail) test/unit/new.test.ts > fresh [3ms]");
+    expect(prompt).toContain("FINAL-MARK: the end of what the final checks printed");
+    expect(prompt).toContain("What it printed (5 line(s), the whole of it):");
+    // … and the verdict of the review that accepted the candidate.
+    expect(prompt).toContain("## The verdict of the review that accepted the candidate of round 1\n\nscore 9\nMET C1: the file says so\n");
+    expect(prompt).toContain("finding F1 (minor, C1, made-by-the-model.txt:1): what is wrong — evidence: line 1 reads so");
+    expect(prompt).not.toContain("`final.2`"); // the round before is told; nothing of the round to come is there yet
+    canonical(committed(b));
+    committedIsPublic(b);
+  });
+
+  test("with a baseline of main the correction is told the failures that main has NOT, alone: those the baseline has are named as allowed, under the first lines", 180_000, () => {
+    const s = source();
+    const old = ["test/unit/old.test.ts > already on main", "test/unit/older.test.ts > also on main"];
+    const final = finalStandIn(s, [[...old, NEW_1], []]);
+    const baseline = join(s.folder, "baseline.txt");
+    writeFileSync(baseline, BASELINE);
+    script(s, { build: [versions[0], "version two, mended by the correction\n"], verdict: [V(9, ""), V(9, "")] });
+    const { box: b, r } = startWith(s, gradedOnFinal(final, ["--baseline", baseline]));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is FAILED (final-checks-failed)")]);
+    // the comparison of the final checks is kept in the record of the run, as that of a check of the round
+    expect(JSON.parse(text(join(runDir(b), "baseline-final.1.json")))).toMatchObject({ request: "final.1", exitCode: 1, baseline: 3, new: [NEW_1], allowedByName: false });
+    expect(JSON.parse(text(join(runDir(b), "baseline-final.1.json"))).failures).toEqual([...old, NEW_1].sort());
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    const prompt = String(asked(b).filter((x) => x.role === "build")[1]!.stdin);
+    expect(leadOf(prompt)).toBe(LEAD + `- ${NEW_1}\n\n(2 other failures are in the baseline of main: allowed by name, not this correction's to mend.)`);
+    expect(prompt).toContain("## The verdict of the review that accepted the candidate of round 1\n\nscore 9\n");
+  });
+
+  test("a correction after the final checks that changed NOTHING enters no round: the loop is BLOCKED (`candidate-unchanged`), the reopening is spent, and `--retry` on that candidate is refused (Q-6) and spends no more", 180_000, () => {
+    const s = source();
+    const final = finalStandIn(s, [[NEW_1], []]);
+    script(s, { build: [versions[0], versions[0]], verdict: [V(9, "minor"), V(9, "minor")] }); // the correction writes what the fix wrote
+    const { box: b, r } = startWith(s, gradedOnFinal(final));
+    expect(r.all).toContain("is FAILED (final-checks-failed)");
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([again.code, again.all]).toEqual([1, expect.stringContaining("is BLOCKED (candidate-unchanged)")]);
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final", "reopened", "corrected", "round"]);
+    expect(loopOf(b)).toMatchObject({ state: "blocked", rule: "candidate-unchanged", round: 2, reopened: 1 });
+    const before = reserved(b).length;
+    const refused = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([refused.code, refused.err]).toEqual([2, expect.stringContaining("is NOT opened: the candidate in the worktree is the candidate of round 2, and nothing changed since the round before")]);
+    expect([reserved(b).length, loopOf(b).reopened, journal(b).filter((e) => e.kind === "reopened").length]).toEqual([before, 1, 1]);
+  });
+
+  test("at most THREE corrections after final checks that fail, counted with every reopening of the loop: the fourth `--retry` is refused and names `--fresh`; so do the report of a resume, the status and the refusal of a new run beside the run", 300_000, () => {
+    const s = source();
+    const final = finalStandIn(s, [[NEW_1], [NEW_1], [NEW_1], [NEW_1], []]); // four times red, however it is corrected
+    script(s, { build: [versions[0], "mended one\n", "mended two\n", "mended three\n"], verdict: [V(9, "minor"), V(9, "minor"), V(9, "minor"), V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOnFinal(final));
+    expect(r.all).toContain("is FAILED (final-checks-failed)");
+    for (const n of [1, 2, 3]) {
+      const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+      expect([again.code, again.out, again.all]).toEqual([1, expect.stringContaining(`(reopened ${n} of 3): one correction more`), expect.stringContaining("is FAILED (final-checks-failed)")]);
+    }
+    expect(loopOf(b)).toMatchObject({ state: "failed", rule: "final-checks-failed", round: 4, reopened: 3, scores: [9, 9, 9, 9] });
+    expect(reserved(b).filter((x) => x.startsWith("final.") || x.startsWith("correct."))).toEqual(["final.1", "correct.2", "final.2", "correct.3", "final.3", "correct.4", "final.4"]);
+    const fourth = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    expect([fourth.code, fourth.err]).toEqual([2, expect.stringContaining("The loop was opened again three times in this run: it is not opened again")]);
+    expect(waysNamed(fourth.err)).toEqual(["--fresh"]);
+    const plain = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([plain.code, plain.all, waysNamed(plain.all)]).toEqual([1, expect.stringContaining("the loop is over, FAILED (final-checks-failed)"), ["--fresh"]]);
+    const status = cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b));
+    expect([status.code, waysOf(status.out), status.out.match(/its way:/g)?.length]).toEqual([0, ["--fresh"], 1]);
+    expect(statusJson(b).loop).toMatchObject({ state: "failed", rule: "final-checks-failed", reopened: 3 });
+    const refused = beside(b);
+    expect([refused.code, refused.err]).toEqual([2, expect.stringContaining("run aaaaaaaa of the workspace 0f0e0d0c is BLOCKED (final-checks-failed)")]);
+    expect([waysOf(refused.err), readdirSync(join(s.agents, b.ws, "runs"))]).toEqual([["--fresh"], ["aaaaaaaa"]]);
+  });
+
+  test("a loop that FAILED its final checks names its way in every text that names the ways of a run: the report of a resume, the status (its text and its JSON) and the refusal of a new run beside it, which needs --fresh", 180_000, () => {
+    const s = source();
+    const final = finalStandIn(s, [[NEW_1], []]);
+    script(s, { build: [versions[0]], verdict: [V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOnFinal(final));
+    expect(r.all).toContain("is FAILED (final-checks-failed)");
+    const report = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    expect([report.code, waysNamed(report.all)]).toEqual([1, ["--retry", "--fresh"]]);
+    expect(report.all).toContain("To go on IN THIS RUN: " + WAY);
+    const status = cmd(["flow", "status", ...withRun(b, [])], gradedEnv(b));
+    expect(status.out).toMatch(/the loop: [^\n]*\n(?:[^\n]*\n)*?  its way: `flow resume --id 0f0e0d0c --run aaaaaaaa --retry` opens ONE correction more in place/);
+    expect([waysOf(status.out), status.out.match(/its way:/g)?.length]).toEqual([["--retry", "--fresh"], 1]); // the loop is said once: never as a step under its line
+    expect([statusJson(b).rule, waysOf(String(statusJson(b).way))]).toEqual(["final-checks-failed", ["--retry", "--fresh"]]);
+    const refused = beside(b);
+    expect([refused.code, refused.err]).toEqual([2, expect.stringContaining("run aaaaaaaa of the workspace 0f0e0d0c is BLOCKED (final-checks-failed): its research, its candidate and what passed are kept there")]);
+    expect([waysOf(refused.err), readdirSync(join(s.agents, b.ws, "runs"))]).toEqual([["--retry", "--fresh"], ["aaaaaaaa"]]);
   });
 });

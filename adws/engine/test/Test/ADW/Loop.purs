@@ -7,7 +7,7 @@ module Test.ADW.Loop (cases) where
 
 import Prelude
 
-import Data.Array ((!!), length, take)
+import Data.Array ((!!), length, mapWithIndex, take)
 import Data.Either (Either(..), either)
 import Data.Int (even)
 import Data.Maybe (Maybe(..))
@@ -68,6 +68,39 @@ journalOfB30cd8e3At0405 =
   , "{\"v\":1,\"seq\":14,\"at\":1797796738032,\"kind\":\"round\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"055d289d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
   , "{\"v\":1,\"seq\":15,\"at\":1797797093651,\"kind\":\"verify\",\"round\":4,\"request\":\"verify.4\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
   , "{\"v\":1,\"seq\":16,\"at\":1797797136461,\"kind\":\"over\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"blocked\",\"rule\":\"coach-failed\",\"why\":\"the request `coach.4` ended with exit code 125\"}"
+  ]
+-- The journal of run `b30cd8e3` as the engine left it on 2026-12-21 at 09:39:28: twenty-five events, seq 0 to 24, copied from
+-- `agents/d60f71f3/runs/b30cd8e3/loop.jsonl`, the candidates shortened to their first eight signs. After the seventeen
+-- lines of 04:05: the coach asked again (`coach.4.2`, seq 18) answered, its correction was made (seq 19), round 5 was built,
+-- pinned, checked (exit code 0), reviewed at 9 (seq 23) and its final checks FAILED (seq 24: `final.5`, exit code 1): the
+-- engine then ended the loop `failed` (`final-checks-failed`), for good. One reopening was spent before (seq 8).
+journalOfB30cd8e3At0939 :: Array String
+journalOfB30cd8e3At0939 =
+  [ "{\"v\":1,\"seq\":0,\"at\":1797607705093,\"kind\":\"build\",\"round\":1,\"request\":\"build.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":1,\"at\":1797607705319,\"kind\":\"round\",\"round\":1,\"request\":\"\",\"exitCode\":0,\"candidate\":\"452b4e50\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":2,\"at\":1797608138983,\"kind\":\"verify\",\"round\":1,\"request\":\"verify.1\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":3,\"at\":1797608649043,\"kind\":\"corrected\",\"round\":1,\"request\":\"correct.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":4,\"at\":1797608649267,\"kind\":\"build\",\"round\":2,\"request\":\"build.2\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":5,\"at\":1797608649386,\"kind\":\"round\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"d55035ae\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":6,\"at\":1797609393252,\"kind\":\"verify\",\"round\":2,\"request\":\"verify.2\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":7,\"at\":1797795845896,\"kind\":\"over\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"blocked\",\"rule\":\"coach-failed\",\"why\":\"the request `coach.2` ended with exit code 125\"}"
+  , "{\"v\":1,\"seq\":8,\"at\":1797796038912,\"kind\":\"reopened\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":9,\"at\":1797796039146,\"kind\":\"build\",\"round\":3,\"request\":\"build.3\",\"exitCode\":0,\"candidate\":\"0b86cbd4\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":10,\"at\":1797796039230,\"kind\":\"round\",\"round\":3,\"request\":\"\",\"exitCode\":0,\"candidate\":\"0b86cbd4\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":11,\"at\":1797796399302,\"kind\":\"verify\",\"round\":3,\"request\":\"verify.3\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":12,\"at\":1797796735174,\"kind\":\"corrected\",\"round\":3,\"request\":\"correct.3\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":13,\"at\":1797796737937,\"kind\":\"build\",\"round\":4,\"request\":\"build.4\",\"exitCode\":0,\"candidate\":\"055d289d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":14,\"at\":1797796738032,\"kind\":\"round\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"055d289d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":15,\"at\":1797797093651,\"kind\":\"verify\",\"round\":4,\"request\":\"verify.4\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
+  , "{\"v\":1,\"seq\":16,\"at\":1797797136461,\"kind\":\"over\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"blocked\",\"rule\":\"coach-failed\",\"why\":\"the request `coach.4` ended with exit code 125\"}"
+  , "{\"v\":1,\"seq\":17,\"at\":1797806439116,\"kind\":\"extended\",\"round\":4,\"request\":\"coach.4\",\"exitCode\":125,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"limit-tokens\",\"why\":\"it is asked again as `coach.4.2`, bounded at 1451000 tokens\",\"limit\":1451000}"
+  , "{\"v\":1,\"seq\":18,\"at\":1797806518881,\"kind\":\"coach\",\"round\":4,\"request\":\"coach.4.2\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"verify-failed\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":19,\"at\":1797806557741,\"kind\":\"corrected\",\"round\":4,\"request\":\"correct.4\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":20,\"at\":1797806557975,\"kind\":\"build\",\"round\":5,\"request\":\"build.5\",\"exitCode\":0,\"candidate\":\"b92a9883\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":21,\"at\":1797806558068,\"kind\":\"round\",\"round\":5,\"request\":\"\",\"exitCode\":0,\"candidate\":\"b92a9883\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":22,\"at\":1797806951515,\"kind\":\"verify\",\"round\":5,\"request\":\"verify.5\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":23,\"at\":1797807150947,\"kind\":\"verdict\",\"round\":5,\"request\":\"review.5\",\"exitCode\":0,\"candidate\":\"\",\"score\":9,\"blocking\":0,\"major\":0,\"minor\":1,\"unmet\":0,\"findings\":[\"F1\"],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":24,\"at\":1797817168357,\"kind\":\"final\",\"round\":5,\"request\":\"final.5\",\"exitCode\":1,\"candidate\":\"b92a9883\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
   ]
 -- A verdict as a review may write it: at a score, about both criteria met, with one finding
 -- of a severity (none when the severity is empty).
@@ -255,7 +288,7 @@ cases =
         -- It fails once, then ends well: the next round opens after its own build.
         p2 <- phaseOf [ at 0 "build" (_ { round = 1, exitCode = 2 }), at 1 "corrected" (_ { round = 1 }), at 2 "build" (_ { round = 2 }), at 3 "round" (_ { round = 2, candidate = "bbbb" }) ]
         expectEq "at the check of round 2" VerifyRound p2
-    , it "a BLOCKED loop is opened again, IN PLACE (#519, #559): `reopened` opens one round more on the candidate that is there, the counts of failures start again and the cap of rounds is raised by one; at most three times, and never a loop that is verified or failed" do
+    , it "a BLOCKED loop is opened again, IN PLACE (#519, #559): `reopened` opens one round more on the candidate that is there, the counts of failures start again and the cap of rounds is raised by one; at most three times, and never a loop that is verified (a loop that FAILED its final checks is opened again at its correction: #797, the case after this one)" do
         let
           blocked = roundBelow 0 1 8 "same" <> [ at 5 "round" (_ { round = 2, candidate = "same" }) ] -- the correction changed nothing
           reopen k from = [ at from "reopened" (_ { round = k }), at (from + 1) "round" (_ { round = k + 1, candidate = "same" }) ]
@@ -269,9 +302,8 @@ cases =
         l3 <- folded again
         expectEq "three times" 3 l3.reopened
         expectTrue "a fourth is refused by the journal" (refusedJournal (again <> [ at 12 "reopened" (_ { round = 5 }) ]) "3 times in this run already")
-        -- Not opened again: a loop that is over as verified or as failed, and a loop that is not over.
+        -- Not opened again: a loop that is over as verified, and a loop that is not over.
         expectTrue "verified" (refusedJournal (roundAccepted 0 1 "a" <> [ at 3 "final" (_ { request = "final.1" }), at 4 "reopened" (_ { round = 1 }) ]) "not opened again")
-        expectTrue "failed" (refusedJournal (roundAccepted 0 1 "a" <> [ at 3 "final" (_ { exitCode = 1 }), at 4 "reopened" (_ { round = 1 }) ]) "not opened again")
         expectTrue "in progress" (refusedJournal [ at 0 "round" (_ { round = 1, candidate = "a" }), at 1 "reopened" (_ { round = 1 }) ] "waited for")
         -- The counts of failures start again: a check that failed twice before the block fails once after
         -- the reopening, and it is a correction that follows, not the coach.
@@ -297,6 +329,87 @@ cases =
         expectEq "after the tenth round, reopened once" (OpenRound 11) l10.phase
         expectEq "ten rounds" 10 l10.round
         expectEq "reopened once" 1 l10.reopened
+    , it "#797 (2026-12-21): final checks that fail on a failure that main has NOT do not end the run for good: `reopened` on a loop that FAILED stands it at ONE CORRECTION, in the next round; that round opens from its correction, under the ids of that round; a correction that changed nothing does not enter it; bounded by the three reopenings" do
+        let
+          -- A round `r` accepted at 9 whose final checks fail: three events, then the final one.
+          failedFinal r cand =
+            roundAccepted (3 * r - 3) r cand
+              <> [ at (3 * r) "final" (_ { round = r, request = "final." <> show r, exitCode = 1, candidate = cand }) ]
+
+          -- What one reopening writes and what follows it, with their numbers left to `numbered`: the reopening after
+          -- the round `r` that failed, the correction of round `r + 1`, and that round, accepted and failed in its turn.
+          once r cand =
+            [ at 0 "reopened" (_ { round = r })
+            , at 0 "corrected" (_ { round = r + 1, request = "correct." <> show (r + 1) })
+            ]
+              <> roundAccepted 0 (r + 1) cand
+              <> [ at 0 "final" (_ { round = r + 1, request = "final." <> show (r + 1), exitCode = 1, candidate = cand }) ]
+
+          numbered = mapWithIndex (\k e -> e { seq = k })
+
+          first = failedFinal 1 "aaaa"
+
+          second =
+            [ at 6 "build" (_ { round = 2, request = "build.2", candidate = "bbbb" })
+            , at 7 "round" (_ { round = 2, candidate = "bbbb" })
+            , at 8 "verify" (_ { round = 2, request = "verify.2" })
+            , at 9 "verdict" (_ { round = 2, request = "review.2", score = 9, minor = 1 })
+            , at 10 "final" (_ { round = 2, request = "final.2", candidate = "bbbb" })
+            ]
+
+          thrice = numbered (first <> once 1 "bbbb" <> once 2 "cccc" <> once 3 "dddd")
+        expectEq "failed before the reopening" (Over "failed" "final-checks-failed") =<< phaseOf first
+        l1 <- folded (first <> [ at 4 "reopened" (_ { round = 1 }) ])
+        expectEq "one correction, for the failures main has not" (CorrectRound "final-checks-failed") l1.phase
+        expectEq "in the next round" 2 l1.round
+        expectEq "reopened once" 1 l1.reopened
+        expectEq "the id of the correction" "correct.2" (requestId l1)
+        expectEq "the candidate that failed is kept" "aaaa" l1.candidate
+        -- The correction is a job of the loop: asked again when its limit of tokens in flight ends it (#739).
+        l1' <- folded (first <> [ at 4 "reopened" (_ { round = 1 }), at 5 "extended" (_ { round = 2, request = "correct.2", exitCode = 125, limit = 9000 }) ])
+        expectEq "asked again once" 1 l1'.again
+        expectEq "at the limit the event names" 9000 l1'.limit
+        expectEq "under the id of that asking" "correct.2.2" (requestId l1')
+        -- The correction made: the NEXT round opens (not the one after it), from its build.
+        let
+          correction = [ at 4 "reopened" (_ { round = 1 }), at 5 "corrected" (_ { round = 2, request = "correct.2" }) ]
+        expectEq "the opening of round 2" (OpenRound 2) =<< phaseOf (first <> correction)
+        expectEq "after the build of round 2, before its pin" (OpenRound 2) =<< phaseOf (first <> correction <> take 1 second)
+        l2 <- folded (first <> correction <> second)
+        expectEq "verified at last, in round 2" (Over "verified" "verified") l2.phase
+        expectEq "both rounds are reviewed" [ 9, 9 ] l2.scores
+        expectEq "the candidate verified is that of round 2" "bbbb" l2.candidate
+        -- A correction that changed nothing: the next round is not entered, as after any correction.
+        expectEq "blocked: the correction changed nothing" (Over "blocked" "candidate-unchanged") =<< phaseOf (first <> correction <> [ at 6 "round" (_ { round = 2, candidate = "aaaa" }) ])
+        -- Three times at most, counted with the reopenings of a blocked loop.
+        l4 <- folded thrice
+        expectEq "failed a fourth time, after three reopenings" (Over "failed" "final-checks-failed") l4.phase
+        expectEq "four rounds" 4 l4.round
+        expectEq "reopened three times" 3 l4.reopened
+        expectEq "reviewed four times, at 9" [ 9, 9, 9, 9 ] l4.scores
+        expectTrue "a fourth is refused by the journal" (refusedJournal (thrice <> [ at 22 "reopened" (_ { round = 4 }) ]) "3 times in this run already")
+        expectEq "what the rule says" "the final checks failed on the candidate that was accepted" (ruleSaid "final-checks-failed")
+    , it "the journal of run 2 of #499 (b30cd8e3) as the engine left it on 2026-12-21 at 09:39: FAILED at the final checks of round 5, after one reopening; under this rule a `reopened` after it stands the loop at the correction of round 6, and two reopenings are left" do
+        events <-
+          either (\why -> throwException (error ("a line of the journal cannot be read: " <> why))) pure
+            (traverse decodeEvent journalOfB30cd8e3At0939)
+        expectEq "twenty-five events" 25 (length events)
+        l <- folded events
+        expectEq "failed at the final checks of round 5" (Over "failed" "final-checks-failed") l.phase
+        expectEq "round 5, reopened once" [ 5, 1 ] [ l.round, l.reopened ]
+        expectEq "reviewed once, at 9" [ 9 ] l.scores
+        expectEq "the candidate that was accepted" "b92a9883" l.candidate
+        -- `flow resume --retry` writes the event that follows: the loop stands at its correction, in round 6.
+        let
+          next = at 25 "reopened" (_ { round = 5 })
+
+        opened <- folded (events <> [ next ])
+        expectEq "one correction more, for the failures main has not" (CorrectRound "final-checks-failed") opened.phase
+        expectEq "in round 6" 6 opened.round
+        expectEq "the id of the correction, a free one" "correct.6" (requestId opened)
+        expectEq "the candidate is kept" "b92a9883" opened.candidate
+        expectEq "reopened twice: one is left" 2 opened.reopened
+        expectEq "the coach asked last is still on record" (Just { round: 4, why: "verify-failed" }) opened.coach
     , it "the same score three rounds in a row, below the bar, stalls the grade" do
         p <- phaseOf (roundBelow 0 1 8 "a" <> roundBelow 5 2 8 "b" <> [ at 10 "round" (_ { round = 3, candidate = "c" }), at 11 "verify" (_ { round = 3 }), at 12 "verdict" (_ { round = 3, score = 8, major = 1 }) ])
         expectEq "stalled" (Over "blocked" "grade-stalled") p

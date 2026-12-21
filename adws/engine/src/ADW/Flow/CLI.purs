@@ -44,7 +44,7 @@ import Node.Process (setExitCode)
 import ADW.Args (Flags, givenOrNothing, on, parse, refuseWith, valueOf, valuesOf)
 import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, extraChecks, flowOf, givenCheckNames, hasLoop, knownChecks, plan, promptText, recipes, recipeOf, scopeOf, withDocs)
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
-import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, againLimit, askId, baseId, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
+import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, againLimit, afterFinalChecks, askId, baseId, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
 import ADW.Flow.Baseline (failuresOf, fresh, isNoneGiven, namesOf, noneGiven) as B
 import ADW.Flow.Printed (apartOf, headerOf, windowOf) as P
@@ -52,7 +52,7 @@ import ADW.Flow.Research (Research, parseResearch, researchText, toMeasure) as R
 import ADW.Flow.Limits (limitOf, limits, minutesText, mostOf, needsOf, recipesIn, stagesOf, usesOf, whyOf) as Lm
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
 import ADW.Host (appendLine, copyFile, getEnv, gitIn, listDir, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, runLogged, writePrivateExclusive)
-import ADW.Json (decInt, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
+import ADW.Json (decArrStr, decInt, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
 import ADW.Ledger (releaseLock, syncRun, takeLock)
 import Data.Argonaut.Core (Json)
@@ -809,7 +809,8 @@ capitalize text = toUpper (Str.take 1 text) <> Str.drop 1 text
 -- new run beside the run (`stoppedIn`), which wrote them apart (SPEC-560, rounds 1 to 3). A
 -- `--retry` that opens a round more always comes with the words that a candidate which did not
 -- change since the round before is not entered, and that the worktree is changed first by hand.
-loopWays :: Ctx -> L.Loop -> { retry :: String, capped :: String }
+-- A loop that FAILED its final checks has its own way (#797): one correction more in place.
+loopWays :: Ctx -> L.Loop -> { retry :: String, afterFinal :: String, capped :: String }
 loopWays ctx l =
   { retry:
       "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run
@@ -818,6 +819,13 @@ loopWays ctx l =
         <> " of "
         <> show L.reopenCap
         <> " so far; a candidate that did not change is not entered: the reopening is refused and none of the three is spent. Change the worktree first, by hand)"
+  , afterFinal:
+      "`flow resume --id " <> ctx.workspace <> " --run " <> ctx.run
+        <> " --retry` opens ONE correction more in place, told the failures that main has not; then the build, the check, the review and the final checks of the next round (reopened "
+        <> show l.reopened
+        <> " of "
+        <> show L.reopenCap
+        <> " so far)"
   , capped: "The loop was opened again three times in this run: it is not opened again"
   }
 
@@ -901,6 +909,15 @@ blocksOf ctx kept t l d found = proof <> loop <> research <> step
         , place: "(" <> r <> ")"
         , way: (if l.reopened < L.reopenCap then (loopWays ctx l).retry else (loopWays ctx l).capped) <> fresh
         } ]
+    -- A loop that FAILED its final checks (#797): the run is not over while a reopening is left —
+    -- `--retry` opens one correction more in place; a new run beside it is refused without `--fresh`.
+    true, L.Over "failed" r
+      | r == L.afterFinalChecks ->
+          [ { block: "loop"
+            , rule: r
+            , place: "(" <> r <> ")"
+            , way: (if l.reopened < L.reopenCap then (loopWays ctx l).afterFinal else (loopWays ctx l).capped) <> fresh
+            } ]
     _, _ -> []
 
   research = case researchBlockOf ctx kept.recipe t found of
@@ -1081,8 +1098,13 @@ resumeWith flags retry ctx = do
 -- A BLOCKED loop is opened again, IN PLACE (#519, #559): `--retry` writes `reopened` in the journal
 -- of the loop, and the next pass opens ONE round more on the candidate that is in the worktree. The
 -- research, the step that wrote and every request that settled stay: nothing is made again. At most
--- `reopenCap` times in a run; a loop that is not blocked (not begun, in progress, verified, failed)
--- is left as it stands, and so is a run that is not graded.
+-- `reopenCap` times in a run; a loop that is not blocked and did not fail its final checks (not
+-- begun, in progress, verified) is left as it stands, and so is a run that is not graded.
+-- A loop that FAILED its final checks is opened again at ONE CORRECTION (#797): the same event, and
+-- the next pass asks the correction of the round after the one that failed, told the failures that
+-- main has not; the round opens from it (ADW.Flow.Loop). The candidate in the worktree is NOT
+-- compared here, as it is for a blocked loop (Q-6): the correction is what changes it. One that
+-- changes nothing enters no round (`candidate-unchanged`), and the reopening is spent.
 reopenLoop :: Ctx -> Flags -> Kept -> Effect (Either String Unit)
 reopenLoop ctx flags kept
   | not kept.flow.graded || not (any (isLoopStep <<< _.kind) kept.recipe.steps) = pure (Right unit)
@@ -1091,17 +1113,23 @@ reopenLoop ctx flags kept
       case lE of
         Left why -> pure (Left why)
         Right l -> case l.phase of
-          L.Over "blocked" _
-            | l.reopened >= L.reopenCap ->
-                pure
-                  ( Left
-                      -- The same words as the report of the block and as the refusal of a new run (SPEC-560, round 3).
-                      ( "the loop of the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> ": " <> (loopWays ctx l).capped
-                          <> ". To begin from nothing, give --fresh: a new run beside a blocked one is refused without it (`flow start --id "
-                          <> ctx.workspace
-                          <> " --fresh …`)."
+          L.Over "failed" rule
+            | rule == L.afterFinalChecks && l.reopened >= L.reopenCap -> pure (Left (cappedSaid l))
+            | rule == L.afterFinalChecks -> do
+                r <- emit ctx l (_ { kind = "reopened", round = l.round })
+                case r of
+                  Left why -> pure (Left why)
+                  Right _ -> do
+                    _ <- mirror ctx flags
+                    log
+                      ( "--retry: the loop is opened again in place (reopened " <> show (l.reopened + 1) <> " of " <> show L.reopenCap
+                          <> "): one correction more, told the failures that main has not; round "
+                          <> show (l.round + 1)
+                          <> " opens from it"
                       )
-                  )
+                    pure (Right unit)
+          L.Over "blocked" _
+            | l.reopened >= L.reopenCap -> pure (Left (cappedSaid l))
             | otherwise -> do
                 -- The candidate in the worktree is read BEFORE `reopened` is written (SPEC-560, Q-6: the
                 -- recommended option, taken by the lead on 2026-12-20 under the window of the user): one
@@ -1143,6 +1171,13 @@ reopenLoop ctx flags kept
                               )
                             pure (Right unit)
           _ -> pure (Right unit)
+  where
+  -- The same words as the report of the block and as the refusal of a new run (SPEC-560, round 3).
+  cappedSaid l =
+    "the loop of the run " <> ctx.run <> " of the workspace " <> ctx.workspace <> ": " <> (loopWays ctx l).capped
+      <> ". To begin from nothing, give --fresh: a new run beside a blocked one is refused without it (`flow start --id "
+      <> ctx.workspace
+      <> " --fresh …`)."
 
 -- One pass: where the run stands in its recipe, and what is done about it. When a step
 -- was run, the ledger is read again and the next pass begins from what it says.
@@ -1844,7 +1879,8 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
           ]
       _ -> stop 3 [ "adw-flow: the documentation stands in the middle: `flow resume` goes on from its journal" ]
     -- The loop is over: what ended it is on record. A BLOCKED loop is opened again by `--retry`
-    -- (under its cap); a FAILED one is not.
+    -- (under its cap), one round more; a loop that FAILED its final checks too, at one correction
+    -- (#797); a VERIFIED one is over.
     Loop _ -> case l.phase of
       L.Over state rule ->
         stop 1
@@ -1859,12 +1895,17 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
           , -- A BLOCKED loop is opened again IN PLACE (#519, #559); a FAILED one is not: the final
             -- checks do not run twice in one run.
             -- One reading of the ways of a blocked loop (SPEC-560, rounds 1 to 3): at its cap it is not opened again.
-            if state == "blocked" && l.reopened >= L.reopenCap then
+            if state /= "verified" && l.reopened >= L.reopenCap then
               (loopWays ctx l).capped <> ". To begin from nothing: `flow start --id "
                 <> ctx.workspace
                 <> " --fresh …` (the research and the fix are made again). What the review and the coach said is kept with the run, under the attempts of `review` and `coach`."
             else if state == "blocked" then
               "To go on IN THIS RUN: " <> (loopWays ctx l).retry <> ". To begin from nothing: `flow start --id "
+                <> ctx.workspace
+                <> " --fresh …` (the research and the fix are made again). What the review and the coach said is kept with the run, under the attempts of `review` and `coach`."
+            else if state == "failed" then
+              -- One correction more after final checks that failed (#797): the report, the status and the refusal of a new run read one way.
+              "To go on IN THIS RUN: " <> (loopWays ctx l).afterFinal <> ". To begin from nothing: `flow start --id "
                 <> ctx.workspace
                 <> " --fresh …` (the research and the fix are made again). What the review and the coach said is kept with the run, under the attempts of `review` and `coach`."
             else
@@ -3039,6 +3080,8 @@ reasonSaid why = case why of
   _ -> why
 correctInstruction :: String
 correctInstruction = "Correct the checkout as you are told below: the smallest change that covers what the review found, or that makes the check pass. Add or change the tests it needs, and run them if your tools let you."
+afterFinalInstruction :: String
+afterFinalInstruction = "The candidate was accepted by its review and FAILED the final checks on the failures named first, above. Correct the checkout: the smallest change that makes each of them pass and covers its class. Change nothing else of what the review accepted. Add or change the tests it needs, and run them if your tools let you."
 
 -- The prompt of a job of the loop: what every step of the flow gets, the round instead of
 -- an attempt, and what the phase adds (the criteria, the shape of the answer, the findings).
@@ -3057,6 +3100,15 @@ loopPrompt ctx r fl wt l stage role instruction more = do
           { workspace: ctx.workspace, run: ctx.run, worktree: wt.path, branch: wt.branch }
       pure (Right (promptText framing fl r step ("round " <> show l.round) before <> "\n\n" <> checks <> more))
 
+-- The same prompt, with a LEAD before everything (#797): what a correction after final checks that failed is told
+-- FIRST stands before the step itself — the failures that main has not, by name. An empty lead adds nothing.
+loopPromptWith :: Ctx -> Recipe -> Flow -> Worktree -> L.Loop -> String -> Role -> String -> String -> String -> Effect (Either String String)
+loopPromptWith ctx r fl wt l stage role instruction lead more = do
+  promptE <- loopPrompt ctx r fl wt l stage role instruction more
+  pure
+    ( (\prompt -> if lead == "" then prompt else lead <> "\n\n" <> prompt) <$> promptE
+    )
+
 -- What the checks of a round RAN, told to the review, the coach and the correction (2026-12-18; the question 3
 -- of the tab work-adw-056, built on its recommended option). No step of a model has a shell: a review that is
 -- not told judges "nothing was run". The review of the second run of #481 scored 5 and marked its three criteria
@@ -3066,27 +3118,38 @@ loopPrompt ctx r fl wt l stage role instruction more = do
 -- of it when it is long (#556, `printedOf`). Nothing is summed and
 -- nothing is judged here: the receipt is given as it is.
 checksOfRound :: Ctx -> Flow -> Int -> Effect String
-checksOfRound ctx fl round = do
+checksOfRound ctx fl round =
   -- The build of the operator (when one was given) and the check of the round; a check that left no receipt
   -- is not spoken of.
-  parts <- mapMaybe identity <$> traverse one [ "build", "verify" ]
+  checksOf ctx fl "this round"
+    [ { stage: "build", request: "build." <> show round }
+    , { stage: "verify", request: "verify." <> show round }
+    ]
+
+-- The same, for any checks of the loop that ran (`checksOfRound`; and the final checks of the round before a
+-- correction that follows them: #797). `said` names them in the heading: `this round`, or `round 3`.
+checksOf :: Ctx -> Flow -> String -> Array { stage :: String, request :: String } -> Effect String
+checksOf ctx fl said checks = do
+  parts <- mapMaybe identity <$> traverse one checks
   pure
     if length parts == 0 then ""
     else
       joinWith "\n"
-        [ "## The checks of this round, as they ended"
+        [ "## The checks of " <> said <> ", as they ended"
         , ""
-        , "Commands of the OPERATOR, run in this checkout before you were asked. Their exit code and what they printed are facts of this round: a criterion that asks whether a test or a typecheck passes is read in them. What they did not run is still to be said."
+        , "Commands of the OPERATOR, run in this checkout before you were asked. Their exit code and what they printed are facts of "
+            <> said
+            <> ": a criterion that asks whether a test or a typecheck passes is read in them. What they did not run is still to be said."
         , ""
         , joinWith "\n\n" parts
         , ""
         ]
   where
-  one name = case commandOf fl name of
+  one check = case commandOf fl check.stage of
     [] -> pure Nothing
     argv -> do
       let
-        request = name <> "." <> show round
+        request = check.request
 
         base = ctx.dir <> "/receipts/" <> request
       codeM <- readIfThere (base <> ".json")
@@ -3335,7 +3398,8 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     L.CoachRound why ->
       withRequest l t "coach-failed" (launchCoach l why) (readCoach l why) (end l "blocked" "coach-invalid")
     L.CorrectRound why ->
-      withRequest l t "correct-failed" (launchCorrect l why)
+      withRequest l t "correct-failed"
+        (if why == L.afterFinalChecks then launchCorrectAfterFinal l else launchCorrect l why)
         (\_ -> pure (Right (blankEvent { kind = "corrected", round = l.round, request = L.requestId l })))
         (end l "blocked" "correct-failed")
     L.FinalChecks ->
@@ -3686,6 +3750,88 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     launchJob l "correct" Build "the correction of the round"
       (loopPrompt ctx r fl wt l "correct" Build correctInstruction ("## What this correction answers\n\n" <> given))
 
+  -- The correction after FINAL CHECKS THAT FAILED (#797). Its prompt begins with the failures that main has
+  -- NOT, by name (`finalLead`): the FIRST thing a correction reads. Then what those checks printed (a window
+  -- of it, as a check of a round is told) and the verdict of the review that accepted the candidate. The
+  -- round it stands in is the one AFTER the round that failed (ADW.Flow.Loop).
+  launchCorrectAfterFinal l = do
+    lead <- finalLead l
+    checks <- checksOf ctx fl ("round " <> show (l.round - 1)) [ { stage: "final", request: finalOf l } ]
+    verdictE <- verdictIn (l.round - 1)
+    let
+      verdict = case verdictE of
+        Left why -> "(the verdict of the review that accepted the candidate of round " <> show (l.round - 1) <> " could not be read: " <> why <> ")"
+        Right v -> verdictText v
+
+      told =
+        "## What this correction answers\n\n"
+          <> checks
+          <> "## The verdict of the review that accepted the candidate of round "
+          <> show (l.round - 1)
+          <> "\n\n"
+          <> verdict
+    launchJob l "correct" Build "the correction after the final checks"
+      (loopPromptWith ctx r fl wt l "correct" Build afterFinalInstruction lead told)
+
+  -- The request of the final checks of the round before the correction.
+  finalOf l = "final." <> show (l.round - 1)
+
+  -- The failures of the final checks of the round before that main has NOT (#797): read where the check was
+  -- judged. Its record (`baseline-final.<round>.json`) keeps them under `new` when the run has a baseline;
+  -- where the run has none, every failure the check named is one. With a baseline and no record (none could
+  -- be kept), they are read again from what the check printed.
+  finalFailuresOf l = do
+    let
+      request = finalOf l
+
+      recordFile = runDir ctx.agents ctx.workspace ctx.run <> "/baseline-" <> request <> ".json"
+    recordM <- readIfThere recordFile
+    printedM <- readIfThere (ctx.dir <> "/receipts/" <> request <> ".log")
+    baseM <- readIfThere (baselineFile ctx)
+    let
+      named = B.failuresOf (fromMaybe "" printedM)
+
+      withBaseline = case baseM of
+        Just baseText -> not (B.isNoneGiven baseText)
+        Nothing -> false
+
+      kept = do
+        text <- recordM
+        pure (Json.parse text >>= decObj "the comparison of a check with the baseline" >>= decArrStr "new")
+
+      new = case kept of
+        Just (Right names) -> names
+        _
+          | withBaseline -> B.fresh named (B.namesOf (fromMaybe "" baseM))
+          | otherwise -> named
+    pure { named, new, withBaseline }
+
+  -- The LEAD of that prompt: the failures that main has NOT, by name. With a baseline, the others are said
+  -- as allowed by name; a check that named no failing test says so.
+  finalLead l = do
+    final <- finalFailuresOf l
+    let
+      others = length final.named - length final.new
+
+      note
+        | not final.withBaseline = "(No baseline of main was given to this run: no failure is allowed by name.)"
+        | others == 0 = "(No other failure is named: every one the final checks named is above.)"
+        | otherwise =
+            "(" <> show others <> " other " <> (if others == 1 then "failure is" else "failures are")
+              <> " in the baseline of main: allowed by name, not this correction's to mend.)"
+    pure
+      if length final.new == 0 then
+        joinWith "\n"
+          [ "## The final checks failed and named no failing test", ""
+          , "Read what they printed, below, and correct what made them fail."
+          ]
+      else
+        joinWith "\n"
+          ( [ "## The failures that main has NOT: this correction makes them pass", "" ]
+              <> map (\n -> "- " <> n) final.new
+              <> [ "", note ]
+          )
+
   -- The plan of the coach of the round, as the correction after it is told it ("" when no coach
   -- was asked in the round).
   planOf l = do
@@ -3742,12 +3888,15 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
       )
 
   -- The verdict of the review of a round, read again from its answer.
-  verdictOf l = do
+  verdictOf l = verdictIn l.round
+
+  -- The same, for the round given (the round before a correction after failed final checks: #797).
+  verdictIn round = do
     tE <- readLedger ctx
     case tE of
       Left why -> pure (Left why)
-      Right t -> case latestAsk t ("review." <> show l.round) of
-        Nothing -> pure (Left ("no review of round " <> show l.round <> " is settled"))
+      Right t -> case latestAsk t ("review." <> show round) of
+        Nothing -> pure (Left ("no review of round " <> show round <> " is settled"))
         Just a -> do
           text <- answerAt ctx "review" a.attempt
           pure (L.parseVerdict fl.criteria text)

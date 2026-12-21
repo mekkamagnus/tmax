@@ -22,6 +22,7 @@ module ADW.Flow.Loop
   , bar
   , maxRounds
   , reopenCap
+  , afterFinalChecks
   , severities
   , blankEvent
   , emptyLoop
@@ -70,9 +71,15 @@ maxRounds :: Int
 maxRounds = 10
 
 -- The times a blocked loop is opened again in one run (#519, #559: a blocked run is continued,
--- never begun again). Then the command is refused and a new run is a decision.
+-- never begun again), and a loop that failed its final checks (#797). Then the command is
+-- refused and a new run is a decision.
 reopenCap :: Int
 reopenCap = 3
+
+-- The rule that ends a loop whose final checks failed, and the reason of the correction that
+-- follows when the loop is opened again after it (#797).
+afterFinalChecks :: String
+afterFinalChecks = "final-checks-failed"
 
 severities :: Array String
 severities = [ "blocking", "major", "minor" ]
@@ -282,7 +289,11 @@ data Phase
   -- `build-failed` after a check or a build of the operator failed twice in a row (#560: the
   -- coach reads what was printed before the block, and one correction follows its plan).
   | CoachRound String
-  | CorrectRound String -- a correction is made: the text is what it answers
+  -- A correction is made: the text is what it answers — what a check or a build printed, the plan
+  -- of the coach, or (after final checks that failed: #797) the failures that main has not. In
+  -- that last case the round is the one AFTER the round that failed, and the correction is its
+  -- first request.
+  | CorrectRound String
   | FinalChecks -- accepted: the final checks run once, on the candidate that was accepted
   | Over String String -- the loop is over: verified | failed | blocked, and by which rule
 
@@ -303,7 +314,9 @@ phaseName (OpenRound r) = "the opening of round " <> show r
 phaseName VerifyRound = "the check of the round"
 phaseName ReviewRound = "the verdict of the round"
 phaseName (CoachRound _) = "the plan of the coach"
-phaseName (CorrectRound why) = "the correction (" <> why <> ")"
+phaseName (CorrectRound why)
+  | why == afterFinalChecks = "the correction after the final checks"
+  | otherwise = "the correction (" <> why <> ")"
 phaseName FinalChecks = "the final checks"
 phaseName (Over _ _) = "nothing: the loop is over"
 
@@ -519,17 +532,31 @@ step l e = do
           Right l' { phase = CorrectRound why, coach = Just { round: e.round, why } }
       | otherwise ->
           Left ("event " <> show e.seq <> ": the coach was asked for " <> why <> ", and its event says " <> e.why)
-    CorrectRound _, "corrected" -> Right l' { phase = OpenRound (l'.round + 1) }
+    -- The correction after final checks that failed (#797) is the first request of ITS round: the
+    -- round opens, not the one after it. Every other correction ends the round it was made in.
+    CorrectRound why, "corrected"
+      | why == afterFinalChecks -> Right l' { phase = OpenRound l'.round }
+      | otherwise -> Right l' { phase = OpenRound (l'.round + 1) }
     FinalChecks, "final" ->
       if e.exitCode == 0 then Right l' { phase = Over "verified" "verified" }
-      else Right l' { phase = Over "failed" "final-checks-failed" }
+      else Right l' { phase = Over "failed" afterFinalChecks }
     -- A BLOCKED loop is opened again, in place (#519, #559): one round more on the candidate
     -- that is in the worktree. What settled stays settled. Bounded by `reopenCap`; a loop
-    -- that was verified, or failed its final checks, is not opened again: those are over.
+    -- that was verified is not opened again: that is over.
     _, "reopened" -> case l'.phase of
       Over "blocked" _
         | l'.reopened >= reopenCap -> Left ("event " <> show e.seq <> ": the loop was opened again " <> show reopenCap <> " times in this run already")
         | otherwise -> Right (l' { phase = OpenRound (l'.round + 1), reopened = l'.reopened + 1, verifyFails = 0, buildFails = 0 })
+      -- A loop that FAILED its final checks is opened again at ONE CORRECTION (#797): the candidate
+      -- was accepted by its review and failed on a failure that main has not, so what the round
+      -- before lacked is a correction, not a round on the same candidate. The correction stands in
+      -- the round AFTER the one that failed (`correct.<round + 1>`: a free id — `correct.<round>` may
+      -- be taken by a correction that was made before the round was accepted), and that round opens
+      -- from it, as every round does: its build, its candidate, its check, its review and its final
+      -- checks under the ids of that round. Counted with the reopenings of a blocked loop.
+      Over "failed" rule
+        | rule == afterFinalChecks && l'.reopened >= reopenCap -> Left ("event " <> show e.seq <> ": the loop was opened again " <> show reopenCap <> " times in this run already")
+        | rule == afterFinalChecks -> Right (l' { round = l'.round + 1, phase = CorrectRound afterFinalChecks, reopened = l'.reopened + 1, verifyFails = 0, buildFails = 0 })
       Over state _ -> Left ("event " <> show e.seq <> ": the loop is over as " <> state <> ": it is not opened again")
       -- A reopening the engine BEFORE #739 wrote after it blocked the loop on a job its limit of tokens ended
       -- (an end this rule reads as no end): it opened one round more then, and does so here. No other phase
