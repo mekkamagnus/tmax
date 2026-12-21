@@ -141,8 +141,9 @@ const OF_713 = ["major-mode-prefix-bindings"];
  *  (buffers.tlisp), and with it two functions that are not commands enter the callables — the table of its prompt
  *  (`buffer-index-table`) and the function that accepts a row (`buffer-index-accept`). The commands are the 274 and
  *  the callables the 1683 (the 1678 after #713 and these five: piece 2 of #690 adds `buffer-index-preview` and
- *  `markdown-tag-table`, the table of the list of the tags). */
-const OF_690 = ["buffer-index-accept", "buffer-index-pick", "buffer-index-preview", "buffer-index-table", "markdown-tag-table"];
+ *  `markdown-tag-table`, the table of the list of the tags; piece 3 adds `buffer-index-style`, the completion
+ *  style of the list: the 1684). */
+const OF_690 = ["buffer-index-accept", "buffer-index-pick", "buffer-index-preview", "buffer-index-style", "buffer-index-table", "markdown-tag-table"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */

@@ -3292,7 +3292,9 @@ by heading in the order of the buffer, without its @samp{#} marks,
 indented two cells by level after the first and with the number of its
 line beside it,
 as @samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the
-rows that hold what is typed.  While the selection moves, the buffer shows
+rows that hold what is typed.  A digit typed first keeps the headings of
+that level alone: @kbd{3} lists those of the third level, and what follows
+narrows them, as @samp{3 Folds}.  While the selection moves, the buffer shows
 the heading under the cursor, on the first row of the window.  @kbd{Enter}
 puts the cursor on the heading picked, at its first column; @kbd{C-g}
 closes the list and leaves the cursor and the viewport as they were, and
@@ -4466,7 +4468,9 @@ headings of the buffer opens in the completion stack, one row by heading
 in the order of the buffer, without its @samp{#} marks, indented two
 cells by level after the first and with the number of its line beside it,
 as @samp{Top  1} and @samp{  Two  3}.  Typing narrows the list to the rows
-that hold what is typed.  While the selection moves, the buffer shows
+that hold what is typed.  A digit typed first keeps the headings of that
+level alone, as @samp{3 Folds} for those of the third level.  While the
+selection moves, the buffer shows
 the heading under the cursor, on the first row of the window.  @kbd{Enter}
 puts the cursor on the heading picked, at its first column; @kbd{C-g}
 closes the list and leaves the cursor and the viewport as they were.  With

@@ -3021,9 +3021,14 @@ The manual of the editor says how a mode declares its index, under
 Open a list of the entries that @code{buffer-index} gives, one row by entry,
 and wait for a choice: the name of the entry without its marks, indented two
 cells by its level after the first, then the number of its line from 1.  Typing narrows the
-list.
+list.  A digit typed at the head of the input keeps the rows of that level
+alone (@code{3} or @code{3 }): the digit is matched against nothing, neither
+the text of a row nor the number of its line, and the rest of the input
+narrows those rows.  The narrowing is not code of this command: the table of
+the list answers the rows of the level, and the completion style of its
+category (@code{buffer-index-style}) gives the rest of the input to orderless.
 While the selection moves, the buffer shows the entry under the cursor.  The
-preview is not code of this command: the table of the list answers
+preview is not code of this command either: the table of the list answers
 @code{"preview"} in its metadata, which names a function
 (@code{buffer-index-preview}) that the completion stack asks with the value
 of the selected row; the stack itself puts the cursor and the viewport back
@@ -3032,6 +3037,21 @@ cursor on the line and the column of the entry picked; @kbd{C-g} closes the
 list and moves nothing.  When the buffer has no
 entry, the message is @samp{No headings found} and no list opens.  This
 command takes no argument.
+@end deffn
+
+@deffn Function buffer-index-style input candidates
+Give the candidates of @var{candidates} that match the rest of @var{input}
+as @code{orderless-filter-candidates} matches them.  It is the completion
+style of the pick-list over the index of a buffer, the style of the category
+@code{buffer-index} of @code{buffer-index-table}.  A digit at the head of
+@var{input}, alone or followed by a space, asks for a level and matches
+nothing itself: the table already answered the rows of that level, and the
+input is read from the character after the space (@samp{3 de} seeks
+@samp{de}).  Any other @var{input} is read whole.
+@example
+(buffer-index-style "3 de" (list (hashmap "value" "5:1" "display" "    Third deep  5" "level" 3) (hashmap "value" "1:1" "display" "Top 3  1" "level" 1)))  ; => (@{"value" "5:1" "display" "    Third deep  5" "level" 3 "spans" ((10 12)) "annotation-spans" ()@})
+(buffer-index-style "30" (list (hashmap "value" "1:1" "display" "Top 30  1" "level" 1)))  ; => (@{"value" "1:1" "display" "Top 30  1" "level" 1 "spans" ((4 6)) "annotation-spans" ()@})
+@end example
 @end deffn
 
 @deffn Function buffer-text

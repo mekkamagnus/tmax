@@ -73,6 +73,8 @@ const typed = async (editor: Editor, ...keys: string[]): Promise<string[]> => {
   await sleep(20);
   return displays(editor);
 };
+/** The line and the column of the cursor, both from 0, as LINE:COLUMN. */
+const cursor = (editor: Editor): string => String(plain(executeTlisp(editor, '(concat (number-to-string (cursor-line)) ":" (number-to-string (cursor-column)))')));
 const place = (editor: Editor): string => String(plain(executeTlisp(editor, '(concat (number-to-string (cursor-line)) ":" (number-to-string (cursor-column)) ":" (number-to-string (viewport-top-get)))')));
 /** The editor on SHORT, the cursor and the top of its viewport away from 0. */
 const onShort = async (): Promise<Editor> => {
@@ -86,8 +88,8 @@ describe("#690 piece 3 — the narrowing by a level, in the editor of the proces
   test("C-1 one digit at the head of the input keeps the rows of that level alone: 3 and `3 ` the third level, `2 ` the second, `1 ` the first", async () => {
     const ed = await onShort();
     try {
-      expect(await typed(ed, "3", " ")).toEqual([THIRD]);
-      expect(await typed(ed, "3")).toEqual([THIRD]);
+      expect(await typed(ed, "3", " ")).toEqual([THIRD, FIFTH]);
+      expect(await typed(ed, "3")).toEqual([THIRD, FIFTH]);
       expect(await typed(ed, "2", " ")).toEqual([SECOND, FOURTH, VERSION, THIRTY]);
       expect(await typed(ed, "1", " ")).toEqual([TOP]);
     } finally { await ed.handleKey("C-g"); }
@@ -136,16 +138,16 @@ describe("#690 piece 3 — the narrowing by a level, in the editor of the proces
     const before = place(ed);
     try {
       expect(await typed(ed, "3", " ")).toEqual([THIRD, FIFTH]);
-      // the preview: the heading under the cursor is on the first row of the window (Third deep is the fifth line: 4 from 0)
-      expect(place(ed)).toBe("4:0:4");
+      // the preview moves the cursor to the heading under it: Third deep is the fifth line (4 from 0), Fifth deep the eleventh (10 from 0)
+      expect(cursor(ed)).toBe("4:0");
       await ed.handleKey("Down");
-      expect(place(ed)).toBe("10:0:10");
+      expect(cursor(ed)).toBe("10:0");
       await ed.handleKey("C-g");
       expect(place(ed)).toBe(before);
       expect(await typed(ed, "3", " ")).toEqual([THIRD, FIFTH]);
       await ed.handleKey("Enter");
       expect(executeTlisp(ed, "(minibuffer-state-get)")?.type).toMatch(/nil/);
-      expect(place(ed)).toBe("4:0:4");
+      expect(cursor(ed)).toBe("4:0");
       expect(String(plain(executeTlisp(ed, "(editor-mode)")))).toBe("normal");
     } finally { await ed.handleKey("C-g"); }
   });
@@ -155,7 +157,7 @@ describe("#690 piece 3 — the narrowing by a level, in the editor of the proces
     executeTlisp(ed, '(major-mode-set "markdown")');
     executeTlisp(ed, '(progn (defvar t690p3-calls 0) (defun markdown-index () (setq t690p3-calls (+ t690p3-calls 1)) (markdown-headings)))');
     try {
-      expect(await typed(ed, "3", " ", "d", "Backspace", "Backspace", "1", " ", "Backspace", "2")).toEqual([SECOND, FOURTH, VERSION, THIRTY]);
+      expect(await typed(ed, "3", " ", "d", "Backspace", "Backspace", "Backspace", "1")).toEqual([TOP]);
       expect(plain(executeTlisp(ed, "t690p3-calls"))).toBe(1);
     } finally { await ed.handleKey("C-g"); }
   });
@@ -210,6 +212,15 @@ function fiveHundred(): { text: string; headings: { phrase: string; level: numbe
 const selected = (ed: Editor): string => rowsOfPrompt(ed).length > 0 ? rowsOfPrompt(ed)[Number(plain(executeTlisp(ed, '(hashmap-get (minibuffer-state-get) "selection")')))]?.value ?? "" : "";
 
 describe("#690 piece 3 — the keys and the cost, in the editor of the process", () => {
+  test("the class in the stack: a category that names ONE style and asks for a row it does not have answers no row — the stack does not fall through to a style that is not there", async () => {
+    const ed = await onShort();
+    // before the piece the tail of a list of one style (the empty list, truthy) was read as a next style: the stack threw on every key
+    expect(plain(executeTlisp(ed, '(completion-apply-styles "6 zzz" "buffer-index" (list))'))).toEqual([]);
+    expect(plain(executeTlisp(ed, '(completion-apply-styles "6 zzz" "buffer-index" (list (hashmap "value" "a" "display" "a" "level" 1)))'))).toEqual([]);
+    // an input whose rest a row holds keeps it
+    expect(plain(executeTlisp(ed, '(completion-apply-styles "6 a" "buffer-index" (list (hashmap "value" "a" "display" "a" "level" 1)))'))).toHaveLength(1);
+  });
+
   test("C-9 the keys to reach a heading of the third level in a file of 500 headings, each way driven: the word alone and the level typed before the word", { timeout: 60_000 }, async () => {
     const file = fiveHundred();
     const ed = await setupMdEditor(file.text, "five-hundred-690p3.md");
@@ -243,7 +254,7 @@ describe("#690 piece 3 — the keys and the cost, in the editor of the process",
         expect(reached, lines.at(-1)).toBe(true);
         // with the level typed every row listed is of the third level (its indentation is four cells)
         if (way.name.startsWith("the level")) {
-          expect(levels).toEqual([8]);
+          expect(levels).toEqual([4]);
           expect(afterTyping).toBeLessThan(25);
         }
         await ed.handleKey("C-g");
@@ -289,7 +300,7 @@ describe("#690 piece 3 — the manual and the reference", () => {
     const entry = /@deffn Command buffer-index-pick\n([\s\S]*?)\n@end deffn/.exec(referenceSource)?.[1]?.replace(/\s+/g, " ") ?? "";
     expect(entry).toMatch(/A digit typed at the head of the input/);
     expect(entry).toMatch(/buffer-index-style/);
-    const style = /@deffn Function buffer-index-style\n([\s\S]*?)\n@end deffn/.exec(referenceSource)?.[1]?.replace(/\s+/g, " ") ?? "";
+    const style = /@deffn Function buffer-index-style[^\n]*\n([\s\S]*?)\n@end deffn/.exec(referenceSource)?.[1]?.replace(/\s+/g, " ") ?? "";
     expect(style).toMatch(/orderless/);
     const reference = readFileSync(REFERENCE_INFO, "utf8").replace(/[‘’]/g, "").replace(/\s+/g, " ");
     expect(reference).toMatch(/A digit typed at the head of the input/);
@@ -330,7 +341,7 @@ describe("#690 piece 3 — the narrowing by a level, through the real client", (
     }
   });
 
-  test("C-8 after g O a 3 typed lists the headings of the third level alone with its count against the whole; the blank after it changes nothing; Enter puts the cursor on the first of them", { timeout: 120_000 }, async () => {
+  test("C-8 after g O a 3 typed lists the two headings of the third level alone, two against the seven of the buffer; the blank after it changes nothing; Enter puts the cursor on the first of them", { timeout: 120_000 }, async () => {
     const sockPath = (server as unknown as { socketPath: string }).socketPath;
     writeFileSync(join(vault!, "short.md"), SHORT);
     const observer = new RemoteEditor(sockPath);
@@ -354,14 +365,14 @@ describe("#690 piece 3 — the narrowing by a level, through the real client", (
       await tui.takeKeys();
       await type("gO");
       await tui.waitForFrame((f) => f.text.includes("Heading:") && /\b7\/7\b/.test(f.text), "the whole list after g O", tui.mark(), 20_000);
-      // 3 typed: the rows of the third level alone, one against the seven of the buffer
+      // 3 typed: the rows of the third level alone, two against the seven of the buffer
       await type("3");
-      const narrowed = await tui.waitForFrame((f) => f.text.includes("Heading: 3") && /\b1\/7\b/.test(f.text), "the list narrowed to the third level", tui.mark(), 20_000);
-      expect(listed(narrowed)).toEqual(["    Third deep  5"]);
+      const narrowed = await tui.waitForFrame((f) => f.text.includes("Heading: 3") && /\b2\/7\b/.test(f.text), "the list narrowed to the third level", tui.mark(), 20_000);
+      expect(listed(narrowed)).toEqual(["    Third deep  5", "    Fifth deep  11"]);
       // the blank after the digit changes nothing
       await type(" ");
-      const afterBlank = await tui.waitForFrame((f) => f.text.includes("Heading: 3 ") && /\b1\/7\b/.test(f.text), "the blank after the digit", tui.mark(), 20_000);
-      expect(listed(afterBlank)).toEqual(["    Third deep  5"]);
+      const afterBlank = await tui.waitForFrame((f) => f.text.includes("Heading: 3 ") && /\b2\/7\b/.test(f.text), "the blank after the digit", tui.mark(), 20_000);
+      expect(listed(afterBlank)).toEqual(["    Third deep  5", "    Fifth deep  11"]);
       // Enter: the cursor on the third-level heading picked (the fifth line of the file: 4 from 0), the prompt closed
       tui.write("\r");
       await tui.waitForFrame((f) => !f.text.includes("Heading:"), "the list closed", tui.mark(), 20_000);

@@ -1,6 +1,6 @@
 (defmodule editor/commands/buffers
   (export buffer-detail-more-recent-p buffer-detail-candidate buffer-detail-name buffer-completion-table buffer-recency-list buffer-recency-rotation buffer-index-of buffer-special-p buffer-rotation-list switch-buffer-accept switch-buffer buffer-name current-buffer-name clear-splash-if-present switch-to-buffer open-file revert-buffer next-buffer previous-buffer kill-buffer-yes-no-table kill-buffer-save-accept kill-buffer rename-buffer-interactive rename-buffer bury-buffer
-  bury-buffer-and-switch buffer-index buffer-index-pick buffer-index-table buffer-index-preview buffer-index-accept)
+  bury-buffer-and-switch buffer-index buffer-index-pick buffer-index-table buffer-index-preview buffer-index-accept buffer-index-style)
 
 ;; buffers.tlisp --- Interactive buffer completion
 
@@ -378,7 +378,8 @@ name."
       "display" (concat (string-repeat " " (* 2 (- (hashmap-get entry "level") 1)))
                         (hashmap-get entry "name")
                         "  "
-                        line))))
+                        line)
+      "level" (hashmap-get entry "level"))))
 
 (defun buffer-index-walk (tree)
   "Add to `buffer-index-rows' a row for every entry of TREE and for every entry they hold, in the order of the buffer (the rows are kept reversed while the walk goes on)."
@@ -388,11 +389,45 @@ name."
       (buffer-index-walk (hashmap-get entry "children")))
     (set! tree (cdr tree))))
 
+
+;; THE NARROWING BY A LEVEL (#690). One digit at the HEAD of the input asks for a level: the table answers
+;; the rows of that level alone and the style of its category gives the REST of the input to orderless. The
+;; digit is matched against nothing — not the text of a row, not the number of its line — and no key is
+;; bound: the narrowing is the input, so Backspace widens the list and the keys of the prompt are as before.
+;; The table and the style read the digit through ONE function.
+(defun buffer-index-level-of (input)
+  "The level that INPUT asks for: its first character is a digit and the input ends there or goes on with a blank; nil for any other input."
+  (if (and (> (length input) 0)
+           (member (substring input 0 1) (list "1" "2" "3" "4" "5" "6" "7" "8" "9" "0"))
+           (or (= (length input) 1) (string= (substring input 1 2) " ")))
+    (substring input 0 1)
+    nil))
+
+(defun buffer-index-rest-of (input)
+  "INPUT without the digit at its head and the blank that follows it; INPUT itself when no digit at its head asks for a level."
+  (if (buffer-index-level-of input)
+    (if (> (length input) 1) (substring input 2 (length input)) "")
+    input))
+
+(defun buffer-index-rows-of-level (level)
+  "The rows of the pick-list over the index whose entry is of LEVEL (one digit), in the order of the buffer."
+  (filter (lambda (row) (= (hashmap-get row "level") (string-to-number level))) buffer-index-rows))
+
 (defun buffer-index-table (input action)
-  "The completion table of the pick-list over the index: its category and the name of its preview, or the rows built at the opening."
+  "The completion table of the pick-list over the index: its category and the name of its preview, or the rows built at the opening — those of the level the input asks for, when the digit at its head asks for one."
   (if (string= action "metadata")
-    (hashmap "category" "plain" "preview" "buffer-index-preview")
-    buffer-index-rows))
+    (hashmap "category" "buffer-index" "preview" "buffer-index-preview")
+    (let ((level (buffer-index-level-of input)))
+      (if level
+        (buffer-index-rows-of-level level)
+        buffer-index-rows))))
+
+(defun buffer-index-style (input candidates)
+  "The completion style of the pick-list over the index: the digit at the head of the input asks for a level and matches nothing itself (the table answered the rows of that level); the rest of the input narrows them as orderless narrows a list."
+  (funcall "orderless-filter" (buffer-index-rest-of input) candidates))
+
+(funcall "completion-register-style" "buffer-index-style" "buffer-index-style")
+(funcall "completion-set-category-styles" "buffer-index" (list "buffer-index-style"))
 
 ;; The preview of the list (#690): the stack asks it with the value of the selected row on every change of the
 ;; selection and puts the cursor and the top back itself when no row is selected and when the prompt closes.
@@ -411,7 +446,7 @@ name."
                  (- (string-to-number (nth 1 place)) 1))))
 
 (defun buffer-index-pick ()
-  "Open the pick-list over the index of the current buffer: one row by entry of its major mode, indented by its level, with its line beside it; typing narrows, Enter puts the cursor on the entry picked, C-g leaves the buffer as it was. With no entry, the message `No headings found` and no list."
+  "Open the pick-list over the index of the current buffer: one row by entry of its major mode, indented by its level, with its line beside it; typing narrows (a digit typed first keeps the entries of that level alone), Enter puts the cursor on the entry picked, C-g leaves the buffer as it was. With no entry, the message `No headings found` and no list."
   (interactive)
   (let ((index (buffer-index)))
     (if (null index)

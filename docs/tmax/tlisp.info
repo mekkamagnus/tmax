@@ -2525,17 +2525,35 @@ File: tlisp.info,  Node: Editor API --- Buffer,  Next: Editor API --- Cursor,  P
      Open a list of the entries that ‘buffer-index’ gives, one row by
      entry, and wait for a choice: the name of the entry without its
      marks, indented two cells by its level after the first, then the
-     number of its line from 1.  Typing narrows the list.  While the
-     selection moves, the buffer shows the entry under the cursor.  The
-     preview is not code of this command: the table of the list answers
-     ‘"preview"’ in its metadata, which names a function
-     (‘buffer-index-preview’) that the completion stack asks with the
-     value of the selected row; the stack itself puts the cursor and the
-     viewport back when no row is selected and when the prompt closes.
-     ‘Enter’ puts the cursor on the line and the column of the entry
-     picked; ‘C-g’ closes the list and moves nothing.  When the buffer
-     has no entry, the message is ‘No headings found’ and no list opens.
-     This command takes no argument.
+     number of its line from 1.  Typing narrows the list.  A digit typed
+     at the head of the input keeps the rows of that level alone (‘3’ or
+     ‘3 ’): the digit is matched against nothing, neither the text of a
+     row nor the number of its line, and the rest of the input narrows
+     those rows.  The narrowing is not code of this command: the table
+     of the list answers the rows of the level, and the completion style
+     of its category (‘buffer-index-style’) gives the rest of the input
+     to orderless.  While the selection moves, the buffer shows the
+     entry under the cursor.  The preview is not code of this command
+     either: the table of the list answers ‘"preview"’ in its metadata,
+     which names a function (‘buffer-index-preview’) that the completion
+     stack asks with the value of the selected row; the stack itself
+     puts the cursor and the viewport back when no row is selected and
+     when the prompt closes.  ‘Enter’ puts the cursor on the line and
+     the column of the entry picked; ‘C-g’ closes the list and moves
+     nothing.  When the buffer has no entry, the message is ‘No headings
+     found’ and no list opens.  This command takes no argument.
+
+ -- Function: buffer-index-style input candidates
+     Give the candidates of CANDIDATES that match the rest of INPUT as
+     ‘orderless-filter-candidates’ matches them.  It is the completion
+     style of the pick-list over the index of a buffer, the style of the
+     category ‘buffer-index’ of ‘buffer-index-table’.  A digit at the
+     head of INPUT, alone or followed by a space, asks for a level and
+     matches nothing itself: the table already answered the rows of that
+     level, and the input is read from the character after the space (‘3
+     de’ seeks ‘de’).  Any other INPUT is read whole.
+          (buffer-index-style "3 de" (list (hashmap "value" "5:1" "display" "    Third deep  5" "level" 3) (hashmap "value" "1:1" "display" "Top 3  1" "level" 1)))  ; => ({"value" "5:1" "display" "    Third deep  5" "level" 3 "spans" ((10 12)) "annotation-spans" ()})
+          (buffer-index-style "30" (list (hashmap "value" "1:1" "display" "Top 30  1" "level" 1)))  ; => ({"value" "1:1" "display" "Top 30  1" "level" 1 "spans" ((4 6)) "annotation-spans" ()})
 
  -- Function: buffer-text
      Return entire buffer content as string.
@@ -10587,44 +10605,44 @@ Node: Tail Call Optimization99482
 Node: Standalone Runtime100164
 Node: Module System124659
 Node: Editor API --- Buffer126113
-Node: Editor API --- Cursor157472
-Node: Editor API --- Text Editing162884
-Node: Editor API --- Strings and Arrays187040
-Node: Editor API --- Search193536
-Node: Editor API --- Regular Expressions202053
-Node: Editor API --- Visual213466
-Node: Editor API --- Text Objects217164
-Node: Editor API --- Kill Ring260240
-Node: Editor API --- Undo/Redo261097
-Node: Editor API --- Modes275895
-Node: Editor API --- Files277084
-Node: Editor API --- JSON294004
-Node: Editor API --- Processes299101
-Node: Editor API --- Folds351119
-Node: Editor API --- Key Bindings360298
-Node: Editor API --- Modules360664
-Node: Editor API --- Hooks367443
-Node: Editor API --- Loading368233
-Node: Editor API --- Syntax369454
-Node: Editor API --- Major Modes386640
-Node: Editor API --- Minor Modes403014
-Node: Editor API --- Plugins409125
-Node: Editor API --- Windows410094
-Node: Editor API --- Registers410889
-Node: Editor API --- LSP411688
-Node: Editor API --- Navigation413857
-Node: Editor API --- Count Prefix431848
-Node: Editor API --- Dired432301
-Node: Editor API --- Replace443011
-Node: Editor API --- Indent443831
-Node: Editor API --- Miscellaneous444456
-Node: Editor API --- AST514346
-Node: Editor API --- Clipboard517915
-Node: Editor API --- Terminal & Viewport518652
-Node: Editor API --- Browse URL524739
-Node: Editor API --- Confirmations529087
-Node: Testing Framework546355
-Node: Index547734
+Node: Editor API --- Cursor159042
+Node: Editor API --- Text Editing164454
+Node: Editor API --- Strings and Arrays188610
+Node: Editor API --- Search195106
+Node: Editor API --- Regular Expressions203623
+Node: Editor API --- Visual215036
+Node: Editor API --- Text Objects218734
+Node: Editor API --- Kill Ring261810
+Node: Editor API --- Undo/Redo262667
+Node: Editor API --- Modes277465
+Node: Editor API --- Files278654
+Node: Editor API --- JSON295574
+Node: Editor API --- Processes300671
+Node: Editor API --- Folds352689
+Node: Editor API --- Key Bindings361868
+Node: Editor API --- Modules362234
+Node: Editor API --- Hooks369013
+Node: Editor API --- Loading369803
+Node: Editor API --- Syntax371024
+Node: Editor API --- Major Modes388210
+Node: Editor API --- Minor Modes404584
+Node: Editor API --- Plugins410695
+Node: Editor API --- Windows411664
+Node: Editor API --- Registers412459
+Node: Editor API --- LSP413258
+Node: Editor API --- Navigation415427
+Node: Editor API --- Count Prefix433418
+Node: Editor API --- Dired433871
+Node: Editor API --- Replace444581
+Node: Editor API --- Indent445401
+Node: Editor API --- Miscellaneous446026
+Node: Editor API --- AST515916
+Node: Editor API --- Clipboard519485
+Node: Editor API --- Terminal & Viewport520222
+Node: Editor API --- Browse URL526309
+Node: Editor API --- Confirmations530657
+Node: Testing Framework547925
+Node: Index549304
 
 End Tag Table
 

@@ -40,7 +40,9 @@
       (let ((style-function (hashmap-get completion-style-functions (car styles))))
         (if style-function
           (let ((result (funcall style-function input candidates)))
-            (if (and (null result) (cdr styles))
+            ;; the tail of a list of ONE style is the empty list, which is truthy: a style that answers no
+            ;; row is the end when no style follows it (#690)
+            (if (and (null result) (not (null (cdr styles))))
               (let ((fallback (hashmap-get completion-style-functions (car (cdr styles)))))
                 (if fallback (funcall fallback input candidates) candidates))
               result))
