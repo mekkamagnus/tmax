@@ -83,7 +83,9 @@ const modelUse = (model: string, costUSD?: number) => ({
 });
 /** The tokens of the two calls before the answer: FAKE_CLAUDE_STREAM_USAGE (`<n>,<n>`), all of a custom count in the input. */
 const usageOf = (n: number | undefined, usual: Usage): Usage => (n === undefined ? usual : { input: n, creation: 0, cacheRead: 0, output: 0 });
-const perCall = (process.env.FAKE_CLAUDE_STREAM_USAGE ?? "360,290").split(",").map((x) => (x.trim() === "" ? undefined : Number(x)));
+const customStream = process.env.FAKE_CLAUDE_STREAM_USAGE !== undefined;
+// Without the knob: the usual split of the two calls (undefined says so to "usageOf").
+const perCall: Array<number | undefined> = customStream ? (process.env.FAKE_CLAUDE_STREAM_USAGE ?? "").split(",").map((x) => (x.trim() === "" ? undefined : Number(x))) : [undefined, undefined];
 /** The text of the answer: the first line of the queue FAKE_CLAUDE_ANSWERS names (taken when the job answers), else the usual text. */
 const resultText = (): string => {
   const queue = process.env.FAKE_CLAUDE_ANSWERS;
@@ -106,12 +108,14 @@ const answer = (fields: Record<string, unknown>) =>
     session_id: "fake-session-1",
     ...fields,
   });
-const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 300 };
+
 // With FAKE_CLAUDE_STREAM_USAGE the answer says the SAME total as the calls of its stream (as the real CLI does): a
 // measure that says one and a limit that counts the other would be two usages for one job.
 const streamTotal = perCall.reduce<number>((sum, n) => sum + (n ?? 0), 0);
-const customStream = process.env.FAKE_CLAUDE_STREAM_USAGE !== undefined;
-const streamUsage = { input_tokens: streamTotal, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 };
+// The usage of the answer: the total of the stream when the knob is given, else the usual one.
+const usage = customStream
+  ? { input_tokens: streamTotal, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0 }
+  : { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 300 };
 const modelUseOf = (model: string, costUSD?: number) =>
   customStream
     ? { inputTokens: streamTotal, outputTokens: 0, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, ...(costUSD === undefined ? {} : { costUSD }), contextWindow: 200_000 }
@@ -221,24 +225,24 @@ switch (scenario) {
     break;
   }
   case "ok":
-    await say(answer({ total_cost_usd: 0.0123, streamUsage, modelUsage: { [reported]: modelUseOf(reported, 0.0123) } }));
+    await say(answer({ total_cost_usd: 0.0123, usage, modelUsage: { [reported]: modelUseOf(reported, 0.0123) } }));
     break;
   case "other-model":
-    await say(answer({ total_cost_usd: 0.0123, streamUsage, modelUsage: { "glm-other": modelUseOf("glm-other", 0.0123) } }));
+    await say(answer({ total_cost_usd: 0.0123, usage, modelUsage: { "glm-other": modelUseOf("glm-other", 0.0123) } }));
     break;
   case "two-models":
     await say(
-      answer({ total_cost_usd: 0.02, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123), "glm-fake[1m]": modelUseOf("glm-fake[1m]", 0.0077) } }),
+      answer({ total_cost_usd: 0.02, usage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123), "glm-fake[1m]": modelUseOf("glm-fake[1m]", 0.0077) } }),
     );
     break;
   case "error":
-    await say(answer({ subtype: "error_during_execution", is_error: true, result: "", total_cost_usd: 0.004, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.004) } }));
+    await say(answer({ subtype: "error_during_execution", is_error: true, result: "", total_cost_usd: 0.004, usage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.004) } }));
     break;
   case "error-flagged":
-    await say(answer({ is_error: true, total_cost_usd: 0.004, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.004) } }));
+    await say(answer({ is_error: true, total_cost_usd: 0.004, usage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.004) } }));
     break;
   case "max-turns":
-    await say(answer({ subtype: "error_max_turns", result: "", total_cost_usd: 0.03, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.03) } }));
+    await say(answer({ subtype: "error_max_turns", result: "", total_cost_usd: 0.03, usage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.03) } }));
     break;
   case "invalid":
     console.log("not json at all");
@@ -249,10 +253,10 @@ switch (scenario) {
     await say(answer({}));
     break;
   case "zero-cost":
-    await say(answer({ total_cost_usd: 0, streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0) } }));
+    await say(answer({ total_cost_usd: 0, usage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0) } }));
     break;
   case "partial-cost":
-    await say(answer({ streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123), "glm-fake[1m]": modelUseOf("glm-fake[1m]") } }));
+    await say(answer({ usage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123), "glm-fake[1m]": modelUseOf("glm-fake[1m]") } }));
     break;
   case "crash":
     console.error("boom: the CLI itself failed");
@@ -264,14 +268,14 @@ switch (scenario) {
     await Bun.sleep(Number(process.env.FAKE_CLAUDE_SLOW_MS ?? 1500));
     console.error("fake-claude: a warning while it works; SECRET-STDERR-MARKER-7d2b is not for a report");
     await Bun.sleep(Number(process.env.FAKE_CLAUDE_SLOW_MS ?? 1500));
-    await say(answer({ total_cost_usd: 0.0123, streamUsage, modelUsage: { [reported]: modelUseOf(reported, 0.0123) } }));
+    await say(answer({ total_cost_usd: 0.0123, usage, modelUsage: { [reported]: modelUseOf(reported, 0.0123) } }));
     break;
   case "stream-flood":
     await flood();
     break;
   case "hang":
     await Bun.sleep(30_000);
-    await say(answer({ streamUsage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123) } }));
+    await say(answer({ usage, modelUsage: { "glm-fake": modelUseOf("glm-fake", 0.0123) } }));
     break;
   default:
     console.error(`fake-claude: unknown scenario ${scenario}`);
