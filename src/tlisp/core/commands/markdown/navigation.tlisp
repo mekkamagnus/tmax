@@ -117,7 +117,7 @@
         (message "No parent heading"))))
 
 (defun markdown-heading-outline ()
-  "Pick a heading of the buffer from the list of them: the index of the buffer opens in the completion stack, one row by heading; Enter puts the cursor on the heading picked."
+  "List the headings of the buffer to pick one. The index of the buffer opens in the completion stack, one row by heading, indented by its level; Enter puts the cursor on the heading picked; C-g closes the list and moves nothing."
   (interactive)
   (funcall "buffer-index-pick"))
 
