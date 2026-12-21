@@ -398,16 +398,26 @@ describe("SPEC-445: the one function answers with the level of the key", () => {
   });
 
   test("C2 a key that is a binding and the beginning of a sequence at one level is answered a command, at the state and at a minor mode; the sequences after it cannot be typed", async () => {
-    // the editor's own keymaps: SPC e runs markdown-edit-src and begins SPC e b and SPC e e (the witness is read of the keymap of the state)
+    // #805: no key of the state keymap is a command and a prefix any more (SPC e is the prefix of the
+    // evaluation family, and SPC e e / SPC e b are typed for the first time), so the witness of the state
+    // level is made here, on the keymap of the state, as the minor-mode half below makes its own
     const state = "(nth (- (length (editor/keymaps/keymap-chain)) 1) (editor/keymaps/keymap-chain))";
     const plain = await open("help");
-    expect({ binding: ev(plain, `(${K}/keymap-ref-own ${state} "SPC e")`), prefix: ev(plain, `(${K}/keymap-prefix-own-p ${state} "SPC e")`) }).toEqual({ binding: "(markdown-edit-src)", prefix: true });
-    expect(resolve(plain, "SPC e")).toEqual(["state", "normal", "command", "(markdown-edit-src)"]);
-    for (const key of ["SPC e b", "SPC e e"]) expect({ key, answer: resolve(plain, key) }).toEqual({ key, answer: null }); // its beginning is no prefix
-    expect(thePage(plain).rows.filter((row) => row.key === "SPC e" || row.key.startsWith("SPC e ")).map((row) => pick(row))).toEqual([{ key: "SPC e", name: "[markdown-edit-src]", description: firstSentence(String(documentation(plain, "markdown-edit-src"))) }]);
-    // the press runs the command: it does not wait for another key
+    const stateKeymap = "(nth (- (length (editor/keymaps/keymap-chain)) 1) (editor/keymaps/keymap-chain))";
+    executeTlisp(plain, `(progn (defun t445-ww () "A binding and a prefix, at the state level." nil)
+      (editor/keymaps/keymap-set-key ${stateKeymap} "SPC w" "(t445-ww)")
+      (editor/keymaps/keymap-set-key ${stateKeymap} "SPC w w" "(t445-ww)"))`);
+    expect({ binding: ev(plain, `(${K}/keymap-ref-own ${state} "SPC w")`), prefix: ev(plain, `(${K}/keymap-prefix-own-p ${state} "SPC w")`) }).toEqual({ binding: "(t445-ww)", prefix: true });
+    expect(resolve(plain, "SPC w")).toEqual(["state", "normal", "command", "(t445-ww)"]);
+    expect(resolve(plain, "SPC w w")).toBeNull(); // its beginning is no prefix
     const calls = record(plain);
-    expect(await press(plain, calls, "SPC e")).toEqual({ asked: ["(markdown-edit-src)"], prefix: "", status: expect.any(String) });
+    // the press runs the command: it does not wait for another key
+    expect(await press(plain, calls, "SPC w")).toEqual({ asked: ["(t445-ww)"], prefix: "", status: expect.any(String) });
+    // SPC e is the prefix of the evaluation family now: the family is typed, and the prefix alone runs nothing
+    expect({ binding: ev(plain, `(${K}/keymap-ref-own ${state} "SPC e")`), prefix: ev(plain, `(${K}/keymap-prefix-own-p ${state} "SPC e")`) }).toEqual({ binding: null, prefix: true });
+    expect(resolve(plain, "SPC e")).toEqual(["state", "normal", "prefix"]);
+    expect(resolve(plain, "SPC e e")).toEqual(["state", "normal", "command", "(eval-last-sexp)"]);
+    expect((await press(plain, calls, "SPC e")).prefix).toBe("SPC e");
     // a minor mode: a binding of its keymap wins over a prefix of the same keymap
     const ed = await open("fundamental");
     executeTlisp(ed, `(progn (defun t445-qq () "A binding and a prefix." nil)

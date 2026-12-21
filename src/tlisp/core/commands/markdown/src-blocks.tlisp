@@ -9,7 +9,7 @@
           markdown-edit-src-abort)
 
 ;; src-blocks.tlisp — RFC-037 (#335): the editing half of org-babel parity.
-;; C-c ' / SPC e inside a fenced code block opens the block's content in a
+;; C-c ' inside a fenced code block opens the block's content in a
 ;; *Src-Edit:<lang>* buffer with the language's major mode (full syntax
 ;; highlighting, indentation, electric chars). C-c C-c writes the edit
 ;; buffer's text back between the fences; C-c C-k / C-g discard. The
@@ -476,7 +476,8 @@ content-start content-end), or nil outside a block."
       (editor-set-mode return-mode)
       (editor-set-status "src edit aborted"))))
 
-(key-bind "SPC e" "(markdown-edit-src)" "normal")
+;; #805: the SPC e binding is gone — SPC e is the prefix of the evaluation family now, and the
+;; command keeps the key of Org mode, C-c '.
 (key-bind "C-c '" "(markdown-edit-src)" "normal")
 
 (provide "markdown-commands/src-blocks")

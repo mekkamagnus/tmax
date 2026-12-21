@@ -718,14 +718,15 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         // the page and in the record of main
         if (label === NAME_INSIDE_A_NAME) expect({ label, live: page(ed, call).split("\n")[2], record: MAIN_PAGE(label).split("\n")[2] }).toEqual({ label, live: "[split-window-below] ()", record: "[split-window]-below ()" });
         if (label.startsWith("describe-function ")) {
-          // #393: the module of the REPL references key-bind, so the line of the references names it; #406: the
-          // module of the reload references it too, and is named after it, the last.
-          // Both are read apart and cut (as test/unit/help-text-424.test.ts does): the rest of the page is the record
+          // #393: the module of the REPL references key-bind, so the line of the references names it; #805: the
+          // module of the scratch references it too; #406: the module of the reload references it too, and is
+          // named after it, the last.
+          // The three are read apart and cut (as test/unit/help-text-424.test.ts does): the rest of the page is the record
           let text = page(ed, call);
           if (label === "describe-function key-bind (a function of TypeScript with an entry in the table)") {
             const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
             expect({ label, lastReference: line?.split(", ").pop() }).toEqual({ label, lastReference: "editor/commands/reload" });
-            text = text.replace(/, editor\/commands\/tlisp-repl, editor\/commands\/reload(\n)/, "$1");
+            text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/commands\/reload(\n)/, "$1");
           }
           // the docstring of help-follow has two sentences more since SPEC-445 (help-pages-445.ts cuts them exactly)
           const mine = withoutSourceSection(withoutBracketsOfTheSignature(label, text));

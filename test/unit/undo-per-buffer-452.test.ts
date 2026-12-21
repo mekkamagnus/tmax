@@ -543,21 +543,24 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
     } finally { f.dispose(); }
   }, 60_000);
 
-  test("U-4 the splash put back into an emptied *scratch* is the same buffer: what emptied it can be undone", async () => {
+  test("U-4 the message put back into an emptied *scratch* is text of the same buffer: what the person erased can still be undone", async () => {
     const f = await open();
     try {
       const ed = f.editor;
-      // *scratch* is emptied outside the bookends first (it holds the splash), then a recorded edit puts text in it
+      // *scratch* is emptied outside the bookends first (it holds the message, #805), then a recorded edit puts text in it
       executeTlisp(ed, '(progn (if (member "*scratch*" (buffer-list)) nil (buffer-create "*scratch*")) (switch-to-buffer "*scratch*") (buffer-set-read-only nil "*scratch*") (let ((lines (buffer-line-count))) (when (> lines 1) (let ((last-line (- lines 1))) (buffer-delete-range 0 0 last-line 100000)))) nil)');
       expect(textOf(ed, "*scratch*")).toBe(""); // the buffer is empty before its first recorded edit
       executeTlisp(ed, '(progn (cursor-move 0 0) (undo-begin) (buffer-insert "kept text") (undo-commit "typed") nil)');
       // the buffer is emptied by a recorded edit
       executeTlisp(ed, '(progn (undo-begin) (buffer-delete-range 0 0 0 10) (undo-commit "erased") (message "") nil)');
       expect(textOf(ed, "*scratch*")).toBe("");
-      ed.showSplashIfEmpty(); // pressed by hand: the editor calls it once, at its start, after the init file (server.ts:1065); here after two recorded edits
-      expect({ text: textOf(ed, "*scratch*").slice(0, 20), items: ev(ed, "(undo-history-count)"), readonly: ev(ed, '(buffer-read-only-p "*scratch*")') }).toEqual({ text: TextBufferImpl.SPLASH_TEXT.slice(0, 20), items: 2, readonly: true });
-      executeTlisp(ed, '(progn (buffer-set-read-only nil "*scratch*") nil)');
+      ed.showSplashIfEmpty(); // pressed by hand: the editor calls it once, at its start, after the init file (server.ts); here after two recorded edits
+      // the message goes in as text of the SAME buffer (an insert with no bookends of its own: no item
+      // of the history), the buffer is not read-only, and the recorded edits stay under it
+      expect({ text: textOf(ed, "*scratch*").slice(0, 20), items: ev(ed, "(undo-history-count)"), readonly: ev(ed, '(buffer-read-only-p "*scratch*")') }).toEqual({ text: ";; This buffer is fo", items: 2, readonly: false });
       await press(ed, "u");
+      // the undo of the erase gives the person's text back; the message, which stood uncommitted in
+      // the range, goes with it
       expect({ text: textOf(ed, "*scratch*"), status: ev(ed, "(undo-get-status)") }).toEqual({ text: "kept text", status: "Undid: erased" });
     } finally { f.dispose(); }
   }, 60_000);
@@ -573,7 +576,7 @@ describe("SPEC-452 U-4: a buffer that dies or takes another name", () => {
     } finally { f.dispose(); }
   }, 60_000);
 
-  test("U-4 a tab opened under the name *scratch* is another buffer too: only the splash keeps the history of that name", async () => {
+  test("U-4 a tab opened under the name *scratch* is another buffer too: only the buffer the editor made keeps the history of that name", async () => {
     const f = await open();
     try {
       const ed = f.editor;

@@ -85,10 +85,6 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
   // only; #381: not ONE UTF-16 code unit only — an emoji is two, and every
   // key of a joined sequence is text). isTextKey says what text is.
   if (isTextKey(key, normalizedKey)) {
-    // Clear the splash screen on first keystroke (like vim's intro). The logic
-    // lives in T-Lisp (buffers.tlisp::clear-splash-if-present); the handler is a
-    // thin router and does no buffer mutation inline.
-    editor.executeCommand("(clear-splash-if-present)");
     const escapedKey = editor.escapeKeyForTLisp(key);
     // #149: route through insert-char so overwrite-mode / electric-pair-mode
     // (minor modes) apply. With both off, insert-char is a plain buffer-insert,

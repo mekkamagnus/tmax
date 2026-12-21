@@ -622,7 +622,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
     } finally { fixture.dispose(); }
   });
 
-  test("S-8 the page of apropos-documentation for `form` is the record of main and twelve rows (those of the three functions whose docstring this change rewrote, those of the five names of #435 whose docstring holds the word, that of help-references-list, which SPEC-445 added, those of the two functions of the REPL, #393, whose docstring holds the word, and that of reload-module, #406, whose docstring holds the word), without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
+  test("S-8 the page of apropos-documentation for `form` is the record of main and fourteen rows (the row of eval-defun and that of the interaction mode are the two of #805) (those of the three functions whose docstring this change rewrote, those of the five names of #435 whose docstring holds the word, that of help-references-list, which SPEC-445 added, those of the two functions of the REPL, #393, whose docstring holds the word, and that of reload-module, #406, whose docstring holds the word), without the row of describe-binding-line (SPEC-445 removed the function)", async () => {
     const fixture = await open();
     try {
       const ed = fixture.editor;
@@ -633,9 +633,12 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // #393: the two rows of the REPL are the last two: each its name and the first line of its docstring, opened
       // by the empty line that ends the row before (the record ends with the row before them, without that line)
       // #406: the row of reload-module is the last, after the two of the REPL (its docstring holds the word too)
-      expect(docPage.splice(-3)).toEqual([
+      expect(docPage.splice(-6)).toEqual([
         "", "[reload-module]  (function)",
         "  Load the module NAME again into the running editor, from the file PATH. Without PATH, from the file the module was loaded from; in a binary, when that is not a file on the disk, from the first file of the module that the loader finds there. The new definitions take effect at once; a defvar keeps its value; a form that fails leaves the module as it was. With NAME nil, the module is the one the file PATH declares. Answers t; an error of the file is signaled with its place. Without NAME, in a T-Lisp file buffer: the same as SPC l r.",
+        // #805: the doc of the interaction mode holds the word too, and sorts after the functions
+        "", "[lisp-interaction]  (major-mode)",
+        "  T-Lisp interaction (the *scratch* buffer): C-j prints the value of the form before the point into the buffer; the defun at the point is evaluated by C-M-x.",
       ]);
       expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",
@@ -655,9 +658,11 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         ["[expand-macro-call]", "  Run once the macro bound to the head of FORM on the arguments of the form, not evaluated, and give the expansion in a list of one element. Give nil when FORM is not a list, when the list is empty and when its head is bound to no macro in the global environment. An error made by the macro is signalled. macroexpand-1 and macroexpand are written in T-Lisp over this primitive."],
         ["[macroexpand-1]", "  Give FORM expanded once by the macro bound to its head. The arguments of the macro are not"],
         ["[macroexpand]", "  Give FORM expanded by the macro bound to its head, then by the macro bound to the head of that"],
+        // #805: the docstring of eval-defun holds the word `form`
+        ["[eval-defun]", "  Evaluate the top-level form at or before the point. The form is evaluated under the file of the buffer as its source name; the result, or the error, is echoed to *Messages* and the status line; with no form at the point the status line says so."],
       ]);
       const rowNames = [...docRows.keys()];
-      expect({ rowsReadOneByOne: rowNames.length, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: rowNames.length + 2 }).toEqual({ rowsReadOneByOne: 9, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: 11 }); // the count of the title
+      expect({ rowsReadOneByOne: rowNames.length, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: rowNames.length + 2 }).toEqual({ rowsReadOneByOne: 10, rowsOfTheReplAbove: 2, rowsBeyondTheRecord: 12 }); // the count of the title
       // SPEC-445: describe-binding-line is gone (the page of the mode writes its rows another way); its row
       // is on the record and not on the page
       expect({ onMain: mainDocPage.some((l) => isRowOf(l, "[describe-binding-line]")), onPage: docPage.some((l) => isRowOf(l, "[describe-binding-line]")) }).toEqual({ onMain: true, onPage: false });
@@ -799,7 +804,13 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       const rowsOf641 = ROWS_OF_681;
       const liveDefun = withoutRows(page(ed, callOf("helpgrep-run defun")).split("\n"), rowsOf641).join("\n");
       const recordDefun = withoutRows(MAIN_PAGE("helpgrep-run defun").split("\n"), rowsOf641).join("\n");
-      expect(withoutLineNumbers(liveDefun)).toBe(withoutLineNumbers(recordDefun));
+      // #805: three lines of the manual hold the word now (the two items that name eval-defun and the
+      // line of the chapter of evaluation); they are read apart, and the rest of the page is the record
+      const theThreeOf805 = (t: string): string => t
+        .replace("tmax.texinfo: Evaluate the top-level form at the cursor (@code{eval-defun}): the form\n", "")
+        .replace("tmax.texinfo: Evaluate the top-level form at the cursor (@code{eval-defun}): the form\n", "")
+        .replace("tmax.texinfo: top-level form at the cursor by @kbd{SPC e f} (@code{eval-defun});\n", "");
+      expect(theThreeOf805(withoutLineNumbers(liveDefun))).toBe(withoutLineNumbers(recordDefun).replace("Helpgrep: defun  (14 matches)", "Helpgrep: defun  (17 matches)"));
     } finally { fixture.dispose(); }
   });
 

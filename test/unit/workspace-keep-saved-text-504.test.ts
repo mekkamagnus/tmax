@@ -275,14 +275,14 @@ describe("SPEC-504 C-1 to C-6: a load keeps the text that was saved", () => {
 
 const N = 5;
 
-/** The writes `first` to `last` of the workspace `default`: write k holds `version k` in *scratch*. Write 1 creates the workspace. */
+/** The writes `first` to `last` of the workspace `default`: write k holds `version k` in notes.txt (the vehicle of the texts; *scratch* is not written any more, #805). Write 1 creates the workspace. */
 const writeVersions = async (manager: WorkspaceManager, last: number, first: number = 1): Promise<void> => {
   for (let k = first; k <= last; k++) {
     const workspace = k === 1
       ? (await manager.create("default").run())
       : (await manager.load("default").run());
     if (Either.isLeft(workspace)) throw new Error(workspace.left);
-    workspace.right.buffers.set("*scratch*", TextBufferImpl.create(`version ${k}\n`));
+    workspace.right.buffers.set("notes.txt", TextBufferImpl.create(`version ${k}\n`));
     const saved = await manager.save(workspace.right).run();
     if (Either.isLeft(saved)) throw new Error(saved.left);
   }
@@ -297,13 +297,13 @@ describe("SPEC-504 C-11, C-12: the previous versions of a workspace", () => {
       const dir = join(p.home, ".config/tmax/workspaces");
       const names = readdirSync(dir).sort();
       expect(names).toEqual(["default.json", "default.json.1", "default.json.2", "default.json.3", "default.json.4", "default.json.5", "default.json~"]);
-      const textAt = (name: string): string | undefined => contentOf(readFileSync(join(dir, name), "utf8"), "*scratch*");
+      const textAt = (name: string): string | undefined => contentOf(readFileSync(join(dir, name), "utf8"), "notes.txt");
       expect(textAt("default.json")).toBe(`version ${N + 2}\n`);
       expect(textAt("default.json~")).toBe(`version ${N + 1}\n`);
       const older = [1, 2, 3, 4, 5].map((k) => textAt(`default.json.${k}`));
       expect(older).toEqual(["version 5\n", "version 4\n", "version 3\n", "version 2\n", "version 1\n"]);
       await writeVersions(manager, N + 3, N + 3);
-      const after = readdirSync(dir).sort().map((name) => contentOf(readFileSync(join(dir, name), "utf8"), "*scratch*"));
+      const after = readdirSync(dir).sort().map((name) => contentOf(readFileSync(join(dir, name), "utf8"), "notes.txt"));
       // The order of `readdirSync` sorted: `default.json`, then `.1` to `.5`, then `default.json~`.
       expect(after).toEqual([`version ${N + 3}\n`, "version 6\n", "version 5\n", "version 4\n", "version 3\n", "version 2\n", `version ${N + 2}\n`]);
     } finally { p.release(); }
@@ -323,7 +323,7 @@ describe("SPEC-504 C-11, C-12: the previous versions of a workspace", () => {
       expect(readdirSync(dir).sort()).toEqual(["renamed.json", "renamed.json.1", "renamed.json.2", "renamed.json.3", "renamed.json.4", "renamed.json.5", "renamed.json~"]);
       const loaded = await manager.load("renamed").run();
       if (Either.isLeft(loaded)) throw new Error(loaded.left);
-      expect(textOf(loaded.right, "*scratch*")).toBe(`version ${N + 2}\n`);
+      expect(textOf(loaded.right, "notes.txt")).toBe(`version ${N + 2}\n`);
     } finally { p.release(); }
   });
 
@@ -352,11 +352,11 @@ describe("SPEC-504 C-11, C-12: the previous versions of a workspace", () => {
   });
 });
 
-/** What `default` holds in *scratch* after a load by a manager which holds nothing. */
+/** What `default` holds in notes.txt after a load by a manager which holds nothing. */
 const loadText = async (): Promise<string> => {
   const loaded = await new WorkspaceManager().load("default").run();
   if (Either.isLeft(loaded)) throw new Error(loaded.left);
-  return textOf(loaded.right, "*scratch*");
+  return textOf(loaded.right, "notes.txt");
 };
 
 // ── C-9, C-10: the server of a daemon without a frame ───────────────────────
@@ -745,7 +745,7 @@ describe("SPEC-504, round 3: the sentence of the workspace of the frame, and the
       writeFileSync(join(p.home, "a.txt"), "CHANGED ON DISK AFTER THE SAVE\n");
       const second = await manager.load("default").run();
       if (Either.isLeft(second)) throw new Error(second.left);
-      second.right.buffers.set("*scratch*", TextBufferImpl.create("another change\n"));
+      second.right.buffers.set("notes.txt", TextBufferImpl.create("another change\n"));
       expect((await manager.save(second.right).run())._tag).toBe("Right");
       // The date beside the OLD text of a.txt is the one of the save which matched, not the one of the file now.
       const stampKept = stampIn(p.file, "a.txt");
@@ -1525,22 +1525,23 @@ describe("SPEC-504, round 7: the kept open made once, and what it reads", () => 
       // A text changes: `~` holds the text before, and no numbered version yet.
       const one = await manager.load("default").run();
       if (Either.isLeft(one)) throw new Error(one.left);
-      one.right.buffers.set("*scratch*", TextBufferImpl.create("one\n"));
+      one.right.buffers.set("notes.txt", TextBufferImpl.create("one\n"));
       expect((await manager.save(one.right).run())._tag).toBe("Right");
       const afterOne = versionsOf(p.dir);
       // The copy of the seed moves to `.1`; what was the main file is `~`.
       expect(Object.keys(afterOne).sort()).toEqual(["default.json.1", "default.json~"]);
-      expect(contentOf(afterOne["default.json~"]!, "*scratch*")).toBe("");
+      // the seed held only *scratch*, which is written no more (#805): the copy holds no vehicle
+      expect(contentOf(afterOne["default.json~"]!, "notes.txt")).toBeUndefined();
       expect(contentOf(afterOne["default.json.1"]!, "a.txt")).toBeUndefined();
       // A text changes again: `~` holds "one", and `.1` holds what `~` held.
       const two = await manager.load("default").run();
       if (Either.isLeft(two)) throw new Error(two.left);
-      two.right.buffers.set("*scratch*", TextBufferImpl.create("two\n"));
+      two.right.buffers.set("notes.txt", TextBufferImpl.create("two\n"));
       expect((await manager.save(two.right).run())._tag).toBe("Right");
       const afterTwo = versionsOf(p.dir);
       expect(Object.keys(afterTwo).sort()).toEqual(["default.json.1", "default.json.2", "default.json~"]);
-      expect([contentOf(afterTwo["default.json~"]!, "*scratch*"), contentOf(afterTwo["default.json.1"]!, "*scratch*"), contentOf(afterTwo["default.json.2"]!, "a.txt")])
-        .toEqual(["one\n", "", undefined]);
+      expect([contentOf(afterTwo["default.json~"]!, "notes.txt"), contentOf(afterTwo["default.json.1"]!, "notes.txt"), contentOf(afterTwo["default.json.2"]!, "a.txt")])
+        .toEqual(["one\n", undefined, undefined]);
     } finally { p.release(); }
   });
 
@@ -1801,7 +1802,8 @@ describe("SPEC-504, round 8: the rules of the editor at the door, and the status
       ws.bufferMetadata = rekey(ws.bufferMetadata);
       ws.bufferModeStates = rekey(ws.bufferModeStates);
       await save();
-      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.name)]).toEqual([versions, ["*scratch*", "notes"]]);
+      // *scratch* is written no more (#805); the editor makes it again at its start, the manager does not
+      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.name)]).toEqual([versions, ["notes"]]);
       // (5) its file renamed (another file of the same text): the file is written, no version moves.
       const moved = join(p.home, "moved.txt");
       writeFileSync(moved, "SAME A\n");
@@ -1812,11 +1814,11 @@ describe("SPEC-504, round 8: the rules of the editor at the door, and the status
       ws.buffers.set("empty.txt", TextBufferImpl.create(""));
       ws.bufferMetadata.set("empty.txt", { name: "empty.txt", modified: false, cursorLine: 0, cursorColumn: 0 });
       await save();
-      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.name)]).toEqual([versions, ["*scratch*", "notes", "empty.txt"]]);
+      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.name)]).toEqual([versions, ["notes", "empty.txt"]]);
       ws.buffers.delete("empty.txt");
       ws.bufferMetadata.delete("empty.txt");
       await save();
-      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.name)]).toEqual([versions, ["*scratch*", "notes"]]);
+      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.name)]).toEqual([versions, ["notes"]]);
       // (8) two buffers which exchange their texts: no text is lost — no version moves. (A text added, before: the versions moved.)
       const second = join(p.home, "second.txt");
       writeFileSync(second, "SECOND\n");
@@ -1828,7 +1830,7 @@ describe("SPEC-504, round 8: the rules of the editor at the door, and the status
       ws.buffers.set("notes", TextBufferImpl.create("SECOND\n"));
       ws.buffers.set("second.txt", TextBufferImpl.create("SAME A\n"));
       await save();
-      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.content)]).toEqual([beforeTheExchange, ["", "SECOND\n", "SAME A\n"]]);
+      expect([versionsOf(p.dir), main().buffers.map((buffer) => buffer.content)]).toEqual([beforeTheExchange, ["SECOND\n", "SAME A\n"]]);
       // (9) a buffer of the editor (between stars, but *scratch*) changes: not the text of a person — no version moves.
       ws.buffers.set("*daemon*", TextBufferImpl.create("client-connected\n"));
       ws.bufferMetadata.set("*daemon*", { name: "*daemon*", modified: false, cursorLine: 0, cursorColumn: 0 });

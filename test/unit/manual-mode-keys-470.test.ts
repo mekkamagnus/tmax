@@ -46,7 +46,7 @@
  * Rows:
  * - Row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code (the row
  *   cannot pass on nothing), and the reader keeps the case of a key.
- * - Row 2: every major mode that has a key of its own has ONE section in the manual (the twenty-two on `main` `2c65b6c5`).
+ * - Row 2: every major mode that has a key of its own has ONE section in the manual (the twenty-three since #805 added the interaction mode of the scratch; the twenty-two on `main` `2c65b6c5`).
  * - Row 3: every key of such a mode is an item of its section; each table of the section tells the keys of ONE keymap
  *   of the mode in ONE state, and says the state when it is not `normal`; EVERY item that names a key names, in
  *   `@code{…}`, a function that a form bound to that key in that keymap or in that state calls (by its name as the

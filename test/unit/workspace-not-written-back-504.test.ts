@@ -259,7 +259,9 @@ describe("SPEC-504: a daemon through the real entry, with a real private home", 
       expect(await waitStopped(p)).toBe(true);
       const after = readFileSync(seeded.file, "utf8");
       expect([contentOf(after, "a.txt"), contentOf(after, "b.txt"), contentOf(after, "c.txt")]).toEqual([A_SAVED, B_SAVED, "SAME C\n"]);
-      expect(contentOf(after, "*scratch*")).toBe("TYPED IN THE FRAME");
+      // #805: the text of *scratch* is not saved at exit (the word of the user); what is typed there
+      // lives in the frame and is gone at the stop
+      expect(contentOf(after, "*scratch*")).toBeUndefined();
       // A previous version holds the file the daemon started from: its saved text is not lost for good. (How many writes
       // came before the exit is a matter of the debounce: one write or two, the copy `~` or the version `.1` holds it.)
       const previous = [readFileSync(`${seeded.file}~`, "utf8"), readFileSync(`${seeded.file}.1`, "utf8")];

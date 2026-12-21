@@ -138,17 +138,6 @@ function render(state: EditorState, banner?: string) {
       )
     : undefined;
 
-  // Dim the splash screen in *scratch* (like vim's intro). Client-side detection:
-  // no filename + line 0 starts with "  tmax" = the splash sentinel.
-  if (!state.currentFilename && getLine(0)?.startsWith("  tmax")) {
-    spans = [];
-    for (let i = vt; i < vt + bufferHeight; i++) {
-      const lineText = getLine(i);
-      spans.push(lineText
-        ? [{ start: 0, end: lineText.length, style: { dim: true } }]
-        : []);
-    }
-  }
   // #231: merge the transient goggles flash spans (from render-state) on top.
   spans = mergeFlashSpans(spans, state.flashSpans);
   // SPEC-423: the faces of the ranges of the buffer go under the tokens and the flash, merged

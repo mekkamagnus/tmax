@@ -73,8 +73,8 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev("(major-mode-get)"))).toBe("lisp-interaction");
 
     // C-1: the command exists as an interactive command and opens the buffer
-    expect(String(await ev('(member "scratch-buffer" (commands))'))).not.toBe("nil");
-    await ev('(switch-to-buffer "other-805")');
+    expect(String(await ev('(member "scratch-buffer" (mapcar (lambda (d) (hashmap-get d "name")) (filter (lambda (d) (hashmap-get d "interactive")) (callable-command-details t))))'))).not.toBe("nil");
+    await ev('(progn (buffer-create "other-805") (buffer-switch "other-805") nil)');
     expect(String(await ev("(scratch-buffer) (buffer-current)"))).toBe("*scratch*");
 
     // C-1: an existing buffer with the person's text keeps its text and its mode
@@ -105,53 +105,54 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev("(buffer-text)"))).toBe("X" + MESSAGE);
 
     // C-5: C-j evaluates the form before the point and prints the value INTO the buffer
-    await ev('(progn (buffer-set-read-only nil) (buffer-delete-range 0 0 30 99999) (buffer-insert-at-position 0 0 "(+ 1 2)") (cursor-move 0 7) nil)');
+    await ev('(progn (buffer-set-read-only nil) (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(+ 1 2)") (cursor-move 0 7) nil)');
     mark = tui.mark();
     tui.write("\n"); // the byte of C-j
     await sleep(800);
-    expect(String(await ev("(buffer-text)"))).toBe("(+ 1 2)\n42\n");
+    expect(String(await ev("(buffer-text)"))).toBe("(+ 1 2)\n3\n");
 
-    // C-5: an error does not print into the buffer; the status line says it
-    await ev('(progn (buffer-delete-range 0 0 30 99999) (buffer-insert-at-position 0 0 "(no-such-fn-805)") (cursor-move 0 16) nil)');
+    // C-5: an error does not print into the buffer; it is said in *Messages* (and the status line)
+    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(no-such-fn-805)") (cursor-move 0 16) nil)');
     mark = tui.mark();
     tui.write("\n");
     await sleep(800);
     expect(String(await ev("(buffer-text)"))).toBe("(no-such-fn-805)");
-    expect(tui.frame().text).toContain("Eval error");
+    const messagesOf = '(progn (buffer-switch "*Messages*") (prog1 (buffer-text) (buffer-switch "*scratch*")))';
+    expect(String(await ev(messagesOf))).toContain("Undefined symbol");
 
     // C-5: no form before the point
-    await ev('(progn (buffer-delete-range 0 0 30 99999) (cursor-move 0 0) nil)');
+    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (cursor-move 0 0) nil)');
     mark = tui.mark();
     tui.write("\n");
     await sleep(800);
-    expect(tui.frame().text).toContain("No sexp before point");
+    expect(String(await ev(messagesOf))).toContain("no sexp before point");
 
     // C-6: SPC e f evaluates the defun at the point
     await ev('(progn (buffer-insert-at-position 0 0 "(defun eighty-805 () 42)\\n") (cursor-move 0 5) nil)');
-    await type(" f");
+    await type(" ef");
     await sleep(800);
-    expect(String(await ev('(funcall "eighty-805")'))).toBe("42");
+    expect(String(await ev("(eighty-805)"))).toBe("42");
 
-    // C-7: SPC e e works by key (#343/#611): the value of 42 before the point
-    await ev('(progn (buffer-delete-range 0 0 40 99999) (buffer-insert-at-position 0 0 "42") (cursor-move 0 2) nil)');
-    await type(" e");
+    // C-7: SPC e e works by key (#343/#611): the value of the form before the point
+    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(+ 1 2)") (cursor-move 0 7) nil)');
+    await type(" ee");
     await sleep(800);
-    expect(tui.frame().text).toContain("=> 42");
+    expect(tui.frame().text).toContain("=> 3");
 
     // C-7: SPC e b evaluates the whole buffer
-    await ev('(progn (buffer-delete-range 0 0 40 99999) (buffer-insert-at-position 0 0 "(defun eb-805 () 7)") (cursor-move 0 1) nil)');
-    await type(" b");
+    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(defun eb-805 () 7)") (cursor-move 0 1) nil)');
+    await type(" eb");
     await sleep(800);
-    expect(String(await ev('(funcall "eb-805")'))).toBe("7");
+    expect(String(await ev("(eb-805)"))).toBe("7");
 
     // C-7: SPC e j prints into the buffer from any buffer's key
-    await ev('(progn (buffer-delete-range 0 0 40 99999) (buffer-insert-at-position 0 0 "(* 6 7)") (cursor-move 0 7) nil)');
-    await type(" j");
+    await ev('(progn (let ((lc (buffer-line-count))) (buffer-delete-range 0 0 (- lc 1) 99999)) (buffer-insert-at-position 0 0 "(* 6 7)") (cursor-move 0 7) nil)');
+    await type(" ej");
     await sleep(800);
     expect(String(await ev("(buffer-text)"))).toBe("(* 6 7)\n42\n");
 
     // C-7: SPC e E is eval-expression (the minibuffer opens)
-    await type(" E");
+    await type(" eE");
     await sleep(800);
     expect(tui.frame().text).toContain("Eval:");
     tui.write("\x1b");
@@ -165,7 +166,7 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     await sleep(400);
 
     // C-7: SPC e z goes to the REPL
-    await type(" z");
+    await type(" ez");
     await sleep(1_000);
     expect(tui.frame().text).toContain("TLISP>");
     await type("\x1bq");
@@ -176,9 +177,9 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     harness = await makeEditor("bindings");
     const ev = harness.evalIn;
 
-    // C-4: the keys of the interaction mode
-    expect(String(await ev('(key-binding "C-j" "normal")'))).toBe("(eval-print-last-sexp)");
-    expect(String(await ev('(key-binding "C-M-x" "normal")'))).toBe("(eval-defun)");
+    // C-4: the keys of the interaction mode (key-binding answers (command source state))
+    expect(String(await ev('(car (key-binding "C-j" "normal"))'))).toBe("(eval-print-last-sexp)");
+    expect(String(await ev('(car (key-binding "C-M-x" "normal"))'))).toBe("(eval-defun)");
 
     // C-7: the SPC e family, all six, and SPC e itself is no longer a command
     expect(String(await ev('(keymap-ref-own normal-keymap "SPC e e")'))).toBe("(eval-last-sexp)");
@@ -187,7 +188,7 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     expect(String(await ev('(keymap-ref-own normal-keymap "SPC e j")'))).toBe("(eval-print-last-sexp)");
     expect(String(await ev('(keymap-ref-own normal-keymap "SPC e E")'))).toBe("(eval-expression)");
     expect(String(await ev('(keymap-ref-own normal-keymap "SPC e z")'))).toBe("(tlisp-repl)");
-    expect(String(await ev('(keymap-ref-own normal-keymap "SPC e")'))).toBe("nil");
+    expect(String(await ev('(keymap-ref-own normal-keymap "SPC e")'))).toBe("null"); // no command on SPC e any more
     expect(String(await ev('(keymap-prefix-own-p normal-keymap "SPC e")'))).toBe("true");
 
     // C-7: M-: keeps working; markdown-edit-src keeps C-c '
@@ -199,27 +200,60 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
   });
 
   test("C-8 the text of *scratch* is not saved at exit; the restore still leaves a *scratch*", { timeout: 120_000 }, async () => {
-    harness = await makeEditor("save", "250");
-    const ev = harness.evalIn;
-    expect(String(await ev("(buffer-current)"))).toBe("*scratch*");
-    await ev('(progn (buffer-insert-at-position 0 0 "scratch text of mine") nil)');
-    await sleep(1_500); // the autosave of the workspace runs
+    // its own harness: the SAME private home serves both servers, so the second start RESTORES
+    // the workspace the first one saved
+    const home = mkdtempSync(join(tmpdir(), "s805-restore-home-"));
+    const vault = mkdtempSync(join(tmpdir(), "s805-restore-vault-"));
+    const envBefore = { HOME: process.env.HOME, autosave: process.env.TMAX_WORKSPACE_AUTOSAVE_MS };
+    const previousCwd = process.cwd();
+    const cleanup = async (): Promise<void> => {
+      process.chdir(previousCwd);
+      restoreClientEnv(envBefore.HOME, envBefore.autosave);
+      rmSync(home, { recursive: true, force: true });
+      rmSync(vault, { recursive: true, force: true });
+    };
+    try {
+      process.env.HOME = home;
+      process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "250";
+      process.chdir(vault);
+      const first = new TmaxServer(testSocketPath("scratch-buffer-805-save"), true);
+      await first.start();
+      const sock1 = (first as unknown as { socketPath: string }).socketPath;
+      const obs1 = new RemoteEditor(sock1);
+      await obs1.start();
+      const ev1 = async (code: string): Promise<unknown> =>
+        (obs1 as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code });
 
-    // the written workspace carries no *scratch* buffer row
-    const wsDir = join(harness.home, ".config/tmax/workspaces");
-    const files = existsSync(wsDir) ? Array.from(new Bun.Glob("*.json").scanSync({ cwd: wsDir })) : [];
-    expect(files.length).toBeGreaterThan(0);
-    const data = JSON.parse(readFileSync(join(wsDir, files[0]!), "utf8")) as { buffers: { name: string }[] };
-    expect(data.buffers.map((b) => b.name)).not.toContain("*scratch*");
-    await harness.cleanup();
-    harness = undefined;
+      expect(String(await ev1("(buffer-current)"))).toBe("*scratch*");
+      await ev1('(progn (buffer-insert-at-position 0 0 "scratch text of mine") nil)');
+      await sleep(1_500); // the autosave of the workspace runs
 
-    // the restore: the editor comes back with a *scratch* (the core invariant), and the message with it
-    harness = await makeEditor("restore", "2147483647");
-    // the workspace restore happens at start; the same home is NOT reused by makeEditor (a fresh home
-    // by design), so this half reads the invariant on a fresh editor instead: *scratch* exists and holds
-    // the message, and a save while it holds text writes no row (the first half above).
-    expect(String(await ev("(buffer-current)"))).toBe("*scratch*");
-    expect(String(await ev("(buffer-text)"))).toBe(MESSAGE);
+      // the written workspace carries no *scratch* buffer row
+      const wsDir = join(home, ".config/tmax/workspaces");
+      const files = existsSync(wsDir) ? Array.from(new Bun.Glob("*.json").scanSync({ cwd: wsDir })) : [];
+      expect(files.length).toBeGreaterThan(0);
+      const data = JSON.parse(readFileSync(join(wsDir, files[0]!), "utf8")) as { buffers: { name: string }[] };
+      expect(data.buffers.map((b) => b.name)).not.toContain("*scratch*");
+
+      await (first as unknown as { shutdown?: () => Promise<void> })?.shutdown?.();
+
+      // the restore on the same home: the editor comes back with a *scratch* (the core invariant),
+      // and the message with it (the buffer comes back empty; the adopt seeds it)
+      const second = new TmaxServer(testSocketPath("scratch-buffer-805-restore"), true);
+      await second.start();
+      const sock2 = (second as unknown as { socketPath: string }).socketPath;
+      const obs2 = new RemoteEditor(sock2);
+      await obs2.start();
+      const ev2 = async (code: string): Promise<unknown> =>
+        (obs2 as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code });
+
+      expect(String(await ev2('(member "*scratch*" (buffer-list))'))).not.toBe("nil");
+      expect(String(await ev2("(buffer-current)"))).toBe("*scratch*");
+      expect(String(await ev2("(buffer-text)"))).toBe(MESSAGE);
+      expect(String(await ev2("(major-mode-get)"))).toBe("lisp-interaction");
+      await (second as unknown as { shutdown?: () => Promise<void> })?.shutdown?.();
+    } finally {
+      await cleanup();
+    }
   });
 });

@@ -137,27 +137,6 @@ class GapBufferEngine {
  * Functional text buffer implementation using gap buffer
  */
 export class TextBufferImpl implements TextBuffer, FacedBuffer {
-  /**
-   * Splash text shown in *scratch* when the editor opens with no file.
-   * Similar to vim's intro screen. Cleared on first keystroke (insert-handler
-   * checks for this sentinel).
-   */
-  static readonly SPLASH_TEXT = [
-    "  tmax — extensible terminal editor",
-    "  T-Lisp core · zero deps · Bun runtime",
-    "",
-    "  Version 0.2.0 (Alpha)",
-    "",
-    "  i           Enter insert mode",
-    "  :e FILE     Open a file",
-    "  :w          Save",
-    "  :q          Quit",
-    "  SPC ;       M-x command palette",
-    "  C-h         Help prefix",
-    "",
-    "  Press any key to continue",
-  ].join("\n");
-
   constructor(
     private readonly gapBuffer: GapBufferEngine,
     private readonly lines: ReadonlyArray<string>,

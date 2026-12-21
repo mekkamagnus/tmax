@@ -54,20 +54,20 @@ const held = (name: string): WorkspaceState => ({
   metadata: { id: "11111111-1111-4111-8111-111111111496", name, createdAt: "2026-12-20T00:00:00.000Z", lastAccessed: "2026-12-20T00:00:00.000Z", formatVersion: 1 },
   buffers: new Map<string, TextBuffer>([
     [REPL, TextBufferImpl.create("TLISP> (* 6 7)\n=> 42\nTLISP> ", 2, 7)],
-    ["*scratch*", TextBufferImpl.create("")],
+    ["anon", TextBufferImpl.create("")],
     ["plain.txt", TextBufferImpl.create("plain\n")],
     ["nostate", TextBufferImpl.create("nothing\n")],
   ]),
   bufferMetadata: new Map([
     // the metadata says ANOTHER mode for the REPL, and one for a buffer whose state says none
     [REPL, metadata(REPL, undefined, "text")],
-    ["*scratch*", metadata("*scratch*")],
+    ["anon", metadata("anon")],
     ["plain.txt", metadata("plain.txt", "/tmp/plain-496.txt")],
     ["nostate", metadata("nostate", undefined, "markdown")],
   ]),
   bufferModeStates: new Map([
     [REPL, REPL_STATE("tlisp-repl-mode")],
-    ["*scratch*", state()],
+    ["anon", state()],
     ["plain.txt", state("fundamental")],
   ]),
   windows: [], tabs: [], cursorState: { line: 0, column: 0 }, viewportState: { top: 0 }, currentBufferName: REPL,
@@ -112,7 +112,7 @@ describe("SPEC-496 C-1: the data of a saved workspace", () => {
     const data = workspaceToData(ws);
     const repl = entryOf(data, REPL);
     const plain = entryOf(data, "plain.txt");
-    const scratch = entryOf(data, "*scratch*");
+    const scratch = entryOf(data, "anon");
     const nostate = entryOf(data, "nostate");
     // the mode is taken from the states first, not from the metadata (which says `text` for the REPL)
     expect(repl.majorMode).toBe("tlisp-repl-mode");
@@ -125,7 +125,8 @@ describe("SPEC-496 C-1: the data of a saved workspace", () => {
     expect(entryOf(workspaceToData(spoken), "plain.txt").majorMode).toBe("text");
     // the other fields are those of today
     expect([repl.minorModes, repl.fixedLines, repl.fixedPrefixColumns, plain.filename, scratch.content]).toEqual([["line-numbers"], 2, 7, "/tmp/plain-496.txt", ""]);
-    const modesRead = [[REPL, "tlisp-repl-mode", "tlisp-repl-mode"], ["*scratch*", null, null], ["plain.txt", null, null], ["nostate", "markdown", "markdown"]];
+    // ("anon" is a name-only buffer; *scratch* is written no more, #805, so the reader adds it: the last row)
+    const modesRead = [[REPL, "tlisp-repl-mode", "tlisp-repl-mode"], ["anon", null, null], ["plain.txt", null, null], ["nostate", "markdown", "markdown"], ["*scratch*", null, null]];
     // the same data through the ONE door which writes a file: the manager
     const dir = mkdtempSync(join(tmpdir(), "modes-496-dir-"));
     try {
@@ -293,7 +294,8 @@ describe("SPEC-496 C-11: the guard", () => {
     const ws = held("modes-496-guard");
     const data = workspaceToData(ws);
     // today's bytes for a buffer in the fundamental mode whose state carries no minor mode
-    expect(JSON.stringify(entryOf(data, "*scratch*"))).toBe('{"name":"*scratch*","content":"","modified":false,"cursorLine":0,"cursorColumn":0,"fixedLines":0,"fixedPrefixColumns":0}');
+    // ("anon" is the name-only sample: *scratch* is written no more, #805)
+    expect(JSON.stringify(entryOf(data, "anon"))).toBe('{"name":"anon","content":"","modified":false,"cursorLine":0,"cursorColumn":0,"fixedLines":0,"fixedPrefixColumns":0}');
     expect(JSON.stringify(entryOf(data, "plain.txt"))).toBe('{"name":"plain.txt","filename":"/tmp/plain-496.txt","content":"plain\\n","modified":false,"cursorLine":0,"cursorColumn":0,"fixedLines":0,"fixedPrefixColumns":0}');
     // the REPL: its fixed lines, its prefix and its minor modes beside its mode
     const repl = entryOf(data, REPL);

@@ -685,7 +685,9 @@ describe("SPEC-436 S-22, S-23: the manual and the build", () => {
     for (const [i, entry] of texinfo.entries()) {
       expect({ entry, texinfo: section.split(entry).length - 1, info: between.split(infoEntries[i]!).length - 1 }).toEqual({ entry, texinfo: 1, info: 1 });
     }
-    // the page of helpgrep-run defun is a recorded page: the lines of the manual that hold the word are as many as on main (nine)
+    // the page of helpgrep-run defun is a recorded page: the lines of THIS manual (tlisp.texinfo) that hold
+    // the word are as many as on main (nine); the lines #805 added stand in tmax.texinfo, which helpgrep of
+    // the editor reads (the row of it is in special-forms-428)
     expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(9);
     expect(section).not.toContain("defun");
     // the paragraph marks what is built and not decided

@@ -4106,16 +4106,21 @@ export class Editor {
     // Create default buffer if no editable buffer is selected. The messages
     // buffer is created during logging and must not suppress scratch startup.
     if (!this.model.currentBuffer) {
-      this.createBuffer("*scratch*", TextBufferImpl.SPLASH_TEXT);
+      // #805: the core makes only the buffer (its invariant); the initial message and the
+      // interaction mode are editor behaviour in T-Lisp (scratch.tlisp::scratch-adopt).
+      this.createBuffer("*scratch*", "");
+      this.interpreter.execute("(scratch-adopt)");
     }
   }
 
   /**
-   * Show the splash screen in *scratch* if it exists, is empty, AND is the
-   * current buffer (no file was opened). Called by the daemon after all init.
+   * Adopt *scratch* if it exists, is empty, AND is the current buffer (no file was opened).
+   * Called by the daemon after all init. #805: the initial message and the lisp-interaction
+   * mode come from T-Lisp (scratch.tlisp::scratch-adopt); the buffer is editable text and no
+   * key clears it.
    */
   showSplashIfEmpty(): void {
-    // Only show splash if *scratch* is the current buffer — don't hijack
+    // Only adopt *scratch* if it is the current buffer — don't hijack
     // a file the user explicitly opened, and don't clobber a restored
     // name-only buffer (no filename) that owns the current window (BUG-65:
     // after a daemon restart a window can hold a durable buffer like
@@ -4127,13 +4132,7 @@ export class Editor {
     if (scratch) {
       const content = scratch.getContent();
       if (Either.isRight(content) && content.right === "") {
-        // #452: the splash is *scratch* shown again, not another buffer: what a recorded edit made of
-      // *scratch* before it emptied it, u can still bring back.
-        this.createBuffer("*scratch*", TextBufferImpl.SPLASH_TEXT, true);
-        // BUG-76: make the splash read-only so the user can't accidentally edit it.
-        // Cleared on first keystroke (insert-handler + normal-handler clear it
-        // via buffer-set-read-only nil + buffer-delete-range before processing the key).
-        this.interpreter.execute("(buffer-set-read-only t)");
+        this.interpreter.execute("(scratch-adopt)");
       }
     }
   }

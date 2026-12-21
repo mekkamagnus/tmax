@@ -1,5 +1,5 @@
 (defmodule editor/commands/eval
-  (export eval-expression eval-last-sexp eval-buffer
+  (export eval-expression eval-last-sexp eval-buffer eval-defun eval-print-last-sexp
           eval-expression-accept eval-last-sexp--echo eval-buffer--echo)
 
 ;; eval.tlisp --- M-: (eval-expression), SPC e e (eval-last-sexp),
@@ -95,13 +95,46 @@ same one M-: uses)."
   (interactive)
   (eval-buffer--echo (buffer-text) (buffer-current)))
 
-;; ── Bindings (SPEC-067 aware) ─────────────────────────────────────────
+;; ── #805: SPC e f eval-defun (the C-M-x of Emacs) ─────────────────────
+(defun eval-defun ()
+  "Evaluate the top-level form at or before the point. The form is evaluated under the file of the buffer as its source name; the result, or the error, is echoed to *Messages* and the status line; with no form at the point the status line says so."
+  (interactive)
+  (let ((form (buffer-top-level-form-at-point)))
+    (if (hashmap-get form "ok")
+      (eval--echo-result (editor-eval-tlisp (hashmap-get form "source") (buffer-filename)) "eval-defun")
+      (progn
+        (editor-set-status (hashmap-get form "error"))
+        (log-message "warn" (concat "eval-defun: " (hashmap-get form "error")))))))
+
+;; ── #805: SPC e j eval-print-last-sexp (the C-j of the Emacs scratch) ─
+(defun eval-print-last-sexp ()
+  "Evaluate the balanced sexp immediately before the point and print its value INTO the buffer at the point. The value goes in as text on its own line and the cursor moves after it; an error goes to the status line and *Messages*, and the buffer keeps its text; with no sexp before the point the status line says so."
+  (interactive)
+  (let ((scan (buffer-sexp-before-point)))
+    (if (hashmap-get scan "ok")
+      (let ((result (editor-eval-tlisp (hashmap-get scan "sexp"))))
+        (if (hashmap-get result "ok")
+          (buffer-insert (concat (if (= (cursor-column) 0) "" "\n") (hashmap-get result "value") "\n"))
+          (progn
+            (editor-set-status (concat "Eval error: " (hashmap-get result "error")))
+            (log-message "error" (concat "eval-print-last-sexp: " (hashmap-get result "error"))))))
+      (progn
+        (editor-set-status "No sexp before point")
+        (log-message "warn" "eval-print-last-sexp: no sexp before point")))))
+
+;; ── Bindings (SPEC-067 aware, #805) ───────────────────────────────────
 ;; C-x is vim-decrement (SPEC-067), so the Emacs C-x C-e convention is
 ;; unreachable. Use the SPC e leader prefix instead, consistent with the
-;; existing SPC x ... family.
+;; existing SPC x ... family. #805 frees SPC e from markdown-edit-src (which
+;; keeps C-c '), so these work by key for the first time; no key of the family
+;; needs Meta (the word of the user), and M-: keeps working for the hands
+;; that know it.
 (key-bind "M-:" "(eval-expression)" "normal")
 (key-bind "SPC e e" "(eval-last-sexp)" "normal")
 (key-bind "SPC e b" "(eval-buffer)" "normal")
+(key-bind "SPC e f" "(eval-defun)" "normal")
+(key-bind "SPC e j" "(eval-print-last-sexp)" "normal")
+(key-bind "SPC e E" "(eval-expression)" "normal")
 
 (provide "eval")
 )

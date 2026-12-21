@@ -285,5 +285,7 @@
 (key-bind "o" "(tlisp-repl-resume)" "normal" "tlisp-repl-mode")
 (key-bind "q" "(tlisp-repl-quit)" "normal" "tlisp-repl-mode")
 (key-bind "SPC l l" "(tlisp-repl-eval-at-point)" "normal")
+;; #805: from a buffer of T-Lisp to the REPL (the C-c C-z of Emacs), in the SPC e family.
+(key-bind "SPC e z" "(tlisp-repl)" "normal")
 (provide "tlisp-repl")
 )

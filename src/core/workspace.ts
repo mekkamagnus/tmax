@@ -1021,6 +1021,10 @@ export class WorkspaceManager {
         const buffers: WorkspaceData['buffers'] = [];
 
         for (const [name, buffer] of workspace.buffers.entries()) {
+          // #805: the text of *scratch* is not saved at exit ("follow the emacs model", the word of
+          // the user): the buffer is not written, and the restore makes it again — the invariant that
+          // a buffer named *scratch* exists stays with the core.
+          if (name === '*scratch*') continue;
           const meta = workspace.bufferMetadata.get(name);
           const modeState = workspace.bufferModeStates.get(name);
           const filename = meta?.filename;

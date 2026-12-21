@@ -75,6 +75,7 @@
   (require-module editor/commands/motions)
   (require-module editor/commands/vim-dispatch)
   (require-module editor/commands/buffers)
+  (require-module editor/commands/scratch)
   (require-module editor/commands/execute-extended-command)
   (require-module editor/commands/save)
   (require-module editor/commands/find-file)

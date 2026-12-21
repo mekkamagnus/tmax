@@ -105,11 +105,6 @@ export async function handleNormalMode(editor: EditorDispatchPort, key: string, 
   const spaceActive = editor.spacePressed === true;
   const currentPrefix = state.whichKeyPrefix || "";
 
-  // BUG-76: Clear splash screen on first keystroke in normal mode (like vim).
-  // The logic lives in T-Lisp (buffers.tlisp::clear-splash-if-present) — the
-  // handler is a thin router (no buffer mutation inline).
-  exec("(clear-splash-if-present)");
-
   // #431: a search in progress takes EVERY key of the normal mode, before any binding is
   // asked — as a register prefix or an operator that waits for a key does. The key is routed
   // as the minibuffer routes it: a key of text as it is, any other key by its name; T-Lisp
