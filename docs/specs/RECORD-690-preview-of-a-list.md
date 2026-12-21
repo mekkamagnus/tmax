@@ -106,6 +106,67 @@ landed there and there is no preview). The scripts are `GRADE/690p2/` (not commi
     session does not hold as `undefined` where the editor answers `nil`. Both were changed and the file ran again
     under a new name: the red above is the second run.
 
+- **M-5 — the screens the client draws: what "any flicker" (the issue, point 3) can mean, and the change of C-9.**
+  On the code of the piece (the previews in), the daemon of the process, the terminal client in a pseudo-terminal,
+  the buffer of M-1; `GRADE/690p2/probe-screens-1.test.ts` to `probe-screens-4.test.ts`, 13:49 to 13:53
+  (`logs/probe-screens-1.log` to `probe-screens-4.log`).
+  - A screen is one erase of the display (`ESC [ 2 J`) in the output of the client since a mark. The first count,
+    in a window of 600 ms after one key of the list: 4 screens with the preview, each holding the same text; 4
+    without it, for a key of M-x (`probe-screens-1.log`). In windows of 700 ms: 4 or 5, and the FIRST screen of a
+    window sometimes held the state BEFORE the key (`probe-screens-2.log`) — the count depends on when the window
+    begins, not on the key.
+  - The cause, measured: the client redraws while NOTHING is pressed. Three windows of 600 ms in the normal state:
+    3 screens each; the same three windows with the list open: 3 each; after `C-g`: 3 each
+    (`probe-screens-3.log`). Two windows of 2000 ms: 10 screens each (`probe-screens-4.log`).
+  - The mechanism, read in the code: the poll of the client compares the render-state of every 200 ms
+    (`src/client/tui-client.ts:417`); `bufferRevision` of that state is `Date.now()` on every response
+    (`src/server/serialize.ts:370`; its comment at `:95` says "a per-response counter"), so the comparison always
+    says changed and the whole screen is drawn again five times a second. The reading of the state while idle
+    shows it: five readings 300 ms apart, five different `bufferRevision` (`probe-screens-4.log`).
+  - So a count of the screens in a window after a key measures the idle cadence plus the key: it cannot show the
+    flicker of the preview, and a bound on it (4) passes or fails by the alignment of the window. C-9 changed in a
+    commit of its own (`47640f69`): after one key, every screen shows the heading under the cursor and no screen
+    shows a state in between. Measured for `Down`, `Down` again and `Up`: 5 screens in 800 ms each, every one with
+    the new first line (3, 3, 3 then 5, 5, 5 then 3, 3, 3 — read in the log of the row of the piece,
+    `round-1-piece.log`).
+- **M-6 — the neighbours on the code of the piece, the playbook, the typechecks.** Each file alone through
+  `GRADE/690p2/one.ts`, on the head `47640f69` (the manual in; the code not yet committed) — the heads are named by
+  each log.
+  - `logs/step5-batch-1.log` (13:55): the file of the piece (12 pass), `pick-a-heading-690` (13 pass),
+    `markdown-spec-039` (55 pass), `command-docstrings-429` (20 pass, 2 fail: the 1682 refused, the diff named
+    `markdown-tag-table`), `tlisp-repl-393` (24 pass, 1 fail: the same refusal). Both inventories green at the 1683
+    in `logs/step5-inventories.log` (13:57), with `description-rules-447` (15 pass), `variable-page-425` (32 pass),
+    `daemon-call-guard-scripts` (11 pass).
+  - `logs/step5-batch-a.log` (13:58): 17 files of the completion stack and the prompts (`minibuffer-*`, `mx-*`,
+    `orderless-*`, `vertico-*`, `protected-source-confirm-387` 150 pass, `unwind-protect` 37 pass,
+    `buffer-completion`, `file-completion`, `describe-*`, `buffer-index-691` 31 pass): all green.
+  - `logs/step5-batch-b.log` (13:58): 16 files (`tlisp-completion-*`, `architecture-boundaries` 7 pass,
+    `evaluator-module-boundaries`, `module-system`, `markdown-commands`, `markdown-mx-discoverability`,
+    `special-forms-428` and `-real`, `info-reader`, `help-text-424`, `helpgrep`, `which-key-major-prefix-713` 14
+    pass, `manual-keys-470`, `manual-mode-keys-470`): all green but `markdown-module-boundaries` (3 fail, below).
+  - `logs/step5-batch-c.log` (14:02): 14 files (`dired*` 4, `stagehand*` 9, `fikra-workflows`): all green.
+  - `logs/step5-batch-d.log` (14:02): 12 files (the help pages: `help-mode`, `help-scroll-449`, `help-search-451`,
+    `help-capture-446`, `help-faces-446`, `help-wrap-449`, `help-page-faces`, `help-page-languages`,
+    `help-prefix-cheatsheet`, `help-quit`, `terminal-view-manuals-681`): green but `mode-page-445` (36 pass, 3
+    fail, each by its own limit of 5000 ms, the class of the lesson 7 of the tab: red under the load of the chain
+    of another tab that held the lock; it runs alone under the lock in the chain of the end).
+  - `markdown-module-boundaries` red on three rows, two of them of the piece and fixed before the commit of the
+    code: the two helpers of the tags were defuns named `markdown-*` in a feature file without being exported
+    (AC11.2: every public `markdown-*` defun is exported); they are renamed `tag-known-p` and `tag-rows-build`
+    (they are not commands), and the frozen baseline takes the ONE new public name `markdown-tag-table`
+    (`.chore44-baseline/markdown-fns.txt`, the note in its style). After that (`logs/step5-boundaries.log`,
+    14:01): 3 pass, 2 fail — the same two rows as on main `b09bd781` by themselves: AC11.1's count frozen at 131
+    (the file holds 152 names on main, 153 on the branch) and AC11.2's require of `src`. Under "Out of this piece"
+    of the spec since piece 1.
+  - The playbook of Markdown through the harness (`GRADE/690p2/playbook.ts`, `logs/playbook-markdown-1.log`,
+    14:05, on `47640f69`): 56 tests, 0 failures (its JUnit report) — its three steps of `g O` and its two steps of
+    the tags pass unchanged.
+  - The typechecks on the tree of `04de83a8` (the code committed): `typecheck:src`, `typecheck:test` and
+    `typecheck` exit 0.
+- **M-7 — a correction of M-3 (the census), read from the inventories (M-6, batch 1).** The census said ONE name
+  enters the callables; the change answers 1683 where the census gave 1681 + 1: the stack finds a TABLE by name,
+  so `markdown-tag-table` enters beside `buffer-index-preview`. The spec's census names both since
+  (`bd80f3f8`), with the search that gives them.
 ## Round 1
 
 Not run.
