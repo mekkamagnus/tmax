@@ -2605,7 +2605,7 @@ describe("adw flow, graded: one correction after final checks that fail on a fai
     expect([reserved(b).length, loopOf(b).reopened, journal(b).filter((e) => e.kind === "reopened").length]).toEqual([before, 1, 1]);
   });
 
-  test("at most THREE corrections after final checks that fail, counted with every reopening of the loop: the fourth `--retry` is refused and names `--fresh`; so do the report of a resume, the status and the refusal of a new run beside the run", 300_000, () => {
+  test("at most THREE corrections after final checks that fail: the fourth `--retry` is refused and names `--fresh`; so do the report of a resume, the status and the refusal of a new run beside the run", 300_000, () => {
     const s = source();
     const final = finalStandIn(s, [[NEW_1], [NEW_1], [NEW_1], [NEW_1], []]); // four times red, however it is corrected
     script(s, { build: [versions[0], "mended one\n", "mended two\n", "mended three\n"], verdict: [V(9, "minor"), V(9, "minor"), V(9, "minor"), V(9, "minor")] });

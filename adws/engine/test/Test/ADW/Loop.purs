@@ -329,7 +329,7 @@ cases =
         expectEq "after the tenth round, reopened once" (OpenRound 11) l10.phase
         expectEq "ten rounds" 10 l10.round
         expectEq "reopened once" 1 l10.reopened
-    , it "#797 (2026-12-21): final checks that fail on a failure that main has NOT do not end the run for good: `reopened` on a loop that FAILED stands it at ONE CORRECTION, in the next round; that round opens from its correction, under the ids of that round; a correction that changed nothing does not enter it; bounded by the three reopenings" do
+    , it "#797 (2026-12-21): final checks that fail on a failure that main has NOT do not end the run for good: `reopened` on a loop that FAILED stands it at ONE CORRECTION, in the next round; that round opens from its correction, under the ids of that round; a correction that changed nothing does not enter it; bounded by the three reopenings, ONE count with those of a blocked loop" do
         let
           -- A round `r` accepted at 9 whose final checks fail: three events, then the final one.
           failedFinal r cand =
@@ -388,6 +388,26 @@ cases =
         expectEq "reopened three times" 3 l4.reopened
         expectEq "reviewed four times, at 9" [ 9, 9, 9, 9 ] l4.scores
         expectTrue "a fourth is refused by the journal" (refusedJournal (thrice <> [ at 22 "reopened" (_ { round = 4 }) ]) "3 times in this run already")
+        -- ONE count for both kinds: a reopening of a BLOCKED loop and those after final checks that fail are counted
+        -- together, and the fourth of either kind is refused.
+        let
+          mixed =
+            numbered
+              ( first
+                  <> [ at 0 "reopened" (_ { round = 1 }) -- after final checks that failed: 1
+                     , at 0 "corrected" (_ { round = 2, request = "correct.2" })
+                     , at 0 "round" (_ { round = 2, candidate = "aaaa" }) -- the correction changed nothing: blocked
+                     , at 0 "reopened" (_ { round = 2 }) -- the reopening of a BLOCKED loop: 2
+                     ]
+                  <> roundAccepted 0 3 "bbbb"
+                  <> [ at 0 "final" (_ { round = 3, request = "final.3", exitCode = 1, candidate = "bbbb" }) ]
+                  <> once 3 "cccc" -- 3
+              )
+
+        l3 <- folded mixed
+        -- three reopenings in all (1, 2 and 3 above); four rounds, three of them reviewed (the second entered none)
+        expectEq "one of a blocked loop and two after failed final checks" [ 3, 4, 3 ] [ l3.reopened, l3.round, length l3.scores ]
+        expectTrue "the fourth, of either kind, is refused" (refusedJournal (mixed <> [ at 18 "reopened" (_ { round = 4 }) ]) "3 times in this run already")
         expectEq "what the rule says" "the final checks failed on the candidate that was accepted" (ruleSaid "final-checks-failed")
     , it "the journal of run 2 of #499 (b30cd8e3) as the engine left it on 2026-12-21 at 09:39: FAILED at the final checks of round 5, after one reopening; under this rule a `reopened` after it stands the loop at the correction of round 6, and two reopenings are left" do
         events <-
