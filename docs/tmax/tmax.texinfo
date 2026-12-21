@@ -1890,8 +1890,11 @@ With no argument the command turns the mode on in the current buffer when
 it is off, and off when it is on.  With @code{t} or a positive number it
 turns the mode on; with @code{nil}, @code{0} or a negative number it turns
 the mode off.  This is the rule of the commands that set a mode.
-@code{read-only-mode} turns the flag of the buffer instead, and
-@code{which-key-mode} is defined nowhere: each is told with its mode.  For
+@code{read-only-mode} turns the flag of the buffer instead,
+@code{fikra-mode} with no argument follows the state of the assistant and
+not the flag of the buffer, and @code{which-key-mode} is not defined in a
+fresh editor: each is told with its mode.  A fresh editor provides
+twenty of the commands for every buffer.  For
 twenty-one of the modes the file of the mode defines a command for every
 buffer too, @code{global-NAME-mode}, which takes the same arguments: turned
 on, the mode comes on in every buffer and in each buffer made afterwards;
@@ -1924,9 +1927,10 @@ name that M-x does not list gives no candidate when it is typed whole, and
 listed one: @code{truncate-lines-mode} typed whole leaves one candidate,
 @code{global-truncate-lines-mode}.  Such a command is run by a key bound to
 it in the configuration file (@ref{Configuration}), or by a form evaluated
-in the REPL (@ref{The Buffer of the REPL}); nothing can run
-@code{which-key-mode}.  For example, @code{(overwrite-mode)} turns the
-mode on or off in the buffer where it is evaluated.
+in the REPL (@ref{The Buffer of the REPL}); @code{which-key-mode}, whose
+file a fresh editor does not load, is run nowhere there.  For example,
+@code{(overwrite-mode)} turns the mode on or off in the buffer where it is
+evaluated.
 
 No minor mode has a keymap of its own on this head.  Two are reached by a
 key bound in every buffer, @kbd{SPC v} and the keys of Fikra; their tables
@@ -1935,9 +1939,11 @@ are below.
 When a command or a primitive turns a mode on or off in a buffer, the
 editor runs the functions added to two hooks of that mode,
 @code{minor-mode-NAME-activate-hook} and
-@code{minor-mode-NAME-deactivate-hook} (@code{add-hook}).  A buffer that
-receives a mode which is on in every buffer runs no hook (measured).
-Nothing of the editor adds one.  @code{(minor-mode-list-active)} gives the
+@code{minor-mode-NAME-deactivate-hook} (@code{add-hook}).  The command
+for every buffer turns the mode on in a buffer whose modes the editor
+holds already, and the hook runs there too; a buffer that receives the
+mode when its modes are read for the first time runs no hook (measured
+with a counter of calls).  Nothing of the editor adds one.  @code{(minor-mode-list-active)} gives the
 modes that are on in the buffer and @code{(minor-mode-list-all)} those that
 are registered; the @cite{T-Lisp Reference Manual} tells these functions.
 
@@ -1970,8 +1976,10 @@ Both are commands of M-x.
 
 @table @kbd
 @item @kbd{SPC v}
-Turn the wrap of long lines on and off for the buffer
-(@code{visual-line-mode}).
+Turn the mode @code{visual-line} on and off for the buffer
+(@code{visual-line-mode}).  Turned on, the long lines of the buffer wrap; turned off,
+they are cut at the edge of the window unless @code{auto-fill} is on,
+for then the buffer still wraps.
 A count typed before it is not used and is not cleared: @kbd{2 SPC v}
 turns the wrap once and the count stays for the key that follows.
 @end table
@@ -2010,10 +2018,11 @@ a conversation with Fikra has the mode on.
 The minor mode @code{line-numbers} shows the number of each line in the
 gutter at the left of the window.  It is on in every buffer when the
 editor starts.  The command @code{line-numbers-mode} turns the numbers
-off in the current buffer and on again; the other buffers keep theirs.
-Turning the mode on or off in a buffer also writes one setting of the
-whole editor, which shows the numbers in a buffer where the mode is not
-on (read in the code).  @code{global-line-numbers-mode} turns them off or
+off in the current buffer and on again.  A buffer draws the numbers when
+the mode is on there or when one setting of the whole editor is on, and
+the command turned on or off in a buffer writes that setting too
+(measured): a buffer where the mode is off draws the numbers again when
+another buffer turns them on by hand.  @code{global-line-numbers-mode} turns them off or
 on in every buffer, and the command line does the same with @code{:set nu}
 (or @code{:set number}) and @code{:set nonu} (read in the code).  The
 lighter is @samp{Ln}.  Neither command is a command of M-x: the command
@@ -2039,7 +2048,9 @@ a buffer that does not wrap.  A row whose line goes on past the window
 ends with @samp{..>} while the view is not scrolled sideways, and with
 @samp{>} once it is; the first cell of a row reads @samp{<} when the
 beginning of its line is hidden to the left.  With the mode off such a row
-says nothing.  The command of the buffer is @code{edge-marks-mode}, the
+says nothing, save over a wide character that an edge cuts: there the
+mark is drawn always; and a window of three cells or fewer has no room
+for the dots (read in the code).  The command of the buffer is @code{edge-marks-mode}, the
 lighter is @samp{Marks}, and @code{global-edge-marks-mode} is the command
 for every buffer; both are commands of M-x.  The function
 @code{edge-marks-set} turns the mode on in every buffer when its argument
@@ -2073,8 +2084,9 @@ The minor mode @code{overwrite} makes a character typed in the insert
 state replace the character under the cursor: on @samp{abc}, with the
 cursor on @samp{b}, typing @kbd{X} and @kbd{Y} gives @samp{aXY}.  At the
 end of a line, and on an empty line, the character is inserted.  @kbd{Enter}
-inserts a line break and @kbd{Tab} a tab, as with the mode off, and the
-keys of the normal state (@kbd{x}, @kbd{dd}, @kbd{p}) are not changed.
+inserts a line break, and @kbd{Tab} acts as with the mode off (what it
+inserts is told with @code{indent-tabs}); the keys of the normal state
+(@kbd{x}, @kbd{dd}, @kbd{p}) are not changed.
 The command of the buffer is @code{overwrite-mode}, the lighter is
 @samp{Ovwrt}, and @code{global-overwrite-mode} is the command for every
 buffer.  Neither is a command of M-x: the command is run by the form
@@ -2083,9 +2095,10 @@ buffer.  Neither is a command of M-x: the command is run by the form
 The minor mode @code{electric-pair} makes an opening delimiter typed in
 the insert state bring its closing one, the cursor standing between the
 two: @kbd{(}, @kbd{[} and @kbd{@{} do so for @samp{()}, @samp{[]} and
-@samp{@{@}}, a double quote gives two and a single quote gives two.  A
-closing bracket typed (@kbd{)}, @kbd{]} or @kbd{@}}) is inserted again,
-not skipped, and so is a quote.  With @code{overwrite} on too, the opening
+@samp{@{@}}, and so does a quote, double or single.  A closing bracket
+typed (@kbd{)}, @kbd{]} or @kbd{@}}) is inserted again, not skipped; a
+quote typed gives a pair each time, even when the same quote stands
+after the cursor.  With @code{overwrite} on too, the opening
 delimiter replaces the character under the cursor and the closing one is
 inserted after it: @kbd{(} on the first character of @samp{abc} gives
 @samp{()bc}.  The replace of the normal state (@kbd{r}) pairs nothing.
@@ -2104,8 +2117,10 @@ stands before the indent.  With the mode off the new line is empty.  In a
 buffer whose mode has no rules of indent nothing is indented and no note is
 written (read in the code).  The key @kbd{o} opens a line with no indent,
 with the mode on too.  In a buffer of the mode @code{markdown}, @kbd{Enter}
-at the end of an item of a list begins a new item, whether the mode is on
-or off.  The command of the buffer is @code{electric-indent-mode}, the
+at the end of an item of a list that has text (measured with @samp{-})
+begins a new item, whether the mode is on or off; at the end of an empty
+item the marker is taken away (measured).  The command of the buffer is
+@code{electric-indent-mode}, the
 lighter is @samp{Indent}, and @code{global-electric-indent-mode} is the
 command for every buffer.  Neither is a command of M-x: the command is run
 by the form @code{(electric-indent-mode)} evaluated, or by a key bound to
@@ -2116,9 +2131,14 @@ insert a tab character, whatever @code{expand-tabs} says.  With
 @code{expand-tabs} on (@code{:set et} at the command line) and the mode
 off, @kbd{Tab} inserts spaces up to the next multiple of the width of a
 tab; with the mode on, a tab character.  With @code{expand-tabs} off, the
-mode changes nothing.  A field of a snippet that is active, or a ghost
-completion of Fikra that is shown, takes @kbd{Tab} first (read in the
-code).  The command of the buffer is @code{indent-tabs-mode}, the lighter
+mode changes nothing.  What @kbd{Tab} does in the insert state, in order
+(read in the code): a ghost completion of Fikra that is shown takes it
+first; with @code{snippet} on, a field of a snippet that is active moves
+to the next field, and otherwise the expansion of an abbreviation is
+tried; what is left goes to @code{insert-tab}, which inserts a tab
+character when @code{indent-tabs} is on or @code{expand-tabs} is off, and
+spaces up to the next multiple of the width of a tab otherwise (measured).
+The command of the buffer is @code{indent-tabs-mode}, the lighter
 is @samp{Tabs}, and @code{global-indent-tabs-mode} is the command for
 every buffer.  Neither is a command of M-x: the command is run by the form
 @code{(indent-tabs-mode)} evaluated, or by a key bound to it.
@@ -2132,7 +2152,8 @@ buffer, or in the folder @file{text-mode} that every mode but
 @code{fundamental} also reads (read in the code); it may hold @code{$1},
 @code{$@{1:default@}} fields and @code{$0} as its last position.  On this
 head nothing is expanded (measured): with the mode on, @kbd{Tab} after
-the abbreviation inserts a tab and the status line says
+the abbreviation inserts what @code{insert-tab} inserts (a tab character
+with the settings measured) and the status line says
 @samp{[TL1001] Undefined symbol: word-before-cursor}.  Called by itself,
 @code{(snippet-expand "A $@{1:first@} B $@{2:second@} C $0")} writes the
 template and puts the cursor on its first field; with the mode on,
@@ -2146,9 +2167,12 @@ The minor mode @code{wiki-link-complete} opens the finder of the notes
 when the second @kbd{[} of @kbd{[[} is typed in the insert state of a
 buffer of the mode @code{markdown}, unless a @kbd{]} stands right after
 the cursor.  It is on in every buffer when the editor starts.  The prompt
-asks @samp{Link to: } and lists the notes of the folder.  @kbd{Enter} on a
-note writes a link to its file, @code{[Other Note](Other Note.md)}, and
-the status line says @code{Linked: @var{name}}.  The candidate
+asks @samp{Link to: } and lists the notes found by a scan of the vault of
+the buffer, by paths relative to the buffer (read in the code).  @kbd{Enter}
+on a note writes a link to its file, @code{[Other Note](Other Note.md)}, and
+the status line says @code{Linked: @var{name}}; the link is written in
+that form while the setting @code{markdown-slugify-note-names} is on, and
+in the wiki form with it off (read in the code).  The candidate
 @code{+ Create} stands when a name is typed (read in the code): chosen, it
 makes a note of the name, writes @code{[zzz](zzz.md)} and says
 @code{Created note: @var{name}}.  @kbd{Escape} returns to the insert state
@@ -2181,8 +2205,14 @@ happens, and its stop turns the mode off in the buffer where it happens.
 Its command is @code{fikra-mode}: it starts the assistant or stops it in
 the current buffer, and opens no buffer; the status line says
 @code{Fikra mode started (@var{backend})} and @code{Fikra mode stopped}.
-The command takes the same arguments as the command of any minor mode and
-is a command of M-x; the mode has no command for every buffer.  Its
+With no argument the command follows the state of the assistant and not
+the flag of the buffer: in a buffer that keeps the mode on after the
+stop, it starts the assistant again (measured).  The command is a command
+of M-x; the mode has no command for every buffer.  When the backend
+chosen is not on the machine the status line says
+@code{Fikra: backend @var{name} not available}, and with no backend at
+all @code{Fikra: no AI backends found} (read in the code), before the
+message of the start.  Its
 lighter as the file defines it is @samp{fikra}; while the assistant is
 started by its key, the status line shows in its place the backend and the
 state of the thread.  The primitive @code{(minor-mode-toggle "fikra")}
@@ -2199,8 +2229,8 @@ key that follows.
 @item @kbd{SPC a q}
 Stop Fikra (@code{fikra-stop}): the status line says @samp{Fikra mode
 stopped}, the buffer @samp{*Fikra*} stays open, and the mode is turned off
-in the buffer where the key is pressed: a buffer that had it on keeps it
-(on this head, measured).  The status line says so in an editor where
+in the buffer where the key is pressed: another buffer that had it on
+keeps it (on this head, measured).  The status line says so in an editor where
 Fikra was never started too.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
@@ -2298,6 +2328,7 @@ the error @code{Undefined symbol: which-key-mode}, and
 file defines it is @samp{WK}.  The popup of which-key needs no such mode:
 it opens in a fresh editor after a prefix (measured), and the section
 ``Which-Key Popup'' of the chapter @ref{Key Bindings} tells it.
+
 @c ============================================================
 @node Key Bindings
 @chapter Key Bindings
@@ -3254,8 +3285,9 @@ A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC v}
 Turn the wrap of long lines on and off for the display
-(@code{visual-line-mode}): a long line is cut at the edge of the window,
-and the text is not changed.
+(@code{visual-line-mode}): a long line is cut at the edge of the window
+unless @code{auto-fill} is on (@ref{Minor Modes}), and the text is not
+changed.
 A count typed before it is not used and is not cleared: @kbd{2 SPC v}
 turns the wrap once and the count stays for the key that follows.
 @end table

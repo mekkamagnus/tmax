@@ -1727,18 +1727,20 @@ that mode, at the end of this section).
 when it is off, and off when it is on.  With ‘t’ or a positive number it
 turns the mode on; with ‘nil’, ‘0’ or a negative number it turns the
 mode off.  This is the rule of the commands that set a mode.
-‘read-only-mode’ turns the flag of the buffer instead, and
-‘which-key-mode’ is defined nowhere: each is told with its mode.  For
-twenty-one of the modes the file of the mode defines a command for every
-buffer too, ‘global-NAME-mode’, which takes the same arguments: turned
-on, the mode comes on in every buffer and in each buffer made
-afterwards; turned off, the buffers that got it so lose it.  A buffer
-where the mode was turned off by hand is not reached by it until the
-mode is turned on there by hand again, and a buffer where it was turned
-on by hand keeps it.  ‘read-only’, ‘relative-line-numbers’ and ‘fikra’
-have no command for every buffer.  Four modes are on in every buffer
-when the editor starts: ‘electric-indent’, ‘wiki-link-complete’,
-‘wiki-link-display’ and ‘line-numbers’.
+‘read-only-mode’ turns the flag of the buffer instead, ‘fikra-mode’ with
+no argument follows the state of the assistant and not the flag of the
+buffer, and ‘which-key-mode’ is not defined in a fresh editor: each is
+told with its mode.  A fresh editor provides twenty of the commands for
+every buffer.  For twenty-one of the modes the file of the mode defines
+a command for every buffer too, ‘global-NAME-mode’, which takes the same
+arguments: turned on, the mode comes on in every buffer and in each
+buffer made afterwards; turned off, the buffers that got it so lose it.
+A buffer where the mode was turned off by hand is not reached by it
+until the mode is turned on there by hand again, and a buffer where it
+was turned on by hand keeps it.  ‘read-only’, ‘relative-line-numbers’
+and ‘fikra’ have no command for every buffer.  Four modes are on in
+every buffer when the editor starts: ‘electric-indent’,
+‘wiki-link-complete’, ‘wiki-link-display’ and ‘line-numbers’.
 
    The status line shows the “lighter” of each mode that is on in the
 buffer, in one pair of parentheses after the major mode, in the order in
@@ -1759,9 +1761,10 @@ that M-x does not list gives no candidate when it is typed whole, and
 listed one: ‘truncate-lines-mode’ typed whole leaves one candidate,
 ‘global-truncate-lines-mode’.  Such a command is run by a key bound to
 it in the configuration file (*note Configuration::), or by a form
-evaluated in the REPL (*note The Buffer of the REPL::); nothing can run
-‘which-key-mode’.  For example, ‘(overwrite-mode)’ turns the mode on or
-off in the buffer where it is evaluated.
+evaluated in the REPL (*note The Buffer of the REPL::);
+‘which-key-mode’, whose file a fresh editor does not load, is run
+nowhere there.  For example, ‘(overwrite-mode)’ turns the mode on or off
+in the buffer where it is evaluated.
 
    No minor mode has a keymap of its own on this head.  Two are reached
 by a key bound in every buffer, ‘SPC v’ and the keys of Fikra; their
@@ -1770,11 +1773,13 @@ tables are below.
    When a command or a primitive turns a mode on or off in a buffer, the
 editor runs the functions added to two hooks of that mode,
 ‘minor-mode-NAME-activate-hook’ and ‘minor-mode-NAME-deactivate-hook’
-(‘add-hook’).  A buffer that receives a mode which is on in every buffer
-runs no hook (measured).  Nothing of the editor adds one.
-‘(minor-mode-list-active)’ gives the modes that are on in the buffer and
-‘(minor-mode-list-all)’ those that are registered; the ‘T-Lisp Reference
-Manual’ tells these functions.
+(‘add-hook’).  The command for every buffer turns the mode on in a
+buffer whose modes the editor holds already, and the hook runs there
+too; a buffer that receives the mode when its modes are read for the
+first time runs no hook (measured with a counter of calls).  Nothing of
+the editor adds one.  ‘(minor-mode-list-active)’ gives the modes that
+are on in the buffer and ‘(minor-mode-list-all)’ those that are
+registered; the ‘T-Lisp Reference Manual’ tells these functions.
 
    The name ‘comint-mode’ stands for a generalized command interpreter
 for running REPLs and build tools (‘run-node’, ‘run-python’, ...) in an
@@ -1800,10 +1805,12 @@ of the line and ‘$’ to the last, and the keys of the side-to-side scroll
 turns the mode on and off in every buffer.  Both are commands of M-x.
 
 ‘SPC v’
-     Turn the wrap of long lines on and off for the buffer
-     (‘visual-line-mode’).  A count typed before it is not used and is
-     not cleared: ‘2 SPC v’ turns the wrap once and the count stays for
-     the key that follows.
+     Turn the mode ‘visual-line’ on and off for the buffer
+     (‘visual-line-mode’).  Turned on, the long lines of the buffer
+     wrap; turned off, they are cut at the edge of the window unless
+     ‘auto-fill’ is on, for then the buffer still wraps.  A count typed
+     before it is not used and is not cleared: ‘2 SPC v’ turns the wrap
+     once and the count stays for the key that follows.
 
 6.7.2 The Other Modes That Change How a Line Is Drawn
 -----------------------------------------------------
@@ -1834,14 +1841,15 @@ Fikra has the mode on.
    The minor mode ‘line-numbers’ shows the number of each line in the
 gutter at the left of the window.  It is on in every buffer when the
 editor starts.  The command ‘line-numbers-mode’ turns the numbers off in
-the current buffer and on again; the other buffers keep theirs.  Turning
-the mode on or off in a buffer also writes one setting of the whole
-editor, which shows the numbers in a buffer where the mode is not on
-(read in the code).  ‘global-line-numbers-mode’ turns them off or on in
-every buffer, and the command line does the same with ‘:set nu’ (or
-‘:set number’) and ‘:set nonu’ (read in the code).  The lighter is ‘Ln’.
-Neither command is a command of M-x: the command is run by the form
-‘(line-numbers-mode)’ evaluated, or by a key bound to it.
+the current buffer and on again.  A buffer draws the numbers when the
+mode is on there or when one setting of the whole editor is on, and the
+command turned on or off in a buffer writes that setting too (measured):
+a buffer where the mode is off draws the numbers again when another
+buffer turns them on by hand.  ‘global-line-numbers-mode’ turns them off
+or on in every buffer, and the command line does the same with ‘:set nu’
+(or ‘:set number’) and ‘:set nonu’ (read in the code).  The lighter is
+‘Ln’.  Neither command is a command of M-x: the command is run by the
+form ‘(line-numbers-mode)’ evaluated, or by a key bound to it.
 
    The minor mode ‘relative-line-numbers’ makes the gutter show, on each
 line, its distance from the line of the cursor: ‘1’ on the line under
@@ -1860,12 +1868,15 @@ symbol: global-relative-line-numbers-mode’ (measured).
 buffer that does not wrap.  A row whose line goes on past the window
 ends with ‘..>’ while the view is not scrolled sideways, and with ‘>’
 once it is; the first cell of a row reads ‘<’ when the beginning of its
-line is hidden to the left.  With the mode off such a row says nothing.
-The command of the buffer is ‘edge-marks-mode’, the lighter is ‘Marks’,
-and ‘global-edge-marks-mode’ is the command for every buffer; both are
-commands of M-x.  The function ‘edge-marks-set’ turns the mode on in
-every buffer when its argument is ‘t’ or a positive number, and off
-otherwise; a buffer that turned the mode off by hand is not reached.
+line is hidden to the left.  With the mode off such a row says nothing,
+save over a wide character that an edge cuts: there the mark is drawn
+always; and a window of three cells or fewer has no room for the dots
+(read in the code).  The command of the buffer is ‘edge-marks-mode’, the
+lighter is ‘Marks’, and ‘global-edge-marks-mode’ is the command for
+every buffer; both are commands of M-x.  The function ‘edge-marks-set’
+turns the mode on in every buffer when its argument is ‘t’ or a positive
+number, and off otherwise; a buffer that turned the mode off by hand is
+not reached.
 
    The minor mode ‘wiki-link-display’ makes the screen draw a wiki link
 ‘[[Other Note]]’ as ‘Other Note’ and a link ‘[label](target)’ as
@@ -1884,26 +1895,27 @@ are commands of M-x.
 The minor mode ‘overwrite’ makes a character typed in the insert state
 replace the character under the cursor: on ‘abc’, with the cursor on
 ‘b’, typing ‘X’ and ‘Y’ gives ‘aXY’.  At the end of a line, and on an
-empty line, the character is inserted.  ‘Enter’ inserts a line break and
-‘Tab’ a tab, as with the mode off, and the keys of the normal state
-(‘x’, ‘dd’, ‘p’) are not changed.  The command of the buffer is
-‘overwrite-mode’, the lighter is ‘Ovwrt’, and ‘global-overwrite-mode’ is
-the command for every buffer.  Neither is a command of M-x: the command
-is run by the form ‘(overwrite-mode)’ evaluated, or by a key bound to
-it.
+empty line, the character is inserted.  ‘Enter’ inserts a line break,
+and ‘Tab’ acts as with the mode off (what it inserts is told with
+‘indent-tabs’); the keys of the normal state (‘x’, ‘dd’, ‘p’) are not
+changed.  The command of the buffer is ‘overwrite-mode’, the lighter is
+‘Ovwrt’, and ‘global-overwrite-mode’ is the command for every buffer.
+Neither is a command of M-x: the command is run by the form
+‘(overwrite-mode)’ evaluated, or by a key bound to it.
 
    The minor mode ‘electric-pair’ makes an opening delimiter typed in
 the insert state bring its closing one, the cursor standing between the
-two: ‘(’, ‘[’ and ‘{’ do so for ‘()’, ‘[]’ and ‘{}’, a double quote
-gives two and a single quote gives two.  A closing bracket typed (‘)’,
-‘]’ or ‘}’) is inserted again, not skipped, and so is a quote.  With
-‘overwrite’ on too, the opening delimiter replaces the character under
-the cursor and the closing one is inserted after it: ‘(’ on the first
-character of ‘abc’ gives ‘()bc’.  The replace of the normal state (‘r’)
-pairs nothing.  The command of the buffer is ‘electric-pair-mode’, the
-lighter is ‘Pair’, and ‘global-electric-pair-mode’ is the command for
-every buffer.  Neither is a command of M-x: the command is run by the
-form ‘(electric-pair-mode)’ evaluated, or by a key bound to it.
+two: ‘(’, ‘[’ and ‘{’ do so for ‘()’, ‘[]’ and ‘{}’, and so does a
+quote, double or single.  A closing bracket typed (‘)’, ‘]’ or ‘}’) is
+inserted again, not skipped; a quote typed gives a pair each time, even
+when the same quote stands after the cursor.  With ‘overwrite’ on too,
+the opening delimiter replaces the character under the cursor and the
+closing one is inserted after it: ‘(’ on the first character of ‘abc’
+gives ‘()bc’.  The replace of the normal state (‘r’) pairs nothing.  The
+command of the buffer is ‘electric-pair-mode’, the lighter is ‘Pair’,
+and ‘global-electric-pair-mode’ is the command for every buffer.
+Neither is a command of M-x: the command is run by the form
+‘(electric-pair-mode)’ evaluated, or by a key bound to it.
 
    The minor mode ‘electric-indent’ makes ‘Enter’ in the insert state
 indent the new line by the rules of the mode of the buffer.  It is on in
@@ -1915,23 +1927,30 @@ before the indent.  With the mode off the new line is empty.  In a
 buffer whose mode has no rules of indent nothing is indented and no note
 is written (read in the code).  The key ‘o’ opens a line with no indent,
 with the mode on too.  In a buffer of the mode ‘markdown’, ‘Enter’ at
-the end of an item of a list begins a new item, whether the mode is on
-or off.  The command of the buffer is ‘electric-indent-mode’, the
-lighter is ‘Indent’, and ‘global-electric-indent-mode’ is the command
-for every buffer.  Neither is a command of M-x: the command is run by
-the form ‘(electric-indent-mode)’ evaluated, or by a key bound to it.
+the end of an item of a list that has text (measured with ‘-’) begins a
+new item, whether the mode is on or off; at the end of an empty item the
+marker is taken away (measured).  The command of the buffer is
+‘electric-indent-mode’, the lighter is ‘Indent’, and
+‘global-electric-indent-mode’ is the command for every buffer.  Neither
+is a command of M-x: the command is run by the form
+‘(electric-indent-mode)’ evaluated, or by a key bound to it.
 
    The minor mode ‘indent-tabs’ makes ‘Tab’ in the insert state insert a
 tab character, whatever ‘expand-tabs’ says.  With ‘expand-tabs’ on
 (‘:set et’ at the command line) and the mode off, ‘Tab’ inserts spaces
 up to the next multiple of the width of a tab; with the mode on, a tab
-character.  With ‘expand-tabs’ off, the mode changes nothing.  A field
-of a snippet that is active, or a ghost completion of Fikra that is
-shown, takes ‘Tab’ first (read in the code).  The command of the buffer
-is ‘indent-tabs-mode’, the lighter is ‘Tabs’, and
-‘global-indent-tabs-mode’ is the command for every buffer.  Neither is a
-command of M-x: the command is run by the form ‘(indent-tabs-mode)’
-evaluated, or by a key bound to it.
+character.  With ‘expand-tabs’ off, the mode changes nothing.  What
+‘Tab’ does in the insert state, in order (read in the code): a ghost
+completion of Fikra that is shown takes it first; with ‘snippet’ on, a
+field of a snippet that is active moves to the next field, and otherwise
+the expansion of an abbreviation is tried; what is left goes to
+‘insert-tab’, which inserts a tab character when ‘indent-tabs’ is on or
+‘expand-tabs’ is off, and spaces up to the next multiple of the width of
+a tab otherwise (measured).  The command of the buffer is
+‘indent-tabs-mode’, the lighter is ‘Tabs’, and ‘global-indent-tabs-mode’
+is the command for every buffer.  Neither is a command of M-x: the
+command is run by the form ‘(indent-tabs-mode)’ evaluated, or by a key
+bound to it.
 
    The minor mode ‘snippet’ is meant to expand an abbreviation into a
 template when ‘Tab’ is typed after it in the insert state.  A template
@@ -1940,24 +1959,27 @@ after the mode of the buffer, or in the folder ‘text-mode’ that every
 mode but ‘fundamental’ also reads (read in the code); it may hold ‘$1’,
 ‘${1:default}’ fields and ‘$0’ as its last position.  On this head
 nothing is expanded (measured): with the mode on, ‘Tab’ after the
-abbreviation inserts a tab and the status line says ‘[TL1001] Undefined
-symbol: word-before-cursor’.  Called by itself, ‘(snippet-expand "A
-${1:first} B ${2:second} C $0")’ writes the template and puts the cursor
-on its first field; with the mode on, ‘Tab’ then goes to the next field,
-and to the last position after the last one (measured).  The command of
-the buffer is ‘snippet-mode’, the lighter is ‘Snip’, and
-‘global-snippet-mode’ is the command for every buffer.  Neither is a
-command of M-x: the command is run by the form ‘(snippet-mode)’
-evaluated, or by a key bound to it.
+abbreviation inserts what ‘insert-tab’ inserts (a tab character with the
+settings measured) and the status line says ‘[TL1001] Undefined symbol:
+word-before-cursor’.  Called by itself, ‘(snippet-expand "A ${1:first} B
+${2:second} C $0")’ writes the template and puts the cursor on its first
+field; with the mode on, ‘Tab’ then goes to the next field, and to the
+last position after the last one (measured).  The command of the buffer
+is ‘snippet-mode’, the lighter is ‘Snip’, and ‘global-snippet-mode’ is
+the command for every buffer.  Neither is a command of M-x: the command
+is run by the form ‘(snippet-mode)’ evaluated, or by a key bound to it.
 
    The minor mode ‘wiki-link-complete’ opens the finder of the notes
 when the second ‘[’ of ‘[[’ is typed in the insert state of a buffer of
 the mode ‘markdown’, unless a ‘]’ stands right after the cursor.  It is
 on in every buffer when the editor starts.  The prompt asks ‘Link to: ’
-and lists the notes of the folder.  ‘Enter’ on a note writes a link to
-its file, ‘[Other Note](Other Note.md)’, and the status line says
-‘Linked: NAME’.  The candidate ‘+ Create’ stands when a name is typed
-(read in the code): chosen, it makes a note of the name, writes
+and lists the notes found by a scan of the vault of the buffer, by paths
+relative to the buffer (read in the code).  ‘Enter’ on a note writes a
+link to its file, ‘[Other Note](Other Note.md)’, and the status line
+says ‘Linked: NAME’; the link is written in that form while the setting
+‘markdown-slugify-note-names’ is on, and in the wiki form with it off
+(read in the code).  The candidate ‘+ Create’ stands when a name is
+typed (read in the code): chosen, it makes a note of the name, writes
 ‘[zzz](zzz.md)’ and says ‘Created note: NAME’.  ‘Escape’ returns to the
 insert state and leaves ‘[[’ in the buffer.  With ‘electric-pair’ on,
 the closing bracket after the cursor keeps the finder from opening: ‘[[’
@@ -1986,11 +2008,16 @@ assistant turns the minor mode ‘fikra’ on in the buffer where it
 happens, and its stop turns the mode off in the buffer where it happens.
 Its command is ‘fikra-mode’: it starts the assistant or stops it in the
 current buffer, and opens no buffer; the status line says ‘Fikra mode
-started (BACKEND)’ and ‘Fikra mode stopped’.  The command takes the same
-arguments as the command of any minor mode and is a command of M-x; the
-mode has no command for every buffer.  Its lighter as the file defines
-it is ‘fikra’; while the assistant is started by its key, the status
-line shows in its place the backend and the state of the thread.  The
+started (BACKEND)’ and ‘Fikra mode stopped’.  With no argument the
+command follows the state of the assistant and not the flag of the
+buffer: in a buffer that keeps the mode on after the stop, it starts the
+assistant again (measured).  The command is a command of M-x; the mode
+has no command for every buffer.  When the backend chosen is not on the
+machine the status line says ‘Fikra: backend NAME not available’, and
+with no backend at all ‘Fikra: no AI backends found’ (read in the code),
+before the message of the start.  Its lighter as the file defines it is
+‘fikra’; while the assistant is started by its key, the status line
+shows in its place the backend and the state of the thread.  The
 primitive ‘(minor-mode-toggle "fikra")’ turns the flag of the mode
 without starting or stopping the assistant.
 
@@ -2003,10 +2030,11 @@ without starting or stopping the assistant.
 ‘SPC a q’
      Stop Fikra (‘fikra-stop’): the status line says ‘Fikra mode
      stopped’, the buffer ‘*Fikra*’ stays open, and the mode is turned
-     off in the buffer where the key is pressed: a buffer that had it on
-     keeps it (on this head, measured).  The status line says so in an
-     editor where Fikra was never started too.  A count typed before it
-     is not used and is not cleared: it stays for the key that follows.
+     off in the buffer where the key is pressed: another buffer that had
+     it on keeps it (on this head, measured).  The status line says so
+     in an editor where Fikra was never started too.  A count typed
+     before it is not used and is not cleared: it stays for the key that
+     follows.
 
 6.7.5 The Modes That Change Nothing on This Head
 ------------------------------------------------
@@ -3011,10 +3039,11 @@ the mode switching at the beginning of this section.
      it stays for the key that follows.
 ‘SPC v’
      Turn the wrap of long lines on and off for the display
-     (‘visual-line-mode’): a long line is cut at the edge of the window,
-     and the text is not changed.  A count typed before it is not used
-     and is not cleared: ‘2 SPC v’ turns the wrap once and the count
-     stays for the key that follows.
+     (‘visual-line-mode’): a long line is cut at the edge of the window
+     unless ‘auto-fill’ is on (*note Minor Modes::), and the text is not
+     changed.  A count typed before it is not used and is not cleared:
+     ‘2 SPC v’ turns the wrap once and the count stays for the key that
+     follows.
 
 7.1.15.1 The Keys SPC a: Fikra
 ..............................
@@ -5828,7 +5857,7 @@ Index
 * /:                                     Search and Replace. (line    9)
 * ~/.config/tmax/init.tlisp:             Configuration.      (line   13)
 * ~/.config/tmax/tlpa/:                  Plugin System.      (line   29)
-* abbrev-mode:                           Minor Modes.        (line  303)
+* abbrev-mode:                           Minor Modes.        (line  331)
 * ADW view:                              The ADW View.       (line    6)
 * agent workflows, browsing:             The ADW View.       (line    6)
 * ANSI terminal:                         Frontends.          (line   14)
@@ -5839,9 +5868,9 @@ Index
                                                              (line    6)
 * auto-daemon-start:                     Daemon/Client Architecture.
                                                              (line   21)
-* auto-fill-mode:                        Minor Modes.        (line  100)
+* auto-fill-mode:                        Minor Modes.        (line  107)
 * auto-mode:                             Mode Detection.     (line    6)
-* auto-save-mode:                        Minor Modes.        (line  303)
+* auto-save-mode:                        Minor Modes.        (line  331)
 * backtrace:                             Buffers of the Tools.
                                                              (line   74)
 * basic usage:                           Basic Usage.        (line    6)
@@ -5872,7 +5901,7 @@ Index
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
 * code blocks, markdown:                 Markdown.           (line  388)
-* comint-mode:                           Minor Modes.        (line   68)
+* comint-mode:                           Minor Modes.        (line   73)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
@@ -5884,7 +5913,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1863)
+* custom key bindings:                   Key Bindings.       (line 1864)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -5904,15 +5933,15 @@ Index
 * development scripts:                   Installation.       (line   61)
 * directory editor:                      Dired.              (line    6)
 * dired:                                 Dired.              (line    6)
-* edge-marks-mode:                       Minor Modes.        (line  100)
+* edge-marks-mode:                       Minor Modes.        (line  107)
 * editing modes:                         Introduction.       (line   27)
 * editing modes <1>:                     Editing Modes.      (line    6)
 * editing workflow:                      Basic Usage.        (line   44)
 * editor API:                            Introduction.       (line   31)
 * editor freezes:                        Troubleshooting.    (line   36)
 * editor settings:                       Configuration.      (line   84)
-* electric-indent-mode:                  Minor Modes.        (line  173)
-* electric-pair-mode:                    Minor Modes.        (line  173)
+* electric-indent-mode:                  Minor Modes.        (line  184)
+* electric-pair-mode:                    Minor Modes.        (line  184)
 * emoji:                                 Characters.         (line    6)
 * encoding:                              Troubleshooting.    (line   47)
 * entering command mode:                 Command Mode.       (line    9)
@@ -5928,13 +5957,13 @@ Index
 * exiting insert mode:                   Insert Mode.        (line   11)
 * export, markdown:                      Markdown.           (line  471)
 * FAQ:                                   Troubleshooting.    (line    6)
-* Fikra:                                 Minor Modes.        (line  272)
-* fikra-mode:                            Minor Modes.        (line  272)
+* Fikra:                                 Minor Modes.        (line  294)
+* fikra-mode:                            Minor Modes.        (line  294)
 * file-local variables:                  Mode Detection.     (line    6)
 * first steps:                           Basic Usage.        (line   24)
-* flymake-mode:                          Minor Modes.        (line  303)
+* flymake-mode:                          Minor Modes.        (line  331)
 * folds, markdown:                       Markdown.           (line   81)
-* font-lock-mode:                        Minor Modes.        (line  303)
+* font-lock-mode:                        Minor Modes.        (line  331)
 * Frame:                                 Daemon/Client Architecture.
                                                              (line  112)
 * frames:                                Daemon/Client Architecture.
@@ -5953,12 +5982,12 @@ Index
 * help source:                           Pages of Help.      (line   98)
 * help system:                           Introduction.       (line   39)
 * helpgrep:                              Pages of Help.      (line  121)
-* highlight-changes-mode:                Minor Modes.        (line  303)
+* highlight-changes-mode:                Minor Modes.        (line  331)
 * i:                                     Insert Mode.        (line    9)
 * if:                                    Configuration.      (line  242)
 * implementation, buffer:                Buffer Management.  (line   76)
 * incremental search:                    Search and Replace. (line    9)
-* indent-tabs-mode:                      Minor Modes.        (line  173)
+* indent-tabs-mode:                      Minor Modes.        (line  184)
 * index of a buffer:                     The Index of a Buffer.
                                                              (line    6)
 * Info:                                  Pages of Help.      (line  144)
@@ -5979,7 +6008,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1863)
+* key-bind:                              Key Bindings.       (line 1864)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -5990,13 +6019,13 @@ Index
 * launcher scripts:                      Installation.       (line   36)
 * let:                                   Configuration.      (line  244)
 * lighter:                               Minor Modes.        (line    6)
-* lighter <1>:                           Minor Modes.        (line   32)
-* line-numbers-mode:                     Minor Modes.        (line  100)
+* lighter <1>:                           Minor Modes.        (line   34)
+* line-numbers-mode:                     Minor Modes.        (line  107)
 * line-wise selection:                   Visual Mode.        (line   13)
 * links, markdown:                       Markdown.           (line  207)
 * lists, markdown:                       Markdown.           (line  129)
 * LSP diagnostics:                       Introduction.       (line   46)
-* M-x and the minor modes:               Minor Modes.        (line   39)
+* M-x and the minor modes:               Minor Modes.        (line   41)
 * M-x examples:                          M-x Mode.           (line   15)
 * M-x mode:                              M-x Mode.           (line    6)
 * macro recording:                       Introduction.       (line   45)
@@ -6027,14 +6056,14 @@ Index
                                                              (line    6)
 * operators <1>:                         Operators and Text Objects.
                                                              (line    9)
-* overwrite-mode:                        Minor Modes.        (line  173)
+* overwrite-mode:                        Minor Modes.        (line  184)
 * package archive:                       Plugin System.      (line    6)
 * PATH:                                  Installation.       (line   36)
 * plugin directory:                      Plugin System.      (line   29)
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1883)
+* prefix keys:                           Key Bindings.       (line 1884)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  252)
@@ -6046,13 +6075,13 @@ Index
 * quitting:                              Basic Usage.        (line   35)
 * quote:                                 Configuration.      (line  240)
 * React frontend:                        Frontends.          (line   35)
-* read-only buffer:                      Minor Modes.        (line  173)
-* read-only-mode:                        Minor Modes.        (line  173)
+* read-only buffer:                      Minor Modes.        (line  184)
+* read-only-mode:                        Minor Modes.        (line  184)
 * reference:                             Command Reference.  (line    6)
 * REGISTER:                              Configuration.      (line  100)
 * reindent buffer:                       Built-in Major Modes.
                                                              (line   49)
-* relative-line-numbers-mode:            Minor Modes.        (line  100)
+* relative-line-numbers-mode:            Minor Modes.        (line  107)
 * reloading configuration:               Configuration.      (line   53)
 * REPL:                                  Command Reference.  (line  179)
 * REPL buffer:                           The Buffer of the REPL.
@@ -6065,9 +6094,9 @@ Index
 * search:                                Search and Replace. (line    6)
 * server:                                Daemon/Client Architecture.
                                                              (line    6)
-* show-paren-mode:                       Minor Modes.        (line  303)
-* snippet-mode:                          Minor Modes.        (line  173)
-* snippets:                              Minor Modes.        (line  225)
+* show-paren-mode:                       Minor Modes.        (line  331)
+* snippet-mode:                          Minor Modes.        (line  184)
+* snippets:                              Minor Modes.        (line  244)
 * socket:                                Daemon/Client Architecture.
                                                              (line   88)
 * SPC ;:                                 M-x Mode.           (line    6)
@@ -6094,7 +6123,7 @@ Index
 * Steep frontend:                        Frontends.          (line   46)
 * submitting plugins:                    Plugin System.      (line   71)
 * subtree, markdown:                     Markdown.           (line  317)
-* subword-mode:                          Minor Modes.        (line  303)
+* subword-mode:                          Minor Modes.        (line  331)
 * switching buffers:                     Buffer Management.  (line   25)
 * T-Lisp:                                Introduction.       (line   11)
 * T-Lisp interpreter:                    Introduction.       (line   28)
@@ -6121,7 +6150,7 @@ Index
 * tmaxclient command:                    Daemon/Client Architecture.
                                                              (line   54)
 * troubleshooting:                       Troubleshooting.    (line    6)
-* truncate-lines-mode:                   Minor Modes.        (line  100)
+* truncate-lines-mode:                   Minor Modes.        (line  107)
 * TUI frontend:                          Frontends.          (line   14)
 * turning a minor mode on and off:       Minor Modes.        (line   15)
 * tutorial:                              Basic Usage.        (line   24)
@@ -6140,22 +6169,22 @@ Index
 * visual mode:                           Visual Mode.        (line    6)
 * visual mode IS IMPLEMENTED:            Visual Mode.        (line    6)
 * visual mode operations:                Visual Mode.        (line   17)
-* visual-line-mode:                      Minor Modes.        (line   79)
+* visual-line-mode:                      Minor Modes.        (line   84)
 * which-key:                             Introduction.       (line   41)
-* which-key <1>:                         Minor Modes.        (line  303)
-* which-key <2>:                         Minor Modes.        (line  371)
-* which-key <3>:                         Key Bindings.       (line 1883)
-* whitespace-mode:                       Minor Modes.        (line  303)
+* which-key <1>:                         Minor Modes.        (line  331)
+* which-key <2>:                         Minor Modes.        (line  399)
+* which-key <3>:                         Key Bindings.       (line 1884)
+* whitespace-mode:                       Minor Modes.        (line  331)
 * wiki links:                            Markdown.           (line  207)
-* wiki-link-complete-mode:               Minor Modes.        (line  173)
-* wiki-link-display-mode:                Minor Modes.        (line  100)
-* wrap:                                  Minor Modes.        (line   79)
+* wiki-link-complete-mode:               Minor Modes.        (line  184)
+* wiki-link-display-mode:                Minor Modes.        (line  107)
+* wrap:                                  Minor Modes.        (line   84)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
                                                              (line   17)
 * yank-pop:                              Kill Ring.          (line   41)
-* yasnippet:                             Minor Modes.        (line  173)
+* yasnippet:                             Minor Modes.        (line  184)
 * zero dependencies:                     Introduction.       (line   19)
 
 
@@ -6181,20 +6210,20 @@ Node: Buffers of the Tools34068
 Node: The Buffer of the REPL63601
 Node: Pages of Help66604
 Node: Minor Modes80413
-Node: Key Bindings103737
-Node: Operators and Text Objects205382
-Node: Search and Replace207704
-Node: Kill Ring209298
-Node: Buffer Management211069
-Node: Dired213541
-Node: Markdown220118
-Node: The ADW View251561
-Node: Configuration258458
-Node: Plugin System265793
-Node: Frontends267993
-Node: Troubleshooting270067
-Node: Command Reference272536
-Node: Index279150
+Node: Key Bindings105757
+Node: Operators and Text Objects207458
+Node: Search and Replace209780
+Node: Kill Ring211374
+Node: Buffer Management213145
+Node: Dired215617
+Node: Markdown222194
+Node: The ADW View253637
+Node: Configuration260534
+Node: Plugin System267869
+Node: Frontends270069
+Node: Troubleshooting272143
+Node: Command Reference274612
+Node: Index281226
 
 End Tag Table
 

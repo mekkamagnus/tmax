@@ -50,14 +50,18 @@
  *   nothing); the reader keeps the case of a key, and its readers prove themselves.
  * - Row 2: every minor mode defined under `src` has ONE section in the manual whose paragraphs of the mode name its command, its
  *   command for every buffer when the file defines one, and quote its lighter (the twenty-four on `main` `730030b7`; the four that
- *   were named before this piece are held as the twenty that were not).
+ *   were named before this piece are held as the twenty that were not); and a paragraph holds the statement of ONE mode.
+ * - Row 4b: every message or prompt that `MESSAGES_OF` names by mode is quoted in the paragraphs of that mode, and every message that
+ *   `MESSAGE_OF_ITEM` names by key is quoted in the item of that key: a message printed by ANOTHER command does not stand for it
+ *   (round 2 of the piece named that gap).
  * - Row 3: every key of a minor mode is an item of a table of keys in the section of its mode, and the item names, in `@code{…}`, the
  *   function of the mode that its key runs; a table says the state of its keys when it is not `normal`, and tells one state; no item
  *   of the section of a mode names a key that is not a key of that mode; no item stands outside a table, no `@itemx` apart from every
  *   item, and no words stand after the key on the line of an item.  What the item SAYS of the command is read by a reader, not by
  *   this test.
  * - Row 4: every message the section of a minor mode quotes is printed by the code, or is written by the code of TypeScript as
- *   `WRITTEN_ELSEWHERE` says; a prompt quoted in `@samp{…}` is a literal of a call that asks.
+ *   `WRITTEN_ELSEWHERE` says; a prompt quoted in `@samp{…}`, and every sample quoted after the verb `asks` (with or without its
+ *   colon), is a literal of a call that asks.
  *
  * THE LIMITS OF THIS FILE, named here (round 1 of the piece named them):
  * - The registry of the modes is the SEARCH of the source, as in `manual-keys-470.test.ts`. A mode that the search loses (a definition
@@ -66,8 +70,10 @@
  *   `which-key` being loaded by nothing) is read by the census of the piece, not here. A minor mode defined later is seen by both files
  *   until it is named in the manual.
  * - A message is recognised by its first word (`MESSAGE_STARTS`) or by the verb before it (`says`, `gives the error`, `is refused with`);
- *   a quote that begins with another word and follows another verb is not read. The file does not tell WHICH command prints a message:
- *   a message printed anywhere in the core satisfies row 4.
+ *   a quote that begins with another word and follows another verb is not read. The file does not tell WHICH command prints a message
+ *   in general: a message printed anywhere in the core satisfies row 4 for a quote. The messages that must stand in the paragraphs of
+ *   a mode, or in the item of a key, are the ones named by hand in `MESSAGES_OF` and `MESSAGE_OF_ITEM` (and the mutations of the
+ *   script of the piece): a quote outside those lists can be a message of another command.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -301,8 +307,8 @@ const itemLine = (n: number): { key: string; continues: boolean; stray: string }
   return { key: sameKey(fromTexinfo(cut < 0 ? rest : rest.slice(0, cut))), continues: m[1] === "itemx", stray: cut < 0 ? "" : rest.slice(cut + 1).trim() };
 };
 
-/** An item of a table of keys of the manual: the keys it names, the names it gives between the braces of `@code`, the number of its table in the section (-1 outside a table), the text that leads into its table ("" outside a table), and what is wrong with its place ("" when nothing). */
-type Item = { keys: string[]; codeNames: string[]; line: number; table: number; leadIn: string; wrong: string };
+/** An item of a table of keys of the manual: the keys it names, the names it gives between the braces of `@code`, the number of its table in the section (-1 outside a table), the text that leads into its table ("" outside a table), what is wrong with its place ("" when nothing), and the text of its body, its blanks made one. */
+type Item = { keys: string[]; codeNames: string[]; line: number; table: number; leadIn: string; wrong: string; body: string };
 const itemsOf = (span: Span): Item[] => {
   const out: Item[] = [];
   let inTable = -1;
@@ -327,7 +333,7 @@ const itemsOf = (span: Span): Item[] => {
     while (end < span.end && !/^@item|^@end table/.test(MANUAL_LINES[end]!)) end++;
     const body = textOf(MANUAL_LINES.slice(last + 1, end));
     const wrong = [line.continues ? "an @itemx apart from every item" : "", inTable < 0 ? "an item outside a table" : "", ...strays.filter((s) => s !== "").map((s) => `words after the key on its line: "${s}"`)].filter((w) => w !== "").join(", ");
-    out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1, table: inTable, leadIn: inTable < 0 ? "" : textOf(MANUAL_LINES.slice(leadFrom, n)), wrong });
+    out.push({ keys, codeNames: [...body.matchAll(/@code\{([^}]+)\}/g)].map((x) => fromTexinfo(x[1] ?? "")), line: n + 1, table: inTable, leadIn: inTable < 0 ? "" : textOf(MANUAL_LINES.slice(leadFrom, n)), wrong, body: body.replace(/\s+/g, " ") });
   }
   return out;
 };
@@ -425,6 +431,22 @@ const PROMPT_LITERALS: string[] = CORE_FILES.flatMap((file) => {
 });
 /** Every prompt the span quotes in `@samp{…}`: a text that ends with a colon and the blank the code prints after it (a sample such as `* Name::` is no prompt). */
 const literalPromptsOf = (span: Span): string[] => [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/@samp\{([^{}]*: )\}/g)].map((m) => fromTexinfo(m[1] ?? "").replace(/\s+$/, ""));
+/** Every sample the span quotes in `@samp{…}` right after the verb `asks`, with or without a colon: the manual writes a prompt of the minibuffer so, and a prompt written without its colon must be seen too. */
+const askedPromptsOf = (span: Span): string[] => [...textOf(MANUAL_LINES.slice(span.start, span.end)).replace(/\s+/g, " ").matchAll(/\basks (@samp\{((?:@var\{[^}]*\}|[^{}])*)\})/g)].map((m) => fromTexinfo(m[2] ?? "").replace(/\s+$/, ""));
+/**
+ * The messages a mode must quote in the PARAGRAPHS of the mode, and those an item of its table must quote: a message printed by another
+ * command does not stand for one of these (round 2 of the piece: the start message of Fikra replaced by its stop message in an item passed).
+ */
+const MESSAGES_OF: Readonly<Record<string, readonly string[]>> = {
+  "relative-line-numbers": ["[TL1001] Undefined symbol: global-relative-line-numbers-mode"],
+  snippet: ["[TL1001] Undefined symbol: word-before-cursor"],
+  "wiki-link-complete": ["Link to: ", "Linked: @var{name}", "Created note: @var{name}"],
+  "read-only": ["Buffer is read-only"],
+  fikra: ["Fikra mode started (@var{backend})", "Fikra mode stopped", "Fikra: backend @var{name} not available", "Fikra: no AI backends found"],
+  "which-key": ["Undefined symbol: which-key-mode", "minor-mode-toggle: unknown mode 'which-key'"],
+};
+const MESSAGE_OF_ITEM: Readonly<Record<string, Readonly<Record<string, string>>>> = { fikra: { "SPC a a": "Fikra mode started (@var{backend})", "SPC a q": "Fikra mode stopped" } };
+const quotedIn = (text: string, message: string): boolean => new RegExp(`@(?:code|samp)\\{${escapeRe(fromTexinfo(message)).replace(/ /g, "\\s+")}\\}`).test(text);
 
 describe("#470 — every minor mode has its section in the manual, its keys are items there, and its messages are printed by the code", () => {
   test("row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code, and the reader keeps the case of a key", () => {
@@ -487,6 +509,13 @@ describe("#470 — every minor mode has its section in the manual, its keys are 
       if (mode.commands.includes(`global-${mode.name}-mode`) && !codeNamed(`global-${mode.name}-mode`).test(own)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its file defines global-${mode.name}-mode and its section names it not`);
       if (!new RegExp(`@samp\\{${escapeRe(mode.lighter)}\\}`).test(own)) wrong.push(`${mode.name} (line ${String(span.start + 1)}): its section does not quote its lighter "${mode.lighter}"`);
     }
+    // a paragraph holds the statement of ONE mode: two modes in one paragraph would lend each other their command and their lighter
+    for (const span of new Set(MODES.map((mode) => sectionOf(mode.name).span).filter((s): s is Span => s !== undefined))) {
+      for (const paragraph of paragraphsOf(span)) {
+        const holders = MODES.filter((mode) => statementOf(mode.name).test(paragraph)).map((mode) => mode.name);
+        if (holders.length > 1) wrong.push(`${holders.join(", ")}: one paragraph holds the statements of ${String(holders.length)} modes`);
+      }
+    }
     expect(wrong, "minor modes without their section, or whose section lacks its command or its lighter").toEqual([]);
     // the four modes named before this piece are still held
     for (const name of ["auto-save", "read-only", "which-key", "whitespace"]) expect(sectionOf(name).span, `${name}: its section`).toBeDefined();
@@ -544,6 +573,13 @@ describe("#470 — every minor mode has its section in the manual, its keys are 
         if (!printedSomewhere(message)) notPrinted.push(`${mode.name}: ${message}`);
       }
       for (const prompt of new Set(literalPromptsOf(span))) if (!PROMPT_LITERALS.includes(prompt)) notPrinted.push(`${mode.name}: the prompt "${prompt}" is no literal of a call that asks`);
+      for (const prompt of new Set(askedPromptsOf(span))) if (!PROMPT_LITERALS.includes(prompt)) notPrinted.push(`${mode.name}: the prompt "${prompt}" asked is no literal of a call that asks`);
+      // the messages the mode must quote are in the PARAGRAPHS of the mode, and those of a key in the item of that key
+      for (const message of MESSAGES_OF[mode.name] ?? []) if (!quotedIn(ownTextOf(mode.name) ?? "", message)) notPrinted.push(`${mode.name}: its paragraphs do not quote "${message}"`);
+      for (const [key, message] of Object.entries(MESSAGE_OF_ITEM[mode.name] ?? {})) {
+        const item = itemsOf(span).find((i) => i.keys.includes(sameKey(key)));
+        if (!item || !quotedIn(item.body, message)) notPrinted.push(`${mode.name} ${key}: its item does not quote "${message}"`);
+      }
     }
     const sections = new Map(MODES.map((mode) => [mode.name, sectionOf(mode.name).span ? messagesOf(sectionOf(mode.name).span!) : []]));
     for (const [message, where] of Object.entries(WRITTEN_ELSEWHERE)) {
