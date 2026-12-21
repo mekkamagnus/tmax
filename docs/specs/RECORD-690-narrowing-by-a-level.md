@@ -88,6 +88,10 @@ Each line names the tree it was read on. The logs are under `GRADE/690p3/logs/` 
   same way (`probe-level-3c.log`). No category named one style before (the only one, `file`, names two). The piece
   changes that one condition; its row ("the class in the stack") is green on main, where no category names one style,
   and its red is that of C-4 on the branch before the condition changed; the mutant S1 takes the condition out again.
+- **M-6, a correction of its last sentence** (written at 19:11, read again from the five logs): the runs under the
+  load of other tabs are FIVE, not three. The opening read 124.4 ms (load 28.51; `step4-first.log`), 46.5 ms (33.07;
+  `step4-second.log`), 123.1 ms (32.45; `step4-third.log`), 50.2 ms (36.11; `step5-batch-1.log`) and 92.6 ms (37.77;
+  `step5-batch-b.log`). What that sentence says stands: no time read under the load of another is a time.
 
 ## Evidence (written once, at the end)
 
