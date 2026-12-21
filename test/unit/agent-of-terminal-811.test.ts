@@ -301,6 +301,9 @@ describe("#811 piece 1 — the reference and the inventories", () => {
     expect(entry).toMatch(/@code\{idle\}, @code\{exited\} \(the program of the agent ended\)/);
     // the sentence itself (a mutant that denies it is not hidden by the word "trace" elsewhere in the entry)
     expect(entry).toMatch(/a terminal whose screen merely shows that footer is taken for one/);
+    // every sentence that a mutant of the reference takes out is read here (the walks e2 and e3 each left one standing)
+    expect(entry).toMatch(/a hashmap by terminal with @code\{id\}, @code\{agent\}, @code\{status\},/);
+    expect(entry).toMatch(/while the agent ran \(the terminal keeps it\) or when the agent left its trace on the screen of the terminal/);
     expect(entry).toMatch(/the folder the terminal was opened in/);
     expect(entry).toMatch(/whether the shell of the terminal runs/);
     // the window of quiet of an agent without markers is the one the spec builds on (Q-2)
