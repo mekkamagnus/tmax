@@ -14,6 +14,14 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-11 | MAJOR | Four neighbours the piece turns red were not searched for: `markdown-src-block.test.ts:144` presses `SPC e` and expects `*Src-Edit:js*`; `server-start-editor.test.ts:101-107` expects the splash and its read-only; `buffer-index-691.test.ts:722` expects `*scratch*` in `fundamental`; the playbook `eval-23-save-some-buffers.yaml:100` calls `clear-splash-if-present` | fixed after round 1 |
+| F-2 | 1 | C-10 | MAJOR | The measure of the keys has no log (`GRADE/805/measure/` holds two probes and no output); `SPC b s` is never typed in a client; `C-M-x` was measured on the tree before the piece only | fixed after round 1 |
+| F-3 | 1 | C-8 | MAJOR | `workspaceToData` skips `*scratch*` by name alone: after `:w PATH` in `*scratch*` the buffer keeps its name and gains a file, and its edits made after the last save are lost at the exit | fixed after round 1 |
+| F-4 | 1 | record | MINOR | "Exit 0 each" is false for two logs named in the summary (`final-command-docstrings-429.log` is 1 fail / 1 error; `final-symbols-436.log` is 1 fail): most `final-*` logs predate the last edits of the tree | fixed after round 1 |
+| F-5 | 1 | C-9 | MINOR | `tmax.texinfo:913-919` and `:4258`, and the doc of the mode (`lisp-mode.tlisp:23`), name `C-M-x` without naming `SPC e f`, which Q-5 asked for | fixed after round 1 |
+| F-6 | 1 | C-3 | MINOR | Stale names of the splash: the orphan comment `buffers.tlisp:98-104`, the comment `keymaps.tlisp:380`, the comment `server.ts:1640`, the method `showSplashIfEmpty` (`editor.ts:4122`) | fixed after round 1 |
+| F-7 | 1 | C-3 | MINOR | The initial message marks `*scratch*` modified (`buffer-ops.ts:417`; no `set-buffer-modified-p` in `scratch.tlisp`) | fixed after round 1 |
+| F-8 | 1 | C-4 | MINOR | The indent rules of the lisp mode are the same literal twice (`lisp-mode.tlisp:7` and `:19`) | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -72,12 +80,22 @@ their round.
 
 ## Round 1 — 2026-12-21
 
-- **Head:** pending. **Grader:** glm-5.4[1m].
-- **Verdict:** pending.
-- **Coach:** pending.
-- **Classes:** pending.
-- **Fix:** pending.
-- **Tokens (bytes / 4):** pending.
+- **Head:** `83438a52`, `docs(specs): SPEC-805 — the numbers of the gap issues filed from the piece (#818 to #822)`. **Grader:** glm-5.4[1m].
+- A first launch at 18:21:01 is VOID: the script of the round named the verifier at the wrong path (exit 127, no answer); the same grader ran again from 18:21:22 to 18:27:17.
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET as written (finding 3); C-9 MET; C-10 NOT MET (MAJOR); C-11 NOT MET (MAJOR); C-12 MET. `GRADE: 6/10`.
+- **Coach:** glm-5.4[1m], read only, from 18:32:34 to 18:46:57, BEFORE the fix. Its whole answer is `GRADE/805/round-1/COACH.md` (16,895 bytes). One line by finding, as the coach wrote it, condensed:
+  - F-1 — CLASS: every row, playbook, manual line and reader that sees one of the five changes; the census of the spec stopped at a third of the class. Door: the suite of the branch read name by name against a suite of main, and the playbooks. Members the grader did not name: `help-text-424.test.ts:301-304`, `workspace-manager.test.ts:220, 280, 299`, `markdown-src-block.test.ts:197-205, 222-229`, `manual-keys-470`, `definition-source-426`, `eval-435`, the two `_smoke.yaml`, `docs/ROADMAP.md:882, 889, 1083`, RFC-051 F6 and F7.
+  - F-2 — CLASS: a measure that is not a file a reader can judge. Door: one printed line by key typed, under a log of the runner of the kit (the bytes, the buffer and the mode, the binding, the status, the effect). Keys with no row that typed them: `SPC b s`, `C-M-x`, `SPC e` alone, the which-key menu after the piece.
+  - F-3 — CLASS: a buffer named `*scratch*` told from a file buffer by its name alone, at every door. Door: the condition name AND no file, written once. Members: the second `workspaceToData` (`src/server/serialize.ts:550-579`, no guard), `save-some-candidate-p` (a `*scratch*` with a file never offered), `scratch-buffer` (a buffer made empty took no message), the comments of `isOfTheEditor` and of the hash.
+  - F-4 — CLASS: a summary typed by hand from logs that name no tree. Door: every run through the runner of the kit on a committed head; a summary line only for a log whose first line names the head.
+  - F-5 — CLASS: a text that names a key of the piece without the key that reaches it. Members: the docstrings of the two modes' comment, `docs/tmax/tlisp.texinfo:9984-9986`, `examples/init.tlisp.example:181-184`, `README.md:208-211`.
+  - F-6 — CLASS: a name that says splash for what is now the adopter. Members: `.chore44-baseline/editor-methods.txt`, the file `show-splash.test.ts`, `editor.ts:3296`, the comments of `vim-dispatch`, `save-as-mode-detect`, `workspace-major-mode-live-496`, `capture-size-411`.
+  - F-7 — CLASS: an insert the editor makes leaves the mark modified; two places (`scratch-adopt`, `scratch-buffer`). Door: one function that seeds the message.
+  - F-8 — CLASS: the literal of the indent rules written more than once: three copies, the third `src/tlisp/core/indent/lisp.tlisp:6-9`. Door: one `defvar` in the mode, read by the two registers and by the indent of the state.
+- **Classes:** the blast radius of five changes; a measure that is no file; a file buffer told by its name; a summary of logs that name no tree; a key named without the key that reaches it; a name that says splash; an insert that leaves a mark; a literal written three times.
+- **Fix:** `a735c6f5` `fix(scratch): #805 round 1 — close the classes of the eight findings` (the code, the rows and the texts by class); `6c30b7b4` `docs(specs): SPEC-805 — C-1, C-8, Q-5 and the census after round 1` (two criteria changed, with the reason). What the fix measured on the way, in a real client: `M-:` arrives only when ESC and its key are written in ONE read (written 25 ms apart, Escape and then `:` arrive: the command line opens, not the minibuffer); ESC and `q` in one read arrive as `M-q` (`Unbound key: M-q`); the one byte of `C-j` is named `C-j` where the mode binds it and `Enter` where no mode does (`Unbound key: Enter` in the fundamental mode).
+- **Left to another piece, named by the coach and not changed here:** the two conversions of a workspace to its data are two functions that differ in how a failed read is handled (`src/core/workspace.ts`, `src/server/serialize.ts`) — the one predicate is asked by both, the functions stay two; `docs/ROADMAP.md:882, 889` plan a key (`SPC e`, embark-act) that the piece gave to evaluation, and `:1083` lists as a todo what the piece did; RFC-051 (F6, F7) stays as written, and its F7 and #343 are closed by #805.
+- **Tokens (bytes / 4):** prompt 5649, spec 2528, verdict 1190, coach 4224 (the prompt of the coach 1210).
 
 ## Evidence (written once, at the end)
 
