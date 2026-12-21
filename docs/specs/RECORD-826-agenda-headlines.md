@@ -29,6 +29,12 @@ their round.
 | F-13 | 2 (the coach, MEMBER-2) | C-1 | MINOR | A tab left where a tag stood was not read as a blank: `## a<TAB>#todo<TAB><TAB>b` kept its three tabs (`agenda.tlisp:150`) | fixed after round 2 |
 | F-14 | 3 | none (a docstring of a helper) | MINOR | The docstring of `agenda-scan-folders` said each folder is answered as (its path, its tasks); four things are answered since round 2 (`agenda.tlisp:349`) | fixed after round 3 |
 | F-15 | 3 | none (a row of C-14 that is right) | MINOR | The row of the manual held two constants alike, `sentence` and `sentenceBuilt` (`markdown-agenda-826.test.ts:823-824`) | fixed after round 3 |
+| F-16 | 4 | C-9 | MAJOR | `Enter` handed `find-file-open` the canonical path of the walk, and a file open under another spelling (the daily note, by its relative path under the journal by default) got a second buffer (`agenda.tlisp:573`) | fixed after round 4 |
+| F-17 | 4 | none (the line M-x shows) | MINOR | The docstring of `markdown-agenda` and the comment of the file did not say that the agenda follows the journal of the editor until its folders are set | fixed after round 4 |
+| F-18 | 4 | none (the manual) | MINOR | The two examples of the manual typed `~/Documents/md-journal`, the literal path of the option (a) of Q-1, and its `.info` with them | fixed after round 4 |
+| F-19 | 4 | none (a line of the record) | MINOR | M-17 gave the suite of e1 as 9683 pass, 10 skip, 16 fail, of 9710: its log also holds `1 todo` | fixed after round 4 |
+| F-20 | 4 (the tab) | C-11 | MAJOR | The line of what is not saved showed each buffer in turn and asked `buffer-modified-p`, the ONE flag of the editor: every scanned buffer was named, or none, by the flag of the buffer the user stood in (`agenda-unsaved-among`) | fixed after round 4 |
+| F-21 | 4 (the tab) | C-11 | MINOR | The last lines of a row of round 1 made the line go away by a flag set in the buffer of the agenda, not in the buffer that was not saved (`markdown-agenda-826.test.ts`) | fixed after round 4 |
 
 ## Measured before round 1
 
@@ -180,6 +186,82 @@ After the 9 of round 3, before the landing. The logs are under `GRADE/826/kit/lo
   under `docs/rfcs/`, none of the piece. Fifteen commits; `git diff --numstat origin/main..HEAD`: thirteen
   files, those of the census. The branch is not pushed by force after a rebase (the order): the landing pushes
   `issue-826:main`.
+- **A correction of M-17 (F-19).** The suite of e1: 9683 pass, 10 skip, 1 todo, 16 fail, of 9710 rows. M-17
+  left the `1 todo` out.
+
+## Round 4 — 2026-12-22
+
+The round on the head that holds the decision of the user on Q-1 (the word of the lead in the order: a change
+of more than one line is graded again).
+
+- **Head:** `73c03cda`, "docs(specs): RECORD-826 — the change of Q-1 and the chain e1, read …". **Grader:**
+  glm-5.4[1m] (a separate headless read-only session; started 01:09:07, ended 01:17:40).
+- **Verdict:** the fifteen rows carried (F-1 to F-15) are closed, by the grader's reading of each. C-9 NOT
+  MET; C-1 to C-8 and C-10 to C-15 MET; C-16 to C-18 DEFERRED. Four findings: one MAJOR, three MINOR; one line
+  of the record. `GRADE: 8/10`. The whole answer is `GRADE/826/kit/round-4/grade.md` (52 lines; the first two
+  are lines of the harness).
+- **Coach:** glm-5.4[1m], 01:18:31 to 01:23:53, BEFORE any fix. Its whole answer is
+  `GRADE/826/kit/round-4/COACH.md` (fifteen lines):
+  - F-1 | C-9 | MAJOR | agenda.tlisp:573 | CLASS: a file matched by the spelling of its path | DOOR: `markdown-agenda-jump` — the buffer whose file denotes the path of the row is shown first.
+  - F-2 | none | MINOR | agenda.tlisp:554 | CLASS: a text of the module that says where the agenda reads without its default | DOOR: the docstring of `markdown-agenda` and the comment of the file.
+  - F-3 | none | MINOR | tmax.texinfo:5020 | CLASS: the literal path of a user's journal typed in a file of the piece | DOOR: the chapter of the agenda, its `.info` built again.
+  - F-4 | none | MINOR | RECORD-826 | CLASS: a count of the record that leaves out a line of its log | DOOR: M-17.
+  - MEMBER-1 | C-11 | MINOR | agenda.tlisp:401 | CLASS: a file matched by the spelling of its path — the side of the rows: every row hands the spelling of the walk.
+  - MEMBER-2 | none | MINOR | tmax.info:4643 | CLASS: the literal path — the built manual too.
+  - MEMBER-3 | none | MINOR | markdown-agenda-826.test.ts:861 | CLASS: the literal path — the row that asks its absence reads the module alone.
+- **Classes:** four. (1) A file matched by the spelling of its path (F-16; the member: a row of what is not
+  saved under another spelling). (2) A text that says where the agenda reads without its default (F-17). (3) The
+  literal path of a user's journal in a file of the piece (F-18, two members: the `.info`; the row that reads
+  the module alone). (4) A count of the record that leaves out a line of its log (F-19). Two members of class (1)
+  found by the tab while the coach read, with probes (M-23): the line of what is not saved asked the ONE flag of
+  the editor for every buffer (F-20), and a row of round 1 stood on that (F-21).
+- **M-23 — the facts behind the findings of round 4** (`GRADE/826/probe-11a` to `probe-11f`, from 01:19, while
+  the coach read the tree). (a) A file opened as `daily.md` (the working folder of the probe), then `Enter` on
+  its task: a second buffer, named by the absolute path, is made and shown; the cursor is on its heading.
+  `workspace-kept-buffer` is not defined in an editor of the process (a builtin of the server). (b) The row
+  written for "shown with its changes not saved" was red on `(buffer-modified-p)` after `Enter`: the flag read
+  false AFTER the rebuild, the typed text still there. (c) One call at a time, an editor by call: after
+  `(set-buffer-modified-p false)` in the buffer that is current, the other buffer reads false; `buffer-create`,
+  `buffer-switch`, `buffer-insert` and the silent switches alone change nothing. (d) The entry of each buffer in
+  the metadata of the editor keeps its own flag through every one of those calls; `(buffer-modified-p)` answers
+  the flag of the MODEL, which a switch does not reload: false after the switch into a buffer typed in, true
+  after the switch into a clean one. (e) The same answers on the tree of main `f5c1a5f5` (`tmax.wt-main-826`),
+  from a probe that loads nothing of the agenda. (f) The repository knows it: `reload.tlisp` (#406) reads the
+  flag of the current buffer from `buffer-list-details`, and `kill-buffer` switches to a buffer before it asks.
+  So `agenda-unsaved-among` asked, for every buffer, the flag of the buffer the user stood in: its rows passed by
+  the order of their calls (the scan runs before the view is drawn, while the flag of the model is still that of
+  the buffer that was typed in).
+- **M-24 — the rows of the fix of round 4 are SEEN red first.** `red-round-4-rows-1.log` (01:25, head
+  `73c03cda`, the rows not committed): 48 pass, 4 fail — the two rows of `Enter` under another spelling, the
+  literal in the manual, the docstring. `red-round-4-flag-2.log` (01:40, the fix of `Enter` in the tree, the
+  line of what is not saved as it stood): 52 pass, 1 fail — a scanned buffer that is clean named beside the one
+  that is not saved. The row of the member of the coach passes on the code as it stood; its red is that of the
+  mutants E2 and U1 (M-25).
+- **Fix after round 4, by class.** The spec first, in two commits of its own (`60ebfdc7` "docs(specs): SPEC-826
+  — the criteria say what round 4 asked …" and `c68f3871` "… C-11 says that each buffer is asked for its own
+  flag …"). The code (`489cb0ed` "fix(agenda): #826, round 4 — the fix by class …"). (1) One door,
+  `agenda-buffers-holding`: the buffers that hold a file, by the file each denotes, read from the list of the
+  buffers; `Enter` shows that buffer, with its changes not saved, and opens the file only when no buffer holds
+  it; the line of what is not saved reads the same list, and no buffer is shown to read a flag. (2) The
+  docstring of `markdown-agenda` and the comment of the file say where the agenda reads until its folders are
+  set. (3) The two examples of the manual name folders of their own; the row of the manual asks the literal of
+  the module, the source and the `.info`. (4) The correction of M-17, above. The row of F-21 sets the flag in
+  the buffer that was not saved. The rows: four new; the file has 53 rows.
+- **M-25 — the mutants of the class** (`mutations-round-4-trials`, 01:53, head `489cb0ed`): the control 88 pass;
+  E1 (`Enter` opens though a buffer holds the file) killed by the two rows of `Enter`, 2 fail; E2 (a buffer
+  matched by the spelling) by the three rows of the spelling, 3 fail; E3 (the one flag of the editor asked
+  again) by the row of the flag alone, 1 fail; E4 (the filter by the files gone), 6 fail; U1, 4 fail; V7. The
+  list holds 57 mutants.
+- **M-26 — after the fix of round 4.** `round-4-fix-rows` (01:43, the tree of `489cb0ed`): the file of the
+  piece 53 pass; 18 of the 19 others green; `description-rules-447` 13 pass, 2 fail — the docstring of the new
+  helper named a reference (`#406`; D5 R2): the reason moved to a comment above the function.
+  `round-4-fix-rows-2` (01:50): the twenty files green. The typechecks: exit 0. The e2e
+  (`GRADE/826/logs/e2e-round-4-fix/`, 01:46): 1 passed in 3.14 s. The `.info` built again with `makeinfo
+  --no-split` (exit 0).
+- **The chain e2 was started at 01:07 and ended at 01:18 by its own pid.** It stood second in the queue of the
+  lock when the grader answered 8/10: nothing of it ran (`e2-chain.log`: `take exit 143`, `END TAKE 826`). The
+  chain of the end is made again on the head that lands.
+- **Tokens (bytes / 4):** prompt 14627, spec 4044, verdict 876, coach 1398.
 
 ## Evidence (written once, at the end)
 
