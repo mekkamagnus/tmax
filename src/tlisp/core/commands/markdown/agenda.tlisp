@@ -216,9 +216,11 @@
                      (substring raw 0 (- (length raw) 1))
                      raw))
              (mark (agenda-mark-of line))
-             ;; inside a fence no fence opens and no heading is read
+             ;; inside a fence no fence opens; a heading is bound wherever its line is shaped like one, and the
+             ;; cond below reads it outside a fence alone (its clause `fence` stands first: a line that closes the
+             ;; fence is never a heading, and a line that opens one begins with a backtick or a tilde)
              (opened (if (and mark (null fence)) (agenda-fence-opened line) nil))
-             (heading (if (and mark (string= mark "#") (null fence) (null opened))
+             (heading (if (and mark (string= mark "#"))
                         (agenda-heading-of-line line)
                         nil)))
         (cond
