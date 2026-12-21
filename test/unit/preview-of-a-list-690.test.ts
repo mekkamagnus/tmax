@@ -237,7 +237,10 @@ describe("#690 piece 2 — the preview of the list of the headings, through the 
         const lineBefore = firstLineOf(c.firstRow(c.tui.frame()).replace(/^/, "\n"));
         const mark = c.tui.mark();
         c.tui.write(key);
-        await sleep(800);
+        // the window ends when the key is SEEN, never a fixed sleep from the write: a key handled late under the
+        // load of another tab drew fewer than two screens of the key inside a window of 800 ms (round 2, finding 1)
+        await c.tui.waitForFrame((f) => firstLineOf(c.firstRow(f).replace(/^/, "\n")) === line, `the first screen of ${name}`, mark, 20_000);
+        await sleep(400);
         const read = readScreens(c.tui.outputSince(mark), lineBefore);
         console.log(`#690 piece 2 on the real path: after ${name}, ${read.screens.length} screens from the first of the key, their first lines ${JSON.stringify(read.screens)}, ${read.inBetween.length} in between`);
         expect(read.screens.length).toBeGreaterThanOrEqual(2);
