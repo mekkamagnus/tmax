@@ -112,6 +112,8 @@ describe("#690 piece 3 — the narrowing by a level, in the editor of the proces
       expect(await typed(ed)).toEqual(ALL);
       expect(await typed(ed, "v", "e", "r", "s", "i", "o", "n", " ", "3")).toEqual([VERSION]);
       expect(await typed(ed, "3", "0", " ")).toEqual([THIRTY]);
+      // a single letter followed by a blank is a word of the filter: it is not a level
+      expect(await typed(ed, "o", " ")).toEqual([TOP, SECOND, FOURTH, VERSION]);
     } finally { await ed.handleKey("C-g"); }
   });
 
@@ -248,7 +250,8 @@ describe("#690 piece 3 — the keys and the cost, in the editor of the process",
         const index = rows.findIndex((row) => row.value === value);
         let moves = 0;
         while (selected(ed) !== value && moves < 600) {
-          await ed.handleKey(index - Number(plain(executeTlisp(ed, '(hashmap-get (minibuffer-state-get) "selection")'))) >= 10 ? "PageDown" : "Down");
+          const selection = Number(plain(executeTlisp(ed, '(hashmap-get (minibuffer-state-get) "selection")')));
+          await ed.handleKey(index - selection >= 10 ? "PageDown" : "Down");
           moves++;
         }
         const reached = selected(ed) === value;
@@ -301,7 +304,7 @@ describe("#690 piece 3 — the manual and the reference", () => {
     expect(entry).toMatch(/buffer-index-style/);
     // the docstring of the command says it too
     expect(/\(defun buffer-index-pick \(\)\n  "([^"]*)"/.exec(readFileSync(join(REPO, "src/tlisp/core/commands/buffers.tlisp"), "utf8"))?.[1]).toMatch(/a digit typed first keeps the entries of that level alone/);
-    const style = /@deffn Function buffer-index-style[^\n]*\n([\s\S]*?)\n@end deffn/.exec(referenceSource)?.[1]?.replace(/\s+/g, " ") ?? "";
+    const style = /@deffn Function buffer-index-style input candidates\n([\s\S]*?)\n@end deffn/.exec(referenceSource)?.[1]?.replace(/\s+/g, " ") ?? "";
     expect(style).toMatch(/orderless/);
     const reference = readFileSync(REFERENCE_INFO, "utf8").replace(/[‘’]/g, "").replace(/\s+/g, " ");
     expect(reference).toMatch(/A digit typed at the head of the input/);
