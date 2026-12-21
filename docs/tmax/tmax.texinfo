@@ -1936,14 +1936,16 @@ No minor mode has a keymap of its own on this head.  Two are reached by a
 key bound in every buffer, @kbd{SPC v} and the keys of Fikra; their tables
 are below.
 
-When a command or a primitive turns a mode on or off in a buffer, the
-editor runs the functions added to two hooks of that mode,
-@code{minor-mode-NAME-activate-hook} and
-@code{minor-mode-NAME-deactivate-hook} (@code{add-hook}).  The command
-for every buffer turns the mode on in a buffer whose modes the editor
-holds already, and the hook runs there too; a buffer that receives the
-mode when its modes are read for the first time runs no hook (measured
-with a counter of calls).  Nothing of the editor adds one.  @code{(minor-mode-list-active)} gives the
+When a command or a primitive turns a mode on in a buffer, the editor
+runs the functions added to its hook of activation,
+@code{minor-mode-NAME-activate-hook}; when it turns the mode off, those
+of its hook of deactivation, @code{minor-mode-NAME-deactivate-hook}
+(@code{add-hook}).  A mode set on while it is on runs neither (measured).
+The command for every buffer turns the mode on in a buffer whose modes
+the editor holds already, and the hook of activation runs there too; a
+buffer that receives the mode when its modes are read for the first
+time runs no hook (measured with a counter of calls).  Nothing of the
+editor adds one.  @code{(minor-mode-list-active)} gives the
 modes that are on in the buffer and @code{(minor-mode-list-all)} those that
 are registered; the @cite{T-Lisp Reference Manual} tells these functions.
 
@@ -1981,7 +1983,8 @@ Turn the mode @code{visual-line} on and off for the buffer
 they are cut at the edge of the window unless @code{auto-fill} is on,
 for then the buffer still wraps.
 A count typed before it is not used and is not cleared: @kbd{2 SPC v}
-turns the wrap once and the count stays for the key that follows.
+turns the mode once (the status line says @code{Count: @var{n}}) and the
+count stays for the key that follows.
 @end table
 
 @subsection The Other Modes That Change How a Line Is Drawn
@@ -2045,9 +2048,11 @@ global-relative-line-numbers-mode} (measured).
 
 The minor mode @code{edge-marks} marks the rows that the window cuts, in
 a buffer that does not wrap.  A row whose line goes on past the window
-ends with @samp{..>} while the view is not scrolled sideways, and with
-@samp{>} once it is; the first cell of a row reads @samp{<} when the
-beginning of its line is hidden to the left.  With the mode off such a row
+ends with @samp{..>} while the view is not scrolled sideways; once it is,
+@samp{>} stands in the last cell when a narrow character sits there (a
+wide character that fills the last two cells stays, and no mark is
+drawn: read in the code); and the first cell of a row reads @samp{<}
+when the beginning of its line is hidden to the left.  With the mode off such a row
 says nothing, save over a wide character that an edge cuts: there the
 mark is drawn always; and a window of three cells or fewer has no room
 for the dots (read in the code).  The command of the buffer is @code{edge-marks-mode}, the
@@ -2167,12 +2172,14 @@ The minor mode @code{wiki-link-complete} opens the finder of the notes
 when the second @kbd{[} of @kbd{[[} is typed in the insert state of a
 buffer of the mode @code{markdown}, unless a @kbd{]} stands right after
 the cursor.  It is on in every buffer when the editor starts.  The prompt
-asks @samp{Link to: } and lists the notes found by a scan of the vault of
-the buffer, by paths relative to the buffer (read in the code).  @kbd{Enter}
-on a note writes a link to its file, @code{[Other Note](Other Note.md)}, and
-the status line says @code{Linked: @var{name}}; the link is written in
-that form while the setting @code{markdown-slugify-note-names} is on, and
-in the wiki form with it off (read in the code).  The candidate
+asks @samp{Link to: } and lists the names of the notes found by a scan of
+the vault of the buffer, each with its path (read in the code).  @kbd{Enter}
+on a note writes a link to its file, with a path relative to the buffer
+when the note is in its folder (read in the code):
+@code{[Other Note](Other Note.md)}, and the status line says
+@code{Linked: @var{name}}; the link is written in that form while the
+setting @code{markdown-slugify-note-names} is on, and in the wiki form with
+it off (read in the code).  The candidate
 @code{+ Create} stands when a name is typed (read in the code): chosen, it
 makes a note of the name, writes @code{[zzz](zzz.md)} and says
 @code{Created note: @var{name}}.  @kbd{Escape} returns to the insert state
@@ -2263,8 +2270,8 @@ buffer.  Neither is a command of M-x: the command is run by the form
 
 The minor mode @code{auto-save} is declared as ``Periodic auto-save to a
 recovery file''.  With the mode on, a change in the buffer is not saved:
-the file on the disk is as it was two seconds after the change, and no
-other file is made (measured).  Its command is @code{auto-save-mode}, the
+the file on the disk is as it was two and a half seconds after the
+change (one look), and no other file is made (measured).  Its command is @code{auto-save-mode}, the
 lighter is @samp{AS}, and @code{global-auto-save-mode} is the command for
 every buffer.  Neither is a command of M-x: the command is run by the form
 @code{(auto-save-mode)} evaluated, or by a key bound to it.
@@ -3289,7 +3296,7 @@ Turn the wrap of long lines on and off for the display
 unless @code{auto-fill} is on (@ref{Minor Modes}), and the text is not
 changed.
 A count typed before it is not used and is not cleared: @kbd{2 SPC v}
-turns the wrap once and the count stays for the key that follows.
+turns the mode once and the count stays for the key that follows.
 @end table
 
 @subsubsection The Keys SPC a: Fikra

@@ -51,9 +51,10 @@
  * - Row 2: every minor mode defined under `src` has ONE section in the manual whose paragraphs of the mode name its command, its
  *   command for every buffer when the file defines one, and quote its lighter (the twenty-four on `main` `730030b7`; the four that
  *   were named before this piece are held as the twenty that were not); and a paragraph holds the statement of ONE mode.
- * - Row 4b: every message or prompt that `MESSAGES_OF` names by mode is quoted in the paragraphs of that mode, and every message that
- *   `MESSAGE_OF_ITEM` names by key is quoted in the item of that key: a message printed by ANOTHER command does not stand for it
- *   (round 2 of the piece named that gap).
+ * - Row 4b: every message that `MESSAGES_OF` names by mode is quoted in the paragraphs of that mode right after the act that
+ *   prints it (the next `says` after the act), and every message that `MESSAGE_OF_ITEM` names by key is quoted in the item of that
+ *   key after its act: a message printed by another command, or by another act of the same mode, does not stand for it (rounds 2
+ *   and 3 of the piece named those gaps).
  * - Row 3: every key of a minor mode is an item of a table of keys in the section of its mode, and the item names, in `@code{…}`, the
  *   function of the mode that its key runs; a table says the state of its keys when it is not `normal`, and tells one state; no item
  *   of the section of a mode names a key that is not a key of that mode; no item stands outside a table, no `@itemx` apart from every
@@ -437,16 +438,28 @@ const askedPromptsOf = (span: Span): string[] => [...textOf(MANUAL_LINES.slice(s
  * The messages a mode must quote in the PARAGRAPHS of the mode, and those an item of its table must quote: a message printed by another
  * command does not stand for one of these (round 2 of the piece: the start message of Fikra replaced by its stop message in an item passed).
  */
-const MESSAGES_OF: Readonly<Record<string, readonly string[]>> = {
-  "relative-line-numbers": ["[TL1001] Undefined symbol: global-relative-line-numbers-mode"],
-  snippet: ["[TL1001] Undefined symbol: word-before-cursor"],
-  "wiki-link-complete": ["Link to: ", "Linked: @var{name}", "Created note: @var{name}"],
-  "read-only": ["Buffer is read-only"],
-  fikra: ["Fikra mode started (@var{backend})", "Fikra mode stopped", "Fikra: backend @var{name} not available", "Fikra: no AI backends found"],
-  "which-key": ["Undefined symbol: which-key-mode", "minor-mode-toggle: unknown mode 'which-key'"],
+/**
+ * The messages a mode must quote in the PARAGRAPHS of the mode, and those an item of its table must quote, each tied to the ACT that
+ * prints it: the words from the act to the NEXT `says` (a message printed by another command does not stand for one of these, and a
+ * message of another act of the same mode does not either: rounds 2 and 3 of the piece named both gaps). Each entry is the pattern and
+ * the words of its row when it is not found.
+ */
+const UNTIL_SAYS = "(?:(?!says )[\\s\\S])*?says ";
+const saidAfter = (act: string, quote: string): RegExp => new RegExp(`${act}${UNTIL_SAYS}${quote}`);
+const MESSAGES_OF: Readonly<Record<string, readonly [RegExp, string][]>> = {
+  "relative-line-numbers": [[saidAfter("@code\\{:set rnu\\} the status line", "@samp\\{\\[TL1001\\] Undefined symbol:\\s+global-relative-line-numbers-mode\\}"), "with :set rnu the status line says the error of the absent function"]],
+  snippet: [[saidAfter("@kbd\\{Tab\\} after the abbreviation inserts", "@samp\\{\\[TL1001\\] Undefined symbol: word-before-cursor\\}"), "Tab after the abbreviation, then the error"]],
+  "wiki-link-complete": [[saidAfter("@kbd\\{Enter\\} on a note writes a link", "@code\\{Linked: @var\\{name\\}\\}"), "Enter on a note, then Linked"], [saidAfter("@code\\{\\+ Create\\} stands", "@code\\{Created note: @var\\{name\\}\\}"), "+ Create, then Created note"]],
+  "read-only": [[saidAfter("write nothing and the status line", "@code\\{Buffer is read-only\\}"), "the keys that write nothing, then Buffer is read-only"]],
+  fikra: [[saidAfter("@code\\{fikra-mode\\}: it starts the assistant or stops it", "@code\\{Fikra mode started \\(@var\\{backend\\}\\)\\} and @code\\{Fikra mode stopped\\}"), "fikra-mode, then its two messages"], [saidAfter("When the backend chosen is not on the machine the status line", "@code\\{Fikra: backend @var\\{name\\} not available\\}"), "a backend not on the machine, then its message"], [/with no backend at all @code\{Fikra: no AI backends found\}/, "no backend at all, then its message"]],
+  "which-key": [[/@code\{\(which-key-mode\)\} gives the error @code\{Undefined symbol: which-key-mode\}/, "the call, then its error"], [/@code\{\(minor-mode-toggle "which-key"\)\} is refused with @samp\{minor-mode-toggle: unknown mode 'which-key'\}/, "the call refused, then the refusal"]],
 };
-const MESSAGE_OF_ITEM: Readonly<Record<string, Readonly<Record<string, string>>>> = { fikra: { "SPC a a": "Fikra mode started (@var{backend})", "SPC a q": "Fikra mode stopped" } };
-const quotedIn = (text: string, message: string): boolean => new RegExp(`@(?:code|samp)\\{${escapeRe(fromTexinfo(message)).replace(/ /g, "\\s+")}\\}`).test(text);
+const MESSAGE_OF_ITEM: Readonly<Record<string, Readonly<Record<string, readonly [RegExp, string]>>>> = {
+  fikra: {
+    "SPC a a": [saidAfter("Start Fikra and open its conversation buffer \\(@code\\{fikra-start\\}\\): the status line", "@code\\{Fikra mode started \\(@var\\{backend\\}\\)\\}"), "Start Fikra, then the message of the start"],
+    "SPC a q": [saidAfter("Stop Fikra \\(@code\\{fikra-stop\\}\\): the status line", "@samp\\{Fikra mode stopped\\}"), "Stop Fikra, then the message of the stop"],
+  },
+};
 
 describe("#470 — every minor mode has its section in the manual, its keys are items there, and its messages are printed by the code", () => {
   test("row 1: the search finds the modes, the bindings, the keymaps, the sections and the messages of the code, and the reader keeps the case of a key", () => {
@@ -575,10 +588,10 @@ describe("#470 — every minor mode has its section in the manual, its keys are 
       for (const prompt of new Set(literalPromptsOf(span))) if (!PROMPT_LITERALS.includes(prompt)) notPrinted.push(`${mode.name}: the prompt "${prompt}" is no literal of a call that asks`);
       for (const prompt of new Set(askedPromptsOf(span))) if (!PROMPT_LITERALS.includes(prompt)) notPrinted.push(`${mode.name}: the prompt "${prompt}" asked is no literal of a call that asks`);
       // the messages the mode must quote are in the PARAGRAPHS of the mode, and those of a key in the item of that key
-      for (const message of MESSAGES_OF[mode.name] ?? []) if (!quotedIn(ownTextOf(mode.name) ?? "", message)) notPrinted.push(`${mode.name}: its paragraphs do not quote "${message}"`);
-      for (const [key, message] of Object.entries(MESSAGE_OF_ITEM[mode.name] ?? {})) {
+      for (const [said, what] of MESSAGES_OF[mode.name] ?? []) if (!said.test(ownTextOf(mode.name) ?? "")) notPrinted.push(`${mode.name}: its paragraphs do not say "${what}"`);
+      for (const [key, [said, what]] of Object.entries(MESSAGE_OF_ITEM[mode.name] ?? {})) {
         const item = itemsOf(span).find((i) => i.keys.includes(sameKey(key)));
-        if (!item || !quotedIn(item.body, message)) notPrinted.push(`${mode.name} ${key}: its item does not quote "${message}"`);
+        if (!item || !said.test(item.body)) notPrinted.push(`${mode.name} ${key}: its item does not say "${what}"`);
       }
     }
     const sections = new Map(MODES.map((mode) => [mode.name, sectionOf(mode.name).span ? messagesOf(sectionOf(mode.name).span!) : []]));
