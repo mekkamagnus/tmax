@@ -35,10 +35,10 @@ family lives under `SPC e` with no Meta key required for any new key.
   (`src-blocks.tlisp:480`); the `SPC e` binding is deleted, no new key is made, `C-c '` stays
   (comment 4 on #805).
 - 2026-12-21 (about 17:08, through the lead): "since the engine is waiting can't we work some other
+  issues?" — this tab starts (SCRATCH805-ORDER.md).
 - 2026-12-22 (about 02:27, a dialog of the lead, written in `SCRATCH805-ORDER.md` at 02:33): "Under the message
   (Recommended)" — Q-6: at a bare start the cursor stands on the empty line under the two-line message, as Emacs
   does.
-  issues?" — this tab starts (SCRATCH805-ORDER.md).
 
 ## Criteria
 
