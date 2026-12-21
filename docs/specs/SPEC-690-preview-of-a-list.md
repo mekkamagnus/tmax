@@ -1,7 +1,8 @@
 # SPEC-690 — the preview of a list: while the selection moves, the buffer shows the row under it (#690)
 
-Status: in grading, branch `issue-690-p2`; piece 2 of 3 — the issue #690 stays open for piece 3 (the narrowing by
-a level). The branch starts from main `b09bd781`, where piece 1 is landed.
+Status: landed on main `38348188` on 2026-12-21 at 17:58, grade 9 at round 2 (round 1: 8); piece 2 of 3 — the
+issue #690 stays open for piece 3 (the narrowing by a level). The branch was `issue-690-p2`; it started from main
+`b09bd781`, where piece 1 is landed, and was rebased once on `709dbb18` before the chain of the end.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-690-preview-of-a-list.md` beside this file. This file changes only when the goal, a

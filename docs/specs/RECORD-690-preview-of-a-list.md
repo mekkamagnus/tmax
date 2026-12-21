@@ -303,9 +303,15 @@ The criteria marked `(record)` in the spec are judged from these lines.
   the opening 35.1 ms and the keys 7.1/4.6 ms WITH the preview; 30.7 and 7.2/4.7 WITHOUT it (main `b09bd781`); the
   bound of 50 holds on both sides. Again on the head that lands in the chain e1 (`logs/e1-c9.log`): 22.3 ms and
   18.5/5.5 ms at 500.
-- **Landing:** see the line at the end of this file's landing commit; the push `issue-690-p2:main` WITHOUT force,
-  a fast-forward from `709dbb18`, the three typechecks and the content check on the head that lands just before it.
-  One comment on #690, written from this record; the issue stays open (piece 3 remains).
+- **Landing:** main `38348188` (the push `issue-690-p2:main`, a fast-forward from `709dbb18`, without force, at
+  17:58 on 2026-12-21; the three typechecks on that head at 17:57: exit 0 each; the content check over
+  `origin/main..HEAD`: exit 0), grade 9 at round 2. One rebase under the landing (`709dbb18`). The comment on the
+  issue is written from this record. The issue #690 stays open: piece 3 (the narrowing by a level) remains. The
+  commits of the branch as they landed, oldest first: `dc143c2b` the spec and the record; `c8452c68` the twelve red
+  rows; `2a17cb0f` C-9 changes; `cd3c634e` the change; `1286b14b` the census corrected; `5c83bc94` M-4 to M-7;
+  `ba76200f` after round 1; `bea49fd7` the Evidence of C-9 names M-8; `c99d045d` round 1 in the record;
+  `3421deb4` M-8; `ec466d13` after round 2; `050665ea` round 2 in the record; `35b2b55d` the chains of the end;
+  `5ed5733e` the row for T6; `38348188` the second walk and the Evidence — the head that lands.
 - **What did NOT run again on the head that lands, and why.** After the chain e1 and the walk e2, two commits land:
   the papers of the chains (`35b2b55d`, docs only) and the row for T6 (`5ed5733e`, one test file). The suite, the
   sweep and the walks ran on `050665ea`, whose `src/` is the code that lands. The file of the piece and the three
