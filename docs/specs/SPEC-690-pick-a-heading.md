@@ -37,12 +37,12 @@ piece: 1 (checked only), 5, 7 and 8.
 | C-2 | Typing narrows the list: after two letters the rows are the headings whose text holds them | the real client: the rows after two keys |
 | C-3 | Enter puts the cursor on the heading that was selected (its line and its column) and returns to the normal state | the real client: Enter on the second row |
 | C-4 | `C-g` leaves the cursor and the viewport exactly as they were: line, column and the top of the viewport read before `g O` are those read after `C-g` | the real client, in a buffer longer than the screen with the cursor away from its top |
-| C-5 | `g O` writes nothing on the status line: no message `Headings: …` | the real client: the status line after `g O`; the playbook of the sweep that asserted `Headings:` is changed with the piece |
+| C-5 | `g O` writes nothing on the status line: no message `Headings: …` | the real client: the message of the status line read in the editor of the daemon before `g O`, while the list is open and after Enter (a prompt takes the row of the message on the screen); the row of the editor of the process at the same moments; the playbook of the sweep that asserted `Headings:` is changed with the piece |
 | C-6 | The rows are the index: every heading of `(buffer-index)` is one row, in the order of the buffer, with its line; a `#` line inside a fenced block is no row | the rows of the editor of the process (on a buffer with a fence and on one of the ten files) |
 | C-7 | The rows are built ONCE, at the opening: on a key the table is asked for the rows and does not read the index again | the row of the editor of the process: the function of the mode that `buffer-index` asks (`markdown-index`) replaced in the editor of the test by a counter — a defun of the top level named `buffer-index` is not seen from the module that defines it (M-6) |
 | C-8 | A buffer with no index answers a message and opens no prompt | the rows of the editor of the process (Markdown without a heading; a mode with no index) |
 | C-9 | In a buffer of another major mode the rows are the entries of the index of that mode (built on Q-1) | the row of the editor of the process: a mode made for the test, whose index has two entries |
-| C-10 | What it costs (the issue, point 5): at 500 headings the opening and a key are each under 50 ms in an editor of the process; at 10,000 the numbers are measured and written in the record, and no row asks for less | the row of 500 in the test file (the least of three, under a second on purpose); the numbers measured under "Measured before round 1" (M-2, M-7) |
+| C-10 | What it costs (the issue, point 5): at 500 headings the opening and a key are each under 50 ms in an editor of the process; at 10,000 the numbers are measured and written in the record, and no row asks for less | the row of 500 in the test file (the least of three, under a second on purpose; it prints its numbers); the numbers measured alone under "Measured before round 1" (M-9: M-2 is the prototype on main and M-7 the measure under load) |
 | C-11 | The manual says what `g O` does: it lists the headings and Enter jumps; it no longer says that they are written on the status line | `docs/tmax/tmax.texinfo` at its two items `g O`; the `.info` built from it; a row that reads both |
 | C-12 | The command by name (`M-x markdown-heading-outline`) does what `g O` does | the row of the editor of the process |
 | C-13 | The rows of the piece are SEEN red on the code before the change, by name `(record)` | the record, "Measured before round 1" |
@@ -99,7 +99,9 @@ The piece goes on at once on the recommended option.
   accept function of a prompt receives the value of the candidate alone (`minibuffer-accept`), so a
   row whose place is not its text carries the place in its value. After `Tab` the input is that place
   and the rows are those whose text holds it (`src/tlisp/core/completion/minibuffer.tlisp`,
-  `minibuffer-accept`; `vertico.tlisp`, `vertico-insert`).
+  `minibuffer-accept`; `vertico.tlisp`, `vertico-insert`). The history of the prompt keeps the same values
+  (`buffer-index-history`): at the next opening `M-p` puts `3:1` in the input and the list narrows to nothing
+  until `M-n` (`minibuffer-history-previous`; round 1, F-5).
 - The number of the line is part of the DISPLAY of a row (`src/tlisp/core/commands/buffers.tlisp`,
   `buffer-index-row`), so digits typed also match the numbers of the lines. It is not the annotation
   of the row: an annotation comes from the annotator of the category of the table, which runs in T-Lisp
