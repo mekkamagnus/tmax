@@ -25,7 +25,7 @@ export interface TerminalInstance {
   cwd?: string;
   /** #811: when its program last wrote (the time of its last output); undefined before the first output. */
   lastOutputAt?: number;
-  /** #811: the agent seen in this terminal while its program ran, kept so that it is answered after that program ended. */
+  /** #811: the agent this terminal is known to have run — seen by a call of the primitive while its program ran, or known by the trace it left on the screen — kept so that it is answered after that program ended. */
   agentSeen?: string;
 }
 

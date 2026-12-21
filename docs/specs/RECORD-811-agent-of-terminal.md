@@ -14,7 +14,17 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-4 | MAJOR | An agent that started and ended between two calls of the primitive is never answered: `agentSeen` is written by a call alone, while the Goal and the reference promise every terminal that ran one | fixed after round 1, to judge round 2: the trace an agent leaves on the screen of its terminal; the texts say what holds (Q-5) |
+| F-2 | 1 | C-7 | MINOR | `screenRows` made the text of every line of the view to keep the last twelve that are not blank: a cost that grows with the scrollback | fixed after round 1, to judge round 2: the last 48 rows are fetched |
+| F-3 | 1 | none | MINOR | The evidence column of C-1 and the header of the rows say "a copy of `sleep`": the stand-in is a link | fixed after round 1, to judge round 2 |
+| F-4 | 1 | none | MINOR | M-7 names no tree; its 136.0 ms and its 8 pass were read on `7d233f29` with the module uncommitted | corrected after round 1 by the line "M-7, a correction", to judge round 2 |
+| F-5 | 1 | none | MINOR | The removal of the folder of the rows ran on an operand not compared with the folder it is expected to be under | fixed after round 1, to judge round 2 (`removeWork`) |
+| F-6 | 1 | C-4 | MINOR | MEMBER-1 of the coach: the docstrings of the primitive and of `agentsOf` and the comment of `agentSeen` carry the wide promise | fixed after round 1, to judge round 2 |
+| F-7 | 1 | C-6 | MINOR | MEMBER-2 of the coach: `unknown` is answered for a terminal that ended too, and no row hands a table that cannot be read | fixed after round 1, to judge round 2 |
+| F-8 | 1 | C-7 | MINOR | MEMBER-3 of the coach: the family of each terminal walked the whole table again | fixed after round 1, to judge round 2: one index by call |
+| F-9 | 1 | C-1 | MINOR | MEMBER-4 of the coach: the entry of the reference does not say that the script an interpreter runs is read | fixed after round 1, to judge round 2 |
+| F-10 | 1 | C-1 | MINOR | MEMBER-5 of the coach: Q-1 names four interpreters (`env` is the fifth) and no extension of a script | fixed after round 1, to judge round 2 |
+| F-11 | 1 | none | MINOR | MEMBER-6 of the coach: M-5, the correction of M-1 and M-6 name no tree | corrected after round 1 by the line "M-5, M-6 and the correction of M-1, their trees", to judge round 2 |
 
 ## Measured before round 1
 
@@ -62,6 +72,47 @@ Each line names the tree it was read on. The logs are under `GRADE/811/logs/` (n
   the script `…/@anthropic-ai/claude-code/cli.js` be an agent (the name of a script is its own name: it is not; under
   "Out of this piece"); `condition-case` was written without its variable; the error of a wrong argument is read as
   the helper of the tests reads a Left (the call throws), not through `condition-case`.
+- **M-7, a correction** (round 1, F-4): the line names no tree. The 136.0 ms and its 8 pass were read on the tree of
+  `GRADE/811/logs/round-1-piece.log`: HEAD `7d233f29` with `src/editor/api/agent-ops.ts` untracked and seven files
+  modified — the code as it was committed in `6cbedea6` a minute after, no line changed between. On the tree of the
+  fix of round 1 (uncommitted when it ran; `logs/round-1-fix-2.log`, 21:40): 110.1 ms, 14 pass. The measure of the
+  head that lands is the one of the chain (Evidence).
+- **M-5, M-6 and the correction of M-1, their trees** (round 1, F-11): each was read on the tree of its log — HEAD
+  `7d233f29` with the module and the rows uncommitted (`step4-first.log`, `probe-standin-1.log`,
+  `probe-rows-1.log`), before the commit `6cbedea6`. What they say is read again by the rows C-1 and C-2 on every run
+  of the file on the committed head.
+- **M-9 — the trace of an agent on a real screen** (`probe-rows-1.log`, the same tree): after the capture to its byte
+  28672 the last rows of the view hold `⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt`. It is the footer
+  of Claude Code, and it stays in the rows of a terminal after the program ended (nothing else writes there until the
+  shell writes again). The fix of F-1 reads it (`TRACE`) when no program of the family is an agent and no call saw
+  one. NOT measured on a real end of Claude Code: the row of the trace replays the capture and ends a stand-in; the
+  trace on the screen of a real session that ended is to be seen once in piece 2, where a real client is driven.
+
+## Round 1 — 2026-12-21
+
+- **Head:** `6cbedea6`, `feat(editor-api): #811 piece 1 — agent-of-terminal: the agent of a terminal by the name of a
+  program of its family, its state by the last rows of its screen`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1, C-2, C-3, C-5, C-6, C-7, C-8 MET (C-7 with finding 2); C-4 NOT MET (finding 1); C-9 DEFERRED;
+  C-10 DEFERRED. `GRADE: 8/10`.
+- **Coach:** the lines of the coach are the rows F-1 to F-11 of the table above (its six members: F-6 to F-11). Its
+  whole answer is `GRADE/811/round-1/COACH.md`. Its door for F-1 was to narrow the promise; the tab took the other
+  way the grader named — the code keeps more of the promise by the trace an agent leaves on its screen (M-9) — and
+  the texts say what still does not hold (Q-5).
+- **Classes:** (1) a promise wider than the code (F-1, F-6, F-7); (2) a cost that grows with what a terminal keeps and
+  by each terminal (F-2, F-8); (3) texts not in step with the code (F-3, F-9, F-10); (4) measures on trees not named
+  (F-4, F-11); (5) a removal by an operand not compared (F-5).
+- **Fix:** (1) `TRACE` in `agent-ops.ts` and its reading in `agentsOf`; a terminal that ended answers `exited` even
+  when the table cannot be read; the docstrings, the comment of `agentSeen`, the Goal, C-4 and the entry of the
+  reference say what holds, and Q-5 is open. (2) `ROWS_FETCHED` is 48 and `screenRows` fetches the last 48 rows;
+  `indexChildren` indexes the table once by call and `familyCommands` walks the index. (3) The evidence column of
+  C-1, the header of the rows, the entry of the reference and Q-1 follow the code. (4) Two lines of correction under
+  "Measured before round 1". (5) `removeWork` compares the operand with the temp folder and the prefix of this file;
+  its proof in a disposable copy is the control of the mutation walk. The rows added: the trace before any call;
+  `unknown` and the terminal that ended; the end of a view read alone (300 rows kept, 20 blank, the footer); the
+  family from one index (three roots and a cycle); the footer above twenty blank rows; the reference, the `.info` and
+  the frozen list. One false red of the fix itself: the row of the cycle asked that the root be in its own family (it
+  is not). The commit is named in the section of round 2 (a rebase renames a sha).
+- **Tokens (bytes / 4):** prompt 5386, spec 2292, verdict 794, coach 1976.
 
 ## Evidence (written once, at the end)
 

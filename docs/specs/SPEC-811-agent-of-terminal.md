@@ -16,9 +16,12 @@ started, and what it started); the state is read from the last rows of the scree
 terminal. Nothing is decided in TypeScript: the primitive answers `id`, `agent`, `status`, `folder` and `alive`, and
 the list of #811 (piece 2) decides what to do with it.
 
-`(agent-of-terminal)` answers the list of the terminals that run an agent, or ran one in this session (the agent is
-remembered after its program ended: the status is then `exited`). `(agent-of-terminal id)` answers one of them, or
-`nil`. No key is bound and no timer runs: the piece costs one read of the table of processes by call.
+`(agent-of-terminal)` answers the list of the terminals that run an agent now or are KNOWN to have run one; after the
+program ended the status is `exited`. A terminal is known to have run an agent in two ways: the primitive was asked
+while the agent ran (the terminal keeps it), or the agent left its trace on the screen of the terminal (the footer of
+Claude Code stays in its rows). An agent whose trace left the screen and that no call saw while it ran is NOT answered
+(round 1: a call sees no start of a process; the promise was wider than the code). `(agent-of-terminal id)` answers one
+of them, or `nil`. No key is bound and no timer runs: the piece costs one read of the table of processes by call.
 
 **The split of #811 by meaning** (the lesson of #408: a part too large for one reading): piece 1, this primitive;
 piece 2, the minibuffer list on `SPC x a` (the live rows first, the virtual rows, the preview, Enter; the key measured
@@ -40,14 +43,14 @@ in a real client); piece 3, the `*Agents*` buffer.
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| C-1 | The agent of a terminal is the NAME of a program of its family: a program named `claude` started in the shell of a terminal makes it answer the agent `claude`, with its folder and `alive`; a program whose ARGUMENT holds the name of an agent is no agent | `test/unit/agent-of-terminal-811.test.ts`: a stand-in (a copy of `sleep` named `claude`) read by the REAL table of processes; the reader of a command line, asked alone |
+| C-1 | The agent of a terminal is the NAME of a program of its family: a program named `claude` started in the shell of a terminal makes it answer the agent `claude`, with its folder and `alive`; a program whose ARGUMENT holds the name of an agent is no agent | `test/unit/agent-of-terminal-811.test.ts`: a stand-in (a LINK named `claude` to `sleep`: a copy of a platform binary is ended by macOS, RECORD M-5) read by the REAL table of processes; the reader of a command line, asked alone |
 | C-2 | The state is read from the last rows of the screen, on the REAL capture of Claude Code that is in the tree: waiting at the byte 12288 of the capture, done at 20480, working at 28672 | the rows that feed the capture into a terminal whose family runs the stand-in |
 | C-3 | An agent whose markers are not known answers by its output alone: working while it writes, idle when it is quiet; an agent whose markers are known is read by them alone | a stand-in named `codebuddy` (no marker), then one named `claude` with a blank screen and a write just now |
-| C-4 | After the program of the agent ended, the terminal answers the agent with the status `exited`, and its folder | the stand-in that ends by itself (one second) |
+| C-4 | After the program of the agent ended, the terminal answers the agent with the status `exited`, and its folder — also when no call saw it while it ran and it left its trace on the screen; when the table of processes cannot be read, a terminal that is alive answers `unknown` and one that ended `exited` | the stand-in that ends by itself (one second); the stand-in that ends before the first call, with the capture on its screen; a runner of the table that answers nothing (changed in a commit of its own after round 1: the promise was wider than the code) |
 | C-5 | A terminal whose family has no agent answers `nil` and is not in the list | a shell alone beside a shell that runs the stand-in |
 | C-6 | With an id the primitive answers one hashmap of `id`, `agent`, `status`, `folder`, `alive`; without one, the list; an id that is no terminal answers `nil`; an argument that is not a string is the error of the primitive | the rows of the editor of the process |
-| C-7 | The cost: ONE read of the table of processes by call, whatever the number of terminals; only the last rows of a screen are read; the time is printed by the row | the row that counts the calls through the runner the module takes; the numbers measured alone are in the record |
-| C-8 | The primitive is in the inventories of the API (the frozen list and the count of the registry); the reference has its entry and the `.info` is built from it | `.chore44-baseline/api-names-static.txt`, `test/unit/editor-api-registry.test.ts`, `docs/tmax/tlisp.texinfo`, `docs/tmax/tlisp.info` |
+| C-7 | The cost: ONE read of the table of processes by call, whatever the number of terminals, and ONE index of it; only the last 48 rows of a view are fetched for the 12 that are read; the time is printed by the row | the rows that count the calls through the runner the module takes and the rows handed by the view of a terminal, and the family read from one index, asked alone; the numbers measured alone are in the record (changed in a commit of its own after round 1: the whole view was read) |
+| C-8 | The primitive is in the inventories of the API (the frozen list and the count of the registry); the reference describes it as the code answers it and the `.info` is built from it | `.chore44-baseline/api-names-static.txt`, `test/unit/editor-api-registry.test.ts`, `docs/tmax/tlisp.texinfo`, `docs/tmax/tlisp.info`; a row that reads them |
 | C-9 | The rows of the piece are SEEN red on the code before the change `(record)` | the record, "Measured before round 1" |
 | C-10 | At 9: the mutation run once (every mutant killed); the full unit suite once and the sweep once under the lock, compared by name with the baseline of main; the typechecks `(record)` | the record, "Evidence" |
 
@@ -72,8 +75,9 @@ A point under Open is not a finding. "asks" marks a point whose answer changes t
 The piece goes on at once on the recommended option.
 
 - **Q-1 (asks)** How a program is told an agent. (a) by the NAME of the program: the last word of the path of the first
-  word of the command line, or — when that first word is an interpreter (`node`, `bun`, `sh`, `bash`) — of the
-  script it runs; (b) by a search of the whole command line. Recommended: (a): an editor opened on a path that holds
+  word of the command line, or — when that first word is an interpreter (`node`, `bun`, `sh`, `bash`, `env`) — the
+  name of the script it runs (its options and its assignments of the environment skipped, the extension `.js`,
+  `.mjs` or `.cjs` dropped); (b) by a search of the whole command line. Recommended: (a): an editor opened on a path that holds
   the word is not an agent (M-2). Built on (a) (C-1). State: open.
 - **Q-2 (asks)** The window of "quiet" for an agent without markers: (a) three seconds; (b) one; (c) ten.
   Recommended: (a). Built on (a). State: open.
@@ -82,6 +86,11 @@ The piece goes on at once on the recommended option.
   State: open.
 - **Q-4** A terminal whose agent ended stays in the list with `exited` as long as the editor lives (the manager keeps
   its terminal): "this session". Recommended: leave. State: open.
+- **Q-5 (asks)** An agent that started and ended between two calls of the primitive, and whose trace left the screen
+  of its terminal: (a) not answered — the primitive sees a process only when it is asked (built so; round 1); (b) a
+  slow timer asks the primitive while terminals run, so that every agent is seen (the issue names a timer for the
+  `*Agents*` buffer, piece 3; it costs one read of the table of processes by tick). Recommended: (a) here, and (b) is
+  measured in piece 3 if its buffer needs it. State: open.
 
 ## Out of this piece
 

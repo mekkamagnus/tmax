@@ -1,18 +1,20 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEditorFixture, executeTlisp } from "../helpers/editor-fixture.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 import type { TerminalManager } from "../../src/core/terminal-manager.ts";
-import { agentDeps, agentNameOf } from "../../src/editor/api/agent-ops.ts";
+import { agentDeps, agentNameOf, familyCommands, indexChildren, ROWS_FETCHED } from "../../src/editor/api/agent-ops.ts";
 
 /**
  * #811, piece 1 — the facts primitive `agent-of-terminal`.
  * The agent of a terminal is the NAME of a program of the family of processes of its pseudo-terminal; its state is
  * read from the last rows of the screen the editor already keeps (a capture of a REAL session of Claude Code is in
  * the tree: `test/fixtures/terminal-681/agent-claude-code.raw`). The rows start a stand-in: a program NAMED `claude`
- * (a copy of `sleep`) in the shell of a terminal, read by the REAL table of processes.
+ * (a LINK named `claude` to `sleep`: a copy of a platform binary is ended by macOS) in the shell of a terminal, read by the
+ * REAL table of processes.
  */
 
 const REPO = join(import.meta.dir, "../..");
@@ -89,8 +91,15 @@ beforeEach(async () => {
 afterAll(() => {
   if (shellWas === undefined) delete process.env.SHELL;
   else process.env.SHELL = shellWas;
-  if (piece?.work) rmSync(piece.work, { recursive: true, force: true });
+  removeWork();
 });
+/** Removes the folder this file made, and only one: under the temp folder, its name begins with `a811-`. */
+function removeWork(): void {
+  const root = piece?.work;
+  if (!root) return;
+  if (!realpathSync(root).startsWith(realpathSync(tmpdir())) || !basename(root).startsWith("a811-")) throw new Error(`not a folder of this test: ${root}`);
+  rmSync(root, { recursive: true, force: true });
+}
 afterEach(() => {
   for (const id of opened.splice(0)) executeTlisp(piece.ed, `(shell-kill ${JSON.stringify(id)})`);
   fixture?.dispose();
@@ -152,6 +161,14 @@ describe("#811 piece 1 — the state by the rows of the screen", () => {
     expect(statusOf(id)).toBe("working");
   });
 
+  test("C-2 a footer that stands above blank rows is still read: the rows read are the last twelve that are not blank", { timeout: 40_000 }, async () => {
+    const id = await withStandIn();
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    captureUpTo(id, WORKING_AT);
+    managerOf(piece.ed).get(id)!.feed("\r\n".repeat(20));
+    expect(statusOf(id)).toBe("working");
+  });
+
   test("C-3 an agent with no marker in its last rows answers idle when it is quiet, and working while it writes (the signal of the output)", { timeout: 40_000 }, async () => {
     agentDeps.quietMs = 400;
     // codebuddy has no marker in the table: its state is the coarse one
@@ -175,6 +192,25 @@ describe("#811 piece 1 — what the primitive answers", () => {
     await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
     await waitFor(() => statusOf(id), (s) => s === "exited", "the end of the stand-in", 15_000);
     expect(agentOf(id)).toMatchObject({ id, agent: "claude", status: "exited", folder: join(piece.work, "one"), alive: true });
+  });
+
+  test("C-4 an agent that started and ended before ANY call is answered exited: the trace it left on the screen of its terminal", { timeout: 40_000 }, async () => {
+    const id = await terminalIn(join(piece.work, "one"));
+    run(id, `${standInPath("claude")} 1`);
+    // no call of the primitive is made while the stand-in runs: the primitive is asked after it ended
+    await sleep(2500);
+    captureUpTo(id, WORKING_AT);
+    expect(agentOf(id)).toMatchObject({ id, agent: "claude", status: "exited", folder: join(piece.work, "one"), alive: true });
+  });
+
+  test("C-4 when the table of processes cannot be read: a terminal that is alive answers unknown for the agent it is known to have run, one that ended answers exited", { timeout: 40_000 }, async () => {
+    const id = await withStandIn();
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    agentDeps.ps = () => undefined;
+    expect(agentOf(id)).toMatchObject({ agent: "claude", status: "unknown", alive: true });
+    executeTlisp(piece.ed, `(shell-kill ${JSON.stringify(id)})`);
+    await waitFor(() => val(piece.ed, `(shell-alive-p ${JSON.stringify(id)})`), (a) => a === false, "the end of the terminal", 15_000);
+    expect(agentOf(id)).toMatchObject({ agent: "claude", status: "exited", alive: false });
   });
 
   test("C-5 a terminal whose family has no agent answers nil and is not in the list of all", { timeout: 30_000 }, async () => {
@@ -209,5 +245,52 @@ describe("#811 piece 1 — what the primitive answers", () => {
     expect(all.map((a) => a.agent).sort()).toEqual(["claude", "codebuddy"]);
     expect(calls).toBe(1);
     console.log(`#811 the primitive with two terminals: ${ms.toFixed(1)} ms, one read of the table of processes (${calls})`);
+  });
+
+  test("C-7 only the end of a view is read: 300 rows kept, then 20 blank rows, then the footer — the status is read and fewer rows than 100 are handed by the view", { timeout: 40_000 }, async () => {
+    const id = await withStandIn();
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    managerOf(piece.ed).get(id)!.feed(Array.from({ length: 300 }, (_, i) => `kept row ${i}\r\n`).join("") + "\r\n".repeat(20) + "  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt\r\n");
+    const manager = managerOf(piece.ed);
+    const real = manager.getViewLines.bind(manager);
+    let handed = 0;
+    manager.getViewLines = (terminal: string, from: number, count: number) => { const lines = real(terminal, from, count); handed += lines.length; return lines; };
+    expect(statusOf(id)).toBe("working");
+    expect(handed).toBe(ROWS_FETCHED);
+  });
+
+  test("C-7 the family of a terminal is read from ONE index of the table: three roots in a table of a known shape, each nearest first", () => {
+    const table = indexChildren(parse([
+      "1 0 launchd",
+      "10 1 sh", "11 10 sleep", "12 10 sh", "13 12 claude", "14 13 node",
+      "20 1 zsh", "21 20 claude", "22 21 codebuddy",
+      "30 1 fish",
+    ]));
+    expect(familyCommands(10, table)).toEqual(["sleep", "sh", "claude", "node"]);
+    expect(familyCommands(20, table)).toEqual(["claude", "codebuddy"]);
+    expect(familyCommands(30, table)).toEqual([]);
+    expect(familyCommands(99, table)).toEqual([]);
+    // a cycle in the table ends: a process is read once, and the root is never in its own family
+    const cycle = indexChildren([{ pid: 1, ppid: 2, command: "a" }, { pid: 2, ppid: 1, command: "b" }]);
+    expect(familyCommands(1, cycle)).toEqual(["b"]);
+    expect(familyCommands(2, cycle)).toEqual(["a"]);
+  });
+});
+
+/** The table from its lines, as `ps` writes them: pid, ppid, command. */
+const parse = (rows: string[]): { pid: number; ppid: number; command: string }[] => rows.map((row) => { const [pid, ppid, ...command] = row.split(" "); return { pid: Number(pid), ppid: Number(ppid), command: command.join(" ") }; });
+
+describe("#811 piece 1 — the reference and the inventories", () => {
+  test("C-8 the reference describes the primitive as the code answers it, and the .info is built from it; the frozen list of the API has its name", () => {
+    const source = readFileSync(join(REPO, "docs/tmax/tlisp.texinfo"), "utf8");
+    const entry = /@deffn Function agent-of-terminal[^\n]*\n([\s\S]*?)\n@end deffn/.exec(source)?.[1]?.replace(/\s+/g, " ") ?? "";
+    expect(entry).toMatch(/agent-of-terminal/);
+    expect(entry).toMatch(/the name of the program alone, or the name of the script an interpreter runs/);
+    expect(entry).toMatch(/@code\{exited\}/);
+    expect(entry).toMatch(/trace/);
+    const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8").replace(/[‘’]/g, "").replace(/\s+/g, " ");
+    expect(info).toMatch(/agent-of-terminal/);
+    expect(info).toMatch(/or the name of the script an interpreter runs/);
+    expect(readFileSync(join(REPO, ".chore44-baseline/api-names-static.txt"), "utf8").split("\n")).toContain("agent-of-terminal");
   });
 });

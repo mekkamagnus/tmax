@@ -83,23 +83,38 @@ export const agentNameOf = (command: string, names: readonly string[] = AGENT_NA
   return undefined;
 };
 
-/** The command lines of every descendant of the process ROOT, the nearest first; the lines of the table are read once. */
-const familyCommands = (root: number, lines: readonly ProcessLine[]): string[] => {
-  const depth = new Map<number, number>([[root, 0]]);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const line of lines) {
-      const parentDepth = depth.get(line.ppid);
-      if (parentDepth !== undefined && !depth.has(line.pid)) {
-        depth.set(line.pid, parentDepth + 1);
-        grew = true;
+/** The children of every process of the table, by the pid of its parent. */
+export type ChildrenIndex = Map<number, ProcessLine[]>;
+
+/** Index the children of every pid of the table ONCE by call: each terminal then walks its own family, and the whole table is not walked again for each. */
+export const indexChildren = (lines: readonly ProcessLine[]): ChildrenIndex => {
+  const index: ChildrenIndex = new Map();
+  for (const line of lines) {
+    const siblings = index.get(line.ppid);
+    if (siblings) siblings.push(line);
+    else index.set(line.ppid, [line]);
+  }
+  return index;
+};
+
+/** The command lines of every descendant of the process ROOT in the index, the nearest first (a process is read once, whatever the shape of the table). */
+export const familyCommands = (root: number, index: ChildrenIndex): string[] => {
+  const commands: string[] = [];
+  const read = new Set<number>([root]);
+  let frontier: number[] = [root];
+  while (frontier.length > 0) {
+    const next: number[] = [];
+    for (const pid of frontier) {
+      for (const line of index.get(pid) ?? []) {
+        if (read.has(line.pid)) continue;
+        read.add(line.pid);
+        commands.push(line.command);
+        next.push(line.pid);
       }
     }
+    frontier = next;
   }
-  return lines
-    .filter((line) => line.pid !== root && depth.has(line.pid))
-    .sort((left, right) => depth.get(left.pid)! - depth.get(right.pid)!)
-    .map((line) => line.command);
+  return commands;
 };
 
 /** How the rows of the screen tell the state of one agent. An agent that is not here is read by its output alone. */
@@ -117,8 +132,20 @@ const MARKERS: Readonly<Record<string, Markers>> = {
   },
 };
 
+/** What an agent leaves on the screen of its terminal after its program ended (its footer stays in the rows until they leave the screen):
+ *  a terminal where no program of the family is an agent now is known by it. An agent without a trace here is known only by a call made while it ran. */
+const TRACE: Readonly<Record<string, RegExp>> = {
+  claude: /mode on \(shift\+tab to cycle\)|esc to interrupt/,
+};
+
+/** The agent that left its trace in the ROWS of a screen, if any. */
+const traceOf = (rows: readonly string[]): string | undefined =>
+  Object.keys(TRACE).find((agent) => rows.some((row) => TRACE[agent]!.test(row)));
+
 /** How many rows at the end of a screen are read (the last ones that are not blank): the footer of Claude Code stands in the last three. */
 export const ROWS_READ = 12;
+/** How many rows at the end of the view are fetched to find them: what a terminal keeps above is not read. */
+export const ROWS_FETCHED = 48;
 
 /** The state of one agent of a terminal. */
 export type AgentStatus = "working" | "waiting" | "done" | "idle" | "exited" | "unknown";
@@ -128,40 +155,55 @@ export interface AgentFact { id: string; agent: string; status: AgentStatus; fol
 
 /**
  * The agents of the terminals of the manager, in the order of its list. ONE read of the table of processes is
- * made, whatever the number of terminals. An agent seen while it ran is kept on its terminal, so that it is
- * answered with `exited` after its program ended. When the table could not be read, a terminal that is alive
- * answers `unknown` for the agent it is known to have run.
+ * made, whatever the number of terminals, and the table is indexed once. A terminal is answered when a program of
+ * its family is an agent now, or when it is KNOWN to have run one: seen by a call while it ran (kept on the
+ * terminal), or known by the trace the agent left on its screen. After the program ended the status is `exited`.
+ * When the table could not be read, a terminal that is alive answers `unknown` for the agent it is known to have
+ * run; one that ended answers `exited`.
  */
 export const agentsOf = (manager: TerminalManager, deps: AgentDeps = agentDeps): AgentFact[] => {
   const answer = deps.ps();
   const lines = answer !== undefined && answer.status === 0 ? parseProcessTable(answer.stdout) : undefined;
+  const children = lines ? indexChildren(lines) : undefined;
+  const now = Date.now();
   const facts: AgentFact[] = [];
   for (const id of manager.list()) {
     const instance = manager.get(id);
     if (!instance) continue;
     let running: string | undefined;
-    if (lines && instance.alive) {
-      for (const command of familyCommands(instance.pty.pid, lines)) {
+    if (children && instance.alive) {
+      for (const command of familyCommands(instance.pty.pid, children)) {
         running = agentNameOf(command);
         if (running) break;
       }
     }
+    let rows: string[] | undefined;
     if (running) instance.agentSeen = running;
+    else if (instance.agentSeen === undefined && lines) {
+      // no program of the family is an agent now and no call saw one: the trace an agent left on the screen
+      rows = screenRows(manager, id);
+      instance.agentSeen = traceOf(rows);
+    }
     const agent = running ?? instance.agentSeen;
     if (!agent) continue;
+    rows ??= screenRows(manager, id);
     const status: AgentStatus = running
-      ? stateOf(running, instance, screenRows(manager, id), Date.now(), deps)
-      : lines ? "exited" : "unknown";
+      ? stateOf(running, instance, rows, now, deps)
+      : lines || !instance.alive ? "exited" : "unknown";
     facts.push({ id, agent, status, folder: instance.cwd ?? "", alive: instance.alive });
   }
   return facts;
 };
 
-/** The last rows of the screen of a terminal that are not blank (what it keeps above its screen and its live screen), as plain text:
- *  a footer can stand above blank rows (the welcome screen of an agent ends with blank rows). */
+/** The last rows of the screen of a terminal that are not blank, as plain text: the last ROWS_FETCHED rows of its
+ *  view are fetched (what it keeps above is not read) and the last ROWS_READ of them that are not blank are answered
+ *  (a footer can stand above blank rows: the welcome screen of an agent ends with blank rows). */
 const screenRows = (manager: TerminalManager, id: string): string[] => {
   const count = manager.viewLineCount(id);
-  return manager.getViewLines(id, 0, count).map((line) => line.text).filter((text) => text.trim() !== "").slice(-ROWS_READ);
+  return manager.getViewLines(id, Math.max(0, count - ROWS_FETCHED), ROWS_FETCHED)
+    .map((line) => line.text)
+    .filter((text) => text.trim() !== "")
+    .slice(-ROWS_READ);
 };
 
 /** The state of AGENT by the last ROWS of its screen; an agent without known markers by the time of its last output. */
@@ -188,8 +230,9 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
   const api = new Map<string, TLispFunctionImpl>();
 
   /**
-   * agent-of-terminal — The agents of the terminals that run one, or ran one in this session: each a hashmap
-   * with id, agent, status (working, waiting, done, idle, exited or unknown), folder and alive.
+   * agent-of-terminal — The agents of the terminals that run one now, or are known to have run one (seen by a
+   * call while it ran, or by the trace it left on the screen): each a hashmap with id, agent, status (working,
+   * waiting, done, idle, exited or unknown), folder and alive.
    * Usage: (agent-of-terminal) → the list; (agent-of-terminal id) → one, or nil.
    */
   api.set("agent-of-terminal", (args: TLispValue[]): Either<AppError, TLispValue> => {

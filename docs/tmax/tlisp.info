@@ -6678,17 +6678,22 @@ which also puts what it writes into a buffer.
      Give the coding agents that run in the terminals of the editor, and
      what each is doing: a hashmap by terminal with ‘id’, ‘agent’,
      ‘status’, ‘folder’ and ‘alive’.  Without ID the answer is the list
-     of every terminal that runs an agent or ran one since the editor
-     started; with ID, the hashmap of that terminal, or ‘nil’ when no
-     agent is known there.  The agent is the name of a program started
+     of the terminals that run an agent now or are known to have run
+     one; with ID, the hashmap of that terminal, or ‘nil’ when no agent
+     is known there.  A terminal is known to have run an agent when the
+     primitive was asked while the agent ran (the terminal keeps it) or
+     when the agent left its trace on the screen of the terminal (the
+     footer of Claude Code).  The agent is the name of a program started
      by the shell of the terminal, or by a program it started (‘claude’,
-     ‘codebuddy’): the name of the program alone, never a path or a word
-     among its arguments.  The status is read from the last rows of the
-     screen of the terminal: ‘working’, ‘waiting’ (for you), ‘done’,
-     ‘idle’, ‘exited’ (the program of the agent ended) or ‘unknown’ (the
-     table of processes could not be read).  One read of the table of
-     processes is made by call: the primitive is asked when a list
-     opens, never at a key.  The example names no terminal.
+     ‘codebuddy’): the name of the program alone, or the name of the
+     script an interpreter runs (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘env’),
+     never a path or a word among its arguments.  The status is read
+     from the last rows of the screen of the terminal: ‘working’,
+     ‘waiting’ (for you), ‘done’, ‘idle’, ‘exited’ (the program of the
+     agent ended) or ‘unknown’ (the table of processes could not be read
+     and the terminal is alive).  One read of the table of processes is
+     made by call: the primitive is asked when a list opens, never at a
+     key.  The example names no terminal.
           (agent-of-terminal "term-no-such-one")                                     ; => nil
 
  -- Command: shell-exit
@@ -10635,31 +10640,31 @@ Node: Editor API --- Modes277465
 Node: Editor API --- Files278654
 Node: Editor API --- JSON295574
 Node: Editor API --- Processes300671
-Node: Editor API --- Folds353865
-Node: Editor API --- Key Bindings363044
-Node: Editor API --- Modules363410
-Node: Editor API --- Hooks370189
-Node: Editor API --- Loading370979
-Node: Editor API --- Syntax372200
-Node: Editor API --- Major Modes389386
-Node: Editor API --- Minor Modes405760
-Node: Editor API --- Plugins411871
-Node: Editor API --- Windows412840
-Node: Editor API --- Registers413635
-Node: Editor API --- LSP414434
-Node: Editor API --- Navigation416603
-Node: Editor API --- Count Prefix434594
-Node: Editor API --- Dired435047
-Node: Editor API --- Replace445757
-Node: Editor API --- Indent446577
-Node: Editor API --- Miscellaneous447202
-Node: Editor API --- AST517092
-Node: Editor API --- Clipboard520661
-Node: Editor API --- Terminal & Viewport521398
-Node: Editor API --- Browse URL527485
-Node: Editor API --- Confirmations531833
-Node: Testing Framework549101
-Node: Index550480
+Node: Editor API --- Folds354222
+Node: Editor API --- Key Bindings363401
+Node: Editor API --- Modules363767
+Node: Editor API --- Hooks370546
+Node: Editor API --- Loading371336
+Node: Editor API --- Syntax372557
+Node: Editor API --- Major Modes389743
+Node: Editor API --- Minor Modes406117
+Node: Editor API --- Plugins412228
+Node: Editor API --- Windows413197
+Node: Editor API --- Registers413992
+Node: Editor API --- LSP414791
+Node: Editor API --- Navigation416960
+Node: Editor API --- Count Prefix434951
+Node: Editor API --- Dired435404
+Node: Editor API --- Replace446114
+Node: Editor API --- Indent446934
+Node: Editor API --- Miscellaneous447559
+Node: Editor API --- AST517449
+Node: Editor API --- Clipboard521018
+Node: Editor API --- Terminal & Viewport521755
+Node: Editor API --- Browse URL527842
+Node: Editor API --- Confirmations532190
+Node: Testing Framework549458
+Node: Index550837
 
 End Tag Table
 
