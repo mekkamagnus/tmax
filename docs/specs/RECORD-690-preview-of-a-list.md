@@ -168,6 +168,22 @@ landed there and there is no preview). The scripts are `GRADE/690p2/` (not commi
   enters the callables; the change answers 1683 where the census gave 1681 + 1: the stack finds a TABLE by name,
   so `markdown-tag-table` enters beside `buffer-index-preview`. The spec's census names both since
   (`bd80f3f8`), with the search that gives them.
+- **M-8 — the measure alone that C-9 names (round 1, F-1): the opening and each of the two keys, at 500 and at
+  10,000 headings, WITH the preview and WITHOUT it, side by side.** `GRADE/690p2/measure-preview.test.ts` run TWICE
+  inside ONE take of the lock of the machine (`GRADE/690p2/measure-c9-chain.sh`; the take held the lock from 14:59:28
+  to 14:59:42, `landing/c9-1-c9.log`: the holder was this take, the load 15.47 at the start of the head and 14.63 at
+  the start of the clone, 13.78 at the end; the queue of other tabs waited behind it and no tab loaded the machine
+  during the runs). The logs: `logs/c9-1-head.log` (on `8e213f8d`, the branch, the preview in) and
+  `logs/c9-1-main.log` (on a clone of main `b09bd781` at the literal folder
+  `/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/c690p2`, the preview out); medians of 5, the least beside.
+  - 500 headings, WITH the preview: the opening 35.1 ms (least 18.2); the key `4` 7.1 ms (least 6.1); the key `9`
+    4.6 ms (least 4.5); `C-g` at most 1.0 ms; the cursor and the top back after every `C-g`.
+  - 500 headings, WITHOUT the preview (main `b09bd781`): the opening 30.7 ms (least 26.8); the key `4` 7.2 ms
+    (least 5.5); the key `9` 4.7 ms (least 3.9).
+  - So the preview adds about 4 ms to the opening at 500 and nothing measurable to a key, and the bound of C-9
+    holds on both sides (each under 50 ms).
+  - 10,000 headings, WITH: the opening 692.2 ms, the keys 144.6 and 64.0 ms. WITHOUT: 704.4 and 115.9/105.2 ms.
+    No limit is proposed (as in piece 1, the 10,000 is measured and written, and no row asks for less).
 ## Round 1 — 2026-12-21
 
 - **Head:** `a4c28678` (the code as `04de83a8`, "feat(completion): #690 piece 2 — the preview of a list: a hook in the completion stack, the headings and the tags show what is under the cursor"; the rows as `78d73a04`). **Grader:** glm-5.4[1m].
