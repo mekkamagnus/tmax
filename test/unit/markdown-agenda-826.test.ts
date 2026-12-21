@@ -275,10 +275,18 @@ describe("#826: the scan of a text (markdown-agenda-scan-text)", () => {
     ]);
   });
 
-  test("the blanks left where tags stood are one blank", async () => {
+  test("one blank goes with a tag where a blank stood on each side of it, and the blanks the heading itself holds stay as they were", async () => {
     const ed = (await editor()).editor;
+    // the blank after a tag goes with it when a blank is kept before it
     expect(scanText(ed, "## a #t b #t2 c #todo")[0]?.text).toBe("a b c");
-    expect(scanText(ed, "## a  b #todo")[0]?.text).toBe("a b");
+    expect(scanText(ed, "## a #todo #t b")[0]?.text).toBe("a b");
+    // the blanks of the heading are not the blanks left by a tag
+    expect(scanText(ed, "## a  b #todo")[0]?.text).toBe("a  b");
+    expect(scanText(ed, "## Fix  the  parser #todo")[0]?.text).toBe("Fix  the  parser");
+    expect(scanText(ed, "## a  #todo")[0]?.text).toBe("a");
+    // a tab is a blank: the first after the tag goes with it, the others stay
+    expect(scanText(ed, "## a\t#todo\t\tb")[0]?.text).toBe("a\t\tb");
+    expect(scanText(ed, "## a\t#t\tb #todo")[0]?.text).toBe("a\tb");
   });
 
   test("a heading with two state tags takes the first of the list of the states", async () => {
@@ -704,6 +712,31 @@ describe("#826: the view (*Agenda*)", () => {
     executeTlisp(ed, "(set-buffer-modified-p false)");
     executeTlisp(ed, "(markdown-agenda)");
     expect(lines(ed)[1]).toBe("");
+  });
+
+  test("a scanned file that holds no task on the disk, open with changes not saved, is named too; a file the walk does not read is not named", async () => {
+    const ed = (await editor()).editor;
+    executeTlisp(ed, `(markdown-agenda-folders-set (list ${lit(folder)}))`);
+    executeTlisp(ed, `(find-file-open ${lit(inFolder("empty.md"))})`);
+    executeTlisp(ed, "(cursor-move 0 0)");
+    executeTlisp(ed, '(buffer-insert "## new #todo\\n")');
+    // a file under a folder the walk leaves out
+    executeTlisp(ed, `(find-file-open ${lit(inFolder(".git", "hidden.md"))})`);
+    executeTlisp(ed, '(buffer-insert "x")');
+    expect(js(ed, "(buffer-modified-p)")).toBe(true); // the setup proves itself
+    executeTlisp(ed, "(markdown-agenda)");
+    expect(lines(ed)[1]).toMatch(/^Not saved.*empty\.md$/);
+    expect(lines(ed)[1]).not.toContain("hidden.md");
+    expect(lines(ed).some((line) => line.endsWith("new #todo"))).toBe(false); // the typed heading is not on the disk
+  });
+
+  test("a row names its file from the folder of the set, the start of the path cut once: a path that holds the path of the folder a second time keeps it", async () => {
+    const ed = (await editor()).editor;
+    const deep = inFolder(`deep${folder}`);
+    mkdirSync(deep, { recursive: true });
+    writeFileSync(join(deep, "c.md"), "## deep #todo\n", "utf-8");
+    agenda(ed);
+    expect(lines(ed)[lineOf(ed, "deep")]).toBe(`#todo  deep${folder}/c.md:1  deep`);
   });
 
   test("what cannot be read is named in the first line beside the count — a path of the set that is a file, a folder under the set without the right to list it, a file in another encoding — and the rest is shown", async () => {

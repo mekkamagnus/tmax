@@ -136,18 +136,32 @@
       (setq i (+ i 1)))
     (reverse tags)))
 
+(defun agenda-blank-at-p (name at)
+  "Whether the unit of NAME at AT is a blank (a space or a tab); nil at either end of NAME."
+  (and (>= at 0)
+       (< at (length name))
+       (let ((char (substring name at (+ at 1))))
+         (or (string= char " ") (string= char "\t")))))
+
 (defun agenda-text-of (name spans)
-  "NAME without the tags at SPANS, trimmed."
+  "NAME without the tags at SPANS, trimmed. Where a tag stood between two blanks, the blank after it goes with it: the blanks the heading itself holds stay as they were. A blank is a space or a tab. Every position is read in the units of the text, as the spans are."
   (let ((parts (list))
         (last 0)
         (i 0))
     (while (< i (length spans))
-      (let ((span (nth i spans)))
-        (setq parts (cons (substring name last (car span)) parts))
-        (setq last (car (cdr span))))
+      (let* ((start (car (nth i spans)))
+             (end (car (cdr (nth i spans))))
+             ;; a blank stands before the tag and one stands after it, in the name as it is written: the one
+             ;; after goes with the tag (two tags in a row: each takes the blank that follows it)
+             (after (if (and (agenda-blank-at-p name (- start 1))
+                             (agenda-blank-at-p name end))
+                      1
+                      0)))
+        (setq parts (cons (substring name last start) parts))
+        (setq last (+ end after)))
       (setq i (+ i 1)))
     (setq parts (cons (substring name last) parts))
-    (agenda-squeeze (agenda-join (reverse parts)))))
+    (string-trim (agenda-join (reverse parts)))))
 
 (defun agenda-join (parts)
   "The strings of PARTS, one after the other."
@@ -158,12 +172,11 @@
       (setq i (+ i 1)))
     out))
 
-(defun agenda-squeeze (text)
-  "TEXT trimmed, with one blank where more stood."
-  (let ((out (string-trim text)))
-    (while (string-contains-p "  " out)
-      (setq out (string-replace out "  " " ")))
-    out))
+(defun agenda-relative (path root)
+  "PATH from ROOT: the start of the path is cut ONCE, when the path begins with the folder. Any other place where the path of the folder stands in PATH stays (string-replace would cut it there too)."
+  (if (string-prefix-p (concat root "/") path)
+    (substring path (+ (length root) 1))
+    path))
 
 (defun agenda-state-of (tags)
   "The state of a heading whose tags are TAGS: the first of the state tags that is among them, or nil."
@@ -326,7 +339,7 @@
           (setq tasks (append tasks (agenda-tasks-of-file root file text)))
           (setq not-read (cons file not-read))))
       (setq i (+ i 1)))
-    (list root tasks (agenda-sorted not-read))))
+    (list root tasks (agenda-sorted not-read) files)))
 
 (defun markdown-agenda-scan-folders (folders)
   "Read the Markdown files of FOLDERS from the disk and give their tasks: every heading that carries a state, each with its file (the path as the system names it), in the order of the folders and of their files."
@@ -350,16 +363,14 @@
       (setq i (+ i 1)))
     tasks))
 
-(defun agenda-files-of (tasks)
-  "The files of TASKS, each once, as the system names it."
+(defun agenda-scanned-files (scanned)
+  "Every file the walk of SCANNED, the answer of agenda-scan-folders, read: with a task or without. The files a line speaks of are these (what is not saved, what was read), never the files of the tasks alone: a heading typed and not saved is in no task yet."
   (let ((files (list))
         (i 0))
-    (while (< i (length tasks))
-      (let ((named (hashmap-get (nth i tasks) "file")))
-        (if (not (member named files))
-          (setq files (cons named files))))
+    (while (< i (length scanned))
+      (setq files (append files (nth 3 (nth i scanned))))
       (setq i (+ i 1)))
-    (reverse files)))
+    files))
 
 ;; ── what is not on the disk yet ─────────────────────────────────────────
 
@@ -394,7 +405,7 @@
 
 (defun agenda-line-of-task (task)
   "The row of TASK: its indent, its state, its other tags, its file (from the folder of the set that holds it) and the line of its heading, and its text."
-  (let* ((relative (string-replace (hashmap-get task "file") (concat (hashmap-get task "root") "/") ""))
+  (let* ((relative (agenda-relative (hashmap-get task "file") (hashmap-get task "root")))
          (fields (list (concat "#" (hashmap-get task "state")))))
     (if (> (length (hashmap-get task "tags")) 0)
       (setq fields (append fields (list (concat "#" (string-join " #" (hashmap-get task "tags")))))))
@@ -423,7 +434,7 @@
       (let* ((root (car (nth i scanned)))
              (count (length (car (cdr (nth i scanned)))))
              ;; what could not be read is named from the folder of the set, as the rows name their files
-             (not-read (mapcar (lambda (path) (string-replace path (concat root "/") ""))
+             (not-read (mapcar (lambda (path) (agenda-relative path root))
                                (car (cdr (cdr (nth i scanned)))))))
         (setq folders
           (cons (concat (nth i agenda-folders)
@@ -446,7 +457,7 @@
 (defun agenda-view (scanned)
   "The view of SCANNED, the answer of agenda-scan-folders: (its lines, its rows)."
   (let* ((tasks (agenda-tasks-of scanned))
-         (unsaved (agenda-unsaved-among (agenda-files-of tasks)))
+         (unsaved (agenda-unsaved-among (agenda-scanned-files scanned)))
          (lines (agenda-first-lines scanned unsaved))
          (rows (hashmap))
          (states agenda-state-tags)
