@@ -1965,8 +1965,10 @@ assistant.
 6.7.5 The Modes That Change Nothing on This Head
 ------------------------------------------------
 
-These nine modes are defined, and each is turned on and off like the
-others; each paragraph says what was measured with the mode on.
+These nine modes change nothing on this head.  Eight are turned on and
+off like the other modes, and nothing of the editor reads them: each
+paragraph says what was measured with the mode on.  The ninth,
+‘which-key’, is defined in a file that the editor does not load.
 
    The minor mode ‘abbrev’ is declared as "Expand abbreviations as you
 type".  With the mode on, a word typed and a space are written as typed
@@ -2026,8 +2028,8 @@ minor modes and not this one, and the commands ‘which-key-mode’ and
 error ‘Undefined symbol: which-key-mode’, and ‘(minor-mode-toggle
 "which-key")’ gives ‘minor-mode-toggle: unknown mode 'which-key'’.  Its
 lighter as the file defines it is ‘WK’.  The popup of which-key needs no
-mode: it opens in every editor after a prefix, and the section
-"Which-Key Popup" of the chapter *note Key Bindings:: tells it.
+such mode: it opens in a fresh editor after a prefix (measured), and the
+section "Which-Key Popup" of the chapter *note Key Bindings:: tells it.
 
 
 File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: Major Modes,  Up: Top
@@ -6079,7 +6081,7 @@ Index
 * visual-line-mode:                      Minor Modes.        (line   69)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line  257)
-* which-key <2>:                         Minor Modes.        (line  310)
+* which-key <2>:                         Minor Modes.        (line  312)
 * which-key <3>:                         Key Bindings.       (line 1883)
 * whitespace-mode:                       Minor Modes.        (line  257)
 * wiki links:                            Markdown.           (line  207)
@@ -6117,20 +6119,20 @@ Node: Buffers of the Tools34068
 Node: The Buffer of the REPL63601
 Node: Pages of Help66604
 Node: Minor Modes80413
-Node: Key Bindings99058
-Node: Operators and Text Objects200703
-Node: Search and Replace203025
-Node: Kill Ring204619
-Node: Buffer Management206390
-Node: Dired208862
-Node: Markdown215439
-Node: The ADW View246882
-Node: Configuration253779
-Node: Plugin System261114
-Node: Frontends263314
-Node: Troubleshooting265388
-Node: Command Reference267857
-Node: Index274471
+Node: Key Bindings99215
+Node: Operators and Text Objects200860
+Node: Search and Replace203182
+Node: Kill Ring204776
+Node: Buffer Management206547
+Node: Dired209019
+Node: Markdown215596
+Node: The ADW View247039
+Node: Configuration253936
+Node: Plugin System261271
+Node: Frontends263471
+Node: Troubleshooting265545
+Node: Command Reference268014
+Node: Index274628
 
 End Tag Table
 

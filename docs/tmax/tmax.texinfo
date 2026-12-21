@@ -2169,8 +2169,10 @@ stopped}.  It says so in an editor where Fikra was never started.
 @cindex whitespace-mode
 @cindex which-key
 
-These nine modes are defined, and each is turned on and off like the
-others; each paragraph says what was measured with the mode on.
+These nine modes change nothing on this head.  Eight are turned on and
+off like the other modes, and nothing of the editor reads them: each
+paragraph says what was measured with the mode on.  The ninth,
+@code{which-key}, is defined in a file that the editor does not load.
 
 The minor mode @code{abbrev} is declared as ``Expand abbreviations as you
 type''.  With the mode on, a word typed and a space are written as typed
@@ -2232,9 +2234,9 @@ minor modes and not this one, and the commands @code{which-key-mode} and
 the error @code{Undefined symbol: which-key-mode}, and
 @code{(minor-mode-toggle "which-key")} gives @samp{minor-mode-toggle:
 unknown mode 'which-key'}.  Its lighter as the file defines it is
-@samp{WK}.  The popup of which-key needs no mode: it opens in every editor
-after a prefix, and the section ``Which-Key Popup'' of the chapter
-@ref{Key Bindings} tells it.
+@samp{WK}.  The popup of which-key needs no such mode: it opens in a fresh
+editor after a prefix (measured), and the section ``Which-Key Popup'' of
+the chapter @ref{Key Bindings} tells it.
 
 @c ============================================================
 @node Key Bindings
