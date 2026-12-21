@@ -46,6 +46,29 @@ their round.
   buffer (syntax language, indent rules, activate hook); the current major mode is keyed by the buffer
   (`getCurrentBufferKey`: filename, else the buffer's name — `src/editor/editor.ts:3553-3560`).
   Precedent of a mode with keys and no extensions: `tlisp-repl-mode` (`tlisp-repl.tlisp`).
+- **M-1 (real client, which-key):** after `(require-module editor/modes/which-key)` and
+  `(which-key-mode)`, pressing `SPC` shows the leader menu with the first keys
+  `x d e r s p ! h a g l ; v` — **no `b`**; `e` is shown as a prefix. The WK lighter is on. The
+  which-key module is NOT loaded at a fresh start (the eval of `(which-key-mode)` without the require
+  says "Undefined symbol: which-key-mode"). Log: `GRADE/805/measure/` (the probe run).
+- **M-5 (real client, keymap reads):** `(keymap-ref-own normal-keymap "SPC b")` is nil and
+  `(keymap-prefix-own-p normal-keymap "SPC b")` is false — **`SPC b` is free**; `(keymap-ref-own
+  normal-keymap "SPC e")` is `(markdown-edit-src)` while `(keymap-prefix-own-p …)` is true — the
+  conflict measured (a command over a prefix).
+- **M-3 (real client, bytes):** no candidate byte string arrives as `C-M-x`: ESC+C-x lands as plain
+  `C-x` (the decrement ran: "No number on line"), a raw 0x98 arrives unnamed ("Unbound key"). **The
+  `C-M-x` of Emacs does not get through the terminal client today**; Q-5 is answered by the measure.
+- **M-2 (real client):** after the pending `SPC-` marker, Escape cancels the prefix (the following
+  `e` ran the end-of-word motion, L1 C5 on "hello"). The screen proof of the `SPC e` command today
+  stands on M-5's machine read.
+- **M-4 (real client):** the read after the C-j byte was polluted by the leftover state of the M-3
+  attempts (a character was lost); no clean before-read. The newline fallback is read in the source
+  (`src/editor/editor.ts:2965-2967`), and the red rows of the test show the before-behaviour of `C-j`.
+- **RED, seen (2026-12-21, on `issue-805` before the piece, on the tree of `6fc67dd2`):** the four
+  rows of `test/unit/scratch-buffer-805.test.ts` run 0 pass / 4 fail. Row 2 waits for the message on
+  the screen and times out (the splash shows today); row 3 reads `(key-binding "C-j" "normal")` as
+  null; row 4 cannot insert into `*scratch*` ("Buffer is read-only" — today's splash is seeded
+  read-only). Log: `GRADE/805/red/round-0-red.log` (copied to the papers of the tab).
 
 ## Round 1 — 2026-12-21
 
