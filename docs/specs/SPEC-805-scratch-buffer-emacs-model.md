@@ -35,6 +35,9 @@ family lives under `SPC e` with no Meta key required for any new key.
   (`src-blocks.tlisp:480`); the `SPC e` binding is deleted, no new key is made, `C-c '` stays
   (comment 4 on #805).
 - 2026-12-21 (about 17:08, through the lead): "since the engine is waiting can't we work some other
+- 2026-12-22 (about 02:27, a dialog of the lead, written in `SCRATCH805-ORDER.md` at 02:33): "Under the message
+  (Recommended)" — Q-6: at a bare start the cursor stands on the empty line under the two-line message, as Emacs
+  does.
   issues?" — this tab starts (SCRATCH805-ORDER.md).
 
 ## Criteria
@@ -43,7 +46,7 @@ family lives under `SPC e` with no Meta key required for any new key.
 |---|---|---|
 | C-1 | `scratch-buffer` is an interactive T-Lisp command in `src/tlisp/core/commands/scratch.tlisp`: it switches to `*scratch*`, creates the buffer when it is gone, and puts the initial message in a buffer that holds no text (made or not — an empty `*scratch*` is also made by a restore, by a new workspace and by the fallback of a kill); a buffer that holds text keeps it | `test/unit/scratch-buffer-805.test.ts` |
 | C-2 | `scratch-buffer` puts `*scratch*` in the `lisp-interaction` major mode when the buffer is empty or newly created, and changes no mode when the buffer holds text | same file |
-| C-3 | The initial message is two comment lines (";; This buffer is for text that is not saved, and for T-Lisp evaluation." / ";; To create a file, visit it with :e FILE and enter text in its buffer."), is the text of an empty `*scratch*` at a bare start, is editable, and is never cleared by a key: the splash (`TextBufferImpl.SPLASH_TEXT`, `clear-splash-if-present`, the read-only seeding, the client dim) is removed | same file; `rg` finds no `SPLASH_TEXT`/`clear-splash` |
+| C-3 | The initial message is two comment lines (";; This buffer is for text that is not saved, and for T-Lisp evaluation." / ";; To create a file, visit it with :e FILE and enter text in its buffer."), is the text of an empty `*scratch*` at a bare start, is editable, is never cleared by a key, and leaves the cursor on the empty line UNDER it, as Emacs does (Q-6): the splash (`TextBufferImpl.SPLASH_TEXT`, `clear-splash-if-present`, the read-only seeding, the client dim) is removed | same file; `rg` finds no `SPLASH_TEXT`/`clear-splash` |
 | C-4 | The `lisp-interaction` major mode is registered beside the lisp mode (`src/tlisp/core/modes/lisp-mode.tlisp`) with the lisp syntax language and the lisp indent rules; `C-j` and `C-M-x` are bound in it in the normal state, local to the mode | same file |
 | C-5 | In `lisp-interaction`, `C-j` evaluates the balanced form before the cursor and inserts its value into the buffer at point (value only, one line; the cursor moves after it); on an error the buffer is unchanged and the status line says the error; with no form before the point the status line says so | same file |
 | C-6 | `eval-defun` (new, `(interactive)`) evaluates the top-level form at the point with the file of the buffer as its source name; `C-M-x` in `lisp-interaction` and `SPC e f` everywhere run it; with no form the status line says so | same file |
@@ -92,10 +95,11 @@ family lives under `SPC e` with no Meta key required for any new key.
   mode name `SPC e f` beside it.
 - **Q-6 (asks)** Where the cursor stands at a bare start, after the message. (a) After the message, on the
   empty line under it, as Emacs does (`initial-scratch-message` leaves its point under the message); (b) at
-  (0, 0), on the first comment line, as built: a form typed there lands on that line
-  (`(+ 1 2);; This buffer is for…`). Recommended: (a), by the word "follow the emacs model". State: open —
-  posted after round 2 (9/10; the loop stopped at the bar), not built; an answer (a) is a change of
-  `scratch-seed` (`cursor-move 0 0` goes) and of the rows that read the place of the cursor.
+  (0, 0), on the first comment line, as built at round 2: a form typed there lands on that line
+  (`(+ 1 2);; This buffer is for…`). State: DECIDED 2026-12-22 (about 02:27): "Under the message
+  (Recommended)". Built as a follow-up on the branch before the push, by the word of the lead (the order of the
+  tab, 02:33): the row seen red on the head before the change, then the change (`feat(scratch): #805 Q-6 — the
+  cursor stands on the empty line under the message, as in Emacs`).
 
 ## Out of this piece
 
