@@ -717,7 +717,7 @@ describe("SPEC-438 S-17: the editor", () => {
 });
 
 describe("SPEC-438 S-19: the manual", () => {
-  test("S-19 the manual has a section The List Library with the six entries, tlisp.info has them, the section holds no line with the word defun and the manual keeps nine lines with it, and the sentences on Common Lisp and on what is built are read", () => {
+  test("S-19 the manual has a section The List Library with the six entries, tlisp.info has them, the section holds no line with the word defun and the manual keeps ten lines with it (nine on main and the one of #805, which names eval-defun), and the sentences on Common Lisp and on what is built are read", () => {
     const manual = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const at = manual.indexOf("@section The List Library");
     expect(at).toBeGreaterThan(0);
@@ -734,8 +734,9 @@ describe("SPEC-438 S-19: the manual", () => {
       expect({ entry, texinfo: section.split(entry).length - 1, info: between.split(infoEntries[i]!).length - 1 }).toEqual({ entry, texinfo: 1, info: 1 });
     }
     expect(section.includes("defun")).toBe(false);
-    // the page of helpgrep-run defun is a recorded page: the lines of the manual that hold the word are as many as on main (nine)
-    expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(9);
+    // the page of helpgrep-run defun is a recorded page: the lines of the manual that hold the word are the nine of main
+    // and the one line of #805, which names eval-defun among the commands that evaluate T-Lisp: ten
+    expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(10);
     // the sentences of the section on what Common Lisp does, on the cost and on what is built and not decided
     // (measured on sbcl 2.5.2, GRADE/438/measure-1-sbcl.log and GRADE/438/measure-2-sbcl.log; the times are GRADE/438/cost-3.log;
     // equal on functions: GRADE/438/functions-equal.log and GRADE/438/functions-equal2.log);

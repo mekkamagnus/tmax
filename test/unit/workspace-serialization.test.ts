@@ -111,7 +111,7 @@ describe("workspace serialization", () => {
 
       // Verify serialized data
       expect(data.metadata.name).toBe("roundtrip-test");
-      expect(data.buffers.length).toBe(4); // *scratch* + 3 buffers
+      expect(data.buffers.length).toBe(3); // the 3 buffers: a *scratch* without a file is not written (#805)
 
       // Find each buffer in serialized data
       const modifiedData = data.buffers.find(b => b.name === "modified.ts");
@@ -282,8 +282,7 @@ describe("workspace serialization", () => {
       const data = workspaceToData(workspace);
 
       // Verify
-      expect(data.buffers.length).toBe(1); // Only *scratch*
-      expect(data.buffers[0]!.name).toBe("*scratch*");
+      expect(data.buffers).toEqual([]); // nothing is written: a *scratch* without a file is not (#805)
       expect(data.windows.length).toBe(0);
       expect(data.tabs.length).toBe(0);
 
@@ -494,10 +493,9 @@ describe("workspace serialization", () => {
       expect(workspace.buffers.size).toBe(1);
     });
 
-    test("should preserve *scratch* when already present", () => {
+    test("should not write a *scratch* that has no file (#805), and should preserve a *scratch* that has one", () => {
+      // A *scratch* without a file is the scratch of the Emacs model: its text is not saved with the workspace.
       const workspace = createTestWorkspace("has-scratch");
-
-      // Modify *scratch*
       const scratch = workspace.buffers.get("*scratch*")!;
       const insertResult = scratch.insert({ line: 0, column: 0 }, "scratch content");
       if (insertResult._tag === "Right") {
@@ -505,16 +503,22 @@ describe("workspace serialization", () => {
       }
 
       const data = workspaceToData(workspace);
+      expect(data.buffers.map((buffer) => buffer.name)).not.toContain("*scratch*");
+
       const restored = dataToWorkspace(data);
+      // The reader makes the buffer again (a buffer named *scratch* always exists): empty, it holds no saved text.
+      expect(restored.buffers.has("*scratch*")).toBe(true);
+      const madeAgain = restored.buffers.get("*scratch*")!;
+      const empty = madeAgain.getContent();
+      expect(empty._tag === "Right" ? ["Right", empty.right] : ["Left", empty.left]).toEqual(["Right", ""]);
 
-      const restoredScratch = restored.buffers.get("*scratch*");
-      expect(restoredScratch).toBeDefined();
-
-      const contentResult = restoredScratch!.getContent();
-      expect(contentResult._tag).toBe("Right");
-      if (contentResult._tag === "Right") {
-        expect(contentResult.right).toContain("scratch content");
-      }
+      // A *scratch* that gained a file (`:w PATH`) is a file buffer: written, and its content kept.
+      workspace.bufferMetadata.set("*scratch*", { name: "*scratch*", filename: "/tmp/scratch-805.txt", modified: true, cursorLine: 0, cursorColumn: 0 });
+      const withFile = workspaceToData(workspace);
+      expect(withFile.buffers.find((buffer) => buffer.name === "*scratch*")?.content).toBe("scratch content");
+      const restoredWithFile = dataToWorkspace(withFile);
+      const contentResult = restoredWithFile.buffers.get("*scratch*")!.getContent();
+      expect(contentResult._tag === "Right" ? ["Right", contentResult.right] : ["Left", contentResult.left]).toEqual(["Right", "scratch content"]);
     });
 
     test("should handle buffer with missing optional fields", () => {

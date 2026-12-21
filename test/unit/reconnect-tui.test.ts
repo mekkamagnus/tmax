@@ -207,7 +207,16 @@ describe("#301 the real TUI client across a socket outage", () => {
    * every client of the daemon, unlike frame-scoped state such as the cursor, and unlike a
    * render counter — an idle client repaints on every poll (#347).
    */
-  const typeHelloUntilItShows = async (obs: { bufferText: () => Promise<string> }): Promise<void> => {
+  // #805: a bare start shows *scratch* with the initial message; the witness reads the text of the buffer
+  // shown, so ONCE by test the editor is put on an empty buffer of the test before a key is typed.
+  let doorShownFor: unknown; // the server of the test for which it was done (a new server by test)
+  const showTheDoorBuffer = async (obs: { rpc: Rpc }): Promise<void> => {
+    if (doorShownFor === server) return;
+    doorShownFor = server;
+    await obs.rpc("eval", { code: '(progn (buffer-create "door-301") (switch-to-buffer "door-301") nil)' });
+  };
+  const typeHelloUntilItShows = async (obs: { rpc: Rpc; bufferText: () => Promise<string> }): Promise<void> => {
+    await showTheDoorBuffer(obs);
     const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
       tui!.write("ihello\x1b");

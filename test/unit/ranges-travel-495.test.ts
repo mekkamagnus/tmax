@@ -67,16 +67,16 @@ const colouredLanguagesFirst = (text = TEXT, faces = FACES, languages = LANGS): 
 const transcript = (): TextBuffer => right(coloured().withFixedLines(COUNT, COLUMNS));
 /** A workspace whose REPL buffer is the transcript with its ranges. */
 const workspace = (log?: TextBuffer): WorkspaceState => {
-  const buffers = new Map<string, TextBuffer>([["*scratch*", TextBufferImpl.create("")], [NAME, transcript()]]);
+  const buffers = new Map<string, TextBuffer>([["plain-495", TextBufferImpl.create("")], [NAME, transcript()]]);
   if (log) buffers.set("*Messages*", log);
   return {
     metadata: { id: crypto.randomUUID(), name: "repl-ranges-495", createdAt: new Date().toISOString(), lastAccessed: new Date().toISOString(), formatVersion: 1 },
     buffers,
     bufferMetadata: new Map([
-      ["*scratch*", { name: "*scratch*", modified: false, cursorLine: 0, cursorColumn: 0 }],
+      ["plain-495", { name: "plain-495", modified: false, cursorLine: 0, cursorColumn: 0 }],
       [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl-mode", cursorLine: 4, cursorColumn: 7 }],
     ]),
-    bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
+    bufferModeStates: new Map([["plain-495", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
     windows: [], tabs: [], cursorState: { line: 4, column: 7 }, viewportState: { top: 0 }, currentBufferName: NAME,
   };
 };
@@ -183,15 +183,15 @@ describe("SPEC-495 C-3: the data of a saved workspace", () => {
   test("C-3 workspaceToData writes faces and languages for a buffer that has some and no field for one that has none; dataToWorkspace and deserializeBufferList read them back; data saved before has none", () => {
     const data = workspaceToData(workspace());
     const entry = data.buffers.find((b) => b.name === NAME)!;
-    const plain = data.buffers.find((b) => b.name === "*scratch*")!;
+    const plain = data.buffers.find((b) => b.name === "plain-495")!;
     const faceData = (f: { start: { line: number; column: number }; end: { line: number; column: number }; face: string }): unknown[] => [f.start.line, f.start.column, f.end.line, f.end.column, f.face];
     const languageData = (l: { start: { line: number; column: number }; end: { line: number; column: number }; language: string }): unknown[] => [l.start.line, l.end.column === 0 ? l.end.line - 1 : l.end.line, l.language];
     expect([entry.faces?.map(faceData), entry.languages?.map(languageData)]).toEqual([FACES_PLAIN, LANGS_PLAIN]);
     expect(["faces" in plain, "languages" in plain]).toEqual([false, false]); // the file of a workspace without ranges does not change
-    expect([rangesIn(dataToWorkspace(data).buffers, NAME), rangesIn(dataToWorkspace(data).buffers, "*scratch*")]).toEqual([[FACES_PLAIN, LANGS_PLAIN], [[], []]]);
+    expect([rangesIn(dataToWorkspace(data).buffers, NAME), rangesIn(dataToWorkspace(data).buffers, "plain-495")]).toEqual([[FACES_PLAIN, LANGS_PLAIN], [[], []]]);
     // through JSON and back: the same
     const json = JSON.parse(JSON.stringify(data)) as WorkspaceData;
-    expect([rangesIn(dataToWorkspace(json).buffers, NAME), "faces" in json.buffers.find((b) => b.name === "*scratch*")!]).toEqual([[FACES_PLAIN, LANGS_PLAIN], false]);
+    expect([rangesIn(dataToWorkspace(json).buffers, NAME), "faces" in json.buffers.find((b) => b.name === "plain-495")!]).toEqual([[FACES_PLAIN, LANGS_PLAIN], false]);
     // the older list form
     const list = deserializeBufferList([{ name: NAME, content: TEXT, fixedLines: COUNT, fixedPrefixColumns: COLUMNS, faces: entry.faces, languages: entry.languages }, { name: "b", content: TEXT }]);
     expect([rangesIn(list, NAME), shape(list.get(NAME)), rangesIn(list, "b")]).toEqual([[FACES_PLAIN, LANGS_PLAIN], [TEXT, COUNT, COLUMNS, FACES_PLAIN, LANGS_PLAIN], [[], []]]);
@@ -563,7 +563,7 @@ describe("SPEC-495 C-11, C-12", () => {
     const buffer = TextBufferImpl.create("ab", 0, 0, unknown);
     const again = TextBufferImpl.again(buffer, "ab");
     expect(shape(again).slice(3)).toEqual([[[0, 0, 0, 2, "no-such-face-495"]], [[0, 0, "no-such-language-495"]]]);
-    const data = dataToWorkspace(workspaceToData({ ...workspace(), buffers: new Map([["*scratch*", TextBufferImpl.create("")], [NAME, again]]) }));
+    const data = dataToWorkspace(workspaceToData({ ...workspace(), buffers: new Map([["plain-495", TextBufferImpl.create("")], [NAME, again]]) }));
     expect(rangesIn(data.buffers, NAME)).toEqual([[[0, 0, 0, 2, "no-such-face-495"]], [[0, 0, "no-such-language-495"]]]);
     const brought = new WorkspaceRuntime().reconcileWorkspace(data, 0, "").buffers.get(NAME)!;
     expect(shape(brought).slice(3)).toEqual([[[0, 0, 0, 2, "no-such-face-495"]], [[0, 0, "no-such-language-495"]]]);

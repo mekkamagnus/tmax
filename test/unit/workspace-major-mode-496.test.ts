@@ -185,25 +185,27 @@ describe("SPEC-496 C-3: the editor keeps the mode under its own key", () => {
     const ed = await createStartedEditor("");
     try {
       // the buffer whose name is not its path gets what a mode sets beside its name on a buffer: a minor mode, a fixed line, a face
-      run(ed, `(progn (buffer-switch "*scratch*") (major-mode-set "markdown") (buffer-create "*Dired*") (buffer-switch "*Dired*") (set-buffer-filename "${DIR_FILE}") (major-mode-set "dired") (buffer-create "alias.md") (buffer-switch "alias.md") (set-buffer-filename "${MD_FILE}") (major-mode-set "markdown") (buffer-insert "# title\\nbody\\n") (buffer-set-fixed-lines 1) (buffer-set-face 0 0 0 7 "help-link") (minor-mode-set "subword" t) (buffer-switch "*scratch*") (buffer-list-details))`);
-      const three = ["*scratch*", "*Dired*", "alias.md"];
+      // a buffer without a file of the test (#805: *scratch* is not written to a workspace, so it is no sample here)
+      run(ed, '(progn (buffer-create "draft-496") nil)');
+      run(ed, `(progn (buffer-switch "draft-496") (major-mode-set "markdown") (buffer-create "*Dired*") (buffer-switch "*Dired*") (set-buffer-filename "${DIR_FILE}") (major-mode-set "dired") (buffer-create "alias.md") (buffer-switch "alias.md") (set-buffer-filename "${MD_FILE}") (major-mode-set "markdown") (buffer-insert "# title\\nbody\\n") (buffer-set-fixed-lines 1) (buffer-set-face 0 0 0 7 "help-link") (minor-mode-set "subword" t) (buffer-switch "draft-496") (buffer-list-details))`);
+      const three = ["draft-496", "*Dired*", "alias.md"];
       const modes = (): string[][] => modesIn(ed).filter(([name]) => three.includes(name!));
       /** What a buffer made again kept: its major mode, its minor mode, its fixed lines, its faces, its text. */
       const kept = (): unknown => run(ed, '(progn (buffer-switch "alias.md") (list (major-mode-get) (minor-mode-active-p "subword") (buffer-fixed-lines) (length (buffer-faces)) (buffer-text)))');
       const BEFORE = ["markdown", true, 1, 1, "# title\nbody\n"];
-      expect(modes()).toEqual([["*scratch*", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
+      expect(modes()).toEqual([["draft-496", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
       expect(kept()).toEqual(BEFORE); // the premise: the buffer has all five
       const exported = ed.exportWorkspace();
-      expect([exported.bufferModeStates.get("*Dired*")?.majorMode, exported.bufferModeStates.get("alias.md")?.majorMode, exported.bufferModeStates.get("*scratch*")?.majorMode]).toEqual(["dired", "markdown", "markdown"]);
+      expect([exported.bufferModeStates.get("*Dired*")?.majorMode, exported.bufferModeStates.get("alias.md")?.majorMode, exported.bufferModeStates.get("draft-496")?.majorMode]).toEqual(["dired", "markdown", "markdown"]);
       // away and back, in one editor: every buffer is made again
       ed.applyWorkspace(exported);
-      expect(modes()).toEqual([["*scratch*", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
+      expect(modes()).toEqual([["draft-496", "markdown"], ["*Dired*", "dired"], ["alias.md", "markdown"]]);
       expect(kept()).toEqual(BEFORE);
       expect(run(ed, '(progn (buffer-switch "*Dired*") (major-mode-get))')).toBe("dired");
       expect(run(ed, '(progn (buffer-switch "alias.md") (major-mode-get))')).toBe("markdown");
       // taken out of the editor again: a file buffer still has its mode
       const data = workspaceToData(ed.exportWorkspace());
-      expect([entryOf(data, "*Dired*").majorMode, entryOf(data, "alias.md").majorMode, entryOf(data, "*scratch*").majorMode]).toEqual(["dired", "markdown", "markdown"]);
+      expect([entryOf(data, "*Dired*").majorMode, entryOf(data, "alias.md").majorMode, entryOf(data, "draft-496").majorMode]).toEqual(["dired", "markdown", "markdown"]);
     } finally { (ed as unknown as { dispose?: () => void }).dispose?.(); }
   });
 

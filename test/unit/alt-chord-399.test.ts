@@ -191,6 +191,10 @@ describe("#399 door 1 — the real TUI client, the bytes of a terminal", () => {
     await observer.start();
     const inner = observer as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> };
     const bufferText = async () => String(await inner.sendRequest("eval", { code: "(buffer-text)" }));
+    // #805: a bare start shows *scratch* with the initial message. The witness below reads the text of the
+    // buffer shown, so the editor is put on an EMPTY buffer of this test BEFORE the client starts (a frame
+    // keeps the buffer it was connected on: the way of test/unit/terminal-view-tui-681.test.ts).
+    await inner.sendRequest("eval", { code: '(progn (buffer-create "door-399") (switch-to-buffer "door-399") nil)' });
     launch();
     await waitForFrame(() => true, "the first frame");
     // The client draws its first frame BEFORE it switches the terminal to raw mode and

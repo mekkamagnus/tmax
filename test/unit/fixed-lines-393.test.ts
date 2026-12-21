@@ -729,16 +729,16 @@ describe("#393 piece 1a — 3. the number goes with the text wherever a buffer i
   };
   /** A workspace whose REPL buffer has COUNT fixed lines (and, when `log` is set, a log buffer of COUNT fixed lines). */
   const workspace = (log = false): WorkspaceState => {
-    const buffers = new Map<string, TextBuffer>([["*scratch*", TextBufferImpl.create("")], [NAME, fixedText(TEXT, COUNT)]]);
+    const buffers = new Map<string, TextBuffer>([["plain-393", TextBufferImpl.create("")], [NAME, fixedText(TEXT, COUNT)]]);
     if (log) buffers.set("*Messages*", fixedText(LOG_TEXT, COUNT));
     return {
       metadata: { id: crypto.randomUUID(), name: "repl-fixed", createdAt: new Date().toISOString(), lastAccessed: new Date().toISOString(), formatVersion: 1 },
       buffers,
       bufferMetadata: new Map([
-        ["*scratch*", { name: "*scratch*", modified: false, cursorLine: 0, cursorColumn: 0 }],
+        ["plain-393", { name: "plain-393", modified: false, cursorLine: 0, cursorColumn: 0 }],
         [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl-mode", cursorLine: 2, cursorColumn: 0 }],
       ]),
-      bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
+      bufferModeStates: new Map([["plain-393", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
       windows: [],
       tabs: [],
       cursorState: { line: 0, column: 0 },
@@ -755,9 +755,9 @@ describe("#393 piece 1a — 3. the number goes with the text wherever a buffer i
   test("red first: saved as data and read back (the daemon's serializer); data saved before has no such field", () => {
     const data = workspaceToData(workspace());
     check(data.buffers.find((b) => b.name === NAME)?.fixedLines, COUNT);
-    check(data.buffers.find((b) => b.name === "*scratch*")?.fixedLines, 0);
+    check(data.buffers.find((b) => b.name === "plain-393")?.fixedLines, 0);
     check(countIn(dataToWorkspace(data).buffers, NAME), [COUNT, TEXT]);
-    check(countIn(dataToWorkspace(data).buffers, "*scratch*"), [0, ""]);
+    check(countIn(dataToWorkspace(data).buffers, "plain-393"), [0, ""]);
     // Data saved before this change has no such field: no fixed lines.
     const old = { ...data, buffers: data.buffers.map(({ fixedLines: _drop, ...rest }) => rest) };
     check(countIn(dataToWorkspace(old as WorkspaceData).buffers, NAME), [0, TEXT]);
@@ -889,16 +889,16 @@ describe("#393 — 3b. the prefix goes with the text wherever a buffer is made a
     return fixed.right;
   };
   const workspace = (log?: { text: string; columns: number }): WorkspaceState => {
-    const buffers = new Map<string, TextBuffer>([["*scratch*", TextBufferImpl.create("")], [NAME, promptText(TEXT, COUNT, COLUMNS)]]);
+    const buffers = new Map<string, TextBuffer>([["plain-393", TextBufferImpl.create("")], [NAME, promptText(TEXT, COUNT, COLUMNS)]]);
     if (log) buffers.set("*Messages*", promptText(log.text, COUNT, log.columns));
     return {
       metadata: { id: crypto.randomUUID(), name: "repl-prefix", createdAt: new Date().toISOString(), lastAccessed: new Date().toISOString(), formatVersion: 1 },
       buffers,
       bufferMetadata: new Map([
-        ["*scratch*", { name: "*scratch*", modified: false, cursorLine: 0, cursorColumn: 0 }],
+        ["plain-393", { name: "plain-393", modified: false, cursorLine: 0, cursorColumn: 0 }],
         [NAME, { name: NAME, modified: false, majorMode: "tlisp-repl-mode", cursorLine: 2, cursorColumn: 7 }],
       ]),
-      bufferModeStates: new Map([["*scratch*", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
+      bufferModeStates: new Map([["plain-393", {}], [NAME, { majorMode: "tlisp-repl-mode" }]]),
       windows: [], tabs: [], cursorState: { line: 2, column: 7 }, viewportState: { top: 0 }, currentBufferName: NAME,
     };
   };
@@ -937,8 +937,8 @@ describe("#393 — 3b. the prefix goes with the text wherever a buffer is made a
   test("red first: saved as data and read back; data saved before has no such field; the older list form", () => {
     const data = workspaceToData(workspace());
     check(data.buffers.find((b) => b.name === NAME)?.fixedPrefixColumns, COLUMNS);
-    check(data.buffers.find((b) => b.name === "*scratch*")?.fixedPrefixColumns, 0);
-    check([fixedIn(dataToWorkspace(data).buffers, NAME), fixedIn(dataToWorkspace(data).buffers, "*scratch*")], [[COUNT, COLUMNS, TEXT], [0, 0, ""]]);
+    check(data.buffers.find((b) => b.name === "plain-393")?.fixedPrefixColumns, 0);
+    check([fixedIn(dataToWorkspace(data).buffers, NAME), fixedIn(dataToWorkspace(data).buffers, "plain-393")], [[COUNT, COLUMNS, TEXT], [0, 0, ""]]);
     // Data saved with a count and no prefix: the count, and no prefix.
     const old = { ...data, buffers: data.buffers.map(({ fixedPrefixColumns: _drop, ...rest }) => rest) };
     check(fixedIn(dataToWorkspace(old as WorkspaceData).buffers, NAME), [COUNT, 0, TEXT]);
