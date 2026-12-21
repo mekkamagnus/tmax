@@ -1,6 +1,7 @@
 # SPEC-713 — the popup of which-key after a prefix of the major mode (#713)
 
-Status: in grading, branch `issue-713`
+Status: landed on main `e20d7ab5` on 2026-12-21 at 10:26, grade 9 at round 1 (three rebases under the
+landing: on `07ca1374`, on `1b98ee39`, on `fc5bbed0`)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-713-which-key-major-prefix.md` beside this file. This file changes only when
