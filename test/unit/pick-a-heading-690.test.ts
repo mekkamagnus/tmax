@@ -107,7 +107,8 @@ describe("#690 piece 1 — `g O` picks a heading, through the real client", () =
     expect(await evalIn("(major-mode-get)")).toBe("markdown");
     const tui = startTuiInPty(sockPath, home!, COLS, ROWS);
     const rowsOf = (frame: { text: string }): string[] => frame.text.split("\n").map((row) => row.trimEnd());
-    const lastRow = (): string => rowsOf(tui.frame()).at(-1) ?? "";
+    /** The message of the status line, read in the editor of the daemon (while a prompt is open the client draws the prompt in the row of the message: the screen cannot show it). */
+    const status = async (): Promise<string> => await evalIn("(editor-status)");
     /** The rows of the list as the screen shows them: those under the row of the prompt, the mode line left out. */
     const listed = (frame: { text: string }): string[] => {
       const promptAt = rowsOf(frame).findIndex((row) => row.startsWith("Heading:"));
@@ -119,20 +120,24 @@ describe("#690 piece 1 — `g O` picks a heading, through the real client", () =
     const type = async (text: string): Promise<void> => { for (const ch of text) { tui.write(ch); await sleep(40); } };
     /** Where the cursor and the viewport are: the three facts C-g must give back. */
     const place = async (): Promise<string> => await evalIn("(concat (number-to-string (cursor-line)) \":\" (number-to-string (cursor-column)) \":\" (number-to-string (viewport-top-get)))");
-    return { tui, rowsOf, lastRow, listed, type, place, evalIn };
+    return { tui, rowsOf, status, listed, type, place, evalIn };
   }
 
   test("`g O` opens the list of the headings indented by level; typing narrows; Enter puts the cursor on the heading picked; nothing is written on the status line", { timeout: 120_000 }, async () => {
     const c = await clientOn("short.md", SHORT);
     try {
       let mark = c.tui.mark();
+      const statusBefore = await c.status();
       await c.type("gO");
       const list = await c.tui.waitForFrame((f) => f.text.includes("Heading:") && f.text.includes("Third deep") && /\b4\/4\b/.test(f.text), "the list of the four headings after g O", mark, 20_000);
       // the four rows in the order of the buffer, each indented two cells by level after the first, each with
       // the number of its line beside it; the line of the fence that is shaped like a heading is no row (4/4)
       expect(c.listed(list)).toEqual(["Top  1", "  Second  3", "    Third deep  5", "  Fourth  9"]);
       expect(list.text).toMatch(/\b4\/4\b/);
-      expect(c.lastRow()).not.toMatch(/Headings:/);
+      // nothing is written on the status line: the message is what it was before the key, while the list is open
+      // (a prompt takes the row of the message on the screen, so the message is read in the editor)
+      expect({ statusBefore, statusOpen: await c.status() }).toEqual({ statusBefore, statusOpen: statusBefore });
+      expect(statusBefore).not.toMatch(/Headings:/);
       // typing narrows: "se" keeps the one heading that holds it
       mark = c.tui.mark();
       await c.type("se");
@@ -149,6 +154,8 @@ describe("#690 piece 1 — `g O` picks a heading, through the real client", () =
       const after = await c.tui.waitForFrame((f) => f.text.includes("--NORMAL--") && !f.text.includes("Heading:"), "the normal state after Enter", mark, 20_000);
       expect(c.rowsOf(after).at(-1)).toMatch(/L3 C1/);
       expect(await c.place()).toBe("2:0:0");
+      // and after Enter the message of the status line is still what it was before the key
+      expect(await c.status()).toBe(statusBefore);
     } finally {
       await c.tui.stop();
     }
@@ -236,6 +243,26 @@ describe("#690 piece 1 — the rows of the list, in the editor of the process", 
     expect(executeTlisp(none, "(buffer-text)")?.value).toBe("just text\n\nno heading here\n");
   });
 
+  test("a buffer of a mode with no index function answers the same message and opens no prompt", { timeout: 30_000 }, async () => {
+    // the branch of `buffer-index` that answers nil when no function `<mode>-index` is bound
+    const ed = await md("alpha\nbeta\n", "plain.t690x");
+    executeTlisp(ed, '(progn (major-mode-register "t690x-mode" (quote (".t690x")) nil) (major-mode-set "t690x-mode"))');
+    // the setup proves itself: the mode has no index
+    expect(executeTlisp(ed, "(buffer-index)")?.type).toMatch(/nil/);
+    const rows = await open(ed, "g", "O");
+    expect({ status: status(ed), prompt: executeTlisp(ed, "(minibuffer-state-get)")?.type, mode: ed.getState().mode, rows: rows.length }).toEqual({ status: expect.stringMatching(/No headings/), prompt: expect.stringMatching(/nil/), mode: "normal", rows: 0 });
+  });
+
+  test("in a buffer with headings `g O` writes no message: the status line keeps its message while the list is open and after Enter", { timeout: 30_000 }, async () => {
+    const before = status(editor);
+    expect(before).not.toMatch(/Headings:/);
+    await open(editor, "g", "O");
+    expect([status(editor), rowsOfPrompt(editor).length]).toEqual([before, 4]);
+    await editor.handleKey("Down");
+    await editor.handleKey("Enter");
+    expect([status(editor), editor.getState().mode]).toEqual([before, "normal"]);
+  });
+
   test("in a buffer of another major mode the rows are the entries of the index of that mode, and Enter goes to the line and the column of the entry", { timeout: 30_000 }, async () => {
     const ed = await md("alpha\nbeta\ngamma\n", "thing.t690");
     executeTlisp(ed, '(progn (major-mode-register "t690-mode" (quote (".t690")) nil) (defun t690-mode-index () (list (hashmap "name" "Alpha" "line" 0 "column" 0 "level" 1 "children" (list)) (hashmap "name" "Gamma" "line" 2 "column" 2 "level" 2 "children" (list)))) (major-mode-set "t690-mode"))');
@@ -278,8 +305,9 @@ describe("#690 piece 1 — the rows of the list, in the editor of the process", 
       await ed.handleKey("C-g");
       expect(ed.getState().mode).toBe("normal");
     }
+    // the numbers are printed, so that the log of the run holds them (RECORD-690, M-9, has the measure alone)
     const least = { opening: Math.round(Math.min(...openings)), key: Math.round(Math.min(...keys)) };
-    expect(least).toEqual({ opening: least.opening, key: least.key });
+    console.log(`#690 at 500 headings in an editor of the process, the least of three: the opening ${least.opening} ms, the keys 4 and 9 ${least.key} ms`);
     expect(least.opening).toBeLessThan(1000);
     expect(least.key).toBeLessThan(1000);
   });
