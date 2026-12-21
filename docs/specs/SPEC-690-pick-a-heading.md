@@ -28,6 +28,10 @@ piece: 1 (checked only), 5, 7 and 8.
 - 2026-12-21, about 05:50: "#690 next" (pane; quoted by the order of the tab).
 - 2026-12-21, about 05:56 and 05:57: "The '713' tab will be used to work through those recent issues" and
   "doing the next issue as others land" (pane; the order of the tab quotes them).
+- 2026-12-21, about 12:45, a dialog of the lead: **Q-2** "Text without #, indented (Recommended)" — the heading
+  text without its `#` marks, indented by level, with the line beside it; **Q-3** "In a later piece
+  (Recommended)" — the first piece lands as it is and the narrowing by level is a later piece (the order of the
+  tab quotes the labels).
 
 ## Criteria
 
@@ -77,10 +81,11 @@ The piece goes on at once on the recommended option.
   Recommended: (a) — the comment on #690 says "`g O` is the pick-list over `(buffer-index)`". Built on
   (a) (C-8, C-9). State: open.
 - **Q-2 (asks)** What a row shows. (a) the text of the heading WITHOUT its `#` marks, indented by its
-  level (two cells by level), and the line of the buffer beside it — as `consult-outline` shows it;
-  (b) the line as the buffer holds it, marks and all. Recommended: (a). Built on (a) (C-1). State: open.
+  level (two cells by level after the first), and the line of the buffer beside it — as `consult-outline`
+  shows it; (b) the line as the buffer holds it, marks and all. Recommended: (a). Built on (a) (C-1).
+  DECIDED 2026-12-21: "Text without #, indented (Recommended)".
 - **Q-3 (asks)** Whether the narrowing by a level gets a key of its own: decided by experiment in
-  piece 3. State: open.
+  piece 3. DECIDED 2026-12-21: "In a later piece (Recommended)".
 - **Q-4** The name of the prompt: `Heading: `. Recommended: leave. State: open.
 
 ## Out of this piece
