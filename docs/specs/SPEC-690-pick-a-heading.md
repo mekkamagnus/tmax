@@ -110,7 +110,9 @@ The piece goes on at once on the recommended option.
   where the rows are definitions (`buffer-index-pick`, `buffers.tlisp`). They are those of today: the
   playbook and the row of C-8 read the message.
 - With `Enter` on an input that matches no row the list stays open: the prompt asks for a match
-  (`require-match` is true). Measured in the probe of step 4 (`GRADE/690/probe-1.test.ts`).
+  (`require-match` is true in `buffer-index-pick`). It is not a criterion: a row of the file of the piece
+  pins it (`test/unit/pick-a-heading-690.test.ts`, "Enter on an input that no row matches"), written for the
+  mutant that makes the prompt take free text (M-6).
 - `test/unit/markdown-module-boundaries.test.ts` is red on main `730030b7` by itself: its two rows
   AC11.1 (the public functions `markdown-*` of the modules of Markdown: 131 pinned by the test, 152
   read) and AC11.2 (the aggregator `src/tlisp/core/commands/markdown.tlisp` requires a feature file
