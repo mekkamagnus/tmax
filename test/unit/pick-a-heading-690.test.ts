@@ -247,6 +247,17 @@ describe("#690 piece 1 — the rows of the list, in the editor of the process", 
     expect(ed.getState().mode).toBe("normal");
   });
 
+  test("Enter on an input that no row matches leaves the list open and is no answer; C-g then leaves the editor in the normal state with the cursor where it was", { timeout: 30_000 }, async () => {
+    await open(editor, "g", "O");
+    for (const key of ["x", "q", "q"]) await editor.handleKey(key);
+    expect(rowsOfPrompt(editor)).toEqual([]);
+    await editor.handleKey("Enter");
+    // the list is still open, with the input as it was typed: the prompt takes a row, never free text
+    expect([editor.getState().mode, plain(executeTlisp(editor, '(hashmap-get (minibuffer-state-get) "input")'))]).toEqual(["mx", "xqq"]);
+    await editor.handleKey("C-g");
+    expect([editor.getState().mode, executeTlisp(editor, "(cursor-line)")?.value, executeTlisp(editor, "(cursor-column)")?.value]).toEqual(["normal", 0, 0]);
+  });
+
   test("what it costs at 500 headings: the opening and a key each take under a second in an editor of the process (the least of three; the bound is loose on purpose, the numbers measured alone are in the record)", { timeout: 60_000 }, async () => {
     const out: string[] = ["# Top"];
     for (let i = 0; i < 499; i++) { const level = (i % 3) + 1; out.push("", `${"#".repeat(level)} Heading ${i}`, "", "body of the heading."); }
