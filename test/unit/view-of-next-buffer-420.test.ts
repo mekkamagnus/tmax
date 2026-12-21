@@ -219,8 +219,10 @@ const DOORS: readonly Door[] = [
     door: "createBuffer while a window exists: the method under openFile and tab-new",
     open: (ed) => { ed.createBuffer("made", lines("made", 10)); },
     shown: "made",
-    cursorAfter: SCROLLED_CURSOR,
-    cursorSaid: "keeps the cursor where it was",
+    // #805 (round 3, F-14): a buffer MADE starts at its first line and column; it was "keeps the cursor where it
+    // was" (line 5, column 26), which is the cursor of the buffer before (#55 / BUG-37)
+    cursorAfter: ORIGIN,
+    cursorSaid: "the first line and column: a buffer made starts there",
   },
   // observability-buffer puts a buffer of log lines in the window through the setter of the
   // editor (the door of buffer-switch too): one row for each category it knows.

@@ -3307,6 +3307,11 @@ export class Editor {
 
     // Always set currentBuffer to the newly created buffer
     this.applyUpdate({ type: "SetCurrentBuffer", buffer });
+    // #805 (round 3, F-14): a buffer made starts at its FIRST line and column. The editor has one cursor
+    // (`model.cursorPosition`), and both branches below copy it into the new buffer; left as it was, the
+    // new buffer began where the buffer before stood (#55 / BUG-37, which three doors reset around this
+    // call). One rule, carried here.
+    this.applyUpdate({ type: "SetCursorPosition", position: { line: 0, column: 0 } });
 
     // Initialize first window if this is the first buffer (US-3.2.1)
     if (!this.model.windows || this.model.windows.length === 0) {

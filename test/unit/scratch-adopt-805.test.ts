@@ -29,6 +29,20 @@ describe("#805 the initial message of *scratch* (the splash is gone)", () => {
     }
   });
 
+  test("the cursor under the message is the cursor of *scratch* alone: a buffer made after the adoption starts at its first line and column (round 3, F-14)", async () => {
+    const f = await createEditorFixture();
+    try {
+      // the premise: *scratch* stands under its message
+      expect(f.executeTlisp('(concat (number-to-string (cursor-line)) "," (number-to-string (cursor-column)))').value).toBe("2,0");
+      // a buffer made while that cursor is the editor's: the class of F-14. Before the fix the new buffer inherited line 2.
+      f.editor.createBuffer("made-805", "one\ntwo\nthree");
+      expect([f.executeTlisp("(buffer-current)").value, f.executeTlisp('(concat (number-to-string (cursor-line)) "," (number-to-string (cursor-column)))').value]).toEqual(["made-805", "0,0"]);
+      // and the first key acts on the first line
+      await f.editor.handleKey("x");
+      expect(bufferText(f.editor)).toBe("ne\ntwo\nthree");
+    } finally { f.dispose(); }
+  });
+
   test("does not clobber a current window holding a restored name-only buffer", async () => {
     const f = await createEditorFixture();
     try {

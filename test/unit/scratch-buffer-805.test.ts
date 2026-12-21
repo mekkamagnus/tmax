@@ -53,6 +53,23 @@ async function makeEditor(label: string, autosaveMs = "2147483647") {
   return { home, server, sockPath, evalIn, cleanup };
 }
 
+/** The client of a test took its keys, read from the place the cursor stands at a bare start (#805, Q-6): on
+ * the EMPTY line under the message. The helper of the PTY proves it with `l` and `L1 C2`; `l` moves nothing on
+ * an empty line, so `k` goes up one line and `j` comes back. The client attaches its key listener AFTER its
+ * first frame: a key written in the milliseconds between is dropped (#422, #431). */
+async function tookKeysFromUnderTheMessage(tui: ReturnType<typeof startTuiInPty>): Promise<void> {
+  let taken = false;
+  for (let attempt = 0; attempt < 20 && !taken; attempt++) {
+    const mark = tui.mark();
+    tui.write("k");
+    taken = await tui.waitForFrame((f) => f.text.includes("L2 C1"), "the cursor one line up", mark, 1_500).then(() => true, () => false);
+  }
+  if (!taken) throw new Error("the client of the test never took a key");
+  const mark = tui.mark();
+  tui.write("j");
+  await tui.waitForFrame((f) => f.text.includes("L3 C1"), "the cursor back under the message", mark, 10_000);
+}
+
 describe("#805 — the scratch buffer follows the Emacs model", () => {
   let harness: Awaited<ReturnType<typeof makeEditor>> | undefined;
 
@@ -113,6 +130,7 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
       for (const ch of text) { tui.write(ch); await sleep(25); }
     };
     await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("L3 C1"), "the cursor under the message on the screen", tui.mark(), 40_000);
+    await tookKeysFromUnderTheMessage(tui);
     await type("i(+ 1 2)\x1b");
     expect(String(await ev("(buffer-text)"))).toBe(MESSAGE + "(+ 1 2)"); // the form took the place of the empty line
     // and C-j, the cursor after the form, prints its value under it
@@ -157,21 +175,7 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
       return result;
     };
     await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("T-Lisp evaluation"), "the message on the screen", tui.mark(), 40_000);
-    // The client attaches its key listener after its first frame: a key written before is dropped. The witness
-    // of the helper (`l`, then `L1 C2`) cannot be read here: the cursor stands on the EMPTY line under the
-    // message (Q-6), where `l` moves nothing. Read from that place: `k` goes up one line, `j` comes back.
-    let taken = false;
-    for (let attempt = 0; attempt < 20 && !taken; attempt++) {
-      const mark = tui.mark();
-      tui.write("k");
-      taken = await tui.waitForFrame((f) => f.text.includes("L2 C1"), "the cursor one line up", mark, 1_500).then(() => true, () => false);
-    }
-    if (!taken) throw new Error("the client of the test never took a key");
-    {
-      const mark = tui.mark();
-      tui.write("j");
-      await tui.waitForFrame((f) => f.text.includes("L3 C1"), "the cursor back under the message", mark, 10_000);
-    }
+    await tookKeysFromUnderTheMessage(tui);
 
     // C-3: a key does NOT clear the message (it is editable text)
     await typed("Escape", "iX\x1b", () => ev("(buffer-text)"));
