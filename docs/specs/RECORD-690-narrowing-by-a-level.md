@@ -150,4 +150,10 @@ make is written `none`, with its reason in a clause.
 - **Typechecks:** src, test and whole: exit 0 in the chain e2 and again on `8ed09b58` before the landing
   (`landing/landing-typecheck-*.log`). The content check from `origin/main` to the head: exit 0.
 - **Landing:** main `8ed09b58`, on 2026-12-21 at 20:11 — a fast-forward from `88d4d03b` (main had not moved: no
-  rebase), the push `issue-690-p3:main` without force. Grade 9 at round 1.
+  rebase), the push `issue-690-p3:main` without force. Grade 9 at round 1. The comment on the issue:
+  `issuecomment-7911914710`; #690 is CLOSED as completed at 20:25 (the last piece).
+- **The same suite against the baseline of `88d4d03b`** (made by another tab while this chain ran; the compare at
+  20:29, with a clone of that sha; `landing/e2-compare-88d4d03b.log`): 15 AS ON MAIN, 4 NEW, 4 GONE. The four NEW are
+  the same four: three in files the piece does not touch, green alone on `88d4d03b` and on the branch; the contract
+  row, which was of the piece and is fixed in `8a8b6ae7`. The four GONE: two rows of #426, one of #428 and one of
+  #497 — red on main at `88d4d03b` and not on the branch.
