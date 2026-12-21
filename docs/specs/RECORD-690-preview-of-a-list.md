@@ -213,6 +213,54 @@ landed there and there is no preview). The scripts are `GRADE/690p2/` (not commi
 - **Commits of the fix:** the rows, then this record. No file of `src/` changes.
 - **Tokens (bytes / 4):** prompt 11619, spec 3957, summary 339, measured 4075, verdict 582, coach 0.
 
+## The chains of the end (not a round: the runs the order asks at 9)
+
+Every number is read from a log under `GRADE/690p2/landing/` or `GRADE/690p2/logs/`.
+
+- **The rebase, before the chain.** Main had moved from `b09bd781` to `709dbb18` (the rewrite of RFC-059: docs
+  only, no file of `src/`, of `test/`, of the manual or of `tmax-use/`). `git rebase origin/main` at about 15:12: no
+  conflict, twelve commits replayed; the head `050665ea`. **The shas this record named were renamed by the rebase**;
+  by subject, the old and the new: "docs(specs): SPEC-690 and RECORD-690 — piece 2 …" `31b02a39` → `dc143c2b`;
+  "test(completion): … twelve rows …" `78d73a04` → `c8452c68`; "docs(specs): SPEC-690 — C-9 changes …"
+  `47640f69` → `2a17cb0f`; "feat(completion): #690 piece 2 — the preview of a list …" `04de83a8` → `cd3c634e`;
+  "docs(specs): SPEC-690 — the census corrected …" `bd80f3f8` → `1286b14b`; "docs(specs): RECORD-690 — M-4 to M-7 …"
+  `a4c28678` → `5c83bc94`; "test(completion): … after round 1 …" `2d3f58d4` → `ba76200f`; "docs(specs): SPEC-690 —
+  the Evidence of C-9 names M-8 …" `d6c384f0` → `bea49fd7`; the head of round 1 (`8e213f8d`) → `c99d045d`;
+  "docs(specs): RECORD-690 — M-8 …" `781f4ab8` → `3421deb4`; "test(completion): … after round 2 …"
+  `a719ad44` → `ec466d13`; the head of round 2 (`fded0569`) → `050665ea`. The remote branch `issue-690-p2` is stale
+  since (the lead drops it; never force).
+- **The chain e1, on `050665ea`** (queued at 15:11:52 behind three takes; the lock held from 16:20:25 to 17:14:53;
+  `landing/e1-chain.log`): the mutation run once, the full unit suite once, the sweep once, the typechecks, the two
+  files alone, the measure of C-9 again on the head that lands.
+  - The mutation run (16:20:25 to 16:43:06, `landing/e1-chain-mutations.log`): **27 mutants, 27 killed** — but its
+    CONTROL was red: the four files of rows whole in ONE process gave 89 pass, 26 fail in 349 s, every failure a
+    row at its own limit of 5000 ms (`logs/mutations-e1/mutation-control.log`), each of them green ALONE in the
+    batches and in `round-1-piece.log`. The control did not run the files in the shape the mutants meet them (a
+    mutant runs the one or two files that can see it, one command). The control is REWRITTEN to run each file of
+    rows alone and the walk runs WHOLE again as the chain e2 (below): the verdict of the piece is the verdict of
+    e2.
+  - The full unit suite (16:43:06 to 17:05:26, `landing/e1-chain-suite.log`): 9625 rows across 488 files, 9598
+    pass, 10 skip, 1 todo, 16 fail, in 1339.38 s. Compared by name with the baseline of the merge base `b09bd781`
+    (made by another tab's take; `landing/e1-compare-b09bd781.log`): **15 AS ON MAIN, 1 NEW, 2 GONE**.
+    - NEW, not of the piece: `#426 — the real path … THE PROOF (M10): SPC h f shows the page of help-follow …` — a
+      row of the real client; green alone on the branch (`logs/e1-new-alone.log`: 2 pass, 0 fail), the class of the
+      lesson "a row that sleeps a fixed time and reads a terminal is red in a full suite and green alone".
+    - GONE: `#428 … SPC h f, deftest, Enter …` and `#497 … tab-ts4-zs …`, two rows of the real client red on main
+      and green in this suite.
+  - The sweep (17:05:26 to 17:12:13, `landing/e1-chain-sweep.log`): 62 passed, 2 failed in 405.90 s —
+    `playbooks/eval-27-eval-last-sexp-buffer.yaml` and `playbooks/eval-47-tabs-viewport-misc.yaml`, the two known
+    on main (RECORD-690-pick-a-heading says the same two).
+  - The typechecks: `typecheck:src` exit 0 (17:12:21), `typecheck:test` exit 0 (17:12:43), `typecheck` exit 0
+    (17:13:51). `adws/` is not touched by the piece: the PureScript tests did not run.
+  - The two files alone (17:13:51 to 17:14:46, `landing/e1-alone.log`): `mode-page-445` 39 pass, 0 fail;
+    `special-forms-428-real` 2 pass, 0 fail — the two that were red under load in the batch d of M-6.
+  - The measure of C-9 on the head that lands (17:14:46 to 17:14:53, `logs/e1-c9.log`): at 500 headings the opening
+    22.3 ms (median of 5; least 19.2), the keys 18.5 and 5.5 ms; at 10,000, 741.5 ms and 166.3/77.1 ms; the cursor
+    and the top back after every C-g. The measure alone remains M-8 (both trees, side by side).
+- **The chain e2 — the second walk.** Started by the take of the piece after the chain e1
+  (`landing/e2-walk.log`): the control runs EACH FILE of rows alone (the shape of a mutant) and the 27 mutants run
+  again with it. Its verdict is the verdict of the mutations of this piece.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. Not written: the piece has not
