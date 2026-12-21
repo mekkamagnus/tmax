@@ -16,7 +16,6 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | | |
 
 ## Measured before round 1
 
