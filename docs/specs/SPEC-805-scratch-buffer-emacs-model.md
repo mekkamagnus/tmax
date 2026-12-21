@@ -93,8 +93,8 @@ family lives under `SPC e` with no Meta key required for any new key.
 ## Out of this piece
 
 - The gaps of the environment, one issue each (filed by C-12): a form of several lines at the point
-  (`eval-last-sexp` scans the current line only); the indent of the lisp mode (`g =` at fault, `TAB`
-  per line); the colour of a form while it is written; the completion of symbols; the help at a point.
+  (#818); the indent of the lisp mode (#819); the colour of a form while it is written (#820); the
+  completion of symbols (#821); the help at a point (#822).
 - The debugger: left out by the user (comment 2 on #805).
 - The argument string of `(interactive)` (#805 body; `form-shapes.ts:353`).
 - The hard-coded `TS_COMMAND_NAMES` (`src/editor/editor.ts:55`).
