@@ -244,6 +244,11 @@ describe("#805 — the scratch buffer follows the Emacs model", () => {
     // C-4: the keys of the interaction mode (key-binding answers (command source state))
     expect(String(await ev('(car (key-binding "C-j" "normal"))'))).toBe("(eval-print-last-sexp)");
     expect(String(await ev('(car (key-binding "C-M-x" "normal"))'))).toBe("(eval-defun)");
+    // the measure that decides what the manual says of C-M-x (Q-5): no press of one key is named C-M-x in
+    // this editor (the terminal sends ESC and a key, or one byte: what arrives is C-x, M-x or nothing with a
+    // name — the record, M-3), so the key is bound in the mode and the key that reaches the command is SPC e f
+    expect([String(await ev('(key-press-name-p "C-M-x")')), String(await ev('(key-press-name-p "C-j")')), String(await ev('(key-press-name-p "SPC e f")'))]).toEqual(["false", "true", "false"]);
+    expect(String(await ev('(car (key-binding "SPC e f" "normal"))'))).toBe("(eval-defun)");
 
     // C-7: the SPC e family, all six, and SPC e itself is no longer a command
     expect(String(await ev('(keymap-ref-own normal-keymap "SPC e e")'))).toBe("(eval-last-sexp)");
