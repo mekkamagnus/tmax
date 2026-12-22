@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { restoreClientEnv, startTuiInPty, type ScreenFrame } from "../helpers/tui-client-pty.ts";
@@ -10,9 +10,10 @@ import { RemoteEditor } from "../../src/editor/remote-editor.ts";
 /**
  * #839, piece 3 — completion at the prompt of the REPL through the REAL client: the daemon of the test's own
  * process on a private socket, the real terminal client in a pseudo-terminal, a private HOME made BEFORE the
- * editor. The REPL is opened by its keys (`SPC e z`) and nothing of the completion is set by an eval: the mode of
- * the REPL is in the list as the editor is built (the decision of 2026-12-23, "Popup in the REPL"). The rows in
- * the editor of the process are in `repl-completion-839.test.ts`.
+ * editor. The REPL is opened by its keys (`SPC e z`), and the LIST of the modes is set by nothing: the mode of
+ * the REPL is in it as the editor is built (the decision of 2026-12-23, "Popup in the REPL"). Two rows set the
+ * TRIGGER off by an eval, to ask the completion by Tab alone, and say so. The rows in the editor of the process
+ * are in `repl-completion-839.test.ts`.
  */
 
 const COLS = 100, ROWS = 30;
@@ -43,6 +44,22 @@ function columnOf(frame: ScreenFrame, mark: string, text: string, from: number):
   if (row < 0) return -1;
   return frame.cells[row]!.findIndex((cell, column) => column >= from && cell.text === text);
 }
+/** The private folders this file makes under the temp folder of the run, by the prefix of their names. */
+const PRIVATE_HOME = "rc839-home-";
+const PRIVATE_VAULT = "rc839-vault-";
+/**
+ * Removes a private folder this file made — after READING its operand (docs/learnings.md: a removal never runs
+ * on a path that was computed). The operand must be a folder under the temp folder of the run whose name begins
+ * with PREFIX and goes on after it; anything else is kept and said, never removed. Both paths are compared as
+ * the folders they name (`/tmp` and `/private/tmp` are one on macOS).
+ */
+function removePrivate(path: string | undefined, prefix: string): void {
+  if (path === undefined) return;
+  const real = realpathSync(path);
+  const expected = join(realpathSync(tmpdir()), prefix);
+  if (!real.startsWith(expected) || real.length <= expected.length) throw new Error(`kept: not a private folder of this file: ${path}`);
+  rmSync(real, { recursive: true, force: true });
+}
 
 describe("#839 piece 3 — completion at the prompt of the REPL, through the real client", () => {
   let server: TmaxServer | undefined;
@@ -56,8 +73,8 @@ describe("#839 piece 3 — completion at the prompt of the REPL, through the rea
   beforeEach(async () => {
     // the setup builds a daemon, opens a file and starts a real client: slower at the load of a suite of another
     // tab than on a quiet machine, so the hook carries a limit of its own (its last argument)
-    home = mkdtempSync(join(tmpdir(), "rc839-home-"));
-    vault = mkdtempSync(join(tmpdir(), "rc839-vault-"));
+    home = mkdtempSync(join(tmpdir(), PRIVATE_HOME));
+    vault = mkdtempSync(join(tmpdir(), PRIVATE_VAULT));
     previousCwd = process.cwd();
     process.env.HOME = home;
     process.env.SHELL = "/bin/sh";
@@ -76,8 +93,10 @@ describe("#839 piece 3 — completion at the prompt of the REPL, through the rea
     } finally {
       restoreClientEnv(envBefore.HOME, envBefore.autosave);
       if (envBefore.shell === undefined) delete process.env.SHELL; else process.env.SHELL = envBefore.shell;
-      if (home) rmSync(home, { recursive: true, force: true });
-      if (vault) rmSync(vault, { recursive: true, force: true });
+      removePrivate(home, PRIVATE_HOME);
+      removePrivate(vault, PRIVATE_VAULT);
+      home = undefined;
+      vault = undefined;
     }
   });
 
@@ -245,6 +264,7 @@ describe("#839 piece 3 — completion at the prompt of the REPL, through the rea
 
   test("C-5 with no popup open, Tab opens the completion on the symbol typed (the trigger off), and Tab again puts the first row in the prompt", async () => {
     await openRepl();
+    // the TRIGGER is set off BY AN EVAL (the list of the modes is not touched): the completion is asked by Tab alone
     await evalIn("(completion-at-point-trigger-set nil)");
     type("buf");
     await sleep(600); // longer than the pause: the trigger is off, nothing opens
@@ -261,6 +281,7 @@ describe("#839 piece 3 — completion at the prompt of the REPL, through the rea
 
   test("C-5 Tab on a prompt with no symbol before the cursor: no popup, the status line says so, and no tab character is written", async () => {
     await openRepl();
+    // the TRIGGER is set off BY AN EVAL (the list of the modes is not touched): no popup must stand before the Tab
     await evalIn('(progn (completion-at-point-trigger-set nil) (editor-set-status ""))');
     expect(await cursor()).toEqual([0, 7]); // the row proves its own setup: the cursor is right after the prompt
     tui!.write("\x09");
@@ -291,4 +312,18 @@ describe("#839 piece 3 — completion at the prompt of the REPL, through the rea
     await waitNoPopup("the popup closed by the accept");
     expect(await line(4)).toBe("TLISP> zz-var");
   }, 60_000);
+
+  test("the removal of the private folders of this file refuses an operand that is not one: the temp folder of the run itself, and a folder of another name — both are kept", () => {
+    // the row asserts its own intervention (docs/learnings.md): a guard that removes is read by what it refuses
+    expect(() => removePrivate(tmpdir(), PRIVATE_HOME)).toThrow("kept: not a private folder of this file");
+    expect(existsSync(tmpdir())).toBe(true);
+    const other = mkdtempSync(join(tmpdir(), "rc839-other-"));
+    try {
+      expect(() => removePrivate(other, PRIVATE_HOME)).toThrow("kept: not a private folder of this file");
+      expect(existsSync(other)).toBe(true); // kept
+    } finally {
+      removePrivate(other, "rc839-other-"); // its own prefix: removed
+    }
+    expect(existsSync(other)).toBe(false);
+  }, 30_000);
 });

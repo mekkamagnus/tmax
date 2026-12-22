@@ -9,8 +9,9 @@
 
 ;; at-point.tlisp --- #807 piece 2: the completion at point, in the popup at a point of the buffer (the
 ;; popup itself is piece 1: `popup-at-point-show`). T-Lisp decides WHAT the completion offers: the
-;; sources are pluggable (`completion-at-point-sources-set`), the default source is every callable of
-;; the editor cached by the generation of the registry, the hits are ordered (the names that begin with
+;; sources are pluggable (`completion-at-point-sources-set`), the default source is the table of the
+;; callables of the editor and of the names of the session (below), cached by the generation of the
+;; registry and by those names, the hits are ordered (the names that begin with
 ;; the word first, then the others, alphabetical in each group), and the popup names its own keys
 ;; (C-n, C-p, Tab and M-/, each with the form of its session — the frames of a daemon share one
 ;; interpreter, so the state is kept for the last popup opened alone). The trigger opens the popup when
