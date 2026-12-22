@@ -49,9 +49,12 @@ the lock of the machine is no time of the record: it is said so where it stands.
   `GRADE/840/measure-piece.test.ts` under the lock of the tab (M-12).
 - **M-3. THE BUDGET (C-10).** The same probe: the recolour of the edited line is **0.754 ms**
   without a tag and **0.744 ms** on a tagged line, against the 5 ms of the issue: about a seventh.
-  The row of the budget read, at its runs on the branch (under the lock of another tab): the pass
-  0.619 to 1.193 ms (`round-1-rows-2.log`, `round-1-rows-3.log`), an edit and its frame 3.1 to 5.6
-  ms, a frame alone 0.3 to 1.6 ms.
+  The row of the budget at four runs of its file on the branch (under the lock of another tab): the
+  pass 0.743 to 0.834 ms on a line without a tag and 0.829 to 1.229 ms on a tagged line, an edit and
+  its frame 3.369 to 12.659 ms, a frame alone 0.410 to 0.445 ms. Logs:
+  `round-1-rows-2.log` (0.769 and 1.229 ms; 12.659 ms; 0.433 ms), `round-1-rows-3.log` (0.806 and
+  0.829 ms; 3.568 ms; 0.445 ms), `markdown-tags-840-9.log` (0.834 and 0.996 ms; 3.562 ms; 0.410
+  ms), `markdown-tags-840-10.log` (0.743 and 0.929 ms; 3.369 ms; 1.603 ms).
 - **M-4. The first frame of a buffer (the whole pass).** The same probe at 23:38, the lock free:
   **575 ms** on the synthetic buffer of the issue (5,000 lines, 1,000 tagged, 2,000 ranges). Under
   the lock of another tab (`measure-dry-2.log`, 01:00): 3,833 ms there; a journal of 300 lines and
