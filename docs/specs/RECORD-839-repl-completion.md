@@ -14,6 +14,12 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-8 | MINOR | The criterion says "The new primitive is in the frozen list of the API and the count of the registry": not true at the head and it cannot be — that list is the inventory of `createEditorAPI`, and the primitive goes through `defineRaw`, as `callable-command-details` and `module-registry-generation` do; the census row names four inventories red where two stayed green untouched | fixed at the bar (round 1): C-8 and the census row say two and two; a commit of the spec |
+| F-2 | 1 | none | MINOR | The header of the module still says "the default source is every callable of the editor cached by the generation of the registry": the paragraph and the table added below say otherwise | fixed at the bar (round 1): the sentence of the header |
+| F-3 | 1 | C-4 | MINOR | The criterion says "its bar at the column of the symbol on the screen"; the row (and the screen, as #807 draws it) puts the bar two cells left of the symbol, its row beginning under the first character: the words of the criterion are the ones off | fixed at the bar (round 1): C-4 says where the row begins; a commit of the spec |
+| F-4 | 1 | none | MINOR | The header of the file of the real client says "nothing of the completion is set by an eval"; two rows set the trigger off by an eval. It means the list of the modes | fixed at the bar (round 1): the header says the list, and names the two rows that set the trigger |
+| F-5 | 1 | none | MINOR | Two recursive removals of computed paths (`home`, `vault`) in the file of the real client are guarded by a truthy test alone; `docs/learnings.md` asks that the operand be compared with the folder it is expected to be under before the call. The copy of the pattern of #807 carries its gap | fixed at the bar (round 1): `removePrivate` reads its operand (the folder of the run, the prefix of the name) before the call |
+| F-6 | 1 | none (a line of the record) | MINOR | M-19 and the summary do not say WHICH tree the 46 neighbours and the cost read: their logs are stamped `3257626d` with the three files of `src` changed in the working tree, and all began before the commits of the rows and of the build; at the head only the 12 files of `p3-round-1-rows.log` ran. M-18 says "in the minute after" where the two runs are three minutes apart. `typecheck-p3-2.log` names no tree and no time | fixed at the bar (round 1): M-20, a new line; the lists and the cost run again on the head that lands (the Evidence) |
 
 ## Measured before round 1
 
@@ -172,6 +178,27 @@ are `GRADE/839/probes-p3/repl-cap.test.ts` (three rows of the process, seven of 
   them apart the way it reads the five of #805, and says so. The row `C-4 C-n moves the selection` of #807 is
   at the edge of the limit of Bun on main (M-17): said for #807 under "Out of this piece".
 
-## Round 1 — not run
+- **M-20 — a CORRECTION of M-16, M-18 and M-19 (round 1, F-6; 01:41).** (1) M-18 says "in the minute after":
+  the run on the branch began at 17:21:34Z (01:21:34) and the run on the clone of main at 17:24:40Z (01:24:40):
+  three minutes apart. (2) M-19 and M-16 do not say WHICH tree the three lists and the cost read. They read the
+  WORKING TREE before the commits: each log is stamped `HEAD 3257626d` with the three files of `src` changed
+  (`3257626d` is the spec before the build). The A list (00:59 to 01:11:48) ran BEFORE two docstrings of the
+  module and one line of its reset changed (01:16); the B list (to 01:21:01), the C list (01:21:34 to 01:23:04)
+  and the cost (01:21:34) ran on the content that was committed at 01:27:40 (`b8ab0712`), ten minutes before
+  the commit. At the head `0e9073e9` only the 12 files of `p3-round-1-rows.log` ran (01:28:34 to 01:31:44):
+  12 green. The three lists and the cost are run AGAIN on the head that lands, and the Evidence reads those
+  runs. (3) `typecheck-*-p3-2.log`: the script of the typechecks writes no head and no time in its logs. They
+  ran on the content that was committed, and ended at 01:25:13 (`src`), 01:26:05 (`test`) and 01:27:09 (the
+  whole: four projects — `src`, `test`, `tmax-use`, `bench` — with one exit); the chain of the end runs the
+  three again under the lock on the head that lands, and the Evidence reads those.
+
+## Round 1 — 2026-12-23
+
+- **Head:** `0e9073e9`, `docs(specs): SPEC-839-p3 — the census says what was built (no defun of T-Lisp: the filter takes an inline lambda); two lines under "Out of this piece" …`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-8 MET; C-9 and C-10 DEFERRED. Six MINOR (F-1 to F-6). `GRADE: 9/10` — the bar, at round 1; the loop stops at the first 9.
+- **Coach:** none (a round at the bar).
+- **Tokens (bytes / 4):** prompt 18573, spec 4617, verdict about 1040 (4,178 bytes), coach 0.
+
+## Evidence (written once, at the end)
 
 ## Evidence (written once, at the end)
