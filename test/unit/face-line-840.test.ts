@@ -14,6 +14,9 @@ import type { Editor } from "../../src/editor/editor.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { valueToString } from "../../src/tlisp/values.ts";
 
 const TEXT = ["one #a", "two #b", "three"];
 
@@ -201,4 +204,55 @@ describe("#840 the primitives: markdown-code-spans", () => {
     expect(answer(ed, "(markdown-code-spans)")).toContain("1 argument");
     expect(answer(ed, '(markdown-code-spans "1")')).toContain("number");
   });
+});
+
+describe("#840 the reference of T-Lisp", () => {
+  test("it has an entry by primitive of the piece, once, and every line of the examples of an entry gives what the entry says", async () => {
+    const source = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf-8");
+    const built = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf-8");
+    const entry = (name: string): string => {
+      // an entry begins a line: its name, then a blank or the end of the line (an entry with no argument)
+      const start = source.search(new RegExp(`^@deffn Function ${name}( |$)`, "m"));
+      expect([name, start >= 0]).toEqual([name, true]);
+      return source.slice(start, source.indexOf("@end deffn", start));
+    };
+    for (const name of ["buffer-set-face-line", "buffer-fontify-request", "major-mode-fontify-set", "markdown-code-spans"]) {
+      // an entry begins a line of the .info: ` -- Function: NAME`
+      expect([name, built.split("\n").filter((line) => new RegExp(`^ -- Function: ${name}( |$)`).test(line)).length]).toEqual([name, 1]);
+      const fixture = await createEditorFixture();
+      const ed = fixture.editor;
+      try {
+        // `;; the buffer holds these lines:` names the lines of the buffer of the block that follows
+        let hold = false;
+        const held: string[] = [];
+        let checked = 0;
+        let inExample = false;
+        for (const raw of entry(name).split("\n")) {
+          const line = raw.replace(/@([{}@])/g, "$1").trim();
+          // the lines of the blocks of examples alone are run
+          if (line === "@example") { inExample = true; continue; }
+          if (line === "@end example") { inExample = false; continue; }
+          if (!inExample) continue;
+          if (line.startsWith(";; the buffer holds these lines:")) { hold = true; continue; }
+          if (hold && line.startsWith(";;")) { held.push(line.slice(2).trim()); continue; }
+          hold = false;
+          if (line === "" || line.startsWith(";;") || line.startsWith("@")) continue;
+          if (held.length > 0) { ed.createBuffer("notes.md", held.join("\n")); held.length = 0; }
+          const at = line.indexOf("; => ");
+          const form = (at < 0 ? line : line.slice(0, at)).trim();
+          // the two escapes of the manual in an expected text: `\n` is a newline and `\"` a quote
+          const expected = at < 0 ? undefined : line.slice(at + 5).replace(/\\(["n])/g, (_m, c: string) => (c === "n" ? "\n" : '"'));
+          const result = ed.getInterpreter().execute(form);
+          const got = result._tag === "Right" ? valueToString(result.right) : `error "${(result.left as { message: string }).message}"`;
+          // a frame is read from the buffer after each line, as the editor reads one after a command
+          ed.getEditorState();
+          expect([name, form, got]).toEqual([name, form, expected]);
+          if (expected !== undefined) checked++;
+        }
+        expect([name, checked > 0]).toEqual([name, true]);
+      } finally {
+        fixture.dispose();
+      }
+    }
+  }, 60000);
 });

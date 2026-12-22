@@ -4806,6 +4806,34 @@ The state tags, in the order of the groups, are set with
      (markdown-agenda-folders-set '("~/work" "~/notes"))
      (markdown-agenda-state-tags-set '("open" "doing" "done"))
 
+   In a buffer whose major mode is ‘markdown’ every tag is coloured, on
+a heading and in a line of prose alike: a tag is a word after ‘#’, read
+by the rule above.  The agenda reads headings only, so a state tag in a
+line of prose is coloured and is no task.  A tag is not coloured where
+it stands in code: on a line of a fenced block of code, or in a span of
+inline code (between two runs of backticks of the same length, on the
+line or on the lines of one paragraph).
+
+   The faces of the tags are the user's.  Each tag has the face its name
+has in the list that ‘markdown-tag-faces-set’ sets, as pairs of a name
+without the hash and one of the faces of the editor; the pair whose
+first element is ‘t’ is the face of every tag that is not named.  The
+editor starts with this list, which the init file (*note
+Configuration::) can change:
+     (markdown-tag-faces-set
+       '(("todo" "help-key")
+         ("next" "help-link")
+         ("doing" "help-mode-name")
+         ("completed" "help-note")
+         ("cancelled" "error")
+         (t "help-count")))
+   ‘M-x’ and the name ‘markdown-tags-fontify-buffer’ read the tags of
+the buffer again from its first line, with the faces in force.
+
+   The tags of a buffer are read line by line: the whole buffer once,
+when it is first shown, and then the line that changed each time a line
+changes.
+
    The dates under a headline (‘Due:’, ‘Sch:’, ‘Closed:’), a view that
 follows the changes of the files, and a change of state made from the
 view are not read yet.
@@ -6054,13 +6082,13 @@ Node: Buffer Management196904
 Node: Dired199764
 Node: Markdown206341
 Node: The Markdown Agenda238379
-Node: The ADW View242695
-Node: Configuration249603
-Node: Plugin System257350
-Node: Frontends259550
-Node: Troubleshooting261624
-Node: Command Reference264093
-Node: Index270707
+Node: The ADW View244061
+Node: Configuration250969
+Node: Plugin System258716
+Node: Frontends260916
+Node: Troubleshooting262990
+Node: Command Reference265459
+Node: Index272073
 
 End Tag Table
 

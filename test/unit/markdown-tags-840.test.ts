@@ -18,6 +18,8 @@ import type { Editor } from "../../src/editor/editor.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const KEY = "help-key";        // todo
 const LINK = "help-link";      // next
@@ -611,5 +613,40 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
     expect(executeTlisp(ed, '(auto-mode-detect "day.md")').value).toBe("markdown");
     executeTlisp(ed, '(major-mode-set "markdown")');
     expect((ed.getEditorState().faceSpans?.[0] ?? []).map((span) => `${span.start}-${span.end}:${span.face}`)).toEqual([`${at("## a heading #todo", "#todo")}:${KEY}`]);
+  });
+});
+
+describe("#840 the manual", () => {
+  test("the chapter of the agenda of the manual of the editor says how the tags are coloured, and its .info says the same", () => {
+    // the build may break a line of the source at another place: every run of blanks is made one blank
+    const source = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf-8").replace(/\s+/g, " ");
+    const built = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.info"), "utf-8").replace(/\s+/g, " ");
+    for (const sentence of [
+      "every tag is coloured, on a heading and in a line of prose alike",
+      "a state tag in a line of prose is coloured and is no task",
+      "A tag is not coloured where it stands in code",
+    ]) {
+      expect(source).toContain(sentence);
+      expect(built).toContain(sentence);
+    }
+    // the source writes the t of the pair as @code{t}; the built text has the letter between its quotes
+    expect(source).toContain("the pair whose first element is @code{t} is the face of every tag that is not named");
+    expect(built).toContain("the pair whose first element is ‘t’ is the face of every tag that is not named");
+    expect(source).toContain("the pair whose first element is @code{t} is the face of every tag that is not named");
+    for (const word of ["markdown-tag-faces-set", "markdown-tags-fontify-buffer", "markdown-agenda-state-tags-set"]) {
+      expect(source).toContain(word);
+      expect(built).toContain(word);
+    }
+    // the list of faces of the manual is the one the editor starts with
+    const list = '("todo" "help-key") ("next" "help-link") ("doing" "help-mode-name") ("completed" "help-note") ("cancelled" "error") (t "help-count")))';
+    expect(source).toContain(list);
+    expect(built).toContain(list);
+  });
+
+  test("the manual of T-Lisp documents the four primitives of the piece: the four names are in its table of contents of functions", () => {
+    const built = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf-8");
+    for (const name of ["buffer-set-face-line", "buffer-fontify-request", "major-mode-fontify-set", "markdown-code-spans"]) {
+      expect(built.split("\n").filter((line) => line.trim() === `-- Function: ${name}` || /^ -- Function: /.test(line) && line.includes(`Function: ${name} `)).length).toBe(1);
+    }
   });
 });
