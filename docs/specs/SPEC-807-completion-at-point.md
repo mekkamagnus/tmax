@@ -1,6 +1,8 @@
 # SPEC-807 — the completion at point: the contract, the command and the trigger (#807, piece 2)
 
-Status: in grading, branch `issue-807-p2` (from main `db0b8056`).
+Status: landed on main `f059bff5` on 2026-12-22 at 21:08, grade 9 at round 3 (7, 8, 9 by glm-5.4[1m]);
+piece 2 of 2 built — the issue stays open for the lead (the binary, the stale remote branch, the points
+under "Out of this piece"); the comment: https://github.com/mekkamagnus/tmax/issues/807#issuecomment-7952107246.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-807-completion-at-point.md` beside this file. This file changes only when the goal, a
