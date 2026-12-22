@@ -213,6 +213,13 @@ the code; what was corrected, by class:
   whole form is enough and that any trailing comment gives `nil`: both false before the row; it says
   now what the code answers.
 
+**THE ATTACK BEFORE ROUND 1** (`GRADE/440/tools/attack.ts`, in a copy of the tree, under the lock): `attack-2.log`,
+56 mutations on the head `e034c976`: 54 killed by an expected row, 2 SURVIVED (M-23: a `#|` inside a
+string opened a comment for `formBalance`; M-25b: a `#|` after a character of a symbol opened one):
+the cases of S-15 gave the same balance with and without them. Three cases were added to S-15
+(`5e4b29e6`); `attack-3.log` runs the two: killed by S-15. A first attempt (`attack-1.wrapper.log`) ran
+no mutation: the archive of the tree did not pass the buffer of `execFileSync`.
+
 **A slip of the tab, written because it cost time.** Eleven drafts of the test file were run before
 the rows were right (`draft-1.log` to `draft-11.log`): a wrong count of parentheses or of columns in
 the row itself, a name the standalone does not bind (`type-of`), a regular expression in which the
