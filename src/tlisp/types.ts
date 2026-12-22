@@ -136,10 +136,11 @@ export interface TLispFunction extends TLispValue {
   definitionLocation?: TLispDefinitionLocation;
   /**
    * True when the function declared `(interactive)` (Emacs parity, SPEC-115): a
-   * defun in its body; a primitive of TypeScript where it is registered (#839:
-   * `interactiveCommand` in `src/editor/api/command.ts`, and the editor sets this
-   * flag on the function it registers). An interactive function is an M-x
-   * command candidate. Absent on the primitives that did not declare it.
+   * defun in its body; a builtin of TypeScript where it is written (#839:
+   * `interactiveCommand` in `src/tlisp/command.ts`; the interpreter sets this flag
+   * when it makes the function value of the builtin, `registeredBuiltin`). An
+   * interactive function is an M-x command candidate. Absent on the builtins that
+   * did not declare it.
    */
   interactive?: boolean;
 }

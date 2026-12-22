@@ -23,6 +23,7 @@ import type { TLispInterpreter, TLispValue } from "../../tlisp/types.ts";
 import { createString, createList, createNil, isHashmap } from "../../tlisp/values.ts";
 import type { KeymapSync } from "../keymap-sync.ts";
 import { Either } from "../../utils/task-either.ts";
+import { carryDeclaration } from "../../tlisp/command.ts";
 import { State } from "../../utils/state.ts";
 import type { EditorModel } from "../functional/model.ts";
 
@@ -42,11 +43,33 @@ const logger = log.module('keymap-ops');
  * @param keymapSync - KeymapSync bridge instance
  * @returns Map of operation names to T-Lisp functions
  */
+/** A primitive of the keymaps: it answers a value, or a failure as a message. */
+export type KeymapOp = (args: TLispValue[]) => Either<string, TLispValue>;
+
+/**
+ * Define the primitives of the keymaps in the interpreter: a failure that is a message becomes an error of
+ * evaluation. This is a DOOR that wraps (#839): the interpreter reads the wrapper, so the wrapper carries the
+ * declaration of a command over. The editor calls this with what `createKeymapOps` built.
+ * @param interpreter - The interpreter of the editor
+ * @param ops - The primitives, by name
+ */
+export function defineKeymapOps(interpreter: Pick<TLispInterpreter, "defineBuiltin">, ops: Map<string, KeymapOp>): void {
+  for (const [name, fn] of ops) {
+    interpreter.defineBuiltin(name, carryDeclaration(fn, (args) => {
+      const result = fn(args);
+      if (Either.isLeft(result)) {
+        return Either.left({ type: 'EvalError', variant: 'RuntimeError', message: result.left });
+      }
+      return result;
+    }));
+  }
+}
+
 export function createKeymapOps(
   interpreter: TLispInterpreter,
   keymapSync: KeymapSync
-): Map<string, (args: TLispValue[]) => Either<string, TLispValue>> {
-  const ops = new Map<string, (args: TLispValue[]) => Either<string, TLispValue>>();
+): Map<string, KeymapOp> {
+  const ops = new Map<string, KeymapOp>();
 
   /**
    * keymap-set: Register a T-Lisp keymap with the Editor for a mode

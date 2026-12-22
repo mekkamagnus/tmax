@@ -39,7 +39,6 @@ import { Either } from "../utils/task-either.ts";
  */
 const HIGHLIGHT_RECOMPUTE_VIEWPORT_LINES = 50;
 
-import { carryDeclaration } from "../tlisp/command.ts";
 import { renderDiagnostic } from "../tlisp/diagnostic-renderer.ts";
 import { currentScope, runInScope, type EvaluationScope } from "../tlisp/evaluation-scope.ts";
 import { ErrorReporter } from "./error-report.ts";
@@ -71,7 +70,8 @@ import { readInfoFile, readInfoText } from "./api/info-nodes.ts";
 import { formatManPage } from "./man/manpage.ts";
 import { log } from "../utils/logger.ts";
 import { KeymapSync } from "./keymap-sync.ts";
-import { createKeymapOps } from "./api/keymap-ops.ts";
+import { createKeymapOps, defineKeymapOps } from "./api/keymap-ops.ts";
+import { defineRawPrimitive } from "./api/raw-primitive.ts";
 import { createEditorSession, createEditorSessionState } from "./functional/domain-state.ts";
 import type { EditorSession } from "./functional/domain-state.ts";
 import {
@@ -749,20 +749,10 @@ export class Editor {
       else this.interpreter.defineBuiltin(name, fn);
     }
 
-    // Helper to define builtins that return raw TLispValues (wrapped in Either.right).
-    // #839: the wrapper hands over the declaration of a command (interactiveCommand) to the interpreter.
+    // Helper to define builtins that return raw TLispValues (wrapped in Either.right). The door itself
+    // (the wrapper, and the hand-over of the declaration of a command, #839) is `defineRawPrimitive`.
     const defineRaw = (name: string, fn: (args: TLispValue[]) => TLispValue) => {
-      this.interpreter.defineBuiltin(name, carryDeclaration(fn, (args) => {
-        try {
-          return Either.right(fn(args));
-        } catch (e) {
-          return Either.left({
-            type: 'EvalError' as const,
-            variant: 'RuntimeError' as const,
-            message: e instanceof Error ? e.message : String(e),
-          });
-        }
-      }));
+      defineRawPrimitive(this.interpreter, name, fn);
     };
 
     // Add key mapping functions
@@ -1056,17 +1046,7 @@ export class Editor {
 
     // Register keymap-ops API functions (US-0.4.1)
     const keymapOps = createKeymapOps(this.interpreter, this.keymapSync);
-    for (const [name, fn] of keymapOps) {
-      // Wrap fn that returns Either<string, TLispValue> to Either<AppError, TLispValue>.
-      // #839: the wrapper hands over the declaration of a command to the interpreter.
-      this.interpreter.defineBuiltin(name, carryDeclaration(fn, (args) => {
-        const result = fn(args);
-        if (Either.isLeft(result)) {
-          return Either.left({ type: 'EvalError', variant: 'RuntimeError', message: result.left });
-        }
-        return result;
-      }));
-    }
+    defineKeymapOps(this.interpreter, keymapOps);
 
     // SPEC-110 (#177): renamed from "describe-function" to unshadow the T-Lisp
     // describe-function (describe.tlisp) which calls describe-to-help → *Help*.

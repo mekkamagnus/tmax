@@ -201,7 +201,7 @@ const rows = (ed: Editor): string[] => (ed.getState().minibufferView?.rows ?? []
 /** The eleven commands (and, since #839, `delete-other-windows`: twelve) and the description the table holds for each (the words are pinned here: a change of
  *  the table is a change of this file). KEY is a key bound to the bare cell `(name)` that the rows of S-7 ask
  *  for: `u` alone is `info-up` first in the table of the keys, and `$` is bound to a form, not to a cell. */
-const ELEVEN = [
+const TS_COMMANDS = [
   { name: "line-first-non-blank", category: "cursor", key: "^", description: "Move the cursor to the first non-blank character of the current line. Takes no argument." },
   { name: "line-last-column", category: "cursor", key: "g _", description: "Move the cursor to the last non-blank character of the current line; to column 0 on a line that has none. Takes no argument." },
   { name: "undo", category: "editing", key: "SPC x u", description: 'Undo the last edit of the current buffer: put the buffer back as it was before that edit and the cursor where it was before it, and say what was undone. Each call steps one edit further back; when there is nothing to undo the status line says "Already at oldest change". The history is one a buffer: an edit of another buffer is never undone here. What is typed in one visit of the insert mode is one edit, and a change that enters the insert mode (cw, S, o) is one edit with what is typed after it. Takes no argument.' },
@@ -221,7 +221,7 @@ const descriptionOf = (name: string): string => getDocumentation(name)?.descript
 
 describe("SPEC-429 S-1: the table has an entry for each of the twelve commands", () => {
   test("S-1 name, a category of main, the signature (name), one line that ends with a period, a call of the name as every example, at least one related name, the type function", () => {
-    for (const { name, category } of ELEVEN) {
+    for (const { name, category } of TS_COMMANDS) {
       const entry = getDocumentation(name);
       expect({ name, entry: entry !== null }).toEqual({ name, entry: true });
       expect({ name, name_: entry!.name }).toEqual({ name, name_: name });
@@ -238,7 +238,7 @@ describe("SPEC-429 S-1: the table has an entry for each of the twelve commands",
     const fixture = await createEditorFixture({ initialContent: "" });
     try {
       const callables = new Set(table(fixture.editor, false).map((entry) => entry.name));
-      for (const { name } of ELEVEN) {
+      for (const { name } of TS_COMMANDS) {
         const related = getDocumentation(name)!.related;
         expect({ name, notCallable: related.filter((r) => !callables.has(r)), itself: related.includes(name), twice: new Set(related).size !== related.length }).toEqual({ name, notCallable: [], itself: false, twice: false });
       }
@@ -256,7 +256,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const commands = table(fixture.editor, true);
     expect(commands.filter((entry) => entry.documentation === "").map((entry) => entry.name).sort()).toEqual(OF_419);
-    for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
+    for (const { name, description } of TS_COMMANDS) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
   test("S-3 the list answers the names of main, in the same order, with the names that came after: the 282 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407, the nine of #497, the one of #690 and the four of #826, the three of #805 and the one of #839) and the 1697 callables (#805 adds its five — the commands scratch-buffer, eval-defun and eval-print-last-sexp, the functions scratch-adopt and scratch-fresh-p — and takes the one of the splash, clear-splash-if-present; #826 adds its eight; #690 adds its six: buffer-index-pick, buffer-index-table, buffer-index-accept, in its piece 2 buffer-index-preview and markdown-tag-table and in its piece 3 buffer-index-style; #713 adds its one: major-mode-prefix-bindings; the 1677 of #691, the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497, the two of #503, the two of #504, the two of #624, the twelve of #691 and the one of #839: delete-other-windows)", async () => {
@@ -332,7 +332,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
   const at = (ed: Editor, line: number, column: number): void => moveCursor(ed, line, column);
   const current = (ed: Editor): unknown => evalRaw(ed, "(buffer-current)");
 
-  test(`S-6 ${ELEVEN[0].name}: ${ELEVEN[0].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[0].name}: ${TS_COMMANDS[0].description}`, async () => {
     const ed = await open("    four\n  two\nlast");
     at(ed, 0, 6); evalRaw(ed, "(line-first-non-blank)"); expect(cursor(ed)).toBe("0:4");
     at(ed, 1, 2); evalRaw(ed, "(line-first-non-blank)"); expect(cursor(ed)).toBe("1:2"); // already there: stays
@@ -340,7 +340,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     expect(String(evalRaw(ed, "(line-first-non-blank 1)"))).toMatch(/^ERROR/);
   });
 
-  test(`S-6 ${ELEVEN[1].name}: ${ELEVEN[1].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[1].name}: ${TS_COMMANDS[1].description}`, async () => {
     const ed = await open("one two  \n   \n\nlast");
     at(ed, 0, 1); evalRaw(ed, "(line-last-column)"); expect(cursor(ed)).toBe("0:6"); // on the last non-blank character
     at(ed, 1, 0); evalRaw(ed, "(line-last-column)"); expect(cursor(ed)).toBe("1:0"); // a line of blanks only
@@ -348,7 +348,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     expect(String(evalRaw(ed, "(line-last-column 1)"))).toMatch(/^ERROR/);
   });
 
-  test(`S-6 ${ELEVEN[2].name}: ${ELEVEN[2].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[2].name}: ${TS_COMMANDS[2].description}`, async () => {
     const ed = await open("one\ntwo\nthree");
     // each edit moves the cursor to another line after the insert, before it is committed: where the cursor was
     // before the edit, where it was after it and where it is when undo is called are three different places
@@ -363,7 +363,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     expect(String(evalRaw(ed, "(undo 1)"))).toMatch(/^ERROR/);
   });
 
-  test(`S-6 ${ELEVEN[3].name}: ${ELEVEN[3].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[3].name}: ${TS_COMMANDS[3].description}`, async () => {
     const ed = await open("one\ntwo\nthree");
     expect(evalRaw(ed, "(redo)")).toBe("Already at newest change"); // nothing was undone
     // as in the row of undo: the cursor is on another line before the edit, after it, and when redo is called
@@ -380,7 +380,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     expect(String(evalRaw(ed, "(redo 1)"))).toMatch(/^ERROR/);
   });
 
-  test(`S-6 ${ELEVEN[4].name}: ${ELEVEN[4].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[4].name}: ${TS_COMMANDS[4].description}`, async () => {
     const fresh = await open("ab ab ab\nab");
     expect(String(evalRaw(fresh, "(search-next)"))).toMatch(/^ERROR/); // no search yet
     fixture!.dispose();
@@ -394,7 +394,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     expect(String(evalRaw(ed, "(search-next 1)"))).toMatch(/^ERROR/);
   });
 
-  test(`S-6 ${ELEVEN[5].name}: ${ELEVEN[5].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[5].name}: ${TS_COMMANDS[5].description}`, async () => {
     const fresh = await open("ab ab ab\nab");
     expect(String(evalRaw(fresh, "(search-previous)"))).toMatch(/^ERROR/); // no search yet
     fixture!.dispose();
@@ -410,7 +410,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     expect(String(evalRaw(ed, "(search-previous 1)"))).toMatch(/^ERROR/);
   });
 
-  test(`S-6 ${ELEVEN[6].name}: ${ELEVEN[6].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[6].name}: ${TS_COMMANDS[6].description}`, async () => {
     const ed = await open("ab cd ab\nab");
     at(ed, 0, 1);
     evalRaw(ed, "(word-under-cursor-next)"); expect(cursor(ed)).toBe("0:6"); // the first occurrence after the cursor
@@ -427,7 +427,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     evalRaw(plain, "(word-under-cursor-next)"); expect(cursor(plain)).toBe("0:7");
   });
 
-  test(`S-6 ${ELEVEN[7].name}: ${ELEVEN[7].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[7].name}: ${TS_COMMANDS[7].description}`, async () => {
     const ed = await open("ab cd ab\nab");
     at(ed, 1, 1);
     // the nearest occurrence before the cursor. The word under the cursor begins at 1:0, one column left of it:
@@ -446,7 +446,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     evalRaw(plain, "(word-under-cursor-previous)"); expect(cursor(plain)).toBe("0:3");
   });
 
-  test(`S-6 ${ELEVEN[8].name}: ${ELEVEN[8].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[8].name}: ${TS_COMMANDS[8].description}`, async () => {
     const none = await open("x");
     expect(evalRaw(none, "(tab-list)")).toEqual([]);
     evalRaw(none, "(tab-next)"); expect(current(none)).toBe("test"); // no tab: nothing happens
@@ -458,7 +458,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     evalRaw(ed, "(tab-next)"); expect(current(ed)).toBe("c"); // the tab after the current one
   });
 
-  test(`S-6 ${ELEVEN[9].name}: ${ELEVEN[9].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[9].name}: ${TS_COMMANDS[9].description}`, async () => {
     const none = await open("x");
     evalRaw(none, "(tab-prev)"); expect(current(none)).toBe("test"); // no tab: nothing happens
     fixture!.dispose();
@@ -469,7 +469,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     evalRaw(ed, "(tab-prev)"); expect(current(ed)).toBe("c"); // the tab before the current one
   });
 
-  test(`S-6 ${ELEVEN[10].name}: ${ELEVEN[10].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[10].name}: ${TS_COMMANDS[10].description}`, async () => {
     const none = await open("x");
     expect(evalRaw(none, "(yank-pop)")).toBe(""); // nothing was pasted
     expect(text(none)).toBe("x");
@@ -490,7 +490,7 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     expect(String(evalRaw(ed, "(yank-pop 1)"))).toMatch(/^ERROR/);
   });
 
-  test(`S-6 ${ELEVEN[11].name}: ${ELEVEN[11].description}`, async () => {
+  test(`S-6 ${TS_COMMANDS[11].name}: ${TS_COMMANDS[11].description}`, async () => {
     const one = await open("x");
     expect(evalRaw(one, "(window-count)")).toBe(1);
     evalRaw(one, "(delete-other-windows)");
@@ -510,7 +510,7 @@ describe("SPEC-429 S-7: the other readers of the table, for each of the twelve",
     const fixture = await createEditorFixture({ initialContent: "" });
     try {
       const ed = fixture.editor;
-      for (const { name, key, category, description } of ELEVEN) {
+      for (const { name, key, category, description } of TS_COMMANDS) {
         expect({ name, key, bound: table(ed, true).find((entry) => entry.name === name)?.bindings.includes(key) }).toEqual({ name, key, bound: true });
         expect({ name, documentation: evalRaw(ed, `(documentation '${name})`) }).toEqual({ name, documentation: description });
         expect({ name, page: evalRaw(ed, `(hashmap-get (describe-function-data "${name}") "docstring")`) }).toEqual({ name, page: description });
@@ -535,7 +535,7 @@ describe("SPEC-429 S-7: the other readers of the table, for each of the twelve",
       const lines = (): string[] => String(evalRaw(ed, "(editor/commands/describe/help-mode-text)")).split("\n");
       const page = lines();
       expect(page.length).toBeGreaterThan(20); // the witness: the page has its rows
-      for (const { name, key, description } of ELEVEN) {
+      for (const { name, key, description } of TS_COMMANDS) {
         const row = new RegExp(`^  ${escaped(key)} +\\[${name}\\] {4}${escaped(firstSentence(description))}$`);
         expect({ name, key, rows: page.filter((l) => row.test(l)).length }).toEqual({ name, key, rows: 1 });
       }

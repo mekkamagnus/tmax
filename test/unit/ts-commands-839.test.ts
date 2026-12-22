@@ -1,10 +1,11 @@
 /**
  * @file ts-commands-839.test.ts
  * @description #839 (piece 1, SPEC-839): a command of TypeScript declares `(interactive)` where it is
- *   written — `interactiveCommand` (`src/tlisp/command.ts`) marks the builtin, and the interpreter, where
- *   every door that defines a builtin ends (`defineBuiltin`, `defineAsyncBuiltin`), puts the flag
- *   `interactive` on the function value it registers. `callable-command-details` reads that flag alone, for
- *   a builtin as for a defun; the list written by hand (`TS_COMMAND_NAMES`) is gone.
+ *   written — `interactiveCommand` (`src/tlisp/command.ts`) marks the builtin, and `registeredBuiltin`, the one
+ *   function that makes the value a builtin is registered under (called by the two methods of the interpreter,
+ *   by the definer of the stdlib in the evaluator, and through the hand-over of the doors that wrap), puts the
+ *   flag `interactive` on that value. `callable-command-details` reads the flag alone, for a builtin as for a
+ *   defun; the list written by hand (`TS_COMMAND_NAMES`) is gone.
  *
  * Four levels, each with its own proof:
  * 1. THE TABLE (C-3, C-4, C-5): the commands of the M-x table of a started editor — which names, and that a
@@ -12,8 +13,10 @@
  *    the table holds (`delete-other-windows` is not a command there).
  * 2. THE CLASS (C-6): every primitive of TypeScript that a key calls by its bare name is a command, except the
  *    internal plumbing that #249 named.
- * 3. THE DECLARATION (C-1, C-2): the mark on the builtin, the door of the interpreter that reads it, and the
- *    hand-over at a door that wraps an implementation before it defines it.
+ * 3. THE DECLARATION AND THE DOORS (C-1, C-2): the mark on the builtin; the value a builtin is registered
+ *    under; each door through which a builtin can be declared — the interpreter, the definer of the stdlib,
+ *    a raw primitive, the primitives of the keymaps (the last two wrap the builtin, and hand the declaration
+ *    over) — run by a row through its own code.
  * 4. THE REAL PATH (C-7): M-x `delete-other-windows` typed in the terminal client, in a pseudo-terminal, on a
  *    daemon of this process (`test/helpers/tui-client-pty.ts`). The second window is made BY A KEY (`C-w s`):
  *    a split made in the daemon before the client connects draws two panes without the text of the buffer
@@ -249,12 +252,13 @@ describe("#839 C-1, C-2: the declaration is on the function", () => {
     expect(marked()).toBe(1); // the same function, not a wrapper
   });
 
+  /** A builtin: nil without an argument, an error with one (the builtin still reads its arguments after it is declared). */
+  const makeImpl = (): TLispFunctionImpl => (args) =>
+    args.length === 0 ? Either.right(createNil()) : Either.left({ type: "EvalError", variant: "RuntimeError", message: "ts839-declared takes no argument" });
+
   test("C-1 THE DOOR OF THE INTERPRETER: a builtin defined with the declaration is an M-x command with interactive true; the same builtin without the declaration is neither", async () => {
     const { interactiveCommand } = await helpers();
     const ed = await createStartedEditor("");
-    /** A builtin: nil without an argument, an error with one (the builtin still reads its arguments after it is declared). */
-    const makeImpl = (): TLispFunctionImpl => (args) =>
-      args.length === 0 ? Either.right(createNil()) : Either.left({ type: "EvalError", variant: "RuntimeError", message: "ts839-declared takes no argument" });
     ed.getInterpreter().defineBuiltin("ts839-declared", interactiveCommand(makeImpl()));
     ed.getInterpreter().defineBuiltin("ts839-undeclared", makeImpl());
     expect(commandNames(ed)).toContain("ts839-declared");
@@ -279,6 +283,75 @@ describe("#839 C-1, C-2: the declaration is on the function", () => {
     );
     expect(globalFunction(ed, "ts839-async-declared")?.interactive).toBe(true);
     expect(commandNames(ed)).toContain("ts839-async-declared");
+  });
+
+  test("C-1 THE FUNCTION VALUE A BUILTIN IS REGISTERED UNDER: declared, it carries interactive true — with an awaited half too; not declared, it carries no flag", async () => {
+    const { declaresInteractive, interactiveCommand, registeredBuiltin } = await helpers();
+    const make = (): TLispFunctionImpl => () => Either.right(createNil());
+    const declared = interactiveCommand(make()); // the builtin is marked, not the function that makes it
+    const plain = make();
+    expect(declaresInteractive(make)).toBe(false);
+    expect(registeredBuiltin("ts839-value", declared).interactive).toBe(true);
+    expect(registeredBuiltin("ts839-value", plain).interactive).toBeUndefined();
+    const withHalf = registeredBuiltin("ts839-value", declared, () => Promise.resolve(Either.right(createNil())));
+    expect({ flag: withHalf.interactive, half: typeof withHalf.asyncValue, name: withHalf.name, type: withHalf.type })
+      .toEqual({ flag: true, half: "function", name: "ts839-value", type: "function" });
+  });
+
+  /** The environment of the builtins of a started editor: where the definer of the stdlib defines. */
+  const builtinsEnvOf = (ed: Editor): TLispEnvironment => (ed.getInterpreter() as unknown as { builtinsEnv: TLispEnvironment }).builtinsEnv;
+
+  test("C-1 THE DOOR OF THE STDLIB: a builtin defined through the definer of an environment with the declaration is an M-x command with interactive true, its awaited half kept; the same without the declaration is not", async () => {
+    const { definerInto, interactiveCommand } = await helpers();
+    const ed = await createStartedEditor("");
+    const definer = definerInto(builtinsEnvOf(ed));
+    definer.defineBuiltin("ts839-stdlib-declared", interactiveCommand(makeImpl()));
+    definer.defineBuiltin("ts839-stdlib-undeclared", makeImpl());
+    definer.defineAsyncBuiltin("ts839-stdlib-async-declared", interactiveCommand(makeImpl()), () => Promise.resolve(Either.right(createNil())));
+    expect(commandNames(ed)).toContain("ts839-stdlib-declared");
+    expect(commandNames(ed)).toContain("ts839-stdlib-async-declared");
+    expect(commandNames(ed)).not.toContain("ts839-stdlib-undeclared");
+    expect(globalFunction(ed, "ts839-stdlib-declared")?.interactive).toBe(true);
+    expect(globalFunction(ed, "ts839-stdlib-undeclared")?.interactive).toBeUndefined();
+    expect(typeof globalFunction(ed, "ts839-stdlib-async-declared")?.asyncValue).toBe("function");
+  });
+
+  test("C-1 THE DOOR OF A RAW PRIMITIVE: a raw primitive declared a command is an M-x command with interactive true; not declared it is not; a failure it throws is an error of evaluation", async () => {
+    const { interactiveCommand } = await helpers();
+    const { defineRawPrimitive } = await import("../../src/editor/api/raw-primitive.ts");
+    const ed = await createStartedEditor("");
+    // ONE FUNCTION OBJECT BY NAME: the mark is ON the function (interactiveCommand mutates it), so a declared
+    // and an undeclared name never share one object
+    defineRawPrimitive(ed.getInterpreter(), "ts839-raw-declared", interactiveCommand(() => createNil()));
+    defineRawPrimitive(ed.getInterpreter(), "ts839-raw-undeclared", () => createNil());
+    defineRawPrimitive(ed.getInterpreter(), "ts839-raw-throws", () => {
+      throw new Error("the raw primitive failed");
+    });
+    expect(commandNames(ed)).toContain("ts839-raw-declared");
+    expect(commandNames(ed)).not.toContain("ts839-raw-undeclared");
+    expect(commandNames(ed)).not.toContain("ts839-raw-throws");
+    expect(globalFunction(ed, "ts839-raw-declared")?.interactive).toBe(true);
+    expect(globalFunction(ed, "ts839-raw-undeclared")?.interactive).toBeUndefined();
+    expect(ev(ed, "(ts839-raw-declared)")).toBe(null);
+    expect(String(ev(ed, "(ts839-raw-throws)"))).toMatch(/^ERROR .*the raw primitive failed/);
+  });
+
+  test("C-1 THE DOOR OF THE KEYMAP OPS: a primitive of the keymaps declared a command is an M-x command with interactive true; not declared it is not; a failure that is a message is an error of evaluation", async () => {
+    const { interactiveCommand } = await helpers();
+    const { defineKeymapOps } = await import("../../src/editor/api/keymap-ops.ts");
+    const ed = await createStartedEditor("");
+    defineKeymapOps(ed.getInterpreter(), new Map([
+      ["ts839-keymap-declared", interactiveCommand((): Either<string, TLispValue> => Either.right(createNil()))],
+      ["ts839-keymap-undeclared", (): Either<string, TLispValue> => Either.right(createNil())],
+      ["ts839-keymap-fails", (): Either<string, TLispValue> => Either.left("the keymap op failed")],
+    ]));
+    expect(commandNames(ed)).toContain("ts839-keymap-declared");
+    expect(commandNames(ed)).not.toContain("ts839-keymap-undeclared");
+    expect(commandNames(ed)).not.toContain("ts839-keymap-fails");
+    expect(globalFunction(ed, "ts839-keymap-declared")?.interactive).toBe(true);
+    expect(globalFunction(ed, "ts839-keymap-undeclared")?.interactive).toBeUndefined();
+    expect(ev(ed, "(ts839-keymap-declared)")).toBe(null);
+    expect(String(ev(ed, "(ts839-keymap-fails)"))).toMatch(/^ERROR .*the keymap op failed/);
   });
 
   test("C-2 A DOOR THAT WRAPS: carryDeclaration gives the wrapper the declaration of the implementation it wraps, and nothing when that one declares nothing", async () => {
@@ -389,8 +462,16 @@ describe("#839 C-7 — the real path: M-x delete-other-windows typed in the term
     expect(dividers(leader)).toBe(1);
     await press(";", "the prompt of M-x", (f) => promptRow(f).startsWith("M-x"));
     expect(ev(ed, "(editor-mode)")).toBe("mx");
-    const typed = await press("delete-other-windows", "the name typed in the prompt", (f) => promptRow(f).includes("delete-other-windows"));
-    expect(promptRow(typed)).not.toMatch(/No match/);
+    // EVERY frame drawn while the name was typed is read: one key by one key, the row of the prompt after each
+    const promptsWhileTyped: string[] = [];
+    let typedSoFar = "";
+    for (const key of "delete-other-windows") {
+      typedSoFar += key;
+      const frame = await press(key, `the prompt after ${JSON.stringify(typedSoFar)}`, (f) => promptRow(f).includes(typedSoFar));
+      promptsWhileTyped.push(promptRow(frame));
+    }
+    expect(promptsWhileTyped).toHaveLength("delete-other-windows".length);
+    expect(promptsWhileTyped.filter((row) => /No match/.test(row))).toEqual([]);
     expect(ev(ed, "(window-count)")).toBe(2); // nothing ran while the name was typed
     const done = await press("\r", "the second window closed", (f) => dividers(f) === 0);
     expect(ev(ed, "(window-count)")).toBe(1);

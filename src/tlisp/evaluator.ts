@@ -21,6 +21,7 @@ import {
   valuesEqual,
   valueToString
 } from "./values.ts";
+import { definerInto, registeredBuiltin } from "./command.ts";
 import { Either } from "../utils/task-either";
 import {
   validateIf,
@@ -3062,7 +3063,7 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
   const env = builtinsEnv;
   
   // Arithmetic functions
-  env.define("+", createFunction((args: TLispValue[]) => {
+  env.define("+", registeredBuiltin("+", (args: TLispValue[]) => {
     let sum = 0;
     for (const arg of args) {
       if (arg.type !== "number") {
@@ -3076,9 +3077,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       sum += arg.value as number;
     }
     return Either.right(createNumber(sum));
-  }, "+"));
+  }));
 
-  env.define("-", createFunction((args: TLispValue[]) => {
+  env.define("-", registeredBuiltin("-", (args: TLispValue[]) => {
     if (args.length === 0) {
       return Either.left({
         type: 'EvalError',
@@ -3115,9 +3116,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       result -= arg.value as number;
     }
     return Either.right(createNumber(result));
-  }, "-"));
+  }));
 
-  env.define("*", createFunction((args: TLispValue[]) => {
+  env.define("*", registeredBuiltin("*", (args: TLispValue[]) => {
     let product = 1;
     for (const arg of args) {
       if (arg.type !== "number") {
@@ -3131,9 +3132,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       product *= arg.value as number;
     }
     return Either.right(createNumber(product));
-  }, "*"));
+  }));
 
-  env.define("/", createFunction((args: TLispValue[]) => {
+  env.define("/", registeredBuiltin("/", (args: TLispValue[]) => {
     if (args.length === 0) {
       return Either.left({
         type: 'EvalError',
@@ -3179,10 +3180,10 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       result /= divisor;
     }
     return Either.right(createNumber(result));
-  }, "/"));
+  }));
   
   // Comparison functions
-  env.define("=", createFunction((args: TLispValue[]) => {
+  env.define("=", registeredBuiltin("=", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3209,9 +3210,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(a.value === b.value));
-  }, "="));
+  }));
 
-  env.define("equal", createFunction((args: TLispValue[]) => {
+  env.define("equal", registeredBuiltin("equal", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3232,9 +3233,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     };
 
     return Either.right(createBoolean(stringify(args[0]!) === stringify(args[1]!)));
-  }, "equal"));
+  }));
 
-  env.define("<", createFunction((args: TLispValue[]) => {
+  env.define("<", registeredBuiltin("<", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3266,9 +3267,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean((a.value as number) < (b.value as number)));
-  }, "<"));
+  }));
 
-  env.define(">", createFunction((args: TLispValue[]) => {
+  env.define(">", registeredBuiltin(">", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3300,9 +3301,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean((a.value as number) > (b.value as number)));
-  }, ">"));
+  }));
 
-  env.define(">=", createFunction((args: TLispValue[]) => {
+  env.define(">=", registeredBuiltin(">=", (args: TLispValue[]) => {
     if (args.length !== 2 || args[0]?.type !== "number" || args[1]?.type !== "number") {
       return Either.left({
         type: 'EvalError',
@@ -3312,9 +3313,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       });
     }
     return Either.right(createBoolean((args[0].value as number) >= (args[1].value as number)));
-  }, ">="));
+  }));
 
-  env.define("<=", createFunction((args: TLispValue[]) => {
+  env.define("<=", registeredBuiltin("<=", (args: TLispValue[]) => {
     if (args.length !== 2 || args[0]?.type !== "number" || args[1]?.type !== "number") {
       return Either.left({
         type: 'EvalError',
@@ -3324,10 +3325,10 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       });
     }
     return Either.right(createBoolean((args[0].value as number) <= (args[1].value as number)));
-  }, "<="));
+  }));
   
   // List functions
-  env.define("cons", createFunction((args: TLispValue[]) => {
+  env.define("cons", registeredBuiltin("cons", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3360,9 +3361,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
 
     const listElements = list.value as TLispValue[];
     return Either.right(createList([elem, ...listElements]));
-  }, "cons"));
+  }));
 
-  env.define("car", createFunction((args: TLispValue[]) => {
+  env.define("car", registeredBuiltin("car", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3402,9 +3403,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(first);
-  }, "car"));
+  }));
 
-  env.define("cdr", createFunction((args: TLispValue[]) => {
+  env.define("cdr", registeredBuiltin("cdr", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3439,15 +3440,15 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createList(listElements.slice(1)));
-  }, "cdr"));
+  }));
 
   // List constructor
-  env.define("list", createFunction((args: TLispValue[]) => {
+  env.define("list", registeredBuiltin("list", (args: TLispValue[]) => {
     return Either.right(createList(args));
-  }, "list"));
+  }));
 
   // Predicate functions
-  env.define("null", createFunction((args: TLispValue[]) => {
+  env.define("null", registeredBuiltin("null", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3468,9 +3469,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(isNil(arg) || (arg.type === "list" && (arg.value as TLispValue[]).length === 0)));
-  }, "null"));
+  }));
 
-  env.define("atom", createFunction((args: TLispValue[]) => {
+  env.define("atom", registeredBuiltin("atom", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3491,9 +3492,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(arg.type !== "list"));
-  }, "atom"));
+  }));
 
-  env.define("eq", createFunction((args: TLispValue[]) => {
+  env.define("eq", registeredBuiltin("eq", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3527,14 +3528,14 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
         : a === b
     );
     return Either.right(createBoolean(sameValue));
-  }, "eq"));
+  }));
   
   // ============================================================================
   // STANDARD LIBRARY FUNCTIONS
   // ============================================================================
   
   // String functions
-  env.define("length", createFunction((args: TLispValue[]) => {
+  env.define("length", registeredBuiltin("length", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3566,9 +3567,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
         details: { argType: arg.type }
       });
     }
-  }, "length"));
+  }));
 
-  env.define("substring", createFunction((args: TLispValue[]) => {
+  env.define("substring", registeredBuiltin("substring", (args: TLispValue[]) => {
     if (args.length < 2 || args.length > 3) {
       return Either.left({
         type: 'EvalError',
@@ -3614,9 +3615,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     const endIdx = end ? end.value as number : s.length;
 
     return Either.right(createString(s.substring(startIdx, endIdx)));
-  }, "substring"));
+  }));
 
-  env.define("string-append", createFunction((args: TLispValue[]) => {
+  env.define("string-append", registeredBuiltin("string-append", (args: TLispValue[]) => {
     let result = "";
     for (const arg of args) {
       if (arg.type !== "string") {
@@ -3630,18 +3631,18 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       result += arg.value as string;
     }
     return Either.right(createString(result));
-  }, "string-append"));
+  }));
 
-  env.define("concat", createFunction((args: TLispValue[]) => {
+  env.define("concat", registeredBuiltin("concat", (args: TLispValue[]) => {
     let result = "";
     for (const arg of args) {
       if (arg.type === "nil") continue;
       result += String(arg.value);
     }
     return Either.right(createString(result));
-  }, "concat"));
+  }));
 
-  env.define("string=", createFunction((args: TLispValue[]) => {
+  env.define("string=", registeredBuiltin("string=", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3673,9 +3674,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(a.value === b.value));
-  }, "string="));
+  }));
 
-  env.define("string<", createFunction((args: TLispValue[]) => {
+  env.define("string<", registeredBuiltin("string<", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3707,9 +3708,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean((a.value as string) < (b.value as string)));
-  }, "string<"));
+  }));
 
-  env.define("string>", createFunction((args: TLispValue[]) => {
+  env.define("string>", registeredBuiltin("string>", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3741,9 +3742,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean((a.value as string) > (b.value as string)));
-  }, "string>"));
+  }));
 
-  env.define("string-upcase", createFunction((args: TLispValue[]) => {
+  env.define("string-upcase", registeredBuiltin("string-upcase", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3773,9 +3774,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createString((arg.value as string).toUpperCase()));
-  }, "string-upcase"));
+  }));
 
-  env.define("string-downcase", createFunction((args: TLispValue[]) => {
+  env.define("string-downcase", registeredBuiltin("string-downcase", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3805,10 +3806,10 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createString((arg.value as string).toLowerCase()));
-  }, "string-downcase"));
+  }));
   
   // Advanced list functions
-  env.define("append", createFunction((args: TLispValue[]) => {
+  env.define("append", registeredBuiltin("append", (args: TLispValue[]) => {
     const result: TLispValue[] = [];
     for (const arg of args) {
       if (arg.type !== "list") {
@@ -3822,9 +3823,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
       result.push(...(arg.value as TLispValue[]));
     }
     return Either.right(createList(result));
-  }, "append"));
+  }));
 
-  env.define("reverse", createFunction((args: TLispValue[]) => {
+  env.define("reverse", registeredBuiltin("reverse", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3855,9 +3856,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
 
     const list = arg.value as TLispValue[];
     return Either.right(createList([...list].reverse()));
-  }, "reverse"));
+  }));
 
-  env.define("nth", createFunction((args: TLispValue[]) => {
+  env.define("nth", registeredBuiltin("nth", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3906,9 +3907,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
 
     const element = elements[idx];
     return Either.right(element || createNil());
-  }, "nth"));
+  }));
 
-  env.define("last", createFunction((args: TLispValue[]) => {
+  env.define("last", registeredBuiltin("last", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -3944,9 +3945,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
 
     const lastElement = list[list.length - 1];
     return Either.right(lastElement || createNil());
-  }, "last"));
+  }));
 
-  env.define("member", createFunction((args: TLispValue[]) => {
+  env.define("member", registeredBuiltin("member", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -3986,10 +3987,10 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNil());
-  }, "member"));
+  }));
   
   // Type predicates
-  env.define("numberp", createFunction((args: TLispValue[]) => {
+  env.define("numberp", registeredBuiltin("numberp", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4010,9 +4011,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(arg.type === "number"));
-  }, "numberp"));
+  }));
 
-  env.define("stringp", createFunction((args: TLispValue[]) => {
+  env.define("stringp", registeredBuiltin("stringp", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4033,9 +4034,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(arg.type === "string"));
-  }, "stringp"));
+  }));
 
-  env.define("symbolp", createFunction((args: TLispValue[]) => {
+  env.define("symbolp", registeredBuiltin("symbolp", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4056,9 +4057,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(arg.type === "symbol"));
-  }, "symbolp"));
+  }));
 
-  env.define("listp", createFunction((args: TLispValue[]) => {
+  env.define("listp", registeredBuiltin("listp", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4079,9 +4080,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(arg.type === "list"));
-  }, "listp"));
+  }));
 
-  env.define("functionp", createFunction((args: TLispValue[]) => {
+  env.define("functionp", registeredBuiltin("functionp", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4102,9 +4103,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(arg.type === "function"));
-  }, "functionp"));
+  }));
 
-  env.define("zerop", createFunction((args: TLispValue[]) => {
+  env.define("zerop", registeredBuiltin("zerop", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4134,9 +4135,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(arg.value === 0));
-  }, "zerop"));
+  }));
 
-  env.define("evenp", createFunction((args: TLispValue[]) => {
+  env.define("evenp", registeredBuiltin("evenp", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4167,9 +4168,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
 
     const num = arg.value as number;
     return Either.right(createBoolean(Math.floor(num) === num && num % 2 === 0));
-  }, "evenp"));
+  }));
 
-  env.define("oddp", createFunction((args: TLispValue[]) => {
+  env.define("oddp", registeredBuiltin("oddp", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4200,10 +4201,10 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
 
     const num = arg.value as number;
     return Either.right(createBoolean(Math.floor(num) === num && num % 2 !== 0));
-  }, "oddp"));
+  }));
 
   // Mathematical functions
-  env.define("abs", createFunction((args: TLispValue[]) => {
+  env.define("abs", registeredBuiltin("abs", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4233,9 +4234,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(Math.abs(arg.value as number)));
-  }, "abs"));
+  }));
 
-  env.define("min", createFunction((args: TLispValue[]) => {
+  env.define("min", registeredBuiltin("min", (args: TLispValue[]) => {
     if (args.length === 0) {
       return Either.left({
         type: 'EvalError',
@@ -4262,9 +4263,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(min));
-  }, "min"));
+  }));
 
-  env.define("max", createFunction((args: TLispValue[]) => {
+  env.define("max", registeredBuiltin("max", (args: TLispValue[]) => {
     if (args.length === 0) {
       return Either.left({
         type: 'EvalError',
@@ -4291,9 +4292,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(max));
-  }, "max"));
+  }));
 
-  env.define("sqrt", createFunction((args: TLispValue[]) => {
+  env.define("sqrt", registeredBuiltin("sqrt", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4333,9 +4334,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(Math.sqrt(num)));
-  }, "sqrt"));
+  }));
 
-  env.define("expt", createFunction((args: TLispValue[]) => {
+  env.define("expt", registeredBuiltin("expt", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -4367,9 +4368,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(Math.pow(base.value as number, exponent.value as number)));
-  }, "expt"));
+  }));
 
-  env.define("mod", createFunction((args: TLispValue[]) => {
+  env.define("mod", registeredBuiltin("mod", (args: TLispValue[]) => {
     if (args.length !== 2) {
       return Either.left({
         type: 'EvalError',
@@ -4411,9 +4412,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber((dividend.value as number) % divisorNum));
-  }, "mod"));
+  }));
 
-  env.define("floor", createFunction((args: TLispValue[]) => {
+  env.define("floor", registeredBuiltin("floor", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4443,9 +4444,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(Math.floor(arg.value as number)));
-  }, "floor"));
+  }));
 
-  env.define("ceiling", createFunction((args: TLispValue[]) => {
+  env.define("ceiling", registeredBuiltin("ceiling", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4475,9 +4476,9 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(Math.ceil(arg.value as number)));
-  }, "ceiling"));
+  }));
 
-  env.define("round", createFunction((args: TLispValue[]) => {
+  env.define("round", registeredBuiltin("round", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4507,10 +4508,10 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createNumber(Math.round(arg.value as number)));
-  }, "round"));
+  }));
   
   // Logical functions
-  env.define("not", createFunction((args: TLispValue[]) => {
+  env.define("not", registeredBuiltin("not", (args: TLispValue[]) => {
     if (args.length !== 1) {
       return Either.left({
         type: 'EvalError',
@@ -4531,13 +4532,13 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
     }
 
     return Either.right(createBoolean(!isTruthy(arg)));
-  }, "not"));
+  }));
 
   // Note: and/or are now special forms (short-circuit evaluation), not functions.
   // They are handled in evalList via evalAnd/evalOr.
 
   // I/O functions
-  env.define("print", createFunction((args: TLispValue[]) => {
+  env.define("print", registeredBuiltin("print", (args: TLispValue[]) => {
     const output = args.map(arg => {
       if (arg.type === "string") {
         return arg.value as string;
@@ -4567,19 +4568,15 @@ export const createEvaluatorWithBuiltins = (moduleRegistry?: ModuleRegistry): { 
 
     console.log(output);
     return Either.right(createNil());
-  }, "print"));
+  }));
 
   // Create the user's globalEnv as an empty child of builtinsEnv
   const globalEnv = new TLispEnvironmentImpl(builtinsEnv);
 
   // Register standard library functions into builtinsEnv
+  // #839: the stdlib is defined through the door of command.ts (registeredBuiltin reads the declaration)
   const interpreterMock = {
-    defineBuiltin: (name: string, fn: any) => {
-      builtinsEnv.define(name, createFunction(fn, name));
-    },
-    defineAsyncBuiltin: (name: string, fn: any, asyncFn: any) => {
-      builtinsEnv.define(name, createFunction(fn, name, asyncFn));
-    },
+    ...definerInto(builtinsEnv),
     globalEnv, // User globalEnv — test envs chain up to see both globalEnv and builtinsEnv
     eval: (expr: TLispValue, evalEnv: TLispEnvironment = globalEnv) => evaluator.eval(expr, evalEnv),
     evalAsync: (expr: TLispValue, evalEnv: TLispEnvironment = globalEnv) => evaluator.evalAsync(expr, evalEnv),
