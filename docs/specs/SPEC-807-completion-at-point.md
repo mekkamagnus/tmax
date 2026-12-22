@@ -142,6 +142,20 @@ text: it is put to the user before round 1.
 - A pause that arms while the buffer of the frame is shown by a terminal view (#681): the view swallows
   the keys of the buffer; the insert handler is not reached; nothing arms. Not measured beyond the
   reading of the code.
+- Found at the end of the piece (the record, Evidence; filed by the lead):
+  - `completion-at-point-prefix`: the branch `(null spans)` is dead code — a starred pattern always answers
+    a span, the empty one included (`RECORD-807`, T9). The star could be a `+` with the branch, or the branch
+    could go.
+  - `cap-doc-of`: the cut of the documentation to its first line is redundant with the primitive's own
+    (`popup-at-point-show` keeps the first line of an annotation); harmless.
+  - The accept's guard of the buffer is reached by no key (a popup is drawn over its buffer alone, piece 1):
+    it is defence for a form run by hand.
+  - Rows of timing through the real client that go red under the load of a suite and green alone:
+    `test/unit/at-point-popup-client-807.test.ts` (two rows) and the `deftest` page of
+    `test/unit/special-forms-428-real.test.ts`.
+  - A new module that calls `key-bind` changes the page of `key-bind`: the rows that pin that page to the
+    record of main (`help-text-424`, `variable-page-425`) cut its name as they cut three others; a fourth
+    module would add a fourth cut.
 
 ## Where the rest is
 

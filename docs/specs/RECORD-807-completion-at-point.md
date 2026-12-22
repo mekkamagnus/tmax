@@ -242,4 +242,84 @@ the first 9.
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-- (to be written at the end)
+Every line is read from the log it names (under `GRADE/807p2/logs/` or `GRADE/807p2/landing/`, not
+committed). The branch was rebased TWICE before the landing: on main `4d2c9960` (18:05, 43 commits; the built
+`.info` took main's at each conflict and was rebuilt once from the merged sources) and on main `7a658d70`
+(20:58, two commits of the engine's README, of `docs/learnings.md` and of `adw-flow.test.ts`: nothing the piece
+touches). **A rebase renames the commits: the shas named in the sections above are those BEFORE the first
+rebase; their subjects stand.**
+
+- **C-11 — the rows seen red** (M-5, and the reds of the rounds): the 22 and the 10 rows on the tree whose
+  `src/` is main `db0b8056` (`red-in-1.log`, `red-client-1.log`); the rows of the list of modes and the
+  two-character walk on the head before them (`red-modes-and-walk-1.log`, `-2.log`). MET.
+- **C-12, the full unit suite, once under the lock** (`landing/e2-chain-suite.log`: `head 6e73288a`, started
+  19:02:59 here — the first line of the log says 11:02:59Z — 1373.00 s): `Ran 9891 tests across 499 files`,
+  9860 pass, 20 fail. **Compared by name with the baseline of `db0b8056`** (`landing/e2-compare-db0b8056.log`): 15 AS
+  ON MAIN, 2 GONE, 5 NEW; the 5 NEW ran alone on a clone of `db0b8056` and none was red there. The 5, run alone
+  on the head (`e2-new-alone-1.log` to `-4.log`): three green — the `deftest` page of #428 (green again whole in
+  `e2-page-readers-1.log`) and the two rows of piece 1 through the real client (green again whole in
+  `rebase-client.log`) — rows of timing; **two were a red of the piece**: H-3 of SPEC-424 and V-8 of SPEC-425
+  pin the page of `key-bind` to the record of main, and the page lists its references — the module of the piece
+  references `key-bind` (it binds `M-/`). Fixed as those rows already read apart the modules of the REPL, the
+  scratch and the reload (the subject `test(help): #807 piece 2 — the page of key-bind lists the module…`);
+  green alone (`e2-new-alone-fix-1.log`, `-2.log`) and whole with the family of the page readers
+  (`e2-page-readers-1.log`: 18 files; the one red there, `help-source-location is nil for a TS primitive`, is
+  among the 15 as on main).
+- **C-12, the sweep, once under the lock** (`landing/e2-chain-sweep.log`): `64 passed, 1 failed (372.75s)`. The
+  chain's line `sweep exit 0` was the wrapper's own exit, not the sweep's (the wrapper ended with an echo; it
+  gives the sweep's exit back since). The name that failed: `eval-47-tabs-viewport-misc.yaml` ("the github
+  remote resolves": `has-remote` not found) — the known failure of the sweeps on main (#343 and #344; the record
+  of #440, landed the same day, holds the same 64 and 1). AS ON MAIN.
+- **C-12, the typechecks** (`landing/e2-chain-typecheck-src.log`, `-test.log`, `-typecheck.log`): src, test and
+  the whole tree exit 0 on `6e73288a`; run again on the head that lands (the record of the landing).
+- **C-7, the budget under the lock** (`logs/e2-measure.log`, the budget row of the client file alone): the
+  printable key without the popup the least of twelve **21 ms**; with the popup open (`C-n`/`C-p`) **21 ms**;
+  the printable key with the popup open (the close, the insert, the arm) **21 ms**; `C-n` adds 0 ms, the
+  printable key adds 0 ms. MET. The pauses through the real client (`round-3-client-quiet.log`): 223, 487 and
+  352 ms for 100, 200 and 300 ms (the poll of the client is in every number).
+- **C-12, the mutation run** (78 mutants in the list at the end): once under the lock (`logs/mutations-e2/`, on
+  `6e73288a`, 18:25 to 19:02): the control green, each file of rows alone; **13 of 76 stood.** Read one by one: ten were rows
+  that read too little or a mutant listed against one file of rows (T29: the client row that kills it was not in
+  its list) — the rows strengthened (the subject `test(editor-api): #807 piece 2 — the rows the mutation run of
+  the chain named…`); three stand as EQUIVALENT, each measured. The walk of the fifteen (`logs/mutations-w1/`,
+  on the head with the rows, 20:29): **11 killed, and the two witnesses killed** — T9x (the star of the
+  pattern AND the wrong end, in one text) and X1 (the primitive's own first line of an annotation). The fourth
+  that stood there was T1 as I first wrote it (`<=`, which only lets a SHORTER list through, and a shorter list
+  is refused by the checks of its elements): rewritten as the count not checked at all — **killed**
+  (`logs/mutations-w2/`).
+  - **T9 stands**: `(null spans)` never runs, because a starred pattern always answers a span — the empty one
+    included (`probe-equiv-1.log`: `""` gives `[[0,0]]`, `"("` gives `[[1,1]]`). The branch is dead code in the
+    prefix; it is named under "Out of this piece" of the spec.
+  - **T16 stands**: `cap-doc-of` cuts the documentation to its first line, and the primitive
+    (`popup-at-point-show`) keeps the first line of an annotation itself (`X1` died by the rows of piece 1: the
+    guard is real). The cut in the module is redundant by that guard.
+  - **S2 stands**: "only a CHANGE of the popup does work" in the listener. Every key either closes a standing
+    popup or redraws it (piece 1: a key that is not of the popup closes it; a key of it runs a form that shows
+    it again), and the sync of every request writes the frame's popup from the model
+    (`src/server/server.ts`, `frame.atPointPopup = state.atPointPopup`); the listener's hand matters when NO
+    request is in flight (the pause of the trigger), where the popup always changed.
+  So: 74 killed, 1 rewritten and killed, 3 equivalent (2 with their witness dead). No row is missing for a
+  behaviour the code has.
+- **What did NOT run again, and why**: the full unit suite and the sweep ran on `6e73288a`; after the chain
+  three TEST files of the piece changed (the rows of the piece, and the two cuts of the page of `key-bind`)
+  and NO file under `src/`, `docs/tmax/` or the frozen list (`git diff 6e73288a HEAD -- src docs/tmax
+  .chore44-baseline` is empty; the sha still names its tree after the rebases). The rows that changed ran
+  alone on the head that lands (`after-chain-piece-2.log`: 46 and 9; `e2-page-readers-1.log`). The second
+  rebase brought nothing the piece touches.
+- **The cost of the fact the mapping path reads** (round 2, finding 3): the mapped key of the insert state at
+  500 rows, the least of twelve 0 to 1 ms with both reads of the buffer's text included (`round-3-piece.log`,
+  the `#807 COST` line) — read beside the budget of C-7.
+- **Reds under a load, read as such**: at 17:16 an ADW suite took the lock and the load went to 79; three rows
+  of the real client went red and the names MOVED between two runs (`round-3-client-2.log`, `-3.log`); the
+  same rows green on the quiet machine (`round-3-client-quiet.log`, `round-3-p1client-quiet.log`). The
+  `beforeEach` of the client file carries a limit of its own since.
+
+**Out of this piece, found at the end** (filed by the lead; each is one line):
+- `src/tlisp/core/completion/at-point.tlisp`, `completion-at-point-prefix`: the branch `(null spans)` is dead
+  code (a starred pattern always matches); the star could be a `+` with the branch, or the branch could go.
+- `src/tlisp/core/completion/at-point.tlisp`, `cap-doc-of`: the cut to the first line is redundant with the
+  primitive's own (harmless; a simplification).
+- The accept's guard of the buffer is reached by no KEY (a popup is drawn over its buffer alone, piece 1): it
+  is defence for a form run by hand.
+- `test/unit/at-point-popup-client-807.test.ts` and the `deftest` page of `special-forms-428-real.test.ts`:
+  rows of timing through the real client that go red under the load of a suite and green alone.
