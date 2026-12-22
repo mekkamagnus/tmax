@@ -4,7 +4,7 @@
  */
 
 import type { TLispParser as TLispParserInterface, TLispValue } from "./types.ts";
-import { TLispTokenizer, type TokenizeError, type Token } from "./tokenizer.ts";
+import { NUMBER_TOKEN, TLispTokenizer, type TokenizeError, type Token } from "./tokenizer.ts";
 import {
   createNil,
   createBoolean,
@@ -344,7 +344,8 @@ export class TLispParser implements TLispParserInterface {
   }
 
   private isNumber(token: string): boolean {
-    return /^-?\d+(\.\d+)?$/.test(token);
+    // #440: the rule of the tokenizer (`NUMBER_TOKEN`), with the exponent
+    return NUMBER_TOKEN.test(token);
   }
 
   private isString(token: string): boolean {
