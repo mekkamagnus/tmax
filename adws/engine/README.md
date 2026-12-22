@@ -1138,20 +1138,22 @@ the hold is a record of the ledger; nothing was launched
 
 The engine is on `main` and **opt-in**: the default is still the TypeScript runner (`bun run adw`, the skills `/adw-plan` and `/adw-implement`), and nothing under `adws/*.ts` calls the engine. Three real issues run on the engine before the default switches to it (RFC-056, section 6; [ADR-0336](../../docs/adrs/ADR-0336-adw-engine-opt-in.md)). The lead names the three issues; this section starts none.
 
-The block below was run as it is written, with the stand-ins in place of the two CLIs (no model is called) and the final checks a stand-in that fails with two failures the baseline has: the run said `verified: 2 failures, all in the baseline of main: the receipt says exit code 1` and ended VERIFIED, 3 of 3 steps. Its records were where the table says.
+The block below was run as it is written on 2026-12-22 (with `--check-alone`, #829), with the stand-in in place of the CLI of GLM (no model is called), the final checks a stand-in that fails with one failure the baseline has and one it lacks, and the command of a row alone a stand-in that answers the second green: the run said `verified: 2 failures: 1 in the baseline of main, 1 green alone (rows of chance): the receipt says exit code 1` and ended DONE. What is replaced when it is run so: `<N>` by a number, the two placeholders of the text by a sentence, the placeholder of the tests by `true`, and the three placeholders of the baseline, of the final checks and of the row alone by files of a private folder. The preview of the block is run by a row of `test/unit/adw-flow.test.ts` on the words of this file, as they stand.
 
 One issue runs on the engine by the engine's own command, from the root of a checkout of `main`:
 
 ```sh
-B=adws/engine/bundle/adw-gate.js
-# A graded run: each round builds, checks and reviews the candidate; a verdict at 9 or 10 accepts it, and the
-# final checks run once on what was accepted. A failure that main also has is allowed by name (the baseline).
+# A graded run: each round builds, checks, reviews and corrects the candidate; a verdict at 9 or 10 accepts it, and the
+# final checks run once on what was accepted. A failure that main also has is allowed by name (the baseline), and one that
+# the baseline lacks is first run ALONE by the command of the operator (--check-alone: a row that passes alone is allowed).
 bun $B flow preview --graded --recipe bugfix --issue <N> --input "<what is wrong in #N, and what right looks like>" \
                     --criterion "C1: <what right looks like, so that a test can tell>" \
-                    --check-verify "bun test <the test files of the fix>" --check-final "bun run test:unit"
+                    --check-verify "bun test <the test files of the fix>" --check-final "bun run test:unit" \
+                    --check-alone "bun <a script of the operator that runs one row> {file} {pattern}"
 bun $B flow start   --graded --recipe bugfix --issue <N> --input "<the same text>" --repo . --route glm-auto \
                     --criterion "C1: …" --check-verify "bun test <the test files of the fix>" --check-final "bun run test:unit" \
-                    --baseline <a private folder>/baseline.txt --calls 24 --time-ms 14400000 --tokens 2700000 --by coordinator
+                    --baseline "<a private folder>/baseline.txt" --calls 24 --time-ms 14400000 --tokens 2700000 --by coordinator \
+                    --check-alone "bun <a script of the operator that runs one row> {file} {pattern}"
 bun $B flow status  --id <the workspace the start prints>        # where the run stands
 bun $B flow resume  --id <the workspace>                         # after a hold, or a pause before the final checks
 ```

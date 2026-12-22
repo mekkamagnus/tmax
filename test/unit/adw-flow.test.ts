@@ -2918,3 +2918,34 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     expect(journal(b).slice(-2).map((e) => [e.kind, e.round, e.request])).toEqual([["final", 4, "final.4"], ["rejudged", 4, "final.4"]]);
   });
 });
+
+// -- The command the README gives for one issue on the engine carries the piece (#829; the word of the user of 2026-12-22 at
+// about 13:37, "Fresh run today": the first thing asked was that the starter of the pilot gives --check-alone) -------------------------
+
+describe("adw flow: the command the README gives for one issue on the engine carries --check-alone (#829)", () => {
+  test("the block \"Run one issue on the engine\" gives --check-alone beside --baseline in its start, a command with {file} and {pattern} in it, and names it in its preview: without it a failure that the baseline lacks blocks as it did before #829", () => {
+    const readme = text(join(ROOT, "adws", "engine", "README.md"));
+    const at = readme.indexOf("## Run one issue on the engine");
+    expect(at).toBeGreaterThan(0);
+    const fence = readme.indexOf("```sh", at);
+    const block = readme.slice(fence, readme.indexOf("```", fence + 5));
+    const lines = block.split("\n");
+    const startAt = lines.findIndex((l) => l.includes("flow start"));
+    const start = lines.slice(startAt, lines.findIndex((l, i) => i > startAt && l.includes("flow status"))).join("\n");
+    // The start: the baseline and the command of a row alone, with the two placeholders the engine replaces.
+    expect(start).toContain("--baseline");
+    const alone = [...block.matchAll(/--check-alone "([^"]+)"/g)].map((m) => m[1]!);
+    expect([alone.length, new Set(alone).size]).toEqual([2, 1]); // one command, in the preview and in the start
+    expect([alone[0]!.includes("{file}"), alone[0]!.includes("{pattern}")]).toEqual([true, true]);
+    expect(start).toContain(`--check-alone "${alone[0]}"`);
+    // The preview is given the same command, and names it: said by the engine itself on the words of the block.
+    const previewAt = lines.findIndex((l) => l.includes("flow preview"));
+    const previewLines = lines.slice(previewAt, lines.findIndex((l, i) => i > previewAt && l.startsWith("bun $B")));
+    // The words of the preview, as a shell would read them: the lines joined, the placeholders of the block replaced.
+    const preview = previewLines.join(" ");
+    expect(preview).toContain(`--check-alone "${alone[0]}"`);
+    const words = preview.replace(/ \\\s* /g, " ").replace(/^bun \$B flow preview\s+/, "").replace(/--input "[^"]*"/, '--input "x"').replace(/--criterion "[^"]*"/, '--criterion "C1: x"').replace(/<N>/g, "402").match(/"[^"]*"|\S+/g)!.map((w) => w.replace(/^"|"$/g, ""));
+    const said = cmd(["flow", "preview", ...words]);
+    expect([said.code, said.out]).toEqual([0, expect.stringContaining(`each failure that main has not is run alone by: \`${alone[0]}\``)]);
+  });
+});
