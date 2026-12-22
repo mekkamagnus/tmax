@@ -4248,10 +4248,11 @@ frame: under the line of that point, in the pane of that point, cut at the edge
 of the pane, over the line when no room is left under it, and nothing when the
 line is not in the window or when the buffer shown is not the one the popup was
 opened in.  A scroll, a wrap or a terminal resized under it moves it with its
-point.  Nothing is drawn either when the point itself is on no row of the
-window (under wrap, the rows of its line below the window); a popup that is not
-drawn keeps its keys no more: the next key runs as it would have run with no
-popup.
+point.  The window is that of the pane of the point, with the rows of that
+pane.  Nothing is drawn either when the point itself is on no row of the
+window (under wrap, the rows of its line below the window), or when its line
+is hidden in a fold; a popup that is not drawn keeps its keys no more: the
+next key runs as it would have run with no popup.
 
 Each element of @var{rows} is a text, or a list of a text and its annotation
 (the two are columns of the popup); a text of several lines keeps its first.

@@ -429,6 +429,21 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   return getBufferPositionScreenOffset(state, bufferHeight, contentWidth, state.cursorPosition);
 }
 
+/** #807, round 2: whether LINE of the buffer is hidden in a closed fold (a line after the first of one): with wrap
+ *  off the renderer gives it no row (the first line of a fold keeps its row, as `... [N lines]`). */
+export function hiddenInFold(folds: EditorState["foldRanges"] | undefined, line: number): boolean {
+  if (!folds) return false;
+  for (const [start, end] of folds) if (line > start && line <= end) return true;
+  return false;
+}
+
+/** #807, round 2: how many lines of [FROM, TO) are hidden in closed folds: the rows the renderer does not draw. */
+export function hiddenLinesIn(folds: EditorState["foldRanges"] | undefined, from: number, to: number): number {
+  let count = 0;
+  for (let line = Math.max(0, from); line < to; line++) if (hiddenInFold(folds, line)) count++;
+  return count;
+}
+
 /**
  * #807: the row and the cell of ANY position of the buffer on the screen — the calculation of the cursor's
  * cell, asked for AT. The window is the one the CURSOR keeps open (the top and the left column follow the cursor,
@@ -461,10 +476,11 @@ export function getBufferPositionScreenOffset(state: EditorState, bufferHeight: 
   const cw = Math.max(1, focusedPaneWidth(state, { width: contentWidth, height: bufferHeight }) - gw);
   const viewportLeft = wordWrapActive(state) ? 0 : getVisibleViewportLeft(state, cw);
   // #807, round 1: the row of AT is counted from the window of the CURSOR, as it is drawn (asked of a state
-  // whose cursor is AT, the wrapped top followed AT instead, and a point below the window landed on the last rows)
+  // whose cursor is AT, the wrapped top followed AT instead, and a point below the window landed on the last rows).
+  // Round 2: with wrap off, a line hidden in a fold takes no row.
   const row = wordWrapActive(state)
     ? Math.max(0, getWrappedRowOfPosition(state, bufferHeight, contentWidth, at))
-    : Math.max(0, Math.min(bufferHeight - 1, at.line - viewportTop));
+    : Math.max(0, Math.min(bufferHeight - 1, at.line - viewportTop - hiddenLinesIn(state.foldRanges, viewportTop, at.line)));
   let cursorColumn = at.column;
   // The text the cursor's line is rendered from (the display text when the
   // wiki-link transform below changes it): the cell is measured on it.

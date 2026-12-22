@@ -458,6 +458,45 @@ describe("#807 — the popup at a point: what the capture paints", () => {
     expect(popupIn(capture(editor))).toMatchObject({ rows: [7, 8, 9], col: 4 });
   });
 
+  test("in two panes stacked one over the other the popup reads the window of ITS pane, as the renderer draws it, with wrap off and with wrap on", async () => {
+    // sixty lines; the cursor on the line 27; the pane of the cursor (the upper one) has fourteen rows and is drawn from the line 15
+    await fixture.dispose();
+    fixture = await createEditorFixture({ initialContent: Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join("\n") });
+    editor = fixture.editor;
+    executeTlisp(editor, "(progn (cursor-move 26 0) (split-window-below))");
+    expect(editor.getState().windows?.length).toBe(2);
+    for (const wrap of [false, true]) {
+      if (wrap) executeTlisp(editor, '(minor-mode-toggle "visual-line")');
+      const without = capture(editor, 100, 30);
+      // the line of the cursor is on the last row of the upper pane: the divider is the row under it
+      const anchorRow = without.findIndex((row) => row.startsWith("27 │"));
+      expect([anchorRow, without[anchorRow + 1]!.includes("─")]).toEqual([13, true]);
+      // a popup under its line, which is the last row of its pane: it goes over the line
+      executeTlisp(editor, SHOW(26, 4, '(list "one" "two" "three")', 0, NO_KEYS));
+      expect(popupIn(capture(editor, 100, 30))).toMatchObject({ rows: [10, 11, 12], col: 6 });
+      // a line that is not in the window of the pane (it is in the window of the pane below) draws nothing
+      executeTlisp(editor, SHOW(5, 4, '(list "one" "two")', 0, NO_KEYS));
+      expect(capture(editor, 100, 30)).toEqual(without);
+    }
+  });
+
+  test("a line hidden in a fold is on no row: a popup tied to it draws nothing, and one under the fold is drawn where its line is", async () => {
+    await fixture.dispose();
+    fixture = await createEditorFixture({ initialContent: Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join("\n") });
+    editor = fixture.editor;
+    executeTlisp(editor, "(fold-close 9 19)");
+    const without = capture(editor, 100, 30);
+    // ten lines are hidden: the line 26 is the sixteenth row
+    expect(without[15]!.startsWith("26 │")).toBe(true);
+    executeTlisp(editor, SHOW(25, 4, '(list "one" "two")', 0, NO_KEYS));
+    expect(popupIn(capture(editor, 100, 30))).toMatchObject({ rows: [16, 17], col: 6 });
+    executeTlisp(editor, SHOW(15, 4, '(list "one" "two")', 0, NO_KEYS));
+    expect(capture(editor, 100, 30)).toEqual(without);
+    // the first line of the fold keeps its row (`... [10 lines]`, the row 9): a popup tied to it is drawn under it
+    executeTlisp(editor, SHOW(9, 4, '(list "one" "two")', 0, NO_KEYS));
+    expect(popupIn(capture(editor, 100, 30))).toMatchObject({ rows: [10, 11], col: 6 });
+  });
+
   test("a popup that fits neither under nor over its line is drawn against the last row of the pane, over its line", () => {
     // seven rows on the line 6 of eleven: three rows under it, five over it
     executeTlisp(editor, SHOW(5, 4, '(list "one" "two" "three" "four" "five" "six" "seven")', 0, NO_KEYS));
