@@ -1,10 +1,13 @@
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
-import { createNil, createNumber } from "../../tlisp/values.ts";
+import { createNil, createNumber, createSymbol } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
 import type { AppError } from "../../error/types.ts";
 import { createValidationError } from "../../error/types.ts";
 import type { Msg } from "../functional/messages.ts";
 import type { AtPointPopup, AtPointPopupRow } from "../../core/contracts/editor.ts";
+
+/** The T-Lisp `t`: the answer of a predicate that holds. */
+const createSymbolTrue = (): TLispValue => createSymbol("t");
 
 /**
  * @file at-point-popup-ops.ts
@@ -29,8 +32,15 @@ const items = (value: TLispValue): TLispValue[] => value.value as TLispValue[];
  * @param bufferKey - The key of the buffer that is current (a filename, else the name of the buffer): the
  *  popup is never drawn over another buffer.
  */
-export function createAtPointPopupOps(write: (msg: Msg) => void, bufferKey: () => string): Map<string, TLispFunctionImpl> {
+export function createAtPointPopupOps(write: (msg: Msg) => void, bufferKey: () => string, shown: () => boolean): Map<string, TLispFunctionImpl> {
   const api = new Map<string, TLispFunctionImpl>();
+
+  /** `(popup-at-point-open-p)` — say whether a popup at a point stands in the model of the editor NOW.
+   *  A factual read: a popup that a key of the editor closed (any key that is not one of its own) makes it
+   *  answer nil, whatever a module of T-Lisp still holds of it. */
+  api.set("popup-at-point-open-p", (): Either<AppError, TLispValue> => {
+    return Either.right(shown() ? createSymbolTrue() : createNil());
+  });
 
   /** `(popup-at-point-show LINE COLUMN ROWS CURRENT KEYS [COUNT])` — show ROWS over the buffer, tied to LINE
    *  and COLUMN of the buffer that is current. A row is a text, or a text and its annotation (a list of the

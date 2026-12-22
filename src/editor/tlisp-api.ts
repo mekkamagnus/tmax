@@ -671,7 +671,10 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         const write = (msg: Msg): void => { ctx.applyUpdate(msg); };
         // the key of the buffer that is current, as `Editor.getCurrentBufferKey` names it: a filename, else the name
         const bufferKey = (): string => ctx.access.getModel().currentFilename ?? nameOfCurrentBuffer(ctx.access.getModel()) ?? "*scratch*";
-        return createAtPointPopupOps(write, bufferKey);
+        // #807 piece 2, round 2: whether a popup at a point STANDS in the model now (a popup that a key of
+        // the editor closed makes it nil, whatever a T-Lisp module still holds of it)
+        const shown = (): boolean => ctx.access.getModel().atPointPopup != null;
+        return createAtPointPopupOps(write, bufferKey, shown);
       },
     },
 

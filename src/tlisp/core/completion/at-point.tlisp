@@ -267,12 +267,12 @@
     nil))
 
 (defun cap-timer-fire ()
-  "Run by the pause of the trigger: complete the word at the cursor, with no message, when the trigger is still on, nothing has moved since the pause was armed, and no popup of the completion stands (a popup the user opened by its key stands: the fire does not replace it)."
+  "Run by the pause of the trigger: complete the word at the cursor, with no message, when the trigger is still on, nothing has moved since the pause was armed, and no popup at a point stands in the editor (a popup the user opened by its key stands: the fire does not replace it; a popup that a key of the editor closed is gone from the model, and the fire may open one again — only typing opens it)."
   (progn
     (set! cap-timer nil)
     (if (and cap-trigger
              cap-armed
-             (null cap-hits)
+             (null (popup-at-point-open-p))
              (string= (editor-mode) "insert")
              (string= (buffer-current) (nth 0 cap-armed))
              (= (cursor-line) (nth 1 cap-armed))
