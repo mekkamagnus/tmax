@@ -1,6 +1,6 @@
 # SPEC-839 — a command of TypeScript declares `(interactive)` where it is written; the list written by hand is gone (#839, piece 1)
 
-Status: at the bar, branch `issue-839`, head `39f02763`; grade 9 at round 1 (glm-5.4[1m]); C-8 judged from the record (the Evidence)
+Status: landed on main `18ce7fca` on 2026-12-22 at 17:30, grade 9 at round 1 (glm-5.4[1m]); the piece was rebased on main `23e66639` before the landing
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-839-ts-commands-declared-once.md` beside this file. This file changes only
