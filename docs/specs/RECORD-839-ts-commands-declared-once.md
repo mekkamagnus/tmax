@@ -95,3 +95,19 @@ and TMAX_SOCKET).
   `red-first-3.log`).** 1 pass, 13 fail. The row that is new, `C-3 a defun defined under the name of a
   command …`, is red there because `undo` stays in the table of main after a defun without
   `(interactive)` takes its name.
+- **M-12 — the baseline of main and the suite of the branch by name (12:22 to 13:17, `GRADE/839/landing/`).**
+  No baseline of the unit suite existed for `10db9d80` (the log of the engine tab that begins with that head is
+  its sweep: 64 passed, 1 failed). One was measured under the lock (`b1`: `make`, the clone `/tmp/l839m/m`,
+  12:22 to 12:52, 30 minutes; 23 failing names;
+  `tmax-lead-captures/baselines/10db9d80f6ea4d430f73e0b29dc7eaca79f601e5.json`). The suite of the branch ran
+  on `d285f022` (`s1-suite.log`, 12:52 to 13:16, 24 minutes 11 seconds): 9,729 pass, 10 skip, 17 fail, 9,757
+  rows in 494 files. The three typechecks under the lock: exit 0, 0, 0 (`s1-typecheck-*.log`). The compare by
+  name (`s1-compare.log`): 15 AS ON MAIN, 8 GONE, 2 NEW. Of the two NEW: `run-bounded: what ends at the limit >
+  endTreeOfPid signals neither a group nor a pid …` was run alone by the compare on the tree of main and was
+  green; `#208 make-process serialized filter dispatch > a filter that throws does not kill the stream or the
+  sentinel (attempt 2)` could not be run alone by the compare (the suffix of a retry is not in the name of the
+  row on the tree: the pattern matched 0 tests), so the tab ran both names alone on the branch and on the tree
+  of main (`s1-new-alone-branch.log`, `s1-new-alone-main.log`, 13:18): 1 pass, 0 fail in each file on each
+  tree. Neither is of the piece: both are rows of processes and of timing, red once in a suite under a load.
+  The 15 AS ON MAIN are the 8 rows of `confirmation-mediate`, one row of the real path of #428, three of
+  CHORE-44, `Core Binding Files Loading`, the row BUG-77 of `Editor.saveFile` and `help-source-location`.
