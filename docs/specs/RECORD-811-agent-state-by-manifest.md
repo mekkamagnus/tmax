@@ -178,7 +178,8 @@ a private HOME that holds no folder of herdr; a rule of the title given its stri
 
 The rows of the grader are F-1 to F-9; F-10 to F-18 are the MEMBERS of the coach (a place where the class of a
 finding was open and the grader had not named it); F-19 to F-22 were found by the rows and by the neighbours while
-the round was fixed. F-23 to F-26 are the four of round 2 (all MINOR, at the bar), fixed without another round.
+the round was fixed. F-23 to F-26 are the four of round 2 (all MINOR, at the bar), fixed without another round. F-27 to F-29
+were found by the chain.
 
 | ID | Round | Criterion | Severity | The finding | Status |
 |---|---|---|---|---|---|
@@ -207,6 +208,9 @@ the round was fixed. F-23 to F-26 are the four of round 2 (all MINOR, at the bar
 | F-24 | 2 | C-6 | MINOR | After `-c` the first word of the command text was taken for the program: `sh -c "claude -p; sleep 600"` named claude for as long as the shell lived, so the terminal stayed an agent after claude ended | fixed at the bar |
 | F-25 | 2 | C-4 | MINOR | The row of the rule that throws read the prefix of the label alone: a label with the prefix and no message passed it, where the manual and the docstring promise the message | fixed at the bar |
 | F-26 | 2 | none | MINOR | A line of the record named 429, the registry, 393 and the frozen list beside a log that does not hold them (their last run was a log renamed out of the name of the round, on the tree before the fixes were committed) | fixed at the bar |
+| F-27 | chain | C-9 | MINOR | A second file pins the count of the names the standalone binds: `vectors-reader-440` (S-24) read 171 where `regexp-test` makes 172. A NEW name in the suite by name, red ALONE on the head. The search the night before was by the name of a file and this one's did not match; a search by the NUMBER finds exactly two files | fixed after the chain |
+| F-28 | chain | C-1 | MINOR | The mutant F7 survived the walk (`alive: true` for every terminal): the manager keeps a terminal whose SHELL ended, with `alive` false, and no row had ended a shell | fixed after the chain |
+| F-29 | chain | C-10 | MINOR | The mutant I6 survived the walk (the BUILT manual names `regexp-test` wrong): the row read `Function: <name>` as a prefix. It reads the whole head of each of the six entries as the source writes it | fixed after the chain |
 | F-22 | 1 | C-10 | MINOR | The page of apropos-documentation for `terminal` grew by the three rows of the piece (`agent-of-terminal` is T-Lisp now; a primitive of TypeScript is not on that page); the row S-8 of `special-forms-428` compares that page with the record of main once the rows that later pieces declared are taken out, and the piece had declared none: red since its build | fixed after round 1 |
 
 ## Round 1 — 8/10 (2026-12-23, 00:24 to 00:32; the coach 00:32 to 00:38)
@@ -341,6 +345,67 @@ label of the dialog, which said "two screen areas"): **eight areas not read yet 
 a pattern** — the table is in the spec (Q-8). The user's question beside Q-8 (the hooks of the agents) is answered by
 the lead: the report of an agent by itself is the step after the eight areas.
 
-### The chain e1 (started 02:10, detached, fifth in the queue of the lock)
+### The chain e1 — the Evidence (under the lock from 03:51:59 to 05:35:30 on 2026-12-23; on `b4f1f552`)
 
-(the mutation run, the suite by name, the sweep, the typechecks — written when they end)
+It waited in the queue of the lock from 02:10 (fifth). `GRADE/811b/landing/e1-*.log`.
+
+- **The mutation run, once** (`e1-chain-mutations.log`; 69 mutants, `GRADE/811b/mutants-list.ts`; the copy of the head is
+  made by `git archive HEAD`): the CONTROL green — the five files of rows alone on the head as it is. **67 killed, 2
+  SURVIVED.** Each survivor was read at its door:
+  - **F7** (`alive: true` for every terminal in `src/editor/api/agent-ops.ts`): no row had ended the SHELL of a terminal.
+    The manager keeps a terminal whose shell ended (`terminal-manager.ts`: `alive = false` on exit, the instance stays), so
+    the facts CAN answer `alive: false`; the row of C-6 ends a stand-in only. A row was missing → the row "a terminal whose
+    SHELL ended is answered by the facts still, with alive false, and names no program".
+  - **I6** (the BUILT `.info` names `regexp-test` as `regexp-testx`): the row read `Function: <name>`, a prefix. A row was
+    missing → the row reads the whole head of each of the six entries of the piece, as the source writes it (`@r{…}`
+    unwrapped).
+  - **Seen under their mutants, under the lock** (`landing/w1-walk.log`, on `9da33c19`, the head that lands): the control
+    green (36 rows in the file of the piece); **F7 KILLED** (35 pass, 1 fail) and **I6 KILLED** (35 pass, 1 fail), each by
+    the row written for it. **The walk ends at 69 of 69.**
+- **The full unit suite, once** (`e1-chain-suite.log`): 9,929 rows across 500 files; 9,895 pass, 23 fail (main `2a4df20a`:
+  26 of 9,894). **Compared by name** with the baseline of main (`e1-compare-2a4df20a.log`): **17 AS ON MAIN, 6 NEW, 9
+  GONE.**
+  - **The six NEW names, each run ALONE on the head and read** (`landing-alone-1.log`):
+    `reconnect-tui` (19 rows green), `hscroll-497-client` (24 green: its three names `tab-marks-cut`, `tab-ts4-zs`,
+    `tab-zl`), `fikra-capture` (10 green; "timed out after 60000ms" in the suite). Five names red only with the suite, by
+    time under its load — rows of timing through the real client (#301, #497); on main the suite fails another row of the
+    same file of #497 (`tab-zs`: one of the nine gone). Not of this piece.
+    **The sixth was real: `vectors-reader-440`, S-24, red ALONE on the head** — the second file that pins the count of the
+    names the standalone binds (171; `regexp-test` makes 172). F-27. Fixed; green alone (25 rows).
+  - The nine GONE are names red on main and green here (#426 real path ×2, #341, #497 `tab-zs`, #690 piece 2, #807 popup,
+    SPEC-448, SPEC-624 ×2): rows of timing and rows main's head fails; nothing of this piece makes them pass.
+- **The sweep, once** (`e1-chain-sweep.log`): 64 passed, 1 failed — `eval-47-tabs-viewport-misc`, at the step "when run
+  inside the tmax repo the github remote resolves" (`has-remote` not found). **Measured on the clone of main `2a4df20a`:
+  the same playbook fails at the same step** (`logs/landing-sweep-eval-47-on-main-3.log`), and it was the one failure of
+  the sweeps of #807 piece 2, #713 and #690 piece 3: not of this piece.
+  On the rebased head, once more (`landing/s1-sweep.log`, on `9da33c19`): 64 passed, 1 failed — the same playbook at the
+  same step.
+- **The typechecks**: `typecheck:src` 0, `typecheck:test` 0, `typecheck` 0 (`e1-chain-typecheck-*.log`).
+- **The cost under the lock** (C-7b; `logs/e1-measure.log`): the engine 8.81 ms by call for the screen of claude and its
+  sixteen rules (the row's limit is 40); the one read of the table of processes 117.9 ms.
+
+### After the chain: the three rows, the rebase, the lighter set
+
+- The three rows (F-27, F-28, F-29): `233f6bba`. The file of the piece: **36 rows**; `vectors-reader-440`: 25.
+- **Main moved** under the chain: `2a4df20a` → `a300c1a0` (two commits, `docs/rfcs/RFC-063-markdown-agenda.md` and
+  `docs/rfcs/examples/agenda/daily-2026-12-21.md`: nothing of the piece). Rebased clean: sixteen commits, no conflict;
+  the head that lands is `9da33c19` and after.
+- **What differs between the head the suite ran on (`b4f1f552`) and the head that lands**: `git diff --stat b4f1f552 HEAD`
+  names four files — the two of main, and the two test files of the tab (the rows of the piece and the count of 440). No
+  file of `src/`, of `scripts/` or of the manual differs. **So the suite of e1 stands for the head that lands**, and the
+  lighter set of the lead (2026-12-18 23:25) was run on the rebased head for what the four files can reach:
+  - **Sixteen files alone** (`logs/landing-rebased-1.log`): the five test files that read what main gained (`adw-workspace`,
+    `browse-url`, `buffer-index-691`, `command-docstrings-429`, `markdown-agenda-826`), the file of the piece,
+    `vectors-reader-440`, and the nine files that read the whole tree (447, 469, 428, the registry, 393, the frozen list,
+    448, 424, info-nodes): **fifteen green**. The sixteenth, `adw-workspace` ("a new workspace: eight lowercase hex
+    characters…"), is red ALONE on the clone of main too (`logs/landing-adw-workspace-on-main-2a4df20a.log`): its row pins
+    the creation time of a workspace to `/^2026-12-1\dT/`, a range that ended on 2026-12-19 (written on 2026-12-17 by the
+    engine, `4b4d7dc5`); the wrapper of the suite runs every file of `test/unit` BUT `adw-*`, so no suite and no baseline
+    ever sees it. Not of this piece; a point for the lead.
+  - **The three typechecks** on the rebased head: 0, 0, 0 (`logs/landing-rebased-typecheck-*.log`).
+  - **The sweep once on the rebased head** (`landing/s1-sweep.log`): 64 passed, 1 failed — `eval-47-tabs-viewport-misc`
+    at the same step, as on main.
+  - **The two survivors under their mutants** (`landing/w1-walk.log`): the control green; F7 and I6 KILLED, each by the
+    row written for it (35 pass, 1 fail): **69 of 69 mutants killed.**
+- The sweep's playbook of Markdown leaves two files in the root of the worktree (`daily/<date>.md`, `test-markdown-full.tex`):
+  read, then removed by their exact names.
