@@ -58,7 +58,7 @@ The rows are those of `test/unit/vectors-reader-440.test.ts` unless another file
 | C-2 | An exponent is `e` or `E`, an optional sign and one digit or more, read only after an integer or a fraction. What is not an exponent gives the tokens it gives on `main`: `1e` is `1` then `e`; `1e+` is `1` then `e+`; `1.e3` is `1.` then `e3`; `e3` and `x1e3` are symbols. | S-2, S-3, S-5 |
 | C-3 | The parser reads a token as a number by `NUMBER_TOKEN`, the one rule: every token the tokenizer makes as a number, but for a dot with no digit after it (`1.`, a symbol before the row as after), is one `NUMBER_TOKEN` takes, and the parser gives that number back for it. | S-5 |
 | C-4 | The span of a token with an exponent runs to the character after its last, and the token after it has its own line and column. | S-4 |
-| C-5 | The printer and the reader: `(number-to-string 1e21)` gives `"1e+21"`, `(number-to-string 1e20)` gives `"100000000000000000000"`, `(number-to-string 1e-7)` gives `"1e-7"`, `(number-to-string 1e-6)` gives `"0.000001"`; and the reader reads back, as that number, the text the printer writes for each of a named list of finite numbers (an infinity is not read as a number: out of this piece). | S-6 |
+| C-5 | The printer and the reader: `(number-to-string 1e21)` gives `"1e+21"`, `(number-to-string 1e20)` gives `"100000000000000000000"`, `(number-to-string 1e-7)` gives `"1e-7"`, `(number-to-string 1e-6)` gives `"0.000001"`; and the reader reads back, as that number, the text the printer writes for each of a named list of finite numbers (a negative zero prints as `0` and reads back as `0`; an infinity is not read as a number: out of this piece). | S-6 |
 | C-6 | The standalone evaluates a number with an exponent in process, in a script and with `-e`. | S-7; the live proof (`GRADE/440/evidence/`) |
 | C-7 | A block comment is skipped wherever a token begins: alone, before a form, after it and between two arguments. | S-8 |
 | C-8 | A block comment nests: a `#|` inside it opens one more and the next `|#` closes only it. | S-9 |
@@ -159,9 +159,9 @@ text: it is put to the user before round 1. Each is BUILT as its recommended opt
   type of the argument. Recommended: leave. State: open.
 - **Q-11** A finite count and a finite index are rounded down (`(make-vector 2.9 0)` has two elements,
   `(aref '(1 2) 1.9)` gives `2`) and a negative count gives the empty list, in the standalone as in
-  the editor. Common Lisp errors for a size that is not an integer (`probes/sbcl-3.log`, row 40), for
-  an index that is not an integer (rows 18 and 32) and for a negative one (`probes/sbcl-1.log`, row
-  11). Recommended: leave. State: open.
+  the editor. Common Lisp errors for a size that is not an integer (`GRADE/440/probes/sbcl-3.log`, row
+  40), for an index that is not an integer (`probes/sbcl-1.log`, row 18, and `probes/sbcl-3.log`, row
+  32) and for a negative index (`probes/sbcl-1.log`, row 11). Recommended: leave. State: open.
 - **Q-12** A number that is not finite is refused by the three names of the standalone (`make-vector n
   must be a finite number`, `aref index must be a finite number`, `aset index must be a finite
   number`): NaN gave no value and an index NaN wrote out of the list before the row was corrected
@@ -194,16 +194,22 @@ What was found and belongs to another issue. Each line names where it was measur
 - `scan-number-on-line` (C-a and C-x) reads a run of digits alone: on `1e3` it takes the `1`, or the
   `3`, so C-a makes `2e3` or `1e4`; on `-1.5e3` it takes `-1`, `5` or `3`
   (`probes/scan-1.log`, measured in an editor on the code of the row).
-- A number too large for the double reads as an infinity: `(* 1.0 1e400)` is Infinity, the printer
-  writes `Infinity`, and the reader reads the symbol `Infinity` back (`after-2b.log`). The manual
-  says it in its chapter Lexical Structure.
+- A number too large for the double reads as an infinity: `(* 1.0 1e400)` is Infinity, `(* -1.0 1e400)` is
+  -Infinity; the printer writes `Infinity` and `-Infinity`, and the reader reads each back as a symbol
+  (`after-2b.log` for the first; the second is read in the code). The manual says it in its chapter
+  Lexical Structure.
 - The same reader is in the editor, where a number that is not finite is now reachable and the
-  functions are not changed by this row (`probes/editor-nan-1.log`, the API of an editor made in
-  process): the `aref` of the editor with an index NaN gives NO VALUE (undefined); its `aset` with
-  an index NaN gives the value and adds a property `NaN` to the list; its `make-vector` with a count
-  that is not finite gives the error of the engine. In the standalone the three refuse such a number
-  (C-16 to C-18).
-- The tokenizer makes the token `1.` and the parser reads it as the symbol `1.`, before the row as
+  functions are not changed by this row (`probes/editor-nan-1.log` and `probes/editor-mv-before.log`, the
+  API of an editor made in process; what the code says is named as read):
+  - `aref` with an index NaN on a list gives NO VALUE (undefined); on a string it gives the string
+    `undefined` (read in the code); with an index that is an infinity it gives `nil`, out of range (read
+    in the code).
+  - `aset` with an index NaN gives the value and adds a property `NaN` to the list; with an index that
+    is an infinity it refuses, out of range (read in the code).
+  - `make-vector` with a count NaN or a positive infinity throws the error of the engine (`Array length
+    must be a positive integer of safe magnitude.`); with a negative infinity it gives the empty list.
+
+  In the standalone the three refuse such a number (C-16 to C-18).
   after (`before-1.log`, `after-1.log`; Common Lisp reads the number 1: `probes/sbcl-3.log`, row 28).
 - A file of the user (the folder `~/.config/tmax`, the mirror `tlisp-runtime`) is not in the tree:
   the search read both, read-only, and found no token of code with an exponent
