@@ -129,7 +129,9 @@ naming the command and the code (tmax asks s, n, f, b)."
     (let ((code (car entry)) (prompt (car (cdr entry))))
       (cond
         ((string= code "n") (read-from-minibuffer prompt "" "interactive-spec-history" "interactive-spec-accept"))
-        ((string= code "f") (completing-read prompt "file-completion-table" nil t "" "interactive-spec-history" "interactive-spec-accept"))
+        ;; the file prompt takes any name, as every file prompt of the editor does: a command may be
+        ;; given the name of a file that does not exist yet (round 1 of the piece, F-1)
+        ((string= code "f") (completing-read prompt "file-completion-table" nil nil "" "interactive-spec-history" "interactive-spec-accept"))
         ((string= code "b") (completing-read prompt "buffer-completion-table" nil t "" "interactive-spec-history" "interactive-spec-accept"))
         (t (read-from-minibuffer prompt "" "interactive-spec-history" "interactive-spec-accept"))))))
 

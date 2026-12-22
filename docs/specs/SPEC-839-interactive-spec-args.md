@@ -38,9 +38,9 @@ answers it), and the asking is T-Lisp (the state machine of prompts), per the C/
 |---|---|---|
 | C-1 | THE SPEC IS A FACT. A defun declared `(interactive "spec")` carries the spec string: the flag `interactive` stays true (piece 1) and the string is on the function (`interactiveSpec`, `form-shapes.ts` captures it, `evalDefun` sets it). A bare `(interactive)` records no spec; a builtin records no spec | `test/unit/interactive-spec-839.test.ts`: the rows `C-1 …` |
 | C-2 | THE PRIMITIVE. `function-interactive-spec NAME` answers the spec of the function — the string, or nil for a bare defun, a builtin, or a name that resolves to nothing | same file: the rows `C-2 …` |
-| C-3 | M-x ASKS. On a command whose spec holds only askable codes, M-x opens one prompt per code, in order, each with the prompt text of the spec; the answer of a prompt reaches the command as its argument at its position; the command runs after the last answer, with all values, and not before | same file: the rows `C-3 …` (a string command; a two-code command) |
+| C-3 | M-x ASKS. On a command whose spec holds only askable codes, M-x opens one prompt per code, in order, each with the prompt text of the spec; the answer of a prompt reaches the command as its argument at its position; the command runs after the last answer, with all values, and not before. The command runs through the door every command walks (`executeCommand`): the form is built as data, the last command is its form, its evaluation has its own scope | `test/unit/interactive-spec-839.test.ts`: the rows `C-3 …` (a string command; a two-code command, each prompt's text read; the last command) |
 | C-4 | A NUMBER. Code `n`: the answer that is all digits (an optional leading `-`) reaches the command as a number; an answer that is not opens THE SAME prompt again, with no value appended | same file: the rows `C-4 …` |
-| C-5 | A FILE AND A BUFFER. Code `f` completes over the file table (the answer an absolute path, as the table gives); code `b` completes over the buffer table (the answer a buffer name) | same file: the rows `C-5 …` |
+| C-5 | A FILE AND A BUFFER. Code `f` completes over the file table and takes ANY name, as every file prompt of the editor does (a name that matches no candidate comes back as typed); code `b` completes over the buffer table (the answer a buffer name) | same file: the rows `C-5 …` |
 | C-6 | THE CLEAR ERROR. A spec with a code tmax cannot ask errors AT THE CALL: the message names the command and the code; no prompt opens; the command does not run. A spec that is a form (`(interactive (read-string …))`) errors at the call the same way. A bare `(interactive)` and every command without a spec behave exactly as before; `editor-quit` through M-x still quits | same file: the rows `C-6 …` |
 | C-7 | THE REAL PATH. In the terminal client (a pseudo-terminal, a daemon of the process on a private socket): M-x a command with `(interactive "sName: ")`, the prompt with its text on the screen, the answer typed, Enter, and the effect of the command visible (the value written where the command writes it) | same file: the row `C-7 THE REAL PATH …` |
 | C-8 | The rows are seen red on the tree of main before the code; the inventories a new callable turns red are updated by class (the frozen list of the API, the registry count, `command-docstrings-429`, `tlisp-repl-393`); and the walk of the mutations kills every mutant `(record)` | the record: Measured before round 1, Evidence |
@@ -75,6 +75,10 @@ text: it is put to the user before round 1.
   interactive prompts. (a) The prompt text is taken literally; the escapes are a point of a
   later piece; (b) the escapes are read now. Recommended: (a). State: built on (a), the
   recommended option; posted with Q-5.
+- **Q-7 (asks)** The file prompt of code `f`: must the name match a candidate? (a) Any name is taken, as
+  every file prompt of the editor does (Emacs's `f` accepts a file that does not exist yet); (b) only an
+  existing file. The first version of the piece asked for an existing file only (round 1, F-1). Recommended:
+  (a). State: built on (a), the recommended option; posted with the status of round 1.
 
 ## Out of this piece
 

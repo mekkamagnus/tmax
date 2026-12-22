@@ -431,6 +431,47 @@ export class TLispInterpreterImpl implements TLispInterpreter {
     return lastResult || Either.right(createNil());
   }
 
+  /**
+   * Evaluate FORMS — given as data, not as source — as top-level forms, as `execute` runs the forms it
+   * reads: each with its own evaluation (RFC-043, Phase 1) and under SCOPE, and ONFORM is told of each
+   * before it runs. #839 p2: a command invoked with the arguments its spec asked is called this way,
+   * with the form built from its values (a string is never printed as source). The loop is that of
+   * `executeEach`, over values instead of parsed forms.
+   * @param forms - The forms to evaluate
+   * @param env - Environment for evaluation
+   * @param origin - The revision of the source, or the name of the string
+   * @param scope - The scope of the evaluation, when the caller owns one
+   * @param onForm - What is told of each form before it is evaluated
+   * @returns Either with error or the result of the last form
+   */
+  executeForms(forms: TLispValue[], env?: TLispEnvironment, origin?: string | SourceRevision, scope?: EvaluationScope, onForm?: (form: TLispValue) => void): Either<EvalError, TLispValue> {
+    const evalEnv = env || this.globalEnv;
+    const revision = revisionOf(origin, "");
+    let lastResult: Either<EvalError, TLispValue> | null = null;
+
+    // RFC-043, Phase 1: each top-level evaluation has its own stack, and the
+    // scope of the code that runs it when no scope was given.
+    const evaluation = this.evaluator.getDebugState().beginEvaluation(revision, scope ?? currentScope());
+    try {
+      for (const form of forms) {
+        onForm?.(form);
+        const evalResult = this.evaluator.getDebugState().withEvaluation(evaluation, () => this.evaluator.eval(form, evalEnv));
+        if (Either.isLeft(evalResult)) {
+          return evalResult;
+        }
+        lastResult = evalResult;
+      }
+    } catch (e) {
+      // Top-level return-from (no enclosing function) -> clean error, not a crash (BUG-32).
+      if (e instanceof FunctionReturn) {
+        return Either.left({ type: 'EvalError', variant: 'RuntimeError', message: `return-from: '${e.blockName}' has no enclosing function` });
+      }
+      throw e;
+    }
+
+    return lastResult || Either.right(createNil());
+  }
+
   async executeAsync(source: string, env?: TLispEnvironment, origin?: string | SourceRevision, scope?: EvaluationScope): Promise<Either<EvalError, TLispValue>> {
     const evalEnv = env || this.globalEnv;
     // RFC-043, Phase 1: the evaluation has the revision of its source: the

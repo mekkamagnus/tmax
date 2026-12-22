@@ -280,6 +280,11 @@ export interface TLispInterpreter {
 
   /** Execute T-Lisp source code */
   execute(source: string, env?: TLispEnvironment, origin?: string | import("./source-identity.ts").SourceRevision, scope?: import("./evaluation-scope.ts").EvaluationScope): Either<AppError, TLispValue>;
+  /**
+   * Evaluate forms given AS DATA as top-level forms, as `execute` runs the forms it reads: each with its
+   * own evaluation and under SCOPE (#839 p2: a command invoked with the arguments its spec asked).
+   */
+  executeForms(forms: TLispValue[], env?: TLispEnvironment, origin?: string | import("./source-identity.ts").SourceRevision, scope?: import("./evaluation-scope.ts").EvaluationScope, onForm?: (form: TLispValue) => void): Either<AppError, TLispValue>;
 
   /** Execute T-Lisp source code asynchronously */
   executeAsync?(source: string, env?: TLispEnvironment, origin?: string | import("./source-identity.ts").SourceRevision, scope?: import("./evaluation-scope.ts").EvaluationScope): Promise<Either<AppError, TLispValue>>;

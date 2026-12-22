@@ -1887,26 +1887,15 @@ export class Editor {
       if (!/^[A-Za-z0-9_+*/<>=!?$%&~.^:-]+$/.test(name)) {
         throw new Error("Invalid command name");
       }
-      // #839 p2: an optional list of argument VALUES, built into the form as data — never printed
-      // as source, so a string with quotes or newlines reaches the command as it was read.
-      let result: unknown;
-      if (args.length === 2) {
-        const argv = args[1];
-        if (argv?.type !== "list") {
-          throw new Error("invoke-command takes its arguments as a list");
-        }
-        const form = createList([createSymbol(name), ...(argv.value as TLispValue[])]);
-        const evaluated = this.interpreter.eval(form);
-        if (Either.isLeft(evaluated)) {
-          // The same semantics as the source path below: the quit signal crosses by its exact
-          // message; every other error is reported, then thrown.
-          if (evaluated.left.message === "EDITOR_QUIT_SIGNAL") throw new Error("EDITOR_QUIT_SIGNAL");
-          this.reportCommandError(evaluated.left);
-          throw new Error(evaluated.left.message);
-        }
-        return evaluated.right;
+      // #839 p2: an optional list of argument VALUES, built into the form AS DATA — never printed as
+      // source, so a string with quotes or newlines reaches the command as it was read — and run through
+      // the door every command walks (executeCommand: the last command, the scope, the report of errors).
+      if (args.length === 2 && args[1]!.type !== "list") {
+        throw new Error("invoke-command takes its arguments as a list");
       }
-      result = this.executeCommand(`(${name})`);
+      const values = args.length === 2 ? (args[1]!.value as TLispValue[]) : [];
+      const asData = values.length > 0 ? createList([createSymbol(name), ...values]) : undefined;
+      const result = this.executeCommand(`(${name})`, asData);
       if (!result || typeof result !== "object" || !("_tag" in result)) {
         return createNil();
       }
@@ -2669,10 +2658,15 @@ export class Editor {
     }
   }
 
-  executeCommand(command: string): unknown {
+  executeCommand(command: string, asData?: TLispValue): unknown {
     try {
       this.applyUpdate({ type: "SetLastCommand", command });
-      const result = this.interpreter.execute(command, undefined, undefined, this.commandScope());
+      // #839 p2: with AS DATA the form is a value, not source (a string with quotes or newlines is never
+      // printed); it is evaluated as a top-level form is: its own evaluation, under the same scope.
+      const scope = this.commandScope();
+      const result = asData === undefined
+        ? this.interpreter.execute(command, undefined, undefined, scope)
+        : this.interpreter.executeForms([asData], undefined, command, scope);
       if (Either.isRight(result)) {
         return result;
       }

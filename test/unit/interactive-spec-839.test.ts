@@ -67,6 +67,11 @@ const mx = async (ed: Editor, name: string, answers: string[]): Promise<void> =>
   }
 };
 
+/** The prompt the minibuffer shows now (its text, without the input), or "" when no prompt is open. */
+const promptNow = (ed: Editor): string => {
+  const view = ed.getEditorState().minibufferView as unknown as { prompt?: string; input?: string } | undefined;
+  return view?.prompt ?? "";
+};
 /** The log the commands write, read back. */
 const logOf = (ed: Editor): unknown => ev(ed, "mxi-839-log");
 
@@ -97,8 +102,27 @@ describe("#839-p2 C-3: M-x asks, in order, and delivers the values", () => {
   test("C-3 two codes: two prompts in the order of the spec, the values in order", async () => {
     const ed = await createStartedEditor("");
     defineCommands(ed);
-    await mx(ed, "mxi-839-two", ["alpha", "7"]);
+    await ed.handleKey(" ");
+    await ed.handleKey(";");
+    for (const ch of "mxi-839-two") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
+    expect(promptNow(ed)).toBe("Name: "); // the first prompt, with the text of the spec
+    for (const ch of "alpha") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
+    expect(promptNow(ed)).toBe("Count: "); // the second prompt, after the first answer
+    for (const ch of "7") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
     expect(logOf(ed)).toEqual(["two", "alpha", 7]);
+    expect(promptNow(ed)).toBe("");
+  });
+
+  test("C-3 a command invoked with its arguments walks the door every command walks: the last command is its form, and no error is reported", async () => {
+    const ed = await createStartedEditor("");
+    defineCommands(ed);
+    await mx(ed, "mxi-839-string", ["hello"]);
+    expect(logOf(ed)).toEqual(["string", "hello"]);
+    expect(ev(ed, "(last-command)")).toBe("(mxi-839-string)");
+    expect(String(ed.getState().statusMessage)).not.toMatch(/Error/);
   });
 
   test("C-3 the prompt row of a string prompt shows the text of the spec", async () => {
@@ -133,7 +157,17 @@ describe("#839-p2 C-4: a number", () => {
   test("C-4 an answer that is not a number opens the same prompt again; the command runs on the answer that is", async () => {
     const ed = await createStartedEditor("");
     defineCommands(ed);
-    await mx(ed, "mxi-839-number", ["abc", "42"]);
+    await ed.handleKey(" ");
+    await ed.handleKey(";");
+    for (const ch of "mxi-839-number") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
+    expect(promptNow(ed)).toBe("Count: ");
+    for (const ch of "abc") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
+    expect(promptNow(ed)).toBe("Count: "); // THE SAME prompt, with its text, is open again
+    expect(logOf(ed)).toBe(null); // and the command has not run
+    for (const ch of "42") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
     expect(logOf(ed)).toEqual(["number", 42]);
     expect(ev(ed, "(minibuffer-active)")).toBe(false); // the prompt is closed: the answer that was a number ended the read
   });
@@ -164,7 +198,26 @@ describe("#839-p2 C-5: a file and a buffer", () => {
       await ed.handleKey("Enter");
       const log = logOf(ed) as string[];
       expect(log[0]).toBe("file");
-      expect(String(log[1]).endsWith("target.txt")).toBe(true);
+      expect(log[1]).toBe(join(home, "target.txt")); // the absolute path, not the bare name
+    } finally {
+      fixture?.dispose();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test("C-5 code f takes the name of a file that does not exist yet, as every file prompt of the editor does", async () => {
+    const home = mkdtempSync(join(tmpdir(), "i839f-"));
+    let fixture: EditorFixture | undefined;
+    try {
+      fixture = await createEditorFixture({ initialContent: "" });
+      const ed = fixture.editor;
+      executeTlisp(ed, `(set-buffer-filename "${join(home, "a.txt")}")`);
+      defineCommands(ed);
+      await mx(ed, "mxi-839-file", ["not-yet.txt"]);
+      // the name comes back AS TYPED (a candidate's value is absolute; a name that matches none is the
+      // input), as every file prompt of the editor receives it: the command makes it what it needs
+      expect(logOf(ed)).toEqual(["file", "not-yet.txt"]);
+      expect(ed.getEditorState().mode).toBe("normal"); // the prompt closed on Enter: it was not refused
     } finally {
       fixture?.dispose();
       rmSync(home, { recursive: true, force: true });
@@ -196,7 +249,7 @@ describe("#839-p2 C-6: the clear error at the call; the bare path unchanged", ()
     await mx(ed, "mxi-839-prefix", []);
     expect(logOf(ed)).toBe(null);
     expect(String(ed.getState().statusMessage)).toContain("mxi-839-prefix");
-    expect(String(ed.getState().statusMessage)).toContain("p");
+    expect(String(ed.getState().statusMessage)).toContain("\"p\""); // the code, quoted: the name of the command holds a p too
     expect(ed.getEditorState().mode).toBe("normal");
   });
 
