@@ -82,7 +82,7 @@ EVAL and no change to `src/`. The logs: `GRADE/839/logs/p3-probe-1.log`, `p3-pro
 | The same blindness in M-x | a command typed at the prompt is among the interactive callables and NOT among the candidates of M-x after a refresh, the cache of M-x warm (keyed on the same generation) | the probe 2 (M, `p3-probe-2c.log`); `execute-extended-command.tlisp:45-53` |
 | The cost, in the editor of the process (median) | `(callable-command-details)` 6.26 ms; a rebuild of the table (the reset, then the table) 31.02 ms; the table warm 0.02 ms; the hits of `buf` 3.07 ms; the `sort` of 1,730 candidates by their display 11.46 ms (sorted: true) | the probe 2 (L), the probe 3 (W) |
 | `equal` on lists | deep: two lists of hashmaps of the same pairs are equal; `(list)` and `nil` are not | the probe 3 (Y) |
-| The names the piece adds | 1 primitive of TypeScript (`session-defined-names`, a fact: it declares itself no command), 0 defun of T-Lisp that is a command (two private helpers of the module may be exported, as every name a key form or a `mapcar` runs at the top level must be), 1 binding (`Tab` in the insert state of `tlisp-repl-mode`) | `git diff 2a4df20a..HEAD -- src` |
+| The names the piece adds | 1 primitive of TypeScript (`session-defined-names`, a fact: it declares itself no command), no defun of T-Lisp (the filter of the table takes an inline lambda: a name given to `filter` reaches the exported functions and the builtins alone, the record, M-15), 1 binding (`Tab` in the insert state of `tlisp-repl-mode`) | `git diff 2a4df20a..HEAD -- src` |
 | The inventories a new callable turns red | 4: the frozen list of the API (`.chore44-baseline/api-names-static.txt`), `editor-api-registry.test.ts`, `command-docstrings-429.test.ts`, `tlisp-repl-393.test.ts`; beside them the two rows of #807 that pin the default of the list and the four places of the two manuals that say it | the census of piece 2 (M-6); `rg -n "completion-at-point-modes" test docs/tmax/*.texinfo` |
 | The keys BOUND by the piece | 1: `Tab` in the insert state of `tlisp-repl-mode` (bound to `insert-tab` by the state alone before: measured, the probe 1 (G); through a mode binding it runs before the handler, measured, the probe 2 (N)) | `git diff 2a4df20a..HEAD -- src` |
 
@@ -134,6 +134,11 @@ Q-E (they were posted first as Q-A to Q-D of the tab; renamed, so that no label 
   of #691): as SPEC-807 says, a piece of their own.
 - `Tab` in a buffer of `lisp` (`insert-tab`): the completion on `Tab` is the REPL's alone.
 - The ghost text and the snippets in the REPL (Q-G).
+- The row `C-4 C-n moves the selection and scrolls the window` of `completion-at-point-807.test.ts` (every hit
+  of `buffer`, `C-n` on each): it runs at the edge of the limit of five seconds of Bun on main and ended by
+  timeout under the load of another tab (the record, M-17). For #807.
+- `helpful-rich-help.test.ts` is red on main by its row `help-source-location is nil for a TS primitive` (the
+  record, M-18): not of this piece.
 - The debugger (left out by the user); #835 (a form of several lines at the point); the gaps
   #818 to #822.
 
