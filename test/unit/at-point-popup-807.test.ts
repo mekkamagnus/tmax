@@ -537,8 +537,11 @@ describe("#807 — the popup at a point: what the capture paints", () => {
       if (wrap) {
         // a point below the window of the pane is refused by the rows of that pane with NO fold taken out: the
         // line 39 is the thirty-ninth row (the fold would make it the twenty-ninth, the last of the pane)
-        executeTlisp(editor, SHOW(38, 4, '(list "one" "two")', 0, NO_KEYS));
+        executeTlisp(editor, SHOW(38, 4, '(list "one" "two")', 0, OWN));
         expect(capture(editor, 100, 30)).toEqual(without);
+        // it is no popup to the keys either: C-n moves the cursor, as it would have with no popup
+        await editor.handleKey("C-n");
+        expect([editor.getState().cursorPosition.line, editor.getState().statusMessage, editor.getState().atPointPopup ?? null]).toEqual([26, "", null]);
       }
     }
   });
