@@ -1,6 +1,6 @@
 # SPEC-839-p2 — the argument string of `(interactive)` is read: the arguments are asked in the minibuffer (#839, piece 2)
 
-Status: in grading, branch `issue-839-p2`
+Status: landed on main `afeda4a4` on 2026-12-22 at 22:57, grade 9 at round 1 (glm-5.4[1m]); the piece was rebased on main `202b0631` before the landing
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-839-interactive-spec-args.md` beside this file. This file changes only when
