@@ -736,7 +736,9 @@ describe("SPEC-438 S-19: the manual", () => {
     expect(section.includes("defun")).toBe(false);
     // the page of helpgrep-run defun is a recorded page: the lines of the manual that hold the word are the nine of main
     // and the one line of #805, which names eval-defun among the commands that evaluate T-Lisp: ten
-    expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(10);
+        // #839 p3 adds its two lines (the entry of session-defined-names in the reference: a @code{defun} on one,
+    // eval-defun on the next): twelve, counted in the file.
+expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(12);
     // the sentences of the section on what Common Lisp does, on the cost and on what is built and not decided
     // (measured on sbcl 2.5.2, GRADE/438/measure-1-sbcl.log and GRADE/438/measure-2-sbcl.log; the times are GRADE/438/cost-3.log;
     // equal on functions: GRADE/438/functions-equal.log and GRADE/438/functions-equal2.log);

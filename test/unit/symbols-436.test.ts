@@ -689,7 +689,9 @@ describe("SPEC-436 S-22, S-23: the manual and the build", () => {
     // the word are the nine of main and the one line of #805, which names eval-defun among the commands that
     // evaluate T-Lisp: ten. (The other lines #805 added stand in tmax.texinfo, which helpgrep of the editor
     // reads: its row is in special-forms-428.)
-    expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(10);
+        // #839 p3 adds its two lines (the entry of session-defined-names in the reference: a @code{defun} on one,
+    // eval-defun on the next): twelve, counted in the file.
+expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(12);
     expect(section).not.toContain("defun");
     // the paragraph marks what is built and not decided
     expect(/are built and not decided\./.test(between)).toBe(true);

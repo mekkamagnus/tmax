@@ -608,7 +608,9 @@ describe("SPEC-435 S-17: the manual and the build", () => {
     expect(section).not.toContain("defun");
     // the page of helpgrep-run defun is a recorded page: the lines of the manual that hold the word are the
     // nine of main and the one line of #805, which names eval-defun among the commands that evaluate T-Lisp: ten
-    expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(10);
+        // #839 p3 adds its two lines (the entry of session-defined-names in the reference: a @code{defun} on one,
+    // eval-defun on the next): twelve, counted in the file.
+expect(manual.split("\n").filter((line) => line.includes("defun")).length).toBe(12);
     const info = readFileSync(join(ROOT, "docs/tmax/tlisp.info"), "utf8");
     const from = info.indexOf("Node: Standard Library,");
     const to = info.indexOf("Node: Macro System,", from);
