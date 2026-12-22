@@ -168,10 +168,11 @@ with an exponent when its absolute value is ‘1e21’ or more, or under
 ‘0.000001’: ‘(number-to-string 1e21)’ gives ‘"1e+21"’,
 ‘(number-to-string 1e20)’ gives ‘"100000000000000000000"’ and
 ‘(number-to-string 1e-7)’ gives ‘"1e-7"’.  The reader reads the text the
-printer writes for a finite number back as that number:
+printer writes for a finite number back as that number, with one
+exception: a negative zero prints as ‘0’ and reads back as ‘0’.
 ‘(read-from-string (number-to-string 1e21))’ is ‘1e21’.  A number too
-large for the double reads as an infinity and prints ‘Infinity’, which
-the reader reads as a symbol.
+large for the double, in absolute value, reads as an infinity and prints
+‘Infinity’ or ‘-Infinity’, which the reader reads as a symbol.
 
 2.5 Special Tokens
 ==================
@@ -10699,54 +10700,54 @@ Tag Table:
 Node: Top497
 Node: Introduction4289
 Node: Lexical Structure5017
-Node: Data Types8065
-Node: Evaluation8872
-Node: Special Forms11884
-Node: Quasiquote System31860
-Node: Standard Library32516
-Node: Macro System100876
-Node: Tail Call Optimization101659
-Node: Standalone Runtime102341
-Node: Module System127020
-Node: Editor API --- Buffer128474
-Node: Editor API --- Cursor161403
-Node: Editor API --- Text Editing166815
-Node: Editor API --- Strings and Arrays190971
-Node: Editor API --- Search199176
-Node: Editor API --- Regular Expressions207693
-Node: Editor API --- Visual219106
-Node: Editor API --- Text Objects222804
-Node: Editor API --- Kill Ring265880
-Node: Editor API --- Undo/Redo266737
-Node: Editor API --- Modes281535
-Node: Editor API --- Files282724
-Node: Editor API --- JSON299901
-Node: Editor API --- Processes304998
-Node: Editor API --- Folds358813
-Node: Editor API --- Key Bindings367992
-Node: Editor API --- Modules368358
-Node: Editor API --- Hooks375137
-Node: Editor API --- Loading375927
-Node: Editor API --- Syntax377148
-Node: Editor API --- Major Modes394334
-Node: Editor API --- Minor Modes410708
-Node: Editor API --- Plugins416819
-Node: Editor API --- Windows417788
-Node: Editor API --- Registers418583
-Node: Editor API --- LSP419382
-Node: Editor API --- Navigation421551
-Node: Editor API --- Count Prefix439542
-Node: Editor API --- Dired439995
-Node: Editor API --- Replace450705
-Node: Editor API --- Indent451525
-Node: Editor API --- Miscellaneous452150
-Node: Editor API --- AST522196
-Node: Editor API --- Clipboard525765
-Node: Editor API --- Terminal & Viewport526502
-Node: Editor API --- Browse URL532589
-Node: Editor API --- Confirmations536937
-Node: Testing Framework554205
-Node: Index555584
+Node: Data Types8185
+Node: Evaluation8992
+Node: Special Forms12004
+Node: Quasiquote System31980
+Node: Standard Library32636
+Node: Macro System100996
+Node: Tail Call Optimization101779
+Node: Standalone Runtime102461
+Node: Module System127140
+Node: Editor API --- Buffer128594
+Node: Editor API --- Cursor161523
+Node: Editor API --- Text Editing166935
+Node: Editor API --- Strings and Arrays191091
+Node: Editor API --- Search199296
+Node: Editor API --- Regular Expressions207813
+Node: Editor API --- Visual219226
+Node: Editor API --- Text Objects222924
+Node: Editor API --- Kill Ring266000
+Node: Editor API --- Undo/Redo266857
+Node: Editor API --- Modes281655
+Node: Editor API --- Files282844
+Node: Editor API --- JSON300021
+Node: Editor API --- Processes305118
+Node: Editor API --- Folds358933
+Node: Editor API --- Key Bindings368112
+Node: Editor API --- Modules368478
+Node: Editor API --- Hooks375257
+Node: Editor API --- Loading376047
+Node: Editor API --- Syntax377268
+Node: Editor API --- Major Modes394454
+Node: Editor API --- Minor Modes410828
+Node: Editor API --- Plugins416939
+Node: Editor API --- Windows417908
+Node: Editor API --- Registers418703
+Node: Editor API --- LSP419502
+Node: Editor API --- Navigation421671
+Node: Editor API --- Count Prefix439662
+Node: Editor API --- Dired440115
+Node: Editor API --- Replace450825
+Node: Editor API --- Indent451645
+Node: Editor API --- Miscellaneous452270
+Node: Editor API --- AST522316
+Node: Editor API --- Clipboard525885
+Node: Editor API --- Terminal & Viewport526622
+Node: Editor API --- Browse URL532709
+Node: Editor API --- Confirmations537057
+Node: Testing Framework554325
+Node: Index555704
 
 End Tag Table
 
