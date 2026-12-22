@@ -18,11 +18,13 @@
  * - THE DIALECT AS MEASURED on main 318d44d3 (GRADE/440/before-1.log) and READ IN ITS CODE
  *   (src/editor/tlisp-api.ts on main: its `aref` gives nil out of range); and on the code of the row
  *   (GRADE/440/probes/non-finite-before.log, non-finite-after.log): a count or an index that is not finite.
- * - JAVASCRIPT: `Number.parseFloat` is what the parser calls and `String` what the printer calls. S-5 compares
- *   the reader WITH `Number.parseFloat` and S-6 compares the printer WITH `String`, for the texts they name.
+ * - JAVASCRIPT: the parser calls `Number.parseFloat` and the printer calls `String`. S-5 compares the reader
+ *   WITH `Number.parseFloat` for its tokens; S-6 checks the named outputs of the printer and, for a corpus,
+ *   what the printer writes WITH `String`, and reads that text back.
  * - THE ROW THAT PASSES ON THE CODE OF MAIN states what must stay: S-2 (the tokens of what is not an
  *   exponent). The red run (GRADE/440/red-4.log) says so. The first lines of S-13 (`#` alone and `#foo`
- *   are symbols) pass there too; the row fails later, on a comment after a symbol.
+ *   are symbols, and a `#|` right after the characters of a symbol) pass there too; the row first fails on
+ *   `(a# #|b|# c)`, where a space parts the symbol from the opener.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -239,7 +241,7 @@ describe("SPEC-440 — the reader: an exponent is part of a number", () => {
     for (const token of ["1e", "1e+", "e3", "1.5.5", "1e3.5", "1e--3", "--1", "1 ee3", "0x1e3", "1e3e4"]) expect(NUMBER_TOKEN.test(token), token).toBe(false);
   });
 
-  test("S-6 the printer and the reader: number-to-string gives four named texts; for each number of a corpus its text, read by read-from-string, is that number again; and what prin1-to-string writes for a list, read-from-string reads as that list", () => {
+  test("S-6 the printer and the reader: number-to-string gives twelve named texts and, for each number of a corpus, what String writes; that text, read by read-from-string, is that number again; and what prin1-to-string writes for a list, read-from-string reads as that list", () => {
     const interpreter = fresh();
     const written: [string, string][] = [
       ["1e21", "1e+21"], ["1e20", "100000000000000000000"], ["1e-7", "1e-7"], ["1e-6", "0.000001"], ["1e23", "1e+23"],
@@ -247,17 +249,17 @@ describe("SPEC-440 — the reader: an exponent is part of a number", () => {
       ["0", "0"], ["(- 0.0)", "0"],
     ];
     for (const [expression, text] of written) expect(value(interpreter, `(number-to-string ${expression})`), expression).toBe(text);
-    // the corpus: the number is written as a literal of T-Lisp by the JavaScript that the reader itself uses to read
-    // one (String); the expected answer is the number of the corpus, not a text of the printer
+    // the corpus: the number is written as a literal of T-Lisp by JavaScript's String; what the printer writes
+    // for it is compared with String, and read back: the expected answer is the number of the corpus
     const numbers = [0, 1, -1, 0.1, 0.5, 1000, -1500, 0.0002, 1e-6, 1e-7, 1e20, 1e21, 1e23, 1.5e300, 123456789012345680000, 2 ** 53 - 1, 1 / 3, 3.14159, 1e-300, -2.5e-8];
     for (const number of numbers) {
       const printed = value(interpreter, `(number-to-string ${String(number)})`);
-      expect(typeof printed, String(number)).toBe("string");
+      expect(printed, String(number)).toBe(String(number));
       const read = interpreter.execute(`(read-from-string ${L(printed as string)})`);
       if (Either.isLeft(read)) throw new Error(`${printed}: ${read.left.message}`);
       expect([read.right.type, read.right.value], String(number)).toEqual(["number", number]);
     }
-    // what the printer writes, the reader reads: a list written by prin1-to-string (2.5e-7 is the literal of the product 6 * 1e-7)
+    // what the printer writes, the reader reads: a list written by prin1-to-string
     expect(value(interpreter, "(read-from-string (prin1-to-string (list 1e21 2.5e-7)))")).toEqual([1e21, 2.5e-7]);
   });
 
@@ -357,7 +359,8 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
     // so in a#|b|# no comment opens: the reading stops at the first | after the symbol a#
     expect(tokenTexts("a#|b|#")).toBe("error: Unexpected character '|' at line 1, column 3");
     expect(tokenTexts("x#|#")).toBe("error: Unexpected character '|' at line 1, column 3");
-    // a #| after a space, a parenthesis, a number or a dot opens a comment as elsewhere; after a digit that ended a number too
+    // a #| after a space or a parenthesis opens a comment as elsewhere, and after a number too, since the number
+    // ended before the #: after its digits (1), its fraction (1.5) or a dot its digits followed (1.)
     expect(tokenTexts("(a# #|b|# c)")).toEqual(["(", "a#", "c", ")"]);
     expect(tokenTexts("1.#|b|#")).toEqual(["1."]);
     expect(tokenTexts("(+ 1#| ( |# 2 1.5#| x |# 3)")).toEqual(["(", "+", "1", "2", "1.5", "3", ")"]);
@@ -386,7 +389,7 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
     expect([module.code, module.out, module.err]).toEqual([0, "123\n", ""]);
   });
 
-  test("S-15 formBalance, by which the REPL of the standalone knows that a form is whole: it counts no parenthesis inside a block comment, nests the comments as the reader nests them, gives at least one while one is open, and opens one exactly where the reader opens one (never after a symbol; after a number, after a closed comment and between two comments)", () => {
+  test("S-15 formBalance, by which the REPL of the standalone knows that a form is whole: it counts no parenthesis inside a block comment, nests the comments as the reader nests them, gives at least one while one is open, and opens one exactly where the reader opens one (never after a symbol; after a number with or without a sign or a dot, after a closed comment and between two comments); 20,000 adjacent comments are read in under three seconds", () => {
     const balance: [string, number][] = [
       ["", 0],
       ["(+ 1 2)", 0],
@@ -423,10 +426,21 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
       ["1.5#| ( |#", 0],
       ["(+ 1 2)#| x", 1],
       // between two comments: the # that closed the first is no character of a symbol here
+      // between two comments: the # that closed the first is no character of a symbol here
       ["#||##| unfinished", 1],
       ["#|a|##|b|#", 0],
+      // a token that begins as a number ends before the #, signed or not, with a fraction or a dot alone
+      ["-1.#| unfinished", 1],
+      ["'-1.#| ( |#", 0],
+      ["(-1.5#| ( |# 2e3#| x |# 4)", 0],
     ];
     for (const [text, depth] of balance) expect(formBalance(text), text).toBe(depth);
+    // many adjacent comments: each opener reads only the text since the comment before it. Measured before that
+    // was so: 1012 ms for 5,000 of them, the whole text before being read again for each (probes/editor-mv-before.log)
+    const many = `${"#||#".repeat(20000)} x`;
+    const started = performance.now();
+    expect(formBalance(many)).toBe(0);
+    expect(performance.now() - started).toBeLessThan(3000);
   });
 
   test("S-16 the REPL of the standalone, through the real entry point, each line written after the prompt that asks for it was read: a form whose block comment holds an open parenthesis, one whose block comment spans two lines, a number with an exponent, a form with a parenthesis open over two lines, a block comment open over two lines, a whole form followed by a block comment closed on the next line, and a form after a closed block comment", async () => {
@@ -623,7 +637,7 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(failure(interpreter, '(aref "ab" (- 1e400 1e400))').message).toBe("aref index must be a finite number");
   });
 
-  test("S-21 aset puts VAL in a list at N and gives VAL: the list is changed in place, N is rounded down, and an index that is negative or past the end, a string and another count of arguments are errors; a refused call leaves its list as it was, with no property added, for an index out of range and for an index that is not a number or not finite", () => {
+  test("S-21 aset puts VAL in a list at N and gives VAL: the list is changed in place, N is rounded down, and an index that is negative or past the end, a string and another count of arguments are errors; a refused call leaves its list as it was, with no property added: for an index out of range, an index that is not a number or not finite, a wrong count of arguments, and on a list that is empty", () => {
     const interpreter = fresh();
     expect(value(interpreter, "(let ((array (make-vector 3 0)) (n 1) (val 7)) (aset array n val))")).toBe(7);
     expect(value(interpreter, "(let ((array (list 1 2)) (n 0) (val 9)) (aset array n val) array)")).toEqual([9, 2]);
@@ -647,6 +661,17 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     const set = interpreter.globalEnv.lookup("aset");
     if (set?.type !== "function") throw new Error("no aset");
     const setFunction = set.value as (args: TLispValue[]) => Either<AppError, TLispValue>;
+    const kept = (elements: number[], tail: TLispValue[], message: string, label: string): void => {
+      const list = createList(elements.map((n) => createNumber(n)));
+      const answer = setFunction([list, ...tail]);
+      expect([Either.isLeft(answer) ? answer.left.message : "a value", list.value, Object.keys(list.value as unknown[])], label)
+        .toEqual([message, elements.map((n) => createNumber(n)), elements.map((_, index) => String(index))]);
+    };
+    kept([1, 2], [createNumber(0)], "aset requires exactly 3 arguments", "two arguments");
+    kept([1, 2], [createNumber(0), createNumber(9), createNumber(9)], "aset requires exactly 3 arguments", "four arguments");
+    kept([1, 2], [createNumber(-1e400), createNumber(9)], "aset index must be a finite number", "a negative infinity");
+    kept([], [createNumber(0), createNumber(9)], "aset index 0 out of range", "the place 0 of an empty list");
+    kept([1], [createNumber(1), createNumber(9)], "aset index 1 out of range", "the place 1 of a list of one");
     const refused: [TLispValue, string][] = [
       [createNumber(2), "aset index 2 out of range"],
       [createNumber(-1), "aset index -1 out of range"],
@@ -776,7 +801,7 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect([printed.code, printed.out.startsWith("make-vector (n val)\n")]).toEqual([0, true]);
   });
 
-  test("S-25 the manual and the table of the documentation: each of the four names has one entry, under the node named, whose text in the source and in the built tlisp.info holds the sentences that say what the standalone runtime profile does with the name; the chapter Lexical Structure holds the sentences of the exponent and of the block comment, in the source and in the built tlisp.info", () => {
+  test("S-25 the manual and the table of the documentation: each of the four names has one entry, under the node named, in the source and in the built tlisp.info, whose text holds the sentences that say what the standalone runtime profile does with the name; the chapter Lexical Structure holds the sentences of the exponent and of the block comment, in the source and in the built tlisp.info", () => {
     const SOURCE = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const INFO = readFileSync(join(ROOT, "docs/tmax/tlisp.info"), "utf8");
     const TABLE = readFileSync(join(ROOT, "src/editor/api/documentation.ts"), "utf8");
@@ -810,6 +835,20 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     };
     expect([node("make-vector"), node("aref"), node("aset"), node("file-exists-p"), node("file-exists?")])
       .toEqual(["Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Files", "Standard Library"]);
+    // the node of each entry in the BUILT manual: the last header of a node above the line of the entry
+    const builtNode = (name: string): string => {
+      const all = INFO.split("\n");
+      const at = all.findIndex((line) => new RegExp(`^ -- Function: ${name.replaceAll("?", "\\?")}( |$)`).test(line));
+      if (at < 0) throw new Error(`no entry of ${name} in tlisp.info`);
+      for (let index = at; index >= 0; index--) {
+        const header = /^File: tlisp\.info,\s+Node: ([^,]+),/.exec(all[index]!);
+        if (header) return header[1]!.trim();
+      }
+      throw new Error(`no node above the entry of ${name} in tlisp.info`);
+    };
+    for (const name of ["make-vector", "aref", "aset", "file-exists-p", "file-exists?", "tlisp-form-complete-p"]) {
+      expect(builtNode(name), `${name}: its node in tlisp.info`).toBe(node(name));
+    }
     // the sentences of each entry that say what the standalone runtime profile does with the name, or when a form is whole
     const said: [string, string[]][] = [
       ["make-vector", ["In the standalone runtime profile @code{make-vector} makes the same list and takes exactly two arguments: a call with another number of arguments is the error @samp{make-vector requires exactly 2 arguments}.", "An @var{n} that is not finite (NaN, an infinity) is the error @samp{make-vector n must be a finite number}."]],
@@ -844,15 +883,21 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
       "An exponent is read only after a digit: @code{1e} is the number @code{1} and then the symbol @code{e}, and @code{1.e3} is the symbol @code{1.} and then the symbol @code{e3}.",
       "An exponent needs no space after it: @code{1e3x} is the number @code{1e3} and then the symbol @code{x}.",
       "The printer writes a finite number that is not zero in decimal, and with an exponent when its absolute value is @code{1e21} or more, or under @code{0.000001}: @code{(number-to-string 1e21)} gives @code{\"1e+21\"}, @code{(number-to-string 1e20)} gives @code{\"100000000000000000000\"} and @code{(number-to-string 1e-7)} gives @code{\"1e-7\"}.",
-      "The reader reads the text the printer writes for a finite number back as that number: @code{(read-from-string (number-to-string 1e21))} is @code{1e21}.",
-      "A number too large for the double reads as an infinity and prints @code{Infinity}, which the reader reads as a symbol.",
+      "The reader reads the text the printer writes for a finite number back as that number, with one exception: a negative zero prints as @code{0} and reads back as @code{0}.",
+      "@code{(read-from-string (number-to-string 1e21))} is @code{1e21}.",
+      "A number too large for the double, in absolute value, reads as an infinity and prints @code{Infinity} or @code{-Infinity}, which the reader reads as a symbol.",
     ]) {
       expect([lexical.includes(sentence), built.includes(asBuilt(sentence))], sentence).toEqual([true, true]);
     }
     expect(lexicalText).toContain("\n1e3   -1.5e3   2E-4   1e+21\n");
     // the example line of the entry of tlisp-form-complete-p, in the source and in the built manual
     expect([SOURCE.includes("(tlisp-form-complete-p \"(+ 1 2) #| open\")  ; => nil"), builtEntry("tlisp-form-complete-p").includes("(tlisp-form-complete-p \"(+ 1 2) #| open\") ; => nil")]).toEqual([true, true]);
-    // the description in the table of the documentation of the editor says the same of a block comment
-    expect(TABLE).toContain("a list, a string or a block comment not closed, a quote, a comment alone (no form before or after it), a blank text.");
+    // the description of tlisp-form-complete-p in the table of the documentation of the editor (its own entry
+    // in the table, not any place of the file) says the same of a block comment
+    const tableLines = TABLE.split("\n");
+    const tableAt = tableLines.findIndex((line) => line.includes("name: 'tlisp-form-complete-p',"));
+    const tableEnd = tableLines.findIndex((line, index) => index > tableAt && line.includes("name: '"));
+    const tableEntry = tableLines.slice(tableAt, tableEnd < 0 ? tableLines.length : tableEnd).join("\n");
+    expect(tableEntry).toContain("a list, a string or a block comment not closed, a quote, a comment alone (no form before or after it), a blank text.");
   });
 });
