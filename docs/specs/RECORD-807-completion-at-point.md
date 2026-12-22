@@ -118,56 +118,6 @@ names `round-1-client.log`; that log prints **1 ms** (22 against 21). The 0 ms i
 `round-1-fix-client-4.log` and `round-2-client.log` (21, 21 and 21). The chains of the end
 re-measure under the lock.
 
-## Round 2 — 2026-12-22, the grader at 16:52, the head `f7a416ab`
-
-The prompt was 47,171 bytes (11,793 tokens): the spec whole, the round-1 section, the findings not
-closed, and the live-half summary of three logs at the head. The verdict `GRADE: 8/10` — C-6 and
-C-9 NOT MET, the rest MET, C-11/C-12 deferred. Every row carried was read closed (F-1 to F-5, F-7,
-F-9). The coach was NOT run: one MAJOR was a defect my round-1 fix had introduced (the fire-guard
-read the module's `cap-hits`, which goes stale when the editor closes the popup at the model — the
-round-1 fix of MEMBER-4 silenced the trigger for the whole session after the first popup closed),
-and it was measured by the red-first run of the round before anything was fixed. The fixes of the
-round:
-
-- **The fire asks the editor whether a popup stands** (finding 1, MAJOR): a new FACTUAL read
-  `popup-at-point-open-p` of the popup primitive (the model's own state: a popup that a key of the
-  editor closed makes it answer nil, whatever a module of T-Lisp still holds). The guard of the fire
-  reads it (`(null (popup-at-point-open-p))`), not `cap-hits`. Rows: the reader nil/t/nil around an
-  insert and a closing key; the two-character walk through the real client (the word `buff`: `e`
-  opens the popup on `buffe`, `r` closes it and arms the pause, the fire opens it again on
-  `buffer`) — SEEN RED on the head `f7a416ab` (`red-modes-and-walk-2.log`: the popup never opened
-  again) before the change, green after. The inventories of the new primitive: the frozen list, the
-  count of the registry (495 → 496), the list of the callables (429), the count (393: 1721 → 1722),
-  the entry of the reference, the `.info` rebuilt.
-- **The reference entry of `completion-at-point-next` said "Gives nil"** (finding 2): the code
-  answers the number of the rows drawn when the selection moves, nil at an edge or when the session
-  was stale. The entry says what the code answers; the `.info` rebuilt.
-- **The cost of the fact the mapping path reads, measured** (finding 3): a mapped key of the insert
-  state at 500 rows costs the least of twelve **0-1 ms** with both reads of the buffer's text
-  included (`round-3-piece.log`, the `#807 COST` line) — beside the budget of C-7 (less than 20 ms),
-  and the reads are twice a `buffer-text`, not a decision.
-- **The line of the record that named the wrong log** (finding 4): the correction above.
-
-Tokens: prompt 47,171 / 11,793; verdict 4,281 / 1,070 (bytes / 4); coach none (0).
-
-## Round 3 — the decision of the user on Q-1 (2026-12-22, about 16:59, the answer: "3") and the rest of round 2
-
-The user chose **option 3: a settable list of modes** for the scope of the trigger (Q-1): the trigger
-arms only in a buffer whose major mode is in a settable list, default `(lisp lisp-interaction)`; a
-variable the init file can change (`completion-at-point-modes`) and one defun to set it
-(`completion-at-point-modes-set`), beside `completion-at-point-trigger-set`. Q-2 stands as built
-(leave). The rows of the decision — the list answered, the pause armed only in a buffer whose mode is
-in it (fundamental arms nothing), the popup fires in a buffer of lisp mode and does not fire in a
-buffer of markdown mode, the list set to markdown alone fires there and not in lisp — were **SEEN RED
-on the head `f7a416ab`** (`red-modes-and-walk-1.log`: the modes rows red for the absent names, the
-markdown row red for a popup that fired where the decision says none does) before the change. The
-fix: `cap-modes` (the default of the decision), the arming check
-`(member (major-mode-get) cap-modes)` in `completion-at-point-maybe-trigger`, the getter and the
-setter exported; the reference entries and the manual's trigger sentence; the inventories (393:
-1722 → 1724, the 429 group of the piece +2). The rows red first and green after; the mutants of the
-round: the arming unconditional again, the list built empty. The key `M-/` is NOT scoped by the
-list: the decision scopes the trigger arming alone.
-
 ## Round 1 — 2026-12-22, the grader at 16:06, the head `98adffcd`
 
 The prompt was 41,255 bytes (10,314 tokens): the spec whole, the measured-before-round-1 section, and
@@ -221,6 +171,71 @@ MEMBER-7). The fixes of the round, by class:
 
 Tokens: prompt 41,255 bytes / 10,314; verdict 4,849 / 1,212; coach prompt 26,708 / 6,677; coach
 answer 11,431 / 2,858 (bytes / 4).
+
+## Round 2 — 2026-12-22, the grader at 16:52, the head `f7a416ab`
+
+The prompt was 47,171 bytes (11,793 tokens): the spec whole, the round-1 section, the findings not
+closed, and the live-half summary of three logs at the head. The verdict `GRADE: 8/10` — C-6 and
+C-9 NOT MET, the rest MET, C-11/C-12 deferred. Every row carried was read closed (F-1 to F-5, F-7,
+F-9). The coach was NOT run: one MAJOR was a defect my round-1 fix had introduced (the fire-guard
+read the module's `cap-hits`, which goes stale when the editor closes the popup at the model — the
+round-1 fix of MEMBER-4 silenced the trigger for the whole session after the first popup closed),
+and it was measured by the red-first run of the round before anything was fixed. The fixes of the
+round:
+
+- **The fire asks the editor whether a popup stands** (finding 1, MAJOR): a new FACTUAL read
+  `popup-at-point-open-p` of the popup primitive (the model's own state: a popup that a key of the
+  editor closed makes it answer nil, whatever a module of T-Lisp still holds). The guard of the fire
+  reads it (`(null (popup-at-point-open-p))`), not `cap-hits`. Rows: the reader nil/t/nil around an
+  insert and a closing key; the two-character walk through the real client (the word `buff`: `e`
+  opens the popup on `buffe`, `r` closes it and arms the pause, the fire opens it again on
+  `buffer`) — SEEN RED on the head `f7a416ab` (`red-modes-and-walk-2.log`: the popup never opened
+  again) before the change, green after. The inventories of the new primitive: the frozen list, the
+  count of the registry (495 → 496), the list of the callables (429), the count (393: 1721 → 1722),
+  the entry of the reference, the `.info` rebuilt.
+- **The reference entry of `completion-at-point-next` said "Gives nil"** (finding 2): the code
+  answers the number of the rows drawn when the selection moves, nil at an edge or when the session
+  was stale. The entry says what the code answers; the `.info` rebuilt.
+- **The cost of the fact the mapping path reads, measured** (finding 3): a mapped key of the insert
+  state at 500 rows costs the least of twelve **0-1 ms** with both reads of the buffer's text
+  included (`round-3-piece.log`, the `#807 COST` line) — beside the budget of C-7 (less than 20 ms),
+  and the reads are twice a `buffer-text`, not a decision.
+- **The line of the record that named the wrong log** (finding 4): the correction above.
+
+Tokens: prompt 47,171 / 11,793; verdict 4,281 / 1,070 (bytes / 4); coach none (0).
+
+## Round 3 — the decision of the user on Q-1 (2026-12-22, about 16:59, the answer: "3") and the rest of round 2
+
+The user chose **option 3: a settable list of modes** for the scope of the trigger (Q-1): the trigger
+arms only in a buffer whose major mode is in a settable list, default `(lisp lisp-interaction)`; a
+variable the init file can change (`completion-at-point-modes`) and one defun to set it
+(`completion-at-point-modes-set`), beside `completion-at-point-trigger-set`. Q-2 stands as built
+(leave). The rows of the decision — the list answered, the pause armed only in a buffer whose mode is
+in it (fundamental arms nothing), the popup fires in a buffer of lisp mode and does not fire in a
+buffer of markdown mode, the list set to markdown alone fires there and not in lisp — were **SEEN RED
+on the head `f7a416ab`** (`red-modes-and-walk-1.log`: the modes rows red for the absent names, the
+markdown row red for a popup that fired where the decision says none does) before the change. The
+fix: `cap-modes` (the default of the decision), the arming check
+`(member (major-mode-get) cap-modes)` in `completion-at-point-maybe-trigger`, the getter and the
+setter exported; the reference entries and the manual's trigger sentence; the inventories (393:
+1722 → 1724, the 429 group of the piece +2). The rows red first and green after; the mutants of the
+round: the arming unconditional again, the list built empty. The key `M-/` is NOT scoped by the
+list: the decision scopes the trigger arming alone.
+
+**Round 3, the verdict (2026-12-22, the grader 17:44:50, the head `f24c3d61`): `GRADE: 9/10` — the
+bar.** Every criterion C-1 to C-10 MET, C-11/C-12 deferred; seven findings, all MINOR, none touching
+what the code does: the entry of `completion-at-point-next` (the answer at an edge is the number of
+the rows, only a stale session answers nil), the entry of `completion-at-point-maybe-trigger` (it did
+not name the list of modes), the comment and the titles of 429 (the 1721 → the 1724), the comment of
+the frozen list (piece 1's sentence cut), the census of the spec (3 primitives, 22 defuns), the
+beforeEach of the client file without a limit of its own (a red of the load is not the piece's), and
+the evidence logs taken before the head changed the inventory files. The grader checked standing: the
+fire reads `popup-at-point-open-p` (the walk seen red), the list of modes (the rows seen red), C-7 at
+the head (21/22/21 ms; C-n adds 1 ms, the printable key 0 ms). The MINORs were fixed in the commit
+after the verdict; the inventory readers, the piece rows and the client rows green at the head
+`4031c08f` (`round-3-inventories-at-head.log`, `round-3-piece-at-head.log`, `round-3-client-at-head.log`).
+Tokens: prompt 51,378 / 12,845; verdict 4,836 / 1,209 (bytes / 4); coach none (0) — the loop stops at
+the first 9.
 
 ## Evidence (written once, at the end)
 
