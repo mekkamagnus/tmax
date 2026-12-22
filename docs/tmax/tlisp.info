@@ -7191,17 +7191,13 @@ the last one named are ignored.  The folds are read with
           (markdown-code-spans 1)  ; => error "markdown-code-spans: no fontifier is reading the buffer. It is asked by the fontifier of a mode, while a frame is read"
           (markdown-code-spans)    ; => error "markdown-code-spans requires 1 argument: the line"
           (markdown-code-spans "1")  ; => error "markdown-code-spans argument 1 must be a number: the line"
-          ;; the buffer holds these lines:
+     For example, on a buffer whose first line is
+          ;; the buffer holds this line:
           ;; use `#todo` here
-          ;; #next
-          ;; a fontifier writes down the code of the first line, and is named for the mode shown:
-          (defvar my-code nil)  ; => nil
-          (defun my-fontify (lines) (setq my-code (markdown-code-spans 0)) t)  ; => my-fontify
-          (major-mode-fontify-set "fundamental" "my-fontify")  ; => "fundamental"
-          ;; a frame is read from the buffer: the fontifier is handed the whole of it
-          my-code                        ; => ((4 11))
-     The span is the run of backticks from the column 4 to the column
-     11, with ‘#todo’ inside.
+     a fontifier that asks ‘(markdown-code-spans 0)’ while it reads the
+     buffer is given ‘((4 11))’: the run of backticks from the column 4
+     to the column 11, with ‘#todo’ inside.  The next line, entered in
+     no run, gives ‘()’ unless it holds a span of its own.
 
  -- Function: find-heading-ranges
      Give, for each heading of the current buffer, a list of three: the
@@ -11053,30 +11049,30 @@ Node: Editor API --- Files297504
 Node: Editor API --- JSON314681
 Node: Editor API --- Processes319778
 Node: Editor API --- Folds373593
-Node: Editor API --- Key Bindings384594
-Node: Editor API --- Modules384960
-Node: Editor API --- Hooks391739
-Node: Editor API --- Loading392529
-Node: Editor API --- Syntax393750
-Node: Editor API --- Major Modes414492
-Node: Editor API --- Minor Modes432081
-Node: Editor API --- Plugins438192
-Node: Editor API --- Windows439161
-Node: Editor API --- Registers439956
-Node: Editor API --- LSP440755
-Node: Editor API --- Navigation442924
-Node: Editor API --- Count Prefix460915
-Node: Editor API --- Dired461368
-Node: Editor API --- Replace472078
-Node: Editor API --- Indent472898
-Node: Editor API --- Miscellaneous473523
-Node: Editor API --- AST543569
-Node: Editor API --- Clipboard547138
-Node: Editor API --- Terminal & Viewport547875
-Node: Editor API --- Browse URL553962
-Node: Editor API --- Confirmations558310
-Node: Testing Framework575578
-Node: Index576957
+Node: Editor API --- Key Bindings384352
+Node: Editor API --- Modules384718
+Node: Editor API --- Hooks391497
+Node: Editor API --- Loading392287
+Node: Editor API --- Syntax393508
+Node: Editor API --- Major Modes414250
+Node: Editor API --- Minor Modes431839
+Node: Editor API --- Plugins437950
+Node: Editor API --- Windows438919
+Node: Editor API --- Registers439714
+Node: Editor API --- LSP440513
+Node: Editor API --- Navigation442682
+Node: Editor API --- Count Prefix460673
+Node: Editor API --- Dired461126
+Node: Editor API --- Replace471836
+Node: Editor API --- Indent472656
+Node: Editor API --- Miscellaneous473281
+Node: Editor API --- AST543327
+Node: Editor API --- Clipboard546896
+Node: Editor API --- Terminal & Viewport547633
+Node: Editor API --- Browse URL553720
+Node: Editor API --- Confirmations558068
+Node: Testing Framework575336
+Node: Index576715
 
 End Tag Table
 

@@ -8210,19 +8210,15 @@ while it reads the buffer.  Asked outside a fontifier, it is an error.
 (markdown-code-spans)    ; => error "markdown-code-spans requires 1 argument: the line"
 (markdown-code-spans "1")  ; => error "markdown-code-spans argument 1 must be a number: the line"
 @end example
+For example, on a buffer whose first line is
 @example
-;; the buffer holds these lines:
+;; the buffer holds this line:
 ;; use `#todo` here
-;; #next
-;; a fontifier writes down the code of the first line, and is named for the mode shown:
-(defvar my-code nil)  ; => nil
-(defun my-fontify (lines) (setq my-code (markdown-code-spans 0)) t)  ; => my-fontify
-(major-mode-fontify-set "fundamental" "my-fontify")  ; => "fundamental"
-;; a frame is read from the buffer: the fontifier is handed the whole of it
-my-code                        ; => ((4 11))
 @end example
-The span is the run of backticks from the column 4 to the column 11, with
-@code{#todo} inside.
+a fontifier that asks @code{(markdown-code-spans 0)} while it reads the
+buffer is given @code{((4 11))}: the run of backticks from the column 4 to
+the column 11, with @code{#todo} inside.  The next line, entered in no run,
+gives @code{()} unless it holds a span of its own.
 @end deffn
 
 @deffn Function find-heading-ranges

@@ -130,7 +130,7 @@
     nil))
 
 (defun agenda-spans-of (name)
-  "Where the tags of NAME stand, as (start end) pairs, each from the hash to the end of the tag. A tag is a hash followed by letters, digits, a hyphen or an underscore, at the start of the name or after a character that is none of these: so a hash inside a word is no tag. The positions are counted in the units of the text (`substring` and `length` count so too; `string-char-at` counts characters): the span is read with `substring` alone, never with `string-char-at`. Exported for the module that colours the tags of a buffer (markdown/tags, issue #840): the word rule of a tag is read here alone, by the agenda and by the colours."
+  "Where the tags of NAME stand, as (start end) pairs, each from the hash to the end of the tag. A tag is a hash followed by letters, digits, a hyphen or an underscore, at the start of the name or after a character that is none of these: so a hash inside a word is no tag. The positions are counted in the units of the text (`substring` and `length` count so too; `string-char-at` counts characters): the span is read with `substring` alone, never with `string-char-at`. Exported for the module that colours the tags of a buffer (markdown/tags): the word rule of a tag is read here alone, by the agenda and by the colours."
   (if (string-contains-p "#" name)
     (string-match-spans "(?<![A-Za-z0-9_-])#[A-Za-z0-9_-]+" name)
     (list)))
