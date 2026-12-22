@@ -2,14 +2,15 @@
 
 The spec: [SPEC-811-agent-state-by-manifest.md](SPEC-811-agent-state-by-manifest.md). The branch `issue-811-b`,
 from `origin/main` `202b0631`. The tab `work-807-completion-popup` (WHICH713). The grader: glm-5.4[1m], headless;
-the bar 9; the coach before the fix of every round below the bar; the cap ten.
+the bar 9; the coach before the fix of every round below the bar; the cap ten. The kit and the logs are outside
+the tree (`GRADE/811b/`, untracked).
 
 ## Before the first row (2026-12-22, 21:15 to 21:45)
 
 - Read: the issue with its comments, the spec of the first piece whole, `terminal-manager.ts`, `agent-ops.ts`
   whole, the signatures of `shell-ops.ts`, the head of the record of the first piece.
 - **The license of herdr**: herdr.dev — "The app, herdr-core and Herdr TUI are open source under Apache 2.0".
-- **The census of the manifests** (READ ONLY; `GRADE/811b/census-manifests.ts`, `census-shapes.ts`, untracked):
+- **The census of the manifests** (READ ONLY; `GRADE/811b/census-manifests.ts`, `census-shapes.ts`):
   22 files, 144 rules, version `2026.10.11.1` for claude and codex. Regions: `bottom_non_empty_lines(N)` ×69,
   `whole_recent` ×41, `osc_title` ×19, `osc_progress` ×6, seven others ×9. States: blocked ×62, working ×56,
   idle ×19, unknown ×7 — no `done`. Keys of a rule beyond the four of its head: `visible_blocker` ×59,
@@ -18,11 +19,103 @@ the bar 9; the coach before the fix of every round below the bar; the cap ten.
 - **The regexes of T-Lisp**: `string-match-spans` alone, with `gu` or `giu`; no flags given by a caller — hence
   `regexp-test` (C-9).
 - **The title**: nothing in `src/core/terminal-screen.ts` or `terminal-history.ts` reads an OSC title.
+- **The RegExp of Bun 1.4.5**: the modifiers `(?i:…)` compile; `\x{…}` and `\A` do not (the Unicode mode) —
+  `GRADE/811b/probe-flags.ts`.
+
+## The rows before a line (21:50 to 22:05)
+
+22 rows written first, on a tree where nothing of the piece stood; a stub that answers nothing was put in for the
+one export the file names, so that the file loads and each row is red BY NAME: **22 red, 0 green**
+(`GRADE/811b/red-1.log`). The file of the first piece (`agent-of-terminal-811.test.ts`, 15 rows) is removed: nine
+of its rows pinned the trace on the screen and the status `exited`, which this piece replaces; the others are
+carried into the new file.
+
+## The build (22:05 to 23:25) — `a0f4f013`, `fd60856d`
+
+TypeScript: `terminal-facts` in place of `agent-of-terminal` (`src/editor/api/agent-ops.ts`), the title kept by the
+terminal (`keepTitle` in `src/core/terminal-manager.ts`), `regexp-test` (`src/tlisp/stdlib.ts`). T-Lisp:
+`src/tlisp/core/agents/state.tlisp` (the engine) and 23 files of data beside it, written by
+`scripts/translate-agent-manifests.ts`: **127 rules of 144 carried, 17 dropped** (the translator prints each with
+its reason: a region tmax does not read, or a pattern that cannot be written for JavaScript — 4 of the 17 are of
+claude, 5 of codex). Three rules of tmax for claude (`tmax_turn_done`,
+`tmax_trust_dialog`, `tmax_first_run_continue`) and a manifest without a rule for codebuddy. Required at startup in
+`bindings/normal.tlisp`.
+
+The file of the piece: `test/unit/agent-state-manifest-811b.test.ts`, **27 rows**. The three inventories: 429 (23),
+the registry (12), 393 (25) — the callables are the 1729, the primitives of the registry stay 496 (`terminal-facts`
+in the place of `agent-of-terminal` in `.chore44-baseline/api-names-static.txt`). The manual: six pages
+(`agent-of-terminal`, `agent-state-of`, `agent-manifest-for`, `agent-manifests-set`, `terminal-facts`,
+`regexp-test`) and `tlisp.info`.
+
+### What the first green run taught (each fault read from its own error)
+
+- **F-1 — the body of a module stands INSIDE its `defmodule`.** The first files closed the form on the export line:
+  the variables landed outside the module and a qualified name found nothing. Both writers (the translator, the
+  engine) were fixed.
+- **F-2 — `nil` is not a list in T-Lisp.** `dolist`, `append`, `car`, `nth`, `cadr` refuse it, and an empty list is
+  true: the first loops never ended. Every list is guarded before it is read, a list is built by `filter`, a loop
+  ends on `(not (null x))`.
+- **F-3 — a key a rule does not have must hold by itself.** `regex` and `any` absent were read as "does not hold":
+  nine of ten red rows were this one fault.
+- **F-4 — `screen` is a string too.** The region of the title was told by `stringp`: every rule of the screen was
+  read on the title.
+- **F-5 — a backslash that a pattern keeps is written FOUR times in a file of T-Lisp** (the escapes of a string are
+  decoded twice; the convention "#151" of the modules) and twice through a code string given to `executeTlisp`.
+  The translator wrote two: every pattern of the 23 files had lost its backslashes, silently. A row that hands a
+  pattern back to T-Lisp must double them too (`lispPattern` in the file).
+- **F-6 — the match of the HIGHEST priority wins**, whatever the order of the file (a manifest made by an init is
+  not sorted; a rule without a priority has none).
+- **F-7 — a variable of a module cannot be set by `setq` from outside.** The piece has the setter the other
+  modules have: `agent-manifests-set` (C-7).
+- **F-8 — a region is one string** (`"title"`, `"(bottom 12)"`, `"screen"`), as the files write it; the title is
+  read as one line by a rule of a line.
+- **F-9 — an empty screen is not an error**: `agent-state-of` with no list of lines reads the empty text (found by
+  the measure of the cost).
+- **F-10 — the capture of the first piece holds 19 TITLES**: `✳ Claude Code` at the prompt (set at the bytes 7973,
+  19523, 29755), `◐`/`◑ Claude Code` during a turn. It holds too `]7501;` (the protocol by which an agent reports
+  itself: a later piece), `]11;` and `]8;`. On it the engine answers `idle` at the prompt (12288), `done` at
+  20480 and `working` at 28672 — by the rule of the TITLE, `osc_title_working`, not by the rule of the screen.
+
+### M-2 — the measure on the real agent (22:45 to 23:10; `GRADE/811b/real-agent.test.ts`)
+
+A REAL Claude Code (v2.1.329) in a terminal of a PRIVATE editor through the REAL client: a daemon of the process on
+a private socket, the client in a pseudo-terminal of 120 × 40, a private HOME with a copy of the settings of Claude
+Code alone (the provider), `SPC !` for a shell, `claude` typed, a turn typed. Every 120 ms the editor was asked
+`agent-of-terminal`, `terminal-facts` and the lines of the screen. Ten runs (the first nine taught the walk through the first screens
+and the converter of the answers of the daemon); the
+paper of the last is the fixture `test/fixtures/terminal-811b/claude-real-811b.json` (six moments; the path of the
+folder of work cut to `<work>`; no name or path of the user — checked by the script that curates it).
+
+- **A** — the shell alone: no agent.
+- **B — the first run in a HOME that never ran it, three screens before the prompt**:
+  1. an animated welcome (`Syntax theme: Monokai Extended (ctrl+t to disable)`): it goes on by itself after Enter;
+  2. `Security notes … Press Enter to continue`: the program WAITS for a key;
+  3. the dialog of trust of the folder: `❯ No, exit` / `Yes, I trust this folder` / `Enter to confirm · Esc to
+     cancel`, with **No, exit selected** — Enter there ends the program (measured: the walk pressed Enter and the
+     agent was gone). It WAITS for a key.
+  **No rule of herdr knows the two that wait**: the engine answered `idle`, `default_known_agent_idle_fallback`,
+  for both (the fixture keeps it as `measured`). Two rules of tmax were written on these two screens
+  (`tmax_first_run_continue`, 900; `tmax_trust_dialog`, 980) and the rows pin `blocked` for both.
+- **The title comes after the dialog of trust**: before it the title is `nil`; then `✳ Claude Code`.
+- **C — a turn** (`Reply with the single word pong and nothing else.`): `idle` by `osc_title_idle`; then
+  `working` by `osc_title_working` (`◐ Claude Code`, `◑ Claude Code`); then `done` by `tmax_turn_done` on
+  `✻ Sautéed for 5s · done 11:09 PM` with the title back to `✳` (250). The answer was `⏺ pong`.
+  At the FIRST sample read working the screen holds `✢ Gitifying…` and no `esc to interrupt` yet: without the
+  title the screen still says `working`, by `live_turn_working` of herdr (a line of thought). A row pins it — the
+  sentence first written there ("the screen does not know yet") was false, and the row said so.
+- **E — the end**: `/exit`: the title is set to the EMPTY string, then the program is gone and the terminal is no
+  agent. `/exit` + Enter typed in ONE write reached Claude Code as `/` alone once its menu of commands had opened;
+  the measure types in three writes. Not a fault of this piece (the terminal of tmax gave the bytes as they came);
+  noted for the tab that owns the terminal mode.
+- **The cost** (`GRADE/811b/cost.test.ts`, 23:20, a machine under the load of another tab): `terminal-facts`
+  140 to 170 ms by call (the one read of `ps`); the engine alone 2.6 ms on an empty screen, 4.0 on a turn, 6.0 on
+  the end of a turn (fifteen rules, the patterns compiled by call); `agent-of-terminal` 177 to 196 ms. A list of
+  ten agents would cost about 60 ms of engine and one read of `ps`: asked when a list opens, never at a key.
 
 ## Findings
 
-(none yet)
+(none from the grader yet: round 1 has not run)
 
-## Measured before round 1
+## Round 1
 
-(to be written with the capture of the real agent)
+(not yet)

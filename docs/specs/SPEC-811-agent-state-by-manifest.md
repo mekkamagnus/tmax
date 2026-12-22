@@ -2,7 +2,7 @@
 
 - **Issue**: [#811](https://github.com/mekkamagnus/tmax/issues/811) — the second piece of it; the first is
   [SPEC-811-agent-of-terminal.md](SPEC-811-agent-of-terminal.md) (landed `d130172b`).
-- **Status**: proposed (2026-12-22, 21:40) — not built.
+- **Status**: built (2026-12-22, 23:25; `a0f4f013`, `fd60856d`), 27 rows green alone — NOT graded yet.
 - **Branch**: `issue-811-b`, from `origin/main` `202b0631`.
 
 ## Goal
@@ -52,15 +52,19 @@ rules says so in its first lines.
   `source`, and `rules` in the order of their priority (the highest first). A rule: `id`, `state`, `priority`,
   `region` and its match — `regex` with `regex-flags` (the text of the region as a whole), `line-regex` with
   `line-flags` (one line at a time), `contains` (every string, in the text), `any`/`all`/`not` of sub-conditions.
-  Three regions are read: `title`; `(bottom N)`, the last N lines of the screen that are not blank; `screen`.
+  Three regions are read, each ONE string: `"title"`; `"(bottom N)"`, the last N lines of the screen that are not blank;
+  `"screen"`. The match of the HIGHEST priority wins, whatever the order of a file (measured: a manifest made by an init is not
+  sorted); a rule without a priority has none.
 - **The translator is kept** (`scripts/translate-agent-manifests.ts`): it reads the folder of herdr, writes the
   data files and prints what it dropped; the update of the rules is one run. The keys `visible_blocker`,
   `visible_working`, `visible_idle` and `skip_state_update` are hints of the state machine of herdr and are not
   carried; the rules that used them are carried as plain rules.
 - **The engine is T-Lisp** (`src/tlisp/core/agents/state.tlisp`): the first manifest whose `program` or alias is
-  the first known name in `programs` names the agent; its first rule that matches (the order is the priority) gives
+  the first known name in `programs` names the agent; of its rules that match, the one with the highest priority gives
   the state and its `label`; none matched → `idle`, `default_known_agent_idle_fallback`. The bottom lines come from
   `shell-get-lines`. One builtin is added to the interpreter for the flags of a pattern: `regexp-test`.
+- **An init corrects the data through the setter** `agent-manifests-set` (the convention of the other modules): a
+  variable of a module cannot be set by `setq` from outside (measured).
 - **The answer** of `agent-of-terminal` (no argument → a list; one id → a hashmap or `nil`):
   `{id, agent, status, label, folder, alive, title}`.
 
@@ -81,11 +85,15 @@ rules says so in its first lines.
   whose family runs a shell alone is not an agent, whatever its screen holds — the footer of claude included.
 - **C-6** No `exited`. The list holds the agents whose program is alive; an agent whose program ended is not in
   the list and `(agent-of-terminal <id>)` answers `nil` for its terminal.
-- **C-7** An init can correct a rule without a new build: a manifest is a variable; a rule added to it is
-  honoured at the next call.
-- **C-8** Measured on the real agent: a capture of Claude Code in a terminal of a private editor, through the
-  real client — the title it sets and its bottom lines at the prompt, during a turn and after it — is a fixture
-  (`test/fixtures/terminal-811b/`) and the rows read it.
+- **C-7** An init can correct a rule without a new build: `agent-manifests-set` makes a list of manifests the
+  one the engine reads, and the first that names a program wins.
+- **C-7b** The cost: the engine answers for the screen of claude and its fifteen rules in under 40 ms (measured
+  2.6 to 6.0); the time of the one read of `ps` is printed.
+- **C-8** Measured on the real agent (Claude Code v2.1.329 in a terminal of a private editor, through the real
+  client): six moments are a fixture (`test/fixtures/terminal-811b/claude-real-811b.json`) and the rows read it —
+  the welcome of a first run, its security notes, its dialog of trust, the prompt, a turn, the end of a turn; with
+  the title the program set and without it. The two screens of a first run that wait for a key answer `blocked`
+  by two rules of tmax (no rule of herdr knows them: measured, the engine said `idle`).
 - **C-9** `regexp-test` (`pattern text &optional flags` → `t` or `nil`; a pattern that does not compile → an
   error), in the inventories (429, 393, the frozen list, the registry).
 - **C-10** The TS `agent-of-terminal` of the first piece is removed; the four inventories and the page of the
@@ -95,7 +103,8 @@ rules says so in its first lines.
 ## The census of each class
 
 - Callables removed from TypeScript: `agent-of-terminal` (1). Added to TypeScript: `terminal-facts`, `regexp-test`.
-  Added to T-Lisp: `agent-of-terminal`, `agent-manifest-for`, `agent-state-of`, `agent-rule-matches-p`.
+  Added to T-Lisp: `agent-of-terminal`, `agent-manifests-set`, `agent-manifest-for`, `agent-state-of` (the callables of
+  the list are the 1729; the primitives of the registry stay 496).
 - Modules added: `src/tlisp/core/agents/state.tlisp` and 23 files of data. Neighbours: the four inventories, the
   page readers (424, 425) if a module calls `key-bind` (none does), the page of `agent-of-terminal` in
   `docs/tmax/tlisp.texinfo`, the test file of the first piece.
@@ -107,9 +116,9 @@ rules says so in its first lines.
 - **Q-1** A terminal whose agent ended. Recommended (as built, C-6): not in the list, `nil` for its id; the facts
   still name its programs, for piece 3 if a list of the ended is wanted.
 - **Q-2** `done`. The manifests of herdr have no rule of `done` (their states are blocked, working, idle, unknown);
-  the marker of the first piece for claude (`· done m:ss` on a bottom line, without `esc to interrupt`) becomes
-  a rule of tmax in the manifest of claude, below the rules of `working`. Recommended: as built, measured on the
-  real agent (C-8).
+  the marker of the first piece for claude (`· done m:ss` on a bottom line, without `esc to interrupt`) is
+  a rule of tmax in the manifest of claude (`tmax_turn_done`, 500), below the rules of `working`. **Measured on the
+  real agent**: `✻ Worked for 3s · done 11:06 PM` → `done`. Recommended: as built.
 - **Q-3** The regions tmax does not read (`osc_progress`, `after_last_horizontal_rule`,
   `after_last_prompt_marker`, `last_non_empty_above_prompt_box`, `prompt_box_body`,
   `whole_recent_without_current_prompt_marker`, `before_current_prompt_marker`, `top_non_empty_lines`) — their
@@ -118,6 +127,18 @@ rules says so in its first lines.
   rule → `idle` by the fallback, said so. Recommended: as built; a rule comes when a capture of it is made.
 - **Q-5** The 22 agents carried are measured for claude alone (C-8). Recommended: the others stand on the
   translation (a row by file: the translation of the manifest is the data of the file).
+
+- **Q-6** The first run of Claude Code (measured, M-2): its welcome screen goes on by itself and answers `idle`,
+  its security notes (`Press Enter to continue`) and its dialog of trust (`No, exit` is selected) wait for a key
+  and answer `blocked` by two rules of tmax. Recommended: as built.
+- **Q-7** `done` stays as long as the line of the end is on the screen (measured: a slash typed at the prompt
+  opens the menu of the commands and the state is still `done`). Recommended: as built — it changes when the
+  next turn starts or the line leaves the screen; a rule that ends it sooner is an init's.
+- **Q-8** The 17 rules of herdr that tmax drops (8 regions not read, patterns not portable): among them three
+  rules of claude for its prompts of permission (`bash_permission_prompt`, `generic_permission_prompt`,
+  `live_blocked_form`). Recommended: leave; a capture of a real prompt of permission gives a rule of tmax.
+- **Q-9** A title that is the EMPTY string (measured: Claude Code sets it at its exit): the facts answer `""`, and
+  no rule of the title matches it. Recommended: as built.
 
 ## Out of this piece
 

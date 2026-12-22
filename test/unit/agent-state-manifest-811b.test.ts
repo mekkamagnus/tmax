@@ -487,3 +487,23 @@ describe("#811 piece 1b — the reference and the inventories", () => {
     expect(names).not.toContain("agent-of-terminal");
   });
 });
+
+describe("#811 piece 1b — the cost", () => {
+  test("C-7 the engine answers for the screen of claude and its fifteen rules in under 40 ms; the facts alone make the read of the table of processes (its time is printed)", { timeout: 60_000 }, () => {
+    const fixture = JSON.parse(readFileSync(join(REPO, "test/fixtures/terminal-811b/claude-real-811b.json"), "utf8")) as { moments: { name: string; title: string | null; lines: string[] }[] };
+    const done = fixture.moments.find((m) => m.name === "done")!;
+    const lines = `(list ${done.lines.map((l) => lisp(l)).join(" ")})`;
+    const code = `(agent-state-of editor/agents/claude/claude-manifest ${lisp(done.title!)} ${lines})`;
+    expect(val(piece.ed, code)).toMatchObject({ state: "done" });
+    const t0 = performance.now();
+    for (let i = 0; i < 10; i++) val(piece.ed, code);
+    const ms = (performance.now() - t0) / 10;
+    // measured 2026-12-22 at 23:20 (GRADE/811b/cost.test.ts): 6.0 ms by call, 4.0 for a turn, 2.6 on an empty screen
+    console.log(`the engine, claude, the end of a turn: ${ms.toFixed(2)} ms by call`);
+    expect(ms).toBeLessThan(40);
+    const t1 = performance.now();
+    val(piece.ed, "(terminal-facts)");
+    // the same measure: 140 to 170 ms by call on a machine under the load of another tab (one read of ps)
+    console.log(`the facts, no terminal open: ${(performance.now() - t1).toFixed(1)} ms by call`);
+  });
+});

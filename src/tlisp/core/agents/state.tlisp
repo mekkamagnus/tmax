@@ -177,7 +177,8 @@ region reads of LINES — the lines of the screen that are not blank."
          (on-title (equal region "title"))
          ;; the title is one line: a rule of a line reads it as such
          (chosen (if on-title (list title) (agent-lines-for region lines)))
-         (text (if on-title title (string-join "\n" chosen))))
+         ;; a screen with no line reads as the empty text (nil is not a list here)
+         (text (if on-title title (if chosen (string-join "\n" chosen) ""))))
     (and text (agent-condition-matches-p rule text chosen) t)))
 
 ;; ── a manifest ─────────────────────────────────────────────────────────────────────────────────────────────
