@@ -52,6 +52,7 @@ import { createFaceOps } from "./api/face-ops.ts";
 import { createGrepOps } from "./api/grep-ops.ts";
 import { createGhostOps } from "./api/ghost-ops.ts";
 import { createAtPointPopupOps } from "./api/at-point-popup-ops.ts";
+import { createTimerOps } from "./api/timer-ops.ts";
 import { createTextObjectsOps } from "./api/text-objects-ops.ts";
 import { createJumpOps } from "./api/jump-ops.ts";
 import { focusedPaneWidth } from "../frontend/render/horizontal-scroll.ts";
@@ -672,6 +673,13 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         const bufferKey = (): string => ctx.access.getModel().currentFilename ?? nameOfCurrentBuffer(ctx.access.getModel()) ?? "*scratch*";
         return createAtPointPopupOps(write, bufferKey);
       },
+    },
+
+    // ── #807 piece 2: a timer that T-Lisp can arm (the pause of the completion trigger) ──
+    {
+      name: "timer",
+      factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> =>
+        createTimerOps({ evalTlisp: ctx.evalTlisp, reportCallbackError: ctx.reportCallbackError }),
     },
 
     // ── text objects (continued) ────────────────────────────────────────

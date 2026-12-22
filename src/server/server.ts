@@ -37,6 +37,7 @@ import type {
   VariableDocumentation,
 } from './rpc/types.ts';
 import { PROTOCOL_VERSION } from './rpc/types.ts';
+import { currentScope } from '../tlisp/evaluation-scope.ts';
 import type { ServerContext, ClientRecord, FrameObservability } from './rpc/handlers/context.ts';
 import { createEditingHandlers, tlispStringOf } from './rpc/handlers/editing.ts';
 import { createFramesHandlers } from './rpc/handlers/frames.ts';
@@ -361,6 +362,26 @@ export class TmaxServer {
       const terminal = new TerminalIOImpl(true); // dev mode for server
       const filesystem = new FileSystemImpl();
       this.editor = new Editor(terminal, filesystem);
+
+      // #807 piece 2: a popup that was set in the model with NO KEY IN FLIGHT (the completion trigger's
+      // pause, a timer) reaches no frame by itself — `frameToEditorState` reads `frame.atPointPopup`,
+      // which only a sync on an RPC op writes. This listener hands the popup to the frame the mutation's
+      // scope names (a key press names its frame; the timer names the frame it was armed from), and, when
+      // no frame is in the scope (a command of the socket), to every frame, the way an eval of the socket
+      // is. Only a CHANGE of the popup does work.
+      let lastPopupSeen: unknown = null;
+      this.editor.onStateChange(() => {
+        const popup = this.editor.getState().atPointPopup ?? null;
+        if (popup === lastPopupSeen) return;
+        lastPopupSeen = popup;
+        // Only a scope that NAMES a frame is handed the popup here. A change of the model with no
+        // scope (a pre-operation sync) or with a frameless scope is not: a popup shown by a command of
+        // the socket reaches the frames through the syncs of the request itself (the rule of piece 1),
+        // and handing it here would clobber the popup another frame holds.
+        const owner = currentScope()?.owner;
+        const frame = owner !== undefined ? this.frames.get(owner) : undefined;
+        if (frame) frame.atPointPopup = popup;
+      });
 
       // Load the self-hosted trt (T-Lisp Runtime Testing) framework. The framework is authored
       // in T-Lisp (src/tlisp/core/trt/*.tlisp); this bootstrap registers the bridge builtins and

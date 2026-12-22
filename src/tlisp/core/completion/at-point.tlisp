@@ -1,0 +1,295 @@
+(defmodule editor/completion/at-point
+  (export completion-at-point completion-at-point-hide completion-at-point-maybe-trigger
+          completion-at-point-prefix completion-at-point-functions completion-at-point-run-sources
+          completion-at-point-sources-set completion-at-point-hits completion-at-point-table
+          completion-at-point-table-reset completion-at-point-delay completion-at-point-delay-set
+          completion-at-point-trigger-set completion-at-point-next completion-at-point-prev
+          completion-at-point-accept cap-source-callables cap-timer-fire cap-candidate-of cap-hide)
+
+;; at-point.tlisp --- #807 piece 2: the completion at point, in the popup at a point of the buffer (the
+;; popup itself is piece 1: `popup-at-point-show`). T-Lisp decides WHAT the completion offers: the
+;; sources are pluggable (`completion-at-point-sources-set`), the default source is every callable of
+;; the editor cached by the generation of the registry, the hits are ordered (the names that begin with
+;; the word first, then the others, alphabetical in each group), and the popup names its own keys
+;; (C-n, C-p, Tab and M-/, each with the form of its session — the frames of a daemon share one
+;; interpreter, so the state is kept for the last popup opened alone). The trigger opens the popup when
+;; the typing rests (`completion-at-point-maybe-trigger` arms a pause with `run-after`; the handler of
+;; the insert state offers it after an inserted character). Nothing here decides where the popup goes.
+
+;; ── the candidates ──────────────────────────────────────────────────────────────────────────────────
+(defvar cap-table nil)
+(defvar cap-table-gen -1)
+;; How many rows the popup takes at most (the count says what does not fit).
+(defvar cap-visible 10)
+;; The pause of the trigger, in milliseconds (the decision of the user: 200 ms as corfu).
+(defvar cap-delay 200)
+;; Whether the trigger arms at all.
+(defvar cap-trigger t)
+;; The sources of the contract: the names of the functions each answering (start end table) or nil;
+;; the first that answers wins.
+(defvar cap-sources (list "cap-source-callables"))
+
+;; ── the state of the live popup (kept for the last popup opened alone) ─────────────────────────────
+(defvar cap-live -1)
+(defvar cap-hits nil)
+(defvar cap-selected 0)
+(defvar cap-window 0)
+(defvar cap-start 0)
+(defvar cap-end 0)
+(defvar cap-line 0)
+(defvar cap-buffer "")
+;; The pause: the id of the timer, and the place it was armed at.
+(defvar cap-timer nil)
+(defvar cap-armed nil)
+
+(defun cap-candidate-of (details)
+  "Make a candidate of the DETAILS of a callable: its name as the value and the display, the details as its metadata."
+  (hashmap "value" (hashmap-get details "name")
+           "display" (hashmap-get details "name")
+           "metadata" details))
+
+(defun completion-at-point-table ()
+  "Answer the candidates of every callable of the editor, built once by the generation of the registry."
+  (let ((gen (module-registry-generation)))
+    (if (= gen cap-table-gen)
+      cap-table
+      (progn
+        (set! cap-table (mapcar "cap-candidate-of" (callable-command-details)))
+        (set! cap-table-gen gen)
+        cap-table))))
+
+(defun completion-at-point-table-reset ()
+  "Forget the candidates of the callables: the next ask builds them again.  Gives nil."
+  (progn (set! cap-table nil) (set! cap-table-gen -1) nil))
+
+;; ── the contract: the sources ───────────────────────────────────────────────────────────────────────
+(defun completion-at-point-functions ()
+  "Answer the sources of the completion at point: a list of the names of the functions, each asked with the start, the end and the text of the symbol and answering (start end table) or nil; the first that answers wins."
+  cap-sources)
+
+(defun completion-at-point-sources-set (sources)
+  "Set the SOURCES of the completion at point: a list of the names of the functions, each asked with the start, the end and the text of the symbol and answering (start end table) or nil; the first that answers wins.  Gives nil."
+  (progn (set! cap-sources sources) nil))
+
+(defun cap-answer-p (answer)
+  "Say whether ANSWER is a (start end table) of the contract: a list of three, two numbers and a list."
+  (and (listp answer)
+       (= (length answer) 3)
+       (numberp (nth 0 answer))
+       (numberp (nth 1 answer))
+       (listp (nth 2 answer))))
+
+(defun completion-at-point-run-sources (sources start end text)
+  "Ask the SOURCES in their order with the START, the END and the TEXT of the symbol, and answer the (start end table) of the first that answers one, or nil when none does."
+  (if (null sources)
+    nil
+    (let ((answer (funcall (car sources) start end text)))
+      (if (cap-answer-p answer)
+        answer
+        (completion-at-point-run-sources (cdr sources) start end text)))))
+
+(defun cap-source-callables (start end text)
+  "Answer every callable of the editor as the table of the completion: (start end table)."
+  (list start end (completion-at-point-table)))
+
+;; ── the symbol before the cursor ────────────────────────────────────────────────────────────────────
+(defun completion-at-point-prefix ()
+  "Answer the symbol before the cursor: (start-column prefix end-column); the prefix is empty and the start is the cursor when no character of a symbol is before it. The characters of a symbol are those of a name of T-Lisp, as the reader of the tokenizer reads them."
+  (let ((end (cursor-column)))
+    (let ((head (substring (buffer-line (cursor-line)) 0 end)))
+      (let ((spans (string-match-spans "[a-zA-Z0-9_+*/=<>!?&#:-]*$" head t)))
+        (if (null spans)
+          (list end "" end)
+          (let ((start (car (car spans))))
+            (list start (substring head start end) end)))))))
+
+;; ── the order of the hits (the record of the spike, M-9: the builtin for ^word, then one filter) ────
+(defun cap-not-begins (input hits)
+  "Answer the HITS whose display does not begin with INPUT (the second group of the order, in the order of the table)."
+  (filter (lambda (hit) (not (string-prefix-p input (hashmap-get hit "display")))) hits))
+
+(defun cap-hits-of (input table)
+  "Answer the candidates of TABLE that match INPUT: the ones that begin with INPUT first, then the others, alphabetical in each group (the order of the table is kept in both)."
+  (append (orderless-filter-candidates (concat "^" input) table)
+          (cap-not-begins input (orderless-filter-candidates input table))))
+
+(defun completion-at-point-hits (input)
+  "Answer the NAMES of the callables that match INPUT, in the order of the popup (the first group, then the second, alphabetical in each)."
+  (mapcar (lambda (hit) (hashmap-get hit "display")) (cap-hits-of input (completion-at-point-table))))
+
+;; ── the slices of a list ────────────────────────────────────────────────────────────────────────────
+(defun cap-slice (items from count)
+  "Answer COUNT items of ITEMS from the index FROM (all that are left when there are fewer)."
+  (cond ((or (<= count 0) (null items)) (list))
+        ((> from 0) (cap-slice (cdr items) (- from 1) count))
+        (t (cons (car items) (cap-slice (cdr items) 0 (- count 1))))))
+
+(defun cap-doc-of (hit)
+  "Answer the first line of the documentation of a HIT, from its metadata; an empty string when there is none."
+  (let ((meta (hashmap-get hit "metadata")))
+    (if meta
+      (or (hashmap-get meta "documentation") "")
+      "")))
+
+(defun cap-rows-of (from)
+  "Answer the rows of the window that starts at FROM: the display of the hit and the first line of its documentation, made for the rows SHOWN only."
+  (mapcar (lambda (hit) (list (hashmap-get hit "display") (cap-doc-of hit)))
+          (cap-slice cap-hits from cap-visible)))
+
+;; ── the popup ───────────────────────────────────────────────────────────────────────────────────────
+(defun cap-clear ()
+  "Forget the state of the live popup: every key of every popup is stale after it."
+  (progn (set! cap-live -1) (set! cap-hits nil) (set! cap-window 0) (set! cap-selected 0) (set! cap-armed nil)))
+
+(defun completion-at-point-hide ()
+  "Close the popup of the completion at point, and forget its state."
+  (progn (popup-at-point-hide) (cap-clear)))
+
+(defun cap-keys-of ()
+  "Answer the keys of the popup of the live session, each with the form of its session."
+  (list (list "C-n" (concat "(completion-at-point-next " (number-to-string cap-live) ")"))
+        (list "C-p" (concat "(completion-at-point-prev " (number-to-string cap-live) ")"))
+        (list "Tab" (concat "(completion-at-point-accept " (number-to-string cap-live) ")"))
+        (list "M-/" (concat "(cap-hide " (number-to-string cap-live) ")"))))
+
+(defun cap-draw ()
+  "Draw the popup of the live session again: the window of the rows, the row selected WITHIN the window, the keys, and the count when more match than are shown."
+  (let ((total (length cap-hits)))
+    (popup-at-point-show cap-line cap-start (cap-rows-of cap-window) (- cap-selected cap-window) (cap-keys-of)
+      (if (> total cap-visible) (concat (number-to-string (- total cap-visible)) " more") ""))))
+
+(defun cap-show (start end hits)
+  "Show the popup for the HITS of the symbol from START to END: the first window of rows, the first row selected, the keys of a new session."
+  (progn
+    (set! cap-live (+ cap-live 1))
+    (set! cap-hits hits)
+    (set! cap-selected 0)
+    (set! cap-window 0)
+    (set! cap-start start)
+    (set! cap-end end)
+    (set! cap-line (cursor-line))
+    (set! cap-buffer (buffer-current))
+    (cap-draw)))
+
+;; ── the keys of the popup ───────────────────────────────────────────────────────────────────────────
+(defun completion-at-point-next (session)
+  "Move the selection of the session SESSION one row down (the last row stops it), and scroll the window when the selection leaves it; a stale session closes the popup and does nothing."
+  (if (= session cap-live)
+    (progn
+      (if (< cap-selected (- (length cap-hits) 1))
+        (progn
+          (set! cap-selected (+ cap-selected 1))
+          (if (>= cap-selected (+ cap-window cap-visible))
+            (progn
+              (set! cap-window (+ (- cap-selected cap-visible) 1))
+              (let ((last-window (- (length cap-hits) cap-visible)))
+                (if (> cap-window last-window) (set! cap-window last-window))))))
+        nil)
+      (cap-draw))
+    (progn (popup-at-point-hide) nil)))
+
+(defun completion-at-point-prev (session)
+  "Move the selection of the session SESSION one row up (the first row stops it), and scroll the window when the selection leaves it; a stale session closes the popup and does nothing."
+  (if (= session cap-live)
+    (progn
+      (if (> cap-selected 0)
+        (progn
+          (set! cap-selected (- cap-selected 1))
+          (if (< cap-selected cap-window) (set! cap-window cap-selected)))
+        nil)
+      (cap-draw))
+    (progn (popup-at-point-hide) nil)))
+
+(defun completion-at-point-accept (session)
+  "Put the row selected of the session SESSION into the buffer: the symbol from its start to its end is replaced, the cursor stands after it, and the popup closes; a stale session, or a buffer that is not the one the popup was opened in, closes the popup and puts nothing."
+  (if (and (= session cap-live) (string= (buffer-current) cap-buffer))
+    (let ((hit (car (cap-slice cap-hits cap-selected 1))))
+      (let ((value (hashmap-get hit "value")))
+        (progn
+          (undo-begin)
+          (buffer-replace-range cap-line cap-start cap-line cap-end value)
+          (undo-commit "the completion at point accepted a row")
+          (cursor-move cap-line (+ cap-start (length value)))
+          (completion-at-point-hide)
+          nil)))
+    (progn (popup-at-point-hide) nil)))
+
+(defun cap-hide (session)
+  "Close the popup of the session SESSION (the key M-/ of the popup): the state is forgotten when it is the live one, and kept when it is not."
+  (progn
+    (popup-at-point-hide)
+    (if (= session cap-live) (cap-clear))
+    nil))
+
+;; ── the command ─────────────────────────────────────────────────────────────────────────────────────
+(defun completion-at-point ()
+  "Show the popup of the completion at the point: the sources are asked for the symbol before the cursor, the hits are ordered, and the first rows are shown; it says so on the status line when there is no symbol, no source or no hit."
+  (interactive)
+  (let ((at (completion-at-point-prefix)))
+    (let ((text (nth 1 at)))
+      (if (string= text "")
+        (progn (completion-at-point-hide)
+               (editor-set-status "Completion at point: no symbol before the cursor"))
+        (let ((won (completion-at-point-run-sources cap-sources (nth 0 at) (nth 2 at) text)))
+          (if (null won)
+            (progn (completion-at-point-hide)
+                   (editor-set-status "Completion at point: no source answers"))
+            (let ((hits (cap-hits-of text (nth 2 won))))
+              (if (null hits)
+                (progn (completion-at-point-hide)
+                       (editor-set-status (concat "Completion at point: nothing matches " text)))
+                (cap-show (nth 0 won) (nth 1 won) hits)))))))))
+
+;; ── the trigger: the pause and its fire ─────────────────────────────────────────────────────────────
+(defun completion-at-point-delay-set (ms)
+  "Set the pause of the trigger of the completion at point to MS milliseconds, and give nil."
+  (progn (set! cap-delay ms) nil))
+
+(defun completion-at-point-delay ()
+  "Answer the pause of the trigger of the completion at point, in milliseconds."
+  cap-delay)
+
+(defun completion-at-point-trigger-set (on)
+  "Set the trigger of the completion at point on or off, and give nil: the pause is armed after a character is inserted only when it is on, and a pause that is armed is forgotten by the fire when it is off."
+  (progn (set! cap-trigger on) nil))
+
+(defun completion-at-point-maybe-trigger ()
+  "Arm the pause of the trigger of the completion at point, when the trigger is on: the fire completes the word at the cursor when the typing rests. The handler of the insert state offers this after a character is inserted."
+  (if cap-trigger
+    (progn
+      (if cap-timer (cancel-timer cap-timer))
+      (set! cap-armed (list (buffer-current) (cursor-line) (cursor-column)))
+      (set! cap-timer (run-after cap-delay "(cap-timer-fire)")))
+    nil))
+
+(defun cap-timer-fire ()
+  "Run by the pause of the trigger: complete the word at the cursor, with no message, when the trigger is still on and nothing has moved since the pause was armed."
+  (progn
+    (set! cap-timer nil)
+    (if (and cap-trigger
+             cap-armed
+             (string= (editor-mode) "insert")
+             (string= (buffer-current) (nth 0 cap-armed))
+             (= (cursor-line) (nth 1 cap-armed))
+             (= (cursor-column) (nth 2 cap-armed)))
+      (cap-fire-open)
+      (progn (set! cap-armed nil) nil))))
+
+(defun cap-fire-open ()
+  "Open the popup the way the trigger does: the sources are asked for the word at the cursor, and nothing is shown and nothing is said when there is no symbol, no source or no hit."
+  (let ((at (completion-at-point-prefix)))
+    (let ((text (nth 1 at)))
+      (if (string= text "")
+        (progn (set! cap-armed nil) nil)
+        (let ((won (completion-at-point-run-sources cap-sources (nth 0 at) (nth 2 at) text)))
+          (if (null won)
+            (progn (set! cap-armed nil) nil)
+            (let ((hits (cap-hits-of text (nth 2 won))))
+              (if (null hits)
+                (progn (set! cap-armed nil) nil)
+                (progn (cap-show (nth 0 won) (nth 1 won) hits) nil)))))))))
+
+;; The key, measured in a real client before it was bound (the census of the piece, M-1: `M-/` is bound
+;; to nothing in the insert state, in a buffer of every major mode probed).
+(key-bind "M-/" "(completion-at-point)" "insert")
+)

@@ -93,6 +93,9 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
     // §8.8: offer a ghost completion after the char lands (the source
     // decides; async — require-module needs the async loader).
     try { await editor.executeCommandAsync("(condition-case nil (progn (require-module \"fikra/ghost\") (fikra/ghost/fikra-ghost-maybe-trigger)) (error () nil))"); } catch (_) { /* optional */ }
+    // #807 piece 2: the completion at point is offered the same way (its
+    // source decides; the pause it arms is its own).
+    try { await editor.executeCommandAsync("(condition-case nil (progn (require-module \"editor/completion/at-point\") (completion-at-point-maybe-trigger)) (error () nil))"); } catch (_) { /* optional */ }
   }
   // Handle Enter key in insert mode with proper escaping
   else if (normalizedKey === "Enter") {
@@ -220,6 +223,9 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
           // loader (a sync exec failed the load and the condition-case
           // swallowed it; the ghost never fired live).
           try { await editor.executeCommandAsync("(condition-case nil (progn (require-module \"fikra/ghost\") (fikra/ghost/fikra-ghost-maybe-trigger)) (error () nil))"); } catch (_) { /* optional */ }
+          // #807 piece 2: the completion at point is offered the same way
+          // (its source decides; the pause it arms is its own).
+          try { await editor.executeCommandAsync("(condition-case nil (progn (require-module \"editor/completion/at-point\") (completion-at-point-maybe-trigger)) (error () nil))"); } catch (_) { /* optional */ }
         } catch (error) {
           if (error instanceof Error && (error.message === "EDITOR_QUIT_SIGNAL" || error.message.includes("EDITOR_QUIT_SIGNAL"))) {
             throw new Error("EDITOR_QUIT_SIGNAL"); // Re-throw clean quit signal to main loop

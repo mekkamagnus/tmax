@@ -28,6 +28,9 @@ export interface RepaintSnapshot {
   /** SPEC-421: the selection of the visual mode, compared by value — `C-v` inside the character
    * mode changes the selection and neither the cursor nor the mode. */
   selectionJson: string | undefined;
+  /** #807 piece 2: the popup at a point, compared by value — it can appear (or close) with no key
+   * in flight, so a poll must notice it. */
+  popupJson: string;
   /** SPEC-422: the matches of the search, compared by value — a letter that finds nothing
    * changes the matches and leaves the cursor where it was. */
   searchJson: string | undefined;
@@ -62,6 +65,9 @@ export function repaintSnapshot(
     searchJson: JSON.stringify(state.searchMatches),
     languageJson: JSON.stringify(state.languageSpans),
     transientSegment: state.transientSegment,
+    // #807 piece 2: the popup at a point can appear with NO KEY IN FLIGHT (the completion trigger's
+    // pause), so a poll must notice it the way it notices a flash or a ghost.
+    popupJson: JSON.stringify(state.atPointPopup ?? null),
     // #681: the version of the terminal of the view shown: its colours can change while its text does not
     terminalViewVersion: state.terminalView?.version,
   };
@@ -85,6 +91,8 @@ export function shouldRepaint(prev: RepaintSnapshot, next: RepaintSnapshot): boo
     prev.selectionJson !== next.selectionJson ||
     prev.searchJson !== next.searchJson ||
     prev.languageJson !== next.languageJson ||
+    // #807 piece 2: a popup that appeared (or closed) with no key repaints on the next poll.
+    prev.popupJson !== next.popupJson ||
     // #319: segment onset (undefined → frozen string), clear (→
     // undefined), and any served change.
     prev.transientSegment !== next.transientSegment ||
