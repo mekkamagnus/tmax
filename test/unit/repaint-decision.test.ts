@@ -25,6 +25,7 @@ const base: RepaintSnapshot = {
   searchJson: undefined, // SPEC-422: the matches of the search
   languageJson: undefined, // SPEC-423, piece 2: the tokens of the lines a buffer declares in a language
   transientSegment: undefined,
+  popupJson: "null", // #807 piece 2: the popup at a point, compared by value
   terminalViewVersion: undefined, // #681: the version of the terminal whose view is shown
 };
 const snap = (over: Partial<RepaintSnapshot> = {}): RepaintSnapshot => ({ ...base, ...over });
