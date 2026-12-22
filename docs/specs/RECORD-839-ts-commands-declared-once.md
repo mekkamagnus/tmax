@@ -14,13 +14,13 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-1 | MINOR | The stdlib is registered through a third door that does not end in the two methods of the interpreter: `interpreterMock` (`src/tlisp/evaluator.ts:4576`), given to `registerStdlibFunctions`, defines into `builtinsEnv` by `createFunction` without `carryDeclaration`. None of the fifteen goes through it; the census of the spec says every door ends in the two methods, which is wrong for `stdlib` | open |
-| F-2 | 1 | C-2 | MINOR | The hand-over at the two doors of the editor that wrap (`defineRaw`, the keymap ops: `src/editor/editor.ts:754`, `:1061`) has no row: its code is a closure of the editor, and the one row of `carryDeclaration` reads the helper alone | open |
-| F-3 | 1 | C-2 | MINOR | C-2 says `TS_COMMAND_NAMES` is gone from `src/` and `test/`; the search answers three lines of `test/`: two comments that name the old list and the string of the row that pins its absence | open |
-| F-4 | 1 | record | MINOR | The evidence of C-2 names `rg -n TS_COMMAND_NAMES src test` (the record); the record held no line with what that search answers | open |
-| F-5 | 1 | C-7 | MINOR | C-7 says the prompt never says `No match`; the row reads it on one frame (the first whose prompt row holds the whole name), not on the frames drawn while the name was typed | open |
-| F-6 | 1 | none | MINOR | The comment on `interactive` (`src/tlisp/types.ts:140`) sends the reader to `src/editor/api/command.ts` (the file is `src/tlisp/command.ts`) and says the editor sets the flag (the interpreter does) | open |
-| F-7 | 1 | none | MINOR | `ELEVEN` (`test/unit/command-docstrings-429.test.ts:200`) holds twelve commands since the piece; its name and its comment keep `eleven` | open |
+| F-1 | 1 | C-1 | MINOR | The stdlib is registered through a third door that does not end in the two methods of the interpreter: `interpreterMock` (`src/tlisp/evaluator.ts:4576`), given to `registerStdlibFunctions`, defines into `builtinsEnv` by `createFunction` without `carryDeclaration`. None of the fifteen goes through it; the census of the spec says every door ends in the two methods, which is wrong for `stdlib` | fixed at the bar (round 1) |
+| F-2 | 1 | C-2 | MINOR | The hand-over at the two doors of the editor that wrap (`defineRaw`, the keymap ops: `src/editor/editor.ts:754`, `:1061`) has no row: its code is a closure of the editor, and the one row of `carryDeclaration` reads the helper alone | fixed at the bar (round 1) |
+| F-3 | 1 | C-2 | MINOR | C-2 says `TS_COMMAND_NAMES` is gone from `src/` and `test/`; the search answers three lines of `test/`: two comments that name the old list and the string of the row that pins its absence | fixed at the bar (round 1): C-2 says what the search answers (M-13) |
+| F-4 | 1 | record | MINOR | The evidence of C-2 names `rg -n TS_COMMAND_NAMES src test` (the record); the record held no line with what that search answers | fixed at the bar (round 1): M-13 |
+| F-5 | 1 | C-7 | MINOR | C-7 says the prompt never says `No match`; the row reads it on one frame (the first whose prompt row holds the whole name), not on the frames drawn while the name was typed | fixed at the bar (round 1): the row reads the prompt after EVERY key of the name |
+| F-6 | 1 | none | MINOR | The comment on `interactive` (`src/tlisp/types.ts:140`) sends the reader to `src/editor/api/command.ts` (the file is `src/tlisp/command.ts`) and says the editor sets the flag (the interpreter does) | fixed at the bar (round 1) |
+| F-7 | 1 | none | MINOR | `ELEVEN` (`test/unit/command-docstrings-429.test.ts:200`) holds twelve commands since the piece; its name and its comment keep `eleven` | fixed at the bar (round 1): the list is named `TS_COMMANDS` |
 
 ## Measured before round 1
 
@@ -51,7 +51,7 @@ and TMAX_SOCKET).
   `eval-init-file` (2445). Outside the editor: the server (2), `documented-builtin.ts`, and the
   modules of the interpreter (`stdlib` 57, `trt/bootstrap` 26, `io-ops` 7, `standalone` 6,
   `sys-ops` 4). All end in `defineBuiltin` or `defineAsyncBuiltin` of the interpreter
-  (`GRADE/839/census/on-main-10db9d80.txt`, 12:07).
+  (`GRADE/839/census/on-main-10db9d80.txt`, 12:07). CORRECTED after round 1 (F-1): on main the evaluator ALSO made 52 values of builtins beside any door — the 50 base builtins by `env.define` and the standard library through a mock; the row of the census of the spec says so since.
 - **M-4 — the red of the rows on the tree of main (12:05, `red-first-2.log`).** The file of the rows
   as it stands (`test/unit/ts-commands-839.test.ts`, 13 rows) ran in the clone of main
   `/tmp/l839m/m`: 1 pass, 12 fail. The row that passes is the one that pins what a defun already
@@ -128,5 +128,6 @@ and TMAX_SOCKET).
 - **Verdict:** C-1 to C-7 MET; C-8 DEFERRED. Seven MINOR (F-1 to F-7). `GRADE: 9/10` — the bar, at round 1; the loop stops at the first 9.
 - **Coach:** none (a round at the bar).
 - **Classes:** two, both read against the code before the fix. (1) A DOOR that is not a method of the interpreter and wraps or defines by itself: the definer of the stdlib in the evaluator (F-1) and the two closures of the editor (F-2) — each becomes a named function a row can run, and all end in the one function that makes the value the interpreter registers. (2) WORDS that the code left behind: the path and the author of the flag in a comment (F-6), the name `ELEVEN` (F-7), the sentence of C-2 (F-3), the line of the record (F-4); and one ROW that reads one frame where its criterion says never (F-5).
-- **Fix:** named in the commit after this section.
+- **Fix:** at the bar, before the landing (the loop did not ask for it; the MINOR were fixed anyway). The class "a door that is not a method of the interpreter": `registeredBuiltin` (`src/tlisp/command.ts`) is now THE one function that makes the value a builtin is registered under — the two methods of the interpreter call it, and the evaluator does too: its fifty base builtins (made on main beside any door, by `env.define(name, createFunction(fn))`) and the definer of the standard library (`definerInto`; F-1 named the mock, the fifty are the same class). The class "a door that wraps": `defineRawPrimitive` (`src/editor/api/raw-primitive.ts`, new) and `defineKeymapOps` (`keymap-ops.ts`) are named functions the editor calls, each handing the declaration over; a row runs each through its own code (F-2). The words: the comment on the flag (F-6), `ELEVEN` renamed `TS_COMMANDS` (F-7), C-2 of the spec (F-3), M-13 (F-4). The row of the real path reads the prompt after every key of the name (F-5). Rows 19 pass (`rows-8.log`); the three typechecks exit 0 (`typecheck-*-12.log`, 14:05 to 14:06).
+- **M-14 — a defect of my own rows, found by their red (14:04, `probe-raw-1.log`, `probe-raw-3.log`, `probe-raw-4.log`).** The first rows of the two new doors shared ONE function object between a declared and an undeclared name; `interactiveCommand` marks the object, so the undeclared name carried the flag too and both rows were red. The rows register one object by name now; the probe, corrected the same way, prints `plain in table: false`. The lesson: the mark is ON the function; two names never share one object when one is declared and the other is not.
 - **Tokens (bytes / 4):** prompt 7813, spec 2828, verdict 896, coach 0.
