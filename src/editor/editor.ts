@@ -2953,9 +2953,19 @@ export class Editor {
     // given to no handler of a state. Any OTHER key closes the popup before it runs, and then runs as it
     // would have run: a command of that key may open a popup again. A popup that is not drawn (its line left
     // the window, another buffer or the view of a terminal is shown) is no popup to the keys: it is asked of
-    // the renderer, which the frontends ask (round 1).
-    const ownForm = this.popupFormOf(key);
-    if (this.model.atPointPopup && ownForm === undefined) this.applyUpdate({ type: "SetAtPointPopup", popup: null });
+    // the renderer, which the frontends ask (round 1), with the rows of the terminal less its status line (the
+    // bar of the tabs and a prompt can hide the last rows more: the editor does not know them).
+    // (asked here, not by a method of the editor: a method would enter the frozen surface of its methods)
+    const popup = this.model.atPointPopup;
+    let ownForm: string | undefined;
+    if (popup) {
+      const size = this.terminal.getSize();
+      if (atPointPopupOnScreen(this.getState(), size.width, size.height - 1) !== undefined) {
+        const named = this.normalizeKey(key);
+        ownForm = popup.keys.find(([name]) => name === named)?.[1];
+      }
+    }
+    if (popup && ownForm === undefined) this.applyUpdate({ type: "SetAtPointPopup", popup: null });
 
     // Log key press in DEBUG mode (can be very verbose)
     const previousMode = this.model.mode;
@@ -3043,21 +3053,6 @@ export class Editor {
     // arriving over the socket (tmaxclient --keys), which bypasses the local
     // stdin render path, still triggers a re-render.
     this.notifyStateChange();
-  }
-
-  /**
-   * #807: the form a popup at a point holds for KEY — none when no popup is open, when the popup does not name
-   * the key, or when the popup is not drawn on the frame of the terminal of the editor. The last is asked of the
-   * renderer, with the rows of the terminal less its status line (the bar of the tabs and a prompt can hide the
-   * last rows more: this does not know them).
-   */
-  private popupFormOf(key: string): string | undefined {
-    const popup = this.model.atPointPopup;
-    if (!popup) return undefined;
-    const size = this.terminal.getSize();
-    if (atPointPopupOnScreen(this.getState(), size.width, size.height - 1) === undefined) return undefined;
-    const named = this.normalizeKey(key);
-    return popup.keys.find(([name]) => name === named)?.[1];
   }
 
   /**
