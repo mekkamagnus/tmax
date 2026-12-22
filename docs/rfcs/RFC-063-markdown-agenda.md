@@ -1,6 +1,6 @@
 # RFC-063: a markdown agenda — tasks by frontmatter and tags, an aggregated live view
 
-**Status:** PROPOSED on 2026-12-21 at 18:04 (the clock was read at 18:03). Proposed by the lead, at the word of the
+**Status:** PROPOSED on 2026-12-21 at 18:04; MERGED by PR #817 at b3caa41e; section 13 (the views) added on 2026-12-22 at 19:27, proposed by a second PR. Proposed by the lead, at the word of the
 user ("prototype the syntax files and open an rfc"). The syntax direction is the user's: **frontmatter and tags
 (`#todo #completed #next`), not org-style keywords**. **Tracking issues:** to be filed per piece on acceptance.
 Related: #691 (the buffer index), #811 (the agents list), #690 (the heading list and its preview).
@@ -320,3 +320,169 @@ The dates (`Due:`, `Sch:`, `Closed:`) and the grouping by day; the live refresh;
 - **Files that are open in the editor with unsaved changes**: the scanner reads from disk, so a heading typed and not
   saved is not in the view until it is saved. Recommended: say so in the first line of the view when a scanned file
   has an unsaved buffer.
+
+## 13. The views: one flat default, every other view built from the tags (the word of the user, 2026-12-22 at about 19:10 to 19:24)
+
+> "This looks good for a default. Keep this as the default global todo."
+> "In the case of showing the state of issues we would need a block view that could filter and show headings by tags right?"
+> "3 but let each piece land separately so that I can use it as things land. The minibuffer and global todo view is most
+> valuable right now. Really any view can be built just from the tags. Also proper presentation of spacing is important.
+> Put the current layout that is in tmax-main in the rfc as a mockup. Check emacs .el files for insight on how to implement
+> the filtering but if you have a better way I'm also open to that."
+
+### 13.1 The principle: the tags are the query language
+
+**Every view is a filter over the headings by their tags.** The scanner of piece 1 (#826) already returns, for each
+heading, `{ file, line, state, tags, text, level }`. A view is:
+
+```
+rows   = every task heading in the folder set
+filtered by   a match string over tags, states and files (§13.4)
+sorted by     a sort strategy (§13.3)
+laid out by   ONE line format (§13.5)
+grouped into  blocks, or not: the default view has NO blocks (§13.2)
+```
+
+So the flat default, a tag filter and a block view are the same function with three different arguments. No view
+has code of its own.
+
+### 13.2 The default view: the flat global TODO list
+
+`M-x markdown-agenda` opens **one list of every task heading, with no headers and no rules between the states** —
+org's global TODO list (`org-agenda t`): the state rides on each line, and the sort puts the states together in
+the order of the flow, so the grouping is seen through colour and adjacency, not through a header line.
+
+**The mockup** (the screen the user approved in the editor on 2026-12-22, 100 columns; the colours of the
+state words are noted under it):
+
+```
+*Agenda* - all open tasks (12)          sorted: state, then file
+One list, every open task in the journal folder - org's global TODO list (t).
+The state rides on each line, in a 9-column band; tags flush right.
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  TODO      Task_Diary:     look at the broken restore on the test box                      :tmax:
+  TODO      Task_Diary:     answer Pierre about the talk
+  TODO      Task_Diary:     call the bank                                                 :errand:
+  TODO      agenda-demo:    file the agenda notes
+  NEXT      tmax:           Write the renderer spike                                        :tmax:
+  NEXT      tmax:           measure the gathering cost first                                :tmax:
+  NEXT      capoeira:       practise the ged before Tuesday                             :capoeira:
+  NEXT      JavaScript:     read the chapter on closures                                :learning:
+  DOING     tmax:           fix the parser crash on lambdas                                 :tmax:
+  WAIT      mk_studio:      the API keys of the platform                                 :waiting:
+  WAIT      Task_Diary:     the lease papers from the landlord                           :waiting:
+  DONE      tmax:           write the agenda RFC                                            :tmax:
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  RET jump    g rebuild    t change state    v views    q close
+```
+
+- The colours of the state word: TODO bold magenta, NEXT blue, DOING bold green, WAIT red, DONE grey (the nine
+  faces of the editor today); the file name grey; the key line green. The palette becomes a settable list of
+  tag → colour (#840 decides the same list for the tags in the buffer: ONE list for both).
+- **What changes from piece 1 as landed (#826):** piece 1 groups the rows under state headers (`Todo (1)`, `Next
+  (2)`…) and shows the state as `#todo`. The default view has **no state headers**: the rows stand in one list, the
+  state is a word in its own column (`TODO`, not `#todo`), and the rows are **sorted** (state, then file), not
+  merely grouped. This is the first piece of §13.6.
+
+### 13.3 Sorting
+
+A sort strategy is a list of keys, each ascending or descending. The keys: `state` (the order of the list of the
+state tags: todo, next, doing, completed, cancelled), `file`, `tag`, `level`, `text`, and later `due`/`sch`.
+The default: `(state-up file-up)`. org's model is the reference (`org-agenda-sorting-strategy`); a view names its
+strategy.
+
+### 13.4 The filter: how a heading is selected
+
+**What org does** (read in `org.el` and `org-agenda.el` of Emacs 30.1): ONE match string, parsed by
+`org-make-tags-matcher` into a predicate called on every heading with its TODO keyword, its tags and its level.
+The syntax:
+
+| In the match string | Means |
+|---|---|
+| `tmax` | the tag `tmax` |
+| `+tmax` | the same (the `+` is optional) |
+| `-tmax` | every tag BUT `tmax` |
+| `tmax|work` | `tmax` OR `work` (`|` splits into OR terms) |
+| `tmax-work` | `tmax` AND NOT `work` (terms of one OR group are AND-ed) |
+| `next/!` | the state `next` (after the `/`), `!` = not-done entries only |
+| `next|todo/tmax` | … |
+| `{regexp}` | a tag matching a regexp |
+| `LEVEL=2`, `PRIORITY="A"` | properties (later for tmax: `FILE="tmax"` for the category/file) |
+
+The agenda buffer has also a **live filter** (`\` = `org-agenda-filter`, `org-agenda-filter-by-tag`): a string of
+filter elements concatenated without spaces — `+work-John<0:10-/plot/` keeps category `work`, drops tag `John`,
+effort below 10 minutes, drops rows matching `plot`; `+tag`, `-tag`, `+category`, `/regexp/`. Completion for tags
+and categories is offered while typing. The active filter is shown in the mode line and is part of the buffer's
+redo command, so `g` re-applies it.
+
+**What tmax does — the same match string, two ways to give it (the user chose "both")**:
+
+1. **The filter asked in the minibuffer** (the most valuable now, by the user): in the agenda, `/` opens the
+   minibuffer with **completion against every tag and every state of the scanned folder set** (the table the
+   scanner builds in one pass; fuzzy and case-insensitive as #823 asks for find-file). Enter applies the filter to
+   the rows ALREADY in memory — no second scan: the filter is a predicate over the rows, as org's matcher is a
+   predicate over the headings. `g` re-scans and re-applies. `\` (or `/` with an empty string) clears the filter.
+2. **Saved views** in the init file, each a named list of blocks:
+
+   ```lisp
+   (agenda-define-view "gtd" "GTD"
+     '(("To Refile"   . "todo/FILE=Task_Diary")
+       ("Next"        . "next")
+       ("Waiting For" . "waiting")))
+   ```
+
+   `M-x agenda-view gtd` (a key later, measured in a real client) opens the block view. A block is a header and
+   a match string; a block whose filter selects nothing is not drawn (org-super-agenda's rule).
+
+**Why the match string and not a menu of toggles:** it is one small parser (a few terms: tag, `-tag`, `|`, `/`
+state, `{}`), it composes (`next|todo-tmax`), it is saved in the init as text, and it is what org users already
+know. **What tmax does better than org:** the filter runs on rows held in memory, so it is instant (org re-scans
+the files for each tags view); and the completion table is the scanner's own tag list, so it never offers a tag
+that does not exist.
+
+**Technical detail:** the matcher is `(agenda-make-matcher "<string>")` → a predicate `(row) → nil | t`; the
+grammar is a PEG in T-Lisp over the same tokenizer rules the reader uses for symbols. A row's "tags" for the
+matcher are its tags with the state tag FIRST (so `todo` matches by tag and `todo/!` by state).
+
+### 13.5 The line format (the spacing is a requirement)
+
+ONE format for every view, org's discipline (read in `org-agenda-prefix-format` and `org-agenda-align-tags`):
+
+```
+  │ 2  │ state    │ 1 │ file         : │ title …                    │ tags flush right │
+  │ indent 2 │ state 9 │ file 15 + colon │ title takes the rest │ tags at the window's right edge │
+```
+
+- **Fixed-width bands.** The state word in 9 columns, the file in 15 columns with its colon appended (`%-12:c`
+  in org): every title starts on the same column whatever its state or file. A band that is empty vanishes (a row
+  with no file, later a row with no date: org's `%?-12t`), so no row carries an empty gap.
+- **Tags flush right, in a second pass.** The rows are built first, then the tags are pushed to the right edge of
+  the window (`org-agenda-align-tags`): a long title never moves the tags of the other rows. A title that would
+  reach the tags is cut with `…`.
+- **The date band** comes with the dates piece (`Due:`, `Sch:`, `Closed:`): a 10-column band between the file and
+  the title, the same discipline (`2 d. late`, `Due 12-24`, `In 3 d.`).
+- **Measured in a real client** at 100 columns and at 80: every title on one column, every tag group ending on the
+  last column. A row pins it (the capture of the screen compared by columns).
+
+### 13.6 The pieces — EACH LANDS ON ITS OWN (the word of the user: "let each piece land separately so that I can use it as things land")
+
+In the order of value to the user ("the minibuffer and global todo view is most valuable right now"):
+
+1. **The default view is the flat list, in the line format** (§13.2, §13.5): no state headers; the state as a word
+   in its band; sorted by state then file; the tags flush right; the colours of the state words. Usable alone.
+2. **The filter in the minibuffer** (§13.4, part 1): `/` in the agenda, completion over the tags and the states,
+   the match string, the active filter named in the first line, `g` re-applies, `\` clears. Usable alone on top
+   of 1.
+3. **Saved views with blocks** (§13.4, part 2): `agenda-define-view`, blocks with headers and counts, a block
+   that selects nothing not drawn, `M-x agenda-view`.
+4. **The dates** (`Due:`, `Sch:`, `Closed:` under the headline, RFC 11.2) and the date band of the line format;
+   the sort keys `due`, `sch`; day filters in the match string (`DUE<="<today>"`). The open point of the date
+   words stands (`Due:`/`Sch:`/`Closed:` recommended).
+5. **Live refresh** (the view rebuilds when a scanned file changes) and **the changes from the view** (`t` changes
+   the state tag in the file): the keys the mockup already shows.
+6. **A key** for the agenda and for the views (measured in a real client against the which-key census).
+
+### 13.7 Out of this section
+
+The notes as one task (#note, undecided); a whole file as a task; properties other than `FILE` and `LEVEL` in
+the match string (a later reader); the habits of org; the time grid.
