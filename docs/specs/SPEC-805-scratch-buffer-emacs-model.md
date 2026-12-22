@@ -1,6 +1,6 @@
 # SPEC-805 — the scratch buffer follows the Emacs model: a T-Lisp interaction mode, the initial message, a command that opens it (#805)
 
-Status: in grading, branch `issue-805`
+Status: landed on main `a239d689` on 2026-12-22 at 08:50, grade 9 at round 5 (glm-5.4[1m])
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-805-scratch-buffer-emacs-model.md` beside this file. This file changes only

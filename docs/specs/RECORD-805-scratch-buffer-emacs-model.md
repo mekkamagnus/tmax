@@ -249,4 +249,4 @@ The criteria marked `(record)` in the spec are judged from these lines.
 - **Typechecks:** typecheck:src, typecheck:test and typecheck (whole): exit 0 on `6e5ab4ce` (`logs/landing-typechecks-6e5ab4ce.log`) and on `e294792a` (`logs/lighter-set-e294792a.log`).
 - **The playbooks of the piece:** `_smoke`, `eval-23-save-some-buffers`, `eval-27-eval-last-sexp-buffer`: 3 passed on both heads.
 - **The keys in a real client:** 22 lines `MEASURE805` and 25 lines `KEY805` on `6e5ab4ce` and on `e294792a`; the rows of the piece 8 pass on both.
-- **Landing:** written after the push.
+- **Landing:** main `a239d689` (2026-12-22 at 08:50; a fast-forward from `c1fb14c9`, `git push origin issue-805:main`, without force), grade 9 at round 5. On the head before the push: `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` exit 0 (`GRADE/805/landing/check-content.log`); the three typechecks exit 0 (`logs/typechecks-landing-a239d689.log`). The comment on the issue: https://github.com/mekkamagnus/tmax/issues/805#issuecomment-7932180112 ; the issue is closed as completed.
