@@ -13,6 +13,7 @@
  * - major-mode-auto-detect: Auto-detect mode from filename extension
  * - major-mode-hook-add: Add a function to a mode's activate hook
  * - major-mode-hook-run: Run a mode's activate hook
+ * - major-mode-fontify-set: Name the function that colours a buffer in a mode (#840)
  */
 
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
@@ -558,6 +559,34 @@ export function createMajorModeOps(
     evalTlisp(`(add-hook "mode-${mode}-activate-hook" "${hookFn}")`);
 
     return Either.right(createNil());
+  });
+
+  // (major-mode-fontify-set MODE FUNCTION) — #840: the name of the T-Lisp function that colours a buffer in MODE,
+  // handed the lines that changed at a frame (src/editor/runtime/buffer-fontify.ts). An empty name takes it away.
+  api.set("major-mode-fontify-set", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const argsValidation = validateArgsCount(args, 2, "major-mode-fontify-set");
+    if (Either.isLeft(argsValidation)) {
+      return Either.left(argsValidation.left);
+    }
+    const modeValidation = validateArgType(args[0], "string", 0, "major-mode-fontify-set");
+    if (Either.isLeft(modeValidation)) {
+      return Either.left(modeValidation.left);
+    }
+    const functionValidation = validateArgType(args[1], "string", 1, "major-mode-fontify-set");
+    if (Either.isLeft(functionValidation)) {
+      return Either.left(functionValidation.left);
+    }
+    const mode = args[0]!.value as string;
+    const config = mm.registry.get(mode);
+    if (!config) {
+      return Either.left(createValidationError('ConstraintViolation', `major-mode-fontify-set: "${mode}" is not a registered major mode. The modes are: ${[...mm.registry.keys()].join(", ")}`, 'mode', mode, [...mm.registry.keys()].join(", ")));
+    }
+    const name = args[1]!.value as string;
+    if (name === "") delete config.fontify;
+    else config.fontify = name;
+    // a buffer read by the fontifier of before is read again by the one of now
+    evalTlisp("(buffer-fontify-request)");
+    return Either.right(createString(mode));
   });
 
   // (major-mode-hook-run MODE)

@@ -4,6 +4,10 @@
  * `buffer-set-face`, `buffer-faces` and `buffer-face-clear`; and, in piece 2, of the lines a
  * buffer declares to be written in a language: `buffer-set-languages` and `buffer-languages`.
  *
+ * #840: `buffer-set-face-line` gives the ranges that lie on one line in one call (the per-line pass of the
+ * tags of a Markdown buffer asks it once by line it reads), and `buffer-fontify-request` says that every
+ * buffer is to be read again by the fontifier of its mode (`src/editor/runtime/buffer-fontify.ts`).
+ *
  * A range lives on the buffer as its text does (`src/core/buffer-faces.ts`): the primitive
  * gives the editor a new buffer with the ranges, through the one closure every edit goes
  * through. The current buffer only is touched. The name of a face is one of the table
@@ -25,6 +29,8 @@ import { LANGUAGE_NAMES, languageFilename } from "../../syntax/highlight-buffer.
 export interface FaceOpsContext {
   getCurrentBuffer: () => TextBuffer | null;
   setCurrentBuffer: (buffer: TextBuffer) => void;
+  /** #840: say that every buffer is to be read again by the fontifier of its mode (`buffer-fontify-request`). */
+  requestFontify?: () => void;
 }
 
 const isWhole = (value: number): boolean => Number.isInteger(value);
@@ -107,11 +113,63 @@ export function createFaceOps(ctx: FaceOpsContext): Map<string, TLispFunctionImp
     return Either.right(createNil());
   });
 
+  // (buffer-set-face-line LINE ((START END "FACE") ...)) — #840: the ranges with a face that lie on LINE (their
+  // two ends on it) and only those are replaced by the list, in one call. Called again with the ranges the line
+  // has, the buffer shown stays the same object. A range that crosses the line is not one of the line.
+  api.set("buffer-set-face-line", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length !== 2) return arity("buffer-set-face-line", args, "2 arguments: a line and a list of (start end \"face\")");
+    if (args[0]!.type !== "number") return Either.left(createValidationError('TypeError', "buffer-set-face-line argument 1 must be a number: the line", 'args', args[0]!.type, "number"));
+    if (args[1]!.type !== "list") return Either.left(createValidationError('TypeError', "buffer-set-face-line argument 2 must be a list of (start end \"face\")", 'args', args[1]!.type, "a list"));
+    const buffer = facedCurrent(ctx, "buffer-set-face-line");
+    if (Either.isLeft(buffer)) return buffer;
+    const line = args[0]!.value as number;
+    if (!isWhole(line)) return Either.left(createValidationError('ConstraintViolation', `buffer-set-face-line: the line ${line} is not a whole number`, 'line', String(line), "a whole number"));
+    const text = buffer.right.getLine(line);
+    if (Either.isLeft(text)) return Either.left(createValidationError('ConstraintViolation', `buffer-set-face-line: the line ${line} is outside the buffer: ${text.left}`, 'line', String(line), "a line of the buffer"));
+    const items = args[1]!.value as TLispValue[];
+    const ranges: FaceRange[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!;
+      const where = `buffer-set-face-line, range ${i + 1}`;
+      const parts = item.type === "list" ? (item.value as TLispValue[]) : [];
+      if (parts.length !== 3) return Either.left(createValidationError('TypeError', `${where} must be (start end "face"): three elements`, 'args', item.type === "list" ? `a list of ${parts.length}` : item.type, "a list of three"));
+      if (parts[0]!.type !== "number" || parts[1]!.type !== "number") return Either.left(createValidationError('TypeError', `${where} must be (start end "face"): the first two are numbers`, 'args', `${parts[0]!.type}, ${parts[1]!.type}`, "number, number"));
+      if (parts[2]!.type !== "string") return Either.left(createValidationError('TypeError', `${where} must be (start end "face"): the third is a string`, 'args', parts[2]!.type, "string"));
+      const face = parts[2]!.value as string;
+      if (faceStyle(face) === undefined) {
+        return Either.left(createValidationError('ConstraintViolation', `${where}: "${face}" is not a face. The faces are: ${FACE_NAMES.join(", ")}`, 'face', face, FACE_NAMES.join(", ")));
+      }
+      const start = parts[0]!.value as number;
+      const end = parts[1]!.value as number;
+      const checked = checkRange(buffer.right, line, start, line, end);
+      if (Either.isLeft(checked)) return Either.left(createValidationError('ConstraintViolation', `${where}: ${checked.left}`, 'range', `${start}-${end}`, "a range of the line"));
+      ranges.push({ start: { line, column: start }, end: { line, column: end }, face });
+    }
+    // the same ranges as the line has, in their order: nothing changes and the buffer shown stays the same object
+    const had = buffer.right.getFaces();
+    const onLine = (range: FaceRange): boolean => range.start.line === line && range.end.line === line;
+    const before = had.filter(onLine);
+    const same = before.length === ranges.length && before.every((range, i) => {
+      const next = ranges[i]!;
+      return range.face === next.face && range.start.column === next.start.column && range.end.column === next.end.column;
+    });
+    if (same) return Either.right(createNil());
+    ctx.setCurrentBuffer(buffer.right.withFaces([...had.filter((range) => !onLine(range)), ...ranges]));
+    return Either.right(createNil());
+  });
+
   // (buffer-faces)
   api.set("buffer-faces", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 0) return arity("buffer-faces", args, "no arguments");
     const buffer = ctx.getCurrentBuffer();
     return Either.right(createList(buffer && isFacedBuffer(buffer) ? buffer.getFaces().map(rangeValue) : []));
+  });
+
+  // (buffer-fontify-request) — #840: every buffer is read again by the fontifier of its mode at its next frame
+  api.set("buffer-fontify-request", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length !== 0) return arity("buffer-fontify-request", args, "no arguments");
+    if (ctx.requestFontify) ctx.requestFontify();
+    return Either.right(createNil());
   });
 
   // (buffer-face-clear)

@@ -56,6 +56,9 @@ export interface MajorModeConfig {
   keymap?: string;
   /** SPEC-108 (#175): human-readable purpose doc, shown by describe-mode. */
   description?: string;
+  /** #840: the name of the T-Lisp function that colours a buffer in this mode (`major-mode-fontify-set`):
+   *  the editor hands it the lines that changed when a frame is read (src/editor/runtime/buffer-fontify.ts). */
+  fontify?: string;
 }
 
 /**

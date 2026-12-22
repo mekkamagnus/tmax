@@ -652,6 +652,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         createFaceOps({
           getCurrentBuffer: () => ctx.access.getModel().currentBuffer ?? null,
           setCurrentBuffer: (buffer) => ctx.setCurrentBuffer(buffer),
+          requestFontify: () => ctx.bufferFontify?.request(),
         }),
     },
 
@@ -1391,6 +1392,19 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           return Either.right(createList(headingRanges.map(r =>
             createList([createNumber(r.start), createNumber(r.end), createNumber(r.level)])
           )));
+        });
+
+        // #840: (markdown-code-spans LINE) — the spans of LINE that are code ((start end) by span: a line of a
+        // fenced code block whole, a span of inline code), while the fontifier of the mode reads the buffer.
+        ops.set('markdown-code-spans', (args: TLispValue[]): Either<AppError, TLispValue> => {
+          if (args.length !== 1) return Either.left(createValidationError('ConstraintViolation', 'markdown-code-spans requires 1 argument: the line', 'args', args.length, '1'));
+          const line = args[0]!;
+          if (line.type !== "number") return Either.left(createValidationError('TypeError', 'markdown-code-spans argument 1 must be a number: the line', 'args', line.type, 'number'));
+          const spans = ctx.bufferFontify?.codeSpansOf(line.value as number);
+          if (spans === undefined) {
+            return Either.left(createValidationError('ConstraintViolation', 'markdown-code-spans: no fontifier is reading the buffer. It is asked by the fontifier of a mode, while a frame is read', 'buffer', 'none', 'a buffer a fontifier reads'));
+          }
+          return Either.right(createList(Array.from(spans, ([start, end]) => createList([createNumber(start), createNumber(end)]))));
         });
 
         ops.set('markdown-headings', (_args: TLispValue[]): Either<AppError, TLispValue> => {

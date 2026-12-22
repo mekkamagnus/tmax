@@ -78,6 +78,9 @@ export interface EditorAPIContext {
   filesystem: FileSystem;
   /** Optional file/state operations (used by file-ops). */
   operations?: EditorOperations;
+  /** #840: the door that brings the faces a fontifier of a major mode puts on a buffer up to date at a frame
+   * (`src/editor/runtime/buffer-fontify.ts`): `buffer-fontify-request` and `markdown-code-spans` reach it. */
+  bufferFontify?: import("./buffer-fontify.ts").BufferFontifyService;
 
   // ── Deterministic state write surface (AC2.6 / AC2.7) ───────────────────
   /**

@@ -20,6 +20,7 @@ import type { TerminalManager } from "../core/terminal-manager.ts"; // #201: ter
 import type { TLispFunctionWithAsyncHalf } from "./api/async-half.ts"; // #498
 import { createEditorRuntimeCaches } from "./runtime/caches.ts";
 import type { EditorRuntimeCaches } from "./runtime/caches.ts";
+import { BufferFontify } from "./runtime/buffer-fontify.ts";
 import type { EditorState, Window, HighlightSpan, MinibufferRenderView, JsonValue } from "../core/contracts/editor.ts";
 import type { TextBuffer } from "../core/contracts/buffer.ts";
 import { loneHalfCount, withoutLoneHalves } from "../core/character-units.ts";
@@ -283,6 +284,18 @@ export class Editor {
   private session!: EditorSession;
   // CHORE-44 Change 1: per-editor AST/parse caches (not shared, not serialized).
   private caches: EditorRuntimeCaches = createEditorRuntimeCaches();
+  // #840: the faces a fontifier of a major mode puts on the buffer shown are brought up to date when a frame is
+  // read from it (src/editor/runtime/buffer-fontify.ts). The door decides no colour: it hands the lines that
+  // changed to the fontifier of the mode.
+  private fontify: BufferFontify = new BufferFontify({
+    buffer: () => this.model.currentBuffer ?? null,
+    name: () => this.findBufferName(this.model.currentBuffer),
+    mode: () => this.getCurrentMajorMode(),
+    isLive: (name) => this.buffers.has(name),
+    fontifier: (mode) => this.model.session.majorMode.registry.get(mode)?.fontify,
+    evaluate: (form) => this.interpreter.execute(form),
+    report: (message) => this.logMessage(message, 'error'),
+  });
   private buffers: Map<string, TextBufferImpl> = new Map();
   private interpreter: TLispInterpreterImpl;
   /** #406: loads a module of the registry again from a file (the primitive `module-reload`). */
@@ -561,6 +574,7 @@ export class Editor {
     // Create a tlisp-api compatible state object
     const editor = this;
     const tlispState: EditorAPIContext = {
+      bufferFontify: editor.fontify,
       get terminal() { return editor.terminal; },
       get filesystem() { return editor.filesystem; },
       // CHORE-44 Change 2 (AC2.6): NO mutable deterministic bridge properties.
@@ -3846,6 +3860,9 @@ export class Editor {
   getEditorState(): EditorState {
     // #681: the view of a terminal shown is brought up to date with what its program wrote since (it is live).
     this.refreshTerminalView();
+    // #840: the faces the fontifier of the major mode puts on the buffer shown are brought up to date with the
+    // lines that changed since it read it: the frame is made from the buffer as it left it.
+    this.fontify.beforeFrame();
     const modeState = this.getCurrentModeState();
     // modelToEditorState clones mutable collections so callers cannot mutate
     // internal model state through retained references.
