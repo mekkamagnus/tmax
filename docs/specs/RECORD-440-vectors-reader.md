@@ -375,11 +375,13 @@ The four typechecks on the rebased head: exit 0 each (`GRADE/440/typecheck-rebas
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+Read from the logs under `GRADE/440/` (not committed) after the chain of the end `chain-final-2`, on `dee80266`. The first chain (`chain-final-1`) stopped at its first step: two mutations of the file of mutations were invalid (an id written twice, a `const` given a new value) and one changed nothing; the 62 mutations it ran were all killed (`mutations/attack-final-1.log`, `GRADE/440/known.md`). The second chain ran whole, in one take of the lock (13:30 to 14:13), and stopped at its typecheck step by a fault of the SCRIPT (it read `exit=0` at the start of a line that holds `typecheck:src exit=0`): the four typechecks were clean. They were run again on the same head (`typecheck-chain-final-2b.*.out`), and the check of the content with them.
 
-- **Full unit suite:** none yet.
-- **Sweep:** none yet.
-- **Mutations:** none yet.
-- **Typechecks:** on the branch as it stands, exit 0 each (`typecheck-start-1.*.out`).
-- **Landing:** none yet.
+- **The attack on the tests by mutation**, on `dee80266`, in a copy of the tree: 65 mutations: 65 killed by an expected row, 0 not (none) (`mutations/attack-final-2.md`).
+- **The test file** `test/unit/vectors-reader-440.test.ts`: 25 pass and 0 fail (`green-final-2.log`).
+- **Red before green**, the same rows on the code of `main` `10db9d80` in a copy of it (`red-final-2.log`, by `red-copy-2.sh`): 1 pass, 24 fail; the one row that passes there states what must stay: S-2.
+- **The full unit suite, once**, on `dee80266`: 9737 pass, 10 skip, 1 todo, 18 fail; 9766 tests across 494 files (`full-suite-final-2.log`). Compared BY NAME with the baseline of `main` `10db9d80` (`compare-final-2.log`, its last line: `main-baseline: 17 as on main, 1 new, 6 gone; baseline 10db9d80f6ea4d430f73e0b29dc7eaca79f601e5 (the merge base of the head the log names (dee8026) and origin/main as the copy on this machine stands: nothing is fetched (git fetch origin first, or --sha <sha>)); exit 1`): 17 as on main, 1 NEW, 6 gone. The name NEW (`#497 … tab-ts4-zl`, a real-client row) was run alone twice: on a tree of `main` `10db9d80` it passes (`alone-final-2.log`), and on this branch, alone, its file gives 24 pass and 0 fail at a load of 4 (`alone-branch-tab-ts4-zl.log`; the suite ran at a load of 37 to 44): a failure of the load, not of this branch.
+- **The e2e sweep, once**: 64 passed, 1 failed (378.02s) (`sweep-final-2.log`). The name that failed: eval-47-tabs-viewport-misc.yaml — one of the two known failures of the sweeps of the landings on main (#343 and #344: `eval-27-eval-last-sexp-buffer.yaml` and `eval-47-tabs-viewport-misc.yaml`, named in the record of #439, section 7); the other passed in this run.
+- **The typechecks of the four projects**: src 0, test 0, tmax-use 0, bench 0 (`typecheck-chain-final-2b.*.out`; the run in the chain, `typecheck-chain-final-2.*.out`, holds the same four exits).
+- **The check of the content of the commits**, from `origin/main` to HEAD: exit 0 (`check-content-final-2.log`).
+- **Landing:** `l1-440:main` without force after the check; the grade 9 of round 4. The comment on the issue names this record and the fifteen proposals under Open.
