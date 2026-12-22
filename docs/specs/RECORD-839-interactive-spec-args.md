@@ -131,21 +131,25 @@ are under `GRADE/839/logs/`; a test ran through `GRADE/839/one.ts`.
 
 ## Evidence (written once, at the end)
 
-The criterion marked `(record)` in the spec (C-8) is judged from these lines. The head that lands is
-`8204f015`; the walk and the chain ran on it.
+The criterion marked `(record)` in the spec (C-8) is judged from these lines. The piece was REBASED before
+the landing (main moved to `202b0631`: the piece 2 of #807 landed; its delta touches the two inventory files
+of this piece and adds 22 callables; resolved by main's side plus the two names of this piece, the counts
+main's plus two). The head that lands is `e72b9a3c`; the final walk and chain ran on it.
 
-- **Full unit suite:** 9,822 pass, 10 skip, 16 fail, 9,849 rows across 498 files, on `8204f015` (21:14 to
-  21:35, under the lock; `e2-p2-suite.log`). By name against the baseline of main `23e66639` (`--sha`): 14 AS
-  ON MAIN, 2 NEW, 4 GONE (`e2-p2-compare.log`). The two NEW ran alone on the tree of main by the compare (0
-  red) and alone on the BRANCH by the tab (`e2-p2-new-alone-branch.log`, 21:39): `#290 … refs/tags
-  precedence` (`stagehand-log.test.ts`) and `#681 … C-\ shows the view…` (`terminal-view-tui-681.test.ts`),
-  1 pass each: rows of git and of a terminal under the load of the suite. Before the fix of the bar
-  (`bff1f985`, `s2-suite.log`): 9,813 pass, 22 fail, 7 NEW — two of them MINE (the docstring of the accept:
-  M-10), closed. On `6a2ea8f4` (`e1-p2-suite.log`): 9,819 pass, 18 fail, 2 NEW, green alone on both trees.
+- **Full unit suite:** 9,881 pass, 10 skip, 17 fail, 9,909 rows across 500 files, on `e72b9a3c` (22:26 to
+  22:51, under the lock; `e3-p2-suite.log`). By name against the baseline of main `202b0631` (measured
+  21:45 to 22:20, `b3-baseline.log`): 15 AS ON MAIN, 2 NEW, 5 GONE (`e3-p2-compare.log`). The two NEW ran
+  alone on the tree of main by the compare (0 red) and alone on the BRANCH by the tab
+  (`e3-p2-new-alone-branch.log`, 22:55): `#290 … refs/tags precedence` (`stagehand-log.test.ts`) and `#426
+  … on the page of a function of TypeScript, s says …` (`definition-source-426-real.test.ts`), 1 pass each:
+  rows of git and of a real client under the load of the suite. On the head before the rebase
+  (`8204f015`, `e2-p2-suite.log`): 9,822 pass, 16 fail, 2 NEW, green alone on both trees; on `6a2ea8f4`
+  (`e1-p2-suite.log`): 9,819 pass, 18 fail, 2 NEW; before the fix of the bar (`bff1f985`, `s2-suite.log`):
+  9,813 pass, 22 fail, 7 NEW — two of them MINE (the docstring of the accept: M-10), closed.
 - **Sweep:** 64 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml`, the name the sweep of main fails
-  (`e2-p2-sweep.log`, 21:08 to 21:14; the same on `e1-p2`): as on main.
-- **Mutations:** 17 of 17 killed; the control green, each file of rows alone (`w2-p2-walk.log`, on
-  `8204f015`; the logs under `GRADE/839/logs/mutations-w2-p2/`). The first walk (`w1-p2`, on
-  `6a2ea8f4`) killed 16 of 17: I2 stood, its row came (M-12).
-- **Typechecks:** src, test, whole: exit 0, 0, 0 (under the lock, 21:35, `e2-p2-typecheck-*.log`; before the
-  commits, `typecheck-*-p2-9.log`).
+  (`e3-p2-sweep.log`, 22:20 to 22:26; the same on `e2-p2` and `e1-p2`): as on main.
+- **Mutations:** 17 of 17 killed; the control green, each file of rows alone (`w3-p2-walk.log`, on
+  `e72b9a3c`; the logs under `GRADE/839/logs/mutations-w3-p2/`). The same on `8204f015` (`w2-p2`); the
+  first walk (`w1-p2`, on `6a2ea8f4`) killed 16 of 17: I2 stood, its row came (M-12).
+- **Typechecks:** src, test, whole: exit 0, 0, 0 (under the lock, 22:51 to 22:52, `e3-p2-typecheck-*.log`;
+  after the rebase as well, `typecheck-*-p2-10.log`).
