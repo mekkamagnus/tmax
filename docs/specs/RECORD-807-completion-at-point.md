@@ -60,6 +60,29 @@ runs its line names. The logs are under `GRADE/807p2/logs/` (not committed).
   red for `Module 'editor/completion/at-point' not found` (the require of its beforeEach: the module is
   the absence of the piece); the rows through the real client are red for the same require, then for
   `Undefined symbol: completion-at-point-trigger-set` and its siblings, in the setup of each row.
+- **M-6 — the pause and the budget, through the real client** (`logs/green-client-5.log`, the run of
+  the client file that went green; the numbers the rows print, read under the load of the tab alone:
+  the runs under the lock that judge them come with the chain of the end): the pause of 100 ms showed
+  the popup 336 ms after the byte, the pause of 200 ms 433 ms, the pause of 300 ms 457 ms — each
+  within its bound (the poll of the client, up to 200 ms, is in every number). The budget: the key
+  without the popup, the least of twelve 21 ms; the key with the popup open (`C-n`/`C-p` in turn),
+  the least of twelve 21 ms — the key with the popup open adds 0 ms, against the budget of the issue
+  (less than 20 ms added) at 500 rows and the warm table. C-7 holds with room.
+- **M-7 — what the build taught before round 1** (each seen by a row that was red and is green;
+  the names of the logs under `GRADE/807p2/logs/`): the keys of a popup run at the top level of the
+  interpreter, so the verbs they name are exported (`completion-at-point-next`, `-prev`, `-accept`;
+  `green-in-2.log`); the row selected that the primitive reads is counted WITHIN the rows given, so
+  the popup is drawn with the selection relative to its window (`green-in-4.log`); the accept is
+  bracketed by `undo-begin` and `undo-commit` (the commit takes its description as a string), or one
+  undo does not bring the word back (`green-in-4.log`, `probe-debug-2`); a model popup that changes
+  during a pre-operation sync has no scope, so the listener of the transport hands the popup to a
+  frame only when the scope NAMES one — the socket-command path is the request's own syncs, and an
+  else-branch there clobbered the popup another frame held (`green-client-4.log`); the inventory of
+  the docstrings holds its new constants before the list that uses them (`neighbours-1.log`); a
+  docstring of the module names no reference (`#…`), by the rule D5 R2 (`neighbours-1.log`); the
+  entry of the reference is matched at a line boundary, its arguments after the name
+  (`green-in-8.log`); the setters of the module answer `nil`, as their examples in the reference say
+  (`green-in-6.log`).
 
 ## Evidence (written once, at the end)
 

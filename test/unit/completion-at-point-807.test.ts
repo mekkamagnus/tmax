@@ -1,4 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 
@@ -142,13 +144,14 @@ describe("#807 piece 2 — the completion at point", () => {
   });
 
   test("C-3 the popup shows the first ten rows with the documentation as the annotation, and the count says what does not fit", async () => {
-    await atTheSymbol();
+    executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(buffer 0)")');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
     executeTlisp(editor, "(completion-at-point)");
     const shown = popup() as { rows: { text: string; annotation?: string }[]; count?: string; column: number; line: number };
     expect(shown.rows.length).toBe(10);
     expect(shown.rows[0]!.text.startsWith("buffer")).toBe(true);
     expect(typeof shown.rows[0]!.annotation).toBe("string");
-    const total = ev(editor, '(length (completion-at-point-hits "buffer-lin"))') as number;
+    const total = ev(editor, '(length (completion-at-point-hits "buffer"))') as number;
     expect(shown.count).toBe(`${total - 10} more`);
     expect(shown.line).toBe(1);
     expect(shown.column).toBe(1);
@@ -163,7 +166,7 @@ describe("#807 piece 2 — the completion at point", () => {
   });
 
   test("C-3 the command with no symbol before the cursor closes the popup and says so; with no hits, too", async () => {
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 2 5) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 12) (editor-set-status "") (editor-set-mode "insert"))');
     executeTlisp(editor, "(completion-at-point)");
     expect(popup()).toBeFalsy();
     expect(String(ev(editor, "(editor-status)"))).toContain("no symbol");
@@ -182,24 +185,29 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point)");
     const keys = keysOf();
     expect(keys.map(([name]) => name)).toEqual(["C-n", "C-p", "Tab", "M-/"]);
-    expect(keys[0]![1]).toBe("(cap-next 1)");
-    expect(keys[1]![1]).toBe("(cap-prev 1)");
-    expect(keys[2]![1]).toBe("(cap-accept 1)");
-    expect(keys[3]![1]).toBe("(cap-hide 1)");
+    expect(keys[0]![1]).toBe("(completion-at-point-next 0)");
+    expect(keys[1]![1]).toBe("(completion-at-point-prev 0)");
+    expect(keys[2]![1]).toBe("(completion-at-point-accept 0)");
+    expect(keys[3]![1]).toBe("(cap-hide 0)");
   });
 
   test("C-4 C-n moves the selection and scrolls the window; the last row stops it; C-p goes back and the first row stops it", async () => {
-    await atTheSymbol();
+    executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(buffer 0)")');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
     executeTlisp(editor, "(completion-at-point)");
-    const total = ev(editor, '(length (completion-at-point-hits "buffer-lin"))') as number;
+    const total = ev(editor, '(length (completion-at-point-hits "buffer"))') as number;
+    expect(total).toBeGreaterThan(10);
     for (let i = 1; i <= total + 3; i++) await editor.handleKey("C-n");
-    expect((popup() as { current: number }).current).toBe(total - 1);
-    const scrolled = popup() as { rows: { text: string }[] };
+    const scrolled = popup() as { current: number; rows: { text: string }[] };
+    // the model holds the selection WITHIN the window of ten: at the last row it is 9
+    expect(scrolled.current).toBe(9);
     expect(scrolled.rows.length).toBe(10);
-    const hits = ev(editor, "(completion-at-point-hits \"buffer-lin\")") as string[];
-    expect(scrolled.rows[0]!.text).toBe(hits[total - 10]!);
+    const hits = ev(editor, "(completion-at-point-hits \"buffer\")") as string[];
+    expect(scrolled.rows[0]!.text).toBe(hits[total - 10]!); // the window scrolled to the end
     for (let i = 0; i < total + 3; i++) await editor.handleKey("C-p");
-    expect((popup() as { current: number }).current).toBe(0);
+    const back = popup() as { current: number; rows: { text: string }[] };
+    expect(back.current).toBe(0);
+    expect(back.rows[0]!.text).toBe(hits[0]!); // the window is back at its first
   });
 
   test("C-4 Tab accepts the row selected: the symbol is replaced, the cursor stands after it, and one undo brings the word back", async () => {
@@ -236,9 +244,9 @@ describe("#807 piece 2 — the completion at point", () => {
   test("C-4 a key of a popup whose session is not the last one closes the popup and puts nothing in a buffer; the live session works", async () => {
     await atTheSymbol();
     executeTlisp(editor, "(completion-at-point)"); // the session 1
-    const staleForm = keysOf()[0]![1]; // "(cap-next 1)"
+    const staleForm = keysOf()[0]![1]; // "(completion-at-point-next 0)"
     executeTlisp(editor, "(completion-at-point)"); // the session 2: opened again
-    expect(String(keysOf()[0]![1])).toBe("(cap-next 2)");
+    expect(String(keysOf()[0]![1])).toBe("(completion-at-point-next 1)");
     const before = String(ev(editor, "(buffer-line 1)"));
     executeTlisp(editor, staleForm); // the stale key
     expect(editor.getState().atPointPopup).toBeFalsy(); // the popup is closed
@@ -298,7 +306,7 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point-maybe-trigger)"); // the second arm
     await sleep(400);
     expect(popup()).toBeTruthy();
-    expect(String(keysOf()[0]![1])).toBe("(cap-next 1)"); // ONE popup was opened
+    expect(String(keysOf()[0]![1])).toBe("(completion-at-point-next 0)"); // ONE popup was opened
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
   });
 
@@ -324,5 +332,42 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(popup()).toBeTruthy();
     expect(String((popup() as { rows: { text: string }[] }).rows[0]!.text)).toBe("buffer-line");
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
+  });
+
+  // ── the manual and the reference (C-9) ──────────────────────────────────────────────────────────────
+  test("C-9 the reference has an entry whose line names every function of the piece, and the manual has its section and its key", () => {
+    const reference = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf8").split("\n");
+    // the name of an entry is matched whole: the head of the line, then a space (the arguments) or the end of the line
+    const entryOf = (kind: string, name: string): boolean =>
+      reference.some((line) => line === `@deffn ${kind} ${name}` || line.startsWith(`@deffn ${kind} ${name} `));
+    for (const name of ["completion-at-point-hide", "completion-at-point-prefix", "completion-at-point-functions",
+      "completion-at-point-sources-set", "completion-at-point-run-sources", "completion-at-point-hits",
+      "completion-at-point-table", "completion-at-point-table-reset", "completion-at-point-maybe-trigger",
+      "completion-at-point-delay", "completion-at-point-delay-set", "completion-at-point-trigger-set",
+      "completion-at-point-next", "completion-at-point-prev", "completion-at-point-accept",
+      "run-after", "cancel-timer"]) {
+      expect(entryOf("Function", name), name).toBe(true);
+    }
+    expect(entryOf("Command", "completion-at-point")).toBe(true);
+    const manual = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf8");
+    expect(manual.includes("@section Completion at Point")).toBe(true);
+    expect(manual.includes("@item M-/")).toBe(true);
+  });
+
+  test("C-9 the examples of the reference answer what the code answers", () => {
+    expect(ev(editor, "(completion-at-point-delay)")).toBe(200);
+    expect(ev(editor, "(completion-at-point-functions)")).toEqual(["cap-source-callables"]);
+    expect(ev(editor, '(completion-at-point-hits "buffer-line")')).toEqual(["buffer-line", "buffer-line-count", "buffer-line-matches", "buffer-lines"]);
+    expect(ev(editor, "(completion-at-point-delay-set 200)")).toBeFalsy();
+    expect(ev(editor, "(completion-at-point-trigger-set t)")).toBeFalsy();
+    expect(ev(editor, "(completion-at-point-table-reset)")).toBeFalsy();
+    expect(ev(editor, "(completion-at-point-hide)")).toBeFalsy();
+  });
+
+  test("C-9 the built reference names the command and the timer", () => {
+    const info = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8");
+    expect(info.includes("completion-at-point")).toBe(true);
+    expect(info.includes("run-after")).toBe(true);
+    expect(info.includes("cancel-timer")).toBe(true);
   });
 });
