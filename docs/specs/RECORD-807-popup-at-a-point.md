@@ -77,6 +77,25 @@ The logs are under `GRADE/807/logs/` (not committed).
   (`Welcome to tmax`) drawn on the last row of the buffer, as any message is, which hid the line of a row; and a
   window put at the end of a file by its top alone, where the renderer keeps the line of the cursor in view
   (the row moves the cursor to the last line first).
+- **M-13 — what the popup costs a frame, measured alone** (2026-12-22, the lock held by this tab, taken at 08:28:56,
+  load 8.14, 7.91, 12.01 — the tail of the landing of another tab; `measure-piece-1.log`; the tree at `ef8b1a82`
+  with the simplification of the reducer and two rows of its mutants not committed; `probe-piece-measure-2.test.ts`;
+  the least of thirty): a frame of the string twin (100 x 30, a buffer with faces, the point on the line 8): no
+  popup 0.40 ms; ten rows with their annotation under the point 0.54 ms (10 rows on the screen); the same with its
+  count and its ninth row selected 0.47 ms (11 rows); ten rows of 124 cells moved to the edge and cut 0.39 ms. In
+  two panes side by side (49 and 50 cells): no popup 0.97 ms; ten rows in the left pane 1.12 ms; a popup wider than
+  the pane, cut, 1.08 ms. The frame on the wire (`editorStateToJson`): without the popup 0.01 ms, 1,760 bytes; with
+  ten rows and three keys 0.01 ms, 2,915 bytes. **Read:** a popup of ten rows adds 0.14 ms to a frame of 0.40 ms
+  and 0.15 ms to a frame of 0.97 ms; its rows add 1,155 bytes to the wire. A first look not under the lock
+  (`measure-piece-look-1.log`, load 5.4) read 0.48, 0.73, 0.68 and 0.57 ms: it is not a number of the record.
+- **M-14 — the rows of the reference** (a search, not a run): on main `c1fb14c9` the reference, its `.info` and the
+  frozen list of the API hold no line with `popup-at-point` (`git show HEAD:<file> | rg -c`, three times nothing),
+  so the two rows added after the red run are red there by their first assertion (the entry of the name is not
+  found; the `.info` names neither). They were not run on main.
+- **M-15 — a row of chance under the load of another tab** (`neighbours-2.log`, 08:27, the landing of #805 holding
+  the lock): `test/unit/capture-size-411.test.ts` was red in one row ("tmax --capture --size 1000x500 gives 500
+  lines": 463 read); the same file alone nine minutes later, the lock free (`neighbours-3.log`): 58 pass, 0 fail.
+  The file is not touched by the piece; the row is of chance under a load.
 
 ## Evidence (written once, at the end)
 
