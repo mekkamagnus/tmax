@@ -57,6 +57,8 @@ const exactly = (name: string, args: TLispValue[], count: number): Either<AppErr
     ? Either.right(null)
     : Either.left(evalError(`${name} requires exactly ${count} argument${count === 1 ? "" : "s"}`, { actual: args.length }));
 
+export const FILE_EXISTS_P_DOCSTRING = "Give t when the file PATH is there, and nil when it is not. A link is followed: a link that leads nowhere is not there, and a folder is. PATH is taken as it is written: ~ is not the home folder. It takes exactly one argument, a string: another number is the error `file-exists-p requires exactly 1 argument`; an argument that is not a string is the error `file-exists-p requires a string argument`. In the standalone runtime profile it is another name of file-exists?: the two do the same. Available in the standalone runtime profile.";
+
 /** The message of a failure of the file system: what the system says, or what the error says. */
 const systemMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -361,14 +363,18 @@ export function registerIOPrimitives(interpreter: TLispInterpreter, options: Sta
     ["function", "file"],
   );
 
-  interpreter.defineBuiltin("file-exists?", (args: TLispValue[]) => {
-    if (args.length !== 1) return Either.left(evalError("file-exists? requires exactly 1 argument", { actual: args.length }));
-    const allowed = ensureFilesystem("file-exists?", allowFilesystem);
+  // #440: file-exists-p is the name the editor binds and the name of Emacs Lisp; file-exists? is the
+  // name the standalone had. The two are one function, each with its name in the message of its errors.
+  const fileExists = (name: string) => (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length !== 1) return Either.left(evalError(`${name} requires exactly 1 argument`, { actual: args.length }));
+    const allowed = ensureFilesystem(name, allowFilesystem);
     if (Either.isLeft(allowed)) return allowed;
-    const pathResult = expectString(args[0], "file-exists?");
+    const pathResult = expectString(args[0], name);
     if (Either.isLeft(pathResult)) return pathResult;
     return Either.right(createBoolean(existsSync(pathResult.right)));
-  });
+  };
+  interpreter.defineBuiltin("file-exists?", fileExists("file-exists?"));
+  defineDocumentedBuiltin(interpreter, "file-exists-p", fileExists("file-exists-p"), FILE_EXISTS_P_DOCSTRING, ["path"]);
 
   interpreter.defineBuiltin("directory-files", (args: TLispValue[]) => {
     if (args.length !== 1) return Either.left(evalError("directory-files requires exactly 1 argument", { actual: args.length }));

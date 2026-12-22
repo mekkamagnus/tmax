@@ -12,6 +12,7 @@ import { createModuleLoader, type ModuleLoaderOptions } from "../module-loader.t
 import { registerSysPrimitives, type StandaloneSysOptions } from "../sys-ops.ts";
 import type { TLispEnvironment, TLispFunction, TLispInterpreter, TLispValue } from "../types.ts";
 import { registerStandaloneFormat } from "./standalone-format.ts";
+import { registerStandaloneVectors } from "./standalone-vectors.ts";
 import { createBoolean, createList, createNil, createString, createSymbol, valueToString } from "../values.ts";
 
 export interface StandaloneProfileOptions extends StandaloneIOOptions, StandaloneSysOptions, ModuleLoaderOptions {
@@ -110,6 +111,8 @@ export function registerStandaloneProfile(
   registerSysPrimitives(interpreter, options);
   registerStandaloneHelpers(interpreter);
   registerStandaloneFormat(interpreter);
+  // #440: make-vector, aref and aset (a vector is a list: no type is added)
+  registerStandaloneVectors(interpreter);
   // after `format`: a top-level form of the library can call it
   loadTlispLibrary(interpreter);
 
