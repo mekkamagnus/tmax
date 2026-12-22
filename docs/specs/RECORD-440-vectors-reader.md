@@ -14,7 +14,23 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | No round has run. | — |
+| F-1 | 1 | C-13 | HIGH | formBalance refused a block comment after a number (`(+ 1#| ( |# 2)` made the REPL wait) and between two comments (`#||##| x`): it judged the opener by the character before it, not as the reader does. (Class: A second scanner guesses the boundaries of a token from single characters.) | fixed after round 1; to be closed by round 2 |
+| F-2 | 1 | C-21 | HIGH | The docstring of file-exists-p said that each name has its own docstring; file-exists? has none. (Class: A behaviour shared taken for a function's metadata shared.) | fixed after round 1; to be closed by round 2 |
+| F-3 | 1 | C-17, C-18, C-20 | HIGH | Q-10 said that the editor refuses the array before the index; it reads the index first, as the standalone does; the row of the editor had no case of two wrong arguments. (Class: A difference of profile asserted without telling the two implementations apart.) | fixed after round 1; to be closed by round 2 |
+| F-4 | 1 | C-16, C-17, C-18 | HIGH | Q-11 cited rows of sbcl that do not say what it says and said that the editor does what Common Lisp does. (Class: A comparison that merges different operations.) | fixed after round 1; to be closed by round 2 |
+| F-5 | 1 | C-19 | HIGH | Q-4 cited a row of a log of sbcl that does not hold the diagnostic named. (Class: An unmeasured diagnostic given as an observation.) | fixed after round 1; to be closed by round 2 |
+| F-6 | 1 | C-2, C-22 | HIGH | The grammar of a number in the comment of NUMBER_TOKEN and in the manual made the fraction and the exponent appear mandatory. (Class: A prose that drops the optional parts of a grammar.) | fixed after round 1; to be closed by round 2 |
+| F-7 | 1 | C-22 | MEDIUM | In S-25 the comparison of a sentence with the built manual was replaced by `true` for every sentence that holds Texinfo markup. (Class: An assertion that can succeed without reading what it promises.) | fixed after round 1; to be closed by round 2 |
+| F-8 | 1 | C-5 | MEDIUM | S-6 took one expected answer from the implementation and read the corpus through `String`, not through the printer. (Class: A round trip that bypasses one of its two operations.) | fixed after round 1; to be closed by round 2 |
+| F-9 | 1 | C-18 | MEDIUM | S-21 checked only the message of a refused `aset`, not that the list was as before, but for NaN. (Class: A rejected call checked only for its error.) | fixed after round 1; to be closed by round 2 |
+| F-10 | 1 | C-14, C-20 | MEDIUM | S-17 accepted any false answer where nil is required; S-23 said the editor's `aref` does not read a surplus argument without giving it one. (Class: A test that promises a distinction its inputs cannot establish.) | fixed after round 1; to be closed by round 2 |
+| F-11 | 1 | C-13 | MEDIUM | S-16 wrote each line of the REPL after a fixed delay, not after the prompt that asks for it. (Class: Elapsed time taken for a readiness.) | fixed after round 1; to be closed by round 2 |
+| F-12 | 1 | C-15 | MEDIUM | The spec and the comment of the rule of a colour said that a minus sign is never part of the coloured token; after a letter it is (`x-1e3`). (Class: A rule that depends on its context described as universal.) | fixed after round 1; to be closed by round 2 |
+| F-13 | 1 | C-17, C-22 | MEDIUM | The entry of aref named one of the two choices that are built and not decided. (Class: A decision that waits, whose scope was lost between the spec and the manual.) | fixed after round 1; to be closed by round 2 |
+| F-14 | 1 | C-5, C-20 | MEDIUM | The aref and aset of the editor, which admit a number that is not finite since the reader reads `1e400`, were not named. (Class: A value newly reachable followed through one profile only.) | fixed after round 1; to be closed by round 2 |
+| F-15 | 1 | C-12 | LOW | The title of S-13 named the second `|` of `a#|b|#`; the error is at the first. (Class: A title that names another character than its assertion.) | fixed after round 1; to be closed by round 2 |
+| F-16 | 1 | C-5 | LOW | The title of S-6 named number-to-string where the row uses prin1-to-string. (Class: A title that names another operation than its assertion.) | fixed after round 1; to be closed by round 2 |
+| F-17 | 1 | C-16, C-17, C-18, C-21 | LOW | The spec named the logs of the non-finite measures under `probes/`; they were under `GRADE/440/`. (Class: A reference to evidence that points to another folder.) | fixed after round 1; to be closed by round 2 |
 
 ## Measured before round 1
 
@@ -54,12 +70,15 @@ rows 27 to 61 but 35, 43 and 57; the second file is written by `GRADE/440/make-s
   each place (`eq` gives `T`). `(aref v 1)` gives `0`; `(aref v 3)`, `(aref v -1)` and `(aref v 5)`
   are INVALID-ARRAY-INDEX-ERROR; `(aref "abc" 1)` gives `#\b`; `(aref '(a b c) 1)` is a TYPE-ERROR
   (a list is not an array). `(setf (aref v 1) 7)` gives `7` and the vector holds `#(0 7 0)`;
-`(setf (aref v 3) 7)` is an error (rows 15 and 39). `(fboundp 'make-vector)` gives `NIL` (row
-  18) and `(file-exists-p ".")` is an undefined function (row 34): sbcl has neither name.
+  `(setf (aref v 3) 7)` is an error (rows 15 and 39). `(fboundp 'make-vector)` gives `NIL` (row 18).
 - `#| ... |#` is a comment, nested: `(+ 1 #| nested #| inner |# still a comment |# 2)` gives `3`;
   a comment of two lines gives `3`. A comment that is not closed is an error of the reader
   (END-OF-FILE). `(read-from-string "1e")` gives the symbol `1E`; `(read-from-string "1e+")` gives
   `1E+`; `1.e3` is `1000.0`; `1.` is `1`.
+
+**The names of a file test, measured on sbcl 2.5.2** (`probes/sbcl-4.log`, made after round 1):
+`(fboundp 'file-exists-p)` gives `NIL` and the call is an undefined function (rows 1 and
+5); `probe-file` is bound and gives the path (rows 3 and 4). sbcl has neither `file-exists-p` nor `make-vector`.
 
 **The dialect on `main`.** `(/ 0.0 0.0)` and `(/ 1.0 0.0)` give `Division by zero`: a division
   makes no number that is not finite (`numbers-1.log`, under `GRADE/440/`). On the code of the
@@ -226,6 +245,35 @@ the row itself, a name the standalone does not bind (`type-of`), a regular expre
 `?` of `file-exists?` was not escaped, and two lines of an example read with the spaces the Info
 file keeps. No failure among them was a defect of the code of the row. Two scripts that corrected
 a file by whole text refused a text not found once and wrote nothing, as they are made to.
+
+## Round 1 — 2026-12-22
+
+- **Head:** `2caeeb25`, "test(tlisp): SPEC-440 — the red run of the rows as they stand: 24 of 25 fail on the code of main" (the head graded is the commit of the record of the attack before round 1, `2caeeb25`: thirteen commits over `318d44d3`). **Grader:** codex (it answered its probe at 11:04; no model in the command).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET; C-13 NOT MET; C-14 MET; C-15 MET; C-16 MET; C-17 MET; C-18 MET; C-19 MET; C-20 MET; C-21 NOT MET; C-22 MET (C-23, C-24, C-25 are judged at the chain of the end). `GRADE: 7/10`. Seventeen findings: six HIGH, eight MEDIUM, three LOW (`GRADE/440/round-1/grade.md`).
+- **Coach:** codex (`GRADE/440/round-1/COACH.md`), one line by finding, none of the grader's findings wrong:
+  - F-1: C-13, HIGH, `src/tlisp/repl.ts`: a second scanner guesses the boundaries of a token from single characters. Read the text before the opener with the tokenizer; pin the open and the closed cases. Other members: signed integers, fractions and signed exponents; digit-ending symbols; incomplete exponents.
+  - F-2: C-21, HIGH, `src/tlisp/io-ops.ts:60`: a behaviour shared taken for a function's metadata shared. Keep "the two give the same answers, and each has its own name in its errors". Other member: the census F-4.
+  - F-3: C-17, C-18, C-20, HIGH, the spec Q-10: a difference of profile asserted without telling the two implementations apart. Both read the index before the array. Other member: `make-vector` named in a comparison of arrays.
+  - F-4: C-16, C-17, C-18, HIGH, the spec Q-11: a comparison that merges different operations. Reduce it to what both profiles do. Other member: the index 1.9 on a list of one element in S-23.
+  - F-5: C-19, HIGH, the spec Q-4: an unmeasured diagnostic given as an observation. Other member: two lines of this record.
+  - F-6: C-2, C-22, HIGH, the manual and the comment of `NUMBER_TOKEN`: a prose that drops the optional parts of a grammar. Other member: the census A-3.
+  - F-7: C-22, MEDIUM, S-25: an assertion that can succeed without reading what it promises. Compare within the entry and the chapter of the built manual, a cross-reference included. Other members: three searches of the whole built manual and of the whole table of the documentation.
+  - F-8: C-5, MEDIUM, S-6: a round trip that bypasses one of its two operations. Other members: the head comment of the test file and two lines of this record.
+  - F-9: C-18, MEDIUM, S-21: a rejected call checked only for its error. Other members: a wrong count of arguments, an index that is not a number, an infinity, the empty list.
+  - F-10: C-14, C-20, MEDIUM, S-17 and S-23: a test that promises a distinction its inputs cannot establish. Other members: `aset` and `file-exists-p` of the editor under Q-6.
+  - F-11: C-13, MEDIUM, S-16: elapsed time taken for a readiness.
+  - F-12: C-15, MEDIUM, the spec Q-7 and the comment of the rule of a colour: a rule that depends on its context described as universal. Other member: the last case of S-18.
+  - F-13: C-17, C-22, MEDIUM, the entry of aref: a decision that waits, whose scope was lost.
+  - F-14: C-5, C-20, MEDIUM, the spec: a value newly reachable followed through one profile only. Other members: the `make-vector` and the `aref` of a string of the editor; missing from the census.
+  - F-15: C-12, LOW, S-13: a title that names another character than its assertion.
+  - F-16: C-5, LOW, S-6: a title that names another operation than its assertion. Other member: the census D-4.
+  - F-17: C-16 to C-18, C-21, LOW, the spec: a reference to evidence that points to another folder.
+  - What a change must not break: C-1 to C-22.
+- **Classes:** a second scanner that guesses the boundary of a token; a behaviour shared taken for metadata shared; a difference of the profiles asserted without reading both; a comparison that merges operations or cites a measure that does not say it; a prose that drops the optional parts of a grammar; an assertion that can succeed without reading what it promises; a round trip that bypasses an operation; a rejected call checked only for its error; a test that promises a distinction its inputs cannot establish; elapsed time taken for a readiness; a rule that depends on its context described as universal; a decision that waits whose scope was lost; a value newly reachable followed through one profile only; a title that names another character or operation than its assertion; a reference that points to another folder.
+- **What the coach named that the census lacked:** the `make-vector` and the `aref` of a string of the editor with a number that is not finite (D-5 of the census now; missed because the census was made before the row made such a number reachable); `prin1-to-string` among the printers (D-4).
+- **Fix:** by class. (1) `formBalance` opens a block comment exactly where the reader opens one: `readerOpensCommentAt` reads the text before the opener with the tokenizer (`ce03ce3b`); S-15, S-13 and S-14 pin the boundaries: after a number, between two comments, after a closed comment. (2) The docstring of `file-exists-p` says what the old name has (`ce03ce3b`); S-24 reads it. (3 and 4) Q-10 and Q-11 say what the editor does and which rows of sbcl they lean on (`3c6b8a91`); S-23 reads the order of the errors in the editor, a surplus argument and 1.9 as the place 1 of a list of two (`1d931a37`). (5) Q-4 leans on a measure made for it, `probes/sbcl-4.log` (`3c6b8a91`). (6) The comment of `NUMBER_TOKEN` and the manual give each part of a number as optional (`ce03ce3b`). (7) S-25 compares each sentence with the entry or the chapter of the built manual, a cross-reference, an argument in italics and a name in code as makeinfo writes them (`1d931a37`). (8) S-6 compares each text of `number-to-string` with `String` and reads that text back. (9) S-21 keeps the list of every call refused for its index and reads that nothing changed. (10) S-17 reads the value nil; S-23 gives a surplus argument to `aref`, `aset` and `file-exists-p` of the editor. (11) S-16 writes a line after a NEW prompt was read. (12) Q-7, C-15 and the comment of the rule of a colour say what the word boundaries do. (13) The entry of aref names the two choices that are built and not decided. (14) Under Out of this piece and in the census (D-5): the `aref` and `aset` of the editor with an index that is not finite (`probes/editor-nan-1.log`). (15 to 17) The titles of S-13, S-6 and S-18; the two logs of the non-finite measures moved under `probes/`, where every reference names them. The commits of the fix: `ce03ce3b` ("fix(tlisp): SPEC-440"), `1d931a37` ("test(tlisp): SPEC-440"), `3c6b8a91` ("docs(specs): SPEC-440").
+- **Measured in this round** (a sentence found without a measure): the `aref` of the editor with an index NaN gives no value and its `aset` adds a property `NaN` (`probes/editor-nan-1.log`); `(fboundp 'file-exists-p)` gives `NIL` on sbcl 2.5.2 and `probe-file` is bound (`probes/sbcl-4.log`); the built manual writes a cross-reference as `(*note …::)`, an argument in italics as its name in capitals and a name in code between ‘ and ’.
+- **Tokens (bytes / 4):** prompt 6845, spec 5207, verdict 3278, coach 2230.
 
 ## Evidence (written once, at the end)
 
