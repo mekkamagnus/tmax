@@ -135,18 +135,26 @@ and TMAX_SOCKET).
 ## Evidence (written once, at the end)
 
 The criterion marked `(record)` in the spec (C-8) is judged from these lines. A run this piece does not make is
-written `none`, with its reason in a clause.
+written `none`, with its reason in a clause. The piece was REBASED before the landing (main moved to `23e66639`,
+the L1 landing): the head that lands is `1e271fe1`, and the final chain and walk ran on it.
 
-- **Full unit suite:** 9,735 pass, 10 skip, 15 fail, 9,761 rows across 494 files, on `39f02763` (15:14 to 15:37,
-  under the lock). By name against the baseline of main `10db9d80`: 15 AS ON MAIN, 0 NEW, 8 GONE (`e1-compare.log`).
-  The 15: the 8 rows of `confirmation-mediate`, one row of the real path of #428, three of CHORE-44,
-  `Core Binding Files Loading`, the row BUG-77 of `Editor.saveFile` and `help-source-location`. An earlier suite,
-  before the fix of the bar (`d285f022`, `s1-suite.log`, 12:52 to 13:16): 9,729 pass, 17 fail, 2 NEW — both green
-  alone on the branch and on the tree of main (`s1-new-alone-*.log`; M-12).
-- **Sweep:** 64 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml`, the SAME name the sweep of main
-  `10db9d80` failed on the tree of the engine tab (`GRADE/560/landing/suite-p829p2-rebased-sweep.log`, 11:12):
-  as on main. (`e1-sweep.log`, 15:08 to 15:14.)
-- **Mutations:** 30 of 30 killed; the control green, each file of rows alone (`w1-walk.log`, 14:49 to 15:08, on
-  `39f02763`; the log of each mutant under `GRADE/839/logs/mutations-w1/`).
-- **Typechecks:** src, test, whole: exit 0, 0, 0 (under the lock, 15:37 to 15:38, `e1-typecheck-*.log`; after the
-  fix of the bar as well, `typecheck-*-12.log`, 14:05 to 14:06).
+- **Full unit suite:** 9,804 pass, 10 skip, 17 fail, 9,832 rows across 497 files, on `1e271fe1` (16:52 to 17:15,
+  under the lock; `e2-suite.log`). By name against the baseline of main `23e66639` (measured 15:41 to 16:27,
+  `b2-baseline.log`): 15 AS ON MAIN, 2 NEW, 8 GONE (`e2-compare.log`). The two NEW ran ALONE on the branch and on
+  a tree of main (`e2-new-alone-branch.log`, `e2-new-alone-main.log`, 17:19 to 17:22, under a load of about 70):
+  `#428 … SPC h f, deftest, Enter` times out on BOTH trees (73 s on main, 71 s on the branch, the same wait for
+  the page "Macro: deftest") — the row is the one SPEC-805 lists under "Out of this piece" as waiting by fixed
+  sleeps; `#497 … tab-ts4-zl` passes alone on BOTH trees. AS ON MAIN, both. The 15: the 8 rows of
+  `confirmation-mediate`, one row of the real path of #428, three of CHORE-44, `Core Binding Files Loading`,
+  the row BUG-77 of `Editor.saveFile` and `help-source-location`.
+  On the head before the rebase (`39f02763`, `e1-suite.log`, 15:14 to 15:37): 9,735 pass, 15 fail, 0 NEW; and
+  before the fix of the bar (`d285f022`, `s1-suite.log`): 9,729 pass, 17 fail, 2 NEW, both green alone on both
+  trees (M-12).
+- **Sweep:** 64 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml` (`e2-sweep.log`, 16:46 to 16:52), the SAME
+  name the sweep of main `10db9d80` failed on the tree of the engine tab and the sweep on `39f02763` failed
+  (`e1-sweep.log`): as on main.
+- **Mutations:** 30 of 30 killed; the control green, each file of rows alone (`w2-walk.log`, 16:27 to 16:46, on
+  `1e271fe1`; the log of each mutant under `GRADE/839/logs/mutations-w2/`). On the head before the rebase the
+  same (`w1-walk.log`, 14:49 to 15:08, on `39f02763`).
+- **Typechecks:** src, test, whole: exit 0, 0, 0 (under the lock, 17:15 to 17:16, `e2-typecheck-*.log`; after the
+  fix of the bar as well, `typecheck-*-12.log`).
