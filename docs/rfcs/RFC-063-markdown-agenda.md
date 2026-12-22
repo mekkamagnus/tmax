@@ -595,3 +595,66 @@ Section 13 called the flat list "the default view" as a special case with no blo
 - **Completed tasks are shown**, at the bottom in the order of the states, as on the approved screen; one filter
   (`-completed`) removes them. Org's own todo list hides them; the user chose to see them.
 - **The view `agenda`** (the dated one) arrives with the dates piece, as a saved view whose blocks are days.
+
+## 16. The view is a mode: its keys take over the buffer (the word of the user, 2026-12-23 at about 03:02)
+
+> "Let's have the datatable view take over so that there are no collisions. Sort of like a modal. This vital key
+> list is great"
+
+**The datatable buffer has a major mode of its own and a keymap of its own.** While the cursor is in the view, every
+key is the view's — `j`, `k`, `x`, `d`… are not the keys of the normal mode there. There is no collision to measure,
+by construction. The model is the one `*Dired*` uses today (`dired-ensure-keymap`: a keymap built for the buffer,
+`(major-mode-register "datatable" …)`, `(major-mode-set "datatable")` on open).
+
+### 16.1 The keys of the mode (one press each)
+
+| Key | Does | Piece |
+|---|---|---|
+| `j` / `k` | the row after / the row before (a whole task, not a screen line) | 1 |
+| `RET` | jump to the headline in its file, in the same window | 1 |
+| `TAB` | visit the headline in the OTHER window; the list stays open | 1 |
+| `SPC` | show the headline in the other window WITHOUT moving there | 1 |
+| `C-d` / `C-u` | half a page down / up | 1 |
+| `C-f` / `C-b` | a page right / left when a row is wider than the window | 1 |
+| `H` / `L` | the left / the right column when a row is wider than the window | 1 |
+| `gg` / `G` | first row / last row (`gg`: `g` waits a short time for a second `g`; §16.3) | 1 |
+| `C-l` | recentre the view on the row under the cursor | 1 |
+| `?` | the help of the view: every key, one line each | 1 |
+| `q` | close the view; the buffer gives its file's mode back | 1 |
+| `g` | rebuild | 1 |
+| `v` | the menu of the views and the toggles | 1 |
+| `/` , `\` | the filter in the minibuffer / clear it | 2 |
+| `n` / `N` | the next / the previous row of the last filter | 2 |
+| `1`–`9` | narrow by a level | 2 |
+| `t` | edit the tags of the row in the minibuffer | 2b |
+| `x` / `X` | mark / unmark the row (the shifted pair of the same letter; then `t` acts on every marked row) | 2b |
+| `y` | copy the heading's text, or its file and line | 2b |
+| `R` | refile: move the heading and its whole subtree to a file of the folder set, chosen in the minibuffer; marked rows together | 2c |
+| `s` | the sort | 3 |
+| `r` | re-read the row under the cursor from its file | 5 |
+
+**Not bound, on purpose:** anything that deletes from the file (`d`, `D`, `x` as a delete), anything that saves
+the file from the view. The view edits tags only; the file is the truth. A wrong key in a list must not lose a note.
+
+### 16.2 What is measured, since no collision is
+
+In a real client: that each key arrives under its name (the terminal sends it whole), and that NO key of the normal
+mode fires inside the view. The which-key census is not needed for these keys; it still guards the ONE key that
+opens the view from outside (piece 6).
+
+### 16.3 One open point (the tab measures it and goes on)
+
+`gg` needs `g` to be a prefix with a short wait. If the measure says the wait is felt on every rebuild (above about
+40 ms in a real client), then the first row gets `Home` and the last `End` (one press each, no wait), and `gg` is
+not bound. Recommended: keep `gg` / `G` if the wait is not felt.
+
+### 16.4 Refile (the word of the user, 2026-12-23 at about 03:10: "also what about 'refile'" → "file it")
+
+`R` in the view is **refile**, the model being org's `org-refile`: the minibuffer asks for a destination — a file of
+the folder set, or `file :: heading` — with completion; `RET` moves the heading **with its whole subtree** (its notes
+and its subtasks). The task keeps its tags, so in the `tasks` view it changes file and moves in the sort. Rows marked
+with `x` refile together. The "To Refile" block of a saved view (the inbox file's unfiled tasks) is the pair: `R`
+empties it.
+
+- **Refile moves the text and nothing else.** A file is not a tag: the state is changed by `t`, not by `R`.
+- **Out of a later piece**: the destination chosen from a list of all the headings of the folder set.
