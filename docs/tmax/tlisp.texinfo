@@ -4458,7 +4458,7 @@ answer of another shape is skipped, and the next source is asked.
 @end deffn
 
 @deffn Function completion-at-point-hits input
-Answer the NAMES of the callables that match @var{input}, in the order
+Answer the NAMES of the candidates that match @var{input}, in the order
 of the popup: the names that begin with @var{input} first, then the
 ones that hold it somewhere else, alphabetical in each group.
 @example
@@ -4467,17 +4467,21 @@ ones that hold it somewhere else, alphabetical in each group.
 @end deffn
 
 @deffn Function completion-at-point-table
-Answer the candidates of every callable of the editor, built once by the
-generation of the registry and read warm after that.  A candidate is a
-hashmap: its @code{value} and @code{display} are the name of the
-callable, its @code{metadata} the details of the callable.
+Answer the candidates of the completion at point: every callable of the
+editor and the names defined in the session that are not callables
+(@code{session-defined-names}), each once, in one alphabetical order.
+The table is built once by the generation of the registry and by the
+names of the session, and read warm after that: a name defined by an
+evaluation is offered at the next ask.  A candidate is a hashmap: its
+@code{value} and @code{display} are the name, its @code{metadata} the
+details of the name.
 @example
-(length (completion-at-point-table))   ; => the number of the callables
+(length (completion-at-point-table))   ; => the number of the names offered
 @end example
 @end deffn
 
 @deffn Function completion-at-point-table-reset
-Forget the candidates of the callables: the next ask builds them again.
+Forget the candidates of the completion: the next ask builds them again.
 Gives @code{nil}.
 @example
 (completion-at-point-table-reset)   ; => nil
@@ -4487,8 +4491,9 @@ Gives @code{nil}.
 @deffn Function completion-at-point-maybe-trigger
 Arm the pause of the trigger of the completion at point, when the
 trigger is on and the major mode of the buffer is in the list
-@code{completion-at-point-modes} (the default @code{lisp} and
-@code{lisp-interaction}; nothing arms out of it): the fire completes the
+@code{completion-at-point-modes} (the default @code{lisp},
+@code{lisp-interaction} and @code{tlisp-repl-mode}; nothing arms out of
+it): the fire completes the
 word at the cursor when the typing rests.  The handler of the insert
 state offers this after a character is inserted; a pause armed again
 replaces the one before.  Gives @code{nil}.
@@ -4525,13 +4530,36 @@ off.
 
 @deffn Function completion-at-point-modes
 Answer the major modes the trigger of the completion at point arms in:
-a list of the names of the modes, the default @code{lisp} and
-@code{lisp-interaction} (the decision of the user of 2026-12-22: the
-popup does not fire in a journal or Markdown buffer unless the mode is
-added to the list).  The init file changes it with
-@code{completion-at-point-modes-set}.
+a list of the names of the modes, the default @code{lisp},
+@code{lisp-interaction} and @code{tlisp-repl-mode} (the decision of the
+user of 2026-12-22: the popup does not fire in a journal or Markdown
+buffer unless the mode is added to the list; and the decision of
+2026-12-23: the prompt of the REPL is in it).  The init file changes it
+with @code{completion-at-point-modes-set}.
 @example
-(completion-at-point-modes)           ; => ("lisp" "lisp-interaction")
+(completion-at-point-modes)           ; => ("lisp" "lisp-interaction" "tlisp-repl-mode")
+@end example
+@end deffn
+
+@deffn Function session-defined-names
+Answer the names DEFINED at the top level of the session's global
+environment: what an evaluation bound there --- a @code{defun}, a
+@code{defvar}, a @code{defmacro} typed at the prompt of the REPL, run by
+@code{eval-buffer} or @code{eval-defun}, or by the init file.  A builtin
+is not one of them, nor a name private to a module.  The answer is a
+list, alphabetical by name, of a hashmap by name with three keys:
+@code{name}; @code{documentation}, the first line of the docstring of the
+name (the third argument of its @code{defvar}, the docstring of its
+macro, else the entry of the hand-written table), or an empty string;
+and @code{callable}, @code{t} when the table of the callables
+(@code{callable-command-details}) already holds the name --- its value
+is a function, or a module exports that name with a function value.
+The completion at point offers the names whose @code{callable} is
+@code{nil} beside the callables (@code{completion-at-point-table}).
+@example
+(mapcar (lambda (d) (hashmap-get d "name")) (session-defined-names))
+   ; => the names defined in the session, alphabetical
+(hashmap-get (car (session-defined-names)) "callable")   ; => t, when the first of them is a function
 @end example
 @end deffn
 

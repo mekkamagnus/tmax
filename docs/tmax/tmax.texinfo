@@ -1622,6 +1622,14 @@ form is closed (measured).
 Add a line under the cursor (@code{buffer-insert}), in a complete form
 too: a break of line is written where the cursor stands, so a line is
 cut there when the cursor is in its middle.
+@item TAB
+Complete the name before the cursor (@code{completion-at-point}): the
+popup of the completion opens with its first row selected, and
+@kbd{TAB} again puts that row at the prompt.  The popup opens by itself
+too, after a pause in the typing, and the names offered are those of the
+editor and those you define in the session (@emph{Completion at Point}).
+When no name is before the cursor the popup does not open and the status
+line says so.
 @item Up
 @itemx M-p
 Put at the prompt the input before the one shown, from the history of
@@ -4025,17 +4033,27 @@ by a key that is not an insert, or when no symbol is before the cursor;
 only typing opens the popup again.  The trigger can be set off with
 @code{completion-at-point-trigger-set}, and it arms only in a buffer
 whose major mode is in the list @code{completion-at-point-modes} (the
-default @code{lisp} and @code{lisp-interaction};
+default @code{lisp}, @code{lisp-interaction} and @code{tlisp-repl-mode}:
+a buffer of T-Lisp and the prompt of the REPL;
 @code{completion-at-point-modes-set} sets it).
+
+The names offered are the names of the editor itself --- its functions,
+its commands and the exports of its modules --- AND the names you define
+in the session: a @code{defvar} or a @code{defmacro} typed at the prompt
+of the REPL, run by @code{eval-buffer} or @code{eval-defun}, or by your
+init file, is offered as soon as it is defined, with no command to
+refresh anything (@code{session-defined-names} answers them).  A name
+defined again shows its new documentation.
 
 The sources of the names are pluggable: @code{completion-at-point-functions}
 answers the list of the functions that are asked for the symbol (the
 first that answers wins), and @code{completion-at-point-sources-set} sets
 it.  Each source is asked with the start, the end and the text of the
 symbol and answers a list of the three: the start, the end and the table
-of the candidates, or nothing.  The default source is every callable of
-the editor (@code{cap-source-callables}), cached by the generation of the
-registry.
+of the candidates, or nothing.  The default source is the table of
+@code{completion-at-point-table}: the callables of the editor and the
+names of the session, in one alphabetical order, cached by the generation
+of the registry and by the names of the session.
 
 @c ============================================================
 @node Operators and Text Objects

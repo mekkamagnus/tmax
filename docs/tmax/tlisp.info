@@ -3829,29 +3829,33 @@ clear it.
           (completion-at-point-run-sources (list "cap-source-callables") 1 12 "buffer-line")   ; => (1 12 (...))
 
  -- Function: completion-at-point-hits input
-     Answer the NAMES of the callables that match INPUT, in the order of
-     the popup: the names that begin with INPUT first, then the ones
+     Answer the NAMES of the candidates that match INPUT, in the order
+     of the popup: the names that begin with INPUT first, then the ones
      that hold it somewhere else, alphabetical in each group.
           (completion-at-point-hits "buffer-line")   ; => ("buffer-line" "buffer-line-count" "buffer-line-matches" "buffer-lines")
 
  -- Function: completion-at-point-table
-     Answer the candidates of every callable of the editor, built once
-     by the generation of the registry and read warm after that.  A
-     candidate is a hashmap: its ‘value’ and ‘display’ are the name of
-     the callable, its ‘metadata’ the details of the callable.
-          (length (completion-at-point-table))   ; => the number of the callables
+     Answer the candidates of the completion at point: every callable of
+     the editor and the names defined in the session that are not
+     callables (‘session-defined-names’), each once, in one alphabetical
+     order.  The table is built once by the generation of the registry
+     and by the names of the session, and read warm after that: a name
+     defined by an evaluation is offered at the next ask.  A candidate
+     is a hashmap: its ‘value’ and ‘display’ are the name, its
+     ‘metadata’ the details of the name.
+          (length (completion-at-point-table))   ; => the number of the names offered
 
  -- Function: completion-at-point-table-reset
-     Forget the candidates of the callables: the next ask builds them
+     Forget the candidates of the completion: the next ask builds them
      again.  Gives ‘nil’.
           (completion-at-point-table-reset)   ; => nil
 
  -- Function: completion-at-point-maybe-trigger
      Arm the pause of the trigger of the completion at point, when the
      trigger is on and the major mode of the buffer is in the list
-     ‘completion-at-point-modes’ (the default ‘lisp’ and
-     ‘lisp-interaction’; nothing arms out of it): the fire completes the
-     word at the cursor when the typing rests.  The handler of the
+     ‘completion-at-point-modes’ (the default ‘lisp’, ‘lisp-interaction’
+     and ‘tlisp-repl-mode’; nothing arms out of it): the fire completes
+     the word at the cursor when the typing rests.  The handler of the
      insert state offers this after a character is inserted; a pause
      armed again replaces the one before.  Gives ‘nil’.
           (completion-at-point-maybe-trigger)   ; => nil, and the popup opens when the pause ends (a mode of the list)
@@ -3875,12 +3879,32 @@ clear it.
 
  -- Function: completion-at-point-modes
      Answer the major modes the trigger of the completion at point arms
-     in: a list of the names of the modes, the default ‘lisp’ and
-     ‘lisp-interaction’ (the decision of the user of 2026-12-22: the
-     popup does not fire in a journal or Markdown buffer unless the mode
-     is added to the list).  The init file changes it with
-     ‘completion-at-point-modes-set’.
-          (completion-at-point-modes)           ; => ("lisp" "lisp-interaction")
+     in: a list of the names of the modes, the default ‘lisp’,
+     ‘lisp-interaction’ and ‘tlisp-repl-mode’ (the decision of the user
+     of 2026-12-22: the popup does not fire in a journal or Markdown
+     buffer unless the mode is added to the list; and the decision of
+     2026-12-23: the prompt of the REPL is in it).  The init file
+     changes it with ‘completion-at-point-modes-set’.
+          (completion-at-point-modes)           ; => ("lisp" "lisp-interaction" "tlisp-repl-mode")
+
+ -- Function: session-defined-names
+     Answer the names DEFINED at the top level of the session's global
+     environment: what an evaluation bound there -- a ‘defun’, a
+     ‘defvar’, a ‘defmacro’ typed at the prompt of the REPL, run by
+     ‘eval-buffer’ or ‘eval-defun’, or by the init file.  A builtin is
+     not one of them, nor a name private to a module.  The answer is a
+     list, alphabetical by name, of a hashmap by name with three keys:
+     ‘name’; ‘documentation’, the first line of the docstring of the
+     name (the third argument of its ‘defvar’, the docstring of its
+     macro, else the entry of the hand-written table), or an empty
+     string; and ‘callable’, ‘t’ when the table of the callables
+     (‘callable-command-details’) already holds the name -- its value is
+     a function, or a module exports that name with a function value.
+     The completion at point offers the names whose ‘callable’ is ‘nil’
+     beside the callables (‘completion-at-point-table’).
+          (mapcar (lambda (d) (hashmap-get d "name")) (session-defined-names))
+             ; => the names defined in the session, alphabetical
+          (hashmap-get (car (session-defined-names)) "callable")   ; => t, when the first of them is a function
 
  -- Function: completion-at-point-modes-set modes
      Set the MODES the trigger of the completion at point arms in (a
@@ -10925,42 +10949,42 @@ Node: Module System127140
 Node: Editor API --- Buffer128594
 Node: Editor API --- Cursor161523
 Node: Editor API --- Text Editing166935
-Node: Editor API --- Strings and Arrays204044
-Node: Editor API --- Search212249
-Node: Editor API --- Regular Expressions220766
-Node: Editor API --- Visual232179
-Node: Editor API --- Text Objects235877
-Node: Editor API --- Kill Ring278953
-Node: Editor API --- Undo/Redo279810
-Node: Editor API --- Modes294608
-Node: Editor API --- Files295797
-Node: Editor API --- JSON312974
-Node: Editor API --- Processes318071
-Node: Editor API --- Folds371886
-Node: Editor API --- Key Bindings381065
-Node: Editor API --- Modules381431
-Node: Editor API --- Hooks388210
-Node: Editor API --- Loading389000
-Node: Editor API --- Syntax390221
-Node: Editor API --- Major Modes407407
-Node: Editor API --- Minor Modes423781
-Node: Editor API --- Plugins429892
-Node: Editor API --- Windows430861
-Node: Editor API --- Registers431656
-Node: Editor API --- LSP432455
-Node: Editor API --- Navigation434624
-Node: Editor API --- Count Prefix452615
-Node: Editor API --- Dired453068
-Node: Editor API --- Replace463778
-Node: Editor API --- Indent464598
-Node: Editor API --- Miscellaneous465223
-Node: Editor API --- AST535269
-Node: Editor API --- Clipboard538838
-Node: Editor API --- Terminal & Viewport539575
-Node: Editor API --- Browse URL545662
-Node: Editor API --- Confirmations550010
-Node: Testing Framework567278
-Node: Index568657
+Node: Editor API --- Strings and Arrays205751
+Node: Editor API --- Search213956
+Node: Editor API --- Regular Expressions222473
+Node: Editor API --- Visual233886
+Node: Editor API --- Text Objects237584
+Node: Editor API --- Kill Ring280660
+Node: Editor API --- Undo/Redo281517
+Node: Editor API --- Modes296315
+Node: Editor API --- Files297504
+Node: Editor API --- JSON314681
+Node: Editor API --- Processes319778
+Node: Editor API --- Folds373593
+Node: Editor API --- Key Bindings382772
+Node: Editor API --- Modules383138
+Node: Editor API --- Hooks389917
+Node: Editor API --- Loading390707
+Node: Editor API --- Syntax391928
+Node: Editor API --- Major Modes409114
+Node: Editor API --- Minor Modes425488
+Node: Editor API --- Plugins431599
+Node: Editor API --- Windows432568
+Node: Editor API --- Registers433363
+Node: Editor API --- LSP434162
+Node: Editor API --- Navigation436331
+Node: Editor API --- Count Prefix454322
+Node: Editor API --- Dired454775
+Node: Editor API --- Replace465485
+Node: Editor API --- Indent466305
+Node: Editor API --- Miscellaneous466930
+Node: Editor API --- AST536976
+Node: Editor API --- Clipboard540545
+Node: Editor API --- Terminal & Viewport541282
+Node: Editor API --- Browse URL547369
+Node: Editor API --- Confirmations551717
+Node: Testing Framework568985
+Node: Index570364
 
 End Tag Table
 

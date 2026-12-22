@@ -1471,6 +1471,14 @@ another language that key does nothing and the status line says why
      Add a line under the cursor (‘buffer-insert’), in a complete form
      too: a break of line is written where the cursor stands, so a line
      is cut there when the cursor is in its middle.
+‘TAB’
+     Complete the name before the cursor (‘completion-at-point’): the
+     popup of the completion opens with its first row selected, and
+     ‘TAB’ again puts that row at the prompt.  The popup opens by itself
+     too, after a pause in the typing, and the names offered are those
+     of the editor and those you define in the session (_Completion at
+     Point_).  When no name is before the cursor the popup does not open
+     and the status line says so.
 ‘Up’
 ‘M-p’
      Put at the prompt the input before the one shown, from the history
@@ -3737,8 +3745,17 @@ state, when the cursor moved by a key that is not an insert, or when no
 symbol is before the cursor; only typing opens the popup again.  The
 trigger can be set off with ‘completion-at-point-trigger-set’, and it
 arms only in a buffer whose major mode is in the list
-‘completion-at-point-modes’ (the default ‘lisp’ and ‘lisp-interaction’;
+‘completion-at-point-modes’ (the default ‘lisp’, ‘lisp-interaction’ and
+‘tlisp-repl-mode’: a buffer of T-Lisp and the prompt of the REPL;
 ‘completion-at-point-modes-set’ sets it).
+
+   The names offered are the names of the editor itself -- its
+functions, its commands and the exports of its modules -- AND the names
+you define in the session: a ‘defvar’ or a ‘defmacro’ typed at the
+prompt of the REPL, run by ‘eval-buffer’ or ‘eval-defun’, or by your
+init file, is offered as soon as it is defined, with no command to
+refresh anything (‘session-defined-names’ answers them).  A name defined
+again shows its new documentation.
 
    The sources of the names are pluggable:
 ‘completion-at-point-functions’ answers the list of the functions that
@@ -3746,8 +3763,10 @@ are asked for the symbol (the first that answers wins), and
 ‘completion-at-point-sources-set’ sets it.  Each source is asked with
 the start, the end and the text of the symbol and answers a list of the
 three: the start, the end and the table of the candidates, or nothing.
-The default source is every callable of the editor
-(‘cap-source-callables’), cached by the generation of the registry.
+The default source is the table of ‘completion-at-point-table’: the
+callables of the editor and the names of the session, in one
+alphabetical order, cached by the generation of the registry and by the
+names of the session.
 
 
 File: tmax.info,  Node: Operators and Text Objects,  Next: Search and Replace,  Prev: Key Bindings,  Up: Top
@@ -6025,23 +6044,23 @@ Node: The Index of a Buffer32310
 Node: Mode Detection33306
 Node: Buffers of the Tools36212
 Node: The Buffer of the REPL65745
-Node: Pages of Help68748
-Node: Minor Modes82557
-Node: Key Bindings83750
-Node: Operators and Text Objects190098
-Node: Search and Replace192420
-Node: Kill Ring194014
-Node: Buffer Management195785
-Node: Dired198645
-Node: Markdown205222
-Node: The Markdown Agenda237260
-Node: The ADW View241576
-Node: Configuration248484
-Node: Plugin System256231
-Node: Frontends258431
-Node: Troubleshooting260505
-Node: Command Reference262974
-Node: Index269588
+Node: Pages of Help69226
+Node: Minor Modes83035
+Node: Key Bindings84228
+Node: Operators and Text Objects191217
+Node: Search and Replace193539
+Node: Kill Ring195133
+Node: Buffer Management196904
+Node: Dired199764
+Node: Markdown206341
+Node: The Markdown Agenda238379
+Node: The ADW View242695
+Node: Configuration249603
+Node: Plugin System257350
+Node: Frontends259550
+Node: Troubleshooting261624
+Node: Command Reference264093
+Node: Index270707
 
 End Tag Table
 
