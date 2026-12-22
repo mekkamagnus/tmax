@@ -24,7 +24,7 @@ import type { EditorState, Window, HighlightSpan, MinibufferRenderView, JsonValu
 import type { TextBuffer } from "../core/contracts/buffer.ts";
 import { loneHalfCount, withoutLoneHalves } from "../core/character-units.ts";
 import type { WorkspaceState, BufferMetadata } from "../core/contracts/workspace.ts";
-import { createString, createList, createNil, createNumber, createBoolean, createHashmap, createPromise } from "../tlisp/values.ts";
+import { createString, createList, createNil, createNumber, createBoolean, createHashmap, createPromise, createSymbol } from "../tlisp/values.ts";
 import type { TerminalIO } from "../core/contracts/terminal.ts";
 import type { FileSystem } from "../core/contracts/filesystem.ts";
 import type { TLispEnvironment, TLispValue, TLispFunctionImpl } from "../tlisp/types.ts";
@@ -1880,20 +1880,53 @@ export class Editor {
     });
 
     defineRaw("invoke-command", (args) => {
-      if (args.length !== 1 || args[0]?.type !== "string") {
-        throw new Error("invoke-command requires a command name string");
+      if (args.length < 1 || args.length > 2 || args[0]?.type !== "string") {
+        throw new Error("invoke-command requires a command name string and an optional list of arguments");
       }
       const name = args[0].value as string;
       if (!/^[A-Za-z0-9_+*/<>=!?$%&~.^:-]+$/.test(name)) {
         throw new Error("Invalid command name");
       }
-      const result = this.executeCommand(`(${name})`);
+      // #839 p2: an optional list of argument VALUES, built into the form as data — never printed
+      // as source, so a string with quotes or newlines reaches the command as it was read.
+      let result: unknown;
+      if (args.length === 2) {
+        const argv = args[1];
+        if (argv?.type !== "list") {
+          throw new Error("invoke-command takes its arguments as a list");
+        }
+        const form = createList([createSymbol(name), ...(argv.value as TLispValue[])]);
+        const evaluated = this.interpreter.eval(form);
+        if (Either.isLeft(evaluated)) {
+          // The same semantics as the source path below: the quit signal crosses by its exact
+          // message; every other error is reported, then thrown.
+          if (evaluated.left.message === "EDITOR_QUIT_SIGNAL") throw new Error("EDITOR_QUIT_SIGNAL");
+          this.reportCommandError(evaluated.left);
+          throw new Error(evaluated.left.message);
+        }
+        return evaluated.right;
+      }
+      result = this.executeCommand(`(${name})`);
       if (!result || typeof result !== "object" || !("_tag" in result)) {
         return createNil();
       }
       const eitherResult = result as Either<{ message: string }, TLispValue>;
       if (Either.isLeft(eitherResult)) throw new Error(eitherResult.left.message);
       return eitherResult.right;
+    });
+
+    defineRaw("function-interactive-spec", (args) => {
+      if (args.length !== 1 || args[0]?.type !== "string") {
+        throw new Error("function-interactive-spec requires a command name string");
+      }
+      // #839 p2: the spec of the `(interactive "spec")` declaration of a function, as written — a
+      // FACT about the function, not a decision: what to ask for the spec is T-Lisp (the M-x path).
+      // nil for a bare `(interactive)`, for a builtin that declared no spec, and for a name that
+      // resolves to nothing.
+      const resolved = this.resolveCallable(args[0].value as string);
+      const fn = resolved?.value;
+      if (fn?.type !== "function") return createNil();
+      return (fn as TLispFunction).interactiveSpec ?? createNil();
     });
 
     defineRaw("editor-space-prefix-active-p", (args) => {

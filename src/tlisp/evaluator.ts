@@ -1557,7 +1557,7 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
     // CHORE-44 Change 4 AC4.1: shared form-shape validator.
     const shape = validateDefun(elements);
     if (Either.isLeft(shape)) return Either.left(shape.left);
-    const { name, parameters, docstring, body, interactive } = shape.right;
+    const { name, parameters, docstring, body, interactive, interactiveSpec } = shape.right;
 
     // Extract parameter names for signature
     let paramNames: string[] = [];
@@ -1588,8 +1588,12 @@ export class TLispEvaluator implements ModuleFormsContext, TestFormsContext {
       }
       fn.parameters = paramNames;
       // SPEC-115: record the `(interactive)` declaration so M-x completion
-      // can filter to user-callable commands.
-      if (interactive) fn.interactive = true;
+      // can filter to user-callable commands. #839 p2: the spec, as written,
+      // rides with it — the M-x path reads it and asks the arguments.
+      if (interactive) {
+        fn.interactive = true;
+        if (interactiveSpec !== undefined) fn.interactiveSpec = interactiveSpec;
+      }
     }
 
     // Register function for coverage tracking (US-0.6.6).

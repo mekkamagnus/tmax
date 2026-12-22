@@ -1,5 +1,5 @@
 (defmodule editor/commands/execute-extended-command
-  (export command-detail-candidate command-detail-interactive-p command-completion-refresh command-completion-table execute-extended-command-accept execute-extended-command execute-extended-command-maybe clear-leader-indicator)
+  (export command-detail-candidate command-detail-interactive-p command-completion-refresh command-completion-table execute-extended-command-accept execute-extended-command execute-extended-command-maybe clear-leader-indicator interactive-spec-accept)
 
 ;; execute-extended-command.tlisp --- M-x through generic completion
 
@@ -59,10 +59,104 @@ test-infrastructure names."
     command-completion-candidates))
 
 (defun execute-extended-command-accept (name)
-  "Invoke named command NAME."
+  "Invoke named command NAME, asking its interactive arguments when its spec declares them.
+A spec tmax cannot ask — a code other than s, n, f, b, or a spec that is a form — is a clear
+error at the call, naming the command and the reason; the command does not run (#839 p2)."
   (progn
     (log-message :debug (concat "M-x " name))
-    (invoke-command name)))
+    (let ((spec (function-interactive-spec name)))
+      (cond
+        ((null spec) (invoke-command name))
+        ((stringp spec) (interactive-spec-start name (interactive-spec-parse name spec)))
+        (t (error (concat "M-x " name ": the interactive spec is a form, and tmax cannot ask it")))))))
+
+;; ── #839 p2: the state machine of the arguments of an interactive spec ────────
+;; completing-read and read-from-minibuffer return AT ONCE and hand each answer to the accept
+;; function, so the arguments of a spec are asked ONE prompt at a time: a module defvar carries the
+;; queue of the codes still to ask, the values collected so far, and the name of the command (the
+;; per-item queue of save-some-buffers is the model, ADR-0168). Only the last answer invokes.
+
+(defvar interactive-spec-queue nil
+  "The codes still to ask of the spec being read: a list of (code prompt).")
+
+(defvar interactive-spec-command nil
+  "The name of the command the spec being read belongs to.")
+
+(defvar interactive-spec-args nil
+  "The values collected so far, in the order of the prompts.")
+
+(defun interactive-spec-parse (name spec)
+  "Parse the spec string that NAME declares: a list of (code prompt) pairs.
+Each entry of the string is one code letter followed by the prompt text up to a newline or the
+end of the string; the newline is consumed. A code tmax cannot ask is an error at the call,
+naming the command and the code (tmax asks s, n, f, b)."
+  (let ((out (list)) (i 0) (len (length spec)))
+    (while (< i len)
+      (let ((code (substring spec i (+ i 1))))
+        (setq i (+ i 1))
+        (let ((prompt-start i))
+          (while (and (< i len) (not (string= (substring spec i (+ i 1)) "\n")))
+            (setq i (+ i 1)))
+          (let ((prompt (substring spec prompt-start i)))
+            (setq i (+ i 1))
+            (if (member code (list "s" "n" "f" "b"))
+              (setq out (append out (list (list code prompt))))
+              (error (concat "M-x " name ": the interactive code \"" code "\" is one tmax cannot ask (tmax asks s, n, f, b)")))))))
+    out))
+
+(defun interactive-spec-number-p (s)
+  "True when S is a non-empty string of digits with an optional leading minus."
+  (if (string= s "")
+    nil
+    (let ((i 0) (len (length s)) (ok t))
+      (if (string= (substring s 0 1) "-")
+        (setq i 1))
+      (if (>= i len)
+        (setq ok nil))
+      (while (and ok (< i len))
+        (if (member (substring s i (+ i 1)) (list "0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))
+          (setq i (+ i 1))
+          (setq ok nil)))
+      ok)))
+
+(defun interactive-spec-number (s)
+  "The number value of a digit string that `interactive-spec-number-p' accepted."
+  (eval (read-from-string s)))
+
+(defun interactive-spec-open-prompt ()
+  "Open the prompt of the first code still in the queue."
+  (let ((entry (car interactive-spec-queue)))
+    (let ((code (car entry)) (prompt (car (cdr entry))))
+      (cond
+        ((string= code "n") (read-from-minibuffer prompt "" "interactive-spec-history" "interactive-spec-accept"))
+        ((string= code "f") (completing-read prompt "file-completion-table" nil t "" "interactive-spec-history" "interactive-spec-accept"))
+        ((string= code "b") (completing-read prompt "buffer-completion-table" nil t "" "interactive-spec-history" "interactive-spec-accept"))
+        (t (read-from-minibuffer prompt "" "interactive-spec-history" "interactive-spec-accept"))))))
+
+(defun interactive-spec-next ()
+  "The next prompt, or the invocation when every answer has been asked."
+  (if (null interactive-spec-queue)
+    (invoke-command interactive-spec-command interactive-spec-args)
+    (interactive-spec-open-prompt)))
+
+(defun interactive-spec-accept (value)
+  "One answer of one prompt of the interactive spec being read.
+A number prompt whose answer is not a number re-opens the same prompt, with no value appended."
+  (let ((entry (car interactive-spec-queue)))
+    (let ((code (car entry)))
+      (if (and (string= code "n") (not (interactive-spec-number-p value)))
+        (interactive-spec-open-prompt)
+        (progn
+          (setq interactive-spec-queue (cdr interactive-spec-queue))
+          (setq interactive-spec-args (append interactive-spec-args (list (if (string= code "n") (interactive-spec-number value) value))))
+          (interactive-spec-next))))))
+
+(defun interactive-spec-start (name queue)
+  "Start asking the arguments that the spec of NAME parsed to QUEUE."
+  (setq interactive-spec-command name)
+  (setq interactive-spec-args (list))
+  (setq interactive-spec-queue queue)
+  (interactive-spec-next))
 
 (defun execute-extended-command ()
   "Read and invoke a named command using generic completion."

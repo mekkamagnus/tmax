@@ -143,6 +143,13 @@ export interface TLispFunction extends TLispValue {
    * did not declare it.
    */
   interactive?: boolean;
+  /**
+   * The spec of the `(interactive [spec])` declaration, as written (#839 p2): a string
+   * (`(interactive "sName: ")`) or a form. Absent for the bare `(interactive)` and for a builtin
+   * that declared no spec (`interactiveCommand` in `src/tlisp/command.ts`). The M-x path reads it
+   * and asks the arguments; a form is an error at the call.
+   */
+  interactiveSpec?: TLispValue;
 }
 
 /**

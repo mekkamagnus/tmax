@@ -110,13 +110,14 @@ const OF_826 = [...COMMANDS_OF_826, "markdown-agenda-folders-set", "markdown-age
  *  that are not commands enter the callables (`scratch-adopt`, `scratch-fresh-p`). `clear-splash-if-present`
  *  leaves with the splash: the initial message replaces it. With #805 and #826 the commands are the 281, with #839
  *  the 282 (its one: `delete-other-windows`, a command since the primitive declares itself), and the
- *  callables the 1697 (the 1693 after #826 and #811, and these five, less the one). */
+ *  callables those of main after #805 (the 1693 after #826 and #811, and these five, less the one). */
 const COMMANDS_OF_805 = ["eval-defun", "eval-print-last-sexp", "scratch-buffer"];
 const OF_805 = [...COMMANDS_OF_805, "scratch-adopt", "scratch-fresh-p"];
 const GONE_OF_805 = ["clear-splash-if-present"];
 /** #839 (a command of TypeScript declares itself): one command enters M-x — `delete-other-windows`, the
  *  primitive that is the live implementation of the command since #261 and whose name was in no list. No
- *  callable enters: the commands are the 282 and the callables stay the 1697. */
+ *  callable enters with it: the commands and the callables of the list change by its one command and by
+ *  what the pieces after it add (piece 2 of #839 adds two callables: OF_839_P2, below). */
 const COMMANDS_OF_839 = ["delete-other-windows"];
 /** #807 (piece 2, the completion at point) adds its twenty-four: the command `completion-at-point`, the nineteen other
  *  functions of its module, and the two primitives of the timer (`run-after`, `cancel-timer`). With it the callables
@@ -180,10 +181,14 @@ const OF_811 = ["agent-of-terminal"];
  *  (`popup-at-point-show`, `popup-at-point-hide`). With it the callables are the 1699: the 1697 of main after #805
  *  and these two. */
 const OF_807 = ["popup-at-point-hide", "popup-at-point-open-p", "popup-at-point-show"];
+/** #839 p2 (the argument string of `(interactive)`): two callables — `function-interactive-spec`, the fact
+ *  primitive that answers a function's spec (it declares itself no command, so the commands do not change), and
+ *  `interactive-spec-accept`, the exported accept of the prompts. With them the callables are main's plus two. */
+const OF_839_P2 = ["function-interactive-spec", "interactive-spec-accept"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_805, ...OF_807, ...OF_807P2].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_805, ...OF_807, ...OF_807P2].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -287,7 +292,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1721 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1723 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

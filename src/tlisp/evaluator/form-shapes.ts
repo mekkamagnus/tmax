@@ -346,6 +346,13 @@ export interface FunctionDefShape {
   body: TLispValue;
   /** True when an `(interactive [spec])` form preceded the body (SPEC-115). */
   interactive: boolean;
+  /**
+   * The spec of the `(interactive [spec])` form, as written (#839 p2): a string
+   * (`(interactive "sName: ")`) or a form (`(interactive (list 1))`). Absent for the bare
+   * `(interactive)`. The spec is NOT interpreted here: the caller decides what to ask (the M-x
+   * path reads the string; a form is an error at the call).
+   */
+  interactiveSpec?: TLispValue;
 }
 
 /**
@@ -414,11 +421,17 @@ function parseFunctionDef(
   const bodyExprs = elements.slice(tailStart);
   // Detect an optional `(interactive [spec])` marker as the FIRST body form
   // (Emacs parity, SPEC-115). It may follow the docstring; strip it from the
-  // body so it is never evaluated, and record the flag on the parsed shape.
+  // body so it is never evaluated, and record the flag — and the spec, as
+  // written, when the form carries one (#839 p2: a string or a form; the
+  // caller decides what the spec asks).
   let interactive = false;
+  let interactiveSpec: TLispValue | undefined;
   let realBodyExprs = bodyExprs;
   if (bodyExprs.length > 0 && isInteractiveForm(bodyExprs[0])) {
     interactive = true;
+    const form = bodyExprs[0]!;
+    const formElements = form.value as TLispValue[];
+    if (formElements.length > 1) interactiveSpec = formElements[1];
     realBodyExprs = bodyExprs.slice(1);
   }
   if (realBodyExprs.length === 0) {
@@ -476,7 +489,7 @@ function parseFunctionDef(
     });
   }
 
-  return Either.right({ name, parameters: parameters!, docstring, body, interactive });
+  return Either.right({ name, parameters: parameters!, docstring, body, interactive, interactiveSpec });
 }
 
 /** Validate a `defun` form's argument shape (name + params + optional docstring + body). */
