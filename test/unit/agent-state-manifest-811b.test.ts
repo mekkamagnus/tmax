@@ -153,6 +153,17 @@ describe("#811 piece 1b — the facts primitive terminal-facts", () => {
     expect(factsOf(id)["programs"]).toEqual(["claude"]);
   });
 
+  test("C-1 a terminal whose SHELL ended is answered by the facts still, with alive false, and names no program", { timeout: 30_000 }, async () => {
+    const id = await terminalIn(join(piece.work, "one"));
+    expect(factsOf(id)["alive"]).toBe(true);
+    // the shell itself ends (not a program under it): the manager keeps the terminal, and it is no longer alive
+    run(id, "exit");
+    await waitFor(() => factsOf(id)["alive"], (alive) => alive === false, "the end of the shell of the terminal");
+    expect(factsOf(id)).toMatchObject({ id, alive: false, programs: [] });
+    expect(val(piece.ed, "(terminal-facts)")).toEqual([expect.objectContaining({ id, alive: false })]);
+    expect(agentOf(id)).toBeNull();
+  });
+
   test("C-1 the name of a program: its own name, or under an interpreter the name of the program it runs; never a word of its arguments", () => {
     expect(programNameOf("claude --dangerously-skip-permissions")).toBe("claude");
     expect(programNameOf("/Users/me/.local/bin/claude --continue")).toBe("claude");
@@ -633,7 +644,13 @@ describe("#811 piece 1b — the reference and the inventories", () => {
     expect(page("agent-manifests-set")).toMatch(/no new build is needed/);
     expect(page("regexp-test")).toMatch(/@code\{i\} \(the case folded\)/);
     const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
-    for (const name of ["agent-of-terminal", "agent-state-of", "agent-manifest-for", "agent-manifests-set", "terminal-facts", "regexp-test"]) expect(info).toContain(`Function: ${name}`);
+    // the BUILT manual holds each entry under the head of its entry in the source (@r{…} unwrapped): the first row read
+    // "Function: <name>" as a prefix, and a built file that named an entry otherwise passed it (a survivor of the walk)
+    const ENTRIES = ["agent-of-terminal", "agent-state-of", "agent-manifest-for", "agent-manifests-set", "terminal-facts", "regexp-test"];
+    for (const name of ENTRIES) {
+      const head = new RegExp(`^@deffn Function ${name} (.*)$`, "m").exec(source)![1]!.replace(/@r\{([^}]*)\}/g, "$1");
+      expect([name, info.includes(` -- Function: ${name} ${head}\n`)]).toEqual([name, true]);
+    }
     const names = readFileSync(join(REPO, ".chore44-baseline/api-names-static.txt"), "utf8").split("\n");
     expect(names).toContain("terminal-facts");
     expect(names).not.toContain("agent-of-terminal");

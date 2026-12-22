@@ -808,7 +808,9 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(value(interpreter, '(apropos "aref")')).toEqual(["aref"]);
     expect(value(interpreter, '(apropos "aset")')).toEqual(["aset"]);
     expect(value(interpreter, '(apropos "file-exists")')).toEqual(["file-exists-p", "file-exists?"]);
-    expect(value(interpreter, '(length (apropos ""))')).toBe(171);
+    // 172 since #811 piece 1b: regexp-test is a builtin of the stdlib, so the standalone binds it (the row received 172)
+    expect(value(interpreter, '(length (apropos ""))')).toBe(172);
+    expect(value(interpreter, '(length (apropos "regexp-test"))'), "the name #811 piece 1b binds in the standalone").toBe(1);
     const phrases: [string, string[]][] = [
       ["make-vector", ["Give a new list of N elements, with VAL in each of them: the same value every time, not a copy.", "A vector is a list in T-Lisp.", "N is a finite number, rounded down to an integer; a count of zero or less gives the empty list.", "A count too large for an array of the engine gives its error, `Array length must be a positive integer of safe magnitude.`", "It takes exactly two arguments", "`make-vector requires exactly 2 arguments`", "`make-vector n must be a number`", "`make-vector n must be a finite number`", "Available in the standalone runtime profile."]],
       ["aref", ["A list gives the element itself; a string gives a string of one UTF-16 code unit, the one at that place.", "N is a finite number, rounded down to an integer.", "An index that is negative or past the end is an error", "unlike the `aref` of the editor, which gives nil there.", "The errors are met in this order:", "`aref requires exactly 2 arguments`", "`aref index must be a number`", "`aref index must be a finite number`", "`aref first argument must be a list or string`"]],
