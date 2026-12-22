@@ -106,15 +106,7 @@ export function update(model: EditorModel, msg: Msg): UpdateResult {
     case "SetWhichKeyPopup":
       return { model: patch(model, { whichKeyPopup: msg.popup }), cmds: noCmds };
     case "SetAtPointPopup":
-      // #807: the model keeps its own copy of the popup (its rows and its keys apart)
-      return {
-        model: patch(model, {
-          atPointPopup: msg.popup
-            ? { ...msg.popup, rows: msg.popup.rows.map((row) => ({ ...row })), keys: msg.popup.keys.map(([key, form]) => [key, form] as [string, string]) }
-            : msg.popup,
-        }),
-        cmds: noCmds,
-      };
+      return { model: patch(model, { atPointPopup: msg.popup }), cmds: noCmds };
 
     case "SetLspDiagnostics":
       return { model: patch(model, { lspDiagnostics: [...msg.diagnostics] }), cmds: noCmds };

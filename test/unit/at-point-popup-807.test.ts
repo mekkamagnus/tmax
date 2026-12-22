@@ -108,6 +108,7 @@ describe("#807 — the popup at a point: the primitive", () => {
       ["no row", SHOW(2, 4, "(list)", 0, NO_KEYS)],
       ["a row that is no string and no pair", SHOW(2, 4, "(list 5)", 0, NO_KEYS)],
       ["a text that is no string", SHOW(2, 4, "(list (list 5 \"x\"))", 0, NO_KEYS)],
+      ["an annotation that is no string", SHOW(2, 4, "(list (list \"a\" 5))", 0, NO_KEYS)],
       ["a row selected past its rows", SHOW(2, 4, '(list "alpha" "beta")', 2, NO_KEYS)],
       ["a row selected under zero", SHOW(2, 4, '(list "alpha")', -1, NO_KEYS)],
       ["a row selected that is no number", SHOW(2, 4, '(list "alpha")', '"0"', NO_KEYS)],
@@ -320,8 +321,14 @@ describe("#807 — the popup at a point: what the capture paints", () => {
     // the row of the count: no accent (a row not selected), the gray of an annotation
     const annotation = "38;2;139;148;158", accent = "38;2;240;136;62";
     expect([rows[6]!.includes(annotation), rows[6]!.includes(accent), rows[5]!.includes(accent), rows[4]!.includes(accent)]).toEqual([true, false, true, false]);
-    // an empty count is no count: the popup has its rows alone
+    // a count narrower than the box stands at the RIGHT edge of the popup: the box is 20 cells (a text of 18), the count 6
+    executeTlisp(editor, SHOW(3, 4, '(list "one-two-three-four" "two")', 0, NO_KEYS, "2 of 9"));
+    const narrow = captureFrame(editor.getState(), WIDTH, HEIGHT).map(strip);
+    // the point is on the row 3: the popup takes the rows 4, 5 and 6
+    expect(narrow.slice(4, 7).map((row) => row.slice(6, 26))).toEqual([`│ one-two-three-four`, `│ two               `, `│ ${" ".repeat(12)}2 of 9`]);
+    // an empty count is no count: the popup holds none and has its rows alone
     executeTlisp(editor, SHOW(3, 4, '(list "one" "two")', 1, NO_KEYS, ""));
+    expect(editor.getState().atPointPopup?.count).toBeUndefined();
     expect(popupIn(capture(editor))).toEqual({ rows: [4, 5], col: 6, texts: ["│ one", "│ two"] });
   });
 
