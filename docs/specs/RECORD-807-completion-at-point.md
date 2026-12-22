@@ -53,6 +53,13 @@ runs its line names. The logs are under `GRADE/807p2/logs/` (not committed).
 - **M-4 — the sources census** (a search): the completion stack answers prompts (M-x, the buffers, the
   files, the skills, the notes of the vault); nothing completes at a point of a buffer; the name
   `completion-at-point` is free (the Markdown module's own completion is `markdown-complete-*`).
+- **M-5 — the rows of the piece SEEN red on the code before the change** (2026-12-22; the branch at
+  `48dbd95e`, whose `src/` is that of main `db0b8056`; `logs/red-in-1.log`, `logs/red-client-1.log`):
+  `test/unit/completion-at-point-807.test.ts` 0 pass, 22 fail and
+  `test/unit/completion-at-point-client-807.test.ts` 0 pass, 10 fail. Every row of the first file is
+  red for `Module 'editor/completion/at-point' not found` (the require of its beforeEach: the module is
+  the absence of the piece); the rows through the real client are red for the same require, then for
+  `Undefined symbol: completion-at-point-trigger-set` and its siblings, in the setup of each row.
 
 ## Evidence (written once, at the end)
 
