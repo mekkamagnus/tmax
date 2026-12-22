@@ -522,6 +522,8 @@ describe("#807 — the popup at a point: what the capture paints", () => {
     for (const wrap of [false, true]) {
       if (wrap) executeTlisp(editor, '(minor-mode-toggle "visual-line")');
       expect(executeTlisp(editor, '(minor-mode-active-p "visual-line")').value).toBe(wrap);
+      // the frame without a popup: the one the round before left open is closed
+      executeTlisp(editor, "(popup-at-point-hide)");
       const without = capture(editor, 100, 30);
       // no fold is drawn in a pane: the line 26 is the twenty-sixth row, as the line 16 is the sixteenth
       expect([without[25]!.startsWith("26 │"), without[15]!.startsWith("16 │")]).toEqual([true, true]);
@@ -532,7 +534,30 @@ describe("#807 — the popup at a point: what the capture paints", () => {
       expect(popupIn(capture(editor, 100, 30), { to: 49 })).toMatchObject({ rows: [16, 17], col: 6 });
       executeTlisp(editor, "(cursor-move 25 4)");
       expect(getCursorScreenOffset(editor.getState(), 29, 100)).toEqual({ row: 25, col: 8 });
+      if (wrap) {
+        // a point below the window of the pane is refused by the rows of that pane with NO fold taken out: the
+        // line 39 is the thirty-ninth row (the fold would make it the twenty-ninth, the last of the pane)
+        executeTlisp(editor, SHOW(38, 4, '(list "one" "two")', 0, NO_KEYS));
+        expect(capture(editor, 100, 30)).toEqual(without);
+      }
     }
+  });
+
+  test("under wrap, a popup whose line is above the window draws nothing", async () => {
+    // forty lines that take two rows each on sixty columns
+    await fixture.dispose();
+    fixture = await createEditorFixture({ initialContent: Array.from({ length: 40 }, (_, i) => `${i + 1} ${"word ".repeat(19)}end`).join("\n") });
+    editor = fixture.editor;
+    executeTlisp(editor, '(progn (minor-mode-toggle "visual-line") (cursor-move 30 2))');
+    expect(executeTlisp(editor, '(minor-mode-active-p "visual-line")').value).toBe(true);
+    const without = capture(editor);
+    // the cursor is on the line 31: the window begins past its first lines
+    expect(without.some((row) => row.startsWith(" 1 │"))).toBe(false);
+    executeTlisp(editor, SHOW(1, 2, '(list "one" "two")', 0, NO_KEYS));
+    expect(capture(editor)).toEqual(without);
+    // a line in the window is drawn
+    executeTlisp(editor, SHOW(30, 2, '(list "one" "two")', 0, NO_KEYS));
+    expect(popupIn(capture(editor)).rows.length).toBe(2);
   });
 
   test("a popup that fits neither under nor over its line is drawn against the last row of the pane, over its line", () => {
