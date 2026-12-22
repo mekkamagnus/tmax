@@ -3744,6 +3744,166 @@ clear it.
           (popup-at-point-hide)                     ; => nil
           (popup-at-point-hide 1)                   ; => nil
 
+ -- Function: popup-at-point-open-p
+     Say whether a popup at a point of the buffer stands in the model of
+     the editor now.  A popup that a key of the editor closed (any key
+     that is not one of the popup's own) makes it answer ‘nil’, whatever
+     a module of T-Lisp still holds of it.  Arguments are not read.
+          (popup-at-point-open-p)                   ; => nil when none stands
+          (popup-at-point-open-p)                   ; => t while one stands
+
+ -- Command: completion-at-point
+     Show the popup of the completion at the point for the symbol before
+     the cursor (the manual of the editor, the section _Completion at
+     Point_): the sources are asked for the symbol, the hits are ordered
+     (the names that begin with the symbol first, then the others,
+     alphabetical in each group), and the first ten rows are shown, each
+     with the first line of the documentation of its function.  The key
+     ‘M-/’ in the insert state is bound to it.  It says so on the status
+     line when there is no symbol before the cursor, when no source
+     answers, and when nothing matches.
+          (completion-at-point)   ; => the popup opens at the point, or a message on the status line
+
+ -- Function: completion-at-point-hide
+     Close the popup of the completion at point, if one is open, and
+     forget its state: every key of every popup of the completion is
+     stale after it.  Gives ‘nil’.
+          (completion-at-point-hide)                ; => nil
+
+ -- Function: completion-at-point-next session
+     Move the selection of the popup of the session SESSION one row
+     down; the last row stops it, and the window of ten rows scrolls
+     when the selection leaves it.  A SESSION that is not the one of the
+     last popup opened closes the popup its frame shows and puts nothing
+     in a buffer (the frames of a daemon share one interpreter: the
+     state is kept for the last popup opened alone).  At an edge the
+     selection stops and the popup is drawn again: it answers what the
+     popup answers when it is drawn, the number of its rows.  Only a
+     stale session answers ‘nil’.
+          (completion-at-point-next 0)   ; => the selection moves, and the popup is drawn again
+
+ -- Function: completion-at-point-prev session
+     Move the selection of the popup of the session SESSION one row up;
+     the first row stops it, and the window of ten rows scrolls when the
+     selection leaves it.  A stale SESSION acts as
+     ‘completion-at-point-next’ acts.
+          (completion-at-point-prev 0)   ; => the selection moves, and the popup is drawn again
+
+ -- Function: completion-at-point-accept session
+     Put the row selected of the popup of the session SESSION into the
+     buffer: the symbol from its start to its end is replaced by the
+     value of the row, the cursor stands after it, the popup closes, and
+     the state is forgotten.  The replace is one step of the undo.  A
+     stale SESSION, or a buffer that is not the one the popup was opened
+     in, closes the popup and puts nothing in a buffer.
+          (completion-at-point-accept 0)   ; => the symbol is replaced, and the popup closes
+
+ -- Function: completion-at-point-prefix
+     Answer the symbol before the cursor: a list of the start column,
+     the text and the end column (the columns from 0).  The characters
+     of a symbol are those of a name of T-Lisp, as the reader of the
+     tokenizer reads them.  When no character of a symbol is before the
+     cursor, the text is empty and the start and the end are the column
+     of the cursor.
+          (completion-at-point-prefix)   ; => (1 "buffer-line" 12), for a cursor after the word
+
+ -- Function: completion-at-point-functions
+     Answer the sources of the completion at point: a list of the names
+     of the functions that are asked for the symbol, in their order.
+     Each source is asked with the start, the end and the text of the
+     symbol and answers a list of the three (START END TABLE), or ‘nil’;
+     the first that answers wins.
+          (completion-at-point-functions)   ; => ("cap-source-callables")
+
+ -- Function: completion-at-point-sources-set sources
+     Set the sources of the completion at point to the list SOURCES of
+     the names of the functions, and give ‘nil’.  The contract of a
+     source is in the manual of the editor.
+          (completion-at-point-sources-set (list "cap-source-callables"))   ; => nil
+
+ -- Function: completion-at-point-run-sources sources start end text
+     Ask the SOURCES in their order with the START, the END and the TEXT
+     of the symbol, and answer the list of the three that the first
+     source answered, or ‘nil’ when none does.  An answer of another
+     shape is skipped, and the next source is asked.
+          (completion-at-point-run-sources (list "cap-source-callables") 1 12 "buffer-line")   ; => (1 12 (...))
+
+ -- Function: completion-at-point-hits input
+     Answer the NAMES of the callables that match INPUT, in the order of
+     the popup: the names that begin with INPUT first, then the ones
+     that hold it somewhere else, alphabetical in each group.
+          (completion-at-point-hits "buffer-line")   ; => ("buffer-line" "buffer-line-count" "buffer-line-matches" "buffer-lines")
+
+ -- Function: completion-at-point-table
+     Answer the candidates of every callable of the editor, built once
+     by the generation of the registry and read warm after that.  A
+     candidate is a hashmap: its ‘value’ and ‘display’ are the name of
+     the callable, its ‘metadata’ the details of the callable.
+          (length (completion-at-point-table))   ; => the number of the callables
+
+ -- Function: completion-at-point-table-reset
+     Forget the candidates of the callables: the next ask builds them
+     again.  Gives ‘nil’.
+          (completion-at-point-table-reset)   ; => nil
+
+ -- Function: completion-at-point-maybe-trigger
+     Arm the pause of the trigger of the completion at point, when the
+     trigger is on and the major mode of the buffer is in the list
+     ‘completion-at-point-modes’ (the default ‘lisp’ and
+     ‘lisp-interaction’; nothing arms out of it): the fire completes the
+     word at the cursor when the typing rests.  The handler of the
+     insert state offers this after a character is inserted; a pause
+     armed again replaces the one before.  Gives ‘nil’.
+          (completion-at-point-maybe-trigger)   ; => nil, and the popup opens when the pause ends (a mode of the list)
+
+ -- Function: completion-at-point-delay
+     Answer the pause of the trigger of the completion at point, in
+     milliseconds.
+          (completion-at-point-delay)   ; => 200
+
+ -- Function: completion-at-point-delay-set ms
+     Set the pause of the trigger of the completion at point to MS
+     milliseconds, and give ‘nil’.
+          (completion-at-point-delay-set 200)   ; => nil
+
+ -- Function: completion-at-point-trigger-set on
+     Set the trigger of the completion at point on or off, and give
+     ‘nil’: the pause is armed after a character is inserted only when
+     it is on, and a pause that is armed is forgotten by the fire when
+     it is off.
+          (completion-at-point-trigger-set t)   ; => nil
+
+ -- Function: completion-at-point-modes
+     Answer the major modes the trigger of the completion at point arms
+     in: a list of the names of the modes, the default ‘lisp’ and
+     ‘lisp-interaction’ (the decision of the user of 2026-12-22: the
+     popup does not fire in a journal or Markdown buffer unless the mode
+     is added to the list).  The init file changes it with
+     ‘completion-at-point-modes-set’.
+          (completion-at-point-modes)           ; => ("lisp" "lisp-interaction")
+
+ -- Function: completion-at-point-modes-set modes
+     Set the MODES the trigger of the completion at point arms in (a
+     list of the names of major modes), and give ‘nil’.
+          (completion-at-point-modes-set (list "lisp" "lisp-interaction" "markdown"))   ; => nil
+
+ -- Function: run-after ms form
+     Run the FORM (a string of T-Lisp) once, MS milliseconds from now,
+     and give the number of the timer, for ‘cancel-timer’.  The form
+     runs in the scope of the chain that armed the timer (a key press:
+     its frame), and an error it does not handle is reported the way a
+     callback's is.  What the form does is the form's: the primitive
+     decides nothing about the editor.
+          (run-after 200 "(editor-set-status \"done\")")   ; => 1, and the message is set when the pause ends
+          (run-after -1 "(x)")                             ; => error "run-after requires a whole number of milliseconds from zero"
+          (run-after 200)                                  ; => error "run-after takes two arguments"
+
+ -- Function: cancel-timer timer
+     Forget a timer of ‘run-after’ that has not run yet: the form never
+     runs.  Gives ‘nil’.
+          (cancel-timer 1)    ; => nil
+          (cancel-timer 0)    ; => error "cancel-timer requires the number of a timer of run-after"
+
 
 File: tlisp.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
 
@@ -10765,42 +10925,42 @@ Node: Module System127140
 Node: Editor API --- Buffer128594
 Node: Editor API --- Cursor161523
 Node: Editor API --- Text Editing166935
-Node: Editor API --- Strings and Arrays194932
-Node: Editor API --- Search203137
-Node: Editor API --- Regular Expressions211654
-Node: Editor API --- Visual223067
-Node: Editor API --- Text Objects226765
-Node: Editor API --- Kill Ring269841
-Node: Editor API --- Undo/Redo270698
-Node: Editor API --- Modes285496
-Node: Editor API --- Files286685
-Node: Editor API --- JSON303862
-Node: Editor API --- Processes308959
-Node: Editor API --- Folds362774
-Node: Editor API --- Key Bindings371953
-Node: Editor API --- Modules372319
-Node: Editor API --- Hooks379098
-Node: Editor API --- Loading379888
-Node: Editor API --- Syntax381109
-Node: Editor API --- Major Modes398295
-Node: Editor API --- Minor Modes414669
-Node: Editor API --- Plugins420780
-Node: Editor API --- Windows421749
-Node: Editor API --- Registers422544
-Node: Editor API --- LSP423343
-Node: Editor API --- Navigation425512
-Node: Editor API --- Count Prefix443503
-Node: Editor API --- Dired443956
-Node: Editor API --- Replace454666
-Node: Editor API --- Indent455486
-Node: Editor API --- Miscellaneous456111
-Node: Editor API --- AST526157
-Node: Editor API --- Clipboard529726
-Node: Editor API --- Terminal & Viewport530463
-Node: Editor API --- Browse URL536550
-Node: Editor API --- Confirmations540898
-Node: Testing Framework558166
-Node: Index559545
+Node: Editor API --- Strings and Arrays204044
+Node: Editor API --- Search212249
+Node: Editor API --- Regular Expressions220766
+Node: Editor API --- Visual232179
+Node: Editor API --- Text Objects235877
+Node: Editor API --- Kill Ring278953
+Node: Editor API --- Undo/Redo279810
+Node: Editor API --- Modes294608
+Node: Editor API --- Files295797
+Node: Editor API --- JSON312974
+Node: Editor API --- Processes318071
+Node: Editor API --- Folds371886
+Node: Editor API --- Key Bindings381065
+Node: Editor API --- Modules381431
+Node: Editor API --- Hooks388210
+Node: Editor API --- Loading389000
+Node: Editor API --- Syntax390221
+Node: Editor API --- Major Modes407407
+Node: Editor API --- Minor Modes423781
+Node: Editor API --- Plugins429892
+Node: Editor API --- Windows430861
+Node: Editor API --- Registers431656
+Node: Editor API --- LSP432455
+Node: Editor API --- Navigation434624
+Node: Editor API --- Count Prefix452615
+Node: Editor API --- Dired453068
+Node: Editor API --- Replace463778
+Node: Editor API --- Indent464598
+Node: Editor API --- Miscellaneous465223
+Node: Editor API --- AST535269
+Node: Editor API --- Clipboard538838
+Node: Editor API --- Terminal & Viewport539575
+Node: Editor API --- Browse URL545662
+Node: Editor API --- Confirmations550010
+Node: Testing Framework567278
+Node: Index568657
 
 End Tag Table
 
