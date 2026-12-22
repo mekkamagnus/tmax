@@ -64,9 +64,11 @@ export const rules: SyntaxRule[] = [
   // Boolean / nil
   { pattern: /\b(?:nil|t|true|false)\b/g, type: "boolean", priority: 65 },
   // Numbers. #440: the reader reads an exponent as part of a number (`1e3`, `1.5e3`, `2E-4`,
-  // `1e+21`: `NUMBER_TOKEN` of src/tlisp/tokenizer.ts), and the colour follows it: such a number is
-  // one token of the type "number". A dot with no digit after it is as it was (`1.`), and an
-  // exponent after it is not read there, as the reader does not.
+  // `1e+21`: `NUMBER_TOKEN` of src/tlisp/tokenizer.ts), and such a number, a word of its own, is
+  // one token of the type "number". The rule keeps its word boundaries, as before the row: a minus
+  // sign is not part of the token, and `1e3x` (the number `1e3` and the symbol `x` to the reader)
+  // has no number here. A dot with no digit after it is as it was (`1.`), and an exponent after it
+  // is not read there, as the reader does not.
   { pattern: /\b-?\d+(?:\.\d+(?:[eE][+-]?\d+)?|[eE][+-]?\d+|\.?\d*)\b/g, type: "number", priority: 55 },
   // SPEC-415: the head of a call has no rule either: it stands right after
   // the opening parenthesis, and the tokenizer reads it there

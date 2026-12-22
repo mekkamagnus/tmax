@@ -57,7 +57,7 @@ const exactly = (name: string, args: TLispValue[], count: number): Either<AppErr
     ? Either.right(null)
     : Either.left(evalError(`${name} requires exactly ${count} argument${count === 1 ? "" : "s"}`, { actual: args.length }));
 
-export const FILE_EXISTS_P_DOCSTRING = "Give t when the file PATH is there, and nil when it is not. A link is followed: a link that leads nowhere is not there, and a folder is. PATH is taken as it is written: ~ is not the home folder. It takes exactly one argument, a string: another number is the error `file-exists-p requires exactly 1 argument`; an argument that is not a string is the error `file-exists-p requires a string argument`. In the standalone runtime profile it is another name of file-exists?: the two do the same. Available in the standalone runtime profile.";
+export const FILE_EXISTS_P_DOCSTRING = "Give t when the file PATH is there, and false when it is not (the Boolean false, which prints as nil). A link is followed: a link that leads nowhere is not there, and a folder is. PATH is taken as it is written: ~ is not the home folder. It takes exactly one argument, a string. The errors are met in this order: another number of arguments (`file-exists-p requires exactly 1 argument`); a file system that is disabled (`file-exists-p filesystem access is disabled`); an argument that is not a string (`file-exists-p requires a string argument`). In the standalone runtime profile file-exists? is another name of this operation: the two give the same answers, and each has its own docstring and its own name in its errors. Available in the standalone runtime profile.";
 
 /** The message of a failure of the file system: what the system says, or what the error says. */
 const systemMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -363,8 +363,8 @@ export function registerIOPrimitives(interpreter: TLispInterpreter, options: Sta
     ["function", "file"],
   );
 
-  // #440: file-exists-p is the name the editor binds and the name of Emacs Lisp; file-exists? is the
-  // name the standalone had. The two are one function, each with its name in the message of its errors.
+  // #440: file-exists-p is the name the editor binds; file-exists? is the name the standalone had.
+  // Two names of one implementation: each has its own name in the message of its errors.
   const fileExists = (name: string) => (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 1) return Either.left(evalError(`${name} requires exactly 1 argument`, { actual: args.length }));
     const allowed = ensureFilesystem(name, allowFilesystem);
