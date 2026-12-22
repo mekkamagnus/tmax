@@ -1215,6 +1215,8 @@ export class TmaxServer {
       minibufferState: cloneJsonValue(frame.minibufferState),
       minibufferView: frame.minibufferView ? structuredClone(frame.minibufferView) : undefined,
       cursorFocus: frame.cursorFocus,
+      // #807: the popup at a point is the frame's own (the frames share one editor)
+      atPointPopup: frame.atPointPopup ?? null,
     });
     this.markFrameSync(frame.id, 'frame-to-editor');
   }
@@ -1235,6 +1237,7 @@ export class TmaxServer {
 	    frame.currentBufferName = this.currentBufferName(state) ?? undefined;
 	    frame.ghostText = state.ghostText;
 	    frame.ghostAnchor = state.ghostAnchor;
+	    frame.atPointPopup = state.atPointPopup ?? null;
 	    frame.statusMessage = state.statusMessage;
     frame.currentMajorMode = state.currentMajorMode ?? 'fundamental';
     frame.activeMinorModes = state.activeMinorModes ?? [];
@@ -1584,6 +1587,8 @@ export class TmaxServer {
 		      whichKeyPrefix: shared.whichKeyPrefix,
 		      whichKeyBindings: shared.whichKeyBindings,
 		      whichKeyPopup: shared.whichKeyPopup,
+		      // #807: the popup at a point is the frame's own, never the one the editor holds for another frame
+	      atPointPopup: frame.atPointPopup ?? null,
 		      // #231: flash spans ride frame render-state too.
 		      flashSpans: shared.flashSpans,
 		      // SPEC-423: the spans of the faces of the buffer THIS frame shows (not those of the

@@ -22,7 +22,7 @@
  * collections on egress).
  */
 
-import type { EditorConfig, EditorState, HighlightSpan, JsonValue, LSPDiagnostic, MinibufferRenderView, Tab, WhichKeyBinding, Window, LayoutNode} from "../../core/contracts/editor.ts";
+import type { AtPointPopup, EditorConfig, EditorState, HighlightSpan, JsonValue, LSPDiagnostic, MinibufferRenderView, Tab, WhichKeyBinding, Window, LayoutNode} from "../../core/contracts/editor.ts";
 import type { TextBuffer } from "../../core/contracts/buffer.ts";
 import type { Position, Range } from "../../core/contracts/primitives.ts";
 import type { EditorSessionState } from "./domain-state.ts";
@@ -80,6 +80,8 @@ export interface EditorModel {
   readonly whichKeyTimeout?: number;
   /** Which-key popup overlay data (mutable shape mirrors `EditorState`). */
   readonly whichKeyPopup?: { prefixLabel: string; rows: { key: string; command: string; description?: string }[][]; height: number } | null;
+  /** #807: the popup at a point of the buffer (the mutable shape mirrors `EditorState`). */
+  readonly atPointPopup?: AtPointPopup | null;
   /** Waiting for a key press to describe. */
   readonly describeKeyPending?: boolean;
   /** Timeout for the describe-key prompt. */
@@ -266,6 +268,7 @@ export function modelToEditorState(model: EditorModel): EditorState {
     whichKeyBindings: model.whichKeyBindings ? [...model.whichKeyBindings] : undefined,
     whichKeyTimeout: model.whichKeyTimeout,
     whichKeyPopup: model.whichKeyPopup,
+    atPointPopup: model.atPointPopup,
     describeKeyPending: model.describeKeyPending,
     describeKeyTimeout: model.describeKeyTimeout,
     describeFunctionPending: model.describeFunctionPending,

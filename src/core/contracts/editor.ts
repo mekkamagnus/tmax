@@ -70,6 +70,30 @@ export interface WhichKeyBinding {
   documentation?: string;  // Command documentation for preview (US-1.10.4)
 }
 
+/** #807: one row of the popup at a point of the buffer: a TEXT and, apart, an ANNOTATION (the two are
+ *  columns: the frontends align them and cut the annotation first). */
+export interface AtPointPopupRow { text: string; annotation?: string }
+
+/** #807: a popup AT A POINT OF A BUFFER, over its text (the way corfu draws a completion at the cursor). It
+ *  is WHAT T-Lisp shows and WHERE IN THE BUFFER its text is tied; never where it goes on the screen, which the
+ *  frontends work out at every frame. */
+export interface AtPointPopup {
+  /** The key of the buffer it was opened in (a filename, else the name of the buffer): it is never drawn
+   *  over another buffer. */
+  buffer: string;
+  /** The line and the column of the buffer its text is tied to (its point). */
+  line: number;
+  column: number;
+  rows: AtPointPopupRow[];
+  /** The row of ROWS that is selected (from 0). */
+  current: number;
+  /** The keys that are the popup's own while it is open, each with the T-Lisp form it runs. A key of the
+   *  popup runs its form and the popup stays; any other key closes the popup before it runs. */
+  keys: readonly (readonly [string, string])[];
+  /** A last row of its own (how many rows match and which is selected); none when it is an empty string. */
+  count?: string;
+}
+
 /**
  * ANSI style for syntax highlighting.
  */
@@ -309,6 +333,8 @@ export interface EditorState {
   whichKeyBindings?: WhichKeyBinding[];  // Bindings for current prefix
   whichKeyTimeout?: number;  // Configurable timeout in milliseconds (default 1000)
   whichKeyPopup?: { prefixLabel: string; rows: { key: string; command: string; description?: string }[][]; height: number } | null;  // Popup overlay data
+  /** #807: a popup at a point of the buffer (`popup-at-point-show`), or none. */
+  atPointPopup?: AtPointPopup | null;
   // Help system state (US-1.11.1, US-1.11.2, US-1.11.3)
   describeKeyPending?: boolean;  // Waiting for key press to describe
   describeKeyTimeout?: number;  // Timeout for describe-key prompt

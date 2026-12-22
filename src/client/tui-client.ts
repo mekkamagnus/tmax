@@ -17,6 +17,7 @@ import type { EditorState } from "../core/contracts/editor.ts";
 import { renderMinibuffer } from "../frontend/render/minibuffer.ts";
 import { sliceToVisualWidth } from "../frontend/render/width.ts";
 import { renderWhichKeyOverlay } from "../frontend/render/which-key-overlay.ts";
+import { atPointPopupOnScreen } from "../frontend/render/at-point-popup.ts";
 import { computeHighlightSpans } from "../syntax/highlight-buffer.ts";
 import { makeWikiLinkResolver } from "../syntax/wiki-link-faces.ts";
 import type { HighlightSpan } from "../core/contracts/editor.ts";
@@ -150,7 +151,7 @@ function render(state: EditorState, banner?: string) {
     // The key holds everything the rows show: the lines, the message, the command line, the minibuffer, the popup,
     // the banner, the size of the terminal and the bar of the tabs. It does not stop the rest of the frame: the
     // status line and the place of the cursor are written below at every frame, as for any buffer.
-    const frame = JSON.stringify([lines, state.statusMessage, state.transientSegment, state.commandLine, state.mxCommand, banner ?? null, minibuffer ? state.minibufferView : null, state.whichKeyActive ? state.whichKeyPopup : null, width, height, state.tabs, state.currentTabIndex]);
+    const frame = JSON.stringify([lines, state.statusMessage, state.transientSegment, state.commandLine, state.mxCommand, banner ?? null, minibuffer ? state.minibufferView : null, state.whichKeyActive ? state.whichKeyPopup : null, state.atPointPopup, width, height, state.tabs, state.currentTabIndex]);
     if (frame !== viewFrameOnScreen) {
       viewFrameOnScreen = frame;
       if (hasTabBar) writeAt(0, 0, `${renderTabBarAnsi(state.tabs!, state.currentTabIndex ?? 0, width)}\x1b[K`);
@@ -194,6 +195,13 @@ function render(state: EditorState, banner?: string) {
     const overlayLines = renderWhichKeyOverlay(state.whichKeyPopup, width);
     const overlayStart = tabBarHeight + bufferHeight - overlayLines.length;
     overlayLines.forEach((line, i) => writeAt(overlayStart + i, 0, line));
+  }
+
+  // #807: the popup at a point of the buffer, at its row and its column, as wide as its box and no wider:
+  // what the rows behind it hold left and right of it is on the screen already (written above)
+  const popup = atPointPopupOnScreen(state, width, bufferHeight);
+  if (popup) {
+    popup.lines.forEach((line, i) => writeAt(tabBarHeight + popup.row + i, popup.col, line));
   }
 
   // Last, so nothing draws over it. A minibuffer's input line is its prompt line, the first

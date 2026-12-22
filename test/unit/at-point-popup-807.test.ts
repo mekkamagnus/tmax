@@ -1,4 +1,6 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { captureFrame } from "../../src/render/capture-frame.ts";
 import { Either } from "../../src/utils/task-either.ts";
@@ -24,15 +26,17 @@ const WIDTH = 60, HEIGHT = 12;
 const capture = (editor: Editor, width: number = WIDTH, height: number = HEIGHT): string[] =>
   captureFrame(editor.getState(), width, height).map(strip);
 
-/** The popup in a capture: the rows (of the whole capture) on which its bar stands right of the gutter, the
- *  column of that bar on the first of them, and what each of its rows holds from its bar. */
-function popupIn(rows: string[]): { rows: number[]; col: number; texts: string[] } {
-  // the gutter ends with its own bar: ` 1 │`; the popup's bar is the first bar AFTER it
-  const gutter = (rows[0] ?? "").indexOf("│") + 1;
+/** The popup in a capture: the rows (of the whole capture) on which its bar stands between the columns FROM
+ *  and TO, the column of that bar on the first of them, and what each of its rows holds from its bar. The
+ *  gutter ends with its own bar (` 1 │`) and the divider of two panes is one too: by default the popup is
+ *  looked for right of the gutter of a single pane. */
+function popupIn(rows: string[], between: { from?: number; to?: number } = {}): { rows: number[]; col: number; texts: string[] } {
+  const from = between.from ?? (rows[0] ?? "").indexOf("│") + 1;
+  const to = between.to ?? Infinity;
   const found: { rows: number[]; col: number; texts: string[] } = { rows: [], col: -1, texts: [] };
   rows.slice(0, -1).forEach((row, index) => {
-    const at = row.indexOf("│", gutter);
-    if (at < 0) return;
+    const at = row.indexOf("│", from);
+    if (at < 0 || at >= to) return;
     if (found.rows.length === 0) found.col = at;
     found.rows.push(index);
     found.texts.push(row.slice(at).trimEnd());
@@ -40,12 +44,16 @@ function popupIn(rows: string[]): { rows: number[]; col: number; texts: string[]
   return found;
 }
 
+/** A T-Lisp string literal. */
+const q = (text: string): string => JSON.stringify(text);
 /** A buffer of four lines whose lines are `line <n>`: the column 4 is right after `line`. */
 const FOUR = "line zero\nline one\nline two\nline three\n";
-const SHOW = (line: number, column: number, rows: string, current: number, keys: string, count?: string): string =>
-  `(popup-at-point-show ${line} ${column} ${rows} ${current} ${keys}${count === undefined ? "" : ` ${count}`})`;
+/** The call of the primitive; LINE, COLUMN and CURRENT may be given as any T-Lisp value, for the rows of a wrong shape. */
+const SHOW = (line: number | string, column: number | string, rows: string, current: number | string, keys: string, count?: string): string =>
+  `(popup-at-point-show ${line} ${column} ${rows} ${current} ${keys}${count === undefined ? "" : ` ${q(count)}`})`;
 const NO_KEYS = "(list)";
-const OWN = `(list (list "C-n" "(editor-set-status \"OWN C-n\")") (list "Tab" "(editor-set-status \"OWN Tab\")"))`;
+/** Two keys of a popup, C-n and Tab, each with the form that says its name on the status line. */
+const OWN = `(list (list "C-n" ${q('(editor-set-status "OWN C-n")')}) (list "Tab" ${q('(editor-set-status "OWN Tab")')}))`;
 
 describe("#807 — the popup at a point: the primitive", () => {
   let fixture: EditorFixture;
@@ -77,7 +85,7 @@ describe("#807 — the popup at a point: the primitive", () => {
   });
 
   test("a text that holds several lines keeps its first line alone (a row of the popup is one row of the terminal)", () => {
-    executeTlisp(editor, SHOW(2, 4, '(list (list "a\\nb" "one\\ntwo") "c\\n")', 0, NO_KEYS));
+    executeTlisp(editor, `(popup-at-point-show 2 4 (list (list ${q("a\nb")} ${q("one\ntwo")}) ${q("c\n")}) 0 (list))`);
     expect(editor.getState().atPointPopup?.rows).toEqual([{ text: "a", annotation: "one" }, { text: "c" }]);
   });
 
@@ -108,8 +116,8 @@ describe("#807 — the popup at a point: the primitive", () => {
       ["a key with three elements", SHOW(2, 4, '(list "alpha")', 0, '(list (list "C-n" "(x)" "y"))')],
       ["a key whose form is no string", SHOW(2, 4, '(list "alpha")', 0, "(list (list \"C-n\" 5))")],
       ["a key that is no string", SHOW(2, 4, '(list "alpha")', 0, "(list (list 5 \"(x)\"))")],
-      ["a count that is no string", SHOW(2, 4, '(list "alpha")', 0, NO_KEYS, "5")],
-      ["an argument past the count", `${SHOW(2, 4, '(list "alpha")', 0, NO_KEYS, "5 of 9")} "more"`],
+      ["a count that is no string", "(popup-at-point-show 2 4 (list \"alpha\") 0 (list) 5)"],
+      ["an argument past the count", "(popup-at-point-show 2 4 (list \"alpha\") 0 (list) \"5 of 9\" \"more\")"],
     ];
     for (const [what, form] of wrong) {
       const result = editor.getInterpreter().execute(form);
@@ -240,10 +248,15 @@ describe("#807 — the popup at a point: what the capture paints", () => {
   });
 
   test("over the line of its point when no row is free under it: its last row is right above the line, and the line is not covered", () => {
-    executeTlisp(editor, SHOW(10, 4, '(list "one" "two" "three")', 0, NO_KEYS));
     // the buffer area has 11 rows (0 to 10): the line 10 is the last of them; the popup takes the rows 7, 8 and 9
-    expect(popupIn(capture(editor))).toEqual({ rows: [7, 8, 9], col: 6, texts: ["│ one", "│ two", "│ three"] });
-    expect(capture(editor)[10]!.startsWith(" 11 │")).toBe(true);
+    const without = capture(editor);
+    executeTlisp(editor, SHOW(10, 4, '(list "one" "two" "three")', 0, NO_KEYS));
+    const with_ = capture(editor);
+    expect(popupIn(with_)).toEqual({ rows: [7, 8, 9], col: 6, texts: ["│ one", "│ two", "│ three"] });
+    // every row but the three of the popup, and the left of those three, is the frame without the popup
+    const others = (rows: string[]): string[] => rows.filter((row, index) => ![7, 8, 9].includes(index));
+    expect(others(with_)).toEqual(others(without));
+    expect([7, 8, 9].map((index) => with_[index]!.slice(0, 6))).toEqual([7, 8, 9].map((index) => without[index]!.slice(0, 6)));
   });
 
   test("with one row too few under the line the popup goes over it whole; with room under it, it stays under", () => {
@@ -273,10 +286,10 @@ describe("#807 — the popup at a point: what the capture paints", () => {
   });
 
   test("the annotation is cut at the right edge of the pane, the text and the bar keep their place", () => {
-    // 30 columns; the point is the cell 8: the room right of the bar is 22 cells; the bar and its blank take 2, the text 3 and the gap 2: 15 stay for the annotation of 18
+    // 30 columns; the point is the cell 8, so 24 cells are left from the bar: the bar and its blank take 2, the text 3 and the gap 2: 17 stay for the annotation of 18
     executeTlisp(editor, SHOW(1, 4, '(list (list "abc" "documentation here"))', 0, NO_KEYS));
     const popup = popupIn(capture(editor, 30));
-    expect(popup).toEqual({ rows: [2], col: 6, texts: ["│ abc  documentation h"] });
+    expect(popup).toEqual({ rows: [2], col: 6, texts: ["│ abc  documentation her"] });
     expect(capture(editor, 30)[2]!.length).toBe(30);
   });
 
@@ -291,24 +304,25 @@ describe("#807 — the popup at a point: what the capture paints", () => {
   test("a popup wider than its pane takes the whole width of the pane and each of its rows is cut; the bar stays the first cell", () => {
     executeTlisp(editor, SHOW(1, 4, `(list "${"x".repeat(40)}" (list "${"y".repeat(40)}" "${"z".repeat(40)}"))`, 0, NO_KEYS));
     const rows = capture(editor, 30);
-    const popup = popupIn(rows);
-    expect(popup.col).toBe(0);
-    expect(popup.texts).toEqual([`│ ${"x".repeat(28)}`, `│ ${"y".repeat(28)}`]);
-    expect([rows[2]!.length, rows[3]!.length]).toEqual([30, 30]);
+    // the popup takes its two rows from their first cell: the gutter itself is under it
+    expect([rows[2], rows[3]]).toEqual([`│ ${"x".repeat(28)}`, `│ ${"y".repeat(28)}`]);
+    // the annotation is not in them: the text alone fills the pane
+    expect(rows[2]!.includes("z")).toBe(false);
   });
 
   test("the count is the last row of the popup, at its right edge, in the colour of an annotation; it is never the row selected", () => {
-    executeTlisp(editor, SHOW(1, 4, '(list "one" "two")', 1, NO_KEYS, "11 of 141"));
+    // the point is on the last line of the buffer: the rows under it are empty
+    executeTlisp(editor, SHOW(3, 4, '(list "one" "two")', 1, NO_KEYS, "11 of 141"));
     const rows = captureFrame(editor.getState(), WIDTH, HEIGHT);
     const popup = popupIn(rows.map(strip));
-    // the popup is as wide as its count needs: the bar, a blank and the ten cells of the count
-    expect(popup).toEqual({ rows: [2, 3, 4], col: 6, texts: ["│ one", "│ two", "│ 11 of 141"] });
+    // the popup is as wide as its count needs: the bar, a blank and the nine cells of the count
+    expect(popup).toEqual({ rows: [4, 5, 6], col: 6, texts: ["│ one", "│ two", "│ 11 of 141"] });
     // the row of the count: no accent (a row not selected), the gray of an annotation
     const annotation = "38;2;139;148;158", accent = "38;2;240;136;62";
-    expect([rows[4]!.includes(annotation), rows[4]!.includes(accent), rows[3]!.includes(accent), rows[2]!.includes(accent)]).toEqual([true, false, true, false]);
-    // without the count the popup has its rows alone
-    executeTlisp(editor, SHOW(1, 4, '(list "one" "two")', 1, NO_KEYS, ""));
-    expect(popupIn(capture(editor))).toEqual({ rows: [2, 3], col: 6, texts: ["│ one", "│ two"] });
+    expect([rows[6]!.includes(annotation), rows[6]!.includes(accent), rows[5]!.includes(accent), rows[4]!.includes(accent)]).toEqual([true, false, true, false]);
+    // an empty count is no count: the popup has its rows alone
+    executeTlisp(editor, SHOW(3, 4, '(list "one" "two")', 1, NO_KEYS, ""));
+    expect(popupIn(capture(editor))).toEqual({ rows: [4, 5], col: 6, texts: ["│ one", "│ two"] });
   });
 
   test("in two panes side by side the popup stays in the pane of its point: nothing of it covers the divider or the pane beside it", () => {
@@ -326,31 +340,89 @@ describe("#807 — the popup at a point: what the capture paints", () => {
         expect(shown[index]!.length).toBe(100);
       }
     };
+    // what the LEFT pane holds on a row, from the popup's bar to the divider (the row of the buffer behind it
+    // is right of the popup when the popup ends before the divider)
+    const leftPane = (shown: string[], index: number): string => {
+      const found = popupIn([shown[index]!, "x"], { to: 49 });
+      return shown[index]!.slice(found.col, 49).trimEnd();
+    };
     // a text of 20 cells right of its point: its bar at the column 6, the text under the point
     executeTlisp(editor, SHOW(1, 4, `(list "${"x".repeat(20)}")`, 0, NO_KEYS));
     let shown = capture(editor, 100, 12);
-    expect(popupIn(shown)).toEqual({ rows: [2], col: 6, texts: [`│ ${"x".repeat(20)}`] });
+    expect(popupIn(shown, { to: 49 })).toMatchObject({ rows: [2], col: 6 });
+    expect(leftPane(shown, 2)).toBe(`│ ${"x".repeat(20)}`);
     besideIsIntact(shown, [2]);
     // the popup ends at the column 28: what the pane has right of it is the row of the buffer, as it was
     expect(shown[2]!.slice(28, 49)).toBe(without[2]!.slice(28, 49));
     // the annotation is cut to what the pane has left: 43 cells right of the bar, less the bar, the text of 30 and the gap: 9
     executeTlisp(editor, SHOW(1, 4, `(list (list "${"y".repeat(30)}" "${"z".repeat(30)}"))`, 0, NO_KEYS));
     shown = capture(editor, 100, 12);
-    expect(popupIn(shown)).toEqual({ rows: [2], col: 6, texts: [`│ ${"y".repeat(30)}  ${"z".repeat(9)}`] });
+    expect(popupIn(shown, { to: 49 })).toMatchObject({ rows: [2], col: 6 });
+    expect(leftPane(shown, 2)).toBe(`│ ${"y".repeat(30)}  ${"z".repeat(9)}`);
     besideIsIntact(shown, [2]);
     // a text of 60 cells is wider than the pane: the whole pane is its, from its first cell to the divider
     executeTlisp(editor, SHOW(1, 4, `(list "${"x".repeat(60)}")`, 0, NO_KEYS));
     shown = capture(editor, 100, 12);
-    expect(popupIn(shown)).toEqual({ rows: [2], col: 0, texts: [`│ ${"x".repeat(47)}`] });
+    expect(popupIn([shown[2]!, "x"], { from: 0, to: 49 })).toMatchObject({ rows: [0], col: 0 });
+    expect(shown[2]!.slice(0, 49)).toBe(`│ ${"x".repeat(47)}`);
     besideIsIntact(shown, [2]);
   });
 
   test("in the pane that is focused when it is the second one: the popup begins in THAT pane, at its own column", () => {
     executeTlisp(editor, "(progn (split-window-right) (window-next))");
     expect(editor.getState().currentWindowIndex).toBe(1);
-    executeTlisp(editor, SHOW(1, 4, '(list "one" "two")', 0, NO_KEYS));
-    const popup = popupIn(capture(editor, 100, 12));
+    // the point is on the last line of the buffer: the rows under it are empty
+    executeTlisp(editor, SHOW(3, 4, '(list "one" "two")', 0, NO_KEYS));
+    // right of the gutter of the second pane (the columns 50 to 53) the popup alone is drawn
+    const popup = popupIn(capture(editor, 100, 12), { from: 54 });
     // the second pane begins at the column 50: the point is the cell 50 + 8, the bar two cells left
-    expect(popup).toEqual({ rows: [2, 3], col: 56, texts: ["│ one", "│ two"] });
+    expect(popup).toEqual({ rows: [4, 5], col: 56, texts: ["│ one", "│ two"] });
+  });
+});
+
+describe("#807 — the two primitives in the reference", () => {
+  const REPO = join(import.meta.dir, "../..");
+  const REFERENCE = readFileSync(join(REPO, "docs/tmax/tlisp.texinfo"), "utf8");
+  const INFO = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
+  const NAMES = ["popup-at-point-show", "popup-at-point-hide"];
+
+  /** The checked lines of the example of the entry of NAME: each its form and what the entry says it gives. */
+  function examplesOf(name: string): [string, string][] {
+    const start = REFERENCE.indexOf(`@deffn Function ${name}`);
+    if (start < 0) throw new Error(`the reference has no entry for ${name}`);
+    const entry = REFERENCE.slice(start, REFERENCE.indexOf("@end deffn", start));
+    return entry.split("\n").filter((line) => line.includes("; =>")).map((line): [string, string] => {
+      const at = line.indexOf("; =>");
+      return [line.slice(0, at).trim(), line.slice(at + 4).trim()];
+    });
+  }
+
+  /** What a form gives in the editor, as the lines of a reference write it. */
+  const answerOf = (editor: Editor, form: string): string => {
+    const result = editor.getInterpreter().execute(form);
+    if (Either.isLeft(result)) {
+      const left = result.left as { message?: string };
+      return `error "${left.message}"`;
+    }
+    return result.right.type === "nil" ? "nil" : String(result.right.value);
+  };
+
+  test("every checked line of their entries gives what the entry says, run in an editor", async () => {
+    const fixture = await createEditorFixture({ initialContent: FOUR });
+    try {
+      const lines = NAMES.flatMap((name) => examplesOf(name).map(([form, said]) => [name, form, said] as const));
+      // the rows read the examples of the reference, never a list of their own: there are lines to read
+      expect(lines.length).toBeGreaterThanOrEqual(10);
+      expect(lines.map(([name, form, said]) => [name, form, answerOf(fixture.editor, form), said]).filter(([, , given, said]) => given !== said)).toEqual([]);
+    } finally {
+      await fixture.dispose();
+    }
+  });
+
+  test("tlisp.info names each of them once, and the frozen list of the API holds them", () => {
+    const counts = NAMES.map((name) => [name, INFO.split("\n").filter((line) => line.startsWith(` -- Function: ${name}`)).length] as const);
+    expect(counts).toEqual(NAMES.map((name) => [name, 1] as const));
+    const frozen = readFileSync(join(REPO, ".chore44-baseline/api-names-static.txt"), "utf8").split("\n");
+    expect(NAMES.filter((name) => !frozen.includes(name))).toEqual([]);
   });
 });

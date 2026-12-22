@@ -298,6 +298,9 @@ export interface Frame {
   /** §8.8: the dim inline completion at the cursor (transient render state). */
   ghostText?: string;
   ghostAnchor?: { line: number; column: number };
+  /** #807: the popup at a point of the buffer THIS frame opened (`popup-at-point-show`); the frames of a
+   *  daemon share one editor, so each keeps its own. */
+  atPointPopup?: import("./editor.ts").AtPointPopup | null;
   statusMessage: string;
   cursorFocus: 'buffer' | 'command';
   lastActivity: Date;

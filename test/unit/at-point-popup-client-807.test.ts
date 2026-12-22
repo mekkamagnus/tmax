@@ -32,6 +32,8 @@ const strip = (row: string): string => row.replace(/\x1b\[[0-9;]*m/g, "");
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 /** A T-Lisp string literal. */
 const q = (text: string): string => JSON.stringify(text);
+/** The form that says WHAT on the status line, as a T-Lisp string literal (for a key of a popup). */
+const say = (what: string): string => q(`(editor-set-status ${q(what)})`);
 const onPopup = (cell: { codes: string[] }): boolean => cell.codes.includes(POPUP_BG);
 
 /** Where the popup is on a screen: the rows that hold its bar (a cell `│` painted on the background of the
@@ -51,6 +53,10 @@ function popupOn(frame: ScreenFrame): { rows: number[]; col: number; texts: stri
   return { rows, col, texts };
 }
 const rowsOf = (frame: ScreenFrame): string[] => frame.text.split("\n").map((row) => row.trimEnd());
+/** What the popup itself paints on ROW of a screen: from its bar to its last cell (the text of the buffer
+ *  right of it is not in it). */
+const boxOn = (frame: ScreenFrame, row: number): string =>
+  frame.cells[row]!.slice(popupOn(frame).col, endOfPopupOn(frame, row)).map((cell) => cell.text).join("");
 /** The cell after the last cell of the popup on ROW of a screen. */
 const endOfPopupOn = (frame: ScreenFrame, row: number): number => 1 + frame.cells[row]!.map(onPopup).lastIndexOf(true);
 
@@ -137,7 +143,9 @@ describe("#807 — the popup at a point, through the real client", () => {
       "",
     ].join("\n");
     const { evalIn, client, observer } = await open("spike.tlisp", sample, "example-run");
-    const before = rowsOf(client.frame());
+    // the rows whole: their cells matter here, their trailing blanks too
+    const wholeOf = (frame: ScreenFrame): string[] => frame.text.split("\n");
+    const before = wholeOf(client.frame());
     expect([before[7]!.includes("(buf"), before[8]!.includes("buffer-here")]).toEqual([true, true]);
     // faces on the line of the point (a T-Lisp file with its tokens)
     expect(client.frame().cells[7]!.some((cell) => cell.codes.some((code) => code.startsWith("\x1b[38;2;")))).toBe(true);
@@ -145,24 +153,29 @@ describe("#807 — the popup at a point, through the real client", () => {
     await evalIn('(progn (cursor-move 7 8) (editor-set-mode "insert"))');
     await client.waitForFrame((f) => f.text.includes("--INSERT--"), "the insert state", client.mark(), 20_000);
     await evalIn(`(popup-at-point-show 7 5 (list (list "buffer-append" "Append text to a buffer") "buffer-clear") 0
-      (list (list "C-n" "(editor-set-status ${q("OWN C-n")})") (list "Tab" "(editor-set-status ${q("OWN Tab")})")))`);
+      (list (list "C-n" ${say("OWN C-n")}) (list "Tab" ${say("OWN Tab")})))`);
     const shown = await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("buffer-append")), "the popup under the point", client.mark(), 20_000);
     // under the line 8 (the row 7), its bar at the column 7 and its text at the column 9: the cell of the first character of `buf'
-    expect(popupOn(shown)).toEqual({ rows: [8, 9], col: 7, texts: ["│ buffer-append  Append text to a buffer", "│ buffer-clear"] });
+    const first = popupOn(shown);
+    expect([first.rows, first.col]).toEqual([[8, 9], 7]);
+    // its text column is as wide as its longest text (14 cells) and every row is as wide as the box (40): the
+    // row with no annotation is padded with blanks on the background of the popup
+    expect([boxOn(shown, 8), boxOn(shown, 9)]).toEqual(["│ buffer-append  Append text to a buffer", `│ buffer-clear${" ".repeat(26)}`]);
+    expect([endOfPopupOn(shown, 8), endOfPopupOn(shown, 9)]).toEqual([47, 47]);
     // the line of the point is not covered
-    expect(rowsOf(shown)[7]).toBe(before[7]);
+    expect(rowsOf(shown)[7]).toBe(before[7]!.trimEnd());
     // the text of the rows behind the popup, left of it and right of it, stays on the screen
-    const after = rowsOf(shown);
+    const after = wholeOf(shown);
     for (const row of [8, 9]) {
       const end = endOfPopupOn(shown, row);
       expect(end).toBeGreaterThan(9);
-      expect([after[row]!.slice(0, 7), after[row]!.slice(end)]).toEqual([before[row]!.slice(0, 7), before[row]!.slice(end)]);
+      expect([after[row]!.slice(0, 7).trimEnd(), after[row]!.slice(end).trimEnd()]).toEqual([before[row]!.slice(0, 7).trimEnd(), before[row]!.slice(end).trimEnd()]);
     }
     // the row that is selected has the bar of the accent, the other the bar of blue
     expect([shown.cells[8]![7]!.codes.includes(ACCENT), shown.cells[9]![7]!.codes.includes(BLUE)]).toEqual([true, true]);
     // both painters: the capture of the state this frame is sent paints the same rows of the buffer area
     const captured = captureFrame(daemon().frameToEditorState(frameOfClient(observer)), COLS, ROWS).map(strip);
-    expect(after.slice(0, ROWS - 1)).toEqual(captured.slice(0, ROWS - 1).map((row) => row.trimEnd()));
+    expect(after.slice(0, ROWS - 1).map((row) => row.trimEnd())).toEqual(captured.slice(0, ROWS - 1).map((row) => row.trimEnd()));
     // C-n is the popup's: its form runs, the popup stays, nothing goes into the buffer
     client.write(String.fromCharCode(14));
     await client.waitForFrame((f) => f.text.includes("OWN C-n") && popupOn(f).rows.length === 2, "the form of C-n", client.mark(), 20_000);
@@ -176,7 +189,7 @@ describe("#807 — the popup at a point, through the real client", () => {
     expect(daemon().frameToEditorState(frameOfClient(observer)).atPointPopup ?? null).toBeNull();
     // the line holds the character and no tab; the rows the popup covered are the rows of the buffer again
     expect(await evalIn("(buffer-line 7)")).toBe("    (bufx");
-    expect([rowsOf(closed)[8], rowsOf(closed)[9]]).toEqual([before[8], before[9]]);
+    expect([rowsOf(closed)[8], rowsOf(closed)[9]]).toEqual([before[8]!.trimEnd(), before[9]!.trimEnd()]);
   });
 
   test("the right edge: a popup that would pass the last cell of the terminal is moved left and its last cell is the last cell; a popup wider than the window takes its whole width and each of its rows is cut", { timeout: 120_000 }, async () => {
@@ -197,12 +210,14 @@ describe("#807 — the popup at a point, through the real client", () => {
       "short",
       "another-very-long-candidate-name-that-goes-on-and-on-and-on-and-on-and-on-until-it-is-longer-than-the-window",
     ];
-    for (const text of wide) expect(text.length).toBeGreaterThan(100);
+    for (const text of [wide[0]!, wide[2]!]) expect(text.length).toBeGreaterThan(100);
     await evalIn(`(popup-at-point-show 7 5 (list ${wide.map(q).join(" ")}) 0 (list))`);
     const cut = await client.waitForFrame((f) => f.text.includes("a-candidate-whose-name"), "the popup wider than the window", client.mark(), 20_000);
     const popup = popupOn(cut);
     // the bar, a blank and the 98 cells that are left
-    expect(popup).toEqual({ rows: [8, 9, 10], col: 0, texts: wide.map((text) => `│ ${text.slice(0, 98)}`) });
+    expect(popup).toMatchObject({ rows: [8, 9, 10], col: 0 });
+    // the bar, a blank and the 98 cells that are left, every row as wide as the window
+    expect([8, 9, 10].map((row) => boxOn(cut, row))).toEqual(wide.map((text) => `│ ${text.padEnd(98).slice(0, 98)}`));
     for (const index of popup.rows) expect(cut.cells[index]!.length).toBe(COLS);
   });
 
@@ -215,7 +230,9 @@ describe("#807 — the popup at a point, through the real client", () => {
     expect(rowsOf(scrolled)[28]).toContain("(buf");
     await evalIn(`(popup-at-point-show 59 4 (list ${["one", "two", "three"].map(q).join(" ")}) 0 (list))`);
     const over = await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("one")), "the popup over the line", client.mark(), 20_000);
-    expect(popupOn(over)).toEqual({ rows: [25, 26, 27], col: 6, texts: ["│ one", "│ two", "│ three"] });
+    expect(popupOn(over)).toMatchObject({ rows: [25, 26, 27], col: 6 });
+    // the text column is as wide as the longest text (five cells)
+    expect([25, 26, 27].map((row) => boxOn(over, row))).toEqual(["│ one  ", "│ two  ", "│ three"]);
     expect(rowsOf(over)[28]).toBe(rowsOf(scrolled)[28]);
   });
 
@@ -223,11 +240,12 @@ describe("#807 — the popup at a point, through the real client", () => {
     const { evalIn, client, observer } = await open("follow.txt", Array.from({ length: 60 }, (_, i) => `line ${i + 1} of the file`).join("\n"), "line 1 of the file");
     await evalIn(`(popup-at-point-show 1 4 (list "tied-to-line-two" "row-two") 0 (list))`);
     await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("tied-to-line-two")), "the popup under the line 2", client.mark(), 20_000);
-    // the scroll of a command (a key would close the popup): the line 2 leaves the window and the popup leaves the screen
-    await evalIn(`(viewport-top-set 10)`);
-    await client.waitForFrame((f) => f.text.includes("line 11 of the file") && popupOn(f).rows.length === 0, "the popup gone with its line", client.mark(), 20_000);
+    // the scroll of a command (a key would close the popup): the cursor leaves the line of the popup, the line 2
+    // leaves the window and the popup leaves the screen
+    await evalIn(`(progn (cursor-move 40 0) (viewport-top-set 10))`);
+    await client.waitForFrame((f) => !f.text.includes("line 2 of the file") && popupOn(f).rows.length === 0, "the popup gone with its line", client.mark(), 20_000);
     expect(daemon().frameToEditorState(frameOfClient(observer)).atPointPopup?.line).toBe(1);
-    await evalIn(`(viewport-top-set 0)`);
+    await evalIn(`(progn (cursor-move 0 0) (viewport-top-set 0))`);
     const back = await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("row-two")), "the popup back under its line", client.mark(), 20_000);
     expect(popupOn(back).rows).toEqual([2, 3]);
     // the terminal resized under it: 100 x 30 to 70 x 20
@@ -250,7 +268,8 @@ describe("#807 — the popup at a point, through the real client", () => {
     await sleep(1_500);
     screen = client.frame();
     const small = popupOn(screen);
-    expect(small).toEqual({ rows: [2, 3], col: 6, texts: ["│ tied-to-line-two", "│ row-two"] });
+    expect(small).toMatchObject({ rows: [2, 3], col: 6 });
+    expect([2, 3].map((row) => boxOn(screen, row))).toEqual(["│ tied-to-line-two", "│ row-two         "]);
     expect(small.rows.every((row) => row < screen.cells.length - 1)).toBe(true);
   });
 
@@ -264,7 +283,9 @@ describe("#807 — the popup at a point, through the real client", () => {
     await evalIn(`(popup-at-point-show 2 3 (list ${q("x".repeat(60))} ${q("y".repeat(20))}) 0 (list))`);
     const inPane = await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("xxxxxxxx")), "the popup in the left pane", client.mark(), 20_000);
     const popup = popupOn(inPane);
-    expect(popup).toEqual({ rows: [3, 4], col: 0, texts: [`│ ${"x".repeat(47)}`, `│ ${"y".repeat(20)}`] });
+    expect(popup).toMatchObject({ rows: [3, 4], col: 0 });
+    // the pane is 49 cells: the bar, a blank and 47 cells, on each row
+    expect([3, 4].map((row) => boxOn(inPane, row))).toEqual([`│ ${"x".repeat(47)}`, `│ ${"y".repeat(20).padEnd(47)}`]);
     for (const index of popup.rows) {
       // the divider and the pane beside it: as they were, cell for cell
       expect(inPane.cells[index]!.slice(49)).toEqual(two.cells[index]!.slice(49));
@@ -278,22 +299,23 @@ describe("#807 — the popup at a point, through the real client", () => {
 
   test("the count is the last row of the popup, at its right edge, in the colour of an annotation; it is never the row selected", { timeout: 120_000 }, async () => {
     const { evalIn, client } = await open("count.txt", Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join("\n"), "line 1");
-    await evalIn(`(popup-at-point-show 7 5 (list "one" "two") 1 (list) "11 of 141")`);
+    await evalIn(`(popup-at-point-show 11 5 (list "one" "two") 1 (list) "11 of 141")`);
     const frame = await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("11 of 141")), "the popup with its count", client.mark(), 20_000);
-    expect(popupOn(frame)).toEqual({ rows: [8, 9, 10], col: 7, texts: ["│ one", "│ two", "│ 11 of 141"] });
+    expect(popupOn(frame)).toMatchObject({ rows: [12, 13, 14], col: 7 });
+    expect([12, 13, 14].map((row) => boxOn(frame, row))).toEqual(["│ one", "│ two", "│ 11 of 141"]);
     // the second row is selected (the bar of the accent); the first and the row of the count are not (the bar of blue)
-    expect([frame.cells[8]![7]!.codes.includes(BLUE), frame.cells[9]![7]!.codes.includes(ACCENT), frame.cells[10]![7]!.codes.includes(BLUE)]).toEqual([true, true, true]);
-    // the ten cells of the count, right of its bar and the blank after it
-    expect(frame.cells[10]!.slice(9, 19).map((cell) => cell.text).join("")).toBe("11 of 141");
-    expect(frame.cells[10]!.slice(9, 19).every((cell) => cell.codes.includes(ANNOTATION))).toBe(true);
+    expect([frame.cells[12]![7]!.codes.includes(BLUE), frame.cells[13]![7]!.codes.includes(ACCENT), frame.cells[14]![7]!.codes.includes(BLUE)]).toEqual([true, true, true]);
+    // the nine cells of the count, right of its bar and the blank after it
+    expect(frame.cells[14]!.slice(9, 18).map((cell) => cell.text).join("")).toBe("11 of 141");
+    expect(frame.cells[14]!.slice(9, 18).every((cell) => cell.codes.includes(ANNOTATION))).toBe(true);
   });
 
   test("a popup belongs to the frame that opened it: a key of another frame neither closes it nor runs a form of it, and that frame is sent no popup", { timeout: 120_000 }, async () => {
     const { evalIn, client, observer } = await open("frames.txt", "first line\nsecond line\n", "first line");
-    const own = `"(editor-set-status ${q("OWN")})"`;
-    await evalIn(`(key-bind "C-p" "(popup-at-point-show 0 0 (list ${q("frame-ones-popup")} ${q("second-row")}) 0 (list (list "C-n" ${own}) (list "Tab" ${own})))" "normal")`);
-    // the frame of the terminal client opens a popup with one of its own keys
-    client.write(String.fromCharCode(16));
+    await evalIn(`(defun frame-opens-a-popup () (popup-at-point-show 0 0 (list ${q("frame-ones-popup")} ${q("second-row")}) 0 (list (list "C-n" ${say("OWN")}) (list "Tab" ${say("OWN")}))))`);
+    await evalIn(`(key-bind "M-i" "(frame-opens-a-popup)" "normal")`);
+    // the frame of the terminal client opens a popup with one of its own keys (Alt+I: the bytes a terminal sends)
+    client.write("\x1bi");
     await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("frame-ones-popup")), "the popup of the first frame", client.mark(), 20_000);
     // a second frame on the same daemon, on the same buffer; its keys are sent with the id of ITS frame
     const sockPath = (server as unknown as { socketPath: string }).socketPath;

@@ -272,6 +272,7 @@ export interface SerializedEditorState {
   whichKeyPrefix: string;
   whichKeyBindings: WhichKeyBinding[];
   whichKeyPopup: NonNullable<EditorState["whichKeyPopup"]> | null;
+  atPointPopup: NonNullable<EditorState["atPointPopup"]> | null;
 }
 
 export interface BufferDetails {

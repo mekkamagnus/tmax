@@ -1,3 +1,5 @@
+# #807 — the popup at a point of the buffer: 491 -> 493 — popup-at-point-show / popup-at-point-hide (rows tied to a line and a
+# column of the buffer: a display primitive).
 # #691 — the index of a buffer: 488 -> 490 — markdown-headings (the headings of the current buffer as entries) and ast-definitions (the named places of the tree in the cache).
 # #406: 466 -> 467 — module-reload (a module that is loaded can be loaded again from a file).
 # #681 — the view of a terminal: 481 -> 488 — the seven primitives of the view (terminal-view-register, terminal-view-current-terminal, terminal-view-name, terminal-view-sync, terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes).
@@ -371,6 +373,8 @@ plugin-review-list
 plugin-search
 plugin-show
 plugin-submit
+popup-at-point-hide
+popup-at-point-show
 process-close-stdin
 process-cwd
 process-write

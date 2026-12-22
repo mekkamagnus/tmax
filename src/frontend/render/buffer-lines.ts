@@ -414,8 +414,20 @@ export function getWrappedCursorColumn(state: EditorState, width: number): numbe
 }
 
 export function getCursorScreenOffset(state: EditorState, bufferHeight: number, contentWidth: number): { row: number; col: number } {
+  return getBufferPositionScreenOffset(state, bufferHeight, contentWidth, state.cursorPosition);
+}
+
+/**
+ * #807: the row and the cell of ANY position of the buffer on the screen — the calculation of the cursor's
+ * cell, asked for AT. The window is the one the CURSOR keeps open (the top and the left column follow the cursor,
+ * never AT); the row and the cell are those of AT: under wrap, the wrapped row and the cell of its segment.
+ */
+export function getBufferPositionScreenOffset(state: EditorState, bufferHeight: number, contentWidth: number, at: { line: number; column: number }): { row: number; col: number } {
   // #681: on the view of a terminal the cursor is on the row and the cell of its line among its rows
-  if (state.terminalView) return { row: getWrappedCursorRow(state, bufferHeight, contentWidth), col: getWrappedCursorColumn(state, contentWidth) };
+  if (state.terminalView) {
+    const there = { ...state, cursorPosition: at };
+    return { row: getWrappedCursorRow(there, bufferHeight, contentWidth), col: getWrappedCursorColumn(there, contentWidth) };
+  }
   const viewportTop = getVisibleViewportTop(state, bufferHeight);
   // #248: the rendered frame prefixes every buffer line with the gutter
   // (` N │`), and the drawn block cursor sits at gutter + content column.
@@ -436,11 +448,13 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // pane is not added here.
   const cw = Math.max(1, focusedPaneWidth(state, { width: contentWidth, height: bufferHeight }) - gw);
   const viewportLeft = wordWrapActive(state) ? 0 : getVisibleViewportLeft(state, cw);
-  const row = Math.max(0, Math.min(bufferHeight - 1, state.cursorPosition.line - viewportTop));
-  let cursorColumn = state.cursorPosition.column;
+  const row = wordWrapActive(state)
+    ? getWrappedCursorRow({ ...state, cursorPosition: at }, bufferHeight, contentWidth)
+    : Math.max(0, Math.min(bufferHeight - 1, at.line - viewportTop));
+  let cursorColumn = at.column;
   // The text the cursor's line is rendered from (the display text when the
   // wiki-link transform below changes it): the cell is measured on it.
-  let lineText = getLine(state, state.cursorPosition.line) ?? "";
+  let lineText = getLine(state, at.line) ?? "";
   // SPEC-119: when the wiki-link display transform is active, the rendered
   // line is shorter than the buffer line — map the cursor column into
   // display coordinates (delimiters are zero-width; visible text maps 1:1).
@@ -449,19 +463,19 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // desyncs from the rendered block cursor.
   if (viewportLeft === 0 && wikiDisplayActive(state)) {
     const buffer = state.currentBuffer;
-    const line = buffer?.getLine(state.cursorPosition.line);
+    const line = buffer?.getLine(at.line);
     if (buffer && line && Either.isRight(line)) {
       const spans = computeHighlightSpans(
         (ln) => {
           const r = buffer.getLine(ln);
           return r && Either.isRight(r) ? r.right : "";
         },
-        state.cursorPosition.line,
-        state.cursorPosition.line + 1,
+        at.line,
+        at.line + 1,
         state.currentFilename,
         makeWikiLinkResolver(buffer, state.currentFilename),
       );
-      const t = transformWikiLine(line.right, spans[state.cursorPosition.line]);
+      const t = transformWikiLine(line.right, spans[at.line]);
       if (t.changed) {
         cursorColumn = t.mapCol(cursorColumn);
         lineText = t.text;
@@ -479,7 +493,10 @@ export function getCursorScreenOffset(state: EditorState, bufferHeight: number, 
   // line, and the cell of the cursor is the last cell of a tab, the first of any other character
   const shown = displayLineOf(lineText, tabWidthOf(state.config));
   const rowText = windowRow(shown.text, viewportLeft, cw, edgeMarksOn(state.activeMinorModes));
-  const col = gw + blockCellOf(rowText.text, cursorIndexInRow(rowText, cursorShownCell(lineText, cursorColumn, tabWidthOf(state.config)), viewportLeft));
+  const cell = wordWrapActive(state)
+    ? getWrappedCursorColumn({ ...state, cursorPosition: at }, contentWidth) - gw
+    : cursorIndexInRow(rowText, cursorShownCell(lineText, cursorColumn, tabWidthOf(state.config)), viewportLeft);
+  const col = gw + blockCellOf(rowText.text, cell);
   return { row, col };
 }
 

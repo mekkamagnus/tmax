@@ -51,6 +51,7 @@ import { createFlashOps } from "./api/flash-ops.ts";
 import { createFaceOps } from "./api/face-ops.ts";
 import { createGrepOps } from "./api/grep-ops.ts";
 import { createGhostOps } from "./api/ghost-ops.ts";
+import { createAtPointPopupOps } from "./api/at-point-popup-ops.ts";
 import { createTextObjectsOps } from "./api/text-objects-ops.ts";
 import { createJumpOps } from "./api/jump-ops.ts";
 import { focusedPaneWidth } from "../frontend/render/horizontal-scroll.ts";
@@ -659,6 +660,17 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         const write = (msg: Msg): void => { ctx.applyUpdate(msg); };
         return createGhostOps(write);
+      },
+    },
+
+    // ── #807: the popup at a point of the buffer ────────────────────────
+    {
+      name: "at-point-popup",
+      factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
+        const write = (msg: Msg): void => { ctx.applyUpdate(msg); };
+        // the key of the buffer that is current, as `Editor.getCurrentBufferKey` names it: a filename, else the name
+        const bufferKey = (): string => ctx.access.getModel().currentFilename ?? nameOfCurrentBuffer(ctx.access.getModel()) ?? "*scratch*";
+        return createAtPointPopupOps(write, bufferKey);
       },
     },
 

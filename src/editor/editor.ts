@@ -2947,6 +2947,13 @@ export class Editor {
     // key comes. After any key nothing changes here: the follow at the end of the key before has run.
     this.followTheCursor();
 
+    // #807: a popup at a point belongs to the key that follows it. A key the popup names as its own runs
+    // the form it holds for that key and the popup stays (the form may close it or change it): the key is
+    // given to no handler of a state. Any OTHER key closes the popup before it runs, and then runs as it
+    // would have run: a command of that key may open a popup again.
+    const ownForm = this.model.atPointPopup?.keys.find(([named]) => named === this.normalizeKey(key))?.[1];
+    if (this.model.atPointPopup && ownForm === undefined) this.applyUpdate({ type: "SetAtPointPopup", popup: null });
+
     // Log key press in DEBUG mode (can be very verbose)
     const previousMode = this.model.mode;
     keyLog.debug(`Key pressed: ${key}`, {
@@ -2968,33 +2975,43 @@ export class Editor {
     }
     const normalizedKey = this.normalizeKey(key);
 
-    // Dispatch to mode-specific handlers
-    switch (this.model.mode) {
-      case "normal":
-        await handleNormalMode(this, key, normalizedKey);
-        break;
-      case "insert":
-        await handleInsertMode(this, key, normalizedKey);
-        break;
-      case "visual":
-        await handleVisualMode(this, key, normalizedKey);
-        break;
-      case "command":
-        await handleCommandMode(this, key, normalizedKey);
-        break;
-      case "mx":
-        await handleMxMode(this, key, normalizedKey);
-        break;
-      case "replace":
-        await handleReplaceMode(this, key, normalizedKey);
-        break;
-      case "terminal":
-        await handleTerminalMode(this, key, normalizedKey);
-        break;
-      default:
-        // Handle unknown mode as normal mode
-        await handleNormalMode(this, key, normalizedKey);
-        break;
+    if (ownForm !== undefined) {
+      // the error of a form is said on the status line by executeCommandAsync, as the error of a command of
+      // a key is; only the quit of the editor goes on
+      try {
+        await this.executeCommandAsync(ownForm);
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("EDITOR_QUIT_SIGNAL")) throw new Error("EDITOR_QUIT_SIGNAL");
+      }
+    } else {
+      // Dispatch to mode-specific handlers
+      switch (this.model.mode) {
+        case "normal":
+          await handleNormalMode(this, key, normalizedKey);
+          break;
+        case "insert":
+          await handleInsertMode(this, key, normalizedKey);
+          break;
+        case "visual":
+          await handleVisualMode(this, key, normalizedKey);
+          break;
+        case "command":
+          await handleCommandMode(this, key, normalizedKey);
+          break;
+        case "mx":
+          await handleMxMode(this, key, normalizedKey);
+          break;
+        case "replace":
+          await handleReplaceMode(this, key, normalizedKey);
+          break;
+        case "terminal":
+          await handleTerminalMode(this, key, normalizedKey);
+          break;
+        default:
+          // Handle unknown mode as normal mode
+          await handleNormalMode(this, key, normalizedKey);
+          break;
+      }
     }
 
     // Log mode changes (INFO level)
@@ -3935,6 +3952,9 @@ export class Editor {
         minibufferState: cloneJsonValue(newState.minibufferState),
         minibufferView: newState.minibufferView ? structuredClone(newState.minibufferView) : undefined,
         cursorFocus: newState.cursorFocus ?? this.model.cursorFocus,
+        // #807: the popup at a point comes with the state when the state names it (the daemon gives a frame
+        // its own back); a caller that names none leaves the popup of the editor as it is
+        atPointPopup: newState.atPointPopup === undefined ? this.model.atPointPopup : newState.atPointPopup,
       },
     });
     if (currentBufferName && newState.currentFilename !== undefined) {

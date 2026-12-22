@@ -11,7 +11,8 @@ import { renderCommandInput } from "../frontend/render/command-input.ts";
 import { renderTabBarAnsi } from "../frontend/render/tab-bar.ts";
 import { renderMinibuffer } from "../frontend/render/minibuffer.ts";
 import { renderWhichKeyOverlay } from "../frontend/render/which-key-overlay.ts";
-import { sliceToVisualWidth } from "../frontend/render/width.ts";
+import { atPointPopupOnScreen } from "../frontend/render/at-point-popup.ts";
+import { sliceFromVisualOffset, sliceToVisualWidth } from "../frontend/render/width.ts";
 import { mergeFlashSpans } from "./flash-merge.ts";
 import { computeHighlightSpans } from "../syntax/highlight-buffer.ts";
 import { makeWikiLinkResolver } from "../syntax/wiki-link-faces.ts";
@@ -106,6 +107,17 @@ export function captureFrame(state: EditorState, width: number, height: number):
         screen[row] = overlayLines[i]!;
       }
     }
+  }
+
+  // #807: the popup at a point of the buffer, over the buffer — after the message of the status row it may
+  // cover. The popup is as wide as its box and no wider: what the rows behind it hold left and right of it stays.
+  const popup = atPointPopupOnScreen(state, width, bufferHeight);
+  if (popup) {
+    popup.lines.forEach((line, i) => {
+      const row = tabBarHeight + popup.row + i;
+      const behind = screen[row] ?? "";
+      screen[row] = sliceToVisualWidth(behind, popup.col) + line + sliceFromVisualOffset(behind, popup.col + popup.width);
+    });
   }
 
   // SPEC-411 P1-9: no row is wider than the capture. Whoever drew the row - the
