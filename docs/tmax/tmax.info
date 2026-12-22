@@ -3381,6 +3381,12 @@ each key the two characters are two keys, one after the other.
      the line when the cursor is not on a word character; the cursor
      lands after the changed letters.  In insert mode a digit inserts
      the digit: no count can be typed before this key.
+‘M-/’
+     Open the popup of the completion at the point for the symbol before
+     the cursor (‘completion-at-point’, the section _Completion at
+     Point_); when the popup is open, the key is the popup's own and
+     closes it.  In insert mode a digit inserts the digit: no count can
+     be typed before this key.
 
 7.3 Visual Mode Key Bindings
 ============================
@@ -3703,6 +3709,42 @@ belongs to the major mode of the buffer opens the popup too, with the
 keys the mode binds after it: in a Markdown buffer ‘,’ lists ‘b’
 (‘markdown-toggle-bold’), ‘i’, ‘s’, ‘x’ and the others; a row shown as
 ‘prefix’ (‘,’ then ‘k’) goes on with at least one more key.
+
+7.7 Completion at Point
+=======================
+
+While you type in insert mode, the editor can complete the symbol before
+the cursor against the names of the editor itself (its functions, its
+commands and the exports of its modules), in the popup at a point, drawn
+the way the which-key popup is: ‘M-/’ opens the popup for the symbol
+before the cursor (‘completion-at-point’), and pressing ‘M-/’ again
+closes it.  ‘Tab’ puts the row selected into the buffer in the place of
+the symbol; ‘C-n’ and ‘C-p’ move the selection (the window of ten rows
+scrolls when the selection leaves it); any other key closes the popup
+before it runs.
+
+   The names that begin with the typed symbol come first, then the ones
+that hold it somewhere else; both groups are in alphabetical order.  The
+second column of a row is the first line of the documentation of the
+function, and a last row says how many rows do not fit.
+
+   The popup opens by itself too: after a character is inserted, a short
+pause (200 milliseconds, as corfu does it;
+‘completion-at-point-delay-set’ sets it, ‘completion-at-point-delay’
+answers it) re-runs the completion for the word at the cursor, with no
+message.  Nothing shows when the editor is no longer in the insert
+state, when the cursor moved by a key that is not an insert, or when no
+symbol is before the cursor; only typing opens the popup again.  The
+trigger can be set off with ‘completion-at-point-trigger-set’.
+
+   The sources of the names are pluggable:
+‘completion-at-point-functions’ answers the list of the functions that
+are asked for the symbol (the first that answers wins), and
+‘completion-at-point-sources-set’ sets it.  Each source is asked with
+the start, the end and the text of the symbol and answers a list of the
+three: the start, the end and the table of the candidates, or nothing.
+The default source is every callable of the editor
+(‘cap-source-callables’), cached by the generation of the registry.
 
 
 File: tmax.info,  Node: Operators and Text Objects,  Next: Search and Replace,  Prev: Key Bindings,  Up: Top
@@ -5696,6 +5738,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
+* completion at point:                   Key Bindings.       (line 1939)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -5704,7 +5747,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1901)
+* custom key bindings:                   Key Bindings.       (line 1907)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -5789,7 +5832,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1901)
+* key-bind:                              Key Bindings.       (line 1907)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -5841,7 +5884,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* prefix keys:                           Key Bindings.       (line 1921)
+* popup completion:                      Key Bindings.       (line 1939)
+* prefix keys:                           Key Bindings.       (line 1927)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -5947,7 +5991,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1921)
+* which-key <2>:                         Key Bindings.       (line 1927)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -5981,20 +6025,20 @@ Node: The Buffer of the REPL65745
 Node: Pages of Help68748
 Node: Minor Modes82557
 Node: Key Bindings83750
-Node: Operators and Text Objects187595
-Node: Search and Replace189917
-Node: Kill Ring191511
-Node: Buffer Management193282
-Node: Dired196142
-Node: Markdown202719
-Node: The Markdown Agenda234757
-Node: The ADW View239073
-Node: Configuration245981
-Node: Plugin System253728
-Node: Frontends255928
-Node: Troubleshooting258002
-Node: Command Reference260471
-Node: Index267085
+Node: Operators and Text Objects189907
+Node: Search and Replace192229
+Node: Kill Ring193823
+Node: Buffer Management195594
+Node: Dired198454
+Node: Markdown205031
+Node: The Markdown Agenda237069
+Node: The ADW View241385
+Node: Configuration248293
+Node: Plugin System256040
+Node: Frontends258240
+Node: Troubleshooting260314
+Node: Command Reference262783
+Node: Index269397
 
 End Tag Table
 

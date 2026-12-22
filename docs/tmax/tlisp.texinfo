@@ -4344,6 +4344,192 @@ Close the popup at a point of the buffer, if one is open, and give
 (popup-at-point-hide 1)                   ; => nil
 @end example
 @end deffn
+
+@deffn Command completion-at-point
+Show the popup of the completion at the point for the symbol before the
+cursor (the manual of the editor, the section @emph{Completion at Point}): the
+sources are asked for the symbol, the hits are ordered (the names that
+begin with the symbol first, then the others, alphabetical in each
+group), and the first ten rows are shown, each with the first line of
+the documentation of its function.  The key @kbd{M-/} in the insert
+state is bound to it.  It says so on the status line when there is no
+symbol before the cursor, when no source answers, and when nothing
+matches.
+@example
+(completion-at-point)   ; => the popup opens at the point, or a message on the status line
+@end example
+@end deffn
+
+@deffn Function completion-at-point-hide
+Close the popup of the completion at point, if one is open, and forget
+its state: every key of every popup of the completion is stale after it.
+Gives @code{nil}.
+@example
+(completion-at-point-hide)                ; => nil
+@end example
+@end deffn
+
+@deffn Function completion-at-point-next session
+Move the selection of the popup of the session @var{session} one row
+down; the last row stops it, and the window of ten rows scrolls when the
+selection leaves it.  A @var{session} that is not the one of the last
+popup opened closes the popup its frame shows and puts nothing in a
+buffer (the frames of a daemon share one interpreter: the state is kept
+for the last popup opened alone).  Gives @code{nil}.
+@example
+(completion-at-point-next 0)   ; => the selection moves, and the popup is drawn again
+@end example
+@end deffn
+
+@deffn Function completion-at-point-prev session
+Move the selection of the popup of the session @var{session} one row up;
+the first row stops it, and the window of ten rows scrolls when the
+selection leaves it.  A stale @var{session} acts as
+@code{completion-at-point-next} acts.
+@example
+(completion-at-point-prev 0)   ; => the selection moves, and the popup is drawn again
+@end example
+@end deffn
+
+@deffn Function completion-at-point-accept session
+Put the row selected of the popup of the session @var{session} into the
+buffer: the symbol from its start to its end is replaced by the value of
+the row, the cursor stands after it, the popup closes, and the state is
+forgotten.  The replace is one step of the undo.  A stale
+@var{session}, or a buffer that is not the one the popup was opened in,
+closes the popup and puts nothing in a buffer.
+@example
+(completion-at-point-accept 0)   ; => the symbol is replaced, and the popup closes
+@end example
+@end deffn
+
+@deffn Function completion-at-point-prefix
+Answer the symbol before the cursor: a list of the start column, the
+text and the end column (the columns from 0).  The characters of a
+symbol are those of a name of T-Lisp, as the reader of the tokenizer
+reads them.  When no character of a symbol is before the cursor, the
+text is empty and the start and the end are the column of the cursor.
+@example
+(completion-at-point-prefix)   ; => (1 "buffer-line" 12), for a cursor after the word
+@end example
+@end deffn
+
+@deffn Function completion-at-point-functions
+Answer the sources of the completion at point: a list of the names of
+the functions that are asked for the symbol, in their order.  Each
+source is asked with the start, the end and the text of the symbol and
+answers a list of the three (@var{start} @var{end} @var{table}), or
+@code{nil}; the first that answers wins.
+@example
+(completion-at-point-functions)   ; => ("cap-source-callables")
+@end example
+@end deffn
+
+@deffn Function completion-at-point-sources-set sources
+Set the sources of the completion at point to the list @var{sources} of
+the names of the functions, and give @code{nil}.  The contract of a source is in the manual of the editor.
+@example
+(completion-at-point-sources-set (list "cap-source-callables"))   ; => nil
+@end example
+@end deffn
+
+@deffn Function completion-at-point-run-sources sources start end text
+Ask the @var{sources} in their order with the @var{start}, the
+@var{end} and the @var{text} of the symbol, and answer the list of the
+three that the first source answered, or @code{nil} when none does.  An
+answer of another shape is skipped, and the next source is asked.
+@example
+(completion-at-point-run-sources (list "cap-source-callables") 1 12 "buffer-line")   ; => (1 12 (...))
+@end example
+@end deffn
+
+@deffn Function completion-at-point-hits input
+Answer the NAMES of the callables that match @var{input}, in the order
+of the popup: the names that begin with @var{input} first, then the
+ones that hold it somewhere else, alphabetical in each group.
+@example
+(completion-at-point-hits "buffer-line")   ; => ("buffer-line" "buffer-line-count" "buffer-line-matches" "buffer-lines")
+@end example
+@end deffn
+
+@deffn Function completion-at-point-table
+Answer the candidates of every callable of the editor, built once by the
+generation of the registry and read warm after that.  A candidate is a
+hashmap: its @code{value} and @code{display} are the name of the
+callable, its @code{metadata} the details of the callable.
+@example
+(length (completion-at-point-table))   ; => the number of the callables
+@end example
+@end deffn
+
+@deffn Function completion-at-point-table-reset
+Forget the candidates of the callables: the next ask builds them again.
+Gives @code{nil}.
+@example
+(completion-at-point-table-reset)   ; => nil
+@end example
+@end deffn
+
+@deffn Function completion-at-point-maybe-trigger
+Arm the pause of the trigger of the completion at point, when the
+trigger is on: the fire completes the word at the cursor when the
+typing rests.  The handler of the insert state offers this after a
+character is inserted; a pause armed again replaces the one before.
+Gives @code{nil}.
+@example
+(completion-at-point-maybe-trigger)   ; => nil, and the popup opens when the pause ends
+@end example
+@end deffn
+
+@deffn Function completion-at-point-delay
+Answer the pause of the trigger of the completion at point, in
+milliseconds.
+@example
+(completion-at-point-delay)   ; => 200
+@end example
+@end deffn
+
+@deffn Function completion-at-point-delay-set ms
+Set the pause of the trigger of the completion at point to
+@var{ms} milliseconds, and give @code{nil}.
+@example
+(completion-at-point-delay-set 200)   ; => nil
+@end example
+@end deffn
+
+@deffn Function completion-at-point-trigger-set on
+Set the trigger of the completion at point on or off, and give
+@code{nil}: the pause is armed after a character is inserted only when
+it is on, and a pause that is armed is forgotten by the fire when it is
+off.
+@example
+(completion-at-point-trigger-set t)   ; => nil
+@end example
+@end deffn
+
+@deffn Function run-after ms form
+Run the @var{form} (a string of T-Lisp) once, @var{ms} milliseconds from
+now, and give the number of the timer, for @code{cancel-timer}.  The
+form runs in the scope of the chain that armed the timer (a key press:
+its frame), and an error it does not handle is reported the way a
+callback's is.  What the form does is the form's: the primitive decides
+nothing about the editor.
+@example
+(run-after 200 "(editor-set-status \"done\")")   ; => 1, and the message is set when the pause ends
+(run-after -1 "(x)")                             ; => error "run-after requires a whole number of milliseconds from zero"
+(run-after 200)                                  ; => error "run-after takes two arguments"
+@end example
+@end deffn
+
+@deffn Function cancel-timer timer
+Forget a timer of @code{run-after} that has not run yet: the form never
+runs.  Gives @code{nil}.
+@example
+(cancel-timer 1)    ; => nil
+(cancel-timer 0)    ; => error "cancel-timer requires the number of a timer of run-after"
+@end example
+@end deffn
+
 @node Editor API --- Strings and Arrays
 @chapter Editor API --- Strings and Arrays
 

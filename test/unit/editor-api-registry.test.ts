@@ -98,7 +98,7 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #691: 488 -> 490 — markdown-headings and ast-definitions (the index of a buffer: its headings, its definitions).
     // #811: 490 -> 491 — agent-of-terminal (the agents in the terminals of the editor and their state: a fact).
     // #807: 491 -> 493 — popup-at-point-show / popup-at-point-hide (the popup at a point of the buffer: a display primitive).
-    expect(live.length).toBe(493);
+    expect(live.length).toBe(495);
     expect(live).toEqual(expected);
   });
 
