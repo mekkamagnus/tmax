@@ -360,7 +360,7 @@ export interface EditorState {
   /** #231: transient vim-goggles flash spans (TTL-cleared, merged at render). */
   flashSpans?: HighlightSpan[][];
   /** SPEC-423: the spans of the ranges of the buffer marked with a face, by the number of their
-   * line (merged at render, under the tokens and the flash). */
+   * line (merged at render over the tokens, property by property, and under the flash: #840). */
   faceSpans?: FaceSpans;
   /** SPEC-421: the selection of the visual mode, as the editor holds it (`session.visual`): its
    * cells have a background of their own, under the tokens. Present only while the mode is

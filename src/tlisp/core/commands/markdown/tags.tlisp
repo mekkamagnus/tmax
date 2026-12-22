@@ -17,7 +17,7 @@
 ;; tag there is left alone is decided here.
 ;;
 ;; The cost is per line. The ranges with a face live on the buffer and follow its text. When a frame is read from a
-;; buffer that changed, the editor hands this module the lines that changed (`markdown-tags-fontify` is named the
+;; buffer that changed, the editor hands this module the lines to read again (`markdown-tags-fontify` is named the
 ;; fontifier of the mode below); each is read once and its ranges are given in one call (`buffer-set-face-line`).
 ;; The whole buffer is handed at its first frame and when the user asks for it (`markdown-tags-fontify-buffer`, or
 ;; a new list of faces). No whole buffer is read on a keystroke.
@@ -130,7 +130,7 @@
   (buffer-set-face-line line (markdown-tags-of-line line)))
 
 (defun markdown-tags-fontify (lines)
-  "The fontifier of the major mode markdown: colour the tags of the buffer shown. The editor hands LINES at a frame read from a buffer that changed: t, when the whole buffer is to be read (its first frame, a new list of faces, a buffer made again), else the numbers of the lines that changed. Each line is read once; the lines that did not change are not read."
+  "The fontifier of the major mode markdown: colour the tags of the buffer shown. The editor hands LINES at a frame read from a buffer that changed: t, when the whole buffer is to be read (its first frame, a new list of faces, a buffer made again), else the numbers of the lines that changed. The lines handed over are those that changed, the lines after them that are entered in code otherwise than before (a fence opened or closed above them), and the lines above them whose run of code is open at their end when the change takes its close away or gives it: the cells after a run that nothing closes on its line are code only while a line below closes it. No other line is read."
   (if (equal lines t)
     (let ((count (buffer-line-count))
           (i 0))

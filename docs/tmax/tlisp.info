@@ -7713,9 +7713,12 @@ coloured as a file of that language is.
      of its major mode (‘major-mode-fontify-set’) at the frame that
      follows, and give ‘nil’.  A fontifier colours a buffer line by
      line: at a frame read from a buffer that changed, the editor hands
-     it the lines that changed.  A change that concerns every line (a
-     list of faces, a theme) asks for the whole buffer with this call.
-     The buffer shown is not changed by the call.
+     it the lines to read again: those that changed, the lines after
+     them entered in code otherwise, and the lines above them whose run
+     of code is open at its end when the change closes or opens it.  A
+     change that concerns every line (a list of faces, a theme) asks for
+     the whole buffer with this call.  The buffer shown is not changed
+     by the call.
           (buffer-fontify-request)       ; => nil
           (buffer-fontify-request 1)     ; => error "buffer-fontify-request requires no arguments"
 
@@ -8123,8 +8126,10 @@ File: tlisp.info,  Node: Editor API --- Major Modes,  Next: Editor API --- Minor
      name of the mode.  A fontifier is a T-Lisp function of one
      argument: at each frame read from a buffer of that mode that
      changed, the editor hands it ‘t’ when the whole buffer is to be
-     read, or the list of the numbers of the lines that changed; it
-     gives the ranges with a face of those lines
+     read, or the list of the numbers of the lines to read again (those
+     that changed, the lines after them entered in code otherwise, and
+     the lines above them whose open run of code the change closes or
+     opens); it gives the ranges with a face of those lines
      (‘buffer-set-face-line’).  The whole buffer is handed at the first
      frame of a buffer, after ‘buffer-fontify-request’, and whenever the
      function is named here again.  An empty name takes the fontifier
@@ -11053,25 +11058,25 @@ Node: Editor API --- Modules384960
 Node: Editor API --- Hooks391739
 Node: Editor API --- Loading392529
 Node: Editor API --- Syntax393750
-Node: Editor API --- Major Modes414309
-Node: Editor API --- Minor Modes431742
-Node: Editor API --- Plugins437853
-Node: Editor API --- Windows438822
-Node: Editor API --- Registers439617
-Node: Editor API --- LSP440416
-Node: Editor API --- Navigation442585
-Node: Editor API --- Count Prefix460576
-Node: Editor API --- Dired461029
-Node: Editor API --- Replace471739
-Node: Editor API --- Indent472559
-Node: Editor API --- Miscellaneous473184
-Node: Editor API --- AST543230
-Node: Editor API --- Clipboard546799
-Node: Editor API --- Terminal & Viewport547536
-Node: Editor API --- Browse URL553623
-Node: Editor API --- Confirmations557971
-Node: Testing Framework575239
-Node: Index576618
+Node: Editor API --- Major Modes414492
+Node: Editor API --- Minor Modes432081
+Node: Editor API --- Plugins438192
+Node: Editor API --- Windows439161
+Node: Editor API --- Registers439956
+Node: Editor API --- LSP440755
+Node: Editor API --- Navigation442924
+Node: Editor API --- Count Prefix460915
+Node: Editor API --- Dired461368
+Node: Editor API --- Replace472078
+Node: Editor API --- Indent472898
+Node: Editor API --- Miscellaneous473523
+Node: Editor API --- AST543569
+Node: Editor API --- Clipboard547138
+Node: Editor API --- Terminal & Viewport547875
+Node: Editor API --- Browse URL553962
+Node: Editor API --- Confirmations558310
+Node: Testing Framework575578
+Node: Index576957
 
 End Tag Table
 

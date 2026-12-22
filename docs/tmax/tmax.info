@@ -4831,8 +4831,11 @@ Configuration::) can change:
 the buffer again from its first line, with the faces in force.
 
    The tags of a buffer are read line by line: the whole buffer once,
-when it is first shown, and then the line that changed each time a line
-changes.
+when it is first shown, and then the lines to read again each time the
+buffer changes: the line that changed, the lines after it that a fence
+opened or closed above, and a line above it whose span of code is open
+at its end when the change takes its close away or gives it.  No other
+line is read.
 
    The dates under a headline (‘Due:’, ‘Sch:’, ‘Closed:’), a view that
 follows the changes of the files, and a change of state made from the
@@ -6082,13 +6085,13 @@ Node: Buffer Management196904
 Node: Dired199764
 Node: Markdown206341
 Node: The Markdown Agenda238379
-Node: The ADW View244061
-Node: Configuration250969
-Node: Plugin System258716
-Node: Frontends260916
-Node: Troubleshooting262990
-Node: Command Reference265459
-Node: Index272073
+Node: The ADW View244278
+Node: Configuration251186
+Node: Plugin System258933
+Node: Frontends261133
+Node: Troubleshooting263207
+Node: Command Reference265676
+Node: Index272290
 
 End Tag Table
 

@@ -8810,7 +8810,10 @@ backwards; the end may be the cell after the last one).
 Say that every buffer is to be read again, whole, by the fontifier of its
 major mode (@code{major-mode-fontify-set}) at the frame that follows, and give
 @code{nil}.  A fontifier colours a buffer line by line: at a frame read from
-a buffer that changed, the editor hands it the lines that changed.  A change
+a buffer that changed, the editor hands it the lines to read again: those
+that changed, the lines after them entered in code otherwise, and the lines
+above them whose run of code is open at its end when the change closes or
+opens it.  A change
 that concerns every line (a list of faces, a theme) asks for the whole buffer
 with this call.  The buffer shown is not changed by the call.
 @example
@@ -9274,7 +9277,9 @@ Name @var{function} as the fontifier of the major mode @var{mode}, and give
 the name of the mode.  A fontifier is a T-Lisp function of one argument: at
 each frame read from a buffer of that mode that changed, the editor hands it
 @code{t} when the whole buffer is to be read, or the list of the numbers of
-the lines that changed; it gives the ranges with a face of those lines
+the lines to read again (those that changed, the lines after them
+entered in code otherwise, and the lines above them whose open run of code
+the change closes or opens); it gives the ranges with a face of those lines
 (@code{buffer-set-face-line}).  The whole buffer is handed at the first frame
 of a buffer, after @code{buffer-fontify-request}, and whenever the function
 is named here again.  An empty name takes the fontifier away.  A mode that is

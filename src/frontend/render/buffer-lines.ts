@@ -1526,7 +1526,7 @@ export function renderBufferLines(
   // Single-window path (default, most common)
   if (!windows || windows.length <= 1) {
     // SPEC-423, piece 2: the lines the buffer declares in a language have the tokens of that
-    // language (they add to the tokens of its file); the faces go under the tokens and the flash.
+    // language (they add to the tokens of its file); the faces go over the tokens, property by property, and under the flash (#840).
     // The tokens of the declared lines come WITH the state, made where the whole buffer is (languageSpansOf):
     // a client has only the rows of its window, and a range tokenized from rows it does not have loses a
     // string of several lines that opens above the window. Nothing is tokenized here.

@@ -5220,8 +5220,11 @@ named.  The editor starts with this list, which the init file
 tags of the buffer again from its first line, with the faces in force.
 
 The tags of a buffer are read line by line: the whole buffer once,
-when it is first shown, and then the line that changed each time a
-line changes.
+when it is first shown, and then the lines to read again each time
+the buffer changes: the line that changed, the lines after it that a
+fence opened or closed above, and a line above it whose span of code
+is open at its end when the change takes its close away or gives it.
+No other line is read.
 
 The dates under a headline (@samp{Due:}, @samp{Sch:}, @samp{Closed:}),
 a view that follows the changes of the files, and a change of state

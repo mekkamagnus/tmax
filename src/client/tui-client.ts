@@ -141,7 +141,7 @@ function render(state: EditorState, banner?: string) {
 
   // #231: merge the transient goggles flash spans (from render-state) on top.
   spans = mergeFlashSpans(spans, state.flashSpans);
-  // SPEC-423: the faces of the ranges of the buffer go under the tokens and the flash, merged
+  // SPEC-423: the faces of the ranges of the buffer go over the tokens and under the flash (#840), merged
   // per window by renderBufferLines (a pane draws the faces of its own buffer).
   const lines = renderBufferLines(state, width, bufferHeight, spans, state.faceSpans);
 
