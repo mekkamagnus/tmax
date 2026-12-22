@@ -201,6 +201,22 @@ describe("#811 piece 1b — the title a program sets on the terminal", () => {
     expect(factsOf(id)["title"]).toBe("abcd");
   });
 
+  test("C-2 a sequence cut between two chunks is read whole AT EVERY CUT of the stream, the cut between the ESC and the bracket included", { timeout: 60_000 }, async () => {
+    // measured before round 1 (RECORD-811, M-3): of 53 cuts the title was lost at ONE — a chunk that ends on the
+    // ESC alone and a chunk that begins with the bracket; neither holds the start of a sequence
+    const id = await terminalIn(join(piece.work, "one"));
+    for (const [sequence, title] of [["before\x1b]2;the title\x07after", "the title"], ["before\x1b]0;✳ a title\x1b\\after", "✳ a title"]] as const) {
+      for (let cut = 0; cut <= sequence.length; cut++) {
+        // another title before each cut: the one read after it is the title of this sequence, not of a cut before
+        feed(id, "\x1b]2;reset\x07");
+        expect(factsOf(id)["title"]).toBe("reset");
+        feed(id, sequence.slice(0, cut));
+        feed(id, sequence.slice(cut));
+        expect({ cut, title: factsOf(id)["title"] }).toEqual({ cut, title });
+      }
+    }
+  });
+
   test("C-2 a sequence of another kind changes nothing; the sequences are not on the screen", { timeout: 30_000 }, async () => {
     const id = await terminalIn(join(piece.work, "one"));
     feed(id, OSC("1", "a label of an icon", "\x07"));
@@ -264,12 +280,17 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
     }
   });
 
-  test("C-3 claude: 13 rules of herdr and the rule of tmax for a turn that ended; the title is read before the screen; the file says its source", () => {
+  test("C-3 claude: the 12 rules of herdr that are carried (17 in its manifest, 5 dropped) and the 3 rules of tmax; the title is read before the screen; the file says its source", () => {
     const claude = val(piece.ed, '(agent-manifest-for (list "zsh" "claude-code"))') as Record<string, unknown>;
     expect(claude["program"]).toBe("claude");
     expect(String(claude["source"])).toContain("herdr 2026.10.11.1");
     expect(String(claude["source"])).toContain("Apache 2.0");
     const ids = (claude["rules"] as Record<string, unknown>[]).map((rule) => rule["id"]);
+    // 17 in claude.toml of herdr: 5 are dropped by the translator (their regions are not read); the rest are here
+    expect(ids).toHaveLength(15);
+    expect(ids.filter((id) => !String(id).startsWith("tmax_"))).toHaveLength(12);
+    // the prompt of permission of a bash command is carried: its region is the screen (measured, RECORD-811, M-3)
+    expect(ids).toContain("bash_permission_prompt");
     expect(ids.slice(0, 2)).toEqual(["osc_title_working", "transcript_viewer"]);
     // the rule of tmax sits under the rule of a turn that goes on (970) and over the idle of the title (250)
     expect(ids.indexOf("tmax_turn_done")).toBeGreaterThan(ids.indexOf("live_turn_working"));
@@ -489,7 +510,7 @@ describe("#811 piece 1b — the reference and the inventories", () => {
 });
 
 describe("#811 piece 1b — the cost", () => {
-  test("C-7 the engine answers for the screen of claude and its fifteen rules in under 40 ms; the facts alone make the read of the table of processes (its time is printed)", { timeout: 60_000 }, () => {
+  test("C-7b the engine answers for the screen of claude and its fifteen rules in under 40 ms; the facts alone make the read of the table of processes (its time is printed)", { timeout: 60_000 }, () => {
     const fixture = JSON.parse(readFileSync(join(REPO, "test/fixtures/terminal-811b/claude-real-811b.json"), "utf8")) as { moments: { name: string; title: string | null; lines: string[] }[] };
     const done = fixture.moments.find((m) => m.name === "done")!;
     const lines = `(list ${done.lines.map((l) => lisp(l)).join(" ")})`;
@@ -499,11 +520,11 @@ describe("#811 piece 1b — the cost", () => {
     for (let i = 0; i < 10; i++) val(piece.ed, code);
     const ms = (performance.now() - t0) / 10;
     // measured 2026-12-22 at 23:20 (GRADE/811b/cost.test.ts): 6.0 ms by call, 4.0 for a turn, 2.6 on an empty screen
-    console.log(`the engine, claude, the end of a turn: ${ms.toFixed(2)} ms by call`);
+    console.log(`#811 the engine, claude, the end of a turn: ${ms.toFixed(2)} ms by call`);
     expect(ms).toBeLessThan(40);
     const t1 = performance.now();
     val(piece.ed, "(terminal-facts)");
     // the same measure: 140 to 170 ms by call on a machine under the load of another tab (one read of ps)
-    console.log(`the facts, no terminal open: ${(performance.now() - t1).toFixed(1)} ms by call`);
+    console.log(`#811 the facts, no terminal open: ${(performance.now() - t1).toFixed(1)} ms by call`);
   });
 });

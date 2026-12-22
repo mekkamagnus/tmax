@@ -39,14 +39,19 @@ const OSC_TITLE = /^\x1b\][02];/;
 /**
  * #811 piece 1b: keep the last title a program sets on the terminal. Only a chunk that holds the start of an
  * operating-system command is read; a sequence that the chunk cuts before its end is kept whole for the next one
- * (the tail of the chunk before is put in front of it). The screen is fed as before: this reads and keeps nothing else.
+ * (the tail of the chunk before is put in front of it), at any cut: between the ESC and the bracket too. The screen
+ * is fed as before: this reads and keeps nothing else.
  */
 const keepTitle = (instance: TerminalInstance, chunk: string): void => {
   let rest = instance.titleTail + chunk;
   instance.titleTail = undefined;
   for (;;) {
     const start = rest.indexOf("\x1b]");
-    if (start < 0) return;
+    if (start < 0) {
+      // no start in this chunk: an ESC that ends it may be the first byte of one (the bracket comes in the next chunk)
+      if (rest.endsWith("\x1b")) instance.titleTail = "\x1b";
+      return;
+    }
     OSC_END.lastIndex = start;
     const end = OSC_END.exec(rest);
     if (end === null) {
@@ -96,7 +101,8 @@ export class TerminalManager {
       // #811: the output is also the fact "when did this program last write" (the state of an agent without markers)
       feed: (data: string) => {
         instance.lastOutputAt = Date.now();
-        if (data.includes("\x1b]") || instance.titleTail !== undefined) keepTitle(instance, data);
+        // a chunk that holds an ESC may hold — or begin with its last byte — the start of a sequence of a title
+        if (data.includes("\x1b") || instance.titleTail !== undefined) keepTitle(instance, data);
         core.feed(data);
       },
       alive: true,

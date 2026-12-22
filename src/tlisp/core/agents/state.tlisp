@@ -10,8 +10,10 @@
 ;; rule of tmax for a turn that ended. An init corrects the data without a new build: `agent-manifests` is a
 ;; variable, and the first manifest that names a program wins.
 ;;
-;; A rule is a hashmap: id, state, priority, region and its match. The rules are read in the order of the file
-;; (the highest priority first): the first that matches gives the state and its label. Three regions are read:
+;; A rule is a hashmap: id, state, priority, region and its match. The files hold their rules in the order of the
+;; priority (the highest first), and of the rules that match — whatever the order of a file, as an init may write
+;; it — the one with the highest priority gives the state and its label (of two of one priority, the first in the
+;; file). Three regions are read:
 ;; `title` (the title the program set on the terminal), `(bottom N)` (the last N lines of the screen that are not
 ;; blank) and `screen` (every line that is not blank). The match: `regex` (a pattern of the text of the region as a
 ;; whole, with `regex-flags`), `line-regex` (a pattern of ONE line, with `line-flags`), `contains` (every string,
