@@ -24,6 +24,11 @@ their round.
 | F-4 | 1 | C-15 | MINOR | The parenthesis of C-15 reads "(its colour under a face with a colour alone; …); a face with a colour gives its colour": the first clause is against the second, the code and the row F2-2 (the same parenthesis in F1-6 of SPEC-423: MEMBER-7). | fixed after round 1 |
 | F-5 | 1 | none (a line of the record) | MINOR | In M-3 three of the four logs named hold other numbers than the ones set beside them; the envelope of "a frame alone" leaves out its greatest value (MEMBER-9). | fixed after round 1 |
 | F-6 | 1 | C-7 | MINOR | The census of the spec says 113 rows, `buffer-fontify-840` 27 and `markdown-tags-840` 44, and C-7 says (27); the head holds 115, 28 and 45. | fixed after round 1 |
+| F-7 | 2 | C-7 | MINOR | When lines go at the end of the buffer, `rangesKept` is given an empty window: a range with a face on a line that went has no counterpart after, the whole buffer is read on that keystroke; the row of the case read `toRead` alone, so the whole read passed it. | fixed after round 2 |
+| F-8 | 2 | C-13 | MINOR | A range set by hand in a buffer whose mode has a fontifier stands until the next frame and `buffer-face-clear` is undone at it: said by no entry, no chapter and no row (whether it should stand is Q-8 of the spec). | fixed after round 2 |
+| F-9 | 2 | C-15 | MINOR | Two sentences still said a face goes under the tokens (the comment on the argument of `renderBufferLines`; a parenthesis of SPEC-423). | fixed after round 2 |
+| F-10 | 2 | C-12 | MINOR | THE REAL PATH read less than its criterion: not the bold of the heading on the tag, not a tag that is not named, not a tag in a fenced block. | fixed after round 2 |
+| F-11 | 2 | none (two lines of the census) | MINOR | The census said 208 lines for the door (the head held 229) and 34 files (35 by the count of the round; 37 by the command at the head of the fix). | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -229,6 +234,52 @@ the lock of the machine is no time of the record: it is said so where it stands.
 - **After the round, before round 2:** the run `s1` under the lock ended (M-18); its four rows red alone on the branch
   (a reference in a docstring; three counts of a word in the manual) are fixed in the commit after this section.
 - **Tokens (bytes / 4):** prompt 14907, spec 4834, verdict 1236, coach 2844.
+
+- **M-19. The rows of the fix at the bar (round 2), red before and green after.** With the source of the
+  door of `48ca5d4f` and the rows of the fix: `buffer-fontify-840` 28 pass, 1 fail; `markdown-tags-840`
+  50 pass, 2 fail (`round-2-red-1.log`, 02:54–02:56; the second row red there is the row of the
+  budget, by its ceiling, under the lock of another tab: the file ran 102 s). With the fix:
+  `buffer-fontify-840` 29 pass; `markdown-tags-840` 51 pass, 1 fail (`round-2-fix-1.log`, 02:58: the
+  row of THE REAL PATH, widened in that run — on the terminal client a buffer with no file has no
+  heading token, since the client tokenizes by the name of the file; the journal of the row is a file
+  since); then THE REAL PATH green alone (`round-2-fix-2.log`, 03:03). The whole file of the tags
+  (52 rows) was not run alone again before the chain: the chain reads it. `face-line-840` 14, `command-docstrings-429` 23, `description-rules-447` 15,
+  `eval-435` 20, `symbols-436` 26, `list-library-438` 34, `markdown-code-840` 28 green
+  (`round-2-fix-3.log`, 03:06–03:09); in that run `faces.test.ts` had two rows and
+  `languages.test.ts` four rows that ended by their limit of 5 s: rows of time under the lock of
+  another tab (M-17). The three typechecks: exit 0 (`typecheck-src-r2.log`, `typecheck-test-r2.log`).
+
+## Round 2 — 2026-12-23 at 02:48
+
+- **Head:** `48ca5d4f`, "docs(specs): RECORD-840 — round 1, 7/10 by glm-5.4[1m] …". **Grader:** glm-5.4[1m].
+- **Verdict:** the six rows of round 1 closed. C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET;
+  C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET; C-13 MET; C-14 MET; C-15 MET; C-16 DEFERRED; C-17 DEFERRED;
+  C-18 DEFERRED. Four findings and one of two lines of the census, all MINOR. `GRADE: 9/10`. The bar: the loop
+  stops here; the findings are fixed at the bar and the chain of the end reads the head that lands.
+- **Coach:** run at the bar before the fix (it is not required at a 9; it found two members). One line by finding
+  (F-7 to F-11 of the table) and:
+  - MEMBER-1 | C-13 | MINOR | buffer-fontify.ts:17-19 and :89-91; tags.tlisp:22-23 and :133 | CLASS: the causes
+    of a whole read named in part | STATE: one cause is given where the code has three; the header of the module
+    ends "No whole buffer is read on a keystroke", which a key bound to `buffer-set-face` contradicts | DOOR: the
+    causes of a whole read in one list, in the four places.
+  - MEMBER-2 | C-8 | MINOR | markdown-tags-840.test.ts:464-474 | CLASS: a row whose title says more than it reads |
+    STATE: the row "M-x" calls the defun by its name; the prompt and the door of the command have no row by keys |
+    DOOR: the row: the prefix, the name, Return, then a frame.
+- **Classes:** (1) the lines that went at the end of the buffer given to `rangesKept` as an empty window: F-7 —
+  closed in `planFontify` (the window names the lines that went), by two cases of the plan and a row of the editor;
+  (2) a behaviour of the code said nowhere: F-8, MEMBER-1 — closed by a sentence in the two entries of the
+  reference, in the chapter of the agenda, in the header of the door, in the comment of `rangesKept`, in the header
+  of the module and in the docstring of the fontifier, with a row that reads it; whether a hand-set range should
+  stand is Q-8 of the spec; (3) a sentence that says the opposite of the code: F-9 — two sentences; (4) a row
+  narrower than its criterion: F-10, MEMBER-2 — THE REAL PATH reads the bold, a tag not named and a tag in a
+  fenced block; the command of M-x by the keys; (5) a count of the census not read at the head: F-11 — the census
+  is read again by its three commands after the fix (123 rows; 236 lines; 37 files).
+- **Fix:** `f6068f53` "docs(tmax): #840 round 2 (at the bar) — a range set by hand where a fontifier colours; the six
+  causes of a whole read; two sentences still saying a face goes under the tokens";
+  `c83a57e2` "fix(editor): #840 round 2 — the lines that went at the end of the buffer are the window given to
+  rangesKept …"; `01de5923` "docs(specs): SPEC-840 — round 2: Q-8 …, the census read at the head, C-7 names the
+  case of round 2"; and the commit of this section.
+- **Tokens (bytes / 4):** prompt 19175, spec 5008, verdict 1455, coach 1926.
 
 ## Evidence (written once, at the end)
 
