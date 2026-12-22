@@ -236,6 +236,54 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
       expect(coloured(2)).toEqual(["0-5:help-link"]);
     });
 
+    test("the close of a span that crosses lines is taken away on the line below: the line ABOVE, whose run is open at its end, is read again and its tag is coloured", async () => {
+      const first = "a ` #todo";
+      await open([first, "c #next`"]);
+      // the run of backticks closes on the second line: both lines are code from the backtick to the close
+      expect(coloured(0)).toEqual([]);
+      expect(coloured(1)).toEqual([]);
+      read = [];
+      remove(1, 7, 1, 8);
+      frame();
+      expect([...read].sort((a, b) => a - b)).toEqual([0, 1]);
+      expect(coloured(0)).toEqual([`${at(first, "#todo")}:${KEY}`]);
+      expect(coloured(1)).toEqual([`${at("c #next", "#next")}:${LINK}`]);
+    });
+
+    test("the close of a span that crosses lines is typed on the line below: the line above is read again and its tag is code now", async () => {
+      await open(["a ` #todo", "c"]);
+      expect(coloured(0)).toEqual([`${at("a ` #todo", "#todo")}:${KEY}`]);
+      read = [];
+      insert(1, 1, "`");
+      frame();
+      expect([...read].sort((a, b) => a - b)).toEqual([0, 1]);
+      expect(coloured(0)).toEqual([]);
+    });
+
+    test("every line of the paragraph between an open run and its close is read again when the close goes: three lines", async () => {
+      await open(["a `", "b #x", "c #next`"]);
+      expect(colouredLines()).toEqual([]);
+      read = [];
+      remove(2, 7, 2, 8);
+      frame();
+      expect([...read].sort((a, b) => a - b)).toEqual([0, 1, 2]);
+      expect(coloured(0)).toEqual([]);
+      expect(coloured(1)).toEqual([`${at("b #x", "#x")}:${COUNT}`]);
+      expect(coloured(2)).toEqual([`${at("c #next", "#next")}:${LINK}`]);
+    });
+
+    test("the closing line of a span that crosses lines is deleted whole (dd on it): the line above is read again", async () => {
+      const first = "a ` #todo";
+      await open([first, "c #next`"]);
+      executeTlisp(ed, "(cursor-move 1 0)");
+      await ed.handleKey("d");
+      await ed.handleKey("d");
+      read = [];
+      frame();
+      expect(read).toContain(0);
+      expect(coloured(0)).toEqual([`${at(first, "#todo")}:${KEY}`]);
+    });
+
     test("a tag that begins inside a span of code and ends before its close touches the code: it is not coloured", async () => {
       const line = "`#to`do #next";
       await open([line]);
@@ -644,6 +692,8 @@ describe("#840 the manual", () => {
       "every tag is coloured, on a heading and in a line of prose alike",
       "a state tag in a line of prose is coloured and is no task",
       "A tag is not coloured where it stands in code",
+      "No other line is read.",
+      "whose span of code is open at its end when the change takes its close away or gives it",
     ]) {
       expect(source).toContain(sentence);
       expect(built).toContain(sentence);

@@ -111,10 +111,28 @@ export function rangesKept(before: TextBuffer, after: TextBuffer, first: number,
 }
 
 /**
+ * The lines above the lines that changed whose code is decided by the lines below them (round 1 of
+ * #840). The cells of a line after a run of backticks that nothing closes on it are code only if a
+ * line of the same paragraph closes the run: a line that ENDS with a run open (the state its next
+ * line is entered in is positive) is code or not by the lines under it. So when the close of a run
+ * is taken away or typed some lines below its opening, every line from the opening to the line
+ * above the edit is handed over again, whether their text changed or not. The walk goes up while
+ * the lines end with the run open and stops at the line that closed it: on ordinary text it reads
+ * no line.
+ */
+function openAbove(states: readonly CodeState[], first: number): number[] {
+  const out: number[] = [];
+  for (let line = first - 1; line >= 0 && states[line + 1]! > 0; line--) out.push(line);
+  return out.reverse();
+}
+
+/**
  * What is to be read of BUFFER shown in MODE: the whole of it, the lines that are not those of the
  * buffer the fontifier left (KEPT), or nothing.
  */
 export function planFontify(kept: FontifyKept | undefined, buffer: TextBuffer, mode: string): FontifyPlan {
+  // the buffer the fontifier left is the one shown: one comparison, and not a line of it is read (the idle polls)
+  if (kept !== undefined && kept.mode === mode && kept.value === buffer) return { lines: kept.lines, states: kept.states, toRead: [], whole: false };
   const lines = linesOf(buffer);
   if (kept === undefined || kept.mode !== mode) return wholePlan(lines);
   const changed = changedLines(kept.lines, lines);
@@ -124,10 +142,13 @@ export function planFontify(kept: FontifyKept | undefined, buffer: TextBuffer, m
   const last = changed === null ? -1 : changed.last;
   if (!rangesKept(kept.value, buffer, first, last, delta)) return wholePlan(lines);
   if (changed === null) {
-    return { lines, states: kept.states.length === lines.length ? kept.states : kept.states.slice(0, lines.length), toRead: [], whole: false };
+    // lines gone at the end of the buffer: a run they closed is open now, and the line above is code no more. The
+    // state entering the first line that went is read in the states of the buffer before, which still hold it.
+    const states = kept.states.length === lines.length ? kept.states : kept.states.slice(0, lines.length);
+    return { lines, states, toRead: openAbove(kept.states, first), whole: false };
   }
   const states = codeStatesAfter(lines, kept.states, changed.first, changed.last, delta);
-  const toRead: number[] = [];
+  const toRead: number[] = openAbove(states, first);
   for (let i = changed.first; i <= changed.last; i++) toRead.push(i);
   for (let i = changed.last + 1; i < lines.length; i++) if (states[i] !== kept.states[i - delta]) toRead.push(i);
   return { lines, states, toRead, whole: false };

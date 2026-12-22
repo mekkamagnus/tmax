@@ -33,6 +33,14 @@ const tagged = (lines: string[]): TextBuffer => {
 const facesValue = (buffer: TextBuffer): string[] =>
   (buffer instanceof TextBufferImpl ? buffer.getFaces() : []).map((range) => `${range.start.line}:${range.start.column}-${range.end.line}:${range.end.column} ${range.face}`);
 
+/** A buffer whose every read of a line is counted (the door reads through getLine: the witness of an idle frame). */
+const counting = (buffer: TextBuffer): { buffer: TextBuffer; reads: () => number } => {
+  let reads = 0;
+  const counted = Object.create(buffer) as TextBuffer & { getLine: (line: number) => Either<string, string> };
+  counted.getLine = (line: number) => { reads++; return buffer.getLine(line); };
+  return { buffer: counted, reads: () => reads };
+};
+
 const KEPT_LINES = ["a #one", "b #two", "c #three", "d #four"];
 
 /** The record the door keeps after a fontifier read BUFFER in the mode `markdown`. */
@@ -57,10 +65,15 @@ describe("#840 buffer-fontify: the plan for a buffer", () => {
     expect(planFontify(undefined, TextBufferImpl.create(""), "markdown").toRead).toEqual([0]);
   });
 
-  test("the same buffer in the same mode: nothing to read; in another mode: the whole buffer", () => {
+  test("the same buffer in the same mode: nothing to read and no line of it read; in another mode: the whole buffer", () => {
     const buffer = tagged(KEPT_LINES);
     const kept = keptOf(buffer);
-    expect(planFontify(kept, buffer, "markdown")).toMatchObject({ toRead: [], whole: false });
+    // the witness is the buffer the plan is given, and the buffer the fontifier left is that one
+    const counted = counting(buffer);
+    const keptOfCounted = { value: counted.buffer, lines: kept.lines, states: kept.states, mode: "markdown" };
+    expect(planFontify(keptOfCounted, counted.buffer, "markdown")).toMatchObject({ lines: kept.lines, states: kept.states, toRead: [], whole: false });
+    // the buffer the fontifier left is the one shown: not one line of it is read to know that nothing changed
+    expect(counted.reads()).toBe(0);
     expect(planFontify(kept, buffer, "text").toRead).toEqual([0, 1, 2, 3]);
   });
 
@@ -91,6 +104,21 @@ describe("#840 buffer-fontify: the plan for a buffer", () => {
     const plan = planFontify(keptOf(before), right(before.insert({ line: 1, column: 1 }, "x\ny\nz")), "markdown");
     expect(plan.toRead).toEqual([1, 2, 3]);
     expect(plan.whole).toBe(false);
+  });
+
+  test("a line ABOVE the lines that changed whose run of code is open at its end is code or not by the lines below it: it is read again", () => {
+    // the close of the run of line 0 stands on line 1: taken away, the cells after the backtick of line 0 are not code
+    expect(planFontify(keptOf(tagged(["a ` #one", "c #two`"])), tagged(["a ` #one", "c #two"]), "markdown").toRead).toEqual([0, 1]);
+    // typed: they are code now
+    expect(planFontify(keptOf(tagged(["a ` #one", "c"])), tagged(["a ` #one", "c`"]), "markdown").toRead).toEqual([0, 1]);
+    // every line between an open run and its close
+    expect(planFontify(keptOf(tagged(["a `", "b #x", "c #two`"])), tagged(["a `", "b #x", "c #two"]), "markdown").toRead).toEqual([0, 1, 2]);
+    // the closing line gone with the last line of the buffer (changedLines answers null): the open run of line 0 is no longer code
+    expect(planFontify(keptOf(tagged(["a ` #one", "c #two`"])), tagged(["a ` #one"]), "markdown").toRead).toEqual([0]);
+    // a line whose run is closed on it does not depend on the lines below: an edit on the line under it reads that line alone
+    expect(planFontify(keptOf(tagged(["a `x` #one", "c #two"])), tagged(["a `x` #one", "d #two"]), "markdown").toRead).toEqual([1]);
+    // a line in no paragraph with the edited one (a blank line between) is not read
+    expect(planFontify(keptOf(tagged(["a ` #one", "", "c #two"])), tagged(["a ` #one", "", "d #two"]), "markdown").toRead).toEqual([2]);
   });
 
   test("the same text in another buffer that kept its ranges: nothing to read", () => {
@@ -233,12 +261,15 @@ describe("#840 buffer-fontify: the door", () => {
     };
   };
 
-  test("the first frame hands the whole buffer to the fontifier of the mode; the frames after it, while the buffer does not change, evaluate nothing", () => {
-    const s = harness(tagged(KEPT_LINES));
+  test("the first frame hands the whole buffer to the fontifier of the mode; the frames after it, while the buffer does not change, evaluate nothing and read no line", () => {
+    const counted = counting(tagged(KEPT_LINES));
+    const s = harness(counted.buffer);
     s.frame();
-    s.frame();
-    s.frame();
+    expect(counted.reads()).toBe(KEPT_LINES.length);
+    for (let i = 0; i < 20; i++) s.frame();
     expect(s.forms).toEqual([`(${FONTIFIER} t)`]);
+    // an idle frame costs one comparison: not one line of the buffer is read
+    expect(counted.reads()).toBe(KEPT_LINES.length);
   });
 
   test("an edit, then a frame: the lines that changed, as a list; then nothing again", () => {
