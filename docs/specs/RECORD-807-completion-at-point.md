@@ -305,7 +305,9 @@ rebase; their subjects stand.**
   and NO file under `src/`, `docs/tmax/` or the frozen list (`git diff 6e73288a HEAD -- src docs/tmax
   .chore44-baseline` is empty; the sha still names its tree after the rebases). The rows that changed ran
   alone on the head that lands (`after-chain-piece-2.log`: 46 and 9; `e2-page-readers-1.log`). The second
-  rebase brought nothing the piece touches.
+  rebase brought nothing the piece touches: its delta is `adws/engine/README.md`, `docs/learnings.md` and
+  `test/unit/adw-flow.test.ts` — no file under `src/`, so the sweep's and the suite's sources are those of the
+  head that lands; the test file of the delta ran alone on it (`landing-second-rebase.log`: 104 pass, 0 fail).
 - **The cost of the fact the mapping path reads** (round 2, finding 3): the mapped key of the insert state at
   500 rows, the least of twelve 0 to 1 ms with both reads of the buffer's text included (`round-3-piece.log`,
   the `#807 COST` line) — read beside the budget of C-7.
