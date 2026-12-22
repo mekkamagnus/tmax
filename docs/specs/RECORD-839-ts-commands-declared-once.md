@@ -14,7 +14,13 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-1 | MINOR | The stdlib is registered through a third door that does not end in the two methods of the interpreter: `interpreterMock` (`src/tlisp/evaluator.ts:4576`), given to `registerStdlibFunctions`, defines into `builtinsEnv` by `createFunction` without `carryDeclaration`. None of the fifteen goes through it; the census of the spec says every door ends in the two methods, which is wrong for `stdlib` | open |
+| F-2 | 1 | C-2 | MINOR | The hand-over at the two doors of the editor that wrap (`defineRaw`, the keymap ops: `src/editor/editor.ts:754`, `:1061`) has no row: its code is a closure of the editor, and the one row of `carryDeclaration` reads the helper alone | open |
+| F-3 | 1 | C-2 | MINOR | C-2 says `TS_COMMAND_NAMES` is gone from `src/` and `test/`; the search answers three lines of `test/`: two comments that name the old list and the string of the row that pins its absence | open |
+| F-4 | 1 | record | MINOR | The evidence of C-2 names `rg -n TS_COMMAND_NAMES src test` (the record); the record held no line with what that search answers | open |
+| F-5 | 1 | C-7 | MINOR | C-7 says the prompt never says `No match`; the row reads it on one frame (the first whose prompt row holds the whole name), not on the frames drawn while the name was typed | open |
+| F-6 | 1 | none | MINOR | The comment on `interactive` (`src/tlisp/types.ts:140`) sends the reader to `src/editor/api/command.ts` (the file is `src/tlisp/command.ts`) and says the editor sets the flag (the interpreter does) | open |
+| F-7 | 1 | none | MINOR | `ELEVEN` (`test/unit/command-docstrings-429.test.ts:200`) holds twelve commands since the piece; its name and its comment keep `eleven` | open |
 
 ## Measured before round 1
 
@@ -111,3 +117,16 @@ and TMAX_SOCKET).
   tree. Neither is of the piece: both are rows of processes and of timing, red once in a suite under a load.
   The 15 AS ON MAIN are the 8 rows of `confirmation-mediate`, one row of the real path of #428, three of
   CHORE-44, `Core Binding Files Loading`, the row BUG-77 of `Editor.saveFile` and `help-source-location`.
+- **M-13 — what the search of the old name answers (13:30, on `27e0194f`).** `rg -n TS_COMMAND_NAMES src test`:
+  nothing in `src/`; three lines in `test/` — the header of `ts-commands-839.test.ts` (line 7) and the header of
+  `mx-interactive-only.test.ts` (line 5), two comments that say the list was there, and line 326 of
+  `ts-commands-839.test.ts`, the string of the row that pins its absence. Measured for F-3 and F-4 of round 1.
+
+## Round 1 — 2026-12-22
+
+- **Head:** `27e0194f`, `docs(specs): RECORD-839 — M-12: the baseline of main 10db9d80 and the suite of the branch by name`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-7 MET; C-8 DEFERRED. Seven MINOR (F-1 to F-7). `GRADE: 9/10` — the bar, at round 1; the loop stops at the first 9.
+- **Coach:** none (a round at the bar).
+- **Classes:** two, both read against the code before the fix. (1) A DOOR that is not a method of the interpreter and wraps or defines by itself: the definer of the stdlib in the evaluator (F-1) and the two closures of the editor (F-2) — each becomes a named function a row can run, and all end in the one function that makes the value the interpreter registers. (2) WORDS that the code left behind: the path and the author of the flag in a comment (F-6), the name `ELEVEN` (F-7), the sentence of C-2 (F-3), the line of the record (F-4); and one ROW that reads one frame where its criterion says never (F-5).
+- **Fix:** named in the commit after this section.
+- **Tokens (bytes / 4):** prompt 7813, spec 2828, verdict 896, coach 0.
