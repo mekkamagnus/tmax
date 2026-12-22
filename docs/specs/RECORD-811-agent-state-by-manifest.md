@@ -331,4 +331,16 @@ The file of the piece on the tree of the fixes at the bar: **35 rows** (`round-3
 
 ## After the bar: the chain
 
+### The decisions of the user on Q-6, Q-7 and Q-8 (2026-12-23 at about 02:31; WHICH713-ORDER.md, its last block)
+
+All three as built, the labels quoted in the spec: Q-6 "Waiting for you (Recommended)" — the three screens of a first
+run read `blocked`; Q-7 "Until the next turn (Recommended)" — `done` stays while its line is on the screen; Q-8
+"Later piece (Recommended)" — the 17 rules dropped come in a later piece, its own issue, named in the comment on #811
+at the landing and filed by the lead. For that name the 17 were counted against the manifests (not taken from the
+label of the dialog, which said "two screen areas"): **eight areas not read yet hold 15 of them, and 2 are dropped for
+a pattern** — the table is in the spec (Q-8). The user's question beside Q-8 (the hooks of the agents) is answered by
+the lead: the report of an agent by itself is the step after the eight areas.
+
+### The chain e1 (started 02:10, detached, fifth in the queue of the lock)
+
 (the mutation run, the suite by name, the sweep, the typechecks — written when they end)

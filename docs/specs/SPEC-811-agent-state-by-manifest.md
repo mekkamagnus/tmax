@@ -179,17 +179,26 @@ rules says so in its first lines.
 - **Q-6** The first run of Claude Code (measured, M-2 and M-4): its welcome screen — the selector of the syntax theme
   —, its security notes (`Press Enter to continue`) and its dialog of trust (`No, exit` is selected) each WAIT for a
   key and answer `blocked` by three rules of tmax. (The first text said the welcome goes on by itself: the walk of
-  the measure pressed Enter on it; a run that typed nothing found it still standing 82 seconds later.) Recommended:
-  as built.
+  the measure pressed Enter on it; a run that typed nothing found it still standing 82 seconds later.)
+  DECIDED by the user (2026-12-23 at about 02:31; WHICH713-ORDER.md, its last block): **"Waiting for you (Recommended)"** — CLOSED, as built.
 - **Q-7** `done` stays as long as the line of the end is on the screen (measured: a slash typed at the prompt
-  opens the menu of the commands and the state is still `done`). Recommended: as built — it changes when the
-  next turn starts or the line leaves the screen; a rule that ends it sooner is an init's.
+  opens the menu of the commands and the state is still `done`). DECIDED by the user (2026-12-23 at about 02:31; WHICH713-ORDER.md, its last block): **"Until the next turn
+  (Recommended)"** — CLOSED, as built: it changes when the next turn starts or the line leaves the screen; a rule
+  that ends it sooner is an init's.
 - **Q-8** The 17 rules of herdr that tmax drops (8 regions not read, patterns not portable): claude 5, codex 5, seven
   others. The five of claude: `background_agents_working`, `live_blocked_form`, `generic_permission_prompt`,
   `live_prompt_box`, `osc_progress_idle`. *(The first text of this point named `bash_permission_prompt` among them
   and said three: wrong — it is CARRIED, its region is the screen; counted against herdr's file, RECORD-811 M-3c.)*
   Two prompts of permission of claude are among the dropped, by their region (`after_last_horizontal_rule`).
-  Recommended: leave; a capture of a real prompt of permission gives a rule of tmax.
+  **Counted against the manifests (read on 2026-12-23): of the 17, FIFTEEN read one of the eight areas not read yet
+  and TWO use a pattern the RegExp of JavaScript cannot compile** (`kiro/tool_approval_edit`,
+  `copilot/selection_blocker`, on an area tmax reads). By area: `osc_progress` 6; `after_last_horizontal_rule` 2;
+  `after_last_prompt_marker` 2; `last_non_empty_above_prompt_box`, `prompt_box_body`, `top_non_empty_lines(20)`,
+  `whole_recent_without_current_prompt_marker`, `before_current_prompt_marker`: 1 each.
+  DECIDED by the user (2026-12-23 at about 02:31; WHICH713-ORDER.md, its last block): **"Later piece (Recommended)"** — CLOSED: the 17 rules come in a LATER piece, its own issue (the comment
+  on #811 at the landing names it; the lead files it). The user asked beside it whether herdr uses the hooks of the
+  agents: yes — when an integration is installed, the report of the agent WINS over the screen; that is the step
+  after the eight areas (the report of an agent by itself, below), asked of the user when its piece comes.
 - **Q-9** A title that is the EMPTY string (measured: Claude Code sets it at its exit): the facts answer `""`, and
   no rule of the title matches it. Recommended: as built.
 
@@ -198,4 +207,5 @@ rules says so in its first lines.
 The list on `SPC x a` (piece 2), the `*Agents*` buffer (piece 3), the report of an agent by itself (OSC 7501),
 the progress of a title (OSC 9;4), the state machine of herdr (a blocker remembered, a working seen), the scrollback
 of a terminal as a region, a manifest under `~/.config/tmax/`, the facts keeping the names of the
-programs that ended (for a list of the ended: piece 3).
+programs that ended (for a list of the ended: piece 3), **the eight areas of the screen not read yet and the two
+patterns not portable — the 17 rules of herdr that the translator drops (a later piece, its own issue: Q-8)**.
