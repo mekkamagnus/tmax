@@ -299,4 +299,14 @@ make is written `none`, with its reason in a clause.
   0.47 ms with its count, 0.39 ms at the edge and cut; in two panes side by side 0.95, 1.06 and 0.92 ms; the frame on
   the wire 1,760 bytes without the popup and 2,915 with ten rows and three keys. C-10 is MET: a popup of ten rows
   adds 0.10 ms to a frame and 1,155 bytes to the wire.
-- **Landing:** PENDING.
+- **The two lines PENDING above, answered (2026-12-22 at 13:25):** the walk `w5` on `edcfba74` (the head that
+  lands; the lock taken after the baseline of main and the suite of #839): R24 KILLED by its third row — `every
+  mutant killed (1 of 1); the control green, each file of rows alone`. So the 63 mutants of the list are killed:
+  61 in the chain `e1`, R22 in `w3`, R24 in `w5`; no file of `src/` differs between `dc73c9e2` (the head of the
+  chain) and `edcfba74` (`git diff --stat dc73c9e2 edcfba74 -- src`: nothing), and the one file of rows that
+  differs is the first file of the piece, which ran green alone in each walk since. The sweep `l1` on `edcfba74`
+  (13:18:26 to 13:25:06, 398.58 s, under the lock): 64 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml`, the
+  one known on main. Log: `GRADE/807/landing/l1-sweep.log`. C-13 is MET.
+- **Landing:** the branch `issue-807` (from main `c1fb14c9`, rebased on `318d44d3` and on `10db9d80`), pushed
+  to main WITHOUT force on 2026-12-22 after 13:25: the sha of main is in the Status of the spec. Grade 9 at round
+  4. The comment on the issue: <LINK>.

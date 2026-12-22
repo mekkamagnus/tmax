@@ -1,6 +1,7 @@
 # SPEC-807 — the popup at a point of the buffer: the display primitive (#807)
 
-Status: in grading, branch `issue-807`; piece 1 of 2 of #807 (the issue stays open for piece 2).
+Status: at its landing (grade 9 at round 4 on 2026-12-22 at 10:50; the sha of main is written here after the push),
+branch `issue-807`; piece 1 of 2 of #807 (the issue stays open for piece 2).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-807-popup-at-a-point.md` beside this file. This file changes only when the goal, a
