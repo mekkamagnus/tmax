@@ -468,6 +468,7 @@ describe("#807 — the popup at a point: what the capture paints", () => {
     expect(editor.getState().windows?.length).toBe(2);
     for (const wrap of [false, true]) {
       if (wrap) executeTlisp(editor, '(minor-mode-toggle "visual-line")');
+      expect(executeTlisp(editor, '(minor-mode-active-p "visual-line")').value).toBe(wrap);
       const without = capture(editor, 100, 30);
       // the line of the cursor is on the last row of the upper pane: the divider is the row under it
       const anchorRow = without.findIndex((row) => row.startsWith("27 │"));
@@ -502,6 +503,7 @@ describe("#807 — the popup at a point: what the capture paints", () => {
     // under wrap the same: a hidden line is on no row, a line under the fold is where its row is
     executeTlisp(editor, "(popup-at-point-hide)");
     executeTlisp(editor, '(minor-mode-toggle "visual-line")');
+    expect(executeTlisp(editor, '(minor-mode-active-p "visual-line")').value).toBe(true);
     const wrapped = capture(editor, 100, 30);
     expect(wrapped[15]!.startsWith("26 │")).toBe(true);
     executeTlisp(editor, SHOW(15, 4, '(list "one" "two")', 0, NO_KEYS));
@@ -519,6 +521,7 @@ describe("#807 — the popup at a point: what the capture paints", () => {
     executeTlisp(editor, "(progn (fold-close 9 19) (split-window-right))");
     for (const wrap of [false, true]) {
       if (wrap) executeTlisp(editor, '(minor-mode-toggle "visual-line")');
+      expect(executeTlisp(editor, '(minor-mode-active-p "visual-line")').value).toBe(wrap);
       const without = capture(editor, 100, 30);
       // no fold is drawn in a pane: the line 26 is the twenty-sixth row, as the line 16 is the sixteenth
       expect([without[25]!.startsWith("26 │"), without[15]!.startsWith("16 │")]).toEqual([true, true]);

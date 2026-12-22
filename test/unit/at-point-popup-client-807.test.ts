@@ -129,6 +129,25 @@ describe("#807 — the popup at a point, through the real client", () => {
     return found[0]!;
   }
 
+  /** A command of the socket with NO frame at all: one request written on a bare socket (the way `tmax -e`
+   *  asks), and the first line of its answer. */
+  async function bareEval(sockPath: string, code: string): Promise<unknown> {
+    const socket = await connectWithTimeout(sockPath);
+    let buffer = "";
+    const answer = new Promise<unknown>((resolve, reject) => {
+      socket.on("data", (data: Buffer) => {
+        buffer += data.toString();
+        const at = buffer.indexOf("\n");
+        if (at < 0) return;
+        socket.end();
+        try { resolve(JSON.parse(buffer.slice(0, at))); } catch (error) { reject(error); }
+      });
+      socket.on("error", reject);
+    });
+    socket.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eval", params: { code } })}\n`);
+    return answer;
+  }
+
   test("a cursor mid-line in a buffer with faces: the popup is under the line and its text under the point; C-n and Tab are its keys; a character closes it and goes into the buffer", { timeout: 120_000 }, async () => {
     const sample = [
       "(defmodule editor/example",
@@ -343,20 +362,7 @@ describe("#807 — the popup at a point, through the real client", () => {
     // no client yet: a command of the socket, with no frame (the daemon gives the state of the editor to the frames to come)
     writeFileSync(join(vault!, "later.txt"), "first line\n");
     const sockPath = (server as unknown as { socketPath: string }).socketPath;
-    const socket = await connectWithTimeout(sockPath);
-    let buffer = "";
-    const answer = new Promise<unknown>((resolve, reject) => {
-      socket.on("data", (data: Buffer) => {
-        buffer += data.toString();
-        const at = buffer.indexOf("\n");
-        if (at < 0) return;
-        socket.end();
-        try { resolve(JSON.parse(buffer.slice(0, at))); } catch (error) { reject(error); }
-      });
-      socket.on("error", reject);
-    });
-    socket.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eval", params: { code: '(progn (find-file "later.txt") (popup-at-point-show 0 4 (list "shown-with-no-frame") 0 (list)))' } })}\n`);
-    const replied = await answer;
+    const replied = await bareEval(sockPath, '(progn (find-file "later.txt") (popup-at-point-show 0 4 (list "shown-with-no-frame") 0 (list)))');
     expect(JSON.stringify(replied)).not.toContain("error");
     expect(daemon().frames.size).toBe(0);
     // the frame that comes now holds the popup; it is THAT frame's: a frame that comes after it is given none
@@ -383,6 +389,17 @@ describe("#807 — the popup at a point, through the real client", () => {
     await second.start();
     const keyIn = (key: string): Promise<EditorState> => (second as unknown as { handleKey: (key: string) => Promise<EditorState> }).handleKey(key);
     expect(second.getEditorState().atPointPopup ?? null).toBeNull();
+    // A command of the socket which does not touch the popup does not hand the popup the first frame opened by a
+    // key to the second frame with the rest of the state of the editor (round 4, finding 1: read from the code,
+    // measured after it — the record, M-25): with NO frame named, while the editor still holds it, and with the
+    // frame of the reader named
+    const sockPathOfFrames = (server as unknown as { socketPath: string }).socketPath;
+    expect(JSON.stringify(await bareEval(sockPathOfFrames, '(editor-set-status "a command with no frame")'))).not.toContain("error");
+    expect((await second.refreshState()).atPointPopup ?? null).toBeNull();
+    expect(daemon().frameToEditorState(frameOfClient(observer, second)).atPointPopup?.rows.map((row) => row.text)).toEqual(["frame-ones-popup", "second-row"]);
+    await evalIn('(editor-set-status "a command of the socket")');
+    expect((await second.refreshState()).atPointPopup ?? null).toBeNull();
+    expect(daemon().frameToEditorState(frameOfClient(observer, second)).atPointPopup?.rows.map((row) => row.text)).toEqual(["frame-ones-popup", "second-row"]);
     // a key the popup names, pressed in the second frame, is a key of that frame alone: C-n moves its cursor down
     const afterCn = await keyIn("C-n");
     expect([afterCn.atPointPopup ?? null, String(afterCn.statusMessage), afterCn.cursorPosition.line]).toEqual([null, expect.not.stringContaining("OWN"), 1]);

@@ -94,7 +94,8 @@ export interface PaneRect { x: number; y: number; width: number; height: number 
 
 /**
  * Where a popup goes in its pane, and what it paints. ANCHORROW and ANCHORCOL are the row of the pane and the
- * column of the terminal where the point of the popup is.
+ * column of the terminal where the point of the popup is; both are counted from the first row and the first cell
+ * of ITS pane (PANE says where that pane stands on the terminal).
  *
  * - Under the line of the point; its bar and a blank stand left of the point, so the text of a row begins
  *   under the first character of the symbol (as corfu draws it).
