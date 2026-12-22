@@ -164,6 +164,28 @@ describe("#839 C-3, C-4: the M-x table of a started editor", () => {
     }
   });
 
+  test("C-3 the column interactive of the table says true of every command and false of every other callable: the full table answers it for each name as the guard of M-x reads it", async () => {
+    const ed = await createStartedEditor("");
+    ev(ed, '(defun ts839-declared () "doc" (interactive) nil)');
+    ev(ed, '(defun ts839-plain () "doc" nil)');
+    const full = ev(ed, '(mapcar (lambda (d) (list (hashmap-get d "name") (hashmap-get d "interactive"))) (callable-command-details))') as [string, boolean | null][];
+    expect(full.length).toBeGreaterThan(1000); // the whole table was read
+    const commands = new Set(commandNames(ed));
+    const seenOnce = new Set<string>();
+    for (const [name, flag] of full) {
+      expect(seenOnce.has(name), `${name} once in the full table`).toBe(false);
+      seenOnce.add(name);
+      expect({ name, flag }).toEqual({ name, flag: commands.has(name) });
+    }
+    expect([...seenOnce].sort()).toEqual([...commands].concat([...seenOnce].filter((name) => !commands.has(name))).sort());
+    for (const name of ["undo", "delete-other-windows", "ts839-declared"]) expect(full.find(([n]) => n === name)?.[1]).toBe(true);
+    for (const name of ["cursor-line", "editor-handle-space", "ts839-plain"]) expect(full.find(([n]) => n === name)?.[1]).toBe(false);
+    // the guard of M-x (T-Lisp) reads that column: by the column alone it says no (nil) to a plumbing name
+    // offered as a command, and yes to a command whose column is true
+    expect(ev(ed, '(command-detail-interactive-p (hashmap "name" "editor-handle-space" "interactive" nil))')).toBe(null);
+    expect(Boolean(ev(ed, '(command-detail-interactive-p (hashmap "name" "editor-handle-space" "interactive" t))'))).toBe(true);
+  });
+
   test("C-5 delete-other-windows is offered by M-x: it is in the table and among the candidates of T-Lisp", async () => {
     const ed = await createStartedEditor("");
     expect(commandNames(ed)).toContain("delete-other-windows");
