@@ -126,6 +126,14 @@ describe("#840 buffer-fontify: the plan for a buffer", () => {
     expect(planFontify(kept, withoutOne, "markdown").whole).toBe(true);
   });
 
+  test("a range outside the lines that changed with ANOTHER face on the same cells: the whole buffer", () => {
+    const before = tagged(["a #one", "b #two", "c #three"]);
+    const kept = keptOf(before);
+    const edited = right(before.insert({ line: 1, column: 0 }, "x"));
+    const other = (edited as TextBufferImpl).withFaces([{ start: { line: 0, column: 2 }, end: { line: 0, column: 6 }, face: "help-key" }, { start: { line: 2, column: 2 }, end: { line: 2, column: 8 }, face: "error" }]);
+    expect(planFontify(kept, other, "markdown").whole).toBe(true);
+  });
+
   test("a range on the line that changed is not compared: it is read again", () => {
     const before = tagged(["a #one", "b #two"]);
     const kept = keptOf(before);

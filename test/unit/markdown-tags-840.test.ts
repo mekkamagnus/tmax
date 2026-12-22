@@ -236,6 +236,12 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
       expect(coloured(2)).toEqual(["0-5:help-link"]);
     });
 
+    test("a tag that begins inside a span of code and ends before its close touches the code: it is not coloured", async () => {
+      const line = "`#to`do #next";
+      await open([line]);
+      expect(coloured(0)).toEqual([`${at(line, "#next")}:${LINK}`]);
+    });
+
     test("a span that nothing closes before the end of the buffer is not code: its tags are coloured", async () => {
       const last = "a #todo ` b #next";
       await open(["", last]);
