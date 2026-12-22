@@ -22,6 +22,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import { createEditorFixture, createStartedEditor, executeTlisp, expectRight } from "../helpers/editor-fixture.ts";
+import { createFunction } from "../../src/tlisp/values.ts";
+import { Either } from "../../src/utils/task-either.ts";
 import type { EditorFixture } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { TmaxServer } from "../../src/server/server.ts";
@@ -72,6 +74,20 @@ const promptNow = (ed: Editor): string => {
   const view = ed.getEditorState().minibufferView as unknown as { prompt?: string; input?: string } | undefined;
   return view?.prompt ?? "";
 };
+/** Arm `debugger-on-error` with a function that records each report it receives (the frames, by name). */
+const recordedReports: TLispValue[][] = [];
+const armTheErrorHook = (ed: Editor): void => {
+  recordedReports.length = 0;
+  ed.getInterpreter().globalEnv.define("debugger-on-error", createFunction((args) => {
+    if (args[0]) recordedReports.push(args);
+    return Either.right(createNil());
+  }));
+};
+/** The names of the frames of each report the hook received, oldest first. */
+const frameNamesOfReports = (): string[][] => recordedReports.map(([report]) => {
+  const frames = ((report!.value as Map<string, TLispValue>).get("frames")?.value as TLispValue[] | undefined) ?? [];
+  return frames.map((frame) => (frame.value as Map<string, TLispValue>).get("name")?.value as string);
+});
 /** The log the commands write, read back. */
 const logOf = (ed: Editor): unknown => ev(ed, "mxi-839-log");
 
@@ -123,6 +139,24 @@ describe("#839-p2 C-3: M-x asks, in order, and delivers the values", () => {
     expect(logOf(ed)).toEqual(["string", "hello"]);
     expect(ev(ed, "(last-command)")).toBe("(mxi-839-string)");
     expect(String(ed.getState().statusMessage)).not.toMatch(/Error/);
+  });
+
+  test("C-3 a failing command invoked with its arguments makes its own report to debugger-on-error: the frames of the FIRST report begin at the command, not at the accept chain (an evaluation of its own)", async () => {
+    const ed = await createStartedEditor("");
+    executeTlisp(ed, '(defun mxi-839-boom (name) "doc" (interactive "sName: ") (car name))');
+    armTheErrorHook(ed);
+    await ed.handleKey(" ");
+    await ed.handleKey(";");
+    for (const ch of "mxi-839-boom") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
+    for (const ch of "x") await ed.handleKey(ch);
+    await ed.handleKey("Enter");
+    const reports = frameNamesOfReports();
+    // the error goes on up the accept chain, which reports it again with its own frames: the report OF THE
+    // COMMAND is the first
+    expect(reports.length).toBeGreaterThanOrEqual(1);
+    expect(reports[0]).toEqual(["car"]);
+    expect(String(ed.getState().statusMessage)).toBe("car requires a list argument");
   });
 
   test("C-3 the prompt row of a string prompt shows the text of the spec", async () => {
