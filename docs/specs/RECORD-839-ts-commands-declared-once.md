@@ -1,0 +1,97 @@
+# RECORD-839 — the record of the run of a command of TypeScript declares `(interactive)` where it is written (#839, piece 1)
+
+The history of the rounds of `SPEC-839-ts-commands-declared-once.md`. A section is added after each
+round, and a line by finding in the table; nothing that is written is reworded, but for the Status
+of a finding, which each round brings up to date. A correction is a new line that says what it
+corrects. This file is never read whole in a round: a round reads the spec, the section of the round
+before, and the table of findings. Rule: `rules/specs.md`.
+
+## Findings
+
+One line by finding. A finding that is fixed stays here with the round that closed it. The Status
+names rounds, never a sha: the commits of a fix are named, by sha and subject, in the section of
+their round.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| (none before round 1) | | | | | |
+
+## Measured before round 1
+
+Every line was measured on 2026-12-22, by the tab `work-839-lisp-environment` (LISPENV839), on main
+`10db9d80` unless another tree is named. The logs are under `GRADE/839/logs/`; a test ran through
+`GRADE/839/one.ts` (each file alone, through `scripts/run-bounded.ts`, with a private HOME, TMPDIR
+and TMAX_SOCKET).
+
+- **M-1 — the census of the callables (11:28, `census-1.txt`, the probe `GRADE/839/census/census-1.test.ts`).**
+  A started editor holds 1,697 callables in the full table: 724 builtins of TypeScript and 973 defuns.
+  281 are M-x commands; 14 of them are builtins (the fourteen of `TS_COMMAND_NAMES`) and 267 defuns.
+  210 names are bound to a key by a bare `(name)`. 9 builtins are bound so and are not commands:
+  `delete-other-windows` and 8 of the internal plumbing of #249 (`editor-enter-command-mode`,
+  `editor-execute-command-line`, `editor-exit-command-mode`, `editor-handle-space`,
+  `visual-enter-block-mode`, `visual-enter-char-mode`, `visual-enter-line-mode`, `visual-exit`).
+  22 defuns are bound so and are not commands (the plumbing of #249). CORRECTED at 11:35: the first
+  run of the probe printed `0` for the last two counts — its filter held four blanks and the lines
+  hold five — while its own list under the counts named the nine and the twenty-two; the probe was
+  corrected and run again. Nothing here is read from the first run.
+- **M-2 — `delete-other-windows` on main is not a command.** It is bound to `C-w o` by its bare name
+  (`src/tlisp/core/commands/windows.tlisp:87`) and the comment at line 56 of that file says that the
+  primitive is the live implementation (#261). In the terminal client of the tests, after `C-w s`
+  and `SPC ;`, typing the name draws `M-x delete-other-windows   No match` and Enter leaves the
+  prompt open (`probe-real-6.log`, 11:46; `red-first-2.log`, 12:05).
+- **M-3 — the doors through which a builtin is defined.** In `src/editor/editor.ts` of main there
+  are seven: the loop of the API with the awaited half (769), `defineRaw` (779: 75 primitives), the
+  keymap ops (1084), the window ops (2371), the describe ops (2411), the tab ops (2441) and
+  `eval-init-file` (2445). Outside the editor: the server (2), `documented-builtin.ts`, and the
+  modules of the interpreter (`stdlib` 57, `trt/bootstrap` 26, `io-ops` 7, `standalone` 6,
+  `sys-ops` 4). All end in `defineBuiltin` or `defineAsyncBuiltin` of the interpreter
+  (`GRADE/839/census/on-main-10db9d80.txt`, 12:07).
+- **M-4 — the red of the rows on the tree of main (12:05, `red-first-2.log`).** The file of the rows
+  as it stands (`test/unit/ts-commands-839.test.ts`, 13 rows) ran in the clone of main
+  `/tmp/l839m/m`: 1 pass, 12 fail. The row that passes is the one that pins what a defun already
+  did (`C-3 a defun is a command by its (interactive) …`); the twelve are red by what the table
+  holds (five names missing among the commands of TypeScript), by the flag that no builtin carries,
+  by `No match` on the prompt of the real client, and by the module of the piece that main does not
+  have. An earlier state of the rows ran on the head of the branch before any code (`red-first-1.log`,
+  11:41: 1 pass, 9 fail).
+- **M-5 — the first design, refused by the rows (11:50, `rows-1.log`).** The first code taught ONE
+  door: the loop of the API in the editor read the mark and set the flag. The rows answered 5 pass,
+  5 fail: `delete-other-windows`, `split-window-below`, `split-window-right`, `tab-next` and
+  `tab-prev` were still not commands — they are declared in the maps the editor builds itself
+  (`window-ops.ts`, `tab-ops.ts`), registered by two other loops. A door taught one by one is the
+  list of names by another name: the declaration is read by the interpreter, where every door ends.
+- **M-6 — the rows after the second design (12:04, `rows-3.log`).** 13 pass, 0 fail. The three
+  typechecks: `typecheck-src-3.log`, `typecheck-test-3.log`, `typecheck-3.log` exit 0, 0, 0 (12:02
+  to 12:03), and again as `-4` (12:03 to 12:04) after the last row was written.
+- **M-7 — the real client around a split (11:44 to 11:46, `probe-real-3.log`, `probe-real-5.log`,
+  `probe-real-6.log`).** The daemon holds the file (7 lines) in every case. With one window the client
+  draws its lines. With two windows — a split made in the daemon before the client connects, or
+  `C-w s` typed in the client — the client draws two panes and a divider row and the text of the
+  buffer in NEITHER pane; `j` after the split does not bring it back. After `SPC ;` the prompt reads
+  `M-x` with a count (`282/282`) and the mode line `--M-X--`. Not explained; under "Out of this
+  piece" of the spec. So the row of the real path makes its second window BY A KEY and reads the
+  divider row as its witness of two windows.
+- **M-8 — two slips of the probes, no fact.** `probe-real-1.log` (11:43): the probe opened a file it
+  had not written, and the helper that takes a key (`l`) could not move the cursor. `probe-real-5.log`
+  (11:45): a patch left the split by eval in the probe. Both probes were written again.
+- **M-9 — the first list of neighbours, twenty files by a search (12:10, `neighbours-1.log`).** Eighteen
+  exit 0. Two are red, each by a row of an inventory: `command-docstrings-429.test.ts` (3 fail: S-2 M1
+  names `delete-other-windows` among the commands whose documentation is empty; S-3 counts the commands —
+  the 281 and one; S-8) and `description-rules-447.test.ts` (1 fail: D5 R1, every command has a first
+  sentence). S-8 is of another class: it defines a function of the user under the name of `undo`
+  WITHOUT `(interactive)` and reads `undo` in the table of the commands — true while a set of names
+  decided. Measured alone on the tree of main: 3 pass 0 fail (`neighbours-1-on-main.log`); on the
+  branch: 2 pass 1 fail (`neighbours-1b-branch.log`). The piece changes that rule: a function under the
+  name of a command is a command by its own declaration (Q-2 of the spec, C-3); a row of the piece pins
+  it.
+- **M-10 — the inventories updated by class (12:16, `rows-4.log`).** `delete-other-windows` has an
+  entry of the documentation table (`src/editor/api/documentation.ts`; the first sentence begins with
+  `Close`, an act of the list of #447) and its place in the inventory of the commands of TypeScript
+  (`ELEVEN` of `command-docstrings-429.test.ts`: its entry, a row "by the keys" S-6, the titles that
+  count it, the list `COMMANDS`); S-8 declares `(interactive)`. `ts-commands-839.test.ts` 14 pass,
+  `command-docstrings-429` 23 pass, `description-rules-447` 15 pass, `help-text-424` 28 pass; the three
+  typechecks exit 0 (`typecheck-*-5.log`, 12:14 to 12:16).
+- **M-11 — the red of the final rows on the tree of main, made again after the fourteenth row (12:17,
+  `red-first-3.log`).** 1 pass, 13 fail. The row that is new, `C-3 a defun defined under the name of a
+  command …`, is red there because `undo` stays in the table of main after a defun without
+  `(interactive)` takes its name.
