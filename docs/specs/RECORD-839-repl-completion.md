@@ -220,6 +220,36 @@ are `GRADE/839/probes-p3/repl-cap.test.ts` (three rows of the process, seven of 
   head before the count of three rows of tests and the rebase. The walk `w1-p3` (queued since 01:44:51) takes the
   head it finds when the lock is its. The clone of main for a run alone is at `e6d7e32c`.
 
+- **M-23 — the files that can see both on the rebased head, and a second move of main (03:07 to 05:33).** (1) On
+  `728a889d`: the two lists of the lighter set, 39 files of tests and the probe of the cost (`e2-p3-light-rows.log`,
+  `e2-p3-light-rows-b.log`, 03:08 to 03:26): 37 green; `helpful-rich-help` red — the red of main (M-18); and two
+  files red by a wait that ended under the load of the heavy run of another tab (`completion-at-point-client-807`: the
+  deadline of its helper in the row of the session of a popup; `files-439`: the five seconds of Bun in the row S-14b)
+  — both green on the branch when that run ended (`e2-p3-two-branch.log`, 03:26: 13 pass and 68 pass) and green on
+  the clone of main in the same minute (`e2-p3-two-on-main.log`). The cost on that head, the machine quieter
+  (`e2-p3-light-rows-b.log`, the probe): with 3 names of the session the fact 0.05 ms, the key at an ask 0.11, the
+  table warm 0.10, a rebuild 29.41; with 50: 0.10, 0.27, 0.29, 29.76; with 500: 0.47, 1.29, 1.34, 39.6; with 2000:
+  1.6, 4.37, 4.73, 70.38 (the least of nine; a rebuild of five). (2) Main moved again under the piece while the
+  lighter set waited for the lock: `e6d7e32c` → `a300c1a0`, one commit (`docs(rfcs)`: 63 lines added to
+  `docs/rfcs/RFC-063-markdown-agenda.md`; no file of a test touched; no test reads that file — `rg -l
+  "RFC-063-markdown-agenda|rfcs/RFC-063" test tmax-use scripts` answers nothing). The branch rebased at 05:30
+  without a conflict: twelve commits, the head `5834b855`; the numstat against the new main is 18 files, +1258 −117
+  (the +28 are the lines M-21 and M-22 of this record). On `5834b855`, outside the lock (`e3-p3-rows.log`, 05:30 to
+  05:32): the two files of the piece, the two of #807, the two counting files, the three of the count of the word,
+  and five more — 14 files, 14 green (18 + 10 + 46 + 13 rows among them); the three typechecks exit 0, 0, 0
+  (`typecheck-*-e3-p3.log`, 05:32 to 05:33). The lighter set under the lock (`e2-p3-light`) takes the head it finds
+  when the lock is its.
+
+- **M-24 — the lighter set under the lock (05:35:49 to 05:42:26, `e2-p3-light`), and a slip of its launcher.** The
+  sweep once on `5834b855` (`e2-p3-light-sweep.log`): 64 passed, 1 failed in 397 s — `eval-47-tabs-viewport-misc.yaml`,
+  by its step "when run inside the tmax repo the github remote resolves": `has-remote` not found in the result. It
+  is the name the sweep of main fails (the record of piece 2, its Evidence): as on main. The take ended by exit 1
+  at its first typecheck, and wrote no log of one: `light-p3.sh` wrote `BUN`, `L` and `NAME` ESCAPED into its
+  inside script, and under `set -u` that line ended the script (`e2-p3-light-under.sh`, read as it was written).
+  The typechecks of the lighter set are those the tab ran outside the lock on the same head three minutes before
+  (M-23: exit 0, 0, 0) — a typecheck is not a heavy run (`rules/machine.md`). The launcher is corrected since
+  (`patch-light-p3.ts`).
+
 ## Round 1 — 2026-12-23
 
 - **Head:** `0e9073e9`, `docs(specs): SPEC-839-p3 — the census says what was built (no defun of T-Lisp: the filter takes an inline lambda); two lines under "Out of this piece" …`. **Grader:** glm-5.4[1m].
@@ -229,4 +259,38 @@ are `GRADE/839/probes-p3/repl-cap.test.ts` (three rows of the process, seven of 
 
 ## Evidence (written once, at the end)
 
-## Evidence (written once, at the end)
+The criteria marked `(record)` in the spec (C-9 and C-10) are judged from these lines. The piece was REBASED twice
+before the landing: main moved by two commits of documentation (`e6d7e32c`, `a300c1a0`: two files and then one,
+under `docs/rfcs/`; no file of the piece and no file of a test touched; no conflict), and the numstat of the piece
+against the last of them is 18 files, +1258 −117 (M-22, M-23). The head that lands is the one this Evidence is
+committed on; its code and its rows are those of `cf5e941c`, the head the walk copied (`git diff --stat
+cf5e941c..HEAD -- src test docs/tmax` answers nothing).
+
+- **Rows seen red on the tree of main (C-9):** M-14 — 28 rows; 25 ran on a clone of main `2a4df20a` with the files
+  copied in: 3 pass, 22 fail, each red read as the defect's (`p3-round-1-red-on-main.log`); the two rows added
+  after that red, both red on the clone (`p3-round-1-red-on-main-2.log`). The row added at the bar (the guard of
+  the removal in the file of the real client) is a row about a helper of that file: it pins the guard, and is no
+  regression test of the editor.
+- **Mutations (C-10):** 22 of 22 killed; the control green, each file of rows alone (`w1-p3-walk.log`, the logs
+  under `GRADE/839/logs/mutations-w1-p3/`; on `cf5e941c`, 03:20 to 03:28, under the lock, 8m10s).
+- **Full unit suite:** 9,901 pass, 10 skip, 1 todo, 25 fail, 9,937 rows across 502 files, on `97d6b6b3` (02:20 to 02:48,
+  under the lock; `s1-p3-suite.log`). By name against the baseline of main `2a4df20a` (`s1-p3-compare.log`): 20
+  AS ON MAIN, 5 NEW, 6 GONE. Three of the five were this piece's — three rows that count the lines of the
+  reference with a word (M-21) — and are closed; the two others are rows of a real client under the load of a heavy
+  run, red on the clone of main by other rows of the same file in the same load (M-21). The head that lands ran the
+  LIGHTER SET of the order in the place of the suite again (M-22, M-23), because the delta of main touches no file
+  of the piece.
+- **The files that can see both, alone:** on `728a889d`, 39 files of tests and the probe of the cost
+  (`e2-p3-light-rows.log`, `e2-p3-light-rows-b.log`): 37 green; `helpful-rich-help` red — the red of main
+  (M-18); two red by a wait that ended under the load of another tab's heavy run, green on the branch when it
+  ended and green on the clone of main (`e2-p3-two-branch.log`, `e2-p3-two-on-main.log`). On `5834b855`, the
+  head that lands (`e3-p3-rows.log`): 14 files, 14 green — the two files of the piece (18 and 10 rows), the two
+  of #807, the two counting files, the three of the count of the word, and four more.
+- **Sweep:** 64 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml`, the name the sweep of main fails: as on main
+  (`e2-p3-light-sweep.log`, 05:35 to 05:42 under the lock, on `5834b855`).
+- **Typechecks:** src, test, whole: exit 0, 0, 0 on `5834b855` (`typecheck-*-e3-p3.log`, 05:32 to 05:33); under the
+  lock on `97d6b6b3`: exit 0, 0, 0 (`s1-p3-chain.log`). The take of the lighter set ran none (M-24).
+- **The cost on the built code:** M-16 and M-23 (the least of nine: the key of the table 0.11 ms an ask at the
+  three names of a fresh editor, 4.37 ms at 2000; a rebuild 29 ms and 70 ms).
+- **Landing:** main: the head this Evidence is committed on. Grade 9 at round 1. The comment on the issue is
+  written from this record.
