@@ -32,9 +32,13 @@ their round.
 | F-16 | 1 | C-13 | MINOR | The first walk left O3 standing: a key that is no list (the row read only that there was an error) | fixed after round 1, closed round 2 |
 | F-17 | 1 | C-13 | MINOR | The first walk left I3 standing: the name of an entry of the reference was matched by its head | fixed after round 1, closed round 2 |
 | F-18 | 1 | C-13 | MINOR | The first walk left R2 standing: a check of the widths that the fix of F-1 took out | fixed after round 1, closed round 2 |
-| F-19 | 2 | C-3 | MAJOR | In two panes stacked one over the other the top of the window was asked with the height of the whole buffer area, where the renderer draws the focused pane from a top asked with the height of that pane: a line on the screen drew nothing, a line above the pane was drawn over its first rows | fixed after round 2 |
-| F-20 | 2 | C-3 | MAJOR | MEMBER-1 of the coach: the same under wrap (the wrapped top advanced by the rows of the whole buffer area) | fixed after round 2 |
-| F-21 | 2 | C-3 | MAJOR | MEMBER-2 of the coach: with wrap off a line hidden in a fold takes no row, and the row of a point did not know it | fixed after round 2 |
+| F-19 | 2 | C-3 | MAJOR | In two panes stacked one over the other the top of the window was asked with the height of the whole buffer area, where the renderer draws the focused pane from a top asked with the height of that pane: a line on the screen drew nothing, a line above the pane was drawn over its first rows | fixed after round 2, closed round 3 |
+| F-20 | 2 | C-3 | MAJOR | MEMBER-1 of the coach: the same under wrap (the wrapped top advanced by the rows of the whole buffer area) | fixed after round 2, closed round 3 |
+| F-21 | 2 | C-3 | MAJOR | MEMBER-2 of the coach: with wrap off a line hidden in a fold takes no row, and the row of a point did not know it | fixed after round 2; closed round 3 in one pane with wrap off, and open elsewhere (F-22, F-23, F-24) |
+| F-22 | 3 | C-3 | MAJOR | The fix of round 2 read the folds in every frame: the renderer of a pane is given none (`renderBufferLines`), so with two panes and a closed fold the popup stood as many rows above its line as the fold hides, and a line hidden in one pane drew nothing on the screen; the cell of the cursor went with it | fixed after round 3 |
+| F-23 | 3 | C-3 | MAJOR | Under wrap a line hidden in a fold was not refused: it took the row of the line after the fold | fixed after round 3 |
+| F-24 | 3 | C-3 | MAJOR | MEMBER-1 of the coach: the same under wrap in a frame of two panes (the rows of a point counted the hidden lines as no row) | fixed after round 3 |
+| F-25 | 3 | C-3 | MAJOR | MEMBER-2 of the coach: the piece changed the row of the block cursor with a closed fold, and no row read it | fixed after round 3 (rows of the piece pin the cell of the cursor in one pane and in two) |
 
 ## Measured before round 1
 
@@ -148,6 +152,39 @@ The logs are under `GRADE/807/logs/` (not committed).
   popup drawn for the line of the cursor) and the row of a closed fold (the popup ten rows under its line). A
   first run of the same rows (`red-round-2-1.log`) was red for their setup: the gutter of a buffer of sixty lines
   is two cells wide (`27 │`, not ` 27 │`).
+- **M-22 — the second walk of mutations** (`w2`, the lock held by it at 09:45:01, a reading of `status`; on `07b077c1`, the head of round 2, with
+  the list as it stood then: 54 mutants; `GRADE/807/landing/w2-walk.log`): the control green; 53 of 54 killed; R6
+  standing ("the popup may be wider than its pane: a count too"): its row lives in the file of the real client and
+  the list ran the mutant with the first file alone. The list runs it with both files now (63 mutants).
+- **M-23 — the rows of round 3 seen red before their fix** (`red-round-3-1.log`, 10:07, on `93831495`): the row of
+  one pane with a closed fold under wrap (a hidden line drawn) and the row of two panes with a closed fold (the
+  popup on the rows 16 and 17 for a point on the row 25). Two runs after the first fix were red for the row
+  (`fix-r3-a-1.log`, `fix-r3-b-1.log`): a name not imported, a capture taken with a popup still open, and the row of
+  the cursor under wrap still counting the folds in two panes (the third was the defect's).
+- **M-24 — the load of the machine beside a time** (`fix-r3-a-1.log` to `fix-r3-c-1.log`): while the baseline of
+  main `c1fb14c9` ran the full unit suite under the lock (the load 35 to 52), the first file of the piece took 61 s
+  and 69 s; the same file on the same code when the load fell (`fix-r3-c-1.log`): 22 s. No row was lost to it.
+
+## Round 3 — 2026-12-22
+
+- **Head:** `93831495`, "docs(specs): RECORD-807 — round 2 (8/10): the rows of round 1 closed…". **Grader:**
+  glm-5.4[1m] (started 09:54:06, done 10:00).
+- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET (findings 1, 2); C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET;
+  C-9 MET; C-11 MET; C-10, C-12, C-13 DEFERRED. The rows carried: F-19 and F-20 closed; F-21 closed for one pane
+  with wrap off. `GRADE: 7/10`.
+- **Coach:** glm-5.4[1m], started 10:01:32, done 10:05; one line by the finding and two members; its whole answer
+  is `GRADE/807/round-3/COACH.md`. Its lines are the rows F-22 to F-25 of the table above.
+- **Classes:** one, the same as in round 2 opened wider — the fold the popup reads is not the fold the renderer
+  of the pane draws: it counts in a frame of one window alone (F-22, F-24), under wrap too (F-23, F-24); and
+  the cell of the cursor is read from the same row, which no row read (F-25).
+- **Fix:** `foldsDrawnOf` names the folds the renderer of the focused pane draws; the row of a point (with wrap
+  off and under wrap), the window of the popup and its refusal of a hidden line read those alone. The rows: one
+  pane with a closed fold with wrap off and with wrap on; two panes side by side with a closed fold with wrap
+  off and with wrap on; the cell of the cursor read in each. The commit `3b097944`, "fix(editor-api): #807 piece
+  1, round 3 — a fold counts where the renderer draws it…". The criterion C-3 and a point under "Out of this
+  piece" changed in the commit of their own `a5e3d925`, "docs(specs): SPEC-807 — after round 3: C-3 says where a
+  fold counts…".
+- **Tokens (bytes / 4):** prompt 14068, spec 4553, verdict 875, coach 1695.
 
 ## Round 2 — 2026-12-22
 
