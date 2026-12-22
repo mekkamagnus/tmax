@@ -63,10 +63,10 @@ The rows are those of `test/unit/vectors-reader-440.test.ts` unless another file
 | C-7 | A block comment is skipped wherever a token begins: alone, before a form, after it and between two arguments. | S-8 |
 | C-8 | A block comment nests: a `#|` inside it opens one more and the next `|#` closes only it. | S-9 |
 | C-9 | Nothing inside a block comment is read: a `;`, a double quote, a string that does not end and parentheses are cells of the comment. | S-10 |
-| C-10 | After a block comment the line and the column of each token are its own, and a form after a comment of several lines keeps its whole place. | S-11 |
+| C-10 | After a block comment the line and the column of each token are its own, and a form after a comment of several lines keeps its whole place; the same holds after a string with a new line written after a backslash (an escaped character is counted as any character of the string is: before the row the line of what followed such a string was wrong). | S-11 |
 | C-11 | A block comment that is not closed is the error `Unterminated block comment starting at line L, column C` (L and C counted from 1, those of its `#|`), of code TL0002, whose span runs from the `#|` to the end of the text; a form, `read-from-string` and the entry point give the same message, and the entry point exits 1. | S-12, S-14 |
 | C-12 | `#|` opens a comment only where a token begins: `#` alone and `#foo` are the symbols they were on `main`, and in `a#|b|#` the `#` is a character of the symbol `a#`. | S-13 |
-| C-13 | The REPL of the standalone reads a form whose block comment holds an open parenthesis, one whose block comment spans two lines, and a number with an exponent: `formBalance` counts no parenthesis inside a block comment and gives at least one while one is open. | S-15, S-16 |
+| C-13 | The REPL of the standalone reads a form whose block comment holds an open parenthesis, one whose block comment spans two lines, and a number with an exponent: `formBalance` counts no parenthesis inside a block comment and gives at least one while one is open; where the text before a `#|` does not read it gives zero at once, whatever is open, so that the REPL gives the text to the evaluation and the error is reported. | S-15, S-16 |
 | C-14 | The editor reads with the same reader: both paths of its evaluation read an exponent and a nested block comment; `tlisp-form-complete-p` gives `nil` for a text whose block comment, or whose string, is not closed and for a closed block comment that stands alone, and `t` for a whole form followed by a closed block comment; the top-level form after a block comment is found with its own place. | S-17 |
 | C-15 | The colour of a number with an exponent: the syntax engine gives `1e3`, `1.5e3`, `2E-4`, `1e+21` and `2.5E+3` one token of the type number, each a word of its own (`1e3x`, a number and a symbol to the reader, has none); a number without an exponent and a dot with no digit are coloured as before the row; the word boundaries of the rule are those it had before the row (after a blank a minus sign is not part of the token: `- 1e3` colours `1e3`). | S-18 |
 | C-16 | `(make-vector N VAL)` gives a new list of N elements with VAL in each: the same value every time, a new list at each call, N rounded down, and the empty list for N of zero or less. The errors, in the order the code meets them: another number of arguments is `make-vector requires exactly 2 arguments`; an N that is not a number is `make-vector n must be a number`; an N that is not finite (NaN, an infinity) is `make-vector n must be a finite number`; a count too large for an array is the error of the engine, `Array length must be a positive integer of safe magnitude.` | S-19 |
@@ -87,7 +87,7 @@ counts and the searches:
 
 | Class | Count | Where the list comes from |
 |---|---|---|
-| A. Where a number token is made or read through the reader | 6 | `rg -n 'parseFloat\(\|NUMBER_TOKEN\|isNumber\(' src/tlisp src/editor/api src/cli`; the callers of the tokenizer |
+| A. Where a number token is made or read through the reader | 7 | `rg -n 'parseFloat\(\|NUMBER_TOKEN\|isNumber\(' src/tlisp src/editor/api src/cli`; the callers of the tokenizer |
 | B. Other scanners of the structure of a text of T-Lisp (two of them through the reader) | 6 | `rg -n -l 'formBalance\|isFormComplete\|balancedParens\|countParens\|parenDepth\|sexpComplete' src bin scripts`; `rg -n 'tlisp-form-complete-p\|buffer-top-level-form-at-point' src --glob '*.tlisp'` |
 | C. Readers of an error of the reader | 3 | `rg -n -e 'TL0002' -e 'TL0001' -e 'Unterminated' -e 'endOfInput' src bin scripts` |
 | D. Readers of a number written in a text, not through the reader, and its printers | 5 | `rg -n '"string-to-number"\|"scan-number-on-line"\|"json-read-from-string"' src` |
@@ -168,7 +168,8 @@ text: it is put to the user before round 1. Each is BUILT as its recommended opt
   (`probes/non-finite-before.log`). Recommended: leave. State: open.
 - **Q-13** `#|` opens a block comment only where a token begins: after the characters of a symbol the
   `#` is a character of the symbol (`a#|b|#` is the symbol `a#`, then an error). The REPL of the
-  standalone opens one by the same rule. Recommended: leave. State: open.
+  standalone opens one by the same rule, and where the text before a `#|` does not read it gives the
+  text to the evaluation at once instead of waiting for the comment. Recommended: leave. State: open.
 - **Q-14** A block comment that is not closed is the error `Unterminated block comment starting at line
   L, column C` (the line and the column counted from 1), of the code TL0002, whose span runs from the
   `#|` to the end of the text; `tlisp-form-complete-p` and the REPL of the standalone wait for it, as
@@ -202,14 +203,15 @@ What was found and belongs to another issue. Each line names where it was measur
   functions are not changed by this row (`probes/editor-nan-1.log` and `probes/editor-mv-before.log`, the
   API of an editor made in process; what the code says is named as read):
   - `aref` with an index NaN on a list gives NO VALUE (undefined); on a string it gives the string
-    `undefined` (read in the code); with an index that is an infinity it gives `nil`, out of range (read
-    in the code).
+    `undefined` (`probes/editor-str-before.log`); with an index that is an infinity it gives `nil`, out
+    of range (read in the code).
   - `aset` with an index NaN gives the value and adds a property `NaN` to the list; with an index that
     is an infinity it refuses, out of range (read in the code).
   - `make-vector` with a count NaN or a positive infinity throws the error of the engine (`Array length
     must be a positive integer of safe magnitude.`); with a negative infinity it gives the empty list.
 
   In the standalone the three refuse such a number (C-16 to C-18).
+- The tokenizer makes the token `1.` and the parser reads it as the symbol `1.`, before the row as
   after (`before-1.log`, `after-1.log`; Common Lisp reads the number 1: `probes/sbcl-3.log`, row 28).
 - A file of the user (the folder `~/.config/tmax`, the mirror `tlisp-runtime`) is not in the tree:
   the search read both, read-only, and found no token of code with an exponent
