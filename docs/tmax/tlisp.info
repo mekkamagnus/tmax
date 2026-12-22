@@ -3649,6 +3649,59 @@ clear it.
           (ghost-text-clear 1)                      ; => nil
           (ghost-text-clear "x" "y")                ; => nil
 
+ -- Function: popup-at-point-show line column rows current keys
+          &optional count
+     Show a popup over the buffer, tied to LINE and COLUMN of the buffer
+     that is current, and give the number of its rows.  The popup is a
+     box of rows over the text, the way a completion is drawn at the
+     cursor.  What it shows is given here; where it goes on the screen
+     is worked out by the frontends at every frame: under the line of
+     that point, in the pane of that point, cut at the edge of the pane,
+     over the line when no room is left under it, and nothing when the
+     line is not in the window or when the buffer shown is not the one
+     the popup was opened in.  A scroll, a wrap or a terminal resized
+     under it moves it with its point.  The window is that of the pane
+     of the point, with the rows of that pane.  Nothing is drawn either
+     when the point itself is on no row of the window (under wrap, the
+     rows of its line below the window), or when its line is hidden in a
+     fold (a fold is drawn in a frame of one window alone: a pane of a
+     frame of several windows is drawn without folds); a popup that is
+     not drawn keeps its keys no more: the next key runs as it would
+     have run with no popup.
+
+     Each element of ROWS is a text, or a list of a text and its
+     annotation (the two are columns of the popup); a text of several
+     lines keeps its first.  LINE and COLUMN are whole numbers from 0.
+     CURRENT is the row of ROWS that is selected, counted from 0.  KEYS
+     is a list of the keys that are the popup's own while it is open,
+     each a list of a key and the T-Lisp form it runs: a key of the
+     popup runs its form and the popup stays (the form may close it or
+     change it); any other key closes the popup before it runs.  When
+     COUNT is given, its first line (a row of the popup is one row of
+     the terminal) is a last row of the popup, at its right edge, and
+     never the row selected; a count whose first line is empty is no
+     count.
+
+     When an argument has another shape the call is an error whose
+     message begins with ‘popup-at-point-show’ and says what is wrong,
+     and the popup that stood stands.
+          (popup-at-point-show 1 4 (list "alpha" (list "beta" "the second")) 0 (list (list "C-n" "(editor-set-status \"next\")")))  ; => 2
+          (popup-at-point-show 1 4 (list "alpha" "beta") 1 (list) "11 of 141")   ; => 2
+          (popup-at-point-show 1 4 (list "a\nb") 0 (list))                       ; => 1
+          (popup-at-point-show 1 4 (list "a") 0 (list) "2 of\n9")              ; => 1
+          (popup-at-point-show -1 4 (list "alpha") 0 (list))                 ; => error "popup-at-point-show requires a line and a column that are whole numbers from zero"
+          (popup-at-point-show 2 4)                                        ; => error "popup-at-point-show takes five arguments, or six with a count"
+          (popup-at-point-show 2 4 (list) 0 (list))                         ; => error "popup-at-point-show requires at least one row"
+          (popup-at-point-show 2 4 (list "alpha") 1 (list))                 ; => error "popup-at-point-show requires a row selected that is one of the rows"
+          (popup-at-point-show 2 4 (list "alpha") 0 "C-n")                  ; => error "popup-at-point-show requires (line, column, rows, current, keys)"
+          (popup-at-point-show 2 4 (list "alpha") 0 (list (list "C-n")))    ; => error "popup-at-point-show requires every key to be a key and the form it runs"
+
+ -- Function: popup-at-point-hide
+     Close the popup at a point of the buffer, if one is open, and give
+     ‘nil’.  Arguments are not read.  This name cannot fail.
+          (popup-at-point-hide)                     ; => nil
+          (popup-at-point-hide 1)                   ; => nil
+
 
 File: tlisp.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --- Search,  Prev: Editor API --- Text Editing,  Up: Top
 
@@ -10634,42 +10687,42 @@ Node: Module System124659
 Node: Editor API --- Buffer126113
 Node: Editor API --- Cursor159042
 Node: Editor API --- Text Editing164454
-Node: Editor API --- Strings and Arrays188610
-Node: Editor API --- Search195106
-Node: Editor API --- Regular Expressions203623
-Node: Editor API --- Visual215036
-Node: Editor API --- Text Objects218734
-Node: Editor API --- Kill Ring261810
-Node: Editor API --- Undo/Redo262667
-Node: Editor API --- Modes277465
-Node: Editor API --- Files278654
-Node: Editor API --- JSON295574
-Node: Editor API --- Processes300671
-Node: Editor API --- Folds354486
-Node: Editor API --- Key Bindings363665
-Node: Editor API --- Modules364031
-Node: Editor API --- Hooks370810
-Node: Editor API --- Loading371600
-Node: Editor API --- Syntax372821
-Node: Editor API --- Major Modes390007
-Node: Editor API --- Minor Modes406381
-Node: Editor API --- Plugins412492
-Node: Editor API --- Windows413461
-Node: Editor API --- Registers414256
-Node: Editor API --- LSP415055
-Node: Editor API --- Navigation417224
-Node: Editor API --- Count Prefix435215
-Node: Editor API --- Dired435668
-Node: Editor API --- Replace446378
-Node: Editor API --- Indent447198
-Node: Editor API --- Miscellaneous447823
-Node: Editor API --- AST517769
-Node: Editor API --- Clipboard521338
-Node: Editor API --- Terminal & Viewport522075
-Node: Editor API --- Browse URL528162
-Node: Editor API --- Confirmations532510
-Node: Testing Framework549778
-Node: Index551157
+Node: Editor API --- Strings and Arrays192451
+Node: Editor API --- Search198947
+Node: Editor API --- Regular Expressions207464
+Node: Editor API --- Visual218877
+Node: Editor API --- Text Objects222575
+Node: Editor API --- Kill Ring265651
+Node: Editor API --- Undo/Redo266508
+Node: Editor API --- Modes281306
+Node: Editor API --- Files282495
+Node: Editor API --- JSON299415
+Node: Editor API --- Processes304512
+Node: Editor API --- Folds358327
+Node: Editor API --- Key Bindings367506
+Node: Editor API --- Modules367872
+Node: Editor API --- Hooks374651
+Node: Editor API --- Loading375441
+Node: Editor API --- Syntax376662
+Node: Editor API --- Major Modes393848
+Node: Editor API --- Minor Modes410222
+Node: Editor API --- Plugins416333
+Node: Editor API --- Windows417302
+Node: Editor API --- Registers418097
+Node: Editor API --- LSP418896
+Node: Editor API --- Navigation421065
+Node: Editor API --- Count Prefix439056
+Node: Editor API --- Dired439509
+Node: Editor API --- Replace450219
+Node: Editor API --- Indent451039
+Node: Editor API --- Miscellaneous451664
+Node: Editor API --- AST521610
+Node: Editor API --- Clipboard525179
+Node: Editor API --- Terminal & Viewport525916
+Node: Editor API --- Browse URL532003
+Node: Editor API --- Confirmations536351
+Node: Testing Framework553619
+Node: Index554998
 
 End Tag Table
 
