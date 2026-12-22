@@ -1,17 +1,18 @@
 /**
  * @file agent-ops.ts
- * @description #811 — the facts primitive of the agents in the terminals of the editor: which coding agent
- * runs in a terminal (the name of a program of the family of its processes) and what it is doing (read from
- * the last rows of the screen the editor already keeps for that terminal). It answers a FACT and decides
- * nothing: what is done with the agents is T-Lisp (the list of #811).
+ * @description #811 — the facts of the terminals of the editor that tell an agent: WHICH programs the family of
+ * processes of a terminal runs (the identity of an agent is the program a terminal RUNS), the last title a
+ * program set on the terminal, and the time of its last output. TypeScript answers FACTS and names no agent
+ * and reads no state: the manifests and the engine are T-Lisp (`editor/agents/state`).
  *
- * Provides: agent-of-terminal.
- * @see SPEC-811-agent-of-terminal
+ * Provides: terminal-facts.
+ * @see SPEC-811-agent-state-by-manifest.md (piece 1b; the first piece, SPEC-811-agent-of-terminal, named the
+ * agents and read their state here: replaced)
  */
 
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
-import { createBoolean, createHashmap, createList, createNil, createString } from "../../tlisp/values.ts";
-import type { TerminalInstance, TerminalManager } from "../../core/terminal-manager.ts";
+import { createBoolean, createHashmap, createList, createNil, createNumber, createString } from "../../tlisp/values.ts";
+import type { TerminalManager } from "../../core/terminal-manager.ts";
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import type { AppError } from "../../error/types.ts";
@@ -26,8 +27,6 @@ export interface ProcessLine { pid: number; ppid: number; command: string }
 export interface AgentDeps {
   /** The table of the processes of the machine: pid, ppid and the command line of each. */
   ps: () => ProcessTableAnswer | undefined;
-  /** An agent whose markers are not known is WORKING while it wrote within this many milliseconds, and IDLE when it is quiet. */
-  quietMs: number;
 }
 
 const C_LOCALE = { LC_ALL: "C" } as const;
@@ -42,13 +41,12 @@ const readProcessTable = (): ProcessTableAnswer | undefined => {
   }
 };
 
-export const agentDeps: AgentDeps = { ps: readProcessTable, quietMs: 3000 };
+export const agentDeps: AgentDeps = { ps: readProcessTable };
 
-/** The names of the programs that are coding agents. A name is compared with the name of a program, never with a search of a line. */
-export const AGENT_NAMES: readonly string[] = ["claude", "codebuddy"];
-
-/** The programs that run another program: the agent is then the script or the program they run. */
+/** The programs that run another program: the program of the command line is then the one they run. */
 const INTERPRETERS: readonly string[] = ["node", "bun", "sh", "bash", "env"];
+/** The words an interpreter takes before the program it runs (`bun run x.js`): they name nothing. */
+const SUBCOMMANDS: readonly string[] = ["run", "exec", "x"];
 
 const PS_LINE = /^\s*(\d+)\s+(\d+)\s+(.*)$/;
 
@@ -62,23 +60,22 @@ export const parseProcessTable = (text: string): ProcessLine[] => {
   return lines;
 };
 
-const baseName = (word: string): string => word.slice(word.lastIndexOf("/") + 1);
+const baseName = (word: string): string => word.slice(word.lastIndexOf("/") + 1).replace(/^-/, "");
 
 /**
- * The agent that a command line runs, by the NAME of its program: the name of the first word, or — when that
- * word is an interpreter — the name of the program or the script the interpreter runs (its options and its
- * assignments of environment skipped, the extension of a script dropped). `undefined` when no agent is named.
+ * The NAME of the program a command line runs: the name of its first word, or — when that word is an
+ * interpreter — the name of the program or the script the interpreter runs (its options and its assignments of
+ * environment skipped, the extension of a script dropped). The arguments of a program are never looked at.
+ * `undefined` when the line names none (an interpreter alone, an empty line).
  */
-export const agentNameOf = (command: string, names: readonly string[] = AGENT_NAMES): string | undefined => {
+export const programNameOf = (command: string): string | undefined => {
   const words = command.trim().split(/\s+/).filter((word) => word !== "");
-  if (words.length === 0) return undefined;
-  const first = baseName(words[0]!);
-  if (names.includes(first)) return first;
-  if (!INTERPRETERS.includes(first)) return undefined;
+  const first = words[0] === undefined ? undefined : baseName(words[0]);
+  if (first === undefined) return undefined;
+  if (!INTERPRETERS.includes(first)) return first;
   for (const word of words.slice(1)) {
-    if (word.startsWith("-") || /^\w+=/.test(word)) continue;
-    const script = baseName(word).replace(/\.(?:m?js|cjs)$/, "");
-    return names.includes(script) ? script : undefined;
+    if (word.startsWith("-") || /^\w+=/.test(word) || SUBCOMMANDS.includes(word)) continue;
+    return baseName(word).replace(/\.(?:m?js|cjs)$/, "");
   }
   return undefined;
 };
@@ -117,137 +114,85 @@ export const familyCommands = (root: number, index: ChildrenIndex): string[] => 
   return commands;
 };
 
-/** How the rows of the screen tell the state of one agent. An agent that is not here is read by its output alone. */
-interface Markers { working: RegExp; done: RegExp; waiting: RegExp }
-
-/** The markers, read on a real capture of Claude Code (RECORD-811, M-1). */
-const MARKERS: Readonly<Record<string, Markers>> = {
-  claude: {
-    // the footer of a turn that goes on
-    working: /esc to interrupt/,
-    // the line that ends a turn: `✻ Brewed for 5s · done 3:06 PM`
-    done: /· done \d{1,2}:\d\d/,
-    // the footer of the prompt (`⏵⏵ auto mode on`, `⏵ accept edits on`, …) or the box of the input
-    waiting: /mode on \(shift\+tab to cycle\)|^❯ /,
-  },
-};
-
-/** What an agent leaves on the screen of its terminal after its program ended (its footer stays in the rows until they leave the screen):
- *  a terminal where no program of the family is an agent now is known by it. An agent without a trace here is known only by a call made while it ran. */
-const TRACE: Readonly<Record<string, RegExp>> = {
-  claude: /mode on \(shift\+tab to cycle\)|esc to interrupt/,
-};
-
-/** The agent that left its trace in the ROWS of a screen, if any. */
-const traceOf = (rows: readonly string[]): string | undefined =>
-  Object.keys(TRACE).find((agent) => rows.some((row) => TRACE[agent]!.test(row)));
-
-/** How many rows at the end of a screen are read (the last ones that are not blank): the footer of Claude Code stands in the last three. */
-export const ROWS_READ = 12;
-/** How many rows at the end of the view are fetched to find them: what a terminal keeps above is not read. */
-export const ROWS_FETCHED = 48;
-
-/** The state of one agent of a terminal. */
-export type AgentStatus = "working" | "waiting" | "done" | "idle" | "exited" | "unknown";
-
 /** What the primitive answers of one terminal. */
-export interface AgentFact { id: string; agent: string; status: AgentStatus; folder: string; alive: boolean }
+export interface TerminalFact {
+  id: string;
+  folder: string;
+  alive: boolean;
+  /** The last title a program set on the terminal (OSC 0 or 2). */
+  title: string | undefined;
+  /** Milliseconds since the last output of the terminal; `undefined` when it wrote nothing. */
+  outputAgo: number | undefined;
+  /** The names of the programs of the family of the terminal, the nearest first, each named once; empty when the table could not be read. */
+  programs: string[];
+}
 
 /**
- * The agents of the terminals of the manager, in the order of its list. ONE read of the table of processes is
- * made, whatever the number of terminals, and the table is indexed once. A terminal is answered when a program of
- * its family is an agent now, or when it is KNOWN to have run one: seen by a call while it ran (kept on the
- * terminal), or known by the trace the agent left on its screen. After the program ended the status is `exited`.
- * When the table could not be read, a terminal that is alive answers `unknown` for the agent it is known to have
- * run; one that ended answers `exited`.
+ * The facts of the terminals of the manager, in the order of its list. ONE read of the table of processes is
+ * made, whatever the number of terminals, and the table is indexed once. A terminal that ended is answered too
+ * (its family is empty). When the table could not be read the programs of every terminal are empty.
  */
-export const agentsOf = (manager: TerminalManager, deps: AgentDeps = agentDeps): AgentFact[] => {
+export const terminalFacts = (manager: TerminalManager, deps: AgentDeps = agentDeps): TerminalFact[] => {
   const answer = deps.ps();
   const lines = answer !== undefined && answer.status === 0 ? parseProcessTable(answer.stdout) : undefined;
   const children = lines ? indexChildren(lines) : undefined;
   const now = Date.now();
-  const facts: AgentFact[] = [];
+  const facts: TerminalFact[] = [];
   for (const id of manager.list()) {
     const instance = manager.get(id);
     if (!instance) continue;
-    let running: string | undefined;
+    const programs: string[] = [];
     if (children && instance.alive) {
       for (const command of familyCommands(instance.pty.pid, children)) {
-        running = agentNameOf(command);
-        if (running) break;
+        const program = programNameOf(command);
+        if (program !== undefined && !programs.includes(program)) programs.push(program);
       }
     }
-    let rows: string[] | undefined;
-    if (running) instance.agentSeen = running;
-    else if (instance.agentSeen === undefined && lines) {
-      // no program of the family is an agent now and no call saw one: the trace an agent left on the screen
-      rows = screenRows(manager, id);
-      instance.agentSeen = traceOf(rows);
-    }
-    const agent = running ?? instance.agentSeen;
-    if (!agent) continue;
-    rows ??= screenRows(manager, id);
-    const status: AgentStatus = running
-      ? stateOf(running, instance, rows, now, deps)
-      : lines || !instance.alive ? "exited" : "unknown";
-    facts.push({ id, agent, status, folder: instance.cwd ?? "", alive: instance.alive });
+    facts.push({
+      id,
+      folder: instance.cwd ?? "",
+      alive: instance.alive,
+      title: instance.title,
+      outputAgo: instance.lastOutputAt === undefined ? undefined : Math.max(0, now - instance.lastOutputAt),
+      programs,
+    });
   }
   return facts;
 };
 
-/** The last rows of the screen of a terminal that are not blank, as plain text: the last ROWS_FETCHED rows of its
- *  view are fetched (what it keeps above is not read) and the last ROWS_READ of them that are not blank are answered
- *  (a footer can stand above blank rows: the welcome screen of an agent ends with blank rows). */
-const screenRows = (manager: TerminalManager, id: string): string[] => {
-  const count = manager.viewLineCount(id);
-  return manager.getViewLines(id, Math.max(0, count - ROWS_FETCHED), ROWS_FETCHED)
-    .map((line) => line.text)
-    .filter((text) => text.trim() !== "")
-    .slice(-ROWS_READ);
-};
-
-/** The state of AGENT by the last ROWS of its screen; an agent without known markers by the time of its last output. */
-const stateOf = (agent: string, instance: TerminalInstance, rows: readonly string[], now: number, deps: AgentDeps): AgentStatus => {
-  const markers = MARKERS[agent];
-  if (!markers) return instance.lastOutputAt !== undefined && now - instance.lastOutputAt < deps.quietMs ? "working" : "idle";
-  if (rows.some((row) => markers.working.test(row))) return "working";
-  if (rows.some((row) => markers.done.test(row))) return "done";
-  if (rows.some((row) => markers.waiting.test(row))) return "waiting";
-  return "idle";
-};
-
-const factValue = (fact: AgentFact): TLispValue =>
+const factValue = (fact: TerminalFact): TLispValue =>
   createHashmap([
     ["id", createString(fact.id)],
-    ["agent", createString(fact.agent)],
-    ["status", createString(fact.status)],
     ["folder", createString(fact.folder)],
     ["alive", createBoolean(fact.alive)],
+    ["title", fact.title === undefined ? createNil() : createString(fact.title)],
+    ["output-ago", fact.outputAgo === undefined ? createNil() : createNumber(fact.outputAgo)],
+    ["programs", createList(fact.programs.map(createString))],
   ]);
 
-/** Create the primitive of the agents for one editor (one TerminalManager). */
+/** Create the primitive of the terminals for one editor (one TerminalManager). */
 export function createAgentOps(terminalManager: TerminalManager): Map<string, TLispFunctionImpl> {
   const api = new Map<string, TLispFunctionImpl>();
 
   /**
-   * agent-of-terminal — The agents of the terminals that run one now, or are known to have run one (seen by a
-   * call while it ran, or by the trace it left on the screen): each a hashmap with id, agent, status (working,
-   * waiting, done, idle, exited or unknown), folder and alive.
-   * Usage: (agent-of-terminal) → the list; (agent-of-terminal id) → one, or nil.
+   * terminal-facts — The facts of the terminals of the editor: each a hashmap with id, folder, alive, title (the
+   * last title a program set on the terminal, or nil), output-ago (milliseconds, or nil) and programs (the names
+   * of the programs the terminal's family of processes runs, the nearest first).
+   * Usage: (terminal-facts) → the list; (terminal-facts id) → one, or nil.
    */
-  api.set("agent-of-terminal", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("terminal-facts", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length > 1) {
       // too many arguments: the error of the count (the primitive takes none or one)
-      const count = validateArgsCount(args, 1, "agent-of-terminal");
+      const count = validateArgsCount(args, 1, "terminal-facts");
       return Either.isLeft(count) ? Either.left(count.left) : Either.right(createNil());
     }
     let id: string | undefined;
     if (args.length === 1) {
-      const checked = validateArgType(args[0], "string", 0, "agent-of-terminal");
+      const checked = validateArgType(args[0], "string", 0, "terminal-facts");
       if (Either.isLeft(checked)) return Either.left(checked.left);
       id = args[0]!.value as string;
     }
-    const facts = agentsOf(terminalManager);
+    const facts = terminalFacts(terminalManager);
     if (id === undefined) return Either.right(createList(facts.map(factValue)));
     const fact = facts.find((candidate) => candidate.id === id);
     return Either.right(fact ? factValue(fact) : createNil());

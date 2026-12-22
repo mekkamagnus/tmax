@@ -1,0 +1,43 @@
+(defmodule editor/agents/grok
+  (export grok-manifest)
+
+;; grok.tlisp --- the manifest of grok: the rules that tell its state from what it draws
+;; (a TRANSLATION of grok.toml of herdr 2026.10.05.1; its copyright is its authors').
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 11 rules carried, in the order of their priority. Dropped: osc_progress_working (the region osc_progress); osc_progress_idle (the region osc_progress).
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar grok-manifest
+  (hashmap "program" "grok" "aliases" (list "grok-build")
+          "source" "herdr 2026.10.05.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "osc_title_blocked" "state" "blocked" "priority" 1300 "region" "title"
+               "contains" (list "Action Required"))
+      (hashmap "id" "option_dialog_blocked" "state" "blocked" "priority" 1200 "region" "screen"
+               "line-regex" (list "^\\\\s*┃\\\\s+[0-9a-z]+\\\\s+\\\\([●○]\\\\)\\\\s") "line-regex-flags" (list ""))
+      (hashmap "id" "permission_hints_blocked" "state" "blocked" "priority" 1190 "region" "(bottom 2)"
+               "contains" (list ":select" "ctrl+o:yolo" "ctrl+c:cancel"))
+      (hashmap "id" "question_dialog_hints_blocked" "state" "blocked" "priority" 1185 "region" "(bottom 2)"
+               "contains" (list "tab:scrollback" "shift+x:dismiss"))
+      (hashmap "id" "permission_scope_selector" "state" "blocked" "priority" 1180 "region" "screen"
+               "contains" (list "yes, proceed" "no, reject")
+               "any" (list (hashmap "contains" (list "use ← → to choose permission whitelist scope")) (hashmap "contains" (list "←/→:scope"))))
+      (hashmap "id" "spinner_status_working" "state" "working" "priority" 1160 "region" "screen"
+               "line-regex" (list "^\\\\s*[\\\\u{2801}-\\\\u{28FF}]\\\\s.*\\\\[stop\\\\]\\\\s*$") "line-regex-flags" (list ""))
+      (hashmap "id" "esc_cancel_hints_working" "state" "working" "priority" 1155 "region" "(bottom 2)"
+               "contains" (list "ctrl+.:shortcuts")
+               "any" (list (hashmap "contains" (list "esc:cancel")) (hashmap "contains" (list "ctrl+c:cancel"))))
+      (hashmap "id" "waiting_tool_working" "state" "working" "priority" 1140 "region" "screen"
+               "any" (list (hashmap "all" (list (hashmap "contains" (list "ctrl+c:cancel" "ctrl+enter:interject")) (hashmap "contains" (list "waiting")))) (hashmap "line-regex" (list "^\\\\s*[\\\\u{2801}-\\\\u{28FF}]\\\\s+(Run|Read|Search|List)\\\\b") "line-regex-flags" (list ""))))
+      (hashmap "id" "osc_title_idle" "state" "idle" "priority" 1100 "region" "title"
+               "regex" (list "(?:^| - )grok$") "regex-flags" (list "")
+               "not" (list (hashmap "regex" (list "[\\\\u{2800}-\\\\u{28FF}]") "regex-flags" (list ""))))
+      (hashmap "id" "osc_title_working" "state" "working" "priority" 1000 "region" "title"
+               "regex" (list "(?:^|\\\\s)[\\\\u{2801}-\\\\u{28FF}](?:\\\\s|$)") "regex-flags" (list ""))
+      (hashmap "id" "prompt_hints_idle" "state" "idle" "priority" 100 "region" "(bottom 2)"
+               "contains" (list "ctrl+.:shortcuts")
+               "not" (list (hashmap "contains" (list "esc:cancel")) (hashmap "contains" (list "ctrl+c:cancel"))))
+            )))
+)

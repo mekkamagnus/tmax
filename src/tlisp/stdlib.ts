@@ -706,6 +706,25 @@ export function registerStdlibFunctions(interpreter: TLispInterpreter): void {
     return spansToValue(literalSpansOf(args[0].value as string, args[1].value as string, caseSensitive));
   }));
 
+  /**
+   * regexp-test — Does a pattern match a text somewhere? The pattern is written for the Unicode mode of the
+   * RegExp of JavaScript; FLAGS (a string) adds `i` (the case folded), `m` (`^` and `$` on each line) or `s`
+   * (`.` matches a newline). A pattern or a flag that is not known is an error.
+   * Usage: (regexp-test pattern text [flags]) → t or nil
+   * @see SPEC-811-agent-state-by-manifest.md (the rules of the manifests of the agents)
+   */
+  interpreter.defineBuiltin("regexp-test", raw((args: TLispValue[]) => {
+    if (args.length < 2 || args.length > 3 || args[0]?.type !== "string" || args[1]?.type !== "string") {
+      throw new Error("regexp-test requires pattern, string, and an optional string of flags (i, m, s)");
+    }
+    const flags = args.length === 3 ? args[2] : undefined;
+    if (flags !== undefined && flags.type !== "string") throw new Error("regexp-test: the flags are a string (i, m, s)");
+    const given = flags === undefined ? "" : (flags.value as string);
+    if (!/^[ims]*$/.test(given)) throw new Error(`regexp-test: a flag is not known: ${given}`);
+    const regexp = new RegExp(args[0].value as string, `u${given}`);
+    return createBoolean(regexp.test(args[1].value as string));
+  }));
+
   interpreter.defineBuiltin("string-join", raw((args: TLispValue[]) => {
     if (args.length !== 2 || args[0]?.type !== "string" || args[1]?.type !== "list") {
       throw new Error("string-join requires separator string and list");

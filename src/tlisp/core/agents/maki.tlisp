@@ -1,0 +1,30 @@
+(defmodule editor/agents/maki
+  (export maki-manifest)
+
+;; maki.tlisp --- the manifest of maki: the rules that tell its state from what it draws
+;; (a TRANSLATION of maki.toml of herdr 2026.07.09.2; its copyright is its authors').
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 5 rules carried, in the order of their priority.
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar maki-manifest
+  (hashmap "program" "maki" "aliases" (list )
+          "source" "herdr 2026.07.09.2, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "permission_prompt" "state" "blocked" "priority" 980 "region" "screen"
+               "contains" (list "permission required")
+               "any" (list (hashmap "contains" (list "y allow" "n deny")) (hashmap "contains" (list "confirm allow")) (hashmap "contains" (list "confirm deny")) (hashmap "contains" (list "enter deny" "esc cancel"))))
+      (hashmap "id" "plan_complete_form" "state" "blocked" "priority" 970 "region" "screen"
+               "contains" (list "plan complete" "enter confirm")
+               "any" (list (hashmap "contains" (list "space toggle parallel")) (hashmap "contains" (list "edit plan"))))
+      (hashmap "id" "status_bar_spinner_working" "state" "working" "priority" 900 "region" "(bottom 1)"
+               "line-regex" (list "^( [\\\\u{2800}-\\\\u{28FF}]){1,2} \\\\[(BUILD|PLAN|BASH)\\\\]") "line-regex-flags" (list ""))
+      (hashmap "id" "status_bar_idle" "state" "idle" "priority" 850 "region" "(bottom 1)"
+               "line-regex" (list "^ \\\\[(BUILD|PLAN|BASH)\\\\]") "line-regex-flags" (list ""))
+      (hashmap "id" "prompt_box_idle" "state" "idle" "priority" 840 "region" "(bottom 3)"
+               "line-regex" (list "^❯ ") "line-regex-flags" (list "")
+               "not" (list (hashmap "contains" (list "queue another prompt")) (hashmap "line-regex" (list "^( [\\\\u{2800}-\\\\u{28FF}]){1,2} ") "line-regex-flags" (list ""))))
+            )))
+)

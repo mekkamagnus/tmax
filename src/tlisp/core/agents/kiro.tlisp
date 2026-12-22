@@ -1,0 +1,29 @@
+(defmodule editor/agents/kiro
+  (export kiro-manifest)
+
+;; kiro.tlisp --- the manifest of kiro: the rules that tell its state from what it draws
+;; (a TRANSLATION of kiro.toml of herdr 2026.09.19.1; its copyright is its authors').
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 6 rules carried, in the order of their priority. Dropped: tool_approval_edit (a pattern); osc_progress_working (the region osc_progress).
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar kiro-manifest
+  (hashmap "program" "kiro" "aliases" (list "kiro-cli")
+          "source" "herdr 2026.09.19.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "live_prompt_idle" "state" "idle" "priority" 1100 "region" "(bottom 4)"
+               "line-regex" (list "^\\\\s*[>›]\\\\s*ask a question or describe a task(?:\\\\s+(?:enter|↵))?\\\\s*$") "line-regex-flags" (list "i"))
+      (hashmap "id" "tool_approval" "state" "blocked" "priority" 1050 "region" "(bottom 8)"
+               "any" (list (hashmap "all" (list (hashmap "regex" (list "(?:^|\\\\n)\\\\s*esc\\\\s+to\\\\s+close\\\\b(?:[^\\\\n]*\\\\bto\\\\s+navigate\\\\b[^\\\\n]*|.*\\\\bto\\\\s+navigate\\\\b.*\\\\bto\\\\s+select\\\\b.*\\\\btab\\\\s+to\\\\s+edit|[^\\\\n]*\\\\benter\\\\s+to\\\\s+see\\\\s+more\\\\s+options)\\\\s*$") "regex-flags" (list "is")) (hashmap "any" (list (hashmap "line-regex" (list "^\\\\s*[>❯]\\\\s*(?:allow|always allow|deny|always deny)\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?allow\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?always allow\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?deny\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?always deny\\\\s*$") "line-regex-flags" (list "i" "i" "i" "i" "i")) (hashmap "line-regex" (list "^\\\\s*[>❯]\\\\s*(?:yes, single permission|trust, always allow in this session|no \\\\(tab to edit\\\\))\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?yes, single permission\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?trust, always allow in this session\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?no \\\\(tab to edit\\\\)\\\\s*$") "line-regex-flags" (list "i" "i" "i" "i")) (hashmap "line-regex" (list "^\\\\s*[>❯]\\\\s*(?:trust\\\\b.*|entire tool)\\\\s*$" "^\\\\s*(?:[>❯]\\\\s*)?(?:trust )?entire tool(?:\\\\s+\\\\([^\\\\n]*\\\\))?(?:\\\\s+(?:session|workspace|always))?\\\\s*$") "line-regex-flags" (list "i" "i"))))))))
+      (hashmap "id" "crew_approval" "state" "blocked" "priority" 1040 "region" "(bottom 8)"
+               "contains" (list "tool approval" "approve all pending" "configure individually (agent monitor)" "exit (cancel subagents)"))
+      (hashmap "id" "question_panel" "state" "blocked" "priority" 1030 "region" "(bottom 8)"
+               "contains" (list "to navigate" "to submit" "esc to cancel"))
+      (hashmap "id" "live_working_footer" "state" "working" "priority" 950 "region" "(bottom 4)"
+               "contains" (list "kiro is working" "type to steer" "ctrl+s to queue"))
+      (hashmap "id" "osc_title_working" "state" "working" "priority" 900 "region" "title"
+               "regex" (list "^[◐◓◑◒/|\\\\\\\\-]\\\\s+kiro:") "regex-flags" (list "i"))
+            )))
+)

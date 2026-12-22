@@ -1,0 +1,25 @@
+(defmodule editor/agents/opencode
+  (export opencode-manifest)
+
+;; opencode.tlisp --- the manifest of opencode: the rules that tell its state from what it draws
+;; (a TRANSLATION of opencode.toml of herdr 2026.06.10.1; its copyright is its authors').
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 3 rules carried, in the order of their priority.
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar opencode-manifest
+  (hashmap "program" "opencode" "aliases" (list "open-code")
+          "source" "herdr 2026.06.10.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "permission_required" "state" "blocked" "priority" 300 "region" "screen"
+               "any" (list (hashmap "contains" (list "△ Permission required")) (hashmap "contains" (list "esc dismiss")
+               "any" (list (hashmap "contains" (list "enter confirm")) (hashmap "contains" (list "enter submit")) (hashmap "contains" (list "enter toggle")))
+               "all" (list (hashmap "any" (list (hashmap "contains" (list "↑↓ select")) (hashmap "contains" (list "⇆ tab"))))))))
+      (hashmap "id" "interrupt_hint_working" "state" "working" "priority" 110 "region" "screen"
+               "any" (list (hashmap "contains" (list "esc to interrupt")) (hashmap "contains" (list "ctrl+c to interrupt")) (hashmap "contains" (list "press esc to interrupt")) (hashmap "line-regex" (list ".*opencode.*esc (again to )?interrupt") "line-regex-flags" (list "i"))))
+      (hashmap "id" "progress_bar_working" "state" "working" "priority" 100 "region" "screen"
+               "regex" (list "(■|⬝){4,}") "regex-flags" (list ""))
+            )))
+)

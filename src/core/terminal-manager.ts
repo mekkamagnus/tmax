@@ -25,9 +25,40 @@ export interface TerminalInstance {
   cwd?: string;
   /** #811: when its program last wrote (the time of its last output); undefined before the first output. */
   lastOutputAt?: number;
-  /** #811: the agent this terminal is known to have run — seen by a call of the primitive while its program ran, or known by the trace it left on the screen — kept so that it is answered after that program ended. */
-  agentSeen?: string;
+  /** #811 piece 1b: the last title a program set on the terminal (an OSC 0 or OSC 2 of its output), kept as it came; undefined before the first. */
+  title?: string;
+  /** #811 piece 1b: the beginning of a sequence of a title that a chunk of the output cut before its end; it waits for the next chunk. */
+  titleTail?: string;
 }
+
+/** The end of a sequence of the terminal: BEL, or ST (ESC \). */
+const OSC_END = /\x07|\x1b\\/g;
+/** A sequence that sets the title: OSC 0 (icon and title) or OSC 2 (the title), ended by BEL or by ST. */
+const OSC_TITLE = /^\x1b\][02];/;
+
+/**
+ * #811 piece 1b: keep the last title a program sets on the terminal. Only a chunk that holds the start of an
+ * operating-system command is read; a sequence that the chunk cuts before its end is kept whole for the next one
+ * (the tail of the chunk before is put in front of it). The screen is fed as before: this reads and keeps nothing else.
+ */
+const keepTitle = (instance: TerminalInstance, chunk: string): void => {
+  let rest = instance.titleTail + chunk;
+  instance.titleTail = undefined;
+  for (;;) {
+    const start = rest.indexOf("\x1b]");
+    if (start < 0) return;
+    OSC_END.lastIndex = start;
+    const end = OSC_END.exec(rest);
+    if (end === null) {
+      // no end in this chunk: the start and what follows it wait (a few kilobytes at most: a title is short)
+      instance.titleTail = rest.slice(start).slice(-4096);
+      return;
+    }
+    const sequence = rest.slice(start, end.index + end[0].length);
+    if (OSC_TITLE.test(sequence)) instance.title = sequence.replace(OSC_TITLE, "").slice(0, -end[0].length);
+    rest = rest.slice(end.index + end[0].length);
+  }
+};
 
 /**
  * Manages terminal instances. One per terminal window.
@@ -65,6 +96,7 @@ export class TerminalManager {
       // #811: the output is also the fact "when did this program last write" (the state of an agent without markers)
       feed: (data: string) => {
         instance.lastOutputAt = Date.now();
+        if (data.includes("\x1b]") || instance.titleTail !== undefined) keepTitle(instance, data);
         core.feed(data);
       },
       alive: true,

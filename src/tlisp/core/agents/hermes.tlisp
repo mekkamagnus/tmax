@@ -1,0 +1,37 @@
+(defmodule editor/agents/hermes
+  (export hermes-manifest)
+
+;; hermes.tlisp --- the manifest of hermes: the rules that tell its state from what it draws
+;; (a TRANSLATION of hermes.toml of herdr 2026.07.24.1; its copyright is its authors').
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 9 rules carried, in the order of their priority.
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar hermes-manifest
+  (hashmap "program" "hermes" "aliases" (list "hermes-agent")
+          "source" "herdr 2026.07.24.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "osc_title_blocked" "state" "blocked" "priority" 1100 "region" "title"
+               "regex" (list "^⚠[\\\\u{fe0e}\\\\u{fe0f}]?(?:\\\\s|$)") "regex-flags" (list ""))
+      (hashmap "id" "osc_title_working" "state" "working" "priority" 1050 "region" "title"
+               "regex" (list "^⏳[\\\\u{fe0e}\\\\u{fe0f}]?(?:\\\\s|$)") "regex-flags" (list ""))
+      (hashmap "id" "interrupt_status_working" "state" "working" "priority" 950 "region" "(bottom 5)"
+               "any" (list (hashmap "contains" (list "msg=interrupt")) (hashmap "contains" (list "ctrl+c to interrupt"))))
+      (hashmap "id" "dangerous_command_approval" "state" "blocked" "priority" 900 "region" "(bottom 14)"
+               "any" (list (hashmap "contains" (list "dangerous")) (hashmap "contains" (list "approval")) (hashmap "contains" (list "allow once" "deny")) (hashmap "line-regex" (list "^\\\\s*[▸>]?\\\\s*1\\\\.\\\\s*allow") "line-regex-flags" (list "i")))
+               "all" (list (hashmap "any" (list (hashmap "contains" (list "enter confirm")) (hashmap "contains" (list "enter to confirm")) (hashmap "contains" (list "↑/↓ to select")) (hashmap "contains" (list "show full command"))))))
+      (hashmap "id" "clarification_prompt" "state" "blocked" "priority" 900 "region" "(bottom 14)"
+               "any" (list (hashmap "contains" (list "hermes needs your")) (hashmap "line-regex" (list "^\\\\s*ask\\\\s+\\\\S") "line-regex-flags" (list "")) (hashmap "contains" (list "type your answer")))
+               "all" (list (hashmap "any" (list (hashmap "contains" (list "enter confirm")) (hashmap "contains" (list "enter to confirm")) (hashmap "contains" (list "enter send")) (hashmap "contains" (list "press enter")) (hashmap "contains" (list "↑/↓ select")) (hashmap "contains" (list "↑/↓ to select")) (hashmap "contains" (list "other (type"))))))
+      (hashmap "id" "credential_prompt" "state" "blocked" "priority" 900 "region" "(bottom 14)"
+               "any" (list (hashmap "contains" (list "sudo password")) (hashmap "contains" (list "skill setup")) (hashmap "contains" (list "🔑" "for "))))
+      (hashmap "id" "confirmation_prompt" "state" "blocked" "priority" 900 "region" "(bottom 14)"
+               "all" (list (hashmap "any" (list (hashmap "contains" (list "approve once" "cancel")) (hashmap "contains" (list "start a new session" "keep going")))) (hashmap "any" (list (hashmap "contains" (list "enter to confirm")) (hashmap "contains" (list "enter confirm")) (hashmap "contains" (list "type 1/2/3")) (hashmap "contains" (list "y/n quick"))))))
+      (hashmap "id" "classic_cancel_working" "state" "working" "priority" 500 "region" "(bottom 5)"
+               "contains" (list "ctrl+c cancel"))
+      (hashmap "id" "osc_title_idle" "state" "idle" "priority" 100 "region" "title"
+               "regex" (list "^✓[\\\\u{fe0e}\\\\u{fe0f}]?(?:\\\\s|$)") "regex-flags" (list ""))
+            )))
+)

@@ -1,0 +1,240 @@
+(defmodule editor/agents/state
+  (export agent-of-terminal agent-manifests agent-manifests-set agent-manifest-for agent-state-of
+          agent-rule-matches-p)
+
+;; state.tlisp --- #811 piece 1b: the state of an agent in a terminal of the editor, read from what the program
+;; draws by rules in a MANIFEST OF DATA (SPEC-811-agent-state-by-manifest.md). TypeScript answers facts alone
+;; (`terminal-facts`: the programs the family of a terminal runs, the title a program set on it); the identity of
+;; an agent is the PROGRAM a terminal runs — the first program of its family that a manifest names — and a trace
+;; on the screen is nothing. The manifests are one file of data by agent beside this one (`claude.tlisp`, …): a
+;; translation of the manifests of herdr (Apache 2.0; `scripts/translate-agent-manifests.ts` writes them) and the
+;; rule of tmax for a turn that ended. An init corrects the data without a new build: `agent-manifests` is a
+;; variable, and the first manifest that names a program wins.
+;;
+;; A rule is a hashmap: id, state, priority, region and its match. The rules are read in the order of the file
+;; (the highest priority first): the first that matches gives the state and its label. Three regions are read:
+;; `title` (the title the program set on the terminal), `(bottom N)` (the last N lines of the screen that are not
+;; blank) and `screen` (every line that is not blank). The match: `regex` (a pattern of the text of the region as a
+;; whole, with `regex-flags`), `line-regex` (a pattern of ONE line, with `line-flags`), `contains` (every string,
+;; in the text, the case kept), and `any`, `all`, `not` of sub-conditions; every key a rule has must hold. No rule
+;; matched: `idle`, and the label says it is the fallback — `blocked` is strict on purpose.
+
+;; ── the manifests ──────────────────────────────────────────────────────────────────────────────────────────
+;; One by agent, in the order of the alphabet; codebuddy, which herdr does not know, is last.
+;; The data is loaded first: a variable of another module is read by its qualified name once that module is loaded.
+(require-module editor/agents/agy)
+(require-module editor/agents/amp)
+(require-module editor/agents/claude)
+(require-module editor/agents/cline)
+(require-module editor/agents/codex)
+(require-module editor/agents/copilot)
+(require-module editor/agents/cursor)
+(require-module editor/agents/devin)
+(require-module editor/agents/droid)
+(require-module editor/agents/gemini)
+(require-module editor/agents/grok)
+(require-module editor/agents/hermes)
+(require-module editor/agents/kilo)
+(require-module editor/agents/kimi)
+(require-module editor/agents/kiro)
+(require-module editor/agents/letta)
+(require-module editor/agents/maki)
+(require-module editor/agents/muse)
+(require-module editor/agents/opencode)
+(require-module editor/agents/pi)
+(require-module editor/agents/qodercli)
+(require-module editor/agents/qwen)
+(require-module editor/agents/codebuddy)
+(defvar agent-manifests
+  (list editor/agents/agy/agy-manifest
+        editor/agents/amp/amp-manifest
+        editor/agents/claude/claude-manifest
+        editor/agents/cline/cline-manifest
+        editor/agents/codex/codex-manifest
+        editor/agents/copilot/copilot-manifest
+        editor/agents/cursor/cursor-manifest
+        editor/agents/devin/devin-manifest
+        editor/agents/droid/droid-manifest
+        editor/agents/gemini/gemini-manifest
+        editor/agents/grok/grok-manifest
+        editor/agents/hermes/hermes-manifest
+        editor/agents/kilo/kilo-manifest
+        editor/agents/kimi/kimi-manifest
+        editor/agents/kiro/kiro-manifest
+        editor/agents/letta/letta-manifest
+        editor/agents/maki/maki-manifest
+        editor/agents/muse/muse-manifest
+        editor/agents/opencode/opencode-manifest
+        editor/agents/pi/pi-manifest
+        editor/agents/qodercli/qodercli-manifest
+        editor/agents/qwen/qwen-manifest
+        editor/agents/codebuddy/codebuddy-manifest))
+
+(defun agent-manifest-named-p (program manifest)
+  "Whether MANIFEST is the manifest of the PROGRAM: by its program or by one of its aliases."
+  (let ((named (equal program (hashmap-get manifest "program"))) (aliases (hashmap-get manifest "aliases")))
+    (if aliases
+        (dolist (alias aliases)
+          (if (equal program alias) (setq named t))))
+    named))
+
+(defun agent-manifests-set (manifests)
+  "Make MANIFESTS the manifests the engine reads, in their order: the first that names a program wins. For an
+init that adds an agent or corrects the rules of one — no new build is needed.
+Usage: (agent-manifests-set (cons my-manifest (agent-manifests)))"
+  (setq agent-manifests manifests))
+
+(defun agent-manifest-for (programs)
+  "The manifest of the first program of PROGRAMS that one names: the programs of a terminal, the nearest first.
+Answers nil when no manifest names one, or PROGRAMS is nil."
+  (let ((found nil) (rest programs))
+    (while (and (not (null rest)) (null found))
+      (dolist (manifest agent-manifests)
+        (if (and (null found) (agent-manifest-named-p (car rest) manifest)) (setq found manifest)))
+      (setq rest (cdr rest)))
+    found))
+
+;; ── one rule ──────────────────────────────────────────────────────────────────────────────────────────────
+;; nil is not a list here: every list is guarded before it is read, and a list is built by `filter`, never by `append`.
+
+(defun agent-last (n lines)
+  "The last N of LINES (all of them when there are fewer)."
+  (let ((skip (if lines (- (length lines) n) 0)) (rest lines))
+    (while (> skip 0)
+      (setq rest (cdr rest))
+      (setq skip (- skip 1)))
+    rest))
+
+(defun agent-pattern-matches-p (condition key flag-key text)
+  "Whether SOME pattern of the KEY of CONDITION matches TEXT with its flag (the two lists go together)."
+  (let ((patterns (hashmap-get condition key)) (flags (hashmap-get condition flag-key)) (hit nil) (i 0))
+    (while (and (not (null patterns)) (null hit))
+      (if (regexp-test (car patterns) text (if flags (nth i flags) "")) (setq hit t))
+      (setq patterns (cdr patterns))
+      (setq i (+ i 1)))
+    hit))
+
+(defun agent-some-p (conditions text lines)
+  "Whether SOME condition of CONDITIONS matches (none: no)."
+  (let ((hit nil))
+    (if conditions
+        (dolist (condition conditions)
+          (if (and (null hit) (agent-condition-matches-p condition text lines)) (setq hit t))))
+    hit))
+
+(defun agent-every-p (conditions text lines)
+  "Whether EVERY condition of CONDITIONS matches (none: yes)."
+  (let ((all t))
+    (if conditions
+        (dolist (condition conditions)
+          (if all (unless (agent-condition-matches-p condition text lines) (setq all nil)))))
+    all))
+
+(defun agent-contains-p (condition text)
+  "Whether every string CONDITION asks for is in TEXT; the case is kept."
+  (let ((all t) (needles (hashmap-get condition "contains")))
+    (if needles
+        (dolist (needle needles)
+          (if all (unless (string-contains-p needle text) (setq all nil)))))
+    all))
+
+(defun agent-has-match-p (condition)
+  "Whether CONDITION names a match at all: a rule without one matches nothing."
+  (let ((named nil))
+    (dolist (key (hashmap-keys condition))
+      (if (member key (list "regex" "line-regex" "contains" "any" "all" "not")) (setq named t)))
+    named))
+
+(defun agent-condition-matches-p (condition text lines)
+  "Whether CONDITION holds for TEXT (the lines of the region joined by a newline) and its LINES: every key it
+names must hold."
+  (let ((line-patterns (hashmap-get condition "line-regex")) (hit nil))
+    (if (and line-patterns lines)
+        (dolist (line lines)
+          (if (and (null hit) (agent-pattern-matches-p condition "line-regex" "line-flags" line)) (setq hit t))))
+    ;; a key the rule does not have holds by itself; a key it has must hold
+    (and (agent-has-match-p condition)
+         (if (hashmap-get condition "regex") (agent-pattern-matches-p condition "regex" "regex-flags" text) t)
+         ;; a line rule needs a line that matches one of its patterns
+         (if line-patterns hit t)
+         (agent-contains-p condition text)
+         (if (hashmap-get condition "any") (agent-some-p (hashmap-get condition "any") text lines) t)
+         (if (hashmap-get condition "all") (agent-every-p (hashmap-get condition "all") text lines) t)
+         (not (agent-some-p (hashmap-get condition "not") text lines)))))
+
+(defun agent-lines-for (region lines)
+  "The LINES a REGION reads — a region is a string: the last N of them for \"(bottom N)\", all of them for
+\"screen\"; nothing for another."
+  (cond ((equal region "screen") lines)
+        ((string-prefix-p "(bottom " region)
+         ;; the number between "(bottom " and the closing paren
+         (agent-last (string-to-number (substring region 8 (- (length region) 1))) lines))
+        (t nil)))
+
+(defun agent-rule-matches-p (rule title lines)
+  "Whether RULE matches: on the TITLE for the region `title' (nothing when there is no title), else on what its
+region reads of LINES — the lines of the screen that are not blank."
+  (let* ((region (hashmap-get rule "region"))
+         (on-title (equal region "title"))
+         ;; the title is one line: a rule of a line reads it as such
+         (chosen (if on-title (list title) (agent-lines-for region lines)))
+         (text (if on-title title (string-join "\n" chosen))))
+    (and text (agent-condition-matches-p rule text chosen) t)))
+
+;; ── a manifest ─────────────────────────────────────────────────────────────────────────────────────────────
+
+(defun agent-priority-of (rule)
+  "The priority of RULE; a rule without one has none (0)."
+  (if (hashmap-get rule "priority") (hashmap-get rule "priority") 0))
+(defun agent-state-of (manifest title lines)
+  "The state an agent is in by MANIFEST, the TITLE of its terminal and the LINES of its screen that are not blank:
+a hashmap with `state' and `label'. The first rule that matches (the rules are in the order of their priority)
+gives them; when none matches the state is `idle' and the label says it is the fallback."
+  (let ((rules (hashmap-get manifest "rules")) (answer nil))
+    ;; every rule is read: the match of the HIGHEST priority wins, whatever the order of the file (a rule without
+    ;; a priority has none: 0); of two of the same priority the first in the file
+    (if rules
+        (dolist (rule rules)
+          (if (and (agent-rule-matches-p rule title lines)
+                   (or (null answer) (> (agent-priority-of rule) (agent-priority-of answer))))
+              (setq answer rule))))
+    (if answer
+        (hashmap "state" (hashmap-get answer "state") "label" (hashmap-get answer "id"))
+      (hashmap "state" "idle" "label" "default_known_agent_idle_fallback"))))
+
+;; ── the terminals ──────────────────────────────────────────────────────────────────────────────────────────
+
+(defun agent-screen-lines (id)
+  "The lines of the screen of the terminal ID that are not blank; nil when it has none."
+  (let ((shown (condition-case nil (shell-get-lines id) (error nil))))
+    (if shown (filter (lambda (line) (not (equal (string-trim line) ""))) shown) nil)))
+
+(defun agent-fact-of (fact)
+  "The agent of one FACT of `terminal-facts' (a hashmap with id, agent, status, label, folder, alive, title), or
+nil when no manifest names a program of its family — the program is the identity."
+  (let ((manifest (agent-manifest-for (hashmap-get fact "programs"))))
+    (if manifest
+        (let ((state (agent-state-of manifest (hashmap-get fact "title") (agent-screen-lines (hashmap-get fact "id")))))
+          (hashmap "id" (hashmap-get fact "id")
+                   "agent" (hashmap-get manifest "program")
+                   "status" (hashmap-get state "state")
+                   "label" (hashmap-get state "label")
+                   "folder" (hashmap-get fact "folder")
+                   "alive" (hashmap-get fact "alive")
+                   "title" (hashmap-get fact "title"))))))
+
+(defun agent-of-terminal (&optional id)
+  "The agents of the terminals of the editor: the program each terminal RUNS is its identity, and its state is
+read from the title it set and the bottom lines of its screen by the manifest of that program (idle, working,
+blocked, done or unknown). Each is a hashmap with id, agent, status, label, folder, alive and title. A terminal
+whose family runs no known program is no agent, whatever its screen holds.
+Usage: (agent-of-terminal) → the list; (agent-of-terminal id) → one, or nil."
+  (let* ((facts (if id (terminal-facts id) (terminal-facts)))
+         (all (if id (list facts) facts))
+         ;; with an id the facts are ONE hashmap, or nil for a terminal that is not there
+         (agents (if all
+                     (filter (lambda (agent) (not (null agent)))
+                             (mapcar (lambda (fact) (if (hashmapp fact) (agent-fact-of fact) nil)) all))
+                   nil)))
+    (if id (if agents (car agents) nil) agents)))
+)

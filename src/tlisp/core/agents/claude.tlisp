@@ -1,0 +1,54 @@
+(defmodule editor/agents/claude
+  (export claude-manifest)
+
+;; claude.tlisp --- the manifest of claude: the rules that tell its state from what it draws
+;; (a TRANSLATION of claude.toml of herdr 2026.10.11.1; its copyright is its authors'; the rule tmax_turn_done is the marker of the first piece).
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 13 rules carried, in the order of their priority. Dropped: background_agents_working (the region last_non_empty_above_prompt_box); live_blocked_form (the region after_last_horizontal_rule); live_prompt_box (the region prompt_box_body); generic_permission_prompt (the region after_last_horizontal_rule); osc_progress_idle (the region osc_progress).
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar claude-manifest
+  (hashmap "program" "claude" "aliases" (list "claude-code")
+          "source" "herdr 2026.10.11.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "osc_title_working" "state" "working" "priority" 1100 "region" "title"
+               "regex" (list "^[\\\\u{2800}-\\\\u{28FF}\\\\u{25D0}-\\\\u{25D3}] ") "regex-flags" (list ""))
+      (hashmap "id" "transcript_viewer" "state" "unknown" "priority" 1000 "region" "(bottom 3)"
+               "contains" (list "showing detailed transcript")
+               "any" (list (hashmap "contains" (list "ctrl+o" "to toggle")) (hashmap "contains" (list "ctrl+e" "show all")) (hashmap "contains" (list "ctrl+e" "collapse")) (hashmap "contains" (list "↑↓ scroll")) (hashmap "contains" (list "? for shortcuts"))))
+      (hashmap "id" "live_blocked_form_named_session" "state" "blocked" "priority" 980 "region" "screen"
+               "regex" (list "(?:^|\\\\n)[ \\\\t]*enter\\\\s+to\\\\s+(?:confirm|select\\\\s+·\\\\s+(?:(?:tab/arrow|arrow)\\\\s+keys|arrows|↑/↓|↑↓)\\\\s+to\\\\s+navigate)\\\\s+·\\\\s+esc\\\\s+to\\\\s+cancel[ \\\\t]*\\\\n(?:[ \\\\t]*\\\\n)*[ \\\\t]*─{3,}[^\\\\n]*(?:\\\\n(?:[ \\\\t]*\\\\n)*[ \\\\t]+\\\\d+ tasks? \\\\(\\\\d+ done, (?:\\\\d+ in progress, )?\\\\d+ open\\\\)(?:\\\\n[ \\\\t]+[◻◼✔][ \\\\t]+[^\\\\n]+)+(?:\\\\n[ \\\\t]+…[ \\\\t]+\\\\+\\\\d+[ \\\\t]+pending)?)?(?:\\\\n[ \\\\t]*)*$") "regex-flags" (list "i"))
+      (hashmap "id" "dynamic_workflow_prompt" "state" "blocked" "priority" 980 "region" "screen"
+               "contains" (list "run a dynamic workflow?" "esc to cancel"))
+      (hashmap "id" "mcp_elicitation_prompt" "state" "blocked" "priority" 980 "region" "screen"
+               "line-regex" (list "^\\\\s*MCP server [\"\\\\u{201C}].+[\"\\\\u{201D}] requests your input\\\\s*$") "line-regex-flags" (list "i")
+               "contains" (list "esc to cancel")
+               "all" (list (hashmap "any" (list (hashmap "line-regex" (list "^\\\\s*\\\\u{276F}?\\\\s*Accept\\\\b") "line-regex-flags" (list "")) (hashmap "line-regex" (list "^\\\\s*\\\\u{276F}?\\\\s*Decline\\\\b") "line-regex-flags" (list ""))))))
+      (hashmap "id" "btw_overlay_working" "state" "working" "priority" 975 "region" "(bottom 5)"
+               "line-regex" (list "^\\\\s*/btw(?:\\\\s|$)" "esc to close\\\\s*$") "line-regex-flags" (list "" "i"))
+      (hashmap "id" "live_turn_working" "state" "working" "priority" 970 "region" "(bottom 12)"
+               "any" (list (hashmap "line-regex" (list "^\\\\s*[⏸⏵].*esc to interrupt(?:\\\\s|·|$)") "line-regex-flags" (list "")) (hashmap "line-regex" (list "^\\\\s*[\\\\u{002A}\\\\u{00B7}\\\\u{2722}\\\\u{2733}\\\\u{2736}\\\\u{273B}\\\\u{273D}]\\\\s+\\\\S.*…(?:\\\\s+\\\\(\\\\d+[smh](?:\\\\s|·)|\\\\s*$)") "line-regex-flags" (list ""))))
+      (hashmap "id" "background_mcp_task_working" "state" "working" "priority" 965 "region" "(bottom 12)"
+               "regex" (list "^[\\\\u{002A}\\\\u{00B7}\\\\u{2722}\\\\u{2736}\\\\u{273B}\\\\u{273D}][ \\\\t]+\\\\S[^\\\\n]*?(?:\\\\n[ \\\\t]+[^\\\\n]*?){0,3}·(?:[ \\\\t]+|\\\\n[ \\\\t]*)[1-9]\\\\d*(?:[ \\\\t]+|\\\\n[ \\\\t]*)MCP(?:[ \\\\t]+|\\\\n[ \\\\t]*)tasks?(?:[ \\\\t]+|\\\\n[ \\\\t]*)still(?:[ \\\\t]+|\\\\n[ \\\\t]*)running[ \\\\t]*$") "regex-flags" (list "m")
+               "not" (list (hashmap "contains" (list "do you want to proceed?")) (hashmap "contains" (list "esc to cancel")) (hashmap "contains" (list "waiting for permission")) (hashmap "contains" (list "do you want to allow this connection?")) (hashmap "contains" (list "tab to amend")) (hashmap "contains" (list "ctrl+e to explain"))))
+      (hashmap "id" "model_picker_menu" "state" "unknown" "priority" 900 "region" "screen"
+               "contains" (list "select model" "enter to set as default" "esc to cancel")
+               "not" (list (hashmap "contains" (list "do you want to proceed?")) (hashmap "contains" (list "enter to select"))))
+      (hashmap "id" "bash_permission_prompt" "state" "blocked" "priority" 850 "region" "screen"
+               "contains" (list "do you want to proceed?")
+               "any" (list (hashmap "contains" (list "bash command")) (hashmap "contains" (list "bash(")) (hashmap "contains" (list "contains expansion")) (hashmap "contains" (list "tab to amend")) (hashmap "contains" (list "ctrl+e to explain")))
+               "all" (list (hashmap "any" (list (hashmap "line-regex" (list "^\\\\s*❯?\\\\s*yes\\\\b") "line-regex-flags" (list "i")) (hashmap "line-regex" (list "^\\\\s*❯?\\\\s*1\\\\.\\\\s*yes\\\\b") "line-regex-flags" (list "i")) (hashmap "line-regex" (list "^\\\\s*❯?\\\\s*2\\\\.\\\\s*yes\\\\b") "line-regex-flags" (list "i")) (hashmap "line-regex" (list "^\\\\s*❯?\\\\s*2\\\\.\\\\s*no\\\\b") "line-regex-flags" (list "i")) (hashmap "line-regex" (list "^\\\\s*❯?\\\\s*3\\\\.\\\\s*no\\\\b") "line-regex-flags" (list "i"))))))
+      (hashmap "id" "tmax_turn_done" "state" "done" "priority" 500 "region" "(bottom 12)"
+               "line-regex" (list "· done \\\\d{1,2}:\\\\d\\\\d") "line-regex-flags" (list "")
+               "not" (list (hashmap "contains" (list "esc to interrupt"))))
+      (hashmap "id" "legacy_no_prompt_blocker" "state" "blocked" "priority" 300 "region" "screen"
+               "any" (list (hashmap "contains" (list "do you want to")
+               "any" (list (hashmap "contains" (list "yes")) (hashmap "contains" (list "❯")))) (hashmap "contains" (list "would you like to")
+               "any" (list (hashmap "contains" (list "yes")) (hashmap "contains" (list "❯")))) (hashmap "contains" (list "waiting for permission")) (hashmap "contains" (list "do you want to allow this connection?")) (hashmap "contains" (list "tab to amend")) (hashmap "contains" (list "ctrl+e to explain")) (hashmap "contains" (list "do you want to proceed?" "esc to cancel")) (hashmap "contains" (list "review your answers")) (hashmap "contains" (list "skip interview and plan immediately")))
+               "not" (list (hashmap "regex" (list "^\\\\s*❯\\\\s*$") "regex-flags" (list "m"))))
+      (hashmap "id" "osc_title_idle" "state" "idle" "priority" 250 "region" "title"
+               "regex" (list "^\\\\u{2733} ") "regex-flags" (list ""))
+            )))
+)

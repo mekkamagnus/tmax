@@ -1,0 +1,29 @@
+(defmodule editor/agents/droid
+  (export droid-manifest)
+
+;; droid.tlisp --- the manifest of droid: the rules that tell its state from what it draws
+;; (a TRANSLATION of droid.toml of herdr 2026.06.10.1; its copyright is its authors').
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 4 rules carried, in the order of their priority.
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar droid-manifest
+  (hashmap "program" "droid" "aliases" (list )
+          "source" "herdr 2026.06.10.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "execute_selection_blocker" "state" "blocked" "priority" 300 "region" "screen"
+               "contains" (list "enter to select" "esc to cancel")
+               "any" (list (hashmap "contains" (list "↑↓ to navigate")) (hashmap "contains" (list "use ↑↓ to navigate")))
+               "all" (list (hashmap "any" (list (hashmap "contains" (list "> yes, allow")) (hashmap "contains" (list "> no, cancel"))))))
+      (hashmap "id" "selection_menu_blocker" "state" "blocked" "priority" 290 "region" "(bottom 8)"
+               "contains" (list "enter select" "esc cancel")
+               "any" (list (hashmap "contains" (list "↑/↓ navigate")) (hashmap "contains" (list "↑↓ navigate"))))
+      (hashmap "id" "spinner_stop_working" "state" "working" "priority" 110 "region" "screen"
+               "line-regex" (list "^\\\\s*[\\\\u2800-\\\\u28FF]") "line-regex-flags" (list "")
+               "contains" (list "esc to stop"))
+      (hashmap "id" "stop_hint_working" "state" "working" "priority" 100 "region" "screen"
+               "contains" (list "esc to stop"))
+            )))
+)

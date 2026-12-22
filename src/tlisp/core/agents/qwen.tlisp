@@ -1,0 +1,38 @@
+(defmodule editor/agents/qwen
+  (export qwen-manifest)
+
+;; qwen.tlisp --- the manifest of qwen: the rules that tell its state from what it draws
+;; (a TRANSLATION of qwen.toml of herdr 2026.08.14.1; its copyright is its authors').
+;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
+;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
+;; 9 rules carried, in the order of their priority. Dropped: osc_tool_progress_working (the region osc_progress).
+;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
+;; that are not blank); screen (every line of the screen that is not blank).
+
+(defvar qwen-manifest
+  (hashmap "program" "qwen" "aliases" (list "qwen-code" "qwen code")
+          "source" "herdr 2026.08.14.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
+          "rules" (list
+      (hashmap "id" "osc_title_blocked" "state" "blocked" "priority" 1200 "region" "title"
+               "regex" (list "^\\\\u{2733}\\\\u{FE0E}? ") "regex-flags" (list ""))
+      (hashmap "id" "osc_title_working" "state" "working" "priority" 1100 "region" "title"
+               "regex" (list "^\\\\u{25D0}\\\\u{FE0E}? ") "regex-flags" (list ""))
+      (hashmap "id" "waiting_for_confirmation" "state" "blocked" "priority" 1000 "region" "(bottom 20)"
+               "line-regex" (list "^\\\\s*⠏\\\\s+.*\\\\.\\\\.\\\\.\\\\s*$") "line-regex-flags" (list "")
+               "any" (list (hashmap "contains" (list "Waiting for user confirmation...")) (hashmap "contains" (list "等待用户确认...")) (hashmap "contains" (list "等待用戶確認...")) (hashmap "contains" (list "Warten auf Benutzerbestätigung...")) (hashmap "contains" (list "En attente de la confirmation de l'utilisateur...")) (hashmap "contains" (list "ユーザーの確認を待っています...")) (hashmap "contains" (list "Aguardando confirmação do usuário...")) (hashmap "contains" (list "Ожидание подтверждения от пользователя...")) (hashmap "contains" (list "Esperant la confirmació de l'usuari..."))))
+      (hashmap "id" "tool_confirmation" "state" "blocked" "priority" 990 "region" "(bottom 20)"
+               "contains" (list "yes, allow once")
+               "any" (list (hashmap "contains" (list "apply this change?")) (hashmap "contains" (list "allow execution of:")) (hashmap "contains" (list "allow execution of mcp tool")) (hashmap "contains" (list "do you want to proceed?")) (hashmap "contains" (list "shell command execution"))))
+      (hashmap "id" "question_dialog" "state" "blocked" "priority" 980 "region" "(bottom 20)"
+               "line-regex" (list "^\\\\s*[❯›]\\\\s*(?:\\\\[(?: |✓)\\\\]\\\\s*)?\\\\d+\\\\.\\\\s+" "^\\\\s*↑/↓\\\\s*:.*(?:Enter|Return)\\\\s*:") "line-regex-flags" (list "" ""))
+      (hashmap "id" "folder_trust_dialog" "state" "blocked" "priority" 970 "region" "(bottom 20)"
+               "contains" (list "do you trust this folder?" "trust folder (" "don't trust (esc)"))
+      (hashmap "id" "cancel_hint_working" "state" "working" "priority" 900 "region" "(bottom 8)"
+               "line-regex" (list "^\\\\s*(?:[⠁-⣿]|\\\\.{1,2})\\\\s+.*\\\\(\\\\d+(?:m(?:\\\\s+\\\\d+s)?|s).*\\\\s·\\\\sesc to cancel\\\\)\\\\s*$") "line-regex-flags" (list ""))
+      (hashmap "id" "narrow_cancel_hint_working" "state" "working" "priority" 890 "region" "(bottom 8)"
+               "line-regex" (list "^\\\\s*\\\\(\\\\d+(?:m(?:\\\\s+\\\\d+s)?|s)\\\\s·\\\\sesc to cancel\\\\)\\\\s*$") "line-regex-flags" (list ""))
+      (hashmap "id" "composer_idle" "state" "idle" "priority" 100 "region" "(bottom 30)"
+               "line-regex" (list "^\\\\s*>\\\\s*(?:type\\\\s*)?.*$") "line-regex-flags" (list "")
+               "any" (list (hashmap "contains" (list "type your message")) (hashmap "contains" (list "your message or @path/to/file")) (hashmap "contains" (list "@path/to/file")) (hashmap "contains" (list "type" "mes" "sage" "@pat" "h/to" "/fil"))))
+            )))
+)
