@@ -170,9 +170,9 @@ Double-quoted with escape sequences:
 1e3   -1.5e3   2E-4   1e+21
 @end example
 
-A number is an optional minus sign, the digits of its integer part, a
-fraction (a dot and digits) and an exponent: @code{e} or @code{E}, an
-optional sign and one digit or more.  A leading plus sign is not read as
+A number is an optional minus sign, one digit or more, an optional
+fraction (a dot and one digit or more) and an optional exponent: an
+@code{e} or @code{E}, an optional sign and one digit or more.  A leading plus sign is not read as
 part of a number: @code{+1e3} is a symbol.  T-Lisp has one kind of
 number, the double of JavaScript, so @code{1e3} is @code{1000} and
 @code{2E-4} is @code{0.0002}.  An exponent is read only after a digit:
@@ -4407,8 +4407,9 @@ In the standalone runtime profile @code{aref} reads a list and a string
 in the same way and takes exactly two arguments, but an index that is
 negative or past the end is an error there,
 @samp{aref index N out of range}, where N is the index, and not
-@code{nil}.  That is built and not decided: #440 asks whether it is an
-error or @code{nil} there.  An @var{n} that is not finite (NaN, an
+@code{nil}.  Two choices are built and not decided in #440: should
+@code{aref} there take a string, and should an index out of range be an
+error or give @code{nil}?  An @var{n} that is not finite (NaN, an
 infinity) is the error @samp{aref index must be a finite number}.  The
 errors are met in this order: another number of arguments; an @var{n}
 that is not a number or not finite; an @var{array} that is neither a

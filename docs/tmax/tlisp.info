@@ -153,15 +153,15 @@ Double-quoted with escape sequences:
      42    -17    3.14    -2.5
      1e3   -1.5e3   2E-4   1e+21
 
-   A number is an optional minus sign, the digits of its integer part, a
-fraction (a dot and digits) and an exponent: ‘e’ or ‘E’, an optional
-sign and one digit or more.  A leading plus sign is not read as part of
-a number: ‘+1e3’ is a symbol.  T-Lisp has one kind of number, the double
-of JavaScript, so ‘1e3’ is ‘1000’ and ‘2E-4’ is ‘0.0002’.  An exponent
-is read only after a digit: ‘1e’ is the number ‘1’ and then the symbol
-‘e’, and ‘1.e3’ is the symbol ‘1.’ and then the symbol ‘e3’.  An
-exponent needs no space after it: ‘1e3x’ is the number ‘1e3’ and then
-the symbol ‘x’.
+   A number is an optional minus sign, one digit or more, an optional
+fraction (a dot and one digit or more) and an optional exponent: an ‘e’
+or ‘E’, an optional sign and one digit or more.  A leading plus sign is
+not read as part of a number: ‘+1e3’ is a symbol.  T-Lisp has one kind
+of number, the double of JavaScript, so ‘1e3’ is ‘1000’ and ‘2E-4’ is
+‘0.0002’.  An exponent is read only after a digit: ‘1e’ is the number
+‘1’ and then the symbol ‘e’, and ‘1.e3’ is the symbol ‘1.’ and then the
+symbol ‘e3’.  An exponent needs no space after it: ‘1e3x’ is the number
+‘1e3’ and then the symbol ‘x’.
 
    The printer writes a finite number that is not zero in decimal, and
 with an exponent when its absolute value is ‘1e21’ or more, or under
@@ -3797,12 +3797,13 @@ profile binds too; the entry of each says what it does there.
      In the standalone runtime profile ‘aref’ reads a list and a string
      in the same way and takes exactly two arguments, but an index that
      is negative or past the end is an error there, ‘aref index N out of
-     range’, where N is the index, and not ‘nil’.  That is built and not
-     decided: #440 asks whether it is an error or ‘nil’ there.  An N
-     that is not finite (NaN, an infinity) is the error ‘aref index must
-     be a finite number’.  The errors are met in this order: another
-     number of arguments; an N that is not a number or not finite; an
-     ARRAY that is neither a list nor a string; an index out of range.
+     range’, where N is the index, and not ‘nil’.  Two choices are built
+     and not decided in #440: should ‘aref’ there take a string, and
+     should an index out of range be an error or give ‘nil’?  An N that
+     is not finite (NaN, an infinity) is the error ‘aref index must be a
+     finite number’.  The errors are met in this order: another number
+     of arguments; an N that is not a number or not finite; an ARRAY
+     that is neither a list nor a string; an index out of range.
 
  -- Function: aset array n val
      Put VAL in the list ARRAY at N, counted from 0, and give VAL.  The
@@ -10698,54 +10699,54 @@ Tag Table:
 Node: Top497
 Node: Introduction4289
 Node: Lexical Structure5017
-Node: Data Types8045
-Node: Evaluation8852
-Node: Special Forms11864
-Node: Quasiquote System31840
-Node: Standard Library32496
-Node: Macro System100856
-Node: Tail Call Optimization101639
-Node: Standalone Runtime102321
-Node: Module System127000
-Node: Editor API --- Buffer128454
-Node: Editor API --- Cursor161383
-Node: Editor API --- Text Editing166795
-Node: Editor API --- Strings and Arrays190951
-Node: Editor API --- Search199085
-Node: Editor API --- Regular Expressions207602
-Node: Editor API --- Visual219015
-Node: Editor API --- Text Objects222713
-Node: Editor API --- Kill Ring265789
-Node: Editor API --- Undo/Redo266646
-Node: Editor API --- Modes281444
-Node: Editor API --- Files282633
-Node: Editor API --- JSON299810
-Node: Editor API --- Processes304907
-Node: Editor API --- Folds358722
-Node: Editor API --- Key Bindings367901
-Node: Editor API --- Modules368267
-Node: Editor API --- Hooks375046
-Node: Editor API --- Loading375836
-Node: Editor API --- Syntax377057
-Node: Editor API --- Major Modes394243
-Node: Editor API --- Minor Modes410617
-Node: Editor API --- Plugins416728
-Node: Editor API --- Windows417697
-Node: Editor API --- Registers418492
-Node: Editor API --- LSP419291
-Node: Editor API --- Navigation421460
-Node: Editor API --- Count Prefix439451
-Node: Editor API --- Dired439904
-Node: Editor API --- Replace450614
-Node: Editor API --- Indent451434
-Node: Editor API --- Miscellaneous452059
-Node: Editor API --- AST522105
-Node: Editor API --- Clipboard525674
-Node: Editor API --- Terminal & Viewport526411
-Node: Editor API --- Browse URL532498
-Node: Editor API --- Confirmations536846
-Node: Testing Framework554114
-Node: Index555493
+Node: Data Types8065
+Node: Evaluation8872
+Node: Special Forms11884
+Node: Quasiquote System31860
+Node: Standard Library32516
+Node: Macro System100876
+Node: Tail Call Optimization101659
+Node: Standalone Runtime102341
+Node: Module System127020
+Node: Editor API --- Buffer128474
+Node: Editor API --- Cursor161403
+Node: Editor API --- Text Editing166815
+Node: Editor API --- Strings and Arrays190971
+Node: Editor API --- Search199176
+Node: Editor API --- Regular Expressions207693
+Node: Editor API --- Visual219106
+Node: Editor API --- Text Objects222804
+Node: Editor API --- Kill Ring265880
+Node: Editor API --- Undo/Redo266737
+Node: Editor API --- Modes281535
+Node: Editor API --- Files282724
+Node: Editor API --- JSON299901
+Node: Editor API --- Processes304998
+Node: Editor API --- Folds358813
+Node: Editor API --- Key Bindings367992
+Node: Editor API --- Modules368358
+Node: Editor API --- Hooks375137
+Node: Editor API --- Loading375927
+Node: Editor API --- Syntax377148
+Node: Editor API --- Major Modes394334
+Node: Editor API --- Minor Modes410708
+Node: Editor API --- Plugins416819
+Node: Editor API --- Windows417788
+Node: Editor API --- Registers418583
+Node: Editor API --- LSP419382
+Node: Editor API --- Navigation421551
+Node: Editor API --- Count Prefix439542
+Node: Editor API --- Dired439995
+Node: Editor API --- Replace450705
+Node: Editor API --- Indent451525
+Node: Editor API --- Miscellaneous452150
+Node: Editor API --- AST522196
+Node: Editor API --- Clipboard525765
+Node: Editor API --- Terminal & Viewport526502
+Node: Editor API --- Browse URL532589
+Node: Editor API --- Confirmations536937
+Node: Testing Framework554205
+Node: Index555584
 
 End Tag Table
 
