@@ -148,11 +148,23 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(firstOf()).not.toBe(warm); // built again: a new candidate
   });
 
+  test("C-2 the table is built again when the generation of the registry moves: a module registered later is in it", () => {
+    const before = ev(editor, "(length (completion-at-point-table))") as number;
+    const genBefore = ev(editor, "(module-registry-generation)") as number;
+    executeTlisp(editor, "(defmodule cap-row-gen (export cap-row-gen-fn) (defun cap-row-gen-fn () 1))");
+    const genAfter = ev(editor, "(module-registry-generation)") as number;
+    expect(genAfter).toBeGreaterThan(genBefore); // the generation moved with the module
+    const after = ev(editor, "(length (completion-at-point-table))") as number;
+    expect(after).toBe(before + 1); // the table was built again, and it holds the callable of the new module
+    const values = (ev(editor, "(completion-at-point-table)") as Record<string, unknown>[]).map((hit) => hit["value"]);
+    expect(values).toContain("cap-row-gen-fn");
+  });
+
   // ── the order, the rows and the count (C-3) ─────────────────────────────────────────────────────────────
   test("C-3 the hits: the names that begin with the word first, then the others, alphabetical in each group", async () => {
     await atTheSymbol();
-    const begin = ev(editor, '(length (completion-at-point-hits "^buffer"))') as number;
     const all = ev(editor, "(completion-at-point-hits \"buffer\")") as string[];
+    const begin = all.findIndex((name) => !String(name).startsWith("buffer")); // the first group ends where a name does not begin with the word
     expect(begin).toBeGreaterThan(0);
     expect(all.length).toBeGreaterThan(begin);
     for (let i = 0; i < all.length; i++) {
@@ -173,8 +185,7 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(shown.rows[0]!.text.startsWith("buffer")).toBe(true);
     expect(typeof shown.rows[0]!.annotation).toBe("string");
     const annotated = shown.rows.filter((row) => row.annotation !== "");
-    expect(annotated.length).toBeGreaterThan(0); // the first line of the documentation of the rows that have one (763 of the 1,721 callables have none: their annotation is the empty string)
-    expect(annotated.every((row) => shown.rows.includes(row))).toBe(true);
+    expect(annotated.length).toBeGreaterThan(0); // the rows that have documentation show its first line (763 of the 1,721 callables have none: their annotation is the empty string)
     const total = ev(editor, '(length (completion-at-point-hits "buffer"))') as number;
     expect(shown.count).toBe(`${total - 10} more`);
     expect(shown.line).toBe(1);
@@ -187,6 +198,84 @@ describe("#807 piece 2 — the completion at point", () => {
     const shown = popup() as { rows: { text: string }[]; count?: string } | null;
     expect(shown).toBeTruthy();
     expect(shown!.count).toBeUndefined();
+  });
+
+  test("C-3 the word is matched as TEXT, never as the syntax of a component: a word that begins with !, & or = is a literal, and the regexp characters of a symbol match literally", async () => {
+    const withSource = async (sourceName: string, displays: string[], word: string, expectRows: string[]): Promise<void> => {
+      executeTlisp(editor, `(defun ${sourceName} (start end text) (list start end (list ${displays.map((d) => `(hashmap "value" ${JSON.stringify(d)} "display" ${JSON.stringify(d)})`).join(" ")})))`);
+      const sourcesBefore = ev(editor, "(completion-at-point-functions)");
+      executeTlisp(editor, `(completion-at-point-sources-set (list "${sourceName}"))`);
+      try {
+        executeTlisp(editor, "(completion-at-point-hide)"); // a popup of the sub-case before is closed: M-/ below OPENS
+        executeTlisp(editor, `(buffer-replace-range 1 0 1 99 "${word} zz")`);
+        executeTlisp(editor, `(progn (editor-set-mode "normal") (cursor-move 1 ${word.length}) (editor-set-status "") (editor-set-mode "insert"))`);
+        await editor.handleKey("M-/");
+        const shown = popup() as { rows: { text: string }[] } | null;
+        expect(shown?.rows.map((row) => row.text), `${word}`).toEqual(expectRows);
+      } finally {
+        executeTlisp(editor, `(completion-at-point-sources-set ${listOf(sourcesBefore as unknown[])})`);
+      }
+    };
+    // ! is the negation sigil of a component; as text the word finds only the name that holds it
+    await withSource("cap-row-source-bang", ["a!b", "ab", "other"], "!b", ["a!b"]);
+    // & is the annotation sigil; as text the word finds only the name that holds it
+    await withSource("cap-row-source-amp", ["a&b", "ab", "other"], "&b", ["a&b"]);
+    // the regexp characters of a symbol match literally: a+b is not one-or-more a
+    await withSource("cap-row-source-plus", ["xa+b-y", "xaab-y", "other"], "a+b", ["xa+b-y"]);
+    // the word ! alone against the callables: as text it finds the names that HOLD a ! (grep-backend-set! …);
+    // as the negation sigil it would reject nothing and every callable would be shown
+    const sourcesBefore = ev(editor, "(completion-at-point-functions)");
+    executeTlisp(editor, '(completion-at-point-sources-set (list "cap-source-callables"))');
+    try {
+      executeTlisp(editor, "(completion-at-point-hide)"); // a popup of the sub-case before is closed
+      executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "! zz")');
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 1) (editor-set-status "") (editor-set-mode "insert"))');
+      await editor.handleKey("M-/");
+      const shown = popup() as { rows: { text: string }[]; count?: string } | null;
+      expect(shown, "the word ! shows the names that hold it").toBeTruthy();
+      expect(shown!.rows.length).toBeGreaterThan(0);
+      for (const row of shown!.rows) expect(row.text.includes("!"), `${row.text} holds a !`).toBe(true);
+      expect(shown!.rows.some((row) => row.text === "buffer-append")).toBe(false); // a name without a ! is not shown
+    } finally {
+      executeTlisp(editor, `(completion-at-point-sources-set ${listOf(sourcesBefore as unknown[])})`);
+    }
+  });
+
+  test("C-3 the first group begins with the word CASE-SENSITIVELY; a name that begins with it only in another case is of the second group, once", async () => {
+    const sourceName = "cap-row-source-case";
+    executeTlisp(editor, `(defun ${sourceName} (start end text)
+      (list start end (list (hashmap "value" "Buffer-x" "display" "Buffer-x")
+                            (hashmap "value" "buffer-y" "display" "buffer-y")
+                            (hashmap "value" "xbuffer" "display" "xbuffer"))))`);
+    const sourcesBefore = ev(editor, "(completion-at-point-functions)");
+    executeTlisp(editor, `(completion-at-point-sources-set (list "${sourceName}"))`);
+    try {
+      executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "buffer zz")');
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 6) (editor-set-status "") (editor-set-mode "insert"))');
+      await editor.handleKey("M-/");
+      const shown = popup() as { rows: { text: string }[] };
+      expect(shown.rows.map((row) => row.text)).toEqual(["buffer-y", "Buffer-x", "xbuffer"]);
+    } finally {
+      executeTlisp(editor, `(completion-at-point-sources-set ${listOf(sourcesBefore as unknown[])})`);
+    }
+  });
+
+  test("C-3 the annotation is the FIRST LINE of the documentation of the row shown", async () => {
+    executeTlisp(editor, `
+      (defun cap-row-source-lines (start end text)
+        (list start end (list (hashmap "value" "zz-lines-word" "display" "zz-lines-word" "metadata" (hashmap "documentation" "first line\\nsecond line")))))`);
+    const sourcesBefore = ev(editor, "(completion-at-point-functions)");
+    executeTlisp(editor, '(completion-at-point-sources-set (list "cap-row-source-lines"))');
+    try {
+      executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(zz-lines-word 0)")');
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 14) (editor-set-status "") (editor-set-mode "insert"))');
+      await editor.handleKey("M-/");
+      const shown = popup() as { rows: { text: string; annotation?: string }[] };
+      expect(shown.rows.map((row) => row.text)).toEqual(["zz-lines-word"]);
+      expect(shown.rows[0]!.annotation).toBe("first line");
+    } finally {
+      executeTlisp(editor, `(completion-at-point-sources-set ${listOf(sourcesBefore as unknown[])})`);
+    }
   });
 
   test("C-3 the command with no symbol before the cursor closes the popup that is open and says so; with no hits, too", async () => {
@@ -435,6 +524,21 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
   });
 
+  test("C-6 the fire does not replace a popup the user opened by its key: the pause that a character armed is forgotten when the popup stands", async () => {
+    executeTlisp(editor, "(completion-at-point-delay-set 120)");
+    await atTheSymbol();
+    executeTlisp(editor, "(completion-at-point-maybe-trigger)"); // the pause armed by the character's handler
+    await editor.handleKey("M-/"); // the user opens the popup before the pause ends
+    await editor.handleKey("C-n"); // the user moves the selection: the popup is theirs now
+    expect((popup() as { current: number }).current).toBe(1);
+    const sessionBefore = String(keysOf()[0]![1]);
+    await sleep(400); // the pause would have ended: the fire must not open a new session over it
+    expect(popup()).toBeTruthy();
+    expect(String(keysOf()[0]![1])).toBe(sessionBefore); // the same session: no new popup was opened
+    expect((popup() as { current: number }).current).toBe(1); // the selection is where the user left it
+    executeTlisp(editor, "(completion-at-point-delay-set 200)");
+  });
+
   test("C-6 a pause armed again replaces the one before: one fire, one session", async () => {
     await atTheSymbol();
     executeTlisp(editor, "(completion-at-point-delay-set 120)");
@@ -490,6 +594,25 @@ describe("#807 piece 2 — the completion at point", () => {
     }
   });
 
+  test("C-6 a mapping of the insert state that only moves the cursor arms nothing: no popup after the pause", async () => {
+    await atTheSymbol();
+    executeTlisp(editor, "(completion-at-point-delay-set 60)");
+    const mappings = editor.getKeyMappings();
+    const before = mappings.get("C-q");
+    mappings.set("C-q", [{ key: "C-q", command: "(cursor-move 1 3)", mode: "insert" }]); // moves into the word, inserts nothing
+    try {
+      await editor.handleKey("C-q");
+      expect([Number(ev(editor, "(cursor-line)")), Number(ev(editor, "(cursor-column)"))]).toEqual([1, 3]);
+      await sleep(500);
+      expect(popup()).toBeFalsy(); // the word at the moved cursor would complete: the arm is what did not happen
+      expect(String(ev(editor, "(editor-status)"))).toBe("");
+    } finally {
+      if (before === undefined) mappings.delete("C-q");
+      else mappings.set("C-q", before);
+      executeTlisp(editor, "(completion-at-point-delay-set 200)");
+    }
+  });
+
   // ── the timer primitives, as the reference describes them (C-9) ──────────────────────────────────────────
   const leftOf = (code: string): unknown => expectLeft(editor.getInterpreter().execute(code), code);
 
@@ -520,7 +643,8 @@ describe("#807 piece 2 — the completion at point", () => {
     const notTimer = "cancel-timer requires the number of a timer of run-after";
     expect(JSON.stringify(leftOf("(cancel-timer 0)"))).toContain(notTimer);
     expect(JSON.stringify(leftOf("(cancel-timer 1.5)"))).toContain(notTimer);
-    expect(JSON.stringify(leftOf('(cancel-timer "1")'))).toContain(notTimer);    expect(ev(editor, "(cancel-timer 987654)")).toBeFalsy(); // a number that is no timer: nil, nothing runs
+    expect(JSON.stringify(leftOf('(cancel-timer "1")'))).toContain(notTimer);
+    expect(ev(editor, "(cancel-timer 987654)")).toBeFalsy(); // a number that is no timer: nil, nothing runs
   });
 
   // ── the manual and the reference (C-9) ──────────────────────────────────────────────────────────────
@@ -553,10 +677,14 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(ev(editor, "(completion-at-point-hide)")).toBeFalsy();
   });
 
-  test("C-9 the built reference names the command and the timer", () => {
+  test("C-9 the built reference names the command and the timer, and carries the section and the entry as the source writes them", () => {
     const info = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8");
     expect(info.includes("completion-at-point")).toBe(true);
     expect(info.includes("run-after")).toBe(true);
     expect(info.includes("cancel-timer")).toBe(true);
+    expect(info.includes(" -- Command: completion-at-point\n")).toBe(true); // the entry line, as the @deffn of the source writes it
+    const manualInfo = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.info"), "utf8");
+    expect(manualInfo.includes("Completion at Point")).toBe(true); // the node of the section of the manual is built
+    expect(manualInfo.includes("M-/")).toBe(true); // the key of the section is built
   });
 });

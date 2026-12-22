@@ -10,6 +10,19 @@ import type { TLispValue } from "../../tlisp/types.ts";
 import { log } from "../../utils/logger.ts";
 import { isTextKey } from "./text-key.ts";
 
+/**
+ * #807 piece 2: the length of the buffer's text, read as a FACT for the
+ * hook offer of the mapping path ("a mapping that inserted"). No decision
+ * lives here: what a pause does with the fact is the module's.
+ */
+function insertHandlerTextLength(editor: EditorDispatchPort): number {
+  try {
+    const result = (editor as unknown as { getInterpreter?: () => { execute: (code: string) => { _tag?: string; right?: { type?: string; value?: unknown } } } }).getInterpreter?.()?.execute("(length (buffer-text))");
+    if (result && result._tag === "Right" && result.right?.type === "number") return result.right.value as number;
+  } catch (_) { /* no interpreter: no offer */ }
+  return 0;
+}
+
 const isTruthyResult = (result: any): boolean => {
   if (!result || result._tag !== "Right") return false;
   return isTruthy(result.right);
@@ -214,7 +227,13 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
         editor.applyUpdate({ type: "SetStatusMessage", message: `Unbound key in insert mode: ${normalizedKey}` });
         editor.logMessage(`Unbound key in insert mode: ${normalizedKey}`, 'warn');
       } else {
-        // Execute the mapped command
+        // Execute the mapped command. The hook below is offered only when the
+        // command INSERTED text (the criterion: "a mapping that inserted"); a
+        // mapping that only moved or deleted arms nothing. The fact is read
+        // before and after as the length of the buffer's text — TypeScript
+        // reads the fact and offers or not; what the pause then does is the
+        // module's (the fire re-checks the place and the mode).
+        const textLengthBefore = insertHandlerTextLength(editor);
         try {
           editor.executeCommand(mapping.command);
           // §8.8: after a printable insert, offer a ghost completion (the
@@ -224,8 +243,11 @@ export async function handleInsertMode(editor: EditorDispatchPort, key: string, 
           // swallowed it; the ghost never fired live).
           try { await editor.executeCommandAsync("(condition-case nil (progn (require-module \"fikra/ghost\") (fikra/ghost/fikra-ghost-maybe-trigger)) (error () nil))"); } catch (_) { /* optional */ }
           // #807 piece 2: the completion at point is offered the same way
-          // (its source decides; the pause it arms is its own).
-          try { await editor.executeCommandAsync("(condition-case nil (progn (require-module \"editor/completion/at-point\") (completion-at-point-maybe-trigger)) (error () nil))"); } catch (_) { /* optional */ }
+          // (its source decides; the pause it arms is its own), only when
+          // the command of the mapping inserted text.
+          if (insertHandlerTextLength(editor) > textLengthBefore) {
+            try { await editor.executeCommandAsync("(condition-case nil (progn (require-module \"editor/completion/at-point\") (completion-at-point-maybe-trigger)) (error () nil))"); } catch (_) { /* optional */ }
+          }
         } catch (error) {
           if (error instanceof Error && (error.message === "EDITOR_QUIT_SIGNAL" || error.message.includes("EDITOR_QUIT_SIGNAL"))) {
             throw new Error("EDITOR_QUIT_SIGNAL"); // Re-throw clean quit signal to main loop

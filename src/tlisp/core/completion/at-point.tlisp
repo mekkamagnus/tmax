@@ -108,10 +108,14 @@
   "Answer the HITS whose display does not begin with INPUT (the second group of the order, in the order of the table)."
   (filter (lambda (hit) (not (string-prefix-p input (hashmap-get hit "display")))) hits))
 
+(defun cap-begins (input hits)
+  "Answer the HITS whose display begins with INPUT, as TEXT: the word of the buffer is not read as the syntax of a component (a word that begins with ! or & is text), and the match is case-sensitive (a name that begins with the word only in another case is of the second group)."
+  (filter (lambda (hit) (string-prefix-p input (hashmap-get hit "display"))) hits))
+
 (defun cap-hits-of (input table)
-  "Answer the candidates of TABLE that match INPUT: the ones that begin with INPUT first, then the others, alphabetical in each group (the order of the table is kept in both)."
-  (append (orderless-filter-candidates (concat "^" input) table)
-          (cap-not-begins input (orderless-filter-candidates input table))))
+  "Answer the candidates of TABLE that match INPUT: the ones that begin with INPUT, as text and case-sensitively, first; then the others, the word matched as literal text anywhere in the display (a word that begins with !, &, = or any other character is text, never the syntax of a component). The order of the table is kept in both groups."
+  (append (cap-begins input (orderless-filter-candidates (concat "^" input) table))
+          (cap-not-begins input (orderless-filter-candidates (concat "=" input) table))))
 
 (defun completion-at-point-hits (input)
   "Answer the NAMES of the callables that match INPUT, in the order of the popup (the first group, then the second, alphabetical in each)."
@@ -128,7 +132,7 @@
   "Answer the first line of the documentation of a HIT, from its metadata; an empty string when there is none."
   (let ((meta (hashmap-get hit "metadata")))
     (if meta
-      (or (hashmap-get meta "documentation") "")
+      (car (string-split (or (hashmap-get meta "documentation") "") "\n"))
       "")))
 
 (defun cap-rows-of (from)
@@ -138,8 +142,8 @@
 
 ;; ── the popup ───────────────────────────────────────────────────────────────────────────────────────
 (defun cap-clear ()
-  "Forget the state of the live popup: every key of every popup is stale after it."
-  (progn (set! cap-live -1) (set! cap-hits nil) (set! cap-window 0) (set! cap-selected 0) (set! cap-armed nil)))
+  "Forget the state of the live popup: every key of every popup is stale after it. The number of the session is NOT given back: the next popup takes the next number, so the keys of a popup that a frame still holds never pass for the keys of the one that is live now."
+  (progn (set! cap-hits nil) (set! cap-window 0) (set! cap-selected 0) (set! cap-armed nil)))
 
 (defun completion-at-point-hide ()
   "Close the popup of the completion at point, and forget its state."
@@ -263,11 +267,12 @@
     nil))
 
 (defun cap-timer-fire ()
-  "Run by the pause of the trigger: complete the word at the cursor, with no message, when the trigger is still on and nothing has moved since the pause was armed."
+  "Run by the pause of the trigger: complete the word at the cursor, with no message, when the trigger is still on, nothing has moved since the pause was armed, and no popup of the completion stands (a popup the user opened by its key stands: the fire does not replace it)."
   (progn
     (set! cap-timer nil)
     (if (and cap-trigger
              cap-armed
+             (null cap-hits)
              (string= (editor-mode) "insert")
              (string= (buffer-current) (nth 0 cap-armed))
              (= (cursor-line) (nth 1 cap-armed))

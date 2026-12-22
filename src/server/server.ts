@@ -366,9 +366,8 @@ export class TmaxServer {
       // #807 piece 2: a popup that was set in the model with NO KEY IN FLIGHT (the completion trigger's
       // pause, a timer) reaches no frame by itself — `frameToEditorState` reads `frame.atPointPopup`,
       // which only a sync on an RPC op writes. This listener hands the popup to the frame the mutation's
-      // scope names (a key press names its frame; the timer names the frame it was armed from), and, when
-      // no frame is in the scope (a command of the socket), to every frame, the way an eval of the socket
-      // is. Only a CHANGE of the popup does work.
+      // scope names, and to NO frame when no frame is named (a key press names its frame; the timer names
+      // the frame it was armed from). Only a CHANGE of the popup does work.
       let lastPopupSeen: unknown = null;
       this.editor.onStateChange(() => {
         const popup = this.editor.getState().atPointPopup ?? null;

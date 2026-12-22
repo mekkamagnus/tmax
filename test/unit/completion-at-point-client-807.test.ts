@@ -126,6 +126,14 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open", tui!.mark(), 15_000);
     const shown = popupOn(tui!.frame());
     expect(shown.texts.some((text) => text.includes("buffer-line"))).toBe(true);
+    // the place: the popup stands UNDER the line of the cursor, and its bar stands at the screen column of
+    // the word the popup completes (the model's line 1 and column 1, on the screen; C-5, the rules of piece 1)
+    const frame = tui!.frame();
+    const textRow = frame.text.split("\n").findIndex((row) => row.includes("(buffer-lin 0)"));
+    const parenCol = frame.cells[textRow]!.findIndex((cell) => cell.text === "(");
+    expect(shown.rows[0]).toBe(textRow + 1); // the first row of the popup is the row under the line of the cursor
+    const barCol = frame.cells[shown.rows[0]!]!.findIndex((cell) => cell.text === BAR && onPopup(cell));
+    expect(barCol).toBe(parenCol - 1); // the bar stands just left of the symbol's first character (the model places the popup at the start of the symbol)
     tui!.write("\x1b/");
     await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup closed", tui!.mark(), 15_000);
     expect(popupOn(tui!.frame()).rows.length).toBe(0);
@@ -199,10 +207,10 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     await evalIn("(completion-at-point-delay-set 200)");
   });
 
-  test("the budget: a key with the popup open adds less than 20 ms to the same key without it, at 500 rows", { timeout: 90_000 }, async () => {
+  test("the budget: a key with the popup open adds less than 20 ms to the same key without it, at 500 rows (a printable key and C-n, the least of twelve each)", { timeout: 120_000 }, async () => {
     const filler = Array.from({ length: 500 }, (_, i) => (i === 249 ? "(buffer-lin delta)" : "alpha beta gamma")).join("\n");
     await open("cap-big.tlisp", filler);
-    await evalIn("(progn (completion-at-point-table) (completion-at-point-trigger-set nil))"); // the table warm; no trigger in the measure
+    await evalIn("(progn (completion-at-point-table) (completion-at-point-trigger-set nil))"); // the table warm; no trigger in the measures below
     // the key without the popup: a printable character on a filler line, twelve times, the least
     await evalIn('(progn (editor-set-mode "normal") (cursor-move 99 0) (editor-set-status "") (editor-set-mode "insert"))');
     await sleep(300);
@@ -229,9 +237,31 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
       await tui!.waitForFrame((f) => selectedOf(f) === (down ? before + 1 : before - 1), "the selection moved", mark, 20_000);
       withPopup.push(Date.now() - t0);
     }
+    // the PRINTABLE key with the popup open (the close, the insert, and the arm of the pause: the trigger
+    // is ON for this measure), twelve times — the cursor goes back to the word before each press, so the
+    // popup opens on "buffer-lin" again whatever the presses before inserted
+    await evalIn("(completion-at-point-trigger-set t)");
+    if (popupOn(tui!.frame()).rows.length > 0) { // the popup of the C-n measure stands: M-/ is its own key, it closes
+      tui!.write("\x1b/");
+      await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup of the C-n measure closed", tui!.mark(), 15_000);
+    }
+    const printableWith: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      await evalIn('(progn (editor-set-mode "normal") (cursor-move 249 11) (editor-set-status "") (editor-set-mode "insert"))');
+      await sleep(120); // the fire of the press before (200 ms, the cursor moved: it holds) is out of the way
+      tui!.write("\x1b/");
+      await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open for the press", tui!.mark(), 15_000);
+      const mark = tui!.mark();
+      const t0 = Date.now();
+      tui!.write("z");
+      await tui!.waitForFrame((f) => popupOn(f).rows.length === 0 && f.text.includes("L250 C13"), "the character in the buffer, the popup closed", mark, 20_000);
+      printableWith.push(Date.now() - t0);
+    }
+    await evalIn("(completion-at-point-trigger-set nil)");
     const least = (rows: number[]): number => Math.min(...rows);
-    console.log(`BUDGET the key without the popup: the least of twelve ${least(without)} ms; with the popup open (C-n/C-p): the least of twelve ${least(withPopup)} ms; the key adds ${least(withPopup) - least(without)} ms`);
+    console.log(`BUDGET the printable key without the popup: the least of twelve ${least(without)} ms; with the popup open (C-n/C-p): the least of twelve ${least(withPopup)} ms; the printable key with the popup open (close, insert, arm): the least of twelve ${least(printableWith)} ms; C-n adds ${least(withPopup) - least(without)} ms; the printable key adds ${least(printableWith) - least(without)} ms`);
     expect(least(withPopup) - least(without)).toBeLessThan(20);
+    expect(least(printableWith) - least(without)).toBeLessThan(20);
     await evalIn("(completion-at-point-trigger-set t)");
   });
 
@@ -283,6 +313,35 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     // the last popup still works: the second client accepts
     tuiB.write("\x09");
     await tuiB.waitForFrame((f) => popupOn(f).rows.length === 0, "the accept of the last popup", tuiB.mark(), 15_000);
+    expect(await str("(buffer-line 0)")).toBe("(buffer-line 0)");
+  });
+
+  test("the session: a number is never given to a second popup — a popup opened after one was closed takes a NEW session, and the keys of the first (its number reused) put nothing in the buffer", { timeout: 90_000 }, async () => {
+    await open("cap.tlisp", "(buffer-lin 0)\n");
+    const sockPath = (server as unknown as { socketPath: string }).socketPath;
+    tuiB = startTuiInPty(sockPath, home!, COLS, ROWS);
+    await tuiB.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(buffer-lin 0)"), "the second client on the screen", tuiB.mark(), 40_000);
+    await tuiB.takeKeys();
+    await atWord(1, "(buffer-lin");
+    tui!.write("\x1b/"); // A opens: the session 0
+    await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup of A", tui!.mark(), 15_000);
+    const frames = [...(server as unknown as { frames: Map<string, { id: string }> }).frames.values()];
+    const frameOfB = frames.at(-1)!.id;
+    await evalIn2(frameOfB, '(progn (editor-set-mode "normal") (cursor-move 0 11) (editor-set-status "") (editor-set-mode "insert") (completion-at-point))'); // B opens: the session 1
+    await tuiB.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup of B", tuiB.mark(), 15_000);
+    tuiB.write("\x1b/"); // B closes by its key
+    await tuiB.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup of B closed", tuiB.mark(), 15_000);
+    await evalIn2(frameOfB, "(completion-at-point)"); // B opens again: a NEW session (the number 0 is not given back)
+    await tuiB.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup of B opened again", tuiB.mark(), 15_000);
+    // A presses Tab: its popup holds the session 0, which is not the session that is live now —
+    // the key closes the popup of A and puts NOTHING in the buffer (with the number reused it would accept)
+    tui!.write("\x09");
+    await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the stale Tab closed the popup of A", tui!.mark(), 15_000);
+    expect(await str("(buffer-line 0)")).toBe("(buffer-lin 0)");
+    await tuiB.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup of B stands", tuiB.mark(), 15_000);
+    // the popup that is live accepts
+    tuiB.write("\x09");
+    await tuiB.waitForFrame((f) => popupOn(f).rows.length === 0 && f.text.includes("(buffer-line 0)"), "the accept of the live popup", tuiB.mark(), 15_000);
     expect(await str("(buffer-line 0)")).toBe("(buffer-line 0)");
   });
 

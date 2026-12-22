@@ -14,6 +14,15 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-3 | MAJOR | The word is handed to the bulk builtin as a COMPONENT, not as text: `!` alone is the negation sigil (nothing rejected: every callable), `&i` searches the annotations, a word with `+`/`?` is a regexp (`cap-hits-of`, at-point.tlisp:113-114) | fixed after round 1 |
+| F-2 | 1 | C-7 | MAJOR | The budget measure names the printable key with the popup open and has no number for it: the row measures the printable key without the popup (the trigger off) and C-n/C-p with it | fixed after round 1 |
+| F-3 | 1 | C-6 | MINOR | The second path of the insert handler offers the hook after EVERY command of a mapping: a mapping that only moves or deletes arms the pause (insert-handler.ts:226-228) | fixed after round 1 |
+| F-4 | 1 | C-2 | MINOR | The branch of the table that builds again because the generation of the registry moved is read by no row (the row reads the warm table and the reset) | fixed after round 1 |
+| F-5 | 1 | C-5 | MINOR | No row of the real client says on which screen row and column the popup stands (every row reads lengths and texts) | fixed after round 1 |
+| F-6 | 1 | none | MINOR | M-6 of the record names `green-client-5.log` for the pause of 336/433/457 ms; that log holds 423/555/469; the numbers named are in `green-client-3.log` | fixed after round 1 (the correction below) |
+| F-7 | 1 | none | MINOR | The head comment of the listener in server.ts says the popup goes "to every frame" when no frame is named; the code hands it to the frame the scope names alone | fixed after round 1 |
+| F-8 | 1 | C-1 | MINOR | The spec's C-1 writes `(cap-run-sources START END TEXT)`; the name of the code is `completion-at-point-run-sources` | fixed after round 1 (the spec commit) |
+| F-9 | 1 | C-9 | MINOR | Two `expect` on one line in the row of the errors of the timer (test :523): the one at its end is easy to miss | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -98,6 +107,65 @@ runs its line names. The logs are under `GRADE/807p2/logs/` (not committed).
   documentation" says for an empty line. These rows were written against the code that already stands (not
   seen red on it); a check they hold that the code did NOT would have been caught by the mutation run at
   the 9.
+
+**Correction of M-6** (round 1, finding 6): the pause numbers 336, 433 and 457 ms are in
+`green-client-3.log`; `green-client-5.log` holds 423, 555 and 469 ms (a later run of the same rows)
+and is the log of the BUDGET numbers (21 ms and 21 ms there). The chain of the end re-measures both
+under the lock.
+
+## Round 1 — 2026-12-22, the grader at 16:06, the head `98adffcd`
+
+The prompt was 41,255 bytes (10,314 tokens): the spec whole, the measured-before-round-1 section, and
+the live-half summary of four logs (`round-1-piece`, `round-1-client`, `round-1-neighbours`,
+`round-1-repaint-and-p1`). The verdict `GRADE: 7/10` — C-3 and C-7 NOT MET, the rest MET, C-11/C-12
+deferred. The coach (started 16:17:41) answered 9 lines (F-1 to F-9) and 7 members (MEMBER-1 to
+MEMBER-7). The fixes of the round, by class:
+
+- **The word is matched as TEXT, never as the syntax of a component** (F-1, MEMBER-1, MEMBER-2,
+  MAJOR): `cap-hits-of` hands the word to the bulk builtin glued to `^` (the first group — the `^`
+  case of the builtin matches its body as a literal, safe) and RAW in the second group, where a head
+  `!`, `&`, `=` is read as a sigil and a word with `+` or `?` as a regexp. The fix: the first group
+  is filtered case-SENSITIVELY by `cap-begins` (a new unexported defun; a name that begins with the
+  word only in another case belongs to the second group, once), and the second group matches the word
+  as a literal with the `=` sigil (`(concat "=" input)`). Rows: the sigil words `!b`, `&b`, `a+b`
+  against sources of the contract; the word `!` against the callables (the names that HOLD a `!`,
+  e.g. `grep-backend-set!`, and no name without one); the case row (`buffer-y`, `Buffer-x`,
+  `xbuffer` — the first group case-sensitive, no name twice).
+- **The budget measure was incomplete** (F-2, MAJOR): the printable key WITH the popup open (the
+  close, the insert, the arm — the trigger ON) had no number in any log. The row now measures it,
+  twelve presses, the cursor back at the word before each, and prints all three numbers: the
+  printable key adds 0 ms (`round-1-client.log`, the BUDGET line at the head of the fixes).
+- **A session number is never given twice** (MEMBER-3, MAJOR): `cap-clear` reset `cap-live` to -1,
+  so a popup opened after one was closed took the closed one's number and the keys of a popup a
+  frame still holds passed for the live ones. The fix: `cap-clear` keeps `cap-live`; the next popup
+  takes the next number. Row: two clients, A opens, B opens, B closes by `M-/`, B opens again, A
+  presses Tab — nothing in the buffer, the popup of A closed, the popup of B stands and accepts.
+- **The fire does not replace a popup the user opened** (MEMBER-4): the fire's guard holds while the
+  module's popup stands (`(null cap-hits)`; the first fix used `(< cap-live 0)`, which — with
+  `cap-clear` keeping `cap-live` — silenced the trigger for the whole session after the first popup
+  closed; the pause row of the client caught it, red, and the guard was corrected the same round).
+  Row: an arm, `M-/` opens, `C-n` moves, the pause ends — the same session, the selection kept.
+- **The hook of the mapping path is offered only when the mapping inserted** (F-3): the handler
+  reads the length of the buffer's text before and after the command of the mapping (a fact), and
+  offers the hook only when it grew. Rows: a mapping that inserts arms (stays green); a mapping that
+  only moves arms nothing.
+- **The annotation is the FIRST LINE of the documentation** (MEMBER-7): `cap-doc-of` gives the first
+  line (`string-split` on the newline; an empty documentation stays empty). Row: a candidate with a
+  two-line documentation shows "first line". The tautological assertion of the annotation-census row
+  is gone.
+- **Rows for what the code held and no row saw** (F-4, F-5, MEMBER-5): the table is built again when
+  the generation of the registry moves (a `defmodule` evaluated in the row; the generation is read
+  and the callable of the new module is in the table); the popup's place through the real client
+  (the first row of the popup is the row under the line of the cursor, the bar just left of the
+  symbol's first character); the BUILT reference carries the entry line ` -- Command:
+  completion-at-point` and the manual's node and key (`tmax.info`).
+- **Papers** (F-6, F-7, F-8, F-9, MEMBER-6): the comment of the listener says what the code does
+  (the frame the scope names alone); the M-6 correction below; the two words of the spec (`C-1`'s
+  name `completion-at-point-run-sources`; `C-6`'s pointer to M-6) in a commit of their own; the
+  two-`expect` line of the timer row split.
+
+Tokens: prompt 41,255 bytes / 10,314; verdict 4,849 / 1,212; coach prompt 26,708 / 6,677; coach
+answer 11,431 / 2,858 (bytes / 4).
 
 ## Evidence (written once, at the end)
 
