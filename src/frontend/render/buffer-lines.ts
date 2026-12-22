@@ -614,7 +614,7 @@ function underSpansOf(state: EditorState, cursor: { line: number; column: number
     // The match the cursor is on takes its whole range, over any other match and over the
     // selection: matches overlap (the search finds `aaa` in `aaaa` twice), and a cell takes the
     // first span under that holds it. So every other span under is cut around that match, as the
-    // faces are cut around the tokens (mergeUnderSpans). Several ranges may start at the cursor:
+    // tokens of the declared lines are cut around the tokens of the file (mergeUnderSpans). Several ranges may start at the cursor:
     // together they are the match the cursor is on.
     const startsAtCursor = (match: Range): boolean => match.start.line === cursor.line && match.start.column === cursor.column;
     const currentFrom = lineMatches.find(startsAtCursor)?.start.column;
