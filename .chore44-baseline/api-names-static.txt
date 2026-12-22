@@ -1,6 +1,7 @@
-# #807 — the popup at a point of the buffer: 491 -> 493 — popup-at-point-show / popup-at-point-hide (rows tied to a line and a
-# column of the buffer: a display primitive); piece 2: 493 -> 496 — run-after / cancel-timer (the timer the trigger arms its
-# pause with) and popup-at-point-open-p (whether a popup at a point stands in the model now: the fire of the trigger reads it).
+# #807 — the popup at a point of the buffer: 491 -> 493 — popup-at-point-show / popup-at-point-hide (rows tied to a line
+# and a column of the buffer: a display primitive).
+# #807 piece 2: 493 -> 496 — run-after / cancel-timer (the timer the trigger arms its pause with) and
+# popup-at-point-open-p (whether a popup at a point stands in the model now: the fire of the trigger reads it).
 # column of the buffer: a display primitive).
 # #691 — the index of a buffer: 488 -> 490 — markdown-headings (the headings of the current buffer as entries) and ast-definitions (the named places of the tree in the cache).
 # #406: 466 -> 467 — module-reload (a module that is loaded can be loaded again from a file).

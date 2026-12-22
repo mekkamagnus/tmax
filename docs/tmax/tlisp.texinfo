@@ -4386,9 +4386,10 @@ down; the last row stops it, and the window of ten rows scrolls when the
 selection leaves it.  A @var{session} that is not the one of the last
 popup opened closes the popup its frame shows and puts nothing in a
 buffer (the frames of a daemon share one interpreter: the state is kept
-for the last popup opened alone).  It answers what the popup answers
-when it is drawn: the number of its rows; @code{nil} when the selection
-is stopped at an edge, or the session was stale and the popup is closed.
+for the last popup opened alone).  At an edge the selection stops and
+the popup is drawn again: it answers what the popup answers when it is
+drawn, the number of its rows.  Only a stale session answers
+@code{nil}.
 @example
 (completion-at-point-next 0)   ; => the selection moves, and the popup is drawn again
 @end example
@@ -4485,12 +4486,14 @@ Gives @code{nil}.
 
 @deffn Function completion-at-point-maybe-trigger
 Arm the pause of the trigger of the completion at point, when the
-trigger is on: the fire completes the word at the cursor when the
-typing rests.  The handler of the insert state offers this after a
-character is inserted; a pause armed again replaces the one before.
-Gives @code{nil}.
+trigger is on and the major mode of the buffer is in the list
+@code{completion-at-point-modes} (the default @code{lisp} and
+@code{lisp-interaction}; nothing arms out of it): the fire completes the
+word at the cursor when the typing rests.  The handler of the insert
+state offers this after a character is inserted; a pause armed again
+replaces the one before.  Gives @code{nil}.
 @example
-(completion-at-point-maybe-trigger)   ; => nil, and the popup opens when the pause ends
+(completion-at-point-maybe-trigger)   ; => nil, and the popup opens when the pause ends (a mode of the list)
 @end example
 @end deffn
 

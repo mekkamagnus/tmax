@@ -53,6 +53,9 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
   const envBefore = { HOME: process.env.HOME, autosave: process.env.TMAX_WORKSPACE_AUTOSAVE_MS, shell: process.env.SHELL };
 
   beforeEach(async () => {
+    // the setup builds a daemon, opens a file and starts a real client: at the load of a suite of
+    // another tab it is slower than a quiet machine (round 3, finding 6: a red of the load is not
+    // the piece's), so the hook carries a limit of its own (its last argument)
     home = mkdtempSync(join(tmpdir(), "cap807-home-"));
     vault = mkdtempSync(join(tmpdir(), "cap807-vault-"));
     previousCwd = process.cwd();
@@ -62,7 +65,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     process.chdir(vault);
     server = new TmaxServer(testSocketPath("completion-at-point-807"), true);
     await server.start();
-  });
+  }, 60_000);
 
   afterEach(async () => {
     await tui?.stop(); tui = undefined;
