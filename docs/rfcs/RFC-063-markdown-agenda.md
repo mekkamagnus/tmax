@@ -629,6 +629,7 @@ by construction. The model is the one `*Dired*` uses today (`dired-ensure-keymap
 | `t` | edit the tags of the row in the minibuffer | 2b |
 | `x` / `X` | mark / unmark the row (the shifted pair of the same letter; then `t` acts on every marked row) | 2b |
 | `y` | copy the heading's text, or its file and line | 2b |
+| `R` | refile: move the heading and its whole subtree to a file of the folder set, chosen in the minibuffer; marked rows together | 2c |
 | `s` | the sort | 3 |
 | `r` | re-read the row under the cursor from its file | 5 |
 
@@ -646,3 +647,14 @@ opens the view from outside (piece 6).
 `gg` needs `g` to be a prefix with a short wait. If the measure says the wait is felt on every rebuild (above about
 40 ms in a real client), then the first row gets `Home` and the last `End` (one press each, no wait), and `gg` is
 not bound. Recommended: keep `gg` / `G` if the wait is not felt.
+
+### 16.4 Refile (the word of the user, 2026-12-23 at about 03:10: "also what about 'refile'" → "file it")
+
+`R` in the view is **refile**, the model being org's `org-refile`: the minibuffer asks for a destination — a file of
+the folder set, or `file :: heading` — with completion; `RET` moves the heading **with its whole subtree** (its notes
+and its subtasks). The task keeps its tags, so in the `tasks` view it changes file and moves in the sort. Rows marked
+with `x` refile together. The "To Refile" block of a saved view (the inbox file's unfiled tasks) is the pair: `R`
+empties it.
+
+- **Refile moves the text and nothing else.** A file is not a tag: the state is changed by `t`, not by `R`.
+- **Out of a later piece**: the destination chosen from a list of all the headings of the folder set.
