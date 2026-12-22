@@ -192,6 +192,34 @@ are `GRADE/839/probes-p3/repl-cap.test.ts` (three rows of the process, seven of 
   whole: four projects — `src`, `test`, `tmax-use`, `bench` — with one exit); the chain of the end runs the
   three again under the lock on the head that lands, and the Evidence reads those.
 
+- **M-21 — the full unit suite of the branch, by name (02:20 to 02:49, under the lock, `GRADE/839/landing/s1-p3-*`).**
+  On `97d6b6b3`: 9,901 pass, 10 skip, 25 fail, 9,937 rows across 502 files
+  (`s1-p3-suite.log`, 28m16s; the head named by its first line: `97d6b6b3` at 18:20:12Z). The typechecks under the
+  lock: exit 0, 0, 0 (`s1-p3-chain.log`, 02:48:34 to 02:49:23). By name against the baseline of main `2a4df20a`
+  (`s1-p3-compare.log`): 20 AS ON MAIN, 5 NEW, 6 GONE. The five ran alone on the tree of main by the compare: 0
+  red. Alone on the BRANCH (`s1-p3-new-alone-branch.log`, 02:55): three are MINE and real — `eval-435 S-17`,
+  `symbols-436 S-22` and `list-library-438 S-19`, one row in each of three files, each pinning the count of the
+  lines of `tlisp.texinfo` that hold the word `defun` ("the nine of main and the one of #805: ten"): the entry of
+  `session-defined-names` puts two lines more. The class was met once before in this piece (M-19: the frozen page
+  of `helpgrep-run defun`) and closed for THAT member alone; `rg -n "lines? with the word" test/unit` names the
+  three. The count is twelve in the three rows since (the commit `test: #839 p3 — the three rows that count …
+  twelve`); a first repair wrote eleven from the memory of the entry, and the file said twelve
+  (`rg -c defun docs/tmax/tlisp.texinfo`: 12). The two others are rows of the real client of #497 (`dots-g$`,
+  `tab-ts4-zl`): the whole file alone in the load of another tab's heavy run, back to back — on the branch 22
+  pass, 2 fail (`tab-zl`, `tab-ts4-g$`; `s1-p3-497-branch.log`, 264 s), on the clone of main 19 pass, 5 fail
+  (`tab-zl`, `tab-g$`, `tab-marks-cut`, `tab-follow-cut`, `tab-wrap-after-g$`; `s1-p3-497-main.log`, 480 s):
+  other rows at each run, on both trees.
+- **M-22 — the rebase and the lighter set (03:07; the lighter set started at 03:07:57).** Main moved to `e6d7e32c`: one commit, `docs(rfcs)`:
+  two files under `docs/rfcs/` (291 lines added, 2 removed) — the delta touches no file of the piece. The branch
+  rebased without a conflict: eleven commits, the head `728a889d`; the numstat of the piece against the new main
+  is that before the rebase (18 files, +1230 −117). On the rebased head the LIGHTER SET of the order ("the lighter
+  set when the delta of main does not touch the files of the piece"): the sweep once and the three typechecks
+  under the lock (`e2-p3-light`, started 03:07:57, queued), and the files that can see both run alone — those of
+  the piece, the three rows of the count, the files that read the manuals and the docstrings, and the files red
+  by the load in M-17 (`e2-p3-light-rows.log`, `e2-p3-light-rows-b.log`). The full suite is that of M-21, on the
+  head before the count of three rows of tests and the rebase. The walk `w1-p3` (queued since 01:44:51) takes the
+  head it finds when the lock is its. The clone of main for a run alone is at `e6d7e32c`.
+
 ## Round 1 — 2026-12-23
 
 - **Head:** `0e9073e9`, `docs(specs): SPEC-839-p3 — the census says what was built (no defun of T-Lisp: the filter takes an inline lambda); two lines under "Out of this piece" …`. **Grader:** glm-5.4[1m].
