@@ -617,6 +617,10 @@ on a correction for them, and the run ended BLOCKED at its cap. The user decided
 5. **A tool that reads a tree of a worktree takes `path.resolve` for a path git names** (the index of a worktree
    is named by an absolute path): `path.join` hangs it under the worktree, the copy is not made, and the tree read
    is that of an empty index. The tool refused for a reason that was not the true one.
+6. **A text is never handed to an edit from a line number nobody read.** `sed -n "${n}p"` with an empty `n`
+   prints the WHOLE file: it became the "text before" of a patch, which matched at 0 and replaced the README of
+   the engine with one bullet (uncommitted: restored from the commit of the branch). The patch tool refuses an
+   empty "text before" now; a file is read before it is edited, by the tool made for that.
 
 **Rule:** a function that reads a name is proved to give the same name on its own answer, with a name that ends in
 what it drops; before a run is trusted to a new piece of the engine, the piece is run on the record of a real run;

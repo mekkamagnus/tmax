@@ -1149,17 +1149,18 @@ One issue runs on the engine by the engine's own command, from the root of a che
 bun $B flow preview --graded --recipe bugfix --issue <N> --input "<what is wrong in #N, and what right looks like>" \
                     --criterion "C1: <what right looks like, so that a test can tell>" \
                     --check-verify "bun test <the test files of the fix>" --check-final "bun run test:unit" \
-                    --check-alone "bun <a script of the operator that runs one row> {file} {pattern}"
+                    --check-alone "bun <a script of the operator that runs one row> {file} {pattern}" --deadline-ms 3600000
 bun $B flow start   --graded --recipe bugfix --issue <N> --input "<the same text>" --repo . --route glm-auto \
                     --criterion "C1: …" --check-verify "bun test <the test files of the fix>" --check-final "bun run test:unit" \
                     --baseline "<a private folder>/baseline.txt" --calls 24 --time-ms 14400000 --tokens 2700000 --by coordinator \
-                    --check-alone "bun <a script of the operator that runs one row> {file} {pattern}"
+                    --check-alone "bun <a script of the operator that runs one row> {file} {pattern}" --deadline-ms 3600000
 bun $B flow status  --id <the workspace the start prints>        # where the run stands
 bun $B flow resume  --id <the workspace>                         # after a hold, or a pause before the final checks
 ```
 
 - The preview is refused when a word is missing, and starts nothing: run it first.
 - **Give `--check-alone "<command>"` with `--baseline`** ("The engine recovers from its own failures", (g), below): the command of the operator that runs ONE row of the suite alone, with `{file}` and `{pattern}` in it. Without it a failure that the baseline has not blocks as it did before 2026-12-22, even a row that fails only in a whole run under load.
+- **Give `--deadline-ms 3600000`** (sixty minutes) with them: the deadline of a job of a model is twenty minutes in the engine (`--deadline-ms`, default 1,200,000), a typed number, where its limit of tokens is measured from the ledgers. On 2026-12-22 the fix of #499 — a piece of 16 files, as its research sized it — was ended at twenty with its work half made, and reported no usage. The user chose sixty minutes for the next try ("Resume, longer limit", 2026-12-23); until the engine measures the deadline itself (#843), the block gives it.
 - `--input` is ONE word of the command: write it between quotes. `--check-verify` and `--check-final` are the operator's commands, run in the worktree of the run with no shell: the first with the **targeted** tests of the fix, the second a heavy run (the engine takes the heavy lock before it).
 - `--baseline <file>` is the failing tests of `origin/main`, one name by line ([how it is made](#a-failure-that-main-also-has-allowed-by-name--baseline-rfc-056-2026-12-17)). Without it a failed check fails, and `main` has failures of its own: a graded piece would stop at its first check.
 - Start the flow as every test command of this repository is started, with a private `TMAX_SOCKET`, `TMPDIR` and `HOME`: the final checks are the unit suite.

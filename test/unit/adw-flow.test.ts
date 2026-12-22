@@ -2948,4 +2948,25 @@ describe("adw flow: the command the README gives for one issue on the engine car
     const said = cmd(["flow", "preview", ...words]);
     expect([said.code, said.out]).toEqual([0, expect.stringContaining(`each failure that main has not is run alone by: \`${alone[0]}\``)]);
   });
+
+  test("the block gives --deadline-ms too: the deadline of a job of a model is twenty minutes in the engine, a typed number — a fix of a piece of many files is ended at twenty with its work half made (#499, 2026-12-22); the block gives sixty (the user, 2026-12-23, \"Resume, longer limit\")", () => {
+    const readme = text(join(ROOT, "adws", "engine", "README.md"));
+    const at = readme.indexOf("## Run one issue on the engine");
+    const fence = readme.indexOf("```sh", at);
+    const block = readme.slice(fence, readme.indexOf("```", fence + 5));
+    const lines = block.split("\n");
+    const startAt = lines.findIndex((l) => l.includes("flow start"));
+    const start = lines.slice(startAt, lines.findIndex((l, i) => i > startAt && l.includes("flow status"))).join("\n");
+    const deadlines = [...block.matchAll(/--deadline-ms (\d+)/g)].map((m) => m[1]!);
+    // One number in the preview and in the start: sixty minutes, the word of the user; and the words of the preview stand
+    // with it (the engine takes the flag beside the others).
+    expect([deadlines.length, new Set(deadlines).size, deadlines[0]]).toEqual([2, 1, "3600000"]);
+    expect(start).toContain("--deadline-ms 3600000");
+    const previewAt = lines.findIndex((l) => l.includes("flow preview"));
+    const preview = lines.slice(previewAt, startAt).join(" ");
+    expect(preview).toContain("--deadline-ms 3600000");
+    const words = preview.replace(/ \\\s* /g, " ").replace(/^bun \$B flow preview\s+/, "").replace(/--input "[^"]*"/, '--input "x"').replace(/--criterion "[^"]*"/, '--criterion "C1: x"').replace(/<N>/g, "402").match(/"[^"]*"|\S+/g)!.map((w) => w.replace(/^"|"$/g, ""));
+    const said = cmd(["flow", "preview", ...words]);
+    expect(said.code).toBe(0);
+  });
 });
