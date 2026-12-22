@@ -122,7 +122,7 @@ text: it is put to the user before round 1. Q-1 to Q-7 were posted with the spik
   a focus moved to another pane by a command while a popup is open moves the popup with it (a key would have closed
   it). A popup keeps a buffer, a line and a column, not a window (round 1, MEMBER-8).
 - A popup that is not drawn is asked of the renderer with the rows of the terminal less its status line
-  (`Editor.popupFormOf`, `src/editor/editor.ts`): the bar of the tabs and a prompt hide the last rows more, and the
+  (`handleKey`, `src/editor/editor.ts`): the bar of the tabs and a prompt hide the last rows more, and the
   editor does not know them.
 - The completion at point: the contract, the command, its key, the order of the rows, the scroll with the
   selection, the sources (the callables; the visible variables, which no primitive lists today; the index of
