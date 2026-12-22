@@ -1,3 +1,4 @@
+# #840 — the tags of a Markdown buffer coloured: 496 -> 500 — buffer-set-face-line (the ranges with a face that lie on one line, in one call), buffer-fontify-request (every buffer is read again by the fontifier of its mode), major-mode-fontify-set (the fontifier of a major mode) and markdown-code-spans (the spans of a line that are code, while a fontifier reads the buffer).
 # #807 — the popup at a point of the buffer: 491 -> 493 — popup-at-point-show / popup-at-point-hide (rows tied to a line
 # and a column of the buffer: a display primitive).
 # #807 piece 2: 493 -> 496 — run-after / cancel-timer (the timer the trigger arms its pause with) and
@@ -83,6 +84,7 @@ buffer-face-clear
 buffer-faces
 buffer-filename
 buffer-fixed-lines
+buffer-fontify-request
 buffer-get-char-at-position
 buffer-get-line
 buffer-get-line-indent
@@ -103,10 +105,10 @@ buffer-previous-non-blank-line
 buffer-read-only-p
 buffer-rename
 buffer-replace-range
-cancel-timer
 buffer-scan-backward-from
 buffer-scan-forward-from
 buffer-set-face
+buffer-set-face-line
 buffer-set-fixed-lines
 buffer-set-languages
 buffer-set-line-indent
@@ -120,6 +122,7 @@ cache-get
 cache-load
 cache-save
 cache-set
+cancel-timer
 change-around-angle
 change-around-brace
 change-around-bracket
@@ -319,6 +322,7 @@ magic-mode-rules
 major-mode-auto-detect
 major-mode-description
 major-mode-doc
+major-mode-fontify-set
 major-mode-get
 major-mode-hook-add
 major-mode-hook-run
@@ -330,6 +334,7 @@ make-backup-file
 make-process
 make-string
 make-vector
+markdown-code-spans
 markdown-headings
 markdown-vault-notes
 match-beginning

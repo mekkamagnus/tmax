@@ -1,0 +1,151 @@
+(defmodule editor/commands/markdown/tags
+  (export markdown-tag-faces-set markdown-tags-fontify markdown-tags-fontify-buffer)
+
+;; markdown/tags.tlisp — the #tags of a Markdown buffer coloured (issue #840).
+;;
+;; In a buffer whose major mode is `markdown`, every `#tag` is coloured: on a heading and in a line of prose alike
+;; (the word of the user: "Every #word"). The WORD rule is the one of the agenda scanner, reused and not copied:
+;; `agenda-spans-of` of markdown/agenda reads the tags of a text (`markdown-agenda-scan-text` reads headings alone,
+;; so a state tag in prose is coloured and is no task: as the issue says). The agenda itself reads nothing here.
+;;
+;; Each tag has the face its name has in `markdown-tag-faces` (the word of the user: "A settable list"), an alist
+;; the init file changes with `markdown-tag-faces-set`; a tag that is not named has one default face. A face is one
+;; of the nine of the editor (SPEC-423): T-Lisp names a face and defines none.
+;;
+;; A tag in CODE is not coloured: in a fenced code block or in a span of inline code. Where the code is, is a fact
+;; TypeScript answers (`markdown-code-spans`; the rule of a fence is the one of the scanner of the headings); that a
+;; tag there is left alone is decided here.
+;;
+;; The cost is per line. The ranges with a face live on the buffer and follow its text. When a frame is read from a
+;; buffer that changed, the editor hands this module the lines that changed (`markdown-tags-fontify` is named the
+;; fontifier of the mode below); each is read once and its ranges are given in one call (`buffer-set-face-line`).
+;; The whole buffer is handed at its first frame and when the user asks for it (`markdown-tags-fontify-buffer`, or
+;; a new list of faces). No whole buffer is read on a keystroke.
+
+(defvar markdown-tag-faces
+  (list (list "todo" "help-key")
+        (list "next" "help-link")
+        (list "doing" "help-mode-name")
+        (list "completed" "help-note")
+        (list "cancelled" "error")
+        (list t "help-count"))
+  "The faces of the tags, an alist of (TAG \"face\"): TAG is a name without the hash and FACE one of the nine faces of the editor. The entry (t \"face\") is the face of every tag that is not named. Set it with markdown-tag-faces-set.")
+
+(defvar markdown-tag-default-face "help-count"
+  "The face of a tag that is not named when markdown-tag-faces holds no entry keyed t.")
+
+(major-mode-fontify-set "markdown" "editor/commands/markdown/tags/markdown-tags-fontify")
+
+;; ── the user's setting ──────────────────────────────────────────────────
+
+(defun markdown-tag-faces-set (faces)
+  "Set the faces of the tags: FACES, an alist of (TAG \"face\"), TAG a name without the hash (letters, digits, a hyphen or an underscore, as one word) or t for every tag that is not named, and FACE one of the nine faces of the editor. Every buffer is read again with the new faces at the frame that follows. A list with an entry of another shape is refused, why is said, and the list that stood stays."
+  (if (listp faces)
+    (let ((refusal nil)
+          (i 0))
+      ;; the first entry that is refused ends the walk
+      (while (and (null refusal) (< i (length faces)))
+        (setq refusal (markdown-tags-entry-refusal (nth i faces)))
+        (setq i (+ i 1)))
+      (if refusal
+        (error refusal)
+        (progn (setq markdown-tag-faces faces) (buffer-fontify-request) t)))
+    (error "markdown-tag-faces-set wants a list of pairs (tag \"face\"): a name that a tag spells, or t, and one of the faces of the editor")))
+
+(defun markdown-tags-entry-refusal (entry)
+  "Why ENTRY is not a pair of the list of faces, or nil when it is one: (TAG \"face\"), TAG a name that a tag spells (markdown-tags-name-p) or t, and the name of a face of the editor (markdown-tags-face-p)."
+  (if (not (and (listp entry) (= (length entry) 2)))
+    "markdown-tag-faces-set wants a list of pairs (tag \"face\"): two elements in an entry"
+    (if (not (markdown-tags-face-p (nth 1 entry)))
+      "markdown-tag-faces-set: the second element of a pair is the name of a face of the editor"
+      (if (or (equal (nth 0 entry) t) (markdown-tags-name-p (nth 0 entry)))
+        nil
+        "markdown-tag-faces-set: the first element of a pair is a name that a tag spells (letters, digits, a hyphen or an underscore, as one word, without the hash) or t"))))
+
+(defun markdown-tags-face-p (face)
+  "Whether FACE is the name of a face of the editor (asked of face-style, which refuses a word that is not one)."
+  (and (stringp face)
+       (condition-case nil (progn (face-style face) t) (error () nil))))
+
+(defun markdown-tags-name-p (tag)
+  "Whether TAG is a name that a tag spells: letters, digits, a hyphen or an underscore, as one word, without the hash. Read with the rule of the agenda (agenda-spans-of): the name with one hash before it is one tag whole."
+  (if (and (stringp tag) (not (string= tag "")) (not (string-contains-p "#" tag)))
+    (let ((spans (editor/commands/markdown/agenda/agenda-spans-of (concat "#" tag))))
+      (and (= (length spans) 1)
+           (= (car (nth 0 spans)) 0)
+           (= (car (cdr (nth 0 spans))) (+ (length tag) 1))))
+    nil))
+
+;; ── the face of a tag ───────────────────────────────────────────────────
+
+(defun markdown-tag-face-of (tag)
+  "The face of TAG, a name without the hash: its entry in markdown-tag-faces, else the entry keyed t, else markdown-tag-default-face."
+  (let ((entry (assoc tag markdown-tag-faces)))
+    (if entry
+      (nth 1 entry)
+      (let ((default (assoc t markdown-tag-faces)))
+        (if default
+          (nth 1 default)
+          markdown-tag-default-face)))))
+
+;; ── the ranges of a line ────────────────────────────────────────────────
+
+(defun markdown-tags-of-line (line)
+  "The ranges with a face of LINE: one by tag of the line that stands outside the code, as (start end \"face\") from the hash to the last letter of the tag. A line without a hash gives the empty list and asks nothing else."
+  (let ((text (buffer-get-line line)))
+    (if (string-contains-p "#" text)
+      (markdown-tags-outside-code text (editor/commands/markdown/agenda/agenda-spans-of text) (markdown-code-spans line))
+      (list))))
+
+(defun markdown-tags-outside-code (text spans code)
+  "Of the tags of TEXT at SPANS (the answer of agenda-spans-of), those that touch no span of CODE (the answer of markdown-code-spans): each as (start end \"face\")."
+  (let ((out (list))
+        (i 0))
+    (while (< i (length spans))
+      (let ((span (nth i spans)))
+        (if (not (markdown-tags-touch-code-p span code))
+          (setq out (cons (list (car span)
+                                (car (cdr span))
+                                (markdown-tag-face-of (substring text (+ (car span) 1) (car (cdr span)))))
+                          out))))
+      (setq i (+ i 1)))
+    (reverse out)))
+
+(defun markdown-tags-touch-code-p (span code)
+  "Whether the tag at SPAN ((start end) from its hash) shares a cell with one of the spans of CODE."
+  (let ((touch nil)
+        (i 0))
+    (while (and (null touch) (< i (length code)))
+      (let ((other (nth i code)))
+        ;; a cell is shared when each span begins before the other ends
+        (if (and (< (car span) (car (cdr other))) (< (car other) (car (cdr span))))
+          (setq touch t)))
+      (setq i (+ i 1)))
+    touch))
+
+;; ── the fontifier of the mode ───────────────────────────────────────────
+
+(defun markdown-tags-colour-line (line)
+  "Give LINE the ranges of its tags, and only those (buffer-set-face-line)."
+  (buffer-set-face-line line (markdown-tags-of-line line)))
+
+(defun markdown-tags-fontify (lines)
+  "The fontifier of the major mode markdown: colour the tags of the buffer shown. The editor hands LINES at a frame read from a buffer that changed: t, when the whole buffer is to be read (its first frame, a new list of faces, a buffer made again), else the numbers of the lines that changed. Each line is read once; the lines that did not change are not read."
+  (if (equal lines t)
+    (let ((count (buffer-line-count))
+          (i 0))
+      (while (< i count)
+        (markdown-tags-colour-line i)
+        (setq i (+ i 1))))
+    (dolist (line lines)
+      (markdown-tags-colour-line line)))
+  t)
+
+(defun markdown-tags-fontify-buffer ()
+  "Read the tags of the buffer again from its first line, with the faces in force. The buffer is coloured at the frame that follows."
+  (interactive)
+  (buffer-fontify-request)
+  t)
+
+(provide "markdown-commands/tags")
+)
