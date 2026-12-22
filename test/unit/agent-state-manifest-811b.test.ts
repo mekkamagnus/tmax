@@ -398,3 +398,92 @@ describe("#811 piece 1b — agent-of-terminal", () => {
     expect(agentOf(id)).toMatchObject({ status: "idle", label: "osc_title_idle" });
   });
 });
+
+describe("#811 piece 1b — measured on the real agent (test/fixtures/terminal-811b/claude-real-811b.json)", () => {
+  interface Moment { name: string; title: string | null; measured: { status: string; label: string } | null; lines: string[] }
+  const MOMENTS = (JSON.parse(readFileSync(join(REPO, "test/fixtures/terminal-811b/claude-real-811b.json"), "utf8")) as { moments: Moment[] }).moments;
+  const moment = (name: string): Moment => MOMENTS.find((m) => m.name === name)!;
+  /** What the engine answers for the moment NAME: its title (when it set one and WITH-TITLE) on the terminal, then its screen on a cleared one. */
+  const answer = (id: string, name: string, withTitle = true): [string | undefined, string | undefined] => {
+    const m = moment(name);
+    feed(id, "\x1b[2J\x1b[H");
+    if (withTitle && m.title !== null) feed(id, `\x1b]0;${m.title}\x07`);
+    feed(id, `${m.lines.join("\r\n")}\r\n`);
+    const agent = agentOf(id);
+    return [agent?.status as string | undefined, agent?.label as string | undefined];
+  };
+  /** The state and the label by moment. */
+  const ANSWERS: Record<string, [string, string]> = {
+    // the animated welcome goes on by itself: no rule of herdr and none of tmax
+    welcome: ["idle", "default_known_agent_idle_fallback"],
+    // the two screens of a FIRST run wait for a key: the rules of tmax, measured
+    "security-notes": ["blocked", "tmax_first_run_continue"],
+    "trust-dialog": ["blocked", "tmax_trust_dialog"],
+    // the title is read first: the rule of the title beats every rule of the screen of a lower priority
+    prompt: ["idle", "osc_title_idle"],
+    working: ["working", "osc_title_working"],
+    // the title says idle then (250): the line of the end on the screen says done (500)
+    done: ["done", "tmax_turn_done"],
+  };
+
+  test("C-8 the six moments of a REAL Claude Code in a terminal of tmax, with the title it had set", { timeout: 60_000 }, async () => {
+    expect(MOMENTS.map((m) => m.name)).toEqual(["welcome", "security-notes", "trust-dialog", "prompt", "working", "done"]);
+    const id = await withStandIn();
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    for (const m of MOMENTS) expect([m.name, ...answer(id, m.name)]).toEqual([m.name, ...ANSWERS[m.name]!]);
+    expect(agentOf(id)).toMatchObject({ agent: "claude", status: "done", title: "✳ Claude Code" });
+  });
+
+  test("C-8 without the title the screen alone is read: a line of thought says working (the rule of herdr), the end of a turn done, the two screens of a first run blocked, the prompt the idle of the fallback", { timeout: 60_000 }, async () => {
+    const id = await withStandIn();
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    // the paper: `esc to interrupt' is not on the screen yet; the line of thought `✢ Gitifying…' is, and the rule of herdr reads it
+    expect(moment("working").lines.some((l) => l.includes("esc to interrupt"))).toBe(false);
+    expect(moment("working").lines.some((l) => /^✢ .*…$/.test(l.trim()))).toBe(true);
+    expect(answer(id, "working", false)).toEqual(["working", "live_turn_working"]);
+    expect(answer(id, "prompt", false)).toEqual(["idle", "default_known_agent_idle_fallback"]);
+    expect(answer(id, "done", false)).toEqual(["done", "tmax_turn_done"]);
+    expect(answer(id, "security-notes", false)).toEqual(["blocked", "tmax_first_run_continue"]);
+    expect(answer(id, "trust-dialog", false)).toEqual(["blocked", "tmax_trust_dialog"]);
+  });
+
+  test("C-8 the paper says what the engine answered BEFORE the two rules of the first run: idle for the two screens that wait for a key", () => {
+    expect(moment("security-notes").measured).toEqual({ status: "idle", label: "default_known_agent_idle_fallback" });
+    expect(moment("trust-dialog").measured).toEqual({ status: "idle", label: "default_known_agent_idle_fallback" });
+    expect(moment("welcome").measured).toEqual({ status: "idle", label: "default_known_agent_idle_fallback" });
+    expect(moment("prompt").measured).toEqual({ status: "idle", label: "osc_title_idle" });
+    expect(moment("working").measured).toEqual({ status: "working", label: "osc_title_working" });
+    expect(moment("done").measured).toEqual({ status: "done", label: "tmax_turn_done" });
+    // the titles the program set: a star at rest, the quarters of a circle at work
+    expect(moment("prompt").title).toBe("✳ Claude Code");
+    expect(moment("done").title).toBe("✳ Claude Code");
+    expect(moment("working").title).toMatch(/^[◐◑] Claude Code$/);
+    expect(moment("welcome").title).toBeNull();
+  });
+});
+
+describe("#811 piece 1b — the reference and the inventories", () => {
+  test("C-10 the manual describes the primitive as the code answers it, and the .info is built from it; the baseline of the registry names terminal-facts and no longer agent-of-terminal", () => {
+    const source = readFileSync(join(REPO, "docs/tmax/tlisp.texinfo"), "utf8");
+    const page = (name: string): string => new RegExp(`@deffn Function ${name} [^\\n]*\\n([\\s\\S]*?)\\n@end deffn`).exec(source)?.[1]?.replace(/\s+/g, " ") ?? "";
+    const agent = page("agent-of-terminal");
+    expect(agent).toMatch(/a hashmap by terminal with @code\{id\}, @code\{agent\}, @code\{status\}, @code\{label\}/);
+    expect(agent).toMatch(/A trace on the screen is nothing/);
+    expect(agent).toMatch(/no agent is kept as exited/);
+    expect(agent).toMatch(/@code\{idle\}, @code\{working\}, @code\{blocked\}, @code\{done\} or @code\{unknown\}/);
+    expect(agent).toMatch(/the title the program set on the terminal first/);
+    expect(agent).toMatch(/Apache 2.0/);
+    expect(agent).toMatch(/agent-manifests-set/);
+    // the contract of the first piece is gone from the page (a mutant that brings a word of it back is read here)
+    expect(agent).not.toMatch(/@code\{exited\}|@code\{waiting\}|is taken for one|the agent left its trace/);
+    expect(page("terminal-facts")).toMatch(/names no agent/);
+    expect(page("agent-state-of")).toMatch(/@code\{"\(bottom N\)"\}/);
+    expect(page("agent-manifests-set")).toMatch(/no new build is needed/);
+    expect(page("regexp-test")).toMatch(/@code\{i\} \(the case folded\)/);
+    const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
+    for (const name of ["agent-of-terminal", "agent-state-of", "agent-manifest-for", "agent-manifests-set", "terminal-facts", "regexp-test"]) expect(info).toContain(`Function: ${name}`);
+    const names = readFileSync(join(REPO, ".chore44-baseline/api-names-static.txt"), "utf8").split("\n");
+    expect(names).toContain("terminal-facts");
+    expect(names).not.toContain("agent-of-terminal");
+  });
+});

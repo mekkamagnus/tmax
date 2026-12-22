@@ -175,9 +175,10 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
   const api = new Map<string, TLispFunctionImpl>();
 
   /**
-   * terminal-facts — The facts of the terminals of the editor: each a hashmap with id, folder, alive, title (the
-   * last title a program set on the terminal, or nil), output-ago (milliseconds, or nil) and programs (the names
-   * of the programs the terminal's family of processes runs, the nearest first).
+   * terminal-facts — The facts of the terminals of the editor, one hashmap by terminal.
+   * Each hashmap has id, folder, alive, title (the last title a program set on the terminal, or nil), output-ago
+   * (milliseconds, or nil) and programs (the names of the programs the terminal's family of processes runs, the
+   * nearest first).
    * Usage: (terminal-facts) → the list; (terminal-facts id) → one, or nil.
    */
   api.set("terminal-facts", (args: TLispValue[]): Either<AppError, TLispValue> => {

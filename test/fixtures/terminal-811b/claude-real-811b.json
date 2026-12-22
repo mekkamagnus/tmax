@@ -1,0 +1,191 @@
+{
+ "what": "Six moments of a REAL Claude Code (v2.1.329) in a terminal of tmax, through the real client (SPEC-811-agent-state-by-manifest.md, C-8; the measure is GRADE/811b/real-agent.test.ts of the tab, 2026-12-22). By moment: the title the program had set on the terminal, its screen (the lines that are not blank; the path of the private folder of work is <work>), and `measured`: what the engine answered when the paper was made — BEFORE the two rules of tmax for the first run (tmax_first_run_continue, tmax_trust_dialog), which these moments asked for.",
+ "when": "2026-12-22T15:09:55.702Z",
+ "cols": 120,
+ "rows": 40,
+ "moments": [
+  {
+   "name": "welcome",
+   "note": "the animated welcome screen of a HOME that never ran it: it goes on by itself",
+   "ms": 1595,
+   "title": null,
+   "measured": {
+    "status": "idle",
+    "label": "default_known_agent_idle_fallback"
+   },
+   "lines": [
+    "Welcome toaClaude Code v2.1.329",
+    "..........................................................",
+    "     *                                       █████▓▓░",
+    "                                 *         ███▓░     ░░",
+    "            ░░░░░░                        ███▓░",
+    "    ░░░   ░░░░░░░░░░                      ███▓░",
+    "   ░░░░░░░░░░░░░░░░░░░    *                ██▓░░      ▓",
+    "                                             ░▓▓███▓▓░",
+    " *                                 ░░░░",
+    "                                 ░░░░░░░░",
+    "                               ░░░░░░░░░░░░░░░░",
+    "       █████████                                        *",
+    "      ██▄█████▄██                        *",
+    "       █████████      *",
+    ".......█ █   █ █..........................................",
+    " Let's get started.",
+    " Choose the text style that looks best with your terminal",
+    " To change this later, run /theme",
+    " ❯ ✔ Auto (match terminal)",
+    "     Dark mode",
+    "     Light mode",
+    "     Dark mode (colorblind-friendly)",
+    "     Light mode (colorblind-friendly)",
+    "     Dark mode (ANSI colors only)",
+    "     Light mode (ANSI colors only)",
+    " ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+    "  1  function greet() {",
+    "  2 -  console.log(\"Hello, World!\");",
+    "  2 +  console.log(\"Hello, Claude!\");",
+    "  3  }",
+    " ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+    "  Syntax theme: Monokai Extended (ctrl+t to disable)"
+   ]
+  },
+  {
+   "name": "security-notes",
+   "note": "the security notes: the program waits for Enter",
+   "ms": 6386,
+   "title": null,
+   "measured": {
+    "status": "idle",
+    "label": "default_known_agent_idle_fallback"
+   },
+   "lines": [
+    "Welcome toaClaude Code v2.1.329",
+    "..........................................................",
+    "     *                                       █████▓▓░",
+    "                                 *         ███▓░     ░░",
+    "            ░░░░░░                        ███▓░",
+    "    ░░░   ░░░░░░░░░░                      ███▓░",
+    "   ░░░░░░░░░░░░░░░░░░░    *                ██▓░░      ▓",
+    "                                             ░▓▓███▓▓░",
+    " *                                 ░░░░",
+    "                                 ░░░░░░░░",
+    "                               ░░░░░░░░░░░░░░░░",
+    "       █████████                                        *",
+    "      ██▄█████▄██                        *",
+    "       █████████      *",
+    ".......█ █   █ █..........................................",
+    " Security notes:",
+    " 1. Claude can make mistakes.",
+    "    You're responsible for Claude's actions and should always",
+    "    review them, especially when running code.",
+    " 2. Due to prompt injection risks, only use it with code you trust",
+    "    Learn more: https://code.claude.com/docs/en/security",
+    " Press Enter to continue"
+   ]
+  },
+  {
+   "name": "trust-dialog",
+   "note": "the dialog of trust of a folder seen for the first time: No, exit is selected; it waits for a key",
+   "ms": 6882,
+   "title": null,
+   "measured": {
+    "status": "idle",
+    "label": "default_known_agent_idle_fallback"
+   },
+   "lines": [
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    " Accessing workspace:",
+    " <work>/v",
+    " Quick safety check: Is this a project you created or one you trust? (Like your own code, a well-known open source",
+    " project, or work from your team). If not, take a moment to review what's in this folder first.",
+    " Claude Code'll be able to read, edit, and execute files here.",
+    " Security guide",
+    " ❯ No, exit",
+    "   Yes, I trust this folder",
+    " Enter to confirm · Esc to cancel"
+   ]
+  },
+  {
+   "name": "prompt",
+   "note": "the prompt of Claude Code: nothing is asked",
+   "ms": 8180,
+   "title": "✳ Claude Code",
+   "measured": {
+    "status": "idle",
+    "label": "osc_title_idle"
+   },
+   "lines": [
+    "           Claude Code v2.1.329",
+    "           glm-5.4[1m] with medium effort · API Usage Billing",
+    " ▐█▟███▟   <work>/v",
+    "▎ Auto mode is now Claude Code's default permission mode.",
+    "▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and",
+    "▎ prompt injection before executing, runs the ones it assesses as lower-risk, and blocks the rest.",
+    "▎ https://code.claude.com/docs/en/permission-modes",
+    "                                                                                                    ◐ medium · /effort",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker · restart with CLAUDE_CODE_FORCE_SESSION_PE…",
+    "  v -> glm-5.4[1m]",
+    "  -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)"
+   ]
+  },
+  {
+   "name": "working",
+   "note": "a turn that goes on (the first sample read working)",
+   "ms": 9527,
+   "title": "◐ Claude Code",
+   "measured": {
+    "status": "working",
+    "label": "osc_title_working"
+   },
+   "lines": [
+    " ▐▛███▛█   Claude Code v2.1.329",
+    "▝▜██████▀  glm-5.4[1m] with medium effort · API Usage Billing",
+    " ▝▝   ▝▝   <work>/v",
+    "▎ Auto mode is now Claude Code's default permission mode.",
+    "▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and",
+    "▎ prompt injection before executing, runs the ones it assesses as lower-risk, and blocks the rest.",
+    "▎ https://code.claude.com/docs/en/permission-modes",
+    "❯ Reply with the single word pong and nothing else.",
+    "✢ Gitifying…",
+    "                                                                                                    ◐ medium · /effort",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker · restart with CLAUDE_CODE_FORCE_SESSION_PE…",
+    "  v -> glm-5.4[1m]",
+    "  -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)"
+   ]
+  },
+  {
+   "name": "done",
+   "note": "the turn ended: the answer and the line of the end are on the screen, the prompt is back",
+   "ms": 15538,
+   "title": "✳ Claude Code",
+   "measured": {
+    "status": "done",
+    "label": "tmax_turn_done"
+   },
+   "lines": [
+    " ▐▛███▛█   Claude Code v2.1.329",
+    "▝▜██████▀  glm-5.4[1m] with medium effort · API Usage Billing",
+    " ▝▝   ▝▝   <work>/v",
+    "▎ Auto mode is now Claude Code's default permission mode.",
+    "▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and",
+    "▎ prompt injection before executing, runs the ones it assesses as lower-risk, and blocks the rest.",
+    "▎ https://code.claude.com/docs/en/permission-modes",
+    "❯ Reply with the single word pong and nothing else.",
+    "⏺ pong",
+    "✻ Sautéed for 5s · done 11:09 PM",
+    "                                                                                                    ◐ medium · /effort",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "❯",
+    "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+    "  ⚠ Transcript saving is off — inherited CLAUDE_CODE_CHILD_SESSION marker · restart with CLAUDE_CODE_FORCE_SESSION_PE…",
+    "  v -> glm-5.4[1m] | ctx:1%",
+    "  -- INSERT -- ⏵⏵ auto mode on (shift+tab to cycle)"
+   ]
+  }
+ ]
+}

@@ -44,7 +44,6 @@
 # #503, round 2: 480 -> 481 — string-display-width (it was a builtin of the stdlib; in an editor the entry of the API
 # answers, with the width of a tab of the config).
 add-hook
-agent-of-terminal
 append-file
 aref
 aset
@@ -479,6 +478,7 @@ syntax-set-language
 syntax-tokenize-line
 tab-width-get
 tab-width-set
+terminal-facts
 terminal-height-get
 terminal-view-behind-p
 terminal-view-current-terminal

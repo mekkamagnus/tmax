@@ -97,6 +97,8 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // terminal-view-name, terminal-view-sync, terminal-view-behind-p, terminal-view-kept-count, terminal-view-scroll-bytes).
     // #691: 488 -> 490 — markdown-headings and ast-definitions (the index of a buffer: its headings, its definitions).
     // #811: 490 -> 491 — agent-of-terminal (the agents in the terminals of the editor and their state: a fact).
+    // #811 piece 1b: 491 -> 491 — agent-of-terminal becomes T-Lisp (the manifests and the engine); terminal-facts takes
+    // its place (the programs of the family of a terminal, its title, the time of its last output: facts alone).
     // #807: 491 -> 493 — popup-at-point-show / popup-at-point-hide (the popup at a point of the buffer: a display primitive).
     // #807 piece 2: 493 -> 496 — run-after / cancel-timer (the timer the trigger arms its pause with) and
     // popup-at-point-open-p (whether a popup at a point stands in the model now: the fire of the trigger reads it).

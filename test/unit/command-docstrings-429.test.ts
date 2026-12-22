@@ -183,8 +183,11 @@ const OF_713 = ["major-mode-prefix-bindings"];
  *  `markdown-tag-table`, the table of the list of the tags; piece 3 adds `buffer-index-style`, the completion
  *  style of the list: the 1684). */
 const OF_690 = ["buffer-index-accept", "buffer-index-pick", "buffer-index-preview", "buffer-index-style", "buffer-index-table", "markdown-tag-table"];
-/** #811 adds its one (agent-of-terminal: the agents in the terminals, a fact): the 1693 with the eight of #826. */
-const OF_811 = ["agent-of-terminal"];
+/** #811 adds its one (agent-of-terminal: the agents in the terminals): the 1693 with the eight of #826.
+ *  #811 piece 1b makes it T-Lisp, with the engine and its setter beside it (agent-state-of, agent-manifest-for,
+ *  agent-manifests-set), and adds two primitives of TypeScript: terminal-facts (the facts of a terminal) and
+ *  regexp-test (a pattern with its flags). */
+const OF_811 = ["agent-manifest-for", "agent-manifests-set", "agent-of-terminal", "agent-state-of", "regexp-test", "terminal-facts"];
 /** #807 (piece 1) adds its two, primitives of TypeScript which are not commands: the popup at a point of the buffer
  *  (`popup-at-point-show`, `popup-at-point-hide`). With it the callables are the 1699: the 1697 of main after #805
  *  and these two. */

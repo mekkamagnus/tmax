@@ -1,6 +1,5 @@
 (defmodule editor/agents/state
-  (export agent-of-terminal agent-manifests agent-manifests-set agent-manifest-for agent-state-of
-          agent-rule-matches-p)
+  (export agent-of-terminal agent-manifests agent-manifests-set agent-manifest-for agent-state-of)
 
 ;; state.tlisp --- #811 piece 1b: the state of an agent in a terminal of the editor, read from what the program
 ;; draws by rules in a MANIFEST OF DATA (SPEC-811-agent-state-by-manifest.md). TypeScript answers facts alone
@@ -85,8 +84,8 @@ Usage: (agent-manifests-set (cons my-manifest (agent-manifests)))"
   (setq agent-manifests manifests))
 
 (defun agent-manifest-for (programs)
-  "The manifest of the first program of PROGRAMS that one names: the programs of a terminal, the nearest first.
-Answers nil when no manifest names one, or PROGRAMS is nil."
+  "The manifest of the first program of PROGRAMS that one names.
+The programs are those of a terminal, the nearest first; nil when no manifest names one, or PROGRAMS is nil."
   (let ((found nil) (rest programs))
     (while (and (not (null rest)) (null found))
       (dolist (manifest agent-manifests)
@@ -187,9 +186,9 @@ region reads of LINES — the lines of the screen that are not blank."
   "The priority of RULE; a rule without one has none (0)."
   (if (hashmap-get rule "priority") (hashmap-get rule "priority") 0))
 (defun agent-state-of (manifest title lines)
-  "The state an agent is in by MANIFEST, the TITLE of its terminal and the LINES of its screen that are not blank:
-a hashmap with `state' and `label'. The first rule that matches (the rules are in the order of their priority)
-gives them; when none matches the state is `idle' and the label says it is the fallback."
+  "The state an agent is in, by its MANIFEST, the TITLE of its terminal and the LINES of its screen that are not blank.
+A hashmap with state and label. Of the rules that match, the one with the highest priority gives them (a rule
+without a priority has none); when none matches the state is `idle' and the label says it is the fallback."
   (let ((rules (hashmap-get manifest "rules")) (answer nil))
     ;; every rule is read: the match of the HIGHEST priority wins, whatever the order of the file (a rule without
     ;; a priority has none: 0); of two of the same priority the first in the file
@@ -224,8 +223,9 @@ nil when no manifest names a program of its family — the program is the identi
                    "title" (hashmap-get fact "title"))))))
 
 (defun agent-of-terminal (&optional id)
-  "The agents of the terminals of the editor: the program each terminal RUNS is its identity, and its state is
-read from the title it set and the bottom lines of its screen by the manifest of that program (idle, working,
+  "The agents of the terminals of the editor, with the state of each.
+The program each terminal RUNS is its identity, and its state is read from the title it set and the bottom lines
+of its screen by the manifest of that program (idle, working,
 blocked, done or unknown). Each is a hashmap with id, agent, status, label, folder, alive and title. A terminal
 whose family runs no known program is no agent, whatever its screen holds.
 Usage: (agent-of-terminal) → the list; (agent-of-terminal id) → one, or nil."

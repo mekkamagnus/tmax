@@ -136,8 +136,13 @@ const writeManifest = (id: string, lines: { program: string; aliases: string[]; 
 const TMAX_OWN: Record<string, { program: string; aliases: string[]; rules: Rule[] }> = {
   claude: {
     program: "claude", aliases: ["claude-code"],
-    // The marker of the first piece (SPEC-811-agent-of-terminal.md): a turn that ended, the prompt not back yet.
-    rules: [{ id: "tmax_turn_done", state: "done", priority: 500, region: "bottom_non_empty_lines(12)", line_regex: ["· done \\d{1,2}:\\d\\d"], not: [{ contains: ["esc to interrupt"] }] }],
+    // The marker of the first piece (SPEC-811-agent-of-terminal.md): a turn that ended; it stays until the line leaves the screen.
+    // The two screens of a FIRST run (a HOME that never ran it), measured in a real client (SPEC-811-agent-state-by-manifest.md,
+    // C-8; test/fixtures/terminal-811b/claude-real-811b.json): no rule of herdr knows them, and each waits for a key.
+    // The welcome screen before them goes on by itself: no rule, the idle of the fallback.
+    rules: [{ id: "tmax_turn_done", state: "done", priority: 500, region: "bottom_non_empty_lines(12)", line_regex: ["· done \\d{1,2}:\\d\\d"], not: [{ contains: ["esc to interrupt"] }] },
+    { id: "tmax_trust_dialog", state: "blocked", priority: 980, region: "whole_recent", contains: ["trust this folder", "Enter to confirm", "Esc to cancel"] },
+    { id: "tmax_first_run_continue", state: "blocked", priority: 900, region: "bottom_non_empty_lines(8)", contains: ["Press Enter to continue"] }],
   },
   codebuddy: { program: "codebuddy", aliases: [], rules: [] },
 };
@@ -162,7 +167,7 @@ for (const file of files) {
     program: manifest.id, aliases: [...(manifest.aliases ?? []), ...(own?.aliases ?? [])].filter((a, i, l) => l.indexOf(a) === i && !a.startsWith("herdr:")),
     source: `herdr ${manifest.version}, ${LICENSE}`,
     rules: all, dropped: lost,
-    note: `a TRANSLATION of ${file} of herdr ${manifest.version}; its copyright is its authors'${own ? "; the rule tmax_turn_done is the marker of the first piece" : ""}`,
+    note: `a TRANSLATION of ${file} of herdr ${manifest.version}; its copyright is its authors'${own ? "; tmax_turn_done is the marker of the first piece and the two of the first run were measured in a real client" : ""}`,
   });
   carried += kept.length;
   dropped += lost.length;

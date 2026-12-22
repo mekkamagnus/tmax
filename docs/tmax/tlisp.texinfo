@@ -1497,6 +1497,17 @@ Return true when @var{str} contains @var{needle}.
 Escape @var{str} for use as a regular-expression literal.
 @end deffn
 
+@deffn Function regexp-test pattern text @r{[}flags@r{]}
+Say whether @var{pattern} matches @var{text} somewhere: @code{t} or
+@code{nil}.  The pattern is written for the Unicode mode of the regular
+expressions of JavaScript; @var{flags}, a string, adds @code{i} (the case
+folded), @code{m} (@code{^} and @code{$} on each line) or @code{s}
+(@code{.} matches a newline).  A pattern or a flag that is not known is an
+error.
+@example
+(regexp-test "B" "abc" "i")                                             ; => t
+@end example
+@end deffn
 @deffn Function string-match-spans pattern str @r{[}case-sensitive@r{]}
 Return match spans for regular-expression @var{pattern}.
 @end deffn
@@ -7973,32 +7984,94 @@ terminal they start.
 @end deffn
 
 @deffn Function agent-of-terminal &optional id
-Give the coding agents that run in the terminals of the editor, and what each
-is doing: a hashmap by terminal with @code{id}, @code{agent}, @code{status},
-@code{folder} (the folder the terminal was opened in) and @code{alive} (whether
-the shell of the terminal runs: a terminal answers @code{exited} with
-@code{alive} true when the agent ended and its shell goes on).  Without @var{id}
-the answer is the list of
-the terminals that run an agent now or are known to have run one; with
-@var{id}, the hashmap of that terminal, or @code{nil} when no agent is known
-there.  A terminal is known to have run an agent when the primitive was asked
-while the agent ran (the terminal keeps it) or when the agent left its trace
-on the screen of the terminal (the footer of Claude Code; a terminal whose
-screen merely shows that footer is taken for one).  The agent is the
-name of a program started by the shell of the terminal, or by a program it
-started (@code{claude}, @code{codebuddy}): the name of the program alone, or
-the name of the script an interpreter runs (@code{node}, @code{bun},
-@code{sh}, @code{bash}, @code{env}), never a path or a word among its
-arguments.  The status is read from the last rows of the screen of the
-terminal: @code{working}, @code{waiting} (for you), @code{done}, @code{idle},
-@code{exited} (the program of the agent ended) or @code{unknown} (the table of
-processes could not be read and the terminal is alive).  One read of the table
-of processes is made by call: the primitive is asked when a list opens, never
-at a key.  The example names no terminal.
+The agents of the terminals of the editor, with the state of each: a hashmap
+by terminal with @code{id}, @code{agent}, @code{status}, @code{label} (the
+rule that gave the state, or @code{default_known_agent_idle_fallback} when
+none matched), @code{folder} (the folder the terminal was opened in),
+@code{alive} (whether the shell of the terminal runs) and @code{title} (the
+last title the program set on the terminal, or @code{nil}).  Without
+@var{id} the answer is the list of the terminals that run an agent; with
+@var{id}, the hashmap of that terminal, or @code{nil} when no agent runs
+there.  The identity of an agent is the PROGRAM a terminal runs: the name
+of a program started by the shell of the terminal or by a program it
+started (@code{claude}, @code{codex}, @code{gemini}, @code{pi}, @dots{}),
+the name of the program alone, or under an interpreter (@code{node},
+@code{bun}, @code{sh}, @code{bash}, @code{env}) the name of the program it
+runs; never a path and never a word among its arguments.  A trace on the
+screen is nothing: a shell that merely printed the footer of Claude Code is
+no agent.  After the program of an agent ended the terminal is no agent and
+is not in the list: no agent is kept as exited.
+The state (@code{idle}, @code{working}, @code{blocked}, @code{done} or
+@code{unknown}) is what the program draws, read by the rules of a manifest
+of data, one file by agent under @code{src/tlisp/core/agents/}: the title
+the program set on the terminal first, then the lines at the end of its
+screen.  Of the rules that match, the one with the highest priority gives
+the state; when none matches the state is @code{idle} and the label says so
+(@code{blocked} is strict on purpose).  The manifests of herdr are carried
+under Apache 2.0 (@code{scripts/translate-agent-manifests.ts} writes the
+files); an init corrects the rules without a new build with
+@code{agent-manifests-set}.  One read of the table of processes is made by
+a call (@code{terminal-facts}): ask for the list when it opens, never at a
+key.  The example names no terminal.
 @example
 (agent-of-terminal "term-no-such-one")                                     ; => nil
 @end example
 @end deffn
+
+@deffn Function agent-state-of manifest title lines
+Give the state of an agent by its @var{manifest}, the @var{title} of its
+terminal and the @var{lines} of its screen that are not blank: a hashmap
+with @code{state} and @code{label}.  A manifest is a hashmap with
+@code{program}, @code{aliases}, @code{source} and @code{rules}; a rule has
+@code{id}, @code{state}, @code{priority}, @code{region} and its match.  A
+region is a string: @code{"title"} reads the title, @code{"(bottom N)"} the
+last N lines, @code{"screen"} every line.  The match is @code{regex} (a
+pattern of the text of the region as a whole, with @code{regex-flags}),
+@code{line-regex} (a pattern of one line, with @code{line-flags}),
+@code{contains} (every string, in the text, the case kept), and
+@code{any}, @code{all}, @code{not} of sub-conditions; every key a rule has
+must hold, and a rule without a match matches nothing.  A rule without a
+priority has none (0).
+@example
+(agent-state-of (hashmap "rules" nil) nil nil)                             ; => a hashmap: idle, the fallback
+@end example
+@end deffn
+
+@deffn Function agent-manifest-for programs
+Give the manifest of the first program of @var{programs} that one names,
+by its @code{program} or by one of its @code{aliases}: the programs of the
+family of a terminal, the nearest first.  @code{nil} when no manifest names
+one.
+@example
+(hashmap-get (agent-manifest-for (list "zsh" "claude-code")) "program")   ; => "claude"
+@end example
+@end deffn
+
+@deffn Function agent-manifests-set manifests
+Make @var{manifests} the manifests the engine reads, in their order: the
+first that names a program wins.  For an init that adds an agent or
+corrects the rules of one: no new build is needed.
+@example
+(agent-manifests-set (cons my-manifest (agent-manifests)))
+@end example
+@end deffn
+
+@deffn Function terminal-facts &optional id
+Give the facts of the terminals of the editor, one hashmap by terminal:
+@code{id}, @code{folder}, @code{alive}, @code{title} (the last title a
+program set on the terminal, or @code{nil}), @code{output-ago} (the
+milliseconds since its last output, or @code{nil}) and @code{programs}
+(the names of the programs the family of the terminal runs, the nearest
+first; the empty list when the table of processes could not be read).
+TypeScript answers these facts alone and names no agent: the manifests and
+the engine are T-Lisp (@code{agent-of-terminal}).  Without @var{id} the
+answer is the list; with @var{id}, the hashmap of that terminal, or
+@code{nil}.  One read of the table of processes is made by a call.
+@example
+(terminal-facts "term-no-such-one")                                        ; => nil
+@end example
+@end deffn
+
 
 @deffn Command shell-exit
 Leave the terminal mode: the editor is in its normal mode on the view of
