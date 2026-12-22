@@ -43,6 +43,20 @@ primitives (C-11).
 - 2026-12-22, at about 18:40, the same dialog: "Queue it" (the issue joins the queue).
 - 2026-12-22, the ask of the user: "tags in markdown-mode colorized" (the issue #840 quotes it).
 
+- 2026-12-23, at about 03:26, a dialog of the lead (the order `TAGS840-ORDER.md`, its last block): "These five
+  (Recommended)" — Q-1, the default colours of the five state tags (todo `help-key`, next `help-link`, doing
+  `help-mode-name`, completed `help-note`, cancelled `error`; a tag that is not named has the default face), each
+  changed from the init file by `markdown-tag-faces-set`.
+- 2026-12-23, at about 03:26, the same dialog: "Tag over heading (Recommended)" — Q-7: a face is drawn OVER a
+  token, property by property; a tag on a heading has its own colour. This changes F1-6 of SPEC-423.
+- 2026-12-23, at about 03:26, the same dialog: "Not coloured (Recommended)" — Q-3: a state tag inside inline code on
+  a heading is not coloured, and the agenda counts that heading for now; the agenda learning to skip a tag inside
+  inline code is filed by the lead as its own issue at the landing.
+- 2026-12-23, at about 03:26, the same dialog: "Tag colours own it (Recommended)" — Q-8: the fontifier owns the
+  ranges of the lines of a Markdown buffer; a face set by hand stands until the next frame.
+- 2026-12-23, the same dialog: Q-2, Q-4, Q-5 and Q-6 stand as built on their recommended options (the user answered
+  otherwise on none).
+
 ## Criteria
 
 | ID | Criterion | Evidence |
@@ -89,45 +103,50 @@ commit of its own that says why.
 
 ## Open (proposals, until the user decides)
 
-A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
+The eight points are DECIDED on 2026-12-23 (the labels under "Decisions of the user"); each keeps its line
+below, as rules/specs.md asks. A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1. The piece goes on at once on the recommended option.
 
 - **Q-1 (asks)** The faces of the five state tags among the nine faces of the editor, and the
   default face of a tag that is not named. Recommended: `todo` `help-key`, `next` `help-link`,
   `doing` `help-mode-name`, `completed` `help-note`, `cancelled` `error`, and `help-count` for a
   tag that is not named; the entry `(t "face")` of the list is that default. Built on it (C-4).
-  State: open.
+  DECIDED 2026-12-23: "These five (Recommended)".
 - **Q-2 (asks)** What is code, where a tag is not coloured: a fenced code block by the rule of
   the scanner of the headings; a span of inline code across the lines of a paragraph, ended by a
   blank line, a fence or the end of the buffer; an indented code block (four spaces) is NOT code,
   as the scanner of the headings and the agenda read it (a list item nested under another keeps
-  its tags). Built on it (C-3). State: open.
+  its tags). Built on it (C-3). The user answered otherwise on none of the four that were not put:
+  it stands as built. DECIDED 2026-12-23: as built on the recommended option.
 - **Q-3 (asks)** A state tag inside inline code on a heading (`## show `#todo` here`): the agenda
   scanner reads no inline code, so that heading is a task of the agenda and its tag is not
   coloured. Recommended: the piece keeps the rule of the issue (the tag in inline code is not
   coloured) and the agenda learns to skip a tag inside inline code in its own piece; C-9 holds
-  on every heading whose tags stand outside code. Built on it. State: open.
+  on every heading whose tags stand outside code. Built on it. DECIDED 2026-12-23: "Not coloured (Recommended)";
+  the agenda's skip of a tag inside inline code is filed by the lead as its own issue at the landing.
 - **Q-4 (asks)** The first frame of a buffer reads the whole buffer once (measured in the record,
   M-4). Recommended: leave as it is; a later piece can read the lines of the window first. Built
-  on it. State: open.
+  on it. DECIDED 2026-12-23: as built on the recommended option.
 - **Q-5** A span of inline code that is not closed before a line that starts another block (a
   heading, a list item, a block quote): the piece reads the paragraph as ended by a blank line, a
   fence or the end of the buffer alone, so a tag on that line can be read as inside the span
-  where CommonMark ends the paragraph there. Recommended: leave. State: open.
+  where CommonMark ends the paragraph there. Recommended: leave. DECIDED 2026-12-23: as built on the recommended option.
 - **Q-6** A markdown buffer shown in a pane that is not focused is coloured when it becomes the
-  buffer shown (the pass reads the buffer shown alone). Recommended: leave. State: open.
+  buffer shown (the pass reads the buffer shown alone). Recommended: leave. DECIDED 2026-12-23: as built on the
+  recommended option.
 - **Q-7 (asks)** A tag on a heading was not coloured on the screen: a heading is one token of the
   theme, and SPEC-423 drew a face under the tokens. (a) a face is drawn over a token, property by
   property; (b) keep SPEC-423 and carry the tags on the wire as a family of their own, as the
   flash; (c) keep SPEC-423: a tag on a heading keeps the colour of the heading. Recommended: (a).
-  Built on it (C-15). State: open.
+  Built on it (C-15). DECIDED 2026-12-23: "Tag over heading (Recommended)".
 - **Q-8** A range with a face set by hand (`buffer-set-face`) in a buffer whose major mode has a
   fontifier — a Markdown buffer with its tags — stands until the next frame, and `buffer-face-clear`
   is undone at it: the frame reads the buffer whole and the fontifier leaves the tags alone on every
   line (round 2). (a) leave: the fontifier owns the ranges of the lines of its buffer (built; the
   reference and the manual say it); (b) a range set by hand stands beside the tags. Recommended:
   (a): no user and no module of the editor sets a face on a Markdown buffer today, and the help
-  pages, the only users of a face, are not in a mode that has a fontifier. State: open.
+  pages, the only users of a face, are not in a mode that has a fontifier. DECIDED 2026-12-23: "Tag colours own it
+  (Recommended)".
 
 ## Out of this piece
 
