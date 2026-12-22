@@ -215,6 +215,28 @@ their round.
 - **The one commit after the chain, on `cb8bc9e9`** (`logs/after-chain-cb8bc9e9.log`, 06:35 to 06:42, 19 files through the runner): all green — the three typechecks, the playbooks (3 passed), the measure, scratch-buffer-805 (8 rows, 22 lines `KEY805`), scratch-adopt-805, server-start-editor, undo-per-buffer-452, workspace-not-written-back-504, manual-mode-keys-470, manual-keys-470, special-forms-428, special-forms-428-real, symbols-436, eval-435, description-rules-447, command-docstrings-429, view-of-next-buffer-420, alt-chord-399 (40 pass), reconnect-tui (19 pass). **The rows of the piece under contention** (three runs of the file at the same moment while another tab held the lock: `logs/row-firm-load-1.log`, `-2`, `-3`): 8 pass in each; in the third, beside them, special-forms-428-real 2 pass and alt-chord-399 40 pass.
 - **Why no second suite on `cb8bc9e9`:** the commit between the head of the chain and the head of this round changes one file, the rows of the piece, and no behaviour (`git diff --name-only b7397d20..cb8bc9e9`); the suite ran on the head before it, as for the commits of documentation after a chain in RECORD-690 and RECORD-453.
 
+## Round 5 — 2026-12-22
+
+- **Head:** named in the commit after this section. **Grader:** glm-5.4[1m]. **Two heads hold the evidence:** the chain of the end ran on `6e5ab4ce` (on main `661f325b`; under the lock from 07:41:25 to 08:28:55) — the head after every commit of the piece, as the coach of round 4 asked; then main moved once more (`c1fb14c9`: three commits of the engine, `adws/`, one test file of the ADW flow and an RFC; no file meets the piece's), the branch was rebased, and the LIGHTER SET ran on the head that lands. The summary `GRADE/805/round-5/SUMMARY.md` is written by `GRADE/805/summarize.ts 5 e294792a 6e5ab4ce`.
+- **Verdict:** pending.
+- **Coach:** pending.
+- **Classes:** pending.
+- **Fix:** pending.
+- **Tokens (bytes / 4):** pending.
+
+### Measured for round 5 (every number read from its log)
+
+- **The chain of the end on `6e5ab4ce`** (`GRADE/805/landing/`; its logs carry the head in their names):
+  - The mutation walk (`landing/mutation-walk-6e5ab4ce.log`; 29 mutants, six on the bodies of the two commands of the piece): every mutant killed (29 of 29), every control green (19).
+  - The full unit suite (`landing/landing.suite-of-the-branch-6e5ab4ce.log`): 9713 pass, 10 skip, 17 fail, 9741 rows across 493 files, 1403 s. **By name** against the baseline of main `661f325b` (`landing/landing.compare-5.log`; the baseline was made once under the lock, 07:11:53 to 07:40:55, 20 failing names): 16 AS ON MAIN, 1 NEW, 4 GONE. **The NEW name alone on the tree of main** (`landing/landing.alone-5.log`): 1 ran alone, 0 red there (#290, a row about the precedence of a git tag). The four GONE are red on main and green on the branch (the rows THE PROOF of `definition-source-426-real` and of `special-forms-428-real`, a row of `hscroll-497-client`, a row of the contracts of the suite). The row of the keys of the piece is not among the red: it held inside the suite.
+  - The sweep (`landing/landing.sweep-6e5ab4ce.log`): 64 passed, 1 failed in 378.36 s — `eval-47-tabs-viewport-misc`, the failure known on main.
+  - The typechecks (`logs/landing-typechecks-6e5ab4ce.log`): typecheck:src exit 0, typecheck:test exit 0, typecheck (whole) exit 0.
+  - The playbooks (`logs/landing-playbooks-6e5ab4ce.log`): `eval-23-save-some-buffers` 6.83 s, `eval-27-eval-last-sexp-buffer` 9.09 s, `_smoke`; 3 passed in 20.18 s.
+  - The keys in a real client (`logs/landing-measure-keys-6e5ab4ce.log`: 22 lines `MEASURE805`; `logs/landing-neighbours-a-6e5ab4ce.log`: 25 lines `KEY805`).
+  - The neighbours, three lists: green but `save-as-mode-detect` (1 fail, AS ON MAIN).
+- **The rebase on main `c1fb14c9`** and what ran after it: 29 commits, no conflict marker at any, the files that lost lines against main are the piece's own removals, both Info files reproduce from the merged sources. **The lighter set on the head that lands** (the order of the tab for a rebase whose delta does not touch the piece; RECORD-811 did the same after its two rebases): the sweep once under the lock (`landing/landing.sweep-once-e294792a.log`: 64 passed, 1 failed in 386.09 s, `eval-47`), and 20 files through the runner (`logs/lighter-set-e294792a.log`): the three typechecks (exit 0 each), the playbooks (3 passed), the measure of the keys, scratch-buffer-805 (8 rows, 25 lines `KEY805`), scratch-adopt-805, server-start-editor, undo-per-buffer-452, workspace-not-written-back-504, manual-mode-keys-470, manual-keys-470, special-forms-428, special-forms-428-real, symbols-436, eval-435, description-rules-447, command-docstrings-429 (the counts re-typed after the rebase: the 281 commands and the 1697 callables), tlisp-repl-393, editor-api-registry, view-of-next-buffer-420, alt-chord-399 (40 pass), reconnect-tui (19 pass) — all green.
+- **Why no second suite after that rebase:** the delta of main touches no file of the piece and no file its rows read (`git diff --name-only 661f325b c1fb14c9` against the files of the branch: none in common); the suite of the chain ran on the head right before it.
+
 ## Evidence (written once, at the end)
 
 - **Full unit suite:** pending.
