@@ -1,0 +1,62 @@
+# RECORD-807 — the record of the run of the completion at point (#807, piece 2)
+
+The history of the rounds of `SPEC-807-completion-at-point.md`. A section is added after each round, and a
+line by finding in the table; nothing that is written is reworded, but for the Status of a finding,
+which each round brings up to date. A correction is a new line that says what it corrects. This
+file is never read whole in a round: a round reads the spec, the section of the round before, and the
+table of findings. Rule: `rules/specs.md`.
+
+## Findings
+
+One line by finding. A finding that is fixed stays here with the round that closed it. The Status
+names rounds, never a sha: the commits of a fix are named, by sha and subject, in the section of
+their round.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+
+## Measured before round 1
+
+Every measure was taken on the branch at its start (from main `db0b8056`) in a daemon of the test's own
+process on a private socket, the real terminal client in a pseudo-terminal; a time is the LEAST of the
+runs its line names. The logs are under `GRADE/807p2/logs/` (not committed).
+
+- **M-1 — the census of the keys, before one is bound** (`probe-keys.test.ts`, `logs/probe-keys-2.log`;
+  the resolver of an editor of the process, then the real client in the insert state, a buffer of each
+  major mode the piece touches: `probe.tlisp` (lisp), `probe.md` (markdown), `probe.txt` (text),
+  `*scratch*` (lisp-interaction)). The resolver in the insert state: `M-/` bound to nothing; `C-p`
+  bound to nothing (in the normal state it is the cursor up); `C-n` the word of the ghost
+  (`fikra-ghost-accept-word`; in the normal state the cursor down); `Tab` bound to nothing in the
+  resolver (the handler of the insert state owns it). Through the real client, in the insert state, in
+  every buffer probed: `M-/` says `Unbound key: M-/` and the buffer does not change; `C-p` says
+  `Unbound key in insert mode: C-p` and the buffer does not change; `C-n` runs the word of the ghost
+  (an empty status, no change of the text — the ghost inactive); `Tab` inserts a tab. A first run of
+  the probe (`logs/probe-keys-1.log`) started the client before any file was open, and its `takeKeys`
+  failed for its own setup (the key `l` moved on an empty first line); the run above opens the first
+  file before the client starts.
+- **M-2 — the timer census** (a search, not a run): no timer primitive answers to T-Lisp
+  (`rg -n "run-with-timer|idle-timer|setTimeout" src --glob '*.tlisp'`: nothing); the timers of
+  TypeScript are the flash (one span and its TTL, `src/editor/api/flash-ops.ts`), the which-key
+  (`src/editor/utils/which-key-state.ts`), the expiry of a confirmation
+  (`src/editor/api/confirmation-service.ts`), the auto-save of a workspace
+  (`src/server/server.ts`, `scheduleDirtyWorkspaceSave`), and two ticks that evaluate T-Lisp from a
+  timer (`src/editor/tlisp-api.ts:226` and `:256`, the fikra spinner and the ADW view: the precedent of
+  `ctx.evalTlisp` under `reportCallbackResult`). `run-after` and `cancel-timer` are new.
+- **M-3 — the transport of a popup set with no key in flight** (a reading of the code): a popup set in
+  the model by a timer reaches no frame today — `frameToEditorState` (`src/server/server.ts:1538`)
+  reads `frame.atPointPopup`, written only by `syncEditorToFrame` on an RPC op — and the client's
+  snapshot (`src/client/repaint-decision.ts:45`) compares no popup field, so a poll does not repaint
+  for one. Which-key rides its status message (in the snapshot); the completion sets no message. The
+  piece adds the two hops: the listener of the state of the editor hands the popup to the frame the
+  scope of the mutation names (a key press names its frame; a timer names the frame it was armed
+  from), and the popup is in the client's snapshot.
+- **M-4 — the sources census** (a search): the completion stack answers prompts (M-x, the buffers, the
+  files, the skills, the notes of the vault); nothing completes at a point of a buffer; the name
+  `completion-at-point` is free (the Markdown module's own completion is `markdown-complete-*`).
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
+make is written `none`, with its reason in a clause.
+
+- (to be written at the end)
