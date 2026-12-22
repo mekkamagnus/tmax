@@ -34,6 +34,8 @@ their round.
 | F-18 | 4 | C-9 | MINOR | Two items of the manual said the status line shows `Eval error:` on a failed form; every error path writes the status twice and the second write (`log-message`) is seen: `eval-print-last-sexp: …`, `eval-buffer (<buffer>): …`. No row was red for it | fixed in `2dea66e9` (the manual, from the measure `logs/measure-status-of-errors.log`) and `d4e7934a` (the rows that pin the status line; one write of the status in the two commands of the piece); to close at round 5 |
 | F-19 | 4 | record, spec | MINOR | Three lines typed where a read exists: the prompt called `b7397d20` "the head before the change of Q-6"; the header of the summary printed its invocation unexpanded; the line of Q-6 was set inside the entry of 17:08 in the decisions of the user | fixed after round 4 (`be2eb0b3` for the spec; the kit reads git and its arguments); to close at round 5 |
 | F-20 | 4 | C-10 | MINOR | The line of measure `KEY805 key=q bytes=1b71` did not say how its two keys were written, so a reader could not tell whether `M-q` or Escape then `q` arrived | fixed in `d4e7934a`: one printer for every key typed (the name, how the bytes were written, the binding of the name, the status, the effect); to close at round 5 |
+| F-21 | 5 | record | MINOR | The summary of round 5 says that what ran after the chain is in "the log `after-chain-e294792a.log`": no log of that name exists; the log is `lighter-set-e294792a.log`. The name was typed in the kit (`GRADE/805/summarize.ts`, not committed), the class of F-19 | the kit reads the name of the log from the folder (after round 5; no commit of the piece); to close by the lead's reading |
+| F-22 | 5 | C-10 | MINOR | The line `KEY805 key=Escape … (3 keys) bytes=69581b` names "Escape" where three keys were typed (`i`, `X`, Escape), and prints the binding of Escape alone; the bytes and the count let a reader tell what arrived | open — under "Out of this piece" of the spec (a label of one line of measure; the loop stopped at the bar) |
 
 ## Measured before round 1
 
@@ -218,11 +220,11 @@ their round.
 ## Round 5 — 2026-12-22
 
 - **Head:** named in the commit after this section. **Grader:** glm-5.4[1m]. **Two heads hold the evidence:** the chain of the end ran on `6e5ab4ce` (on main `661f325b`; under the lock from 07:41:25 to 08:28:55) — the head after every commit of the piece, as the coach of round 4 asked; then main moved once more (`c1fb14c9`: three commits of the engine, `adws/`, one test file of the ADW flow and an RFC; no file meets the piece's), the branch was rebased, and the LIGHTER SET ran on the head that lands. The summary `GRADE/805/round-5/SUMMARY.md` is written by `GRADE/805/summarize.ts 5 e294792a 6e5ab4ce`.
-- **Verdict:** pending.
-- **Coach:** pending.
-- **Classes:** pending.
-- **Fix:** pending.
-- **Tokens (bytes / 4):** pending.
+- **Verdict:** C-1 to C-12 MET. F-14 to F-20 CLOSED at the head; F-9 OPEN (MINOR, parked with #818 by the spec). `GRADE: 9/10` — the bar, at round 5; the loop stops at the first 9 (no coach, no fix).
+- **Coach:** none (a round at the bar).
+- **Classes:** none open in the piece. Two MINOR read by the grader: F-21 (a name typed in the kit where the folder can be read) and F-22 (a label of one line of measure).
+- **Fix:** none after the bar. The kit reads the name of the log of the lighter set from its folder after this round (the kit is not committed).
+- **Tokens (bytes / 4):** prompt 17196, spec 3100, verdict 1900, coach 0.
 
 ### Measured for round 5 (every number read from its log)
 
@@ -239,8 +241,12 @@ their round.
 
 ## Evidence (written once, at the end)
 
-- **Full unit suite:** pending.
-- **Sweep:** pending.
-- **Mutations:** pending.
-- **Typechecks:** pending.
-- **Landing:** pending.
+The criteria marked `(record)` in the spec are judged from these lines.
+
+- **Full unit suite:** on `6e5ab4ce` (the head after every commit of the piece, on main `661f325b`), under the lock, a private folder of at most 60 bytes: 9713 pass, 10 skip, 17 fail, 9741 rows across 493 files, 1403 s. By name against the baseline of that main (`tmax-lead-captures/baselines/661f325b…`, made once under the lock: 20 failing names): 16 AS ON MAIN, 1 NEW, 4 GONE. The NEW name ran alone on the tree of main: green (#290, a row of the engine about a git tag). Log: `GRADE/805/landing/landing.suite-of-the-branch-6e5ab4ce.log`; the comparison: `landing/landing.compare-5.log`, `landing/landing.alone-5.log`. No second suite after the rebase on `c1fb14c9` (three commits of the engine; no file of the piece): the lighter set, said above.
+- **Sweep:** twice, 64 passed, 1 failed each: on `6e5ab4ce` in 378.36 s (`landing/landing.sweep-6e5ab4ce.log`) and on the rebased head `e294792a` in 386.09 s (`landing/landing.sweep-once-e294792a.log`). The failure: `eval-47-tabs-viewport-misc.yaml`, the one known on main (RECORD-453, RECORD-690, RECORD-811). `eval-27`, the other of the pair known before the piece, passes since it.
+- **Mutations:** 29 of 29 killed, 19 controls green (`landing/mutation-walk-6e5ab4ce.log`). The walks before it: 20 of 20 at `08f7f610`; the first one, at `55c6d42e`, had one survivor (M4) whose rows were too narrow.
+- **Typechecks:** typecheck:src, typecheck:test and typecheck (whole): exit 0 on `6e5ab4ce` (`logs/landing-typechecks-6e5ab4ce.log`) and on `e294792a` (`logs/lighter-set-e294792a.log`).
+- **The playbooks of the piece:** `_smoke`, `eval-23-save-some-buffers`, `eval-27-eval-last-sexp-buffer`: 3 passed on both heads.
+- **The keys in a real client:** 22 lines `MEASURE805` and 25 lines `KEY805` on `6e5ab4ce` and on `e294792a`; the rows of the piece 8 pass on both.
+- **Landing:** written after the push.
