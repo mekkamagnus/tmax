@@ -84,6 +84,13 @@ describe("#807 — the popup at a point: the primitive", () => {
     expect(editor.getState().atPointPopup).toMatchObject({ rows: [{ text: "alpha" }, { text: "beta" }], current: 1, count: "11 of 141", keys: [] });
   });
 
+  test("a count is one row too: it keeps its first line alone, and a count whose first line is empty is no count", () => {
+    executeTlisp(editor, SHOW(3, 4, '(list "alpha")', 0, NO_KEYS, "2 of\n9"));
+    expect(editor.getState().atPointPopup?.count).toBe("2 of");
+    executeTlisp(editor, SHOW(3, 4, '(list "alpha")', 0, NO_KEYS, "\n"));
+    expect(editor.getState().atPointPopup?.count).toBeUndefined();
+  });
+
   test("a text that holds several lines keeps its first line alone (a row of the popup is one row of the terminal)", () => {
     executeTlisp(editor, `(popup-at-point-show 2 4 (list (list ${q("a\nb")} ${q("one\ntwo")}) ${q("c\n")}) 0 (list))`);
     expect(editor.getState().atPointPopup?.rows).toEqual([{ text: "a", annotation: "one" }, { text: "c" }]);
@@ -117,12 +124,19 @@ describe("#807 — the popup at a point: the primitive", () => {
       ["a key with three elements", SHOW(2, 4, '(list "alpha")', 0, '(list (list "C-n" "(x)" "y"))')],
       ["a key whose form is no string", SHOW(2, 4, '(list "alpha")', 0, "(list (list \"C-n\" 5))")],
       ["a key that is no string", SHOW(2, 4, '(list "alpha")', 0, "(list (list 5 \"(x)\"))")],
+      ["a key that is no list", SHOW(2, 4, '(list "alpha")', 0, "(list nil)")],
+      ["a key that is a number", SHOW(2, 4, '(list "alpha")', 0, "(list 5)")],
       ["a count that is no string", "(popup-at-point-show 2 4 (list \"alpha\") 0 (list) 5)"],
+      ["a line under zero", SHOW(-1, 4, '(list "alpha")', 0, NO_KEYS)],
+      ["a column under zero", SHOW(2, -4, '(list "alpha")', 0, NO_KEYS)],
+      ["a line that is not a whole number", SHOW(1.5, 4, '(list "alpha")', 0, NO_KEYS)],
+      ["a column that is not a whole number", SHOW(2, 4.5, '(list "alpha")', 0, NO_KEYS)],
       ["an argument past the count", "(popup-at-point-show 2 4 (list \"alpha\") 0 (list) \"5 of 9\" \"more\")"],
     ];
     for (const [what, form] of wrong) {
       const result = editor.getInterpreter().execute(form);
-      expect([what, Either.isLeft(result)]).toEqual([what, true]);
+      // the error is the error of the primitive: its message names it (never a failure of the code behind it)
+      expect([what, Either.isLeft(result), Either.isLeft(result) ? String((result.left as { message?: string }).message).startsWith("popup-at-point-show") : false]).toEqual([what, true, true]);
       expect([what, editor.getState().atPointPopup]).toEqual([what, before]);
     }
   });
@@ -210,6 +224,26 @@ describe("#807 — the popup at a point: the rule of its keys", () => {
     expect(editor.getState().atPointPopup?.rows.map((row) => row.text)).toEqual(["alpha"]);
     await editor.handleKey("Escape");
     expect(editor.getState().atPointPopup ?? null).toBeNull();
+  });
+
+  test("a popup that is not drawn is no popup to the keys: its line left the window, or another buffer is shown, and a key it names runs as any other key", async () => {
+    // a buffer of sixty lines
+    await fixture.dispose();
+    fixture = await createEditorFixture({ initialContent: Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join("\n") });
+    editor = fixture.editor;
+    executeTlisp(editor, '(editor-set-status "")');
+    executeTlisp(editor, SHOW(1, 4, '(list "alpha")', 0, OWN));
+    // the line 1 leaves the window by a command (the cursor with it: the renderer keeps the line of the cursor in view)
+    executeTlisp(editor, "(progn (cursor-move 40 0) (viewport-top-set 10))");
+    await editor.handleKey("C-n");
+    // C-n in the normal state moves the cursor down a line, as it would have without a popup; nothing is said
+    expect([editor.getState().cursorPosition.line, editor.getState().statusMessage, editor.getState().atPointPopup ?? null]).toEqual([41, "", null]);
+    // another buffer is shown by a command
+    executeTlisp(editor, '(progn (buffer-create "other") (switch-to-buffer "test") (cursor-move 1 0) (popup-at-point-show 1 4 (list "alpha") 0 (list (list "Tab" "(editor-set-status \\"OWN Tab\\")"))) (switch-to-buffer "other"))');
+    expect(editor.getState().atPointPopup?.rows[0]?.text).toBe("alpha");
+    await editor.handleKey("Tab");
+    // Tab is bound to nothing in the normal state: it says so, as it would have without a popup
+    expect([String(editor.getState().statusMessage), editor.getState().atPointPopup ?? null]).toEqual([expect.stringContaining("Unbound key"), null]);
   });
 });
 
@@ -385,6 +419,59 @@ describe("#807 — the popup at a point: what the capture paints", () => {
     // the second pane begins at the column 50: the point is the cell 50 + 8, the bar two cells left
     expect(popup).toEqual({ rows: [4, 5], col: 56, texts: ["│ one", "│ two"] });
   });
+
+  test("every row of the popup is as wide as its box: a count wider than its rows makes a whole rectangle, and the text of the buffer right of it stays where it was", () => {
+    // the box is eleven cells (its count); the rows behind hold text
+    executeTlisp(editor, SHOW(1, 4, '(list "one" "two")', 0, NO_KEYS, "11 of 141"));
+    const rows = capture(editor);
+    expect([rows[2]!.slice(0, 17), rows[3]!.slice(0, 17), rows[4]!.slice(0, 17)]).toEqual([" 3 │li│ one      ", " 4 │li│ two      ", " 5 │  │ 11 of 141"]);
+    // nothing of the two rows is dropped: each is as long as the frame
+    expect([rows[2]!.length, rows[3]!.length, rows[4]!.length]).toEqual([WIDTH, WIDTH, WIDTH]);
+  });
+
+  test("over the row of a message, which is shorter than a row of the frame: the popup begins at its column in the capture, and the message goes on right of it", () => {
+    // a message of thirty cells; a popup of eleven rows on the line 6 is drawn from the first row of the buffer area,
+    // so its last row (the box is eight cells: the longest text is six) is drawn over the row of the message
+    executeTlisp(editor, '(editor-set-status "012345678901234567890123456789")');
+    executeTlisp(editor, SHOW(5, 4, '(list "one" "two" "three" "four" "five" "six" "seven" "eight" "nine" "ten" "eleven")', 0, NO_KEYS));
+    const row = capture(editor)[10]!;
+    expect([row.slice(0, 30), row.length]).toEqual(["012345│ eleven4567890123456789", WIDTH]);
+  });
+
+  test("under wrap, a popup whose point is below the window draws nothing, wherever on its line the point is; a point in the window is drawn", async () => {
+    // twenty words on each of forty lines: on sixty columns every line takes two rows, and the window shows eleven
+    await fixture.dispose();
+    fixture = await createEditorFixture({ initialContent: Array.from({ length: 40 }, (_, i) => `${i + 1} ${"word ".repeat(19)}end`).join("\n") });
+    editor = fixture.editor;
+    executeTlisp(editor, '(minor-mode-toggle "visual-line")');
+    expect(executeTlisp(editor, '(minor-mode-active-p "visual-line")').value).toBe(true);
+    const without = capture(editor);
+    // a line below the window
+    executeTlisp(editor, SHOW(30, 2, '(list "one" "two")', 0, NO_KEYS));
+    expect(capture(editor)).toEqual(without);
+    // the line 6 begins on the last row of the window and its second row is below it: a point on that second row
+    // (the column 70 is past the fifty-six cells of the first) is on no row of the screen
+    executeTlisp(editor, SHOW(5, 70, '(list "one" "two")', 0, NO_KEYS));
+    expect(capture(editor)).toEqual(without);
+    // a point on the first row of that line is on the screen: the popup goes over the line
+    executeTlisp(editor, SHOW(5, 2, '(list "one" "two" "three")', 0, NO_KEYS));
+    expect(popupIn(capture(editor))).toMatchObject({ rows: [7, 8, 9], col: 4 });
+  });
+
+  test("a popup that fits neither under nor over its line is drawn against the last row of the pane, over its line", () => {
+    // seven rows on the line 6 of eleven: three rows under it, five over it
+    executeTlisp(editor, SHOW(5, 4, '(list "one" "two" "three" "four" "five" "six" "seven")', 0, NO_KEYS));
+    expect(popupIn(capture(editor))).toMatchObject({ rows: [4, 5, 6, 7, 8, 9, 10], col: 6 });
+  });
+
+  test("an annotation that could keep less than four cells right of the point is cut to what is left: the popup is never moved left while its text fits", () => {
+    // thirty columns; the point is the cell 23: nine cells are left from the bar; the bar, its blank, a text of two and the gap leave three
+    executeTlisp(editor, SHOW(1, 19, '(list (list "ab" "abcdef"))', 0, NO_KEYS));
+    expect(popupIn(capture(editor, 30))).toEqual({ rows: [2], col: 21, texts: ["│ ab  abc"] });
+    // when nothing is left after the text the annotation is left out and the popup keeps its place
+    executeTlisp(editor, SHOW(1, 4, `(list (list "${"x".repeat(20)}" "${"z".repeat(40)}"))`, 0, NO_KEYS));
+    expect(popupIn(capture(editor, 30))).toEqual({ rows: [2], col: 6, texts: [`│ ${"x".repeat(20)}`] });
+  });
 });
 
 describe("#807 — the two primitives in the reference", () => {
@@ -395,9 +482,12 @@ describe("#807 — the two primitives in the reference", () => {
 
   /** The checked lines of the example of the entry of NAME: each its form and what the entry says it gives. */
   function examplesOf(name: string): [string, string][] {
-    const start = REFERENCE.indexOf(`@deffn Function ${name}`);
+    // the name alone at the head of a line: an entry whose name BEGINS with it is another entry
+    const start = REFERENCE.split("\n").findIndex((line) => line === `@deffn Function ${name}` || line.startsWith(`@deffn Function ${name} `));
     if (start < 0) throw new Error(`the reference has no entry for ${name}`);
-    const entry = REFERENCE.slice(start, REFERENCE.indexOf("@end deffn", start));
+    const lines = REFERENCE.split("\n");
+    const end = lines.findIndex((line, index) => index > start && line === "@end deffn");
+    const entry = lines.slice(start, end).join("\n");
     return entry.split("\n").filter((line) => line.includes("; =>")).map((line): [string, string] => {
       const at = line.indexOf("; =>");
       return [line.slice(0, at).trim(), line.slice(at + 4).trim()];
@@ -427,7 +517,8 @@ describe("#807 — the two primitives in the reference", () => {
   });
 
   test("tlisp.info names each of them once, and the frozen list of the API holds them", () => {
-    const counts = NAMES.map((name) => [name, INFO.split("\n").filter((line) => line.startsWith(` -- Function: ${name}`)).length] as const);
+    // a line of the .info that names the function and no more (` -- Function: NAME`, then a space or the end of the line)
+    const counts = NAMES.map((name) => [name, INFO.split("\n").filter((line) => new RegExp(`^ -- Function: ${name}( |$)`).test(line)).length] as const);
     expect(counts).toEqual(NAMES.map((name) => [name, 1] as const));
     const frozen = readFileSync(join(REPO, ".chore44-baseline/api-names-static.txt"), "utf8").split("\n");
     expect(NAMES.filter((name) => !frozen.includes(name))).toEqual([]);

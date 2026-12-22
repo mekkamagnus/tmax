@@ -4248,16 +4248,22 @@ frame: under the line of that point, in the pane of that point, cut at the edge
 of the pane, over the line when no room is left under it, and nothing when the
 line is not in the window or when the buffer shown is not the one the popup was
 opened in.  A scroll, a wrap or a terminal resized under it moves it with its
-point.
+point.  Nothing is drawn either when the point itself is on no row of the
+window (under wrap, the rows of its line below the window); a popup that is not
+drawn keeps its keys no more: the next key runs as it would have run with no
+popup.
 
 Each element of @var{rows} is a text, or a list of a text and its annotation
 (the two are columns of the popup); a text of several lines keeps its first.
-@var{current} is the row of @var{rows} that is selected, counted from 0.
+@var{line} and @var{column} are whole numbers from 0.  @var{current} is the
+row of @var{rows} that is selected, counted from 0.
 @var{keys} is a list of the keys that are the popup's own while it is open, each
 a list of a key and the T-Lisp form it runs: a key of the popup runs its form
 and the popup stays (the form may close it or change it); any other key closes
-the popup before it runs.  When @var{count} is given and is not empty, it is a
-last row of the popup, at its right edge, and never the row selected.
+the popup before it runs.  When @var{count} is given, its first line (a row of
+the popup is one row of the terminal) is a last row of the popup, at its right
+edge, and never the row selected; a count whose first line is empty is no
+count.
 
 When an argument has another shape the call is an error whose message begins
 with @samp{popup-at-point-show} and says what is wrong, and the popup that stood
@@ -4266,6 +4272,8 @@ stands.
 (popup-at-point-show 1 4 (list "alpha" (list "beta" "the second")) 0 (list (list "C-n" "(editor-set-status \"next\")")))  ; => 2
 (popup-at-point-show 1 4 (list "alpha" "beta") 1 (list) "11 of 141")   ; => 2
 (popup-at-point-show 1 4 (list "a\nb") 0 (list))                       ; => 1
+(popup-at-point-show 1 4 (list "a") 0 (list) "2 of\n9")              ; => 1
+(popup-at-point-show -1 4 (list "alpha") 0 (list))                 ; => error "popup-at-point-show requires a line and a column that are whole numbers from zero"
 (popup-at-point-show 2 4)                                        ; => error "popup-at-point-show takes five arguments, or six with a count"
 (popup-at-point-show 2 4 (list) 0 (list))                         ; => error "popup-at-point-show requires at least one row"
 (popup-at-point-show 2 4 (list "alpha") 1 (list))                 ; => error "popup-at-point-show requires a row selected that is one of the rows"

@@ -12,7 +12,7 @@ import { renderTabBarAnsi } from "../frontend/render/tab-bar.ts";
 import { renderMinibuffer } from "../frontend/render/minibuffer.ts";
 import { renderWhichKeyOverlay } from "../frontend/render/which-key-overlay.ts";
 import { atPointPopupOnScreen } from "../frontend/render/at-point-popup.ts";
-import { sliceFromVisualOffset, sliceToVisualWidth } from "../frontend/render/width.ts";
+import { padAnsiToWidth, sliceFromVisualOffset, sliceToVisualWidth } from "../frontend/render/width.ts";
 import { mergeFlashSpans } from "./flash-merge.ts";
 import { computeHighlightSpans } from "../syntax/highlight-buffer.ts";
 import { makeWikiLinkResolver } from "../syntax/wiki-link-faces.ts";
@@ -115,7 +115,10 @@ export function captureFrame(state: EditorState, width: number, height: number):
   if (popup) {
     popup.lines.forEach((line, i) => {
       const row = tabBarHeight + popup.row + i;
-      const behind = screen[row] ?? "";
+      // A row of the frame is a whole row of the terminal: the row of a message is shorter (the client erases the
+      // rest of it), and its cells past the message are blanks — counted, the popup would begin right after
+      // the message (round 1).
+      const behind = padAnsiToWidth(screen[row] ?? "", width);
       screen[row] = sliceToVisualWidth(behind, popup.col) + line + sliceFromVisualOffset(behind, popup.col + popup.width);
     });
   }

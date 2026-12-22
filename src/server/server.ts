@@ -486,6 +486,9 @@ export class TmaxServer {
       activeMinorModeLighters: state.activeMinorModeLighters ?? [],
       minibufferState: cloneJsonValue(state.minibufferState),
       minibufferView: state.minibufferView ? structuredClone(state.minibufferView) : undefined,
+      // #807: a popup shown with no frame (a command of the socket) is the frame's, as the cursor is — unless a
+      // frame already holds it: the state of the editor is the one of the frame it served last
+      atPointPopup: state.atPointPopup && ![...this.frames.values()].some((held) => held.atPointPopup === state.atPointPopup) ? state.atPointPopup : null,
       lastActivity: new Date(),
       workspaceId,
     };

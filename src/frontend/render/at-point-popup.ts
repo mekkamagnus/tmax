@@ -14,7 +14,7 @@
 import type { AtPointPopup, AtPointPopupRow, EditorState } from "../../core/contracts/editor.ts";
 import { computeLayout, type WindowCell } from "../../core/window-layout.ts";
 import { style, type AnsiColor } from "../../steep/matcha.ts";
-import { getBufferPositionScreenOffset, getVisibleViewportTop, getWrappedViewportTop, wordWrapActive } from "./buffer-lines.ts";
+import { getBufferPositionScreenOffset, getVisibleViewportTop, getWrappedRowOfPosition, getWrappedViewportTop, wordWrapActive } from "./buffer-lines.ts";
 import { sliceToVisualWidth, stringWidth } from "./width.ts";
 
 export interface PopupPlacement {
@@ -38,21 +38,24 @@ const ANNOTATION = "#8b949e";
 const LEADING = 2;
 /** The cells between the column of the text and that of the annotation. */
 const GAP = 2;
-/** The least width an annotation cut at the right edge keeps; under it the whole popup is moved left instead. */
-const LEAST_ANNOTATION = 4;
+const ON_BG = { bg: BG as AnsiColor };
 
 const widest = (texts: readonly string[]): number => texts.reduce((most, text) => Math.max(most, stringWidth(text)), 0);
+/** A styled text cut to WIDTH cells and padded to them, on the background of the popup. */
+const styled = (text: string, width: number, looks: { fg?: AnsiColor; bold?: boolean }): string =>
+  style(pad(sliceToVisualWidth(text, width), width), { ...ON_BG, ...looks });
 const pad = (text: string, width: number): string => text + " ".repeat(Math.max(0, width - stringWidth(text)));
 
-/** One row of the popup: the bar, a blank, the text padded to its column and the annotation to its own, all on
- * the background of the popup. The row that is selected has the bar of the accent and a bright text. */
-function renderRow(row: AtPointPopupRow, textWidth: number, annotationWidth: number, selected: boolean): string {
-  const bright = { fg: (selected ? "#ffffff" : TEXT) as AnsiColor, bold: selected, bg: BG as AnsiColor };
-  let line = style("│ ", { fg: (selected ? ACCENT : BAR) as AnsiColor, bold: selected, bg: BG as AnsiColor })
-    + style(pad(sliceToVisualWidth(row.text, textWidth), textWidth), bright);
-  if (annotationWidth > 0) {
-    line += style("  ", { bg: BG }) + style(pad(sliceToVisualWidth(row.annotation ?? "", annotationWidth), annotationWidth), { fg: ANNOTATION, bg: BG });
-  }
+/** One row of the popup: the bar, a blank, the text of its column and the annotation of its own (when the popup
+ * has one), the whole as wide as the box. The row that is selected has the bar of the accent and a bright text. */
+function renderRow(row: AtPointPopupRow, boxWidth: number, textWidth: number, annotationWidth: number, selected: boolean): string {
+  let line = style("│ ", { fg: (selected ? ACCENT : BAR) as AnsiColor, bold: selected, ...ON_BG })
+    + styled(row.text, textWidth, { fg: (selected ? "#ffffff" : TEXT) as AnsiColor, bold: selected });
+  if (annotationWidth > 0) line += styled("  ", GAP, {}) + styled(row.annotation ?? "", annotationWidth, { fg: ANNOTATION });
+  // the row is as wide as the box, on the background of the popup to its last cell: a count wider than the rows
+  // leaves no hole in the popup (round 1)
+  const used = LEADING + textWidth + (annotationWidth > 0 ? GAP + annotationWidth : 0);
+  if (used < boxWidth) line += styled("", boxWidth - used, {});
   return line;
 }
 
@@ -61,25 +64,24 @@ function renderRow(row: AtPointPopupRow, textWidth: number, annotationWidth: num
 function renderCount(count: string, boxWidth: number): string {
   const room = Math.max(0, boxWidth - LEADING);
   const shown = sliceToVisualWidth(count, room);
-  return style("│ ", { fg: BAR, bg: BG })
-    + style(" ".repeat(Math.max(0, room - stringWidth(shown))) + shown, { fg: ANNOTATION, bg: BG });
+  return style("│ ", { fg: BAR, ...ON_BG }) + styled(" ".repeat(Math.max(0, room - stringWidth(shown))) + shown, room, { fg: ANNOTATION });
 }
 
 /** The width of the popup, of its column of texts and of its column of annotations. What its rows ask for; the
- * annotation is cut when that keeps the popup in the room RIGHT of its point (so the text stays under the
- * symbol); a popup still wider than its pane takes the whole width of the pane and each of its rows is cut. A
- * count makes the popup as wide as it needs, never wider than the pane. ANCHORCOL is the cell of the point,
- * counted from the first cell of the pane; WIDTH is the width of the pane. */
+ * annotation is cut to the room left RIGHT of the point once the text is there (so the text stays under the
+ * symbol), and left out when nothing is left or when the text alone fills the pane. A count makes the popup as
+ * wide as it needs, never wider than the pane. ANCHORCOL is the cell of the point, counted from the first cell of
+ * the pane; WIDTH is the width of the pane. */
 export function popupWidths(rows: readonly AtPointPopupRow[], count: string | undefined, anchorCol: number, width: number): { box: number; text: number; annotation: number } {
   const text = Math.max(1, widest(rows.map((row) => row.text)));
   const asksAnnotation = rows.some((row) => (row.annotation ?? "") !== "");
-  let annotation = asksAnnotation ? widest(rows.map((row) => row.annotation ?? "")) : 0;
   const roomRight = width - Math.max(0, anchorCol - LEADING);
+  let annotation = asksAnnotation ? widest(rows.map((row) => row.annotation ?? "")) : 0;
   if (LEADING + text + (asksAnnotation ? GAP + annotation : 0) > roomRight) {
-    const kept = roomRight - LEADING - text - GAP;
-    if (kept >= LEAST_ANNOTATION) annotation = kept;
+    const kept = roomRight - LEADING - text - (asksAnnotation ? GAP : 0);
+    annotation = kept > 0 ? Math.min(annotation, kept) : 0;
   }
-  if (LEADING + text + (asksAnnotation ? GAP + annotation : 0) > width) annotation = 0;
+  // a text wider than the pane is cut to it; its annotation was left out above (no room was left after the text)
   const textKept = Math.min(text, Math.max(1, width - LEADING));
   const ofRows = LEADING + textKept + (annotation > 0 ? GAP + annotation : 0);
   const ofCount = count ? LEADING + stringWidth(count) : 0;
@@ -100,7 +102,9 @@ export interface PaneRect { x: number; y: number; width: number; height: number 
  *   even its text does not fit in the room right of the point.
  * - A popup wider than the pane takes the whole width of the pane and each of its rows is cut.
  * - Over the line of the point when no room is left under it: its last row right above the line is tried
- *   first, as corfu does; a popup taller than the pane is drawn from the first row of the pane and cut.
+ *   first, as corfu does. A popup that fits neither under nor over its line (taller than half the pane and
+ *   shorter than the pane) is drawn against the last row of the pane, over its line; a popup taller than the
+ *   pane is drawn from the first row of the pane and cut.
  */
 export function placePopup(anchorRow: number, anchorCol: number, popup: AtPointPopup, pane: PaneRect): PopupPlacement | undefined {
   const { width, height } = pane;
@@ -108,7 +112,7 @@ export function placePopup(anchorRow: number, anchorCol: number, popup: AtPointP
   if (rows.length === 0 || width < LEADING + 1 || height < 1) return undefined;
   const { box: boxWidth, text: textWidth, annotation: annotationWidth } = popupWidths(rows, popup.count, anchorCol, width);
   const col = pane.x + Math.max(0, Math.min(anchorCol - LEADING, width - boxWidth));
-  const lines = rows.map((row, index) => renderRow(row, textWidth, annotationWidth, index === popup.current));
+  const lines = rows.map((row, index) => renderRow(row, boxWidth, textWidth, annotationWidth, index === popup.current));
   if (popup.count) lines.push(renderCount(popup.count, boxWidth));
   const drawn = lines.length;
   let rowInPane: number;
@@ -126,8 +130,9 @@ const bufferKeyOf = (state: EditorState): string => state.currentFilename ?? sta
  * The popup the state holds, placed for a frame of WIDTH columns whose buffer area has BUFFERHEIGHT rows: the
  * point it is tied to is put on the screen by the calculation that places the cursor (the gutter, the scroll to
  * the side, the wrap and the panes are its). Nothing when the state holds no popup with a row, when the popup
- * was not opened in the buffer the frame shows, when the line of its point is not in the window, or on a frame
- * of a terminal (its rows are a program's).
+ * was not opened in the buffer the frame shows, when the point is not on a row of the window (a line under the
+ * window; under wrap, the row of the POINT, not its line alone), or on a frame of a terminal (its rows are a
+ * program's).
  */
 export function atPointPopupOnScreen(state: EditorState, width: number, bufferHeight: number): PopupPlacement | undefined {
   const popup = state.atPointPopup;
@@ -139,12 +144,17 @@ export function atPointPopupOnScreen(state: EditorState, width: number, bufferHe
     ? computeLayout([...windows], width, bufferHeight, state.windowLayout)[state.currentWindowIndex ?? 0]
     : { windowId: "", x: 0, y: 0, width, height: bufferHeight };
   if (!pane) return undefined;
-  const wrap = wordWrapActive(state);
-  // The point is on the screen or the popup is not (under wrap the rows of a line are many: the line is asked for)
-  const top = wrap ? getWrappedViewportTop(state, bufferHeight, width) : getVisibleViewportTop(state, bufferHeight);
-  if (popup.line < top || (!wrap && popup.line > top + pane.height - 1)) return undefined;
+  // The point is on the screen or the popup is not. Under wrap the rows of a line are many: the row of the
+  // POINT is asked for, counted from the window of the cursor and not clamped to it (round 1: a line below the
+  // window, and a point on a row of its line below the window, were drawn on the last rows of the pane).
+  if (wordWrapActive(state)) {
+    if (popup.line < getWrappedViewportTop(state, bufferHeight, width)) return undefined;
+    if (getWrappedRowOfPosition(state, bufferHeight, width, { line: popup.line, column: popup.column }) > pane.height - 1) return undefined;
+  } else {
+    const top = getVisibleViewportTop(state, bufferHeight);
+    if (popup.line < top || popup.line > top + pane.height - 1) return undefined;
+  }
   // the row and the cell of the point, counted from the first row and the first cell of ITS pane
   const anchor = getBufferPositionScreenOffset(state, bufferHeight, width, { line: popup.line, column: popup.column });
-  if (anchor.row > pane.height - 1) return undefined;
   return placePopup(anchor.row, anchor.col, popup, pane);
 }

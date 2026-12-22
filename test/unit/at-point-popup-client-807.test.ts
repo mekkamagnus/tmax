@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { restoreClientEnv, startTuiInPty, type ScreenFrame } from "../helpers/tui-client-pty.ts";
-import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { connectWithTimeout, testSocketPath } from "../fixtures/server-test-helpers.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { RemoteEditor } from "../../src/editor/remote-editor.ts";
 import { captureFrame } from "../../src/render/capture-frame.ts";
@@ -302,12 +302,72 @@ describe("#807 — the popup at a point, through the real client", () => {
     await evalIn(`(popup-at-point-show 11 5 (list "one" "two") 1 (list) "11 of 141")`);
     const frame = await client.waitForFrame((f) => popupOn(f).texts.some((text) => text.includes("11 of 141")), "the popup with its count", client.mark(), 20_000);
     expect(popupOn(frame)).toMatchObject({ rows: [12, 13, 14], col: 7 });
-    expect([12, 13, 14].map((row) => boxOn(frame, row))).toEqual(["│ one", "│ two", "│ 11 of 141"]);
+    // the box is eleven cells: each row is as wide as the count
+    expect([12, 13, 14].map((row) => boxOn(frame, row))).toEqual(["│ one      ", "│ two      ", "│ 11 of 141"]);
     // the second row is selected (the bar of the accent); the first and the row of the count are not (the bar of blue)
     expect([frame.cells[12]![7]!.codes.includes(BLUE), frame.cells[13]![7]!.codes.includes(ACCENT), frame.cells[14]![7]!.codes.includes(BLUE)]).toEqual([true, true, true]);
     // the nine cells of the count, right of its bar and the blank after it
     expect(frame.cells[14]!.slice(9, 18).map((cell) => cell.text).join("")).toBe("11 of 141");
     expect(frame.cells[14]!.slice(9, 18).every((cell) => cell.codes.includes(ANNOTATION))).toBe(true);
+    // the popup is a whole rectangle: the count makes it eleven cells wide, and every cell of its three rows, from
+    // its bar to its right edge, is on the background of the popup (no hole right of a row shorter than the box)
+    expect([12, 13, 14].map((row) => frame.cells[row]!.slice(7, 18).every(onPopup))).toEqual([true, true, true]);
+    // a count wider than the terminal: the popup takes the whole width and the count is cut; the row under it is not touched
+    const wide = "c".repeat(120);
+    const before = client.frame();
+    await evalIn(`(popup-at-point-show 11 5 (list "one" "two") 0 (list) ${q(wide)})`);
+    const cut = await client.waitForFrame((f) => popupOn(f).rows.includes(14), "the popup with a count wider than the window", client.mark(), 20_000);
+    expect(popupOn(cut)).toMatchObject({ rows: [12, 13, 14], col: 0 });
+    expect([cut.cells[12]!.length, cut.cells[13]!.length, cut.cells[14]!.length]).toEqual([COLS, COLS, COLS]);
+    expect(boxOn(cut, 14)).toBe(`│ ${wide.slice(0, 98)}`);
+    expect(cut.cells[15]!.map((cell) => [cell.text, cell.codes])).toEqual(before.cells[15]!.map((cell) => [cell.text, cell.codes]));
+  });
+
+  test("over the row of a message: the terminal client and the capture paint the same row — the popup at its column, the message going on right of it", { timeout: 120_000 }, async () => {
+    const { evalIn, client, observer } = await open("message.txt", Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join("\n"), "line 1");
+    const rows = Array.from({ length: 16 }, (_, i) => `row-${i + 1}`);
+    // a message of thirty cells; sixteen rows on the line 15 (the row 14) fit neither under nor over it: they are
+    // drawn from the row 13, and their last row is the row of the message
+    await evalIn(`(editor-set-status "012345678901234567890123456789")`);
+    await evalIn(`(popup-at-point-show 14 4 (list ${rows.map(q).join(" ")}) 0 (list))`);
+    const frame = await client.waitForFrame((f) => popupOn(f).rows.length === 16, "the popup over the row of the message", client.mark(), 20_000);
+    expect(popupOn(frame)).toMatchObject({ col: 6, rows: Array.from({ length: 16 }, (_, i) => 13 + i) });
+    // the message to the column of the popup, the box of the last row (eight cells: the longest text is six), the rest of the message
+    expect(rowsOf(frame)[28]!.slice(0, 30)).toBe("012345│ row-164567890123456789");
+    // every row of the buffer area as the capture of the same state paints it
+    const captured = captureFrame(daemon().frameToEditorState(frameOfClient(observer)), COLS, ROWS).map((row) => strip(row).trimEnd());
+    expect(rowsOf(frame).slice(0, ROWS - 1)).toEqual(captured.slice(0, ROWS - 1));
+  });
+
+  test("a frame that comes after a popup was shown with no frame is given that popup, as it is given the cursor", { timeout: 120_000 }, async () => {
+    // no client yet: a command of the socket, with no frame (the daemon gives the state of the editor to the frames to come)
+    writeFileSync(join(vault!, "later.txt"), "first line\n");
+    const sockPath = (server as unknown as { socketPath: string }).socketPath;
+    const socket = await connectWithTimeout(sockPath);
+    let buffer = "";
+    const answer = new Promise<unknown>((resolve, reject) => {
+      socket.on("data", (data: Buffer) => {
+        buffer += data.toString();
+        const at = buffer.indexOf("\n");
+        if (at < 0) return;
+        socket.end();
+        try { resolve(JSON.parse(buffer.slice(0, at))); } catch (error) { reject(error); }
+      });
+      socket.on("error", reject);
+    });
+    socket.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eval", params: { code: '(progn (find-file "later.txt") (popup-at-point-show 0 4 (list "shown-with-no-frame") 0 (list)))' } })}\n`);
+    const replied = await answer;
+    expect(JSON.stringify(replied)).not.toContain("error");
+    expect(daemon().frames.size).toBe(0);
+    // the frame that comes now holds the popup; it is THAT frame's: a frame that comes after it is given none
+    const late = new RemoteEditor(sockPath);
+    second = late;
+    await late.start();
+    expect(late.getEditorState().atPointPopup?.rows.map((row) => row.text)).toEqual(["shown-with-no-frame"]);
+    const later = new RemoteEditor(sockPath);
+    await later.start();
+    expect(later.getEditorState().atPointPopup ?? null).toBeNull();
+    await (later as unknown as { abort: () => void }).abort();
   });
 
   test("a popup belongs to the frame that opened it: a key of another frame neither closes it nor runs a form of it, and that frame is sent no popup", { timeout: 120_000 }, async () => {

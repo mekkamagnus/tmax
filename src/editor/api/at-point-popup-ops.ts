@@ -46,6 +46,10 @@ export function createAtPointPopupOps(write: (msg: Msg) => void, bufferKey: () =
     if (line?.type !== "number" || column?.type !== "number" || !isList(rows) || current?.type !== "number" || !isList(keys)) return wrong("requires (line, column, rows, current, keys)");
     if (items(rows).length === 0) return wrong("requires at least one row");
     if (count !== undefined && !isString(count)) return wrong("requires a count that is a string");
+    // round 1: a line and a column are places of a buffer: whole numbers from zero (a line under zero is drawn
+    // never and would keep its keys)
+    const placeOf = (value: TLispValue): boolean => Number.isInteger(value.value) && (value.value as number) >= 0;
+    if (!placeOf(line) || !placeOf(column)) return wrong("requires a line and a column that are whole numbers from zero");
 
     const shown: AtPointPopupRow[] = [];
     for (const row of items(rows)) {
@@ -66,7 +70,9 @@ export function createAtPointPopupOps(write: (msg: Msg) => void, bufferKey: () =
     }
 
     const popup: Popup = { buffer: bufferKey(), line: line.value as number, column: column.value as number, rows: shown, current: selected, keys: own };
-    if (count !== undefined && text(count) !== "") popup.count = text(count);
+    // the count is one row too: its first line alone, and none when that line is empty
+    const countText = count === undefined ? "" : firstLine(count);
+    if (countText !== "") popup.count = countText;
     write({ type: "SetAtPointPopup", popup });
     return Either.right(createNumber(shown.length));
   });

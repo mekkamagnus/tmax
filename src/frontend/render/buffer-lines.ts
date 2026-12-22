@@ -377,10 +377,22 @@ export function getWrappedCursorRow(
   bufferHeight: number,
   width: number,
 ): number {
-  if (!wordWrapActive(state)) {
-    const top = getVisibleViewportTop(state, bufferHeight);
-    return Math.max(0, Math.min(bufferHeight - 1, state.cursorPosition.line - top));
-  }
+  return Math.max(0, Math.min(bufferHeight - 1, getWrappedRowOfPosition(state, bufferHeight, width, state.cursorPosition)));
+}
+
+/**
+ * #807: the row of ANY position of the buffer, counted from the first row of the window the CURSOR keeps open —
+ * under wrap, the same wrapped-top math the renderer advances by and the position's wrapped-row offset within
+ * [top, position] — and NOT clamped to the window: a position below the window gives a row past its last row.
+ * Wrap off → the logical row, which may be negative.
+ */
+export function getWrappedRowOfPosition(
+  state: EditorState,
+  bufferHeight: number,
+  width: number,
+  at: { line: number; column: number },
+): number {
+  if (!wordWrapActive(state)) return at.line - getVisibleViewportTop(state, bufferHeight);
   const totalLines = getLineCount(state);
   const gutterCfg = gutterOf(state);
   const gw = gutterDisplayWidth(totalLines, gutterCfg);
@@ -388,11 +400,11 @@ export function getWrappedCursorRow(
   const rowsOf = makeDisplayFoldAwareRowsOf(state, cw);
   const top = getWrappedViewportTop(state, bufferHeight, width);
   let row = 0;
-  for (let ln = top; ln < state.cursorPosition.line && ln < totalLines; ln++) row += rowsOf(ln);
-  const rawLine = getLine(state, state.cursorPosition.line) ?? "";
-  const cursorLine = wrappedCursorLine(state, rawLine, cw);
+  for (let ln = top; ln < at.line && ln < totalLines; ln++) row += rowsOf(ln);
+  const rawLine = getLine(state, at.line) ?? "";
+  const cursorLine = wrappedCursorLine({ ...state, cursorPosition: at }, rawLine, cw);
   row += wrappedSegOf(cursorLine.segs, cursorLine.visualCol)[0];
-  return Math.max(0, Math.min(bufferHeight - 1, row));
+  return row;
 }
 
 /** The wrapped COLUMN within the cursor's wrapped segment. */
@@ -448,8 +460,10 @@ export function getBufferPositionScreenOffset(state: EditorState, bufferHeight: 
   // pane is not added here.
   const cw = Math.max(1, focusedPaneWidth(state, { width: contentWidth, height: bufferHeight }) - gw);
   const viewportLeft = wordWrapActive(state) ? 0 : getVisibleViewportLeft(state, cw);
+  // #807, round 1: the row of AT is counted from the window of the CURSOR, as it is drawn (asked of a state
+  // whose cursor is AT, the wrapped top followed AT instead, and a point below the window landed on the last rows)
   const row = wordWrapActive(state)
-    ? getWrappedCursorRow({ ...state, cursorPosition: at }, bufferHeight, contentWidth)
+    ? Math.max(0, getWrappedRowOfPosition(state, bufferHeight, contentWidth, at))
     : Math.max(0, Math.min(bufferHeight - 1, at.line - viewportTop));
   let cursorColumn = at.column;
   // The text the cursor's line is rendered from (the display text when the
