@@ -7,7 +7,8 @@
 ;; an agent is the PROGRAM a terminal runs — the first program of its family that a manifest names — and a trace
 ;; on the screen is nothing. The manifests are one file of data by agent beside this one (`claude.tlisp`, …): a
 ;; translation of the manifests of herdr (Apache 2.0; `scripts/translate-agent-manifests.ts` writes them) and the
-;; rule of tmax for a turn that ended. An init corrects the data without a new build: `agent-manifests` is a
+;; rules of tmax for claude (a turn that ended; the three screens of a first run, which wait for a key). An init
+;; corrects the data without a new build: `agent-manifests` is a
 ;; variable, and the first manifest that names a program wins.
 ;;
 ;; A rule is a hashmap: id, state, priority, region and its match. The files hold their rules in the order of the
@@ -82,7 +83,7 @@
 (defun agent-manifests-set (manifests)
   "Make MANIFESTS the manifests the engine reads, in their order: the first that names a program wins. For an
 init that adds an agent or corrects the rules of one — no new build is needed.
-Usage: (agent-manifests-set (cons my-manifest (agent-manifests)))"
+Usage: (agent-manifests-set (cons my-manifest editor/agents/state/agent-manifests))"
   (setq agent-manifests manifests))
 
 (defun agent-manifest-for (programs)
@@ -213,10 +214,15 @@ without a priority has none); when none matches the state is `idle' and the labe
 
 (defun agent-fact-of (fact)
   "The agent of one FACT of `terminal-facts' (a hashmap with id, agent, status, label, folder, alive, title), or
-nil when no manifest names a program of its family — the program is the identity."
+nil when no manifest names a program of its family — the program is the identity.
+A rule of the manifest that throws (a pattern of an init that does not compile) answers `unknown', and the label
+says so and carries the message: one manifest does not end the list, and the error is not hidden."
   (let ((manifest (agent-manifest-for (hashmap-get fact "programs"))))
     (if manifest
-        (let ((state (agent-state-of manifest (hashmap-get fact "title") (agent-screen-lines (hashmap-get fact "id")))))
+        ;; a handler is (error (var) body…): the message of the error is bound to var
+        (let* ((state (condition-case nil
+                         (agent-state-of manifest (hashmap-get fact "title") (agent-screen-lines (hashmap-get fact "id")))
+                         (error (err) (hashmap "state" "unknown" "label" (string-append "tmax_rule_error: " err))))))
           (hashmap "id" (hashmap-get fact "id")
                    "agent" (hashmap-get manifest "program")
                    "status" (hashmap-get state "state")

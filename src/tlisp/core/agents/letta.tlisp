@@ -10,7 +10,7 @@
 ;; that are not blank); screen (every line of the screen that is not blank).
 
 (defvar letta-manifest
-  (hashmap "program" "letta" "aliases" (list "letta-code" "letta code")
+  (hashmap "program" "letta" "aliases" (list "letta-code")
           "source" "herdr 2026.08.24.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
           "rules" (list
       (hashmap "id" "osc_title_blocked" "state" "blocked" "priority" 1300 "region" "title"

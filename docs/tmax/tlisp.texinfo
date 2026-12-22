@@ -7996,23 +7996,27 @@ there.  The identity of an agent is the PROGRAM a terminal runs: the name
 of a program started by the shell of the terminal or by a program it
 started (@code{claude}, @code{codex}, @code{gemini}, @code{pi}, @dots{}),
 the name of the program alone, or under an interpreter (@code{node},
-@code{bun}, @code{sh}, @code{bash}, @code{env}) the name of the program it
-runs; never a path and never a word among its arguments.  A trace on the
-screen is nothing: a shell that merely printed the footer of Claude Code is
-no agent.  After the program of an agent ended the terminal is no agent and
-is not in the list: no agent is kept as exited.
+@code{bun}, @code{sh}, @code{bash}, @code{zsh}, @code{env}) the name of the
+program it runs; never a path and never a word among its arguments.  A trace
+on the screen is nothing: a shell that merely printed the footer of Claude
+Code is no agent.  After the program of an agent ended the terminal is no
+agent and is not in the list: no agent is kept as exited.
 The state (@code{idle}, @code{working}, @code{blocked}, @code{done} or
 @code{unknown}) is what the program draws, read by the rules of a manifest
 of data, one file by agent under @code{src/tlisp/core/agents/}: the title
 the program set on the terminal first, then the lines at the end of its
 screen.  Of the rules that match, the one with the highest priority gives
 the state; when none matches the state is @code{idle} and the label says so
-(@code{blocked} is strict on purpose).  The manifests of herdr are carried
+(@code{blocked} is strict on purpose).  A rule that throws (a pattern of an
+init that does not compile) gives @code{unknown}, and the label begins with
+@code{tmax_rule_error:} and carries the message: one manifest does not end
+the list, and the error is not hidden.  The manifests of herdr are carried
 under Apache 2.0 (@code{scripts/translate-agent-manifests.ts} writes the
-files); an init corrects the rules without a new build with
-@code{agent-manifests-set}.  One read of the table of processes is made by
-a call (@code{terminal-facts}): ask for the list when it opens, never at a
-key.  The example names no terminal.
+files from a fixture of the manifests of herdr; a row of the suite reads
+that the files are what it writes); an init corrects the rules without a new
+build with @code{agent-manifests-set}.  One read of the table of processes
+is made by a call (@code{terminal-facts}): ask for the list when it opens,
+never at a key.  The example names no terminal.
 @example
 (agent-of-terminal "term-no-such-one")                                     ; => nil
 @end example
@@ -8030,8 +8034,10 @@ pattern of the text of the region as a whole, with @code{regex-flags}),
 @code{line-regex} (a pattern of one line, with @code{line-flags}),
 @code{contains} (every string, in the text, the case kept), and
 @code{any}, @code{all}, @code{not} of sub-conditions; every key a rule has
-must hold, and a rule without a match matches nothing.  A rule without a
-priority has none (0).
+must hold, and a rule without a match matches nothing.  Of the rules that
+match, the one with the highest priority wins, whatever the order of the
+manifest; a rule without a priority has none (0); of two of one priority
+that both match, the first in the manifest.
 @example
 (agent-state-of (hashmap "rules" nil) nil nil)                             ; => a hashmap: idle, the fallback
 @end example
@@ -8050,9 +8056,10 @@ one.
 @deffn Function agent-manifests-set manifests
 Make @var{manifests} the manifests the engine reads, in their order: the
 first that names a program wins.  For an init that adds an agent or
-corrects the rules of one: no new build is needed.
+corrects the rules of one: no new build is needed.  @code{agent-manifests}
+is a variable: the example reads it by its qualified name.
 @example
-(agent-manifests-set (cons my-manifest (agent-manifests)))
+(agent-manifests-set (cons my-manifest editor/agents/state/agent-manifests))
 @end example
 @end deffn
 
@@ -8061,8 +8068,10 @@ Give the facts of the terminals of the editor, one hashmap by terminal:
 @code{id}, @code{folder}, @code{alive}, @code{title} (the last title a
 program set on the terminal, or @code{nil}), @code{output-ago} (the
 milliseconds since its last output, or @code{nil}) and @code{programs}
-(the names of the programs the family of the terminal runs, the nearest
-first; the empty list when the table of processes could not be read).
+(the names of the programs alive under the shell of the terminal --- its
+children and theirs, the nearest first; the shell itself is not among them,
+nor is a program that ended; the empty list when the table of processes
+could not be read).
 TypeScript answers these facts alone and names no agent: the manifests and
 the engine are T-Lisp (@code{agent-of-terminal}).  Without @var{id} the
 answer is the list; with @var{id}, the hashmap of that terminal, or

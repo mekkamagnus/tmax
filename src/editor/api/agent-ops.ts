@@ -44,7 +44,7 @@ const readProcessTable = (): ProcessTableAnswer | undefined => {
 export const agentDeps: AgentDeps = { ps: readProcessTable };
 
 /** The programs that run another program: the program of the command line is then the one they run. */
-const INTERPRETERS: readonly string[] = ["node", "bun", "sh", "bash", "env"];
+const INTERPRETERS: readonly string[] = ["node", "bun", "sh", "bash", "zsh", "env"];
 /** The words an interpreter takes before the program it runs (`bun run x.js`): they name nothing. */
 const SUBCOMMANDS: readonly string[] = ["run", "exec", "x"];
 
@@ -60,13 +60,14 @@ export const parseProcessTable = (text: string): ProcessLine[] => {
   return lines;
 };
 
-const baseName = (word: string): string => word.slice(word.lastIndexOf("/") + 1).replace(/^-/, "");
+const baseName = (word: string): string => word.slice(word.lastIndexOf("/") + 1).replace(/^-/, "").replace(/^["']|["']$/g, "");
 
 /**
  * The NAME of the program a command line runs: the name of its first word, or — when that word is an
  * interpreter — the name of the program or the script the interpreter runs (its options and its assignments of
- * environment skipped, the extension of a script dropped). The arguments of a program are never looked at.
- * `undefined` when the line names none (an interpreter alone, an empty line).
+ * environment skipped, the extension of a script dropped, the quotes around a word dropped). The arguments of a
+ * program are never looked at. `undefined` when the line names none (an interpreter alone, an empty line, a shell
+ * asked for nothing but its options: `/bin/zsh -l`).
  */
 export const programNameOf = (command: string): string | undefined => {
   const words = command.trim().split(/\s+/).filter((word) => word !== "");
@@ -123,7 +124,11 @@ export interface TerminalFact {
   title: string | undefined;
   /** Milliseconds since the last output of the terminal; `undefined` when it wrote nothing. */
   outputAgo: number | undefined;
-  /** The names of the programs of the family of the terminal, the nearest first, each named once; empty when the table could not be read. */
+  /**
+   * The names of the programs that run UNDER the shell of the terminal — its children and theirs that are alive
+   * at the call, the nearest first, each named once. The shell itself is not among them (it is the process of the
+   * pty), nor is a program that ended: after it ended, nothing names it. Empty when the table could not be read.
+   */
   programs: string[];
 }
 
@@ -177,8 +182,8 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
   /**
    * terminal-facts — The facts of the terminals of the editor, one hashmap by terminal.
    * Each hashmap has id, folder, alive, title (the last title a program set on the terminal, or nil), output-ago
-   * (milliseconds, or nil) and programs (the names of the programs the terminal's family of processes runs, the
-   * nearest first).
+   * (milliseconds, or nil) and programs (the names of the programs alive under the shell of the terminal, the
+   * nearest first; the shell itself and a program that ended are not among them).
    * Usage: (terminal-facts) → the list; (terminal-facts id) → one, or nil.
    */
   api.set("terminal-facts", (args: TLispValue[]): Either<AppError, TLispValue> => {

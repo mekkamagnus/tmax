@@ -7005,24 +7005,28 @@ which also puts what it writes into a buffer.
      terminal runs: the name of a program started by the shell of the
      terminal or by a program it started (‘claude’, ‘codex’, ‘gemini’,
      ‘pi’, ...), the name of the program alone, or under an interpreter
-     (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘env’) the name of the program it
-     runs; never a path and never a word among its arguments.  A trace
-     on the screen is nothing: a shell that merely printed the footer of
-     Claude Code is no agent.  After the program of an agent ended the
-     terminal is no agent and is not in the list: no agent is kept as
-     exited.  The state (‘idle’, ‘working’, ‘blocked’, ‘done’ or
+     (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘zsh’, ‘env’) the name of the program
+     it runs; never a path and never a word among its arguments.  A
+     trace on the screen is nothing: a shell that merely printed the
+     footer of Claude Code is no agent.  After the program of an agent
+     ended the terminal is no agent and is not in the list: no agent is
+     kept as exited.  The state (‘idle’, ‘working’, ‘blocked’, ‘done’ or
      ‘unknown’) is what the program draws, read by the rules of a
      manifest of data, one file by agent under ‘src/tlisp/core/agents/’:
      the title the program set on the terminal first, then the lines at
      the end of its screen.  Of the rules that match, the one with the
      highest priority gives the state; when none matches the state is
-     ‘idle’ and the label says so (‘blocked’ is strict on purpose).  The
-     manifests of herdr are carried under Apache 2.0
-     (‘scripts/translate-agent-manifests.ts’ writes the files); an init
-     corrects the rules without a new build with ‘agent-manifests-set’.
-     One read of the table of processes is made by a call
-     (‘terminal-facts’): ask for the list when it opens, never at a key.
-     The example names no terminal.
+     ‘idle’ and the label says so (‘blocked’ is strict on purpose).  A
+     rule that throws (a pattern of an init that does not compile) gives
+     ‘unknown’, and the label begins with ‘tmax_rule_error:’ and carries
+     the message: one manifest does not end the list, and the error is
+     not hidden.  The manifests of herdr are carried under Apache 2.0
+     (‘scripts/translate-agent-manifests.ts’ writes the files from a
+     fixture of the manifests of herdr; a row of the suite reads that
+     the files are what it writes); an init corrects the rules without a
+     new build with ‘agent-manifests-set’.  One read of the table of
+     processes is made by a call (‘terminal-facts’): ask for the list
+     when it opens, never at a key.  The example names no terminal.
           (agent-of-terminal "term-no-such-one")                                     ; => nil
 
  -- Function: agent-state-of manifest title lines
@@ -7037,7 +7041,10 @@ which also puts what it writes into a buffer.
      pattern of one line, with ‘line-flags’), ‘contains’ (every string,
      in the text, the case kept), and ‘any’, ‘all’, ‘not’ of
      sub-conditions; every key a rule has must hold, and a rule without
-     a match matches nothing.  A rule without a priority has none (0).
+     a match matches nothing.  Of the rules that match, the one with the
+     highest priority wins, whatever the order of the manifest; a rule
+     without a priority has none (0); of two of one priority that both
+     match, the first in the manifest.
           (agent-state-of (hashmap "rules" nil) nil nil)                             ; => a hashmap: idle, the fallback
 
  -- Function: agent-manifest-for programs
@@ -7051,20 +7058,23 @@ which also puts what it writes into a buffer.
      Make MANIFESTS the manifests the engine reads, in their order: the
      first that names a program wins.  For an init that adds an agent or
      corrects the rules of one: no new build is needed.
-          (agent-manifests-set (cons my-manifest (agent-manifests)))
+     ‘agent-manifests’ is a variable: the example reads it by its
+     qualified name.
+          (agent-manifests-set (cons my-manifest editor/agents/state/agent-manifests))
 
  -- Function: terminal-facts &optional id
      Give the facts of the terminals of the editor, one hashmap by
      terminal: ‘id’, ‘folder’, ‘alive’, ‘title’ (the last title a
      program set on the terminal, or ‘nil’), ‘output-ago’ (the
      milliseconds since its last output, or ‘nil’) and ‘programs’ (the
-     names of the programs the family of the terminal runs, the nearest
-     first; the empty list when the table of processes could not be
-     read).  TypeScript answers these facts alone and names no agent:
-     the manifests and the engine are T-Lisp (‘agent-of-terminal’).
-     Without ID the answer is the list; with ID, the hashmap of that
-     terminal, or ‘nil’.  One read of the table of processes is made by
-     a call.
+     names of the programs alive under the shell of the terminal -- its
+     children and theirs, the nearest first; the shell itself is not
+     among them, nor is a program that ended; the empty list when the
+     table of processes could not be read).  TypeScript answers these
+     facts alone and names no agent: the manifests and the engine are
+     T-Lisp (‘agent-of-terminal’).  Without ID the answer is the list;
+     with ID, the hashmap of that terminal, or ‘nil’.  One read of the
+     table of processes is made by a call.
           (terminal-facts "term-no-such-one")                                        ; => nil
 
  -- Command: shell-exit
@@ -11112,31 +11122,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes320276
-Node: Editor API --- Folds377242
-Node: Editor API --- Key Bindings388001
-Node: Editor API --- Modules388367
-Node: Editor API --- Hooks395146
-Node: Editor API --- Loading395936
-Node: Editor API --- Syntax397157
-Node: Editor API --- Major Modes418453
-Node: Editor API --- Minor Modes436042
-Node: Editor API --- Plugins442153
-Node: Editor API --- Windows443122
-Node: Editor API --- Registers443917
-Node: Editor API --- LSP444716
-Node: Editor API --- Navigation446885
-Node: Editor API --- Count Prefix464876
-Node: Editor API --- Dired465329
-Node: Editor API --- Replace476039
-Node: Editor API --- Indent476859
-Node: Editor API --- Miscellaneous477484
-Node: Editor API --- AST547530
-Node: Editor API --- Clipboard551099
-Node: Editor API --- Terminal & Viewport551836
-Node: Editor API --- Browse URL557923
-Node: Editor API --- Confirmations562271
-Node: Testing Framework579539
-Node: Index580918
+Node: Editor API --- Folds377997
+Node: Editor API --- Key Bindings388756
+Node: Editor API --- Modules389122
+Node: Editor API --- Hooks395901
+Node: Editor API --- Loading396691
+Node: Editor API --- Syntax397912
+Node: Editor API --- Major Modes419208
+Node: Editor API --- Minor Modes436797
+Node: Editor API --- Plugins442908
+Node: Editor API --- Windows443877
+Node: Editor API --- Registers444672
+Node: Editor API --- LSP445471
+Node: Editor API --- Navigation447640
+Node: Editor API --- Count Prefix465631
+Node: Editor API --- Dired466084
+Node: Editor API --- Replace476794
+Node: Editor API --- Indent477614
+Node: Editor API --- Miscellaneous478239
+Node: Editor API --- AST548285
+Node: Editor API --- Clipboard551854
+Node: Editor API --- Terminal & Viewport552591
+Node: Editor API --- Browse URL558678
+Node: Editor API --- Confirmations563026
+Node: Testing Framework580294
+Node: Index581673
 
 End Tag Table
 

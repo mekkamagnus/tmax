@@ -20,16 +20,22 @@
  *              The patterns are written for the `u` flag: \x{…} becomes \u{…}, \A becomes ^, \z becomes $; and a
  *              backslash is written four times in the file (the escapes of a string are decoded twice).
  *
- *              The rules of tmax itself (TMAX_OWN) are written by this script too: the files are never
- *              edited by hand — a rule of a user goes in the init of the user, on the variable.
+ *              An ALIAS with a space in it ("letta code" beside "letta-code") is a name a program can never
+ *              have: it is not carried, and it is printed.
  *
- *   bun scripts/translate-agent-manifests.ts [<the folder of the manifests of herdr>]
+ *              The rules of tmax itself (TMAX_OWN) are written by this script too: the files are never
+ *              edited by hand — a rule of a user goes in the init of the user, on the variable. A row of the
+ *              suite runs this script on the fixture of the manifests (test/fixtures/terminal-811b/herdr-remote,
+ *              a copy of the folder of herdr) and reads that the files of the tree are what it writes.
+ *
+ *   bun scripts/translate-agent-manifests.ts [<the folder of the manifests of herdr>] [<the folder the files are written to>]
+ *   (without the second folder the files are written under src/tlisp/core/agents/)
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DIR = process.argv[2] ?? join(process.env.HOME ?? "", ".local/state/herdr/agent-detection/remote");
-const OUT = join(import.meta.dir, "../src/tlisp/core/agents");
+const OUT = process.argv[3] ?? join(import.meta.dir, "../src/tlisp/core/agents");
 const LICENSE = "Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")";
 
 type Condition = Record<string, unknown>;
@@ -110,7 +116,9 @@ const ruleText = (rule: Rule, region: string): string => {
   return `      (hashmap "id" ${tcl(id)} "state" ${tcl(state)} "priority" ${priority} "region" ${tcl(region)}\n               ${body})`;
 };
 
-const writeManifest = (id: string, lines: { program: string; aliases: string[]; source: string; rules: Rule[]; dropped: string[]; note: string }): void => {
+const writeManifest = (id: string, lines: { program: string; aliases: string[]; source: string; rules: Rule[]; own: number; dropped: string[]; note: string }): void => {
+  // the rules of tmax are not "carried": the count of the header names them apart
+  const carried = lines.rules.length - lines.own;
   const head = [
     `(defmodule editor/agents/${id}`,
     `  (export ${id}-manifest)`,
@@ -119,7 +127,7 @@ const writeManifest = (id: string, lines: { program: string; aliases: string[]; 
     `;; (${lines.note}).`,
     ";; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never",
     `;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).`,
-    `;; ${lines.rules.length} rules carried, in the order of their priority.${lines.dropped.length ? ` Dropped: ${lines.dropped.join("; ")}.` : ""}`,
+    `;; ${carried} rules carried${lines.own ? ` and ${lines.own} of tmax` : ""}, in the order of their priority.${lines.dropped.length ? ` Dropped: ${lines.dropped.join("; ")}.` : ""}`,
     ";; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen",
     ";; that are not blank); screen (every line of the screen that is not blank).",
     "",
@@ -130,19 +138,21 @@ const writeManifest = (id: string, lines: { program: string; aliases: string[]; 
   ];
   const rules = [...lines.rules].sort((a, b) => b.priority - a.priority).map((rule) => ruleText(rule, REGION_OF(rule.region)!));
   writeFileSync(join(OUT, `${id}.tlisp`), [...head, ...rules, "            )))", ")", ""].join("\n"));
-  console.log(`${id.padEnd(10)} ${String(lines.rules.length).padStart(2)} carried${lines.dropped.length ? `  dropped: ${lines.dropped.join(", ")}` : ""}`);
+  console.log(`${id.padEnd(10)} ${String(carried).padStart(2)} carried${lines.own ? ` + ${lines.own} of tmax` : ""}${lines.dropped.length ? `  dropped: ${lines.dropped.join(", ")}` : ""}`);
 };
 
 const TMAX_OWN: Record<string, { program: string; aliases: string[]; rules: Rule[] }> = {
   claude: {
     program: "claude", aliases: ["claude-code"],
     // The marker of the first piece (SPEC-811-agent-of-terminal.md): a turn that ended; it stays until the line leaves the screen.
-    // The two screens of a FIRST run (a HOME that never ran it), measured in a real client (SPEC-811-agent-state-by-manifest.md,
-    // C-8; test/fixtures/terminal-811b/claude-real-811b.json): no rule of herdr knows them, and each waits for a key.
-    // The welcome screen before them goes on by itself: no rule, the idle of the fallback.
+    // The THREE screens of a FIRST run (a HOME that never ran it), measured in a real client (SPEC-811-agent-state-by-manifest.md,
+    // C-8; test/fixtures/terminal-811b/claude-real-811b.json): no rule of herdr knows them, and each WAITS for a key — the
+    // welcome, the selector of the theme, too (measured on 2026-12-23 with nothing typed: it stood for 82 seconds; RECORD-811, M-4).
+    // Each asks for two strings of ITS screen: a rule of `blocked` is strict on purpose.
     rules: [{ id: "tmax_turn_done", state: "done", priority: 500, region: "bottom_non_empty_lines(12)", line_regex: ["· done \\d{1,2}:\\d\\d"], not: [{ contains: ["esc to interrupt"] }] },
     { id: "tmax_trust_dialog", state: "blocked", priority: 980, region: "whole_recent", contains: ["trust this folder", "Enter to confirm", "Esc to cancel"] },
-    { id: "tmax_first_run_continue", state: "blocked", priority: 900, region: "bottom_non_empty_lines(8)", contains: ["Press Enter to continue"] }],
+    { id: "tmax_first_run_continue", state: "blocked", priority: 900, region: "whole_recent", contains: ["Security notes:", "Press Enter to continue"] },
+    { id: "tmax_first_run_welcome", state: "blocked", priority: 890, region: "whole_recent", contains: ["Let's get started.", "To change this later, run /theme"] }],
   },
   codebuddy: { program: "codebuddy", aliases: [], rules: [] },
 };
@@ -164,13 +174,15 @@ for (const file of files) {
   const own = TMAX_OWN[manifest.id];
   const all = [...kept, ...(own?.rules ?? [])];
   writeManifest(manifest.id, {
-    program: manifest.id, aliases: [...(manifest.aliases ?? []), ...(own?.aliases ?? [])].filter((a, i, l) => l.indexOf(a) === i && !a.startsWith("herdr:")),
+    // an alias with a space in it can never be the name of a program (a command line is cut on its spaces): said, not carried
+    program: manifest.id, aliases: [...(manifest.aliases ?? []), ...(own?.aliases ?? [])].filter((a, i, l) => l.indexOf(a) === i && !a.startsWith("herdr:") && !/\s/.test(a)),
     source: `herdr ${manifest.version}, ${LICENSE}`,
-    rules: all, dropped: lost,
-    note: `a TRANSLATION of ${file} of herdr ${manifest.version}; its copyright is its authors'${own ? "; tmax_turn_done is the marker of the first piece and the two of the first run were measured in a real client" : ""}`,
+    rules: all, own: own?.rules.length ?? 0, dropped: lost,
+    note: `a TRANSLATION of ${file} of herdr ${manifest.version}; its copyright is its authors'${own ? "; its rules of tmax (tmax_…) are the marker of the first piece and the three screens of a first run, measured in a real client" : ""}`,
   });
+  for (const alias of manifest.aliases ?? []) if (/\s/.test(alias)) console.log(`${manifest.id.padEnd(10)}   alias not carried: "${alias}" (a name with a space)`);
   carried += kept.length;
   dropped += lost.length;
 }
-writeManifest("codebuddy", { program: "codebuddy", aliases: [], source: "tmax (the first piece of #811 names it; herdr has no manifest of it)", rules: [], dropped: [], note: "tmax's own: no rule — idle by the fallback, said so" });
+writeManifest("codebuddy", { program: "codebuddy", aliases: [], source: "tmax (herdr has no manifest of it; idle by the fallback, said so)", rules: [], own: 0, dropped: [], note: "tmax's own: no rule — idle by the fallback, said so" });
 console.log(`${files.length} manifests of herdr: ${carried} rules carried, ${dropped} dropped; 1 manifest of tmax (codebuddy)`);

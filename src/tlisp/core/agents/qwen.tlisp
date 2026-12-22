@@ -10,7 +10,7 @@
 ;; that are not blank); screen (every line of the screen that is not blank).
 
 (defvar qwen-manifest
-  (hashmap "program" "qwen" "aliases" (list "qwen-code" "qwen code")
+  (hashmap "program" "qwen" "aliases" (list "qwen-code")
           "source" "herdr 2026.08.14.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
           "rules" (list
       (hashmap "id" "osc_title_blocked" "state" "blocked" "priority" 1200 "region" "title"

@@ -2,10 +2,10 @@
   (export claude-manifest)
 
 ;; claude.tlisp --- the manifest of claude: the rules that tell its state from what it draws
-;; (a TRANSLATION of claude.toml of herdr 2026.10.11.1; its copyright is its authors'; tmax_turn_done is the marker of the first piece and the two of the first run were measured in a real client).
+;; (a TRANSLATION of claude.toml of herdr 2026.10.11.1; its copyright is its authors'; its rules of tmax (tmax_…) are the marker of the first piece and the three screens of a first run, measured in a real client).
 ;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
 ;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
-;; 15 rules carried, in the order of their priority. Dropped: background_agents_working (the region last_non_empty_above_prompt_box); live_blocked_form (the region after_last_horizontal_rule); live_prompt_box (the region prompt_box_body); generic_permission_prompt (the region after_last_horizontal_rule); osc_progress_idle (the region osc_progress).
+;; 12 rules carried and 4 of tmax, in the order of their priority. Dropped: background_agents_working (the region last_non_empty_above_prompt_box); live_blocked_form (the region after_last_horizontal_rule); live_prompt_box (the region prompt_box_body); generic_permission_prompt (the region after_last_horizontal_rule); osc_progress_idle (the region osc_progress).
 ;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
 ;; that are not blank); screen (every line of the screen that is not blank).
 
@@ -38,8 +38,10 @@
       (hashmap "id" "model_picker_menu" "state" "unknown" "priority" 900 "region" "screen"
                "contains" (list "select model" "enter to set as default" "esc to cancel")
                "not" (list (hashmap "contains" (list "do you want to proceed?")) (hashmap "contains" (list "enter to select"))))
-      (hashmap "id" "tmax_first_run_continue" "state" "blocked" "priority" 900 "region" "(bottom 8)"
-               "contains" (list "Press Enter to continue"))
+      (hashmap "id" "tmax_first_run_continue" "state" "blocked" "priority" 900 "region" "screen"
+               "contains" (list "Security notes:" "Press Enter to continue"))
+      (hashmap "id" "tmax_first_run_welcome" "state" "blocked" "priority" 890 "region" "screen"
+               "contains" (list "Let's get started." "To change this later, run /theme"))
       (hashmap "id" "bash_permission_prompt" "state" "blocked" "priority" 850 "region" "screen"
                "contains" (list "do you want to proceed?")
                "any" (list (hashmap "contains" (list "bash command")) (hashmap "contains" (list "bash(")) (hashmap "contains" (list "contains expansion")) (hashmap "contains" (list "tab to amend")) (hashmap "contains" (list "ctrl+e to explain")))

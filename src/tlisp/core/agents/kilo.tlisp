@@ -10,7 +10,7 @@
 ;; that are not blank); screen (every line of the screen that is not blank).
 
 (defvar kilo-manifest
-  (hashmap "program" "kilo" "aliases" (list "kilo-code" "kilo code")
+  (hashmap "program" "kilo" "aliases" (list "kilo-code")
           "source" "herdr 2026.06.10.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
           "rules" (list
       (hashmap "id" "opencode_permission" "state" "blocked" "priority" 300 "region" "screen"

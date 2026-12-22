@@ -1,12 +1,20 @@
 {
- "what": "Six moments of a REAL Claude Code (v2.1.329) in a terminal of tmax, through the real client (SPEC-811-agent-state-by-manifest.md, C-8; the measure is GRADE/811b/real-agent.test.ts of the tab, 2026-12-22). By moment: the title the program had set on the terminal, its screen (the lines that are not blank; the path of the private folder of work is <work>), and `measured`: what the engine answered when the paper was made — BEFORE the two rules of tmax for the first run (tmax_first_run_continue, tmax_trust_dialog), which these moments asked for.",
+ "what": "Six moments of a REAL Claude Code (v2.1.329) in a terminal of tmax, through the real client (SPEC-811-agent-state-by-manifest.md, C-8; the measure is GRADE/811b/real-agent.test.ts of the tab, 2026-12-22). By moment: the title the program had set on the terminal, its screen (the lines that are not blank; the path of the private folder of work is <work>), and `measured`: what the engine answered when the paper was made — BEFORE the rules of tmax for the first run (tmax_first_run_welcome, tmax_first_run_continue, tmax_trust_dialog), which these moments asked for: the three screens of a first run each WAIT for a key. The welcome, the selector of the syntax theme, was first said to go on by itself: `welcomeWaits` is the run that settled it.",
  "when": "2026-12-22T15:09:55.702Z",
  "cols": 120,
  "rows": 40,
+ "welcomeWaits": {
+  "on": "2026-12-23",
+  "typedAfterStart": false,
+  "stoodFromMs": 8873,
+  "stoodToMs": 91202,
+  "promptReachedWithoutAKey": false,
+  "measure": "GRADE/811b/real-agent-welcome.test.ts of the tab"
+ },
  "moments": [
   {
    "name": "welcome",
-   "note": "the animated welcome screen of a HOME that never ran it: it goes on by itself",
+   "note": "the welcome screen of a HOME that never ran it, the selector of the syntax theme: it WAITS for Enter (measured on 2026-12-23 with nothing typed: it stood for 82 seconds; welcomeWaits)",
    "ms": 1595,
    "title": null,
    "measured": {

@@ -11,7 +11,7 @@
 
 (defvar codebuddy-manifest
   (hashmap "program" "codebuddy" "aliases" (list )
-          "source" "tmax (the first piece of #811 names it; herdr has no manifest of it)"
+          "source" "tmax (herdr has no manifest of it; idle by the fallback, said so)"
           "rules" (list
             )))
 )

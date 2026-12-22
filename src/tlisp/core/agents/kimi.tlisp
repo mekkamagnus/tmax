@@ -10,7 +10,7 @@
 ;; that are not blank); screen (every line of the screen that is not blank).
 
 (defvar kimi-manifest
-  (hashmap "program" "kimi" "aliases" (list "kimi-code" "kimi code")
+  (hashmap "program" "kimi" "aliases" (list "kimi-code")
           "source" "herdr 2026.06.10.1, Apache 2.0 (herdr.dev: \"The app, herdr-core and Herdr TUI are open source under Apache 2.0\")"
           "rules" (list
       (hashmap "id" "current_approval_panel" "state" "blocked" "priority" 400 "region" "screen"

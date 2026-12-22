@@ -554,7 +554,9 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     const wrong = names.filter(({ name, kind }) => entryNamed(name).length !== 1 || entryNamed(name)[0]!.kind !== kind);
     expect(wrong.map(({ name }) => name), "names of `(apropos \"\")` without exactly one entry of their kind").toEqual([]);
     // 164 names on main 07ca1374, three since #439 (SPEC-439) and four since #440 (SPEC-440), each looked for by name on the lines after
-    expect(names.length, "the names the standalone binds on this head").toBe(171);
+    // 172 since #811 piece 1b: regexp-test is a builtin of the stdlib, so the standalone binds it (read by the row: received 172)
+    expect(names.length, "the names the standalone binds on this head").toBe(172);
+    expect(names.filter(({ name: bound }) => bound === "regexp-test").length, "the name #811 piece 1b binds in the standalone").toBe(1);
     expect(NAMES_SINCE_439.filter((name) => !names.some(({ name: bound }) => bound === name)), "the names #439 binds in the standalone").toEqual([]);
     expect(NAMES_SINCE_440.filter((name) => !names.some(({ name: bound }) => bound === name)), "the names #440 binds in the standalone").toEqual([]);
   });

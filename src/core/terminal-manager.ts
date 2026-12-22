@@ -43,7 +43,7 @@ const OSC_TITLE = /^\x1b\][02];/;
  * is fed as before: this reads and keeps nothing else.
  */
 const keepTitle = (instance: TerminalInstance, chunk: string): void => {
-  let rest = instance.titleTail + chunk;
+  let rest = (instance.titleTail ?? "") + chunk;
   instance.titleTail = undefined;
   for (;;) {
     const start = rest.indexOf("\x1b]");
