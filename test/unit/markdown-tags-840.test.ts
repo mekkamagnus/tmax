@@ -527,6 +527,14 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
       frame();
       expect(read).toEqual([]);
       expect(coloured(0)).toEqual([]);
+      // the witness sees a read: the buffer of markdown with its tag, shown again, is read whole
+      // the major mode is the buffer's own: this one was left in text
+      read = [];
+      executeTlisp(ed, '(buffer-switch "notes.md")(major-mode-set "markdown")');
+      // the pass runs at the first frame read after the change of mode (a primitive may read one itself)
+      frame();
+      expect(read).toEqual([0]);
+      expect(coloured(0)).toEqual([`${at("one #todo", "#todo")}:${KEY}`]);
     });
   });
 
