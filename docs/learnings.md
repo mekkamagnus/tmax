@@ -592,3 +592,33 @@ a criterion that nobody had asserted (`RECORD-691-buffer-index.md`, M-77 to M-83
 
 **Rule:** a row of living files compares values and pins no sum; a number of a record that a row refuses is read
 in the probe that gave it before the code is touched; a heavy run of the end is made on the rebased head.
+
+## A name read twice lost its end: the piece built to spare a run its correction caused one (#829, the tab `work-rfc056-adw-engine`, 2026-12-22)
+
+The engine piece #829 (a failure that the baseline of the run lacks is run alone before it is called new) was
+landed at 07:17 with every new row red first and green after, four mutants killed. At its first real use (07:19,
+the run `b30cd8e3` of #499) it called two rows of chance "not made", the engine spent the last reopening of the run
+on a correction for them, and the run ended BLOCKED at its cap. The user decided on a fresh run (13:37).
+
+1. **A reading applied twice is asked whether it is its own inverse.** `normalize` dropped any bracket group at
+   the end of a name (`name [12ms]`), and the lookup of the file of a row read the name a second time. The rows of
+   #497 END in a bracket group (`cells [ ] and [l]`): read twice they lost their end, no `(fail)` line matched,
+   no file was found. No row of the piece used a name that ends so; a name that does is in every row that is run
+   twice through the same reading.
+2. **A tool is measured with its own reader, never with another.** The three names were "measured green alone" at
+   00:40 by a tool of the tab with its OWN way to find the file of a row; the engine's way was never run on them.
+   A rehearsal of the engine on the real record (its log, its names) before a run is trusted to it would have
+   shown it in a second.
+3. **A piece is seen red on the data it will meet, not only on data written for it.** The log of the real check
+   and the real names were in the record of the run; a case that reads them is one line of a test.
+4. **A command of a manual is RUN as it is written before it is said to run.** The block "Run one issue on the
+   engine" of the README had a placeholder with a space, unquoted: the engine refused its start ("unknown
+   argument `private`"). It was found the day a rehearsal read the block from the file.
+5. **A tool that reads a tree of a worktree takes `path.resolve` for a path git names** (the index of a worktree
+   is named by an absolute path): `path.join` hangs it under the worktree, the copy is not made, and the tree read
+   is that of an empty index. The tool refused for a reason that was not the true one.
+
+**Rule:** a function that reads a name is proved to give the same name on its own answer, with a name that ends in
+what it drops; before a run is trusted to a new piece of the engine, the piece is run on the record of a real run;
+a block of a manual is rehearsed from its file; and the first use of a piece on a real run is read line by line
+while it happens, not after.
