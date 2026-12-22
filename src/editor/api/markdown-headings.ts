@@ -16,8 +16,8 @@ export interface MarkdownHeading {
   name: string;
 }
 
-/** A fence, while the scanner is inside one: its character and the number of its marks. */
-interface Fence {
+/** A fence, while a scanner is inside one: its character and the number of its marks. */
+export interface Fence {
   char: string;
   marks: number;
 }
@@ -28,17 +28,20 @@ const CLOSING_HASHES = /(?:^|\s+)#+[ \t]*$/;
 
 /**
  * Whether the line closes the fence the scanner is in: as many of the same marks and nothing else.
+ * Exported for the scanner of the code of a buffer (markdown-code.ts, #840): the rule of a fence is
+ * read here alone.
  */
-const closesFence = (text: string, fence: Fence): boolean => {
+export const closesFence = (text: string, fence: Fence): boolean => {
   const match = FENCE_CLOSE.exec(text);
   return match !== null && match[1]!.charAt(0) === fence.char && match[1]!.length >= fence.marks;
 };
 
 /**
  * The fence the line opens, or undefined when it opens none. A line of backticks whose information
- * string holds a backtick is not a fence.
+ * string holds a backtick is not a fence. Exported for the scanner of the code of a buffer, as
+ * closesFence is.
  */
-const fenceOpened = (text: string): Fence | undefined => {
+export const fenceOpened = (text: string): Fence | undefined => {
   const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
   if (match === null) return undefined;
   const marks = match[1]!;
