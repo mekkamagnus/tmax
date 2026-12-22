@@ -13,10 +13,15 @@
  * lines. At a frame it compares the buffer shown with that one:
  *  - the same buffer, the same mode: nothing is done (the case of every idle poll);
  *  - a line whose text is another: that line is handed over, with every line after it that is
- *    entered in code otherwise than before (a fence opened or closed above it);
- *  - the whole buffer: when the buffer is read for the first time, when the mode is not the one it
- *    was read in, when `buffer-fontify-request` was called, and when the ranges with a face outside
- *    the lines that changed are not those the fontifier left (a buffer made again without them).
+ *    entered in code otherwise than before (a fence opened or closed above it), and every line
+ *    above it whose run of code is open at its end when the change closes or opens that run;
+ *  - the whole buffer, for one of six causes: the buffer is read for the first time; the mode is
+ *    not the one it was read in; `buffer-fontify-request` was called (the command of M-x, a new
+ *    list of faces, a fontifier named again); the ranges with a face outside the lines that
+ *    changed are not those the fontifier left — a buffer made again, a range set by hand
+ *    (`buffer-set-face`), the ranges cleared (`buffer-face-clear`). So a range set by hand in a
+ *    buffer whose mode has a fontifier stands until the next frame, and a clear is undone there:
+ *    the frame reads the buffer whole and the fontifier leaves the tags alone on every line.
  *
  * While the fontifier runs, the door answers the code of a line of the buffer it reads
  * (`markdown-code-spans`). An error of the fontifier is said once by buffer read.
@@ -88,7 +93,7 @@ const place = (range: FaceRange, first: number, last: number): 0 | 1 | 2 => (ran
  * the same ranges, in the same order, at the same columns; a range after them stands DELTA lines
  * further in AFTER than in BEFORE. A range that touches one of those lines is left out on both
  * sides: the fontifier reads those lines again. So an edit of the text, which moves every range
- * with its text, keeps them; a buffer made again without them does not.
+ * with its text, keeps them; a buffer made again, a range set by hand or the ranges cleared does not.
  */
 export function rangesKept(before: TextBuffer, after: TextBuffer, first: number, last: number, delta: number): boolean {
   const old = facesOf(before);
@@ -137,9 +142,11 @@ export function planFontify(kept: FontifyKept | undefined, buffer: TextBuffer, m
   if (kept === undefined || kept.mode !== mode) return wholePlan(lines);
   const changed = changedLines(kept.lines, lines);
   const delta = lines.length - kept.lines.length;
-  // when no line changed the window is empty and every range is compared
+  // when no line changed the window is empty and every range is compared — but for the lines that went: they
+  // stand at the end of the buffer before (changedLines answers null for lines removed there), and a range with a
+  // face on one of them went with its line
   const first = changed === null ? lines.length : changed.first;
-  const last = changed === null ? -1 : changed.last;
+  const last = changed === null ? kept.lines.length - 1 : changed.last;
   if (!rangesKept(kept.value, buffer, first, last, delta)) return wholePlan(lines);
   if (changed === null) {
     // lines gone at the end of the buffer: a run they closed is open now, and the line above is code no more. The

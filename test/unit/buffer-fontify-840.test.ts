@@ -114,7 +114,9 @@ describe("#840 buffer-fontify: the plan for a buffer", () => {
     // every line between an open run and its close
     expect(planFontify(keptOf(tagged(["a `", "b #x", "c #two`"])), tagged(["a `", "b #x", "c #two"]), "markdown").toRead).toEqual([0, 1, 2]);
     // the closing line gone with the last line of the buffer (changedLines answers null): the open run of line 0 is no longer code
-    expect(planFontify(keptOf(tagged(["a ` #one", "c #two`"])), tagged(["a ` #one"]), "markdown").toRead).toEqual([0]);
+    expect(planFontify(keptOf(tagged(["a ` #one", "c #two`"])), tagged(["a ` #one"]), "markdown")).toMatchObject({ toRead: [0], whole: false });
+    // a range with a face on a line that went is no range outside the lines that changed: the lines that went are the window
+    expect(planFontify(keptOf(tagged(["x #a", "a ` #one", "c #two`"])), tagged(["x #a", "a ` #one"]), "markdown")).toMatchObject({ toRead: [1], whole: false });
     // a line whose run is closed on it does not depend on the lines below: an edit on the line under it reads that line alone
     expect(planFontify(keptOf(tagged(["a `x` #one", "c #two"])), tagged(["a `x` #one", "d #two"]), "markdown").toRead).toEqual([1]);
     // a line in no paragraph with the edited one (a blank line between) is not read

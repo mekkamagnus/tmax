@@ -284,6 +284,29 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
       expect(coloured(0)).toEqual([`${at(first, "#todo")}:${KEY}`]);
     });
 
+    test("the closing line of a span is deleted whole with a range with a face of its own on it: the lines that went are not a change of the ranges the fontifier left, so nothing is read", async () => {
+      const taggedLine = "d #tmax";
+      await open(["a ` #todo", "c #next`", taggedLine]);
+      executeTlisp(ed, "(cursor-move 2 0)");
+      await ed.handleKey("d");
+      await ed.handleKey("d");
+      read = [];
+      frame();
+      expect(read).toEqual([]);
+    });
+
+    test("a range set by hand on a buffer whose mode has a fontifier stands until the next frame, which leaves the tags alone on every line; buffer-face-clear is undone at it", async () => {
+      await open(["one #todo", "three"]);
+      executeTlisp(ed, '(buffer-set-face 1 0 1 5 "help-heading")');
+      expect(faces(ed)).toEqual([`${range(0, "one #todo", "#todo")} ${KEY}`, "1 0 1 5 help-heading"]);
+      frame();
+      expect(faces(ed)).toEqual([`${range(0, "one #todo", "#todo")} ${KEY}`]);
+      executeTlisp(ed, "(buffer-face-clear)");
+      expect(faces(ed)).toEqual([]);
+      frame();
+      expect(faces(ed)).toEqual([`${range(0, "one #todo", "#todo")} ${KEY}`]);
+    });
+
     test("a tag that begins inside a span of code and ends before its close touches the code: it is not coloured", async () => {
       const line = "`#to`do #next";
       await open([line]);
@@ -461,7 +484,25 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
       expect(read).toEqual([2500]);
     }, 120000);
 
-    test("markdown-tags-fontify-buffer (M-x) reads the whole buffer again at the frame that follows, and once", async () => {
+    test("markdown-tags-fontify-buffer by the keys of M-x (the prefix, the name, Enter): the whole buffer is read at the frame that follows, once", async () => {
+      await open(["one #todo", "two #next", "three"]);
+      executeTlisp(ed, "(cursor-move 0 1)");
+      await ed.handleKey(" ");
+      await ed.handleKey(";");
+      expect(ed.getModel().mode).toBe("mx");
+      for (const key of "markdown-tags-fontify-buffer") await ed.handleKey(key);
+      read = [];
+      await ed.handleKey("Enter");
+      expect(ed.getModel().mode).toBe("normal");
+      expect(read).toEqual([]);
+      frame();
+      expect(read).toEqual([0, 1, 2]);
+      read = [];
+      frame();
+      expect(read).toEqual([]);
+    }, 30000);
+
+    test("markdown-tags-fontify-buffer called by its name reads the whole buffer again at the frame that follows, and once", async () => {
       await open(["one #todo", "two #next", "three"]);
       read = [];
       executeTlisp(ed, "(editor/commands/markdown/tags/markdown-tags-fontify-buffer)");
@@ -693,6 +734,8 @@ describe("#840 the manual", () => {
       "a state tag in a line of prose is coloured and is no task",
       "A tag is not coloured where it stands in code",
       "No other line is read.",
+      "A range with a face set by hand in this buffer",
+      "the tags again and the tags alone are coloured",
       "whose span of code is open at its end when the change takes its close away or gives it",
     ]) {
       expect(source).toContain(sentence);
@@ -726,7 +769,9 @@ describe("#840 THE REAL PATH: the terminal client in a pseudo-terminal", () => {
   const LINK_CODE = "\x1b[38;2;97;175;239m";
   const KEY_CODE = "\x1b[38;2;152;195;121m";
   const MODE_CODE = "\x1b[38;2;198;120;221m";
-  const JOURNAL = ["# Daily", "", "## call the bank #next", "use #todo in prose", "but `#next here` is code", "plain line"];
+  const BOLD_CODE = "\x1b[1m";
+  const DIM_CODE = "\x1b[2m";
+  const JOURNAL = ["# Daily", "", "## call the bank #next", "use #todo in prose and #tmax too", "but `#next here` is code", "", "```", "#doing in a block", "```", "plain line"];
   /** The codes in force on the cells of WORD in the row of the screen that holds MARK. */
   const codesOf = (frame: ScreenFrame, mark: string, word: string): string[][] => {
     const row = frame.cells.findIndex((cells) => cells.map((cell) => cell.text).join("").includes(mark));
@@ -765,7 +810,7 @@ describe("#840 THE REAL PATH: the terminal client in a pseudo-terminal", () => {
 
   const openJournal = (): void => {
     const editor = (server as unknown as { editor: Editor }).editor;
-    executeTlisp(editor, `(progn (buffer-create "daily.md") (switch-to-buffer "daily.md") (buffer-insert-at-position 0 0 ${JSON.stringify(JOURNAL.join("\n"))}) (major-mode-set "markdown") (cursor-move 0 0) nil)`); // the cursor on line 1, column 1: the witness key of the helper reads it there
+    executeTlisp(editor, `(progn (buffer-create "daily.md") (switch-to-buffer "daily.md") (buffer-insert-at-position 0 0 ${JSON.stringify(JOURNAL.join("\n"))}) (set-buffer-filename "daily.md") (major-mode-set "markdown") (cursor-move 0 0) nil)`); // the file of the buffer: the terminal client tokenizes by it (a heading is a token there, as in a journal of the user) // the cursor on line 1, column 1: the witness key of the helper reads it there
   };
 
   test("a journal buffer shows its tags coloured on the terminal; a tag typed is coloured at the key; a tag in code is not; the screen does not change while nothing is typed", async () => {
@@ -781,6 +826,18 @@ describe("#840 THE REAL PATH: the terminal client in a pseudo-terminal", () => {
     expect(codesOf(shown, "is code", "#next").map((codes) => codes.includes(LINK_CODE))).toEqual([false, false, false, false, false]);
     // the words around a tag are not in a colour of a face
     expect(codesOf(shown, "call the bank", "bank").some((codes) => codes.includes(LINK_CODE) || codes.includes(KEY_CODE))).toBe(false);
+    // a tag on a heading keeps the bold of the heading over the colour of its face (round 2)
+    const onTheHeading = codesOf(shown, "call the bank", "#next");
+    expect(onTheHeading.map((codes) => codes.includes(LINK_CODE) && codes.includes(BOLD_CODE))).toEqual([true, true, true, true, true]);
+    expect(codesOf(shown, "call the bank", "bank").every((codes) => codes.includes(BOLD_CODE))).toBe(true);
+    // a tag that is not named is dim
+    expect(codesOf(shown, "too", "#tmax").map((codes) => codes.includes(DIM_CODE))).toEqual([true, true, true, true, true]);
+    expect(codesOf(shown, "in prose", "#todo").some((codes) => codes.includes(DIM_CODE))).toBe(false);
+    // a tag in a fenced block takes no face: its cells have the codes of the word beside it in the block
+    const inBlock = codesOf(shown, "in a block", "#doing");
+    const beside = codesOf(shown, "in a block", "block");
+    expect(inBlock.every((codes, i) => JSON.stringify(codes) === JSON.stringify(beside[Math.min(i, beside.length - 1)]))).toBe(true);
+    expect(inBlock.some((codes) => codes.includes(MODE_CODE))).toBe(false);
 
     // a tag typed by the keys of the real client: G (the last line), A (the end of the line), the space, the tag, Escape
     const mark = client.mark();
