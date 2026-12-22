@@ -262,6 +262,30 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     expect(await str("(buffer-line 0)")).toBe("(buffer-line 0)");
   });
 
+  test("the session: a stale M-/ closes the popup of its own frame and clears nothing of the popup that is the last one, in another frame", { timeout: 90_000 }, async () => {
+    await open("cap.tlisp", "(buffer-lin 0)\n");
+    const sockPath = (server as unknown as { socketPath: string }).socketPath;
+    tuiB = startTuiInPty(sockPath, home!, COLS, ROWS);
+    await tuiB.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(buffer-lin 0)"), "the second client on the screen", tuiB.mark(), 40_000);
+    await tuiB.takeKeys();
+    await atWord(1, "(buffer-lin");
+    tui!.write("\x1b/"); // the popup of the first client, the session 1
+    await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the first popup", tui!.mark(), 15_000);
+    const frames = [...(server as unknown as { frames: Map<string, { id: string }> }).frames.values()];
+    const frameOfB = frames.at(-1)!.id;
+    // the popup of the SECOND client (the session 2, the last one opened), through its frame
+    await evalIn2(frameOfB, '(progn (editor-set-mode "normal") (cursor-move 0 11) (editor-set-status "") (editor-set-mode "insert") (completion-at-point))');
+    await tuiB.waitForFrame((f) => popupOn(f).rows.length > 0, "the second popup", tuiB.mark(), 15_000);
+    // the first client presses M-/ on a popup that is not the last one: it closes its own popup
+    tui!.write("\x1b/");
+    await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the stale M-/ closed the first popup", tui!.mark(), 15_000);
+    expect(await str("(buffer-line 0)")).toBe("(buffer-lin 0)");
+    // the last popup still works: the second client accepts
+    tuiB.write("\x09");
+    await tuiB.waitForFrame((f) => popupOn(f).rows.length === 0, "the accept of the last popup", tuiB.mark(), 15_000);
+    expect(await str("(buffer-line 0)")).toBe("(buffer-line 0)");
+  });
+
   test("the popup of the trigger appears on the frame that typed, and on no other", { timeout: 90_000 }, async () => {
     await open("cap.tlisp", "(buffer-lin 0)\n");
     const sockPath = (server as unknown as { socketPath: string }).socketPath;

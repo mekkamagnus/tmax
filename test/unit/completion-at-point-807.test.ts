@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+import { createEditorFixture, executeTlisp, expectLeft, type EditorFixture } from "../helpers/editor-fixture.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 
 /**
@@ -25,10 +25,10 @@ const plain = (value: unknown): unknown => {
 };
 const ev = (editor: Editor, code: string): unknown => plain(executeTlisp(editor, code));
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** The T-Lisp text of a list of the NAMES (the sources of the completion, as a row gives them back). */
+const listOf = (names: unknown[]): string => `(list ${names.map((name) => JSON.stringify(String(name))).join(" ")})`;
 /** The content of the buffer of the rows: a form whose symbol is completed, and filler. */
 const CONTENT = ';; the row buffer\n(buffer-lin 0)\nalpha beta\n(set-buffer-filename "x")\n';
-/** The column right after `buffer-lin` on the line 1 (from 1: the cursor reads 1-based columns). */
-const AFTER_SYMBOL = 12;
 
 describe("#807 piece 2 — the completion at point", () => {
   let fixture: EditorFixture;
@@ -77,13 +77,28 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(ev(editor, "cap-row-asked")).toBeFalsy();
   });
 
-  test("C-1 an answer of another shape is skipped: nil, a string, a list of two; the next source is asked", () => {
+  test("C-1 a source is asked with the start, the end and the text of the symbol, in that order", () => {
+    executeTlisp(editor, `
+      (defvar cap-row-asked-args nil)
+      (defun cap-row-recording (start end text)
+        (set! cap-row-asked-args (list start end text))
+        nil)
+      (defun cap-row-good (start end text) (list start end (list (hashmap "value" "zz-good"))))`);
+    ev(editor, '(completion-at-point-run-sources (list "cap-row-recording" "cap-row-good") 1 13 "buffer-lin")');
+    expect(ev(editor, "cap-row-asked-args")).toEqual([1, 13, "buffer-lin"]);
+  });
+
+  test("C-1 an answer of another shape is skipped: nil, a string, a list of two, a list of five, a start or an end that is not a number, a third element that is not a list; the next source is asked", () => {
     executeTlisp(editor, `
       (defun cap-row-nil (start end text) nil)
       (defun cap-row-str (start end text) "not-a-table")
       (defun cap-row-short (start end text) (list start end))
+      (defun cap-row-long (start end text) (list start end (list (hashmap "value" "zz-long")) 1 2))
+      (defun cap-row-word-start (start end text) (list "s" end (list (hashmap "value" "zz-word-start"))))
+      (defun cap-row-word-end (start end text) (list start "e" (list (hashmap "value" "zz-word-end"))))
+      (defun cap-row-no-table (start end text) (list start end "zz-no-table"))
       (defun cap-row-good (start end text) (list start end (list (hashmap "value" "zz-good"))))`);
-    for (const first of ["cap-row-nil", "cap-row-str", "cap-row-short"]) {
+    for (const first of ["cap-row-nil", "cap-row-str", "cap-row-short", "cap-row-long", "cap-row-word-start", "cap-row-word-end", "cap-row-no-table"]) {
       const answer = ev(editor, `(completion-at-point-run-sources (list "${first}" "cap-row-good") 1 13 "buffer-lin")`) as [number, number, Record<string, unknown>[]];
       expect((answer[2] as Record<string, unknown>[])[0]!["value"], `${first} skipped`).toBe("zz-good");
     }
@@ -103,28 +118,34 @@ describe("#807 piece 2 — the completion at point", () => {
 
   // ── the prefix (C-2) ────────────────────────────────────────────────────────────────────────────────────
   test("C-2 the prefix: a word at its end, punctuation before it, the slash of a module path, the other characters of a symbol, and no symbol", () => {
-    executeTlisp(editor, '(buffer-replace-range 0 0 0 99 "(cap-row (editor/completion/at-point) a+b*c<1>?!:x#y&z)")');
+    executeTlisp(editor, '(buffer-replace-range 0 0 0 99 "(cap-row (editor/completion/at-point) a+b*c<1>?!:x#y&z-wd)")');
     const onLine = (col: number): unknown => {
       executeTlisp(editor, `(cursor-move 0 ${col})`);
       return ev(editor, "(completion-at-point-prefix)");
     };
     expect(onLine(8)).toEqual([1, "cap-row", 8]); // after `cap-row`, before the space
     expect(onLine(36)).toEqual([10, "editor/completion/at-point", 36]); // the slash is a character of a symbol
-    expect(onLine(54)).toEqual([38, "a+b*c<1>?!:x#y&z", 54]); // every character of the reader's symbols
+    expect(onLine(57)).toEqual([38, "a+b*c<1>?!:x#y&z-wd", 57]); // every character of the reader's symbols, the dash included
     expect(onLine(1)).toEqual([1, "", 1]); // right after the open paren: no symbol
     executeTlisp(editor, "(cursor-move 2 0)");
     expect(ev(editor, "(completion-at-point-prefix)")).toEqual([0, "", 0]); // an empty line
   });
 
-  test("C-2 the source of the callables answers the table of every callable, and the reset forgets it", () => {
+  test("C-2 the source of the callables answers the table of every callable; asked again it is the same candidates (read warm), and the reset makes the next ask build them again", () => {
     const table = ev(editor, "(completion-at-point-table)") as Record<string, unknown>[];
     const details = ev(editor, "(callable-command-details)") as Record<string, unknown>[];
     expect(table.length).toBe(details.length);
     const values = table.map((hit) => hit["value"]);
     expect(values).toContain("buffer-line");
     expect(values).toContain("run-after");
+    const firstOf = (): unknown => (executeTlisp(editor, "(completion-at-point-table)") as { value: { value: unknown }[] }).value[0]!.value;
+    const warm = firstOf();
+    expect(firstOf()).toBe(warm); // built once: the same candidate is answered
     executeTlisp(editor, "(completion-at-point-table-reset)");
-    expect((ev(editor, "(completion-at-point-table)") as Record<string, unknown>[]).length).toBe(details.length);
+    const rebuilt = ev(editor, "(completion-at-point-table)") as Record<string, unknown>[];
+    expect(rebuilt.length).toBe(details.length);
+    expect(rebuilt.map((hit) => hit["value"])).toEqual(values);
+    expect(firstOf()).not.toBe(warm); // built again: a new candidate
   });
 
   // ── the order, the rows and the count (C-3) ─────────────────────────────────────────────────────────────
@@ -151,6 +172,9 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(shown.rows.length).toBe(10);
     expect(shown.rows[0]!.text.startsWith("buffer")).toBe(true);
     expect(typeof shown.rows[0]!.annotation).toBe("string");
+    const annotated = shown.rows.filter((row) => row.annotation !== "");
+    expect(annotated.length).toBeGreaterThan(0); // the first line of the documentation of the rows that have one (763 of the 1,721 callables have none: their annotation is the empty string)
+    expect(annotated.every((row) => shown.rows.includes(row))).toBe(true);
     const total = ev(editor, '(length (completion-at-point-hits "buffer"))') as number;
     expect(shown.count).toBe(`${total - 10} more`);
     expect(shown.line).toBe(1);
@@ -165,18 +189,44 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(shown!.count).toBeUndefined();
   });
 
-  test("C-3 the command with no symbol before the cursor closes the popup and says so; with no hits, too", async () => {
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 12) (editor-set-status "") (editor-set-mode "insert"))');
+  test("C-3 the command with no symbol before the cursor closes the popup that is open and says so; with no hits, too", async () => {
+    await atTheSymbol();
+    executeTlisp(editor, "(completion-at-point)");
+    expect(popup()).toBeTruthy(); // a popup is open before each refusal
+    executeTlisp(editor, '(cursor-move 1 12)'); // after the space: no symbol
     executeTlisp(editor, "(completion-at-point)");
     expect(popup()).toBeFalsy();
-    expect(String(ev(editor, "(editor-status)"))).toContain("no symbol");
+    expect(String(ev(editor, "(editor-status)"))).toBe("Completion at point: no symbol before the cursor");
     executeTlisp(editor, '(cursor-move 1 11)');
-    executeTlisp(editor, '(editor-set-status "")');
-    // the word `zzqq` matches nothing
-    executeTlisp(editor, '(progn (buffer-replace-range 1 1 1 11 "zzqq-wrong") (cursor-move 1 11))');
+    executeTlisp(editor, "(completion-at-point)");
+    expect(popup()).toBeTruthy();
+    executeTlisp(editor, '(progn (buffer-replace-range 1 1 1 11 "zzqq-wrong") (cursor-move 1 11))'); // the word `zzqq` matches nothing
     executeTlisp(editor, "(completion-at-point)");
     expect(popup()).toBeFalsy();
-    expect(String(ev(editor, "(editor-status)"))).toContain("nothing matches");
+    expect(String(ev(editor, "(editor-status)"))).toBe("Completion at point: nothing matches zzqq-wrong");
+  });
+
+  test("C-3 the popup shows the DISPLAY of a candidate and the accept puts its VALUE into the buffer", async () => {
+    // the buffer holds `zz-the-value-buffer 0` on the line: the word IS the display of the candidate the source answers
+    executeTlisp(editor, `
+      (defun cap-row-source (start end text)
+        (list start end (list (hashmap "value" "zz-the-value-buffer" "display" "zz-the-value-buffer" "metadata" (hashmap "documentation" "the doc of the row")))))`);
+    const sourcesBefore = ev(editor, "(completion-at-point-functions)");
+    executeTlisp(editor, '(completion-at-point-sources-set (list "cap-row-source"))');
+    try {
+      executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(zz-the-value-buffer 0)")');
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 20) (editor-set-status "") (editor-set-mode "insert"))'); // right after the word (it is 19 characters)
+      await editor.handleKey("M-/");
+      const shown = popup() as { rows: { text: string; annotation?: string }[] };
+      expect(shown.rows.map((row) => row.text)).toEqual(["zz-the-value-buffer"]);
+      expect(shown.rows[0]!.annotation).toBe("the doc of the row"); // the first line of the documentation, from the metadata
+      await editor.handleKey("Tab");
+      const after = String(ev(editor, "(buffer-line 1)"));
+      expect(after).toBe("(zz-the-value-buffer 0)"); // the value was put whole (no fragment left at its end)
+      expect(after.startsWith("(zz-the-value-bufferr")).toBe(false);
+    } finally {
+      executeTlisp(editor, `(completion-at-point-sources-set ${listOf(sourcesBefore as unknown[])})`);
+    }
   });
 
   // ── the keys, the accept and the session (C-4) ──────────────────────────────────────────────────────────
@@ -196,18 +246,56 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
     executeTlisp(editor, "(completion-at-point)");
     const total = ev(editor, '(length (completion-at-point-hits "buffer"))') as number;
+    const hits = ev(editor, "(completion-at-point-hits \"buffer\")") as string[];
     expect(total).toBeGreaterThan(10);
-    for (let i = 1; i <= total + 3; i++) await editor.handleKey("C-n");
+    for (let i = 1; i <= 10; i++) await editor.handleKey("C-n");
+    const edge = popup() as { current: number; rows: { text: string }[] };
+    expect(edge.current).toBe(9); // the last row of the first window: the selection did not leave it
+    expect(edge.rows[0]!.text).toBe(hits[1]!); // … and the window moved one row under it
+    for (let i = 11; i <= total + 3; i++) await editor.handleKey("C-n");
     const scrolled = popup() as { current: number; rows: { text: string }[] };
     // the model holds the selection WITHIN the window of ten: at the last row it is 9
     expect(scrolled.current).toBe(9);
     expect(scrolled.rows.length).toBe(10);
-    const hits = ev(editor, "(completion-at-point-hits \"buffer\")") as string[];
     expect(scrolled.rows[0]!.text).toBe(hits[total - 10]!); // the window scrolled to the end
     for (let i = 0; i < total + 3; i++) await editor.handleKey("C-p");
     const back = popup() as { current: number; rows: { text: string }[] };
     expect(back.current).toBe(0);
     expect(back.rows[0]!.text).toBe(hits[0]!); // the window is back at its first
+  });
+
+  test("C-4 a popup opened again begins at its first row and its first window, whatever the popup before selected", async () => {
+    executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(buffer 0)")');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
+    await editor.handleKey("M-/");
+    for (let i = 0; i < 12; i++) await editor.handleKey("C-n"); // the window has moved
+    expect((popup() as { current: number }).current).toBeGreaterThan(0);
+    await editor.handleKey("M-/"); // closes
+    expect(popup()).toBeFalsy();
+    await editor.handleKey("M-/"); // opens again
+    const again = popup() as { current: number; rows: { text: string }[] };
+    expect(again.current).toBe(0);
+    expect(again.rows[0]!.text).toBe(String((ev(editor, '(completion-at-point-hits "buffer")') as string[])[0]));
+  });
+
+  test("C-4 Tab on a popup that was opened in another buffer closes the popup and puts nothing in either buffer", async () => {
+    await atTheSymbol();
+    await editor.handleKey("M-/");
+    expect(popup()).toBeTruthy();
+    const opened = String(ev(editor, "(buffer-current)"));
+    executeTlisp(editor, '(progn (buffer-create "cap-row-other") (buffer-switch "cap-row-other"))');
+    expect(String(ev(editor, "(buffer-current)"))).toBe("cap-row-other");
+    executeTlisp(editor, '(buffer-insert "some text")'); // the other buffer has a line, so piece 1 draws the key
+    await editor.handleKey("Tab");
+    expect(popup()).toBeFalsy(); // the stale key closed the popup and put NOTHING of it in either buffer
+    // what the line holds after: the text, and whatever the insert-state Tab itself inserts (a tab) —
+    // the assertion is about the popup's row, not about Tab's own work
+    const line = String(ev(editor, "(buffer-line 0)"));
+    expect(line.startsWith("some text")).toBe(true);
+    expect(line.includes("zz-the-value")).toBe(false);
+    expect(line.includes("buffer-line")).toBe(false);
+    executeTlisp(editor, `(buffer-switch ${JSON.stringify(opened)})`);
+    expect(String(ev(editor, "(buffer-line 1)"))).toBe("(buffer-lin 0)");
   });
 
   test("C-4 Tab accepts the row selected: the symbol is replaced, the cursor stands after it, and one undo brings the word back", async () => {
@@ -276,25 +364,74 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
   });
 
-  test("C-6 the fire holds when the cursor moved since the arm, when the editor left the insert state, and when no symbol is before the cursor", async () => {
+  test("C-6 the fire holds when the cursor moved since the arm (on its line, or to another line at the same column), when the editor left the insert state, when the buffer changed, and when no symbol is before the cursor", async () => {
     executeTlisp(editor, "(completion-at-point-delay-set 40)");
-    await atTheSymbol();
-    executeTlisp(editor, "(completion-at-point-maybe-trigger)");
-    executeTlisp(editor, "(cursor-move 0 0)"); // the cursor moved
+    const armedAt = async (line: number, column: number): Promise<void> => {
+      executeTlisp(editor, `(progn (editor-set-mode "normal") (cursor-move ${line} ${column}) (editor-set-status "") (editor-set-mode "insert") (completion-at-point-maybe-trigger))`);
+    };
+    // each pair ends where the pair before armed, so that the guard alone tells the cases apart
+    await armedAt(1, 11);
+    executeTlisp(editor, "(cursor-move 1 5)"); // the cursor moved on its line
     await sleep(250);
     expect(popup()).toBeFalsy();
 
-    await atTheSymbol();
-    executeTlisp(editor, "(completion-at-point-maybe-trigger)");
+    await armedAt(1, 11);
+    executeTlisp(editor, "(cursor-move 0 11)"); // the cursor moved to another line, at the same column
+    await sleep(250);
+    expect(popup()).toBeFalsy();
+
+    await armedAt(1, 11);
     executeTlisp(editor, '(editor-set-mode "normal")'); // the mode left
     await sleep(250);
     expect(popup()).toBeFalsy();
+
+    await armedAt(1, 11);
+    executeTlisp(editor, '(progn (buffer-create "cap-row-trigger-other") (buffer-switch "cap-row-trigger-other") (editor-set-mode "insert") (cursor-move 0 11))'); // the buffer changed: the mode and the place are those of the arm
+    await sleep(250);
+    expect(popup()).toBeFalsy();
+    const away = String(ev(editor, "(buffer-current)"));
 
     executeTlisp(editor, '(progn (cursor-move 2 0) (editor-set-mode "insert"))'); // no symbol before the cursor
     executeTlisp(editor, "(completion-at-point-maybe-trigger)");
     await sleep(250);
     expect(popup()).toBeFalsy();
-    expect(String(ev(editor, "(editor-status)"))).toBe("");
+    expect(String(ev(editor, "(editor-status)"))).toBe(""); // nothing was said by any fire
+    executeTlisp(editor, `(buffer-switch ${JSON.stringify(away)})`);
+    executeTlisp(editor, "(completion-at-point-delay-set 200)");
+  });
+
+  test("C-6 the fire says nothing and shows nothing when no source answers, and when nothing matches the word", async () => {
+    executeTlisp(editor, "(completion-at-point-delay-set 40)");
+    const sourcesBefore = ev(editor, "(completion-at-point-functions)");
+    executeTlisp(editor, "(defun cap-row-never (start end text) nil)");
+    executeTlisp(editor, '(completion-at-point-sources-set (list "cap-row-never"))');
+    try {
+      await atTheSymbol();
+      executeTlisp(editor, "(completion-at-point-maybe-trigger)");
+      await sleep(250);
+      expect(popup()).toBeFalsy();
+      expect(String(ev(editor, "(editor-status)"))).toBe("");
+      executeTlisp(editor, `(completion-at-point-sources-set ${listOf(sourcesBefore as unknown[])})`);
+      executeTlisp(editor, "(progn (buffer-replace-range 1 1 1 11 \"zzqq-wrong\") (cursor-move 1 11))");
+      executeTlisp(editor, "(completion-at-point-maybe-trigger)");
+      await sleep(250);
+      expect(popup()).toBeFalsy();
+      expect(String(ev(editor, "(editor-status)"))).toBe("");
+    } finally {
+      executeTlisp(editor, `(completion-at-point-sources-set ${listOf(sourcesBefore as unknown[])})`);
+      executeTlisp(editor, "(completion-at-point-delay-set 200)");
+    }
+  });
+
+  test("C-6 a popup closed by its own key inside the pause is not opened again by the fire of the pause", async () => {
+    executeTlisp(editor, "(completion-at-point-delay-set 120)");
+    await atTheSymbol();
+    executeTlisp(editor, "(completion-at-point-maybe-trigger)");
+    await editor.handleKey("M-/"); // opened by the key
+    await editor.handleKey("M-/"); // closed by its key: the user did not want it
+    expect(popup()).toBeFalsy();
+    await sleep(400); // the pause would have ended
+    expect(popup()).toBeFalsy();
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
   });
 
@@ -332,6 +469,58 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(popup()).toBeTruthy();
     expect(String((popup() as { rows: { text: string }[] }).rows[0]!.text)).toBe("buffer-line");
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
+  });
+
+  test("C-6 the handler arms the pause after an insert that comes from a mapping of the insert state (the second path of the handler)", async () => {
+    await atTheSymbol();
+    executeTlisp(editor, "(completion-at-point-delay-set 60)");
+    const mappings = editor.getKeyMappings();
+    const before = mappings.get("C-q");
+    mappings.set("C-q", [{ key: "C-q", command: '(buffer-insert "e")', mode: "insert" }]);
+    try {
+      await editor.handleKey("C-q");
+      expect(String(ev(editor, "(buffer-line 1)"))).toBe("(buffer-line 0)"); // the mapping inserted
+      await sleep(500);
+      expect(popup()).toBeTruthy();
+      expect(String((popup() as { rows: { text: string }[] }).rows[0]!.text)).toBe("buffer-line");
+    } finally {
+      if (before === undefined) mappings.delete("C-q");
+      else mappings.set("C-q", before);
+      executeTlisp(editor, "(completion-at-point-delay-set 200)");
+    }
+  });
+
+  // ── the timer primitives, as the reference describes them (C-9) ──────────────────────────────────────────
+  const leftOf = (code: string): unknown => expectLeft(editor.getInterpreter().execute(code), code);
+
+  test("C-9 run-after refuses what is not a whole number of milliseconds from zero, a form that is not a string, and any other count of arguments", () => {
+    const notMs = "run-after requires a whole number of milliseconds from zero";
+    const refused = (code: string): string => JSON.stringify(leftOf(code));
+    const form = JSON.stringify("(x)"); // the text of a form of T-Lisp, quoted as the reader wants it
+    expect(refused(`(run-after -1 ${form})`)).toContain(notMs);
+    expect(refused(`(run-after 1.5 ${form})`)).toContain(notMs);
+    expect(refused(`(run-after "a" ${form})`)).toContain(notMs);
+    expect(refused("(run-after 200)")).toContain("run-after takes two arguments");
+    expect(refused(`(run-after 200 ${form} 1)`)).toContain("run-after takes two arguments");
+    expect(refused("(run-after 200 5)")).toContain("run-after requires a form that is a string");
+  });
+
+  test("C-9 run-after runs its form once when the pause ends; cancel-timer forgets a timer so that its form never runs, answers nil for a number that is no timer, and refuses what is no number of a timer", async () => {
+    executeTlisp(editor, '(editor-set-status "")');
+    const id = ev(editor, '(run-after 60 "(editor-set-status \\"done\\")")');
+    expect(typeof id).toBe("number");
+    expect(String(ev(editor, "(editor-status)"))).toBe(""); // not yet
+    await sleep(250);
+    expect(String(ev(editor, "(editor-status)"))).toBe("done"); // once the pause ended
+
+    executeTlisp(editor, '(progn (editor-set-status "") (let ((forgotten (run-after 60 "(editor-set-status \\"ran\\")"))) (cancel-timer forgotten)) nil)');
+    await sleep(250);
+    expect(String(ev(editor, "(editor-status)"))).toBe(""); // the form never ran
+
+    const notTimer = "cancel-timer requires the number of a timer of run-after";
+    expect(JSON.stringify(leftOf("(cancel-timer 0)"))).toContain(notTimer);
+    expect(JSON.stringify(leftOf("(cancel-timer 1.5)"))).toContain(notTimer);
+    expect(JSON.stringify(leftOf('(cancel-timer "1")'))).toContain(notTimer);    expect(ev(editor, "(cancel-timer 987654)")).toBeFalsy(); // a number that is no timer: nil, nothing runs
   });
 
   // ── the manual and the reference (C-9) ──────────────────────────────────────────────────────────────

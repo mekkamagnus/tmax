@@ -60,6 +60,10 @@ describe("#318 — the pure repaint decision", () => {
     // #681: the terminal of the view shown wrote (its colours can change while its text does not): onset and change.
     expect(shouldRepaint(snap(), snap({ terminalViewVersion: 1 }))).toBe(true);
     expect(shouldRepaint(snap({ terminalViewVersion: 1 }), snap({ terminalViewVersion: 2 }))).toBe(true);
+    // #807 piece 2: a popup at a point appears or closes with NO key in flight: onset and clear repaint on the poll.
+    expect(shouldRepaint(snap(), snap({ popupJson: '{"rows":1}' }))).toBe(true);
+    expect(shouldRepaint(snap({ popupJson: '{"rows":1}' }), snap())).toBe(true);
+    expect(shouldRepaint(snap({ popupJson: '{"rows":1}' }), snap({ popupJson: '{"rows":2}' }))).toBe(true);
   });
 
   test("repaintSnapshot maps the state + BOTH counters (the poll's inputs)", () => {
@@ -78,6 +82,22 @@ describe("#318 — the pure repaint decision", () => {
     expect(s.cursorLine).toBe(1);
     expect(s.cursorColumn).toBe(2);
     expect(s.statusMessage).toBe("msg");
+  });
+
+  test("#807 piece 2: the snapshot holds the popup at a point of the model BY VALUE, and a state without one gives the same text every time", () => {
+    const state = (atPointPopup: unknown) => ({
+      mode: "insert", viewportTop: 0, statusMessage: "", cursorPosition: { line: 0, column: 0 },
+      flashSpans: undefined, ghostText: undefined, atPointPopup,
+    }) as unknown as Parameters<typeof repaintSnapshot>[0];
+    expect(repaintSnapshot(state(undefined), 1, 1).popupJson).toBe("null");
+    expect(repaintSnapshot(state(undefined), 9, 9).popupJson).toBe("null");
+    const popup = { line: 1, column: 4, rows: [{ text: "buffer-line" }], current: 0, keys: [["C-n", "(x 0)"]] };
+    expect(repaintSnapshot(state(popup), 1, 1).popupJson).toBe(JSON.stringify(popup));
+    // the popup appears, the selection moves, the popup closes: each repaints although no counter moved and no cursor did
+    expect(shouldRepaint(repaintSnapshot(state(undefined), 1, 1), repaintSnapshot(state(popup), 1, 1))).toBe(true);
+    expect(shouldRepaint(repaintSnapshot(state(popup), 1, 1), repaintSnapshot(state({ ...popup, current: 1 }), 1, 1))).toBe(true);
+    expect(shouldRepaint(repaintSnapshot(state({ ...popup, current: 1 }), 1, 1), repaintSnapshot(state(undefined), 1, 1))).toBe(true);
+    expect(shouldRepaint(repaintSnapshot(state(popup), 1, 1), repaintSnapshot(state({ ...popup }), 1, 1))).toBe(false);
   });
 });
 
