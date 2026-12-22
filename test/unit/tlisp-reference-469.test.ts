@@ -57,7 +57,8 @@
  * evaluator waits for what a function gives back as a promise. What the rows pin:
  * - Row 7: every name of the piece is a name of the editor API on this head and has ONE entry of the kind
  *   Function; the piece is those 52 names and no others (a digest) and none of piece 1. Since #439 the
- *   standalone runtime profile binds `append-file` too, with another behaviour: `BOUND_IN_THE_STANDALONE_TOO`.
+ *   standalone runtime profile binds `append-file` too, with another behaviour, and since #440 `make-vector`,
+ *   `aref` and `aset`: `BOUND_IN_THE_STANDALONE_TOO`.
  * - Row 8: the line of an entry agrees with its named form and with the calls the row makes of it.  No arity
  *   is read from the function value: the function values of the editor API carry none.  The line
  *   names each argument once: required words, then `&optional` words, then `&key` words (a section a marker
@@ -256,6 +257,8 @@ const PIECE_1 = [
 const PIECE_1_ON_MAIN = "8e1740a037215b41ea529394580b8e480287ad859a535ed61e59a97e25fca409";
 /** The names the standalone runtime profile binds since #439 (SPEC-439): they have their entry, and are counted by name. */
 const NAMES_SINCE_439 = ["append-file", "for-each-line", "load"];
+/** The names the standalone runtime profile binds since #440 (SPEC-440): three names of the editor API and one beside `file-exists?`; they have their entry (one entry by name), and are counted by name. */
+const NAMES_SINCE_440 = ["make-vector", "aref", "aset", "file-exists-p"];
 
 // ---------------------------------------------------------------- the manual
 
@@ -550,9 +553,10 @@ describe("#469 — the T-Lisp reference: piece 1, the functions of the standalon
     const names = result.right.value.map(({ value: name }) => ({ name, kind: interpreter.globalEnv.lookup(name)?.type === "macro" ? "Macro" : "Function" }));
     const wrong = names.filter(({ name, kind }) => entryNamed(name).length !== 1 || entryNamed(name)[0]!.kind !== kind);
     expect(wrong.map(({ name }) => name), "names of `(apropos \"\")` without exactly one entry of their kind").toEqual([]);
-    // 164 names on main 07ca1374, and three since #439 (SPEC-439), each looked for by name on the line after
-    expect(names.length, "the names the standalone binds on this head").toBe(167);
+    // 164 names on main 07ca1374, three since #439 (SPEC-439) and four since #440 (SPEC-440), each looked for by name on the lines after
+    expect(names.length, "the names the standalone binds on this head").toBe(171);
     expect(NAMES_SINCE_439.filter((name) => !names.some(({ name: bound }) => bound === name)), "the names #439 binds in the standalone").toEqual([]);
+    expect(NAMES_SINCE_440.filter((name) => !names.some(({ name: bound }) => bound === name)), "the names #440 binds in the standalone").toEqual([]);
   });
 
   test("the piece is the 38 functions of the standalone that had no entry on main", () => {
@@ -715,10 +719,12 @@ const PIECE_2 = [
 const PIECE_2_ON_MAIN = "c19765e0193b9a9570a69a6c0cba7946175ae788b0262883c1d21946b2dc1ef3";
 /**
  * The names of the piece that the standalone runtime profile binds TOO (#439, SPEC-439: the standalone has an
- * `append-file` of its own, with another behaviour, which the one entry of the name says). The row of the piece
+ * `append-file` of its own, with another behaviour, which the one entry of the name says; #440, SPEC-440:
+ * `make-vector`, `aref` and `aset`, whose one entry of the name says what it does in the standalone, and
+ * `file-exists-p`, a name no piece lists). The row of the piece
  * that reads "not in the standalone" leaves them out by name; a second such name is added here, never in the row.
  */
-const BOUND_IN_THE_STANDALONE_TOO = new Set(["append-file"]);
+const BOUND_IN_THE_STANDALONE_TOO = new Set(["append-file", "make-vector", "aref", "aset", "file-exists-p"]);
 /** What the rows of a piece of the editor API need to know of it: its names, and the setups its entries state. */
 interface Piece {
   /** Its names, in the order of the manual. */
@@ -759,7 +765,7 @@ const PIECE_2_PIECE: Piece = {
     one: "the piece is 52 names of the editor API, and each has one entry",
     line: "the line of an entry agrees with its named form and with the calls the row makes of it",
     ex: "every checked line gives what the entry says, calls its name or observes an earlier result, and the entry waits for what it starts",
-    where: "each name is bound in the editor, not in the standalone but for append-file (#439), and stands under a node of the Editor API",
+    where: "each name is bound in the editor, not in the standalone but for append-file (#439) and for make-vector, aref and aset (#440), and stands under a node of the Editor API",
     info: "tlisp.info names each function of piece 2 once",
   },
   notAFixedValue: ["editor-time-now", "process-cwd"],
