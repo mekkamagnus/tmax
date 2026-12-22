@@ -133,8 +133,8 @@ const COMMANDS_OF_807P2 = ["completion-at-point"];
  *  (markdown/tags.tlisp) — and with it seven functions that are not commands: the two other exports of its module (`markdown-tag-faces-set`, `markdown-tags-fontify`), `agenda-spans-of` of
  *  the agenda (exported for the tags: the word rule is read there alone), and the four primitives of TypeScript
  *  (`buffer-set-face-line`, `buffer-fontify-request`, `major-mode-fontify-set`, `markdown-code-spans`). With #840 the
- *  commands are the 284 and the callables the 1732 (the 283 and the 1724 after piece 2 of #807 at its round 2, and these
- *  eight; read in the run of the branch on 2026-12-22). */
+ *  commands are the 284 and the callables the 1734 (the 283 and the 1726 after piece 2 of #839, and these eight; read in
+ *  the run of the branch rebased on main `2a4df20a`, on 2026-12-23). */
 const COMMANDS_OF_840 = ["markdown-tags-fontify-buffer"];
 const OF_840 = [...COMMANDS_OF_840, "agenda-spans-of", "buffer-fontify-request", "buffer-set-face-line", "major-mode-fontify-set", "markdown-code-spans", "markdown-tag-faces-set", "markdown-tags-fontify"];
 const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805, ...COMMANDS_OF_839, ...COMMANDS_OF_807P2, ...COMMANDS_OF_840].sort();
@@ -286,7 +286,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of TS_COMMANDS) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 284 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407, the nine of #497, the one of #690 and the four of #826, the three of #805 and the one of #839 and the one of piece 2 of #807) and the 1732 callables (#805 adds its five — the commands scratch-buffer, eval-defun and eval-print-last-sexp, the functions scratch-adopt and scratch-fresh-p — and takes the one of the splash, clear-splash-if-present; #826 adds its eight; #690 adds its six: buffer-index-pick, buffer-index-table, buffer-index-accept, in its piece 2 buffer-index-preview and markdown-tag-table and in its piece 3 buffer-index-style; #713 adds its one: major-mode-prefix-bindings; the 1677 of #691, the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497, the two of #503, the two of #504, the two of #624, the twelve of #691, the one of #839 (delete-other-windows), the one of piece 2 of #807 (completion-at-point) and the one of #840: markdown-tags-fontify-buffer)", async () => {    fixture = await createEditorFixture({ initialContent: "" });
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 284 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407, the nine of #497, the one of #690 and the four of #826, the three of #805 and the one of #839 and the one of piece 2 of #807) and the 1734 callables (#805 adds its five — the commands scratch-buffer, eval-defun and eval-print-last-sexp, the functions scratch-adopt and scratch-fresh-p — and takes the one of the splash, clear-splash-if-present; #826 adds its eight; #690 adds its six: buffer-index-pick, buffer-index-table, buffer-index-accept, in its piece 2 buffer-index-preview and markdown-tag-table and in its piece 3 buffer-index-style; #713 adds its one: major-mode-prefix-bindings; the 1677 of #691, the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497, the two of #503, the two of #504, the two of #624, the twelve of #691, the one of #839 (delete-other-windows), the one of piece 2 of #807 (completion-at-point) and the one of #840: markdown-tags-fontify-buffer)", async () => {    fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
   });
@@ -304,7 +304,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the NAMES names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1734 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
