@@ -536,8 +536,10 @@ describe("#807 — the popup at a point: what the capture paints", () => {
       expect(getCursorScreenOffset(editor.getState(), 29, 100)).toEqual({ row: 25, col: 8 });
       if (wrap) {
         // a point below the window of the pane is refused by the rows of that pane with NO fold taken out: the
-        // line 39 is the thirty-ninth row (the fold would make it the twenty-ninth, the last of the pane)
-        executeTlisp(editor, SHOW(38, 4, '(list "one" "two")', 0, OWN));
+        // line 31 is the thirty-first row (the fold would make it the twenty-first). It is refused for the
+        // screen of the capture (twenty-nine rows) and for the keys, which the editor reads on the twenty-three
+        // rows of its own terminal: with the fold kept the point would be on the row 21 there, and its key taken
+        executeTlisp(editor, SHOW(30, 4, '(list "one" "two")', 0, OWN));
         expect(capture(editor, 100, 30)).toEqual(without);
         // it is no popup to the keys either: C-n moves the cursor, as it would have with no popup
         await editor.handleKey("C-n");
