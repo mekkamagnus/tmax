@@ -4520,6 +4520,26 @@ off.
 @end example
 @end deffn
 
+@deffn Function completion-at-point-modes
+Answer the major modes the trigger of the completion at point arms in:
+a list of the names of the modes, the default @code{lisp} and
+@code{lisp-interaction} (the decision of the user of 2026-12-22: the
+popup does not fire in a journal or Markdown buffer unless the mode is
+added to the list).  The init file changes it with
+@code{completion-at-point-modes-set}.
+@example
+(completion-at-point-modes)           ; => ("lisp" "lisp-interaction")
+@end example
+@end deffn
+
+@deffn Function completion-at-point-modes-set modes
+Set the @var{modes} the trigger of the completion at point arms in (a
+list of the names of major modes), and give @code{nil}.
+@example
+(completion-at-point-modes-set (list "lisp" "lisp-interaction" "markdown"))   ; => nil
+@end example
+@end deffn
+
 @deffn Function run-after ms form
 Run the @var{form} (a string of T-Lisp) once, @var{ms} milliseconds from
 now, and give the number of the timer, for @code{cancel-timer}.  The

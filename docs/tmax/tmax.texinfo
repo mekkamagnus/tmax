@@ -4023,7 +4023,10 @@ completion for the word at the cursor, with no message.  Nothing shows
 when the editor is no longer in the insert state, when the cursor moved
 by a key that is not an insert, or when no symbol is before the cursor;
 only typing opens the popup again.  The trigger can be set off with
-@code{completion-at-point-trigger-set}.
+@code{completion-at-point-trigger-set}, and it arms only in a buffer
+whose major mode is in the list @code{completion-at-point-modes} (the
+default @code{lisp} and @code{lisp-interaction};
+@code{completion-at-point-modes-set} sets it).
 
 The sources of the names are pluggable: @code{completion-at-point-functions}
 answers the list of the functions that are asked for the symbol (the

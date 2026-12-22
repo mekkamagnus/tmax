@@ -3735,7 +3735,10 @@ answers it) re-runs the completion for the word at the cursor, with no
 message.  Nothing shows when the editor is no longer in the insert
 state, when the cursor moved by a key that is not an insert, or when no
 symbol is before the cursor; only typing opens the popup again.  The
-trigger can be set off with ‘completion-at-point-trigger-set’.
+trigger can be set off with ‘completion-at-point-trigger-set’, and it
+arms only in a buffer whose major mode is in the list
+‘completion-at-point-modes’ (the default ‘lisp’ and ‘lisp-interaction’;
+‘completion-at-point-modes-set’ sets it).
 
    The sources of the names are pluggable:
 ‘completion-at-point-functions’ answers the list of the functions that
@@ -6025,20 +6028,20 @@ Node: The Buffer of the REPL65745
 Node: Pages of Help68748
 Node: Minor Modes82557
 Node: Key Bindings83750
-Node: Operators and Text Objects189907
-Node: Search and Replace192229
-Node: Kill Ring193823
-Node: Buffer Management195594
-Node: Dired198454
-Node: Markdown205031
-Node: The Markdown Agenda237069
-Node: The ADW View241385
-Node: Configuration248293
-Node: Plugin System256040
-Node: Frontends258240
-Node: Troubleshooting260314
-Node: Command Reference262783
-Node: Index269397
+Node: Operators and Text Objects190098
+Node: Search and Replace192420
+Node: Kill Ring194014
+Node: Buffer Management195785
+Node: Dired198645
+Node: Markdown205222
+Node: The Markdown Agenda237260
+Node: The ADW View241576
+Node: Configuration248484
+Node: Plugin System256231
+Node: Frontends258431
+Node: Troubleshooting260505
+Node: Command Reference262974
+Node: Index269588
 
 End Tag Table
 

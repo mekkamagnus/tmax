@@ -178,6 +178,16 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     expect(await str("(editor-mode)")).toBe("insert");
   });
 
+  test("the trigger fires AGAIN after a second character: the popup a key closed is gone, and typing opens it again", { timeout: 90_000 }, async () => {
+    await open("cap.tlisp", "(buff 0)\n");
+    await atWord(1, "(buff"); // the word buff: buffer-* completes
+    tui!.write("e"); // buffe: a prefix of buffer-*
+    await tui!.waitForFrame((f) => popupOn(f).rows.length > 0 && f.text.includes("(buffe 0)"), "the popup after the first character", tui!.mark(), 20_000);
+    tui!.write("r"); // buffer: a key that is not of the popup closes it, inserts, and arms the pause
+    await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup closed by the key", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => popupOn(f).rows.length > 0 && f.text.includes("(buffer 0)"), "the popup OPENED AGAIN by the fire of the pause", tui!.mark(), 20_000);
+  });
+
   test("the trigger holds when the editor left the insert state before the pause ended", async () => {
     await open("cap.tlisp", "(buffer-lin 0)\n");
     await atWord(1, "(buffer-lin");

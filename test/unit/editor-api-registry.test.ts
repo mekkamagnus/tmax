@@ -98,7 +98,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #691: 488 -> 490 — markdown-headings and ast-definitions (the index of a buffer: its headings, its definitions).
     // #811: 490 -> 491 — agent-of-terminal (the agents in the terminals of the editor and their state: a fact).
     // #807: 491 -> 493 — popup-at-point-show / popup-at-point-hide (the popup at a point of the buffer: a display primitive).
-    expect(live.length).toBe(495);
+    // #807 piece 2: 493 -> 496 — run-after / cancel-timer (the timer the trigger arms its pause with) and
+    // popup-at-point-open-p (whether a popup at a point stands in the model now: the fire of the trigger reads it).
+    expect(live.length).toBe(496);
     expect(live).toEqual(expected);
   });
 

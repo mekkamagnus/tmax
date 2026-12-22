@@ -43,9 +43,10 @@ describe("#807 piece 2 — the completion at point", () => {
     await fixture?.dispose();
   });
 
-  /** The editor on the line 1, in the insert state, right after `buffer-lin`; the status line cleared. */
+  /** The editor on the line 1, in the insert state, right after `buffer-lin`; the status line cleared; the
+   *  buffer's major mode is lisp (a mode of the default list of the trigger: the arming check of Q-1). */
   const atTheSymbol = async (): Promise<void> => {
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
   };
   /** The popup of the model of the editor, or nil. */
   const popup = (): unknown => editor.getState().atPointPopup;
@@ -456,7 +457,7 @@ describe("#807 piece 2 — the completion at point", () => {
   test("C-6 the fire holds when the cursor moved since the arm (on its line, or to another line at the same column), when the editor left the insert state, when the buffer changed, and when no symbol is before the cursor", async () => {
     executeTlisp(editor, "(completion-at-point-delay-set 40)");
     const armedAt = async (line: number, column: number): Promise<void> => {
-      executeTlisp(editor, `(progn (editor-set-mode "normal") (cursor-move ${line} ${column}) (editor-set-status "") (editor-set-mode "insert") (completion-at-point-maybe-trigger))`);
+      executeTlisp(editor, `(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move ${line} ${column}) (editor-set-status "") (editor-set-mode "insert") (completion-at-point-maybe-trigger))`);
     };
     // each pair ends where the pair before armed, so that the guard alone tells the cases apart
     await armedAt(1, 11);
@@ -565,6 +566,92 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
   });
 
+  test("C-6 the modes of the trigger: the list answers lisp and lisp-interaction as built, and the pause is armed only in a buffer whose major mode is in it (the decision of the user of 2026-12-22, answer 3)", async () => {
+    expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction"]);
+    executeTlisp(editor, "(completion-at-point-delay-set 40)");
+    // the buffer of the fixture is of major mode fundamental: not in the list, nothing arms
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, "(completion-at-point-maybe-trigger)");
+    await sleep(250);
+    expect(popup()).toBeFalsy(); // fundamental is not in the list
+    // the buffer set to a mode of the list: the pause is armed and the fire opens
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, "(completion-at-point-maybe-trigger)");
+    await sleep(250);
+    expect(popup()).toBeTruthy(); // lisp is in the list
+    executeTlisp(editor, "(completion-at-point-delay-set 200)");
+  });
+
+  test("C-6 the popup fires in a buffer of lisp mode and does not fire in a buffer of markdown mode", async () => {
+    executeTlisp(editor, "(completion-at-point-delay-set 40)");
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
+    await editor.handleKey("e"); // the handler offers the hook; the buffer is of lisp mode
+    await sleep(400);
+    expect(popup()).toBeTruthy(); // fires in lisp
+    await editor.handleKey("M-/"); // close it
+    expect(popup()).toBeFalsy();
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "markdown") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
+    await editor.handleKey("e"); // the same in a buffer of markdown mode
+    await sleep(400);
+    expect(popup()).toBeFalsy(); // does not fire in markdown
+    executeTlisp(editor, "(completion-at-point-delay-set 200)");
+  });
+
+  test("C-6 the list is settable: set to markdown alone, the popup fires in markdown and not in lisp; the setter answers nil", async () => {
+    const before = ev(editor, "(completion-at-point-modes)");
+    expect(ev(editor, '(completion-at-point-modes-set (list "markdown"))')).toBeFalsy(); // nil, as the reference says
+    expect(ev(editor, "(completion-at-point-modes)")).toEqual(["markdown"]);
+    executeTlisp(editor, "(completion-at-point-delay-set 40)");
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "markdown") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
+    await editor.handleKey("e");
+    await sleep(400);
+    expect(popup()).toBeTruthy(); // markdown is the only mode of the list now
+    executeTlisp(editor, "(completion-at-point-delay-set 200)");
+    executeTlisp(editor, `(completion-at-point-modes-set ${listOf(before as unknown[])})`);
+    expect(ev(editor, "(completion-at-point-modes)")).toEqual(before);
+  });
+
+  test("C-6 a popup at a point that a key of the editor closed is GONE from the model: the reader answers nil and the fire of the pause may open one again", async () => {
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
+    expect(ev(editor, "(popup-at-point-open-p)")).toBeFalsy(); // none stands
+    executeTlisp(editor, "(completion-at-point-delay-set 40)");
+    await editor.handleKey("e"); // the popup opens by the fire
+    await sleep(300);
+    expect(popup()).toBeTruthy();
+    expect(ev(editor, "(popup-at-point-open-p)")).toBeTruthy(); // it stands
+    await editor.handleKey("r"); // a key that is not of the popup: the popup closes at the model
+    expect(editor.getState().atPointPopup).toBeFalsy();
+    expect(ev(editor, "(popup-at-point-open-p)")).toBeFalsy(); // GONE: the reader says so
+    await sleep(300); // the pause of the r ends: the word buffer-liner matches nothing, nothing shows
+    expect(popup()).toBeFalsy();
+    executeTlisp(editor, "(completion-at-point-delay-set 200)");
+  });
+
+  test("C-6 the cost of the fact the mapping path reads: a mapped key of the insert state at 500 rows, the two reads included (the least of twelve, printed)", async () => {
+    const filler = Array.from({ length: 500 }, (_, i) => "alpha beta gamma").join("\n");
+    executeTlisp(editor, `(progn (buffer-insert ${JSON.stringify(filler)}) nil)`);
+    await atTheSymbol();
+    executeTlisp(editor, "(completion-at-point-delay-set 40)");
+    const mappings = editor.getKeyMappings();
+    const before = mappings.get("C-q");
+    mappings.set("C-q", [{ key: "C-q", command: '(buffer-insert "e")', mode: "insert" }]);
+    try {
+      const times: number[] = [];
+      for (let i = 0; i < 12; i++) {
+        const t0 = Date.now();
+        await editor.handleKey("C-q");
+        times.push(Date.now() - t0);
+      }
+      const least = Math.min(...times);
+      console.log(`#807 COST the mapped key of the insert state at 500 rows: the least of twelve ${least} ms (the two reads of the buffer's text included)`);
+      expect(least).toBeLessThan(50);
+    } finally {
+      if (before === undefined) mappings.delete("C-q");
+      else mappings.set("C-q", before);
+      executeTlisp(editor, "(completion-at-point-delay-set 200)");
+    }
+  });
+
   test("C-6 the handler arms the pause after a printable insert: the popup opens with no key but the insert", async () => {
     await atTheSymbol();
     executeTlisp(editor, "(completion-at-point-delay-set 60)");
@@ -657,6 +744,7 @@ describe("#807 piece 2 — the completion at point", () => {
       "completion-at-point-sources-set", "completion-at-point-run-sources", "completion-at-point-hits",
       "completion-at-point-table", "completion-at-point-table-reset", "completion-at-point-maybe-trigger",
       "completion-at-point-delay", "completion-at-point-delay-set", "completion-at-point-trigger-set",
+      "completion-at-point-modes", "completion-at-point-modes-set",
       "completion-at-point-next", "completion-at-point-prev", "completion-at-point-accept",
       "run-after", "cancel-timer"]) {
       expect(entryOf("Function", name), name).toBe(true);
@@ -669,6 +757,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   test("C-9 the examples of the reference answer what the code answers", () => {
     expect(ev(editor, "(completion-at-point-delay)")).toBe(200);
+    expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction"]);
     expect(ev(editor, "(completion-at-point-functions)")).toEqual(["cap-source-callables"]);
     expect(ev(editor, '(completion-at-point-hits "buffer-line")')).toEqual(["buffer-line", "buffer-line-count", "buffer-line-matches", "buffer-lines"]);
     expect(ev(editor, "(completion-at-point-delay-set 200)")).toBeFalsy();

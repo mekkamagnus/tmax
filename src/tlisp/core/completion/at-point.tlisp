@@ -3,7 +3,8 @@
           completion-at-point-prefix completion-at-point-functions completion-at-point-run-sources
           completion-at-point-sources-set completion-at-point-hits completion-at-point-table
           completion-at-point-table-reset completion-at-point-delay completion-at-point-delay-set
-          completion-at-point-trigger-set completion-at-point-next completion-at-point-prev
+          completion-at-point-trigger-set completion-at-point-modes completion-at-point-modes-set
+          completion-at-point-next completion-at-point-prev
           completion-at-point-accept cap-source-callables cap-timer-fire cap-candidate-of cap-hide)
 
 ;; at-point.tlisp --- #807 piece 2: the completion at point, in the popup at a point of the buffer (the
@@ -25,6 +26,10 @@
 (defvar cap-delay 200)
 ;; Whether the trigger arms at all.
 (defvar cap-trigger t)
+;; The major modes the trigger arms in (the decision of the user of 2026-12-22, answer 3: a settable list,
+;; default lisp and lisp-interaction — the popup does not fire in a journal or Markdown buffer unless the
+;; mode is added to the list). One defun sets it: completion-at-point-modes-set.
+(defvar cap-modes (list "lisp" "lisp-interaction"))
 ;; The sources of the contract: the names of the functions each answering (start end table) or nil;
 ;; the first that answers wins.
 (defvar cap-sources (list "cap-source-callables"))
@@ -257,9 +262,17 @@
   "Set the trigger of the completion at point on or off, and give nil: the pause is armed after a character is inserted only when it is on, and a pause that is armed is forgotten by the fire when it is off."
   (progn (set! cap-trigger on) nil))
 
+(defun completion-at-point-modes ()
+  "Answer the major modes the trigger of the completion at point arms in: a list of the names of the modes, as the decision of the user of 2026-12-22 set it (the default lisp and lisp-interaction).  The init file changes it with completion-at-point-modes-set."
+  cap-modes)
+
+(defun completion-at-point-modes-set (modes)
+  "Set the MODES the trigger of the completion at point arms in (a list of the names of major modes), and give nil."
+  (progn (set! cap-modes modes) nil))
+
 (defun completion-at-point-maybe-trigger ()
-  "Arm the pause of the trigger of the completion at point, when the trigger is on: the fire completes the word at the cursor when the typing rests. The handler of the insert state offers this after a character is inserted."
-  (if cap-trigger
+  "Arm the pause of the trigger of the completion at point, when the trigger is on and the major mode of the buffer is in the list of the modes (`completion-at-point-modes`): the fire completes the word at the cursor when the typing rests. The handler of the insert state offers this after a character is inserted."
+  (if (and cap-trigger (member (major-mode-get) cap-modes))
     (progn
       (if cap-timer (cancel-timer cap-timer))
       (set! cap-armed (list (buffer-current) (cursor-line) (cursor-column)))

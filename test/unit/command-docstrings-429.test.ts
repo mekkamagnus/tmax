@@ -124,7 +124,8 @@ const COMMANDS_OF_839 = ["delete-other-windows"];
 const OF_807P2 = ["cap-candidate-of", "cap-hide", "cap-source-callables", "cap-timer-fire", "cancel-timer",
   "completion-at-point", "completion-at-point-accept", "completion-at-point-delay", "completion-at-point-delay-set",
   "completion-at-point-functions", "completion-at-point-hide", "completion-at-point-hits",
-  "completion-at-point-maybe-trigger", "completion-at-point-next", "completion-at-point-prefix",
+  "completion-at-point-maybe-trigger", "completion-at-point-modes", "completion-at-point-modes-set",
+  "completion-at-point-next", "completion-at-point-prefix",
   "completion-at-point-prev", "completion-at-point-run-sources", "completion-at-point-sources-set",
   "completion-at-point-table", "completion-at-point-table-reset", "completion-at-point-trigger-set", "run-after"];
 const COMMANDS_OF_807P2 = ["completion-at-point"];
@@ -179,7 +180,7 @@ const OF_811 = ["agent-of-terminal"];
 /** #807 (piece 1) adds its two, primitives of TypeScript which are not commands: the popup at a point of the buffer
  *  (`popup-at-point-show`, `popup-at-point-hide`). With it the callables are the 1699: the 1697 of main after #805
  *  and these two. */
-const OF_807 = ["popup-at-point-hide", "popup-at-point-show"];
+const OF_807 = ["popup-at-point-hide", "popup-at-point-open-p", "popup-at-point-show"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
