@@ -394,6 +394,8 @@ The four typechecks on the rebased head: exit 0 each (`GRADE/440/typecheck-rebas
 
 The four typechecks on the rebased head: exit 0 each (`GRADE/440/typecheck-rebase-2.*.out`). The delta of the rebase (the twenty-five commits of main) touches the popup of the editor, its client, its server and its manuals, and two test files that read what this piece changes (`tlisp-repl-393.test.ts`, `command-docstrings-429.test.ts`): the pieces of the landing run on the rebased head are the lighter set of the word of the lead (2026-12-18: a lighter set for a landing after a rebase whose delta does not touch the piece) — the twenty files that read the change (`GRADE/440/touched-8.summary`), the four typechecks, the test file, and the check of the content; the full unit suite and the sweep stand as they ran on `dee80266`, whose difference from the rebased head is that delta alone.
 
+**The lighter set, read** (`GRADE/440/touched-8.summary`, on the rebased head): 14 files, 0 with a failure — among them the two that the twenty-five commits of main changed (`command-docstrings-429.test.ts`, which reads the docstrings of the editor; `at-point-popup-807.test.ts` and `editor-api-registry.test.ts`, the piece of #807 beside this one), and the files that read what this piece changes (the reference `tlisp-reference-469.test.ts`: 30 pass; `tlisp-repl-393.test.ts`: 25 pass; the tokenizer, the parser, the cache of parses, `eval-435`, `format-434`, `special-forms-428`, `description-rules-447`, `docstring-reader-448`).
+
 
 ## Evidence (written once, at the end)
 
