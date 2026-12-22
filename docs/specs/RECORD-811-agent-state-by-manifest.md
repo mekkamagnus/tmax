@@ -117,9 +117,9 @@ folder of work cut to `<work>`; no name or path of the user — checked by the s
 
 The session that took the piece on measured the three points this record held as READ in the source, and the one the
 spec held as unmeasured (Q-5). The file: `GRADE/811b/measure-read.test.ts`; the logs `round-1-measure-read-6.log` (the run that is whole; its five runs before are `measure-read-dev-N.log`),
-`red-title-1.log`, `round-1-green-title-2.log` under `GRADE/811b/logs/`. Its first three runs were red by
-faults of the MEASURE (a screen handed as one string where the engine takes a list; a private HOME that holds no
-folder of herdr; a rule of the title given its strings in the lines): read from its own errors, one by one.
+`red-title-1.log`, `round-1-green-title-2.log` under `GRADE/811b/logs/`. Its first five runs were red by
+faults of the MEASURE (two would not even load — a brace, an annotation kept; then a screen handed as one string where the engine takes a list;
+a private HOME that holds no folder of herdr; a rule of the title given its strings in the lines): read from its own errors, one by one.
 
 - **The rebase** on main `2a4df20a` (the thirteen commits of #839 piece 2): one conflict, the line of the count of the
   callables in `tlisp-repl-393` (main 1726; the branch 1729 on the old base). The row read **1731** on the head
@@ -176,8 +176,127 @@ folder of herdr; a rule of the title given its strings in the lines): read from 
 
 ## Findings
 
-(none from the grader yet: round 1 has not run)
+The rows of the grader are F-1 to F-9; F-10 to F-18 are the MEMBERS of the coach (a place where the class of a
+finding was open and the grader had not named it); F-19 to F-21 were found by the rows and by the neighbours while
+the round was fixed.
 
-## Round 1
+| ID | Round | Criterion | Severity | The finding | Status |
+|---|---|---|---|---|---|
+| F-1 | 1 | C-8 | MAJOR | The welcome screen of a first run was said to go on by itself and to answer `idle`; the walk of the measure pressed Enter on it (it never waited), the screen is a selector (`❯ ✔ Auto (match terminal)`), and no rule knew it | fixed after round 1 |
+| F-2 | 1 | C-8 | MINOR | `tmax_first_run_continue` asked for one common string ("Press Enter to continue") on `(bottom 8)`: a rule of `blocked` that is not strict | fixed after round 1 |
+| F-3 | 1 | C-2 | MINOR | `instance.titleTail + chunk` joined the text `undefined` when there was no tail: a value read by accident | fixed after round 1 |
+| F-4 | 1 | C-3 | MINOR | The row admitted any string for a region, and a list `("bottom" N)`, where the engine reads a string of three shapes and throws on a list | fixed after round 1 |
+| F-5 | 1 | C-6 | MINOR | The Design said the shell the pty started and its children, "alive or ended", and Q-1 that "the facts still name its programs"; the code answers the descendants alive at the call, never the shell, and nothing after the end; the name of the row said otherwise | fixed after round 1 |
+| F-6 | 1 | C-3 | MINOR | The header of the file of claude said "15 rules carried": 12 are carried and the rest are the rules of tmax | fixed after round 1 |
+| F-7 | 1 | C-9 | MINOR | C-9 named "the frozen list, the registry" for `regexp-test`, a builtin of the stdlib that enters neither | fixed after round 1 |
+| F-8 | 1 | C-3 | MINOR | Aliases with a space in it ("letta code") were written in five files: a name a program can never have | fixed after round 1 |
+| F-9 | 1 | C-8 | MINOR | The rows fed a paper captured at 120 × 40 into a terminal resized to 100 × 30: lines past 100 columns were wrapped again | fixed after round 1 |
+| F-10 | 1 | C-8 | MINOR | MEMBER-1: the comment of `TMAX_OWN` said the welcome goes on by itself | fixed after round 1 |
+| F-11 | 1 | C-8 | MINOR | MEMBER-2: Q-6, C-8 and the comment of the row said the same, and "the two screens" | fixed after round 1 |
+| F-12 | 1 | C-3 | MINOR | MEMBER-3: a comment of the row of C-7 said "the thirteen of the file" | fixed after round 1 |
+| F-13 | 1 | C-3 | MINOR | MEMBER-4: the header of the engine said "the rule of tmax" (one) | fixed after round 1 |
+| F-14 | 1 | C-3 | MINOR | MEMBER-5: the comment of the count in `tlisp-repl-393` said "the four" and named three | fixed after round 1 |
+| F-15 | 1 | C-7 | MINOR | MEMBER-6: a rule of a manifest made by an init that threw (a pattern that does not compile) ended `agent-of-terminal` for EVERY terminal | fixed after round 1 |
+| F-16 | 1 | C-1 | MINOR | MEMBER-7: `sh -c "claude -p"` was named `"claude` (the quote kept) and `zsh -c claude` was named `zsh` | fixed after round 1 |
+| F-17 | 1 | C-1 | MINOR | MEMBER-8: the page of `terminal-facts`, the docstring of the primitive and its comment said "the family of the terminal" | fixed after round 1 |
+| F-18 | 1 | C-3 | MINOR | MEMBER-9: the row "every rule has its head" never read `priority` | fixed after round 1 |
+| F-19 | 1 | C-7 | MINOR | The example of the manual for `agent-manifests-set` called a variable as a function (`(agent-manifests)`), and the docstring said the same: a new row wrote the example and it threw | fixed after round 1 |
+| F-20 | 1 | C-3 | MINOR | The `source` of the manifest of codebuddy was a string of data that named an issue: `description-rules-447` (R2) red since the build of the piece; the file had never been run on the branch | fixed after round 1 |
+| F-21 | 1 | C-9 | MINOR | The standalone binds 172 names since `regexp-test` (a builtin of the stdlib); the row of `tlisp-reference-469` pinned 171: red since the build of the piece, and that file had never been run on the branch either | fixed after round 1 |
+
+## Round 1 — 8/10 (2026-12-23, 00:24 to 00:32; the coach 00:32 to 00:38)
+
+glm-5.4[1m], head `d5d8f431`. C-8 NOT MET on F-1; every other criterion MET; eight findings MINOR. The coach
+(`GRADE/811b/round-1/COACH.md`) named the class of each and nine members. Every finding was read against the code
+before a line was changed: all twenty hold.
+
+### M-4 — the welcome screen of a first run WAITS (00:34 to 00:35; `GRADE/811b/real-agent-welcome.test.ts`)
+
+The coach's door for F-1: "one run of the measure that waits on the welcome with no key". A REAL Claude Code
+(v2.1.329) in a fresh private HOME, through the real client; NOTHING typed after `claude`; the editor asked every
+120 ms. Three screens in 91 seconds: the shell, its prompt after the command, and the welcome — "Welcome to Claude
+Code", "Let's get started.", "Choose the text style that looks best with your terminal", "To change this later, run
+/theme", "❯ ✔ Auto (match terminal)" and five alternatives, "Syntax theme: Monokai Extended (ctrl+t to disable)" —
+**standing from 8.9 s to 91.2 s: 82 seconds. The prompt was never reached without a key.** (`round-2-welcome-1.log`) The engine answered
+`idle`, `default_known_agent_idle_fallback`, for all that time: the paper says what the engine answered
+(`GRADE/811b/real-agent-welcome.json`; the fixture of the piece carries `welcomeWaits`).
+
+- The record of the build (M-2, B) said "it goes on by itself after Enter": both things in one sentence, and the
+  first was never measured. The welcome is the THIRD screen of a first run that waits for a key.
+- **The fix**: a third rule of tmax, `tmax_first_run_welcome` (blocked, 890, the screen, two strings of ITS screen:
+  "Let's get started." and "To change this later, run /theme"). The row of the welcome reads `blocked` by it, with
+  the title (none yet) and without.
+
+### The fixes, by class (the coach's lines; `7725fa25` is the head before them)
+
+- **A screen said to go on by itself and no run waited on it** (F-1, F-10, F-11): M-4; the third rule; the spec (C-8,
+  Q-6), the comment of the translator and the rows say three screens.
+- **A rule of `blocked` that is not strict** (F-2): `tmax_first_run_continue` asks for "Security notes:" beside "Press
+  Enter to continue", on the screen. A new row hands the sentence ALONE and reads `idle`.
+- **A value read by accident** (F-3): `(instance.titleTail ?? "") + chunk`. No row can be red: the change is of the
+  type alone (the coach's line).
+- **A row that admits a shape the engine throws on** (F-4, F-18): the row reads a region that is a string of the
+  three shapes and a NUMBER for every priority.
+- **The facts answer other programs than the Design says** (F-5, F-17): the door taken is the TEXTS, not the code.
+  Nothing reads the name of a program that ended (no piece does), and a name that ended put in `programs` would make
+  the engine name an ended agent again, against C-6. The Design, Q-1, the page of `terminal-facts`, the docstring of
+  the primitive and the name of the row now say what the code does: the descendants alive at the call; nothing after
+  the end. "The facts keep the names of the ended" is under "Out of this piece" for piece 3.
+- **A count written in a text is not the count of what it names** (F-6, F-12, F-13, F-14): the header of a file is
+  written by the translator as "12 rules carried and 4 of tmax" (the `own` count is passed to `writeManifest`), and
+  the three comments say sixteen, the rules of tmax, and the five callables.
+- **A criterion names an inventory the builtin cannot be in** (F-7): C-9 says 429 and 393 alone.
+- **Dead data written by the translator** (F-8): an alias with a space in it is not carried and is printed; five files
+  changed by their one line.
+- **The rows read a screen of another shape than the one captured** (F-9): `answer` resizes the terminal to the
+  `cols` and `rows` of the paper (120 × 40) before the screen is fed.
+- **A manifest from an init that throws ends the list** (F-15): `agent-fact-of` reads the state under
+  `condition-case`; a rule that throws gives `unknown` and a label that begins with `tmax_rule_error:` and carries the
+  message. The row sets a manifest of claude with the pattern `(` beside the manifest of tm and reads that tm is still
+  answered and claude answers `unknown`. **The row caught the fix twice**: the handler of `condition-case` in T-Lisp
+  is `(error (var) body…)` (`evaluator.ts`: the parameter list is a LIST of symbols) — the first form bound a
+  variable named `hashmap`, the second bound nothing, and both times `agent-of-terminal` threw; the third form stood.
+- **The facts answer other programs than the family runs** (F-16): `zsh` is an interpreter like `sh` and `bash` (a
+  shell asked for its options alone names no program: `/bin/zsh -l`, `-zsh`), and the quotes around a word are
+  dropped. The page of the manual names the six interpreters.
+- **The example of the manual called a variable** (F-19): `(agent-manifests-set (cons my-manifest editor/agents/state/agent-manifests))`
+  in the page and in the docstring. Found by the row of the blank lines, which had copied the example.
+- **A string of data named an issue** (F-20): the `source` of codebuddy. Found by the run of the neighbours:
+  `description-rules-447` was green on main `2a4df20a`, red on the rebased head before any commit of the night
+  (`333ce928`) — the previous session had not run that file. `one-on-tree.ts` runs a file on a disposable copy of a
+  commit for exactly that reading.
+
+### The source of the translation is a fixture, and a row runs the translator
+
+herdr rewrites its folder of manifests when it checks its updates (`status.toml` changed during the session). A
+translation whose source lives on one machine cannot be a row of the suite, and nothing ran the translator: every
+mutant in it would have survived by construction. The 22 manifests are a fixture now
+(`test/fixtures/terminal-811b/herdr-remote`: a copy made on 2026-12-23, the text of the Apache 2.0 licence beside
+them, a README); the translator takes the folder it writes to as a second argument; **a row runs it on the fixture
+and reads that the 23 files of the tree are what it writes, byte for byte** (C-3). "Never edited by hand" has a gate.
+The 17 files that changed by nothing else were written byte for byte as they stood: the first proof.
+
+### The rows that no finding asked for and a mutant would have found
+
+Read against the drafted list of mutants before the walk: five checks of the code that no row saw. Each has its row:
+of the patterns of one key SOME match (the second alone too); of two rules of one priority that both match the first
+in the manifest; the blank lines of a REAL screen are not read; a program is named ONCE though two of its processes
+run; the three rules of the first run ask for the strings the row names.
+
+### The state of the rows and of the neighbours
+
+- The file of the piece: **34 rows** (`round-2-rows-8.log`; 28 before). Its first runs were red by faults of the ROWS
+  (a filter that left a rule out, `^b` on a line that begins with `a`, a list read before a stand-in was seen
+  running, "agentOf(tm) is null" taken for a proof that tm runs — the facts name a program, an agent is nothing
+  before a manifest names it): `rows-dev-2-1` to `rows-dev-2-7`.
+- The inventories and the neighbours, each alone: 429 (23), the registry (12), 393 (25), the frozen list (7), the
+  terminal manager (8), the history (22), the view (21), `description-rules-447` (15, after F-20), `tlisp-reference-469` (30, after F-21: 172 names in the standalone), the file of the
+  shell through `one-here.ts` (9): `neighbours-dev-2-1` (where
+  the row of 447 was red), `round-2-neighbours-2`. Twenty more that read the modules, the pages and the inventories:
+  `round-2-neighbours-3`.
+- The measure M-3 still holds after the changes (`neighbours-dev-2-1`: the translation beside the folder of herdr,
+  0 differences; 23 manifests, 131 rules, 28 rules of `contains` alone).
+
+## Round 2
 
 (not yet)
