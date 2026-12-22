@@ -627,7 +627,7 @@ by construction. The model is the one `*Dired*` uses today (`dired-ensure-keymap
 | `n` / `N` | the next / the previous row of the last filter | 2 |
 | `1`–`9` | narrow by a level | 2 |
 | `t` | edit the tags of the row in the minibuffer | 2b |
-| `x` / `u` | mark / unmark the row (then `t` acts on every marked row) | 2b |
+| `x` / `X` | mark / unmark the row (the shifted pair of the same letter; then `t` acts on every marked row) | 2b |
 | `y` | copy the heading's text, or its file and line | 2b |
 | `s` | the sort | 3 |
 | `r` | re-read the row under the cursor from its file | 5 |
