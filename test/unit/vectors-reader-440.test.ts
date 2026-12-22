@@ -239,23 +239,26 @@ describe("SPEC-440 — the reader: an exponent is part of a number", () => {
     for (const token of ["1e", "1e+", "e3", "1.5.5", "1e3.5", "1e--3", "--1", "1 ee3", "0x1e3", "1e3e4"]) expect(NUMBER_TOKEN.test(token), token).toBe(false);
   });
 
-  test("S-6 the printer writes four named texts (a number from 1e21, one under 0.000001, and two without an exponent); the reader reads back the text String writes for each of these finite numbers; and what number-to-string writes for a list, read-from-string reads as that list", () => {
+  test("S-6 the printer and the reader: number-to-string gives four named texts; for each number of a corpus its text, read by read-from-string, is that number again; and what prin1-to-string writes for a list, read-from-string reads as that list", () => {
     const interpreter = fresh();
     const written: [string, string][] = [
       ["1e21", "1e+21"], ["1e20", "100000000000000000000"], ["1e-7", "1e-7"], ["1e-6", "0.000001"], ["1e23", "1e+23"],
       ["(* -1 1e21)", "-1e+21"], ["(* -1 1e-7)", "-1e-7"], ["0.00015", "0.00015"], ["1000", "1000"], ["-1500", "-1500"],
-      ["0", "0"], ["-0.0", "0"],
+      ["0", "0"], ["(- 0.0)", "0"],
     ];
     for (const [expression, text] of written) expect(value(interpreter, `(number-to-string ${expression})`), expression).toBe(text);
+    // the corpus: the number is written as a literal of T-Lisp by the JavaScript that the reader itself uses to read
+    // one (String); the expected answer is the number of the corpus, not a text of the printer
     const numbers = [0, 1, -1, 0.1, 0.5, 1000, -1500, 0.0002, 1e-6, 1e-7, 1e20, 1e21, 1e23, 1.5e300, 123456789012345680000, 2 ** 53 - 1, 1 / 3, 3.14159, 1e-300, -2.5e-8];
     for (const number of numbers) {
-      const text = String(number);
-      const read = interpreter.execute(`(read-from-string ${L(text)})`);
-      if (Either.isLeft(read)) throw new Error(`${text}: ${read.left.message}`);
-      expect({ type: read.right.type, value: read.right.value }, text).toEqual({ type: "number", value: number });
+      const printed = value(interpreter, `(number-to-string ${String(number)})`);
+      expect(typeof printed, String(number)).toBe("string");
+      const read = interpreter.execute(`(read-from-string ${L(printed as string)})`);
+      if (Either.isLeft(read)) throw new Error(`${printed}: ${read.left.message}`);
+      expect([read.right.type, read.right.value], String(number)).toEqual(["number", number]);
     }
-    // what the printer writes, the reader reads: a list written by prin1-to-string
-    expect(value(interpreter, "(read-from-string (prin1-to-string (list 1e21 (* 6 1e-7))))")).toEqual([1e21, value(interpreter, "(* 6 1e-7)")]);
+    // what the printer writes, the reader reads: a list written by prin1-to-string (2.5e-7 is the literal of the product 6 * 1e-7)
+    expect(value(interpreter, "(read-from-string (prin1-to-string (list 1e21 2.5e-7)))")).toEqual([1e21, 2.5e-7]);
   });
 
   test("S-7 the standalone evaluates a number with an exponent: in process, in a script and with -e; before the row the same form failed on the symbol e3", () => {
@@ -344,24 +347,25 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
     expect(failure(interpreter, '(read-from-string "(+ 1 #| open")').message).toBe("Unterminated block comment starting at line 1, column 6");
   });
 
-  test("S-13 # alone and #foo are the symbols they were on main, and # is a character of a symbol (so #| after the characters of a symbol opens no comment: in a#|b|# the error is the | of the |#)", () => {
+  test("S-13 # alone and #foo are the symbols they were on main, and # is a character of a symbol (so #| after the characters of a symbol opens no comment: in a#|b|# the error is the first | after a#)", () => {
     expect(tokenTexts("#")).toEqual(["#"]);
     expect(tokenTexts("#foo")).toEqual(["#foo"]);
     expect(tokenTexts("(list # #foo)")).toEqual(["(", "list", "#", "#foo", ")"]);
     // the # is a character of a symbol: a# and a#b are symbols of their own
     expect(tokenTexts("a#")).toEqual(["a#"]);
     expect(tokenTexts("(a# #b a#b)")).toEqual(["(", "a#", "#b", "a#b", ")"]);
-    // so in a#|b|# no comment opens: the reading stops at the | after the symbol a#
+    // so in a#|b|# no comment opens: the reading stops at the first | after the symbol a#
     expect(tokenTexts("a#|b|#")).toBe("error: Unexpected character '|' at line 1, column 3");
     expect(tokenTexts("x#|#")).toBe("error: Unexpected character '|' at line 1, column 3");
-    // a #| after a space, a parenthesis or a dot opens a comment as elsewhere
+    // a #| after a space, a parenthesis, a number or a dot opens a comment as elsewhere; after a digit that ended a number too
     expect(tokenTexts("(a# #|b|# c)")).toEqual(["(", "a#", "c", ")"]);
     expect(tokenTexts("1.#|b|#")).toEqual(["1."]);
+    expect(tokenTexts("(+ 1#| ( |# 2 1.5#| x |# 3)")).toEqual(["(", "+", "1", "2", "1.5", "3", ")"]);
     // in a string it is a cell of the string
     expect(value(fresh(), '"#| not a comment |#"')).toBe("#| not a comment |#");
   });
 
-  test("S-14 the entry point: a script reads a nested block comment of several lines, and a script whose block comment is not closed exits 1 and names the line and the column on its error output", () => {
+  test("S-14 the entry point: a script reads a nested block comment of several lines; a script whose block comment is not closed exits 1 and names the line and the column on its error output; a module beside the script, a macro and a quasiquote are read with a block comment and a number with an exponent", () => {
     const good = put("s14-good.tlisp", '#!/usr/bin/env tlisp\n#| the header of the script\n   #| nested ( " |# still a comment |#\n(print (+ 1 #| between |# 2e1))\n');
     expect(cli([good])).toEqual({ code: 0, out: "21\n", err: "" });
     const bad = put("s14-bad.tlisp", "(print 1)\n(print #| never\n closed\n");
@@ -372,9 +376,17 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
     expect(run.err).toContain("Unterminated block comment starting at line 2, column 8");
     const evaluated = cli(["-e", "(+ 1 #| c |# 2)"]);
     expect([evaluated.code, evaluated.out]).toEqual([0, "3\n"]);
+    // a module beside the script: its body holds a block comment of two lines with a parenthesis, a number with an
+    // exponent and a quasiquote; the script holds a macro whose expansion holds both
+    mkdirSync(join(privateTmp, "s14-dir"), { recursive: true });
+    writeFileSync(join(privateTmp, "s14-dir", "s14mod.tlisp"), "(defmodule s14mod\n(export s14-pow)\n#| a comment ( over\n   two lines |#\n(defun s14-pow () (+ 1e2 (car `(,(expt 2 3) #| in a quasiquote |#)))))\n");
+    const main = join(privateTmp, "s14-dir", "main.tlisp");
+    writeFileSync(main, '(require-module "s14mod")\n(defmacro s14-twice () (quote (+ 1e1 #| in a macro |# 5)))\n(print (+ (s14-pow) (s14-twice)))\n');
+    const module = cli([main]);
+    expect([module.code, module.out, module.err]).toEqual([0, "123\n", ""]);
   });
 
-  test("S-15 formBalance, by which the REPL of the standalone knows that a form is whole: it counts no parenthesis inside a block comment, nests the comments as the reader nests them, gives at least one while one is open, and opens one only where a token begins (not after a character of a symbol)", () => {
+  test("S-15 formBalance, by which the REPL of the standalone knows that a form is whole: it counts no parenthesis inside a block comment, nests the comments as the reader nests them, gives at least one while one is open, and opens one exactly where the reader opens one (never after a symbol; after a number, after a closed comment and between two comments)", () => {
     const balance: [string, number][] = [
       ["", 0],
       ["(+ 1 2)", 0],
@@ -392,25 +404,32 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
       ['"#| ( |#" (+ 1', 1],
       ["; #| not a comment (\n(+ 1 2)", 0],
       ["(+ 1 2) ; |# not a comment", 0],
-      ["(#|a|#", 1],
+      ["(#| (", 2],
       ['(x "#| ) |#" )', 0],
       ['(x "; ) " )', 0],
+      ['(x "#| (" )', 0],
       // a #| after a character of a symbol opens nothing, as the reader opens nothing there
       ["a#| (", 1],
       ["(+ 1 a#| (", 2],
       ['"a#| ("', 0],
-      ["a #| (", 1],
-      ["(#| (", 2],
-      // a #| inside a string opens nothing, though no |# closes it there
-      ['(x "#| (" )', 0],
-      // a #| after a character of a symbol opens nothing, though what follows holds no parenthesis to count
       ["a#| b", 0],
       ["(+ 1 a#| b", 1],
+      ["a #| (", 1],
+      ["12a#| (", 1],
+      ["'a#| x", 0],
+      // a #| after a number opens one: the number ended before the # (the reader reads 1, then the comment)
+      ["(+ 1#| ( |# 2)", 0],
+      ["1e3#| unfinished", 1],
+      ["1.5#| ( |#", 0],
+      ["(+ 1 2)#| x", 1],
+      // between two comments: the # that closed the first is no character of a symbol here
+      ["#||##| unfinished", 1],
+      ["#|a|##|b|#", 0],
     ];
     for (const [text, depth] of balance) expect(formBalance(text), text).toBe(depth);
   });
 
-  test("S-16 the REPL of the standalone, through the real entry point: a form whose block comment holds an open parenthesis, one whose block comment spans two lines, a number with an exponent, a form with a parenthesis open over two lines, a block comment open over two lines, a whole form followed by a block comment closed on the next line, and a form after a closed block comment", async () => {
+  test("S-16 the REPL of the standalone, through the real entry point, each line written after the prompt that asks for it was read: a form whose block comment holds an open parenthesis, one whose block comment spans two lines, a number with an exponent, a form with a parenthesis open over two lines, a block comment open over two lines, a whole form followed by a block comment closed on the next line, and a form after a closed block comment", async () => {
     const child = Bun.spawn({
       cmd: [process.execPath, CLI],
       cwd: privateTmp,
@@ -419,36 +438,65 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
       stdout: "pipe",
       stderr: "pipe",
     });
-    const out = new Response(child.stdout).text();
-    const err = new Response(child.stderr).text();
-    // a line is written 200 ms after the one before it: the prompt that asks for it is not read here. (A line
-    // that arrives before the REPL asks for it is lost: all the lines written at once leave the REPL after its
-    // first form.)
+    const stdin = child.stdin as unknown as NodeJS.WritableStream;
+    // the standard output is read as it comes; a line is written when the last thing read is the prompt that asks for it
+    let out = "";
+    const pump = (async (): Promise<void> => {
+      const reader = (child.stdout as unknown as ReadableStream<Uint8Array>).getReader();
+      const decoder = new TextDecoder();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        out += decoder.decode(value, { stream: true });
+      }
+      out += decoder.decode();
+    })();
+    const promptAtTheEnd = /(?:tlisp> |\.\.\.\.> )$/;
+    /** Wait for a prompt printed since the output was MARKED long (the prompt of the line before is still the end of the output until the answer comes). */
+    const waitForPrompt = async (marked: number): Promise<void> => {
+      const deadline = Date.now() + 15000;
+      while (!(out.length > marked && promptAtTheEnd.test(out))) {
+        if (Date.now() > deadline || child.exitCode !== null) {
+          child.kill();
+          throw new Error(`the REPL gave no prompt in 15 s or ended first; its output: ${JSON.stringify(out)}`);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
     const lines = [
       "(+ 1 #| an open ( |# 2)", "(+ 1 #| spans", "two lines |# 2)", "1e3", "(+ 1", "2)",
       "#| multi", "line |# 8", "(+ 1 2) #| ( )", "|# ", "#| a |# (+ 1 2)", "exit",
     ];
-    for (const line of lines) {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      (child.stdin as unknown as NodeJS.WritableStream).write(`${line}\n`);
-    }
-    const code = await Promise.race([child.exited, new Promise<null>((resolve) => setTimeout(() => resolve(null), 15000))]);
-    if (code === null) {
+    try {
+      // the first prompt is printed before any line; each next one after the line before was answered
+      await waitForPrompt(0);
+      for (const [at, line] of lines.entries()) {
+        const marked = out.length;
+        stdin.write(`${line}\n`);
+        if (at < lines.length - 1) await waitForPrompt(marked);
+      }
+      stdin.end();
+      const code = await Promise.race([child.exited, new Promise<null>((resolve) => setTimeout(() => resolve(null), 15000))]);
+      if (code === null) {
+        child.kill();
+        throw new Error("the REPL did not end after `exit`");
+      }
+      await pump;
+      const banner = "T-Lisp REPL\nType 'exit' or 'quit' to exit, 'help' for help\n\n";
+      // a form that begins gets `tlisp> `, each line that continues it `....> `; the value follows the prompt of its last line
+      const expected = [
+        "tlisp> 3", "tlisp> ....> 3", "tlisp> 1000", "tlisp> ....> 3",
+        "tlisp> ....> 8", "tlisp> ....> 3", "tlisp> 3", "tlisp> ",
+      ].join("\n");
+      expect([code, await new Response(child.stderr).text(), out]).toEqual([0, "", `${banner}${expected}`]);
+    } finally {
       child.kill();
-      throw new Error("the REPL did not end after `exit`");
     }
-    const banner = "T-Lisp REPL\nType 'exit' or 'quit' to exit, 'help' for help\n\n";
-    // a form that begins gets `tlisp> `, each line that continues it `....> `; the value follows the prompt of its last line
-    const expected = [
-      "tlisp> 3", "tlisp> ....> 3", "tlisp> 1000", "tlisp> ....> 3",
-      "tlisp> ....> 8", "tlisp> ....> 3", "tlisp> 3", "tlisp> ",
-    ].join("\n");
-    expect([code, await err, await out]).toEqual([0, "", `${banner}${expected}`]);
   }, 40000);
 });
 
 describe("SPEC-440 — the editor reads with the same reader", () => {
-  test("S-17 in an editor both paths of evaluation read an exponent and a nested block comment; tlisp-form-complete-p gives nil for a text whose block comment or string is not closed and t for a whole form followed by a closed block comment; the top-level form after a block comment is found with its own place", async () => {
+  test("S-17 in an editor both paths of evaluation read an exponent and a nested block comment; tlisp-form-complete-p gives the value nil for a text whose block comment or string is not closed and for a closed block comment that stands alone, and t for a whole form followed by a closed block comment; the top-level form after a block comment is found with its own place", async () => {
     const fixture = await createEditorFixture({ initialContent: "#| the first form is ( a comment\n   #| nested |# still |#\n(+ 1\n   #| c |# 2e1)\n" });
     try {
       const interpreter = fixture.editor.getInterpreter();
@@ -462,26 +510,30 @@ describe("SPEC-440 — the editor reads with the same reader", () => {
       if (Either.isRight(unclosed)) throw new Error("the reader of the editor gave a value for a block comment that is not closed");
       expect(unclosed.left.message).toBe("Unterminated block comment starting at line 1, column 6");
 
-      const ev = (expression: string): unknown => fixture.executeTlisp(expression).value;
+      // the answer of the primitive as a value: nil (the type "nil") or the Boolean true
+      const complete = (source: string): { type: string; value?: unknown } => {
+        const answer = fixture.executeTlisp(`(tlisp-form-complete-p ${L(source)})`);
+        return { type: answer.type, ...(answer.type === "boolean" ? { value: answer.value } : {}) };
+      };
       for (const source of ["(+ 1 #| open", "(+ 1 2) #| open", "#| a #| b |# open", '"abc', "(+ 1 \"abc"]) {
-        expect(ev(`(tlisp-form-complete-p ${L(source)})`), source).toBeFalsy();
+        expect(complete(source), source).toEqual({ type: "nil" });
       }
       for (const source of ["(+ 1 #| ( |# 2)", "#| a |# (+ 1 2)", "#| a |# (+ 1 2) #| b |#", '"abc"', "(+ 1 \"a\" 2)"]) {
-        expect(ev(`(tlisp-form-complete-p ${L(source)})`), source).toBe(true);
+        expect(complete(source), source).toEqual({ type: "boolean", value: true });
       }
       // a block comment alone, or one followed by nothing, is no form to evaluate
       for (const source of ["#| a |#", "#| a #| b |# |#"]) {
-        expect(ev(`(tlisp-form-complete-p ${L(source)})`), source).toBeFalsy();
+        expect(complete(source), source).toEqual({ type: "nil" });
       }
       // the form after a comment of two lines begins at line 2 and ends at the column after its last character
-      ev("(cursor-move 3 14)");
-      const at = (field: string): unknown => ev(`(hashmap-get (buffer-top-level-form-at-point) ${L(field)})`);
+      fixture.executeTlisp("(cursor-move 3 14)");
+      const at = (field: string): unknown => fixture.executeTlisp(`(hashmap-get (buffer-top-level-form-at-point) ${L(field)})`).value;
       expect(at("text")).toBe("(+ 1\n   #| c |# 2e1)");
       expect([at("start-line"), at("start-column"), at("end-line"), at("end-column")]).toEqual([2, 0, 3, 15]);
     } finally { fixture.dispose(); }
   });
 
-  test("S-18 the syntax engine gives 1e3, 1.5e3, 2E-4, 1e+21 and 2.5E+3 one token of the type number, each a word of its own; a number and a symbol written together (1e3x) has none; a number without an exponent, a dot with no digit and a minus sign are coloured as before the row", () => {
+  test("S-18 the syntax engine gives 1e3, 1.5e3, 2E-4, 1e+21 and 2.5E+3 one token of the type number, each a word of its own; a number and a symbol written together (1e3x) has none; a minus sign after a blank is not part of the token; a number without an exponent and a dot with no digit are coloured as before the row", () => {
     expect(coloured(["(+ 1e3 1)", "(- -1.5e3 2)", "(* 2E-4 x)", "(+ 1e+21 1)", "(list 1 42 -17 3.14 -2.5 1. 1.e3 e3)", "(defun f (x) (* x 2.5E+3))"]))
       .toEqual([
         "[number:1e3 number:1]",
@@ -493,7 +545,8 @@ describe("SPEC-440 — the editor reads with the same reader", () => {
       ]);
     // the rule keeps its word boundaries: 1e3x is no word of a number (the reader reads the number 1e3 and the symbol x)
     expect(coloured(["(+ 1e3x 1)", "(+ x1e3 2)"])).toEqual(["[number:1]", "[number:2]"]);
-    // a block comment keeps the colour of a comment on every line it spans (the syntax engine knew it before the reader)
+    // a block comment that opens at the start of its line keeps the colour of a comment on the line after it (the
+    // syntax engine knew it before the reader; one that opens after code on its line is out of this piece)
     expect(coloured(["#| first", "second |# (+ 1e3 2)"])).toEqual(["[comment:#| first]", "[comment:second |# number:1e3 number:2]"]);
   });
 });
@@ -570,7 +623,7 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(failure(interpreter, '(aref "ab" (- 1e400 1e400))').message).toBe("aref index must be a finite number");
   });
 
-  test("S-21 aset puts VAL in a list at N and gives VAL: the list is changed in place, N is rounded down, and an index that is negative or past the end, a string and another count of arguments are errors; an N that is not a number or not finite is an error and changes nothing", () => {
+  test("S-21 aset puts VAL in a list at N and gives VAL: the list is changed in place, N is rounded down, and an index that is negative or past the end, a string and another count of arguments are errors; a refused call leaves its list as it was, with no property added, for an index out of range and for an index that is not a number or not finite", () => {
     const interpreter = fresh();
     expect(value(interpreter, "(let ((array (make-vector 3 0)) (n 1) (val 7)) (aset array n val))")).toBe(7);
     expect(value(interpreter, "(let ((array (list 1 2)) (n 0) (val 9)) (aset array n val) array)")).toEqual([9, 2]);
@@ -578,17 +631,11 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     // every name that holds the list sees the new element
     expect(value(interpreter, "(let ((a (list 1 2 3)) (b nil)) (setq b a) (aset b 2 30) (list (aref a 2) (aref b 2)))")).toEqual([30, 30]);
     const out: [string, string][] = [
-      ["(let ((array (list 1 2)) (n 2) (val 9)) (aset array n val))", "aset index 2 out of range"],
-      ["(let ((array (list 1 2)) (n -1) (val 9)) (aset array n val))", "aset index -1 out of range"],
-      ["(let ((array (list)) (n 0) (val 9)) (aset array n val))", "aset index 0 out of range"],
       ['(aset "abc" 0 "x")', "aset first argument must be a list"],
       ["(aset 5 0 1)", "aset first argument must be a list"],
       ["(aset nil 0 1)", "aset first argument must be a list"],
       ["(aset '(1 2) 0)", "aset requires exactly 3 arguments"],
       ["(aset '(1 2) 0 1 1)", "aset requires exactly 3 arguments"],
-      ['(aset \'(1 2) "0" 5)', "aset index must be a number"],
-      ["(let ((array (list 1 2)) (n 1e400) (val 9)) (aset array n val))", "aset index must be a finite number"],
-      ["(let ((array (list 1 2)) (n (- 1e400 1e400)) (val 9)) (aset array n val))", "aset index must be a finite number"],
     ];
     for (const [expression, message] of out) expect(failure(interpreter, expression).message, expression).toBe(message);
     expect(failure(interpreter, "(aset '(1 2) 0)")).toEqual({ message: "aset requires exactly 3 arguments", variant: "RuntimeError", details: { actual: 2 } });
@@ -596,13 +643,30 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(failure(interpreter, '(aset "abc" 0 "x")')).toEqual({ message: "aset first argument must be a list", variant: "TypeError", details: { actual: "string" } });
     // the index is read before the array
     expect(failure(interpreter, '(aset "abc" "0" "x")').message).toBe("aset index must be a number");
-    // an index that is not finite changes nothing: the list is as it was, and no property is added
-    const list = createList([createNumber(1), createNumber(2)]);
+    // every call that is refused for its INDEX, with the list kept: the list is as it was and no property was added
     const set = interpreter.globalEnv.lookup("aset");
     if (set?.type !== "function") throw new Error("no aset");
-    const answer = (set.value as (args: TLispValue[]) => Either<AppError, TLispValue>)([list, createNumber(Number.NaN), createNumber(9)]);
-    expect(Either.isLeft(answer)).toBe(true);
-    expect(list.value).toEqual([createNumber(1), createNumber(2)]);
+    const setFunction = set.value as (args: TLispValue[]) => Either<AppError, TLispValue>;
+    const refused: [TLispValue, string][] = [
+      [createNumber(2), "aset index 2 out of range"],
+      [createNumber(-1), "aset index -1 out of range"],
+      [createNumber(-0.5), "aset index -1 out of range"],
+      [createNumber(1.9), ""],
+      [createNumber(1e400), "aset index must be a finite number"],
+      [createNumber(Number.NaN), "aset index must be a finite number"],
+      [createString("0"), "aset index must be a number"],
+    ];
+    for (const [index, message] of refused) {
+      const list = createList([createNumber(1), createNumber(2)]);
+      const answer = setFunction([list, index, createNumber(9)]);
+      if (message === "") {
+        // the one accepted index of the table: 1.9 is the place 1
+        expect([Either.isRight(answer), list.value], "1.9").toEqual([true, [createNumber(1), createNumber(9)]]);
+        continue;
+      }
+      expect([Either.isLeft(answer) ? answer.left.message : "a value", list.value, Object.keys(list.value as unknown[])], String(index.value))
+        .toEqual([message, [createNumber(1), createNumber(2)], ["0", "1"]]);
+    }
   });
 
   test("S-22 file-exists-p gives t for a file, a folder and a link to a file, and the Boolean false (which prints as nil) for a path that is not there and for a link that leads nowhere; it takes exactly one string; with the file system disabled it makes an error; file-exists? gives the same answers", () => {
@@ -642,7 +706,7 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(failure(disabled, '(file-exists? ".")').message).toBe("file-exists? filesystem access is disabled");
   });
 
-  test("S-23 a TLispInterpreterImpl made alone binds none of the four names; the standalone profile binds them to its functions; the API of an editor binds the same four names to its own functions, which keep their answers (its aref gives nil out of range and does not read what stands after its arguments)", () => {
+  test("S-23 a TLispInterpreterImpl made alone binds none of the four names; the standalone profile binds them to its functions; the API of an editor binds the same four names to its own functions, which keep their answers (its aref gives nil out of range, reads the index before the array, and does not read what stands after the arguments)", () => {
     for (const name of ["make-vector", "aref", "aset", "file-exists-p"]) {
       expect(new TLispInterpreterImpl().globalEnv.lookup(name), name).toBeUndefined();
       expect(fresh().globalEnv.lookup(name)?.type, name).toBe("function");
@@ -657,16 +721,27 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     };
     for (const name of ["make-vector", "aref", "aset", "file-exists-p"]) expect(api.has(name), `${name}: the API of an editor binds it`).toBe(true);
     expect(api.has("file-exists?")).toBe(false);
+    const two = (): TLispValue[] => [createNumber(1), createNumber(2)];
     expect(answer("make-vector", [createNumber(3), createNumber(0)])).toEqual([0, 0, 0]);
     expect(answer("make-vector", [createNumber(2)])).toBe("error: make-vector requires 2 arguments: n, val");
     expect(answer("make-vector", [createNumber(2), createNumber(0), createNumber(9)])).toEqual([0, 0]);
-    expect(answer("aref", [createList([createNumber(1), createNumber(2)]), createNumber(3)])).toBeNull();
-    expect(answer("aref", [createList([createNumber(1), createNumber(2)]), createNumber(-1)])).toBeNull();
-    expect(answer("aref", [createList([createNumber(1)]), createNumber(1.9)])).toBeNull();
+    expect(answer("aref", [createList(two()), createNumber(3)])).toBeNull();
+    expect(answer("aref", [createList(two()), createNumber(-1)])).toBeNull();
+    expect(answer("aref", [createList(two()), createNumber(1.9)])).toBe(2);
     expect(answer("aref", [createString("abc"), createNumber(1)])).toBe("b");
+    // what stands after the arguments is not read
+    expect(answer("aref", [createList(two()), createNumber(1), createNumber(9)])).toBe(2);
+    const list = createList(two());
+    expect(answer("aset", [list, createNumber(0), createNumber(9), createNumber(9)])).toBe(9);
+    expect(list.value).toEqual([createNumber(9), createNumber(2)]);
+    // the index is read before the array, in the editor as in the standalone
+    expect(answer("aref", [createNumber(5), createString("x")])).toBe("error: aref index must be a number");
+    expect(answer("aset", [createString("abc"), createString("0"), createString("x")])).toBe("error: aset index must be a number");
     expect(answer("aset", [createString("abc"), createNumber(0), createString("x")])).toBe("error: aset first argument must be a list");
     expect(answer("aset", [createList([createNumber(1)]), createNumber(2), createNumber(9)])).toBe("error: aset index 2 out of range");
     expect(answer("file-exists-p", [createNumber(5)])).toBe("error: file-exists-p requires a string for argument at position 1");
+    // the file-exists-p of the editor takes exactly one argument (the three names of vectors do not read what stands after theirs)
+    expect(String(answer("file-exists-p", [createString("."), createString(".")])).startsWith("error: file-exists-p")).toBe(true);
   });
 
   test("S-24 doc gives the docstring of each of the four names, after its line of parameters, and the function value carries them; apropos names the four; each docstring holds the phrases this row names (what each says of an answer is measured by S-19 to S-22)", () => {
@@ -689,24 +764,26 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
       ["make-vector", ["Give a new list of N elements, with VAL in each of them: the same value every time, not a copy.", "A vector is a list in T-Lisp.", "N is a finite number, rounded down to an integer; a count of zero or less gives the empty list.", "A count too large for an array of the engine gives its error, `Array length must be a positive integer of safe magnitude.`", "It takes exactly two arguments", "`make-vector requires exactly 2 arguments`", "`make-vector n must be a number`", "`make-vector n must be a finite number`", "Available in the standalone runtime profile."]],
       ["aref", ["A list gives the element itself; a string gives a string of one UTF-16 code unit, the one at that place.", "N is a finite number, rounded down to an integer.", "An index that is negative or past the end is an error", "unlike the `aref` of the editor, which gives nil there.", "The errors are met in this order:", "`aref requires exactly 2 arguments`", "`aref index must be a number`", "`aref index must be a finite number`", "`aref first argument must be a list or string`"]],
       ["aset", ["and give VAL.", "The list is changed in place: every name that holds it sees the new element.", "A string cannot be changed this way.", "The errors are met in this order:", "`aset requires exactly 3 arguments`", "`aset index must be a number`", "`aset index must be a finite number`", "`aset first argument must be a list`"]],
-      ["file-exists-p", ["Give t when the file PATH is there, and false when it is not (the Boolean false, which prints as nil).", "A link is followed: a link that leads nowhere is not there, and a folder is.", "PATH is taken as it is written: ~ is not the home folder.", "`file-exists-p requires exactly 1 argument`", "`file-exists-p filesystem access is disabled`", "`file-exists-p requires a string argument`", "the two give the same answers, and each has its own docstring"]],
+      ["file-exists-p", ["Give t when the file PATH is there, and false when it is not (the Boolean false, which prints as nil).", "A link is followed: a link that leads nowhere is not there, and a folder is.", "PATH is taken as it is written: ~ is not the home folder.", "`file-exists-p requires exactly 1 argument`", "`file-exists-p filesystem access is disabled`", "`file-exists-p requires a string argument`", "the two give the same answers, and each has its own name in the message of its errors (file-exists? has no docstring)"]],
     ];
     for (const [name, words] of phrases) {
       const text = value(interpreter, `(doc '${name})`) as string;
       for (const word of words) expect(text.includes(word), `${name}: ${word}`).toBe(true);
     }
+    // the old name has no docstring, and says so
+    expect(value(interpreter, "(doc 'file-exists?)")).toBe("file-exists?\n(no docstring)");
     const printed = cli(["-e", "(princ (doc 'make-vector))"]);
     expect([printed.code, printed.out.startsWith("make-vector (n val)\n")]).toEqual([0, true]);
   });
 
-  test("S-25 the manual and the table of the documentation: each of the four names has one entry, under the node named, holding its sentence that says what the standalone runtime profile does with the name; the chapter Lexical Structure holds the sentences of the exponent and of the block comment; the built tlisp.info holds each of these sentences, a name in code between quotes", () => {
+  test("S-25 the manual and the table of the documentation: each of the four names has one entry, under the node named, whose text in the source and in the built tlisp.info holds the sentences that say what the standalone runtime profile does with the name; the chapter Lexical Structure holds the sentences of the exponent and of the block comment, in the source and in the built tlisp.info", () => {
     const SOURCE = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const INFO = readFileSync(join(ROOT, "docs/tmax/tlisp.info"), "utf8");
     const TABLE = readFileSync(join(ROOT, "src/editor/api/documentation.ts"), "utf8");
     /** The lines of a text joined by one space: a sentence of the manual is written over several lines. */
     const oneLine = (text: string): string => text.split("\n").map((line) => line.trim()).join(" ").replace(/ +/g, " ");
-    /** A sentence of the source as the built Info writes it: a name in code, in quotes or in italics between ‘ and ’. */
-    const asBuilt = (sentence: string): string => oneLine(sentence.replace(/@(?:code|samp|var)\{([^{}]*)\}/g, "‘$1’"));
+    /** A sentence of the source as the built Info writes it: a cross-reference as “(*note …::)”, an argument in italics as its name in capitals, a name in code between ‘ and ’. */
+    const asBuilt = (sentence: string): string => oneLine(sentence.replace(/ \(@pxref\{([^}]*)\}\)/g, " (*note $1::)").replace(/@var\{([^{}]*)\}/g, (_match, name: string) => name.toUpperCase()).replace(/@(?:code|samp)\{([^{}]*)\}/g, "‘$1’"));
     const lineOf = (name: string): string => `@deffn Function ${name} `;
     for (const name of ["make-vector", "aref", "aset", "file-exists-p", "file-exists?"]) {
       expect(SOURCE.split("\n").filter((line) => line.startsWith(lineOf(name))).length, `${name}: entries in the source`).toBe(1);
@@ -723,12 +800,20 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
       for (let index = at; index >= 0; index--) if (lines[index]!.startsWith("@node ")) return lines[index]!.slice(6).trim();
       throw new Error(`no node above the entry of ${name}`);
     };
+    // the entry of a name in the BUILT manual: from its line to the line that begins the next entry or node
+    const builtEntry = (name: string): string => {
+      const all = INFO.split("\n");
+      const at = all.findIndex((line) => new RegExp(`^ -- Function: ${name.replaceAll("?", "\\?")}( |$)`).test(line));
+      if (at < 0) throw new Error(`no entry of ${name} in tlisp.info`);
+      const end = all.findIndex((line, index) => index > at && /^( -- |File: tlisp\.info, +Node: |\f)/.test(line));
+      return oneLine(all.slice(at, end < 0 ? all.length : end).join("\n"));
+    };
     expect([node("make-vector"), node("aref"), node("aset"), node("file-exists-p"), node("file-exists?")])
       .toEqual(["Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Files", "Standard Library"]);
     // the sentences of each entry that say what the standalone runtime profile does with the name, or when a form is whole
     const said: [string, string[]][] = [
       ["make-vector", ["In the standalone runtime profile @code{make-vector} makes the same list and takes exactly two arguments: a call with another number of arguments is the error @samp{make-vector requires exactly 2 arguments}.", "An @var{n} that is not finite (NaN, an infinity) is the error @samp{make-vector n must be a finite number}."]],
-      ["aref", ["In the standalone runtime profile @code{aref} reads a list and a string in the same way and takes exactly two arguments, but an index that is negative or past the end is an error there, @samp{aref index N out of range}, where N is the index, and not @code{nil}.", "An @var{n} that is not finite (NaN, an infinity) is the error @samp{aref index must be a finite number}.", "The errors are met in this order: another number of arguments; an @var{n} that is not a number or not finite; an @var{array} that is neither a list nor a string; an index out of range."]],
+      ["aref", ["In the standalone runtime profile @code{aref} reads a list and a string in the same way and takes exactly two arguments, but an index that is negative or past the end is an error there, @samp{aref index N out of range}, where N is the index, and not @code{nil}.", "Two choices are built and not decided in #440: should @code{aref} there take a string, and should an index out of range be an error or give @code{nil}?", "An @var{n} that is not finite (NaN, an infinity) is the error @samp{aref index must be a finite number}.", "The errors are met in this order: another number of arguments; an @var{n} that is not a number or not finite; an @var{array} that is neither a list nor a string; an index out of range."]],
       ["aset", ["In the standalone runtime profile @code{aset} changes a list in the same way and takes exactly three arguments: a call with another number of arguments is the error @samp{aset requires exactly 3 arguments}.", "An @var{n} that is not finite (NaN, an infinity) is the error @samp{aset index must be a finite number}.", "The errors are met in this order: another number of arguments; an @var{n} that is not a number or not finite; an @var{array} that is not a list; an index out of range."]],
       ["file-exists-p", ["In the standalone runtime profile @code{file-exists-p} is another name of @code{file-exists?} (@pxref{Standalone Runtime}): it gives @code{t} when the path is there and @code{false} when it is not, and takes exactly one argument, a string."]],
       ["file-exists?", ["@code{file-exists-p} is another name of this operation in the standalone runtime profile (@pxref{Editor API --- Files}): the two give the same answers."]],
@@ -736,24 +821,24 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     ];
     for (const [name, sentences] of said) {
       for (const sentence of sentences) {
-        // in the source, and in the built manual (a cross-reference is written otherwise there: its node is looked for)
-        const built = sentence.includes("@pxref{") ? sentence.replace(/ \(@pxref\{[^}]*\}\)/, "") : sentence;
-        expect([entry(name).includes(oneLine(sentence)), asBuilt(built) === built ? INFO.includes(asBuilt(sentence)) : true], `${name}: ${sentence}`).toEqual([true, true]);
+        // in the entry of the source, and in the entry of the built manual
+        expect([entry(name).includes(oneLine(sentence)), builtEntry(name).includes(asBuilt(sentence))], `${name}: ${sentence}`).toEqual([true, true]);
       }
     }
-    // only the entry of aref carries a point that is built and not decided
+    // only the entry of aref carries the points that are built and not decided
     for (const name of ["make-vector", "aref", "aset", "file-exists-p", "file-exists?"]) expect(entry(name).includes("built and not decided"), name).toBe(name === "aref");
-    // the chapter Lexical Structure
+    // the chapter Lexical Structure, in the source and in the built manual
     const lexicalText = SOURCE.slice(SOURCE.indexOf("@node Lexical Structure"), SOURCE.indexOf("@node Data Types"));
+    const builtText = INFO.slice(INFO.indexOf("Node: Lexical Structure,"), INFO.indexOf("Node: Data Types,"));
     const lexical = oneLine(lexicalText);
-    const built = oneLine(INFO);
+    const built = oneLine(builtText);
     for (const sentence of [
       "A block comment begins with @code{#|} and ends with @code{|#}.",
       "It can span lines, and it nests: a @code{#|} inside it opens one more, which the next @code{|#} closes.",
       "Nothing inside it is read: a @code{;}, a double quote and a string that does not end are cells of the comment.",
       "A block comment that is not closed is the error @samp{Unterminated block comment starting at line L, column C}.",
       "It opens only where a token begins: in @code{a#|b|#} the @code{#} is a character of the symbol @code{a#}, no comment opens, and the @code{|} after it is the error @samp{Unexpected character '|'}.",
-      "A number is an optional minus sign, the digits of its integer part, a fraction (a dot and digits) and an exponent: @code{e} or @code{E}, an optional sign and one digit or more.",
+      "A number is an optional minus sign, one digit or more, an optional fraction (a dot and one digit or more) and an optional exponent: an @code{e} or @code{E}, an optional sign and one digit or more.",
       "A leading plus sign is not read as part of a number: @code{+1e3} is a symbol.",
       "T-Lisp has one kind of number, the double of JavaScript, so @code{1e3} is @code{1000} and @code{2E-4} is @code{0.0002}.",
       "An exponent is read only after a digit: @code{1e} is the number @code{1} and then the symbol @code{e}, and @code{1.e3} is the symbol @code{1.} and then the symbol @code{e3}.",
@@ -766,7 +851,7 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     }
     expect(lexicalText).toContain("\n1e3   -1.5e3   2E-4   1e+21\n");
     // the example line of the entry of tlisp-form-complete-p, in the source and in the built manual
-    expect([SOURCE.includes("(tlisp-form-complete-p \"(+ 1 2) #| open\")  ; => nil"), /\(tlisp-form-complete-p "\(\+ 1 2\) #\| open"\) ; => nil/.test(built)]).toEqual([true, true]);
+    expect([SOURCE.includes("(tlisp-form-complete-p \"(+ 1 2) #| open\")  ; => nil"), builtEntry("tlisp-form-complete-p").includes("(tlisp-form-complete-p \"(+ 1 2) #| open\") ; => nil")]).toEqual([true, true]);
     // the description in the table of the documentation of the editor says the same of a block comment
     expect(TABLE).toContain("a list, a string or a block comment not closed, a quote, a comment alone (no form before or after it), a blank text.");
   });
