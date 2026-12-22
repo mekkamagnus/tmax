@@ -60,8 +60,8 @@ test-infrastructure names."
 
 (defun execute-extended-command-accept (name)
   "Invoke named command NAME, asking its interactive arguments when its spec declares them.
-A spec tmax cannot ask — a code other than s, n, f, b, or a spec that is a form — is a clear
-error at the call, naming the command and the reason; the command does not run (#839 p2)."
+A spec tmax cannot ask is a clear error at the call, naming the command and the reason; the
+command does not run."
   (progn
     (log-message :debug (concat "M-x " name))
     (let ((spec (function-interactive-spec name)))
