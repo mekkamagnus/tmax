@@ -14,7 +14,7 @@
 import type { AtPointPopup, AtPointPopupRow, EditorState } from "../../core/contracts/editor.ts";
 import { computeLayout, type WindowCell } from "../../core/window-layout.ts";
 import { style, type AnsiColor } from "../../steep/matcha.ts";
-import { getBufferPositionScreenOffset, getVisibleViewportTop, getWrappedRowOfPosition, getWrappedViewportTop, hiddenInFold, wordWrapActive } from "./buffer-lines.ts";
+import { foldsDrawnOf, getBufferPositionScreenOffset, getVisibleViewportTop, getWrappedRowOfPosition, getWrappedViewportTop, hiddenInFold, wordWrapActive } from "./buffer-lines.ts";
 import { sliceToVisualWidth, stringWidth } from "./width.ts";
 
 export interface PopupPlacement {
@@ -152,18 +152,24 @@ export function atPointPopupOnScreen(state: EditorState, width: number, bufferHe
   // The point is on the screen or the popup is not. Under wrap the rows of a line are many: the row of the
   // POINT is asked for, counted from the window of the cursor and not clamped to it (round 1: a line below the
   // window, and a point on a row of its line below the window, were drawn on the last rows of the pane).
+  // #807, round 3: folds count where the renderer draws them — in a frame of ONE window; the renderer of a pane
+  // is given none, and every line of its window takes a row there (`foldsDrawnOf`).
+  const folds = foldsDrawnOf(state);
+  // a line hidden in a fold is on no row
+  if (hiddenInFold(folds, popup.line)) return undefined;
+  // under wrap the rows of a line are counted as the renderer of the pane counts them: with its folds, or with none
+  const drawn = folds === state.foldRanges ? state : { ...state, foldRanges: undefined };
   if (wordWrapActive(state)) {
-    // under wrap the rows of a line are counted on the width of the whole terminal, as the cursor's are
-    // (getWrappedCursorRow): in a frame of several panes with wrap on, the popup goes where that calculation
-    // puts the cursor of its point (the spec, "Out of this piece")
-    if (popup.line < getWrappedViewportTop(state, rows, width)) return undefined;
-    if (getWrappedRowOfPosition(state, rows, width, point) > rows - 1) return undefined;
+    // on the width of the whole terminal, as the cursor's are (getWrappedCursorRow): in a frame of several panes
+    // with wrap on, the popup goes where that calculation puts the cursor of its point (the spec, "Out of this piece")
+    if (popup.line < getWrappedViewportTop(drawn, rows, width)) return undefined;
+    if (getWrappedRowOfPosition(drawn, rows, width, point) > rows - 1) return undefined;
   } else {
-    const top = getVisibleViewportTop(state, rows);
-    // a line hidden in a fold is on no row (round 2)
-    if (popup.line < top || popup.line > top + rows - 1 || hiddenInFold(state.foldRanges, popup.line)) return undefined;
+    const top = getVisibleViewportTop(drawn, rows);
+    if (popup.line < top || popup.line > top + rows - 1) return undefined;
   }
   // the row and the cell of the point, counted from the first row and the first cell of ITS pane
-  const anchor = getBufferPositionScreenOffset(state, rows, width, point);
+  // with folds as the renderer of the pane draws them (`drawn`)
+  const anchor = getBufferPositionScreenOffset(drawn, rows, width, point);
   return placePopup(anchor.row, anchor.col, popup, pane);
 }

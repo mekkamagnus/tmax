@@ -445,6 +445,15 @@ export function hiddenLinesIn(folds: EditorState["foldRanges"] | undefined, from
 }
 
 /**
+ * #807, round 3: the folds the renderer of the FOCUSED pane draws, which the row of a point is counted from: those
+ * of the state in a frame of ONE window (`renderBufferLines` hands them to the renderer); NONE in a frame of
+ * several windows, where the renderer of a pane is given no fold and every line of the window takes a row.
+ */
+export function foldsDrawnOf(state: EditorState): EditorState["foldRanges"] | undefined {
+  return state.windows && state.windows.length > 1 ? undefined : state.foldRanges;
+}
+
+/**
  * #807: the row and the cell of ANY position of the buffer on the screen — the calculation of the cursor's
  * cell, asked for AT. The window is the one the CURSOR keeps open (the top and the left column follow the cursor,
  * never AT); the row and the cell are those of AT: under wrap, the wrapped row and the cell of its segment.
@@ -477,10 +486,16 @@ export function getBufferPositionScreenOffset(state: EditorState, bufferHeight: 
   const viewportLeft = wordWrapActive(state) ? 0 : getVisibleViewportLeft(state, cw);
   // #807, round 1: the row of AT is counted from the window of the CURSOR, as it is drawn (asked of a state
   // whose cursor is AT, the wrapped top followed AT instead, and a point below the window landed on the last rows).
-  // Round 2: with wrap off, a line hidden in a fold takes no row.
-  const row = wordWrapActive(state)
-    ? Math.max(0, getWrappedRowOfPosition(state, bufferHeight, contentWidth, at))
-    : Math.max(0, Math.min(bufferHeight - 1, at.line - viewportTop - hiddenLinesIn(state.foldRanges, viewportTop, at.line)));
+  // Round 2: a line hidden in a fold takes no row; round 3: where the renderer draws folds — a frame of ONE
+  // window (`foldsDrawnOf`); in a frame of several windows every line takes a row, under wrap too.
+  const folds = foldsDrawnOf(state);
+  const row = folds === state.foldRanges
+    ? (wordWrapActive(state)
+        ? Math.max(0, getWrappedRowOfPosition(state, bufferHeight, contentWidth, at))
+        : Math.max(0, Math.min(bufferHeight - 1, at.line - viewportTop - hiddenLinesIn(folds, viewportTop, at.line))))
+    : (wordWrapActive(state)
+        ? Math.max(0, getWrappedRowOfPosition({ ...state, foldRanges: undefined }, bufferHeight, contentWidth, at))
+        : Math.max(0, Math.min(bufferHeight - 1, at.line - viewportTop)));
   let cursorColumn = at.column;
   // The text the cursor's line is rendered from (the display text when the
   // wiki-link transform below changes it): the cell is measured on it.

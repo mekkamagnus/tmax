@@ -4251,7 +4251,9 @@ opened in.  A scroll, a wrap or a terminal resized under it moves it with its
 point.  The window is that of the pane of the point, with the rows of that
 pane.  Nothing is drawn either when the point itself is on no row of the
 window (under wrap, the rows of its line below the window), or when its line
-is hidden in a fold; a popup that is not drawn keeps its keys no more: the
+is hidden in a fold (a fold is drawn in a frame of one window alone: a pane of
+a frame of several windows is drawn without folds); a popup that is not drawn
+keeps its keys no more: the
 next key runs as it would have run with no popup.
 
 Each element of @var{rows} is a text, or a list of a text and its annotation
