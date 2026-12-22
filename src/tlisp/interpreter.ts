@@ -21,6 +21,7 @@ import { createDiagnostic, diagnosticToJSON } from "./diagnostics.ts";
 import { revisionOf, type SourceRevision } from "./source-identity.ts";
 import { currentScope, type EvaluationScope } from "./evaluation-scope.ts";
 import { renderDiagnostic } from "./diagnostic-renderer.ts";
+import { carryDeclaration } from "./command.ts";
 
 /**
  * #234 (SPEC-234): parse is a fixed ~4–9µs of every execute() dispatch, and
@@ -481,7 +482,8 @@ export class TLispInterpreterImpl implements TLispInterpreter {
   }
 
   defineBuiltin(name: string, fn: TLispFunctionImpl): void {
-    const func = createFunction(fn, name);
+    // #839: a builtin that declares `(interactive)` where it is written is registered a command, as a defun is
+    const func = carryDeclaration(fn, createFunction(fn, name));
     // Register into builtinsEnv so modules can see editor primitives
     this.builtinsEnv.define(name, func);
 
@@ -491,7 +493,7 @@ export class TLispInterpreterImpl implements TLispInterpreter {
   }
 
   defineAsyncBuiltin(name: string, fn: TLispFunctionImpl, asyncFn: TLispFunctionImplAsync): void {
-    const func = createFunction(fn, name, asyncFn);
+    const func = carryDeclaration(fn, createFunction(fn, name, asyncFn));
     this.builtinsEnv.define(name, func);
 
     this.coverage.registerFunction(name, undefined, undefined, true);

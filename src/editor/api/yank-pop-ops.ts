@@ -25,6 +25,7 @@ import {
 } from "../../error/types.ts";
 import { readOnlyRefusal } from "./buffer-readonly.ts";
 import type { KillRingOps } from "./kill-ring.ts";
+import { interactiveCommand } from "../../tlisp/command.ts";
 
 /**
  * Yank pop state for tracking paste operations
@@ -139,7 +140,7 @@ export function createYankPopOps(
     readOnlyRefusal(access.getModel().session, access.getModel().buffers as Map<string, TextBuffer>, buffer);
   const api = new Map<string, TLispFunctionImpl>();
 
-  api.set("yank-pop", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("yank-pop", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 0) {
       return Either.left(createValidationError('ConstraintViolation', 'yank-pop requires 0 arguments', 'args', args, '0 arguments'));
     }
@@ -156,7 +157,7 @@ export function createYankPopOps(
       return Either.left(result.left);
     }
     return Either.right(createString(ops.pastedText()));
-  });
+  }));
 
   api.set("yank-pop-active", (args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 0) {

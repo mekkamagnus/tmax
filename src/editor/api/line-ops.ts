@@ -33,6 +33,7 @@ import {
  * @returns Column index of first non-blank character
  */
 import { findFirstNonBlankColumn } from "./text-utils.ts";
+import { interactiveCommand } from "../../tlisp/command.ts";
 
 /**
  * Find the last non-empty column in a line
@@ -102,7 +103,7 @@ export function createLineOps(
    * line-last-column - move to last non-empty column ($ key in Vim)
    * Usage: (line-last-column)
    */
-  api.set("line-last-column", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("line-last-column", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     // No arguments allowed
     if (args.length > 0) {
       return Either.left(createValidationError(
@@ -139,13 +140,13 @@ export function createLineOps(
     setCursorColumn(lastColumn);
 
     return Either.right(createNil());
-  });
+  }));
 
   /**
    * line-first-non-blank - move to first non-blank column (_ key in Vim)
    * Usage: (line-first-non-blank)
    */
-  api.set("line-first-non-blank", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("line-first-non-blank", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     // No arguments allowed
     if (args.length > 0) {
       return Either.left(createValidationError(
@@ -182,7 +183,7 @@ export function createLineOps(
     setCursorColumn(firstNonBlank);
 
     return Either.right(createNil());
-  });
+  }));
 
   /**
    * line-previous - move to first non-blank of previous line (- key in Vim)

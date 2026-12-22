@@ -1,7 +1,7 @@
 /**
  * @file command-docstrings-429.test.ts
  * @description #429 / SPEC-429 (RFC-052, phase 6): every command has a docstring in the list that M-x is
- * built from. The eleven commands of TypeScript without one have an entry in the hand-written table, and
+ * built from. The eleven commands of TypeScript without one (twelve since #839) have an entry in the hand-written table, and
  * `callable-command-details` takes the description of the table when the function has no docstring of its
  * own, as the page does. The names that a command of T-Lisp and a function of TypeScript share are left
  * to #419 (decision 9 of RFC-052).
@@ -108,12 +108,17 @@ const OF_826 = [...COMMANDS_OF_826, "markdown-agenda-folders-set", "markdown-age
  *  *scratch* and makes it when it is gone, `eval-defun` evaluates the top-level form at the point,
  *  `eval-print-last-sexp` prints the value of the form before the point into the buffer — and two functions
  *  that are not commands enter the callables (`scratch-adopt`, `scratch-fresh-p`). `clear-splash-if-present`
- *  leaves with the splash: the initial message replaces it. With #805 and #826 the commands are the 281 and the
+ *  leaves with the splash: the initial message replaces it. With #805 and #826 the commands are the 281, with #839
+ *  the 282 (its one: `delete-other-windows`, a command since the primitive declares itself), and the
  *  callables the 1697 (the 1693 after #826 and #811, and these five, less the one). */
 const COMMANDS_OF_805 = ["eval-defun", "eval-print-last-sexp", "scratch-buffer"];
 const OF_805 = [...COMMANDS_OF_805, "scratch-adopt", "scratch-fresh-p"];
 const GONE_OF_805 = ["clear-splash-if-present"];
-const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805].sort();
+/** #839 (a command of TypeScript declares itself): one command enters M-x — `delete-other-windows`, the
+ *  primitive that is the live implementation of the command since #261 and whose name was in no list. No
+ *  callable enters: the commands are the 282 and the callables stay the 1697. */
+const COMMANDS_OF_839 = ["delete-other-windows"];
+const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805, ...COMMANDS_OF_839].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
  *  key mappings, the functions of the levels and the list of the references of a page. No command of M-x
@@ -193,7 +198,7 @@ const cursor = (ed: Editor): string => { const c = ed.getState().cursorPosition;
 const status = (ed: Editor): string => String(ed.getState().statusMessage ?? "");
 const rows = (ed: Editor): string[] => (ed.getState().minibufferView?.rows ?? []).map(minibufferRowText);
 
-/** The eleven commands and the description the table holds for each (the words are pinned here: a change of
+/** The eleven commands (and, since #839, `delete-other-windows`: twelve) and the description the table holds for each (the words are pinned here: a change of
  *  the table is a change of this file). KEY is a key bound to the bare cell `(name)` that the rows of S-7 ask
  *  for: `u` alone is `info-up` first in the table of the keys, and `$` is bound to a form, not to a cell. */
 const ELEVEN = [
@@ -210,10 +215,11 @@ const ELEVEN = [
   { name: "tab-next", category: "editor", key: "g t", description: "Switch to the tab after the current one; after the last tab, the first. Does nothing when the editor has no tab." },
   { name: "tab-prev", category: "editor", key: "g T", description: "Switch to the tab before the current one; before the first tab, the last. Does nothing when the editor has no tab." },
   { name: "yank-pop", category: "editing", key: "M-y", description: "Replace the text pasted last with the next entry of the kill ring; each call takes the next entry, around the ring. Refuses a read-only buffer. Takes no argument." },
+  { name: "delete-other-windows", category: "editor", key: "C-w o", description: "Close every window but the focused one: the focused window takes the whole frame again. Does nothing when the editor has one window. Takes no argument." },
 ] as const;
 const descriptionOf = (name: string): string => getDocumentation(name)?.description ?? "";
 
-describe("SPEC-429 S-1: the table has an entry for each of the eleven commands", () => {
+describe("SPEC-429 S-1: the table has an entry for each of the twelve commands", () => {
   test("S-1 name, a category of main, the signature (name), one line that ends with a period, a call of the name as every example, at least one related name, the type function", () => {
     for (const { name, category } of ELEVEN) {
       const entry = getDocumentation(name);
@@ -253,7 +259,7 @@ describe("SPEC-429 S-2, S-3, S-9: the list of the commands", () => {
     for (const { name, description } of ELEVEN) expect({ name, documentation: commands.find((entry) => entry.name === name)?.documentation }).toEqual({ name, documentation: description });
   });
 
-  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 281 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407, the nine of #497, the one of #690 and the four of #826 and the three of #805) and the 1697 callables (#805 adds its five — the commands scratch-buffer, eval-defun and eval-print-last-sexp, the functions scratch-adopt and scratch-fresh-p — and takes the one of the splash, clear-splash-if-present; #826 adds its eight; #690 adds its six: buffer-index-pick, buffer-index-table, buffer-index-accept, in its piece 2 buffer-index-preview and markdown-tag-table and in its piece 3 buffer-index-style; #713 adds its one: major-mode-prefix-bindings; the 1677 of #691, the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497, the two of #503, the two of #504, the two of #624 and the twelve of #691)", async () => {
+  test("S-3 the list answers the names of main, in the same order, with the names that came after: the 282 commands (the 250 of the record, the two of #426, the two of the REPL (#393), the two of #406, the two of RFC-054, the two of #407, the nine of #497, the one of #690 and the four of #826, the three of #805 and the one of #839) and the 1697 callables (#805 adds its five — the commands scratch-buffer, eval-defun and eval-print-last-sexp, the functions scratch-adopt and scratch-fresh-p — and takes the one of the splash, clear-splash-if-present; #826 adds its eight; #690 adds its six: buffer-index-pick, buffer-index-table, buffer-index-accept, in its piece 2 buffer-index-preview and markdown-tag-table and in its piece 3 buffer-index-style; #713 adds its one: major-mode-prefix-bindings; the 1677 of #691, the 1559 of the record less describe-binding-line, the two of #431, the two of piece 2 of #423, the three of #426, the five of #435, the six of #436, the nine of SPEC-445, the one of #437, the two of SPEC-448, the six of #438, the one of #452, the thirteen of #393, the three of #406, the five of RFC-054, the ten of #407, the seventeen of #497, the two of #503, the two of #504, the two of #624, the twelve of #691 and the one of #839: delete-other-windows)", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     expect(table(fixture.editor, true).map((entry) => entry.name)).toEqual(COMMANDS);
     expect(table(fixture.editor, false).map((entry) => entry.name)).toEqual(ALL);
@@ -483,9 +489,23 @@ describe("SPEC-429 S-6: each description says what the code does", () => {
     evalRaw(ed, "(buffer-set-read-only nil)");
     expect(String(evalRaw(ed, "(yank-pop 1)"))).toMatch(/^ERROR/);
   });
+
+  test(`S-6 ${ELEVEN[11].name}: ${ELEVEN[11].description}`, async () => {
+    const one = await open("x");
+    expect(evalRaw(one, "(window-count)")).toBe(1);
+    evalRaw(one, "(delete-other-windows)");
+    expect({ windows: evalRaw(one, "(window-count)"), text: text(one) }).toEqual({ windows: 1, text: "x" }); // one window: nothing happens
+    fixture!.dispose();
+    const ed = await open("x");
+    evalRaw(ed, '(split-window "horizontal")');
+    expect(evalRaw(ed, "(window-count)")).toBe(2);
+    evalRaw(ed, "(delete-other-windows)");
+    expect({ windows: evalRaw(ed, "(window-count)"), text: text(ed) }).toEqual({ windows: 1, text: "x" }); // every window but the focused one is closed
+    expect(String(evalRaw(ed, "(delete-other-windows 1)"))).toMatch(/^ERROR/);
+  });
 });
 
-describe("SPEC-429 S-7: the other readers of the table, for each of the eleven", () => {
+describe("SPEC-429 S-7: the other readers of the table, for each of the twelve", () => {
   test("S-7 documentation, the page, describe-key-data, documentation-get, documentation-search, documentation-by-category, documentation-list; and the page of the mode shows the first sentence beside each key, without asking describe-mode-data (SPEC-445)", async () => {
     const fixture = await createEditorFixture({ initialContent: "" });
     try {
@@ -506,7 +526,7 @@ describe("SPEC-429 S-7: the other readers of the table, for each of the eleven",
         expect({ name, listed: listed.some(([n]) => n === name) }).toEqual({ name, listed: true });
       }
       // The page of the mode (SPEC-445): one row for each key that acts in the buffer, with the name of the
-      // command in brackets and the first sentence of its description. The eleven keys all act in this
+      // command in brackets and the first sentence of its description. The twelve keys all act in this
       // buffer, under the state of the editor. The page asks `documentation` and the primitive of the table
       // of the keys; it does not ask describe-mode-data any more: that primitive is replaced by one that
       // counts its calls, and the page is the same.
@@ -575,7 +595,8 @@ describe("SPEC-429 S-8: by the keys", () => {
     };
     expect((await promptOf()).map((row) => row.includes(descriptionOf("undo")))).toEqual([true]);
     // a function of the user under the name of a command: its own docstring, in the list read again and on its page
-    evalRaw(ed, '(defun undo () "the words of the user for undo" nil)');
+    // #839: a function under the name of a command is a command by ITS (interactive), as every defun is
+    evalRaw(ed, '(defun undo () "the words of the user for undo" (interactive) nil)');
     expect(evalRaw(ed, '(hashmap-get (car (filter (lambda (d) (string= (hashmap-get d "name") "undo")) (callable-command-details t))) "documentation")')).toBe("the words of the user for undo");
     expect(evalRaw(ed, '(hashmap-get (describe-function-data "undo") "docstring")')).toBe("the words of the user for undo");
     // the prompt of M-x is built from a snapshot of the list that is kept until a module loads (BUG-78)

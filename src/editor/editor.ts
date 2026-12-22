@@ -39,34 +39,7 @@ import { Either } from "../utils/task-either.ts";
  */
 const HIGHLIGHT_RECOMPUTE_VIEWPORT_LINES = 50;
 
-/**
- * #249 (SPEC-249): TS-defined editor primitives that are M-x commands.
- * T-Lisp defuns declare command-hood with `(interactive)`; these builtins
- * cannot carry a declaration form, so command-hood for them is decided by
- * this set (consulted wherever `fn.interactive` is). A set — not mutating
- * the registered values — because registration order varies (tab-ops lands
- * ~1,600 lines after the main API loop). Includes two names where a TS
- * builtin SHADOWS a `(interactive)`-declaring defun (split-window-below/right):
- * the table collects the visible global — the builtin — so the defun's marker
- * never reaches the entry (#419 has the record).
- * Key dispatch is unaffected — this list only decides M-x membership.
- */
-const TS_COMMAND_NAMES: ReadonlySet<string> = new Set([
-  "editor-quit",
-  "line-first-non-blank",
-  "line-last-column",
-  "redo",
-  "search-next",
-  "search-previous",
-  "split-window-below",
-  "split-window-right",
-  "tab-next",
-  "tab-prev",
-  "undo",
-  "word-under-cursor-next",
-  "word-under-cursor-previous",
-  "yank-pop",
-]);
+import { carryDeclaration } from "../tlisp/command.ts";
 import { renderDiagnostic } from "../tlisp/diagnostic-renderer.ts";
 import { currentScope, runInScope, type EvaluationScope } from "../tlisp/evaluation-scope.ts";
 import { ErrorReporter } from "./error-report.ts";
@@ -776,9 +749,10 @@ export class Editor {
       else this.interpreter.defineBuiltin(name, fn);
     }
 
-    // Helper to define builtins that return raw TLispValues (wrapped in Either.right)
+    // Helper to define builtins that return raw TLispValues (wrapped in Either.right).
+    // #839: the wrapper hands over the declaration of a command (interactiveCommand) to the interpreter.
     const defineRaw = (name: string, fn: (args: TLispValue[]) => TLispValue) => {
-      this.interpreter.defineBuiltin(name, (args) => {
+      this.interpreter.defineBuiltin(name, carryDeclaration(fn, (args) => {
         try {
           return Either.right(fn(args));
         } catch (e) {
@@ -788,7 +762,7 @@ export class Editor {
             message: e instanceof Error ? e.message : String(e),
           });
         }
-      });
+      }));
     };
 
     // Add key mapping functions
@@ -1083,14 +1057,15 @@ export class Editor {
     // Register keymap-ops API functions (US-0.4.1)
     const keymapOps = createKeymapOps(this.interpreter, this.keymapSync);
     for (const [name, fn] of keymapOps) {
-      // Wrap fn that returns Either<string, TLispValue> to Either<AppError, TLispValue>
-      this.interpreter.defineBuiltin(name, (args) => {
+      // Wrap fn that returns Either<string, TLispValue> to Either<AppError, TLispValue>.
+      // #839: the wrapper hands over the declaration of a command to the interpreter.
+      this.interpreter.defineBuiltin(name, carryDeclaration(fn, (args) => {
         const result = fn(args);
         if (Either.isLeft(result)) {
           return Either.left({ type: 'EvalError', variant: 'RuntimeError', message: result.left });
         }
         return result;
-      });
+      }));
     }
 
     // SPEC-110 (#177): renamed from "describe-function" to unshadow the T-Lisp
@@ -1763,10 +1738,10 @@ export class Editor {
       // SPEC-115: when INTERACTIVE-ONLY is truthy, restrict the table to M-x
       // command candidates — a function is a command iff it declared
       // `(interactive)` (#249: the OR key-bound arm is GONE; being bound does
-      // not make a function a command — Emacs parity). Genuine key-bound
-      // commands were migrated to declare (interactive) (T-Lisp defuns) or
-      // are marked in TS_COMMAND_NAMES (TS primitives, which cannot carry a
-      // declaration form). This excludes stdlib helpers, internal key
+      // not make a function a command — Emacs parity). A T-Lisp defun
+      // declares it in its body; a primitive of TypeScript declares it where
+      // it is written (#839: `interactiveCommand`; the interpreter sets this
+      // flag when it registers the builtin). This excludes stdlib helpers, internal key
       // plumbing, and TS primitives that are not user-callable. With no
       // argument the full table is returned (used by describe-function,
       // which must show all).
@@ -1784,16 +1759,16 @@ export class Editor {
           if (!sofar.includes(named)) bindingsByCommand.set(match[1], [...sofar, named]);
         }
       }
-      // A callable is an M-x command candidate iff it declared interactive
-      // (defun `(interactive)` form) or is one of the TS-declared commands.
-      const isCommand = (name: string, fn: TLispFunction): boolean =>
-        fn.interactive === true || TS_COMMAND_NAMES.has(name);
+      // A callable is an M-x command candidate iff its function carries the declaration: the flag a
+      // defun's `(interactive)` sets, or the one the interpreter sets for a builtin that declares itself a
+      // command (#839).
+      const isCommand = (fn: TLispFunction): boolean => fn.interactive === true;
 
       const seen = new Set<string>();
       const all: TLispValue[] = [];
       const commandNames = new Set<string>();
       const pushEntry = (name: string, fn: TLispFunction, module?: string): void => {
-        if (isCommand(name, fn)) commandNames.add(name);
+        if (isCommand(fn)) commandNames.add(name);
         const entry: [string, TLispValue][] = [
           ["name", createString(name)],
           // RFC-052, 6.6: the docstring of the function, else the description of the hand-written table (the
@@ -1803,7 +1778,7 @@ export class Editor {
           ["bindings", createList((bindingsByCommand.get(name) ?? []).map(key => createString(key)))],
           // #249: expose the declaration so the T-Lisp side can filter or
           // annotate without re-deriving identity.
-          ["interactive", createBoolean(isCommand(name, fn))],
+          ["interactive", createBoolean(isCommand(fn))],
         ];
         if (module) entry.push(["module", createString(module)]);
         all.push(createHashmap(entry));

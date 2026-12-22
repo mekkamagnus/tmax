@@ -29,6 +29,7 @@ import type { Range } from "../../core/contracts/primitives.ts";
 import { runModel, readModelField, type EditorModelAccess } from "./state-context.ts";
 import { Either } from "../../utils/task-either.ts";
 import { isWordChar } from "./text-utils.ts";
+import { interactiveCommand } from "../../tlisp/command.ts";
 import {
   validateArgsCount,
   validateArgType,
@@ -361,7 +362,7 @@ export function createSearchOps(
    * search-next - repeat search in same direction (n)
    * Usage: (search-next)
    */
-  api.set("search-next", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("search-next", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 0) {
       return Either.left(createValidationError(
         'ConstraintViolation',
@@ -389,13 +390,13 @@ export function createSearchOps(
     // #431: the matches of the pattern are held when the cursor reached one
     if (Either.isRight(result)) holdMatchesOf(s.lastSearchPattern);
     return result;
-  });
+  }));
 
   /**
    * search-previous - repeat search in opposite direction (N)
    * Usage: (search-previous)
    */
-  api.set("search-previous", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("search-previous", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 0) {
       return Either.left(createValidationError(
         'ConstraintViolation',
@@ -423,7 +424,7 @@ export function createSearchOps(
     // #431: the matches of the pattern are held when the cursor reached one
     if (Either.isRight(result)) holdMatchesOf(s.lastSearchPattern);
     return result;
-  });
+  }));
 
   /**
    * search-pattern-get - get current search pattern
@@ -560,7 +561,7 @@ export function createSearchOps(
    * word-under-cursor-next - search for next occurrence of word under cursor (*)
    * Usage: (word-under-cursor-next)
    */
-  api.set("word-under-cursor-next", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("word-under-cursor-next", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 0) {
       return Either.left(createValidationError(
         'ConstraintViolation',
@@ -614,13 +615,13 @@ export function createSearchOps(
 
     setStatusMessage(`Found: ${word}`);
     return Either.right(createNil());
-  });
+  }));
 
   /**
    * word-under-cursor-previous - search for previous occurrence of word under cursor (#)
    * Usage: (word-under-cursor-previous)
    */
-  api.set("word-under-cursor-previous", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("word-under-cursor-previous", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     if (args.length !== 0) {
       return Either.left(createValidationError(
         'ConstraintViolation',
@@ -674,7 +675,7 @@ export function createSearchOps(
 
     setStatusMessage(`Found: ${word}`);
     return Either.right(createNil());
-  });
+  }));
 
   // ==========================================================================
   // Incremental search primitives (SPEC-035)

@@ -3,6 +3,7 @@ import { createNil, createNumber, createString, createList } from "../../tlisp/v
 import type { Tab } from "../../core/contracts/editor.ts";
 import { runModel, readModelField, type EditorModelAccess } from "./state-context.ts";
 import { Either } from "../../utils/task-either.ts";
+import { interactiveCommand } from "../../tlisp/command.ts";
 
 export function createTabOps(
   access: EditorModelAccess,
@@ -47,23 +48,23 @@ export function createTabOps(
     return Either.right(createNil());
   });
 
-  ops.set("tab-next", (args: TLispValue[]) => {
+  ops.set("tab-next", interactiveCommand((args: TLispValue[]) => {
     const tabs = getTabs();
     if (tabs.length === 0) return Either.right(createNil());
     const nextIdx = (getCurrentTabIndex() + 1) % tabs.length;
     setCurrentTabIndex(nextIdx);
     switchToBuffer(tabs[nextIdx]!);
     return Either.right(createNil());
-  });
+  }));
 
-  ops.set("tab-prev", (args: TLispValue[]) => {
+  ops.set("tab-prev", interactiveCommand((args: TLispValue[]) => {
     const tabs = getTabs();
     if (tabs.length === 0) return Either.right(createNil());
     const prevIdx = (getCurrentTabIndex() - 1 + tabs.length) % tabs.length;
     setCurrentTabIndex(prevIdx);
     switchToBuffer(tabs[prevIdx]!);
     return Either.right(createNil());
-  });
+  }));
 
   ops.set("tab-switch", (args: TLispValue[]) => {
     if (args.length !== 1) {

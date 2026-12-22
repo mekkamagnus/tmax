@@ -9,6 +9,7 @@ import { Either } from "../../utils/task-either.ts";
 import { runModel, readModelField, type EditorModelAccess } from "./state-context.ts";
 import { validateArgsCount } from "../../utils/validation.ts";
 import { createValidationError, AppError, EvalError } from "../../error/types.ts";
+import { interactiveCommand } from "../../tlisp/command.ts";
 
 /**
  * T-Lisp function implementation that returns Either for error handling
@@ -44,7 +45,7 @@ export function createBindingsOps(
   const api = new Map<string, TLispFunctionImpl>();
 
   // Editor control functions
-  api.set("editor-quit", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("editor-quit", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     const argsValidation = validateArgsCount(args, 0, "editor-quit");
     if (Either.isLeft(argsValidation)) {
       return Either.left(argsValidation.left);
@@ -58,7 +59,7 @@ export function createBindingsOps(
       variant: 'RuntimeError',
       message: 'EDITOR_QUIT_SIGNAL'
     } as EvalError);
-  });
+  }));
 
   api.set("editor-execute-command-line", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const argsValidation = validateArgsCount(args, 0, "editor-execute-command-line");

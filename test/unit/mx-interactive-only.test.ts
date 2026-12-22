@@ -1,7 +1,8 @@
 /**
  * @file mx-interactive-only.test.ts
  * @description #249 — M-x lists ONLY commands: functions that declared
- *   `(interactive)` (SPEC-115) or are TS-declared commands (TS_COMMAND_NAMES).
+ *   `(interactive)` (SPEC-115) or are commands of TypeScript that declare it where they are
+ *   registered (#839: `interactiveCommand`; before it, the list `TS_COMMAND_NAMES`).
  *   The SPEC-115 OR key-bound arm is gone: being bound to a key does not put
  *   a function in M-x. Internal key plumbing (pending-state entries, visual
  *   operators, mode-entry handlers) must be absent; genuine commands that

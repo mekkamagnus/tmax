@@ -14,6 +14,7 @@ import type { LayoutNode } from "../../core/contracts/editor.ts";
 import { layoutSplit } from "../../core/contracts/editor.ts";
 import { AppError } from "../../error/types.ts";
 import { Either } from "../../utils/task-either.ts";
+import { interactiveCommand } from "../../tlisp/command.ts";
 
 /**
  * Create window management operations for T-Lisp
@@ -540,25 +541,25 @@ export function createWindowOps(
    * the current window into two stacked panes. SPEC-084 balance-windows DoD
    * drives the split via this name.
    */
-  ops.set("split-window-below", (args: TLispValue[]) => {
+  ops.set("split-window-below", interactiveCommand((args: TLispValue[]) => {
     if (args.length !== 0) {
       throw new Error("split-window-below takes no arguments");
     }
     const fn = ops.get("split-window")!;
     return fn([createString("horizontal")]);
-  });
+  }));
 
   /**
    * split-window-right — Emacs alias for (split-window "vertical"): split the
    * current window into two side-by-side panes.
    */
-  ops.set("split-window-right", (args: TLispValue[]) => {
+  ops.set("split-window-right", interactiveCommand((args: TLispValue[]) => {
     if (args.length !== 0) {
       throw new Error("split-window-right takes no arguments");
     }
     const fn = ops.get("split-window")!;
     return fn([createString("vertical")]);
-  });
+  }));
 
   /**
    * delete-other-windows — close every window except the current one (vim :only
@@ -570,7 +571,7 @@ export function createWindowOps(
    * the array surgery + context absorb is layout-mutation logic that belongs
    * at this altitude.
    */
-  ops.set("delete-other-windows", (args: TLispValue[]) => {
+  ops.set("delete-other-windows", interactiveCommand((args: TLispValue[]) => {
     if (args.length !== 0) {
       throw new Error("delete-other-windows takes no arguments");
     }
@@ -594,7 +595,7 @@ export function createWindowOps(
     setLayout({ kind: "leaf", windowId: kept.id });
     setCurrentWindowIndex(0);
     return Either.right(createNil());
-  });
+  }));
 
   /**
    * window-move-focus — focus the nearest pane in a direction

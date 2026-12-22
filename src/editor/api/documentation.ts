@@ -788,6 +788,19 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     related: ['tab-prev', 'tab-switch'],
     type: 'function'
   },
+  // ── #839: a command of TypeScript that declares itself where it is written; as for the eleven above, the
+  // table speaks for it (docstringOf), in the list of M-x and on the page of a function.
+  {
+    name: 'delete-other-windows',
+    category: 'editor',
+    signature: '(delete-other-windows)',
+    description: 'Close every window but the focused one: the focused window takes the whole frame again. Does nothing when the editor has one window. Takes no argument.',
+    examples: [
+      '(delete-other-windows)'
+    ],
+    related: ['split-window-below', 'window-close'],
+    type: 'function'
+  },
   {
     name: 'tab-prev',
     category: 'editor',

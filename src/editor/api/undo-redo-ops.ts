@@ -16,6 +16,7 @@ import type { TextBuffer } from "../../core/contracts/buffer.ts";
 import type { EditorModel } from "../functional/model.ts";
 import { Either } from "../../utils/task-either.ts";
 import { stateUtils } from "../../utils/state.ts";
+import { interactiveCommand } from "../../tlisp/command.ts";
 import {
   createBufferError,
   createValidationError,
@@ -496,7 +497,7 @@ function redo(
    * or why nothing was (#452)
    * Usage: (undo)
    */
-  api.set("undo", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("undo", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     // No arguments allowed
     if (args.length > 0) {
       return Either.left(createValidationError(
@@ -520,14 +521,14 @@ function redo(
     }
 
     return result;
-  });
+  }));
 
   /**
    * redo - redo the edit of the current buffer that was undone last (Ctrl+r command in Vim);
    * answers what was redone, or why nothing was (#452)
    * Usage: (redo)
    */
-  api.set("redo", (args: TLispValue[]): Either<AppError, TLispValue> => {
+  api.set("redo", interactiveCommand((args: TLispValue[]): Either<AppError, TLispValue> => {
     // No arguments allowed
     if (args.length > 0) {
       return Either.left(createValidationError(
@@ -551,7 +552,7 @@ function redo(
     }
 
     return result;
-  });
+  }));
 
   /**
    * undo-history-push - push a new edit to the history of the current buffer (without the state
