@@ -159,14 +159,23 @@ describe("#811 piece 1b — the facts primitive terminal-facts", () => {
     expect(programNameOf("node /usr/local/lib/node_modules/claude")).toBe("claude");
     expect(programNameOf("env -i HOME=/h PATH=/p claude -p")).toBe("claude");
     expect(programNameOf("bun run /work/tool.js")).toBe("tool");
+    // the runtime of tmax runs scripts of TypeScript too
+    expect(programNameOf("bun run /work/tool.ts")).toBe("tool");
     expect(programNameOf("node /usr/local/lib/@anthropic-ai/claude-code/cli.js")).toBe("cli");
     expect(programNameOf("/bin/cat notes-claude.txt")).toBe("cat");
     // a shell is an interpreter too: asked for its options alone it names no program (the shell is the process of the pty)
     expect(programNameOf("/bin/zsh -l")).toBeUndefined();
     expect(programNameOf("-zsh")).toBeUndefined();
-    expect(programNameOf('zsh -c claude -p')).toBe("claude");
-    // the quotes around a word are not part of the name
-    expect(programNameOf('sh -c "claude -p"')).toBe("claude");
+    // after -c an interpreter names NOTHING from its command text: of one simple command the shell becomes the
+    // program (its line in the table of processes is the program's own), of a compound text each command has a line
+    // of its own. A name read from the text would outlive the program: `sh -c "claude -p; sleep 600"` says claude
+    // for as long as the shell lives (round 2, finding 2)
+    expect(programNameOf('zsh -c claude -p')).toBeUndefined();
+    expect(programNameOf('sh -c "claude -p"')).toBeUndefined();
+    expect(programNameOf('sh -c "claude -p; sleep 600"')).toBeUndefined();
+    expect(programNameOf('zsh -lc "claude -p"')).toBeUndefined();
+    // the quotes around a word are not part of the name (a file of a script given quoted)
+    expect(programNameOf('node "/work/tool.js"')).toBe("tool");
     expect(programNameOf("python3 x.py")).toBe("python3");
     expect(programNameOf("node --max-old-space-size=4096")).toBeUndefined();
     expect(programNameOf("   ")).toBeUndefined();
@@ -459,6 +468,18 @@ describe("#811 piece 1b — agent-of-terminal", () => {
     expect(factsOf(id)).toMatchObject({ alive: true, programs: [] });
   });
 
+  test("C-6 a program named in the command text of a `sh -c` is an agent while it runs and NO agent once it ended, though the shell lives on", { timeout: 60_000 }, async () => {
+    const id = await terminalIn(join(piece.work, "one"));
+    // the shell outlives the first command: it goes on to sleep for a while
+    run(id, `/bin/sh -c "${standInPath("claude")} 3; /bin/sleep 12"`);
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in run by sh -c (the shell became it)");
+    // the shell is back with its own line: nothing in its text names a program; the facts name what RUNS — sleep —
+    // and the first command, named in the text of the shell, no longer
+    await waitFor(() => agentOf(id), (a) => a === null, "the end of the stand-in, the shell still alive");
+    expect(factsOf(id)).toMatchObject({ alive: true, programs: ["sleep"] });
+    expect(val(piece.ed, "(agent-of-terminal)")).toEqual([]);
+  });
+
   test("the state on the real capture of Claude Code of the first piece: a turn that ended is done, a turn that goes on is working", { timeout: 40_000 }, async () => {
     const id = await withStandIn();
     await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
@@ -507,7 +528,8 @@ describe("#811 piece 1b — agent-of-terminal", () => {
     expect(Object.keys(byAgent).sort()).toEqual(["claude", "tm"]);
     expect(byAgent["tm"]).toMatchObject({ status: "idle", label: "default_known_agent_idle_fallback" });
     expect(byAgent["claude"]).toMatchObject({ status: "unknown" });
-    expect(String(byAgent["claude"]?.["label"])).toMatch(/^tmax_rule_error: /);
+    // the label carries the MESSAGE of the error, not the prefix alone (round 2, finding 3)
+    expect(byAgent["claude"]?.["label"]).toBe("tmax_rule_error: Invalid regular expression: missing )");
   });
 });
 

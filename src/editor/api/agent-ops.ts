@@ -65,9 +65,12 @@ const baseName = (word: string): string => word.slice(word.lastIndexOf("/") + 1)
 /**
  * The NAME of the program a command line runs: the name of its first word, or — when that word is an
  * interpreter — the name of the program or the script the interpreter runs (its options and its assignments of
- * environment skipped, the extension of a script dropped, the quotes around a word dropped). The arguments of a
- * program are never looked at. `undefined` when the line names none (an interpreter alone, an empty line, a shell
- * asked for nothing but its options: `/bin/zsh -l`).
+ * environment skipped, the extension of a script — .js, .mjs, .cjs, .ts — dropped, the quotes around a word dropped).
+ * The arguments of a program are never looked at. `undefined` when the line names none: an interpreter alone, an
+ * empty line, a shell asked for nothing but its options (`/bin/zsh -l`), and an interpreter asked for a COMMAND
+ * TEXT (`sh -c "…"`): nothing is read from that text, for a name read there would outlive the program (`sh -c "claude;
+ * sleep 600"` still says claude once claude ended). The shell becomes a single command, or each command has a line
+ * of its own in the table of processes.
  */
 export const programNameOf = (command: string): string | undefined => {
   const words = command.trim().split(/\s+/).filter((word) => word !== "");
@@ -75,8 +78,10 @@ export const programNameOf = (command: string): string | undefined => {
   if (first === undefined) return undefined;
   if (!INTERPRETERS.includes(first)) return first;
   for (const word of words.slice(1)) {
+    // the option that takes a command text (-c, also joined to other letters: -lc): the interpreter names nothing
+    if (/^-[a-zA-Z]*c$/.test(word)) return undefined;
     if (word.startsWith("-") || /^\w+=/.test(word) || SUBCOMMANDS.includes(word)) continue;
-    return baseName(word).replace(/\.(?:m?js|cjs)$/, "");
+    return baseName(word).replace(/\.(?:[cm]?js|ts)$/, "");
   }
   return undefined;
 };
