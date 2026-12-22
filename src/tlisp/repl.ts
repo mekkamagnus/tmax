@@ -18,19 +18,19 @@ export interface TLispREPLOptions extends StandaloneProfileOptions {
 }
 
 /**
- * Whether the reader opens a block comment (`#|`) at the END of SEGMENT (#440): only where a token begins.
- * `#` is a character of a symbol, so the comment opens unless the `#` would join the token before it.
- * That is asked of the tokenizer itself, which classifies no token here: SEGMENT with a `#` appended is
- * read, and the comment opens unless that `#` became the end of a longer token (`a` gives `a#`: no
- * comment; `1`, `-1.`, `)`, a quote or a string let the `#` stand alone: the comment opens). When the
- * text does not read, the comment opens: the reader stops before it anyway.
+ * What the reader does with a `#` that ends SEGMENT, the text before a `#|` (#440): `#` is a character of
+ * a symbol, so a block comment opens there only if the `#` begins a token. That is asked of the tokenizer
+ * itself, which classifies no token here: SEGMENT with the `#` is read, and
+ * - "opens": the `#` stands alone as a token (`1`, `-1.`, `)`, a quote or a string let it: the comment opens);
+ * - "joined": the `#` became the end of a longer token (`a` gives `a#`: no comment opens there);
+ * - "unreadable": the tokenizer refuses SEGMENT: the reader stops in it, before this `#`.
  */
-function readerOpensCommentAfter(segment: string): boolean {
+function readerAtHash(segment: string): "opens" | "joined" | "unreadable" {
   const withHash = new TLispTokenizer().tokenizeWithSpans(`${segment}#`, "repl");
-  if (Either.isLeft(withHash)) return true;
+  if (Either.isLeft(withHash)) return "unreadable";
   const last = withHash.right[withHash.right.length - 1];
   const joined = last !== undefined && last.text.length > 1 && last.text.endsWith("#") && last.span.end.offset === segment.length + 1;
-  return !joined;
+  return joined ? "joined" : "opens";
 }
 
 /**
@@ -38,10 +38,11 @@ function readerOpensCommentAfter(segment: string): boolean {
  * that are open (#440); and at least one while a block comment is open, so that the REPL reads on until
  * each is closed. The REPL gives a form to the evaluation when this gives zero or less (a string or a
  * quote left open is not counted: such a text is given to the evaluation and fails there). A block
- * comment opens exactly where the reader opens one (`readerOpensCommentAfter`). Each opener is asked
- * about the text since the comment that closed before it only, so that many comments in a text cost
- * as their length; the whole text is read once for each call, and the REPL calls it once for each
- * line of a form, as it did before the row.
+ * comment opens exactly where the reader opens one (`readerAtHash`). Where the text before a `#|` does
+ * not read, this gives zero at once, whatever is open: the reader stops in that text and the evaluation
+ * reports it; the REPL waits for no comment there. Each `#|` is asked about the text since the comment
+ * that closed before it only, so that many comments in a text cost as their length; the whole text is
+ * read once for each call, and the REPL calls it once for each line of a form, as it did before the row.
  */
 export function formBalance(source: string): number {
   let depth = 0;
@@ -88,10 +89,14 @@ export function formBalance(source: string): number {
       inComment = true;
       continue;
     }
-    if (ch === "#" && next === "|" && readerOpensCommentAfter(source.slice(segmentStart, i))) {
-      blockDepth = 1;
-      i++;
-      continue;
+    if (ch === "#" && next === "|") {
+      const reader = readerAtHash(source.slice(segmentStart, i));
+      if (reader === "unreadable") return 0;
+      if (reader === "opens") {
+        blockDepth = 1;
+        i++;
+        continue;
+      }
     }
     if (ch === '"') {
       inString = true;
