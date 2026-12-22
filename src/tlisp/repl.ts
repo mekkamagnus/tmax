@@ -16,15 +16,35 @@ export interface TLispREPLOptions extends StandaloneProfileOptions {
   output?: NodeJS.WriteStream;
 }
 
+/**
+ * How many parentheses of SOURCE are open outside its strings and its comments, plus the block comments
+ * that are open (#440); and at least one while a block comment is open, so that the REPL reads on until
+ * each is closed. A form is whole when it gives zero or less.
+ */
 export function formBalance(source: string): number {
   let depth = 0;
   let inString = false;
   let escaped = false;
   let inComment = false;
+  // #440: a block comment `#| ... |#`, nested as the reader reads it. Nothing inside it counts.
+  let blockDepth = 0;
 
-  for (const ch of source) {
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i]!;
+    const next = source[i + 1];
     if (inComment) {
       if (ch === "\n") inComment = false;
+      continue;
+    }
+
+    if (blockDepth > 0) {
+      if (ch === "#" && next === "|") {
+        blockDepth++;
+        i++;
+      } else if (ch === "|" && next === "#") {
+        blockDepth--;
+        i++;
+      }
       continue;
     }
 
@@ -43,6 +63,11 @@ export function formBalance(source: string): number {
       inComment = true;
       continue;
     }
+    if (ch === "#" && next === "|") {
+      blockDepth = 1;
+      i++;
+      continue;
+    }
     if (ch === '"') {
       inString = true;
       continue;
@@ -51,7 +76,8 @@ export function formBalance(source: string): number {
     if (ch === ")") depth--;
   }
 
-  return depth;
+  // a block comment that is still open makes the form unfinished, whatever its parentheses
+  return blockDepth > 0 ? Math.max(1, depth + blockDepth) : depth;
 }
 
 export class TLispREPL {

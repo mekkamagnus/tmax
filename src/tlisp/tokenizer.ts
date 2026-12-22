@@ -16,6 +16,14 @@ export interface Token {
 }
 
 /**
+ * The text of a token the reader reads as ONE number (#440): an optional sign, the digits of the integer
+ * part, a fraction, and an exponent (`e` or `E`, an optional sign, one digit or more: `1e3`, `-1.5e3`,
+ * `2E-4`, `1e+21`). It is the rule of the maker of the token (`TLispTokenizer.readNumber`) and of its
+ * reader (`TLispParser.isNumber`): the two cannot part.
+ */
+export const NUMBER_TOKEN = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+
+/**
  * T-Lisp tokenizer for converting source code into tokens
  */
 export class TLispTokenizer {
@@ -57,6 +65,17 @@ export class TLispTokenizer {
         continue;
       }
 
+      // #440: a block comment `#| ... |#`, nested as in Common Lisp. It is known only where a token
+      // begins: after the characters of a symbol it opens nothing (`a#|b|#` is the symbol `a#`, then
+      // the error of the `|`).
+      if (this.peek() === "#" && this.peek(1) === "|") {
+        const skipped = this.skipBlockComment();
+        if (Either.isLeft(skipped)) {
+          return skipped;
+        }
+        continue;
+      }
+
       const tokenResult = this.readToken();
       if (Either.isLeft(tokenResult)) {
         return tokenResult;
@@ -95,6 +114,53 @@ export class TLispTokenizer {
     while (this.pos < this.source.length && this.peek() !== "\n") {
       this.pos++;
       this.column++;
+    }
+  }
+
+  /**
+   * Skip a block comment that begins at the current position (`#|`), nested as in Common Lisp: a `#|`
+   * inside it opens one more and a `|#` closes one. Nothing inside it is read: a quote, a `;` and a
+   * string that does not end are cells of the comment (#440). A comment that is not closed is an error
+   * whose span runs from its `#|` to the end of the input.
+   */
+  private skipBlockComment(): Either<TokenizeError, null> {
+    const start = this.currentPos();
+    this.skipCounted(2);
+    let depth = 1;
+    while (depth > 0 && this.pos < this.source.length) {
+      if (this.peek() === "#" && this.peek(1) === "|") {
+        depth++;
+        this.skipCounted(2);
+      } else if (this.peek() === "|" && this.peek(1) === "#") {
+        depth--;
+        this.skipCounted(2);
+      } else {
+        this.skipCounted(1);
+      }
+    }
+
+    if (depth > 0) {
+      // the span of the comment, from its `#|` to the end of the input, as for a string that does not end
+      return Either.left({
+        ...createConfigError('ParseError',
+          `Unterminated block comment starting at line ${start.line + 1}, column ${start.column + 1}`),
+        code: "TL0002",
+        span: { start, end: this.currentPos() },
+      });
+    }
+    return Either.right(null);
+  }
+
+  /** Read COUNT characters that belong to no token: a new line begins a line, anything else is a column. */
+  private skipCounted(count: number): void {
+    for (let i = 0; i < count && this.pos < this.source.length; i++) {
+      if (this.advance() === "\n") {
+        this.line++;
+        this.lineStart = this.pos;
+        this.column = 0;
+      } else {
+        this.column++;
+      }
     }
   }
 
@@ -218,15 +284,39 @@ export class TLispTokenizer {
       result += this.advance();
       this.column++;
     }
+    let fraction = false;
     if (this.peek() === ".") {
       result += this.advance();
       this.column++;
       while (this.pos < this.source.length && this.isDigit(this.peek())) {
         result += this.advance();
         this.column++;
+        fraction = true;
+      }
+    }
+    // #440: an exponent, after an integer or a fraction. After a dot with no digit (`1.`) it is not
+    // read: `1.e3` stays the token `1.`, then the symbol `e3`, as the parser reads no number there.
+    if ((fraction || !result.includes(".")) && this.exponentFollows()) {
+      result += this.advance();
+      this.column++;
+      if (this.peek() === "+" || this.peek() === "-") {
+        result += this.advance();
+        this.column++;
+      }
+      while (this.pos < this.source.length && this.isDigit(this.peek())) {
+        result += this.advance();
+        this.column++;
       }
     }
     return result;
+  }
+
+  /** Whether an exponent begins at the current position: `e` or `E`, an optional sign, and one digit. */
+  private exponentFollows(): boolean {
+    const marker = this.peek();
+    if (marker !== "e" && marker !== "E") return false;
+    const afterSign = this.peek(1) === "+" || this.peek(1) === "-" ? 2 : 1;
+    return this.isDigit(this.peek(afterSign));
   }
 
   private readSymbol(): string {

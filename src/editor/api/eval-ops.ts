@@ -103,8 +103,10 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
     if (Either.isRight(read)) return Either.right(read.right.length ? createBoolean(true) : createNil());
     // A malformed but finished expression must be submitted to show its error.
     const error = read.left;
+    // #440: a block comment `#| ...` that is not closed waits, as a string that is not closed does
     const unfinished = error.endOfInput || error.span?.start.offset === source.length
-      || (error.code === "TL0002" && error.span && source[error.span.start.offset] === '"');
+      || (error.code === "TL0002" && error.span !== undefined
+        && (source[error.span.start.offset] === '"' || source.startsWith("#|", error.span.start.offset)));
     return Either.right(unfinished ? createNil() : createBoolean(true));
   });
 
