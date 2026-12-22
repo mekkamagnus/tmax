@@ -1,4 +1,4 @@
-# RFC-063: a markdown agenda — tasks by frontmatter and tags, an aggregated live view
+# RFC-063: the Markdown Datatable — a database of the headings of the Markdown files, its query and its views (the todo list and the agenda are its first two views)
 
 **Status:** PROPOSED on 2026-12-21 at 18:04; MERGED by PR #817 at b3caa41e; section 13 (the views) added on 2026-12-22 at 19:27, proposed by a second PR. Proposed by the lead, at the word of the
 user ("prototype the syntax files and open an rfc"). The syntax direction is the user's: **frontmatter and tags
@@ -503,3 +503,67 @@ In the order of value to the user ("the minibuffer and global todo view is most 
 
 The notes as one task (#note, undecided); a whole file as a task; properties other than `FILE` and `LEVEL` in
 the match string (a later reader); the habits of org; the time grid.
+
+## 14. The name of the feature: the Markdown Datatable (the word of the user, 2026-12-22 at about 20:00)
+
+> "What would be a better name for this view. This is actually more like a view of a database of markdown files
+> rather than just Agenda or Todo right?"
+> "let's go with datatable: later this view should be able to tie into the markdown tables/spreadsheet as well as
+> possible dataviews inside of the markdown files"
+
+### 14.1 What is built
+
+**A database whose records are the headings of the Markdown files** (their tags, their state, their file, their line,
+their level; later their dates), **one query language** (the match string over the tags, §13.4), and **views** over
+the result. "Agenda" and "Todo" are two views, not the feature.
+
+```
+  the Markdown files  ->  the records (the scanner)  ->  the query (tags)  ->  a view
+                                                             |                    |
+  later: the tables of the files as records <-------------+                    +-> a table in a file
+  (a Markdown table becomes a datatable and a datatable renders as a table)  shows a datatable
+```
+
+### 14.2 The names
+
+| Thing | Name |
+|---|---|
+| The feature, the title of this RFC | **the Markdown Datatable** |
+| The command | `M-x markdown-datatable`: no argument opens the default view; a match string opens a filtered view; a view name opens a saved view |
+| The buffer | `*Datatable*` for the default view; a saved view names its buffer (`*Datatable: gtd*`) |
+| The T-Lisp prefix | `markdown-datatable-` (`markdown-datatable-scan`, `markdown-datatable-query`, `markdown-datatable-define-view`) |
+| The two first views | `todo` (the flat list, the default view) and `agenda` (the dated view, with the dates piece) |
+| The record | a **row**: one heading with its fields |
+
+### 14.3 The rename of piece 1
+
+Piece 1 landed under the name of the agenda (#826): `markdown-agenda`, the buffer `*Agenda*`, the defuns
+`markdown-agenda-*`, `agenda-*`. **Piece 1 of §13.6 renames them**: `markdown-agenda` → `markdown-datatable`, the
+buffer, and the defuns; `markdown-agenda` stays as an alias of the view `agenda` when the dates piece lands (a dated
+view of the datatable). The tests and the manual are renamed with the code; a row pins that the old command name
+still opens the default view (one release of grace, then it is removed).
+
+### 14.4 The two ties the user named (later pieces, designed here so nothing built now blocks them)
+
+1. **The tables of the files as records.** A Markdown table in a file is a table of records already: its header row
+   names the fields, each row is a record. The scanner learns a second kind of record: a row of a table with a
+   name (a caption `Table: myname`, or an attribute). The query and the views then work on those rows unchanged —
+   a table of issues in a file becomes a datatable one can filter by a column. The inverse also holds: **a view can
+   render as a Markdown table** in a buffer (the columns are the fields), so a datatable can be copied into a file
+   as a table and keep its life there.
+2. **Dataviews inside the Markdown files.** A block in a file that holds a saved query: when the file is opened, the
+   block shows the rows the query selects today (as org's `#+BEGIN: columnview` and Obsidian's dataview blocks do):
+
+   ```markdown
+   <!-- datatable: next | tmax -->
+   | state | file        | title                     |
+   |-------|-------------|---------------------------|
+   | NEXT  | tmax.md     | Write the renderer spike  |
+   <!-- /datatable -->
+   ```
+
+   The block is **written into the file** (plain Markdown: every tool that reads the file sees the table) and
+   refreshed by a command or on save. It is the tie between the two: a view of the database, living in the file,
+   as a table.
+
+   These are pieces 7 and 8 of §13.6. Word wrap inside tables is #842 (a view over the one-line row).
