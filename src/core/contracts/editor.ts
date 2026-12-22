@@ -123,6 +123,10 @@ export interface HighlightSpan {
    * background. A token or a face that has a background of its own keeps it. Never on the wire:
    * the renderer makes these spans. */
   under?: boolean;
+  /** #840: the span is drawn OVER the spans with a face (the flash of a range): a face is cut
+   * around it and is never laid over it, as no face was over any token before #840. Never on the
+   * wire: the renderer makes these spans (`mergeFlashSpans`). */
+  overFaces?: boolean;
 }
 
 /**

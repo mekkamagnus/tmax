@@ -300,14 +300,14 @@ describe("SPEC-423 F2-2: the lines of a declared range get the tokens of that la
       expect(after[0]).toBe(rows(frame(editor, false), 40, 6)[0]);
     });
 
-    test(`F2-2 ${renderer}: a token of a declared line is drawn over a face on the same cells, as a token of a file is`, async () => {
+    test(`F2-2 ${renderer}: a token of a declared line under a face with a colour takes the colour of the face, as a token of a file does since #840`, async () => {
       const editor = await createStartedEditor(TEXT);
       executeTlisp(editor, "(cursor-move 3 5)");
       declare(editor, 1, 1);
       executeTlisp(editor, '(buffer-set-face 1 0 1 7 "help-link")');
       const row = rows(frame(editor, false), 40, 6)[1]!;
       expect(codesAt(row, 1)).toEqual(["\x1b[38;2;97;175;239m"]); // a blank: the face of the range
-      expect(codesAt(row, 5)).toEqual([NUMBER]);                   // `1`: the token, and not the face over it
+      expect(codesAt(row, 5)).toEqual(["\x1b[38;2;97;175;239m"]);    // `1`: the token under the face help-link, drawn in the colour of the face (#840: a face is over a token, property by property; it was the token over the face)
     });
 
     test(`F2-2 ${renderer}: a declared line under wrap: the selected rows (those that hold \`defun\`, \`string\` or \`42\`) have the codes of the same rows in a file`, async () => {

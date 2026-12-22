@@ -16,7 +16,7 @@ import { wikiDisplayActive, transformWikiLine } from "./wiki-display.ts";
 import { computeHighlightSpans, languageSpansOf } from "../../syntax/highlight-buffer.ts";
 import { makeWikiLinkResolver } from "../../syntax/wiki-link-faces.ts";
 import { faceSpansOf } from "../../syntax/faces.ts";
-import { mergeFlashSpans, mergeUnderSpans } from "../../render/flash-merge.ts";
+import { mergeFacesOverSpans, mergeUnderSpans } from "../../render/flash-merge.ts";
 import {
   stringWidth, sliceToVisualWidth, fitToWidth, sliceFromVisualOffset, padAnsiToWidth,
   cursorCellOf, cursorUnitWidth, displayLineOf, tabWidthOf, TAB_WIDTH_DEFAULT, firstUnitOf, isSgrReset, tokenizeRow, unitStartOf, unitEndOf,
@@ -1532,9 +1532,10 @@ export function renderBufferLines(
     // string of several lines that opens above the window. Nothing is tokenized here.
     const declared = state.languageSpans;
     // the declared tokens are cut around the tokens of the file: on every cell where both have
-    // one, the token of the file is drawn; the faces go under both
+    // one, the token of the file is drawn; the faces go OVER both, property by property (#840: a tag
+    // on a heading is drawn in the colour of its face, and keeps the bold of the heading)
     // #681: the view of a terminal draws the style of its own cells, and no token of a language
-    const spans = state.terminalView ? viewSpansOf(state) : mergeUnderSpans(mergeUnderSpans(highlightSpans, declared), faceSpans);
+    const spans = state.terminalView ? viewSpansOf(state) : mergeFacesOverSpans(mergeUnderSpans(highlightSpans, declared), faceSpans);
     const gutterCfg = gutterOf(state);
     const gw = gutterDisplayWidth(getLineCount(state), gutterCfg);
     const cw = Math.max(1, width - gw);
@@ -1628,7 +1629,7 @@ export function renderBufferLines(
     // SPEC-423, piece 2: the tokens of the lines the buffer of the pane declares in a language, whoever is
     // focused: made where the whole buffer is, as for the single window (a window on the wire carries an empty
     // buffer and draws no text: it declares nothing, and nothing is tokenized).
-    const paneSpans = mergeUnderSpans(mergeUnderSpans(ownSpans, languageSpansOf(buf)), faceSpansOf(win.buffer));
+    const paneSpans = mergeFacesOverSpans(mergeUnderSpans(ownSpans, languageSpansOf(buf)), faceSpansOf(win.buffer));
     // SPEC-421: the selection is the focused pane's, on the buffer the editor shows; every other pane is drawn
     // without it. Compared by NAME when the window carries the name of its buffer (a window on the wire does,
     // with an empty buffer), else by the buffer object.

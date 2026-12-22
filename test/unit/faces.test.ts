@@ -402,16 +402,35 @@ describe("SPEC-423 F1-5: both renderers draw a face", () => {
 });
 
 describe("SPEC-423 F1-6: a face and a token on one cell", () => {
-  test("F1-6 the token is drawn and the face is under it", async () => {
+  test("F1-6 a token under a face keeps its colour (the face sets none) and takes what the face sets", async () => {
     // (0 d1 e2 f3 u4 n5 _6 f7 _8 (9 x10 )11 _12 "13 d14 o15 c16 "17 _18 4 19 2 20 )21 : the string from 13 and the
     // number at 19 are tokens of T-Lisp; the blank at 6 is styled by no token
+    // Until #840 the face was under the token whole: the bold of the face was not laid over a token. A tag of Markdown
+    // has a face with a colour and stands on a heading, which is one token: under the token its colour was never drawn.
     const editor = await createStartedEditor('(defun f (x) "doc" 42)\nplain');
     executeTlisp(editor, "(cursor-move 1 2)"); // the block cursor leaves the cells this test reads
     setFace(editor, '0 0 0 21 "help-heading"');
     const row = captureFrame(frame(editor, false, "x.tlisp"), 40, 4)[0]!;
-    expect(codesAt(row, 14)).toEqual([STRING]);      // the token keeps its colour, and the bold of the face is not laid over it
-    expect(codesAt(row, 19)).toEqual([NUMBER]);
+    expect(codesAt(row, 14)).toEqual([BOLD, STRING]); // the token keeps its colour, and the bold of the face is laid over it
+    expect(codesAt(row, 19)).toEqual([BOLD, NUMBER]);
+    expect(codesAt(row, 6)).toEqual([BOLD]);      // the blank no token styles: the face alone
     expect(codesAt(row, 21)).toEqual(["\x1b[38;2;171;178;191m"]); // outside the range: the parenthesis, a token
+  });
+
+  test("F1-6 a face with a colour on the cells of a token: the colour of the face is drawn, and the token keeps what the face sets none of", async () => {
+    // a tag on a heading of Markdown: the heading is one token (a colour and the bold), the tag a range with help-key
+    const editor = await createStartedEditor("## call the bank #next\nplain");
+    executeTlisp(editor, "(cursor-move 1 1)");
+    setFace(editor, '0 17 0 22 "help-key"'); // #next, from its hash to its last letter
+    const row = captureFrame(frame(editor, false, "x.md"), 40, 4)[0]!;
+    const HEADING = "\x1b[38;2;224;108;117m"; // the colour of a heading in the theme
+    // a heading of Markdown has the mark of a fold in the gutter: the cells are read from where the line begins
+    const at = plainText(row).indexOf("## call");
+    expect(at).toBeGreaterThan(0);
+    expect(codesAt(row, at + 3)).toEqual([BOLD, HEADING]); // the heading before the range
+    expect(codesAt(row, at + 17)).toEqual([BOLD, STRING]); // the range: the colour of help-key (that of a string), the bold of the heading
+    expect(codesAt(row, at + 21)).toEqual([BOLD, STRING]);
+    expect(codesAt(row, at + 1)).toEqual([BOLD, HEADING]); // the marks of the heading, no face
   });
 
   test("F1-6 a bold title is bold, a dim count is dim, a path is blue and underlined", async () => {
@@ -684,7 +703,7 @@ describe("SPEC-423 F1-5: the tokens of the focused buffer are not laid over a pa
       expect(codesAt(screen[1]!, link.right + 10)).toEqual([]);
     });
 
-    test(`F1-5 ${renderer}: a pane on the buffer of the frame has the tokens of that buffer, and its faces are under them`, async () => {
+    test(`F1-5 ${renderer}: a pane on the buffer of the frame has the tokens of that buffer, and its faces are over them, property by property`, async () => {
       const editor = await createStartedEditor(SOURCE);
       executeTlisp(editor, "(cursor-move 1 8)");
       const faced = (editor.getState().currentBuffer as TextBufferImpl).withFaces([{ start: { line: 0, column: 0 }, end: { line: 0, column: 29 }, face: "help-heading" }]) as TextBufferImpl;
@@ -692,7 +711,7 @@ describe("SPEC-423 F1-5: the tokens of the focused buffer are not laid over a pa
       expect(screen.length).toBe(1);
       const source = at(screen[0]!, "(defun square");
       for (const pane of [source.left, source.right]) {
-        expect(codesAt(screen[0]!, pane + 19)).toEqual([STRING]); // the token is drawn, and the face is under it
+        expect(codesAt(screen[0]!, pane + 19)).toEqual([BOLD, STRING]); // the token is drawn, and the bold of the face is over it (#840)
         expect(codesAt(screen[0]!, pane + 6)).toEqual([BOLD]);    // the blank after `defun`: no token, the face
       }
     });
