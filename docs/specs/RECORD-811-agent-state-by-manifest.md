@@ -293,8 +293,10 @@ run; the three rules of the first run ask for the strings the row names.
 - The inventories and the neighbours, each alone: 429 (23), the registry (12), 393 (25), the frozen list (7), the
   terminal manager (8), the history (22), the view (21), `description-rules-447` (15, after F-20), `tlisp-reference-469` (30, after F-21: 172 names in the standalone), `special-forms-428` (19, after F-22), the file of the
   shell through `one-here.ts` (9): `neighbours-dev-2-1` (where
-  the row of 447 was red), `round-2-neighbours-2`. Twenty more that read the modules, the pages and the inventories:
-  `round-2-neighbours-3`.
+  the row of 447 was red), `round-2-neighbours-2`. Twenty more that read the modules, the pages and the inventories
+  (`neighbours-dev-2-3`: there the row of 469 was red; it is green in `round-2-tlisp-reference-469`), twenty after them
+  (`neighbours-dev-2-4`: there the row of 428 was red; it is green in `round-2-special-forms-428`), and the twenty-five
+  files of the pages, of apropos, of the manual and of the info, each alone: all green (`round-2-neighbours-5`, `-6`).
 - The measure M-3 still holds after the changes (`neighbours-dev-2-1`: the translation beside the folder of herdr,
   0 differences; 23 manifests, 131 rules, 28 rules of `contains` alone).
 
