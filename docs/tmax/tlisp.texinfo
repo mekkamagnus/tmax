@@ -125,6 +125,24 @@ Comments begin with @code{;} and extend to end of line:
 (+ 1 2) ; inline comment
 @end example
 
+@cindex block comment
+
+A block comment begins with @code{#|} and ends with @code{|#}.  It can
+span lines, and it nests: a @code{#|} inside it opens one more, which the
+next @code{|#} closes.  Nothing inside it is read: a @code{;}, a double
+quote and a string that does not end are cells of the comment.  A block
+comment that is not closed is the error
+@samp{Unterminated block comment starting at line L, column C}.  It
+opens only where a token begins: in @code{a#|b|#} the @code{#} is a
+character of the symbol @code{a#}, no comment opens, and the @code{|}
+after it is the error @samp{Unexpected character '|'}.
+
+@example
+#| a block comment |#
+(+ 1 #| between two arguments |# 2)
+#| outer #| inner |# still in the outer comment |# 5
+@end example
+
 @section Identifiers
 
 Identifiers may contain letters, digits, and: @code{-}, @code{_}, @code{?}, @code{!}, @code{+}, @code{*}, @code{/}, @code{<}, @code{>}, @code{=}
@@ -145,9 +163,28 @@ Double-quoted with escape sequences:
 
 @section Number Literals
 
+@cindex exponent
+
 @example
 42    -17    3.14    -2.5
+1e3   -1.5e3   2E-4   1e+21
 @end example
+
+A number is an optional sign, the digits of its integer part, a fraction
+(a dot and digits) and an exponent: @code{e} or @code{E}, an optional
+sign and one digit or more.  T-Lisp has one kind of number, the double
+of JavaScript, so @code{1e3} is @code{1000} and @code{2E-4} is
+@code{0.0002}.  An exponent is read only after a digit: @code{1e} is the
+number @code{1} and then the symbol @code{e}, and @code{1.e3} is the
+symbol @code{1.} and then the symbol @code{e3}.
+
+The printer writes a number in decimal, and with an exponent when its
+absolute value is @code{1e21} or more, or under @code{0.000001}:
+@code{(number-to-string 1e21)}
+gives @code{"1e+21"}, @code{(number-to-string 1e20)} gives
+@code{"100000000000000000000"} and @code{(number-to-string 1e-7)} gives
+@code{"1e-7"}.  The reader reads back the same number:
+@code{(read-from-string (number-to-string 1e21))} is @code{1e21}.
 
 @section Special Tokens
 
@@ -1605,6 +1642,9 @@ Files of @ref{Standalone Runtime} says.  The entry of
 @deffn Function file-exists? path
 Return true when @var{path} exists.  Available in the standalone runtime
 profile.
+
+@code{file-exists-p} is another name of this function in the standalone
+runtime profile (@pxref{Editor API --- Files}).
 @end deffn
 
 @deffn Function directory-files path
@@ -2401,6 +2441,10 @@ CLI.  The standalone runtime uses the same parser, evaluator, macro
 system, and module registry as the editor, but registers a runtime
 profile for command-line work: stdout/stdin, filesystem primitives,
 system primitives, documentation helpers, and standalone module loading.
+It binds @code{make-vector}, @code{aref} and @code{aset}, whose entries
+are under @ref{Editor API --- Strings and Arrays}, and
+@code{file-exists-p}, another name of the @code{file-exists?} of this
+chapter.
 
 @section CLI Usage
 
@@ -4247,7 +4291,9 @@ cannot fail.
 
 The names of this chapter make a string of one character, change the case
 of a string, and read and change a list as an array.  They are primitives
-of the editor: the editor binds them, and no standalone does.
+of the editor: the editor binds them, and no standalone does, but for
+@code{make-vector}, @code{aref} and @code{aset}, which the standalone
+runtime profile binds too; the entry of each says what it does there.
 
 @deffn Function make-string n char
 Give a string of @var{n} copies of @var{char}.  @var{n} is rounded down to
@@ -4319,6 +4365,10 @@ engine cannot take as the length of an array can give its error
 (make-vector 2)         ; => error "make-vector requires 2 arguments: n, val"
 (make-vector "a" 1)     ; => error "make-vector n must be a number"
 @end example
+
+In the standalone runtime profile @code{make-vector} makes the same list
+and takes exactly two arguments: a call with another number of arguments
+is the error @samp{make-vector requires exactly 2 arguments}.
 @end deffn
 
 @deffn Function aref array n
@@ -4345,6 +4395,13 @@ number}; a first argument that is neither a list nor a string gives
 (aref '(a b c))         ; => error "aref requires 2 arguments: array, n"
 (aref "abc" "x")        ; => error "aref index must be a number"
 @end example
+
+In the standalone runtime profile @code{aref} reads a list and a string
+in the same way and takes exactly two arguments, but an index that is
+negative or past the end is an error there,
+@samp{aref index N out of range}, where N is the index, and not
+@code{nil}.  That is built and not decided: #440 asks whether it is an
+error or @code{nil} there.
 @end deffn
 
 @deffn Function aset array n val
@@ -4369,6 +4426,10 @@ range}, where N is the index.
 (aset '(1 2) 0)         ; => error "aset requires 3 arguments: array, n, val"
 (aset '(1 2) "0" 5)     ; => error "aset index must be a number"
 @end example
+
+In the standalone runtime profile @code{aset} changes a list in the same
+way and takes exactly three arguments: a call with another number of
+arguments is the error @samp{aset requires exactly 3 arguments}.
 @end deffn
 
 @node Editor API --- Search
@@ -6339,6 +6400,11 @@ Read content of @var{filename} as string.
 
 @deffn Function file-exists-p path
 Return @code{#t} if @var{path} exists.
+
+In the standalone runtime profile @code{file-exists-p} is another name
+of @code{file-exists?} (@pxref{Standalone Runtime}): it gives @code{t}
+when the path is there and @code{nil} when it is not, and takes exactly
+one argument, a string.
 @end deffn
 
 @deffn Function file-modtime path
@@ -10171,7 +10237,8 @@ is inserted with @code{buffer-insert}.
 @deffn Function tlisp-form-complete-p text
 Give @code{t} when @var{text} reads as one or more whole forms of T-Lisp, and
 @code{nil} when the text is empty, holds a comment alone, or ends in a form
-that is not closed (a parenthesis or a string literal is left open), whatever
+that is not closed (a parenthesis, a string literal or a block comment
+@code{#| ... |#} is left open), whatever
 whole forms stand before it.  A form that is
 finished but wrong (a closing parenthesis alone) gives @code{t}: it is given
 to the evaluation, which reports the error.
@@ -10184,6 +10251,7 @@ to the evaluation, which reports the error.
 (tlisp-form-complete-p "(+ 1")        ; => nil
 (tlisp-form-complete-p "(+ 1 2) (+ ") ; => nil
 (tlisp-form-complete-p "\"abc")       ; => nil
+(tlisp-form-complete-p "(+ 1 2) #| open")  ; => nil
 (tlisp-form-complete-p "; only a comment")  ; => nil
 (tlisp-form-complete-p)               ; => error "tlisp-form-complete-p requires exactly 1 argument"
 (tlisp-form-complete-p "x" "y")       ; => error "tlisp-form-complete-p requires exactly 1 argument"
