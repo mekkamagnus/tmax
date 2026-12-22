@@ -309,4 +309,4 @@ make is written `none`, with its reason in a clause.
   one known on main. Log: `GRADE/807/landing/l1-sweep.log`. C-13 is MET.
 - **Landing:** the branch `issue-807` (from main `c1fb14c9`, rebased on `318d44d3` and on `10db9d80`), pushed
   to main WITHOUT force on 2026-12-22 after 13:25: the sha of main is in the Status of the spec. Grade 9 at round
-  4. The comment on the issue: <LINK>.
+  4. The comment on the issue: https://github.com/mekkamagnus/tmax/issues/807#issuecomment-7938363768
