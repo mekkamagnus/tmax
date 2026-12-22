@@ -279,6 +279,13 @@ the lock of the machine is no time of the record: it is said so where it stands.
   `c83a57e2` "fix(editor): #840 round 2 — the lines that went at the end of the buffer are the window given to
   rangesKept …"; `01de5923` "docs(specs): SPEC-840 — round 2: Q-8 …, the census read at the head, C-7 names the
   case of round 2"; and the commit of this section.
+- **After the round, before the landing (2026-12-23 at about 03:26, a dialog of the lead; the order, its last
+  block):** the user decided the eight questions — Q-1 "These five (Recommended)", Q-7 "Tag over heading
+  (Recommended)", Q-3 "Not coloured (Recommended)", Q-8 "Tag colours own it (Recommended)"; Q-2, Q-4, Q-5 and Q-6
+  stand as built (the user answered otherwise on none). All as built: no line of the code changes. The change of
+  F1-6 of SPEC-423 is decided by the user (Q-7). The agenda learning to skip a tag inside inline code (Q-3) is
+  filed by the lead as its own issue at the landing. The commit "docs(specs): SPEC-840 and SPEC-423 — the
+  decisions of the user on the eight questions …" writes them in the two specs.
 - **Tokens (bytes / 4):** prompt 19175, spec 5008, verdict 1455, coach 1926.
 
 ## Evidence (written once, at the end)
