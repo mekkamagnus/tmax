@@ -266,4 +266,37 @@ The logs are under `GRADE/807/logs/` (not committed).
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-(not yet: the piece is in its loop; written once at the end)
+- **The first red (C-12):** M-12 (31 rows red on main `c1fb14c9`, each for `Undefined symbol: popup-at-point-show`);
+  M-14 (the two rows of the reference: a search); then the rows of each round before their fix — M-18 (round 1),
+  M-21 (round 2), M-23 (round 3).
+- **Full unit suite:** once under the lock (the chain `e1`, 11:34:38 to 12:01:58, 27m20s, on `dc73c9e2`): 9,755
+  pass, 20 fail, 10 skip, 1 todo — 9,786 tests in 495 files. By name against the baseline of main `c1fb14c9`
+  (`GRADE/807/landing/e1-compare-c1fb14c9.log`): 17 AS ON MAIN — the eight rows of `#210 confirmation/mediate —
+  deferred resolution`, `CHORE-44 Change 11` AC11.1 and AC11.2, `CHORE-44 Change 12` AC12.2, `Core Binding Files
+  Loading > should load normal mode bindings from normal.tlisp`, BUG-77 (`Editor.saveFile(<file>.md)`),
+  `help-source-location is nil for a TS primitive`, the two real paths of #426 and the two of #428; 6 GONE (rows of
+  chance of the baseline); 3 NEW — `#497 … dots-g$`, `#497 … tab-g$` and `#428 … THE PROOF: SPC h f, defun, Enter` —
+  each run alone by the compare on the tree of the baseline (0 of them red) and twice alone on the head of the chain
+  (`e1-new-alone-1.log`, `e1-new-alone-2.log`: `hscroll-497-client.test.ts` 24 pass, 0 fail;
+  `special-forms-428-real.test.ts` 2 pass, 0 fail): rows through the real client, of chance under the load of the
+  suite. The merge base was `318d44d3`, 33 commits after that baseline (the landing of #805); no baseline of it
+  existed. Log: `GRADE/807/landing/e1-chain-suite.log`. The suite did NOT run again on the heads after the chain
+  (`59e569ab`, `ab53ff8d`, `00cbfc10`: three rows of one file of the piece, no file of `src/` touched) nor on the
+  head rebased a second time, on main `10db9d80` (two commits of the engine: no file of the piece among them).
+- **Sweep:** once under the lock (the chain `e1`, 12:01:58 to 12:08:26, 387.06 s): 64 passed, 1 failed —
+  `eval-47-tabs-viewport-misc.yaml`, the failure known on main (RECORD-805, RECORD-811, RECORD-690). Log:
+  `GRADE/807/landing/e1-chain-sweep.log`. A second sweep on the head rebased the second time: PENDING (`l1`).
+- **Mutations:** the chain `e1` on `dc73c9e2` (63 mutants): 61 of 63 killed; R22 and R24 stood. After it: `w3`
+  on `59e569ab` (R22, R24): R22 killed by its row, R24 stood; `w4` on `ab53ff8d` (R24): stood — its row read the
+  screen at the twenty-nine rows of the capture, where the editor reads the keys at the twenty-three rows of its own
+  terminal; `w5` on the head rebased the second time: PENDING. Logs: `GRADE/807/landing/e1-chain-mutations.log`,
+  `w3-walk.log`, `w4-walk.log`, `w5-walk.log`.
+- **Typechecks:** src, test, whole: exit 0 (the chain `e1`, 12:08:26 to 12:09:36), and again on the head rebased the
+  second time, `479432e8` (12:42 to 12:46), with the content check of its 23 commits (`check-content.ts --from
+  origin/main --to HEAD`: exit 0).
+- **The measure under the lock (C-10):** the chain `e1`, 12:09:36, the load 6.7 (`GRADE/807/logs/e1-measure.log`,
+  the tree clean): a frame of the string twin 0.39 ms without the popup, 0.49 ms with ten rows and their annotation,
+  0.47 ms with its count, 0.39 ms at the edge and cut; in two panes side by side 0.95, 1.06 and 0.92 ms; the frame on
+  the wire 1,760 bytes without the popup and 2,915 with ten rows and three keys. C-10 is MET: a popup of ten rows
+  adds 0.10 ms to a frame and 1,155 bytes to the wire.
+- **Landing:** PENDING.
