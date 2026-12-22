@@ -587,8 +587,8 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
   });
 
-  test("C-6 the modes of the trigger: the list answers lisp and lisp-interaction as built, and the pause is armed only in a buffer whose major mode is in it (the decision of the user of 2026-12-22, answer 3)", async () => {
-    expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction"]);
+  test("C-6 the modes of the trigger: the list answers lisp, lisp-interaction and tlisp-repl-mode as built, and the pause is armed only in a buffer whose major mode is in it (the decision of the user of 2026-12-22, answer 3; the mode of the REPL since #839 p3, 2026-12-23)", async () => {
+    expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction", "tlisp-repl-mode"]); // #839 p3: the mode of the REPL joins the default (2026-12-23)
     executeTlisp(editor, "(completion-at-point-delay-set 40)");
     // the buffer of the fixture is of major mode fundamental: not in the list, nothing arms
     executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
@@ -778,7 +778,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   test("C-9 the examples of the reference answer what the code answers", () => {
     expect(ev(editor, "(completion-at-point-delay)")).toBe(200);
-    expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction"]);
+    expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction", "tlisp-repl-mode"]); // #839 p3: the mode of the REPL joins the default (2026-12-23)
     expect(ev(editor, "(completion-at-point-functions)")).toEqual(["cap-source-callables"]);
     expect(ev(editor, '(completion-at-point-hits "buffer-line")')).toEqual(["buffer-line", "buffer-line-count", "buffer-line-matches", "buffer-lines"]);
     expect(ev(editor, "(completion-at-point-delay-set 200)")).toBeFalsy();

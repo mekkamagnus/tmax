@@ -812,7 +812,14 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         .replace("tmax.texinfo: top-level form at the cursor by @kbd{SPC e f} (@code{eval-defun});\n", "")
         .replace("tmax.texinfo: @samp{eval-defun: no-top-level-form-at-point}.\n", "")
         .replace(/\ntlisp\.texinfo: @code\{eval-last-sexp\}, @code\{eval-defun\} and @code\{eval-print-last-sexp\}[^\n]*/, "");
-      expect(theThreeOf805(withoutLineNumbers(liveDefun))).toBe(withoutLineNumbers(recordDefun).replace("Helpgrep: defun  (14 matches)", "Helpgrep: defun  (19 matches)"));
+      // #839 p3: three lines more hold the word (the paragraph on the names of the session in the section of the
+      // completion at point; the entry of session-defined-names in the reference and the line after its first):
+      // read apart the same way, and the count of the page says the three
+      const theThreeOf839p3 = (t: string): string => t
+        .replace("tmax.texinfo: of the REPL, run by @code{eval-buffer} or @code{eval-defun}, or by your\n", "")
+        .replace("tlisp.texinfo: environment: what an evaluation bound there --- a @code{defun}, a\n", "")
+        .replace(/\ntlisp\.texinfo: @code\{eval-buffer\} or @code\{eval-defun\}, or by the init file\.  A builtin/, ""); // the last line of the page now: the newline BEFORE it goes with it
+      expect(theThreeOf839p3(theThreeOf805(withoutLineNumbers(liveDefun)))).toBe(withoutLineNumbers(recordDefun).replace("Helpgrep: defun  (14 matches)", "Helpgrep: defun  (22 matches)"));
     } finally { fixture.dispose(); }
   });
 

@@ -274,9 +274,15 @@
           (editor-set-status (hashmap-get form "error")))))))
 
 (major-mode-register "tlisp-repl-mode" '() nil)
-(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. M-p and M-n recall input. Escape navigates, A or o resumes editing, and q returns to the source.")
+(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. Tab completes the name before the cursor. M-p and M-n recall input. Escape navigates, A or o resumes editing, and q returns to the source.")
 (key-bind "Enter" "(tlisp-repl-enter)" "insert" "tlisp-repl-mode")
 (key-bind "C-j" "(buffer-insert \"\\n\")" "insert" "tlisp-repl-mode")
+;; #839 p3: Tab completes the name before the cursor (the decision of the user of 2026-12-23 on the census
+;; of the REPL, "Popup in the REPL"). A major mode owns a key the insert state handles itself: the binding
+;; runs before the state's own Tab (which wrote a tab character into the prompt). With the popup of the
+;; completion open, Tab is the popup's own key (it accepts the row selected): this binding is reached then
+;; by nothing.
+(key-bind "Tab" "(completion-at-point)" "insert" "tlisp-repl-mode")
 (key-bind "Up" "(tlisp-repl-arrow 1)" "insert" "tlisp-repl-mode")
 (key-bind "Down" "(tlisp-repl-arrow -1)" "insert" "tlisp-repl-mode")
 (key-bind "M-p" "(tlisp-repl-recall 1)" "insert" "tlisp-repl-mode")

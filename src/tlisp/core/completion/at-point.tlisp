@@ -16,10 +16,17 @@
 ;; interpreter, so the state is kept for the last popup opened alone). The trigger opens the popup when
 ;; the typing rests (`completion-at-point-maybe-trigger` arms a pause with `run-after`; the handler of
 ;; the insert state offers it after an inserted character). Nothing here decides where the popup goes.
+;; The names offered (#839 p3): every callable of the editor AND the names defined in the session that are
+;; not callables (`session-defined-names`: a defvar, a defmacro typed at the prompt of the REPL or run by any
+;; evaluation at the top level), in one alphabetical order — built once by the generation of the registry and
+;; by the names of the session, because no evaluation moves the generation.
 
 ;; ── the candidates ──────────────────────────────────────────────────────────────────────────────────
 (defvar cap-table nil)
 (defvar cap-table-gen -1)
+;; The names of the session the table was built with, as `session-defined-names` answered them: a name
+;; defined by evaluation moves them (and the generation of the registry does not).
+(defvar cap-table-names -1)
 ;; How many rows the popup takes at most (the count says what does not fit).
 (defvar cap-visible 10)
 ;; The pause of the trigger, in milliseconds (the decision of the user: 200 ms as corfu).
@@ -28,8 +35,9 @@
 (defvar cap-trigger t)
 ;; The major modes the trigger arms in (the decision of the user of 2026-12-22, answer 3: a settable list,
 ;; default lisp and lisp-interaction — the popup does not fire in a journal or Markdown buffer unless the
-;; mode is added to the list). One defun sets it: completion-at-point-modes-set.
-(defvar cap-modes (list "lisp" "lisp-interaction"))
+;; mode is added to the list; and the decision of 2026-12-23 on the census of the REPL, "Popup in the
+;; REPL": the mode of the REPL joins the default). One defun sets it: completion-at-point-modes-set.
+(defvar cap-modes (list "lisp" "lisp-interaction" "tlisp-repl-mode"))
 ;; The sources of the contract: the names of the functions each answering (start end table) or nil;
 ;; the first that answers wins.
 (defvar cap-sources (list "cap-source-callables"))
@@ -54,17 +62,23 @@
            "metadata" details))
 
 (defun completion-at-point-table ()
-  "Answer the candidates of every callable of the editor, built once by the generation of the registry."
-  (let ((gen (module-registry-generation)))
-    (if (= gen cap-table-gen)
+  "Answer the candidates of the completion at point: every callable of the editor and the names defined in the session that are not callables, each once, in one alphabetical order — built once by the generation of the registry and by the names of the session, so a name defined by evaluation is offered at the next ask."
+  (let ((gen (module-registry-generation))
+        (names (session-defined-names)))
+    (if (and (= gen cap-table-gen) (equal names cap-table-names))
       cap-table
       (progn
-        (set! cap-table (mapcar "cap-candidate-of" (callable-command-details)))
+        (set! cap-table
+          (sort (lambda (a b) (string< (hashmap-get a "display") (hashmap-get b "display")))
+                (append (mapcar "cap-candidate-of" (callable-command-details))
+                        (mapcar "cap-candidate-of"
+                                (filter (lambda (details) (not (hashmap-get details "callable"))) names)))))
         (set! cap-table-gen gen)
+        (set! cap-table-names names)
         cap-table))))
 
 (defun completion-at-point-table-reset ()
-  "Forget the candidates of the callables: the next ask builds them again.  Gives nil."
+  "Forget the candidates of the completion: the next ask builds them again.  Gives nil."
   (progn (set! cap-table nil) (set! cap-table-gen -1) nil))
 
 ;; ── the contract: the sources ───────────────────────────────────────────────────────────────────────
@@ -94,7 +108,7 @@
         (completion-at-point-run-sources (cdr sources) start end text)))))
 
 (defun cap-source-callables (start end text)
-  "Answer every callable of the editor as the table of the completion: (start end table)."
+  "Answer the table of the completion at point for the symbol: (start end table)."
   (list start end (completion-at-point-table)))
 
 ;; ── the symbol before the cursor ────────────────────────────────────────────────────────────────────
@@ -123,7 +137,7 @@
           (cap-not-begins input (orderless-filter-candidates (concat "=" input) table))))
 
 (defun completion-at-point-hits (input)
-  "Answer the NAMES of the callables that match INPUT, in the order of the popup (the first group, then the second, alphabetical in each)."
+  "Answer the NAMES of the candidates that match INPUT, in the order of the popup (the first group, then the second, alphabetical in each)."
   (mapcar (lambda (hit) (hashmap-get hit "display")) (cap-hits-of input (completion-at-point-table))))
 
 ;; ── the slices of a list ────────────────────────────────────────────────────────────────────────────
@@ -263,7 +277,7 @@
   (progn (set! cap-trigger on) nil))
 
 (defun completion-at-point-modes ()
-  "Answer the major modes the trigger of the completion at point arms in: a list of the names of the modes, as the decision of the user of 2026-12-22 set it (the default lisp and lisp-interaction).  The init file changes it with completion-at-point-modes-set."
+  "Answer the major modes the trigger of the completion at point arms in: a list of the names of the modes, as the decisions of the user of 2026-12-22 and 2026-12-23 set them (the default lisp, lisp-interaction and tlisp-repl-mode).  The init file changes it with completion-at-point-modes-set."
   cap-modes)
 
 (defun completion-at-point-modes-set (modes)

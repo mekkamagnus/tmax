@@ -28,7 +28,7 @@ import { createString, createList, createNil, createNumber, createBoolean, creat
 import type { TerminalIO } from "../core/contracts/terminal.ts";
 import type { FileSystem } from "../core/contracts/filesystem.ts";
 import type { TLispEnvironment, TLispValue, TLispFunctionImpl } from "../tlisp/types.ts";
-import type { TLispFunction } from "../tlisp/types.ts";
+import type { TLispFunction, TLispMacro } from "../tlisp/types.ts";
 import { Either } from "../utils/task-either.ts";
 
 /**
@@ -1796,6 +1796,29 @@ export class Editor {
         return nameVal?.type === "string" && commandNames.has(nameVal.value as string);
       });
       return createList(commands.length > 0 ? commands : all);
+    });
+
+    defineRaw("session-defined-names", (args) => {
+      if (args.length !== 0) throw new Error("session-defined-names requires no arguments");
+      // #839 p3: the names DEFINED at the top level of the session's global environment — what evaluation
+      // bound there: a defun, a defvar, a defmacro, at the prompt of the REPL, by eval-buffer, eval-defun or
+      // the init file. That environment is an empty child of the builtins' (evaluator.ts), so its own
+      // bindings are those names and no builtin is among them; a name private to a module lives in the
+      // environment of its module, not here. A FACT for the completion at point, in the shape of the
+      // entries of `callable-command-details`: `callable` says whether that table already holds the name
+      // (a function, or a name a module exports with a function value — the two tests that table makes),
+      // so that a caller offers each name once. What is offered is the module's decision.
+      const env = this.interpreter.globalEnv;
+      const exported = this.interpreter.moduleRegistry.allExports();
+      return createList([...env.bindings.keys()].sort().map((name) => {
+        const value = env.bindings.get(name)!;
+        const own = value.type === "macro" ? (value as TLispMacro).docstring : env.variableDocstrings?.get(name);
+        return createHashmap([
+          ["name", createString(name)],
+          ["documentation", createString((docstringOf(name, own) ?? "").split("\n")[0] ?? "")],
+          ["callable", createBoolean(value.type === "function" || exported.get(name)?.value.type === "function")],
+        ]);
+      }));
     });
 
     defineRaw("module-registry-generation", (args) => {
