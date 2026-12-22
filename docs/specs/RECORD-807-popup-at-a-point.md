@@ -127,6 +127,13 @@ The logs are under `GRADE/807/logs/` (not committed).
   with the rows of F-1, F-2, F-3, F-5, F-6, F-10 and F-12, `at-point-popup-807.test.ts` 26 pass, 7 fail, each for
   its finding; through the real client (`fix-r1-b-1.log`, 09:04, the fix begun but the frame not yet corrected)
   the row of F-13 was red and the row of F-1 read two rows not whole.
+- **M-19 — two reds under the load of another tab after the fix of round 1** (the chain of #829 piece 2 holding the
+  lock; the load 10 to 13): `round-2-neighbours.log` (09:14) is red in `chore44-baseline-inventory.test.ts` —
+  not a row of chance: the method `popupFormOf` of the fix had entered the frozen surface of the methods of the
+  editor (cured in `c604291c`: the rule is asked in `handleKey` itself); `round-2-neighbours-2.log` (09:20, the
+  head `6fb7ac6a`) is red in one row of `which-key-major-prefix-713.test.ts`, a row through the real client that
+  reads the whole popup of which-key in one frame; the same file alone a minute later (`round-2-713-again.log`,
+  the load 10.2): 14 pass, 0 fail. The file is not touched by the piece; that row is of chance under a load.
 
 ## Round 1 — 2026-12-22
 
