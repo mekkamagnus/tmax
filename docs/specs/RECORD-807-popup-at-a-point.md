@@ -34,11 +34,14 @@ their round.
 | F-18 | 1 | C-13 | MINOR | The first walk left R2 standing: a check of the widths that the fix of F-1 took out | fixed after round 1, closed round 2 |
 | F-19 | 2 | C-3 | MAJOR | In two panes stacked one over the other the top of the window was asked with the height of the whole buffer area, where the renderer draws the focused pane from a top asked with the height of that pane: a line on the screen drew nothing, a line above the pane was drawn over its first rows | fixed after round 2, closed round 3 |
 | F-20 | 2 | C-3 | MAJOR | MEMBER-1 of the coach: the same under wrap (the wrapped top advanced by the rows of the whole buffer area) | fixed after round 2, closed round 3 |
-| F-21 | 2 | C-3 | MAJOR | MEMBER-2 of the coach: with wrap off a line hidden in a fold takes no row, and the row of a point did not know it | fixed after round 2; closed round 3 in one pane with wrap off, and open elsewhere (F-22, F-23, F-24) |
-| F-22 | 3 | C-3 | MAJOR | The fix of round 2 read the folds in every frame: the renderer of a pane is given none (`renderBufferLines`), so with two panes and a closed fold the popup stood as many rows above its line as the fold hides, and a line hidden in one pane drew nothing on the screen; the cell of the cursor went with it | fixed after round 3 |
-| F-23 | 3 | C-3 | MAJOR | Under wrap a line hidden in a fold was not refused: it took the row of the line after the fold | fixed after round 3 |
-| F-24 | 3 | C-3 | MAJOR | MEMBER-1 of the coach: the same under wrap in a frame of two panes (the rows of a point counted the hidden lines as no row) | fixed after round 3 |
-| F-25 | 3 | C-3 | MAJOR | MEMBER-2 of the coach: the piece changed the row of the block cursor with a closed fold, and no row read it | fixed after round 3 (rows of the piece pin the cell of the cursor in one pane and in two) |
+| F-21 | 2 | C-3 | MAJOR | MEMBER-2 of the coach: with wrap off a line hidden in a fold takes no row, and the row of a point did not know it | fixed after round 2; closed round 3 in one pane with wrap off; closed round 4 with F-22 to F-24 |
+| F-22 | 3 | C-3 | MAJOR | The fix of round 2 read the folds in every frame: the renderer of a pane is given none (`renderBufferLines`), so with two panes and a closed fold the popup stood as many rows above its line as the fold hides, and a line hidden in one pane drew nothing on the screen; the cell of the cursor went with it | fixed after round 3, closed round 4 |
+| F-23 | 3 | C-3 | MAJOR | Under wrap a line hidden in a fold was not refused: it took the row of the line after the fold | fixed after round 3, closed round 4 |
+| F-24 | 3 | C-3 | MAJOR | MEMBER-1 of the coach: the same under wrap in a frame of two panes (the rows of a point counted the hidden lines as no row) | fixed after round 3, closed round 4 |
+| F-25 | 3 | C-3 | MAJOR | MEMBER-2 of the coach: the piece changed the row of the block cursor with a closed fold, and no row read it | fixed after round 3 (rows of the piece pin the cell of the cursor in one pane and in two); closed round 4 |
+| F-26 | 4 | C-7 | MINOR | A command of the socket with no frame was said to hand a popup one frame opened by a key to every other frame (`syncEditorToAllFrames`), where the making of a frame refuses that hand-over; no row read the case | not a defect: measured after round 4 (M-25); a row reads the case now |
+| F-27 | 4 | C-3 | MINOR | Three rows turned wrap on without saying that it is on, on lines too short to wrap: they could not tell that the branch under wrap ran | fixed after round 4 (the rows say that wrap is on) |
+| F-28 | 4 | none | MINOR | A comment of `placePopup` counted the column of the point from the terminal, where the code counts it from the first cell of the pane | fixed after round 4 |
 
 ## Measured before round 1
 
@@ -164,6 +167,29 @@ The logs are under `GRADE/807/logs/` (not committed).
 - **M-24 — the load of the machine beside a time** (`fix-r3-a-1.log` to `fix-r3-c-1.log`): while the baseline of
   main `c1fb14c9` ran the full unit suite under the lock (the load 35 to 52), the first file of the piece took 61 s
   and 69 s; the same file on the same code when the load fell (`fix-r3-c-1.log`): 22 s. No row was lost to it.
+- **M-25 — the finding 1 of round 4, measured after it** (`probe-frames-4d.log`, 10:56; a daemon of the process,
+  the terminal client on the first frame, a second frame of a reader): the first frame opens a popup by a key (the
+  editor holds it); a second frame comes; a command of the socket with NO frame at all (a request on a bare socket),
+  then one that names the frame of a reader: after each the editor holds no popup, the second frame holds none and
+  the first frame keeps its own; its screen still shows it after a key of the second frame. The hand-over the
+  finding read in the code does not happen in either path. The first reading of the probe named the frame of the
+  reader before the bare one (`probe-frames-4.log`, `probe-frames-4b.log`, `probe-frames-4c.log`): then the editor
+  held no popup any more when the bare command came, and the probe proved nothing.
+
+## Round 4 — 2026-12-22
+
+- **Head:** `287db347`, "docs(specs): RECORD-807 — round 3 (7/10): the rows F-22 to F-25…". **Grader:**
+  glm-5.4[1m] (started 10:43:08, done 10:50).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-11 MET; C-10,
+  C-12, C-13 DEFERRED. The rows carried: F-21, F-22, F-23 and F-24 closed. `GRADE: 9/10`: the bar of the loop, at
+  its first 9.
+- **Coach:** none (a round at the bar runs no coach), `coach 0`.
+- **Findings:** three MINOR (F-26 to F-28): one read from the code and refuted by a measure (a row reads the case
+  now); three rows that say that wrap is on; a comment. No row of the code of the popup changed.
+- **Fix:** the rows and the comment in the commit `9e420007`, "test(editor-api): #807 piece 1, after the 9 of round 4 — the three MINOR of the
+  round…". The chain of the end runs on
+  the head of that commit.
+- **Tokens (bytes / 4):** prompt 14961, spec 4790, verdict 590.
 
 ## Round 3 — 2026-12-22
 
