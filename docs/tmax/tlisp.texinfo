@@ -8692,7 +8692,11 @@ Give the face @var{face} to the cells of the buffer shown from
 @var{start-line}:@var{start-col} up to, and not including,
 @var{end-line}:@var{end-col}, and give @code{nil}.  The range is added after
 those the buffer has: the same range can be set twice and nothing is merged.
-The ranges are read with @code{buffer-faces}.  The text and the cursor are not
+The ranges are read with @code{buffer-faces}.  In a buffer whose major mode
+has a fontifier (@code{major-mode-fontify-set}; the tags of a Markdown buffer
+are coloured by one), a range set by hand stands until the next frame: the
+frame reads the buffer whole and the fontifier leaves the tags alone on every
+line.  The text and the cursor are not
 changed, and a read-only buffer takes a face.  The arguments are checked in
 this order: their count, the four numbers, that the fifth is a string, the
 name of the face, the buffer shown, the range.
@@ -8740,6 +8744,10 @@ edit: in the last block @code{buffer-face-clear} removes the ranges with a face,
 
 @deffn Function buffer-face-clear
 Remove every range with a face from the buffer shown, and give @code{nil}.
+In a buffer whose major mode has a fontifier (@code{major-mode-fontify-set}),
+the tags of a Markdown buffer among them, this is undone at the frame that
+follows: the frame reads the buffer whole and the fontifier gives its lines
+their ranges again.
 A buffer without a range gives @code{nil} as well.  The text and the cursor
 are not changed, and the lines the buffer declares in a language stay.  With no
 buffer shown, and with a buffer that cannot hold a range, the error is that of

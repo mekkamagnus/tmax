@@ -5201,6 +5201,10 @@ block of code, or in a span of inline code (between two runs of
 backticks of the same length, on the line or on the lines of one
 paragraph).
 
+A range with a face set by hand in this buffer (@code{buffer-set-face})
+stands until the next frame, and @code{buffer-face-clear} is undone at it:
+the frame reads the tags again and the tags alone are coloured.
+
 The faces of the tags are the user's.  Each tag has the face its name
 has in the list that @code{markdown-tag-faces-set} sets, as pairs of a
 name without the hash and one of the faces of the editor; the pair

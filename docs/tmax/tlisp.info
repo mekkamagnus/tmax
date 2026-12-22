@@ -7608,14 +7608,18 @@ coloured as a file of that language is.
      START-LINE:START-COL up to, and not including, END-LINE:END-COL,
      and give ‘nil’.  The range is added after those the buffer has: the
      same range can be set twice and nothing is merged.  The ranges are
-     read with ‘buffer-faces’.  The text and the cursor are not changed,
-     and a read-only buffer takes a face.  The arguments are checked in
-     this order: their count, the four numbers, that the fifth is a
-     string, the name of the face, the buffer shown, the range.  With no
-     buffer shown the error is ‘buffer-set-face requires a current
-     buffer’; with a buffer that cannot hold a range, ‘buffer-set-face:
-     the current buffer cannot hold a face’ (no buffer of an editor is
-     one on this head).
+     read with ‘buffer-faces’.  In a buffer whose major mode has a
+     fontifier (‘major-mode-fontify-set’; the tags of a Markdown buffer
+     are coloured by one), a range set by hand stands until the next
+     frame: the frame reads the buffer whole and the fontifier leaves
+     the tags alone on every line.  The text and the cursor are not
+     changed, and a read-only buffer takes a face.  The arguments are
+     checked in this order: their count, the four numbers, that the
+     fifth is a string, the name of the face, the buffer shown, the
+     range.  With no buffer shown the error is ‘buffer-set-face requires
+     a current buffer’; with a buffer that cannot hold a range,
+     ‘buffer-set-face: the current buffer cannot hold a face’ (no buffer
+     of an editor is one on this head).
 
      The four numbers are read as follows: whole numbers, the start not
      after the end, both inside the buffer.  The end may be the cell
@@ -7651,8 +7655,12 @@ coloured as a file of that language is.
 
  -- Function: buffer-face-clear
      Remove every range with a face from the buffer shown, and give
-     ‘nil’.  A buffer without a range gives ‘nil’ as well.  The text and
-     the cursor are not changed, and the lines the buffer declares in a
+     ‘nil’.  In a buffer whose major mode has a fontifier
+     (‘major-mode-fontify-set’), the tags of a Markdown buffer among
+     them, this is undone at the frame that follows: the frame reads the
+     buffer whole and the fontifier gives its lines their ranges again.
+     A buffer without a range gives ‘nil’ as well.  The text and the
+     cursor are not changed, and the lines the buffer declares in a
      language stay.  With no buffer shown, and with a buffer that cannot
      hold a range, the error is that of ‘buffer-set-face’ under the name
      ‘buffer-face-clear’ (no buffer of an editor is one on this head).
@@ -11054,25 +11062,25 @@ Node: Editor API --- Modules384718
 Node: Editor API --- Hooks391497
 Node: Editor API --- Loading392287
 Node: Editor API --- Syntax393508
-Node: Editor API --- Major Modes414250
-Node: Editor API --- Minor Modes431839
-Node: Editor API --- Plugins437950
-Node: Editor API --- Windows438919
-Node: Editor API --- Registers439714
-Node: Editor API --- LSP440513
-Node: Editor API --- Navigation442682
-Node: Editor API --- Count Prefix460673
-Node: Editor API --- Dired461126
-Node: Editor API --- Replace471836
-Node: Editor API --- Indent472656
-Node: Editor API --- Miscellaneous473281
-Node: Editor API --- AST543327
-Node: Editor API --- Clipboard546896
-Node: Editor API --- Terminal & Viewport547633
-Node: Editor API --- Browse URL553720
-Node: Editor API --- Confirmations558068
-Node: Testing Framework575336
-Node: Index576715
+Node: Editor API --- Major Modes414804
+Node: Editor API --- Minor Modes432393
+Node: Editor API --- Plugins438504
+Node: Editor API --- Windows439473
+Node: Editor API --- Registers440268
+Node: Editor API --- LSP441067
+Node: Editor API --- Navigation443236
+Node: Editor API --- Count Prefix461227
+Node: Editor API --- Dired461680
+Node: Editor API --- Replace472390
+Node: Editor API --- Indent473210
+Node: Editor API --- Miscellaneous473835
+Node: Editor API --- AST543881
+Node: Editor API --- Clipboard547450
+Node: Editor API --- Terminal & Viewport548187
+Node: Editor API --- Browse URL554274
+Node: Editor API --- Confirmations558622
+Node: Testing Framework575890
+Node: Index577269
 
 End Tag Table
 

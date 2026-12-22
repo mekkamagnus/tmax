@@ -1512,7 +1512,7 @@ export function renderBufferLines(
   height: number,
   highlightSpans?: HighlightSpan[][],
   // SPEC-423: the spans of the faces of the buffer the frame shows (state.faceSpans): they go
-  // under the spans, for ONE window. Several windows each take the faces of their own buffer.
+  // over the tokens, property by property, and under the flash, for ONE window (#840). Several windows each take the faces of their own buffer.
   faceSpans?: FaceSpans
 ): string[] {
   const windows = state.windows;

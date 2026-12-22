@@ -4814,6 +4814,10 @@ it stands in code: on a line of a fenced block of code, or in a span of
 inline code (between two runs of backticks of the same length, on the
 line or on the lines of one paragraph).
 
+   A range with a face set by hand in this buffer (‘buffer-set-face’)
+stands until the next frame, and ‘buffer-face-clear’ is undone at it:
+the frame reads the tags again and the tags alone are coloured.
+
    The faces of the tags are the user's.  Each tag has the face its name
 has in the list that ‘markdown-tag-faces-set’ sets, as pairs of a name
 without the hash and one of the faces of the editor; the pair whose
@@ -6085,13 +6089,13 @@ Node: Buffer Management196904
 Node: Dired199764
 Node: Markdown206341
 Node: The Markdown Agenda238379
-Node: The ADW View244278
-Node: Configuration251186
-Node: Plugin System258933
-Node: Frontends261133
-Node: Troubleshooting263207
-Node: Command Reference265676
-Node: Index272290
+Node: The ADW View244491
+Node: Configuration251399
+Node: Plugin System259146
+Node: Frontends261346
+Node: Troubleshooting263420
+Node: Command Reference265889
+Node: Index272503
 
 End Tag Table
 
