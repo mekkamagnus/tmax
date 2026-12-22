@@ -377,6 +377,8 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
       [")) #| (", 1],
       ['"#| ( |#"', 0],
       ['"#| ( |#" (+ 1', 1],
+      ['(x "#| ) |#" )', 0],
+      ['(x "; ) " )', 0],
       ["; #| not a comment (\n(+ 1 2)", 0],
       ["(+ 1 2) ; |# not a comment", 0],
       ["(#|a|#", 1],
@@ -630,43 +632,72 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect([printed.code, printed.out.startsWith("make-vector (n val)\n")]).toEqual([0, true]);
   });
 
-  test("S-25 the manual: each of the four names has one entry, under a node of the Editor API, whose text says what the standalone runtime profile does with the name; the chapter Lexical Structure says the exponent and the block comment; tlisp.info says them too", () => {
+  test("S-25 the manual and the table of the documentation: each of the four names has one entry, under the node named, holding the sentence that says what the standalone runtime profile does with it; the chapter Lexical Structure holds the sentences of the exponent and of the block comment; tlisp.info holds the same", () => {
     const SOURCE = readFileSync(join(ROOT, "docs/tmax/tlisp.texinfo"), "utf8");
     const INFO = readFileSync(join(ROOT, "docs/tmax/tlisp.info"), "utf8");
+    const TABLE = readFileSync(join(ROOT, "src/editor/api/documentation.ts"), "utf8");
+    /** The lines of a text joined by one space: a sentence of the manual is written over several lines. */
+    const oneLine = (text: string): string => text.split("\n").map((line) => line.trim()).join(" ").replaceAll("  ", " ");
     const lineOf = (name: string): string => `@deffn Function ${name} `;
     for (const name of ["make-vector", "aref", "aset", "file-exists-p", "file-exists?"]) {
       expect(SOURCE.split("\n").filter((line) => line.startsWith(lineOf(name))).length, `${name}: entries in the source`).toBe(1);
       expect(INFO.split("\n").filter((line) => new RegExp(`^ -- Function: ${name.replaceAll("?", "\\?")}( |$)`).test(line)).length, `${name}: entries in tlisp.info`).toBe(1);
     }
+    const lines = SOURCE.split("\n");
     const entry = (name: string): string => {
-      const lines = SOURCE.split("\n");
       const at = lines.findIndex((line) => line.startsWith(lineOf(name)));
       const end = lines.findIndex((line, index) => index > at && line.startsWith("@end deffn"));
-      return lines.slice(at, end).join("\n");
+      return oneLine(lines.slice(at, end).join("\n"));
     };
-    // the node of each entry
     const node = (name: string): string => {
-      const lines = SOURCE.split("\n");
       const at = lines.findIndex((line) => line.startsWith(lineOf(name)));
       for (let index = at; index >= 0; index--) if (lines[index]!.startsWith("@node ")) return lines[index]!.slice(6).trim();
       throw new Error(`no node above the entry of ${name}`);
     };
-    for (const name of ["make-vector", "aref", "aset"]) {
-      expect(node(name), name).toBe("Editor API --- Strings and Arrays");
-      expect(entry(name).includes("In the standalone runtime profile @code{make-vector}"), name).toBe(name === "make-vector");
+    expect([node("make-vector"), node("aref"), node("aset"), node("file-exists-p"), node("file-exists?")])
+      .toEqual(["Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Files", "Standard Library"]);
+    // the sentence of each entry that says what the standalone runtime profile does with the name
+    const said: [string, string][] = [
+      ["make-vector", "In the standalone runtime profile @code{make-vector} makes the same list and takes exactly two arguments: a call with another number of arguments is the error @samp{make-vector requires exactly 2 arguments}."],
+      ["aref", "In the standalone runtime profile @code{aref} reads a list and a string in the same way and takes exactly two arguments, but an index that is negative or past the end is an error there, @samp{aref index N out of range}, where N is the index, and not @code{nil}."],
+      ["aset", "In the standalone runtime profile @code{aset} changes a list in the same way and takes exactly three arguments: a call with another number of arguments is the error @samp{aset requires exactly 3 arguments}."],
+      ["file-exists-p", "In the standalone runtime profile @code{file-exists-p} is another name of @code{file-exists?} (@pxref{Standalone Runtime}): it gives @code{t} when the path is there and @code{nil} when it is not, and takes exactly one argument, a string."],
+      ["file-exists?", "@code{file-exists-p} is another name of this function in the standalone runtime profile (@pxref{Editor API --- Files})."],
+      ["tlisp-form-complete-p", "ends in a form that is not closed (a parenthesis, a string literal or a block comment @code{#| ... |#} is left open), whatever whole forms stand before it."],
+    ];
+    for (const [name, sentence] of said) expect(entry(name).includes(sentence), `${name}: ${sentence}`).toBe(true);
+    // only the entry of aref carries a point that is built and not decided
+    for (const name of ["make-vector", "aref", "aset", "file-exists-p", "file-exists?"]) expect(entry(name).includes("built and not decided"), name).toBe(name === "aref");
+    // the chapter Lexical Structure
+    const lexicalText = SOURCE.slice(SOURCE.indexOf("@node Lexical Structure"), SOURCE.indexOf("@node Data Types"));
+    const lexical = oneLine(lexicalText);
+    for (const sentence of [
+      "A block comment begins with @code{#|} and ends with @code{|#}.",
+      "It can span lines, and it nests: a @code{#|} inside it opens one more, which the next @code{|#} closes.",
+      "Nothing inside it is read: a @code{;}, a double quote and a string that does not end are cells of the comment.",
+      "A block comment that is not closed is the error @samp{Unterminated block comment starting at line L, column C}.",
+      "It opens only where a token begins: in @code{a#|b|#} the @code{#} is a character of the symbol @code{a#}, no comment opens, and the @code{|} after it is the error @samp{Unexpected character '|'}.",
+      "A number is an optional sign, the digits of its integer part, a fraction (a dot and digits) and an exponent: @code{e} or @code{E}, an optional sign and one digit or more.",
+      "T-Lisp has one kind of number, the double of JavaScript, so @code{1e3} is @code{1000} and @code{2E-4} is @code{0.0002}.",
+      "An exponent is read only after a digit: @code{1e} is the number @code{1} and then the symbol @code{e}, and @code{1.e3} is the symbol @code{1.} and then the symbol @code{e3}.",
+      "The printer writes a number in decimal, and with an exponent when its absolute value is @code{1e21} or more, or under @code{0.000001}: @code{(number-to-string 1e21)} gives @code{\"1e+21\"}, @code{(number-to-string 1e20)} gives @code{\"100000000000000000000\"} and @code{(number-to-string 1e-7)} gives @code{\"1e-7\"}.",
+      "The reader reads back the same number: @code{(read-from-string (number-to-string 1e21))} is @code{1e21}.",
+    ]) expect(lexical.includes(sentence), sentence).toBe(true);
+    expect(lexicalText).toContain("\n1e3   -1.5e3   2E-4   1e+21\n");
+    // the description in the table of the documentation of the editor says the same of a block comment
+    expect(TABLE).toContain("a list, a string or a block comment not closed, a quote or a comment with nothing after it, a blank text.");
+    // the built manual says the same words (a name in code is between ‘ and ’ there, and a line is wrapped
+    // at the width of a terminal: the text is read with its lines joined)
+    const built = oneLine(INFO);
+    for (const text of [
+      "A block comment begins with ‘#|’ and ends with ‘|#’.",
+      /1e3\s+-1\.5e3\s+2E-4\s+1e\+21/,
+      /\(tlisp-form-complete-p "\(\+ 1 2\) #\| open"\)\s*; => nil/,
+      "‘aref index N out of range’",
+      "‘make-vector requires exactly 2 arguments’",
+      "another name of ‘file-exists?’",
+    ]) {
+      expect(typeof text === "string" ? built.includes(text) : text.test(built), String(text)).toBe(true);
     }
-    expect(node("file-exists-p")).toBe("Editor API --- Files");
-    expect(node("file-exists?")).toBe("Standard Library");
-    for (const name of ["make-vector", "aref", "aset", "file-exists-p"]) expect(entry(name).includes("In the standalone runtime profile @code{" + name + "}"), name).toBe(true);
-    for (const name of ["aref", "file-exists-p"]) expect(entry(name).includes("built and not decided"), name).toBe(name === "aref");
-    // the lexical structure
-    const lexical = SOURCE.slice(SOURCE.indexOf("@node Lexical Structure"), SOURCE.indexOf("@node Data Types"));
-    expect(lexical).toContain("A block comment begins with @code{#|} and ends with @code{|#}.");
-    expect(lexical).toContain("1e3   -1.5e3   2E-4   1e+21");
-    expect(lexical).toContain("(number-to-string 1e-7)} gives");
-    // the built manual says the same words
-    expect(INFO).toContain("A block comment begins with ‘#|’ and ends with ‘|#’.");
-    expect(INFO).toContain("1e3   -1.5e3   2E-4   1e+21");
-    expect(INFO).toContain("(tlisp-form-complete-p \"(+ 1 2) #| open\")  ; => nil");
   });
 });
