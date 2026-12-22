@@ -225,6 +225,11 @@ const ROWS_OF_681 = [
   "[terminal-view-behind-p]", "[terminal-view-kept-count]", "[terminal-view-scroll-bytes]",
 ];
 
+/** The rows that piece 1b of #811 (the state of an agent by a manifest of data) adds to the page of apropos-documentation
+ *  for `terminal`: agent-of-terminal is a function of T-Lisp now (a primitive of TypeScript is not on that page), and
+ *  the engine and its reader of a manifest name a terminal in their docstring. The record of main holds none of them. */
+const ROWS_OF_811B = ["[agent-of-terminal]", "[agent-manifest-for]", "[agent-state-of]"];
+
 const formData = (ed: Editor, name: string): unknown => ev(ed, `(describe-form-data "${name}")`);
 /** A page with the brackets around its names taken off: what the page is before `help-linkify` puts them. */
 const withoutBrackets = (page: string): string => page.replace(/\[([a-zA-Z][-a-zA-Z0-9]*)\]/g, "$1");
@@ -756,7 +761,10 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           const live = text.split("\n");
           // (and round 1 of the repair of the run, R3: the first sentence of shell-start on the page, read by sentenceOfShellStart)
           const record = sentenceOfShellStart(MAIN_PAGE(label), live.join("\n")).split("\n");
-          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_681]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_681]).join("\n"));
+          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B]).join("\n"));
+          // (#811 piece 1b: its three rows are on the page, each read by name — a page without one of them is not the page of this code)
+          for (const added of ROWS_OF_811B) expect(live.some((line) => isRowOf(line, added)), `the page holds ${added}`).toBe(true);
+          expect(MAIN_PAGE(label).includes("[agent-of-terminal]")).toBe(false);
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
           // the row of the page is the header and the three lines of the docstring, WRITTEN here (never read from
