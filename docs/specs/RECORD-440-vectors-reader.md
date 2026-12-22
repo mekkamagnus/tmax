@@ -112,15 +112,16 @@ rows 27 to 61 but 35, 43 and 57; the second file is written by `GRADE/440/make-s
   after the first form: a line that arrives before the prompt that asks for it is lost (the way of
 after its first form: on the code of the row, not on `main` (`probes/repl-piped-1.log`).
 
-**The rows on the code of `main` — THE RED RUN** (`red-3.log`, by `GRADE/440/red-copy.sh`, in a
-disposable copy of the commit of the rows `4677353e`, whose `src` is the `src` of `main`; never a
-`git checkout` in the worktree): 25 rows, 2 pass and 23 fail. The 23 fail each for the defect of the
+**The rows on the code of `main` — THE RED RUN** (`red-4.log`, by `GRADE/440/red-copy-2.sh`: a
+disposable copy of `main` `318d44d3` in a private folder, with the test file of the head; never a
+`git checkout` in the worktree): 25 rows, 1 pass and 24 fail. The first red run (`red-3.log`, before
+the read before round 1) gave 2 pass and 23 fail: S-13 passed there, before its row was extended
+with a comment after a symbol. The 23 fail each for the defect of the
 issue: S-1 and S-3 to S-7 (`1e3` gives `1`, `e3`, and `e3` is an undefined symbol); S-5 (the
 tokenizer of `main` exports no `NUMBER_TOKEN`); S-8 to S-12 and S-14 (`Unexpected character '|'`);
 S-15 and S-16 (`formBalance` counts the parenthesis of a comment, and the REPL did not end); S-17
 and S-18; S-19 to S-24 (`Undefined symbol: make-vector`, `aref`, `file-exists-p`); S-25 (the
-manual). The 2 that pass state what must stay: S-2 (what is not an exponent keeps its tokens) and
-S-13 (`#` alone and `#foo` are symbols, and `a#|b|#` gives the error of `main`). A first red run
+manual). The 1 that passes states what must stay: S-2 (what is not an exponent keeps its tokens). A first red run
 (`red-1.log`) ran no row: the file imported `NUMBER_TOKEN` by name, which `main` does not export;
 the import reads it as a property, so that each row runs and says its own verdict on `main`.
 

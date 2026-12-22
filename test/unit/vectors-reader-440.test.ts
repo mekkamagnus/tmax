@@ -20,8 +20,9 @@
  *   (GRADE/440/probes/non-finite-before.log, non-finite-after.log): a count or an index that is not finite.
  * - JAVASCRIPT: `Number.parseFloat` is what the parser calls and `String` what the printer calls. S-5 compares
  *   the reader WITH `Number.parseFloat` and S-6 compares the printer WITH `String`, for the texts they name.
- * - THE ROWS THAT PASS ON THE CODE OF MAIN state what must stay: S-2 (the tokens of what is not an
- *   exponent) and S-13 (`#` alone and `#foo` are symbols). The red run (GRADE/440/red-3.log) says so.
+ * - THE ROW THAT PASSES ON THE CODE OF MAIN states what must stay: S-2 (the tokens of what is not an
+ *   exponent). The red run (GRADE/440/red-4.log) says so. The first lines of S-13 (`#` alone and `#foo`
+ *   are symbols) pass there too; the row fails later, on a comment after a symbol.
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
