@@ -2,8 +2,9 @@
 
 - **Issue**: [#811](https://github.com/mekkamagnus/tmax/issues/811) — the second piece of it; the first is
   [SPEC-811-agent-of-terminal.md](SPEC-811-agent-of-terminal.md) (landed `d130172b`).
-- **Status**: built (2026-12-22, 23:25; `a0f4f013`, `fd60856d`), 27 rows green alone — NOT graded yet.
-- **Branch**: `issue-811-b`, from `origin/main` `202b0631`.
+- **Status**: built (2026-12-22, 23:25; `a0f4f013`, `fd60856d`); measured before round 1 (RECORD-811, M-3; one defect of
+  C-2 found and fixed); 28 rows green alone — NOT graded yet.
+- **Branch**: `issue-811-b`, from `origin/main` `202b0631`, rebased on `2a4df20a` on 2026-12-23.
 
 ## Goal
 
@@ -62,7 +63,10 @@ rules says so in its first lines.
 - **The engine is T-Lisp** (`src/tlisp/core/agents/state.tlisp`): the first manifest whose `program` or alias is
   the first known name in `programs` names the agent; of its rules that match, the one with the highest priority gives
   the state and its `label`; none matched → `idle`, `default_known_agent_idle_fallback`. The bottom lines come from
-  `shell-get-lines`. One builtin is added to the interpreter for the flags of a pattern: `regexp-test`.
+  `shell-get-lines`. One builtin is added to the interpreter: `regexp-test`. Its reason is not that a pattern of T-Lisp
+  cannot carry a flag — a modifier group goes through `string-match-spans` (measured, RECORD-811 M-3a: `(?i:…)`,
+  `(?s:…)`, `(?m:…)`) — but that the flags stay APART from the pattern, as the manifests of herdr write them
+  (`line_flags` beside `line_regex`): no surgery on the patterns carried, and a flag is data an init can change.
 - **An init corrects the data through the setter** `agent-manifests-set` (the convention of the other modules): a
   variable of a module cannot be set by `setq` from outside (measured).
 - **The answer** of `agent-of-terminal` (no argument → a list; one id → a hashmap or `nil`):
@@ -74,8 +78,9 @@ rules says so in its first lines.
   that is not there), with one read of `ps` by call; a program is named by its name under an interpreter
   (`node …/claude` → `claude`; `bun run x.js` → `x`); the name of an agent is nowhere in TypeScript.
 - **C-2** The title. A terminal keeps the last title set by OSC 0 or OSC 2, ended by BEL or ST; a sequence cut
-  between two chunks is read whole; a title of another kind (OSC 1, OSC 8, OSC 133) changes nothing; the title is
-  in the facts; the screen does not show the sequence.
+  between two chunks is read whole, AT EVERY cut of the stream — between the ESC and the bracket included (measured,
+  RECORD-811 M-3b: 53 cuts, a defect at that one, fixed); a title of another kind (OSC 1, OSC 8, OSC 133) changes
+  nothing; the title is in the facts; the screen does not show the sequence.
 - **C-3** The manifests. One data file by agent; the agents of the manifests of herdr are carried (22, with the
   version of each); the three regions above; a file says its source.
 - **C-4** The engine. The order is the priority; a rule of the title beats a rule of the screen of a lower
@@ -104,7 +109,7 @@ rules says so in its first lines.
 
 - Callables removed from TypeScript: `agent-of-terminal` (1). Added to TypeScript: `terminal-facts`, `regexp-test`.
   Added to T-Lisp: `agent-of-terminal`, `agent-manifests-set`, `agent-manifest-for`, `agent-state-of` (the callables of
-  the list are the 1729; the primitives of the registry stay 496).
+  the list are the 1731 on main `2a4df20a`: the 1726 of main and these five; the primitives of the registry stay 496).
 - Modules added: `src/tlisp/core/agents/state.tlisp` and 23 files of data. Neighbours: the four inventories, the
   page readers (424, 425) if a module calls `key-bind` (none does), the page of `agent-of-terminal` in
   `docs/tmax/tlisp.texinfo`, the test file of the first piece.
@@ -126,7 +131,15 @@ rules says so in its first lines.
 - **Q-4** An agent herdr does not know (`codebuddy`, named by the first piece): a manifest of tmax without a
   rule → `idle` by the fallback, said so. Recommended: as built; a rule comes when a capture of it is made.
 - **Q-5** The 22 agents carried are measured for claude alone (C-8). Recommended: the others stand on the
-  translation (a row by file: the translation of the manifest is the data of the file).
+  translation (a row by file: the translation of the manifest is the data of the file). **Measured since**
+  (RECORD-811, M-3c and M-3d): what the interpreter holds is, rule by rule and pattern by pattern, what the
+  translator writes from herdr (127 carried, 17 dropped, 0 differences); every rule of the 23 manifests runs; a rule
+  of `contains` alone fires on its own strings. Still not measured: the 22 on a screen of THEIR program (no capture
+  of them exists).
+- **Q-10** letta and the idle of the fallback. "No rule matched → `idle`" has one exception IN THE DATA: the manifest
+  of letta ends with a catch-all of herdr (`no_live_state_evidence`, priority 0, `(?s)^.*$`, `unknown`), which
+  matches the empty text; letta with nothing on its screen answers `unknown`. Recommended: as built — the engine
+  answers what the data says; a catch-all is the choice of a manifest, not of the engine.
 
 - **Q-6** The first run of Claude Code (measured, M-2): its welcome screen goes on by itself and answers `idle`,
   its security notes (`Press Enter to continue`) and its dialog of trust (`No, exit` is selected) wait for a key
@@ -134,9 +147,12 @@ rules says so in its first lines.
 - **Q-7** `done` stays as long as the line of the end is on the screen (measured: a slash typed at the prompt
   opens the menu of the commands and the state is still `done`). Recommended: as built — it changes when the
   next turn starts or the line leaves the screen; a rule that ends it sooner is an init's.
-- **Q-8** The 17 rules of herdr that tmax drops (8 regions not read, patterns not portable): among them three
-  rules of claude for its prompts of permission (`bash_permission_prompt`, `generic_permission_prompt`,
-  `live_blocked_form`). Recommended: leave; a capture of a real prompt of permission gives a rule of tmax.
+- **Q-8** The 17 rules of herdr that tmax drops (8 regions not read, patterns not portable): claude 5, codex 5, seven
+  others. The five of claude: `background_agents_working`, `live_blocked_form`, `generic_permission_prompt`,
+  `live_prompt_box`, `osc_progress_idle`. *(The first text of this point named `bash_permission_prompt` among them
+  and said three: wrong — it is CARRIED, its region is the screen; counted against herdr's file, RECORD-811 M-3c.)*
+  Two prompts of permission of claude are among the dropped, by their region (`after_last_horizontal_rule`).
+  Recommended: leave; a capture of a real prompt of permission gives a rule of tmax.
 - **Q-9** A title that is the EMPTY string (measured: Claude Code sets it at its exit): the facts answer `""`, and
   no rule of the title matches it. Recommended: as built.
 

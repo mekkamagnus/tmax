@@ -1,7 +1,8 @@
 # RECORD-811 — the record of the run of the state of an agent by a manifest (#811, piece 1b)
 
 The spec: [SPEC-811-agent-state-by-manifest.md](SPEC-811-agent-state-by-manifest.md). The branch `issue-811-b`,
-from `origin/main` `202b0631`. The tab `work-807-completion-popup` (WHICH713). The grader: glm-5.4[1m], headless;
+from `origin/main` `202b0631`, rebased on `2a4df20a` on 2026-12-23 at 00:05 (M-3, below). The tab `work-811-agents-reading`
+(WHICH713). The grader: glm-5.4[1m], headless;
 the bar 9; the coach before the fix of every round below the bar; the cap ten. The kit and the logs are outside
 the tree (`GRADE/811b/`, untracked).
 
@@ -17,7 +18,7 @@ the tree (`GRADE/811b/`, untracked).
   `contains` ×56, `visible_working` ×56, `any` ×49, `line_regex` ×34, `regex` ×30, `not` ×21, `visible_idle`
   ×18, `all` ×10, `skip_state_update` ×4.
 - **The regexes of T-Lisp**: `string-match-spans` alone, with `gu` or `giu`; no flags given by a caller — hence
-  `regexp-test` (C-9).
+  `regexp-test` (C-9). *(Read then; half true — measured in M-3a, below: a modifier group goes through.)*
 - **The title**: nothing in `src/core/terminal-screen.ts` or `terminal-history.ts` reads an OSC title.
 - **The RegExp of Bun 1.4.5**: the modifiers `(?i:…)` compile; `\x{…}` and `\A` do not (the Unicode mode) —
   `GRADE/811b/probe-flags.ts`.
@@ -36,8 +37,8 @@ TypeScript: `terminal-facts` in place of `agent-of-terminal` (`src/editor/api/ag
 terminal (`keepTitle` in `src/core/terminal-manager.ts`), `regexp-test` (`src/tlisp/stdlib.ts`). T-Lisp:
 `src/tlisp/core/agents/state.tlisp` (the engine) and 23 files of data beside it, written by
 `scripts/translate-agent-manifests.ts`: **127 rules of 144 carried, 17 dropped** (the translator prints each with
-its reason: a region tmax does not read, or a pattern that cannot be written for JavaScript — 4 of the 17 are of
-claude, 5 of codex). Three rules of tmax for claude (`tmax_turn_done`,
+its reason: a region tmax does not read, or a pattern that cannot be written for JavaScript — 5 of the 17 are of
+claude, 5 of codex; *(counted again against the files of herdr in M-3c, below: the first count said 4 of claude)*). Three rules of tmax for claude (`tmax_turn_done`,
 `tmax_trust_dialog`, `tmax_first_run_continue`) and a manifest without a rule for codebuddy. Required at startup in
 `bindings/normal.tlisp`.
 
@@ -111,6 +112,67 @@ folder of work cut to `<work>`; no name or path of the user — checked by the s
   140 to 170 ms by call (the one read of `ps`); the engine alone 2.6 ms on an empty screen, 4.0 on a turn, 6.0 on
   the end of a turn (fifteen rules, the patterns compiled by call); `agent-of-terminal` 177 to 196 ms. A list of
   ten agents would cost about 60 ms of engine and one read of `ps`: asked when a list opens, never at a key.
+
+## Measured before round 1 (2026-12-23, 00:05 to 00:13) — M-3
+
+The session that took the piece on measured the three points this record held as READ in the source, and the one the
+spec held as unmeasured (Q-5). The file: `GRADE/811b/measure-read.test.ts`; the logs `round-1-measure-read-*.log`,
+`round-1-red-title-1.log`, `round-1-green-title-2.log` under `GRADE/811b/logs/`. Its first three runs were red by
+faults of the MEASURE (a screen handed as one string where the engine takes a list; a private HOME that holds no
+folder of herdr; a rule of the title given its strings in the lines): read from its own errors, one by one.
+
+- **The rebase** on main `2a4df20a` (the thirteen commits of #839 piece 2): one conflict, the line of the count of the
+  callables in `tlisp-repl-393` (main 1726; the branch 1729 on the old base). The row read **1731** on the head
+  (`GRADE/811b/logs/after-rebase-tlisp-repl-393.log`): the 1726 of main and the five callables of this piece
+  (`agent-state-of`, `agent-manifest-for`, `agent-manifests-set`, `regexp-test`, `terminal-facts`; `agent-of-terminal`
+  was counted by the first piece).
+- **M-3a — a flag to a pattern of the interpreter.** Read: "`string-match-spans` alone … no flags given by a caller —
+  hence `regexp-test`". **Measured: half true.** No builtin takes a flag as an argument (the one other RegExp of the
+  stdlib is built with `gu` or `giu`, `src/tlisp/stdlib.ts:70`); but a modifier group goes through: `(?i:abc)` matches
+  `ABC`, `(?s:a.c)` matches across a newline, `(?m:^c)` on the second line. So `regexp-test` is not the only way to a
+  flag: it is the way that keeps the flags APART from the pattern, as the manifests of herdr write them
+  (`line_flags = "i"`, a list beside the list of the patterns), with no surgery on the patterns carried. The spec
+  says so now (Design).
+- **M-3b — the title at every cut (C-2). A defect, found and fixed.** The row of C-2 cut the stream once (after `ab`).
+  Measured at every cut of two sequences (OSC 2 ended by BEL; OSC 0 ended by ST): **53 cuts; the title was lost at
+  one — the cut between the ESC and the bracket** (a chunk that ends on the ESC and a chunk that begins with the
+  bracket: neither holds the start of a sequence). The row is in the file of the piece ("AT EVERY CUT"), seen RED by
+  name on the head before the change (`round-1-red-title-1.log`), green after (`round-1-green-title-2.log`: 28 rows).
+  The fix has two halves, and the first alone left the row red: the scanner keeps an ESC that ends a chunk, AND the
+  door that calls it lets through every chunk that holds an ESC (it let through a chunk that holds a whole start, or
+  a chunk after a tail).
+- **M-3c — the translation read back THROUGH the interpreter (Q-5).** The row of C-3 compiles every pattern, but it
+  takes each pattern from the file of tmax: a round trip. A pattern that lost its backslashes compiles all the same
+  (`d+` where herdr wrote `\d+`). Measured: for each of the 22 files of herdr (READ ONLY,
+  `~/.local/state/herdr/agent-detection/remote`), rule by rule, what the INTERPRETER holds beside what the translator
+  writes from the source (`patternOf` and `TMAX_OWN` taken from the TEXT of the translator, never copied): id, state,
+  priority, region, every pattern with its flags, `contains`, `any`, `all`, `not`, and the four hints not carried.
+  **127 carried, 17 dropped, 130 rules in the interpreter (the 3 of tmax): 0 differences**; carried + dropped is the
+  144 of herdr.
+  - **claude, counted against its file**: 17 rules; 5 dropped — `background_agents_working` (a region above the box
+    of the prompt), `live_blocked_form` and `generic_permission_prompt` (the region after the last horizontal rule),
+    `live_prompt_box` (the body of the box of the prompt), `osc_progress_idle` (OSC 9;4) —; **12 carried, and the 3 of
+    tmax: 15.** Two sentences of this record and one of the spec were wrong (13 carried; 4 dropped; and
+    `bash_permission_prompt` named among the dropped: it is CARRIED, its region is the screen). They are corrected
+    here and in the spec, and the row of C-3 pins 15 and 12.
+  - The 17 dropped: claude 5, codex 5, copilot 1, grok 2, kiro 2, letta 1, qwen 1.
+- **M-3d — the engine over the 23 manifests (Q-5).** Every rule of every manifest runs on an empty screen, and once
+  with the first 40 lines of the real capture under a title, without an error; the **27 rules of `contains` alone** each
+  fire on their own strings or are beaten by a rule of a higher priority. **letta is the one exception to "no rule
+  matched → `idle`"**: its manifest of herdr ends with a catch-all, `no_live_state_evidence` (priority 0,
+  `(?s)^.*$`, the state `unknown`), which matches the empty text too; so letta with nothing on its screen answers
+  `unknown`, by its own data. The 22 others answer `idle`, `default_known_agent_idle_fallback`.
+- **The neighbours of the door** (it lets more chunks through): 12 files of the terminal, each alone
+  (`round-1-neighbours-terminal-1.log`, 15 of 16 green with the file of the piece and the three inventories). Two rows of
+  `shell-integration.test.ts` were red there ("editor resize resizes the active PTY", "the active-terminal getter
+  resolves without boundp"). **Not the change: the runner.** Five samples: four runs through `one.ts` red; the same
+  file green on a copy of main `2a4df20a`, on a copy of the head before the change (`333ce928`) and on the worktree
+  WITH the change — each with the environment of the account inherited (`one-on-tree.ts`, `one-here.ts`). `one.ts`
+  hands a test five settings and no `SHELL`, and these rows start the shell of the account (the lesson of #634
+  written in `suite-in.ts`); they are not among the 17 failures of the baseline of main. A file whose rows start a
+  shell runs through `one-here.ts`.
+- **Not measured still**: the suite of the branch, the sweep, the mutations (the chain at the 9); the 22 agents on a
+  screen of THEIR program (no capture of them exists: Q-5).
 
 ## Findings
 
