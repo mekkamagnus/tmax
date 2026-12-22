@@ -117,6 +117,19 @@ Comments begin with ‘;’ and extend to end of line:
      ;; This is a comment
      (+ 1 2) ; inline comment
 
+   A block comment begins with ‘#|’ and ends with ‘|#’.  It can span
+lines, and it nests: a ‘#|’ inside it opens one more, which the next
+‘|#’ closes.  Nothing inside it is read: a ‘;’, a double quote and a
+string that does not end are cells of the comment.  A block comment that
+is not closed is the error ‘Unterminated block comment starting at line
+L, column C’.  It opens only where a token begins: in ‘a#|b|#’ the ‘#’
+is a character of the symbol ‘a#’, no comment opens, and the ‘|’ after
+it is the error ‘Unexpected character '|'’.
+
+     #| a block comment |#
+     (+ 1 #| between two arguments |# 2)
+     #| outer #| inner |# still in the outer comment |# 5
+
 2.2 Identifiers
 ===============
 
@@ -138,6 +151,28 @@ Double-quoted with escape sequences:
 ===================
 
      42    -17    3.14    -2.5
+     1e3   -1.5e3   2E-4   1e+21
+
+   A number is an optional minus sign, one digit or more, an optional
+fraction (a dot and one digit or more) and an optional exponent: an ‘e’
+or ‘E’, an optional sign and one digit or more.  A leading plus sign is
+not read as part of a number: ‘+1e3’ is a symbol.  T-Lisp has one kind
+of number, the double of JavaScript, so ‘1e3’ is ‘1000’ and ‘2E-4’ is
+‘0.0002’.  An exponent is read only after a digit: ‘1e’ is the number
+‘1’ and then the symbol ‘e’, and ‘1.e3’ is the symbol ‘1.’ and then the
+symbol ‘e3’.  An exponent needs no space after it: ‘1e3x’ is the number
+‘1e3’ and then the symbol ‘x’.
+
+   The printer writes a finite number that is not zero in decimal, and
+with an exponent when its absolute value is ‘1e21’ or more, or under
+‘0.000001’: ‘(number-to-string 1e21)’ gives ‘"1e+21"’,
+‘(number-to-string 1e20)’ gives ‘"100000000000000000000"’ and
+‘(number-to-string 1e-7)’ gives ‘"1e-7"’.  The reader reads the text the
+printer writes for a finite number back as that number, with one
+exception: a negative zero prints as ‘0’ and reads back as ‘0’.
+‘(read-from-string (number-to-string 1e21))’ is ‘1e21’.  A number too
+large for the double, in absolute value, reads as an infinity and prints
+‘Infinity’ or ‘-Infinity’, which the reader reads as a symbol.
 
 2.5 Special Tokens
 ==================
@@ -1326,6 +1361,10 @@ section.
      Return true when PATH exists.  Available in the standalone runtime
      profile.
 
+     ‘file-exists-p’ is another name of this operation in the standalone
+     runtime profile (*note Editor API --- Files::): the two give the
+     same answers.
+
  -- Function: directory-files path
      Return directory entries for PATH.  Available in the standalone
      runtime profile.
@@ -1996,7 +2035,10 @@ T-Lisp can run outside the editor through the standalone ‘tlisp’ CLI.
 The standalone runtime uses the same parser, evaluator, macro system,
 and module registry as the editor, but registers a runtime profile for
 command-line work: stdout/stdin, filesystem primitives, system
-primitives, documentation helpers, and standalone module loading.
+primitives, documentation helpers, and standalone module loading.  It
+binds ‘make-vector’, ‘aref’ and ‘aset’, whose entries are under *note
+Editor API --- Strings and Arrays::, and ‘file-exists-p’, another name
+of ‘file-exists?’.
 
 10.1 CLI Usage
 ==============
@@ -3710,7 +3752,9 @@ File: tlisp.info,  Node: Editor API --- Strings and Arrays,  Next: Editor API --
 
 The names of this chapter make a string of one character, change the
 case of a string, and read and change a list as an array.  They are
-primitives of the editor: the editor binds them, and no standalone does.
+primitives of the editor: the editor binds them, and no standalone does,
+but for ‘make-vector’, ‘aref’ and ‘aset’, which the standalone runtime
+profile binds too; the entry of each says what it does there.
 
  -- Function: make-string n char
      Give a string of N copies of CHAR.  N is rounded down to an
@@ -3775,6 +3819,12 @@ primitives of the editor: the editor binds them, and no standalone does.
           (make-vector 2)         ; => error "make-vector requires 2 arguments: n, val"
           (make-vector "a" 1)     ; => error "make-vector n must be a number"
 
+     In the standalone runtime profile ‘make-vector’ makes the same list
+     and takes exactly two arguments: a call with another number of
+     arguments is the error ‘make-vector requires exactly 2 arguments’.
+     An N that is not finite (NaN, an infinity) is the error
+     ‘make-vector n must be a finite number’.
+
  -- Function: aref array n
      Give the element of ARRAY at N, counted from 0.  A list gives the
      element itself.  A string gives a string of one UTF-16 code unit,
@@ -3798,6 +3848,17 @@ primitives of the editor: the editor binds them, and no standalone does.
           (aref '(a b c))         ; => error "aref requires 2 arguments: array, n"
           (aref "abc" "x")        ; => error "aref index must be a number"
 
+     In the standalone runtime profile ‘aref’ reads a list and a string
+     in the same way and takes exactly two arguments, but an index that
+     is negative or past the end is an error there, ‘aref index N out of
+     range’, where N is the index, and not ‘nil’.  Two choices are built
+     and not decided in #440: should ‘aref’ there take a string, and
+     should an index out of range be an error or give ‘nil’?  An N that
+     is not finite (NaN, an infinity) is the error ‘aref index must be a
+     finite number’.  The errors are met in this order: another number
+     of arguments; an N that is not a number or not finite; an ARRAY
+     that is neither a list nor a string; an index out of range.
+
  -- Function: aset array n val
      Put VAL in the list ARRAY at N, counted from 0, and give VAL.  The
      list is changed in place: every name that holds it sees the new
@@ -3818,6 +3879,14 @@ primitives of the editor: the editor binds them, and no standalone does.
           (let ((array (list 1 2)) (n -1) (val 9)) (aset array n val))  ; => error "aset index -1 out of range"
           (aset '(1 2) 0)         ; => error "aset requires 3 arguments: array, n, val"
           (aset '(1 2) "0" 5)     ; => error "aset index must be a number"
+
+     In the standalone runtime profile ‘aset’ changes a list in the same
+     way and takes exactly three arguments: a call with another number
+     of arguments is the error ‘aset requires exactly 3 arguments’.  An
+     N that is not finite (NaN, an infinity) is the error ‘aset index
+     must be a finite number’.  The errors are met in this order:
+     another number of arguments; an N that is not a number or not
+     finite; an ARRAY that is not a list; an index out of range.
 
 
 File: tlisp.info,  Node: Editor API --- Search,  Next: Editor API --- Regular Expressions,  Prev: Editor API --- Strings and Arrays,  Up: Top
@@ -5598,6 +5667,11 @@ File: tlisp.info,  Node: Editor API --- Files,  Next: Editor API --- JSON,  Prev
 
  -- Function: file-exists-p path
      Return ‘#t’ if PATH exists.
+
+     In the standalone runtime profile ‘file-exists-p’ is another name
+     of ‘file-exists?’ (*note Standalone Runtime::): it gives ‘t’ when
+     the path is there and ‘false’ when it is not, and takes exactly one
+     argument, a string.
 
  -- Function: file-modtime path
      Return modification time of PATH as timestamp.
@@ -9018,10 +9092,11 @@ buffer of no consequence.
  -- Function: tlisp-form-complete-p text
      Give ‘t’ when TEXT reads as one or more whole forms of T-Lisp, and
      ‘nil’ when the text is empty, holds a comment alone, or ends in a
-     form that is not closed (a parenthesis or a string literal is left
-     open), whatever whole forms stand before it.  A form that is
-     finished but wrong (a closing parenthesis alone) gives ‘t’: it is
-     given to the evaluation, which reports the error.
+     form that is not closed (a parenthesis, a string literal or a block
+     comment ‘#| ... |#’ is left open), whatever whole forms stand
+     before it.  A form that is finished but wrong (a closing
+     parenthesis alone) gives ‘t’: it is given to the evaluation, which
+     reports the error.
           (let ((text "(+ 1 2)")) (tlisp-form-complete-p text))  ; => t
           (tlisp-form-complete-p "(+ 1 2) ")    ; => t
           (tlisp-form-complete-p "x")           ; => t
@@ -9030,6 +9105,7 @@ buffer of no consequence.
           (tlisp-form-complete-p "(+ 1")        ; => nil
           (tlisp-form-complete-p "(+ 1 2) (+ ") ; => nil
           (tlisp-form-complete-p "\"abc")       ; => nil
+          (tlisp-form-complete-p "(+ 1 2) #| open")  ; => nil
           (tlisp-form-complete-p "; only a comment")  ; => nil
           (tlisp-form-complete-p)               ; => error "tlisp-form-complete-p requires exactly 1 argument"
           (tlisp-form-complete-p "x" "y")       ; => error "tlisp-form-complete-p requires exactly 1 argument"
@@ -10438,35 +10514,36 @@ Index
  [index ]
 * Menu:
 
-* append-file:                           Standalone Runtime. (line   84)
+* append-file:                           Standalone Runtime. (line   87)
 * approval:                              Editor API --- Confirmations.
                                                              (line    6)
-* apropos:                               Standalone Runtime. (line  286)
+* apropos:                               Standalone Runtime. (line  289)
 * arrays:                                Editor API --- Strings and Arrays.
                                                              (line    6)
 * assertions:                            Testing Framework.  (line    6)
 * assoc:                                 Standard Library.   (line  250)
 * association list:                      Standard Library.   (line  250)
 * AST:                                   Editor API --- AST. (line    6)
-* async-let:                             Standard Library.   (line 1232)
-* asynchronous value:                    Standard Library.   (line 1232)
-* backtrace:                             Standalone Runtime. (line  337)
-* boundp:                                Standard Library.   (line  817)
+* async-let:                             Standard Library.   (line 1236)
+* asynchronous value:                    Standard Library.   (line 1236)
+* backtrace:                             Standalone Runtime. (line  340)
+* block comment:                         Lexical Structure.  (line   14)
+* boundp:                                Standard Library.   (line  821)
 * browse-url:                            Editor API --- Browse URL.
                                                              (line    6)
 * buffer API:                            Editor API --- Buffer.
                                                              (line    6)
 * buffer operations:                     Editor API --- Buffer.
                                                              (line    6)
-* candidates:                            Standard Library.   (line 1115)
-* case:                                  Standard Library.   (line  975)
+* candidates:                            Standard Library.   (line 1119)
+* case:                                  Standard Library.   (line  979)
 * change:                                Editor API --- Text Editing.
                                                              (line    6)
 * clipboard:                             Editor API --- Kill Ring.
                                                              (line    6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                              (line    6)
-* code as data:                          Standard Library.   (line  913)
+* code as data:                          Standard Library.   (line  917)
 * code folding:                          Editor API --- Folds.
                                                              (line    6)
 * code navigation:                       Editor API --- LSP. (line    6)
@@ -10479,7 +10556,7 @@ Index
 * comments:                              Lexical Structure.  (line    6)
 * comments <1>:                          Editor API --- Text Editing.
                                                              (line  232)
-* completion:                            Standard Library.   (line 1115)
+* completion:                            Standard Library.   (line 1119)
 * confirmations:                         Editor API --- Confirmations.
                                                              (line    6)
 * copy-list:                             Standard Library.   (line  250)
@@ -10489,40 +10566,41 @@ Index
 * cursor operations:                     Editor API --- Cursor.
                                                              (line    6)
 * data types:                            Data Types.         (line    6)
-* decf:                                  Standard Library.   (line  975)
+* decf:                                  Standard Library.   (line  979)
 * defmacro:                              Macro System.       (line    6)
 * defmodule:                             Module System.      (line    6)
 * delete:                                Editor API --- Text Editing.
                                                              (line    6)
-* diagnostic:                            Standalone Runtime. (line  337)
+* diagnostic:                            Standalone Runtime. (line  340)
 * diagnostics:                           Editor API --- LSP. (line    6)
 * directory editor:                      Editor API --- Dired.
                                                              (line    6)
 * dired:                                 Editor API --- Dired.
                                                              (line    6)
-* doc:                                   Standalone Runtime. (line  286)
+* doc:                                   Standalone Runtime. (line  289)
 * documentation:                         Editor API --- Miscellaneous.
                                                              (line    6)
-* dotimes:                               Standard Library.   (line  975)
-* ecase:                                 Standard Library.   (line  975)
+* dotimes:                               Standard Library.   (line  979)
+* ecase:                                 Standard Library.   (line  979)
 * editor mode:                           Editor API --- Modes.
                                                              (line    6)
 * error:                                 Standard Library.   (line  646)
-* eval:                                  Standard Library.   (line  913)
+* eval:                                  Standard Library.   (line  917)
 * evaluation:                            Evaluation.         (line    6)
 * evaluation, interactive:               Evaluation.         (line   21)
+* exponent:                              Lexical Structure.  (line   47)
 * faces:                                 Editor API --- Syntax.
                                                              (line   36)
 * features:                              Editor API --- Loading.
                                                              (line    6)
 * file operations:                       Editor API --- Files.
                                                              (line    6)
-* flet:                                  Standard Library.   (line  975)
+* flet:                                  Standard Library.   (line  979)
 * folds:                                 Editor API --- Folds.
                                                              (line    6)
-* for-each-line:                         Standalone Runtime. (line   84)
-* format:                                Standalone Runtime. (line  185)
-* gensym:                                Standard Library.   (line  817)
+* for-each-line:                         Standalone Runtime. (line   87)
+* format:                                Standalone Runtime. (line  188)
+* gensym:                                Standard Library.   (line  821)
 * ghost text:                            Editor API --- Text Editing.
                                                              (line  399)
 * GitHub remote:                         Editor API --- Browse URL.
@@ -10532,15 +10610,15 @@ Index
 * hooks:                                 Editor API --- Hooks.
                                                              (line    6)
 * identifiers:                           Lexical Structure.  (line    6)
-* idioms:                                Standard Library.   (line  975)
-* incf:                                  Standard Library.   (line  975)
+* idioms:                                Standard Library.   (line  979)
+* incf:                                  Standard Library.   (line  979)
 * incremental search:                    Editor API --- Search.
                                                              (line    6)
 * indentation:                           Editor API --- Indent.
                                                              (line    6)
 * inline completion:                     Editor API --- Text Editing.
                                                              (line  399)
-* intern:                                Standard Library.   (line  817)
+* intern:                                Standard Library.   (line  821)
 * introduction:                          Introduction.       (line    6)
 * JSON:                                  Editor API --- JSON.
                                                              (line    6)
@@ -10548,15 +10626,15 @@ Index
                                                              (line    6)
 * kill ring:                             Editor API --- Kill Ring.
                                                              (line    6)
-* labels:                                Standard Library.   (line  975)
+* labels:                                Standard Library.   (line  979)
 * lexical structure:                     Lexical Structure.  (line    6)
-* load:                                  Standalone Runtime. (line   84)
+* load:                                  Standalone Runtime. (line   87)
 * load <1>:                              Editor API --- Loading.
                                                              (line    6)
-* loaded-modules:                        Standalone Runtime. (line  286)
+* loaded-modules:                        Standalone Runtime. (line  289)
 * LSP:                                   Editor API --- LSP. (line    6)
 * macro:                                 Quasiquote System.  (line    6)
-* macroexpand:                           Standard Library.   (line  913)
+* macroexpand:                           Standard Library.   (line  917)
 * macros:                                Macro System.       (line    6)
 * major modes:                           Editor API --- Major Modes.
                                                              (line    6)
@@ -10565,7 +10643,7 @@ Index
 * memq:                                  Standard Library.   (line  250)
 * messages:                              Editor API --- Miscellaneous.
                                                              (line    6)
-* minibuffer:                            Standard Library.   (line 1115)
+* minibuffer:                            Standard Library.   (line 1119)
 * minor modes:                           Editor API --- Minor Modes.
                                                              (line    6)
 * modes:                                 Editor API --- Modes.
@@ -10585,24 +10663,24 @@ Index
                                                              (line    6)
 * plugins:                               Editor API --- Plugins.
                                                              (line    6)
-* pop:                                   Standard Library.   (line  975)
+* pop:                                   Standard Library.   (line  979)
 * position:                              Standard Library.   (line  250)
-* prin1-to-string:                       Standalone Runtime. (line  185)
+* prin1-to-string:                       Standalone Runtime. (line  188)
 * processes:                             Editor API --- Processes.
                                                              (line    6)
-* prog1:                                 Standard Library.   (line  975)
-* prog2:                                 Standard Library.   (line  975)
-* promise:                               Standard Library.   (line 1232)
+* prog1:                                 Standard Library.   (line  979)
+* prog2:                                 Standard Library.   (line  979)
+* promise:                               Standard Library.   (line 1236)
 * provide:                               Editor API --- Loading.
                                                              (line    6)
-* push:                                  Standard Library.   (line  975)
+* push:                                  Standard Library.   (line  979)
 * quasiquote:                            Quasiquote System.  (line    6)
 * query replace:                         Editor API --- Replace.
                                                              (line    6)
-* read-from-string:                      Standard Library.   (line  913)
+* read-from-string:                      Standard Library.   (line  917)
 * redo:                                  Editor API --- Undo/Redo.
                                                              (line    6)
-* reduce:                                Standard Library.   (line  975)
+* reduce:                                Standard Library.   (line  979)
 * registers:                             Editor API --- Registers.
                                                              (line    6)
 * regular expressions:                   Editor API --- Regular Expressions.
@@ -10624,7 +10702,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  646)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  826)
+                                                             (line  828)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -10632,7 +10710,7 @@ Index
 * standard library:                      Standard Library.   (line    6)
 * strings:                               Editor API --- Strings and Arrays.
                                                              (line    6)
-* symbols:                               Standard Library.   (line  817)
+* symbols:                               Standard Library.   (line  821)
 * syntax highlighting:                   Editor API --- Syntax.
                                                              (line    6)
 * syntax tree:                           Editor API --- AST. (line    6)
@@ -10651,7 +10729,7 @@ Index
 * tlisp command:                         Standalone Runtime. (line    6)
 * TLPA:                                  Editor API --- Plugins.
                                                              (line    6)
-* trace:                                 Standalone Runtime. (line  337)
+* trace:                                 Standalone Runtime. (line  340)
 * uncomment:                             Editor API --- Text Editing.
                                                              (line  232)
 * undo:                                  Editor API --- Undo/Redo.
@@ -10675,54 +10753,54 @@ Tag Table:
 Node: Top497
 Node: Introduction4289
 Node: Lexical Structure5017
-Node: Data Types6055
-Node: Evaluation6862
-Node: Special Forms9874
-Node: Quasiquote System29850
-Node: Standard Library30506
-Node: Macro System98699
-Node: Tail Call Optimization99482
-Node: Standalone Runtime100164
-Node: Module System124659
-Node: Editor API --- Buffer126113
-Node: Editor API --- Cursor159042
-Node: Editor API --- Text Editing164454
-Node: Editor API --- Strings and Arrays192451
-Node: Editor API --- Search198947
-Node: Editor API --- Regular Expressions207464
-Node: Editor API --- Visual218877
-Node: Editor API --- Text Objects222575
-Node: Editor API --- Kill Ring265651
-Node: Editor API --- Undo/Redo266508
-Node: Editor API --- Modes281306
-Node: Editor API --- Files282495
-Node: Editor API --- JSON299415
-Node: Editor API --- Processes304512
-Node: Editor API --- Folds358327
-Node: Editor API --- Key Bindings367506
-Node: Editor API --- Modules367872
-Node: Editor API --- Hooks374651
-Node: Editor API --- Loading375441
-Node: Editor API --- Syntax376662
-Node: Editor API --- Major Modes393848
-Node: Editor API --- Minor Modes410222
-Node: Editor API --- Plugins416333
-Node: Editor API --- Windows417302
-Node: Editor API --- Registers418097
-Node: Editor API --- LSP418896
-Node: Editor API --- Navigation421065
-Node: Editor API --- Count Prefix439056
-Node: Editor API --- Dired439509
-Node: Editor API --- Replace450219
-Node: Editor API --- Indent451039
-Node: Editor API --- Miscellaneous451664
-Node: Editor API --- AST521610
-Node: Editor API --- Clipboard525179
-Node: Editor API --- Terminal & Viewport525916
-Node: Editor API --- Browse URL532003
-Node: Editor API --- Confirmations536351
-Node: Testing Framework553619
-Node: Index554998
+Node: Data Types8185
+Node: Evaluation8992
+Node: Special Forms12004
+Node: Quasiquote System31980
+Node: Standard Library32636
+Node: Macro System100996
+Node: Tail Call Optimization101779
+Node: Standalone Runtime102461
+Node: Module System127140
+Node: Editor API --- Buffer128594
+Node: Editor API --- Cursor161523
+Node: Editor API --- Text Editing166935
+Node: Editor API --- Strings and Arrays194932
+Node: Editor API --- Search203137
+Node: Editor API --- Regular Expressions211654
+Node: Editor API --- Visual223067
+Node: Editor API --- Text Objects226765
+Node: Editor API --- Kill Ring269841
+Node: Editor API --- Undo/Redo270698
+Node: Editor API --- Modes285496
+Node: Editor API --- Files286685
+Node: Editor API --- JSON303862
+Node: Editor API --- Processes308959
+Node: Editor API --- Folds362774
+Node: Editor API --- Key Bindings371953
+Node: Editor API --- Modules372319
+Node: Editor API --- Hooks379098
+Node: Editor API --- Loading379888
+Node: Editor API --- Syntax381109
+Node: Editor API --- Major Modes398295
+Node: Editor API --- Minor Modes414669
+Node: Editor API --- Plugins420780
+Node: Editor API --- Windows421749
+Node: Editor API --- Registers422544
+Node: Editor API --- LSP423343
+Node: Editor API --- Navigation425512
+Node: Editor API --- Count Prefix443503
+Node: Editor API --- Dired443956
+Node: Editor API --- Replace454666
+Node: Editor API --- Indent455486
+Node: Editor API --- Miscellaneous456111
+Node: Editor API --- AST526157
+Node: Editor API --- Clipboard529726
+Node: Editor API --- Terminal & Viewport530463
+Node: Editor API --- Browse URL536550
+Node: Editor API --- Confirmations540898
+Node: Testing Framework558166
+Node: Index559545
 
 End Tag Table
 

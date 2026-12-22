@@ -373,6 +373,28 @@ Main had moved from `318d44d3` to `10db9d80` (two commits of the engine of the A
 
 The four typechecks on the rebased head: exit 0 each (`GRADE/440/typecheck-rebase-1.*.out`). The chain of the end runs on the rebased head: the section Evidence.
 
+**The second rebase (2026-12-22, 14:22).** While the push was made, main had moved from `10db9d80` to `db0b8056` (twenty-five commits: the landing of #807 piece 1, the popup at a point). The branch was rebased on it: one conflict, `docs/tmax/tlisp.info` (a built file, as in the first rebase), resolved with the side of `main` at each commit and the file built again from the merged `tlisp.texinfo` after the rebase (`GRADE/440/makeinfo-7.log`). The head before was `dee80266`, the head after is `979a8188`. The shas the sections name are renamed again:
+
+- `dee80266` ("docs(specs): RECORD-440") is now `cb9d70a5`.
+- `5b78425f` ("docs(specs): SPEC-440") is now `edf90589`.
+- `43ed01e9` ("docs(specs): SPEC-440") is now `901ca0fa`.
+- `83ed5224` ("test(tlisp): SPEC-440") is now `1299cffb`.
+- `f8f95b22` ("fix(tlisp): SPEC-440") is now `d3ef0e39`.
+- `49b98115` ("docs(specs): SPEC-440") is now `5af8e193`.
+- `3a3b1814` ("test(tlisp): SPEC-440") is now `8e581864`.
+- `a039748f` ("fix(tlisp): SPEC-440") is now `a65cc741`.
+- `dcbf61f9` ("docs(specs): SPEC-440") is now `b9a8d861`.
+- `58a6b5e3` ("test(tlisp): SPEC-440") is now `a3e0426e`.
+- `0af9c1e5` ("fix(tlisp): SPEC-440") is now `7c1384ee`.
+- `6ba14de6` ("docs(specs): RECORD-440") is now `0dc88fb6`.
+- `0c979244` ("test(tlisp): SPEC-440") is now `eecff8a0`.
+- `a7634d4c` ("test(tlisp): SPEC-440") is now `352b457e`.
+- `9e6d795b` ("test(tlisp): SPEC-440") is now `b9c11190`.
+- `f829d9ee` ("docs(tlisp): SPEC-440") is now `e56635a2`.
+
+The four typechecks on the rebased head: exit 0 each (`GRADE/440/typecheck-rebase-2.*.out`). The delta of the rebase (the twenty-five commits of main) touches the popup of the editor, its client, its server and its manuals, and two test files that read what this piece changes (`tlisp-repl-393.test.ts`, `command-docstrings-429.test.ts`): the pieces of the landing run on the rebased head are the lighter set of the word of the lead (2026-12-18: a lighter set for a landing after a rebase whose delta does not touch the piece) — the twenty files that read the change (`GRADE/440/touched-8.summary`), the four typechecks, the test file, and the check of the content; the full unit suite and the sweep stand as they ran on `dee80266`, whose difference from the rebased head is that delta alone.
+
+
 ## Evidence (written once, at the end)
 
 Read from the logs under `GRADE/440/` (not committed) after the chain of the end `chain-final-2`, on `dee80266`. The first chain (`chain-final-1`) stopped at its first step: two mutations of the file of mutations were invalid (an id written twice, a `const` given a new value) and one changed nothing; the 62 mutations it ran were all killed (`mutations/attack-final-1.log`, `GRADE/440/known.md`). The second chain ran whole, in one take of the lock (13:30 to 14:13), and stopped at its typecheck step by a fault of the SCRIPT (it read `exit=0` at the start of a line that holds `typecheck:src exit=0`): the four typechecks were clean. They were run again on the same head (`typecheck-chain-final-2b.*.out`), and the check of the content with them.
