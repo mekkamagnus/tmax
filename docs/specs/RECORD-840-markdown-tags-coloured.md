@@ -18,6 +18,12 @@ their round.
 
 | ID | Round | Criterion | Severity | The finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-3 | MAJOR | The plan hands the fontifier the lines from the first changed line on. Whether the cells after an open backtick run on a line are code also depends on the lines BELOW it: an edit on line N that takes away or gives the close of a run opened above keeps the old ranges on the lines above (with the members of the coach: every line between an open run and its close; the closing line deleted whole; the last line of the buffer gone). No row edited the closing line of a span across lines. | fixed after round 1 |
+| F-2 | 1 | C-6 | MAJOR | The door never compares the buffer shown with the one the fontifier left: every idle frame reads the 5,000 lines of the synthetic buffer and compares its 2,000 ranges. The rows could not see it (their witness was on the T-Lisp primitive `buffer-get-line`; the door reads through `getLine`). | fixed after round 1 |
+| F-3 | 1 | C-15 | MINOR | SPEC-423 still ends a paragraph with "A face span is cut around the cells a token or the flash styles" (and two other sentences of its body say the faces go under the tokens). | fixed after round 1 |
+| F-4 | 1 | C-15 | MINOR | The parenthesis of C-15 reads "(its colour under a face with a colour alone; …); a face with a colour gives its colour": the first clause is against the second, the code and the row F2-2 (the same parenthesis in F1-6 of SPEC-423: MEMBER-7). | fixed after round 1 |
+| F-5 | 1 | none (a line of the record) | MINOR | In M-3 three of the four logs named hold other numbers than the ones set beside them; the envelope of "a frame alone" leaves out its greatest value (MEMBER-9). | fixed after round 1 |
+| F-6 | 1 | C-7 | MINOR | The census of the spec says 113 rows, `buffer-fontify-840` 27 and `markdown-tags-840` 44, and C-7 says (27); the head holds 115, 28 and 45. | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -113,6 +119,116 @@ the lock of the machine is no time of the record: it is said so where it stands.
   `round-1-red-on-main-tags-2.log`, `-3.log` and `-4.log` are
   `pre-r1-red-on-main-tags-2.log`, `-3.log` and `-4.log`. M-1b and M-9 name them as they were
   written. Their content is not changed. The log of M-1 keeps its name (`round-1-red-on-main-2.log`).
+
+- **M-14. A CORRECTION of M-3 (a finding of round 1, F-5, and MEMBER-9).** M-3 sets four runs
+  beside four logs; the numbers of three stood beside the wrong log. Each by its own line
+  `MEASURE #840`: `round-1-rows-2.log` — the pass 0.806 ms on a line without a tag and 0.829 ms on
+  a tagged line, an edit and its frame 3.568 ms, a frame alone 0.445 ms; `round-1-rows-3.log` —
+  0.834 and 0.996 ms, 3.562 ms, 0.410 ms; `markdown-tags-840-9.log` — 0.769 and 1.229 ms,
+  12.659 ms, 0.433 ms; `markdown-tags-840-10.log` — 0.743 and 0.929 ms, 3.369 ms, 1.603 ms. So
+  the pass is 0.743 to 0.834 ms without a tag and 0.829 to 1.229 ms on a tagged line; an edit and
+  its frame 3.369 to 12.659 ms; a frame alone 0.410 to 1.603 ms (not 0.410 to 0.445: the envelope
+  of the first text left out its greatest value).
+- **M-15. A CORRECTION of the count of M-1 (MEMBER-10).** Two rows were added after the run of M-1
+  (one to `markdown-tags-840`, one to `buffer-fontify-840`) and no run on main was made after it.
+  The four files at the head of round 1 on the tree of main `2a4df20a`, each alone
+  (`round-1-red-on-main-3.log`, 01:34, the same clone): `markdown-tags-840` 0 pass, 49 fail;
+  `buffer-fontify-840` does not load (0 pass, 1 fail); `face-line-840` 0 pass, 14 fail;
+  `markdown-code-840` does not load (0 pass, 1 fail). END RED: 0 of 4 files exit 0.
+- **M-16. The rows of the fix of round 1, red before and green after.** With the source of the door
+  of the head of round 1 and the rows of the fix: `buffer-fontify-840` 26 pass, 3 fail;
+  `markdown-tags-840` 45 pass, 4 fail (`round-1-red-2.log`, 01:28). With the fix:
+  `buffer-fontify-840` 29 pass, 0 fail; `markdown-tags-840` 49 pass, 0 fail (`round-1-fix-2.log`,
+  01:28). After the sentences and the manuals: the four files of the piece green and
+  `faces.test.ts` 51 pass (`round-1-fix-3.log`, 01:31); the inventories (`command-docstrings-429`
+  23, `editor-api-registry` 12, `chore44-baseline-inventory` 7, `tlisp-repl-393` 25) green and
+  `markdown-module-boundaries` 3 pass, 2 fail as on main (`round-1-fix-4.log`, 01:36);
+  `tlisp-reference-469` 30, `help-faces-446` 10, `help-page-faces` 16 green (`round-1-fix-5.log`,
+  01:41). All under the lock of another tab.
+- **M-17. Rows of time red under the lock of another tab.** In `round-1-fix-3.log` two rows of
+  `languages.test.ts` (F2-3, by two renderers) ended by their limit of 5 s (5.74 and 5.76 s a row;
+  the file makes four editors in that row): the file was green at 00:19 (`round-q7-rows-2.log`,
+  37 pass) and no line of it nor of the merge changed between. In `s1-new-alone-1.log` a row of
+  the real client of `hscroll-497-client.test.ts` (tab-g$) ended by its wait while the file ran
+  262 s (the other 23 rows green). Rows of time under load; the chain of the end reads them again.
+- **M-18. The run `s1` under the lock of the tab, read from its logs (`GRADE/840/landing/`).**
+  Under the lock from 01:50:03 to 02:20:11 on `862e7cbb` (the head with the fix of round 1).
+  - The measures (`s1-measure.log`, `GRADE/840/measure-piece.test.ts`, the medians of 30 after
+    5 of warm-up; the first frames of 5 fresh editors). **M-3, the time of the record for C-10:
+    the recolour of the edited line is 0.547 ms on a line without a tag and 0.707 ms on a tagged
+    line** (the budget: 5 ms). The insert by the primitive: 0.636 ms and 0.547 ms. The first
+    frame of a buffer: 611 ms on the synthetic buffer of the issue (5,000 lines, 1,000 tagged,
+    2,000 ranges), 5.4 ms on a journal of 300 lines and 30 headings, 54.4 ms on a journal of
+    2,000 lines and 200 headings. The whole pass asked by hand on the synthetic buffer: 569 ms.
+    A frame of the unchanged buffer: 0.113 ms; the frame after an edit (a new buffer): 2.56 ms.
+    The plan of a clean buffer: 0.000 ms (one comparison of objects since the fix of F-2). The
+    states of code of the 5,000 lines from the top: 0.77 ms. The wire: the spans with a face
+    142,379 bytes of JSON (2,000 spans), the whole state 1,893,032 bytes.
+  - The full unit suite once (`s1-suite.log`): 10,030 rows, 9,989 pass, 30 fail, 10 skip, in
+    28 min 39 s. The three typechecks: exit 0 (`s1-typecheck-*.log`).
+  - The compare by name (`s1-compare.log`, the baseline of main `2a4df20a`: 26 failures): 20 AS ON
+    MAIN, 10 NEW, 6 GONE. The 10 NEW ran alone on the tree of main: 0 red. Alone on the branch
+    (`s1-new-alone-1.log`, `-2.log`, `s1-new-alone-3.log`, 02:21–02:34, under the lock of another
+    tab): REAL and fixed after round 1 — `description-rules-447` 2 rows (a reference in the
+    docstring of `agenda-spans-of`: "issue #840"), `eval-435`, `symbols-436`, `list-library-438`
+    1 row each (three rows count the lines of the manual with the word `defun`: the example of
+    the entry of `markdown-code-spans` had one). Green alone on the branch:
+    `at-point-popup-client-807` (9 pass), `special-forms-428` (19 pass),
+    `save-changed-file-624-table` (14 pass). `hscroll-497-client`: in the suite the names NEW were
+    tab-marks-cut and tab-ts4-g$; alone on the branch another row of the same file ended by its
+    wait (M-17). After the fix, green alone: `description-rules-447` 15 pass, `eval-435` 20,
+    `symbols-436` 26, `list-library-438` 34 (`s1-new-fixed-1.log`), `eval-435` 20 again and
+    `face-line-840` 14 (`s1-new-fixed-2.log`).
+
+## Round 1 — 2026-12-23 at 01:16
+
+- **Head:** `aeec7818`, "docs(specs): RECORD-840 — M-13: the names of five logs of the first readings changed before
+  round 1". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET; C-4 MET; C-5 MET; C-6 NOT MET; C-7 MET; C-8 NOT MET; C-9 MET; C-10 MET;
+  C-11 MET; C-12 MET; C-13 MET; C-14 MET; C-15 MET (two MINOR); C-16 DEFERRED; C-17 DEFERRED; C-18 DEFERRED. `GRADE: 7/10`.
+- **Coach:** one line by finding and ten members, each read against the code before the fix; its whole answer is
+  `GRADE/840/round-1/COACH.md`. Its lines are the rows F-1 to F-6 of the table above and these members:
+  - MEMBER-1 | C-3 | MAJOR | markdown-code.ts:196 | CLASS: as F-1 | STATE: the lines BETWEEN an open run and its close
+    are of the same case | DOOR: `planFontify`, from the first line of the paragraph | ROW: three lines, the close taken
+    away on the last; `read` [0, 1, 2].
+  - MEMBER-2 | C-3 | MAJOR | markdown-code.ts:162-163 | CLASS: as F-1 | STATE: `changedLines` answers null when the
+    lines removed stand at the END of the buffer | DOOR: the branch `changed === null` of `planFontify` | ROW: the
+    closing line gone with the last line: `toRead` holds 0.
+  - MEMBER-3 | C-6 | MAJOR | buffer-fontify-840.test.ts:60 and :236 | CLASS: as F-2 (a row whose title promises a cost
+    its assertion cannot see) | DOOR: `planFontify`, before `linesOf` | ROW: the buffer behind a witness that counts
+    `getLine`: the first frame counts its lines, the twenty after it 0.
+  - MEMBER-4 | C-15 | MINOR | buffer-lines.ts:1529 | CLASS: as F-3 | STATE: "the faces go under the tokens and the
+    flash", nine lines under the comment that says the opposite | DOOR: that sentence | ROW: `rg -n "faces go under" src`
+    answers nothing.
+  - MEMBER-5 | C-15 | MINOR | src/core/contracts/editor.ts:363 | CLASS: as F-3 | STATE: `faceSpans` is said "merged at
+    render, under the tokens and the flash" | DOOR: that sentence of the contract.
+  - MEMBER-6 | C-15 | MINOR | src/client/tui-client.ts:144 | CLASS: as F-3 | STATE: the same words in the comment of the
+    client | DOOR: that sentence.
+  - MEMBER-7 | C-15 | MINOR | SPEC-423-faces.md:113 | CLASS: as F-4 | STATE: F1-6 carries the clause against the code |
+    DOOR: the parenthesis of F1-6.
+  - MEMBER-8 | C-8 | MINOR | tags.tlisp:133 | CLASS: as F-3 | STATE: the docstring of the fontifier ends "the lines
+    that did not change are not read"; the door hands lines whose text did not change; the same words in the two
+    manuals | DOOR: the docstring of `markdown-tags-fontify` and the sentences of the manuals | ROW: the row of the manual
+    holds the sentence that replaces them.
+  - MEMBER-9 | C-17 | MINOR | RECORD-840:54 | CLASS: as F-5 | STATE: "a frame alone 0.410 to 0.445 ms" leaves out
+    1.603 ms | DOOR: the line of correction of M-3.
+  - MEMBER-10 | C-16 | MINOR | RECORD-840:33 | CLASS: as F-6 | STATE: two rows of the head were never seen red on main |
+    DOOR: the red run on main with the four files at the head | ROW: the log shows every row red.
+- **Classes:** (1) a line whose code is decided by the lines below it: F-1, MEMBER-1, MEMBER-2 — closed in `openAbove`
+  of `planFontify`, by six cases of the plan and four rows of the editor; (2) an idle frame that paid for the whole
+  buffer, and a witness that could not see it: F-2, MEMBER-3 — closed by one comparison of objects in `planFontify` and a
+  witness on the reads of a line of the buffer; (3) a sentence that says the opposite of the code: F-3, F-4, MEMBER-4 to
+  MEMBER-8 — closed in the comments, the docstring, the two manuals and the two specs; (4) a number or a count of the
+  papers that its own log or the head does not hold: F-5, F-6, MEMBER-9, MEMBER-10 — closed by the lines M-14 and M-15
+  of this record and the census of the spec.
+- **Fix:** `f49b5b00` "docs(tmax): #840 round 1 — the sentences that said the opposite of the code …";
+  `2f81e145` "fix(editor): #840 round 1 — the door: a line above the edit whose run of code is open at its end is read
+  again …; an idle frame compares the buffer with the one the fontifier left and reads no line";
+  `862e7cbb` "docs(specs): SPEC-840 and SPEC-423 — round 1: C-7 says the lines above the edit, C-8 the idle frame, C-15
+  and F1-6 their parenthesis, the census the counts of the head"; and the commit of this section.
+- **After the round, before round 2:** the run `s1` under the lock ended (M-18); its four rows red alone on the branch
+  (a reference in a docstring; three counts of a word in the manual) are fixed in the commit after this section.
+- **Tokens (bytes / 4):** prompt 14907, spec 4834, verdict 1236, coach 2844.
 
 ## Evidence (written once, at the end)
 
