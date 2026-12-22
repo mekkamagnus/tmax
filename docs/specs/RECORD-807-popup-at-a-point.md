@@ -14,24 +14,27 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-8 | MAJOR | A count wider than its rows widened the box and not the rows: a hole in the popup in the client, cells of the row behind dropped in the capture (`src/frontend/render/at-point-popup.ts:111`) | fixed after round 1 |
-| F-2 | 1 | C-8 | MAJOR | The capture began the popup right after a message shorter than its column: the row of a message is not padded (`src/render/capture-frame.ts:119`) | fixed after round 1 |
-| F-3 | 1 | C-3 | MAJOR | Under wrap a line below the window was not refused (the row of the cursor is clamped to the window): the popup was drawn on the last rows of the pane | fixed after round 1 |
-| F-4 | 1 | C-3 | MINOR | The doc of the placing did not name a popup that fits neither under nor over its line | fixed after round 1 |
-| F-5 | 1 | C-2 | MINOR | A popup that was not drawn still took its keys (`src/editor/editor.ts:2954`) | fixed after round 1 |
-| F-6 | 1 | C-1 | MINOR | LINE and COLUMN were checked for their type alone: a line under zero was accepted and kept its keys | fixed after round 1 |
+| F-1 | 1 | C-8 | MAJOR | A count wider than its rows widened the box and not the rows: a hole in the popup in the client, cells of the row behind dropped in the capture (`src/frontend/render/at-point-popup.ts:111`) | fixed after round 1, closed round 2 |
+| F-2 | 1 | C-8 | MAJOR | The capture began the popup right after a message shorter than its column: the row of a message is not padded (`src/render/capture-frame.ts:119`) | fixed after round 1, closed round 2 |
+| F-3 | 1 | C-3 | MAJOR | Under wrap a line below the window was not refused (the row of the cursor is clamped to the window): the popup was drawn on the last rows of the pane | fixed after round 1, closed round 2 |
+| F-4 | 1 | C-3 | MINOR | The doc of the placing did not name a popup that fits neither under nor over its line | fixed after round 1, closed round 2 |
+| F-5 | 1 | C-2 | MINOR | A popup that was not drawn still took its keys (`src/editor/editor.ts:2954`) | fixed after round 1, closed round 2 |
+| F-6 | 1 | C-1 | MINOR | LINE and COLUMN were checked for their type alone: a line under zero was accepted and kept its keys | fixed after round 1, closed round 2 |
 | F-7 | 1 | C-8 | MINOR | MEMBER-1 of the coach: the client was said to hold blanks right of a popup drawn on the row of a message, where the capture holds the rest of the message | not a defect: measured after round 1 (M-17) |
 | F-8 | 1 | C-8 | MINOR | MEMBER-2: while the spinner renders, the client keeps one row more from the buffer than the capture does | out of this piece (the spec, after round 1) |
-| F-9 | 1 | C-3 | MAJOR | MEMBER-3: under wrap, a point on a row of its line below the window was drawn on the last rows | fixed after round 1 |
-| F-10 | 1 | C-5 | MINOR | MEMBER-4: an annotation that could keep less than four cells was kept whole and the popup moved left, against C-5 | fixed after round 1 |
-| F-11 | 1 | C-2 | MINOR | MEMBER-5: a popup that the painter refuses in the terminal mode or on the view of a terminal took its keys | fixed after round 1 |
-| F-12 | 1 | C-1 | MINOR | MEMBER-6: a count kept its newlines, and a count of a newline alone was kept | fixed after round 1 |
-| F-13 | 1 | C-7 | MINOR | MEMBER-7: a frame made after a popup was shown with no frame was given none | fixed after round 1 |
+| F-9 | 1 | C-3 | MAJOR | MEMBER-3: under wrap, a point on a row of its line below the window was drawn on the last rows | fixed after round 1, closed round 2 |
+| F-10 | 1 | C-5 | MINOR | MEMBER-4: an annotation that could keep less than four cells was kept whole and the popup moved left, against C-5 | fixed after round 1, closed round 2 |
+| F-11 | 1 | C-2 | MINOR | MEMBER-5: a popup that the painter refuses in the terminal mode or on the view of a terminal took its keys | fixed after round 1, closed round 2 |
+| F-12 | 1 | C-1 | MINOR | MEMBER-6: a count kept its newlines, and a count of a newline alone was kept | fixed after round 1, closed round 2 |
+| F-13 | 1 | C-7 | MINOR | MEMBER-7: a frame made after a popup was shown with no frame was given none | fixed after round 1, closed round 2 |
 | F-14 | 1 | C-4 | MINOR | MEMBER-8: the pane of a popup is the pane of the focused window; a focus moved by a command moves the popup with it | out of this piece (the spec, after round 1) |
-| F-15 | 1 | C-13 | MINOR | The first walk of mutations (w1) left R5 standing: a count wider than its pane | fixed after round 1 |
-| F-16 | 1 | C-13 | MINOR | The first walk left O3 standing: a key that is no list (the row read only that there was an error) | fixed after round 1 |
-| F-17 | 1 | C-13 | MINOR | The first walk left I3 standing: the name of an entry of the reference was matched by its head | fixed after round 1 |
-| F-18 | 1 | C-13 | MINOR | The first walk left R2 standing: a check of the widths that the fix of F-1 took out | fixed after round 1 |
+| F-15 | 1 | C-13 | MINOR | The first walk of mutations (w1) left R5 standing: a count wider than its pane | fixed after round 1, closed round 2 |
+| F-16 | 1 | C-13 | MINOR | The first walk left O3 standing: a key that is no list (the row read only that there was an error) | fixed after round 1, closed round 2 |
+| F-17 | 1 | C-13 | MINOR | The first walk left I3 standing: the name of an entry of the reference was matched by its head | fixed after round 1, closed round 2 |
+| F-18 | 1 | C-13 | MINOR | The first walk left R2 standing: a check of the widths that the fix of F-1 took out | fixed after round 1, closed round 2 |
+| F-19 | 2 | C-3 | MAJOR | In two panes stacked one over the other the top of the window was asked with the height of the whole buffer area, where the renderer draws the focused pane from a top asked with the height of that pane: a line on the screen drew nothing, a line above the pane was drawn over its first rows | fixed after round 2 |
+| F-20 | 2 | C-3 | MAJOR | MEMBER-1 of the coach: the same under wrap (the wrapped top advanced by the rows of the whole buffer area) | fixed after round 2 |
+| F-21 | 2 | C-3 | MAJOR | MEMBER-2 of the coach: with wrap off a line hidden in a fold takes no row, and the row of a point did not know it | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -134,6 +137,37 @@ The logs are under `GRADE/807/logs/` (not committed).
   head `6fb7ac6a`) is red in one row of `which-key-major-prefix-713.test.ts`, a row through the real client that
   reads the whole popup of which-key in one frame; the same file alone a minute later (`round-2-713-again.log`,
   the load 10.2): 14 pass, 0 fail. The file is not touched by the piece; that row is of chance under a load.
+- **M-20 — under wrap in two panes side by side, measured in round 2** (`fix-r2-b-1.log`, 09:41): with the rows of a
+  line counted on the width of the PANE (tried in the fix), a popup tied to the column 60 of the second line of
+  lines of a hundred cells was drawn on the rows 3 and 4 with its bar at the column 44 (the right edge of the left
+  pane), where the pane's wrapped rows put the point on the row 4. The cursor's own calculation counts on the
+  width of the whole terminal (`getWrappedCursorRow`); the popup follows it, and the point is under "Out of this
+  piece" of the spec.
+- **M-21 — the rows of round 2 seen red before their fix** (`red-round-2-2.log`, 09:39, on the code of round 2,
+  `07b077c1`): `at-point-popup-807.test.ts` 33 pass, 2 fail — the row of two panes stacked one over the other (no
+  popup drawn for the line of the cursor) and the row of a closed fold (the popup ten rows under its line). A
+  first run of the same rows (`red-round-2-1.log`) was red for their setup: the gutter of a buffer of sixty lines
+  is two cells wide (`27 │`, not ` 27 │`).
+
+## Round 2 — 2026-12-22
+
+- **Head:** `07b077c1`, "docs(specs): RECORD-807 — M-19: two reds under the load of another tab after the fix of
+  round 1…". **Grader:** glm-5.4[1m] (started 09:22:56, done 09:33).
+- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET (finding 1); C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET;
+  C-11 MET; C-10, C-12, C-13 DEFERRED. The rows carried: F-1 to F-6, F-9 to F-13 and F-15 to F-18 closed.
+  `GRADE: 8/10`.
+- **Coach:** glm-5.4[1m], started 09:33:45, done 09:36; one line by the finding and two members; its whole answer
+  is `GRADE/807/round-2/COACH.md`. Its lines are the rows F-19, F-20 and F-21 of the table above.
+- **Classes:** one — the window the popup reads is not the window the renderer draws: its top was asked with the
+  height of the buffer area and not of the pane (F-19, F-20, under wrap too); and a line hidden in a fold takes no
+  row (F-21).
+- **Fix:** `atPointPopupOnScreen` asks the top of the window, the row of a point under wrap and the cell of a
+  point with the rows of the pane of the point; with wrap off the row of a point takes the rows a fold hides out
+  (`hiddenLinesIn`), and a popup tied to a line hidden in a fold draws nothing (`hiddenInFold`). The rows of
+  each, seen red before (M-21); the reference and its `.info`. The commit `1704f6f3`, "fix(editor-api): #807 piece 1, round 2 — the popup reads the window of ITS pane…". The
+  criterion C-3 and a point under "Out of this piece" changed in the commit of their own `81e606d5`, "docs(specs): SPEC-807 — after
+  round 2: C-3 says that the window of a popup is the window of its pane…".
+- **Tokens (bytes / 4):** prompt 14579, spec 4414, verdict 704, coach 6143.
 
 ## Round 1 — 2026-12-22
 
@@ -169,4 +203,4 @@ The logs are under `GRADE/807/logs/` (not committed).
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-(not yet: no round has run)
+(not yet: the piece is in its loop; written once at the end)
