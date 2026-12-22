@@ -119,6 +119,59 @@ are `GRADE/839/probes-p3/repl-cap.test.ts` (three rows of the process, seven of 
   (M-2), not from a number. A third was a slip of syntax: the search was quoted with `\|`, a literal
   pipe to `rg`; it is quoted as it was run.
 
+- **M-14 — the rows and their red (00:20 to 00:25, `p3-red-first.log`, `p3-red-first-2.log`).** The two files
+  of rows ran on the clone of main at `2a4df20a` with the files copied in: 25 rows, 3 pass, 22 fail. The three
+  passes pin what main already did and say so in their titles (the list set to `lisp` alone arms nothing in the
+  REPL; `M-/` is not scoped by the list; `Tab` in a buffer of `lisp` inserts a tab). Each red was read as the
+  defect's: the list of two; no popup in the REPL; `Undefined symbol: session-defined-names` (five rows); the
+  names of the session not offered, not once, not in order; and nine rows of the real client waiting for a popup
+  that main never opens there. Two rows were added after that red (the table built again when a name joins, and
+  the row of the manual): both ran on the clone with the file as it stands (`p3-red-first-2.log`, 01:25): 2 fail
+  — the table is not built again on main, and the reference has no entry. The rows are 27.
+- **M-15 — what the rows taught the build, in their order (00:26 to 00:47, `p3-rows-1.log` to `p3-rows-9.log`).**
+  (1) `filter` given a NAME resolves exported functions and builtins only, where `mapcar` given a name resolves
+  in the module: a helper of the module passed by name to `filter` made the module fail at its first use
+  (`Undefined function: cap-not-callable-p`) and four files red; the filter takes an inline lambda since. (2) The
+  cost of the key is paid at every ask: measured below (M-16). (3) Faults of the ROWS, each corrected by a
+  measure: a name taken for "a function a module exports" (`buffer-bury`) that the editor of a test does not load
+  (the row proves its setup since); a word taken for inside a name (`ffer-mi` in `buffer-append-mid`: the
+  characters `append-` stand between); a `no` of the primitive read as `null` where it reads `false`; the reader
+  of the eval of the daemon answering `undefined` for a list (the wire carries a plain array); a form in
+  parentheses never ending in a symbol (the row of Enter takes a bare name, whose value is the function it
+  names); the bar of the popup two cells left of the symbol (the rule of `placePopup`: two leading cells); and
+  three counts by eye (`buffer-append-to` has 16 characters; `   buf` six).
+- **M-16 — the cost on the built code (01:21, `p3-cost-1.log`, `GRADE/839/probes-p3/repl-cap-4.test.ts`; the
+  LEAST of nine runs, the machine under the load of another tab's run: a median there is no time).** With the
+  names of the session 3 (a fresh editor), 50, 500 and 2000: `(session-defined-names)` 0.10, 0.11, 0.73, 3.19
+  ms; the key read at an ask (the fact and the `equal`) 0.11, 0.25, 1.67, 7.12 ms; the table warm 0.17, 0.29,
+  1.84, 8.27 ms; a rebuild (the reset, then the table, the `sort` included) 85.07, 49.61, 70.64, 160.8 ms (the
+  least of five); the hits of `buf` 4.42, 4.95, 6.34, 18.74 ms. The table is 3724 candidates at 2000 names.
+  Before the piece (M-9): a rebuild 31.02 ms, the table warm 0.02 ms. A key with the popup open is not measured
+  again: the keys of the popup did not change (the budget of #807 is that piece's, `RECORD-807`, M-6).
+- **M-17 — a row of #807 red by TIMEOUT under the load, green on both trees after (00:36 to 00:49).** In
+  `p3-rows-3.log` the row `C-4 C-n moves the selection and scrolls the window` of `completion-at-point-807.test.ts`
+  ended by "this test timed out after 5000ms" (6,647 ms with its setup). On the clone of main in the next three
+  minutes (`p3-807-on-main.log`) the same row took 6,842 ms and passed; in `p3-rows-7.log` the file is 46 pass on
+  the branch (111 s), and in `p3-neighbours-b.log` 46 pass (50 s). The lock of the machine was held by a
+  baseline of another tab from 00:28. The same at 01:04 in `p3-neighbours-a.log`: two rows of `mode-page-445`
+  ended by the same timeout; the file is 39 pass on the branch (`p3-neighbours-a2.log`) and on the clone of main
+  (`p3-mode-page-on-main.log`), in the same minute.
+- **M-18 — a red of main among the neighbours (01:21 to 01:24).** `helpful-rich-help.test.ts` is red by its row
+  `help-source-location is nil for a TS primitive` on the branch (`p3-neighbours-c.log`) AND on the clone of main
+  in the minute after (`p3-rich-help-on-main.log`): 9 pass, 1 fail on both. The lookup finds
+  `motions.tlisp:730`, `(defun cursor-move-visible`, a module loaded on main too (`p3-probe-5.log`). Not of this
+  piece; the compare by name of the suite will say whether the baseline of main holds it.
+- **M-19 — the neighbours by search, 46 files in three lists (00:59 to 01:23).** The A list (20 files: the
+  inventories, the rules of the docstrings, the manuals, the pages of the help, the REPL): 20 green after the two
+  reds of M-17 were read and the one below was closed (`p3-neighbours-a.log`, `-a2`, `-a3`, `-a4`). The B list
+  (20 files: the major modes, the keys, SPEC-428, the rules of the docstrings, the completion of the minibuffer,
+  the rows of #807, the help): 20 green (`p3-neighbours-b.log`). The C list (6 files: the help and the two files
+  of the real client): 5 green, 1 red of main (M-18). The one the piece CLOSED in the A list: the frozen page of
+  `helpgrep-run defun` (`special-forms-428.test.ts`, S-8) — the paragraph on the names of the session and the
+  entry of the primitive put three lines that hold the word in the manuals (the count 19 → 22); the row reads
+  them apart the way it reads the five of #805, and says so. The row `C-4 C-n moves the selection` of #807 is
+  at the edge of the limit of Bun on main (M-17): said for #807 under "Out of this piece".
+
 ## Round 1 — not run
 
 ## Evidence (written once, at the end)
