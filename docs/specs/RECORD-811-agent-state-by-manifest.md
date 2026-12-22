@@ -177,7 +177,7 @@ a private HOME that holds no folder of herdr; a rule of the title given its stri
 ## Findings
 
 The rows of the grader are F-1 to F-9; F-10 to F-18 are the MEMBERS of the coach (a place where the class of a
-finding was open and the grader had not named it); F-19 to F-21 were found by the rows and by the neighbours while
+finding was open and the grader had not named it); F-19 to F-22 were found by the rows and by the neighbours while
 the round was fixed.
 
 | ID | Round | Criterion | Severity | The finding | Status |
@@ -203,6 +203,7 @@ the round was fixed.
 | F-19 | 1 | C-7 | MINOR | The example of the manual for `agent-manifests-set` called a variable as a function (`(agent-manifests)`), and the docstring said the same: a new row wrote the example and it threw | fixed after round 1 |
 | F-20 | 1 | C-3 | MINOR | The `source` of the manifest of codebuddy was a string of data that named an issue: `description-rules-447` (R2) red since the build of the piece; the file had never been run on the branch | fixed after round 1 |
 | F-21 | 1 | C-9 | MINOR | The standalone binds 172 names since `regexp-test` (a builtin of the stdlib); the row of `tlisp-reference-469` pinned 171: red since the build of the piece, and that file had never been run on the branch either | fixed after round 1 |
+| F-22 | 1 | C-10 | MINOR | The page of apropos-documentation for `terminal` grew by the three rows of the piece (`agent-of-terminal` is T-Lisp now; a primitive of TypeScript is not on that page); the row S-8 of `special-forms-428` compares that page with the record of main once the rows that later pieces declared are taken out, and the piece had declared none: red since its build | fixed after round 1 |
 
 ## Round 1 — 8/10 (2026-12-23, 00:24 to 00:32; the coach 00:32 to 00:38)
 
@@ -290,7 +291,7 @@ run; the three rules of the first run ask for the strings the row names.
   running, "agentOf(tm) is null" taken for a proof that tm runs — the facts name a program, an agent is nothing
   before a manifest names it): `rows-dev-2-1` to `rows-dev-2-7`.
 - The inventories and the neighbours, each alone: 429 (23), the registry (12), 393 (25), the frozen list (7), the
-  terminal manager (8), the history (22), the view (21), `description-rules-447` (15, after F-20), `tlisp-reference-469` (30, after F-21: 172 names in the standalone), the file of the
+  terminal manager (8), the history (22), the view (21), `description-rules-447` (15, after F-20), `tlisp-reference-469` (30, after F-21: 172 names in the standalone), `special-forms-428` (19, after F-22), the file of the
   shell through `one-here.ts` (9): `neighbours-dev-2-1` (where
   the row of 447 was red), `round-2-neighbours-2`. Twenty more that read the modules, the pages and the inventories:
   `round-2-neighbours-3`.

@@ -138,8 +138,11 @@ rules says so in its first lines.
 - Modules added: `src/tlisp/core/agents/state.tlisp` and 23 files of data; a fixture: the 22 manifests of herdr under
   `test/fixtures/terminal-811b/herdr-remote` (with the text of the Apache 2.0 licence). Neighbours: the four inventories,
   the page readers (424, 425) if a module calls `key-bind` (none does), the page of `agent-of-terminal` in
-  `docs/tmax/tlisp.texinfo`, the rules of docstrings (447: no string of data names a reference — round 1, F-20), the
-  test file of the first piece.
+  `docs/tmax/tlisp.texinfo`, the rules of docstrings (447: no string of data names a reference — round 1, F-20), the reference of the standalone
+  (469: it counts the names the standalone binds; a builtin of the stdlib is one — F-21), the pages of apropos (428: a
+  piece declares the rows it adds to a page of the record — F-22), the test file of the first piece. **The census of
+  the neighbours was too short at the build**: three files that read the whole tree were red on the branch for a day
+  because none had been run on it.
 - Patterns from herdr that the RegExp of JavaScript cannot compile are dropped by the translator and counted
   (the record holds the number).
 
