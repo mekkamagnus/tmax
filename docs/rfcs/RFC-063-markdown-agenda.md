@@ -567,3 +567,31 @@ still opens the default view (one release of grace, then it is removed).
    as a table.
 
    These are pieces 7 and 8 of §13.6. Word wrap inside tables is #842 (a view over the one-line row).
+
+## 15. Every view is a block view; the default is the one-block view `tasks` (the word of the user, 2026-12-22 at about 20:05 and 2026-12-23 at about 00:10)
+
+> "It seems like it should be a block view right?"
+> "tasks, show done" (a dialog of the lead)
+
+Section 13 called the flat list "the default view" as a special case with no blocks. That contradicted §13.1
+(every view is the same function). **Corrected here: there is no special case.**
+
+- **A view is a list of blocks; a block is a header and a filter** (§13.4). The flat list is a view with ONE
+  block.
+- **One block → no header is drawn**: the rows stand alone, sorted by state then file — exactly the screen the
+  user approved (§13.2). **Two or more blocks → every block draws its header and its count**, as org does.
+- **The default view is the saved view `tasks`**: its one block selects every heading that carries a state tag
+  (`todo|next|doing|completed|cancelled`). It is what `M-x markdown-datatable` opens when no view is named, and its
+  buffer is `*Datatable: tasks*`.
+
+| View | Blocks | Each block's filter |
+|---|---|---|
+| `tasks` (the default) | one, "Tasks" | every heading with a state tag |
+| a filtered list | one | the match string typed in the minibuffer |
+| `gtd` (a saved view of the user) | several | To Refile, Next, Waiting For… |
+
+- **The name**: `tasks`. "Todo" is one state among five, so "global todo" is not the name of the list. (The
+  user chose `tasks` over `todo`.)
+- **Completed tasks are shown**, at the bottom in the order of the states, as on the approved screen; one filter
+  (`-completed`) removes them. Org's own todo list hides them; the user chose to see them.
+- **The view `agenda`** (the dated one) arrives with the dates piece, as a saved view whose blocks are days.
