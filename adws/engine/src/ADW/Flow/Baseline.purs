@@ -17,22 +17,27 @@ module ADW.Flow.Baseline
 
 import Prelude
 
-import Data.Array ((:), any, catMaybes, drop, elem, filter, last, length, nub, sort, uncons)
+import Data.Array ((:), all, any, catMaybes, drop, elem, filter, last, length, nub, sort, uncons)
 import Data.Int (fromString)
 import Data.Maybe (Maybe(..))
 import Data.String (drop, endsWith, indexOf, lastIndexOf, length, startsWith, take) as Str
 import Data.String.Common (joinWith, split, trim)
 import Data.String.Pattern (Pattern(..))
 
--- The name of a failing test, as the line gives it after `(fail)`: the time in brackets a reporter
--- adds is dropped, so is a colon that ends it and a `./` that begins it.
+-- The name of a failing test, as the line gives it after `(fail)`: the TIME in brackets a reporter
+-- adds is dropped (`[3ms]`, `[12.34ms]`), so is a colon that ends it and a `./` that begins it.
+-- A bracket group at the end that is not a time is part of the name: the rows of #497 end in
+-- `cells [ ] and [l]`. Until 2026-12-22 any bracket group was dropped, and a name read a second
+-- time lost its own end (the file of its row was not found: #829, the run `b30cd8e3` at 07:19); and
+-- a line of a file of the baseline that ended so was read as another name than the one the suite
+-- prints, which then failed as one that main has not.
 normalize :: String -> String
 normalize s0 =
   let
     s1 = trim s0
 
     s2 = case Str.lastIndexOf (Pattern " [") s1 of
-      Just at | Str.endsWith (Pattern "]") s1 -> Str.take at s1
+      Just at | isTime (Str.drop (at + 2) s1) -> Str.take at s1
       _ -> s1
 
     s3 = trim s2
@@ -40,6 +45,11 @@ normalize s0 =
     s4 = if Str.endsWith (Pattern ":") s3 then Str.take (Str.length s3 - 1) s3 else s3
   in
     if Str.startsWith (Pattern "./") s4 then Str.drop 2 s4 else s4
+  where
+  -- `12.34ms]`, at the very end: the time a reporter adds. Nothing else in brackets is dropped.
+  isTime text = Str.endsWith (Pattern "ms]") text && digits (Str.take (Str.length text - 3) text)
+
+  digits text = Str.length text > 0 && all (\c -> elem c (split (Pattern "") "0123456789.")) (split (Pattern "") text)
 
 -- The failing tests of what a command printed: every line that carries `(fail)` gives the name that
 -- follows it; once each, in order.
@@ -86,6 +96,8 @@ isNoneGiven text = trim text == trim noneGiven
 fileOf :: String -> String -> String
 fileOf text name = go "" (split (Pattern "\n") text)
   where
+  -- Read once more, for a name given as a line prints it; `normalize` drops a TIME alone, so a name read
+  -- twice is the same name (until 2026-12-22 one that ended in a bracket group lost its end).
   wanted = normalize name
 
 

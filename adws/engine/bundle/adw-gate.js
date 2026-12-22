@@ -7608,10 +7608,10 @@ var promptText = function(fr) {
 };
 
 // output/ADW.Flow.Baseline/index.js
+var elem7 = /* @__PURE__ */ elem2(eqString);
 var nub5 = /* @__PURE__ */ nub(ordString);
 var sort2 = /* @__PURE__ */ sort(ordString);
 var map17 = /* @__PURE__ */ map(functorArray);
-var elem7 = /* @__PURE__ */ elem2(eqString);
 var map18 = /* @__PURE__ */ map(functorMaybe);
 var eq22 = /* @__PURE__ */ eq(/* @__PURE__ */ eqArray(eqString));
 var ranOf = function(text) {
@@ -7627,24 +7627,32 @@ var ranOf = function(text) {
   return Nothing.value;
 };
 var normalize = function(s0) {
+  var digits = function(text) {
+    return length3(text) > 0 && all2(function(c) {
+      return elem7(c)(split("")("0123456789."));
+    })(split("")(text));
+  };
+  var isTime = function(text) {
+    return endsWith("ms]")(text) && digits(take3(length3(text) - 3 | 0)(text));
+  };
   var s1 = trim(s0);
   var s2 = function() {
     var v = lastIndexOf2(" [")(s1);
-    if (v instanceof Just && endsWith("]")(s1)) {
+    if (v instanceof Just && isTime(drop3(v.value0 + 2 | 0)(s1))) {
       return take3(v.value0)(s1);
     }
     return s1;
   }();
   var s3 = trim(s2);
   var s4 = function() {
-    var $34 = endsWith(":")(s3);
-    if ($34) {
+    var $35 = endsWith(":")(s3);
+    if ($35) {
       return take3(length3(s3) - 1 | 0)(s3);
     }
     return s3;
   }();
-  var $35 = startsWith("./")(s4);
-  if ($35) {
+  var $36 = startsWith("./")(s4);
+  if ($36) {
     return drop3(2)(s4);
   }
   return s4;
@@ -7690,21 +7698,21 @@ var fileLine = function(l) {
       if (v instanceof Just) {
         return cons(from + v.value0 | 0)(go((from + v.value0 | 0) + 1 | 0));
       }
-      throw new Error("Failed pattern match at ADW.Flow.Baseline (line 111, column 19 - line 113, column 51): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.Baseline (line 123, column 19 - line 125, column 51): " + [v.constructor.name]);
     };
     var places = go(0);
     var begins = filter(function(i) {
       return i === 0 || take3(1)(drop3(i - 1 | 0)(s)) === "/";
     })(places);
-    var $39 = length3(s) === 0 || (blank(s) || !endsWith(".test.ts")(s));
-    if ($39) {
+    var $40 = length3(s) === 0 || (blank(s) || !endsWith(".test.ts")(s));
+    if ($40) {
       return Nothing.value;
     }
     return map18(function(i) {
       return drop3(i)(s);
     })(last(begins));
   }
-  throw new Error("Failed pattern match at ADW.Flow.Baseline (line 100, column 1 - line 100, column 35): " + [l.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.Baseline (line 112, column 1 - line 112, column 35): " + [l.constructor.name]);
 };
 var failuresOf = function(text) {
   var after = function(line) {
@@ -7715,7 +7723,7 @@ var failuresOf = function(text) {
     if (v instanceof Nothing) {
       return Nothing.value;
     }
-    throw new Error("Failed pattern match at ADW.Flow.Baseline (line 49, column 16 - line 51, column 23): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.Baseline (line 59, column 16 - line 61, column 23): " + [v.constructor.name]);
   };
   return nub5(sort2(map17(normalize)(catMaybes(map17(after)(split(`
 `)(text))))));
@@ -7746,12 +7754,12 @@ var fileOf = function(text) {
                 return;
               }
             }
-            throw new Error("Failed pattern match at ADW.Flow.Baseline (line 86, column 1 - line 86, column 37): " + [v.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.Baseline (line 96, column 1 - line 96, column 37): " + [v.constructor.name]);
           };
           if (v instanceof Just) {
-            var $48 = fileLine(v.value0.head);
-            if ($48 instanceof Just) {
-              $tco_var_file = $48.value0;
+            var $49 = fileLine(v.value0.head);
+            if ($49 instanceof Just) {
+              $tco_var_file = $49.value0;
               $copy_lines = v.value0.tail;
               return;
             }
@@ -7772,8 +7780,8 @@ var fileOf = function(text) {
 var escapeRegex = function(text) {
   var special = split("")(".*+?^${}()|[]\\");
   var one = function(c) {
-    var $53 = elem7(c)(special);
-    if ($53) {
+    var $54 = elem7(c)(special);
+    if ($54) {
       return "\\" + c;
     }
     return c;

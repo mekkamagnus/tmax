@@ -2775,6 +2775,32 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     committedIsPublic(b);
   });
 
+  test("a name that ends in a bracket group keeps its end: its file is found and its row runs alone (the rows of #497 end in `cells [ ] and [l]`; on 2026-12-22 at 07:19 the engine cut that end at its second reading of the name, found no file, asked no row, and spent the last reopening of a run on a correction for two rows of chance)", 180_000, () => {
+    const s = source();
+    const bracketed = 'test/unit/edge.test.ts > zs on a tab: "zs" on a line of 27 characters — first column 2, cursor at column 2, cells [ ] and [l]';
+    const standIn = aloneStandIn(s, { chance: [bracketed], calls: [[bracketed]] }); // the row alone, with no name in the baseline before it
+    const baseline = join(s.folder, "baseline.txt");
+    // … and the same name, with its end, in the file of the baseline: read as the whole name there too.
+    const baselineWhole = join(s.folder, "baseline-whole.txt");
+    writeFileSync(baseline, BASELINE);
+    writeFileSync(baselineWhole, BASELINE.replace("test/unit/other.test.ts > never fails here", bracketed));
+    script(s, { build: [versions[0], versions[0]], verdict: [V(9, "minor"), V(9, "minor")] }); // two runs in one box: the answers of the stand-in by run
+    const { box: b, r } = startWith(s, gradedOnAlone(standIn, true, ["--baseline", baseline]));
+    expect([r.code, r.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    expect(r.all).toContain("verified: 1 failures: 0 in the baseline of main, 1 green alone (rows of chance): the receipt says exit code 1");
+    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "final.1", "alone.final.1.1", "alone.final.1.2"]);
+    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", "alone.final.1.2.log"))).toContain(`(pass) ${bracketed} [1ms]`);
+    // the pattern as printed named no row, the one with its separator made wide named the row: its last run is its answer
+    expect(recordOf(b, "alone-final.1.json")).toMatchObject({ chance: [bracketed], runs: [
+      { name: bracketed, file: "test/unit/edge.test.ts", request: "alone.final.1.1", ran: 0, outcome: "not-made" },
+      { name: bracketed, file: "test/unit/edge.test.ts", request: "alone.final.1.2", ran: 1, outcome: "green" },
+    ] });
+    // the same final checks, with the name in the file of the baseline: allowed by name, nothing runs alone
+    const { box: c, r: r2 } = startWith(s, gradedOnAlone(standIn, true, ["--baseline", baselineWhole]), {}, "1a2b3c4d", "bbbbbbbb", ids("1a2b3c4d", "bbbbbbbb"));
+    expect([r2.code, r2.all]).toEqual([0, expect.stringContaining("verified: 1 failures, all in the baseline of main: the receipt says exit code 1")]);
+    expect(reserved(c)).toEqual(["patch.1", "verify.1", "review.1", "final.1"]);
+  });
+
   test("a row of chance is not told to a correction: when one name stays red ALONE and another passes alone, the loop FAILS on the first alone, and the correction after the final checks is told that one, the row of chance named as allowed under it", 180_000, () => {
     const s = source();
     const standIn = aloneStandIn(s, { chance: [CHANCE_1], red: [RED_1], calls: [[OLD_2, CHANCE_1, RED_1], []] });

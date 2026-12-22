@@ -72,4 +72,26 @@ cases =
           expectEq "many" (Just 137) (ranOf "Ran 137 tests across 9 files. [2.30s]\n")
           expectEq "no row named" Nothing (ranOf "error: regex \"x\" matched 0 tests. Searched 1 file (skipping 21 tests)\n")
           expectEq "nothing printed" Nothing (ranOf "")
+    , it "run alone — a name is the same name read once and read twice: the time in brackets is dropped, and a bracket group that is the END of the name stays (the rows of #497 end in `cells [ ] and [l]`: on 2026-12-22, read twice, their end was cut, no file was found for them, and a correction was asked for two rows of chance)"
+        do
+          let
+            name =
+              "#497 — the real client: the keys of a row > tab-ts4-zs (the width of a tab set to 4: zs): \"zs\" on a line: first column 2, cursor at column 2, cells [ ] and [l]"
+
+            log =
+              "bun test v1.4.5\n\ntest/unit/other.test.ts:\n(fail) test/unit/other.test.ts > x > y [3ms]\ntest/unit/hscroll-497-client.test.ts:\n(fail) "
+                <> name
+                <> " [1535.17ms]\n"
+
+          expectEq "read once" name (normalize (name <> " [1535.17ms]"))
+          expectEq "read twice: the same name" name (normalize (normalize (name <> " [1535.17ms]")))
+          expectEq "the file of the row" "test/unit/hscroll-497-client.test.ts" (fileOf log name)
+          -- the other side of a comparison: such a line in a file of the baseline is the whole name
+          expectEq "a name of the baseline" [ name ] (namesOf (name <> "\n"))
+    , it "run alone — what is dropped at the end of a name: a time in brackets (`[3ms]`, `[12.34ms]`), a colon, a `./` at its head; a bracket group at the end that is not a time is part of the name, and the time after one is dropped alone"
+        do
+          expectEq "milliseconds" "a > b" (normalize "a > b [3ms]")
+          expectEq "with a fraction" "a > b" (normalize "a > b [12.34ms]")
+          expectEq "a bracket group, then the time" "a > b [x]" (normalize "a > b [x] [3ms]")
+          expectEq "a bracket group that is no time" "a > b [3 tests]" (normalize "a > b [3 tests]")
     ]
