@@ -14,7 +14,13 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-5 | MINOR | The file prompt of code `f` passed `t` for require-match: a command declared `(interactive "fFile: ")` could not be given the name of a file that does not exist yet, where every file prompt of the editor passes `nil` and the `f` of Emacs takes any name | fixed at the bar (round 1): require-match nil; Q-7; a row |
+| F-2 | 1 | none | MINOR | The invocation with values called `interpreter.eval` directly, where the path without values goes through `executeCommand`: no `SetLastCommand` (so `(last-command)` and the labels of `*Messages*` named the command before), and no evaluation and scope of its own | fixed at the bar (round 1): `executeForms` in the interpreter; `executeCommand` takes the form as data; a row |
+| F-3 | 1 | C-6 | MINOR | The row read `toContain("p")`, which holds for the name of the command itself (`mxi-839-prefix`): the code in the message was not pinned | fixed at the bar (round 1): the row reads the quoted code |
+| F-4 | 1 | C-5 | MINOR | `endsWith("target.txt")` holds for the bare name: the row did not pin that the answer is an absolute path | fixed at the bar (round 1): the row reads the whole path |
+| F-5 | 1 | C-3, C-4 | MINOR | Only the first prompt of the one-code command was read: the text of the second prompt (`Count: `) and the text of the re-opened number prompt were not pinned | fixed at the bar (round 1): both rows read the prompt at each step |
+| F-6 | 1 | none | MINOR | The comment of piece 1 in `command-docstrings-429.test.ts` said "No callable enters" and "with its two" in one breath: the two are of piece 2 | fixed at the bar (round 1) |
+| F-7 | 1 | none | MINOR | The summary of the evidence said the suite was compared with the baseline of `10db9d80`; its log names `23e66639` | fixed at the bar (round 1): the sentence is that of the prompt builder (the kit, not committed); the record (M-10) was right |
 
 ## Measured before round 1
 
@@ -101,3 +107,12 @@ are under `GRADE/839/logs/`; a test ran through `GRADE/839/one.ts`.
   green; `shell-integration` red by its two PTY rows, red alone on the tree of main too; `docstring-reader-448`
   red by three rows in the list under the load of the suite, green alone on the branch AND on the tree of main
   (`p2-nb448-branch.log`, `p2-nb-b-main.log`). Nothing of the piece.
+
+## Round 1 — 2026-12-22
+
+- **Head:** `f5ca5ba8`, `docs(specs): RECORD-839-p2 — M-7 to M-11`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-7 MET; C-8 DEFERRED. Seven MINOR (F-1 to F-7). `GRADE: 9/10` — the bar, at round 1; the loop stops at the first 9.
+- **Coach:** none (a round at the bar).
+- **Classes:** three, each read against the code before the fix. (1) A PROMPT that refused what every prompt of its kind takes (F-1): the file prompt asked for an existing file only; it takes any name now, and the point is put to the user (Q-7). (2) A SECOND DOOR beside the one every command walks (F-2): the invocation with values ran by `eval`, without the last command and without an evaluation of its own. The interpreter gets `executeForms` (forms given as data, evaluated as top-level forms: their own evaluation, the scope), and `executeCommand` takes the form as data — one door for a command with or without arguments. The class is that of piece 1 (a door beside the door). (3) ROWS that read less than their criterion says (F-3, F-4, F-5): a code that a name contains, a path matched by its tail, prompts never read. Each row reads the whole fact now.
+- **Fix:** the commit after this section. Two rows were added (a file name that does not exist yet; the last command of an invocation with arguments); the rows are 16.
+- **Tokens (bytes / 4):** prompt 13807, spec 2291, verdict 890, coach 0.
