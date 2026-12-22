@@ -1,6 +1,7 @@
 # SPEC-839-p3 — completion at the prompt of the REPL: the mode of the REPL in the list, the names of the session offered (#839, piece 3)
 
-Status: built on the recommended options of Q-A to Q-D (posted 2026-12-23 at 00:10); round 1 not run
+Status: built on the decisions of the user of 2026-12-23 (the census: Q-A "Popup in the REPL", Q-C "One by
+one"; Q-B as built) and on the recommended options of Q-F and Q-H (posted 2026-12-23 at 00:10); round 1 not run
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-839-repl-completion.md` beside this file. This file changes only when
@@ -30,13 +31,19 @@ names bound at the top level of the session's global environment.
   the piece of this tab, the debugger is left out.
 - 2026-12-22, about 16:59 (the order of WHICH713, Q-1 of piece 2 of #807): "3" — the trigger of
   the completion arms in the modes of a SETTABLE list; the default was `lisp` and
-  `lisp-interaction`. This piece adds the mode of the REPL to that default (Q-A, on its
-  recommended option).
+  `lisp-interaction`. The decision of 2026-12-23 below adds the mode of the REPL to that default.
 - 2026-12-22, about 23:00 (the word of the lead): "FIRST a census … posted as a question with a
   RECOMMENDED order …; THEN build the FIRST item of the recommended order only, graded as the
   others." The first item is this piece. The lead's words for it (2026-12-22, about 23:50):
   "completion in the REPL (add the REPL's mode to the list of the completion modes; the names
   offered = every callable of the editor plus the names defined in the session)".
+- 2026-12-23, about 00:10 (a dialog of the lead; `LISPENV839-ORDER.md`, its last block), the census of
+  the REPL: **Q-A: "Popup in the REPL (Recommended)"** — the mode of the REPL joins the list of the
+  completion modes: Tab completes at the prompt and the popup opens when the typing rests ("The list
+  the user set on 2026-12-22 grows by one mode"). **Q-B** was not put to the user apart: it stands on
+  its recommended option as built — the names offered are every callable of the editor plus the names
+  defined in the session. **Q-C: "One by one (Recommended)"** — the items 2 to 7 of the census are
+  built one by one, each starting when the one before lands.
 
 ## Criteria
 
@@ -44,7 +51,7 @@ names bound at the top level of the session's global environment.
 |---|---|---|
 | C-1 | THE LIST. `(completion-at-point-modes)` answers `("lisp" "lisp-interaction" "tlisp-repl-mode")` as built; the trigger arms in a buffer whose major mode is `tlisp-repl-mode` and the popup opens there after the pause; nothing arms in a mode outside the list (unchanged); the setter replaces the whole list (unchanged: a list set without the mode of the REPL arms nothing in the REPL); `M-/` is not scoped by the list | `test/unit/repl-completion-839.test.ts`: the rows `C-1 …`; `test/unit/repl-completion-client-839.test.ts`: the first row |
 | C-2 | THE FACT. `(session-defined-names)` takes no argument and answers a list of hashmaps with the keys `name`, `documentation` and `callable`, alphabetical by name: one for every name bound at the TOP LEVEL of the global environment of the editor's interpreter (what evaluation defined: at the prompt, by `eval-buffer`, `eval-defun`, the init file — not a builtin, not a name private to a module). `callable` is `t` when the table of the callables (`callable-command-details`) already holds the name: its value is a function, or a module exports that name with a function value. `documentation` is the first line of the docstring — the third argument of a `defvar`, the docstring of a macro, else the entry of the hand-written table — and `""` when there is none. A fresh editor answers the names its own start defined and nothing else | same file: the rows `C-2 …` (the list compared with the environment read by the other reader; a function, a variable, a macro; the two ways a name is a callable; the documentation of each kind; the order; a name private to a module is absent) |
-| C-3 | THE TABLE, IN ONE ORDER. `completion-at-point-table` offers every callable of the editor and then the names of the session whose `callable` is nil, each name ONCE, the whole in ONE alphabetical order by name; the popup keeps its order (the names that begin with the word first, then the others, alphabetical in each group) with a name of the session between two callables. The table is built once by the generation of the registry and by the names of the session: a name defined by evaluation AFTER the table was read warm — a `defun`, a `defvar`, a `defmacro`, in the REPL or through `editor-eval-tlisp` — is offered at the next ask with no reset; a name defined again with another docstring shows the new line; `completion-at-point-table-reset` forgets the table. The cost: a rebuild stays under 80 ms and the table warm under 1 ms | same file: the rows `C-3 …` (three names defined after a warm read; one row by name; the order between two callables; a variable named like a function of a module offered once; the redefinition with another docstring; the reset; the cost by the clock) |
+| C-3 | THE TABLE, IN ONE ORDER. `completion-at-point-table` offers every callable of the editor and then the names of the session whose `callable` is nil, each name ONCE, the whole in ONE alphabetical order by name; the popup keeps its order (the names that begin with the word first, then the others, alphabetical in each group) with a name of the session between two callables. The table is built once by the generation of the registry and by the names of the session: a name defined by evaluation AFTER the table was read warm — a `defun`, a `defvar`, a `defmacro`, in the REPL or through `editor-eval-tlisp` — is offered at the next ask with no reset; a name defined again with another docstring shows the new line; `completion-at-point-table-reset` forgets the table. The cost is a number of the record, measured before the piece and on its head (a time read under the load of a suite is no time: no row pins it) | same file: the rows `C-3 …` (three names defined after a warm read; one row by name; the order between two callables; a variable named like a function of a module offered once; the redefinition with another docstring; the reset); the record: the cost, M-9 and the evidence of the end |
 | C-4 | THE REPL, THROUGH THE REAL CLIENT. In `*tlisp-repl*` (opened by `SPC e z`): `buf` typed opens the popup after the pause, under the line of the prompt, its bar at the column of the symbol on the screen; the symbol is found after the prompt `TLISP> ` (the prefix begins at the column 7 of the model); `C-n` and `C-p` move the selection; `Tab` puts the row selected in the prompt line and the cursor stands after it; `Enter` with the popup open closes it and evaluates the form (the value is printed, no popup stands after); `Up` with the popup open closes it and recalls the input before; `Escape` leaves the insert state as before; on the second line of a draft the popup stands under that line | `test/unit/repl-completion-client-839.test.ts`: the rows `C-4 …` |
 | C-5 | TAB IN THE REPL. With the popup of the completion open, `Tab` accepts the row selected (C-4). With NO popup open, `Tab` in a buffer of `tlisp-repl-mode` runs `completion-at-point`: the popup opens on a symbol before the cursor and the first row is selected; on a prompt with no symbol before the cursor the popup does not open, the status line says `Completion at point: no symbol before the cursor`, and NO tab character is written. In a buffer of another major mode `Tab` is as before (`insert-tab` in a buffer of `lisp`). The binding is one line of the module of the REPL; no handler of TypeScript changes | `test/unit/repl-completion-client-839.test.ts`: the rows `C-5 …` (the real client); `test/unit/repl-completion-839.test.ts`: the row of a buffer of `lisp` |
 | C-6 | THE REAL PATH OF THE NAMES OF THE SESSION. At the prompt of the real client: `(defvar zz-var …)` then `(defmacro zz-mac …)` typed and evaluated, then `zz-` typed: the popup offers both; `Tab` puts the one selected | `test/unit/repl-completion-client-839.test.ts`: the row `C-6 …` |
@@ -84,25 +91,31 @@ EVAL and no change to `src/`. The logs: `GRADE/839/logs/p3-probe-1.log`, `p3-pro
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1.
 
-- **Q-A (asks)** The default of the list. (a) Three modes: `lisp`, `lisp-interaction`,
+The labels Q-A to Q-C are those of the CENSUS (the decisions above). The points of this tab begin at
+Q-E (they were posted first as Q-A to Q-D of the tab; renamed, so that no label means two things).
+
+- **Q-E (asks)** The default of the list. (a) Three modes: `lisp`, `lisp-interaction`,
   `tlisp-repl-mode` — the words of the lead for this piece; (b) the default is not touched and the
   REPL adds its own mode each time it opens (a list the init file set would be changed by the
-  editor itself). Recommended: (a). State: built on (a).
-- **Q-B (asks)** What "the names defined in the session" are. (a) Every name bound at the top
+  editor itself). Recommended: (a). DECIDED 2026-12-23 (about 00:10): **"Popup in the REPL
+  (Recommended)"**, the Q-A of the census — the list grows by one mode.
+- **Q-F (asks)** What "the names defined in the session" are. (a) Every name bound at the top
   level of the global environment by evaluation — at the prompt, by `eval-buffer`, `eval-defun`,
   the init file: the functions were already among the callables once the cache sees them, so what
   joins is the variables and the macros; (b) only what was typed at the prompt in this session (a
   record of the door a form came by: a door taught one by one is the list of doors again).
-  Recommended: (a). State: built on (a).
-- **Q-C (asks)** `Tab` in the REPL with no popup open. (a) It runs the completion on the symbol
+  Recommended: (a). State: built on (a). The Q-B of the census stands as built and was not put to
+  the user apart; this point says what the built option MEANS, and is still open.
+- **Q-G** `Tab` in the REPL with no popup open. (a) It runs the completion on the symbol
   before the cursor, as `TAB` does in a shell buffer of Emacs and in the REPL of SLY; (b) it keeps
-  writing a tab character. Recommended: (a). State: built on (a). A consequence said here: in the
+  writing a tab character. Recommended: (a). DECIDED with Q-E: the label of the Q-A of the census
+  says "Tab completes at the prompt". A consequence said here: in the
   REPL the binding of the mode runs BEFORE the ghost text and the snippets of the insert state
   (the handler of the insert state asks the mode first: `insert-handler.ts:82-88`); neither was
   measured in the REPL.
-- **Q-D (asks)** M-x does not see a command typed at the prompt (the census). (a) ANOTHER piece:
-  it is the path of M-x with its own rows and its cache; one line under "Out of this piece"; (b)
-  this piece closes it too. Recommended: (a). State: built on (a); for the lead to file.
+- **Q-H (asks)** M-x does not see a command typed at the prompt (the census of this piece, M-8). (a)
+  ANOTHER piece: it is the path of M-x with its own rows and its cache; one line under "Out of this
+  piece"; (b) this piece closes it too. Recommended: (a). State: built on (a); for the lead to file.
 
 ## Out of this piece
 
@@ -120,7 +133,7 @@ text: it is put to the user before round 1.
 - The sources beyond the callables and the names of the session (the words of the buffer, the index
   of #691): as SPEC-807 says, a piece of their own.
 - `Tab` in a buffer of `lisp` (`insert-tab`): the completion on `Tab` is the REPL's alone.
-- The ghost text and the snippets in the REPL (Q-C).
+- The ghost text and the snippets in the REPL (Q-G).
 - The debugger (left out by the user); #835 (a form of several lines at the point); the gaps
   #818 to #822.
 

@@ -81,7 +81,8 @@ are `GRADE/839/probes-p3/repl-cap.test.ts` (three rows of the process, seven of 
   (`command-completion-refresh`), then `(defun zz2-cmd () (interactive) 1)` evaluated at the top
   level, then a refresh: `zz2-cmd` is among the interactive callables (`callable-command-details t`)
   and NOT among the candidates of M-x. A first run of the row (`p3-probe-2b.log`) built the cache
-  AFTER the definition and so proved nothing; the row was corrected. Out of this piece (Q-D).
+  AFTER the definition and so proved nothing; the row was corrected. Out of this piece (Q-H; the
+  point was posted first as Q-D of the tab).
 - **M-9 — the cost, and the order (`p3-probe-2.log`, L; `p3-probe-3b.log`, W, X).** Medians in the
   editor of the process: `(callable-command-details)` 6.26 ms; a rebuild of the table (the reset,
   then the table) 31.02 ms; the table warm 0.02 ms; the hits of `buf` 3.07 ms, of `b` 5.06 ms; the
@@ -103,6 +104,20 @@ are `GRADE/839/probes-p3/repl-cap.test.ts` (three rows of the process, seven of 
   of `Down` in the REPL. `C-n` is `\x0e` (measured then, M-3). The three failures of the first run
   were faults of the probe: a name private to a module read from the top level (`cap-timer`), and
   twice a `.catch` on a value that is not a promise.
+- **M-12 — the decisions of the user on the census, and the labels (2026-12-23, about 00:10 to 00:20).**
+  The order of the tab (`LISPENV839-ORDER.md`, its last block) holds them: Q-A "Popup in the REPL
+  (Recommended)" — the mode of the REPL joins the list, Tab completes at the prompt, the popup opens
+  when the typing rests; Q-B not put apart, as built; Q-C "One by one (Recommended)" — the items 2 to
+  7 one by one. The four points of the tab were posted at 00:10 as Q-A to Q-D: three of those labels
+  were the census's. They are Q-E to Q-H in the spec since; Q-E and Q-G are decided by the label of
+  the Q-A of the census, Q-F (what the built option of Q-B MEANS) and Q-H (M-x: another piece) stand
+  on their recommended options. The spec was changed by its own commit for this (`rules/specs.md`).
+- **M-13 — a correction of my own numbers before they were committed (00:12).** Two sentences of the
+  first census were more than their measure: a search written `"undefine` answers six lines of the
+  WORD `undefined` in TypeScript (the search quoted since names the two forms exactly and answers
+  nothing), and the probe printed the generation ONCE — that it did not move is read from the cache
+  (M-2), not from a number. A third was a slip of syntax: the search was quoted with `\|`, a literal
+  pipe to `rg`; it is quoted as it was run.
 
 ## Round 1 — not run
 
