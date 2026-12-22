@@ -170,21 +170,26 @@ Double-quoted with escape sequences:
 1e3   -1.5e3   2E-4   1e+21
 @end example
 
-A number is an optional sign, the digits of its integer part, a fraction
-(a dot and digits) and an exponent: @code{e} or @code{E}, an optional
-sign and one digit or more.  T-Lisp has one kind of number, the double
-of JavaScript, so @code{1e3} is @code{1000} and @code{2E-4} is
-@code{0.0002}.  An exponent is read only after a digit: @code{1e} is the
-number @code{1} and then the symbol @code{e}, and @code{1.e3} is the
-symbol @code{1.} and then the symbol @code{e3}.
+A number is an optional minus sign, the digits of its integer part, a
+fraction (a dot and digits) and an exponent: @code{e} or @code{E}, an
+optional sign and one digit or more.  A leading plus sign is not read as
+part of a number: @code{+1e3} is a symbol.  T-Lisp has one kind of
+number, the double of JavaScript, so @code{1e3} is @code{1000} and
+@code{2E-4} is @code{0.0002}.  An exponent is read only after a digit:
+@code{1e} is the number @code{1} and then the symbol @code{e}, and
+@code{1.e3} is the symbol @code{1.} and then the symbol @code{e3}.  An
+exponent needs no space after it: @code{1e3x} is the number @code{1e3}
+and then the symbol @code{x}.
 
-The printer writes a number in decimal, and with an exponent when its
-absolute value is @code{1e21} or more, or under @code{0.000001}:
-@code{(number-to-string 1e21)}
-gives @code{"1e+21"}, @code{(number-to-string 1e20)} gives
-@code{"100000000000000000000"} and @code{(number-to-string 1e-7)} gives
-@code{"1e-7"}.  The reader reads back the same number:
-@code{(read-from-string (number-to-string 1e21))} is @code{1e21}.
+The printer writes a finite number that is not zero in decimal, and with
+an exponent when its absolute value is @code{1e21} or more, or under
+@code{0.000001}: @code{(number-to-string 1e21)} gives @code{"1e+21"},
+@code{(number-to-string 1e20)} gives @code{"100000000000000000000"} and
+@code{(number-to-string 1e-7)} gives @code{"1e-7"}.  The reader reads the
+text the printer writes for a finite number back as that number:
+@code{(read-from-string (number-to-string 1e21))} is @code{1e21}.  A
+number too large for the double reads as an infinity and prints
+@code{Infinity}, which the reader reads as a symbol.
 
 @section Special Tokens
 
@@ -1643,8 +1648,9 @@ Files of @ref{Standalone Runtime} says.  The entry of
 Return true when @var{path} exists.  Available in the standalone runtime
 profile.
 
-@code{file-exists-p} is another name of this function in the standalone
-runtime profile (@pxref{Editor API --- Files}).
+@code{file-exists-p} is another name of this operation in the standalone
+runtime profile (@pxref{Editor API --- Files}): the two give the same
+answers.
 @end deffn
 
 @deffn Function directory-files path
@@ -2443,8 +2449,7 @@ profile for command-line work: stdout/stdin, filesystem primitives,
 system primitives, documentation helpers, and standalone module loading.
 It binds @code{make-vector}, @code{aref} and @code{aset}, whose entries
 are under @ref{Editor API --- Strings and Arrays}, and
-@code{file-exists-p}, another name of the @code{file-exists?} of this
-chapter.
+@code{file-exists-p}, another name of @code{file-exists?}.
 
 @section CLI Usage
 
@@ -4368,7 +4373,9 @@ engine cannot take as the length of an array can give its error
 
 In the standalone runtime profile @code{make-vector} makes the same list
 and takes exactly two arguments: a call with another number of arguments
-is the error @samp{make-vector requires exactly 2 arguments}.
+is the error @samp{make-vector requires exactly 2 arguments}.  An
+@var{n} that is not finite (NaN, an infinity) is the error
+@samp{make-vector n must be a finite number}.
 @end deffn
 
 @deffn Function aref array n
@@ -4401,7 +4408,11 @@ in the same way and takes exactly two arguments, but an index that is
 negative or past the end is an error there,
 @samp{aref index N out of range}, where N is the index, and not
 @code{nil}.  That is built and not decided: #440 asks whether it is an
-error or @code{nil} there.
+error or @code{nil} there.  An @var{n} that is not finite (NaN, an
+infinity) is the error @samp{aref index must be a finite number}.  The
+errors are met in this order: another number of arguments; an @var{n}
+that is not a number or not finite; an @var{array} that is neither a
+list nor a string; an index out of range.
 @end deffn
 
 @deffn Function aset array n val
@@ -4429,7 +4440,11 @@ range}, where N is the index.
 
 In the standalone runtime profile @code{aset} changes a list in the same
 way and takes exactly three arguments: a call with another number of
-arguments is the error @samp{aset requires exactly 3 arguments}.
+arguments is the error @samp{aset requires exactly 3 arguments}.  An
+@var{n} that is not finite (NaN, an infinity) is the error
+@samp{aset index must be a finite number}.  The errors are met in this
+order: another number of arguments; an @var{n} that is not a number or
+not finite; an @var{array} that is not a list; an index out of range.
 @end deffn
 
 @node Editor API --- Search
@@ -6403,7 +6418,7 @@ Return @code{#t} if @var{path} exists.
 
 In the standalone runtime profile @code{file-exists-p} is another name
 of @code{file-exists?} (@pxref{Standalone Runtime}): it gives @code{t}
-when the path is there and @code{nil} when it is not, and takes exactly
+when the path is there and @code{false} when it is not, and takes exactly
 one argument, a string.
 @end deffn
 
