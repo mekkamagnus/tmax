@@ -16,11 +16,11 @@ export interface Token {
 }
 
 /**
- * The text of a token the parser reads as ONE number (#440): an optional minus, the digits of the integer
- * part, a fraction, and an exponent (`e` or `E`, an optional sign, one digit or more: `1e3`, `-1.5e3`,
- * `2E-4`, `1e+21`). `TLispParser.isNumber` reads a token by this rule. `TLispTokenizer.readNumber`
- * writes what the rule takes, with one exception that is older than this rule: a dot with no digit after
- * it (`1.`), which the parser reads as a symbol.
+ * The text of a token the parser reads as ONE number (#440): an optional minus sign, one digit or more,
+ * an optional fraction (a dot and one digit or more) and an optional exponent (`e` or `E`, an optional
+ * sign, one digit or more): `42`, `3.14`, `1e3`, `-1.5e3`, `2E-4`, `1e+21`. `TLispParser.isNumber` reads
+ * a token by this rule. `TLispTokenizer.readNumber` writes what the rule takes, with one exception that
+ * is older than this rule: a dot with no digit after it (`1.`), which the parser reads as a symbol.
  */
 export const NUMBER_TOKEN = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 

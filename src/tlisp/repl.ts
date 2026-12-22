@@ -10,21 +10,41 @@ import type { TLispInterpreterImpl } from "./interpreter.ts";
 import type { TLispValue } from "./types.ts";
 import { createNil, createString, valueToString } from "./values.ts";
 import { renderDiagnostic } from "./diagnostic-renderer.ts";
+import { NUMBER_TOKEN, TLispTokenizer } from "./tokenizer.ts";
 
 export interface TLispREPLOptions extends StandaloneProfileOptions {
   input?: NodeJS.ReadStream;
   output?: NodeJS.WriteStream;
 }
 
-/** A character of a symbol, as `isSymbolChar` of the tokenizer reads it (`src/tlisp/tokenizer.ts`). */
-const SYMBOL_CHARACTER = /[a-zA-Z0-9_+\-*/=<>!?&#:]/;
+/** Whether a token of the reader is a symbol: it would take a `#` that follows it (`#` is a character of a symbol). */
+function isSymbolToken(text: string): boolean {
+  const punctuationOrNumber = text === "(" || text === ")" || text === "'" || text === "`" || text === "," || text === ",@"
+    || text.startsWith('"') || NUMBER_TOKEN.test(text) || /^\d+\.$/.test(text);
+  return !punctuationOrNumber;
+}
+
+/**
+ * Whether the reader opens a block comment (`#|`) at AT in SOURCE (#440): only where a token begins. The
+ * text before AT is read with the tokenizer itself: the comment opens unless the last token is a symbol
+ * that ends at AT (`a#|` is the symbol `a#`). It opens after a number (`1#|`: the reader reads `1`, then
+ * the comment), after a parenthesis, after a quote, and after a comment that closed. When the text before
+ * AT does not read, the comment opens: the reader stops before it anyway.
+ */
+function readerOpensCommentAt(source: string, at: number): boolean {
+  const before = new TLispTokenizer().tokenizeWithSpans(source.slice(0, at), "repl");
+  if (Either.isLeft(before)) return true;
+  const last = before.right[before.right.length - 1];
+  if (!last || last.span.end.offset !== at) return true;
+  return !isSymbolToken(last.text);
+}
 
 /**
  * How many parentheses of SOURCE are open outside its strings and its comments, plus the block comments
  * that are open (#440); and at least one while a block comment is open, so that the REPL reads on until
  * each is closed. The REPL gives a form to the evaluation when this gives zero or less (a string or a
  * quote left open is not counted: such a text is given to the evaluation and fails there). A block
- * comment opens as the reader opens it: only where a token begins, never after a character of a symbol.
+ * comment opens exactly where the reader opens one (`readerOpensCommentAt`).
  */
 export function formBalance(source: string): number {
   let depth = 0;
@@ -68,7 +88,7 @@ export function formBalance(source: string): number {
       inComment = true;
       continue;
     }
-    if (ch === "#" && next === "|" && !(i > 0 && SYMBOL_CHARACTER.test(source[i - 1]!))) {
+    if (ch === "#" && next === "|" && readerOpensCommentAt(source, i)) {
       blockDepth = 1;
       i++;
       continue;
