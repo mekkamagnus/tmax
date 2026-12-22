@@ -1,7 +1,9 @@
 # SPEC-839-p3 — completion at the prompt of the REPL: the mode of the REPL in the list, the names of the session offered (#839, piece 3)
 
-Status: built on the decisions of the user of 2026-12-23 (the census: Q-A "Popup in the REPL", Q-C "One by
-one"; Q-B as built) and on the recommended options of Q-F and Q-H (posted 2026-12-23 at 00:10); round 1 not run
+Status: landed on main `1b334cfd` on 2026-12-23 at 05:45, grade 9 at round 1 (glm-5.4[1m]; the six MINOR of the
+round fixed before the landing); piece 3, ITEM 1 of the census of the REPL — built on the decisions of the user of
+2026-12-23 (the census: Q-A "Popup in the REPL", Q-C "One by one"; Q-B as built) and on the recommended options of
+Q-F and Q-H; **the issue STAYS OPEN**: the items 2 to 7 of the census follow, one by one
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-839-repl-completion.md` beside this file. This file changes only when
