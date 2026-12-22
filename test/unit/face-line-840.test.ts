@@ -241,13 +241,13 @@ describe("#840 the reference of T-Lisp", () => {
           const at = line.indexOf("; => ");
           const form = (at < 0 ? line : line.slice(0, at)).trim();
           // the two escapes of the manual in an expected text: `\n` is a newline and `\"` a quote
-          const expected = at < 0 ? undefined : line.slice(at + 5).replace(/\\(["n])/g, (_m, c: string) => (c === "n" ? "\n" : '"'));
+          const expected: string | null = at < 0 ? null : line.slice(at + 5).replace(/\\(["n])/g, (_m, c: string) => (c === "n" ? "\n" : '"'));
           const result = ed.getInterpreter().execute(form);
           const got = result._tag === "Right" ? valueToString(result.right) : `error "${(result.left as { message: string }).message}"`;
           // a frame is read from the buffer after each line, as the editor reads one after a command
           ed.getEditorState();
-          expect([name, form, got]).toEqual([name, form, expected]);
-          if (expected !== undefined) checked++;
+          expect([name, form, got] as (string | null)[]).toEqual([name, form, expected] as (string | null)[]);
+          if (expected !== null) checked++;
         }
         expect([name, checked > 0]).toEqual([name, true]);
       } finally {

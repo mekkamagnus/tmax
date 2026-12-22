@@ -13,11 +13,16 @@
  * on each heading and compares with the words the frame colours.
  */
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { Editor } from "../../src/editor/editor.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { TmaxServer } from "../../src/server/server.ts";
+import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } from "../helpers/tui-client-pty.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -657,4 +662,82 @@ describe("#840 the manual", () => {
       expect(built.split("\n").filter((line) => line.trim() === `-- Function: ${name}` || /^ -- Function: /.test(line) && line.includes(`Function: ${name} `)).length).toBe(1);
     }
   });
+});
+
+describe("#840 THE REAL PATH: the terminal client in a pseudo-terminal", () => {
+  const COLS = 80;
+  const ROWS = 24;
+  const LINK_CODE = "\x1b[38;2;97;175;239m";
+  const KEY_CODE = "\x1b[38;2;152;195;121m";
+  const MODE_CODE = "\x1b[38;2;198;120;221m";
+  const JOURNAL = ["# Daily", "", "## call the bank #next", "use #todo in prose", "but `#next here` is code", "plain line"];
+  /** The codes in force on the cells of WORD in the row of the screen that holds MARK. */
+  const codesOf = (frame: ScreenFrame, mark: string, word: string): string[][] => {
+    const row = frame.cells.findIndex((cells) => cells.map((cell) => cell.text).join("").includes(mark));
+    if (row < 0) throw new Error(`no row of the screen holds ${JSON.stringify(mark)}; the screen:\n${frame.text}`);
+    const line = frame.cells[row]!.map((cell) => cell.text).join("");
+    const at = line.indexOf(word);
+    if (at < 0) throw new Error(`${JSON.stringify(word)} is not on the row ${JSON.stringify(line)}`);
+    return frame.cells[row]!.slice(at, at + word.length).map((cell) => cell.codes);
+  };
+  let server: TmaxServer | undefined;
+  let sockPath: string;
+  let isoHome: string;
+  let previousHome: string | undefined;
+  let previousAutosave: string | undefined;
+  let client: PtyTuiClient | undefined;
+
+  beforeEach(async () => {
+    isoHome = mkdtempSync(join(tmpdir(), "i840-home-"));
+    previousHome = process.env.HOME;
+    previousAutosave = process.env.TMAX_WORKSPACE_AUTOSAVE_MS;
+    process.env.HOME = isoHome;
+    process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
+    // a daemon of the process of the test, on a socket of its own (never the default socket of the machine)
+    server = new TmaxServer(testSocketPath("markdown-tags-840-real"), true);
+    await server.start();
+    sockPath = (server as unknown as { socketPath: string }).socketPath;
+  });
+
+  afterEach(async () => {
+    await client?.stop();
+    client = undefined;
+    if (server) { await (server as unknown as { shutdown: () => Promise<void> }).shutdown?.(); server = undefined; }
+    restoreClientEnv(previousHome, previousAutosave);
+    rmSync(isoHome, { recursive: true, force: true });
+  });
+
+  const openJournal = (): void => {
+    const editor = (server as unknown as { editor: Editor }).editor;
+    executeTlisp(editor, `(progn (buffer-create "daily.md") (switch-to-buffer "daily.md") (buffer-insert-at-position 0 0 ${JSON.stringify(JOURNAL.join("\n"))}) (major-mode-set "markdown") (cursor-move 0 0) nil)`); // the cursor on line 1, column 1: the witness key of the helper reads it there
+  };
+
+  test("a journal buffer shows its tags coloured on the terminal; a tag typed is coloured at the key; a tag in code is not; the screen does not change while nothing is typed", async () => {
+    openJournal();
+    client = startTuiInPty(sockPath, isoHome, COLS, ROWS);
+    await client.waitForFrame((f) => f.text.includes("call the bank #next"), "the journal on the screen", client.mark());
+    await client.takeKeys(); // no key of the test is written before the client takes one
+    const shown = client.frame();
+    // the state tag of a heading: the colour of its face on every cell of the tag
+    expect(codesOf(shown, "call the bank", "#next").map((codes) => codes.includes(LINK_CODE))).toEqual([true, true, true, true, true]);
+    expect(codesOf(shown, "in prose", "#todo").map((codes) => codes.includes(KEY_CODE))).toEqual([true, true, true, true, true]);
+    // a tag in inline code takes no face: its cells are not in the colour of the face of next
+    expect(codesOf(shown, "is code", "#next").map((codes) => codes.includes(LINK_CODE))).toEqual([false, false, false, false, false]);
+    // the words around a tag are not in a colour of a face
+    expect(codesOf(shown, "call the bank", "bank").some((codes) => codes.includes(LINK_CODE) || codes.includes(KEY_CODE))).toBe(false);
+
+    // a tag typed by the keys of the real client: G (the last line), A (the end of the line), the space, the tag, Escape
+    const mark = client.mark();
+    client.write("GA #doing");
+    client.write("\x1b");
+    const typed = await client.waitForFrame((f) => f.text.includes("plain line #doing") && /--NORMAL--/.test(f.text), "the tag typed and the normal state", mark, 30_000);
+    expect(codesOf(typed, "plain line", "#doing").map((codes) => codes.includes(MODE_CODE))).toEqual([true, true, true, true, true, true]);
+
+    // nothing flickers: a second with no key changes no cell of the screen (its text or its codes)
+    const before = client.frame();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const after = client.frame();
+    // every cell with its codes: the text of a cell alone would not show a colour that changed
+    expect(after.cells).toEqual(before.cells);
+  }, 180_000);
 });
