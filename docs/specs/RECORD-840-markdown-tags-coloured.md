@@ -106,6 +106,14 @@ the lock of the machine is no time of the record: it is said so where it stands.
   `s1-typecheck-*.log`). What it says is written here, in a row that joins this table, when it has
   ended: nothing of it is known at the writing of this line.
 
+- **M-13. The names of five logs changed.** Before round 1 was started, the logs of the readings on
+  the base of the branch (`202b0631`) left the names a round reads (`round-1-…`) for names of their
+  own: `round-1-red-on-main.log` is `pre-r1-red-on-main-202b0631.log`;
+  `round-1-red-on-main-b.log` is `pre-r1-red-on-main-b-202b0631.log`;
+  `round-1-red-on-main-tags-2.log`, `-3.log` and `-4.log` are
+  `pre-r1-red-on-main-tags-2.log`, `-3.log` and `-4.log`. M-1b and M-9 name them as they were
+  written. Their content is not changed. The log of M-1 keeps its name (`round-1-red-on-main-2.log`).
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
