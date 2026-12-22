@@ -116,8 +116,8 @@ folder of work cut to `<work>`; no name or path of the user — checked by the s
 ## Measured before round 1 (2026-12-23, 00:05 to 00:13) — M-3
 
 The session that took the piece on measured the three points this record held as READ in the source, and the one the
-spec held as unmeasured (Q-5). The file: `GRADE/811b/measure-read.test.ts`; the logs `round-1-measure-read-*.log`,
-`round-1-red-title-1.log`, `round-1-green-title-2.log` under `GRADE/811b/logs/`. Its first three runs were red by
+spec held as unmeasured (Q-5). The file: `GRADE/811b/measure-read.test.ts`; the logs `round-1-measure-read-6.log` (the run that is whole; its five runs before are `measure-read-dev-N.log`),
+`red-title-1.log`, `round-1-green-title-2.log` under `GRADE/811b/logs/`. Its first three runs were red by
 faults of the MEASURE (a screen handed as one string where the engine takes a list; a private HOME that holds no
 folder of herdr; a rule of the title given its strings in the lines): read from its own errors, one by one.
 
@@ -137,7 +137,7 @@ folder of herdr; a rule of the title given its strings in the lines): read from 
   Measured at every cut of two sequences (OSC 2 ended by BEL; OSC 0 ended by ST): **53 cuts; the title was lost at
   one — the cut between the ESC and the bracket** (a chunk that ends on the ESC and a chunk that begins with the
   bracket: neither holds the start of a sequence). The row is in the file of the piece ("AT EVERY CUT"), seen RED by
-  name on the head before the change (`round-1-red-title-1.log`), green after (`round-1-green-title-2.log`: 28 rows).
+  name on the head before the change (`red-title-1.log`), green after (`round-1-green-title-2.log`: 28 rows).
   The fix has two halves, and the first alone left the row red: the scanner keeps an ESC that ends a chunk, AND the
   door that calls it lets through every chunk that holds an ESC (it let through a chunk that holds a whole start, or
   a chunk after a tail).
