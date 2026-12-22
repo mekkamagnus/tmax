@@ -579,7 +579,7 @@ describe("SPEC-440 — the editor reads with the same reader", () => {
 });
 
 describe("SPEC-440 — the vectors of the standalone runtime", () => {
-  test("S-19 make-vector gives a new list of N elements with VAL in each: the same value every time (a list given twice is one list), a new list at each call, N rounded down, and the empty list for N of zero or less; another number of arguments, an N that is not a number and an N that is not finite are errors; a count too large gives the error of the engine", () => {
+  test("S-19 make-vector gives a new list of N elements with VAL in each: the same value every time (a list given twice is one list), a new list at each call with the very value given in each place, N rounded down, and the empty list for N of zero or less; another number of arguments, an N that is not a number and an N that is not finite are errors; a count too large gives the error of the engine", () => {
     const interpreter = fresh();
     expect(value(interpreter, "(make-vector 3 0)")).toEqual([0, 0, 0]);
     expect(value(interpreter, '(let ((n 3) (val 0)) (make-vector n val))')).toEqual([0, 0, 0]);
@@ -588,8 +588,9 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(value(interpreter, "(make-vector -2 \"a\")")).toEqual([]);
     expect(value(interpreter, "(make-vector 2.9 \"a\")")).toEqual(["a", "a"]);
     expect(value(interpreter, "(length (make-vector 1000000 1))")).toBe(1000000);
-    // the same value every time: INNER is put in each place; a change through the first place is seen through the second
-    expect(value(interpreter, "(let* ((inner (list 1)) (v (make-vector 2 inner))) (aset (aref v 0) 0 9) (aref (aref v 1) 0))")).toBe(9);
+    // the same value every time: INNER itself is put in each place (not a copy); a change through the first place is
+    // seen through the second and in INNER
+    expect(value(interpreter, "(let* ((inner (list 1)) (v (make-vector 2 inner))) (aset (aref v 0) 0 9) (list (aref (aref v 1) 0) (aref inner 0)))")).toEqual([9, 9]);
     // a new list at each call
     expect(value(interpreter, "(let ((a (make-vector 2 0)) (b (make-vector 2 0))) (aset a 0 1) (aref b 0))")).toBe(0);
     // it is a list, and prints as one
@@ -620,6 +621,10 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(value(interpreter, '(aref "é" 0)')).toBe("é");
     expect(value(interpreter, '(aref "abc" 1.9)')).toBe("b");
     expect(value(interpreter, '(aref "ab" 0.9)')).toBe("a");
+    // a fractional index on a list: rounded down to the place below
+    expect(value(interpreter, "(aref '(1 2) 1.9)")).toBe(2);
+    expect(value(interpreter, "(aref (list 1 2) 0.9)")).toBe(1);
+    expect(failure(interpreter, "(aref (list 1) 1.9)").message).toBe("aref index 1 out of range");
     // one unit of UTF-16, not one character: the face is two units (0xD83D and 0xDE00), and b is the third
     expect([1, 2, 3].map((n) => value(interpreter, `(char-code (aref "a😀b" ${n}))`))).toEqual([0xd83d, 0xde00, 98]);
     expect(value(interpreter, '(aref "a😀b" 3)')).toBe("b");
@@ -650,10 +655,13 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(failure(interpreter, '(aref "ab" (- 1e400 1e400))').message).toBe("aref index must be a finite number");
   });
 
-  test("S-21 aset puts VAL in a list at N and gives VAL: the list is changed in place, N is rounded down, and an index that is negative or past the end, a string and another count of arguments are errors; a refused call leaves its list as it was, with no property added, and gives the kind of error named: for an index out of range, an index that is not a number or not finite, a wrong count of arguments, and on a list that is empty", () => {
+  test("S-21 aset puts VAL in a list at N and gives VAL itself (the same value, a list too): the list is changed in place, N is rounded down, and an index that is negative or past the end, a string and another count of arguments are errors; a refused call leaves its list as it was, with no property added, and gives the kind of error named: for an index out of range, an index that is not a number or not finite, a wrong count of arguments, and on a list that is empty", () => {
     const interpreter = fresh();
     expect(value(interpreter, "(let ((array (make-vector 3 0)) (n 1) (val 7)) (aset array n val))")).toBe(7);
     expect(value(interpreter, "(let ((array (list 1 2)) (n 0) (val 9)) (aset array n val) array)")).toEqual([9, 2]);
+    // the value given, the value in the list and the value returned are ONE list: a change through the value
+    // returned is seen in the list and in the value given
+    expect(value(interpreter, "(let* ((val (list 5)) (array (list 0)) (returned (aset array 0 val))) (aset returned 0 9) (list (aref (aref array 0) 0) (aref val 0)))")).toEqual([9, 9]);
     expect(value(interpreter, "(let ((v (list 1 2))) (aset v 1.9 5) v)")).toEqual([1, 5]);
     // every name that holds the list sees the new element
     expect(value(interpreter, "(let ((a (list 1 2 3)) (b nil)) (setq b a) (aset b 2 30) (list (aref a 2) (aref b 2)))")).toEqual([30, 30]);
@@ -849,8 +857,8 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
       const end = all.findIndex((line, index) => index > at && /^( -- |File: tlisp\.info, +Node: |\f)/.test(line));
       return oneLine(all.slice(at, end < 0 ? all.length : end).join("\n"));
     };
-    expect([node("make-vector"), node("aref"), node("aset"), node("file-exists-p"), node("file-exists?")])
-      .toEqual(["Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Files", "Standard Library"]);
+    expect([node("make-vector"), node("aref"), node("aset"), node("file-exists-p"), node("file-exists?"), node("tlisp-form-complete-p")])
+      .toEqual(["Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Strings and Arrays", "Editor API --- Files", "Standard Library", "Editor API --- Miscellaneous"]);
     // the node of each entry in the BUILT manual: the last header of a node above the line of the entry
     const builtNode = (name: string): string => {
       const all = INFO.split("\n");
@@ -906,8 +914,7 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
       expect([lexical.includes(sentence), built.includes(asBuilt(sentence))], sentence).toEqual([true, true]);
     }
     expect(lexicalText).toContain("\n1e3   -1.5e3   2E-4   1e+21\n");
-    // the example line of the entry of tlisp-form-complete-p, in the source and in the built manual
-    // in the entry itself, in the source and in the built manual
+    // the example line of the entry of tlisp-form-complete-p, in that entry in the source and in the built manual
     expect([entry("tlisp-form-complete-p").includes("(tlisp-form-complete-p \"(+ 1 2) #| open\") ; => nil"), builtEntry("tlisp-form-complete-p").includes("(tlisp-form-complete-p \"(+ 1 2) #| open\") ; => nil")]).toEqual([true, true]);
     // the description of tlisp-form-complete-p in the table of the documentation of the editor (its own entry
     // in the table, not any place of the file) says the same of a block comment

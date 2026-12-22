@@ -152,7 +152,10 @@ export class TLispTokenizer {
     return Either.right(null);
   }
 
-  /** Read COUNT characters that belong to no token: a new line begins a line, anything else is a column. */
+  /**
+   * Read COUNT characters without making a token of them here: those of a block comment, or an escaped
+   * character of a string (its text is kept by `readString`). A new line begins a line, anything else is a column.
+   */
   private skipCounted(count: number): void {
     for (let i = 0; i < count && this.pos < this.source.length; i++) {
       if (this.advance() === "\n") {
