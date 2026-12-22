@@ -14,7 +14,24 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (no finding: no round has run) | | | | | |
+| F-1 | 1 | C-8 | MAJOR | A count wider than its rows widened the box and not the rows: a hole in the popup in the client, cells of the row behind dropped in the capture (`src/frontend/render/at-point-popup.ts:111`) | fixed after round 1 |
+| F-2 | 1 | C-8 | MAJOR | The capture began the popup right after a message shorter than its column: the row of a message is not padded (`src/render/capture-frame.ts:119`) | fixed after round 1 |
+| F-3 | 1 | C-3 | MAJOR | Under wrap a line below the window was not refused (the row of the cursor is clamped to the window): the popup was drawn on the last rows of the pane | fixed after round 1 |
+| F-4 | 1 | C-3 | MINOR | The doc of the placing did not name a popup that fits neither under nor over its line | fixed after round 1 |
+| F-5 | 1 | C-2 | MINOR | A popup that was not drawn still took its keys (`src/editor/editor.ts:2954`) | fixed after round 1 |
+| F-6 | 1 | C-1 | MINOR | LINE and COLUMN were checked for their type alone: a line under zero was accepted and kept its keys | fixed after round 1 |
+| F-7 | 1 | C-8 | MINOR | MEMBER-1 of the coach: the client was said to hold blanks right of a popup drawn on the row of a message, where the capture holds the rest of the message | not a defect: measured after round 1 (M-17) |
+| F-8 | 1 | C-8 | MINOR | MEMBER-2: while the spinner renders, the client keeps one row more from the buffer than the capture does | out of this piece (the spec, after round 1) |
+| F-9 | 1 | C-3 | MAJOR | MEMBER-3: under wrap, a point on a row of its line below the window was drawn on the last rows | fixed after round 1 |
+| F-10 | 1 | C-5 | MINOR | MEMBER-4: an annotation that could keep less than four cells was kept whole and the popup moved left, against C-5 | fixed after round 1 |
+| F-11 | 1 | C-2 | MINOR | MEMBER-5: a popup that the painter refuses in the terminal mode or on the view of a terminal took its keys | fixed after round 1 |
+| F-12 | 1 | C-1 | MINOR | MEMBER-6: a count kept its newlines, and a count of a newline alone was kept | fixed after round 1 |
+| F-13 | 1 | C-7 | MINOR | MEMBER-7: a frame made after a popup was shown with no frame was given none | fixed after round 1 |
+| F-14 | 1 | C-4 | MINOR | MEMBER-8: the pane of a popup is the pane of the focused window; a focus moved by a command moves the popup with it | out of this piece (the spec, after round 1) |
+| F-15 | 1 | C-13 | MINOR | The first walk of mutations (w1) left R5 standing: a count wider than its pane | fixed after round 1 |
+| F-16 | 1 | C-13 | MINOR | The first walk left O3 standing: a key that is no list (the row read only that there was an error) | fixed after round 1 |
+| F-17 | 1 | C-13 | MINOR | The first walk left I3 standing: the name of an entry of the reference was matched by its head | fixed after round 1 |
+| F-18 | 1 | C-13 | MINOR | The first walk left R2 standing: a check of the widths that the fix of F-1 took out | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -96,6 +113,49 @@ The logs are under `GRADE/807/logs/` (not committed).
   the lock): `test/unit/capture-size-411.test.ts` was red in one row ("tmax --capture --size 1000x500 gives 500
   lines": 463 read); the same file alone nine minutes later, the lock free (`neighbours-3.log`): 58 pass, 0 fail.
   The file is not touched by the piece; the row is of chance under a load.
+- **M-16 — the first walk of mutations, before round 1** (`w1`, 2026-12-22, the lock taken at 08:37, on `c0867487`;
+  `GRADE/807/landing/w1-walk.log`, a log by mutant under `GRADE/807/logs/mutations-w1/`): the control green (four
+  files of rows alone); 39 of 43 mutants killed; R2, R5, O3 and I3 standing (F-15 to F-18). The walk ran on a
+  copy of the head. A second walk was started by mistake at 08:53 outside the lock (`mutations.ts --help` taken for
+  a label): ended by its pid at once, the copy it made removed by its exact name; the script refuses a label that
+  begins with two dashes since.
+- **M-17 — MEMBER-1 of the coach, measured in round 1** (a row through the real client read against the capture of
+  the state its frame is sent, `fix-r1-e-1.log`): with a message of thirty cells and a popup over its row, the
+  client holds `012345│ row-164567890123456789` on that row and the capture the same: both painters keep the rest
+  of the message right of the popup. The member is not a defect.
+- **M-18 — the rows of round 1 seen red before their fix** (`red-round-1-1.log`, 08:58, on the code of round 1):
+  with the rows of F-1, F-2, F-3, F-5, F-6, F-10 and F-12, `at-point-popup-807.test.ts` 26 pass, 7 fail, each for
+  its finding; through the real client (`fix-r1-b-1.log`, 09:04, the fix begun but the frame not yet corrected)
+  the row of F-13 was red and the row of F-1 read two rows not whole.
+
+## Round 1 — 2026-12-22
+
+- **Head:** `c0867487`, "test(editor-api): #807 piece 1 — three rows the walk of mutations needs (an annotation that
+  is no string; an empty count kept as none; a count narrower than its box, at the right edge); the reducer stores
+  the popup as the message gives it". **Grader:** glm-5.4[1m] (started 08:36:14, done 08:44:14).
+- **Verdict:** C-1 MET; C-2 MET; C-3 NOT MET (finding 3); C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 NOT MET
+  (findings 1, 2); C-9 MET; C-10, C-12, C-13 DEFERRED; C-11 MET. `GRADE: 6/10`.
+- **Coach:** glm-5.4[1m], started 08:45:19, done 08:51; one line by finding and eight members; its whole answer is
+  `GRADE/807/round-1/COACH.md`. Its lines are the rows F-1 to F-14 of the table above: F-1 to F-6 read as the
+  grader wrote them; F-7 (MEMBER-1) was measured and is not a defect; F-8 and F-14 (MEMBER-2, MEMBER-8) are not of
+  the popup and go under "Out of this piece" of the spec; F-9 to F-13 (MEMBER-3 to MEMBER-7) are fixed with their
+  class.
+- **Classes:** (1) what the painters draw is not the model of the popup — a row narrower than its box (F-1, F-10),
+  a splice over a row shorter than the frame (F-2); (2) "the point is on the screen" asked of the line and read
+  clamped (F-3, F-9); (3) a popup that is not drawn takes its keys (F-5, F-11); (4) arguments of the primitive
+  checked less than the others (F-6, F-12); (5) a popup shown with no frame has no frame to hold it (F-13); with
+  them the three survivors of the first walk (F-15 to F-17) and one check the fix took out (F-18).
+- **Fix:** by class: every row padded to the box on the background of the popup and the annotation cut to the room
+  left or left out (`popupWidths`, `renderRow`); the row behind a popup padded to the width in the capture; the
+  row of a position counted from the window of the cursor and not clamped (`getWrappedRowOfPosition` in
+  `buffer-lines.ts`, asked by `atPointPopupOnScreen` under wrap and by the cell of a point); `Editor.popupFormOf`
+  asks the renderer whether the popup is drawn before its keys are read; a line and a column whole numbers from 0,
+  a count of its first line; a frame made after a popup shown with no frame is given it unless a frame holds it;
+  the rows of each, seen red before; the reference and its `.info`. The commit `22923c4d`, "fix(editor-api): #807
+  piece 1, round 1 — close the classes of the three MAJOR and of the MINOR findings…". The criteria changed in the
+  commit of their own `2c027a29`, "docs(specs): SPEC-807 — after round 1: C-1, C-2, C-3, C-5, C-6, C-7 and C-8 say
+  what the code answers after the fixes of the round…".
+- **Tokens (bytes / 4):** prompt 9790, spec 3901, verdict 1032, coach 3333.
 
 ## Evidence (written once, at the end)
 
