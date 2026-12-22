@@ -1,6 +1,6 @@
 # SPEC-440 — vectors in the standalone runtime, `file-exists-p`, and the reader: exponents and block comments (#440)
 
-Status: in grading, branch `l1-440`
+Status: at 9 (round 4, by codex, on `abbfca0e`), branch `l1-440`; the chain of the end comes before the landing
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-440-vectors-reader.md` beside this file. This file changes only when the goal, a
