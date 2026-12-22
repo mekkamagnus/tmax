@@ -178,7 +178,7 @@ a private HOME that holds no folder of herdr; a rule of the title given its stri
 
 The rows of the grader are F-1 to F-9; F-10 to F-18 are the MEMBERS of the coach (a place where the class of a
 finding was open and the grader had not named it); F-19 to F-22 were found by the rows and by the neighbours while
-the round was fixed.
+the round was fixed. F-23 to F-26 are the four of round 2 (all MINOR, at the bar), fixed without another round.
 
 | ID | Round | Criterion | Severity | The finding | Status |
 |---|---|---|---|---|---|
@@ -203,6 +203,10 @@ the round was fixed.
 | F-19 | 1 | C-7 | MINOR | The example of the manual for `agent-manifests-set` called a variable as a function (`(agent-manifests)`), and the docstring said the same: a new row wrote the example and it threw | fixed after round 1 |
 | F-20 | 1 | C-3 | MINOR | The `source` of the manifest of codebuddy was a string of data that named an issue: `description-rules-447` (R2) red since the build of the piece; the file had never been run on the branch | fixed after round 1 |
 | F-21 | 1 | C-9 | MINOR | The standalone binds 172 names since `regexp-test` (a builtin of the stdlib); the row of `tlisp-reference-469` pinned 171: red since the build of the piece, and that file had never been run on the branch either | fixed after round 1 |
+| F-23 | 2 | C-1 | MINOR | The extension of a script was dropped for .js, .mjs and .cjs alone: under bun, the runtime of tmax, `bun run tool.ts` named `tool.ts`; the docstring said "the extension of a script dropped" and no row read a .ts script | fixed at the bar |
+| F-24 | 2 | C-6 | MINOR | After `-c` the first word of the command text was taken for the program: `sh -c "claude -p; sleep 600"` named claude for as long as the shell lived, so the terminal stayed an agent after claude ended | fixed at the bar |
+| F-25 | 2 | C-4 | MINOR | The row of the rule that throws read the prefix of the label alone: a label with the prefix and no message passed it, where the manual and the docstring promise the message | fixed at the bar |
+| F-26 | 2 | none | MINOR | A line of the record named 429, the registry, 393 and the frozen list beside a log that does not hold them (their last run was a log renamed out of the name of the round, on the tree before the fixes were committed) | fixed at the bar |
 | F-22 | 1 | C-10 | MINOR | The page of apropos-documentation for `terminal` grew by the three rows of the piece (`agent-of-terminal` is T-Lisp now; a primitive of TypeScript is not on that page); the row S-8 of `special-forms-428` compares that page with the record of main once the rows that later pieces declared are taken out, and the piece had declared none: red since its build | fixed after round 1 |
 
 ## Round 1 — 8/10 (2026-12-23, 00:24 to 00:32; the coach 00:32 to 00:38)
@@ -290,8 +294,11 @@ run; the three rules of the first run ask for the strings the row names.
   (a filter that left a rule out, `^b` on a line that begins with `a`, a list read before a stand-in was seen
   running, "agentOf(tm) is null" taken for a proof that tm runs — the facts name a program, an agent is nothing
   before a manifest names it): `rows-dev-2-1` to `rows-dev-2-7`.
-- The inventories and the neighbours, each alone: 429 (23), the registry (12), 393 (25), the frozen list (7), the
-  terminal manager (8), the history (22), the view (21), `description-rules-447` (15, after F-20), `tlisp-reference-469` (30, after F-21: 172 names in the standalone), `special-forms-428` (19, after F-22), the file of the
+- The inventories and the neighbours, each alone. **On the tree of the fixes at the bar** (`round-3-neighbours-1`, the
+  last run of each): 429 (23), the registry (12), 393 (25), the frozen list (7), `special-forms-428` (19),
+  `description-rules-447` (15), the terminal manager (8) — all green. Before them, on the tree of the fixes of round 1
+  (`neighbours-dev-2-1`):
+  the history (22), the view (21), `description-rules-447` (15, after F-20), `tlisp-reference-469` (30, after F-21: 172 names in the standalone), `special-forms-428` (19, after F-22), the file of the
   shell through `one-here.ts` (9): `neighbours-dev-2-1` (where
   the row of 447 was red), `round-2-neighbours-2`. Twenty more that read the modules, the pages and the inventories
   (`neighbours-dev-2-3`: there the row of 469 was red; it is green in `round-2-tlisp-reference-469`), twenty after them
@@ -300,6 +307,28 @@ run; the three rules of the first run ask for the strings the row names.
 - The measure M-3 still holds after the changes (`neighbours-dev-2-1`: the translation beside the folder of herdr,
   0 differences; 23 manifests, 131 rules, 28 rules of `contains` alone).
 
-## Round 2
+## Round 2 — 9/10 (2026-12-23, 01:45 to 01:52): THE BAR
 
-(not yet)
+glm-5.4[1m], head `4a8c8ec1`. **The bar: every criterion MET (C-11 DEFERRED to the chain); the 22 rows of round 1
+closed by the grader, one by one; four findings, all MINOR.** The loop stops at its first 9 (the order). The four
+were fixed AT THE BAR, as the pieces before did, without another round:
+
+- **F-23** (C-1): the extension of a script dropped for `.ts` too (`.js`, `.mjs`, `.cjs`, `.ts`): bun, the runtime of
+  tmax, runs scripts of TypeScript. A row reads `bun run /work/tool.ts` → `tool`.
+- **F-24** (C-6): after `-c` an interpreter names NOTHING. A name read from the command text outlives its program:
+  `sh -c "claude -p; sleep 600"` said claude for as long as the shell lived. Nothing needs that name: of one simple
+  command the shell BECOMES the program (its line in the table is the program's own), of a compound text each command
+  has a line of its own. The two rows that pinned `sh -c "claude -p"` → `claude` at the level of the name now read
+  `undefined`, and a row through a real terminal reads the whole corner: `/bin/sh -c "<claude> 3; sleep 12"` is an
+  agent while the stand-in runs, and none after it ended, though the shell lives (`programs` is `["sleep"]`). The
+  first form of that row expected `programs` to be empty: the facts rightly name what runs (`round-3-rows-1.log`).
+- **F-25** (C-4): the row reads the whole label — `tmax_rule_error: Invalid regular expression: missing )` — read
+  first by a probe (`probe-label-2.log`), never from a guess.
+- **F-26** (a line of the record): the four inventories are said with the log that holds their last run
+  (`round-3-neighbours-1`). The grader read the logs closer than the tab had written them.
+
+The file of the piece on the tree of the fixes at the bar: **35 rows** (`round-3-rows-2.log`).
+
+## After the bar: the chain
+
+(the mutation run, the suite by name, the sweep, the typechecks — written when they end)

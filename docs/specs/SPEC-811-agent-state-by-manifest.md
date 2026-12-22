@@ -3,8 +3,9 @@
 - **Issue**: [#811](https://github.com/mekkamagnus/tmax/issues/811) — the second piece of it; the first is
   [SPEC-811-agent-of-terminal.md](SPEC-811-agent-of-terminal.md) (landed `d130172b`).
 - **Status**: built (2026-12-22, 23:25); measured before round 1 (RECORD-811, M-3; one defect of C-2 found and fixed);
-  **round 1: 8/10** (C-8 on one MAJOR finding: the welcome of a first run WAITS for a key — measured, M-4); the twenty
-  findings of the round fixed (RECORD-811, "Round 1"); 34 rows green alone — round 2 not run yet.
+  **round 1: 8/10** (C-8 on one MAJOR finding: the welcome of a first run WAITS for a key — measured, M-4); the twenty-two
+  findings of the round fixed (RECORD-811, "Round 1"); **round 2: 9/10 — THE BAR** (every criterion met; its four MINOR
+  findings fixed at the bar); 35 rows green alone. Not landed yet: the chain runs next (C-11).
 - **Branch**: `issue-811-b`, from `origin/main` `202b0631`, rebased on `2a4df20a` on 2026-12-23.
 
 ## Goal
@@ -92,7 +93,9 @@ rules says so in its first lines.
 
 - **C-1** Facts alone. `terminal-facts` answers the facts of every terminal (or of the one named; `nil` for an id
   that is not there), with one read of `ps` by call; a program is named by its name under an interpreter
-  (`node …/claude` → `claude`; `bun run x.js` → `x`); the name of an agent is nowhere in TypeScript.
+  (`node …/claude` → `claude`; `bun run x.js` → `x`; `bun run x.ts` → `x`), and never from the command text an
+  interpreter is asked for by `-c` (the shell becomes one simple command, or each command has a line of its own: a
+  name read from that text would outlive the program); the name of an agent is nowhere in TypeScript.
 - **C-2** The title. A terminal keeps the last title set by OSC 0 or OSC 2, ended by BEL or ST; a sequence cut
   between two chunks is read whole, AT EVERY cut of the stream — between the ESC and the bracket included (measured,
   RECORD-811 M-3b: 53 cuts, a defect at that one, fixed); a title of another kind (OSC 1, OSC 8, OSC 133) changes
