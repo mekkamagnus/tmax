@@ -10,33 +10,27 @@ import type { TLispInterpreterImpl } from "./interpreter.ts";
 import type { TLispValue } from "./types.ts";
 import { createNil, createString, valueToString } from "./values.ts";
 import { renderDiagnostic } from "./diagnostic-renderer.ts";
-import { NUMBER_TOKEN, TLispTokenizer } from "./tokenizer.ts";
+import { TLispTokenizer } from "./tokenizer.ts";
 
 export interface TLispREPLOptions extends StandaloneProfileOptions {
   input?: NodeJS.ReadStream;
   output?: NodeJS.WriteStream;
 }
 
-/** Whether a token of the reader is a symbol: it would take a `#` that follows it (`#` is a character of a symbol). */
-function isSymbolToken(text: string): boolean {
-  const punctuationOrNumber = text === "(" || text === ")" || text === "'" || text === "`" || text === "," || text === ",@"
-    || text.startsWith('"') || NUMBER_TOKEN.test(text) || /^\d+\.$/.test(text);
-  return !punctuationOrNumber;
-}
-
 /**
- * Whether the reader opens a block comment (`#|`) at AT in SOURCE (#440): only where a token begins. The
- * text before AT is read with the tokenizer itself: the comment opens unless the last token is a symbol
- * that ends at AT (`a#|` is the symbol `a#`). It opens after a number (`1#|`: the reader reads `1`, then
- * the comment), after a parenthesis, after a quote, and after a comment that closed. When the text before
- * AT does not read, the comment opens: the reader stops before it anyway.
+ * Whether the reader opens a block comment (`#|`) at the END of SEGMENT (#440): only where a token begins.
+ * `#` is a character of a symbol, so the comment opens unless the `#` would join the token before it.
+ * That is asked of the tokenizer itself, which classifies no token here: SEGMENT with a `#` appended is
+ * read, and the comment opens unless that `#` became the end of a longer token (`a` gives `a#`: no
+ * comment; `1`, `-1.`, `)`, a quote or a string let the `#` stand alone: the comment opens). When the
+ * text does not read, the comment opens: the reader stops before it anyway.
  */
-function readerOpensCommentAt(source: string, at: number): boolean {
-  const before = new TLispTokenizer().tokenizeWithSpans(source.slice(0, at), "repl");
-  if (Either.isLeft(before)) return true;
-  const last = before.right[before.right.length - 1];
-  if (!last || last.span.end.offset !== at) return true;
-  return !isSymbolToken(last.text);
+function readerOpensCommentAfter(segment: string): boolean {
+  const withHash = new TLispTokenizer().tokenizeWithSpans(`${segment}#`, "repl");
+  if (Either.isLeft(withHash)) return true;
+  const last = withHash.right[withHash.right.length - 1];
+  const joined = last !== undefined && last.text.length > 1 && last.text.endsWith("#") && last.span.end.offset === segment.length + 1;
+  return !joined;
 }
 
 /**
@@ -44,7 +38,10 @@ function readerOpensCommentAt(source: string, at: number): boolean {
  * that are open (#440); and at least one while a block comment is open, so that the REPL reads on until
  * each is closed. The REPL gives a form to the evaluation when this gives zero or less (a string or a
  * quote left open is not counted: such a text is given to the evaluation and fails there). A block
- * comment opens exactly where the reader opens one (`readerOpensCommentAt`).
+ * comment opens exactly where the reader opens one (`readerOpensCommentAfter`). Each opener is asked
+ * about the text since the comment that closed before it only, so that many comments in a text cost
+ * as their length; the whole text is read once for each call, and the REPL calls it once for each
+ * line of a form, as it did before the row.
  */
 export function formBalance(source: string): number {
   let depth = 0;
@@ -53,6 +50,8 @@ export function formBalance(source: string): number {
   let inComment = false;
   // #440: a block comment `#| ... |#`, nested as the reader reads it. Nothing inside it counts.
   let blockDepth = 0;
+  // where the text that a next opener is asked about begins: the start, or after a comment that closed
+  let segmentStart = 0;
 
   for (let i = 0; i < source.length; i++) {
     const ch = source[i]!;
@@ -69,6 +68,7 @@ export function formBalance(source: string): number {
       } else if (ch === "|" && next === "#") {
         blockDepth--;
         i++;
+        if (blockDepth === 0) segmentStart = i + 1;
       }
       continue;
     }
@@ -88,7 +88,7 @@ export function formBalance(source: string): number {
       inComment = true;
       continue;
     }
-    if (ch === "#" && next === "|" && readerOpensCommentAt(source, i)) {
+    if (ch === "#" && next === "|" && readerOpensCommentAfter(source.slice(segmentStart, i))) {
       blockDepth = 1;
       i++;
       continue;

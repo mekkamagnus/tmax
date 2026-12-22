@@ -186,10 +186,12 @@ an exponent when its absolute value is @code{1e21} or more, or under
 @code{0.000001}: @code{(number-to-string 1e21)} gives @code{"1e+21"},
 @code{(number-to-string 1e20)} gives @code{"100000000000000000000"} and
 @code{(number-to-string 1e-7)} gives @code{"1e-7"}.  The reader reads the
-text the printer writes for a finite number back as that number:
-@code{(read-from-string (number-to-string 1e21))} is @code{1e21}.  A
-number too large for the double reads as an infinity and prints
-@code{Infinity}, which the reader reads as a symbol.
+text the printer writes for a finite number back as that number, with
+one exception: a negative zero prints as @code{0} and reads back as
+@code{0}.  @code{(read-from-string (number-to-string 1e21))} is
+@code{1e21}.  A number too large for the double, in absolute value,
+reads as an infinity and prints @code{Infinity} or @code{-Infinity},
+which the reader reads as a symbol.
 
 @section Special Tokens
 
