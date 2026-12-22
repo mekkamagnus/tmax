@@ -83,6 +83,21 @@ runs its line names. The logs are under `GRADE/807p2/logs/` (not committed).
   entry of the reference is matched at a line boundary, its arguments after the name
   (`green-in-8.log`); the setters of the module answer `nil`, as their examples in the reference say
   (`green-in-6.log`).
+- **M-8 — the rows added before round 1, written from reads and probes of the standing code** (2026-12-22,
+  15:25 to 16:05, commit `644d0340`; the green runs `rows-before-r1-6.log` for the piece and
+  `neighbours-pre-r1*.log` for the neighbours, then `round-1-piece.log`, `round-1-client.log`,
+  `round-1-neighbours.log`, `round-1-repaint-and-p1.log` at the head of round 1): the checks the code held
+  that no row saw — each guard of the fire said by its own row (the cursor moved to another line at the same
+  column, another buffer, no source, nothing matching), a popup closed by its own key inside the pause, the
+  arm after an insert that a mapping made (the second path of the handler), the accept refused in another
+  buffer, the stale `M-/` of a session across two frames through the real client, the table read warm and
+  rebuilt by the reset, the DISPLAY shown and the VALUE accepted, and the errors of
+  `run-after`/`cancel-timer` as the reference describes them. The annotation census: **763 of the 1,721
+  callables have no documentation** (`probe-pre-r1-4.log`, the probe `GRADE/807p2/probe-pre-r1.test.ts`,
+  not committed) — the annotation of such a row is the empty string, as C-3's "the first line of its
+  documentation" says for an empty line. These rows were written against the code that already stands (not
+  seen red on it); a check they hold that the code did NOT would have been caught by the mutation run at
+  the 9.
 
 ## Evidence (written once, at the end)
 
