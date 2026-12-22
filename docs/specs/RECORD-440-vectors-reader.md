@@ -352,6 +352,27 @@ a file by whole text refused a text not found once and wrote nothing, as they ar
 - **Not checked by the grader, and not asked by a row:** `definition-form.ts` (it reads tokens, never the text of a number: the census A); the command `eval-defun` itself (S-17 reads the form it would evaluate, with its place); an interactive session of the REPL of the editor; the answer of the REPL of the standalone to an end of its input inside a comment not closed.
 - **Tokens (bytes / 4):** prompt 8174, spec 5724, verdict 2018, coach 0.
 
+## The rebase before the landing — 2026-12-22
+
+Main had moved from `318d44d3` to `10db9d80` (two commits of the engine of the ADW pipeline: no file of this branch). The twenty-seven commits of the branch were rebased on it without a conflict; the head before was `90c14cdd`, the head after is `5b78425f`. A rebase renames the commits of a branch: the sections above name each commit by the sha it had when it was written. Those that the sections and the spec name again are:
+
+- `50d929eb` ("docs(specs): SPEC-440") is now `43ed01e9`.
+- `839aa44a` ("test(tlisp): SPEC-440") is now `83ed5224`.
+- `a2cd95d7` ("fix(tlisp): SPEC-440") is now `f8f95b22`.
+- `1efa8afe` ("docs(specs): SPEC-440") is now `49b98115`.
+- `3382b33d` ("test(tlisp): SPEC-440") is now `3a3b1814`.
+- `9b4073d9` ("fix(tlisp): SPEC-440") is now `a039748f`.
+- `3c6b8a91` ("docs(specs): SPEC-440") is now `dcbf61f9`.
+- `1d931a37` ("test(tlisp): SPEC-440") is now `58a6b5e3`.
+- `ce03ce3b` ("fix(tlisp): SPEC-440") is now `0af9c1e5`.
+- `2caeeb25` ("docs(specs): RECORD-440") is now `6ba14de6`.
+- `5e4b29e6` ("test(tlisp): SPEC-440") is now `0c979244`.
+- `e034c976` ("test(tlisp): SPEC-440") is now `a7634d4c`.
+- `ab893f6f` ("test(tlisp): SPEC-440") is now `9e6d795b`.
+- `46061c6e` ("docs(tlisp): SPEC-440") is now `f829d9ee`.
+
+The four typechecks on the rebased head: exit 0 each (`GRADE/440/typecheck-rebase-1.*.out`). The chain of the end runs on the rebased head: the section Evidence.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
