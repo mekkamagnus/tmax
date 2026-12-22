@@ -457,19 +457,36 @@ ONE format for every view, org's discipline (read in `org-agenda-prefix-format` 
   in org): every title starts on the same column whatever its state or file. A band that is empty vanishes (a row
   with no file, later a row with no date: org's `%?-12t`), so no row carries an empty gap.
 - **Tags flush right, in a second pass.** The rows are built first, then the tags are pushed to the right edge of
-  the window (`org-agenda-align-tags`): a long title never moves the tags of the other rows. A title that would
-  reach the tags is cut with `…`.
+  the window (`org-agenda-align-tags`): a long title never moves the tags of the other rows.
+- **The title WRAPS by default** (the word of the user, 2026-12-22 at about 19:40): "wrap by default. the point is
+  to see the headline fully so that next actions can be decided." A title longer than the room between the file
+  band and the tags continues on the next screen line, **indented under the title column** (the state and the file
+  bands stand on the first line only); the tags sit flush right on the first line. The wrap is on a character
+  boundary: a wide character or an emoji takes two columns and is never cut in two.
+- **A task that wraps is still ONE row to the keys.** The view keeps a line → task map made when it is drawn; `RET`
+  and `t` read the map, so the cursor on any line of a wrapped task acts on that task (org keeps a text property
+  on every line of an entry for the same reason).
+- **The ellipsis is the toggle, OFF by default**: a key (in the `v` menu) cuts every title at the room it has and
+  ends it with `…`, so the view shows more tasks on one screen; the same key brings the wrap back. (Org does the
+  opposite: it cuts by default and a command turns the wrap on. The user chose to see the headline first.)
+- **The tags wrap only by a setting, off by default**: a tag list longer than its room folds onto a second line
+  under the first when the setting is on.
 - **The date band** comes with the dates piece (`Due:`, `Sch:`, `Closed:`): a 10-column band between the file and
   the title, the same discipline (`2 d. late`, `Due 12-24`, `In 3 d.`).
 - **Measured in a real client** at 100 columns and at 80: every title on one column, every tag group ending on the
-  last column. A row pins it (the capture of the screen compared by columns).
+  last column, a wrapped task's continuation lines under its title column. A row pins it (the capture of the screen
+  compared by columns).
+
+**Aside of the user, NOT in this RFC:** the same word wrap is wanted in tables and spreadsheets (markdown tables),
+which org-table and org-spreadsheet cannot do today. It is filed as its own issue, with this section as the model.
 
 ### 13.6 The pieces — EACH LANDS ON ITS OWN (the word of the user: "let each piece land separately so that I can use it as things land")
 
 In the order of value to the user ("the minibuffer and global todo view is most valuable right now"):
 
 1. **The default view is the flat list, in the line format** (§13.2, §13.5): no state headers; the state as a word
-   in its band; sorted by state then file; the tags flush right; the colours of the state words. Usable alone.
+   in its band; sorted by state then file; the tags flush right; the title **wraps by default**, with the line →
+   task map for the keys; the ellipsis toggle and the colours of the state words. Usable alone.
 2. **The filter in the minibuffer** (§13.4, part 1): `/` in the agenda, completion over the tags and the states,
    the match string, the active filter named in the first line, `g` re-applies, `\` clears. Usable alone on top
    of 1.
