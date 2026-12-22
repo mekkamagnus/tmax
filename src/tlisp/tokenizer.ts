@@ -234,8 +234,10 @@ export class TLispTokenizer {
         this.advance();
         this.column++;
         if (this.pos < this.source.length) {
-          const escaped = this.advance();
-          this.column++;
+          const escaped = this.peek();
+          // #440: an escaped character is counted as any character of the string is (`skipCounted`): a new
+          // line written after a backslash begins a line, so that what follows the string has its own place
+          this.skipCounted(1);
           switch (escaped) {
             case "n": result += "\n"; break;
             case "t": result += "\t"; break;
