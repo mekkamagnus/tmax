@@ -401,6 +401,11 @@ describe("SPEC-440 — the reader: a block comment #| ... |#", () => {
       ['"a#| ("', 0],
       ["a #| (", 1],
       ["(#| (", 2],
+      // a #| inside a string opens nothing, though no |# closes it there
+      ['(x "#| (" )', 0],
+      // a #| after a character of a symbol opens nothing, though what follows holds no parenthesis to count
+      ["a#| b", 0],
+      ["(+ 1 a#| b", 1],
     ];
     for (const [text, depth] of balance) expect(formBalance(text), text).toBe(depth);
   });
