@@ -115,4 +115,37 @@ are under `GRADE/839/logs/`; a test ran through `GRADE/839/one.ts`.
 - **Coach:** none (a round at the bar).
 - **Classes:** three, each read against the code before the fix. (1) A PROMPT that refused what every prompt of its kind takes (F-1): the file prompt asked for an existing file only; it takes any name now, and the point is put to the user (Q-7). (2) A SECOND DOOR beside the one every command walks (F-2): the invocation with values ran by `eval`, without the last command and without an evaluation of its own. The interpreter gets `executeForms` (forms given as data, evaluated as top-level forms: their own evaluation, the scope), and `executeCommand` takes the form as data — one door for a command with or without arguments. The class is that of piece 1 (a door beside the door). (3) ROWS that read less than their criterion says (F-3, F-4, F-5): a code that a name contains, a path matched by its tail, prompts never read. Each row reads the whole fact now.
 - **Fix:** the commit after this section. Two rows were added (a file name that does not exist yet; the last command of an invocation with arguments); the rows are 16.
+- **M-12 — the walk `w1-p2` left one mutant standing, I2 (20:22, `w1-p2-walk.log`; the logs under
+  `GRADE/839/logs/mutations-w1-p2/`).** I2 runs the invocation with values by `eval` beside the door: no row read
+  what the door adds. Four probes measured before a row was written (`probe-i2.log` to `probe-i2e.log`): the
+  stack of a Left carries frames only for an undefined symbol; `eval` and `executeForms` called from a row
+  give the SAME frames (no frame of the caller leaks either way); on the real M-x path the hook
+  `debugger-on-error` receives TWO reports of one error — the first with the frames of the command alone
+  (`["car"]`), the second when the accept chain lets the error go on up (`invoke-command`,
+  `interactive-spec-accept`, `funcall`, `minibuffer-accept`, `minibuffer-dispatch-key`); a bare command
+  does the same on main. The row of I2 arms the hook and pins the first report. A first proof was VOID (the
+  walk copies HEAD and the row was not committed: the control showed 16 rows); the commit `e9f4b6c9` was made
+  on a red `typecheck:test` (two names not imported; `8204f015` repairs it), and on the committed head the
+  mutant is killed (`w1-p2-i2-proof-2`: control 17 green, I2 red).
 - **Tokens (bytes / 4):** prompt 13807, spec 2291, verdict 890, coach 0.
+
+## Evidence (written once, at the end)
+
+The criterion marked `(record)` in the spec (C-8) is judged from these lines. The head that lands is
+`8204f015`; the walk and the chain ran on it.
+
+- **Full unit suite:** 9,822 pass, 10 skip, 16 fail, 9,849 rows across 498 files, on `8204f015` (21:14 to
+  21:35, under the lock; `e2-p2-suite.log`). By name against the baseline of main `23e66639` (`--sha`): 14 AS
+  ON MAIN, 2 NEW, 4 GONE (`e2-p2-compare.log`). The two NEW ran alone on the tree of main by the compare (0
+  red) and alone on the BRANCH by the tab (`e2-p2-new-alone-branch.log`, 21:39): `#290 … refs/tags
+  precedence` (`stagehand-log.test.ts`) and `#681 … C-\ shows the view…` (`terminal-view-tui-681.test.ts`),
+  1 pass each: rows of git and of a terminal under the load of the suite. Before the fix of the bar
+  (`bff1f985`, `s2-suite.log`): 9,813 pass, 22 fail, 7 NEW — two of them MINE (the docstring of the accept:
+  M-10), closed. On `6a2ea8f4` (`e1-p2-suite.log`): 9,819 pass, 18 fail, 2 NEW, green alone on both trees.
+- **Sweep:** 64 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml`, the name the sweep of main fails
+  (`e2-p2-sweep.log`, 21:08 to 21:14; the same on `e1-p2`): as on main.
+- **Mutations:** 17 of 17 killed; the control green, each file of rows alone (`w2-p2-walk.log`, on
+  `8204f015`; the logs under `GRADE/839/logs/mutations-w2-p2/`). The first walk (`w1-p2`, on
+  `6a2ea8f4`) killed 16 of 17: I2 stood, its row came (M-12).
+- **Typechecks:** src, test, whole: exit 0, 0, 0 (under the lock, 21:35, `e2-p2-typecheck-*.log`; before the
+  commits, `typecheck-*-p2-9.log`).
