@@ -16,10 +16,15 @@ export interface TLispREPLOptions extends StandaloneProfileOptions {
   output?: NodeJS.WriteStream;
 }
 
+/** A character of a symbol, as `isSymbolChar` of the tokenizer reads it (`src/tlisp/tokenizer.ts`). */
+const SYMBOL_CHARACTER = /[a-zA-Z0-9_+\-*/=<>!?&#:]/;
+
 /**
  * How many parentheses of SOURCE are open outside its strings and its comments, plus the block comments
  * that are open (#440); and at least one while a block comment is open, so that the REPL reads on until
- * each is closed. A form is whole when it gives zero or less.
+ * each is closed. The REPL gives a form to the evaluation when this gives zero or less (a string or a
+ * quote left open is not counted: such a text is given to the evaluation and fails there). A block
+ * comment opens as the reader opens it: only where a token begins, never after a character of a symbol.
  */
 export function formBalance(source: string): number {
   let depth = 0;
@@ -63,7 +68,7 @@ export function formBalance(source: string): number {
       inComment = true;
       continue;
     }
-    if (ch === "#" && next === "|") {
+    if (ch === "#" && next === "|" && !(i > 0 && SYMBOL_CHARACTER.test(source[i - 1]!))) {
       blockDepth = 1;
       i++;
       continue;

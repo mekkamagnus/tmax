@@ -841,7 +841,7 @@ const DOCUMENTATION_DATABASE: DocumentationEntry[] = [
     name: 'tlisp-form-complete-p',
     category: 'eval',
     signature: '(tlisp-form-complete-p source)',
-    description: 'Answer t when SOURCE is ready to be evaluated: the reader finds at least one whole form in it, or a form that is whole and wrong (a closing parenthesis alone), whose error the evaluator reports. Answer nil when the text ends before a form is whole: a list, a string or a block comment not closed, a quote or a comment with nothing after it, a blank text.',
+    description: 'Answer t when SOURCE is ready to be evaluated: the reader finds at least one whole form in it and nothing left open after it, or a form that is whole and wrong (a closing parenthesis alone), whose error the evaluator reports. Answer nil when the text ends before a form is whole: a list, a string or a block comment not closed, a quote, a comment alone (no form before or after it), a blank text.',
     examples: [
       '(tlisp-form-complete-p "(+ 1 2)") ; => t',
       '(tlisp-form-complete-p "(+ 1") ; => nil',
