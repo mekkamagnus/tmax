@@ -68,13 +68,13 @@ The rows are those of `test/unit/vectors-reader-440.test.ts` unless another file
 | C-12 | `#|` opens a comment only where a token begins: `#` alone and `#foo` are the symbols they were on `main`, and in `a#|b|#` the `#` is a character of the symbol `a#`. | S-13 |
 | C-13 | The REPL of the standalone reads a form whose block comment holds an open parenthesis, one whose block comment spans two lines, and a number with an exponent: `formBalance` counts no parenthesis inside a block comment and gives at least one while one is open. | S-15, S-16 |
 | C-14 | The editor reads with the same reader: both paths of its evaluation read an exponent and a nested block comment; `tlisp-form-complete-p` gives `nil` for a text whose block comment, or whose string, is not closed and for a closed block comment that stands alone, and `t` for a whole form followed by a closed block comment; the top-level form after a block comment is found with its own place. | S-17 |
-| C-15 | The colour of a number with an exponent: the syntax engine gives `1e3`, `1.5e3`, `2E-4`, `1e+21` and `2.5E+3` one token of the type number, each a word of its own (`1e3x`, a number and a symbol to the reader, has none); a number without an exponent, a dot with no digit and a minus sign are coloured as before the row. | S-18 |
+| C-15 | The colour of a number with an exponent: the syntax engine gives `1e3`, `1.5e3`, `2E-4`, `1e+21` and `2.5E+3` one token of the type number, each a word of its own (`1e3x`, a number and a symbol to the reader, has none); a number without an exponent and a dot with no digit are coloured as before the row; the word boundaries of the rule are those it had before the row (after a blank a minus sign is not part of the token: `- 1e3` colours `1e3`). | S-18 |
 | C-16 | `(make-vector N VAL)` gives a new list of N elements with VAL in each: the same value every time, a new list at each call, N rounded down, and the empty list for N of zero or less. The errors, in the order the code meets them: another number of arguments is `make-vector requires exactly 2 arguments`; an N that is not a number is `make-vector n must be a number`; an N that is not finite (NaN, an infinity) is `make-vector n must be a finite number`; a count too large for an array is the error of the engine, `Array length must be a positive integer of safe magnitude.` | S-19 |
 | C-17 | `(aref ARRAY N)` gives the element of a list at N, and one unit of UTF-16 of a string at N; N is rounded down; an index that is negative or past the end is `aref index N out of range`. The errors, in the order the code meets them: `aref requires exactly 2 arguments`; `aref index must be a number` (an N that is not a number) or `aref index must be a finite number` (NaN, an infinity); `aref first argument must be a list or string`; an index out of range. | S-20 |
 | C-18 | `(aset ARRAY N VAL)` puts VAL in the list at N, changes it in place and gives VAL; an index that is negative or past the end is `aset index N out of range`. The errors, in the order the code meets them: `aset requires exactly 3 arguments`; `aset index must be a number` (an N that is not a number) or `aset index must be a finite number` (NaN, an infinity); `aset first argument must be a list`; an index out of range. A refused call changes nothing. | S-21 |
 | C-19 | `file-exists-p` gives `t` for a file, a folder and a link to a file, and the Boolean false (which prints as `nil`) for a path that is not there and for a link that leads nowhere. The errors, in the order the code meets them: `file-exists-p requires exactly 1 argument`; `file-exists-p filesystem access is disabled`; `file-exists-p requires a string argument`. `file-exists?` gives the same answers and its messages are those of `main`. | S-22 |
 | C-20 | A `TLispInterpreterImpl` made alone binds none of the four names; the standalone runtime profile binds them to its functions; the API of the editor binds the same names to its own functions, which keep their answers, among them `aref` giving `nil` out of range. No type is added: `src/tlisp/types.ts` is not changed. | S-23; `git diff 318d44d3..HEAD -- src/tlisp/types.ts` is empty |
-| C-21 | Each of the four names has a docstring that `doc` gives after its parameters, true to the code; the function value carries the docstring and the parameters; `apropos` names them. | S-24 |
+| C-21 | Each of the four names has a docstring that `doc` gives after its parameters, true to the code; the function value carries the docstring and the parameters; `apropos` names them; the old name `file-exists?` has none and says so. | S-24 |
 | C-22 | The manual: each name has ONE entry that says what the standalone runtime profile does with it; the chapter Lexical Structure says the exponent and the block comment; the built `tlisp.info` holds each of the sentences the row names (that `tlisp.info` is the build of the committed source is checked at the chain of the end). | S-25; `test/unit/tlisp-reference-469.test.ts`, its rows changed by name |
 | C-23 | No token of the tree is read in another way: the search of the issue finds none in the code of a file of T-Lisp, and the tokenizer of `main` and the tokenizer of the row give the same tokens for the 183 files of T-Lisp of the tree and the 12 texts of T-Lisp between backticks that the tool finds in the sources of TypeScript (seven of them do not read for either reader). `(record)` | `GRADE/440/search-tokens-1.log`, `GRADE/440/compare-readers.log`; the record, "Measured before round 1" |
 | C-24 | THE LIVE PROOF on the binary of the worktree beside the binary of `main`, in a private TMPDIR and HOME: the same script on the two. `(record)` | `GRADE/440/evidence/` |
@@ -90,7 +90,7 @@ counts and the searches:
 | A. Where a number token is made or read through the reader | 6 | `rg -n 'parseFloat\(\|NUMBER_TOKEN\|isNumber\(' src/tlisp src/editor/api src/cli`; the callers of the tokenizer |
 | B. Other scanners of the structure of a text of T-Lisp (two of them through the reader) | 6 | `rg -n -l 'formBalance\|isFormComplete\|balancedParens\|countParens\|parenDepth\|sexpComplete' src bin scripts`; `rg -n 'tlisp-form-complete-p\|buffer-top-level-form-at-point' src --glob '*.tlisp'` |
 | C. Readers of an error of the reader | 3 | `rg -n -e 'TL0002' -e 'TL0001' -e 'Unterminated' -e 'endOfInput' src bin scripts` |
-| D. Readers of a number written in a text, not through the reader, and its printer | 4 | `rg -n '"string-to-number"\|"scan-number-on-line"\|"json-read-from-string"' src` |
+| D. Readers of a number written in a text, not through the reader, and its printers | 5 | `rg -n '"string-to-number"\|"scan-number-on-line"\|"json-read-from-string"' src` |
 | E. Tokens of the tree that the row reads in another way | 0 | `GRADE/440/tools/search-tokens.ts` and `GRADE/440/tools/compare-readers.ts` |
 | F. The doors where a name of the standalone is bound, and who reads that list | 7 | `rg -l 'make-vector\|\baref\b\|\baset\b\|file-exists-p' test tmax-use .chore44-baseline`; `rg -n '\b167\b' test scripts bin` |
 | G. Sentences that promise | 4 | the docstrings, `documentation.ts`, `tlisp.texinfo` and its `.info` |
@@ -128,22 +128,24 @@ text: it is put to the user before round 1. Each is BUILT as its recommended opt
   takes the initial element as its second argument, as the issue writes and as the editor does.
   Recommended: leave (the name of the editor, one form in the two profiles). State: open.
 - **Q-4** `file-exists-p` is the name the editor binds. The Common Lisp of this machine has none
-  (sbcl 2.5.2: `(file-exists-p ".")` is an undefined function, `GRADE/440/probes/sbcl-1.log`, row
-  34); that the name is one of Emacs Lisp is a knowledge of the tab, not a measure of this row. The
-  issue asks for the name beside `file-exists?`. Recommended: leave. State: open.
+  (sbcl 2.5.2: `(fboundp 'file-exists-p)` gives `NIL` and the call is an undefined function, row 1 and
+  row 5 of `GRADE/440/probes/sbcl-4.log`; `probe-file` is its name, rows 3 and 4). That it is a name
+  of Emacs Lisp is a knowledge of the tab, not a measure of this row. The issue asks for the name
+  beside `file-exists?`. Recommended: leave. State: open.
 - **Q-5** An exponent is read only after a digit, so that every token of the tree keeps its reading:
   `1e` is the number `1` and then the symbol `e`, and `1.e3` is the symbol `1.` and then the symbol
   `e3`. Common Lisp reads `1e` as the symbol `1E` and `1.e3` as the number 1000.0 (rows 29 and 31 of
   `GRADE/440/probes/sbcl-3.log`). Recommended: leave; the tokens of Common Lisp are a point of L2.
   State: open.
-- **Q-6** The four names of the standalone take exactly two, two, three and one arguments; the same
-  names of the editor do not read what stands after their last argument. Recommended: leave (the
-  rule of the primitives of the standalone). State: open.
+- **Q-6** The four names of the standalone take exactly two, two, three and one arguments. The three
+  names of vectors of the editor do not read what stands after their last argument; its `file-exists-p`
+  takes exactly one, as the standalone's. Recommended: leave (the rule of the primitives of the
+  standalone). State: open.
 - **Q-7** A number with an exponent has one token of the type number in the editor, where the number
   is a word of its own (one rule of `src/syntax/languages/lisp.ts`): the issue does not name it. The
   rule keeps the word boundaries it had: `1e3x` (the number `1e3` and the symbol `x` to the reader)
-  has no number colour, and a minus sign is not part of the coloured token, as before the row.
-  Recommended: leave. State: open.
+  has no number colour, and a minus sign after a blank is not part of the coloured token, as before
+  the row. Recommended: leave. State: open.
 - **Q-8** The REPL of the standalone reads on while a block comment is open. A string that is not
   closed is not counted: inside a form whose parentheses are open it waits with the form, and alone
   it is given to the evaluation at once and fails there, as on `main`. Recommended: leave.
@@ -151,15 +153,15 @@ text: it is put to the user before round 1. Each is BUILT as its recommended opt
 - **Q-9** `1e3` is the number 1000: T-Lisp has one kind of number. Common Lisp gives the float
   1000.0. Nothing to change: the data model is not decided (the user, 2026-12-10). Recommended:
   leave. State: open.
-- **Q-10** The order in which two errors are met, where both could be: of the three names of the
-  standalone, the index (or the count) is read before the array, so `(aref 5 "x")` is the error of
-  the index; of `file-exists-p`, a disabled file system is refused before the type of the argument.
-  The names of the editor refuse the array first. Recommended: leave (the order of the primitives of
-  `io-ops.ts`). State: open.
-- **Q-11** A count and an index are rounded down (`(make-vector 2.9 0)` has two elements, `(aref v 1.9)`
-  reads the place 1) and a negative count gives the empty list. Common Lisp errors for each
-  (`probes/sbcl-3.log`, rows 18, 32 and 40). The names of the editor do the same. Recommended:
-  leave. State: open.
+- **Q-10** The order in which two errors are met, where both could be: in `aref` and `aset` the index
+  is read before the array, in the standalone as in the editor (`(aref 5 "x")` is the error of the
+  index in both); of `file-exists-p` in the standalone, a disabled file system is refused before the
+  type of the argument. Recommended: leave. State: open.
+- **Q-11** A finite count and a finite index are rounded down (`(make-vector 2.9 0)` has two elements,
+  `(aref '(1 2) 1.9)` gives `2`) and a negative count gives the empty list, in the standalone as in
+  the editor. Common Lisp errors for a size that is not an integer (`probes/sbcl-3.log`, row 40), for
+  an index that is not an integer (rows 18 and 32) and for a negative one (`probes/sbcl-1.log`, row
+  11). Recommended: leave. State: open.
 - **Q-12** A number that is not finite is refused by the three names of the standalone (`make-vector n
   must be a finite number`, `aref index must be a finite number`, `aset index must be a finite
   number`): NaN gave no value and an index NaN wrote out of the list before the row was corrected
@@ -195,6 +197,12 @@ What was found and belongs to another issue. Each line names where it was measur
 - A number too large for the double reads as an infinity: `(* 1.0 1e400)` is Infinity, the printer
   writes `Infinity`, and the reader reads the symbol `Infinity` back (`after-2b.log`). The manual
   says it in its chapter Lexical Structure.
+- The same reader is in the editor, where a number that is not finite is now reachable and the
+  functions are not changed by this row (`probes/editor-nan-1.log`, the API of an editor made in
+  process): the `aref` of the editor with an index NaN gives NO VALUE (undefined); its `aset` with
+  an index NaN gives the value and adds a property `NaN` to the list; its `make-vector` with a count
+  that is not finite gives the error of the engine. In the standalone the three refuse such a number
+  (C-16 to C-18).
 - The tokenizer makes the token `1.` and the parser reads it as the symbol `1.`, before the row as
   after (`before-1.log`, `after-1.log`; Common Lisp reads the number 1: `probes/sbcl-3.log`, row 28).
 - A file of the user (the folder `~/.config/tmax`, the mirror `tlisp-runtime`) is not in the tree:
