@@ -409,3 +409,36 @@ It waited in the queue of the lock from 02:10 (fifth). `GRADE/811b/landing/e1-*.
     row written for it (35 pass, 1 fail): **69 of 69 mutants killed.**
 - The sweep's playbook of Markdown leaves two files in the root of the worktree (`daily/<date>.md`, `test-markdown-full.tex`):
   read, then removed by their exact names.
+### The chain e2 — the Evidence on the head after the second rebase (under the lock from 08:05:55 to 09:51:07; on `ab785c52`, main `c3afc0b6`)
+
+Main had moved by CODE in five files the piece changes (the landing of #839 piece 3), so the whole rule stood: the head was
+rebased, the baseline of the new main was made (`b2`: 25 failures of 9,922 rows), and the chain ran again whole.
+`GRADE/811b/landing/e2-*.log`.
+
+- **The mutation run, once**: the control green (36 rows in the file of the piece); **69 of 69 KILLED**, exit 0.
+- **The full unit suite, once**: 9,958 rows across 502 files; 9,928 pass, 19 fail (main `c3afc0b6`: 25 of 9,922). **By name**:
+  **16 AS ON MAIN, 3 NEW, 9 GONE** (`e2-compare-c3afc0b6.log`). The three NEW names, each run ALONE on the head and read
+  (`logs/landing3-alone-1.log`): `reconnect-ladder` (#301 RemoteEditor.reconnect: 18 rows green), `hscroll-497-client`
+  (`tab-ts4-g$`: 24 green), `server-daemon-hardening` (the guard of 150 s on a file: 17 green) — red only with the suite,
+  by time under its load. Nothing of the piece.
+- **The sweep, once**: 64 passed, 1 failed — `eval-47-tabs-viewport-misc`, at the step of the remote of git, as on main.
+- **The typechecks**: 0, 0, 0. **The cost under the lock**: the engine 4.69 ms by call; the one read of the table of
+  processes 115.4 ms (`logs/e2-measure.log`).
+- On that head, before the chain: the three typechecks 0; eighteen files alone green (`logs/landing2-neighbours-1.log`, and
+  `logs/landing2-tlisp-reference-469.log`: that file ended by a limit of 15 minutes beside the suite of the baseline, and
+  passed whole alone — 30 rows — with a limit of 40).
+
+### Main moved a THIRD time under the chain e2: `c3afc0b6` → `c759c02d` (the landing of #840, thirty commits, with code)
+
+Six files are touched by both: `.chore44-baseline/api-names-static.txt`, `docs/tmax/tlisp.info`, `docs/tmax/tlisp.texinfo`,
+`command-docstrings-429`, `editor-api-registry`, `tlisp-repl-393`. So the whole rule stands once more. **Rebased in two stops**
+(the line of the count: **1740 = the 1735 of main + the five of the piece**; the built manual rebuilt from the merged source
+and read equal to its build, with no line of difference after the first). The head is `a4057c7d`. Read after the rebase,
+since a rebase runs no hook of the commit: no marker of a conflict committed anywhere; the piece differs from main in the
+same 67 files; the registry reads 500 (the four primitives of #840; the piece changes no count of it) and the frozen list
+names `terminal-facts` beside them. **A near miss is written here**: at the second stop the block was five lines and a first
+form of the script indexed it one line short; it refused — and the rest of that command, joined with `;`, STAGED the file
+with its three markers. Nothing was committed: the staged copies were read before the rebase went on (0 marker), and the
+lesson is in the memory of the tab: a step that can refuse is a command of its own.
+- The whole rule on this head: the baseline of `c759c02d` (`b3`, queued at 09:57), the chain `e3` (started when the
+  neighbours of the head are green), then the landing. CHAIN-E3
