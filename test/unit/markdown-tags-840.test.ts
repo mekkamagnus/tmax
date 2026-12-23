@@ -9,7 +9,7 @@
  *
  * The expected values are written HERE, apart from the code of the editor: the word that is coloured and the face
  * it has by hand; its columns are read from the line by a search of the word (`at`). The rule of the agenda scanner
- * is not rewritten: the row of agreement reads the scanner itself (`markdown-agenda-scan-text`, `agenda-spans-of`)
+ * is not rewritten: the row of agreement reads the scanner itself (`markdown-datatable-scan-text`, `markdown-datatable-spans-of`)
  * on each heading and compares with the words the frame colours.
  */
 
@@ -179,11 +179,11 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
       expect(coloured(2)).toEqual([`${at(box, "#next")}:${LINK}`]);
     });
 
-    test("a tag in prose is coloured and is no task of the agenda: the scanner reads headings alone", async () => {
+    test("a tag in prose is coloured and is no task of the datatable: the scanner reads headings alone", async () => {
       await open(["a state tag in prose #todo", "- [ ] a checkbox #next"]);
       expect(faces(ed).length).toBe(2);
       expect(coloured(0)).toEqual([`${at("a state tag in prose #todo", "#todo")}:${KEY}`]);
-      const tasks = executeTlisp(ed, `(length (editor/commands/markdown/agenda/markdown-agenda-scan-text (buffer-text)))`);
+      const tasks = executeTlisp(ed, `(length (editor/commands/markdown/datatable/markdown-datatable-scan-text (buffer-text)))`);
       expect(tasks.value).toBe(0);
     });
   });
@@ -656,7 +656,7 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
 
     test("on each heading the tags the scanner reads are exactly the words the frame colours, columns for columns and in their order; a heading of a fenced block has neither", async () => {
       await open([...HEADINGS, "", "```", "## inside a block #todo", "```"]);
-      const scan = executeTlisp(ed, `(editor/commands/markdown/agenda/markdown-agenda-scan-text (buffer-text))`).value as TLispValue[];
+      const scan = executeTlisp(ed, `(editor/commands/markdown/datatable/markdown-datatable-scan-text (buffer-text))`).value as TLispValue[];
       expect(scan.length).toBe(HEADINGS.length);
       let words = 0;
       for (const heading of scan) {
@@ -668,7 +668,7 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
         const marks = /^ {0,3}#{1,6}/.exec(text)![0];
         const offset = text.indexOf(name, marks.length);
         expect(offset).toBeGreaterThan(0);
-        const spans = executeTlisp(ed, `(editor/commands/markdown/agenda/agenda-spans-of ${JSON.stringify(name)})`).value as TLispValue[];
+        const spans = executeTlisp(ed, `(editor/commands/markdown/datatable/markdown-datatable-spans-of ${JSON.stringify(name)})`).value as TLispValue[];
         const expected = spans.map((span) => {
           const [start, end] = (span.value as TLispValue[]).map((item) => item.value as number) as [number, number];
           return `${offset + start}-${offset + end}`;
@@ -725,7 +725,7 @@ describe("#840 markdown-tags: the tags of a buffer coloured", () => {
 });
 
 describe("#840 the manual", () => {
-  test("the chapter of the agenda of the manual of the editor says how the tags are coloured, and its .info says the same", () => {
+  test("the chapter of the datatable of the manual of the editor says how the tags are coloured, and its .info says the same", () => {
     // the build may break a line of the source at another place: every run of blanks is made one blank
     const source = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf-8").replace(/\s+/g, " ");
     const built = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.info"), "utf-8").replace(/\s+/g, " ");
@@ -745,7 +745,7 @@ describe("#840 the manual", () => {
     expect(source).toContain("the pair whose first element is @code{t} is the face of every tag that is not named");
     expect(built).toContain("the pair whose first element is ‘t’ is the face of every tag that is not named");
     expect(source).toContain("the pair whose first element is @code{t} is the face of every tag that is not named");
-    for (const word of ["markdown-tag-faces-set", "markdown-tags-fontify-buffer", "markdown-agenda-state-tags-set"]) {
+    for (const word of ["markdown-tag-faces-set", "markdown-tags-fontify-buffer", "markdown-datatable-state-tags-set"]) {
       expect(source).toContain(word);
       expect(built).toContain(word);
     }

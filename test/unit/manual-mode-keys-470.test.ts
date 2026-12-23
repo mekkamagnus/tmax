@@ -82,8 +82,8 @@ const MANUAL_LINES = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8").
  * of the plan buffer that `x` opens from the listing of `dired` (that buffer is in no major mode of its own).
  */
 const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
-  agenda: ["agenda"],
   backtrace: ["backtrace"],
+  datatable: ["datatable"],
   dired: ["dired", "dired-delete-plan"],
   grep: ["grep-results"],
   "stagehand-commit": ["stagehand-commit"],
@@ -213,6 +213,7 @@ const sameKey = (key: string): string => {
   if (key === "Enter" || key === "RET" || key === "Return") return "Enter";
   if (key === "Tab" || key === "TAB") return "Tab";
   if (key === "Escape" || key === "ESC" || key === "Esc") return "Escape";
+  if (key === " " || key === "SPC" || key === "Space") return "SPC"; // the space bar: the keymap of a buffer binds it under the name of ONE space (#851), the manual writes SPC
   return key;
 };
 
