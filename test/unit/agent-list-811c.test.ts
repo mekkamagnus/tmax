@@ -66,6 +66,8 @@ const shown = (ed: Editor): { buffer: string; mode: string; line: number; column
   return { buffer: String(value["buffer"]), mode: String(value["mode"]), line: Number(value["line"]), column: Number(value["column"]), top: Number(value["top"]), count: Number(value["count"]), text: String(value["text"]), active: value["active"] === true, input: String(value["input"]) };
 };
 const status = (ed: Editor): string => String(plain(executeTlisp(ed, "(editor-status)")));
+/** The buffers with their recency (the order a switch changes: `buffer-switch` raises the buffer it shows). */
+const orderOf = (ed: Editor): [string, number][] => plain(executeTlisp(ed, '(mapcar (lambda (d) (list (hashmap-get d "name") (hashmap-get d "recency"))) (buffer-list-details))')) as [string, number][];
 
 interface Piece { ed: Editor; work: string; bin: string }
 let piece: Piece;
@@ -318,21 +320,24 @@ describe("#811 piece 2 — the rows of the list, in the editor of the process", 
     expect(after.text).toBe(before.text);
   });
 
-  test("C-5 C-g leaves the buffer, the cursor and the top of the opening, and the order of the buffers is not changed; a prompt opened over the list gives the place back first", { timeout: 60_000 }, async () => {
+  test("C-5 C-g leaves the buffer, the cursor and the top of the opening, and the recency of every buffer but the view is as it was; with no row selected the buffer of the opening is back; a prompt opened over the list gives the place back first", { timeout: 60_000 }, async () => {
     const ed = piece.ed;
     const agent = await terminalIn(join(piece.work, "alpha"));
     tableOf([agent, "claude"]);
     const view = viewOf(agent);
     executeTlisp(ed, "(progn (cursor-move 20 3) (viewport-top-set 5))");
-    const before = { ...shown(ed), order: plain(executeTlisp(ed, "(buffer-list)")) };
+    const before = { ...shown(ed), recency: orderOf(ed) };
     expect(before.line).toBe(20);
     expect(before.top).toBe(5);
     await openList(ed);
     expect(shown(ed).buffer).toBe(view);
     await ed.handleKey("C-g");
-    const after = { ...shown(ed), order: plain(executeTlisp(ed, "(buffer-list)")) };
+    const after = { ...shown(ed), recency: orderOf(ed) };
     expect(after).toMatchObject({ buffer: before.buffer, mode: "normal", line: 20, column: 3, top: 5, active: false });
-    expect(after.order).toEqual(before.order);
+    // the recency of every buffer but the view is as it was: the return switches without raising the buffer of
+    // the opening. (The view alone rises: it is written to while it is shown, as any buffer that is written to
+    // — RECORD-811-the-list-of-the-agents, M-10.)
+    expect(after.recency.filter(([name]) => name !== view)).toEqual(before.recency.filter(([name]) => name !== view));
     // with NO row selected (a word no row holds) the buffer of the opening is back; a row again: the view again
     await openList(ed);
     expect((await type(ed, "zz")).length).toBe(0);
@@ -372,12 +377,17 @@ describe("#811 piece 2 — the rows of the list, in the editor of the process", 
     expect([shown(ed).buffer, shown(ed).line, shown(ed).column, plain(executeTlisp(ed, '(hashmap-get (minibuffer-state-get) "prompt")'))]).toEqual([atOpening, 3, 2, "Over: "]);
   });
 
-  test("C-6 Enter gives the keys to the terminal of the row: the terminal mode, the buffer of the opening; a terminal that ended while the list was open starts nothing", { timeout: 60_000 }, async () => {
+  test("C-6 Enter gives the keys to the terminal of the row: the terminal mode, the buffer of the opening; a word no row holds picks nothing; a terminal that ended while the list was open starts nothing", { timeout: 60_000 }, async () => {
     const ed = piece.ed;
     const agent = await terminalIn(join(piece.work, "alpha"));
     tableOf([agent, "claude"]);
     const atOpening = shown(ed).buffer;
     await openList(ed);
+    // a word no row holds: Enter picks nothing (a match is required) and the list stays open
+    expect(await type(ed, "zz")).toHaveLength(0);
+    await ed.handleKey("Enter");
+    expect([shown(ed).active, shown(ed).mode, plain(executeTlisp(ed, "(shell-active-terminal-id)"))]).toEqual([true, "mx", null]);
+    expect(await type(ed, "\x7f\x7f")).toHaveLength(1);
     await ed.handleKey("Enter");
     expect([shown(ed).mode, shown(ed).active, shown(ed).buffer, plain(executeTlisp(ed, "(shell-active-terminal-id)"))]).toEqual(["terminal", false, atOpening, agent]);
     executeTlisp(ed, "(shell-exit)");
@@ -585,7 +595,7 @@ describe("#811 piece 2 — the reference and the inventories", () => {
     expect(agent).toMatch(/@code\{alive\} \(whether the shell of the terminal runs\), @code\{title\}/);
     expect(agent).toMatch(/@code\{output-ago\} \(the milliseconds since the last output of the terminal, or @code\{nil\} when it never wrote/);
     expect(entry(source, "Command", "agent-list")).toMatch(/read once, when the list opens/);
-    expect(entry(source, "Function", "terminal-view-preview")).toMatch(/the mode of the editor stays and the order of the buffers is not changed/);
+    expect(entry(source, "Function", "terminal-view-preview")).toMatch(/the mode of the editor stays\./);
   });
 
   test("C-9 the examples of the six entries answer what they say, in a fresh editor", { timeout: 60_000 }, async () => {
@@ -618,7 +628,7 @@ describe("#811 piece 2 — the reference and the inventories", () => {
     expect(section).toMatch(/the one that wrote last first/);
     expect(section).toMatch(/The agents are read once, when the list opens/);
     expect(section).toMatch(/A terminal whose agent ended is no agent and is not in the list/);
-    for (const sentence of ["Open the list of the agents that run in the terminals of the editor", "The List of the Agents", "No agent runs in a terminal", "the agents are read once, when the list opens"]) {
+    for (const sentence of ["Node: The List of the Agents, Prev: The View of a Terminal", "Open the list of the agents that run in the terminals of the editor", "No agent runs in a terminal", "the agents are read once, when the list opens"]) {
       expect(built.toLowerCase().includes(sentence.toLowerCase()), sentence).toBe(true);
     }
   });

@@ -8138,8 +8138,8 @@ no view.
 @deffn Function terminal-view-preview id
 Show the view of the terminal @var{id} behind an open prompt, as the
 preview of a list: as @code{terminal-view-show} does, but the mode of the
-editor stays and the order of the buffers is not changed.  The stack of the
-completion shows the buffer of the opening again when the prompt closes.
+editor stays.  The stack of the completion shows the buffer of the opening
+again when the prompt closes.
 Give the name of the view, or @code{nil} when that terminal has no view.
 @example
 (terminal-view-preview "term-no-such-one")                                ; => nil

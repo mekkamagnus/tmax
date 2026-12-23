@@ -151,15 +151,13 @@ scrolls the window and the cursor stays on its row."
     (viewport-top-set (if (> top 0) top 0))
     nil))
 
-(defun terminal-view-display (id silent)
+(defun terminal-view-display (id)
   "Make the buffer shown the view of the terminal ID: its text up to date, the cursor on its last line and the top
-of the view where that line is the last row. The buffer is switched to as `buffer-switch' does, or without
-changing the order of the buffers when SILENT is t. Gives the name of the view, or nil when that terminal has no
-view."
+of the view where that line is the last row. Gives the name of the view, or nil when that terminal has no view."
   (let ((name (terminal-view-name id)))
     (if name
         (progn
-          (if silent (buffer-switch-silent name) (buffer-switch name))
+          (buffer-switch name)
           (if (not (string= (major-mode-get) "terminal-view-mode"))
               (major-mode-set "terminal-view-mode"))
           (terminal-view-sync name)
@@ -170,7 +168,7 @@ view."
 (defun terminal-view-show (id)
   "Show the view of the terminal ID: its text up to date, the cursor on the last line, the normal mode.
 Gives the name of the view, or nil when that terminal has no view."
-  (let ((name (terminal-view-display id nil)))
+  (let ((name (terminal-view-display id)))
     (if name
         (progn
           (editor-set-mode "normal")
@@ -180,13 +178,13 @@ Gives the name of the view, or nil when that terminal has no view."
           name)
       nil)))
 
-;; #811 piece 2: the preview of the list of the agents. The stack of the completion keeps the buffer of the
-;; opening and shows it again when the prompt closes; the view follows what the program writes while it is shown.
+;; #811 piece 2: the preview of the list of the agents. The stack of the completion keeps the buffer of the opening
+;; and shows it again (without raising its recency) when the prompt closes; the view follows what the program
+;; writes while it is shown.
 (defun terminal-view-preview (id)
   "Show the view of the terminal ID behind an open prompt, as the preview of a list: as `terminal-view-show' does,
-but the mode of the editor stays and the order of the buffers is not changed. Gives the name of the view, or nil
-when that terminal has no view."
-  (terminal-view-display id t))
+but the mode of the editor stays. Gives the name of the view, or nil when that terminal has no view."
+  (terminal-view-display id))
 
 (defun terminal-view-refresh ()
   "Bring the view shown up to date with what its program wrote; the follow rule.
