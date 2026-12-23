@@ -300,6 +300,7 @@ The one failure is the same playbook the three times, `eval-47-tabs-viewport-mis
 ### The landing
 
 Not yet: the push waits for the lead (the remote `issue-851` is stale at `100a090a`, the commits before the first rebase). The line is written by the commit of the Status.
+- **Landed on main `7ecefd06` on 2026-12-23 at 21:54**: `git push origin issue-851:main`, a fast-forward from `7e3f8379` without force; origin/main read at the head. The content check had run at `7ecefd06` just before (exit 0). The ONE comment on #851 (the spec path, the grade, what was measured, the questions as built, what is left): https://github.com/mekkamagnus/tmax/issues/851#issuecomment-7995251001; the issue closed at 21:56. The remote `issue-851` stayed stale at `100a090a`: the lead drops it. This line and the Status of the spec are the commit after the landing.
 
 ### The slips of the tab (each cost a run; none reached main)
 

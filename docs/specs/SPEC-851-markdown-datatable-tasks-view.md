@@ -1,6 +1,6 @@
 # SPEC-851 — the datatable, piece 1: the default view is the flat list of tasks, in the line format, with the wrap and the keys of the list; the rename from the agenda (RFC-063 §13.2, §13.5, §13.6, §14.3, §15, §16) (#851)
 
-Status: in grading, branch `issue-851`, from main `c759c02d` (planned on 2026-12-23 at 09:00; the piece built at `1835168b`; round 1 on 2026-12-23 at 13:40)
+Status: landed on main `7ecefd06` on 2026-12-23 at 21:54, grade 9 at round 1 (glm-5.4[1m]); the code head `5be74a87`, rebased twice (on `e78d84f6`, then on `7e3f8379`), the heavy runs of the end on it (the chain `e3`); the issue is closed; the comment: https://github.com/mekkamagnus/tmax/issues/851#issuecomment-7995251001
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-851-markdown-datatable-tasks-view.md` beside this file. This file changes only
