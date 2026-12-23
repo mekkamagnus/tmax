@@ -259,6 +259,16 @@ beside it. The clock is local.
   `logs/seam-readers-3.log`, the loads 13 and 50). It runs again when the lock is free; it is not read green here.
   **A baseline of main `7e3f8379` was being made under the lock at 19:31** (by another tab or the lead): the chain of
   this piece needs exactly that one — look for it under `tmax-lead-captures/baselines/` before one is made again.
+- **M-22 — a correction of two counts of this record, read from the lists** (2026-12-23 at 19:50): the pattern of the
+  whole-tree readers names **41** files, not 43 (`ls test/unit | grep -E 'page|help|…|registry' | wc -l`); the two
+  batches ran 38 of them, and the three others are the inventories — `chore44-baseline-inventory`,
+  `command-docstrings-429`, `editor-api-registry` — read green on their own (`logs/neighbour-429.log`,
+  `logs/neighbour-registry.log`). `tlisp-repl-393` is not of the pattern (read green anyway). So every file the
+  pattern names was read: 38 in the batches (**37 green** — 18 and 17 at the first read, then `mode-page-445` and
+  `tlisp-reference-469` green alone on a second run — and `helpful-rich-help` as red on main) and the three
+  inventories. **A count is read from the list** — the 43 was added by eye (and a first recount said 36: 18 + 17 + 2
+  is 37), and a first comparison of the two lists said every file was missing because one list
+  carried `test/unit/` and the other did not (compared again, like with like).
 
 ## Round 1 — 2026-12-23
 
