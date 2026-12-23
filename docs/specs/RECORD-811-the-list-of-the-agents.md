@@ -179,6 +179,7 @@ Every log below is `GRADE/811c/landing/e1-*.log`, unless another folder is named
   the opening of the list with two agents **69 ms**, and **49 ms** at its second opening; eight keys typed in the
   prompt and 1.5 s open: one read of the table, the one of the opening. Log: `logs/e1-measure.log` (the console
   of the take is `e1-chain-measure.log`).
-- **Landing:** main `<sha of the push>`, grade 9 at round 1. The comment on the issue: <link — filled at the
-  landing>.
+- **Landing:** main `c11a2d12` (the push `e78d84f6..c11a2d12`, a fast-forward, without force, at 16:59), grade 9
+  at round 1. The comment on the issue:
+  https://github.com/mekkamagnus/tmax/issues/811#issuecomment-7986393469 (read whole before it went).
 
