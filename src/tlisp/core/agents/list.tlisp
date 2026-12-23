@@ -50,20 +50,22 @@ preview; for anything else the rows built at the opening (the empty list when th
 
 (defun agent-list-annotation (candidate)
   "Give the annotation of the CANDIDATE of the list of the agents: the name of the view of its terminal, or the
-empty text when that terminal has no view."
+empty text when that terminal has no view (or its view was killed)."
   (let ((view (terminal-view-name (hashmap-get (hashmap-get candidate "metadata") "id"))))
-    (if view view "")))
+    ;; a terminal keeps the name of a view whose buffer is gone: the buffer must be there
+    (if (and view (member view (buffer-list))) view "")))
 
 (funcall "marginalia-register-annotator" "agent" "agent-list-annotation")
 
 ;; ── the preview and the accept ──────────────────────────────────────────────────────────────────────────────
 ;; The stack asks the preview with the value of the selected row on every change of the selection, and is the one
-;; that puts the buffer, the cursor and the top of the opening back when no row is selected and when the prompt
-;; closes.
+;; that puts the buffer, the cursor and the top of the opening back when no row is selected, when the prompt
+;; closes, and when the preview answers nil: a row whose terminal has no view shows nothing.
 
 (defun agent-list-preview (value)
   "Show the terminal VALUE behind the prompt as the preview of its row: the view of that terminal, up to date, its
-last line the last row of the window. Nothing when that terminal has no view."
+last line the last row of the window. Answers the name of that view, or nil when the terminal has no view (the
+stack of the completion then gives the place of the opening back)."
   (progn
     (require-module editor/commands/shell)
     (editor/commands/shell/terminal-view-preview value)))

@@ -64,7 +64,9 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
 ;; name: a session is public, serializable data). The stack asks it with the value of the selected
 ;; row on every refresh of the session, so that the buffer shows the row under the cursor. The
 ;; function is asked again by a key that changes nothing in the selection (`Left`, `Right`): it
-;; shows a row and never toggles. The STACK keeps the place of the opening in the session
+;; shows a row and never toggles, and ANSWERS whether it showed the row: when it answers nil (a row that
+;; has nothing to show, as a terminal without a view — #811), the stack gives the place back. The STACK keeps
+;; the place of the opening in the session
 ;; ("preview-return": the line of the cursor, its column and the top of the viewport; "preview-buffer": the
 ;; buffer that was shown — a preview may show ANOTHER buffer, as the view of a terminal does, #811) and is the
 ;; one that puts the editor back: when no row is selected, when the prompt closes (on Enter too: the accept
@@ -85,12 +87,16 @@ buffer of the opening is shown again when another was shown, then the cursor and
           (viewport-top-set (nth 2 place)))))))
 
 (defun minibuffer-preview (session)
-  "Show the selected row of SESSION: ask the preview it names with the value of that row or, with no row selected, put the cursor and the top back."
+  "Show the selected row of SESSION: ask the preview it names with the value of that row; when no row is selected,
+or the preview answers nil (it had nothing to show), put the editor where it was at the opening."
   (let ((preview (hashmap-get session "preview-function")))
     (if preview
       (let ((candidate (vertico-selected-candidate)))
         (if candidate
-          (funcall preview (hashmap-get candidate "value"))
+          ;; a preview that shows nothing gives the place back, as a list with no row selected does
+          (if (funcall preview (hashmap-get candidate "value"))
+              t
+            (minibuffer-preview-return session))
           (minibuffer-preview-return session))))))
 
 (defun minibuffer-replace-session (session)

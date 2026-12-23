@@ -184,7 +184,12 @@ Gives the name of the view, or nil when that terminal has no view."
 (defun terminal-view-preview (id)
   "Show the view of the terminal ID behind an open prompt, as the preview of a list: as `terminal-view-show' does,
 but the mode of the editor stays. Gives the name of the view, or nil when that terminal has no view."
-  (terminal-view-display id))
+  (let ((name (terminal-view-name id)))
+    ;; a terminal keeps the name of a view whose buffer is gone (it was killed while the terminal runs): there is
+    ;; no view to show then, and nothing throws
+    (if (and name (member name (buffer-list)))
+        (terminal-view-display id)
+      nil)))
 
 (defun terminal-view-refresh ()
   "Bring the view shown up to date with what its program wrote; the follow rule.

@@ -320,6 +320,52 @@ describe("#811 piece 2 — the rows of the list, in the editor of the process", 
     expect(after.text).toBe(before.text);
   });
 
+  test("C-4 from a row whose terminal has a view to a row whose terminal has none: the buffer of the opening is back behind the prompt, not the view of the row before; back to the first: the view again", { timeout: 60_000 }, async () => {
+    const ed = piece.ed;
+    const bare = await terminalIn(join(piece.work, "alpha"));
+    const seen = await terminalIn(join(piece.work, "beta"));
+    tableOf([bare, "claude"], [seen, "codex"]);
+    const view = viewOf(seen);
+    const atOpening = shown(ed).buffer;
+    // the terminal opened last wrote last: its row is the first, and it has the view
+    const { rows } = await openList(ed);
+    expect(rows.map((row) => [row.value, row.annotation])).toEqual([[seen, view], [bare, ""]]);
+    expect(shown(ed).buffer).toBe(view);
+    await ed.handleKey("Down");
+    expect(shown(ed).buffer).toBe(atOpening);
+    await ed.handleKey("Up");
+    expect(shown(ed).buffer).toBe(view);
+  });
+
+  test("C-4 the view of a terminal killed while the list is open: the row stays, its preview shows the buffer of the opening, and nothing throws (the annotations of the rows were built at the opening: they are re-read when the input changes)", { timeout: 60_000 }, async () => {
+    const ed = piece.ed;
+    const seen = await terminalIn(join(piece.work, "alpha"));
+    const bare = await terminalIn(join(piece.work, "beta"));
+    tableOf([seen, "claude"], [bare, "codex"]);
+    const view = viewOf(seen);
+    const atOpening = shown(ed).buffer;
+    await openList(ed);
+    // bare was opened last and wrote last: its row is the first, and it has no view
+    expect(shown(ed).buffer).toBe(atOpening);
+    // the row of seen, whose view is there
+    await ed.handleKey("Down");
+    expect(shown(ed).buffer).toBe(view);
+    // the buffer of the view is killed under the prompt (the terminal keeps running)
+    executeTlisp(ed, `(kill-buffer ${JSON.stringify(view)})`);
+    await ed.handleKey("Down");
+    // whatever row the selection is on now, its preview shows nothing and the place of the opening is back
+    expect(shown(ed).buffer).toBe(atOpening);
+    // the annotations of the rows were built at the opening: they are re-read when the input changes (a word and
+    // Backspace: the rows are annotated again, and the view that is gone names nothing)
+    await type(ed, "x");
+    expect(await type(ed, "\x7f")).toHaveLength(2);
+    const after = shown(ed);
+    expect([after.buffer, after.active, after.mode, rowsOf(ed).map((row) => [row.value, row.annotation])]).toEqual([atOpening, true, "mx", [[bare, ""], [seen, ""]]]);
+    expect(plain(executeTlisp(ed, `(shell-alive-p ${JSON.stringify(seen)})`))).toBe(true);
+    await ed.handleKey("C-g");
+    expect(shown(ed).active).toBe(false);
+  });
+
   test("C-5 C-g leaves the buffer, the cursor and the top of the opening, and the recency of every buffer but the view is as it was; with no row selected the buffer of the opening is back; a prompt opened over the list gives the place back first", { timeout: 60_000 }, async () => {
     const ed = piece.ed;
     const agent = await terminalIn(join(piece.work, "alpha"));
@@ -375,6 +421,29 @@ describe("#811 piece 2 — the rows of the list, in the editor of the process", 
     // a prompt opened over the list: the place is given back first (its own C-g is not pressed: M-8 of the record)
     executeTlisp(ed, '(completing-read "Over: " "minibuffer-empty-table" nil nil "" "probe-history" "probe-accept")');
     expect([shown(ed).buffer, shown(ed).line, shown(ed).column, plain(executeTlisp(ed, '(hashmap-get (minibuffer-state-get) "prompt")'))]).toEqual([atOpening, 3, 2, "Over: "]);
+  });
+
+  test("C-5 the stack: a preview that answers nil (it has nothing to show) gives the place of the opening back; and when the buffer of the opening is killed while the prompt is open, C-g closes the prompt and nothing throws", { timeout: 60_000 }, async () => {
+    const ed = piece.ed;
+    executeTlisp(ed, '(defun probe-nil-table (input action) (if (string= action "metadata") (hashmap "category" "probe" "preview" "probe-nil-preview") (list (hashmap "value" "x" "display" "x"))))');
+    executeTlisp(ed, '(defun probe-nil-preview (value) nil)');
+    executeTlisp(ed, '(defun probe-table (input action) (if (string= action "metadata") (hashmap "category" "probe" "preview" "probe-preview") (list (hashmap "value" "x" "display" "x"))))');
+    executeTlisp(ed, '(defun probe-preview (value) (buffer-switch-silent "*Messages*"))');
+    executeTlisp(ed, "(defvar probe-accepted nil)");
+    executeTlisp(ed, '(defun probe-accept (value) (setq probe-accepted (buffer-current)))');
+    executeTlisp(ed, "(progn (cursor-move 5 1) (viewport-top-set 2))");
+    const atOpening = shown(ed).buffer;
+    executeTlisp(ed, '(completing-read "Nothing: " "probe-nil-table" nil t "" "probe-history" "probe-accept")');
+    // the preview of the first row was asked, and answered nil: the place of the opening is back and the prompt is open
+    expect(shown(ed)).toMatchObject({ buffer: atOpening, line: 5, column: 1, top: 2, active: true });
+    await ed.handleKey("Enter");
+    expect(plain(executeTlisp(ed, "probe-accepted"))).toBe(atOpening);
+    // a preview that shows another buffer, and the buffer of the opening is killed under the prompt
+    executeTlisp(ed, '(completing-read "Probe: " "probe-table" nil t "" "probe-history" "probe-accept")');
+    expect(shown(ed).buffer).toBe("*Messages*");
+    executeTlisp(ed, `(kill-buffer ${JSON.stringify(atOpening)})`);
+    await ed.handleKey("C-g");
+    expect([shown(ed).active, shown(ed).mode]).toEqual([false, "normal"]);
   });
 
   test("C-6 Enter gives the keys to the terminal of the row: the terminal mode, the buffer of the opening; a word no row holds picks nothing; a terminal that ended while the list was open starts nothing", { timeout: 60_000 }, async () => {

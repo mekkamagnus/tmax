@@ -8110,8 +8110,9 @@ opening.
 
 @deffn Function agent-list-preview value
 Show the terminal @var{value} behind the prompt as the preview of its row:
-its view, up to date, with its last line the last row of the window.
-Nothing when that terminal has no view.
+its view, up to date, with its last line the last row of the window.  Gives
+the name of that view, or @code{nil} when the terminal has no view (the
+stack of the completion then gives the place of the opening back).
 @example
 (agent-list-preview "term-no-such-one")                                   ; => nil
 @end example
@@ -8139,7 +8140,9 @@ no view.
 Show the view of the terminal @var{id} behind an open prompt, as the
 preview of a list: as @code{terminal-view-show} does, but the mode of the
 editor stays.  The stack of the completion shows the buffer of the opening
-again when the prompt closes.
+again when the prompt closes.  A terminal keeps the name of a view whose
+buffer is gone (it was killed while the terminal runs): there is no view to
+show then, and @code{nil} is given.
 Give the name of the view, or @code{nil} when that terminal has no view.
 @example
 (terminal-view-preview "term-no-such-one")                                ; => nil

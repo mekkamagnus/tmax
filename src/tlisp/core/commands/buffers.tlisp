@@ -418,12 +418,14 @@ name."
 ;; The preview of the list (#690): the stack asks it with the value of the selected row on every change of the
 ;; selection and puts the cursor and the top back itself when no row is selected and when the prompt closes.
 (defun buffer-index-preview (value)
-  "Show the place VALUE (its line and its column, both from 1) as the preview of the row that holds it: the cursor goes there and the top of the viewport to its line, so that the row is the first of the window."
+  "Show the place VALUE (its line and its column, both from 1) as the preview of the row that holds it: the cursor goes there and the top of the viewport to its line, so that the row is the first of the window. Answers that it showed the row: a preview that answers nil gives the place back (the stack of the completion)."
   (let ((place (string-split value ":")))
     (let ((line (- (string-to-number (nth 0 place)) 1)))
       (progn
         (cursor-move line (- (string-to-number (nth 1 place)) 1))
-        (viewport-top-set line)))))
+        (viewport-top-set line)
+        ;; the stack of the completion reads the answer of a preview: nil gives the place back
+        t))))
 
 (defun buffer-index-accept (value)
   "Put the cursor on the entry of the index whose row had VALUE (its line and column, both from 1)."
