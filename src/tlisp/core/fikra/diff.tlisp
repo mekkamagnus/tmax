@@ -692,10 +692,9 @@ ambiguity)."
     (if (or (null paths) (= (length paths) 0))
       (editor-set-status "Fikra: nothing to revert")
       ;; completing-read, NOT read-string (round-26 live catch): read-string
-      ;; is a STUB — it echoes the prompt and returns "" instantly, so the
-      ;; typed "revert" could never reach the comparison. The table must be
-      ;; a FUNCTION (input action) — the runtime-mode table pattern; a defvar
-      ;; list failed as "Undefined function".
+      ;; gives the empty string at once and its question takes no table. The
+      ;; table must be a FUNCTION (input action) — the runtime-mode table
+      ;; pattern; a defvar list failed as "Undefined function".
       ;; Round-28: the ACCEPT fn performs the revert (completing-read
       ;; never returns the choice to the caller).
       (completing-read "Revert this turn's changes? "
@@ -705,7 +704,7 @@ ambiguity)."
                        "fikra/diff/fikra-revert-confirm-accept"))))
 
 ;; The restore mechanism, separate from the confirmation gate (the gate is
-;; read-string — interactive-only; the restore is testable/demoable).
+;; the completing-read above — interactive-only; the restore is testable/demoable).
 ;; #305 B: the rm branch fires ONLY for untracked files ABSENT from the
 ;; turn-begin baseline signature (turn-CREATED). An untracked file that
 ;; existed BEFORE the turn is PREEXISTING — untouched (the issue's

@@ -436,14 +436,34 @@ const messagesOf = (span: Span): string[] => {
 };
 /** The heads of the calls that ask a question in the minibuffer. */
 const ASKING_HEADS = ["(completing-read", "(read-from-minibuffer", "(read-string "];
-/** Every literal of the calls of the core that ask a question, their ends blank: the prompts the code opens. */
-const PROMPT_LITERALS: string[] = CORE_FILES.flatMap((file) => {
-  const text = readFileSync(join(REPO, file), "utf8");
-  return ASKING_HEADS.flatMap((head) => {
+/**
+ * Whether `at` stands inside a string of its line. The form a key runs is written in the string of its key-bind
+ * (`"(read-string \"Filter: \" …)"`): read there as the code, its escaped quotes give no literal of a call.
+ */
+const inStringOfLine = (text: string, at: number): boolean => {
+  let inside = false;
+  for (let i = text.lastIndexOf("\n", at) + 1; i < at; i++) {
+    if (text[i] === "\\") { i++; continue; }
+    if (text[i] === '"') inside = !inside;
+  }
+  return inside;
+};
+/** The literals of every call that asks in `text`, their ends blank. A head that stands inside a string (the form of a key-bind) is no call of the code: `formsOfKeys` reads it. */
+const promptsIn = (text: string): string[] =>
+  ASKING_HEADS.flatMap((head) => {
     const out: string[] = [];
-    for (let from = text.indexOf(head); from >= 0; from = text.indexOf(head, from + head.length)) out.push(...[...formAt(text, from).matchAll(LITERAL)].map((m) => literalOf(m[1]!).replace(/\s+$/, "")));
+    for (let from = text.indexOf(head); from >= 0; from = text.indexOf(head, from + head.length)) {
+      if (inStringOfLine(text, from)) continue;
+      out.push(...[...formAt(text, from).matchAll(LITERAL)].map((m) => literalOf(m[1]!).replace(/\s+$/, "")));
+    }
     return out;
   });
+/** The forms the keys of the core run, each read as the reader reads the string of its key-bind (`\"` is a quote again): a call bound to a key is written there with its quotes escaped (`"(read-string \"Filter: \" …)"`). */
+const formsOfKeys = (text: string): string[] => [...text.matchAll(BINDING)].map((m) => fromSource(m[2]!));
+/** Every literal of the calls of the core that ask a question, their ends blank: the prompts the code opens, by a call of the code or by a key whose form is that call. */
+const PROMPT_LITERALS: string[] = CORE_FILES.flatMap((file) => {
+  const text = readFileSync(join(REPO, file), "utf8");
+  return [...promptsIn(text), ...formsOfKeys(text).flatMap(promptsIn)];
 });
 /**
  * Every prompt the span quotes in `@samp{…}`: a text that ends with a colon and the blank the code prints after it (the manual
@@ -497,6 +517,12 @@ describe("#470 — a major mode that has keys of its own has its section in the 
     expect(textOf(outsideItems(itemLines)).includes("major mode @code{info}"), "a statement in the body of an item is not").toBe(false);
     // the reader of the keymaps proves itself: two events on one line are both read
     expect(KEYMAP_EVENT.test === KEYMAP_EVENT.test && [...'(keymap-init "a") (keymap-set-key k "j" "(x)")'.matchAll(KEYMAP_EVENT)].length, "an initialisation and a key on one line").toBe(2);
+    // the reader of the prompts proves itself: every literal of a call that asks is read where the code calls it and where a KEY runs it (in the string of a key-bind its quotes are escaped, which the reader of the code alone cannot pass)
+    const bound = '(key-bind ", q" "(read-string \\"Q key: \\" \\"\\" \\"fn\\")" "normal" "markdown")';
+    expect(promptsIn('(read-string "Q here: " "" nil "fn")'), "a call of the code").toEqual(["Q here:", "", "fn"]);
+    expect(promptsIn(bound), "the line of the key-bind, read as the code").toEqual([]);
+    expect(formsOfKeys(bound).flatMap(promptsIn), "the form the key runs").toEqual(["Q key:", "", "fn"]);
+    expect(PROMPT_LITERALS, "the prompt of `, f`, a question opened by the form of a key").toContain("Filter:");
     // every key whose form calls more than one function has its command in THE_COMMAND_OF, and that command is one of the functions of the form
     const several = LANDED_MODES.flatMap((mode) => keysOf(mode).filter((k) => functionsCalledIn(k.form).length > 1).map((k) => ({ mode, k })));
     expect(several.length, "the keys whose form calls more than one function").toBeGreaterThan(6);

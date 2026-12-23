@@ -243,9 +243,13 @@ describe("#713 — the rows of the popup, in the editor of the process", () => {
 
   test("some rows after `,`, read one by one", { timeout: 30_000 }, async () => {
     const popup = await popupAfter(editor, ",");
-    for (const [key, command] of [["b", "markdown-toggle-bold"], ["i", "markdown-toggle-italic"], ["s", "markdown-toggle-strikethrough"], ["x", "markdown-toggle-code"], ["X", "markdown-toggle-code-block"], ["k", "prefix"], ["c", "prefix"], ["N", "markdown-new-from-template"], ["f", "progn"]] as const) {
+    for (const [key, command] of [["b", "markdown-toggle-bold"], ["i", "markdown-toggle-italic"], ["s", "markdown-toggle-strikethrough"], ["x", "markdown-toggle-code"], ["X", "markdown-toggle-code-block"], ["k", "prefix"], ["c", "prefix"], ["N", "markdown-new-from-template"], ["f", "read-string"]] as const) {
       expect(shows(popup.rows, key, command)).toBe(true);
     }
+    // #499: `, f` asks. Its form is ONE call of read-string, which the popup names by its head; the
+    // command the key reaches is the accept function named by that call, not the head of the form.
+    // (in the string of a key-bind the quotes of the form are escaped, as the source reads it)
+    expect(commaKeysFromSource().get("f")?.replace(/\\"/g, '"').endsWith('"markdown-sparse-tree-regex")')).toBe(true);
     // every key shown is ONE key: no sequence of three keys is a row
     expect(popup.rows.every(([key]) => key.length === 1)).toBe(true);
   });

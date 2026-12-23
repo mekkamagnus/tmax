@@ -10,6 +10,7 @@
     markdown-promote-heading markdown-demote-heading markdown-insert-heading
     markdown-align-table pad-right markdown-insert-list-item markdown-renumber-list
     markdown-shell-quote markdown-follow-link markdown-insert-link
+    markdown-insert-link-accept-text markdown-insert-link-accept-url
     markdown-jump-back markdown-link-at-point
     markdown-skip-front-matter markdown-generate-toc
     markdown-do markdown-toggle-checkbox markdown-preview
@@ -29,8 +30,8 @@
     markdown-export-dispatch
     markdown-next-footnote markdown-prev-footnote markdown-follow-include
     markdown-frontmatter-get markdown-frontmatter-set markdown-frontmatter-show
-    markdown-follow-wiki-link markdown-insert-link-to-file markdown-backlinks
-    markdown-daily-note markdown-new-from-template markdown-rename-note markdown-expand-template-variables
+    markdown-follow-wiki-link markdown-insert-link-to-file markdown-insert-link-to-file-accept markdown-backlinks
+    markdown-daily-note markdown-new-from-template markdown-rename-note markdown-rename-note-accept markdown-expand-template-variables
     markdown-wiki-link-at-point markdown-scan-tags markdown-next-wiki-link markdown-prev-wiki-link markdown-scan-wiki-links
     markdown-current-subtree-range markdown-find-sibling-ranges
     markdown-inline-to-html markdown-table-to-latex markdown-find-unlinked-mentions markdown-dirname markdown-embed-target-at-point markdown-follow-embed)

@@ -507,10 +507,11 @@ describe("SPEC-039 audit round 2: edge cases", () => {
   });
 
   test("markdown-rename-note completes without crash", async () => {
-    // Rename should not crash even when read-string is a stub (returns "").
-    const editor = await setupMdEditor("# Test\n", "test-rename.md");
-    // The function may return nil (read-string stub) — that's fine.
-    // The edge case is that it doesn't throw.
+    // The command opens its question in the minibuffer (#499) and renames on Enter; here nothing is typed
+    // and the question stays open. This row asks only that the command is not refused.
+    // The name of the question gives the empty string at once — that's fine.
+    // The text typed and the rename are the rows of #499 in project-search-564.test.ts.
+    const editor = await setupMdEditor("plain text\n", "rename-test.md");
     const result = executeTlisp(editor, `(markdown-rename-note)`);
     expect(result.type).not.toBe("left");
   });

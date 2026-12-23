@@ -137,6 +137,12 @@ const COMMANDS_OF_807P2 = ["completion-at-point"];
  *  the run of the branch rebased on main `c3afc0b6`, on 2026-12-23). */
 const COMMANDS_OF_840 = ["markdown-tags-fontify-buffer"];
 const OF_840 = [...COMMANDS_OF_840, "agenda-spans-of", "buffer-fontify-request", "buffer-set-face-line", "major-mode-fontify-set", "markdown-code-spans", "markdown-tag-faces-set", "markdown-tags-fontify"];
+/** #499 (a question of `read-string` reaches the accept function the caller names): the three commands of the markdown
+ *  that asked with no accept function named are each an opener and its accept function now. Four functions which are not
+ *  commands enter the callables — `markdown-insert-link-accept-url` and `markdown-insert-link-accept-text` (the two
+ *  answers of a link), `markdown-insert-link-to-file-accept` and `markdown-rename-note-accept`. No command of M-x changes.
+ *  With #499 the callables are four more than main after #840 (the number is in the rows below, measured in an editor). */
+const OF_499 = ["markdown-insert-link-accept-text", "markdown-insert-link-accept-url", "markdown-insert-link-to-file-accept", "markdown-rename-note-accept"];
 const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805, ...COMMANDS_OF_839, ...COMMANDS_OF_807P2, ...COMMANDS_OF_840].sort();
 /** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
@@ -203,7 +209,7 @@ const OF_839_P3 = ["session-defined-names"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840, ...OF_499].sort();
 
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
@@ -307,7 +313,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1735 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
+  test("S-4 for each of the 1744 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {
     fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);

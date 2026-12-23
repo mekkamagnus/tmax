@@ -79,7 +79,8 @@
 (key-bind ", d s" "(markdown-demote-subtree)" "normal" "markdown")
 
 ;; Sparse tree filtering (Phase 1)
-(key-bind ", f" "(progn (markdown-sparse-tree-regex (read-string \"Filter: \")))" "normal" "markdown")
+;; #499: the word is asked in the minibuffer (read-string); the text typed goes, on Enter, to markdown-sparse-tree-regex.
+(key-bind ", f" "(read-string \"Filter: \" \"\" \"markdown-sparse-tree-history\" \"markdown-sparse-tree-regex\")" "normal" "markdown")
 
 ;; Tag navigation (Phase 1)
 (key-bind "] t" "(markdown-next-tag)" "normal" "markdown")

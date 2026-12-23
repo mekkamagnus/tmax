@@ -1,6 +1,7 @@
 (defmodule editor/commands/markdown/links
   (export markdown-follow-link markdown-open-file-link
-    markdown-insert-link markdown-insert-link-to-file
+    markdown-insert-link markdown-insert-link-accept-url markdown-insert-link-accept-text
+    markdown-insert-link-to-file markdown-insert-link-to-file-accept
     markdown-link-at-point markdown-anchor-slug markdown-open-anchor
     markdown-follow-include markdown-follow-embed markdown-embed-target-at-point
     markdown-shell-quote markdown-dirname)
@@ -37,16 +38,35 @@
              (markdown-open-file-link url))))
         (message "Cursor not on a link"))))
 
-(defun markdown-insert-link ()
-  "Insert an inline link at point."
-  (interactive)
-  (let ((url (read-string "URL: "))
-        (text (read-string "Link text: ")))
-    (if (and (> (length url) 0) (> (length text) 0))
+;; #499: a link is made of two answers, and each is taken by its own function, the way every prompt of the
+;; editor works (`read-string` gives the empty string at once). The URL is kept here from its Enter until
+;; the text is typed: a question carries no value along. Nothing reads it before the second question is
+;; opened, and that opening writes it anew, so a value left by an Escape is never used.
+(defvar markdown-insert-link-url nil
+  "The URL typed for the link markdown-insert-link inserts, from its Enter to the Enter of the link text.")
+
+(defun markdown-insert-link-accept-text (text)
+  "Insert at point the link whose URL was typed before TEXT; say Cancelled when TEXT is empty."
+  (let ((url markdown-insert-link-url))
+    (setq markdown-insert-link-url nil)
+    (if (and url (> (length text) 0))
         (progn
           (buffer-insert (format "[%s](%s)" text url))
           (message "Link inserted"))
         (message "Cancelled"))))
+
+(defun markdown-insert-link-accept-url (url)
+  "Take URL, the first answer of markdown-insert-link, and ask the text of the link; say Cancelled when URL is empty."
+  (if (> (length url) 0)
+      (progn
+        (setq markdown-insert-link-url url)
+        (read-string "Link text: " "" "markdown-insert-link-text-history" "markdown-insert-link-accept-text"))
+      (message "Cancelled")))
+
+(defun markdown-insert-link ()
+  "Insert an inline link at point."
+  (interactive)
+  (read-string "URL: " "" "markdown-insert-link-url-history" "markdown-insert-link-accept-url"))
 
 (defun markdown-anchor-slug (heading)
   "Convert heading text to lowercase slug for anchor matching."
@@ -162,15 +182,18 @@
                 (message "Following embed: %s" target))
               (message "Embed source not found: %s" resolved))))))
 
+(defun markdown-insert-link-to-file-accept (name)
+  "Insert a wiki link to NAME at point; say Cancelled when NAME is empty."
+  (if (> (length name) 0)
+      (progn
+        (buffer-insert (format "[[%s]]" name))
+        (message "Inserted link to %s" name))
+      (message "Cancelled")))
+
 (defun markdown-insert-link-to-file ()
   "Insert a wiki link to another file."
   (interactive)
-  (let ((name (read-string "Link to: ")))
-    (if (> (length name) 0)
-        (progn
-          (buffer-insert (format "[[%s]]" name))
-          (message "Inserted link to %s" name))
-        (message "Cancelled"))))
+  (read-string "Link to: " "" "markdown-insert-link-to-file-history" "markdown-insert-link-to-file-accept"))
 
 (provide "markdown-commands/links")
 )

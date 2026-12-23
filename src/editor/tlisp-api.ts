@@ -174,6 +174,16 @@ function readonlyBuffersOf(ctx: EditorAPIContext): Set<string> {
   return names;
 }
 
+/**
+ * A text of TypeScript as the literal of a T-Lisp string, in a form a primitive hands to `evalTlisp` (#499, #500).
+ * Every text goes into the form as the literal of a T-Lisp string. A name is not a word of the language: a quote, a
+ * backslash or an end of line in the name of a buffer ended the string, the buffer was not made, and the program ran
+ * with nobody to show it.
+ * A backslash is written FOUR times: the escapes of a string are read twice by the reader, so two read as none
+ * (measured 2026-12-17 by GRADE/500/probe-escape.ts; the reference of T-Lisp says the same of two).
+ */
+const tlispStringLiteral = (value: string): string => value.replace(/\\/g, "\\\\\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+
 /** #452: a change of the mode made from TypeScript: the visit of the insert mode opens and closes around it, as around `editor-set-mode`. */
 function setModeOf(getModel: () => EditorModel, write: (msg: Msg) => void, to: EditorModel["mode"]): void {
   const model = getModel();
@@ -1511,7 +1521,6 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
     {
       name: "string-utils",
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
-        const write = (msg: Msg): void => { ctx.applyUpdate(msg); };
         const ops = new Map<string, TLispFunctionImpl>();
 
         function formatMessage(fmt: string, fmtArgs: TLispValue[]): string {
@@ -1617,11 +1626,42 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           }
         });
 
+        // #499. A question is opened the way every prompt of this editor opens one: `read-from-minibuffer` owns the
+        // question, its session and its accept handler, and the text typed goes, on Enter, to the function the caller
+        // names. TypeScript gives the door alone: it hands the form to the interpreter of the editor.
+        // The text typed is never a value of the name. A command whose function waited for the answer would block the
+        // client, which sends one key and waits for its own answer, so the typed text would never arrive. The name
+        // gives the empty string at once, and nil would not do: a caller that counted the length of what it gives (as
+        // the commands of the markdown did before they took the text in an accept function) reads 0 of the empty
+        // string and an error of nil (`length` takes a string or a list).
+        // A history left out gets a name of its own: a history is a string, the key the minibuffer reads its table of
+        // histories with (`hashmap-get` refuses any other key), so `nil` cannot stand there.
         ops.set('read-string', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length < 1) return Either.left(createValidationError('FormatError', 'read-string requires 1 argument: prompt'));
           if (args[0]!.type !== 'string') return Either.left(createValidationError('TypeError', 'read-string prompt must be a string'));
-          write({ type: "SetStatusMessage", message: String(args[0]!.value) });
-          return Either.right(createString(''));
+          const optionalString = (at: number, name: string): Either<AppError, string | undefined> => {
+            const given = args[at];
+            if (given === undefined || given.type === 'nil') return Either.right(undefined);
+            if (given.type !== 'string') return Either.left(createValidationError('TypeError', `read-string ${name} must be a string`));
+            return Either.right(String(given.value));
+          };
+          const initial = optionalString(1, 'initial-input');
+          if (Either.isLeft(initial)) return Either.left(initial.left);
+          const history = optionalString(2, 'history');
+          if (Either.isLeft(history)) return Either.left(history.left);
+          // the accept function is a NAME: a session is public data, and `funcall` reaches a name that the global
+          // environment binds or that one loaded module exports
+          const accept = args[3];
+          if (accept !== undefined && accept.type !== 'nil' && accept.type !== 'string' && accept.type !== 'symbol') {
+            return Either.left(createValidationError('TypeError', 'read-string accept-function must be a name: a string or a symbol'));
+          }
+          const evaluate = ctx.evalTlisp;
+          if (!evaluate) return Either.left(createValidationError('FormatError', 'read-string requires an editor'));
+          // no accept function named: the text typed goes to `identity`, which keeps nothing (the history of the
+          // question keeps it). With nil in the session, Enter would end in "Value is not callable".
+          const acceptName = accept === undefined || accept.type === 'nil' ? 'identity' : String(accept.value);
+          const quoted = (text: string): string => `"${tlispStringLiteral(text)}"`;
+          return evaluate(`(progn (read-from-minibuffer ${quoted(String(args[0]!.value))} ${quoted(initial.right ?? '')} ${quoted(history.right ?? 'read-string-history')} ${quoted(acceptName)}) "")`);
         });
 
         return ops;
@@ -2534,13 +2574,8 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       name: "comint",
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         const cm = (ctx as any)._comintManager ??= new ComintManager();
-        // #500: every name and every text goes into the form as the literal of a T-Lisp string. A name
-        // is not a word of the language: a quote, a backslash or an end of line in the name of a buffer
-        // ended the string, the buffer was not made, and the program ran with nobody to show it.
-        // A backslash is written FOUR times: the escapes of a string are read twice by the reader, so
-        // two read as none (measured 2026-12-17 by GRADE/500/probe-escape.ts; the reference of T-Lisp
-        // says the same of two).
-        const literal = (value: string): string => value.replace(/\\/g, "\\\\\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+        // #500: every name and every text goes into the form as the literal of a T-Lisp string.
+        const literal = tlispStringLiteral;
         return createComintOps(
           ctx.access,
           cm,

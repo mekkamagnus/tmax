@@ -3259,12 +3259,13 @@ Find the root of the project and keep it (@code{project-root}): the next
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC p s}
-Search the files of the project for a pattern
-(@code{project-search-cmd}) and list the places that match in the buffer
-@samp{*Search Results*}.  When no root is found, the status line says
-@samp{No project root — cannot search}.  When a root is found, on this
-head the key ends in an error and asks for nothing: the status line says
-@samp{project-search requires exactly 2 arguments}.
+Ask for the pattern in the minibuffer (@code{read-string}, the prompt
+@samp{Search: }) and search the files of the project for it
+(@code{project-search-cmd}, which is given the text typed on Enter); the
+places that match are listed in the buffer @samp{*Search Results*}.
+When no root is found, the status line says @samp{No project root —
+cannot search} after Enter.  Escape closes the question and searches
+nothing.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @end table
@@ -4929,12 +4930,11 @@ subtree}.  On this head, measured, the change goes past the subtree as
 the promotion does: on the first heading of a buffer of three sections
 every heading of the buffer was demoted.
 @item @kbd{, f}
-Fold every heading, then unfold those whose heading holds a word
-(@code{markdown-sparse-tree-regex}): the status line says @code{Sparse
-tree: matching @var{word}}.  On this head, measured, no prompt opens:
-the word is read as empty at once, every heading holds it, and the
-folds of the buffer are opened (measured with every heading folded
-before); the editor stays in the normal state.
+Ask for a word in the minibuffer (@code{read-string}, the prompt
+@samp{Filter: }); the word typed, on Enter, folds every heading, then
+unfolds those whose heading holds it (@code{markdown-sparse-tree-regex}):
+the status line says @code{Sparse tree: matching @var{word}}.  Escape
+closes the question and folds nothing.
 @end table
 
 @section The Blocks of Code and the Tables

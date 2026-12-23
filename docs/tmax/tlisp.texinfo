@@ -11044,20 +11044,55 @@ the form that turned the mode of the line numbers on.  No argument is read.
 @end example
 @end deffn
 
-@deffn Function read-string prompt
-Write @var{prompt}, a string, to the message of the status line and give the
-empty string.  The name asks nothing: no prompt opens, no key is read and
-nothing waits; a caller that needs the string of the user gets the empty
-string.  The defect is #499.  The
-message is read with @code{editor-status}.  An argument after @var{prompt}
-is not read.
+@deffn Function read-string prompt &optional initial-input history accept-function
+Open a question in the minibuffer with @var{prompt}, a string, and give the
+empty string at once.  The name does not wait for the answer: a command
+that waited would hold the client, which sends one key and waits for its
+own answer, so the text typed would never arrive.  On Enter the text typed
+goes to @var{accept-function}, called with it as its one argument; the
+question is closed before that, and the editor is back in the state it
+was in at the opening.  Escape closes the question and calls nothing.
+@var{accept-function} is a name, a string or a symbol: a function that
+the global environment binds or that one loaded module exports.  Left
+out, it is @code{identity}: the question closes and nothing is done with
+the text.  @var{initial-input}, a string, stands in the question before
+the first key; left out, the question is empty.  @var{history}, a
+string, names the history the text typed is added to on Enter
+(@code{minibuffer-history-values} reads it); left out, the history is
+@code{read-string-history}.  The question is the one
+@code{read-from-minibuffer} opens: the keys of the minibuffer act in it
+as in every question of the editor.
+In the examples, the state of the editor is read with @code{editor-mode},
+and the message of its status line with @code{editor-status}.  The text
+is typed with @code{minibuffer-insert-character} and Enter is
+@code{minibuffer-accept}; the accept function named writes what it is
+given to the status line.
 @example
-(let ((prompt "Name: ")) (read-string prompt))  ; => ""
+(read-string "Name: " "" "read-string-history" "editor-set-status")  ; => ""
+(editor-mode)                         ; => "mx"
+(minibuffer-insert-character "a")
+(minibuffer-insert-character "b")
+(minibuffer-accept)
+(editor-mode)                         ; => "normal"
+(editor-status)                       ; => "ab"
+@end example
+@example
+(read-string "Name: " "" "read-string-history" "editor-set-status")  ; => ""
+(minibuffer-insert-character "c")
+(minibuffer-accept)
+(editor-status)                       ; => "c"
+@end example
+@example
 (read-string "Name: ")                ; => ""
-(editor-status)                       ; => "Name: "
+(read-string "Name: " "typed before")               ; => ""
+(read-string "Name: " "" "read-string-history")     ; => ""
+(let ((prompt "Name: ") (initial-input "") (history "read-string-history") (accept-function "editor-set-status")) (read-string prompt initial-input history accept-function))  ; => ""
 (read-string)                         ; => error "read-string requires 1 argument: prompt"
 (read-string 1)                       ; => error "read-string prompt must be a string"
-(read-string "a" "b")                 ; => ""
+(read-string "Name: " 1)              ; => error "read-string initial-input must be a string"
+(read-string "Name: " "" 1)           ; => error "read-string history must be a string"
+(read-string "Name: " "" "h" 1)       ; => error "read-string accept-function must be a name: a string or a symbol"
+(minibuffer-cancel)
 @end example
 @end deffn
 

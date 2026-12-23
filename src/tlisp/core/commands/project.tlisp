@@ -99,7 +99,8 @@
 
 ;; SPC p prefix for project commands
 (key-bind "SPC p f" "(project-find-file)" "normal")
-(key-bind "SPC p s" "(project-search-cmd (read-string \"Search: \"))" "normal")
+;; #499: the pattern is asked in the minibuffer (read-string); the text typed goes, on Enter, to project-search-cmd.
+(key-bind "SPC p s" "(read-string \"Search: \" \"\" \"project-search-history\" \"project-search-cmd\")" "normal")
 (key-bind "SPC p d" "(project-dired)" "normal")
 (key-bind "SPC p r" "(project-root)" "normal")
 

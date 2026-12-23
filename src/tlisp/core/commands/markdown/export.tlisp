@@ -151,9 +151,8 @@ Bug #2: **bold** -> <strong>, *italic* -> <em>, `code` -> <code>."
           (message "Exported to %s" output-path)))))
 
 ;; The command only says how to export: the which-key popup that chose a backend
-;; was descoped to this hint (SPEC-CHANGED, audit P2.5) because read-string is a
-;; sync stub and no completing-read/picker primitive exists in T-Lisp yet. The
-;; three backends are bound in markdown-mode.tlisp.
+;; was descoped to this hint (SPEC-CHANGED, audit P2.5). The three backends are
+;; bound in markdown-mode.tlisp.
 (defun markdown-export-dispatch ()
   "Say in the status how to export a markdown file: call one of the three
 backends directly, markdown-export-to-html, markdown-export-to-text or

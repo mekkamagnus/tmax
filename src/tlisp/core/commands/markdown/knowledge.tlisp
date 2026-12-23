@@ -18,7 +18,7 @@
     markdown-slugify-set
     markdown-complete-at-point
     markdown-find-unlinked-mentions markdown-backlinks
-    markdown-daily-note markdown-rename-note
+    markdown-daily-note markdown-rename-note markdown-rename-note-accept
     markdown-journal-dir-set markdown-journal-path markdown-daily-note-init markdown-journal-dir
     markdown-sparse-tree-regex markdown-sparse-tree-level markdown-sparse-tree-tag)
 
@@ -845,8 +845,7 @@ markdown-new-from-template after loading a template file."
       (set! s (replace-regexp-in-string "{{title}}" title s))
       s)))
 
-;; The template is chosen by the keys pressed before because read-string is a sync
-;; stub (SPEC note, audit P2.6).
+;; The template is chosen by the keys pressed before: the command asks nothing.
 (defun markdown-new-from-template (&optional (template "blank" template-supplied-p))
   "Create a new note from a template.
 The template is chosen by the keys pressed before: , N makes a blank note,
@@ -878,34 +877,39 @@ built-in templates. Substitutes {{date}} and {{title}}."
 (defun markdown-rename-note ()
   "Rename current note and update all wiki links."
   (interactive)
+  (if (not (buffer-filename))
+      (message "No file associated with buffer")
+      (read-string "New name: " "" "markdown-rename-note-history" "markdown-rename-note-accept")))
+
+;; #499: the file is read here, at the answer, and not at the opening: the question is answered in the
+;; buffer it was opened in (the minibuffer is a view, it changes no buffer).
+(defun markdown-rename-note-accept (new-name)
+  "Rename the file of the current note to NEW-NAME.md and write the new name in the wiki links of the other notes; say Cancelled when NEW-NAME is empty."
   (let ((old-name (buffer-filename)))
-    (if (not old-name)
-        (message "No file associated with buffer")
-        (let ((new-name (read-string "New name: ")))
-          (if (> (length new-name) 0)
-              (let* ((old-no-ext (replace-regexp-in-string "\\.md$" "" old-name))
-                     (old-short nil)
-                     (slash-idx (- (length old-no-ext) 1)))
-                (while (and (> slash-idx 0) (not (string= (substring old-no-ext slash-idx (+ slash-idx 1)) "/")))
-                  (set! slash-idx (- slash-idx 1)))
-                (set! old-short (substring old-no-ext (+ slash-idx 1)))
-                (let ((files (file-glob "*.md"))
-                      (i 0))
-                  (while (< i (length files))
-                    (let* ((fpath (nth i files))
-                           (content (read-file-content fpath)))
-                      (if content
-                          (let ((new-content (replace-regexp-in-string
-                                              (concat "\\\\[\\\\[" old-short "\\\\]\\\\]")
-                                              (concat "[[" new-name "]]")
-                                              content)))
-                            (if (not (string= content new-content))
-                                (write-file-content fpath new-content)))))
-                    (set! i (+ i 1))))
-                (let ((new-path (concat new-name ".md")))
-                  (file-rename old-name new-path)
-                  (message "Renamed to %s" new-path)))
-              (message "Cancelled"))))))
+    (if (> (length new-name) 0)
+        (let* ((old-no-ext (replace-regexp-in-string "\\.md$" "" old-name))
+               (old-short nil)
+               (slash-idx (- (length old-no-ext) 1)))
+          (while (and (> slash-idx 0) (not (string= (substring old-no-ext slash-idx (+ slash-idx 1)) "/")))
+            (set! slash-idx (- slash-idx 1)))
+          (set! old-short (substring old-no-ext (+ slash-idx 1)))
+          (let ((files (file-glob "*.md"))
+                (i 0))
+            (while (< i (length files))
+              (let* ((fpath (nth i files))
+                     (content (read-file-content fpath)))
+                (if content
+                    (let ((new-content (replace-regexp-in-string
+                                        (concat "\\\\[\\\\[" old-short "\\\\]\\\\]")
+                                        (concat "[[" new-name "]]")
+                                        content)))
+                      (if (not (string= content new-content))
+                          (write-file-content fpath new-content)))))
+              (set! i (+ i 1))))
+          (let ((new-path (concat new-name ".md")))
+            (file-rename old-name new-path)
+            (message "Renamed to %s" new-path)))
+        (message "Cancelled"))))
 
 (provide "markdown-commands/knowledge")
 )

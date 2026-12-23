@@ -9702,18 +9702,50 @@ note is read with ‘hashmap-get’ and ‘car’.
           (last-command)                        ; => "(editor/modes/line-numbers/global-line-numbers-mode t)"
           (last-command 1)                      ; => "(editor/modes/line-numbers/global-line-numbers-mode t)"
 
- -- Function: read-string prompt
-     Write PROMPT, a string, to the message of the status line and give
-     the empty string.  The name asks nothing: no prompt opens, no key
-     is read and nothing waits; a caller that needs the string of the
-     user gets the empty string.  The defect is #499.  The message is
-     read with ‘editor-status’.  An argument after PROMPT is not read.
-          (let ((prompt "Name: ")) (read-string prompt))  ; => ""
+ -- Function: read-string prompt &optional initial-input history
+          accept-function
+     Open a question in the minibuffer with PROMPT, a string, and give
+     the empty string at once.  The name does not wait for the answer: a
+     command that waited would hold the client, which sends one key and
+     waits for its own answer, so the text typed would never arrive.  On
+     Enter the text typed goes to ACCEPT-FUNCTION, called with it as its
+     one argument; the question is closed before that, and the editor is
+     back in the state it was in at the opening.  Escape closes the
+     question and calls nothing.  ACCEPT-FUNCTION is a name, a string or
+     a symbol: a function that the global environment binds or that one
+     loaded module exports.  Left out, it is ‘identity’: the question
+     closes and nothing is done with the text.  INITIAL-INPUT, a string,
+     stands in the question before the first key; left out, the question
+     is empty.  HISTORY, a string, names the history the text typed is
+     added to on Enter (‘minibuffer-history-values’ reads it); left out,
+     the history is ‘read-string-history’.  The question is the one
+     ‘read-from-minibuffer’ opens: the keys of the minibuffer act in it
+     as in every question of the editor.  In the examples, the state of
+     the editor is read with ‘editor-mode’, and the message of its
+     status line with ‘editor-status’.  The text is typed with
+     ‘minibuffer-insert-character’ and Enter is ‘minibuffer-accept’; the
+     accept function named writes what it is given to the status line.
+          (read-string "Name: " "" "read-string-history" "editor-set-status")  ; => ""
+          (editor-mode)                         ; => "mx"
+          (minibuffer-insert-character "a")
+          (minibuffer-insert-character "b")
+          (minibuffer-accept)
+          (editor-mode)                         ; => "normal"
+          (editor-status)                       ; => "ab"
+          (read-string "Name: " "" "read-string-history" "editor-set-status")  ; => ""
+          (minibuffer-insert-character "c")
+          (minibuffer-accept)
+          (editor-status)                       ; => "c"
           (read-string "Name: ")                ; => ""
-          (editor-status)                       ; => "Name: "
+          (read-string "Name: " "typed before")               ; => ""
+          (read-string "Name: " "" "read-string-history")     ; => ""
+          (let ((prompt "Name: ") (initial-input "") (history "read-string-history") (accept-function "editor-set-status")) (read-string prompt initial-input history accept-function))  ; => ""
           (read-string)                         ; => error "read-string requires 1 argument: prompt"
           (read-string 1)                       ; => error "read-string prompt must be a string"
-          (read-string "a" "b")                 ; => ""
+          (read-string "Name: " 1)              ; => error "read-string initial-input must be a string"
+          (read-string "Name: " "" 1)           ; => error "read-string history must be a string"
+          (read-string "Name: " "" "h" 1)       ; => error "read-string accept-function must be a name: a string or a symbol"
+          (minibuffer-cancel)
 
  -- Function: markdown-vault-notes
      Give the list of the notes of the vault of the buffer shown: every
@@ -11048,7 +11080,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  828)
+                                                             (line  860)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11140,13 +11172,13 @@ Node: Editor API --- Dired466084
 Node: Editor API --- Replace476794
 Node: Editor API --- Indent477614
 Node: Editor API --- Miscellaneous478239
-Node: Editor API --- AST548285
-Node: Editor API --- Clipboard551854
-Node: Editor API --- Terminal & Viewport552591
-Node: Editor API --- Browse URL558678
-Node: Editor API --- Confirmations563026
-Node: Testing Framework580294
-Node: Index581673
+Node: Editor API --- AST550619
+Node: Editor API --- Clipboard554188
+Node: Editor API --- Terminal & Viewport554925
+Node: Editor API --- Browse URL561012
+Node: Editor API --- Confirmations565360
+Node: Testing Framework582628
+Node: Index584007
 
 End Tag Table
 

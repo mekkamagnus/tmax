@@ -163,9 +163,10 @@ less-recent direction via `buffer-switch-silent'."
 ;;   - kill-buffer-accept (the minibuffer handler): runs on "yes"/"no", saves
 ;;     on "yes", then performs the kill. This is the ONLY way the prompt's
 ;;     answer can reach the kill, because completing-read cannot return a value.
-;; read-string is a sync stub that returns '' (tlisp-api.ts:1314-1319), so it
-;; cannot be used for the y/n prompt — completing-read is the only working
-;; interactive mechanism (mirrors switch-buffer / save-some-buffers).
+;; read-string gives the empty string at once; the text typed reaches, on
+;; Enter, the accept function it names (`read-string` in src/editor/tlisp-api.ts),
+;; so the y/n question is a completing-read over a table (mirrors
+;; switch-buffer / save-some-buffers).
 (defvar kill-buffer-pending-name nil
   "Holds the buffer name awaiting a save-on-kill answer, or nil when no
 kill-buffer prompt is open. Set by kill-buffer, consumed by kill-buffer-accept.")
@@ -262,8 +263,8 @@ not already used by another buffer."
 
 ;; rename-buffer-interactive — prompts for the new name via the minibuffer.
 ;; Used by the SPC x r binding so a keypress can rename without pre-typing the
-;; name. read-string is a sync stub, so the new name is collected through
-;; read-from-minibuffer (a free-form completing-read over an empty table).
+;; name. The new name is collected through read-from-minibuffer, with
+;; rename-buffer-apply as its accept function.
 (defvar rename-buffer-pending nil
   "Flag set by rename-buffer-interactive so rename-buffer-apply knows it is
 servicing a prompted rename rather than a direct call of `rename-buffer'.")

@@ -3019,14 +3019,14 @@ folder of the editor.
      typed before it is not used and is not cleared: it stays for the
      key that follows.
 ‘SPC p s’
-     Search the files of the project for a pattern
-     (‘project-search-cmd’) and list the places that match in the buffer
-     ‘*Search Results*’.  When no root is found, the status line says
-     ‘No project root — cannot search’.  When a root is found, on this
-     head the key ends in an error and asks for nothing: the status line
-     says ‘project-search requires exactly 2 arguments’.  A count typed
-     before it is not used and is not cleared: it stays for the key that
-     follows.
+     Ask for the pattern in the minibuffer (‘read-string’, the prompt
+     ‘Search: ’) and search the files of the project for it
+     (‘project-search-cmd’, which is given the text typed on Enter); the
+     places that match are listed in the buffer ‘*Search Results*’.
+     When no root is found, the status line says ‘No project root —
+     cannot search’ after Enter.  Escape closes the question and
+     searches nothing.  A count typed before it is not used and is not
+     cleared: it stays for the key that follows.
 
 7.1.15.5 The Keys SPC l and SPC r
 .................................
@@ -4565,12 +4565,11 @@ heading’.
      as the promotion does: on the first heading of a buffer of three
      sections every heading of the buffer was demoted.
 ‘, f’
-     Fold every heading, then unfold those whose heading holds a word
+     Ask for a word in the minibuffer (‘read-string’, the prompt
+     ‘Filter: ’); the word typed, on Enter, folds every heading, then
+     unfolds those whose heading holds it
      (‘markdown-sparse-tree-regex’): the status line says ‘Sparse tree:
-     matching WORD’.  On this head, measured, no prompt opens: the word
-     is read as empty at once, every heading holds it, and the folds of
-     the buffer are opened (measured with every heading folded before);
-     the editor stays in the normal state.
+     matching WORD’.  Escape closes the question and folds nothing.
 
 13.6 The Blocks of Code and the Tables
 ======================================
@@ -5790,7 +5789,7 @@ Index
 * client commands:                       Daemon/Client Architecture.
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
-* code blocks, markdown:                 Markdown.           (line  396)
+* code blocks, markdown:                 Markdown.           (line  395)
 * comint-mode:                           Minor Modes.        (line   19)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
@@ -5811,7 +5810,7 @@ Index
                                                              (line    6)
 * daemon, won't start:                   Troubleshooting.    (line    9)
 * daemon/client:                         Introduction.       (line   33)
-* daily note:                            Markdown.           (line  479)
+* daily note:                            Markdown.           (line  478)
 * defmacro:                              Configuration.      (line  255)
 * defun:                                 Configuration.      (line  253)
 * delete operator:                       Operators and Text Objects.
@@ -5843,7 +5842,7 @@ Index
 * evaluating buffer contents:            Configuration.      (line   64)
 * ex commands:                           Command Mode.       (line    6)
 * exiting insert mode:                   Insert Mode.        (line   11)
-* export, markdown:                      Markdown.           (line  479)
+* export, markdown:                      Markdown.           (line  478)
 * FAQ:                                   Troubleshooting.    (line    6)
 * file-local variables:                  Mode Detection.     (line    6)
 * first steps:                           Basic Usage.        (line   24)
@@ -6009,7 +6008,7 @@ Index
 * T-Lisp REPL:                           The Buffer of the REPL.
                                                              (line    6)
 * T-Lisp testing:                        Command Reference.  (line  151)
-* tables, markdown:                      Markdown.           (line  396)
+* tables, markdown:                      Markdown.           (line  395)
 * tags, markdown:                        Markdown.           (line  215)
 * terminal frontend:                     Frontends.          (line   14)
 * terminal view:                         The View of a Terminal.
@@ -6082,20 +6081,20 @@ Node: The Buffer of the REPL65745
 Node: Pages of Help69226
 Node: Minor Modes83035
 Node: Key Bindings84228
-Node: Operators and Text Objects191217
-Node: Search and Replace193539
-Node: Kill Ring195133
-Node: Buffer Management196904
-Node: Dired199764
-Node: Markdown206341
-Node: The Markdown Agenda238379
-Node: The ADW View244491
-Node: Configuration251399
-Node: Plugin System259146
-Node: Frontends261346
-Node: Troubleshooting263420
-Node: Command Reference265889
-Node: Index272503
+Node: Operators and Text Objects191248
+Node: Search and Replace193570
+Node: Kill Ring195164
+Node: Buffer Management196935
+Node: Dired199795
+Node: Markdown206372
+Node: The Markdown Agenda238334
+Node: The ADW View244446
+Node: Configuration251354
+Node: Plugin System259101
+Node: Frontends261301
+Node: Troubleshooting263375
+Node: Command Reference265844
+Node: Index272458
 
 End Tag Table
 
