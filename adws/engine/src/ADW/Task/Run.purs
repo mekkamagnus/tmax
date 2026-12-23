@@ -50,6 +50,7 @@ import ADW.Task.Live as Live
 import ADW.Host (createExclusive, listDir, nowMs, pathExists, pidAlive, readText, sleepMs, spawnDetached, thisCwd, thisExec, thisPid, thisScript)
 import ADW.Json (compact, decInt, decNum, decObj, decStr, enc, jInt, jNum, jStr, parse)
 import ADW.Task.Decide (Decision(..), Request, decide, normalize, used, warningsAfter)
+import ADW.Private (sweep) as Private
 import ADW.Task.Ledger (Line, Task, blank, decodeLine, encodeLine, findAttempt, foldFrom, foldLines, unknownCredits, unknownTokens)
 import ADW.Workspace (Layout(..), allocateAttempt, attemptDir, checkStage, layoutOf, releaseAttemptIn, resolveRun, runDir, stageDir, stagesDir)
 
@@ -288,11 +289,14 @@ readPid text = case parse ("{ \"pid\": " <> trim text <> " }") >>= decObj "the p
   Left _ -> 0
 
 -- The command line of the child wrapper: it runs the command to its end, with
--- ADW_TASK_USAGE naming the file the command may report its tokens in.
-childCommand :: Ctx -> String -> Array String -> Array String
-childCommand ctx request command =
+-- ADW_TASK_USAGE naming the file the command may report its tokens in. The wrapper makes a private
+-- pair for the command (ADW.Private); a request of kind `delegate` is a JOB OF A MODEL: its CLI keeps
+-- the HOME of the account (`--home account`, the key of the model is in the settings file there).
+-- Every other request (a check, a build, a proof, a row alone) gets a private home.
+childCommand :: Ctx -> Boolean -> String -> Array String -> Array String
+childCommand ctx accountHome request command =
   [ ctx.script, "child", "--receipt", receiptPath ctx request, "--log", logPath ctx request, "--usage", usagePath ctx request
-  , "--pid", pidPath ctx request, "--" ] <> command
+  , "--pid", pidPath ctx request, "--home", if accountHome then "account" else "private", "--" ] <> command
 
 -- -- -- a request
 
@@ -320,7 +324,12 @@ dispatch ctx request shadow command = do
                 <> "A new run starts with `run new --id " <> ctx.workspace <> "`."
             )
         )
-    Right false -> dispatchIn ctx request shadow command
+    Right false -> do
+      -- The private pairs that no wrapper released (ADW.Private): one whose wrapper is gone is removed
+      -- here, before anything is asked of this dispatch.
+      swept <- Private.sweep (ctx.dir <> "/receipts")
+      out <- dispatchIn ctx request shadow command
+      pure out { said = swept <> out.said }
 
 dispatchIn :: Ctx -> Request -> Boolean -> Array String -> Effect Result
 dispatchIn ctx request shadow command = do
@@ -425,7 +434,7 @@ reserve ctx request command = do
             cwd <-
               if ctx.childCwd == "" then thisCwd
               else pure ctx.childCwd
-            pid <- spawnDetached ctx.exec (childCommand ctx request.id command) cwd
+            pid <- spawnDetached ctx.exec (childCommand ctx (l.rkind == "delegate") request.id command) cwd
             spawnedAt <- nowMs
             -- A job of a model in a run is reported while its provider runs (ADW.Task.Live):
             -- the controller says each change on its error output and keeps it in the journal

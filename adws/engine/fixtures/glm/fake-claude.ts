@@ -60,12 +60,19 @@ const input = await Bun.stdin.text();
 // A research is asked to END its answer with one JSON object (SPEC-560): the stand-in answers with the least that stands.
 const asked = input.includes("## The structured end of your answer");
 const RESEARCH = '{"research":{"facts":[],"size":{"files":1,"lines":1,"pieces":[]},"blockers":[]}}';
+// THE ENVIRONMENT THE STAND-IN RUNS IN (RFC-056 §3: a worker receives only what its role needs). With
+// FAKE_CLAUDE_ENV=1 the line of the echo carries the NAMES of every variable of its environment (names alone:
+// a key is never written) and the values of four. The tests of the isolation of a worker read them.
+const environment = process.env.FAKE_CLAUDE_ENV === "1"
+  ? { envNames: Object.keys(process.env).sort(), envOf: { HOME: process.env.HOME ?? "", TMPDIR: process.env.TMPDIR ?? "", TMAX_SOCKET: process.env.TMAX_SOCKET ?? "", PATH: process.env.PATH ?? "" } }
+  : {};
 
 if (process.env.FAKE_CLAUDE_ECHO) {
   const line = JSON.stringify({
     scenario, cwd: process.cwd(), argv: process.argv.slice(2), stdin: input, at: Date.now(),
     // The modes of its output and error files AS THE COMMAND SEES THEM WHILE IT RUNS.
     modes: [fstatSync(1).mode & 0o777, fstatSync(2).mode & 0o777].map((m) => m.toString(8)),
+    ...environment,
   });
   appendFileSync(process.env.FAKE_CLAUDE_ECHO, `${line}\n`);
 }

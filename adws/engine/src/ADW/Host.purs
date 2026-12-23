@@ -19,12 +19,18 @@ module ADW.Host
   , makeDirs
   , makeDirExclusive
   , removeDirWithOnly
+  , accountTempDir
+  , makePrivateDir
+  , removeDirIfEmpty
+  , envNames
+  , envValues
   , realPath
   , exitCodeIs
   , removeFile
   , copyFile
   , gitIn
   , gitWithIndex
+  , gitCommitTree
   , listUntracked
   , listTracked
   , listDir
@@ -58,6 +64,8 @@ foreign import makePrivate :: String -> Effect Unit
 -- starts (a folder this has to make is 0700; one that is there already is not
 -- changed: the stage refuses that before calling this), so nothing of the raw
 -- output is readable by another user while the command runs or after it ends.
+-- ENV is the environment of the command, WHOLE and EXPLICIT (RFC-056 §3: a worker receives
+-- only what its role needs; ADW.Private names what reaches the CLI of a model).
 -- What the host sees of a running command at one tick of `runObserved`.
 type Observation =
   { at :: Number
@@ -87,7 +95,7 @@ type Observation =
 -- 125: of each line of the type `assistant` the id of its message and the counts of its
 -- usage are kept, nothing else (ADW.Host.js says how).
 foreign import runObserved
-  :: String -> String -> String -> String -> Array String -> String -> Int -> Boolean -> Int -> Int
+  :: String -> String -> String -> String -> Array String -> String -> String -> Int -> Boolean -> Int -> Int
   -> (Observation -> Effect Unit) -> (Int -> Effect Unit) -> Effect Unit
 
 -- Asks a server of JSON-RPC on its input and output: `hello` at once, `rest` after the
@@ -108,6 +116,22 @@ foreign import randomHex :: Int -> Effect String
 
 -- Makes a folder and the folders above it that are not there yet.
 foreign import makeDirs :: String -> Effect Unit
+
+-- The temp folder of the ACCOUNT, without its last slash (where the system puts it, whatever HOME and
+-- TMPDIR this process was given); "" when the system does not answer.
+foreign import accountTempDir :: Effect String
+
+-- Makes a folder that is not there, for its owner alone from its creation (0700). False when the name is taken.
+foreign import makePrivateDir :: String -> Effect Boolean
+
+-- Removes a folder only when it holds nothing: "removed", "absent", "in-use" or "not-removed". Nothing is forced.
+foreign import removeDirIfEmpty :: String -> Effect String
+
+-- The names of the variables of the environment of this process, sorted.
+foreign import envNames :: Effect (Array String)
+
+-- The variables named, with their values, as one object in JSON (only those that are set).
+foreign import envValues :: Array String -> Effect String
 
 -- Makes a folder that is not there: false when its name is taken. The exclusive create of
 -- a workspace, a run or an attempt.
@@ -140,6 +164,10 @@ foreign import gitIn :: String -> Array String -> Effect { code :: Int, out :: S
 -- One command of git with the index the caller names (a private, temporary file): the tree
 -- of a checkout is read through it, and the index of the checkout is not touched.
 foreign import gitWithIndex :: String -> String -> Array String -> Effect { code :: Int, out :: String }
+
+-- Makes one commit of a tree, with another commit for its parent, in a repository: the commit a
+-- frozen checkout of a round stands on. The identity of the commit is the runner's own.
+foreign import gitCommitTree :: String -> String -> String -> Effect { code :: Int, out :: String }
 
 -- The files a git repository knows under one folder of it (in its index), one a line.
 foreign import listTracked :: String -> String -> Effect { code :: Int, out :: String }

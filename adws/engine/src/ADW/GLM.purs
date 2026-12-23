@@ -59,6 +59,7 @@ import Node.Process (setExitCode)
 import ADW.Host (Observation, getEnv, makePrivate, nowMs, pathExists, readText, runObserved, thisCwd, thisPid, writeAtomic)
 import ADW.Job.Live as Live
 import ADW.Json (compact, decBool, decInt, decNum, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, parse, stringify)
+import ADW.Private (workerEnvironment) as Private
 
 -- -- -- the job
 
@@ -533,7 +534,11 @@ launch job k = case providerCommand job of
             look o = do
               write o lastLook
               eyes.look o
-          runObserved (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command args cwd job.deadlineMs stream job.maxTokens Live.reportEveryMs look \code -> do
+          -- The CLI of the model gets the environment of a WORKER and nothing else (RFC-056 §3; ADW.Private):
+          -- the HOME of the account, what a CLI needs to run, and the private temp folder and socket of
+          -- its request. Nothing of the environment of whoever started the engine.
+          env <- Private.workerEnvironment
+          runObserved (job.out <> "/stdout.json") (job.out <> "/stderr.log") prompt command args cwd env job.deadlineMs stream job.maxTokens Live.reportEveryMs look \code -> do
             ended <- eyes.over code
             outText <- readIfExists (job.out <> "/stdout.json")
             seen <- read lastLook

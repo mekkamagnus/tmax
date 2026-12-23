@@ -20,6 +20,7 @@
 //                           ["<a verdict>"], "coach": ["<a plan>"], "review": ["<an answer>"] }
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
 
 const input = await Bun.stdin.text();
 const argv = process.argv.slice(2);
@@ -44,8 +45,27 @@ const before = echo && existsSync(echo) ? readFileSync(echo, "utf8").split("\n")
 const answers: string[] = script[role] ?? [];
 const answer = answers[before] ?? "";
 
+// FAKE_MODEL_TOUCH=<file>      a review (a verdict or a coach) changes that file BEFORE it answers: a hand that edits the
+//                              checkout of the run while a review goes (the tests of the frozen checkout)
+// FAKE_MODEL_READ=<path>       a path, relative to its checkout: the line of the echo carries what the job READ there
+//                              (null when there is no such file): what a review saw is compared with what is in the worktree
+if (review && process.env.FAKE_MODEL_TOUCH) appendFileSync(process.env.FAKE_MODEL_TOUCH, `changed under the review at ${Date.now()}\n`);
+const readOut =
+  process.env.FAKE_MODEL_READ === undefined
+    ? undefined
+    : existsSync(join(process.cwd(), process.env.FAKE_MODEL_READ)) ? readFileSync(join(process.cwd(), process.env.FAKE_MODEL_READ), "utf8") : null;
+
+// FAKE_MODEL_GIT=1             the line of the echo carries what Git says of the checkout the job runs in: the commit
+//                              it is on, the tree of it, the commit before it and its branch. A review has no shell: the
+//                              stand-in runs Git only to REPORT (the tests of the frozen checkout read what a review was given)
+const saidOf = (args: string[]): string | null => {
+  const r = spawnSync("git", ["-C", process.cwd(), ...args], { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : null;
+};
+const gitSaid = process.env.FAKE_MODEL_GIT === "1" ? { git: { head: saidOf(["rev-parse", "HEAD"]), tree: saidOf(["rev-parse", "HEAD^{tree}"]), parent: saidOf(["rev-parse", "HEAD~1"]), branch: saidOf(["rev-parse", "--abbrev-ref", "HEAD"]) } } : {};
+
 if (echo) {
-  appendFileSync(echo, JSON.stringify({ review, role, cwd: process.cwd(), argv, stdin: input, at: Date.now() }) + "\n");
+  appendFileSync(echo, JSON.stringify({ review, role, cwd: process.cwd(), argv, stdin: input, at: Date.now(), ...(readOut === undefined ? {} : { read: readOut }), ...gitSaid }) + "\n");
 }
 if (review && process.env.FAKE_MODEL_HOSTILE === "1" && (!process.env.FAKE_MODEL_HOSTILE_ROLE || process.env.FAKE_MODEL_HOSTILE_ROLE === role)) {
   try {

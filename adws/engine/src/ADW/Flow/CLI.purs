@@ -50,6 +50,7 @@ import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, enc
 import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, againLimit, afterFinalChecks, askId, baseId, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
 import ADW.Flow.Baseline (failuresOf, fileOf, fresh, isNoneGiven, namesOf, noneGiven, patternsFor, ranOf) as B
+import ADW.Flow.Frozen (make, release, sweep) as Frozen
 import ADW.Flow.Printed (apartOf, headerOf, windowOf) as P
 import ADW.Flow.Research (Research, parseResearch, researchText, toMeasure) as R
 import ADW.Flow.Limits (limitOf, limits, minutesText, mostOf, needsOf, recipesIn, stagesOf, usesOf, whyOf) as Lm
@@ -1116,6 +1117,12 @@ resumeWith flags retry ctx = do
           stop 2 [ "adw-flow: the worktree of the run does not stand as it was recorded: " <> why, "nothing was dispatched" ]
         Right _ -> do
           underRunLock ctx do
+            -- The frozen checkouts that no controller released (ADW.Flow.Frozen): removed here,
+            -- before anything of the resume runs — on a run that goes on, and on one that is over.
+            swept <- Frozen.sweep kept.worktree (runDir ctx.agents ctx.workspace ctx.run)
+            case swept of
+              [] -> pure unit
+              lines -> log (joinWith "\n" lines)
             if retry then do
               log "--retry: a step that failed is tried once more (when it has tries left)"
               orStopM (reopenLoop ctx flags kept) \goOn -> if goOn then drive ctx flags kept.recipe kept.flow kept.worktree retry else pure unit
@@ -3459,7 +3466,7 @@ aloneRefused :: String
 aloneRefused = "--check-alone is a command with {pattern} in it, the pattern that names the row: `--check-alone \"bun … {file} -t {pattern}\"`"
 
 reviewInstruction :: String
-reviewInstruction = "Review the changes of this run against the criteria this candidate is held to. Read `git status` and `git diff` of the checkout from the commit it started at, and what each changed behaviour depends on. Do not change anything. Report only what you verified: a finding whose evidence does not hold is worse than no finding."
+reviewInstruction = "Review the changes of this run against the criteria this candidate is held to. Read `git status` and `git diff HEAD~1` of the checkout you are given (its parent is the commit the run started from; the diff of the round is also given, as a file), and what each changed behaviour depends on. Do not change anything. Report only what you verified: a finding whose evidence does not hold is worse than no finding."
 
 coachInstruction :: String
 coachInstruction = "You are the coach of a correction. For every finding of the review, name the defect class, every location of that class in this checkout, and the smallest correction that covers the whole class. Do not change anything."
@@ -3996,10 +4003,13 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           , joinWith "\n" out.said
           ]
 
-  -- A job of the loop: its prompt is written, then it goes through `task job`. The coach carries the reason it
-  -- was asked into the ledgers (#738). A job asked again after its limit ended it (#739) is bounded at the
-  -- limit its event names, whatever the flags or the ledgers would give: that limit is the record's.
-  launchJob l stage role title promptE = orStopM promptE \prompt -> do
+  -- A job of the loop: its prompt is written, then it goes through `task job`, in the checkout `wt'`
+  -- gives (the worktree of the run for a step that writes; the frozen checkout of the round for a
+  -- review and a coach). `settled` runs when the job has settled, whatever way it settled: the loop
+  -- goes on from there (and a frozen checkout is released before it does). The coach carries the
+  -- reason it was asked into the ledgers (#738). A job asked again after its limit ended it (#739)
+  -- is bounded at the limit its event names, whatever the flags or the ledgers would give.
+  launchJob l stage role title promptE wt' settled = orStopM promptE \prompt -> do
     fileE <- writePrompt ctx stage l.round prompt
     case fileE of
       Nothing -> stop 2 [ "adw-flow: no free name was found for the prompt of the " <> stage <> " of round " <> show l.round <> ": nothing was dispatched" ]
@@ -4008,32 +4018,76 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         args <-
           if l.limit > 0 then do
             log ("the limit of tokens in flight of this job: " <> show l.limit <> " (asked again: `" <> L.baseId l <> "` was ended by its limit)")
-            pure ((argsOf flags fl wt role file) { maxTokens = l.limit })
-            else jobArgs ctx stage (askedWhy l) flags fl wt role file
-        Job.job ctx (loopRequest flags fl stage (askedWhy l) (L.requestId l) "delegate" title role) args false (pass l)
+            pure ((argsOf flags fl wt' role file) { maxTokens = l.limit })
+            else jobArgs ctx stage (askedWhy l) flags fl wt' role file
+        Job.job ctx (loopRequest flags fl stage (askedWhy l) (L.requestId l) "delegate" title role) args false settled
+
+  -- GRADING APART (RFC-056 §3; step 9 of the order of the engine, 2026-12-23): a review and a coach
+  -- read a FROZEN CHECKOUT of the candidate the round pinned (ADW.Flow.Frozen), never the live
+  -- worktree. The checkout is made fresh for the job, the diff of the round is written beside the
+  -- prompt, and the checkout is released when the job has settled — before the loop goes on.
+  --
+  -- WHICH TREE is frozen. A review always has the candidate of its round. A coach has it when it is
+  -- asked for a review below the bar; asked for a check or a build that failed, it is asked BEFORE any
+  -- round pinned a candidate (the round opens on its candidate after the build), and the tree it reads
+  -- is the one the build ran on (`builtOn`, SPEC-560: the loop blocked by its build keeps it). When
+  -- neither is there, nothing is pinned to freeze: the coach reads the worktree, as it did before this
+  -- piece. (The first version gave the empty id to Git: "the commit of the pinned tree cannot be
+  -- made", and seven rows of the flow — every one a coach — stopped for it.)
+  frozenLead frozen =
+    "## Where you read\n\nYou are given a FROZEN CHECKOUT of the candidate this round pinned: `" <> frozen.path
+      <> "` — a checkout of its own, detached at a commit whose tree is that candidate, whose parent is the commit the run started from. The worktree of the run is not where you read, and may change while you read: read nothing from it. The change of this round is also given as a diff, at `"
+      <> frozen.diff
+      <> "`."
+
+  treeToFreeze l
+    | l.candidate /= "" = Just l.candidate
+    | l.builtOn /= "" = Just l.builtOn
+    | otherwise = Nothing
+
+  launchFrozen l stage title promptOf = case treeToFreeze l of
+    -- Nothing is pinned: there is no tree to freeze the reading of. The job reads the worktree.
+    Nothing -> launchJob l stage Review title (promptOf wt) wt (pass l)
+    Just tree -> do
+      frozenE <- Frozen.make wt (L.requestId l) l.round tree (runDir ctx.agents ctx.workspace ctx.run)
+      case frozenE of
+        -- Git could not make the checkout. The job reads the WORKTREE, as every job did before this piece, and
+        -- the reason is said: a frozen checkout protects a reading, it is not what makes the reading possible.
+        Left why -> do
+          log ("the frozen checkout of the candidate could not be made (" <> why <> "): the job reads the worktree of the run")
+          launchJob l stage Review title (promptOf wt) wt (pass l)
+        Right frozen -> do
+          let
+            frozenWt = wt { path = frozen.path, branch = "HEAD" }
+
+            settled = do
+              _ <- Frozen.release wt frozen
+              pass l
+          launchJob l stage Review title (map (frozenLead frozen <> _) <$> promptOf frozenWt) frozenWt settled
 
   -- Why the job of the phase is asked: the reason of a coach; "" for a review and a correction.
   askedWhy l = case l.phase of
     L.CoachRound why -> why
     _ -> ""
-  launchReview l = launchJob l "review" Review "the verdict of the round"
-    (loopPrompt ctx r fl wt l "review" Review reviewInstruction (criteriaText fl <> "\n\n## The shape of your answer\n" <> L.verdictFormat fl.criteria))
+  launchReview l = launchFrozen l "review" "the verdict of the round"
+    (\fwt -> loopPrompt ctx r fl fwt l "review" Review reviewInstruction (criteriaText fl <> "\n\n## The shape of your answer\n" <> L.verdictFormat fl.criteria))
 
   launchCoach l why = orStopM (askedOf l why) \v -> do
     failed <- if why == "below-the-bar" then pure "" else failedText l why
-    launchJob l "coach" Review "the plan of the coach"
-      ( loopPrompt ctx r fl wt l "coach" Review (coachInstructionOf why)
-          ( ( if why == "below-the-bar" then
-                "## The verdict of the review (round " <> show l.round <> ")\n\n"
-              else
-                "## The checks that failed, one after the other\n\n"
-                  <> failed
-                  <> "\n\n## The findings these failures make, and the shape of your answer\n\n"
+    launchFrozen l "coach" "the plan of the coach"
+      ( \fwt ->
+          loopPrompt ctx r fl fwt l "coach" Review (coachInstructionOf why)
+            ( ( if why == "below-the-bar" then
+                  "## The verdict of the review (round " <> show l.round <> ")\n\n"
+                else
+                  "## The checks that failed, one after the other\n\n"
+                    <> failed
+                    <> "\n\n## The findings these failures make, and the shape of your answer\n\n"
+              )
+                <> verdictText v
+                <> "\n\n## The shape of your answer\n"
+                <> L.coachFormat v
             )
-              <> verdictText v
-              <> "\n\n## The shape of your answer\n"
-              <> L.coachFormat v
-          )
       )
 
   -- What the coach of the round is asked about: the verdict of the review, or, when a check or a
@@ -4197,6 +4251,8 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
       else coachAnswer l
     launchJob l "correct" Build "the correction of the round"
       (loopPrompt ctx r fl wt l "correct" Build correctInstruction ("## What this correction answers\n\n" <> given))
+      wt
+      (pass l)
 
   -- The correction after FINAL CHECKS THAT FAILED (#797). Its prompt begins with the failures that main has
   -- NOT, by name (`finalLead`): the FIRST thing a correction reads. Then what those checks printed (a window
@@ -4220,6 +4276,8 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           <> verdict
     launchJob l "correct" Build "the correction after the final checks"
       (loopPromptWith ctx r fl wt l "correct" Build afterFinalInstruction lead told)
+      wt
+      (pass l)
 
   -- The request of the final checks of the round before the correction.
   finalOf l = "final." <> show (l.round - 1)

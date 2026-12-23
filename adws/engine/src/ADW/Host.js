@@ -114,6 +114,11 @@ export const getEnv = (name) => () => {
 // The lines are read through a descriptor of the caller's own: the one the command
 // writes with is left where it is.
 //
+// ENV is the environment of the command, WHOLE and EXPLICIT, as a JSON object (RFC-056 §3: a worker
+// receives only what its role needs; ADW.Private names what). Before 2026-12-23 the command was given a
+// copy of the whole environment of the engine; a model started from a tab of an agent got that tab's
+// token, its route, its session and its pane.
+//
 // LIMITTOKENS (0: none) meters the provider while it runs and ends it at its limit. The
 // CLI of the provider in the format `stream-json --include-partial-messages` writes one
 // JSON object a line. The usage of a call of the model comes when the call ENDS, in the
@@ -131,7 +136,16 @@ export const getEnv = (name) => () => {
 // SIGKILL five seconds later) and the exit code is 125. What the provider reports of its
 // usage WHILE it runs is its own saying: the answer at its end stays the authority on
 // the usage of the whole job.
-export const runObserved = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (deadlineMs) => (events) => (limitTokens) => (everyMs) => (observe) => (done) => () => {
+export const runObserved = (outPath) => (errPath) => (input) => (command) => (args) => (cwd) => (env) => (deadlineMs) => (events) => (limitTokens) => (everyMs) => (observe) => (done) => () => {
+  // The environment of the command, as it was given: a text that is not an object gives an empty one (a
+  // worker with nothing is refused by its CLI, never handed more than it was given).
+  let workerEnv = {};
+  try {
+    const parsed = JSON.parse(env);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) workerEnv = parsed;
+  } catch (e) {
+    workerEnv = {};
+  }
   fs.mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
   const out = fs.openSync(outPath, "wx", 0o600);
   let err;
@@ -150,7 +164,7 @@ export const runObserved = (outPath) => (errPath) => (input) => (command) => (ar
   };
   let child;
   try {
-    child = spawn(command, args, { cwd, stdio: ["pipe", out, err], env: { ...process.env } });
+    child = spawn(command, args, { cwd, stdio: ["pipe", out, err], env: workerEnv });
   } catch (e) {
     close();
     done(e.code === "ENOENT" ? 127 : 126)();
@@ -367,6 +381,69 @@ export const makeDirs = (path) => () => {
   fs.mkdirSync(path, { recursive: true });
 };
 
+// The temp folder of the ACCOUNT (RFC-056 §3: a worker receives a scratch directory of its own). Where
+// the system puts it, whatever HOME and TMPDIR this process was given: on macOS that is what the system
+// answers to `getconf DARWIN_USER_TEMP_DIR` (measured 2026-12-23: the same path under a private HOME
+// and a private TMPDIR), without its last slash. On another system it is the temp folder of the process.
+// A private pair is made THERE and not under a TMPDIR given to the engine: the pair must be short (the
+// rows of the unit suite refuse a socket path over 100 bytes, and the wrapper of the suite adds 38 to
+// TMPDIR), and a starter may have given a long one. When the system does not answer, `""` (the caller refuses).
+export const accountTempDir = () => {
+  try {
+    if (process.platform === "darwin") {
+      const r = Bun.spawnSync(["/usr/bin/getconf", "DARWIN_USER_TEMP_DIR"]);
+      const out = r.exitCode === 0 ? r.stdout.toString().trim() : "";
+      return out.startsWith("/") ? out.replace(/\/+$/, "") : "";
+    }
+    const out = (process.env.TMPDIR || "/tmp").trim();
+    return out.startsWith("/") ? out.replace(/\/+$/, "") : "";
+  } catch (e) {
+    return "";
+  }
+};
+
+// Makes a folder that is not there, for its owner alone from its creation (0700): the half of a
+// private pair. False when the name is taken.
+export const makePrivateDir = (path) => () => {
+  try {
+    fs.mkdirSync(path, { mode: 0o700 });
+    return true;
+  } catch (e) {
+    if (e.code === "EEXIST") return false;
+    throw e;
+  }
+};
+
+// Removes a folder ONLY when it holds nothing. What it answers says what became of it:
+//   removed      it was there and empty, and is gone
+//   absent       there was no such folder
+//   in-use       it holds something: nothing is removed from under what a command left
+//   not-removed  the system did not let it be removed (never forced)
+export const removeDirIfEmpty = (path) => () => {
+  try {
+    fs.rmdirSync(path);
+    return "removed";
+  } catch (e) {
+    if (e.code === "ENOENT") return "absent";
+    if (e.code === "ENOTEMPTY" || e.code === "EEXIST") return "in-use";
+    return "not-removed";
+  }
+};
+
+// The names of the variables of the environment of this process, sorted.
+export const envNames = () => Object.keys(process.env).sort();
+
+// The variables named, with their values, as one object in JSON: only those that are set. Nothing is
+// read here but what the caller names (which names reach a worker is decided in PureScript).
+export const envValues = (names) => () => {
+  const out = {};
+  for (const name of names) {
+    const value = process.env[name];
+    if (typeof value === "string") out[name] = value;
+  }
+  return JSON.stringify(out);
+};
+
 // Makes a folder that is not there, under a folder that is: false when the name is taken
 // (an existing folder or file), never over anything. The one call that makes a workspace,
 // a run or an attempt exclusive.
@@ -447,6 +524,20 @@ export const gitIn = (repo) => (args) => () => {
 // its own index. The path is decided by the caller; nothing is kept here.
 export const gitWithIndex = (repo) => (index) => (args) => () => {
   const r = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8", env: { ...process.env, GIT_INDEX_FILE: index } });
+  return { code: r.status ?? 1, out: r.stdout.toString() };
+};
+
+// Makes ONE commit of a tree, with another commit for its parent, in a repository: the commit
+// the frozen checkout of a round stands on (ADW.Flow.Frozen). The identity of the commit is the
+// runner's own, pinned here: an engine started under a private HOME has no gitconfig of an
+// account to take a name from, and the commit is bookkeeping of the runner — it lives as long
+// as the frozen checkout does, and nothing of it is pushed.
+export const gitCommitTree = (repo) => (tree) => (parent) => () => {
+  const r = spawnSync(
+    "git",
+    ["-C", repo, "commit-tree", tree, "-p", parent, "-m", "the frozen checkout of a round of this run: the tree that was reviewed, over the commit the run started from"],
+    { encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "adw-frozen", GIT_AUTHOR_EMAIL: "adw-frozen@invalid", GIT_COMMITTER_NAME: "adw-frozen", GIT_COMMITTER_EMAIL: "adw-frozen@invalid", GIT_CONFIG_NOSYSTEM: "1" } },
+  );
   return { code: r.status ?? 1, out: r.stdout.toString() };
 };
 

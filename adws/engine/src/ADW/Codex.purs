@@ -50,6 +50,7 @@ import Node.Process (setExitCode)
 import ADW.Host (getEnv, makePrivate, nowMs, pathExists, readText, runObserved, thisCwd, thisPid, writeAtomic)
 import ADW.Job.Live as Live
 import ADW.Json (compact, decInt, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
+import ADW.Private (workerEnvironment) as Private
 
 -- -- -- the job
 
@@ -346,7 +347,10 @@ launch job k = case providerCommand job of
         eyes <-
           Live.open job.out
             { stage: "codex", role: if job.sandbox == Just "read-only" then "review" else "build", model: fromMaybe "" job.model, worktree: cwd, stagePid: pid, startedAt: started, deadlineMs: job.deadlineMs, events: true, limitTokens: -1 }
-        runObserved (job.out <> "/stdout.jsonl") (job.out <> "/stderr.log") prompt command args cwd job.deadlineMs true 0 Live.reportEveryMs eyes.look \code -> do
+        -- The CLI of the model gets the environment of a WORKER and nothing else (RFC-056 §3; ADW.Private), as the
+        -- CLI of GLM does: one list for the two providers.
+        env <- Private.workerEnvironment
+        runObserved (job.out <> "/stdout.jsonl") (job.out <> "/stderr.log") prompt command args cwd env job.deadlineMs true 0 Live.reportEveryMs eyes.look \code -> do
           ended <- eyes.over code
           outText <- readIfExists (job.out <> "/stdout.jsonl")
           answer <- readIfExists (job.out <> "/answer.md")

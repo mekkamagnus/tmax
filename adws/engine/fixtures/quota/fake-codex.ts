@@ -141,7 +141,13 @@ const RESEARCH = '{"research":{"facts":[],"size":{"files":1,"lines":1,"pieces":[
   const sandbox = at("-s");
   const cwd = at("-C");
   const answer = at("-o");
-  echo({ mode: "exec", scenario: job, argv, stdin: input, cwd, at: Date.now() });
+  // THE ENVIRONMENT THE STAND-IN RUNS IN as a job of Codex (RFC-056 §3: a worker receives only what its role
+  // needs): with FAKE_CODEX_ENV=1 the line carries the NAMES of every variable of its environment (names alone: a key
+  // is never written) and the values of four.
+  const environment = process.env.FAKE_CODEX_ENV === "1"
+    ? { envNames: Object.keys(process.env).sort(), envOf: { HOME: process.env.HOME ?? "", TMPDIR: process.env.TMPDIR ?? "", TMAX_SOCKET: process.env.TMAX_SOCKET ?? "", PATH: process.env.PATH ?? "" } }
+    : {};
+  echo({ mode: "exec", scenario: job, argv, stdin: input, cwd, at: Date.now(), ...environment });
   const event = (fields: Record<string, unknown>) => out({ ...fields });
   const model = job === "other-model" ? "gpt-other" : at("-m");
   const item = (type: string, more: Record<string, unknown> = {}) => event({ type: "item.completed", item: { id: `item_${type}`, type, ...more } });

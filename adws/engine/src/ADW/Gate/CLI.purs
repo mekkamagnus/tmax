@@ -21,7 +21,7 @@ import Data.String.Common (joinWith)
 import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Node.Process (argv, setExitCode)
-import ADW.Host (getEnv, nowMs, pathExists, putEnv, readText, runLogged, sleepMs, thisPid, writeAtomic)
+import ADW.Host (appendLine, getEnv, nowMs, pathExists, putEnv, readText, runLogged, sleepMs, thisPid, writeAtomic)
 import ADW.Json (decInt, decNum, decObj, decStr, enc, jArr, jInt, jNull, jNum, jStr, parse, stringify)
 import ADW.Task.Ledger (unknownCredits, unknownTokens)
 import ADW.Task.Run (encodeReceipt) as TaskReceipt
@@ -29,6 +29,7 @@ import ADW.Task.CLI (task) as Task
 import ADW.GLM (run) as Glm
 import ADW.Codex (run) as Codex
 import ADW.Ledger.CLI (ledger)
+import ADW.Private (record, release, make, handTo, recordPath) as Private
 import ADW.Flow.CLI (flow)
 import ADW.Trigger.CLI (trigger)
 import ADW.Workspace (safeName)
@@ -70,6 +71,7 @@ data Command
       , logFile :: String
       , usageFile :: Maybe String -- where the command reports its tokens (a task request)
       , pidFile :: Maybe String -- where the child writes its pid as it starts
+      , accountHome :: Boolean -- `--home account`: a job of a model keeps the HOME of the account (its key is there); any other command gets a private home
       , command :: Array String
       }
 
@@ -90,7 +92,7 @@ main = do
     Right (LedgerOf words'') -> ledger words''
     Right (FlowOf words'') -> flow words''
     Right (TriggerOf words'') -> trigger words''
-    Right (Child { receipt, logFile, usageFile, pidFile, command }) -> child { receipt, logFile, usageFile, pidFile, command }
+    Right (Child { receipt, logFile, usageFile, pidFile, accountHome, command }) -> child { receipt, logFile, usageFile, pidFile, accountHome, command }
     Right (Run args)
       -- An id a path is made of is a name a workspace can have: no slash, no `..`.
       | not (safeName args.id) -> do
@@ -110,7 +112,7 @@ parseCommand :: Array String -> Either String Command
 parseCommand words' = case uncons words' of
   Nothing -> Left "no command"
   Just { head, tail } -> case head of
-    "child" -> parseChild tail Nothing Nothing Nothing Nothing []
+    "child" -> parseChild tail Nothing Nothing Nothing Nothing false []
     "task" -> Right (TaskOf tail)
     "glm" -> Right (Glm tail)
     "codex" -> Right (Codex tail)
@@ -146,18 +148,22 @@ parseRun mode words' a = case uncons words' of
     Just { head: v, tail: more } | not (elem v flags) -> k v more
     _ -> Left (flag <> " needs a value")
 
-parseChild :: Array String -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> Array String -> Either String Command
-parseChild words' receipt logFile usageFile pidFile command = case uncons words' of
+parseChild :: Array String -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> Boolean -> Array String -> Either String Command
+parseChild words' receipt logFile usageFile pidFile accountHome command = case uncons words' of
   Nothing -> case receipt, logFile of
-    Just r, Just l -> Right (Child { receipt: r, logFile: l, usageFile, pidFile, command })
+    Just r, Just l -> Right (Child { receipt: r, logFile: l, usageFile, pidFile, accountHome, command })
     Nothing, _ -> Left "child: no --receipt <file>"
     _, Nothing -> Left "child: no --log <file>"
   Just { head, tail } -> case head of
-    "--receipt" -> withValue head tail \v more -> parseChild more (Just v) logFile usageFile pidFile command
-    "--log" -> withValue head tail \v more -> parseChild more receipt (Just v) usageFile pidFile command
-    "--usage" -> withValue head tail \v more -> parseChild more receipt logFile (Just v) pidFile command
-    "--pid" -> withValue head tail \v more -> parseChild more receipt logFile usageFile (Just v) command
-    "--" -> parseChild [] receipt logFile usageFile pidFile tail
+    "--receipt" -> withValue head tail \v more -> parseChild more (Just v) logFile usageFile pidFile accountHome command
+    "--log" -> withValue head tail \v more -> parseChild more receipt (Just v) usageFile pidFile accountHome command
+    "--usage" -> withValue head tail \v more -> parseChild more receipt logFile (Just v) pidFile accountHome command
+    "--pid" -> withValue head tail \v more -> parseChild more receipt logFile usageFile (Just v) accountHome command
+    "--home" -> withValue head tail \v more ->
+      if v == "account" then parseChild more receipt logFile usageFile pidFile true command
+      else if v == "private" then parseChild more receipt logFile usageFile pidFile false command
+      else Left ("child: --home takes `account` (a job of a model: the HOME of the account) or `private` (any other command), not `" <> v <> "`")
+    "--" -> parseChild [] receipt logFile usageFile pidFile accountHome tail
     other -> Left ("child: unknown argument `" <> other <> "`")
   where
   withValue flag xs k = case uncons xs of
@@ -165,9 +171,14 @@ parseChild words' receipt logFile usageFile pidFile command = case uncons words'
     Nothing -> Left ("child: " <> flag <> " needs a value")
 
 -- -- -- the child wrapper: runs the command to its end and writes the receipt
+--
+-- The command never sees the home, the temp folder or the socket of whoever started the engine
+-- (RFC-056 §3; ADW.Private): the wrapper makes a private pair for it, hands it to it through the
+-- environment, and removes it when the command has ended and left nothing in it. The receipt is
+-- written LAST: who reads it knows that the pair was released.
 
 child ::
-  { receipt :: String, logFile :: String, usageFile :: Maybe String, pidFile :: Maybe String, command :: Array String } ->
+  { receipt :: String, logFile :: String, usageFile :: Maybe String, pidFile :: Maybe String, accountHome :: Boolean, command :: Array String } ->
   Effect Unit
 child c = case uncons c.command of
   Nothing -> do
@@ -181,8 +192,26 @@ child c = case uncons c.command of
     case hooked, fromString (fromMaybe "" delay) of
       Just "1", Just ms | ms > 0 -> void (sleepMs ms)
       _, _ -> pure unit
-    startedAt <- nowMs
     pid <- thisPid
+    -- The private pair of this request, and its record beside the receipt: made before anything runs.
+    pairE <- Private.make
+    recordedE <- case pairE of
+      Left why -> pure (Left why)
+      Right pair -> Private.record c.receipt pair pid
+    case pairE, recordedE of
+      Right pair, Right _ -> withPair cmd args pair pid
+      Left why, _ -> refusedPair why
+      _, Left why -> refusedPair why
+  where
+  -- Nothing runs without its private pair: the wrapper ends with 2 and writes no receipt (the
+  -- controller holds the request, as for a wrapper that is gone).
+  refusedPair why = do
+    error ("adw-gate child: " <> why)
+    setExitCode 2
+
+  withPair cmd args pair pid = do
+    Private.handTo c.accountHome pair
+    startedAt <- nowMs
     -- The pid is on disk before the command runs: the controller knows whom it waits for.
     case c.pidFile of
       Just p -> writeAtomic p (show pid)
@@ -209,6 +238,13 @@ child c = case uncons c.command of
               , stopped: usageText "stopped" text
               }
           )
+    -- The pair is released before the receipt is written. A half that holds something stays (something
+    -- may live under it): it is said in the log of the request, with its record, and the next request of
+    -- the task removes it when it is empty and its wrapper is gone.
+    released <- Private.release (Private.recordPath c.receipt)
+    case released.said of
+      [] -> pure unit
+      said -> appendLine c.logFile (joinWith "\n" said <> "\n")
     writeAtomic c.receipt receiptText
     setExitCode (if code < 0 then 1 else code)
 
