@@ -110,9 +110,33 @@ beside it. The clock is local.
   - `logs/neighbour-811b-2.log` — `agent-state-manifest-811b`: **36 pass, 0 fail** (169 s);
   - `logs/neighbour-811c-3.log` and `logs/neighbour-811c-4.log` — `agent-list-811c`: 20 pass, 1 fail, the row of
     M-17 (red in the worktree; green from a copy of the same head).
-- **NOT read yet** (the neighbours the spec's census names and these runs do not cover): the other files that read
-  the whole tree — 447, 469, 424, 425, 445, 448, 470, 428 and 428-info-nodes — and the readers of the seams
-  (`architecture-boundaries`, `test-suite-contracts`, `daemon-call-guard-scripts`). They run before round 1.
+- **NOT read yet** (the neighbours the spec's census names and these runs do not cover): the readers of the seams —
+  ten, by name: `architecture-boundaries`, `test-suite-contracts`, `daemon-call-guard`,
+  `daemon-call-guard-live`, `daemon-call-guard-scripts`, `daemon-call-guard-505`, `-505-doors`, `-505-live`,
+  `server-rpc-router` (a new method is in its tables), `server-frame-sync` (the sync calls of a method by its
+  policy: `agent-report` is declared `readonly`) — and `description-rules-447` (its name matches no word of the
+  pattern of the whole-tree readers, so it ran in neither batch). They run before round 1.
+- **The files that read the WHOLE TREE, each ALONE** (`one.ts`, found by name:
+  `ls test/unit | grep -E 'page|help|apropos|describe|info|manual|reference|standalone|inventory|docstring|registry'`
+  — 43 files; the load 7 to 24):
+  - the first nineteen (`logs/tree-readers-1.log`): **18 of 19 exit 0** — apropos, apropos-command, describe-function,
+    describe-help-rendering, describe-key, docstring-reader-448, function-page-once-rfc054, help-capture-446,
+    help-faces-446, help-mode, help-page-faces, help-page-languages, help-prefix-cheatsheet, help-quit, help-scroll-449,
+    help-search-451, **help-text-424**, help-wrap-449. The nineteenth, `helpful-rich-help`, is 9 pass 1 fail: the row
+    "help-source-location is nil for a TS primitive" asks `cursor-move` and gets `found`. **The same file on a
+    DISPOSABLE COPY of main `7e3f8379` is 9 pass 1 fail, the same row** (`logs/rich-help-on-main.log`): as red on
+    main as here, not of this piece.
+  - the other nineteen (`logs/tree-readers-2.log`): **17 of 19 exit 0** — helpgrep, info-keyboard, info-nodes-428,
+    info-reader, info-round2, macro-page-428, man-help-defects, man-page-viewer, manual-keys-470, manual-mode-keys-470,
+    mx-nested-describe-status, server-test-helpers, terminal-view-manuals-681, tlisp-reference-473,
+    tlisp-standalone-module-loader, tlisp-standalone-profile, variable-page-425. The two that did not:
+    - `mode-page-445`: 38 pass 1 fail — `this test timed out after 5000ms` (its row C6, a link on the page of a
+      mode), with eighteen files running around it. **Alone once more: 39 pass, 0 fail, 0 timeouts, 67 s**
+      (`logs/tree-readers-445.log`) — the row is of links in brackets on a page, which this piece does not touch;
+    - `tlisp-reference-469`: **exit 124 at the limit of 600 s** of the batch — every row that ran was `(pass)` and the
+      runner ended it for time; it did NOT fail and it did NOT finish. It runs alone under a limit of 25 minutes
+      (the record of piece 2: fourteen minutes alone); its answer is written below when it ends.
+  - `description-rules-447` is not among the 43 by that pattern: it ran with neither batch. It runs before round 1.
 - `logs/neighbours-1.log`: the two files of the pieces 1b and 2 against the head of the facts layer — 4 red by name,
   the three of M-10 and the row of chance of M-12.
 - `logs/inventories-1.log`: the four readers of the inventories — 5 red by name, those of M-11.
