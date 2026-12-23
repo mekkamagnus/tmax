@@ -116,6 +116,11 @@ beside it. The clock is local.
   `server-rpc-router` (a new method is in its tables), `server-frame-sync` (the sync calls of a method by its
   policy: `agent-report` is declared `readonly`) — and `description-rules-447` (its name matches no word of the
   pattern of the whole-tree readers, so it ran in neither batch). They run before round 1.
+- **Correction of the line above** (19:26 to 19:42): those eleven WERE read, each alone (`logs/seam-readers.log`),
+  and what they found is M-19 and M-20; after the fixes, of the eleven, ten are green with their own log
+  (`logs/seam-readers-3.log`, `logs/seam-readers-4.log`) and one — `daemon-call-guard-505-live` — is red by the load
+  of the moment and is to be read again (M-21). The whole-tree readers: 36 of 38 green, one as red on main
+  (`helpful-rich-help`), and `tlisp-reference-469` green alone (M-18).
 - **The files that read the WHOLE TREE, each ALONE** (`one.ts`, found by name:
   `ls test/unit | grep -E 'page|help|apropos|describe|info|manual|reference|standalone|inventory|docstring|registry'`
   — 43 files; the load 7 to 24):
@@ -213,6 +218,47 @@ beside it. The clock is local.
   It goes under "Out of this piece" of the spec, for the lead. Until it is understood, the suite of the chain will
   name it: a red in the worktree is read against a run of the SAME file from a copy before it is called a
   regression of the piece.
+- **M-18 — `tlisp-reference-469` alone** (2026-12-23 at 19:19 to 19:25, `--limit 25m`, the load 13;
+  `logs/tree-readers-469.log`): **30 pass, 0 fail**, 333 s, no `timed out`. Its exit 124 in the batch was the limit
+  of 600 s, as read above.
+- **M-19 — the readers of the SEAMS, each ALONE** (2026-12-23 at 19:26, the load 13; `logs/seam-readers.log`): eight
+  of eleven exit 0 — `architecture-boundaries`, `test-suite-contracts`, `daemon-call-guard-live`,
+  `daemon-call-guard-505`, `-505-doors`, `-505-live`, `server-rpc-router` (38 pass: the new method is in its tables),
+  `server-frame-sync` (9 pass: the policy `readonly` holds). Three red, all real assertions, all of this piece,
+  each read to its door:
+  - **`description-rules-447`, rule R2** (2 rows): no DOCSTRING names a reference (an issue, a spec), and three did —
+    `(#811 piece 3)` in `agent-fact-of` and `agent-of-terminal` (`state.tlisp`) and in `agent-hooks-install`
+    (`hooks.tlisp`): "R2 still open on 3 descriptions". The reference is taken out of the docstrings (it stays in the
+    `;;` comments of the files, where the rule allows it) and out of the JSDoc of the primitive `agent-reports`
+    (the row had not counted it; a docstring of a callable is held to the rule whatever the row counted).
+    After: **15 pass, 0 fail, "R2 still open on 0"** (`logs/seam-readers-2.log`).
+  - **The guard of the calls of a daemon fails closed** (`daemon-call-guard`, row C-11): every long flag the client
+    handles is in one of its lists, and three were in none. Classed where the guard's own rule puts them:
+    `--agent-report` among the GUARDED verbs (it writes to a daemon); `--agent` and `--terminal` among the
+    MODIFIERS (`src/cli/daemon-call-guard.ts`).
+  - **The CLASS behind it** — every pin of the sizes of the guard's lists, found by
+    `grep -rnE '(GUARDED|FREE|MODIFIER|FLAG_ONLY)_FLAGS\.size' test/`: four files, not the one the run named —
+    `daemon-call-guard` (19 and 17), `daemon-call-guard-505` (its title and its three pins), `daemon-call-guard-live`
+    (19; and its row sends every guarded verb BARE through the real client: `--agent-report x` is refused with the
+    one judgement, the socket named — 25 pass, `logs/seam-readers-4.log`), and the census of SPEC-502 — its table
+    says what the code holds (row "the census of the spec counts what the code holds"): 19 guarded, 17 modifiers.
+    SPEC-505 says "18" in its criterion C-5: it describes what #505 changed, no test reads it, and it is not touched.
+- **M-20 — the table of the tests that start a door** (`daemon-call-guard-scripts`, row C-14; `logs/seam-readers.log`):
+    a test file outside the pieces that names an entry of a door in a string must be classed with its way. The file
+    of the piece starts the real entry `bin/tmaxclient` through the hook script: the way `settings` — and the row
+    then checks the file really carries `HOME: ` and `TMPDIR: ` in its own code. **It did not.** The hook was spawned
+    with `...process.env`: a private HOME only because a `beforeEach` had set it, and the TMPDIR of the ACCOUNT. The
+    three settings (HOME, TMPDIR, TMAX_SOCKET) are typed in the environment of that spawn now — the standing rule,
+    which the row made true in the code and not by accident. The table, its count (12 → 13), the row of the callers
+    of SPEC-502 (20 → 21) and its count in the test. After: **11 pass, 0 fail**.
+- **M-21 — a red by the LOAD, read in its own words** (`logs/seam-readers-4.log`, 19:36, the load 456 — the lock held
+  by "main-baseline 7e3f8379…"): `daemon-call-guard-505-live` is 8 pass 1 fail in a row about `--workspace-new`,
+  which this piece does not touch, with `HOME cannot be judged: the home of this account is not known (dscacheutil
+  did not name it (spawnSync /usr/bin/dscacheutil ETIMEDOUT))`. The guard asks the system for the home of the account,
+  and that call timed out. The file was 9 pass 0 fail in the two runs before (`logs/seam-readers.log`,
+  `logs/seam-readers-3.log`, the loads 13 and 50). It runs again when the lock is free; it is not read green here.
+  **A baseline of main `7e3f8379` was being made under the lock at 19:31** (by another tab or the lead): the chain of
+  this piece needs exactly that one — look for it under `tmax-lead-captures/baselines/` before one is made again.
 
 ## Round 1 — 2026-12-23
 
