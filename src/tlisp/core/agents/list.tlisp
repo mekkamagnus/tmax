@@ -43,7 +43,8 @@ the three at once; its annotation comes from the annotator of the category."
 
 (defun agent-list-table (input action)
   "Answer the completion table of the list of the agents: for \"metadata\" its category `agent' and the name of its
-preview; for anything else the rows built at the opening (the empty list when the list is not open)."
+preview; for anything else the rows built at the last opening (the empty list when no list was ever opened: the
+rows are not cleared when a list closes)."
   (if (string= action "metadata")
       (hashmap "category" "agent" "preview" "agent-list-preview")
     (if agent-list-rows agent-list-rows (list))))

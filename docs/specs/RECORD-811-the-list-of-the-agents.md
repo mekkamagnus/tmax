@@ -69,6 +69,12 @@ read from the log named beside it. The clock is local.
   `major-mode-set`, the cursor and the top raise nothing. The buffer of the opening (`test`, 8) is then no more the
   most recent. So the first text of the piece ("the order of the buffers is not changed") did not hold: the helper of
   the shell has no argument `silent` any more, and C-5 says what the row reads.
+- **M-11 — the references of a page** (`logs/nb-1.log`, 424 and 425; `logs/nb-2.log`): the page of `key-bind`
+  gains `editor/agents/list` (the module binds a key), and gained `editor/commands/shell` while the module of the
+  list required the module of the shell at its load. The references of a page are the LOADED modules whose source
+  names the function (`help-symbol-references`, `src/editor/editor.ts:1876`); the editor loads the module of the
+  shell on demand. It is required when the list asks it now, and the two readers cut `editor/agents/list` as they
+  cut the four modules read apart.
 - **M-12 — a preview that shows nothing** (2026-12-23 at 13:53, the branch; `logs/edges-1.log`): the probe asked the
   edges of the list. The first read: from the row WITH a view to the row without, the view STAYED behind the prompt —
   the stack read no answer of a preview. Fixed: a preview answers whether it showed the row, and the stack gives the
@@ -77,12 +83,6 @@ read from the log named beside it. The clock is local.
   killed (`terminal-view-name` answers the name; the buffer is not in `(buffer-list)`). `terminal-view-preview` and
   the annotator ask for the buffer now. The annotations of the rows were built at the opening: after a kill they are
   re-read when the input changes (a key of the prompt).
-- **M-11 — the references of a page** (`logs/nb-1.log`, 424 and 425; `logs/nb-2.log`): the page of `key-bind`
-  gains `editor/agents/list` (the module binds a key), and gained `editor/commands/shell` while the module of the
-  list required the module of the shell at its load. The references of a page are the LOADED modules whose source
-  names the function (`help-symbol-references`, `src/editor/editor.ts:1876`); the editor loads the module of the
-  shell on demand. It is required when the list asks it now, and the two readers cut `editor/agents/list` as they
-  cut the four modules read apart.
 
 ## The build (2026-12-23, 12:50 to 13:16)
 
@@ -128,6 +128,34 @@ read from the log named beside it. The clock is local.
 - **Faults of the tab while fixing, each by its own tool:** a list of the piece defined after the line that spreads
   it (429: 0 pass in `logs/nb-2.log`); a patch refused by its count (a text held twice, not three times; the
   parentheses of an argument counted wrong three times in a probe).
+
+## Round 1 — 2026-12-23
+
+- **Head:** `2bf45969` (the branch rebased on main `e78d84f6`; the piece in five commits, the manuals rebuilt from
+  the merged sources in a sixth). **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-9 MET; C-10 DEFERRED (the suite under the lock). `GRADE: 9/10` — THE BAR, at round 1. Six
+  findings, all MINOR, all in the text or the record lines (`GRADE/811c/round-1/grade.md`).
+- **Coach:** none (a 9: no round below the bar).
+- **The findings and their fix (a commit at the bar, by class "the text says what the code does"):**
+  1. The docstring and the reference entry of `agent-list-table` said "the empty list when the list is not open";
+     the code keeps the rows of the last opening. Both say it now.
+  2. The entry of `terminal-view-preview` gave its nil case twice; one stands; both `.info` rebuilt.
+  3. The census said "the 1740 of main `a08440b0` and these six": the callables are the **1750** on main `e78d84f6`
+     (the 1744 after the landing of #499, and these six; the 1746 of `a08440b0` and these six at the build). The
+     census, the title of S-3 of 429 and the mutant I1 say so now.
+  4. M-11 stood between M-13 and "The build"; it stands after M-10 now, and the Status says M-1 to M-13.
+  5. Three rows were never seen red: the C-6 sub-case (a word no row holds) and the C-7 row pin what the code has
+     done since the FIRST commit of the piece (a match required; one read) — they are rows of the walk, added at
+     the bar, not fixes. The two C-4 rows of the preview-nil fix are SEEN red on the sources before their fix
+     (`logs/round-1-red-preview-nil.log`: the sources of `2fd85288`, the rows of the head; 2 fail by their own
+     reason, 1 pass — the row of the stack pins the contract, and its discriminating halves are those two).
+  6. `logs/red-2.log` stands on the tree of the branch at `8030bbe5` (the spec commit) with the files of the piece
+     UNCOMMITTED in it — the first line of the log names the head and the worktree; the record names both now.
+- **After the fix** (`logs/round-1-after-fix.log`): the piece (21 rows), 429, 393, 428, 447 and the preview of #690
+  green, each alone; the three typechecks exit 0; 43 mutants, every text found once in its file.
+- **Tokens (bytes / 4):** prompt 40737 (10184), spec 3734 (934), summary 7202 (1801), measured 1732 (433),
+  build 609 (152), verdict 32 lines of `grade.md`; coach 0.
+
 
 ## Round 1 — not yet run
 

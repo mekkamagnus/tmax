@@ -7095,9 +7095,10 @@ which also puts what it writes into a buffer.
  -- Function: agent-list-table input action
      Answer the completion table of the list of the agents: for
      ‘metadata’ its category ‘agent’ and the name of its preview; for
-     anything else the rows built when the list opened (the empty list
-     when no list is open).  The rows are not read again: the table of
-     processes is read once, at the opening.
+     anything else the rows built at the last opening (the empty list
+     when no list was ever opened: the rows are not cleared when a list
+     closes).  The rows are not read again: the table of processes is
+     read once, at the opening.
           (hashmap-get (agent-list-table "" "metadata") "category")                  ; => "agent"
 
  -- Function: agent-list-preview value
@@ -7127,7 +7128,6 @@ which also puts what it writes into a buffer.
      the opening again when the prompt closes.  A terminal keeps the
      name of a view whose buffer is gone (it was killed while the
      terminal runs): there is no view to show then, and ‘nil’ is given.
-     Give the name of the view, or ‘nil’ when that terminal has no view.
           (terminal-view-preview "term-no-such-one")                                ; => nil
 
  -- Command: shell-exit
@@ -11207,31 +11207,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes320276
-Node: Editor API --- Folds381140
-Node: Editor API --- Key Bindings391899
-Node: Editor API --- Modules392265
-Node: Editor API --- Hooks399044
-Node: Editor API --- Loading399834
-Node: Editor API --- Syntax401055
-Node: Editor API --- Major Modes422351
-Node: Editor API --- Minor Modes439940
-Node: Editor API --- Plugins446051
-Node: Editor API --- Windows447020
-Node: Editor API --- Registers447815
-Node: Editor API --- LSP448614
-Node: Editor API --- Navigation450783
-Node: Editor API --- Count Prefix468774
-Node: Editor API --- Dired469227
-Node: Editor API --- Replace479937
-Node: Editor API --- Indent480757
-Node: Editor API --- Miscellaneous481382
-Node: Editor API --- AST553762
-Node: Editor API --- Clipboard557331
-Node: Editor API --- Terminal & Viewport558068
-Node: Editor API --- Browse URL564155
-Node: Editor API --- Confirmations568503
-Node: Testing Framework585771
-Node: Index587150
+Node: Editor API --- Folds381120
+Node: Editor API --- Key Bindings391879
+Node: Editor API --- Modules392245
+Node: Editor API --- Hooks399024
+Node: Editor API --- Loading399814
+Node: Editor API --- Syntax401035
+Node: Editor API --- Major Modes422331
+Node: Editor API --- Minor Modes439920
+Node: Editor API --- Plugins446031
+Node: Editor API --- Windows447000
+Node: Editor API --- Registers447795
+Node: Editor API --- LSP448594
+Node: Editor API --- Navigation450763
+Node: Editor API --- Count Prefix468754
+Node: Editor API --- Dired469207
+Node: Editor API --- Replace479917
+Node: Editor API --- Indent480737
+Node: Editor API --- Miscellaneous481362
+Node: Editor API --- AST553742
+Node: Editor API --- Clipboard557311
+Node: Editor API --- Terminal & Viewport558048
+Node: Editor API --- Browse URL564135
+Node: Editor API --- Confirmations568483
+Node: Testing Framework585751
+Node: Index587130
 
 End Tag Table
 

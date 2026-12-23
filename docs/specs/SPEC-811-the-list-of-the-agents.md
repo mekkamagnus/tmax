@@ -5,7 +5,7 @@
   [SPEC-811-agent-state-by-manifest.md](SPEC-811-agent-state-by-manifest.md) (landed `630270e4`), whose contract this
   piece reads. The order of the pieces from 2026-12-23 at 02:34: the list (this piece), the hook by which the agents
   report themselves, the 17 rules dropped ([#884](https://github.com/mekkamagnus/tmax/issues/884)), the `*Agents*` buffer.
-- **Status**: planned (2026-12-23, 12:40); measured before round 1 (RECORD-811-the-list-of-the-agents, M-1 to M-11);
+- **Status**: planned (2026-12-23, 12:40); measured before round 1 (RECORD-811-the-list-of-the-agents, M-1 to M-13);
   built (13:16); its neighbours read (13:44); its edges read (14:02). In grading, branch `issue-811-c`. C-1 corrected
   at the build (M-7), C-5 at its rows (M-10), C-4 at its rows (M-12, M-13): a commit of their own says why.
 - **Branch**: `issue-811-c`, from `origin/main` `a08440b0`.
@@ -90,7 +90,7 @@ list opens — never at a key.
 |---|---|---|
 | The keys bound under `SPC x` before the piece | 9: `C-c`, `b`, `f`, `n`, `p`, `r`, `s`, `u`, `z` | `(key-bindings)` and the popup after `SPC x` (M-1); `rg -n '"SPC x' src` |
 | `SPC x a` anywhere in the tree before the piece | 0 bindings | `rg -n 'SPC x a' src` (one test of #826 reads the key to say it opens no agenda) |
-| Callables added (all T-Lisp) | 6: `agent-list`, `agent-list-table`, `agent-list-preview`, `agent-list-accept`, `agent-list-annotation`, `terminal-view-preview` | the export lists of `editor/agents/list` and `editor/commands/shell`; the callables are the 1740 of main `a08440b0` and these six |
+| Callables added (all T-Lisp) | 6: `agent-list`, `agent-list-table`, `agent-list-preview`, `agent-list-accept`, `agent-list-annotation`, `terminal-view-preview` | the export lists of `editor/agents/list` and `editor/commands/shell`; the callables are the 1750 on main `e78d84f6` and these six (the 1746 of `a08440b0` and these six at the build, before the landing of #499 made main's 1744) |
 | Primitives of TypeScript added | 0 | — |
 | Modules added | 1: `src/tlisp/core/agents/list.tlisp` | required beside `editor/agents/state` in `bindings/normal.tlisp` |
 | A function of another module changed | `agent-fact-of` (one key more); `minibuffer-preview-return` and `completing-read` (the buffer of the opening); `terminal-view-show` (its body in a helper it shares with the preview) | `state.tlisp`, `minibuffer.tlisp`, `shell.tlisp` |

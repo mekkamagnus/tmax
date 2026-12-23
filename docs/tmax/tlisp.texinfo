@@ -8100,7 +8100,8 @@ list opens.
 @deffn Function agent-list-table input action
 Answer the completion table of the list of the agents: for @samp{metadata}
 its category @code{agent} and the name of its preview; for anything else
-the rows built when the list opened (the empty list when no list is open).
+the rows built at the last opening (the empty list when no list was ever
+opened: the rows are not cleared when a list closes).
 The rows are not read again: the table of processes is read once, at the
 opening.
 @example
@@ -8143,7 +8144,6 @@ editor stays.  The stack of the completion shows the buffer of the opening
 again when the prompt closes.  A terminal keeps the name of a view whose
 buffer is gone (it was killed while the terminal runs): there is no view to
 show then, and @code{nil} is given.
-Give the name of the view, or @code{nil} when that terminal has no view.
 @example
 (terminal-view-preview "term-no-such-one")                                ; => nil
 @end example
