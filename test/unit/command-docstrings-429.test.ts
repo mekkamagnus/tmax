@@ -146,8 +146,9 @@ const OF_840 = [...COMMANDS_OF_840, "markdown-datatable-spans-of", "buffer-fonti
  *  other exports of the module (the reader of the state tags, the order of the view, the line format, the rows under the
  *  keys and the keys) and `markdown-tag-face-of` of the colours (exported for the face of a state word in the view). The
  *  four commands and the four functions of #826 are renamed (OF_826), and the export of #840 with them: the commands are
- *  the 286 (the 284, less the three renamed that are counted in the list of #826, and these five) and the callables the 1760
- *  (the 1735 and these twenty-five; read in the run of the branch on 2026-12-23). */
+ *  the 286 (the 284, less the three renamed that are counted in the list of #826, and these five) and the callables the
+ *  1769 at the rebased head (the 1744 of main after #499, and these twenty-five; read in the run of the branch rebased
+ *  on main e78d84f6, on 2026-12-23). */
 const COMMANDS_OF_851 = ["markdown-agenda", "markdown-datatable-ellipsis-toggle"];
 const OF_851 = [...COMMANDS_OF_851, "markdown-tag-face-of",
   "markdown-datatable-states", "markdown-datatable-ordered", "markdown-datatable-row-lines", "markdown-datatable-fields-of",
