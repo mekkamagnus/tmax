@@ -1076,10 +1076,10 @@
                                                 (markdown-datatable-help-text (markdown-datatable-keys) (list)))))
 
 (defun markdown-datatable-help-text (keys lines)
-  "The text of the page of the keys: one line by one of KEYS (its key, what it does), then a line for every other key and a line for the ellipsis, whose command is reached outside the view (M-x is SPC ;, and the space bar is a key of the view)."
+  "The text of the page of the keys: one line by one of KEYS (its key, what it does), then a line for every other key and a line for the ellipsis, whose command is reached outside the view (the space bar, which opens the prompts, is a key of the view)."
   (if (null keys)
     (string-join "\n" (reverse (append (list "Every other key answers that it is no key of the datatable."
-                                              "The ellipsis is toggled by M-x markdown-datatable-ellipsis-toggle, run outside the view (q first).")
+                                              "The ellipsis is toggled by the command markdown-datatable-ellipsis-toggle, run outside the view (q first).")
                                         lines)))
     (let ((key (car keys)))
       (markdown-datatable-help-text (cdr keys)

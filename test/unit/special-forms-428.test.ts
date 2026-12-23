@@ -235,6 +235,10 @@ const ROWS_OF_811C = ["[agent-list]", "[agent-list-preview]", "[agent-list-accep
  *  the engine and its reader of a manifest name a terminal in their docstring. The record of main holds none of them. */
 const ROWS_OF_811B = ["[agent-of-terminal]", "[agent-manifest-for]", "[agent-state-of]"];
 
+/** The row that #851 (the datatable, piece 1) adds to a page of apropos: the command of the glance in the other
+ *  window (the view's own take-over docstrings name no key of another buffer). */
+const ROWS_OF_851 = ["[markdown-datatable-display-other-window]"];
+
 const formData = (ed: Editor, name: string): unknown => ev(ed, `(describe-form-data "${name}")`);
 /** A page with the brackets around its names taken off: what the page is before `help-linkify` puts them. */
 const withoutBrackets = (page: string): string => page.replace(/\[([a-zA-Z][-a-zA-Z0-9]*)\]/g, "$1");
@@ -643,12 +647,17 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // #393: the two rows of the REPL are the last two: each its name and the first line of its docstring, opened
       // by the empty line that ends the row before (the record ends with the row before them, without that line)
       // #406: the row of reload-module is the last, after the two of the REPL (its docstring holds the word too)
-      expect(docPage.splice(-6)).toEqual([
+      // #851: the row of the major mode datatable is the last, after the interaction mode (its doc holds the word
+      // in "the line format"): the tail of the page is nine lines
+      expect(docPage.splice(-9)).toEqual([
         "", "[reload-module]  (function)",
         "  Load the module NAME again into the running editor, from the file PATH. Without PATH, from the file the module was loaded from; in a binary, when that is not a file on the disk, from the first file of the module that the loader finds there. The new definitions take effect at once; a defvar keeps its value; a form that fails leaves the module as it was. With NAME nil, the module is the one the file PATH declares. Answers t; an error of the file is signaled with its place. Without NAME, in a T-Lisp file buffer: the same as SPC l r.",
         // #805: the doc of the interaction mode holds the word too, and sorts after the functions
         "", "[lisp-interaction]  (major-mode)",
         "  T-Lisp interaction (the *scratch* buffer): C-j prints the value of the form before the point into the buffer; the defun at the point is evaluated by C-M-x, and in a buffer of any mode by SPC e f.",
+        // #851: the doc of the major mode datatable holds the word too (in "the line format"), and sorts after it
+        "", "[datatable]  (major-mode)",
+        "  The datatable of the Markdown files: one list of the headings that carry a state tag, sorted by state then by file, in the line format. j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, g reads the files again, ? shows every key, q closes the view.",
       ]);
       expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",
@@ -704,8 +713,23 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // without the eleven rows (and that one on the record), without the two rows read by their words, and with
       // those three as the record has them, the page is the record of main
       // (#447: the rows of OF_447 are read apart by the test after this one)
+      // (#851: the tail of the page — the datatable row after the interaction mode — is spliced away above, with
+      // the rows of #406 and #805; the record side has the two and lacks the datatable row: they are cut here)
       const R2_ROWS = ["[file-ops-yes-no-table]", "[file-ops-destructive-p]", ...rowsOf447(mainDocPage)];
-      expect({ same: asOnMain(withoutRows(docPage, [...rowNames, ...R2_ROWS])).join("\n") === withoutRows(mainDocPage, [...rowNames, ...R2_ROWS, "[describe-binding-line]"]).join("\n") }).toEqual({ same: true });
+      // #851: four functions of the piece whose docstring holds the word too (in "the line format"); each is named
+      // with its first line as the docRows rows are
+      const rows851 = new Map([
+        ["[markdown-datatable]", "  Show the datatable: one list of the headings of the folders that carry a state tag, sorted by state then by file, in the buffer *Datatable*, each row in the line format with its title wrapped. The files are read from the disk. Until the folders are set, the datatable follows the journal of the editor (markdown-journal-dir). Its keys take over the buffer: j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, ? shows every key, q closes the view. The folders are set with markdown-datatable-folders-set and the state tags with markdown-datatable-state-tags-set."],
+        ["[markdown-datatable-states]", "  The state tags in force: markdown-datatable-state-tags, as the scanner, the order of the view and the line format read it. The list comes through markdown-datatable-state-tags-set alone, which refuses what is not names a tag can spell, each once."],
+        ["[markdown-datatable-scan-folders]", "  Read the Markdown files of FOLDERS from the disk and give their tasks: every heading that carries a state, each with its file (the path as the system names it), in the order of the folders and of their files. The scanner, the order of the view and the line format read the list of the state tags through one reader (markdown-datatable-states)."],
+        ["[markdown-datatable-row-lines]", "  The lines of the row of TASK in a text of WIDTH cells, under the line format. The first line holds the bands and the first line of the title, with the tags flush right; the lines after hold the rest of the title, indented under the title column. When the tags leave no cell for the title on the first line, the first line holds the bands and the tags from the title column, and the whole title wraps on the lines after."],
+      ]);
+      for (const [name, doc] of rows851) {
+        const at = docPage.findIndex((l) => isRowOf(l, name));
+        expect({ name, inThePage: at >= 0 }).toEqual({ name, inThePage: true }); // a row the page has more
+        expect({ name, firstLines: docPage.slice(at, at! + 2) }).toEqual({ name, firstLines: [`${name}  (function)`, doc] });
+      }
+      expect({ same: asOnMain(withoutRows(docPage, [...rowNames, ...R2_ROWS, ...rows851.keys(), "[datatable]"])).join("\n") === withoutRows(mainDocPage, [...rowNames, ...R2_ROWS, "[describe-binding-line]", "[reload-module]", "[lisp-interaction]"]).join("\n") }).toEqual({ same: true });
       for (const [name, doc] of docRows) {
         const at = docPage.findIndex((l) => isRowOf(l, name));
         expect({ name, inThePage: at >= 0, onMain: mainDocPage.some((l) => isRowOf(l, name)) }).toEqual({ name, inThePage: true, onMain: false }); // a row the page has more
@@ -787,8 +811,9 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           sameAsMain = true;
         } else if (label === "apropos-run window") {
           // #447 (RFC-054): the row of balance-windows no longer names two changes; without that row the page is the record
+          // #851: the row its command adds is cut the same way
           const record = MAIN_PAGE(label).split("\n");
-          sameAsMain = withoutRows(text.split("\n"), rowsOf447(record)).join("\n") === withoutRows(record, rowsOf447(record)).join("\n");
+          sameAsMain = withoutRows(text.split("\n"), [...rowsOf447(record), ...ROWS_OF_851]).join("\n") === withoutRows(record, [...rowsOf447(record), ...ROWS_OF_851]).join("\n");
         } else if (label === "describe-variable help-buffer-name (a variable of a module)") {
           // #447 (RFC-054): the reference the docstring of help-return-id carried is a comment above its definition now.
           // The page ends with the first line of the form that follows the definition: the record holds the head of

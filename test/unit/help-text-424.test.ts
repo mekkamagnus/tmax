@@ -322,7 +322,11 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
           const row = lines.indexOf("[window-text-width]");
           // a row is three lines: its name, its docstring, an empty line — all three are named before they go
           expect({ name, row: row >= 0 ? lines.slice(row, row + 3) : null }).toEqual({ name, row: ["[window-text-width]", "  No documentation available", ""] });
-          text = lines.filter((_, i) => i < row || i > row + 2).join("\n");
+          // #851 (the datatable, piece 1): the one row its command adds — the last block of the page: the blank
+          // before it, its name, its docstring, and no line after (all three are named before they go)
+          const row851 = lines.indexOf("[markdown-datatable-display-other-window]");
+          expect({ name, row: row851 >= 0 ? lines.slice(row851 - 1, row851 + 2) : null }).toEqual({ name, row: ["", "[markdown-datatable-display-other-window]", "  Show the file of the task under the cursor on its heading in the OTHER window and go to it (Tab): the list stays open in its window, with its mode. With one window, the window is split on the right."] });
+          text = lines.filter((_, i) => (i < row || i > row + 2) && (i < row851 - 1 || i > row851 + 1)).join("\n");
         }
         // SPEC-445 (#445) added lines to the manual above the matches of `key-bind` (the page of the mode is described
         // there): the text of the page of helpgrep is the same and its line numbers moved, so with "file:NNN:" cut
