@@ -54,8 +54,10 @@ the state read from the report beside the state read from the screen, in a termi
     `TMAX_AGENT_TERMINAL` (the terminal's id), set at spawn by `TerminalManager.createTerminal` from what the
     editor hands it. A daemon that names nothing sets nothing (an editor built without the service carries no
     env — the default of every editor that is not a daemon).
-  - The client verb: `tmaxclient --agent-report --agent <name> --terminal <id>` reads its stdin and sends ONE
-    `agent-report` request. The hook script never parses anything.
+  - The client verb: `tmaxclient --not-private --agent-report --agent <name> --terminal <id>` reads its stdin
+    and sends ONE `agent-report` request. The hook script never parses anything. `--not-private` is the hook's
+    admission that it means the daemon that named its terminal (the guard of #502 would otherwise refuse a call
+    whose socket is the default one — a terminal of the user's own editor).
 - **The hook script**: `hooks/agent-report.sh` in the tree — ONE script, the agent as its argument, herdr's shape.
   Its guards: `TMAX_AGENT_SOCKET`, `TMAX_AGENT_TERMINAL`, the agent argument, `tmaxclient` on PATH; any absent:
   exit 0, nothing written — **the installed hook is harmless outside a terminal of tmax**, which is what makes the
