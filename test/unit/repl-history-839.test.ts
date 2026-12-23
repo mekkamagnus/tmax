@@ -246,7 +246,9 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     expect(Number(ev(editor, "(buffer-fixed-lines)"))).toBe(fixedBefore);
     // the input chosen is NOT evaluated by Enter either: Enter now evaluates it, as any input at the prompt
     await key("Enter");
-    expect([line(lineCount() - 2), lastLine()]).toBe(["=> " + String(ev(editor, "(buffer-name)")), PROMPT]);
+    // what the evaluation of the same input prints (read, not guessed: a string is printed with its quotes)
+    const printed = "=> " + String(ev(editor, '(hashmap-get (editor-eval-tlisp "(buffer-name)") "value")'));
+    expect([line(lineCount() - 2), lastLine()]).toEqual([printed, PROMPT]);
   });
 
   test("C-3 an input of several lines chosen stands at the prompt on its lines, the cursor on its last line at its end, nothing evaluated", async () => {
@@ -267,6 +269,23 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     const count = lineCount();
     // the line of the draft (one) is replaced by the two lines of the input chosen: one line more, none evaluated
     expect([line(count - 2), line(count - 1), count, cursor(), mode(), Number(ev(editor, "(buffer-fixed-lines)"))]).toEqual([PROMPT + first, second, countOfTheDraft + 1, [count - 1, second.length], "insert", fixedAfter]);
+  });
+
+  test("C-3 with an EMPTY prompt (no draft before the search) Enter puts the input chosen at the prompt: the input alone, the cursor at its end, no error, in the insert state", async () => {
+    await evaluate(H2, H1, H0);
+    expect(lastLine()).toBe(PROMPT); // the row proves its own setup: the prompt is empty
+    const [countBefore, fixedBefore] = [lineCount(), Number(ev(editor, "(buffer-fixed-lines)"))];
+    await search();
+    await typed("name");
+    await key("Enter");
+    // the replacement of an empty range at the end of the buffer is refused by the primitive: the input goes in then
+    expect([lastLine(), lineCount(), cursor(), mode(), String(ev(editor, "(buffer-current)"))]).toEqual([PROMPT + H1, countBefore, [countBefore - 1, (PROMPT + H1).length], "insert", "*tlisp-repl*"]);
+    expect(Number(ev(editor, "(buffer-fixed-lines)"))).toBe(fixedBefore);
+    // Down goes on from the input chosen as after a search on a draft: the newest input, then the draft, which was empty
+    await key("Down");
+    expect(lastLine()).toBe(PROMPT + H0);
+    await key("Down");
+    expect(lastLine()).toBe(PROMPT);
   });
 
   test("C-3 an input recalled before the search is replaced by the one chosen", async () => {
@@ -290,13 +309,13 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     await key("Enter");
     expect(lastLine()).toBe(PROMPT + H1);
     await key("Up");
-    expect(lastLine()).toBe(PROMPT + H0); // the input evaluated after the one chosen
+    expect(lastLine()).toBe(PROMPT + H2); // the input evaluated before the one chosen: Up recalls the older input
     await key("Up");
-    expect(lastLine()).toBe(PROMPT + H0); // before the newest input nothing changes
+    expect(lastLine()).toBe(PROMPT + H2); // before the oldest input nothing changes
     await key("Down");
     expect(lastLine()).toBe(PROMPT + H1);
     await key("Down");
-    expect(lastLine()).toBe(PROMPT + H2); // the input evaluated before it
+    expect(lastLine()).toBe(PROMPT + H0); // the input evaluated after it: the newest
     await key("Down");
     expect(lastLine()).toBe(PROMPT + "dra"); // then the draft typed before the search
     await key("Down");
@@ -348,7 +367,7 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     expect(lastLine()).toBe(PROMPT + "dra");
   });
 
-  test("C-4 an input chosen that is not in the history (a caller by hand alone can do it) leaves the place at the draft: Up gives the newest input and Down the draft typed before", async () => {
+  test("C-4 an input handed to the accept that is not in the history (a caller by hand alone can do it) stands at the prompt as the draft: Up goes to the newest input and Down brings that input back", async () => {
     await evaluate(H2, H1, H0);
     await type("dra");
     executeTlisp(editor, '(tlisp-repl-history-accept "(zz-nowhere 1)")');
@@ -356,7 +375,9 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     await key("Up");
     expect(lastLine()).toBe(PROMPT + H0);
     await key("Down");
-    expect(lastLine()).toBe(PROMPT + "dra");
+    expect(lastLine()).toBe(PROMPT + "(zz-nowhere 1)"); // the place is the draft's, and what stands at the prompt is the draft then
+    await key("Down");
+    expect(lastLine()).toBe(PROMPT + "(zz-nowhere 1)"); // past the draft nothing changes
   });
 
   test("C-4 the search run from the normal state of the REPL (M-x, the command by name) puts the input chosen at the prompt and enters the insert state", async () => {
@@ -366,7 +387,7 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     expect(mode()).toBe("mx");
     await typed("name");
     await key("Enter");
-    expect([lastLine(), mode()]).toBe([PROMPT + H1, "insert"]);
+    expect([lastLine(), mode()]).toEqual([PROMPT + H1, "insert"]);
   });
 
   // ── C-6: the manual ────────────────────────────────────────────────────────────────────────────────────

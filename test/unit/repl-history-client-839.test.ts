@@ -154,9 +154,12 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     for (const form of forms) { lines += 2; await evaluate(form, lines); }
     await sleep(300); // the pause of the trigger of the completion ends before the row goes on
   };
+  /** M-r, then the wait for the search to be on the screen WHOLE: its line of prompt with its counter. The client
+   *  draws a screen line by line and the rows read what was written so far: a wait for the line of the prompt alone
+   *  returned once a half-drawn screen (`p3i2-round-1-rows.log`: no counter, no rows). */
   const openSearch = async (): Promise<void> => {
     tui!.write(M_R);
-    await tui!.waitForFrame((f) => screenRows(f).some((row) => row.startsWith(SEARCH)), "the prompt of the search", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => listOn(f).promptRow >= 0 && listOn(f).counter !== "", "the prompt of the search with its counter", tui!.mark(), 15_000);
     await sleep(200);
   };
   /** Escape leaves the search (or the insert state): the wait for the state STATE on the mode line. */
@@ -165,8 +168,23 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     await tui!.waitForFrame((f) => f.text.includes(`--${state}--`) && !screenRows(f).some((row) => row.startsWith(SEARCH)), state, tui!.mark(), 15_000);
     await sleep(200);
   };
+  /** The counter of a list reads MATCHES/TOTAL: the inputs that match over the whole history (`vertico.tlisp`, "the badge of RFC-029"). */
+  /** Enter in the search, and the wait for the prompt of the search to be gone with the editor in the insert state. */
+  const enterTheSearch = async (): Promise<void> => {
+    type("\r");
+    await tui!.waitForFrame((f) => f.text.includes("--INSERT--") && !screenRows(f).some((row) => row.startsWith(SEARCH)), "the search closed by Enter", tui!.mark(), 15_000);
+  };
   const waitCounter = async (counter: string): Promise<void> => {
     await tui!.waitForFrame((f) => listOn(f).counter === counter, `the counter ${counter}`, tui!.mark(), 15_000);
+  };
+  /** The wait for the row INDEX of the list to be the one selected, asked of the session of the prompt. */
+  const waitSelection = async (index: number): Promise<void> => {
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      if ((await evalIn("(hashmap-get (minibuffer-state-get) \"selection\")")) === index) return;
+      await sleep(30);
+    }
+    throw new Error(`the selected row of the list is not ${index} after 15 s: ${JSON.stringify(await evalIn("(minibuffer-state-get)"))}`);
   };
 
   test("C-5 with a draft typed, M-r opens the search: its prompt on a line of its own, the list under it with the inputs newest first, the draft of the REPL intact", async () => {
@@ -187,13 +205,12 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     await waitLastLine("TLISP> dra");
     await openSearch();
     type("zz");
-    await waitCounter("1/2");
+    await waitCounter("2/4"); // the counter of a list reads MATCHES/TOTAL: the inputs that match over the whole history (read in vertico.tlisp)
     expect(listOn(tui!.frame()).rows).toEqual([H0, "(zz-first)"]);
+    expect(await evalIn("(hashmap-get (minibuffer-state-get) \"selection\")")).toBe(0);
     type("\x0e");
-    await waitCounter("2/2");
-    expect(await evalIn("(hashmap-get (minibuffer-state-get) \"selection\")")).toBe(1);
-    type("\r");
-    await tui!.waitForFrame((f) => f.text.includes("--INSERT--") && !screenRows(f).some((row) => row.startsWith(SEARCH)), "the search closed by Enter", tui!.mark(), 15_000);
+    await waitSelection(1);
+    await enterTheSearch();
     await waitLastLine("TLISP> (zz-first)");
     expect([await lineCount(), await mode()]).toEqual([9, "insert"]); // nothing evaluated: no line more
     expect(await line(0)).toBe("TLISP> (+ 1 2)");
@@ -207,7 +224,7 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     const cursorBefore = await cursor();
     await openSearch();
     type("zz");
-    await waitCounter("1/1");
+    await waitCounter("1/3"); // one input matches, of three in the history
     await escapeTo("INSERT");
     // the mode line of the probe read `L7 C11` for this cursor: its line and its column are counted from one
     expect([await lastLine(), await lineCount(), await cursor(), cursorBefore]).toEqual(["TLISP> dra", 7, [6, "TLISP> dra".length], [6, "TLISP> dra".length]]);
@@ -252,10 +269,10 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     type(M_R);
     await sleep(800);
     // the text of the buffer is compared with itself before the key: no `r` went in
-    expect([screenRows(tui!.frame()).some((row) => row.startsWith(SEARCH)), JSON.stringify(await evalIn("(buffer-text)")) === textBefore, await status()]).toEqual([false, true, expect.stringContaining("Unbound key: M-r")]);
+    expect([screenRows(tui!.frame()).some((row) => row.startsWith(SEARCH)), JSON.stringify(await evalIn("(buffer-text)")) === textBefore, await status()]).toEqual([false, true, "Unbound key in insert mode: M-r"]); // the words of the message are the handler's, measured
   }, 60_000);
 
-  test("C-5 after Enter, Up and Down go on from the input chosen: Up gives the input evaluated after it, Down the one before, then the draft typed before the search", async () => {
+  test("C-5 after Enter, Up and Down go on from the input chosen: Up recalls the input evaluated before it, Down the one after, then the draft typed before the search", async () => {
     await openRepl();
     await history(H2, H1, H0);
     type("dra");
@@ -263,18 +280,29 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     await openSearch();
     type("name");
     await waitCounter("1/3");
-    type("\r");
-    await tui!.waitForFrame((f) => f.text.includes("--INSERT--") && !screenRows(f).some((row) => row.startsWith(SEARCH)), "the search closed by Enter", tui!.mark(), 15_000);
+    await enterTheSearch();
     await waitLastLine("TLISP> " + H1);
     expect(await cursor()).toEqual([6, ("TLISP> " + H1).length]); // the end of the input chosen, its length read by the row
     type("\x1b[A");
-    await waitLastLine("TLISP> " + H0);
+    await waitLastLine("TLISP> " + H2); // Up recalls the older input
     type("\x1b[B");
     await waitLastLine("TLISP> " + H1);
     type("\x1b[B");
-    await waitLastLine("TLISP> " + H2);
+    await waitLastLine("TLISP> " + H0); // Down the newer one
     type("\x1b[B");
-    await waitLastLine("TLISP> dra");
+    await waitLastLine("TLISP> dra"); // then the draft typed before the search
+  }, 60_000);
+
+  test("C-5 with an EMPTY prompt (no draft typed before M-r) Enter puts the input chosen at the empty prompt, the cursor at its end, and nothing is evaluated", async () => {
+    await openRepl();
+    await history(H2, H1, H0);
+    expect(await lastLine()).toBe("TLISP> "); // the row proves its own setup: the prompt is empty
+    await openSearch();
+    type("name");
+    await waitCounter("1/3");
+    await enterTheSearch();
+    await waitLastLine("TLISP> " + H1);
+    expect([await lineCount(), await cursor(), await line(0)]).toEqual([7, [6, ("TLISP> " + H1).length], "TLISP> (+ 1 2)"]); // nothing evaluated: no line more
   }, 60_000);
 
   test("the removal of the private folders of this file refuses an operand that is not one: the temp folder of the run itself, and a folder of another name — both are kept", () => {
