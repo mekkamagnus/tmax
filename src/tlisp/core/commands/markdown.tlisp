@@ -60,7 +60,7 @@
 (require-module editor/commands/markdown/export)
 (require-module editor/commands/markdown/knowledge)
 (require-module editor/commands/markdown/src-blocks)
-(require-module editor/commands/markdown/agenda)
+(require-module editor/commands/markdown/datatable)
 (require-module editor/commands/markdown/tags)
 
 (provide "markdown-commands")
