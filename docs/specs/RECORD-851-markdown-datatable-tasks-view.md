@@ -196,5 +196,118 @@ Six findings (F-1 to F-6 above, all MINOR) and fifteen members. The verdict was 
 
 ## Evidence (written once, at the end)
 
+## Evidence (written once, at the end)
+
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+make is written `none`, with its reason in a clause. The shas are those BEFORE the second rebase (on main `7e3f8379`): a rebase renames the commits; the table at the end gives the new shas.
+
+### The head that lands
+
+The chain e3 read `5be74a87` on `issue-851`, on main `7e3f8379`. Three bases in one day: `c759c02d` (the spec and the build), `e78d84f6` (the first rebase: #811 piece 1b and #499), `7e3f8379` (the second: #811 piece 2). The counts measured in an editor at `5be74a87`: **287 commands, 1775 callables** (the 285 and the 1750 of main, and the two commands and the twenty-five callables of the piece). The three typechecks exit 0 at each head that was read (`GRADE/851/logs/rebase2-typecheck*.log` at the last one).
+
+### The rounds
+
+Round 1 only: 9/10 at the bar (the section above: its tokens, its verdict, its coach). No second round was run: the bar stops the loop.
+
+### The mutation walk (61 mutants; `GRADE/851/mutants-list.ts`)
+
+| Walk | Head | Read |
+|---|---|---|
+| e1 | `687d91a2` | 57 of 62 killed; R15, L1, B9, B10, T2 survived |
+| w1 | `687d91a2` | the five again, alone: all five survived (not timing) |
+| w2 | `0f415e4a` | ended by the tab after two read (R15, L1 survived): the rows that could kill them were not committed, and the walk copies HEAD |
+| w3 | `6dc7c28e` | L1, B10, T2 killed by the rows of that commit; R15, B9 survived |
+| w4 | `0e120d94` | R15 killed by the new row (under the ellipsis) |
+| e2 | `79e0b2c1` | **61 of 61 killed**, the control green (49 + 55) |
+| e3 | `<<<HEAD>>>` | `**61 of 61 killed**; the control green: the two files of rows alone under the lock on a quiet machine, 49 pass in 22 s and 55 in 20 s` |
+
+- **B9 is out of the list** (`buffer-face-clear` removed from the render): measured semantically equivalent. The erase of a build drops every range with a face by itself (`src/core/buffer-faces.ts`, `moveFaces`: a range whose whole text the edit replaced is dropped, and the erase of `markdown-datatable-clear-buffer` covers the whole buffer). The row "a view built again has the faces of its lines alone" pins the guarantee and stayed green under the mutant three times. The primitive stays in the module: it says what the build means, and costs one call.
+- **R15 survived three walks** because no row saw it: the row whose NAME said "a tab in a title is one space" asserted nothing about the tab, and under the wrap the word-splitter of the title makes the tab a space before the cut. The killing row turns the ellipsis on: there the title is read as it is.
+
+### The sweep (tmax-use, once by chain)
+
+| Chain | Read |
+|---|---|
+| e1 | 66 passed, 1 failed in 390 s: `eval-47-tabs-viewport-misc.yaml` |
+| e2 | 66 passed, 1 failed in 459 s: the same playbook |
+| e3 | `66 passed, 1 failed in 389 s: the same playbook` |
+
+The one failure is the same playbook the three times, `eval-47-tabs-viewport-misc.yaml`, at its step "when run inside the tmax repo the github remote resolves" (`"has-remote"` not found). It is red on the tree of main `7e3f8379` too: run alone on the clone with the private settings of the kit, the same step fails (`GRADE/851/logs/eval47-alone-on-main-7e3f8379-2.log`). Its cause was not looked for here: no file of the piece is near a remote of git. The two playbooks of the piece and the one of #826 pass in each sweep.
+
+### The full unit suite (once by chain)
+
+| Chain | Head | Ran | Fail | By name |
+|---|---|---|---|---|
+| e1 | `f6a9edc2` | 10139 rows in 1485 s | 26 | 17 as on main, 9 new, 3 gone (the baseline of `e78d84f6`) |
+| e2 | `79e0b2c1` | 10139 rows in 3084 s | 53 + 1 error | 19 as on main, 34 new, 1 gone (the baseline of `e78d84f6`) |
+| e3 | `5be74a87` | 10162 rows (508 files) in 1600 s | 17 | 15 as on main, 2 new, 9 gone (the baseline of `7e3f8379`) |
+
+
+- **The two of e3: neither is a regression of the piece.** `#290 — checkout > no ref → DETACHED at the sha (a mid-branch commit)` (`stagehand-log.test.ts`) and `#807 — the popup at a point, through the real client > a popup belongs to the frame that opened it …` (`at-point-popup-client-807.test.ts`). The compare ran each alone on the tree of main: green. Alone on the branch, twice (`e3-two-alone-on-branch.log`, `…-2.log`): the #807 row green both times; `stagehand-log` red on the first run by TWO rows of its group of checkout (`no ref → DETACHED`, `refs/tags precedence`) and green on the second. Alone on main's tree at `7e3f8379` (`e3-two-alone-on-main.log`, `e3-stagehand-alone-on-main-2.log`): red on the first run by a THIRD row of the same group (`refs/remotes: a remote-only ref detaches but is NAMED`) and green on the second. The group of the checkout of #290 goes red by a different row on each run on both trees: it was green in the suite of the baseline and red in the suite of e3. The #807 row was red in the suite of e3 only.
+- **The nine of e1** were fixed at the bar's end (the commit "the nine rows the chain e1 named NEW are green on the branch"): four files of the help pages whose rows grew with the rows of the piece, and the class of the file of the piece in the table of the guard of the daemon calls; the #497 tab rows were green alone on both trees and red under the load of the suite only.
+- **The 34 of e2: none is a regression of the piece, and the number is kept as it was read.** No one of the 34 names a row of the piece. All 34 are rows of a real daemon or client (#502, #505, #497, #469, #379, #811, #839, #341, the #423 terminal client…). The compare ran each alone on the tree of main: 0 red. Alone on the branch (`GRADE/851/logs/e2-new-rows-alone-on-branch.log`): 15 of the 19 files green. The four red files ran again on both trees (`e2-four-alone-on-main-2.log`, `e2-four-alone-on-branch-3.log`): the two whose rows went over 5 s (`read-only-operators`, `languages`) are green the second time; the two rows left (`help-source-location is nil for a TS primitive`, `run-bounded … endTreeOfPid …`) are red ALONE ON MAIN too, and both are in the baseline of `7e3f8379`. The suite of e2 ran while the load average of the machine (8 cores) was 19, 34 and 90: twice the time of e1 on the same code. This is what was measured; it is not a proof that the 34 are timing rows, and `q1` below is the reading on a quiet machine.
+- **`q1`, the rows under the lock on a quiet machine.** After the second rebase, twelve files alone on the new head read 9 green, and `markdown-datatable-826` (two rows over 5 s), `markdown-tags-840` (a budget row) red while another tab's full suite ran at a load of 190 to 225. `q1` runs the three files of the piece and `run-bounded` on the clone of main, under the lock, with no heavy run beside it: **q1 measured nothing**: a fault in the new script of the tab (an escaped variable in the file it generates: `BUN: unbound variable`); it held the lock for 26 ms and wrote no row log. The reading on a quiet machine is the CONTROL of the walk of e3, the first step of the chain under the same lock, an hour later at a load of 18 falling: `markdown-datatable-826` 55 pass in 20 s, `markdown-datatable-851` 49 pass in 22 s. The budget row of #840 is green in the suite of e3 (the file `markdown-tags-840` has no failure there). The script is fixed and was not run again.
+
+### The rebases
+
+- **The first** (on `e78d84f6`): the section above.
+- **The second** (on `7e3f8379`, 17 commits): six conflicts in four commits. `docs/tmax/tmax.info` twice, each rebuilt from the merged `.texinfo` (`makeinfo --no-split`: no side was picked). The inventories twice (`command-docstrings-429`, `tlisp-repl-393`): main's lines plus what the piece adds (`OF_851`, `COMMANDS_OF_851`); the four accept functions of #499 are callables and not commands, so `OF_499` is spread in `ALL` alone; the counts measured in an editor, S-3 green (`rebase2-count-393.log`, `rebase2-count-429-2.log`); the comment of the count names the scanner under its name since the piece. The delta of main touched five test files the piece changes and `bindings/normal.tlisp`, which the take-over row reads: the lighter set did not apply; the whole chain ran again (e3).
+- **The light set was not used.** `git diff --name-only e78d84f6 7e3f8379` against `git diff --name-only 7e3f8379 HEAD` share seven files: `command-docstrings-429`, `help-text-424`, `special-forms-428`, `tlisp-repl-393`, `variable-page-425`, `tmax.texinfo` and `tmax.info`.
+
+### The baselines of main
+
+`c759c02d`: made by the tab, ended when main moved. `e78d84f6`: made by the tab which713. `5dc31692`: made by this tab FROM THE LOG of the suite of the tab which713 (`make --from-log`, 19 fail of 10114 rows), a head on main one docs file from `7e3f8379`; written before the lead's side made its own. `7e3f8379`: made by the lead's side (24 fail of 10114 rows in 37 minutes): **the baseline e3 is compared with.**
+
+### The rows seen red on the previous commit (C-20)
+
+- **On the source of main `c759c02d`** (`GRADE/851/logs/round-1-red-on-main.log`: a disposable copy of the tree, the rows of the piece copied in, each file alone through the runner): `markdown-datatable-851.test.ts` 0 pass, 47 fail; `markdown-datatable-826.test.ts` 0 pass, 55 fail (the rows of #826 rewritten for the flat list: red on the module of main); the inventories red by the rows that count (`command-docstrings-429` 2 fail, `tlisp-repl-393` 1 fail, `manual-mode-keys-470` 3 fail, `markdown-tags-840` 3 fail). The two playbooks of tmax-use red on main too (`e2e-round-1-red-on-main-datatable-851.log`, `…-826.log`).
+- **Since main moved twice**, the rows were not run again on `e78d84f6` and `7e3f8379`: those heads do not hold the module, so every row of the piece fails there by its first form. `none` beyond `c759c02d`, for that reason.
+
+### The file of the user (the measure of the piece)
+
+`~/Documents/md-journal/tmax-task.md` was read and COPIED; the file of the user was never written. M-1: 50 tasks at 08:33. M-7 ("Measured before round 1"): the view in a real client of 100 by 30 on a copy of 12:10 (54 tasks: `todo` 34, `doing` 3, `landed` 15, `parked` 2), 61 lines, every key of the view pressed by the bytes of a terminal and read in the editor; a client of 80 by 24: 66 lines, 54 rows; the laws read on the two screens (bands of 9 and 15 cells, titles on column 28, one and two lines of a wrap). Two defects came from the first run of M-7 and were fixed before round 1 (`C-d` on the last row; `C-f` with no row wider than the window).
+
+### What the piece does not make
+
+- A second round: `none` (9 stops the loop).
+- The suite of main: `none` made by this piece for `7e3f8379` (the lead's side made it); for `5dc31692` the baseline was read from a log, nothing run.
+- The rows seen red on `e78d84f6` and `7e3f8379`: `none` (above).
+
+### The commits of the second rebase (the subject beside its old sha and its new one)
+
+| Subject | Before | After |
+|---|---|---|
+| feat: the module `markdown/datatable.tlisp` | `3991bf48` | `890af4d7` |
+| test: the rows of the piece (47 rows) | `a2bbfbb0` | `f9053e22` |
+| docs(manual): the chapter of the datatable | `7ef1b684` | `c18fb6e4` |
+| test(inventories): the names of the datatable join the inventories | `38a5217e` | `2d01ef95` |
+| fix: round 1 (the six findings, Q-18, Q-19) | `927b5242` | `e201ac8f` |
+| fix(tests): rebased on main e78d84f6 | `8d5d4a74` | `f19e1594` |
+| fix: at the bar (the coach of round 1 read whole) | `f6a9edc2` | `7d252dfe` |
+| docs: RECORD-851 round 1 written | `687d91a2` | `f3fcea3e` |
+| fix(tests): the nine rows of e1 green on the branch | `0f415e4a` | `1aedf3be` |
+| test: rows for the four survivors of w1 | `6dc7c28e` | `29db3a5c` |
+| test: the tab of a title under the ellipsis | `0e120d94` | `ed3495a2` |
+| test: B9 out of the list | `79e0b2c1` | `5be74a87` |
+| test: the list of the mutants leaves the tree | — | `af3f2019` |
+
+(The commits of docs between them are rebased under their own new shas; `git log --format='%h %s' origin/main..issue-851` lists them.)
+
+### The content check
+
+`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`: exit 0 at `af3f2019` (no marker, no raw NUL byte in a committed text file), and run again at the head of the push, just before it.
+
+### The landing
+
+Not yet: the push waits for the lead (the remote `issue-851` is stale at `100a090a`, the commits before the first rebase). The line is written by the commit of the Status.
+
+### The slips of the tab (each cost a run; none reached main)
+
+- **`GRADE/851/mutants-list.ts` was COMMITTED** (with the rows for the four survivors of w1), against the order: `GRADE/` is never committed. It was the only file under `GRADE/` on the branch, and none is on main. It left the index in a commit of its own (`af3f2019`, `git rm --cached`: the file stays on disk for the walk; its copy is in the papers).
+- The launcher of the chain started under a wrong name at 14:14, ended by its pids before the lock (the section of the first rebase).
+- **w4 was started BEFORE its row was committed** (17:31): the walk copies HEAD, so it read the tree without the row. Three processes of the tab, ended by their pids with their start times read (18156, 18162, 18167, all started 17:31:32); the partial log removed by its literal path; the row committed; w4 started again at 17:32:26.
+- **w2** was started while its killing rows were uncommitted, and ended after two read.
+- **q1 measured nothing**: a fault in a script written the same hour (above).
+- **Two runs measured nothing**: a quoted list of four files in zsh is ONE argument (`e2-four-alone-on-main.log`, `e2-four-alone-on-branch-2.log`: "0 of 1 files"). The runs read are the third (`e2-four-alone-on-main-2.log`, `e2-four-alone-on-branch-3.log`).
+- A probe the spec names (Q-17, `probe-split-cursor2.test.ts`) was removed by a cleanup of the tab and recreated whole; its copy is in the papers.
+- At the first rebase the four accept functions of #499 were left in the list of the commands; S-3 caught it. At the second rebase the same mistake was in the early commit of the series and was fixed in that commit.
