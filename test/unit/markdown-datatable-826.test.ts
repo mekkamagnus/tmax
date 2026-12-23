@@ -1,10 +1,13 @@
 /**
- * @file markdown-agenda-826.test.ts
- * @description #826 (RFC-063, piece 1): the agenda shows the headlines that carry a state tag.
+ * @file markdown-datatable-826.test.ts
+ * @description #826 (RFC-063, piece 1): the datatable shows the headlines that carry a state tag — the scanner, the
+ * folders, and the view as #851 made it (the rows of #826 renamed with the code).
  *
- * A heading is a task for the agenda when one of the STATE TAGS is among its tags (RFC-063, 10.1); a checkbox line
- * is never a task (11.1). The command `markdown-agenda` opens the special buffer `*Agenda*`; its rows are grouped
- * by state. No key is bound in this piece.
+ * A heading is a task for the datatable when one of the STATE TAGS is among its tags (RFC-063, 10.1); a checkbox line
+ * is never a task (11.1). The command `markdown-datatable` opens the special buffer `*Datatable*`: ONE list, every
+ * task a row (the agenda as landed grouped the rows under state headers). The line format, the wrap, the keys of the
+ * view and the rename are the rows of `test/unit/markdown-datatable-851.test.ts`; the rows here are the rule of a
+ * heading and of a tag, the walk of the folders, what is not saved, and the file of a task under Enter.
  *
  * The rows drive an editor of the process. The folder of the fixture is made under the private temp folder of the
  * run and removed at the end by an operand that is checked first.
@@ -13,7 +16,7 @@
  * - the TABLES below: every line of the two files of the fixture, so that a number of a line is read from its
  *   table and never typed by hand;
  * - `scanHeadings` (`src/editor/api/markdown-headings.ts`), the one scanner of the headings of a buffer: the
- *   headings the agenda reads in a text are those the buffer reads, at their line, their level and their name.
+ *   headings the datatable reads in a text are those the buffer reads, at their line, their level and their name.
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
@@ -74,8 +77,8 @@ const NOTE = [
   "### fix issue#12 #cancelled",
 ];
 
-const AGENDA = "*Agenda*";
-const MODULE = "src/tlisp/core/commands/markdown/agenda.tlisp";
+const DATATABLE = "*Datatable*";
+const MODULE = "src/tlisp/core/commands/markdown/datatable.tlisp";
 
 /** The folder of the fixture, canonical (the path the system answers: on macOS `/var` is `/private/var`). */
 let folder = "";
@@ -83,7 +86,7 @@ const inFolder = (...parts: string[]): string => join(folder, ...parts);
 
 /** Removes the folder of the fixture. The operand is read and compared with what it is expected to be, first. */
 const removeFixture = (path: string): void => {
-  if (!path.startsWith(join(realpathSync(tmpdir()), "tmax-agenda-"))) throw new Error(`refused to remove "${path}"`);
+  if (!path.startsWith(join(realpathSync(tmpdir()), "tmax-datatable-"))) throw new Error(`refused to remove "${path}"`);
   rmSync(path, { recursive: true, force: true });
 };
 
@@ -130,36 +133,42 @@ const lit = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"
 
 const js = (ed: Editor, form: string): unknown => toJs(executeTlisp(ed, form));
 
-/** One editor of the process, the markdown commands loaded (the aggregator loads the agenda with them). */
+/** One editor of the process, the markdown commands loaded (the aggregator loads the datatable with them). */
 const editor = async (): Promise<EditorFixture> => {
   const fixture = await createEditorFixture();
   executeTlisp(fixture.editor, '(require-module "editor/commands/markdown")');
   return fixture;
 };
 
-/** The agenda on the folder of the fixture. */
-const agenda = (ed: Editor, folders: string[] = [folder]): void => {
-  executeTlisp(ed, `(markdown-agenda-folders-set (list ${folders.map(lit).join(" ")}))`);
-  executeTlisp(ed, "(markdown-agenda)");
+/** The datatable on the folder of the fixture. */
+const datatable = (ed: Editor, folders: string[] = [folder]): void => {
+  executeTlisp(ed, `(markdown-datatable-folders-set (list ${folders.map(lit).join(" ")}))`);
+  executeTlisp(ed, "(markdown-datatable)");
 };
 
 const lines = (ed: Editor): string[] => (js(ed, "(buffer-text)") as string).split("\n");
 
-/** The rows of the view: its lines that carry a task, by the end of their text. */
+/** The column every title begins on (RFC-063, 13.5): the indent, the band of the state, the band of the file. */
+const TITLE = 28;
+
+/** The first line of the view that holds TEXT at its title column: the line of a row, or the first line of a row whose title wraps (since #851 a row ends with its tags, or with a line of its wrap). */
 const lineOf = (ed: Editor, text: string): number => {
-  const found = lines(ed).findIndex((line) => line.endsWith(text));
-  if (found < 0) throw new Error(`no line of the agenda ends with "${text}": ${JSON.stringify(lines(ed))}`);
+  const found = lines(ed).findIndex((line) => line.slice(TITLE).includes(text));
+  if (found < 0) throw new Error(`no line of the datatable holds "${text}" at its title column: ${JSON.stringify(lines(ed))}`);
   return found;
 };
 
-/** One heading as `markdown-agenda-scan-text` answers it. */
+/** The state word of every row of the view, in their order: what stands in the band of the state on a line that begins a row (a line of a wrap begins with the column of the title). */
+const statesOf = (ed: Editor): string[] => lines(ed).filter((line) => /^  \S/.test(line)).map((line) => line.slice(2, 11).trim());
+
+/** One heading as `markdown-datatable-scan-text` answers it. */
 type Heading = { line: number; level: number; name: string; state: string | null; tags: string[]; text: string; depth: number };
-/** One task as `markdown-agenda-scan-folders` answers it: a heading, its file and the folder of the set that holds it. */
+/** One task as `markdown-datatable-scan-folders` answers it: a heading, its file and the folder of the set that holds it. */
 type Task = Heading & { file: string; root: string };
 
-const scanText = (ed: Editor, text: string): Heading[] => js(ed, `(markdown-agenda-scan-text ${lit(text)})`) as Heading[];
+const scanText = (ed: Editor, text: string): Heading[] => js(ed, `(markdown-datatable-scan-text ${lit(text)})`) as Heading[];
 const scanFolders = (ed: Editor, folders: string[] = [folder]): Task[] =>
-  js(ed, `(markdown-agenda-scan-folders (list ${folders.map(lit).join(" ")}))`) as Task[];
+  js(ed, `(markdown-datatable-scan-folders (list ${folders.map(lit).join(" ")}))`) as Task[];
 
 /** Runs BODY with the folder of the fixture as the working folder of the process, and gives the working folder back at every exit. */
 const inFixtureFolder = async (body: () => Promise<void>): Promise<void> => {
@@ -179,7 +188,7 @@ const at = (table: readonly string[], text: string): number => {
 };
 
 beforeAll(() => {
-  folder = realpathSync(mkdtempSync(join(tmpdir(), "tmax-agenda-")));
+  folder = realpathSync(mkdtempSync(join(tmpdir(), "tmax-datatable-")));
 });
 
 beforeEach(writeFixture);
@@ -188,7 +197,7 @@ afterAll(() => removeFixture(folder));
 
 // ── the scan of a text ─────────────────────────────────────────────────────────────────────────────────────
 
-describe("#826: the scan of a text (markdown-agenda-scan-text)", () => {
+describe("#826: the scan of a text (markdown-datatable-scan-text)", () => {
   test("a heading is a task when a state tag stands anywhere in its tag list; its text is the heading without its tags", async () => {
     const ed = (await editor()).editor;
     const texts = [
@@ -391,7 +400,7 @@ describe("#826: the scan of a text (markdown-agenda-scan-text)", () => {
 });
 
 describe("#826: one definition of a heading", () => {
-  test("every heading the scanner of a buffer reads in the Markdown files of the repository is a heading of the agenda, at its line, its level and its name", async () => {
+  test("every heading the scanner of a buffer reads in the Markdown files of the repository is a heading of the datatable, at its line, its level and its name", async () => {
     const ed = (await editor()).editor;
     const root = join(import.meta.dir, "../..");
     const files = [
@@ -411,10 +420,10 @@ describe("#826: one definition of a heading", () => {
       const text = readFileSync(file, "utf-8");
       // The text reaches the scanner as the editor reads a file (never through a literal: the reader of T-Lisp
       // turns `\\n` in a literal into a newline, measured 2026-12-21 in GRADE/826/probe-4a.test.ts).
-      const agenda = (js(ed, `(markdown-agenda-scan-text (read-file-content ${lit(file)}))`) as Heading[]).map((h) => [h.line, h.level, h.name]);
+      const datatable = (js(ed, `(markdown-datatable-scan-text (read-file-content ${lit(file)}))`) as Heading[]).map((h) => [h.line, h.level, h.name]);
       const ofTheBuffer = scanHeadings(text.split("\n")).map((h) => [h.line, h.level, h.name]);
-      expect(agenda, file).toEqual(ofTheBuffer);
-      headings += agenda.length;
+      expect(datatable, file).toEqual(ofTheBuffer);
+      headings += datatable.length;
     }
     // What was compared is printed by the row (living files: a count names no number); nothing is pinned as a sum.
     console.log(`#826: ${headings} headings of ${files.length} files read alike by the two scanners`);
@@ -443,20 +452,20 @@ describe("#826: one definition of a heading", () => {
     writeFileSync(inFolder("crafted.md"), `${LINES.join("\n")}\n`, "utf-8");
     const ofTheBuffer = scanHeadings(LINES).map((h): [number, number, number, string] => [h.line, h.column, h.level, h.name]);
     // the column is of the buffer alone
-    const ofTheAgenda = (js(ed, `(markdown-agenda-scan-text (read-file-content ${lit(inFolder("crafted.md"))}))`) as Heading[]).map((h): [number, string] => [h.line, h.name]);
+    const ofTheDatatable = (js(ed, `(markdown-datatable-scan-text (read-file-content ${lit(inFolder("crafted.md"))}))`) as Heading[]).map((h): [number, string] => [h.line, h.name]);
     // line by line: a heading for one is a heading for the other, with the same name
     const byLine = new Map(ofTheBuffer.map((h) => [h[0], h[3]]));
-    expect(ofTheAgenda.length).toBeGreaterThan(5); // the row cannot pass on nothing
-    for (const [line, name] of byLine) expect(ofTheAgenda.find((h) => h[0] === line)?.[1], `line ${line}: ${JSON.stringify(LINES[line])}`).toBe(name);
-    for (const [line, name] of ofTheAgenda) expect(byLine.get(line), `line ${line}: ${JSON.stringify(LINES[line])}`).toBe(name);
-    expect(ofTheAgenda.map((h) => h[0])).toEqual([...byLine.keys()]);
+    expect(ofTheDatatable.length).toBeGreaterThan(5); // the row cannot pass on nothing
+    for (const [line, name] of byLine) expect(ofTheDatatable.find((h) => h[0] === line)?.[1], `line ${line}: ${JSON.stringify(LINES[line])}`).toBe(name);
+    for (const [line, name] of ofTheDatatable) expect(byLine.get(line), `line ${line}: ${JSON.stringify(LINES[line])}`).toBe(name);
+    expect(ofTheDatatable.map((h) => h[0])).toEqual([...byLine.keys()]);
     expect([...byLine.keys()].length).toBeGreaterThan(5);
   });
 });
 
 // ── the scan of folders ────────────────────────────────────────────────────────────────────────────────────
 
-describe("#826: the scan of folders (markdown-agenda-scan-folders)", () => {
+describe("#826: the scan of folders (markdown-datatable-scan-folders)", () => {
   /** The task on LINE of the table of its file under ROOT, as the scan answers it: its line, its level (the marks of the line), its name (the line without them), and what is given. */
   const taskIn = (table: readonly string[], root: string, relative: string, line: string, state: string, tags: string[], depth: number): Task => {
     const level = /^#+/.exec(line)![0]!.length;
@@ -526,12 +535,12 @@ describe("#826: the scan of folders (markdown-agenda-scan-folders)", () => {
 
   test("the state tags are the user's: with other tags, only those make a task", async () => {
     const ed = (await editor()).editor;
-    executeTlisp(ed, '(markdown-agenda-state-tags-set (list "doing" "completed"))');
+    executeTlisp(ed, '(markdown-datatable-state-tags-set (list "doing" "completed"))');
     try {
       // the order of the scan, not of the states
       expect(scanFolders(ed).map((t) => t.state)).toEqual(["completed", "completed", "doing"]);
     } finally {
-      executeTlisp(ed, '(markdown-agenda-state-tags-set (list "todo" "next" "doing" "completed" "cancelled"))');
+      executeTlisp(ed, '(markdown-datatable-state-tags-set (list "todo" "next" "doing" "completed" "cancelled"))');
     }
     expect(scanFolders(ed).length).toBe(10);
   });
@@ -555,35 +564,35 @@ describe("#826: the scan of folders (markdown-agenda-scan-folders)", () => {
 
   test("the two setters refuse what is not theirs and keep what stood", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
+    datatable(ed);
     const before = lines(ed)[0];
     for (const form of [
-      '(markdown-agenda-state-tags-set (list "#todo"))',
-      '(markdown-agenda-state-tags-set "todo")',
-      '(markdown-agenda-state-tags-set (list "todo" ""))',
-      '(markdown-agenda-folders-set "~/nowhere")',
+      '(markdown-datatable-state-tags-set (list "#todo"))',
+      '(markdown-datatable-state-tags-set "todo")',
+      '(markdown-datatable-state-tags-set (list "todo" ""))',
+      '(markdown-datatable-folders-set "~/nowhere")',
       // a name no tag can spell: from then no heading would ever be a task
-      '(markdown-agenda-state-tags-set (list "to do"))',
-      '(markdown-agenda-state-tags-set (list "to.do"))',
-      '(markdown-agenda-state-tags-set (list "terminé"))',
+      '(markdown-datatable-state-tags-set (list "to do"))',
+      '(markdown-datatable-state-tags-set (list "to.do"))',
+      '(markdown-datatable-state-tags-set (list "terminé"))',
     ]) {
       expect(() => executeTlisp(ed, form), form).toThrow();
     }
-    executeTlisp(ed, "(markdown-agenda)");
+    executeTlisp(ed, "(markdown-datatable)");
     expect(lines(ed)[0]).toBe(before);
-    expect(() => executeTlisp(ed, '(markdown-agenda-state-tags-set (list))')).not.toThrow();
+    expect(() => executeTlisp(ed, '(markdown-datatable-state-tags-set (list))')).not.toThrow();
     expect(scanFolders(ed)).toEqual([]);
   });
 });
 
 // ── the view ───────────────────────────────────────────────────────────────────────────────────────────────
 
-describe("#826: the view (*Agenda*)", () => {
-  test("markdown-agenda opens the buffer *Agenda*: read-only, not modified, in the mode agenda and the normal state", async () => {
+describe("#826: the view (*Datatable*)", () => {
+  test("markdown-datatable opens the buffer *Datatable*: read-only, not modified, in the mode datatable and the normal state", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
-    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
-    expect(js(ed, "(major-mode-get)")).toBe("agenda");
+    datatable(ed);
+    expect(js(ed, "(buffer-current)")).toBe(DATATABLE);
+    expect(js(ed, "(major-mode-get)")).toBe("datatable");
     expect(js(ed, "(buffer-read-only-p)")).toBe(true);
     expect(js(ed, "(buffer-modified-p)")).toBe(false);
     expect(js(ed, "(editor-mode)")).toBe("normal");
@@ -592,62 +601,68 @@ describe("#826: the view (*Agenda*)", () => {
   test("the scan reads the disk and opens no buffer: no file of the folder is in the list of the buffers", async () => {
     const ed = (await editor()).editor;
     const before = js(ed, "(buffer-list)") as string[];
-    agenda(ed);
+    datatable(ed);
     const after = js(ed, "(buffer-list)") as string[];
-    expect(after.filter((name) => !before.includes(name))).toEqual([AGENDA]);
+    expect(after.filter((name) => !before.includes(name))).toEqual([DATATABLE]);
   });
 
   test("the first line names the folders and the number of the tasks", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
-    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (10 tasks)`);
+    datatable(ed);
+    expect(lines(ed)[0]).toBe(`Datatable: ${folder} (10 tasks)`);
   });
 
-  test("the groups stand in the order of the states, each with its count; a state with no task has no group", async () => {
+  test("the rows stand by state, in the order of the list of the state tags, with no header over them; a state with no task has no row", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
-    expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Todo (4)", "Next (2)", "Doing (1)", "Completed (2)", "Cancelled (1)"]);
+    datatable(ed);
+    // one list: every row is a task, and the rows of a state stand together, in the order of the default list
+    expect(statesOf(ed)).toEqual(["TODO", "TODO", "TODO", "TODO", "NEXT", "NEXT", "DOING", "COMPLETED", "COMPLETED", "CANCELLED"]);
+    // no line over the rows but the title and a blank: the groups of the agenda as landed are gone
+    expect(lines(ed).slice(0, 2)).toEqual([`Datatable: ${folder} (10 tasks)`, ""]);
+    expect(lines(ed).some((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toBe(false);
     // a state of the user's list that no heading carries stands nowhere in the view; next before todo: the
-    // order of the groups shows that the list of the user's was taken
-    executeTlisp(ed, '(markdown-agenda-state-tags-set (list "next" "waiting" "todo" "doing" "completed" "cancelled"))');
-    executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Next (2)", "Todo (4)", "Doing (1)", "Completed (2)", "Cancelled (1)"]);
+    // order of the rows shows that the list of the user's was taken
+    executeTlisp(ed, '(markdown-datatable-state-tags-set (list "next" "waiting" "todo" "doing" "completed" "cancelled"))');
+    executeTlisp(ed, "(markdown-datatable)");
+    expect(statesOf(ed)).toEqual(["NEXT", "NEXT", "TODO", "TODO", "TODO", "TODO", "DOING", "COMPLETED", "COMPLETED", "CANCELLED"]);
   });
 
-  test("a row shows the state, the other tags, the file and its line, and the text of the heading without its tags", async () => {
+  test("a row names its state as a word, its file from the folder of the set, and the text of the heading without its tags; its other tags follow", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
+    datatable(ed);
     const row = lines(ed)[lineOf(ed, "fix the parser crash on lambdas")];
-    expect(row).toBe(`#todo  #tmax  daily.md:${at(DAILY, "## fix the parser crash on lambdas #todo #tmax") + 1}  fix the parser crash on lambdas`);
-    expect(lines(ed)[lineOf(ed, "call the bank")]).toBe(`#next  daily.md:${at(DAILY, "## call the bank #next") + 1}  call the bank`);
-    expect(lines(ed)[lineOf(ed, "learn C#")]).toBe(`  #doing  project/note.md:${at(NOTE, "### learn C# #doing") + 1}  learn C#`);
+    expect(row?.slice(2, 11).trim()).toBe("TODO");
+    expect(row?.slice(12, 27)).toBe("daily.md:      "); // the band of the file: 15 cells, the name, its colon, the blanks
+    expect(row?.includes("fix the parser crash on lambdas")).toBe(true);
+    expect(row?.endsWith("fix the parser crash on lambdas")).toBe(false); // its tag tmax follows the title
+    expect(lines(ed)[lineOf(ed, "call the bank")]?.endsWith("call the bank")).toBe(true);
+    // the line of the heading is no more on the row (RFC-063, 13.5): the row names the file alone
+    expect(lines(ed).some((line) => /:\d+\s/.test(line))).toBe(false);
   });
 
-  test("a subtask is shown indented under its parent, and the rows of a group come in the order of the scan", async () => {
+  test("a subtask is a row like its parent, on the column of every title; the tasks of a state stand by file, then by the line of their heading", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
-    const parent = lineOf(ed, "fix the parser crash on lambdas");
-    const child = lineOf(ed, "write the failing row first");
-    expect(lines(ed)[parent]?.startsWith("#todo")).toBe(true);
-    expect(child).toBe(parent + 1);
-    expect(lines(ed)[child]?.startsWith("  #todo")).toBe(true);
-    // A task under a heading with no state tag keeps its place in the tree: depth 1, shown with one indent.
-    expect(lines(ed)[lineOf(ed, "a subtask two levels under a task")]?.startsWith("  #todo")).toBe(true);
-    // A subtask whose parent is in another group keeps its depth.
-    expect(lines(ed)[lineOf(ed, "measure the gathering cost first")]?.startsWith("  #todo")).toBe(true);
+    datatable(ed);
+    // the four tasks todo: three of daily.md by their lines, then the one of the folder under it
+    expect([lineOf(ed, "fix the parser crash on lambdas"), lineOf(ed, "write the failing row first"), lineOf(ed, "a subtask two levels under a task"), lineOf(ed, "measure the gathering cost first")])
+      .toEqual([2, 3, 4, 5]);
+    // A task under a heading with no state tag, two levels under its parent, is a row at the column of every title.
+    expect(lines(ed)[4]?.startsWith("  TODO      ")).toBe(true);
+    expect(lines(ed)[3]?.startsWith("  TODO      ")).toBe(true);
+    expect(lines(ed).slice(2, -1).every((line) => line.startsWith("  ") && !line.startsWith("   "))).toBe(true); // every row but the last empty line of the buffer
   });
 
   test("the cursor stands on the first task when the view opens; a line that is no row is no task", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
+    datatable(ed);
     const first = lineOf(ed, "fix the parser crash on lambdas");
     expect(js(ed, "(cursor-line)")).toBe(first);
     expect(lines(ed).slice(0, first).some((line) => line.endsWith("write the failing row first"))).toBe(false);
   });
 
-  test("Enter on a row opens the file of the task and puts the cursor on its heading line; the agenda stays", async () => {
+  test("Enter on a row opens the file of the task and puts the cursor on its heading line; the datatable stays", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
+    datatable(ed);
     const row = lineOf(ed, "a subtask two levels under a task");
     executeTlisp(ed, `(cursor-move ${row} 0)`);
     await ed.handleKey("Enter");
@@ -655,25 +670,25 @@ describe("#826: the view (*Agenda*)", () => {
     expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "#### a subtask two levels under a task #todo"));
     expect(js(ed, "(cursor-column)")).toBe(0);
     expect(js(ed, "(editor-mode)")).toBe("normal");
-    expect((js(ed, "(buffer-list)") as string[]).includes(AGENDA)).toBe(true);
+    expect((js(ed, "(buffer-list)") as string[]).includes(DATATABLE)).toBe(true);
   });
 
-  test("Enter on a file that is open already switches to its buffer; Enter on a line that is no row stays in the agenda", async () => {
+  test("Enter on a file that is open already switches to its buffer; Enter on a line that is no row stays in the datatable", async () => {
     const ed = (await editor()).editor;
     executeTlisp(ed, `(find-file-open ${lit(join(folder, "project", "note.md"))})`);
     const before = js(ed, "(buffer-count)") as number;
-    agenda(ed);
+    datatable(ed);
     const row = lineOf(ed, "file the issue");
     executeTlisp(ed, `(cursor-move ${row} 0)`);
     await ed.handleKey("Enter");
     expect(js(ed, "(buffer-current)")).toBe(join(folder, "project", "note.md"));
     expect(js(ed, "(cursor-line)")).toBe(at(NOTE, "## file the issue #tmax #completed"));
-    expect(js(ed, "(buffer-count)")).toBe(before + 1); // the agenda alone was added
+    expect(js(ed, "(buffer-count)")).toBe(before + 1); // the datatable alone was added
 
-    executeTlisp(ed, `(switch-to-buffer ${lit(AGENDA)})`);
+    executeTlisp(ed, `(switch-to-buffer ${lit(DATATABLE)})`);
     executeTlisp(ed, "(cursor-move 0 0)");
     await ed.handleKey("Enter");
-    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
+    expect(js(ed, "(buffer-current)")).toBe(DATATABLE);
     expect(js(ed, "(cursor-line)")).toBe(0);
   });
 
@@ -685,12 +700,12 @@ describe("#826: the view (*Agenda*)", () => {
       expect(js(ed, "(buffer-current)")).toBe("daily.md");
       expect(js(ed, "(buffer-filename)")).not.toBe(inFolder("daily.md"));
       const count = js(ed, "(buffer-count)") as number;
-      agenda(ed);
+      datatable(ed);
       executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
       await ed.handleKey("Enter");
       expect(js(ed, "(buffer-current)")).toBe("daily.md");
       expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "## call the bank #next"));
-      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the datatable alone was added
     });
   });
 
@@ -701,14 +716,14 @@ describe("#826: the view (*Agenda*)", () => {
       executeTlisp(ed, '(buffer-insert "x")');
       expect(js(ed, "(buffer-modified-p)")).toBe(true);
       const count = js(ed, "(buffer-count)") as number;
-      agenda(ed);
+      datatable(ed);
       executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
       await ed.handleKey("Enter");
       expect(js(ed, "(buffer-current)")).toBe("daily.md");
       // the typed text is there: the buffer is shown as it is. (The flag is not asked after the switch:
       // `buffer-modified-p` answers one flag of the editor, which a switch does not reload — #406.)
       expect(js(ed, "(buffer-text)") as string).toMatch(/^x#/);
-      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the datatable alone was added
     });
   });
 
@@ -719,17 +734,17 @@ describe("#826: the view (*Agenda*)", () => {
       executeTlisp(ed, '(buffer-insert "x")');
       expect(js(ed, "(buffer-current)")).toBe("daily.md");
       expect(js(ed, "(buffer-filename)")).not.toBe(inFolder("daily.md"));
-      agenda(ed);
+      datatable(ed);
       expect(lines(ed)[1]).toMatch(/^Not saved.*\bdaily\.md$/);
     });
   });
 
   test("a set of folders made empty by the user is read as empty: the journal of the editor is not followed, and the view says there is no task", async () => {
     const ed = (await editor()).editor;
-    executeTlisp(ed, "(markdown-agenda-folders-set (list))");
+    executeTlisp(ed, "(markdown-datatable-folders-set (list))");
     executeTlisp(ed, `(markdown-journal-dir-set ${lit(folder)})`);
-    executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed)[0]).toBe("Agenda: "); // no folder, so no count
+    executeTlisp(ed, "(markdown-datatable)");
+    expect(lines(ed)[0]).toBe("Datatable: "); // no folder, so no count
     expect(lines(ed).some((line) => /^No task/.test(line))).toBe(true);
     expect((js(ed, "(buffer-list)") as string[]).filter((name) => name.endsWith(".md"))).toEqual([]);
   });
@@ -741,12 +756,12 @@ describe("#826: the view (*Agenda*)", () => {
     const byLink = inFolder("link", "daily.md");
     executeTlisp(ed, `(find-file-open ${lit(byLink)})`);
     const count = js(ed, "(buffer-count)") as number;
-    agenda(ed);
+    datatable(ed);
     executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
     await ed.handleKey("Enter");
     expect(js(ed, "(buffer-current)")).toBe(byLink);
     expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "## call the bank #next"));
-    expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+    expect(js(ed, "(buffer-count)")).toBe(count + 1); // the datatable alone was added
   });
 
   test("Enter on a file that is open by a path under ~ shows that buffer too: a file is one buffer", async () => {
@@ -761,40 +776,44 @@ describe("#826: the view (*Agenda*)", () => {
       expect(js(ed, "(buffer-current)")).toBe("~/daily.md");
       expect(inFolder("daily.md")).not.toBe("~/daily.md"); // the setup proves itself: another spelling than the walk's
       const count = js(ed, "(buffer-count)") as number;
-      agenda(ed);
+      datatable(ed);
       executeTlisp(ed, `(cursor-move ${lineOf(ed, "call the bank")} 0)`);
       await ed.handleKey("Enter");
       expect(js(ed, "(buffer-current)")).toBe("~/daily.md");
       expect(js(ed, "(cursor-line)")).toBe(at(DAILY, "## call the bank #next"));
-      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the agenda alone was added
+      expect(js(ed, "(buffer-count)")).toBe(count + 1); // the datatable alone was added
     } finally {
       process.env.HOME = home;
     }
   });
 
-  test("g rebuilds the view from the disk: a task typed in a file is a row and a task gone is no row; the cursor stays on its line", async () => {
+  test("g rebuilds the view from the disk: a task typed in a file is a row and a task gone is no row; the cursor stays on its task", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
-    const row = lineOf(ed, "call the bank");
-    executeTlisp(ed, `(cursor-move ${row} 0)`);
+    datatable(ed);
+    const before = lineOf(ed, "call the bank");
+    executeTlisp(ed, `(cursor-move ${before} 0)`);
     appendFileSync(inFolder("daily.md"), "\n## read the paper #todo\n", "utf-8");
     await ed.handleKey("g");
-    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
-    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (11 tasks)`);
+    expect(js(ed, "(buffer-current)")).toBe(DATATABLE);
+    expect(lines(ed)[0]).toBe(`Datatable: ${folder} (11 tasks)`);
     const typed = lineOf(ed, "read the paper");
-    const onDisk = readFileSync(inFolder("daily.md"), "utf-8").split("\n");
-    expect(lines(ed)[typed]).toBe(`#todo  daily.md:${onDisk.indexOf("## read the paper #todo") + 1}  read the paper`);
-    expect(lines(ed).slice(0, typed).some((line) => line === "Next (2)")).toBe(false); // it stands in its group, before Next
-    // the cursor stays on its line: the new row above moved the row of the bank one line down
-    expect(js(ed, "(cursor-line)")).toBe(row);
-    expect(lines(ed)[row + 1]?.endsWith("call the bank")).toBe(true);
+    // it stands with its state, before the rows of NEXT
+    expect(lines(ed)[typed]?.slice(2, 11).trim()).toBe("TODO");
+    expect(statesOf(ed).slice(0, 6)).toEqual(["TODO", "TODO", "TODO", "TODO", "TODO", "NEXT"]);
+    // the cursor stays on its task: the new row above moved the row of the bank one line down
+    const after = lineOf(ed, "call the bank");
+    expect(after).toBe(before + 1);
+    expect(js(ed, "(cursor-line)")).toBe(after);
 
     // the file is written again from its table, without the bank and without the task typed above: 9 tasks
     writeFileSync(inFolder("daily.md"), `${DAILY.filter((line) => !line.includes("call the bank")).join("\n")}\n`, "utf-8");
     await ed.handleKey("g");
-    expect(lines(ed).some((line) => line.endsWith("call the bank"))).toBe(false);
-    expect(lines(ed).some((line) => line.endsWith("read the paper"))).toBe(false);
-    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (9 tasks)`);
+    expect(lines(ed).some((line) => line.includes("call the bank"))).toBe(false);
+    expect(lines(ed).some((line) => line.includes("read the paper"))).toBe(false);
+    expect(lines(ed)[0]).toBe(`Datatable: ${folder} (9 tasks)`);
+    // the task under the cursor is gone (the sixth row): the cursor stands on the sixth row of the new list
+    expect(statesOf(ed).slice(4, 7)).toEqual(["NEXT", "DOING", "COMPLETED"]); // the setup proves its place: the row after the four todo
+    expect(js(ed, "(cursor-line)")).toBe(lineOf(ed, "learn C#"));
     expect(js(ed, "(buffer-modified-p)")).toBe(false);
   });
 
@@ -805,7 +824,7 @@ describe("#826: the view (*Agenda*)", () => {
       reads += 1;
       return Either.right(createString(readFileSync(args[0]!.value as string, "utf-8")));
     });
-    agenda(ed);
+    datatable(ed);
     // The setup proves itself: the counter saw the rebuild read the three .md files of the fixture
     // (daily.md, empty.md, project/note.md).
     expect(reads).toBe(3);
@@ -815,36 +834,36 @@ describe("#826: the view (*Agenda*)", () => {
     executeTlisp(ed, `(cursor-move ${row} 0)`);
     expect(reads).toBe(3); // j and k read nothing
     await ed.handleKey("Enter");
-    // Enter reads ONE file: the file it opens (find-file-open reads it); the agenda reads none.
+    // Enter reads ONE file: the file it opens (find-file-open reads it); the datatable reads none.
     expect(reads).toBe(4);
     expect(js(ed, "(buffer-current)")).toBe(inFolder("daily.md"));
-    executeTlisp(ed, `(switch-to-buffer ${lit(AGENDA)})`);
+    executeTlisp(ed, `(switch-to-buffer ${lit(DATATABLE)})`);
     await ed.handleKey("g");
     expect(reads).toBe(7); // g reads the three .md files again
   });
 
   test("the first line under the title says when a scanned file has a buffer with changes not saved, and says nothing when none has", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
+    datatable(ed);
     expect(lines(ed)[1]).toBe("");
     executeTlisp(ed, `(find-file-open ${lit(inFolder("daily.md"))})`);
     executeTlisp(ed, '(buffer-insert "x")');
     expect(js(ed, "(buffer-modified-p)")).toBe(true);
-    executeTlisp(ed, "(markdown-agenda)");
+    executeTlisp(ed, "(markdown-datatable)");
     expect(lines(ed)[1]).toContain("daily.md");
     expect(lines(ed)[1]).toMatch(/^Not saved.*daily\.md$/);
     expect(lines(ed)[lineOf(ed, "call the bank")]?.endsWith("call the bank")).toBe(true);
     // the buffer is saved: ITS flag is set in ITS buffer, and the line is gone at the next build
     executeTlisp(ed, `(switch-to-buffer ${lit(inFolder("daily.md"))})`);
     executeTlisp(ed, "(set-buffer-modified-p false)");
-    executeTlisp(ed, `(switch-to-buffer ${lit(AGENDA)})`);
-    executeTlisp(ed, "(markdown-agenda)");
+    executeTlisp(ed, `(switch-to-buffer ${lit(DATATABLE)})`);
+    executeTlisp(ed, "(markdown-datatable)");
     expect(lines(ed)[1]).toBe("");
   });
 
   test("a scanned file that holds no task on the disk, open with changes not saved, is named too; a file the walk does not read is not named", async () => {
     const ed = (await editor()).editor;
-    executeTlisp(ed, `(markdown-agenda-folders-set (list ${lit(folder)}))`);
+    executeTlisp(ed, `(markdown-datatable-folders-set (list ${lit(folder)}))`);
     executeTlisp(ed, `(find-file-open ${lit(inFolder("empty.md"))})`);
     executeTlisp(ed, "(cursor-move 0 0)");
     executeTlisp(ed, '(buffer-insert "## new #todo\\n")');
@@ -852,7 +871,7 @@ describe("#826: the view (*Agenda*)", () => {
     executeTlisp(ed, `(find-file-open ${lit(inFolder(".git", "hidden.md"))})`);
     executeTlisp(ed, '(buffer-insert "x")');
     expect(js(ed, "(buffer-modified-p)")).toBe(true); // the setup proves itself
-    executeTlisp(ed, "(markdown-agenda)");
+    executeTlisp(ed, "(markdown-datatable)");
     expect(lines(ed)[1]).toMatch(/^Not saved.*empty\.md$/);
     expect(lines(ed)[1]).not.toContain("hidden.md");
     expect(lines(ed).some((line) => line.endsWith("new #todo"))).toBe(false); // the typed heading is not on the disk
@@ -863,7 +882,7 @@ describe("#826: the view (*Agenda*)", () => {
     executeTlisp(ed, `(find-file-open ${lit(inFolder("daily.md"))})`);
     executeTlisp(ed, `(find-file-open ${lit(inFolder("empty.md"))})`);
     executeTlisp(ed, '(buffer-insert "x")');
-    agenda(ed);
+    datatable(ed);
     expect(lines(ed)[1]).toMatch(/^Not saved.*empty\.md$/);
     expect(lines(ed)[1]).not.toContain("daily.md");
   });
@@ -873,8 +892,13 @@ describe("#826: the view (*Agenda*)", () => {
     const deep = inFolder(`deep${folder}`);
     mkdirSync(deep, { recursive: true });
     writeFileSync(join(deep, "c.md"), "## deep #todo\n", "utf-8");
-    agenda(ed);
-    expect(lines(ed)[lineOf(ed, "deep")]).toBe(`#todo  deep${folder}/c.md:1  deep`);
+    datatable(ed);
+    // the band of the file is 15 cells with its colon (#851): the name from the folder of the set, cut at its
+    // character boundary. It begins with `deep` and goes on with the path of the folder a SECOND time: the
+    // start alone was cut (cut at every place, the name would be `deep/c.md`).
+    const name = `deep${folder}/c.md`;
+    expect(name.startsWith(`${folder}/`)).toBe(false); // the setup proves its case: the path of the folder is not at the start
+    expect(lines(ed)[lineOf(ed, "deep")]).toBe(`  TODO      ${name.slice(0, 14)}: deep`);
   });
 
   test("what cannot be read is named in the first line beside the count — a path of the set that is a file, a folder under the set without the right to list it, a file in another encoding — and the rest is shown", async () => {
@@ -887,8 +911,8 @@ describe("#826: the view (*Agenda*)", () => {
     chmodSync(inFolder("closed"), 0o000);
     try {
       expect(readFileSync(inFolder("latin.md"), "utf-8").includes("�")).toBe(true); // the setup proves its bytes
-      agenda(ed, [inFolder("a-file.md"), folder]);
-      expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("a-file.md")} (cannot read), ${folder} (10 tasks; not read: closed, latin.md)`);
+      datatable(ed, [inFolder("a-file.md"), folder]);
+      expect(lines(ed)[0]).toBe(`Datatable: ${inFolder("a-file.md")} (cannot read), ${folder} (10 tasks; not read: closed, latin.md)`);
       expect(lines(ed).some((line) => line.endsWith("call the bank"))).toBe(true);
       // nothing of what could not be read is a row
       expect(lines(ed).slice(1).some((line) => line.includes("closed") || line.includes("caf"))).toBe(false);
@@ -900,121 +924,98 @@ describe("#826: the view (*Agenda*)", () => {
 
   test("a folder that cannot be read is said in the first line, and the files that can be read are shown", async () => {
     const ed = (await editor()).editor;
-    agenda(ed, [inFolder("nowhere"), join(folder, "project")]);
-    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("nowhere")} (cannot read), ${join(folder, "project")} (5 tasks)`);
-    expect(lines(ed).some((line) => line.endsWith("file the issue"))).toBe(true);
+    datatable(ed, [inFolder("nowhere"), join(folder, "project")]);
+    expect(lines(ed)[0]).toBe(`Datatable: ${inFolder("nowhere")} (cannot read), ${join(folder, "project")} (5 tasks)`);
+    expect(lineOf(ed, "file the issue")).toBeGreaterThan(0);
   });
 
   test("no task at all: the view says so and Enter moves nothing", async () => {
     const ed = (await editor()).editor;
     mkdirSync(inFolder("plain"), { recursive: true });
     writeFileSync(inFolder("plain", "a.md"), "## a heading with no state tag\n", "utf-8");
-    agenda(ed, [inFolder("plain")]);
-    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("plain")} (0 tasks)`);
+    datatable(ed, [inFolder("plain")]);
+    expect(lines(ed)[0]).toBe(`Datatable: ${inFolder("plain")} (0 tasks)`);
     expect(lines(ed).some((line) => /^No task/.test(line))).toBe(true);
     await ed.handleKey("Enter");
-    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
+    expect(js(ed, "(buffer-current)")).toBe(DATATABLE);
     expect(js(ed, "(cursor-line)")).toBe(0);
   });
 
-  test("q closes the agenda; the command called again rebuilds the one buffer", async () => {
+  test("q closes the datatable; the command called again rebuilds the one buffer", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
-    executeTlisp(ed, "(markdown-agenda)");
-    expect((js(ed, "(buffer-list)") as string[]).filter((name) => name === AGENDA).length).toBe(1);
-    expect(lines(ed).filter((line) => line.startsWith("Agenda:")).length).toBe(1);
+    datatable(ed);
+    executeTlisp(ed, "(markdown-datatable)");
+    expect((js(ed, "(buffer-list)") as string[]).filter((name) => name === DATATABLE).length).toBe(1);
+    expect(lines(ed).filter((line) => line.startsWith("Datatable:")).length).toBe(1);
     await ed.handleKey("q");
-    expect((js(ed, "(buffer-list)") as string[]).includes(AGENDA)).toBe(false);
-    expect(js(ed, "(buffer-current)")).not.toBe(AGENDA);
-    agenda(ed);
-    expect(js(ed, "(buffer-current)")).toBe(AGENDA);
-    expect(js(ed, "(major-mode-get)")).toBe("agenda");
+    expect((js(ed, "(buffer-list)") as string[]).includes(DATATABLE)).toBe(false);
+    expect(js(ed, "(buffer-current)")).not.toBe(DATATABLE);
+    datatable(ed);
+    expect(js(ed, "(buffer-current)")).toBe(DATATABLE);
+    expect(js(ed, "(major-mode-get)")).toBe("datatable");
     expect(lines(ed).some((line) => line.endsWith("call the bank"))).toBe(true);
   });
 
-  test("the keys of the view are Enter, g and q in a keymap of the buffer; the state tags and the groups follow what the user set", async () => {
+  test("the keys of the view are in a keymap of the buffer (the 18 keys of the view, and the take-over of every other: #851 reads them); the rows follow the state tags the user set", async () => {
     const ed = (await editor()).editor;
-    agenda(ed);
-    const keys = js(ed, '(mapcar (lambda (entry) (nth 0 entry)) (keymap-bindings-local (editor/keymaps/buffer-keymap "*Agenda*")))');
-    expect([...(keys as string[])].sort()).toEqual(["Enter", "g", "q"]);
-    executeTlisp(ed, '(markdown-agenda-state-tags-set (list "cancelled" "next"))');
-    executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed).filter((line) => /^[A-Z][a-z]+ \(\d+\)$/.test(line))).toEqual(["Cancelled (1)", "Next (2)"]);
+    datatable(ed);
+    const keys = js(ed, '(mapcar (lambda (entry) (nth 0 entry)) (keymap-bindings-local (editor/keymaps/buffer-keymap "*Datatable*")))') as string[];
+    for (const key of ["Enter", "g", "q"]) expect(keys, key).toContain(key);
+    executeTlisp(ed, '(markdown-datatable-state-tags-set (list "cancelled" "next"))');
+    executeTlisp(ed, "(markdown-datatable)");
+    expect(statesOf(ed)).toEqual(["CANCELLED", "NEXT", "NEXT"]);
   });
 
-  test("with no folder set by the user, the agenda follows the journal of the editor (markdown-journal-dir) as it stands at each build; a set made by markdown-agenda-folders-set stands above it", async () => {
+  test("with no folder set by the user, the datatable follows the journal of the editor (markdown-journal-dir) as it stands at each build; a set made by markdown-datatable-folders-set stands above it", async () => {
     const ed = (await editor()).editor;
     mkdirSync(inFolder("plain"), { recursive: true });
     writeFileSync(inFolder("plain", "b.md"), "## in the plain folder #todo\n", "utf-8");
     executeTlisp(ed, `(markdown-journal-dir-set ${lit(inFolder("plain"))})`);
-    executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("plain")} (1 tasks)`);
+    executeTlisp(ed, "(markdown-datatable)");
+    expect(lines(ed)[0]).toBe(`Datatable: ${inFolder("plain")} (1 tasks)`);
     expect(lines(ed).some((line) => line.endsWith("in the plain folder"))).toBe(true);
     // the next build reads the journal where it stands now (the ten tasks of the fixture and the one this row made)
     executeTlisp(ed, `(markdown-journal-dir-set ${lit(folder)})`);
-    executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed)[0]).toBe(`Agenda: ${folder} (11 tasks)`);
-    // the folders the user set for the agenda are read, whatever the journal of the editor names
-    executeTlisp(ed, `(markdown-agenda-folders-set (list ${lit(inFolder("plain"))}))`);
+    executeTlisp(ed, "(markdown-datatable)");
+    expect(lines(ed)[0]).toBe(`Datatable: ${folder} (11 tasks)`);
+    // the folders the user set for the datatable are read, whatever the journal of the editor names
+    executeTlisp(ed, `(markdown-datatable-folders-set (list ${lit(inFolder("plain"))}))`);
     executeTlisp(ed, `(markdown-journal-dir-set ${lit(folder)})`);
-    executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed)[0]).toBe(`Agenda: ${inFolder("plain")} (1 tasks)`);
+    executeTlisp(ed, "(markdown-datatable)");
+    expect(lines(ed)[0]).toBe(`Datatable: ${inFolder("plain")} (1 tasks)`);
   });
 
-  test("a journal of the editor set to an empty path (a flat journal) is the working folder for the agenda", async () => {
+  test("a journal of the editor set to an empty path (a flat journal) is the working folder for the datatable", async () => {
     const ed = (await editor()).editor;
     await inFixtureFolder(async () => {
       executeTlisp(ed, '(markdown-journal-dir-set "")');
-      executeTlisp(ed, "(markdown-agenda)");
-      expect(lines(ed)[0]).toBe("Agenda: . (10 tasks)");
+      executeTlisp(ed, "(markdown-datatable)");
+      expect(lines(ed)[0]).toBe("Datatable: . (10 tasks)");
     });
   });
 
-  test("no key opens the agenda in this piece: the module binds none, and with nothing set the agenda reads the journal of the editor, daily by default", async () => {
+  test("no key opens the datatable in this piece: the module binds none, and with nothing set the datatable reads the journal of the editor, daily by default", async () => {
     const ed = (await editor()).editor;
     const source = readFileSync(join(import.meta.dir, "../..", MODULE), "utf-8");
-    expect(source).toContain("(defmodule editor/commands/markdown/agenda");
+    expect(source).toContain("(defmodule editor/commands/markdown/datatable");
     expect((source.match(/\(\s*key-bind\s/g) ?? []).length).toBe(0);
     // the literal path of a user's journal is typed nowhere in the module
     expect(source).not.toContain("md-journal");
-    executeTlisp(ed, "(markdown-agenda)");
-    expect(lines(ed)[0]?.startsWith("Agenda: daily (")).toBe(true);
-    // the line M-x shows (the docstring of the command) and the comment of the file say where the agenda reads
+    executeTlisp(ed, "(markdown-datatable)");
+    expect(lines(ed)[0]?.startsWith("Datatable: daily (")).toBe(true);
+    // the line M-x shows (the docstring of the command) and the comment of the file say where the datatable reads
     // until the user sets its folders
-    expect(source).toMatch(/\(defun markdown-agenda \(\)\n  "[^"\n]*markdown-journal-dir/);
+    expect(source).toMatch(/\(defun markdown-datatable \(\)\n  "[^"\n]*markdown-journal-dir/);
     expect(source.slice(0, source.indexOf("(defvar "))).toContain("markdown-journal-dir");
-    for (const key of ["SPC a", "SPC m a", "SPC x a", "g a"]) {
+    // asked OUTSIDE the view: inside it every key is the datatable's (the take-over, #851)
+    executeTlisp(ed, '(switch-to-buffer "*scratch*")');
+    expect(js(ed, "(buffer-current)")).toBe("*scratch*"); // the setup proves its buffer
+    for (const key of ["SPC a", "SPC m a", "SPC x a", "g a", "SPC t", "SPC d"]) {
       const binding = js(ed, `(key-binding-resolve ${lit(key)})`);
-      expect(JSON.stringify(binding), key).not.toContain("markdown-agenda");
+      expect(JSON.stringify(binding), key).not.toContain("markdown-datatable");
     }
   });
 });
 
-describe("#826: the manual", () => {
-  test("the manual of the editor names the mode agenda and the command markdown-agenda, and its .info says the same", () => {
-    const sentence = "A heading is a task for the agenda when one of the state tags is among its tags.";
-    const source = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf-8");
-    // the build may break a line of the source at another place: every run of blanks is made one blank,
-    // so the sentence is looked for in the built text as in the source
-    const built = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.info"), "utf-8").replace(/\s+/g, " ");
-    // a chapter of its own: the chapter Markdown is the span of the mode `markdown`, and a table of keys in it
-    // would be read as keys of that mode (test/unit/manual-mode-keys-470.test.ts)
-    expect(source).toContain("@chapter The Markdown Agenda");
-    expect(source).toContain("@code{markdown-agenda}");
-    expect(source).toContain(sentence);
-    expect(built).toContain("The Markdown Agenda");
-    expect(source).toContain("major mode @code{agenda}"); // the statement of the mode, as the section of a mode is found
-    expect(built).toContain("markdown-agenda");
-    expect(built).toContain(sentence);
-    // the reference says what the agenda reads until the user sets its folders: the journal of the editor
-    expect(source).toContain("follows the journal of the editor");
-    expect(built).toContain("follows the journal of the editor");
-    expect(built).toContain("markdown-journal-dir-set");
-    // the literal path of a user's journal is typed in no text file of the change: an example names a folder of its own
-    for (const file of [MODULE, "docs/tmax/tmax.texinfo", "docs/tmax/tmax.info"]) {
-      expect(readFileSync(join(import.meta.dir, "../..", file), "utf-8"), file).not.toContain("md-journal");
-    }
-    // the manual names the keys of the view, as the chapter of Dired names its own
-    for (const word of ["Enter", "Close the agenda", "Read the files again", "Open the file of the task under the cursor"]) expect(built, word).toContain(word);
-  });
-});
+// The chapter of the manual (the mode `datatable`, its keys, its settings) is read by the rows of #851
+// (`test/unit/markdown-datatable-851.test.ts`): the chapter changed with the view.
