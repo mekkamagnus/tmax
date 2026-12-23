@@ -455,6 +455,7 @@ behavior.
 * Command Mode::     Vim-style ex commands.
 * M-x Mode::        Execute T-Lisp functions by name.
 * The View of a Terminal::  Normal mode on the screen of a running program.
+* The List of the Agents::  The agents that run in the terminals of the editor: SPC x a.
 
 
 File: tmax.info,  Node: Normal Mode,  Next: Insert Mode,  Up: Editing Modes
@@ -630,7 +631,7 @@ Examples:
    Press ‘Escape’ to cancel M-x mode without executing a command.
 
 
-File: tmax.info,  Node: The View of a Terminal,  Prev: M-x Mode,  Up: Editing Modes
+File: tmax.info,  Node: The View of a Terminal,  Next: The List of the Agents,  Prev: M-x Mode,  Up: Editing Modes
 
 5.7 The View of a Terminal
 ==========================
@@ -678,6 +679,36 @@ file with ‘(editor/commands/shell/terminal-view-set-scroll-keys
    A program that draws on the alternate screen (a pager such as ‘less’)
 has nothing kept above its screen: the view shows its live screen, and
 ‘k’ on the first line sends the scroll keys to the program.
+
+
+File: tmax.info,  Node: The List of the Agents,  Prev: The View of a Terminal,  Up: Editing Modes
+
+5.8 The List of the Agents
+==========================
+
+Programs that work on their own (‘claude’, ‘codex’, ‘gemini’, ‘pi’, ...)
+can run in the terminals of the editor.  ‘SPC x a’ opens the list of the
+agents that run now (‘agent-list’), the way ‘SPC x b’ lists the buffers:
+the minibuffer asks ‘Agent: ’ and shows one row by agent, the one that
+wrote last first.  A row is the agent, its state (‘working’, ‘blocked’,
+‘done’, ‘idle’ or ‘unknown’) and the folder its terminal was opened in,
+with the name of the view of that terminal beside it.  Typing narrows
+the three at once, as in any list: ‘claude working’ keeps the agents
+named ‘claude’ whose state is ‘working’, and a word of a folder keeps
+the agents opened there.  The terminal of the row under the cursor is
+shown behind the prompt, as its view: the screen as it is now.  ‘Enter’
+gives the keys to that terminal.  ‘C-g’ leaves the editor as it was.
+
+   An agent is known by the PROGRAM its terminal runs, never by a text
+on its screen, and its state is read from the title the program set and
+from the last lines of its screen (‘agent-of-terminal’, in the T-Lisp
+reference).  The agents are read once, when the list opens: that read
+stops the editor for its own time (115 to 170 milliseconds on the
+machine where it was measured), so no row is read again while the list
+is open.  The state of a row is the state at the opening; to read the
+agents again, open the list again.  With no agent the status line says
+‘No agent runs in a terminal’.  A terminal whose agent ended is no agent
+and is not in the list.
 
 
 File: tmax.info,  Node: Major Modes,  Next: Key Bindings,  Prev: Editing Modes,  Up: Top
@@ -2943,6 +2974,14 @@ is not started, the five that send a text start it first.
 ‘SPC x C-c’
      Quit the editor (‘editor-quit’).  A count typed before it changes
      nothing: the editor quits all the same.
+‘SPC x a’
+     Open the list of the agents that run in the terminals of the editor
+     (‘agent-list’, *note The List of the Agents::): the minibuffer asks
+     ‘Agent: ’; a row is an agent, its state and its folder; the
+     terminal of the row under the cursor is shown behind the prompt.
+     ‘Enter’ gives the keys to that terminal and ‘C-g’ leaves the editor
+     as it was.  With no agent the status line says ‘No agent runs in a
+     terminal’.
 ‘SPC x b’
      Switch to another buffer (‘switch-buffer’): the minibuffer asks
      ‘Switch to buffer: ’ and completes the name.  A count typed before
@@ -5751,6 +5790,8 @@ Index
 * agenda, markdown:                      The Markdown Agenda.
                                                              (line    6)
 * agent workflows, browsing:             The ADW View.       (line    6)
+* agents, list of the:                   The List of the Agents.
+                                                             (line    6)
 * ANSI terminal:                         Frontends.          (line   14)
 * API categories:                        Command Reference.  (line   13)
 * apropos-command:                       Troubleshooting.    (line   68)
@@ -5794,7 +5835,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 1939)
+* completion at point:                   Key Bindings.       (line 1947)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -5803,7 +5844,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1907)
+* custom key bindings:                   Key Bindings.       (line 1915)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -5888,7 +5929,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1907)
+* key-bind:                              Key Bindings.       (line 1915)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -5902,6 +5943,8 @@ Index
 * links, markdown:                       Markdown.           (line  215)
 * lisp-interaction:                      Built-in Major Modes.
                                                              (line   79)
+* list of the agents:                    The List of the Agents.
+                                                             (line    6)
 * lists, markdown:                       Markdown.           (line  137)
 * LSP diagnostics:                       Introduction.       (line   46)
 * M-x examples:                          M-x Mode.           (line   15)
@@ -5940,8 +5983,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 1939)
-* prefix keys:                           Key Bindings.       (line 1927)
+* popup completion:                      Key Bindings.       (line 1947)
+* prefix keys:                           Key Bindings.       (line 1935)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6013,6 +6056,8 @@ Index
 * terminal frontend:                     Frontends.          (line   14)
 * terminal view:                         The View of a Terminal.
                                                              (line    6)
+* terminals, agents that run in:         The List of the Agents.
+                                                             (line    6)
 * testing framework:                     Command Reference.  (line  151)
 * text objects:                          Operators and Text Objects.
                                                              (line    6)
@@ -6047,7 +6092,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1927)
+* which-key <2>:                         Key Bindings.       (line 1935)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6065,36 +6110,37 @@ Node: Installation7206
 Node: Daemon/Client Architecture9342
 Node: Basic Usage13193
 Node: Editing Modes16178
-Node: Normal Mode16758
-Node: Insert Mode17363
-Node: Characters17944
-Node: Visual Mode19463
-Node: Command Mode20321
-Node: M-x Mode21952
-Node: The View of a Terminal22909
-Node: Major Modes25308
-Node: Built-in Major Modes26214
-Node: The Index of a Buffer32310
-Node: Mode Detection33306
-Node: Buffers of the Tools36212
-Node: The Buffer of the REPL65745
-Node: Pages of Help69226
-Node: Minor Modes83035
-Node: Key Bindings84228
-Node: Operators and Text Objects191248
-Node: Search and Replace193570
-Node: Kill Ring195164
-Node: Buffer Management196935
-Node: Dired199795
-Node: Markdown206372
-Node: The Markdown Agenda238334
-Node: The ADW View244446
-Node: Configuration251354
-Node: Plugin System259101
-Node: Frontends261301
-Node: Troubleshooting263375
-Node: Command Reference265844
-Node: Index272458
+Node: Normal Mode16847
+Node: Insert Mode17452
+Node: Characters18033
+Node: Visual Mode19552
+Node: Command Mode20410
+Node: M-x Mode22041
+Node: The View of a Terminal22998
+Node: The List of the Agents25428
+Node: Major Modes27178
+Node: Built-in Major Modes28084
+Node: The Index of a Buffer34180
+Node: Mode Detection35176
+Node: Buffers of the Tools38082
+Node: The Buffer of the REPL67615
+Node: Pages of Help71096
+Node: Minor Modes84905
+Node: Key Bindings86098
+Node: Operators and Text Objects193594
+Node: Search and Replace195916
+Node: Kill Ring197510
+Node: Buffer Management199281
+Node: Dired202141
+Node: Markdown208718
+Node: The Markdown Agenda240680
+Node: The ADW View246792
+Node: Configuration253700
+Node: Plugin System261447
+Node: Frontends263647
+Node: Troubleshooting265721
+Node: Command Reference268190
+Node: Index274804
 
 End Tag Table
 

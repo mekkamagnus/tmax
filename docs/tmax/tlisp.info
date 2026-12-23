@@ -6997,30 +6997,33 @@ which also puts what it writes into a buffer.
      a hashmap by terminal with ‘id’, ‘agent’, ‘status’, ‘label’ (the
      rule that gave the state, or ‘default_known_agent_idle_fallback’
      when none matched), ‘folder’ (the folder the terminal was opened
-     in), ‘alive’ (whether the shell of the terminal runs) and ‘title’
-     (the last title the program set on the terminal, or ‘nil’).
-     Without ID the answer is the list of the terminals that run an
-     agent; with ID, the hashmap of that terminal, or ‘nil’ when no
-     agent runs there.  The identity of an agent is the PROGRAM a
-     terminal runs: the name of a program started by the shell of the
-     terminal or by a program it started (‘claude’, ‘codex’, ‘gemini’,
-     ‘pi’, ...), the name of the program alone, or under an interpreter
-     (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘zsh’, ‘env’) the name of the program
-     it runs; never a path and never a word among its arguments.  A
-     trace on the screen is nothing: a shell that merely printed the
-     footer of Claude Code is no agent.  After the program of an agent
-     ended the terminal is no agent and is not in the list: no agent is
-     kept as exited.  The state (‘idle’, ‘working’, ‘blocked’, ‘done’ or
-     ‘unknown’) is what the program draws, read by the rules of a
-     manifest of data, one file by agent under ‘src/tlisp/core/agents/’:
-     the title the program set on the terminal first, then the lines at
-     the end of its screen.  Of the rules that match, the one with the
-     highest priority gives the state; when none matches the state is
-     ‘idle’ and the label says so (‘blocked’ is strict on purpose).  A
-     rule that throws (a pattern of an init that does not compile) gives
-     ‘unknown’, and the label begins with ‘tmax_rule_error:’ and carries
-     the message: one manifest does not end the list, and the error is
-     not hidden.  The manifests of herdr are carried under Apache 2.0
+     in), ‘alive’ (whether the shell of the terminal runs), ‘title’ (the
+     last title the program set on the terminal, or ‘nil’) and
+     ‘output-ago’ (the milliseconds since the last output of the
+     terminal, or ‘nil’ when it never wrote: the list of the agents,
+     ‘agent-list’, orders its rows by it).  Without ID the answer is the
+     list of the terminals that run an agent; with ID, the hashmap of
+     that terminal, or ‘nil’ when no agent runs there.  The identity of
+     an agent is the PROGRAM a terminal runs: the name of a program
+     started by the shell of the terminal or by a program it started
+     (‘claude’, ‘codex’, ‘gemini’, ‘pi’, ...), the name of the program
+     alone, or under an interpreter (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘zsh’,
+     ‘env’) the name of the program it runs; never a path and never a
+     word among its arguments.  A trace on the screen is nothing: a
+     shell that merely printed the footer of Claude Code is no agent.
+     After the program of an agent ended the terminal is no agent and is
+     not in the list: no agent is kept as exited.  The state (‘idle’,
+     ‘working’, ‘blocked’, ‘done’ or ‘unknown’) is what the program
+     draws, read by the rules of a manifest of data, one file by agent
+     under ‘src/tlisp/core/agents/’: the title the program set on the
+     terminal first, then the lines at the end of its screen.  Of the
+     rules that match, the one with the highest priority gives the
+     state; when none matches the state is ‘idle’ and the label says so
+     (‘blocked’ is strict on purpose).  A rule that throws (a pattern of
+     an init that does not compile) gives ‘unknown’, and the label
+     begins with ‘tmax_rule_error:’ and carries the message: one
+     manifest does not end the list, and the error is not hidden.  The
+     manifests of herdr are carried under Apache 2.0
      (‘scripts/translate-agent-manifests.ts’ writes the files from a
      fixture of the manifests of herdr; a row of the suite reads that
      the files are what it writes); an init corrects the rules without a
@@ -7076,6 +7079,52 @@ which also puts what it writes into a buffer.
      with ID, the hashmap of that terminal, or ‘nil’.  One read of the
      table of processes is made by a call.
           (terminal-facts "term-no-such-one")                                        ; => nil
+
+ -- Command: agent-list
+     Open the list of the agents that run in the terminals of the editor
+     (‘SPC x a’): one row by agent, the most recent activity first --
+     the agent, its state and its folder --, with the name of the view
+     of its terminal beside it.  Typing narrows the three at once; the
+     terminal of the row under the cursor is shown behind the prompt;
+     ‘Enter’ gives the keys to that terminal; ‘C-g’ leaves the editor as
+     it was.  The agents are read once, when the list opens: the state
+     of a row is the state at the opening, and the view behind the
+     prompt is the screen as it is now.  With no agent the status line
+     says ‘No agent runs in a terminal’ and no list opens.
+
+ -- Function: agent-list-table input action
+     Answer the completion table of the list of the agents: for
+     ‘metadata’ its category ‘agent’ and the name of its preview; for
+     anything else the rows built when the list opened (the empty list
+     when no list is open).  The rows are not read again: the table of
+     processes is read once, at the opening.
+          (hashmap-get (agent-list-table "" "metadata") "category")                  ; => "agent"
+
+ -- Function: agent-list-preview value
+     Show the terminal VALUE behind the prompt as the preview of its
+     row: its view, up to date, with its last line the last row of the
+     window.  Nothing when that terminal has no view.
+          (agent-list-preview "term-no-such-one")                                   ; => nil
+
+ -- Function: agent-list-accept value
+     Give the keys to the terminal VALUE: the editor is in its terminal
+     mode on it (‘shell-resume’), from the buffer of the opening.  When
+     that terminal does not run, nothing is started and ‘nil’ is given.
+          (agent-list-accept "term-no-such-one")                                    ; => nil
+
+ -- Function: agent-list-annotation candidate
+     Give the annotation of the CANDIDATE of the list of the agents: the
+     name of the view of its terminal, or the empty text when that
+     terminal has no view.
+          (agent-list-annotation (hashmap "metadata" (hashmap "id" "term-no-such-one")))   ; => ""
+
+ -- Function: terminal-view-preview id
+     Show the view of the terminal ID behind an open prompt, as the
+     preview of a list: as ‘terminal-view-show’ does, but the mode of
+     the editor stays.  The stack of the completion shows the buffer of
+     the opening again when the prompt closes.  Give the name of the
+     view, or ‘nil’ when that terminal has no view.
+          (terminal-view-preview "term-no-such-one")                                ; => nil
 
  -- Command: shell-exit
      Leave the terminal mode: the editor is in its normal mode on the
@@ -11154,31 +11203,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes320276
-Node: Editor API --- Folds377997
-Node: Editor API --- Key Bindings388756
-Node: Editor API --- Modules389122
-Node: Editor API --- Hooks395901
-Node: Editor API --- Loading396691
-Node: Editor API --- Syntax397912
-Node: Editor API --- Major Modes419208
-Node: Editor API --- Minor Modes436797
-Node: Editor API --- Plugins442908
-Node: Editor API --- Windows443877
-Node: Editor API --- Registers444672
-Node: Editor API --- LSP445471
-Node: Editor API --- Navigation447640
-Node: Editor API --- Count Prefix465631
-Node: Editor API --- Dired466084
-Node: Editor API --- Replace476794
-Node: Editor API --- Indent477614
-Node: Editor API --- Miscellaneous478239
-Node: Editor API --- AST550619
-Node: Editor API --- Clipboard554188
-Node: Editor API --- Terminal & Viewport554925
-Node: Editor API --- Browse URL561012
-Node: Editor API --- Confirmations565360
-Node: Testing Framework582628
-Node: Index584007
+Node: Editor API --- Folds380863
+Node: Editor API --- Key Bindings391622
+Node: Editor API --- Modules391988
+Node: Editor API --- Hooks398767
+Node: Editor API --- Loading399557
+Node: Editor API --- Syntax400778
+Node: Editor API --- Major Modes422074
+Node: Editor API --- Minor Modes439663
+Node: Editor API --- Plugins445774
+Node: Editor API --- Windows446743
+Node: Editor API --- Registers447538
+Node: Editor API --- LSP448337
+Node: Editor API --- Navigation450506
+Node: Editor API --- Count Prefix468497
+Node: Editor API --- Dired468950
+Node: Editor API --- Replace479660
+Node: Editor API --- Indent480480
+Node: Editor API --- Miscellaneous481105
+Node: Editor API --- AST553485
+Node: Editor API --- Clipboard557054
+Node: Editor API --- Terminal & Viewport557791
+Node: Editor API --- Browse URL563878
+Node: Editor API --- Confirmations568226
+Node: Testing Framework585494
+Node: Index586873
 
 End Tag Table
 
