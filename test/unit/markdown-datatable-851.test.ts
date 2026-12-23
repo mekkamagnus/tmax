@@ -705,6 +705,15 @@ describe("#851: the ellipsis is the toggle, off by default (C-7)", () => {
     executeTlisp(ed, `(${M}/markdown-datatable)`);
     expect(js(ed, "(buffer-line-count)")).toBe(2 + NARROW.length + 1);
   });
+
+  test("a tab in a title is drawn as one space, under the ellipsis too: the cut holds no tab", async () => {
+    const ed = await editor();
+    open(ed, writeWrap(["tab"]));
+    executeTlisp(ed, `(${M}/markdown-datatable-ellipsis-toggle)`); // the cut of the ellipsis reads the title as it is: only the fields make the tab a space
+    const row = lines(ed).find((line) => line.includes("wrap.md:")) ?? "";
+    expect(row.includes("\t"), JSON.stringify(row)).toBe(false); // the tab of the heading is never drawn
+    expect(row).toBe(`  TODO      wrap.md:        a b  c`);
+  });
 });
 
 // ── one row to the keys ────────────────────────────────────────────────────────────────────────────────────
