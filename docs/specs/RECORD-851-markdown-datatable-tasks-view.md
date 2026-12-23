@@ -87,6 +87,81 @@ to `m5-…md`, with the scripts that made them. The lock of the machine was held
   `markdown.tlisp` loads `editor/commands/markdown/agenda` by the name of the module, which that
   search does not match. The module of the colours (`markdown/tags.tlisp`) reads `agenda-spans-of`
   three times, by the name of its module.
+- **M-6 — how an init file sets the list of the state tags (10:04).** `GRADE/851/measures/m6-init-file.ts`: four
+  private editors, one by form, each with the form in the init file of its private HOME (the path a user's config
+  takes), the list read after the daemon had loaded it. A `setq` by the bare name: the default list stays. A `setq` by
+  the name of the module: the default stays. The setter by the name of the module: the list of the user. The setter by
+  its bare name: the list of the user. No message speaks of the two refused forms. C-3 changed on it before round 1
+  (the spec says it): the list has ONE door, the setter.
+- **M-7 — the datatable in a REAL client on a copy of the file of the user (13:21, the code that goes to round 1).**
+  `GRADE/851/measures/m7-real-client.ts`: the TUI of the worktree in a pseudo-terminal of 100 by 30, the list of the
+  user set in the init file, the view opened by M-x typed in the terminal, key by key. The view is the buffer of the
+  editor 183 ms after Enter was written; the width of the text 100; 61 lines in the buffer; 54 tasks: `todo` 34,
+  `doing` 3, `landed` 15, `parked` 2 (none `next`); the last row begins on line 59. Every key by the bytes of a
+  terminal, each read in the editor after a pause: `j`, `j`, `k`: lines 2, 3, 4, 3; `G`: 59; Home as `ESC [ H` and as
+  `ESC O H`: 2; End as `ESC [ F` and as `ESC O F`: 59; `C-d` on the last row: 59; `C-u`: 44; `C-f`, `H`, `L`, `C-b`:
+  the view stays on column 0 (no row is wider than the window); `C-l`: the top line 29; `i`, `x`, `:`: the status says
+  `Not a key of the datatable: ? shows its keys`, and the mode, the buffer and the cursor are unchanged; `5`: `Count:
+  5`, then `j` moves one row; `Enter` on the first task: its file, the cursor on line 11 (the heading is the twelfth),
+  the mode `markdown`; `Tab`: two windows of 49 and 50 cells, the window 1 current, the cursor on the heading; the
+  space bar: the window 0 current, the cursor back on line 2, the other window on the file; `?`: `*Help*` in the mode
+  `help`; `q` on the page: `*Datatable*`, the mode `datatable`; `g`: 54 rows; `q`: `*scratch*`, the buffer gone, the
+  two windows staying. A second client in a terminal of 80 by 24 (the split closed first): the width 80, 66 lines, 54
+  rows. The laws read on the two screens by `m7-laws.ts`: at 100, 26 rows on the screen, no title off column 28, every
+  band of the file fifteen cells with its colon, every band of the state nine, one line of a wrap; at 80, 19 rows, the
+  same laws, two lines of a wrap; no gutter of numbers; the line of the mode carries `[datatable]`. The only lines past
+  the room are the line of the mode (the screen pads it) and the title of the view (it names the long private path). The
+  papers: `m7-real-client.md`, `m7-at-100-opened.txt`, `m7-at-80-opened.txt`, `m7-at-100-after-tab.txt`,
+  `m7-at-100-after-help.txt`, `m7-at-100-after-q.txt`. Two changes came from the first run (11:39, before them): `C-d`
+  on the last row left the cursor on the empty line after it, and `C-f` moved the view 47 cells to the right although
+  no row was wider than the window.
+- **M-7b — M-x typed in the terminal (11:33 and 11:35).** `m7b-mx-flow.ts`: the name typed key by key (30 ms between
+  two keys): the view is the buffer within 300 ms of Enter. The name in ONE write (a paste): 300 ms after Enter the
+  editor is still in M-x; 1.5 s after, the view is open. The first run of M-7 (11:39) read the editor 1.2 s after a
+  paste and found M-x: the client sends the keys of a paste one after the other, each a request of its own.
+- **M-8 — the proof of the list, line for line (13:11 and 13:17; `m8-proof.ts`).** One copy of the file of the user
+  (234 lines, 7662 units, sha256 `978e14ac140eeccaab57bfd2506ad4d8567a3c1b5fdbabb48d74daa6c12a02eb`, made at 13:01;
+  the original was read and not written), the same list `todo next doing landed parked` given to both. The agenda as
+  landed: the code of main `c759c02d`, in a disposable copy of the tree
+  (`~/.cache/tmax-tabs/work-851-datatable-tasks-view/main-c759c02d`); its rows read from the TEXT of its buffer by a
+  reader written in the script (an indent, the state tag, the other tags, the file and the number of its line): 54
+  rows, 54 apart. The datatable: the code of the branch: 54 rows, 54 apart. A line of the one that the other does not
+  name: 0, both ways. Each row paired with the heading at the line it names, read on the disk of the copy: 54 of 54 on
+  both. The paper: `m8-proof.md`; the screens: `m8-main-screen.txt`, `m8-branch-screen.txt`.
+- **M-9 — what the harness of tmax-use can press (12:33 to 12:38).** `GRADE/851/build/probe-harness.tmax-use.ts`
+  (`GRADE/851/logs/e2e-probe-harness-3.log`): `connect-frame` is no method of the door of the harness (the frames stay
+  none: `frameCount: 0`), so the window of the editor keeps the width the daemon gives it (80 columns); its tables of
+  names know no `Home` and no `End` (`tmax-use/src/keys.ts`: arrows by name, Enter, Tab, Escape). So the measure of the
+  harness keeps two parts at 80 columns, and a hundred columns and those two keys are measured with the real terminal
+  client in a pseudo-terminal (the two rows of the real path of the unit file, and M-7). C-16 changed on it before
+  round 1 (the spec says it).
+- **M-10 — the cursor of the terminal client with a split (12:25 and 12:26; outside the piece).**
+  `GRADE/851/build/probe-split-cursor2.test.ts` (`GRADE/851/logs/probe-split-2.log`): the keys of the normal mode alone,
+  in a plain file: `C-w v` (a split on the right), `C-w w` (the other window), `j j l l l`: the editor answers the
+  window 1 current and the cursor at line 2, column 3; the client moves the cursor of the terminal to row 3, column 8 —
+  the column of the LEFT window, where the right one begins at column 51. Read in the code: `getCursorScreenOffset`
+  (`src/frontend/render/buffer-lines.ts`) answers the column of the cursor without the place of the window that is
+  current. The files of the client and of the renderer are those of main (the branch does not touch them). It reaches
+  `Tab` (the first probe, `probe-tab-cursor.test.ts`, 12:24: after Tab the cursor of the terminal is at row 3, column
+  5). Under "Out of this piece" of the spec, and Q-17.
+- **M-11 — the daemon puts the state of the frame back before each key of a client (12:14 to 12:20).** In a real
+  client a form run straight in the editor of the process (a `cursor-move` written before a key) is undone when the key
+  arrives: `syncFrameToEditor` (`src/server/server.ts`) gives the editor the state of the frame first. A change that
+  must hold for the next key of a client is asked of the daemon as a client asks it (a request `eval`: the state of the
+  frame goes to the editor, the command runs, and the state of the editor returns to the frame). The rows of the real
+  path do so (`ask`). A request `eval` that names no frame reaches the active frame: the reads of the kit after a key
+  read the frame of the client.
+- **M-12 — the rows seen red on the source of main `c759c02d` (13:11; C-20).** `GRADE/851/red-first.ts
+  round-1-red-on-main <the disposable copy of the tree of main> …` (`GRADE/851/logs/round-1-red-on-main.log`; the
+  reports of Bun under `GRADE/851/logs/round-1-red-on-main-junit/`, read by `GRADE/851/green.ts`): the rows of the
+  piece copied into the copy. `markdown-datatable-851.test.ts`: 0 pass, 47 fail — 0 green of 47.
+  `markdown-datatable-826.test.ts`: 0 pass, 55 fail — 0 green of 55. The rows of the inventories that the piece wrote
+  again: `command-docstrings-429`: S-3 and S-4 red (2 of 23); `tlisp-repl-393`: the row of the count red (1 of 25);
+  `manual-mode-keys-470`: rows 1, 2 and 5 red (3 of 6); `markdown-tags-840`: the two rows that read the scanner and
+  the row of the manual red (3 of 52). The rows green there belong to other pieces and were not touched. The two
+  measures of tmax-use in the harness OF THE COPY (`GRADE/851/e2e-in-tree.ts`;
+  `GRADE/851/logs/e2e-round-1-red-on-main-datatable-851.log`, `…-datatable-826.log`): both fail by the name
+  (`Undefined symbol: markdown-datatable-folders-set`).
 
 ## Evidence (written once, at the end)
 
