@@ -65,18 +65,22 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
 ;; row on every refresh of the session, so that the buffer shows the row under the cursor. The
 ;; function is asked again by a key that changes nothing in the selection (`Left`, `Right`): it
 ;; shows a row and never toggles. The STACK keeps the place of the opening in the session
-;; ("preview-return": the line of the cursor, its column and the top of the viewport) and is the
-;; one that puts the cursor and the top back: when no row is selected, when the prompt closes
-;; (on Enter too: the accept function starts from the place of the opening) and when another
-;; prompt is opened over this one. So "C-g leaves the cursor and the viewport as they were" holds
-;; for every list, whatever its preview does.
+;; ("preview-return": the line of the cursor, its column and the top of the viewport; "preview-buffer": the
+;; buffer that was shown — a preview may show ANOTHER buffer, as the view of a terminal does, #811) and is the
+;; one that puts the editor back: when no row is selected, when the prompt closes (on Enter too: the accept
+;; function starts from the place of the opening) and when another prompt is opened over this one. So "C-g
+;; leaves the buffer, the cursor and the viewport as they were" holds for every list, whatever its preview does.
 
 (defun minibuffer-preview-return (session)
-  "Put the cursor and the top of the viewport where they were at the opening of SESSION, when it is a session that keeps a place of return."
+  "Put the editor where it was at the opening of SESSION, when it is a session that keeps a place of return: the
+buffer of the opening is shown again when another was shown, then the cursor and the top of the viewport go back."
   (if (hashmapp session)
-    (let ((place (hashmap-get session "preview-return")))
+    (let ((place (hashmap-get session "preview-return")) (buffer (hashmap-get session "preview-buffer")))
       (if place
         (progn
+          ;; the buffer of the opening may be gone (killed while the prompt was open): the cursor goes back in the buffer shown
+          (if (and buffer (not (string= buffer (buffer-current))) (member buffer (buffer-list)))
+              (buffer-switch-silent buffer))
           (cursor-move (nth 0 place) (nth 1 place))
           (viewport-top-set (nth 2 place)))))))
 
@@ -152,6 +156,7 @@ loop instead of one interpreter round-trip per candidate (~6µs each)."
               "accept-function" accept-function
               "preview-function" preview
               "preview-return" (if preview (list (cursor-line) (cursor-column) (viewport-top-get)))
+              "preview-buffer" (if preview (buffer-current))
               ;; RFC-029 §8.7 badge: filtered/total. The unfiltered count is
               ;; taken once at open (input "" sees every candidate).
               "total-count" (length (completion-all-completions "" table predicate))

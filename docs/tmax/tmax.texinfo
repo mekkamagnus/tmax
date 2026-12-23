@@ -541,6 +541,7 @@ behavior.
 * Command Mode::     Vim-style ex commands.
 * M-x Mode::        Execute T-Lisp functions by name.
 * The View of a Terminal::  Normal mode on the screen of a running program.
+* The List of the Agents::  The agents that run in the terminals of the editor: SPC x a.
 @end menu
 
 @node Normal Mode
@@ -787,6 +788,37 @@ the lines that stop being kept, to the first line.  The key of the scroll is one
 A program that draws on the alternate screen (a pager such as
 @code{less}) has nothing kept above its screen: the view shows its live
 screen, and @kbd{k} on the first line sends the scroll keys to the program.
+
+@node The List of the Agents
+@section The List of the Agents
+@cindex agents, list of the
+@cindex list of the agents
+@cindex terminals, agents that run in
+
+Programs that work on their own (@code{claude}, @code{codex},
+@code{gemini}, @code{pi}, @dots{}) can run in the terminals of the editor.
+@kbd{SPC x a} opens the list of the agents that run now (@code{agent-list}),
+the way @kbd{SPC x b} lists the buffers: the minibuffer asks @samp{Agent: }
+and shows one row by agent, the one that wrote last first.  A row is the
+agent, its state (@code{working}, @code{blocked}, @code{done},
+@code{idle} or @code{unknown}) and the folder its terminal was opened in,
+with the name of the view of that terminal beside it.  Typing narrows the
+three at once, as in any list: @samp{claude working} keeps the agents named
+@code{claude} whose state is @code{working}, and a word of a folder keeps
+the agents opened there.  The terminal of the row under the cursor is shown
+behind the prompt, as its view: the screen as it is now.  @kbd{Enter}
+gives the keys to that terminal.  @kbd{C-g} leaves the editor as it was.
+
+An agent is known by the PROGRAM its terminal runs, never by a text on its
+screen, and its state is read from the title the program set and from the
+last lines of its screen (@code{agent-of-terminal}, in the T-Lisp
+reference).  The agents are read once, when the list opens: that read
+stops the editor for its own time (115 to 170 milliseconds on the machine
+where it was measured), so no row is read again while the list is open.
+The state of a row is the state at the opening; to read the agents again,
+open the list again.  With no agent the status line says @samp{No agent
+runs in a terminal}.  A terminal whose agent ended is no agent and is not
+in the list.
 
 @node Major Modes
 @chapter Major Modes
@@ -3177,6 +3209,14 @@ key that follows.
 @item @kbd{SPC x C-c}
 Quit the editor (@code{editor-quit}).  A count typed before it changes
 nothing: the editor quits all the same.
+@item @kbd{SPC x a}
+Open the list of the agents that run in the terminals of the editor
+(@code{agent-list}, @ref{The List of the Agents}): the minibuffer asks
+@samp{Agent: }; a row is an agent, its state and its folder; the terminal
+of the row under the cursor is shown behind the prompt.  @kbd{Enter}
+gives the keys to that terminal and @kbd{C-g} leaves the editor as it
+was.  With no agent the status line says @samp{No agent runs in a
+terminal}.
 @item @kbd{SPC x b}
 Switch to another buffer (@code{switch-buffer}): the minibuffer asks
 @samp{Switch to buffer: } and completes the name.

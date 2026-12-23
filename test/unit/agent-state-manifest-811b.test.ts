@@ -356,8 +356,9 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
       expect({ exit: run.exitCode, stderr: run.stderr.toString() }).toEqual({ exit: 0, stderr: "" });
       expect(run.stdout.toString()).toContain("22 manifests of herdr: 127 rules carried, 17 dropped; 1 manifest of tmax (codebuddy)");
       const inTree = join(REPO, "src/tlisp/core/agents");
-      // the files of data of the tree: every file of the folder beside the engine
-      const standing = readdirSync(inTree).filter((file) => file.endsWith(".tlisp") && file !== "state.tlisp").sort();
+      // the files of data of the tree: every file of the folder beside the engine (and beside the list of the agents,
+      // which is code too: piece 2 of #811)
+      const standing = readdirSync(inTree).filter((file) => file.endsWith(".tlisp") && !["state.tlisp", "list.tlisp"].includes(file)).sort();
       const written = readdirSync(out).filter((file) => file.endsWith(".tlisp")).sort();
       expect(written).toHaveLength(23);
       expect(written).toEqual(standing);
@@ -449,12 +450,18 @@ describe("#811 piece 1b — the engine", () => {
 });
 
 describe("#811 piece 1b — agent-of-terminal", () => {
-  test("C-5, C-6 the program is the identity: a terminal whose family runs claude answers {id, agent, status, label, folder, alive, title} and is in the list", { timeout: 30_000 }, async () => {
+  test("C-5, C-6 the program is the identity: a terminal whose family runs claude answers {id, agent, status, label, folder, alive, title, output-ago} and is in the list", { timeout: 30_000 }, async () => {
     const id = await withStandIn();
     const agent = await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
-    expect(Object.keys(agent ?? {})).toEqual(["id", "agent", "status", "label", "folder", "alive", "title"]);
+    // (output-ago since piece 2 of #811: the list of the agents orders its rows by it)
+    expect(Object.keys(agent ?? {})).toEqual(["id", "agent", "status", "label", "folder", "alive", "title", "output-ago"]);
     expect(agent).toMatchObject({ id, agent: "claude", status: "idle", label: "default_known_agent_idle_fallback", folder: join(piece.work, "one"), alive: true, title: null });
-    expect(val(piece.ed, "(agent-of-terminal)")).toEqual([agent]);
+    // output-ago is a clock: it is not compared between two calls (as the row of the facts says)
+    const { "output-ago": _agoOfOne, ...one } = agent!;
+    const [inTheList] = val(piece.ed, "(agent-of-terminal)") as Record<string, unknown>[];
+    const { "output-ago": _agoOfTheList, ...listed } = inTheList!;
+    expect(listed).toEqual(one);
+    expect(typeof inTheList!["output-ago"]).toBe("number");
     expect(val(piece.ed, '(agent-of-terminal "term-none")')).toBeNull();
     expect(() => val(piece.ed, "(agent-of-terminal 7)")).toThrow();
   });

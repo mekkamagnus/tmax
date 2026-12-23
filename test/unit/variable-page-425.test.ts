@@ -728,7 +728,8 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
             expect({ label, lastReference: line?.split(", ").pop() }).toEqual({ label, lastReference: "editor/commands/reload" });
             // #807 piece 2: the module of the completion at point references key-bind too (it binds M-/ in the
             // insert state): it is cut like the three (as test/unit/help-text-424.test.ts does).
-            text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/commands\/reload(\n)/, "$1");
+            // #811 piece 2: the module of the list of the agents references key-bind too (it binds SPC x a): it is cut the same way.
+            text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/commands\/reload(\n)/, "$1");
           }
           // the docstring of help-follow has two sentences more since SPEC-445 (help-pages-445.ts cuts them exactly)
           const mine = withoutSourceSection(withoutBracketsOfTheSignature(label, text));

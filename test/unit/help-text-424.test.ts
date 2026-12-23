@@ -302,9 +302,10 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
           // #807 piece 2: the module of the completion at point references key-bind too (it binds M-/ in the
           // insert state): it is cut like the three.
           // The three are read apart and cut (as test/unit/variable-page-425.test.ts does): the rest of the page is the record of main
+          // #811 piece 2: the module of the list of the agents references key-bind too (it binds SPC x a): it is cut the same way.
           const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
           expect({ name, lastReference: line?.split(", ").pop() }).toEqual({ name, lastReference: "editor/commands/reload" });
-          text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/commands\/reload(\n)/, "$1");
+          text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/commands\/reload(\n)/, "$1");
         }
         if (FUNCTION_PAGES_OF_426.includes(name)) {
           // the docstring of help-follow has two sentences more since SPEC-445: they are cut exactly (help-pages-445.ts)

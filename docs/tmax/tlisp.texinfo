@@ -7988,8 +7988,11 @@ The agents of the terminals of the editor, with the state of each: a hashmap
 by terminal with @code{id}, @code{agent}, @code{status}, @code{label} (the
 rule that gave the state, or @code{default_known_agent_idle_fallback} when
 none matched), @code{folder} (the folder the terminal was opened in),
-@code{alive} (whether the shell of the terminal runs) and @code{title} (the
-last title the program set on the terminal, or @code{nil}).  Without
+@code{alive} (whether the shell of the terminal runs), @code{title} (the
+last title the program set on the terminal, or @code{nil}) and
+@code{output-ago} (the milliseconds since the last output of the terminal,
+or @code{nil} when it never wrote: the list of the agents, @code{agent-list},
+orders its rows by it).  Without
 @var{id} the answer is the list of the terminals that run an agent; with
 @var{id}, the hashmap of that terminal, or @code{nil} when no agent runs
 there.  The identity of an agent is the PROGRAM a terminal runs: the name
@@ -8078,6 +8081,68 @@ answer is the list; with @var{id}, the hashmap of that terminal, or
 @code{nil}.  One read of the table of processes is made by a call.
 @example
 (terminal-facts "term-no-such-one")                                        ; => nil
+@end example
+@end deffn
+
+@deffn Command agent-list
+Open the list of the agents that run in the terminals of the editor
+(@kbd{SPC x a}): one row by agent, the most recent activity first --- the
+agent, its state and its folder ---, with the name of the view of its
+terminal beside it.  Typing narrows the three at once; the terminal of the
+row under the cursor is shown behind the prompt; @kbd{Enter} gives the keys
+to that terminal; @kbd{C-g} leaves the editor as it was.  The agents are
+read once, when the list opens: the state of a row is the state at the
+opening, and the view behind the prompt is the screen as it is now.  With
+no agent the status line says @samp{No agent runs in a terminal} and no
+list opens.
+@end deffn
+
+@deffn Function agent-list-table input action
+Answer the completion table of the list of the agents: for @samp{metadata}
+its category @code{agent} and the name of its preview; for anything else
+the rows built when the list opened (the empty list when no list is open).
+The rows are not read again: the table of processes is read once, at the
+opening.
+@example
+(hashmap-get (agent-list-table "" "metadata") "category")                  ; => "agent"
+@end example
+@end deffn
+
+@deffn Function agent-list-preview value
+Show the terminal @var{value} behind the prompt as the preview of its row:
+its view, up to date, with its last line the last row of the window.
+Nothing when that terminal has no view.
+@example
+(agent-list-preview "term-no-such-one")                                   ; => nil
+@end example
+@end deffn
+
+@deffn Function agent-list-accept value
+Give the keys to the terminal @var{value}: the editor is in its terminal
+mode on it (@code{shell-resume}), from the buffer of the opening.  When
+that terminal does not run, nothing is started and @code{nil} is given.
+@example
+(agent-list-accept "term-no-such-one")                                    ; => nil
+@end example
+@end deffn
+
+@deffn Function agent-list-annotation candidate
+Give the annotation of the @var{candidate} of the list of the agents: the
+name of the view of its terminal, or the empty text when that terminal has
+no view.
+@example
+(agent-list-annotation (hashmap "metadata" (hashmap "id" "term-no-such-one")))   ; => ""
+@end example
+@end deffn
+
+@deffn Function terminal-view-preview id
+Show the view of the terminal @var{id} behind an open prompt, as the
+preview of a list: as @code{terminal-view-show} does, but the mode of the
+editor stays and the order of the buffers is not changed.  The stack of the
+completion shows the buffer of the opening again when the prompt closes.
+Give the name of the view, or @code{nil} when that terminal has no view.
+@example
+(terminal-view-preview "term-no-such-one")                                ; => nil
 @end example
 @end deffn
 

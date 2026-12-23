@@ -213,8 +213,10 @@ without a priority has none); when none matches the state is `idle' and the labe
     (if shown (filter (lambda (line) (not (equal (string-trim line) ""))) shown) nil)))
 
 (defun agent-fact-of (fact)
-  "The agent of one FACT of `terminal-facts' (a hashmap with id, agent, status, label, folder, alive, title), or
-nil when no manifest names a program of its family — the program is the identity.
+  "The agent of one FACT of `terminal-facts' (a hashmap with id, agent, status, label, folder, alive, title and
+output-ago — the milliseconds since the last output of its terminal, or nil when it never wrote: the list of the
+agents orders its rows by it), or nil when no manifest names a program of its family — the program
+is the identity.
 A rule of the manifest that throws (a pattern of an init that does not compile) answers `unknown', and the label
 says so and carries the message: one manifest does not end the list, and the error is not hidden."
   (let ((manifest (agent-manifest-for (hashmap-get fact "programs"))))
@@ -229,13 +231,14 @@ says so and carries the message: one manifest does not end the list, and the err
                    "label" (hashmap-get state "label")
                    "folder" (hashmap-get fact "folder")
                    "alive" (hashmap-get fact "alive")
-                   "title" (hashmap-get fact "title"))))))
+                   "title" (hashmap-get fact "title")
+                   "output-ago" (hashmap-get fact "output-ago"))))))
 
 (defun agent-of-terminal (&optional id)
   "The agents of the terminals of the editor, with the state of each.
 The program each terminal RUNS is its identity, and its state is read from the title it set and the bottom lines
 of its screen by the manifest of that program (idle, working,
-blocked, done or unknown). Each is a hashmap with id, agent, status, label, folder, alive and title. A terminal
+blocked, done or unknown). Each is a hashmap with id, agent, status, label, folder, alive, title and output-ago. A terminal
 whose family runs no known program is no agent, whatever its screen holds.
 Usage: (agent-of-terminal) → the list; (agent-of-terminal id) → one, or nil."
   (let* ((facts (if id (terminal-facts id) (terminal-facts)))

@@ -1,0 +1,104 @@
+(defmodule editor/agents/list
+  (export agent-list agent-list-table agent-list-preview agent-list-accept agent-list-annotation)
+;; list.tlisp --- #811 piece 2: the list of the agents on `SPC x a` (SPEC-811-the-list-of-the-agents.md).
+;; One list in the style of counsel: the rows are the agents of `agent-of-terminal` (editor/agents/state: the
+;; PROGRAM a terminal runs is the identity), the most recent activity first; typing narrows; the row under the
+;; cursor shows its terminal behind the prompt; Enter gives the keys to that terminal; C-g leaves the editor as it
+;; was (the stack keeps the place of the opening, its buffer included).
+;;
+;; The rows are read ONCE, when the list opens. The table of processes is read by a synchronous call that the
+;; editor waits for (115 to 170 ms alone): the session of the prompt holds the NAME of the table, and the table
+;; answers the rows built at the opening on every key. The state of a row is the state at the opening; the view
+;; behind the prompt is the screen of the terminal as it is now. No timer runs while the list is open.
+
+(require-module editor/agents/state)
+(require-module editor/completion/marginalia)
+;; The module of the shell is required when the list asks it (the preview, the accept), not here at the load of this
+;; module: the editor loads it on demand (SPC ! does), and a module loaded at start is a reference on the page of
+;; every function its source names.
+
+(defvar agent-list-rows nil
+  "The rows of the list of the agents, as they were built at its opening: the most recent activity first.")
+
+;; ── the rows ────────────────────────────────────────────────────────────────────────────────────────────────
+;; nil is not a list here: every list is guarded before it is read.
+
+(defun agent-list-more-recent-p (left right)
+  "Whether the agent LEFT wrote more recently than the agent RIGHT: the time since the last output of its terminal
+is the shorter. An agent whose terminal never wrote is the least recent of all."
+  (let ((ago-left (hashmap-get left "output-ago")) (ago-right (hashmap-get right "output-ago")))
+    (if (null ago-left)
+        nil
+      (if (null ago-right) t (< ago-left ago-right)))))
+
+(defun agent-list-row (agent)
+  "The row of the list for AGENT (one answer of `agent-of-terminal'). Its value is the id of its terminal, so that
+two rows never share a value; its display is the agent, its state and its folder, so that what is typed narrows
+the three at once; its annotation comes from the annotator of the category."
+  (hashmap
+    "value" (hashmap-get agent "id")
+    "display" (concat (hashmap-get agent "agent") "  " (hashmap-get agent "status") "  " (hashmap-get agent "folder"))
+    "annotation" ""
+    "metadata" agent))
+
+(defun agent-list-table (input action)
+  "Answer the completion table of the list of the agents: for \"metadata\" its category `agent' and the name of its
+preview; for anything else the rows built at the opening (the empty list when the list is not open)."
+  (if (string= action "metadata")
+      (hashmap "category" "agent" "preview" "agent-list-preview")
+    (if agent-list-rows agent-list-rows (list))))
+
+(defun agent-list-annotation (candidate)
+  "Give the annotation of the CANDIDATE of the list of the agents: the name of the view of its terminal, or the
+empty text when that terminal has no view."
+  (let ((view (terminal-view-name (hashmap-get (hashmap-get candidate "metadata") "id"))))
+    (if view view "")))
+
+(funcall "marginalia-register-annotator" "agent" "agent-list-annotation")
+
+;; ── the preview and the accept ──────────────────────────────────────────────────────────────────────────────
+;; The stack asks the preview with the value of the selected row on every change of the selection, and is the one
+;; that puts the buffer, the cursor and the top of the opening back when no row is selected and when the prompt
+;; closes.
+
+(defun agent-list-preview (value)
+  "Show the terminal VALUE behind the prompt as the preview of its row: the view of that terminal, up to date, its
+last line the last row of the window. Nothing when that terminal has no view."
+  (progn
+    (require-module editor/commands/shell)
+    (editor/commands/shell/terminal-view-preview value)))
+
+(defun agent-list-accept (value)
+  "Give the keys to the terminal VALUE: the editor is in its terminal mode on it, from the buffer of the opening."
+  (progn
+    (require-module editor/commands/shell)
+    (editor/commands/shell/shell-resume value)))
+
+;; ── the command ──────────────────────────────────────────────────────────────────────────────────────────────
+
+(defun agent-list ()
+  "Open the list of the agents that run in the terminals of the editor (SPC x a): one row by agent, the most recent
+activity first — the agent, its state and its folder —, the name of the view of its terminal beside it. Typing
+narrows the three at once; the row under the cursor shows its terminal behind the prompt; with Enter the keys go
+to that terminal; C-g leaves the editor as it was. The agents are read once, when the list opens. With no agent the
+message says so and no list opens."
+  (interactive)
+  (let ((agents (agent-of-terminal)))
+    (if (null agents)
+        (message "No agent runs in a terminal")
+      (progn
+        ;; the AGENTS are ordered (each holds the time of the last output of its terminal), then made rows
+        (set! agent-list-rows
+          (mapcar (lambda (agent) (agent-list-row agent))
+                  (stable-sort (lambda (left right) (agent-list-more-recent-p left right)) agents)))
+        (completing-read
+          "Agent: "
+          "agent-list-table"
+          nil
+          t
+          ""
+          "agent-list-history"
+          "agent-list-accept")))))
+
+(key-bind "SPC x a" "(agent-list)" "normal")
+)
