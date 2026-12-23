@@ -270,6 +270,236 @@ beside it. The clock is local.
   is 37), and a first comparison of the two lists said every file was missing because one list
   carried `test/unit/` and the other did not (compared again, like with like).
 
-## Round 1 — 2026-12-23
+- **A correction of the date of M-22**: it is dated "19:50" and the clock read 19:47 when its commit was made (the handoff of
+  19:47 says so): the line was written some minutes ahead of the clock.
+- **M-21 is closed** (2026-12-24, 03:03:53 to 03:04:17; `logs/seam-readers-505-live-2.log`): `daemon-call-guard-505-live`
+  ALONE, the lock free, the load 5.91 — **9 pass, 0 fail**, 23,950 ms, no `timed out` in the log. The red of M-21 was the
+  load of the moment, as it read.
+
+## The session of 2026-12-24 (03:03 to 05:03, before round 1): the measures on the real agents, and what they found
+
+A fresh session (the lead started it at 03:03). The clock is that of the shell of the tab; the papers of the walks
+(`real-hooks-*.json`) are stamped in the zone of the system, eight hours behind. The kit of the walks is
+`GRADE/811d/real-hooks.sh` (the launcher: a private HOME, temp folder, socket and folder of work under `env -i`) with
+`GRADE/811d/real-hooks.test.ts` (the walk: a private daemon, the real client in a pseudo-terminal, `SPC !`,
+`agent-hooks-install` into the private HOME, the agent typed in the terminal).
+
+- **M-23 — on the machine of the user the hook of tmax wrote NOTHING** (03:06 to 03:16; `GRADE/811d/probe-path-account.ts`;
+  `logs/m23-hook-under-the-path-of-the-account.log`). Read before any agent was started, because the hook calls
+  `tmaxclient` from the PATH:
+  - the PATH of the account names **no `tmaxclient`**; it names `tmax` (`/usr/local/bin/tmax` → the `dist/tmax` of the
+    main checkout, the binary the lead installed);
+  - the hook script as built, under that PATH and with the environment of a terminal: exit 0, nothing written, no report
+    on the daemon — it ended at its fourth guard;
+  - the same script with a `tmaxclient` put first on the PATH: delivered (`age` 816 ms);
+  - the `tmax` of the PATH asked for the verb: `Error: unknown flag '-s'`, exit 1; the launcher of THIS tree
+    (`bin/tmax`): `Error: unknown flag '--agent-report'`, exit 1. **The piece had a verb of the client and no road to it
+    through the launcher** — and the launcher is the only name of the client on a machine where tmax is installed.
+  - **The fix**: the hook calls `tmaxclient` when it is on the PATH, else the launcher `tmax`; the launcher hands
+    `--agent-report` to the client's door and starts nothing (as its diagnostic flags). It is the **fourteenth guarded
+    verb of the launcher**: two pins were red by their count (`logs/launcher-readers-1.log` — `daemon-call-guard` 28 pass
+    1 fail and `daemon-call-guard-live` 24 pass 1 fail: "Expected: 13, Received: 14") and took their line, with the census
+    of SPEC-502 (13 → 14); after: **16 of 16 files exit 0** (`logs/launcher-readers-2.log`, among them the live row that
+    now sends `--agent-report` BARE through the real launcher and sees it refused). The twenty test files that read
+    `src/cli/launcher.ts` or `src/main.ts` were run, each alone (`logs/launcher-readers-1.log`: 18 of 20, the two being
+    the pins; all green after their line).
+  - The rows, red first on the code they were written against (`logs/red-m23-launcher-2.log`): "the hook reaches the
+    daemon with no tmaxclient on the PATH" — `timed out waiting for the report delivered through the launcher; the last
+    value: "none"`; "`tmax --agent-report` is a call of the client's door" — `Error: unknown flag '--agent-report'`.
+    After: 2 pass (`logs/build-4-launcher.log`); the file of the piece whole: 13 pass, 0 fail (`logs/build-5-piece-whole.log`);
+    the three typechecks exit 0 (`logs/typecheck-*-m23.log`).
+  - **Measured again with the fixed script** (`logs/m23-hook-under-the-path-of-the-account-2.log`, 03:15): under the PATH
+    of the account it still writes nothing — the `tmax` there is a build of main, older than the verb —; with a `tmax`
+    that is the launcher of this tree first on the PATH and no `tmaxclient`: delivered; by the launcher of this tree:
+    exit 0, `{"received":true,"event":"session-start"}`. **So on the machine of the user the hook is silent until the
+    lead builds the binary again** (under "Out of this piece" of the spec).
+  - The first run of the probe stayed alive after its `DONE`: it never ended its terminal, and the shell of that terminal
+    held the loop of the daemon. It was ended by hand, by the pids of its own two processes with their start times read
+    (83786 and 83823, both started 03:08:32). The probe ends its terminals and exits by itself now.
+- **M-24 — the entry of tmax named its script by a `~` that no shell opens** (03:29; `logs/real-hooks-claude-both-2.log`).
+  The walk prints the hooks of the private HOME after `agent-hooks-install`, and the entry of tmax read
+  `sh '~/.claude/hooks/tmax-agent-report.sh' claude`. The file primitives of tmax expand a leading `~`; `sh`, between
+  single quotes, does not: on a real agent the hook could not even be opened. (herdr's entry carries an absolute path.)
+  The rows of C-5 had pinned that the entry CONTAINS the name of the file. **The fix**: the entry names the script by the
+  absolute name the system gives it (`file-realpath` of the script just written — a primitive that was there; a name the
+  system gives none keeps the `~` form). Red first (`logs/red-m24-tilde-1.log`: received
+  `sh '~/.claude/hooks/tmax-agent-report.sh' claude`); after: the two rows of the installer pass (`logs/build-6-tilde.log`).
+  The walks after it print `sh '/private/tmp/r811d-…/h/.claude/hooks/tmax-agent-report.sh' claude`.
+- **M-25 — C-6 on the REAL Claude Code (2.1.329), a turn** (`logs/real-hooks-claude-both-4.log`, started 03:32:41, 2 m 04 s;
+  `logs/real-hooks-claude-both-5.log`, started 03:36:51, 2 m 54 s; `logs/real-hooks-claude-both-6.log`, started 03:46:18,
+  2 m 38 s; the papers `real-hooks-claude-both-193241.json`, `-193651.json`, `-194618.json`). A private tmax, the hooks
+  installed by `agent-hooks-install` into the private HOME, herdr's hook beside them (the script the account carries,
+  copied; its socket a STAND-IN of the walk that keeps every line — nothing was sent to the herdr of the user), the
+  settings of the account for the provider alone. The turn: "Reply with the single word pong and nothing else."
+  - **The session of Claude Code starts at its prompt, after the dialog of trust of the folder**: the three first screens
+    of a HOME that never ran it (the welcome, "Press Enter to continue", the trust dialog) read `blocked`; the report
+    `session-start` arrives when the prompt stands (the fifth walk: the report 91.75 s after `claude` was typed; the
+    sample of the dialog of trust stood at 87.6 s, the next at 91.76 s with the report 3 ms old).
+  - **Both hooks fire at SessionStart, side by side**: herdr's stand-in received one line —
+    `{"method":"pane.report_agent_session","params":{"pane_id":"%1","source":"herdr:claude","agent":"claude",
+    "agent_session_id":"4a15fa79-…","session_start_source":"startup",…}}` — and the daemon of tmax received
+    `session-start` with the SAME session id. herdr's hook is wired on SessionStart alone: it received nothing at Stop.
+  - **At the end of the turn the hook of tmax delivers `Stop` → `done`**, and the report is the newest signal for a
+    moment: in the dense walk the Stop reached the daemon at 132,945 ms of the walk and the terminal wrote its last output
+    at 133,603 ms — **658 ms** (in the fourth walk: about 1.7 s). The full sample that fell inside the window
+    (133,425 ms) reads: the title of the screen still carried the glyph of a turn in progress, the lines of the screen said
+    `done` by `tmax_turn_done`, and the answer was **`done` by `report:stop`**. After the redraw the screen took back
+    (`done` by `tmax_turn_done`) and said the same state by its own rule.
+  - **The state from the report beside the state from the screen on Claude Code**: they agree at the end of a turn; the
+    report is the one that answers for 0.7 to 1.7 s, then the screen does. On a title of a turn in progress and no report
+    standing, the screen says `working` (`osc_title_working`). The stdin Claude Code hands its hooks is in the papers
+    (`captures`): SessionStart carries `session_id`, `transcript_path`, `cwd`, `hook_event_name`, `source`, `model`; Stop
+    carries `session_id`, `prompt_id`, `hook_event_name`, `stop_hook_active`, `last_assistant_message` ("pong"), ….
+  - **After `/exit` the terminal is no agent**, and the daemon keeps the report (`stop`/`done`) in its store.
+  - **The faults of the walk itself**, each read in its own log before the next run (`-1`: a quote of a jq filter closed the
+    string of the shell, nothing started; `-2`: the `~` of M-24, then a `finally` that exited 0 over the error of the walk;
+    `-3`: `car` of ONE fact — with an id `terminal-facts` answers a fact, not a list; `-4`: the limit of a phase was
+    compared with the time since the START of the walk, so every phase after the first ended at its first sample, and the
+    verdict of the screen was computed on lines the engine does not read — it reads them without the blank ones). Three
+    of them are the classes of the lessons of the tab met again: a `finally` that exits 0 says nothing of what failed; a
+    limit counts from the start of its own phase; a witness reads what its subject reads.
+- **M-26 — the rows the mutants asked for, and the socket the terminal names** (03:57 to 04:07). The list of mutants of
+  the piece was written from its sources BEFORE the walk (`GRADE/811d/mutants-list.ts`: 53, every text found once), and
+  eight of them would have STOOD: no row read the label of a report that stands; a terminal that never wrote; a second
+  install that rewrites a file into the same bytes (the rows compared bytes — the lesson of M-15); the Stop entry of
+  Codex; the three guards of the hook script (a row that sees no client STARTED); the client's own refusal without
+  `--agent` or `--terminal`; the socket the terminal names against `TMAX_SOCKET`; the default socket of the user's own
+  editor. The rows are in the file of the piece (19 rows now), with the two last ones red first where the code let them be:
+  - **The hook writes ONLY to the socket the terminal names** (`logs/red-m25-own-socket-1.log`): with `TMAX_SOCKET` naming
+    ANOTHER socket, by `tmaxclient` the report reached the right daemon; by `tmax` it went to the other — the launcher put
+    its own `-s` (the socket of `TMAX_SOCKET`) before the one the hook typed. **The launcher now hands the verb with the
+    ORIGINAL argv**, so that the socket the hook names stands first in the client's door (the diagnostic flags keep the
+    socket of `TMAX_SOCKET` first: C-19 of #502 is about them, and its row stays green).
+  - The rows of the terminal that never wrote were red twice by faults of the ROW (`logs/build-8-label-never-wrote.log`: a
+    first read of `output-ago` is nil before any shell started; then a shell that `exec`s its program IS the program, and
+    the family of a terminal holds what its shell runs) — green at the third (`logs/build-9-label-never-wrote.log`, 1 pass,
+    the load 117).
+  - **Two reds by the load, read as such** (`logs/build-7-rows-m25.log`, 04:02 to 04:05: 16 pass, 3 fail, 148 s — the same
+    file ran in 22 s under a load of 5): "a beforeEach/afterEach hook timed out" in two rows that follow the row of the
+    default socket, while the full unit suite of another tab held the lock (the baseline of main `1cd8bdd8`, taken 03:58:48;
+    the load 117 to 176). They are neither failures nor green: the file runs again alone when the lock is free.
+- **M-27 — each hook stands on its own variables and writes to its own socket** (03:40:45 and 03:42:39;
+  `logs/real-hooks-claude-tmax-off-1.log`, `logs/real-hooks-claude-herdr-off-1.log`; each a real start of Claude Code, no
+  turn, 1 m 54 s):
+  - the two variables of tmax taken away from the agent (`env -u TMAX_AGENT_SOCKET -u TMAX_AGENT_TERMINAL claude`): herdr's
+    stand-in received its line (session `931e3d8b-…`); the daemon of tmax received NO report;
+  - `HERDR_ENV` taken away (`env -u HERDR_ENV claude`): herdr's stand-in received 0 lines; the daemon of tmax received
+    `session-start` (session `2d2a1c08-…`).
+- **M-28 — the hook holds the end of a turn of the agent open for the length of its own chain** (`logs/real-hooks-claude-both-6.log`,
+  `logs/real-hooks-claude-tmax-off-turn-1.log`; each number read from two: the time the Stop hook RAN — the file of the
+  capture of its stdin — and the last output of the terminal, from `output-ago` of a sample):
+  - with the hook of tmax: the Stop hook ran at epoch 1798055301413; Claude Code wrote the last output of its terminal at
+    1798055303461 — **2.05 s after** the hook ran;
+  - the same turn with the two variables of tmax taken away (the hook of tmax silent): the last output came at
+    1798055456909 — **0.58 s BEFORE** the Stop hook ran (1798055457485), and nothing after it.
+  So Claude Code draws its screen again after its Stop hooks end. The chain of the hook (the script, the client it names,
+  the daemon) was 2.0 to 2.2 s in the walks — in which the walk itself loaded the daemon with a read each second. The
+  start of the client alone, on a quiet daemon, a `--ping` with a private trio, three times by way (03:45): the launcher of
+  a tree of sources (`bin/tmax`) 0.410, 0.620, 0.563 s; the compiled binary the lead installed 0.174, 0.301, 0.248 s; the
+  client alone (`bin/tmaxclient` by bun) 0.057, 0.054, 0.054 s. **A correction of that line (M-31)**: a `--ping` to a
+  socket where nobody listens measures the wait of the ping for an answer, not the start of the client; the chain of the
+  hook itself is 146 to 155 ms in a tree of sources. **Not measured**: the chain of the hook compiled (the binary the lead
+  installed is older than the verb), and its length in a real turn on a quiet daemon. It is Q-6 of the spec.
+- **M-29 — Codex 0.178.0: its login, the trust of its hooks, its screens, its stdin — and a slip of this tab**
+  (03:54 to 04:52; `logs/real-hooks-codex-*.log`):
+  - **No credential of the account was used.** A first look with a login whose refresh token was taken out
+    (`logs/real-hooks-codex-explore-1.log`, 03:54:53): after its logo Codex shows **its screen of login** ("Sign in
+    with ChatGPT / Device Code / another way") and starts no session. A copy of the login whole was not tried: its token
+    is refreshed and rotated, and a copy could turn the login of the account. The screen rules read the screen of login
+    **`idle`** (the fallback), where the first screens of Claude Code read `blocked`.
+  - **The model of the turn is a LOCAL STAND-IN** (`GRADE/811d/standin-model.ts`: the Responses API of OpenAI; it
+    answers one word). Codex 0.178.0 refuses `wire_api = "chat"` on its screen ("no longer supported";
+    `logs/real-hooks-codex-explore-2.log`). By hand, `codex exec` against the stand-in in a private HOME: exit 0,
+    "pong", "tokens used 2". It is Q-5 of the spec; a turn on the model of the account is the user's to allow.
+  - **The hooks of tmax do not run in Codex until the person trusts them** (`logs/real-hooks-codex-explore-3.log`,
+    04:17:47): over the first prompt stands **"Hooks need review — 5 hooks are new or changed — Hooks can run outside
+    the sandbox after you trust them — › 1. Review hooks / 2. Trust all and continue / 3. Continue without trusting
+    (hooks won't run)"**. The composer stands first; the screen comes when the first prompt is SENT. The screen rules
+    read it `idle` (the fallback): a screen that waits for a key (for the lead, with piece 4).
+  - **How Codex keeps the trust** (read in the `config.toml` of the private HOME): "Trust all and continue" writes
+    `[hooks.state."<the path of hooks.json>:<event>:<group>:<hook>"] trusted_hash = "sha256:…"` — one entry by hook,
+    **by the PATH of the hooks file and by the PLACE of the hook in its array**. So entries appended at the end, as the
+    installer appends them, ask for nothing again and move no trust; and the script is not rewritten by a second install
+    (M-14). In the session where the hooks are trusted none runs (`logs/real-hooks-codex-explore-4.log`: the capture
+    holds nothing); "continue" brings the composer back with its draft UNSENT.
+  - **The keys of a list are read before Enter**: a Down that comes too early is dropped, and Enter opens the review
+    of the hooks, hook by hook ("t trust all · enter review · esc close": `t` trusts all there;
+    `logs/real-hooks-codex-both-2.log`). An **update screen** stands over a prompt of a new HOME (`-2`, `-3`, `-4`):
+    "Update available! 0.178.0 -> 0.180.0 — › 1. Update now (runs `npm install -g @openai/codex`) / 2. Skip / 3. Skip
+    until next version"; the screen rules read it **`blocked` by `startup_update`** (a rule of herdr's manifest for
+    Codex, working).
+  - **MY SLIP of 04:39** (`logs/real-hooks-codex-both-3.log`): an old loop of the walk pressed Down and Enter on that
+    screen without reading its marker; the Down was dropped and Enter chose "Update now". Codex ran
+    `npm install -g @openai/codex`, and **the Codex of the ACCOUNT became 0.180.0**: the prefix of npm is not under
+    the private HOME, which is a setting and not a wall. **Undone at 04:47**: `npm install -g @openai/codex@0.178.0`,
+    then `codex --version` → `codex-cli 0.178.0`, `npm ls -g` → `@openai/codex@0.178.0`. Read by their dates, the files
+    of `~/.codex` of the account written in those eight minutes are `models_cache.json` (04:44:58),
+    `logs_2.sqlite-wal` (04:44:59) and a lock under `tmp/`; the config and the bases of state were not written. A
+    `codex app-server` the walk left under its private HOME (pid 66107, started 04:42:14) was ended by its pid. The
+    lead was told in a line at 04:46. Since: the walk reads the marker of every list before Enter and re-reads after
+    each Down; the update screen is answered by "Skip until next version"; `npm_config_prefix` of the walk is a folder
+    of the walk (measured: `npm prefix -g` answers the prefix of the account under a private HOME alone, the private one
+    with the variable); the version of Codex is read before and after each walk (0.178.0 at 04:49 and at 04:51). The
+    lesson is in `docs/learnings.md`.
+  - **C-7 on the real Codex 0.178.0, a turn** (`logs/real-hooks-codex-both-5.log`, started 04:51:06, 1 m 05 s; the paper
+    `real-hooks-codex-both-205106.json`; the model the local stand-in):
+    - **The first run**: the prompt is typed; "Hooks need review" stands over it; the marker is read ("1. Review hooks"
+      → Down → "2. Trust all and continue" → Enter); the draft is sent again; **SessionStart fires**: herdr's stand-in
+      received `pane.report_agent_session` (source `herdr:codex`, session `01a2a4ac-38b5-…`) at 14,798 ms of the walk,
+      and the daemon of tmax received `session-start` with the SAME session id at 14,810 ms. Then `working` by
+      `osc_title_working` (a spinner in the title of the terminal), and **`Stop` is delivered at the end of the turn**
+      (18,051 ms). The terminal wrote its last output at 18,088 ms: the report was the newest signal for **37 ms**;
+      then the screen answered `idle` by `osc_title_idle`.
+    - **The second session**: no screen of the hooks again (the trust stands); the update screen answered by "Skip until
+      next version"; SessionStart at 42,714 ms (herdr's line at 42,704); Stop at 45,762; the last output at 45,789:
+      **27 ms**. The daemon keeps the newest report of the terminal: the Stop of the second session with its session id.
+    - **The stdin of a Codex hook (Q-2, answered by the capture)**: SessionStart = `session_id`, `transcript_path`,
+      `cwd`, `hook_event_name` ("SessionStart"), `model`, `permission_mode`, `source` ("startup"); Stop = `session_id`,
+      `turn_id`, `transcript_path`, `cwd`, `hook_event_name` ("Stop"), `model`, `permission_mode`, `stop_hook_active`,
+      `last_assistant_message` ("pong"). **The keys are those of Claude Code**: the service reads them right for Codex
+      too, and **Codex fires `Stop` in a real turn** — the wiring is `SessionStart` and `Stop` for both agents; `notify`
+      is not used.
+    - **The state from the report beside the state from the screen on Codex**: they agree while the turn runs
+      (`working` by the title). After it the report says `done` and the screen says `idle` — no line of the end of a turn
+      is read for Codex — and Codex writes its screen again within 30 to 40 ms of its own Stop hook: the report is the
+      answer for less than a twentieth of a second, where on Claude Code it is for 0.7 to 1.7 s and the screen says
+      `done` after it (M-25).
+    - Codex leaves two processes behind (an `app-server` and its daemon). The runner ended them in the first walks; the
+      walk ends them itself now, by their pids under the leader of its own run.
+  - **The faults of the walk on Codex**, each read in its log before the next: a stand-in for an API Codex no longer
+    speaks (`-2`); a stand-in declared where the `finally` could not see it; the order of the screens taken wrong
+    (`-1`: the composer is there before the screen of the hooks); a Down pressed before the list took keys (`-2`); a
+    draft believed sent (`-3`, `-4`). And one fault of a PATCH of the walk (`patch-walk-8.ts`, 04:53): a string was
+    spread into a file one character a line — the file is untracked and git had no copy; its head and its tail were
+    whole and the block of 23 lines was written again between them, each line a plain string. A copy of the walk stands
+    with the papers of the tab since.
+- **M-30 — the hook reads its stdin before it ends quietly** (04:51; `logs/build-10-piece-whole.log`): the row of the
+  three guards was red by `EPIPE: broken pipe, write` — the hook ended at a guard with its stdin UNREAD, and the one
+  writing the JSON of the hook to it (the row here; an agent in the world) meets a closed pipe. herdr's script reads its
+  stdin first. **The hook reads what it is given, then ends 0** (`quiet()` in `hooks/agent-report.sh`). Measured on the
+  real Claude Code 2.1.329 in the two witnesses of M-27 (the hook installed, the variables of tmax taken away, one of
+  them with a turn): no line of its screen speaks of a hook or of an error.
+- **M-31 — C-9, the cost, on a QUIET daemon** (`GRADE/811d/cost.test.ts`; `logs/cost-2.log`, 05:00:29 to 05:00:41, the
+  load 4.96 to 5.22 read beside it; `logs/cost-1.log` is the first run, whose third part died unseen — its `finally`
+  exited 0 over the error, and the PATH it gave the hook held no `/bin`). tmax runs from its sources in this measure.
+  - **The merge reads no table of processes more**: ONE call of `agent-of-terminal` reads it once with no report, once
+    with a session-start report, once with a stop report standing. The store in the memory (`agent-reports` of one
+    terminal): 6 µs a call (11 in the first run). A call of `agent-of-terminal` of one terminal costs 133,616 µs without
+    a report and 134,658 µs with one; of it the table of processes (`terminal-facts` of one terminal) is 130,568 µs.
+  - **The daemon answers `agent-report`** (200 calls in the process, each answer writing the store): min 354 µs,
+    **median 423 µs**, p95 657 µs; a ping on the same socket: min 41, median 57, p95 122 µs.
+  - **The chain of the hook** (the script started as an agent starts it, to its end; five times): by `tmaxclient`
+    (the client alone, by bun) 709 ms the first time, then 67, 63, 65, 72 ms; **by the launcher `tmax` (a tree of
+    sources) 153, 152, 146, 155, 149 ms**, the daemon receiving the report 140 to 150 ms after the start of the script.
+  - **The neighbours of this state of the piece, each alone** (`logs/neighbours-m29-1.log`, 04:55 to 04:59, the load
+    about 5): **20 of 20 files exit 0** — the file of the piece **19 pass, 0 fail** (27,921 ms), `description-rules-447`
+    15 of 0, `command-docstrings-429` 23 of 0, `tlisp-repl-393` 25 of 0, `editor-api-registry` 12 of 0,
+    `chore44-baseline-inventory` 7 of 0, `agent-state-manifest-811b` 36 of 0, `agent-list-811c` 21 of 0 (the row of
+    chance of M-17 green this time), `daemon-call-guard` 29 of 0, `daemon-call-guard-live` 25 of 0,
+    `daemon-call-guard-scripts` 11 of 0, `-505` 27 of 0, `-505-doors` 7 of 0, `-505-live` 9 of 0, `cli-launcher` 8 of 0,
+    `default-socket-guard` 15 of 0, `server-frame-sync` 9 of 0, `server-rpc-router` 38 of 0, `architecture-boundaries`
+    7 of 0, `test-suite-contracts` 2 of 0.
+
+## Round 1 — 2026-12-24
 
 ## Evidence (written once, at the end)

@@ -626,3 +626,27 @@ on a correction for them, and the run ended BLOCKED at its cap. The user decided
 what it drops; before a run is trusted to a new piece of the engine, the piece is run on the record of a real run;
 a block of a manual is rehearsed from its file; and the first use of a piece on a real run is read line by line
 while it happens, not after.
+
+## A private HOME is no sandbox: a real agent can write outside it (2026-12-24, the tab `work-811-agents-reading`)
+
+A real Codex ran in a terminal of a private tmax under `env -i`, with a private HOME, TMPDIR and socket, for a measure
+of #811. A loop of the walk pressed Enter on the screen of update of Codex without reading the marker of its list;
+Codex ran `npm install -g @openai/codex`, and the Codex of the ACCOUNT went from 0.178.0 to 0.180.0: the global prefix
+of npm is not under HOME. It was put back the same hour (`npm install -g @openai/codex@0.178.0`, the version read
+back), the files of `~/.codex` of the account were read by their dates, and the lead was told in a line.
+
+1. **The three private settings keep a program from the config of the account; they do not keep it from a package
+   manager, an installer, or any write outside HOME.** A real agent run by a test, a walk or a probe gets
+   `npm_config_prefix=<a private folder>` in its environment (measured: `npm prefix -g` answers the prefix of the
+   account under a private HOME alone) and `NPM_CONFIG_UPDATE_NOTIFIER=false`.
+2. **A key is pressed into a real program only on a screen the walk knows, and a list is answered by its MARKER**:
+   the marked line is read, Down until it is the line wanted, read again, then Enter. On a screen of update the answer
+   is the skip.
+3. **Before and after a walk on a real program the versions of the tools are read** (`codex --version`,
+   `claude --version`), and the process table is read for what the walk left (by its private root in the command line;
+   ended by pid with the start time read): Codex leaves an `app-server` and its daemon behind.
+4. **A slip outside the private folders is undone at once when it is local and reversible, and said the same hour**,
+   with what else was read to have changed.
+
+**Rule:** a private HOME is a setting, not a wall: whatever a real program can run, give it a place of its own to run
+it in, and read the machine after it ran.

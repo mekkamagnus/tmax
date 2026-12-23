@@ -58,8 +58,12 @@ the state read from the report beside the state read from the screen, in a termi
     and sends ONE `agent-report` request. The hook script never parses anything. `--not-private` is the hook's
     admission that it means the daemon that named its terminal (the guard of #502 would otherwise refuse a call
     whose socket is the default one — a terminal of the user's own editor).
+    **The launcher `tmax` hands `--agent-report` to the client's door**, as it hands the diagnostic flags, and
+    starts nothing (read at the build, RECORD-811, M-23: on a machine where tmax is installed no `tmaxclient` is on
+    the PATH, only `tmax`, and the launcher refused the verb). It is the fourteenth guarded verb of the launcher.
 - **The hook script**: `hooks/agent-report.sh` in the tree — ONE script, the agent as its argument, herdr's shape.
-  Its guards: `TMAX_AGENT_SOCKET`, `TMAX_AGENT_TERMINAL`, the agent argument, `tmaxclient` on PATH; any absent:
+  Its guards: `TMAX_AGENT_SOCKET`, `TMAX_AGENT_TERMINAL`, the agent argument, a client of tmax on PATH
+  (`tmaxclient`, else the launcher `tmax`); any absent:
   exit 0, nothing written — **the installed hook is harmless outside a terminal of tmax**, which is what makes the
   side-by-side with herdr safe. Embedded in the binary like the MCP bridge (`--asset` in `build:tmax`), extracted
   once to `~/.cache/tmax/` in compiled mode (the seam of `tmax-mcp-bridge-path`: a primitive
@@ -77,6 +81,9 @@ the state read from the report beside the state read from the screen, in a termi
     (`read-file-content` → `json-read-from-string` → append entries of its own → `json-encode` →
     `write-file-content`): claude `SessionStart` and `Stop`; codex the events codex actually fires (measured at
     the build; its `notify` is used only if its hooks.json carries no turn-end — the order names notify).
+    **Each entry names the script by its ABSOLUTE name** (`file-realpath` of the script just written): a `~`
+    between the quotes of a command is expanded by the file primitives of tmax alone, not by the shell of an agent
+    (read at the build, RECORD-811, M-24: the first installer wrote `sh '~/.claude/hooks/tmax-agent-report.sh'`).
     An entry of tmax that is already there is not added twice (a second install changes nothing); entries of
     another integration are never touched.
   - `agent-reports` (primitive): the reports as facts — `(agent-reports)` the list, `(agent-reports id)` one or
@@ -94,7 +101,7 @@ the state read from the report beside the state read from the screen, in a termi
 | C-4 | The daemon keeps the session across a restart: a report delivered, the daemon stopped and started again on the same socket, `(agent-reports)` answers the same session | the same file, a row with two servers on one store file under a private HOME |
 | C-5 | `agent-hooks-install` appends beside what is there: with herdr's entries in the fixtures (a private HOME), after the install herdr's entries are unchanged and tmax's are there; a second install adds nothing; the script files exist | the same file, rows (the fixtures read back) |
 | C-6 | Real Claude Code in a terminal of tmax, a turn: the state from the report beside the state from the screen, and herdr's hook firing beside tmax's (both sockets get their reports; neither reads the other) | `(record)` — the measure and its capture in the record |
-| C-7 | Real Codex in a terminal of tmax, a turn: the state from the report beside the state from the screen | `(record)` |
+| C-7 | Real Codex in a terminal of tmax, a turn: the state from the report beside the state from the screen. Measured with a LOCAL STAND-IN for the model (no credential of the account: Q-5); a turn on the model of the account is the user's to allow | `(record)` |
 | C-8 | The inventories and the manuals: every new callable in the four inventories; the reference entries and the section of the manual | the neighbour rows green (`command-docstrings-429`, `tlisp-repl-393`, the frozen list, the registry, `424`, `425`, `469`, `470`) |
 | C-9 | The cost: the merge reads the reports where the list reads the agents (the opening cost as piece 2 measured it: a read of the store, no process table added), and the daemon answers `agent-report` in milliseconds | `(record)` — the measure under the lock |
 
@@ -104,10 +111,10 @@ the state read from the report beside the state read from the screen, in a termi
 |---|---|---|
 | Agents wired by the piece | 2 (`claude`, `codex`); pi checked at the build | the design; herdr's integrations as the model |
 | Hook events consumed | claude `SessionStart`, `Stop` (`SubagentStop` ignored); codex session start + turn end (hooks.json, or notify — measured at the build) | the hook wiring of the install |
-| Files the piece touches | `src/core/terminal-manager.ts` (env), `src/editor/api/agent-reports.ts` (new), `src/editor/api/agent-ops.ts` (no change expected), `src/server/rpc/types.ts` + `src/server/rpc/handlers/agents.ts` (new) + the router set + the server wiring, `src/client/cli.ts` (the verb), `package.json` (the asset), `hooks/agent-report.sh` (new), `src/tlisp/core/agents/state.tlisp` (the merge), `src/tlisp/core/agents/hooks.tlisp` (new), `rules/daemon-client.md` (the method table), the four inventories, `docs/tmax/tlisp.texinfo` + `docs/tmax/tmax.texinfo` (+ their `.info`); **read at the build (RECORD-811, M-19, M-20)**: `src/cli/daemon-call-guard.ts` (the three flags of the verb classed: `--agent-report` guarded, `--agent` and `--terminal` modifiers), the four test files that pin the sizes of its lists, and the census of SPEC-502 (its two rows say what the code holds) | the design above; the readers of the seams |
+| Files the piece touches | `src/core/terminal-manager.ts` (env), `src/editor/api/agent-reports.ts` (new), `src/editor/api/agent-ops.ts` (no change expected), `src/server/rpc/types.ts` + `src/server/rpc/handlers/agents.ts` (new) + the router set + the server wiring, `src/client/cli.ts` (the verb), **`src/cli/launcher.ts` (the verb in its pass-through: no auto-start; its fourteenth guarded verb, pinned by `daemon-call-guard` and `daemon-call-guard-live` and by the census of SPEC-502 — RECORD-811, M-23)**, `package.json` (the asset), `hooks/agent-report.sh` (new), `src/tlisp/core/agents/state.tlisp` (the merge), `src/tlisp/core/agents/hooks.tlisp` (new), `rules/daemon-client.md` (the method table), the four inventories, `docs/tmax/tlisp.texinfo` + `docs/tmax/tmax.texinfo` (+ their `.info`); **read at the build (RECORD-811, M-19, M-20)**: `src/cli/daemon-call-guard.ts` (the three flags of the verb classed: `--agent-report` guarded, `--agent` and `--terminal` modifiers), the four test files that pin the sizes of its lists, and the census of SPEC-502 (its two rows say what the code holds) | the design above; the readers of the seams |
 | New callables (the inventories) | `agent-reports` (primitive), `agent-hooks-install`, `tmax-agent-hook-path` (primitive), plus the defuns of the hooks module that are exported | `rg -n 'api.set\|defun'` at the build |
 | Files that read the whole tree (the neighbours before round 1) | 429, 393, the registry, the frozen list, 428, 447, 469, 424, 425, 445, 448, 470, 428-info-nodes — every one run ALONE on the branch BEFORE its first round | lesson 112 of the tab; `rg -l 'page\|help\|apropos\|describe\|info\|manual\|reference\|standalone\|inventory\|docstring\|registry' test/unit` |
-| Neighbours of the seams | TEN by name: `architecture-boundaries`, `test-suite-contracts`, `daemon-call-guard`, `daemon-call-guard-live`, `daemon-call-guard-scripts`, `daemon-call-guard-505`, `-505-doors`, `-505-live`, `server-rpc-router`, `server-frame-sync`; and `description-rules-447` (its name matches no word of the search of the whole-tree readers, so that search does not find it) | the files that read the changed surfaces: `ls test/unit \| grep -E 'architecture-boundaries\|test-suite-contracts\|daemon-call-guard\|router\|rpc\|protocol\|sync\|method'` |
+| Neighbours of the seams | TEN by name: `architecture-boundaries`, `test-suite-contracts`, `daemon-call-guard`, `daemon-call-guard-live`, `daemon-call-guard-scripts`, `daemon-call-guard-505`, `-505-doors`, `-505-live`, `server-rpc-router`, `server-frame-sync`; and `description-rules-447` (its name matches no word of the search of the whole-tree readers, so that search does not find it). **Since the launcher routes the verb (RECORD-811, M-23): every test file that reads `src/cli/launcher.ts` or `src/main.ts` — twenty by `rg -l`** (`cli-launcher`, `cli-launcher-daemon-dir`, `default-socket-guard`, `stop-sequence`, `stop-sequence-deps`, `capture-size-411`, `capture-tab-bar-411`, `capture-meta-411`, `adw-launch`, `server-daemon`, `server-sweep`, `legacy-scaffolding-removed`, `terminal-view-681`, `terminal-repaint-640`, `shell-resume-641`, `chore44-baseline-inventory` beside the five of the guard) | the files that read the changed surfaces: `ls test/unit \| grep -E 'architecture-boundaries\|test-suite-contracts\|daemon-call-guard\|router\|rpc\|protocol\|sync\|method'`; `rg -l 'src/cli/launcher.ts\|src/main.ts' test/unit` |
 
 ## Open (proposals, until the user decides)
 
@@ -124,13 +131,33 @@ the state read from the report beside the state read from the screen, in a termi
   `config.toml`) — so the wiring is `SessionStart` and `Stop` for BOTH agents, one mechanism, and `notify` is not
   used. **What is NOT measured yet**: what the stdin of a Codex hook holds (the key of its session id, the key of
   its event), and that Codex fires `Stop` in a real turn. Both are read in the measure of C-7 on the real agent;
-  until then the payload of Codex is read by the keys of Claude Code and by `type`. State: open — built as said.
+  until then the payload of Codex is read by the keys of Claude Code and by `type`. **ANSWERED BY THE MEASURE (RECORD-811,
+  M-29)**: the stdin of a hook of Codex 0.178.0 carries `session_id`, `hook_event_name` (`SessionStart`, `Stop`),
+  `transcript_path` and `cwd` — the keys of Claude Code — and `turn_id` on Stop; Codex fires `Stop` at the end of a real
+  turn. So the wiring is `SessionStart` and `Stop` for BOTH agents, and the service reads Codex by the keys of Claude
+  Code rightly. State: CLOSED by the measure — built as said.
   **Codex keeps a TRUST by hook** (`trusted_hash` in `[hooks.state]`, and `~/.codex/.hook-trust`): an installer
   that rewrote a script or a config that were already right would ask the user for the trust again. So the
   installer WRITES NOTHING when there is nothing to add — the script included (RECORD-811, M-14).
 - **Q-3 (asks)** pi: its extension events are checked at the build; wired only if both lifecycle points exist.
   Recommended: as said. State: open.
 - **Q-4** The store file (`~/.config/tmax/agent-reports.json`) and its shape. Recommended: leave. State: open.
+- **Q-5 (asks)** The model of the turn of Codex in the measure of C-7. **Measured (RECORD-811, M-29)**: Codex 0.178.0
+  starts no session with a login whose refresh token was taken out (its screen of login), and a copy of the login
+  whole can turn the login of the account (its token is refreshed and rotated); the `OPENAI_API_KEY` of the
+  environment of the account is a credential the tab was not given for this. (a) The real Codex with a LOCAL
+  STAND-IN for the model: its TUI, its hooks and a real turn, the model a server of the walk that answers one word —
+  no credential used, nothing leaves the machine; (b) a turn on the model of the account, in a private HOME: the
+  login of the account copied whole, or its API key; (c) the user runs one turn by hand in a terminal of tmax after
+  the landing. Recommended: (a) is the measure of this piece; (c) once at the landing if the user wishes. State:
+  open — built on (a).
+- **Q-6 (asks)** The hook holds the end of a turn of the agent for the length of its own chain. **Measured (RECORD-811,
+  M-28)**: Claude Code draws its screen again only after its Stop hooks end — the last output of its terminal came
+  2.05 s after its Stop hook ran with the hook of tmax, and 0.58 s BEFORE it without; the chain of the hook was 2.0
+  to 2.2 s in the walks (under their own load), and the chain of the hook is 146 to 155 ms in a tree of sources on a
+  quiet daemon (RECORD-811, M-31; compiled: not measured). (a) The hook stays synchronous, as herdr's is: the report is in the
+  store before the agent goes on, and the agent waits for it; (b) the hook returns at once and its client delivers
+  in the background. Recommended: (a). State: open — built on (a).
 
 ## Out of this piece
 
@@ -149,6 +176,16 @@ the state read from the report beside the state read from the screen, in a termi
   (main three times; this branch at `80f0942f` and at `81f08581`), red four times in the worktree — at a load of
   11 too. It reads how the shell echoed one long line on the terminal behind the prompt. Not the commits of this
   piece, not the load; what the place changes is not found (RECORD-811, M-17). For the lead.
+- **A Claude Code that reads its settings from another folder** (`CLAUDE_CONFIG_DIR` set): the installer writes
+  `~/.claude/settings.json` whatever that variable names (not measured).
+- **A home folder whose name holds an apostrophe**: the entry of the hook quotes the path between single quotes, as
+  herdr's entry does; `sh` would read it as two words (not measured).
+- **The first screens of Codex read `idle`** by the fallback of the screen rules (measured, RECORD-811, M-29: its
+  screen of login, nothing selected), where the first screens of Claude Code read `blocked` by three rules of piece
+  1b: for piece 4 (#884). For the lead.
+- **The hook reaches the daemon by `tmax` where no `tmaxclient` is on the PATH** (RECORD-811, M-23): the binary the
+  lead installed must be built again after the landing for the verb to be known to it; until then the hook ends 0
+  and writes nothing.
 
 ## Where the rest is
 
