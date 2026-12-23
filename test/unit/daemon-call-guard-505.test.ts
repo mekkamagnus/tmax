@@ -201,10 +201,11 @@ describe("#505: the four commands come under the guard of the daemon calls", () 
     }
   });
 
-  test("C-3: the census of the lists: 18 guarded verbs of the client, 14 free flags, 15 modifiers, two verbs that only the flag admit; no word in two lists", () => {
-    expect(GUARDED_FLAGS.size).toBe(18);
+  test("C-3: the census of the lists: 19 guarded verbs of the client, 14 free flags, 17 modifiers, two verbs that only the flag admit; no word in two lists", () => {
+    // after #505: 18, 14 and 15. Piece 3 of #811 adds --agent-report (a guarded verb) and --agent and --terminal (modifiers).
+    expect(GUARDED_FLAGS.size).toBe(19);
     expect(FREE_FLAGS.size).toBe(14);
-    expect(MODIFIER_FLAGS.size).toBe(15);
+    expect(MODIFIER_FLAGS.size).toBe(17);
     expect(FLAG_ONLY_FLAGS.size).toBe(2);
     const LISTS = { guarded: GUARDED_FLAGS, free: FREE_FLAGS, modifier: MODIFIER_FLAGS, "flag-only": FLAG_ONLY_FLAGS } as const;
     const inTwoLists = Object.entries(LISTS).flatMap(([name, list]) =>

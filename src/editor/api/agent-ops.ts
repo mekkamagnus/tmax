@@ -223,7 +223,7 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
   });
 
   /**
-   * agent-reports — The reports the agents delivered through their hooks (#811 piece 3), one hashmap by
+   * agent-reports — The reports the agents delivered through their hooks, one hashmap by
    * terminal: terminal, agent, session (or nil), event, state (or nil) and age (the milliseconds since the
    * daemon received it). The newest report of each terminal is kept.
    * Usage: (agent-reports) → the list; (agent-reports id) → one, or nil.

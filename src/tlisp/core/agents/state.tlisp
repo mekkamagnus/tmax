@@ -228,7 +228,7 @@ agents orders its rows by it), or nil when no manifest names a program of its fa
 is the identity.
 A rule of the manifest that throws (a pattern of an init that does not compile) answers `unknown', and the label
 says so and carries the message: one manifest does not end the list, and the error is not hidden.
-#811 piece 3: the report the agent delivered through its hook, when it is there, wins over the screen while it
+The report the agent delivered through its hook, when it is there, wins over the screen while it
 is the newest signal — a turn that a Stop or a turn-complete reported is `done' even while the screen still
 shows a turn in progress, and the screen rules take back when the terminal writes again. The session the agent
 reported is on the fact (`session'), whatever reported last, and a report that maps no state changes none."
@@ -255,7 +255,7 @@ reported is on the fact (`session'), whatever reported last, and a report that m
   "The agents of the terminals of the editor, with the state of each.
 The program each terminal RUNS is its identity, and its state is read from the title it set and the bottom lines
 of its screen by the manifest of that program (idle, working,
-blocked, done or unknown) — or from the report the agent delivered through its hook (#811 piece 3), while that
+blocked, done or unknown) — or from the report the agent delivered through its hook, while that
 report is the newest signal. Each is a hashmap with id, agent, status, label, folder, alive, title, output-ago and
 session (the session the agent reported, or nil). A terminal whose family runs no known program is no agent,
 whatever its screen holds.

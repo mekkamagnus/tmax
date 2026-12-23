@@ -323,10 +323,12 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
   /** Run the hook script as a hook runs: the agent name as the argument, the hook JSON on stdin, the terminal's env.
    *  ASYNC on purpose: the daemon of the test runs in THIS process, and a synchronous spawn would block its event
    *  loop — the client the hook calls could then never be answered (measured: the request died with the client's
-   *  own timeout, the report lost, the daemon's answer EPIPE). */
+   *  own timeout, the report lost, the daemon's answer EPIPE). The real entry `bin/tmaxclient` is started through
+   *  the hook script: its private HOME, TMPDIR and TMAX_SOCKET are typed in the environment of THIS spawn, each by
+   *  itself (the standing rule: never the home, the temp folder or the socket of the account). */
   const hook = async (script: string, agent: string, stdin: string, env: Record<string, string>): Promise<{ exit: number; stdout: string }> => {
     const proc = Bun.spawn(["sh", script, agent], {
-      env: { ...process.env, PATH: `${join(vault!, "bin")}:${process.env.PATH ?? ""}`, ...env },
+      env: { ...process.env, PATH: `${join(vault!, "bin")}:${process.env.PATH ?? ""}`, HOME: home!, TMPDIR: vault!, TMAX_SOCKET: socketOf(), ...env },
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",

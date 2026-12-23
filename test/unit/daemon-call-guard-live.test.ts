@@ -592,12 +592,13 @@ describe("#502: a daemon call without private settings is refused before anythin
   test("C-11: on the real doors, EVERY guarded verb is refused when the call is bare, and by the one judgement (the socket named, nothing else)", () => {
     const launcherVerbs = launcherGuardedVerbs(readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8"));
     // #505: --stop is one of them on both doors now (13 of the launcher, 18 of the client).
+    // Piece 3 of #811: --agent-report is one of them on the client's door (19).
     expect(launcherVerbs.length).toBe(13);
     const withArgument: Record<string, string[]> = { "-e": ["-e", "(+ 1 2)"], "--workspace-kill": ["--workspace-kill", "x"], "-w": ["-w", "x"], "--workspace": ["--workspace", "x"] };
     for (const verb of launcherVerbs) {
       expectRefusal(throughDoor("launcher", withArgument[verb] ?? [verb], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
     }
-    expect(GUARDED_FLAGS.size).toBe(18);
+    expect(GUARDED_FLAGS.size).toBe(19);
     for (const verb of GUARDED_FLAGS) {
       expectRefusal(throughDoor("client", [verb, "x"], bareEnv()), ["TMAX_SOCKET"], [standIn.socket]);
     }

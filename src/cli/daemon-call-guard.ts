@@ -34,11 +34,12 @@ export const NOT_PRIVATE_FLAG = '--not-private';
 export const PRIVATE_WAY = 'scripts/run-tmax-private.ts';
 
 /** The verbs of the client that evaluate, type into, capture or change an editor through a daemon.
- *  `--stop` changes one: it ends the editor of the socket (#505). */
+ *  `--stop` changes one: it ends the editor of the socket (#505). `--agent-report` writes to one:
+ *  it records what an agent's hook reported (#811 piece 3). */
 export const GUARDED_FLAGS: ReadonlySet<string> = new Set([
   '--eval', '--script', '--key', '--keys', '--command', '--insert', '--insert-stdin',
   '--capture', '--capture-html', '--list-buffers', '--kill-buffer', '--save', '--save-as',
-  '--last-error', '--backtrace', '--workspace-new', '--workspace-kill', '--stop',
+  '--last-error', '--backtrace', '--workspace-new', '--workspace-kill', '--stop', '--agent-report',
 ]);
 
 /**
@@ -55,10 +56,11 @@ export const FREE_FLAGS: ReadonlySet<string> = new Set([
   '-t', '--tui',
 ]);
 
-/** The options that only modify another verb. */
+/** The options that only modify another verb. `--agent` and `--terminal` name what `--agent-report` reports for. */
 export const MODIFIER_FLAGS: ReadonlySet<string> = new Set([
   '-s', '--socket', '--frame', '--workspace', '--json', '-n', '-c', '-nw',
   '--init-file', '--clean', '--tab-bar', '--dev', '--no-tty', '--size', '--no-wait',
+  '--agent', '--terminal',
 ]);
 
 /**

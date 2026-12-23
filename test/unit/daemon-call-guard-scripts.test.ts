@@ -52,6 +52,9 @@ const TEST_FILES: Record<string, TestWay> = {
   "test/unit/terminal-view-681.test.ts": "settings",
   // #641: the embedded editor in a pseudo-terminal, with its private HOME, TMPDIR and socket.
   "test/unit/shell-resume-641.test.ts": "settings",
+  // #811 piece 3: the hook script of the agents starts the real entry `bin/tmaxclient`, with its private HOME,
+  // TMPDIR and socket typed in the environment of its own spawn.
+  "test/unit/agent-hooks-811d.test.ts": "settings",
 };
 /** An entry of a door as a string of a test (an argument of a spawn), not as a word of a sentence. */
 const ENTRY_IN_A_STRING = /['"`][^'"`]*(?:bin\/tmax|bin\/tmaxclient|src\/main\.ts|dist\/tmax)(?![\w-])['"`]|join\([^)]*, *['"](tmax|tmaxclient)['"]\)/;
@@ -245,8 +248,8 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(said).toBeDefined();
     // Six scripts (WAY_OF), twelve tests outside the pieces with the three settings (the live file of #504 since 2026-12-19, the live file of #496, the files of #640 and #641, the file of #681 since 2026-12-20), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
     expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings" || way === "flag").length + 1);
-    // #681 adds its file: the 20.
-    expect(Number(said)).toBe(20);
+    // #681 adds its file: the 20. Piece 3 of #811 adds its file (the three settings): the 21.
+    expect(Number(said)).toBe(21);
     expect(Object.keys(WAY_OF).length).toBe(6);
   });
 
@@ -259,7 +262,7 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(files).toEqual(Object.keys(TEST_FILES).sort());
     // A test of the way "settings" carries a private HOME and a private TMPDIR itself.
     const withSettings = Object.entries(TEST_FILES).filter(([, way]) => way === "settings");
-    expect(withSettings.length).toBe(12);
+    expect(withSettings.length).toBe(13);
     // The check is SEEN to refuse (round 3, F-58): a source without its HOME settings does not
     // pass. It reads the FILE: the environment of each spawn of a TypeScript call is not read
     // here (SPEC-505 says so under Open).

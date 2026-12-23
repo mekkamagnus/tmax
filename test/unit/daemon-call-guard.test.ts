@@ -191,7 +191,8 @@ describe("#502: what a command line is", () => {
       expect(isGuardedCall([flag, "x"], "client")).toBe(true);
       expect(isGuardedCall([flag, "x"], "launcher")).toBe(true);
     }
-    expect(GUARDED_FLAGS.size).toBe(18);
+    // piece 3 of #811: --agent-report enters (a hook of an agent writes to the daemon of its terminal)
+    expect(GUARDED_FLAGS.size).toBe(19);
   });
 
   test("C-11, C-18: what the launcher adds is guarded on the launcher's door only — `-w` with it: it starts a daemon", () => {
@@ -224,9 +225,10 @@ describe("#502: what a command line is", () => {
       expect(isGuardedCall([flag, "value"], "client")).toBe(false);
     }
     // #505: --stop left the free flags for the guarded verbs; --apply and --force left the
-    // modifiers (they are the verbs only the flag admits).
+    // modifiers (they are the verbs only the flag admits). Piece 3 of #811: --agent and --terminal enter
+    // (the agent and the terminal a report is for).
     expect(FREE_FLAGS.size).toBe(14);
-    expect(MODIFIER_FLAGS.size).toBe(15);
+    expect(MODIFIER_FLAGS.size).toBe(17);
     expect(FLAG_ONLY_FLAGS.size).toBe(2);
   });
 
