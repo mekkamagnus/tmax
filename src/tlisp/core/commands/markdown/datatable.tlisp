@@ -23,7 +23,7 @@
 ;;
 ;; The state tags come from ONE settable list, `markdown-datatable-state-tags`: a variable of the module, whose ONE door
 ;; is markdown-datatable-state-tags-set (it refuses a name that no tag can spell; a setq of a variable of a module is
-;; refused by the evaluator, from an init file too: measured, the record of #851, M-6), read through ONE reader
+;; refused by the evaluator, from an init file too: measured, the record of #851, M-6b), read through ONE reader
 ;; (markdown-datatable-states) by the scanner, the order of the view and the line format alike. A tag that is not in
 ;; the list is a scope tag.
 ;;

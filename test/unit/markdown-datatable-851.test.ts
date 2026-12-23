@@ -847,8 +847,9 @@ describe("#851: no key of the normal state fires inside the view (C-12)", () => 
     open(ed);
     const snapshot = (): unknown[] => [js(ed, "(buffer-current)"), mode(ed), cursor(ed), state(ed), js(ed, "(window-count)"), js(ed, "(buffer-count)"), lines(ed)];
     const before = snapshot();
-    const candidates: string[][] = [["i"], ["a"], ["x"], ["d"], ["v"], ["R"], ["s"], [":"], ["n"], ["t"], ["/"], ["\\"], ["C-w"], ["z"], ["C-o"], ["0"], ["C-e"], ["C-y"], ["e"], ["w"], ["b"], ["f", "x"], ["C-r"], ["U"], ["%"]];
+    const candidates: string[][] = [["i"], ["a"], ["x"], ["d"], ["v"], ["R"], ["s"], [":"], ["n"], ["t"], ["/"], ["C-w"], ["z"], ["C-o"], ["0"], ["C-e"], ["C-y"], ["e"], ["w"], ["b"], ["f", "x"], ["C-r"], ["U"], ["%"]];
     const presses = candidates.filter((press) => press.every((key) => held.has(key)));
+    expect(candidates.filter((press) => !press.every((key) => held.has(key)))).toEqual([]); // a candidate dropped is a red row
     expect(presses.length).toBeGreaterThan(15); // the setup proves its list: the candidates are keys of the normal state
     for (const press of presses) {
       for (const key of press) await ed.handleKey(key);
@@ -984,6 +985,18 @@ describe("#851: the keys of the scroll (C-14)", () => {
     await ed.handleKey("k");
     await ed.handleKey("C-l");
     expect(js(ed, "(viewport-top-get)")).toBe(Math.max(0, cursor(ed) - 15)); // thirty rows: the middle
+    // on a view taller than its window the recentre is seen: the top of the view read before and after
+    mkdirSync(inFolder("tall"), { recursive: true });
+    writeFileSync(inFolder("tall", "many.md"), `${Array.from({ length: 40 }, (_, i) => `## tall task number ${i} of forty #todo`).join("\n")}\n`, "utf-8");
+    const tallEd = await editor(WIDTH, 12);
+    open(tallEd, inFolder("tall"));
+    await tallEd.handleKey("End");
+    // the viewport of an editor of the process follows at a render, which the fixture does not run: the top is 0 here
+    expect(js(tallEd, "(viewport-top-get)")).toBe(0);
+    await tallEd.handleKey("C-l");
+    const recentred = js(tallEd, "(viewport-top-get)") as number;
+    expect(recentred).toBe(Math.max(0, cursor(tallEd) - 6)); // twelve rows: the middle
+    expect(recentred).toBeGreaterThan(0); // the recentre was seen: the top went from 0 to the middle
   });
 
   test("C-d and C-u move the cursor by half a page and leave it on the first line of a task", async () => {
@@ -1280,9 +1293,10 @@ describe("#851 THE REAL PATH: the terminal client in a pseudo-terminal, at 100 c
     expect(lineShown(await press("\x1b[F", "the last task after End", (f) => lineShown(f) === 7))).toBe(7);
     expect(lineShown(await press("\x1bOH", "the first task after Home (the other sequence)", (f) => lineShown(f) === 3))).toBe(3);
     expect(lineShown(await press("\x1bOF", "the last task after End (the other sequence)", (f) => lineShown(f) === 7))).toBe(7);
-    // C-d and C-u from the last row: the cursor rests on a task (the last one: the view is shorter than its window).
-    // The press waits for a frame that shows the key arrived: the line of the cursor was 7 before it, and stays 7.
-    expect(lineShown(await press("\x04", "the last task after C-d on it", (f) => f.text.includes("\x1b") || lineShown(f) === 7))).toBe(7);
+    // C-d and C-u: the cursor rests on a task. Home first (the line of the cursor 3), then C-d: on a view of seven
+    // rows half a page lands past the last row, and the press waits for the line of the cursor to come back to 7
+    expect(lineShown(await press("\x1b[H", "the first task before C-d", (f) => lineShown(f) === 3))).toBe(3);
+    expect(lineShown(await press("\x04", "the last task after C-d", (f) => lineShown(f) === 7))).toBe(7);
     expect(lineShown(await press("\x15", "a task after C-u", (f) => lineShown(f) < 7))).toBe(3);
     // C-l, C-f, C-b, H and L: no row is wider than the window, the view moves from no column and the cursor stays
     for (const key of ["\x0c", "\x06", "\x02", "H", "L"]) await press(key, `the screen after ${JSON.stringify(key)}`);

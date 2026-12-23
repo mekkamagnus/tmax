@@ -690,6 +690,7 @@ describe("#826: the view (*Datatable*)", () => {
     await ed.handleKey("Enter");
     expect(js(ed, "(buffer-current)")).toBe(DATATABLE);
     expect(js(ed, "(cursor-line)")).toBe(0);
+    expect(String(js(ed, "(editor-status)"))).toContain("No task on this line"); // what the manual says the status line says
   });
 
   test("Enter on a file that is open under another spelling than the path of the walk shows that buffer: the file is never in two buffers (a relative path, as the daily note is opened)", async () => {
@@ -939,6 +940,7 @@ describe("#826: the view (*Datatable*)", () => {
     await ed.handleKey("Enter");
     expect(js(ed, "(buffer-current)")).toBe(DATATABLE);
     expect(js(ed, "(cursor-line)")).toBe(0);
+    expect(String(js(ed, "(editor-status)"))).toContain("No task on this line"); // what the manual says the status line says
   });
 
   test("q closes the datatable; the command called again rebuilds the one buffer", async () => {
