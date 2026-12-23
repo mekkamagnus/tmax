@@ -63,6 +63,18 @@ read from the log named beside it. The clock is local.
 - **M-9 — a title set by a feed is an output** (`logs/step1b.log`, the row of the narrowing; `logs/sort-4.log`):
   `feed` on a terminal sets the time of its last output; two feeds in one millisecond leave two terminals with the
   same time, and the order of the list is then the order of the terminals.
+- **M-10 — what raises the recency of a view** (2026-12-23 at 13:41, the branch; `logs/recency-1.log`):
+  `buffer-switch-silent` to the view raises nothing (its recency stays 0); `terminal-view-sync` raises it to 10
+  (`host.showBuffer` when the view is the buffer shown: `src/editor/api/terminal-view-ops.ts:131`);
+  `major-mode-set`, the cursor and the top raise nothing. The buffer of the opening (`test`, 8) is then no more the
+  most recent. So the first text of the piece ("the order of the buffers is not changed") did not hold: the helper of
+  the shell has no argument `silent` any more, and C-5 says what the row reads.
+- **M-11 — the references of a page** (`logs/nb-1.log`, 424 and 425; `logs/nb-2.log`): the page of `key-bind`
+  gains `editor/agents/list` (the module binds a key), and gained `editor/commands/shell` while the module of the
+  list required the module of the shell at its load. The references of a page are the LOADED modules whose source
+  names the function (`help-symbol-references`, `src/editor/editor.ts:1876`); the editor loads the module of the
+  shell on demand. It is required when the list asks it now, and the two readers cut `editor/agents/list` as they
+  cut the four modules read apart.
 
 ## The build (2026-12-23, 12:50 to 13:16)
 
@@ -89,6 +101,25 @@ read from the log named beside it. The clock is local.
 - **The cost of an opening, with the table of processes given by the test** (so the read of `ps` is not in it):
   48 and 40 ms with two agents (`logs/step4.log`), under the lock of another tab. The eight keys typed in the
   prompt and 1.5 s open: one read of the table, the one of the opening.
+
+## The neighbours (2026-12-23, 13:14 to 13:44)
+
+- **The twenty files that read the whole tree** (`logs/nb-1.log`): seven red — 429, 393, 428, 447, 424, 425 and the
+  file of piece 1b; `tlisp-reference-469` green in 232 s under the suite of another tab; 445, 448, 470, the
+  info-nodes and the files of #681 and #690 green.
+- **What each asked for:** the six names in 429 and 393 (the callables are the 1746) and the command among the
+  commands; the five rows of the page of apropos for `terminal` in 428; two docstrings (447: R2 — an issue named in
+  the docstring of the engine; R5 — the word "gives" in the docstring of the command); the cut of the page of
+  `key-bind` (424, 425: M-11); and two rows of piece 1b that read what changed — the folder of the agents holds two
+  files of code among its files of data, and `output-ago` is a clock, not compared between two calls.
+- **After the fixes** (`logs/nb-3.log`): the piece (18 rows) and the seven green, each alone. **Forty other
+  neighbours** (`logs/nb-4.log`, `logs/nb-5.log`: the pages of help, apropos and describe; the keys; the terminals;
+  the completion; the workspace): green, each alone.
+- **Two rows strengthened for the walk:** Enter on a word no row holds picks nothing (a match is required); the
+  recency of every buffer but the view (`logs/step8.log` is the red that showed M-10; `logs/step9.log` green).
+- **Faults of the tab while fixing, each by its own tool:** a list of the piece defined after the line that spreads
+  it (429: 0 pass in `logs/nb-2.log`); a patch refused by its count (a text held twice, not three times; the
+  parentheses of an argument counted wrong three times in a probe).
 
 ## Round 1 — not yet run
 

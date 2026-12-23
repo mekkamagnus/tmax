@@ -5,8 +5,9 @@
   [SPEC-811-agent-state-by-manifest.md](SPEC-811-agent-state-by-manifest.md) (landed `630270e4`), whose contract this
   piece reads. The order of the pieces from 2026-12-23 at 02:34: the list (this piece), the hook by which the agents
   report themselves, the 17 rules dropped ([#884](https://github.com/mekkamagnus/tmax/issues/884)), the `*Agents*` buffer.
-- **Status**: planned (2026-12-23, 12:40); measured before round 1 (RECORD-811-the-list-of-the-agents, M-1 to M-8);
-  built (13:16). C-1 corrected at the build (M-7): a commit of its own says why.
+- **Status**: planned (2026-12-23, 12:40); measured before round 1 (RECORD-811-the-list-of-the-agents, M-1 to M-11);
+  built (13:16); its neighbours read (13:44): in grading, branch `issue-811-c`. C-1 corrected at the build (M-7) and
+  C-5 at its rows (M-10): a commit of their own says why.
 - **Branch**: `issue-811-c`, from `origin/main` `a08440b0`.
 
 ## Goal
@@ -50,12 +51,15 @@ list opens — never at a key.
   No timer runs while the list is open (M-4: the read is synchronous and the editor waits for it).
 - **The preview.** The table names `agent-list-preview`; the stack asks it with the value of the selected row. It
   shows the view of that terminal behind the prompt (`terminal-view-preview`, the module of the shell: as
-  `terminal-view-show` does, but the mode of the editor stays and the order of the buffers is not changed); a
+  `terminal-view-show` does, but the mode of the editor stays); a
   terminal that has no view shows nothing. The view is live while it is shown: the cursor on its last line, the view
-  follows what the program writes.
+  follows what the program writes. *(The first text said "the order of the buffers is not changed": measured, a view
+  that is shown is written to and rises in recency whatever the switch does — M-10. The module of the shell is
+  required when the list asks it, not at the load of the module of the list — M-11.)*
 - **The place of return keeps the BUFFER of the opening** (the stack, `editor/completion/minibuffer.tlisp`): a
   preview may change the buffer shown, so the stack keeps its name in the session (`preview-buffer`) beside the line,
-  the column and the top, shows that buffer again first on every return, and then puts the cursor and the top back.
+  the column and the top, shows that buffer again first on every return (by the silent switch), and then puts the
+  cursor and the top back.
   The list of the headings of #690 changes no buffer: for it the step does nothing.
 - **Enter**: the accept function gives the id of the row to `shell-resume`: the editor is in its terminal mode and
   the keys go to that terminal. A terminal that ended while the list was open starts nothing (`shell-resume` says so).
@@ -70,8 +74,8 @@ list opens — never at a key.
 | C-2 | The rows: one by agent of `(agent-of-terminal)`, in no other way (a terminal that runs a shell alone is no row); most recent activity first; the value is the id of the terminal; the display is the agent, the state and the folder; the annotation is the name of the view; typing narrows across the three at once, and `&` the annotation. | `test/unit/agent-list-811c.test.ts` rows `C-2` |
 | C-3 | With no agent: the message `No agent runs in a terminal`; no prompt opens. | rows `C-3` |
 | C-4 | The preview: behind the prompt, the view of the terminal of the selected row, up to date, its last line the last row of the window; through the real client its text is on the screen under the prompt; a terminal with no view changes nothing. | rows `C-4` |
-| C-5 | C-g leaves the editor as it was: the buffer, the cursor and the top of the opening, and the order of the buffers is not changed. A prompt opened over the list gives the place back first. A preview that changes the buffer shown is returned from in ANY list (the stack), and the list of #690 is as it was. | rows `C-5`; `test/unit/preview-of-a-list-690.test.ts`, `pick-a-heading-690.test.ts`, `narrow-by-a-level-690.test.ts` |
-| C-6 | Enter: the editor is in its terminal mode on the terminal of the row, from the buffer of the opening. A terminal that ended while the list was open starts nothing. | rows `C-6` |
+| C-5 | C-g leaves the editor as it was: the buffer, the cursor and the top of the opening, and the recency of every buffer but the view is as it was (the return switches without raising the buffer of the opening; the view alone rises: it is written to while it is shown — M-10). With no row selected the buffer of the opening is back. A prompt opened over the list gives the place back first. A preview that changes the buffer shown is returned from in ANY list (the stack), and the list of #690 is as it was. | rows `C-5`; `test/unit/preview-of-a-list-690.test.ts`, `pick-a-heading-690.test.ts`, `narrow-by-a-level-690.test.ts` |
+| C-6 | Enter: the editor is in its terminal mode on the terminal of the row, from the buffer of the opening. A word no row holds picks nothing (a match is required). A terminal that ended while the list was open starts nothing. | rows `C-6` |
 | C-7 | The cost: the table of processes is read ONCE by opening and by NO key of the prompt; no timer runs while the list is open; the time of one opening is printed by the row and measured alone `(record)`. | rows `C-7`; RECORD, M-4 |
 | C-8 | `agent-of-terminal` answers `output-ago` in each agent; the rows of piece 1b stay green. | `test/unit/agent-state-manifest-811b.test.ts`; rows `C-8` |
 | C-9 | The four inventories (429, 393, 428, the pages of 424 and 425), the reference (469), the keys (448, 470), the rules of docstrings (447) and the frozen lists tell the six new callables and the key; both `.info` are built from their source. | the files named, each alone |
