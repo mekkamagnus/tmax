@@ -1,0 +1,138 @@
+# SPEC-811 — the hook: the agents report themselves (#811, piece 3)
+
+- **Issue**: [#811](https://github.com/mekkamagnus/tmax/issues/811) — piece 3 of it. The pieces before:
+  [SPEC-811-agent-of-terminal.md](SPEC-811-agent-of-terminal.md) (landed `d130172b`),
+  [SPEC-811-agent-state-by-manifest.md](SPEC-811-agent-state-by-manifest.md) (landed `630270e4`) and
+  [SPEC-811-the-list-of-the-agents.md](SPEC-811-the-list-of-the-agents.md) (landed `c11a2d12`), whose contract this
+  piece reads. The order of the pieces from 2026-12-23 at 02:34: the list, **the hook (this piece)**, the 17 rules
+  dropped ([#884](https://github.com/mekkamagnus/tmax/issues/884)), the `*Agents*` buffer.
+- **Status**: planned (2026-12-23, 17:55). In grading, branch `issue-811-d`.
+- **Branch**: `issue-811-d`, from `origin/main` `7e3f8379`.
+
+## Goal
+
+An agent that runs in a terminal of tmax can report itself, the model of herdr's integrations: a small hook script
+(one by agent) that the agent calls at the start of its session and at the end of a turn writes the session id and
+the lifecycle event to the socket of the daemon of tmax. A listener on the daemon receives the report, keeps it
+(persisted, so a session is found again after a restart of the daemon), and hands it to the engine of piece 1b:
+when a report carries a state, that state is answered instead of what the screen rules read; without a report — an
+agent without a hook, a hook that did not fire, a plain program — the screen rules of piece 1b stand as the
+fallback, unchanged. The hooks are installed by a command of tmax (`agent-hooks-install`), which appends entries of
+its own beside the entries that are there (herdr's) and never touches them: each hook writes to the socket its own
+integration names, and neither reads the other. The piece is measured on real Claude Code AND Codex, a turn each,
+the state read from the report beside the state read from the screen, in a terminal of tmax.
+
+## Decisions of the user (the comments of the issue and WHICH713-ORDER.md)
+
+1. 2026-12-22, about 13:37 (Q-6 of piece 1b, "The way herdr does (Recommended)"): the identity of an agent is the
+   program a terminal runs; the state is what it draws, by rules in a manifest of data; **when an integration also
+   reports state, the report WINS over the screen**; no "exited" agent is kept in a list.
+2. 2026-12-23, about 02:34 ("go with the recommendation"): the hook by which the agents report themselves is the
+   piece right after the list — this piece: hook scripts by agent (`claude`, `codex`; `pi` to be checked), called
+   at the start of the session and at the end of a turn (Claude Code: `SessionStart`, `Stop`;
+   `SubagentStop` ignored as herdr does; Codex: its `notify` hook); a listener on the daemon hands the report to
+   the engine of piece 1b; the report wins over the screen when it is there; the session id is kept by the daemon;
+   the conflict with herdr's hook is decided and pinned — a hook of tmax is installed by a command of tmax
+   (`agent-hooks-install`), writes ONLY to the socket tmax names, and both hooks live side by side, **measured
+   once on a real Claude Code**; measured on real Claude Code AND Codex, a turn each.
+
+## Design
+
+- **The facts layer (TypeScript)**.
+  - `src/editor/api/agent-reports.ts` — the service (the seam of `confirmation-service.ts`: one singleton the
+    daemon handler writes and the T-Lisp primitives read). It holds the socket path of its daemon and the reports:
+    per terminal id, the newest report of each kind — the session binding (agent, session id, received-at) and the
+    newest event that maps a state. It loads at start and saves on every report, atomically, to
+    `${HOME}/.config/tmax/agent-reports.json` (the convention of `last-workspace`). **The daemon keeps agent,
+    session id, event and received-at — nothing else of the payload** (a transcript path is not kept).
+  - The server names its socket to the service at start; the new RPC method `agent-report` (params: `agent`,
+    `terminal`, `payload` — the stdin of the hook, unparsed) parses the payload (Claude Code: `session_id`,
+    `hook_event_name`; Codex notify: `type`), records it and answers ok. `SessionStart` (and Codex's session
+    event) binds the session; `Stop` (and Codex's turn-complete) maps the state `done`; every other event is
+    recorded and maps nothing. A payload that is not JSON, or no `agent`/`terminal`: the error of params.
+  - **The terminal names its daemon in its environment**: `TMAX_AGENT_SOCKET` (the socket path) and
+    `TMAX_AGENT_TERMINAL` (the terminal's id), set at spawn by `TerminalManager.createTerminal` from what the
+    editor hands it. A daemon that names nothing sets nothing (an editor built without the service carries no
+    env — the default of every editor that is not a daemon).
+  - The client verb: `tmaxclient --agent-report --agent <name> --terminal <id>` reads its stdin and sends ONE
+    `agent-report` request. The hook script never parses anything.
+- **The hook script**: `hooks/agent-report.sh` in the tree — ONE script, the agent as its argument, herdr's shape.
+  Its guards: `TMAX_AGENT_SOCKET`, `TMAX_AGENT_TERMINAL`, the agent argument, `tmaxclient` on PATH; any absent:
+  exit 0, nothing written — **the installed hook is harmless outside a terminal of tmax**, which is what makes the
+  side-by-side with herdr safe. Embedded in the binary like the MCP bridge (`--asset` in `build:tmax`), extracted
+  once to `~/.cache/tmax/` in compiled mode (the seam of `tmax-mcp-bridge-path`: a primitive
+  `tmax-agent-hook-path`; source mode points into the tree).
+- **The logic layer (T-Lisp)**.
+  - The engine (`state.tlisp`) merges: `agent-fact-of` reads the report of the terminal. A session binding puts
+    `session` on the fact. A report state (`done`) is the status answered **while the report is the newest
+    signal**: a newer report wins; the screen rules take back when the terminal has output newer than the report
+    (`output-ago` smaller than the report's age). No report, or a report that maps no state: the screen rules
+    answer, as piece 1b built them.
+  - `agent-hooks-install` (`src/tlisp/core/agents/hooks.tlisp`, the module `editor/agents/hooks`; an M-x command,
+    no key): writes the script beside the agents' own config (claude `~/.claude/hooks/tmax-agent-report.sh`,
+    codex `~/.codex/hooks/tmax-agent-report.sh`; the folder made when absent; the script copied from
+    `tmax-agent-hook-path`), and appends its entries into `~/.claude/settings.json` and `~/.codex/hooks.json`
+    (`read-file-content` → `json-read-from-string` → append entries of its own → `json-encode` →
+    `write-file-content`): claude `SessionStart` and `Stop`; codex the events codex actually fires (measured at
+    the build; its `notify` is used only if its hooks.json carries no turn-end — the order names notify).
+    An entry of tmax that is already there is not added twice (a second install changes nothing); entries of
+    another integration are never touched.
+  - `agent-reports` (primitive): the reports as facts — `(agent-reports)` the list, `(agent-reports id)` one or
+    nil. Each: terminal, agent, session (or nil), event, state (or nil), age (ms since received).
+  - **pi is checked at the build** (its extension events, herdr's pi integration as the example): what pi offers
+    is wired, what it does not is said in the record; nothing is installed for pi without both lifecycle points.
+
+## Criteria
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | A terminal of a daemon that names its socket carries `TMAX_AGENT_SOCKET` and `TMAX_AGENT_TERMINAL` in its shell's environment; an editor that names none carries neither | `test/unit/agent-hooks-811d.test.ts` rows (the shell writes `env` to a file in its private home; the file read) |
+| C-2 | The hook script with the environment set and hook JSON on stdin delivers a report the daemon keeps — `(agent-reports)` answers terminal, agent, session, event; with the environment unset it writes nothing (exit 0) | the same file, rows (the script run as a process with stdin) |
+| C-3 | The report wins over the screen: a terminal whose manifest reads `working` but whose newest report is `done` answers `done` while the terminal is quiet; output newer than the report hands back to the screen rules; a session binding puts `session` on the fact; no report: the fact as piece 1b built it | the same file, rows through the real editor |
+| C-4 | The daemon keeps the session across a restart: a report delivered, the daemon stopped and started again on the same socket, `(agent-reports)` answers the same session | the same file, a row with two servers on one store file under a private HOME |
+| C-5 | `agent-hooks-install` appends beside what is there: with herdr's entries in the fixtures (a private HOME), after the install herdr's entries are unchanged and tmax's are there; a second install adds nothing; the script files exist | the same file, rows (the fixtures read back) |
+| C-6 | Real Claude Code in a terminal of tmax, a turn: the state from the report beside the state from the screen, and herdr's hook firing beside tmax's (both sockets get their reports; neither reads the other) | `(record)` — the measure and its capture in the record |
+| C-7 | Real Codex in a terminal of tmax, a turn: the state from the report beside the state from the screen | `(record)` |
+| C-8 | The inventories and the manuals: every new callable in the four inventories; the reference entries and the section of the manual | the neighbour rows green (`command-docstrings-429`, `tlisp-repl-393`, the frozen list, the registry, `424`, `425`, `469`, `470`) |
+| C-9 | The cost: the merge reads the reports where the list reads the agents (the opening cost as piece 2 measured it: a read of the store, no process table added), and the daemon answers `agent-report` in milliseconds | `(record)` — the measure under the lock |
+
+## The census of each class
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| Agents wired by the piece | 2 (`claude`, `codex`); pi checked at the build | the design; herdr's integrations as the model |
+| Hook events consumed | claude `SessionStart`, `Stop` (`SubagentStop` ignored); codex session start + turn end (hooks.json, or notify — measured at the build) | the hook wiring of the install |
+| Files the piece touches | `src/core/terminal-manager.ts` (env), `src/editor/api/agent-reports.ts` (new), `src/editor/api/agent-ops.ts` (no change expected), `src/server/rpc/types.ts` + `src/server/rpc/handlers/agents.ts` (new) + the router set + the server wiring, `src/client/cli.ts` (the verb), `package.json` (the asset), `hooks/agent-report.sh` (new), `src/tlisp/core/agents/state.tlisp` (the merge), `src/tlisp/core/agents/hooks.tlisp` (new), `rules/daemon-client.md` (the method table), the four inventories, `docs/tmax/tlisp.texinfo` + `docs/tmax/tmax.texinfo` (+ their `.info`) | the design above |
+| New callables (the inventories) | `agent-reports` (primitive), `agent-hooks-install`, `tmax-agent-hook-path` (primitive), plus the defuns of the hooks module that are exported | `rg -n 'api.set\|defun'` at the build |
+| Files that read the whole tree (the neighbours before round 1) | 429, 393, the registry, the frozen list, 428, 447, 469, 424, 425, 445, 448, 470, 428-info-nodes — every one run ALONE on the branch BEFORE its first round | lesson 112 of the tab; `rg -l 'page\|help\|apropos\|describe\|info\|manual\|reference\|standalone\|inventory\|docstring\|registry' test/unit` |
+| Neighbours of the seams | `architecture-boundaries` (a handler change), `test-suite-contracts`, `daemon-call-guard-scripts` (a new client verb), the launcher/CLI readers of verbs | the files that read the changed surfaces |
+
+## Open (proposals, until the user decides)
+
+- **Q-1 (asks)** The precedence of a report. (a) The newest signal wins: a newer report beats the screen, and
+  output on the terminal newer than the report hands back to the screen rules (no state machine — herdr's
+  "a blocker remembered, a working seen" is out of this piece). (b) A report wins until the next report of the
+  same terminal; the screen never takes back within a session. Recommended: (a). State: open — built on (a).
+- **Q-2 (asks)** The events of Codex: hooks.json carries `SessionStart` (herdr wires it); whether it fires a
+  turn-end (`Stop`) or only the classic `notify` does is measured at the build, and the wiring uses what codex
+  actually fires (both: hooks.json, one mechanism; hooks.json without a turn-end: `notify` for the turn-end).
+  Recommended: as said. State: open — measured at the build.
+- **Q-3 (asks)** pi: its extension events are checked at the build; wired only if both lifecycle points exist.
+  Recommended: as said. State: open.
+- **Q-4** The store file (`~/.config/tmax/agent-reports.json`) and its shape. Recommended: leave. State: open.
+
+## Out of this piece
+
+- The virtual rows of the ended in the list: the user's word of 2026-12-22 stands ("No 'exited' agent is kept in
+  a list"); the possibility the piece-2 spec left under its Q-1 stays closed.
+- The `*Agents*` buffer and its slow timer (piece 5); the 17 dropped rules (piece 4, #884).
+- Acting on a report (ending a terminal, resuming a session by its id): the family of #702.
+- The state machine of herdr (a blocker remembered, a working seen): a report of this piece carries no state
+  machine; the mapping is the two events.
+- The agents reporting more than the two lifecycle points (per-tool events, permission requests): later.
+
+## Where the rest is
+
+- The record of the run: `RECORD-811-the-agent-hooks.md`.
+- The order of the tab: `WHICH713-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches): `GRADE/811d/` (not committed).
