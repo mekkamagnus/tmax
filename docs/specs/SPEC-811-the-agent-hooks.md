@@ -7,7 +7,8 @@
   piece reads. The order of the pieces from 2026-12-23 at 02:34: the list, **the hook (this piece)**, the 17 rules
   dropped ([#884](https://github.com/mekkamagnus/tmax/issues/884)), the `*Agents*` buffer.
 - **Status**: planned (2026-12-23, 17:55). In grading, branch `issue-811-d`.
-- **Branch**: `issue-811-d`, from `origin/main` `7e3f8379`.
+- **Branch**: `issue-811-d`, from `origin/main` `7e3f8379`; rebased onto `1cd8bdd8` on 2026-12-24 at 05:13, before its first
+  round (RECORD-811, M-33).
 
 ## Goal
 

@@ -511,6 +511,23 @@ A fresh session (the lead started it at 03:03). The clock is that of the shell o
   (`GRADE/811d/mutants-list.ts`: 55 mutants, every text found once in its file).
 - **The three typechecks** (`logs/typecheck-*-m31.log`, 05:01 to 05:02): `typecheck:src`, `typecheck:test` and
   `typecheck` exit 0. The built reference is rebuilt from its source (`make info` in `docs/tmax`, 04:55 and 04:58).
+- **M-33 — the rebase onto main `1cd8bdd8`, before round 1** (05:09 to 05:13; the head before it `435eac8c`, pushed
+  under the name of the branch at 05:09). Main had moved by 21 commits (the datatable piece 1); six files were changed
+  on both sides. The rebase stopped twice:
+  - at the commit of the logic layer, the only one of the branch that touches the two inventories: `command-docstrings-429`
+    and `tlisp-repl-393` were settled by a resolver of exact texts that REFUSES a block it does not recognise
+    (`GRADE/811d/resolve-stop-1.ts`, a dry run first): the lines of main are kept and the group of the piece is APPENDED
+    to its lists; the titles of main take the piece's one command and three callables in their counts — **288
+    commands, 1778 callables, 1772 names, and 1778 in the other inventory** — each a sum read in the script (287 + 1;
+    1775 + 3; 1769 + 3; 1775 + 3). `docs/tmax/tmax.info` took the file of main (98 of its lines begin with a long
+    rule: the file of main holds the same 98; not one bare marker).
+  - at the last commit, `special-forms-428`: both sides had added a declared group after `ROWS_OF_811B` — `ROWS_OF_851`
+    (main) and `ROWS_OF_811D` (this piece); both are kept, main's first.
+  - After: the built manual is rebuilt from the merged source (`tmax.info`; `tlisp.info` comes out identical); **nine
+    files alone are 9 of 9 exit 0** (`logs/after-rebase-1.log`): the file of the piece 19 of 0, `command-docstrings-429`
+    23 of 0, `tlisp-repl-393` 25 of 0, `special-forms-428` 19 of 0, `daemon-call-guard-scripts` 11 of 0,
+    `editor-api-registry` 12 of 0, `chore44-baseline-inventory` 7 of 0, `description-rules-447` 15 of 0, `info-nodes-428`
+    5 of 0. The remote branch `issue-811-d` stays at `435eac8c` (no force after a rebase: it is the lead's to drop).
 
 ## Round 1 — 2026-12-24
 
