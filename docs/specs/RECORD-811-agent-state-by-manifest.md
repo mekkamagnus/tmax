@@ -441,4 +441,78 @@ form of the script indexed it one line short; it refused — and the rest of tha
 with its three markers. Nothing was committed: the staged copies were read before the rebase went on (0 marker), and the
 lesson is in the memory of the tab: a step that can refuse is a command of its own.
 - The whole rule on this head: the baseline of `c759c02d` (`b3`, queued at 09:57), the chain `e3` (started when the
-  neighbours of the head are green), then the landing. CHAIN-E3
+  neighbours of the head are green), then the landing. ### The landing on B — the decision of the LEAD (2026-12-23 at 10:25; WHICH713-ORDER.md, "THE LEAD")
+
+The tab had put the question at 10:03: A, the whole rule a third time (the baseline of the new main, then the chain with
+its 69 mutants and the full suite); B, the comparison by delta. **The lead took B**, under its own decision of 2026-12-18
+at 23:25 (the lighter set after a rebase whose delta does not touch the piece). **The fact it stands on, measured by the
+lead:** the delta of main (`c3afc0b6..c759c02d`, the landing of #840) and this piece share NO file of code. What the two
+touch in common: three test files (`command-docstrings-429`, `editor-api-registry`, `tlisp-repl-393`), the manual
+(`tlisp.texinfo` and its `.info`) and one baseline (`.chore44-baseline/api-names-static.txt`). It is a decision of the
+lead, not a word of the user; the lead reports it.
+
+- **The chain `e3` and the baseline `b3` were STOPPED** (both this tab's), by the pids of their processes with their start
+  times read first (`GRADE/811b/my-trees.ts`): `e3` while it waited in the queue — "SIGTERM ended this run; it left the
+  queue." `b3` had been given the lock at 10:25:14, thirty seconds before the reading (the lead's word said "if it still
+  waits"): it is not needed for B and it held the lock against the lead's own rebuild of the binary, so it was ended too,
+  the leaves of its tree first, every pid checked against the start time of the reading. The tools cleaned up by their
+  own lines: the runner "ended 5 processes"; the script of the baseline "what it had started was ended with it; the trio
+  it made is removed." The lock went to the lead's rebuild at 10:27:17. **No baseline of `c759c02d` exists**: the ended
+  run left a partial log of 20 KB beside the baselines which named that main on its first line (a `make --from-log` on
+  it would have written a false baseline): read, then removed by its exact name.
+- **A slip of the tab in the lighter set (10:38 to 10:50), written whole.** `--limit 15m` was typed before the files of
+  `one-here.ts`, which takes no option; the two words were taken for names of files. `bun test --limit` is a run with no
+  file named, and it discovered and ran every test file it could for twelve minutes, until the limit of the runner ended
+  it — among them the probes of the landed pieces #690, #713 and #807 under `GRADE/`, which wrote their papers again.
+  **Twenty files of evidence of landed pieces were overwritten and RESTORED** from the cache outside the worktree
+  (`GRADE/811b/restore-papers.ts`: each read back equal to its original); three had not changed. Nothing tracked by git
+  changed; no process was left; the two measures that start a real Claude Code failed in 3 ms (no settings under the
+  private HOME): no agent ran. Both runners of the kit refuse now an argument that is an option they do not know and a
+  file that is not there (proven by hand, nothing ran). The lessons are in the memory of the tab (116, 117).
+- **The lighter set on `6d67ba43`, the head that lands — NOTHING LEFT OUT**; every file ALONE through the runner, on a
+  quiet machine (the files through the real client before anything took the lock):
+  - **The files of the piece**: `agent-state-manifest-811b` (36 rows), `vectors-reader-440` (25): green.
+  - **The nine test files #840 brought**: `buffer-fontify-840` (29), `face-line-840` (14), `markdown-code-840` (28),
+    `markdown-tags-840` (52), `command-docstrings-429` (23), `editor-api-registry` (12), `tlisp-repl-393` (25): green.
+    **`faces` (51) and `languages` (37): green alone on the quiet machine.** In the first run, beside the full suite of
+    the baseline, five of their rows "timed out after 5000ms" — `faces`: "F1-4 an insertion asked beyond the end of a
+    line is made at that end…", "F1-4 an edit that changes no text goes through the same rule…"; `languages`: "F2-2 the
+    terminal client: a line before the range changes nothing…", "F2-3 the capture: the tokens of the file stay…", "F2-3
+    the terminal client: the tokens of the file stay…" — runs beside a loaded machine, not failures of this piece (the
+    lead's word). `languages` is green alone on the clone of `c759c02d` too (37). The tenth,
+    `tmax-use/tests/tags-840.tmax-use.ts`, runs in the sweep: passed.
+  - **The three test files in common, by name**: 429, the registry, 393: green.
+  - **The files that read the whole tree and the manual, the four inventories among them**: `description-rules-447` (15),
+    `special-forms-428` (19), `docstring-reader-448` (10), `help-text-424` (28), `info-nodes-428` (5),
+    `variable-page-425` (32), `chore44-baseline-inventory` (7), `tlisp-reference-469` (30: alone, a limit of 40 minutes),
+    `tlisp-reference-473` (3), `macro-page-428` (13), `tlisp-standalone-module-loader` (3), `tlisp-standalone-profile`
+    (3), `module-system` (8), `evaluator-module-boundaries` (12), `reload-module-406` (16), `help-page-faces` (16),
+    `help-faces-446` (10), `help-page-languages` (16), `help-capture-446` (9), `help-mode` (7), `help-quit` (34),
+    `help-scroll-449` (25), `help-search-451` (18), `help-wrap-449` (7), `apropos` (6), `apropos-command` (8),
+    `describe-function` (7), `describe-help-rendering` (5), `describe-key` (7), `helpgrep` (5),
+    `function-page-once-rfc054` (2), `help-prefix-cheatsheet` (3), `mode-page-445` (39), `info-keyboard` (26),
+    `info-reader` (6), `info-round2` (28), `man-help-defects` (14), `man-page-viewer` (12), `mx-nested-describe-status`
+    (1), `server-test-helpers` (10), `terminal-view-manuals-681` (8): green.
+  - **The terminal, and the files the deltas of the day brought**: `completion-at-point-807` (46), `repl-completion-839`
+    (18), `eval-435` (20), `list-library-438` (34), `symbols-436` (26), `special-forms-428-real` (2),
+    `definition-source-426-real` (2), `markdown-agenda-826` (56), `browse-url` (36), `buffer-index-691` (31),
+    `terminal-manager` (8), `terminal-history-681` (22), `terminal-view-681` (21), `terminal-view-draw-681` (11),
+    `terminal-view-tui-681` (1), `shell-resume-641` (7), `shell-kill-498` (9), `terminal-repaint-640` (4), `pty` (5),
+    `terminal` (4), `ansi-parser` (15), `shell-integration` (9, through `one-here.ts`): green.
+  - **Red, and on main by name — so not new** (each is among the failures of the baseline of main `c3afc0b6`; none was
+    touched by the piece or by the delta of #840): `markdown-module-boundaries` (AC11.1, AC11.2),
+    `editor-fixture-isolation` (AC12.2), `test-core-bindings-split` ("should load normal mode bindings from normal.tlisp":
+    a stale command string for `h`, read beside main at 00:19), `helpful-rich-help` ("help-source-location is nil for a TS
+    primitive"). **No failure is NEW by name on the head that lands**, so nothing had to run alone on both trees beyond
+    `languages` (green on both). The logs: `logs/landing3-neighbours-1.log`, `landing3-neighbours-469.log`,
+    `landingB-a` to `landingB-d`, `landingB-languages-on-head.log`, `landingB-languages-on-main-c759c02d.log`.
+  - **The three typechecks** on the head: 0, 0, 0 (`logs/landingB-typecheck-*.log`).
+  - **The six mutants in the shared files** (`landing/w3-walk.log`, under the lock, on `6d67ba43`): the control green (36
+    rows in the file of the piece); **I1 to I6 KILLED, each by the row written for it — 6 of 6.** The other 63 of the
+    list live in files the delta of main did not touch and were killed by the walk `e2` (69 of 69) on `ab785c52`: their
+    files and their rows are the same on this head. **So every mutant of the list is killed on the head that lands.**
+  - **The sweep, once** (`landing/s2-sweep.log`, on `6d67ba43`): **65 passed, 1 failed** — `eval-47-tabs-viewport-misc`,
+    at the step of the remote of git, as on main (measured on the clone at 05:40: `landing-sweep-eval-47-on-main-3.log`).
+- **What stands for the full suite on this head**: the suite of `e2` ran whole on `ab785c52`. Between that head and
+  `6d67ba43` there are the delta of #840 — no file of code in common with the piece, by the lead's measure — and the
+  papers of the tab. Every test file that delta can reach ran alone on the head that lands; nothing new by name.
