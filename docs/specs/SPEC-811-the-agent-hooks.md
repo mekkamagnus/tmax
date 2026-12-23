@@ -141,6 +141,14 @@ the state read from the report beside the state read from the screen, in a termi
 - The state machine of herdr (a blocker remembered, a working seen): a report of this piece carries no state
   machine; the mapping is the two events.
 - The agents reporting more than the two lifecycle points (per-tool events, permission requests): later.
+- **pi**: it has both lifecycle points, by a TypeScript extension it loads from `~/.pi/agent/extensions/`
+  (`pi.on("session_start")`, `pi.on("agent_settled")`) — a third mechanism, not a hook file. Not wired here; whether
+  it is its own piece is Q-3 (RECORD-811, M-16).
+- **A row of the file of piece 2 is red in the worktree of this tab and green from a copy of the same commit**
+  (`agent-list-811c.test.ts`, "C-4, C-5, C-6 through the real client"): green five times from a disposable copy
+  (main three times; this branch at `80f0942f` and at `81f08581`), red four times in the worktree — at a load of
+  11 too. It reads how the shell echoed one long line on the terminal behind the prompt. Not the commits of this
+  piece, not the load; what the place changes is not found (RECORD-811, M-17). For the lead.
 
 ## Where the rest is
 

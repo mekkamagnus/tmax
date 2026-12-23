@@ -101,6 +101,18 @@ beside it. The clock is local.
 
 ## The neighbours
 
+- **Read ALONE, one file at a time, after the lines and the fixes, when the suite of the other tab had ended**
+  (2026-12-23, 18:43 to 19:00; the load 81 falling to 11; no `timed out` in any of these logs):
+  - `logs/build-3-fixed-installer.log` — the file of the piece: **11 pass, 0 fail** (the load 101);
+  - `logs/neighbour-429.log` — `command-docstrings-429`: **23 pass, 0 fail**;
+  - `logs/neighbour-393.log` — `tlisp-repl-393`: **25 pass, 0 fail**;
+  - `logs/neighbour-registry.log` — `editor-api-registry` and `chore44-baseline-inventory`: **19 pass, 0 fail**;
+  - `logs/neighbour-811b-2.log` — `agent-state-manifest-811b`: **36 pass, 0 fail** (169 s);
+  - `logs/neighbour-811c-3.log` and `logs/neighbour-811c-4.log` — `agent-list-811c`: 20 pass, 1 fail, the row of
+    M-17 (red in the worktree; green from a copy of the same head).
+- **NOT read yet** (the neighbours the spec's census names and these runs do not cover): the other files that read
+  the whole tree — 447, 469, 424, 425, 445, 448, 470, 428 and 428-info-nodes — and the readers of the seams
+  (`architecture-boundaries`, `test-suite-contracts`, `daemon-call-guard-scripts`). They run before round 1.
 - `logs/neighbours-1.log`: the two files of the pieces 1b and 2 against the head of the facts layer — 4 red by name,
   the three of M-10 and the row of chance of M-12.
 - `logs/inventories-1.log`: the four readers of the inventories — 5 red by name, those of M-11.
@@ -159,6 +171,24 @@ beside it. The clock is local.
   says what the row sees (a second install over the files the FIRST install wrote), and the row that sees the
   rewrite is the second. **A witness is asked of the code it is meant to catch**: a row that passes on the
   defective code does not prove the fix.
+- **M-17 — the row of chance of M-12, counted (a correction of M-12)** (2026-12-23, 18:17 to 19:01). The row "C-4,
+  C-5, C-6 through the real client" of `agent-list-811c.test.ts`, the file run ALONE:
+  - on a DISPOSABLE COPY (`one-on-tree.ts`): main `7e3f8379` three times — 21 pass, 0 fail (`logs/red-811c-on-main.log`,
+    `-main-2.log`, `-on-e966.log`); this branch at `80f0942f` — 21 pass, 0 fail (`logs/red-811c-on-80f0.log`); this
+    branch at `81f08581`, the head — 21 pass, 0 fail (`logs/red-811c-on-head-copy.log`);
+  - in the WORKTREE of the tab, at the head: four times — 20 pass, 1 fail, always this row (`logs/neighbours-811c.log`,
+    `logs/neighbours-811c-2.log`, `logs/neighbour-811c-3.log`, `logs/neighbour-811c-4.log`), at loads of about 250,
+  192, 90 and **11** (the last: no `timed out` in its log).
+  **So it is NOT the commits of this piece** (the head is green from a copy of itself) **and NOT the load** (red at
+  11). The difference is the PLACE — a copy against the worktree — and WHAT in the place makes the difference is
+  NOT FOUND. What the row reads: how the shell echoed ONE long line, `<vault>/bin/claude 60`, on the screen of the
+  terminal behind the prompt; the assertion asks for `bin/claude 60` within one row. In the red runs the echo was
+  wrapped after `bin/` (at the 80 columns at which a terminal without a frame is made) or between `claude 6` and
+  `0`. A first reading — that the wrap depends on the length of the random name of the vault — was REFUTED: the
+  names are of one length (18) in the red runs. The row is the file of piece 2; it is not changed by this piece.
+  It goes under "Out of this piece" of the spec, for the lead. Until it is understood, the suite of the chain will
+  name it: a red in the worktree is read against a run of the SAME file from a copy before it is called a
+  regression of the piece.
 
 ## Round 1 — 2026-12-23
 
