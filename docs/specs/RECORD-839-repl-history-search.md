@@ -14,6 +14,8 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | none (a line of the record) | MINOR | M-19 says "25 files, 25 green" and leaves out a warning of its own log: the runner of `scratch-buffer-805` ended six processes and could not verify three of them (`GRADE/839/logs/p3i2-round-1-neighbours-b.log`) | fixed at the bar (round 1): M-21 carries the line, and the process table was read by the three numbers before it was written |
+| F-2 | 1 | none (a line of the record) | MINOR | The lines of M-19 name the logs of round 1 without the tree they ran on: each opens `HEAD 5f21eab2` with nine tracked files modified — the working copy, before the commits of 04:50:51 | fixed at the bar (round 1): M-20 says the tree and reads that the content committed is the content that ran |
 
 ## Measured before round 1
 
@@ -185,3 +187,41 @@ client) and `repl-hist-2.test.ts` (two rows of the real client); their logs
   files, 25 green. With M-17 the files around the piece are 30, all green on the final code but the two that
   were corrected and are green since. (7) The three typechecks on the final tree: `typecheck:src` exit 0,
   `typecheck:test` exit 0, `typecheck` exit 0 (`typecheck-*-p3i2-round-1.log`, 04:49 to 04:50).
+- **M-20 — WHICH TREE the logs of round 1 read (round 1, F-2; a correction of what M-19 leaves unsaid).** Every
+  log of M-19 opens with `HEAD 5f21eab2 (issue-839-p3i2)` and nine tracked files modified: the runs read the
+  WORKING COPY, and the three commits that hold it — `ec04f8c7` (the spec and its record), `29231a1c` (the
+  code, the manual, the two inventories), `026e9c37` (the rows) — were made at 04:50:51, after them. That the
+  content committed is the content that ran is read from the moments the files were last written
+  (`stat -f '%Sm' -t '%H:%M:%S'`, 04:58), each before the start of its last green run:
+  `src/tlisp/core/commands/tlisp-repl.tlisp` 04:09:29; `test/unit/command-docstrings-429.test.ts` 04:10:44 and
+  `test/unit/tlisp-repl-393.test.ts` 04:10:58 (their run 04:38:32); `test/unit/repl-history-839.test.ts` 04:11:49
+  (its run 04:35:50); `test/unit/repl-history-client-839.test.ts` 04:36:58 (its three runs from 04:37:22);
+  `docs/tmax/tmax.texinfo` 03:45:21 and `docs/tmax/tmax.info` 03:45:43. At 04:58 the working copy holds no
+  tracked file changed against `026e9c37`. The logs of the END (the walk, the chain) are made on the head that
+  lands, from its commits.
+- **M-21 — the warning of the runner in a log of M-19 (round 1, F-1).** M-19 says "25 files, 25 green" and
+  leaves out what `p3i2-round-1-neighbours-b.log` says of `scratch-buffer-805` (its lines 392 to 399): "its
+  leader left processes behind, the runner ended them … WARNING: 3 processes were not signalled by pid and may
+  be alive". The runner ended six processes of that file (three shells and the three clients of the real
+  terminal they started, `tui-client.ts` on the sockets of that test); of the three clients it could not
+  VERIFY the end — pid 72300 (started 04:44:29), 72392 (04:44:30), 72698 (04:44:38): gone before its look, or
+  not read. The tab read the process table at 04:57 by those three numbers: none is there; no process names
+  the client of this worktree (`tmax.wt-839/src/client/tui-client.ts`) or the private folders of that run
+  (`p72245w0`), and the three sockets the test made straight under `/tmp` are gone. Nothing of the run is left.
+  The file is not this piece's (`scratch-buffer-805.test.ts` names the module of the REPL; it was not changed):
+  that its leader leaves processes behind is for #805.
+
+## Round 1 — 2026-12-24
+
+- **Head:** `026e9c37`, `test: #839 p3 item 2 — the rows corrected by what the editor answers, and two rows of
+  the search on an empty prompt`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 DEFERRED; C-8 DEFERRED. `GRADE: 9/10`
+  (04:55; `GRADE/839/round-1/grade.md`).
+- **Coach:** none (the bar at the first round: the loop stops there).
+- **Classes:** two lines of the record, each about what a line leaves unsaid — a warning of its own log (F-1),
+  and the tree its logs ran on (F-2).
+- **Fix at the bar (the loop asked for nothing):** M-20 and M-21, two new lines of the record; the process
+  table read by the three numbers the runner named before the line was written. The commit:
+  `docs(specs): RECORD-839-repl-history-search — round 1 …` (its sha is named in the Evidence, a rebase
+  renames it).
+- **Tokens (bytes / 4):** prompt 13985, spec 4539, verdict 534, coach 0.
