@@ -1522,6 +1522,20 @@ another language that key does nothing and the status line says why
      Put at the prompt the input after the one shown, from the same
      history (‘tlisp-repl-arrow’, ‘tlisp-repl-recall’); after the last
      input, the draft, then nothing changes.
+‘M-r’
+     Search the history (‘tlisp-repl-history-search’): a prompt opens
+     over the inputs evaluated at the prompt, the newest first, as the
+     history is, and the words typed in it match in any order.  The list
+     narrows as they are typed.  ‘RET’ puts the input selected at the
+     prompt of the REPL, in place of the draft, and evaluates nothing:
+     ‘RET’ again evaluates it.  ‘ESC’ closes the search, and the draft
+     is as it was.  After ‘RET’, ‘Up’ and ‘Down’ go on from the input
+     chosen, and ‘Down’ after the last input gives the draft typed
+     before the search back.  An input of several lines stands on
+     several rows of the list, and an input evaluated twice on two.
+     With no input in the history no prompt opens and the status line
+     says so; run from another buffer, the command opens no prompt and
+     the status line says so.
 
    On a line of a draft of several lines that is not the last, ‘Up’ and
 ‘Down’ move the cursor one line up or down and recall nothing.
@@ -6195,23 +6209,23 @@ Node: The Index of a Buffer34192
 Node: Mode Detection35188
 Node: Buffers of the Tools38094
 Node: The Buffer of the REPL67627
-Node: Pages of Help71108
-Node: Minor Modes84917
-Node: Key Bindings86110
-Node: Operators and Text Objects193606
-Node: Search and Replace195928
-Node: Kill Ring197522
-Node: Buffer Management199293
-Node: Dired202153
-Node: Markdown208730
-Node: The Markdown Datatable240695
-Node: The ADW View250404
-Node: Configuration257315
-Node: Plugin System265062
-Node: Frontends267262
-Node: Troubleshooting269336
-Node: Command Reference271805
-Node: Index278419
+Node: Pages of Help72018
+Node: Minor Modes85827
+Node: Key Bindings87020
+Node: Operators and Text Objects194516
+Node: Search and Replace196838
+Node: Kill Ring198432
+Node: Buffer Management200203
+Node: Dired203063
+Node: Markdown209640
+Node: The Markdown Datatable241605
+Node: The ADW View251314
+Node: Configuration258225
+Node: Plugin System265972
+Node: Frontends268172
+Node: Troubleshooting270246
+Node: Command Reference272715
+Node: Index279329
 
 End Tag Table
 

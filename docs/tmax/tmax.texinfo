@@ -1674,6 +1674,20 @@ last input.
 Put at the prompt the input after the one shown, from the same history
 (@code{tlisp-repl-arrow}, @code{tlisp-repl-recall}); after the last
 input, the draft, then nothing changes.
+@item M-r
+Search the history (@code{tlisp-repl-history-search}): a prompt opens
+over the inputs evaluated at the prompt, the newest first, as the
+history is, and the words typed in it match in any order.  The list
+narrows as they are typed.  @kbd{RET} puts the input selected at the
+prompt of the REPL, in place of the draft, and evaluates nothing:
+@kbd{RET} again evaluates it.  @kbd{ESC} closes the search, and the
+draft is as it was.  After @kbd{RET}, @kbd{Up} and @kbd{Down} go on
+from the input chosen, and @kbd{Down} after the last input gives the
+draft typed before the search back.  An input of several lines stands
+on several rows of the list, and an input evaluated twice on two.  With
+no input in the history no prompt opens and the status line says so;
+run from another buffer, the command opens no prompt and the status
+line says so.
 @end table
 
 On a line of a draft of several lines that is not the last, @kbd{Up}

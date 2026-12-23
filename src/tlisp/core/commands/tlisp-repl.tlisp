@@ -1,6 +1,7 @@
 (defmodule editor/commands/tlisp-repl
   (export tlisp-repl tlisp-repl-mode tlisp-repl-eval-at-point
-          tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit)
+          tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit
+          tlisp-repl-history-search tlisp-repl-history-table tlisp-repl-history-accept)
 
 (defvar tlisp-repl--name "*tlisp-repl*")
 (defvar tlisp-repl--prompt "TLISP> ")
@@ -176,15 +177,55 @@
       (when (= tlisp-repl--index -1)
         (setq tlisp-repl--draft (tlisp-repl--input)))
       (setq tlisp-repl--index next)
-      ;; With no draft the range to replace is empty, and at the end of the buffer
-      ;; an empty range is refused by buffer-replace-range: the text goes in then.
-      (if (string= (tlisp-repl--input) "")
-          (buffer-insert-at-position (buffer-fixed-lines) (length tlisp-repl--prompt)
-            (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history)))
-        (buffer-replace-range (buffer-fixed-lines) (length tlisp-repl--prompt)
-                              (tlisp-repl--last) (tlisp-repl--end)
-                              (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history))))
+      (tlisp-repl--put-input (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history)))
       (tlisp-repl-resume))))
+
+;; The input at the prompt, the draft or an input of the history, is replaced by TEXT. With no input
+;; the range to replace is empty, and at the end of the buffer an empty range is refused by
+;; buffer-replace-range: the text goes in then.
+(defun tlisp-repl--put-input (text)
+  (if (string= (tlisp-repl--input) "")
+      (buffer-insert-at-position (buffer-fixed-lines) (length tlisp-repl--prompt) text)
+    (buffer-replace-range (buffer-fixed-lines) (length tlisp-repl--prompt)
+                          (tlisp-repl--last) (tlisp-repl--end)
+                          text)))
+
+;; THE SEARCH OF THE HISTORY (#839 p3i2). The prompt of the search lists the inputs evaluated at the
+;; prompt of the REPL, the newest first, as the history is: an input evaluated twice is two rows, and
+;; the place of an input chosen is its newest. The table and the accept are called by name, so the
+;; module exports them. The search writes nothing at the prompt of the REPL before Enter: on Escape
+;; the draft is as it was.
+(defvar tlisp-repl--no-history "The history of the REPL is empty: evaluate a form at its prompt first")
+(defvar tlisp-repl--not-repl "The search of the history runs in the REPL")
+
+;; The lambda is inline: a helper given to mapcar BY NAME answers `Undefined function` when the table
+;; is reached by its name from the module of the list, unless the module exports it (measured).
+(defun tlisp-repl-history-table (input action)
+  "The inputs evaluated at the prompt of the REPL as a table of the list, the newest first, each its own value and display."
+  (if (string= action "metadata")
+      (hashmap "category" "plain")
+      (mapcar (lambda (one) (hashmap "value" one "display" one "annotation" "" "metadata" (hashmap)))
+              tlisp-repl--history)))
+
+(defun tlisp-repl-history-accept (input)
+  "Put INPUT, chosen from the history, at the prompt of the REPL in place of the draft; the recall of the history goes on from the newest place of that input."
+  (progn
+    ;; the draft typed before the search is kept, as the first Up keeps it. An input that is not in the
+    ;; history (a caller by hand) leaves the place at the draft: what stands at the prompt is the draft then
+    (when (= tlisp-repl--index -1)
+      (setq tlisp-repl--draft (tlisp-repl--input)))
+    ;; the place of the first input equal to it, so its newest; -1, the place of the draft, when there is none
+    (setq tlisp-repl--index (let ((place (position input tlisp-repl--history))) (if (null place) -1 place)))
+    (tlisp-repl--put-input input)
+    (tlisp-repl-resume)))
+
+(defun tlisp-repl-history-search ()
+  "Search the history of the REPL in the minibuffer and put the input chosen at the prompt, in place of the draft; nothing is evaluated."
+  (interactive)
+  (cond
+    ((not (string= (buffer-current) tlisp-repl--name)) (editor-set-status tlisp-repl--not-repl))
+    ((null tlisp-repl--history) (editor-set-status tlisp-repl--no-history))
+    (t (completing-read "History search: " "tlisp-repl-history-table" nil t "" "tlisp-repl-history-search" "tlisp-repl-history-accept"))))
 
 (defun tlisp-repl-arrow (delta)
   "On the last line of the REPL recall the input before (DELTA 1) or the input after (DELTA -1); on an earlier line of a draft of several lines move the cursor one line down or up."
@@ -274,7 +315,7 @@
           (editor-set-status (hashmap-get form "error")))))))
 
 (major-mode-register "tlisp-repl-mode" '() nil)
-(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. Tab completes the name before the cursor. M-p and M-n recall input. Escape navigates, A or o resumes editing, and q returns to the source.")
+(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. Tab completes the name before the cursor. M-p and M-n recall input. M-r searches the history of the input. Escape navigates, A or o resumes editing, and q returns to the source.")
 (key-bind "Enter" "(tlisp-repl-enter)" "insert" "tlisp-repl-mode")
 (key-bind "C-j" "(buffer-insert \"\\n\")" "insert" "tlisp-repl-mode")
 ;; #839 p3: Tab completes the name before the cursor (the decision of the user of 2026-12-23 on the census
@@ -287,6 +328,11 @@
 (key-bind "Down" "(tlisp-repl-arrow -1)" "insert" "tlisp-repl-mode")
 (key-bind "M-p" "(tlisp-repl-recall 1)" "insert" "tlisp-repl-mode")
 (key-bind "M-n" "(tlisp-repl-recall -1)" "insert" "tlisp-repl-mode")
+;; The search of the history (#839 p3i2): the key comint uses for it. It is bound in the insert state
+;; of this mode alone: in a buffer of another mode, and in the normal state here, the key is unbound,
+;; as before. With the popup of the completion open, the popup closes before this binding runs (any
+;; key the popup does not name closes it).
+(key-bind "M-r" "(tlisp-repl-history-search)" "insert" "tlisp-repl-mode")
 (key-bind "A" "(tlisp-repl-resume)" "normal" "tlisp-repl-mode")
 (key-bind "o" "(tlisp-repl-resume)" "normal" "tlisp-repl-mode")
 (key-bind "q" "(tlisp-repl-quit)" "normal" "tlisp-repl-mode")
