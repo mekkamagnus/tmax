@@ -288,7 +288,99 @@ the lock of the machine is no time of the record: it is said so where it stands.
   decisions of the user on the eight questions …" writes them in the two specs.
 - **Tokens (bytes / 4):** prompt 19175, spec 5008, verdict 1455, coach 1926.
 
+- **M-20. The chain `e1` under the lock of the tab on `c76c596b` (06:05:20 to 06:36:34; `GRADE/840/landing/`).**
+  - The measures (`e1-measure.log`, the medians of 30 after 5 of warm-up): **the recolour of the edited line
+    0.405 ms on a line without a tag and 0.477 ms on a tagged line** (C-10: the budget is 5 ms). The insert by the
+    primitive: 0.415 ms and 0.362 ms. The first frame of a buffer: 459 ms on the synthetic buffer of the issue, 5.3 ms
+    on a journal of 300 lines and 30 headings, 46.6 ms on a journal of 2,000 lines and 200 headings. The whole pass
+    asked by hand: 469 ms. A frame of the unchanged buffer: 0.072 ms; the frame after an edit: 1.99 ms. The plan of a
+    clean buffer: 0.000 ms. The wire: 142,379 bytes for the 2,000 spans, 1,893,032 for the whole state.
+  - The sweep once (`e1-sweep.log`): 65 passed, 1 failed — `eval-47-tabs-viewport-misc`, the failure main has
+    (RECORD-807 names it); 370.02 s. The measure of the piece (`tags-840.tmax-use.ts`) passed.
+  - The full unit suite once (`e1-suite.log`): 10,033 rows, 10,003 pass, 19 fail, 10 skip, 1 todo; 23 min 59 s.
+    The three typechecks: exit 0.
+  - The compare by name (`e1-compare.log`, the baseline of main `2a4df20a`, named by `--sha`: main had moved by
+    docs only): 18 AS ON MAIN, 1 NEW, 8 GONE. The name NEW — `#308 … SIGNAL-KILLED rg END-TO-END: rg exited 143`,
+    in `grep-backend.test.ts`, a file of another piece — is green alone on the tree of main (by the compare) and
+    green alone on the branch: 25 pass, 0 fail (`e1-new-alone-1.log`, 06:37). A row of chance (a process ended by
+    a signal), not a regression.
+- **M-21. The mutation walk `w1` and the walk `w2` of some mutants again (under the lock; 49 mutants).**
+  - `w1` (the head `c76c596b` copied by `git archive`; `GRADE/840/logs/mutations-w1/`): the CONTROL green on the five
+    files of rows (tags 52, door 29, primitives 14, scanner 28, faces 51). 43 killed, 5 stood.
+  - The five, read one by one: `T12` (a name with a hash taken for a name without) is EQUIVALENT by measure: with
+    the check of the hash taken out, the word rule on the name with one hash before it (`"##todo"`) gives one span
+    that begins at the column 1, so the name is refused with the same message ("… without the hash) or t"): the
+    four files were green and no input can tell the two apart. `P3`, `P5`, `P6`, `P8` stood because the list gave
+    the mutants of the primitives the two files of rows of the rule of Q-7, which cannot see them (a helper taken
+    for another in `mutants-list.ts`): not a proof. `M3` and `M4` were killed by the right rows (THE REAL PATH and
+    the two rows F1-6; the two rows F1-5 of a pane).
+  - `w2` (`MUT840_ONLY=P3,P5,P6,P8,M3,M4`, the list repaired: 49 mutants, every text found once; 06:38–06:56):
+    the control green; 6 of 6 killed, each by its rows: P3 by the three rows of the refusals of
+    `buffer-set-face-line`, P5 by the fontifier set again, P6 by the row of `markdown-code-spans` outside a
+    fontifier, P8 by the range that crosses the line.
+  - So 48 of 49 killed and 1 equivalent (T12).
+- **M-22. The second rebase (07:05–07:14): on main `c3afc0b6`.** Main had gained the fourteen commits of #839 piece 3
+  while `e1` ran. Its delta touches seven files of the piece — the two manuals and their two built `.info`,
+  `src/editor/editor.ts`, `command-docstrings-429.test.ts`, `tlisp-repl-393.test.ts` — so the lighter set was not
+  enough and the chain ran again (M-23). The conflicts: the two inventories by their texts (main adds the
+  callables of #839 p2 and p3: the listing of the REPL is the 1735 with the eight of the piece; the line of `ALL`
+  is the one of main with `...OF_840` after them); the two built `.info` at three commits: the files of main were
+  taken, then both manuals were built from the merged sources with the recipe of the Makefile. The proof: a build
+  of the committed sources in a private folder (`GRADE/840/info/rb2/`) is the committed file, byte for byte past
+  the first line (which names its own output). `git diff --numstat origin/main HEAD` at `bc50d199`: +3586 −81 in
+  35 files (33 beside the spec and the record). The 49 texts of the mutants are found once at the head
+  (`mutations.ts --check`). The inventories on the rebased head (`rb2-inventories-1.log`, 07:02–07:13, under the
+  lock of another tab): `command-docstrings-429` 23 pass, `tlisp-repl-393` 25, `chore44-baseline-inventory` 7,
+  `editor-api-registry` 12, `description-rules-447` 15; three counts of `command-docstrings-429` still named the
+  head before and were corrected (`1c4d5675`); `tlisp-reference-469` ended by the limit of ten minutes of the
+  runner there (30 pass at 01:41; green in the suite of `e2`: no row of it is among the failures).
+- **M-23. The chain `e2` under the lock of the tab on `1c4d5675`, the head that lands (07:28:26 to 07:59:38;
+  `GRADE/840/landing/`).**
+  - The measures (`e2-measure.log`): **the recolour of the edited line 0.466 ms on a line without a tag and 0.606 ms
+    on a tagged line** (C-10: the budget is 5 ms). The first frame of a buffer: 512 ms on the synthetic buffer of the
+    issue, 5.1 ms on a journal of 300 lines and 30 headings, 44.3 ms on a journal of 2,000 lines and 200 headings.
+    The whole pass asked by hand: 548 ms. A frame of the unchanged buffer: 0.105 ms; the frame after an edit: 2.0
+    to 2.1 ms. The plan of a clean buffer: 0.000 ms. The wire: 142,379 bytes for the 2,000 spans, 1,893,032 for
+    the whole state.
+  - The sweep once (`e2-sweep.log`): 65 passed, 1 failed — `eval-47-tabs-viewport-misc`, the failure main has; 378 s.
+  - The full unit suite once (`e2-suite.log`): 10,061 rows, 10,031 pass, 19 fail, 10 skip, 1 todo; 23 min 46 s.
+  - The compare by name (`e2-compare.log`, the baseline of main `c3afc0b6`: 9,922 rows, 25 failures): 18 AS ON
+    MAIN, 1 NEW, 7 GONE. The name NEW — `#690 piece 2 — the preview of the list of the headings, through the real
+    client > after one key of the list every screen the client draws …`, in `preview-of-a-list-690.test.ts`, a file
+    of another piece — is green alone on the tree of main (by the compare) and green alone on the branch: 13 pass,
+    0 fail (`e2-new-alone-1.log`, 08:00). A row of the real client under load, not a regression.
+  - The three typechecks: exit 0 (`e2-typecheck-typecheck.log`, `-typecheck:src.log`, `-typecheck:test.log`).
+
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+The criteria marked `(record)` in the spec are judged from these lines. The head that lands is `1c4d5675` (the
+code; the commits of the record and of the Status follow it, of docs only), on main `c3afc0b6`. The first chain
+(`e1`) and the two walks ran on `c76c596b`, the head before the second rebase (M-20, M-21); the chain ran again on
+the head that lands because the delta of main touched seven files of the piece (M-22, M-23). A run this piece
+does not make is written `none`, with its reason in a clause.
+
+- **C-16 — the rows seen red on main:** every row of the four files red on the tree of main `2a4df20a` (M-1, M-15:
+  49, —, 14, — by file), and the seven rows of the fix of round 1 red on the source of the head of round 1
+  (`round-1-red-2.log`) and the rows of round 2 on the source before them (`round-2-red-1.log`). Not made on the
+  tree of `c3afc0b6`: `none` — the four files name the module and the primitives of the piece, which main has not.
+- **C-17 — the cost:** in the record, M-2 to M-5 (a reading with the lock free), M-18 (the run `s1`), M-20 (the
+  chain `e1`) and M-23 (the chain `e2`, on the head that lands): the recolour of the edited line 0.466 ms on a line
+  without a tag and 0.606 ms on a tagged line; the first frame of the synthetic buffer 512 ms, of a journal of 300
+  lines 5.1 ms; the frame of an unchanged buffer 0.105 ms; the wire 142,379 bytes for 2,000 spans beside a state of
+  1,893,032. The criterion of the budget (C-10) is met with a tenth of the 5 ms.
+- **C-18 — the chain of the end:**
+  - **Full unit suite:** 10,061 rows, 10,031 pass, 19 fail, 10 skip, 1 todo: the failures of main by name (18: eight
+    rows of `#210 confirmation/mediate`, four of the real path of the help, two of `markdown-module-boundaries`, …)
+    and one name NEW that is green alone on the tree of main and on the branch (`#690 piece 2 … through the real
+    client`: a row of the real client under load; M-23). 7 names of main GONE. Log: `GRADE/840/landing/e2-suite.log`,
+    `e2-compare.log`.
+  - **Sweep:** 65 passed, 1 failed: `eval-47-tabs-viewport-misc`, the failure main has (the same in `e1`). The measure
+    of the piece passes. Log: `GRADE/840/landing/e2-sweep.log`.
+  - **Mutations:** 49 mutants: 48 killed and 1 measured equivalent (`T12`: M-21), on `c76c596b`; the second rebase
+    changed no text of the piece's own lines (the 49 texts found once at the head that lands), so the walk was not
+    made again: once, as the order says. Logs: `GRADE/840/logs/mutations-w1/`, `mutations-w2/`.
+  - **Typechecks:** src, test, whole: exit 0. Logs: `GRADE/840/landing/e2-typecheck-*.log`.
+  - **The content check:** `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` at exit 0 just
+    before the push: read in the commit of the Status that follows the landing.
+  - **Landing:** the code head `1c4d5675` on main `c3afc0b6`, grade 9 at round 2 (glm-5.4[1m]). The comment on the
+    issue: posted at the landing; its link is in the commit of the Status that follows it, as #807 did.
