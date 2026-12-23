@@ -118,6 +118,36 @@ beside it. The clock is local.
   begins with "Write", which is; the probe read the commands of M-x: 286, the command among them, its first word an
   act. **A count in a title is read from the editor, never added by eye** (the 286 was typed before it was read).
 
+- **M-13 — what Codex 0.178.0 offers** (2026-12-23 at 18:35; `codex --version`, `~/.codex/config.toml`,
+  `~/.codex/hooks.json`, `codex --help`): its hooks are on (`[features] hooks = true`); the events its own state
+  names are `session_start`, `stop`, `pre_tool_use`, `post_tool_use`, `user_prompt_submit`; `~/.codex/hooks.json`
+  has the shape of the file of Claude Code and names its events in CamelCase (`SessionStart`, `Stop`); `codex
+  --help` knows `--dangerously-bypass-hook-trust` ("Run enabled hooks without requiring persisted hook trust").
+  So Q-2 is answered for the WIRING: `SessionStart` and `Stop`, one mechanism for both agents; `notify` is not
+  used. NOT measured: the keys of the stdin of a Codex hook and a real `Stop` of a turn (C-7).
+- **M-14 — Codex keeps a trust by hook** (`[hooks.state."codex@openai-codex:hooks/hooks.json:stop:0:0"]` with a
+  `trusted_hash`; two files under `~/.codex/.hook-trust/`): the hash is NOT the hash of the script file (read:
+  `sha256:abbda9c5…` in the trust against `c34709ef…` for `~/.codex/herdr-agent-state.sh`), so what it covers is
+  not known from these files — most likely the command text. Either way the design that is safe under both
+  readings is the same: **the installer writes nothing when there is nothing to add.** The build of 18:10 did not
+  hold it: it rewrote the script on every install and re-serialised the whole config file each time (`json-encode`
+  of everything: a second install changed the layout of the file of the user). Fixed before the first round; the
+  row that sees it is `C-5` (the second row: the file of the USER, in the layout of the user, byte for byte).
+- **M-15 — the red of that fix is NOT seen yet** (`logs/red-c5-old-installer.log`, 18:33): the installer of the
+  commit `438829e9` was put back from the commit (the fixed file kept at `GRADE/811d/hooks.fixed.tlisp`) and the
+  two rows of C-5 were run against it: 0 pass, 2 fail — but each says `a beforeEach/afterEach hook timed out`: the
+  editor of the row is built in a `beforeEach`, which ran past 5000 ms under the full unit suite of another tab
+  (the load 250 to 349 from 18:17; six workers in `tmax.wt-851`). **The rows never reached their assertions.**
+  That log is a red by the load and is NOT the proof that the rows see the defect. The proof is the same run with
+  the old installer, ALONE, when the lock is free: it is the first run of the piece then, before the fix is
+  committed.
+- **M-16 — pi** (2026-12-23 at 18:36; `~/.pi/agent/extensions/herdr-agent-state.ts`, the integration of herdr
+  for pi; `~/.pi/agent/settings.json`): pi has BOTH lifecycle points — `pi.on("session_start", …)` and
+  `pi.on("agent_settled", …)` (with `agent_start` between) — so Q-3 is answered YES for what pi offers. But its
+  integration is not a hook file: a TypeScript EXTENSION pi loads from `~/.pi/agent/extensions/` (the settings
+  file of pi carries no key for it: the folder is the registry), an API of events in a script of its own. Wiring
+  pi is a THIRD mechanism (another file type, another registry, an async API), not the script of the two others.
+
 ## Round 1 — 2026-12-23
 
 ## Evidence (written once, at the end)

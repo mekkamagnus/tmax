@@ -118,7 +118,16 @@ the state read from the report beside the state read from the screen, in a termi
 - **Q-2 (asks)** The events of Codex: hooks.json carries `SessionStart` (herdr wires it); whether it fires a
   turn-end (`Stop`) or only the classic `notify` does is measured at the build, and the wiring uses what codex
   actually fires (both: hooks.json, one mechanism; hooks.json without a turn-end: `notify` for the turn-end).
-  Recommended: as said. State: open — measured at the build.
+  Recommended: as said. **Measured in part (RECORD-811, M-13)**: Codex 0.178.0 on this machine has a hooks system
+  of its own — `~/.codex/hooks.json`, the SAME shape as the file of Claude Code, its events named in CamelCase
+  (`SessionStart`, `Stop`, `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, read from `[hooks.state]` of its
+  `config.toml`) — so the wiring is `SessionStart` and `Stop` for BOTH agents, one mechanism, and `notify` is not
+  used. **What is NOT measured yet**: what the stdin of a Codex hook holds (the key of its session id, the key of
+  its event), and that Codex fires `Stop` in a real turn. Both are read in the measure of C-7 on the real agent;
+  until then the payload of Codex is read by the keys of Claude Code and by `type`. State: open — built as said.
+  **Codex keeps a TRUST by hook** (`trusted_hash` in `[hooks.state]`, and `~/.codex/.hook-trust`): an installer
+  that rewrote a script or a config that were already right would ask the user for the trust again. So the
+  installer WRITES NOTHING when there is nothing to add — the script included (RECORD-811, M-14).
 - **Q-3 (asks)** pi: its extension events are checked at the build; wired only if both lifecycle points exist.
   Recommended: as said. State: open.
 - **Q-4** The store file (`~/.config/tmax/agent-reports.json`) and its shape. Recommended: leave. State: open.

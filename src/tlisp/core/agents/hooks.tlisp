@@ -67,27 +67,36 @@ EVENTS. An event that is not there yet is made; one that is there keeps its entr
       (agent-hooks-events-merged (agent-hooks-assoc-set event merged hooks) script agent (cdr events)))))
 
 (defun agent-hooks-config-write (path script agent events)
-  "Read the hooks file at PATH, give it the entries of tmax for every event of EVENTS, and write it back. A
-file that is not there yet starts empty. The entries of another integration are kept: only the events' arrays
-gain one group."
+  "Read the hooks file at PATH and give it the entries of tmax for every event of EVENTS. The file is WRITTEN
+only when an entry was missing: a file that already carries them is left exactly as it is (its own layout, its
+other keys, what another integration wrote there). A file that is not there yet starts empty. Answers t when the
+file was written, nil when there was nothing to add."
   (let* ((text (if (file-exists-p path) (read-file-content path) "{}"))
          (config (json-read-from-string text))
          (config (if config config (list)))
          (hooks (agent-hooks-assoc "hooks" config))
          (hooks (if hooks hooks (list)))
-         (hooks (agent-hooks-events-merged hooks script agent events))
-         (config (agent-hooks-assoc-set "hooks" hooks config)))
-    (write-file-content path (string-append (json-encode config) "\n"))))
+         (merged (agent-hooks-events-merged hooks script agent events)))
+    ;; `equal' on two alists built from the same pairs: nothing to add when the merge gave back what was there
+    (if (equal merged hooks)
+        nil
+      (progn
+        (write-file-content path (string-append (json-encode (agent-hooks-assoc-set "hooks" merged config)) "\n"))
+        t))))
 
 (defun agent-hooks-install-for (script agent config-name events)
   "One agent: the hook SCRIPT beside its config (the folder made when absent), then the entries in its
-CONFIG-NAME. The place of the script, for the record."
+CONFIG-NAME. The script is written only when it is not there or is not the one of tmax: a file that is already
+the hook is not rewritten (codex keeps a trust by hook, and a file that changes is asked for again). The place
+of the script, for the record."
   (let* ((dot (string-append "~/." agent))
          (hooks-dir (string-append dot "/hooks"))
-         (dest (string-append hooks-dir "/tmax-agent-report.sh")))
+         (dest (string-append hooks-dir "/tmax-agent-report.sh"))
+         (text (read-file-content script)))
     (progn
       (unless (file-exists-p hooks-dir) (file-mkdir hooks-dir))
-      (write-file-content dest (read-file-content script))
+      (unless (and (file-exists-p dest) (equal (read-file-content dest) text))
+        (write-file-content dest text))
       (agent-hooks-config-write (string-append dot "/" config-name) dest agent events)
       dest)))
 

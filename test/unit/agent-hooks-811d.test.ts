@@ -234,10 +234,37 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
     const script = readFileSync(join(home!, ".claude", "hooks", "tmax-agent-report.sh"), "utf8");
     expect(script).toContain("TMAX_AGENT_SOCKET");
     expect(readFileSync(join(home!, ".codex", "hooks", "tmax-agent-report.sh"), "utf8")).toContain("TMAX_AGENT_SOCKET");
-    // a second install changes nothing
-    const before = readFileSync(join(home!, ".claude", "settings.json"), "utf8");
+    // a second install changes NOTHING: the four files byte for byte what the first install left (the script
+    // included: codex keeps a trust by hook, and a file that is rewritten asks for it again)
+    const files = [".claude/settings.json", ".codex/hooks.json", ".claude/hooks/tmax-agent-report.sh", ".codex/hooks/tmax-agent-report.sh"];
+    const before = files.map((file) => readFileSync(join(home!, file), "utf8"));
     executeTlisp(piece.ed, "(agent-hooks-install)");
-    expect(readFileSync(join(home!, ".claude", "settings.json"), "utf8")).toBe(before);
+    expect(files.map((file) => readFileSync(join(home!, file), "utf8"))).toEqual(before);
+  });
+
+  test("C-5 a config that already carries the entries of tmax in the USER's own layout is not written: an install over it leaves the file byte for byte (four-space indent, a key of the user's, a key the user's settings share with the hooks); a script that differs from the one of tmax is written again", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const script = executeTlisp(piece.ed, "(tmax-agent-hook-path)");
+    const dest = join(home!, ".codex", "hooks", "tmax-agent-report.sh");
+    // the user's own file: their indentation, their keys, the entry of tmax already there among their hooks
+    const own = {
+      model: "the-model-of-the-user",
+      approval_policy: "on-request",
+      hooks: {
+        Stop: [{ hooks: [{ type: "command", command: `sh '${dest}' codex`, timeout: 10 }] }],
+        SessionStart: [{ hooks: [{ type: "command", command: "bash '/herdr/.codex/herdr-agent-state.sh' session", timeout: 10 }] }, { hooks: [{ type: "command", command: `sh '${dest}' codex` }] }],
+      },
+    };
+    const text = JSON.stringify(own, null, 4) + "\n";
+    writeFileSync(join(home!, ".codex", "hooks.json"), text);
+    // the script is NOT the one of tmax (an older one): it is written again, and the config is not
+    writeFileSync(dest, "#!/bin/sh\n# an older hook of tmax\nexit 0\n");
+    const older = readFileSync(dest, "utf8");
+    expect(older).not.toBe(String((script as { value?: unknown }).value));
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    expect(readFileSync(join(home!, ".codex", "hooks.json"), "utf8")).toBe(text);
+    expect(readFileSync(dest, "utf8")).not.toBe(older);
+    expect(readFileSync(dest, "utf8")).toContain("TMAX_AGENT_SOCKET");
   });
 });
 
