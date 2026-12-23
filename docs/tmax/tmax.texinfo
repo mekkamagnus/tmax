@@ -75,7 +75,7 @@ This manual describes tmax version @value{VERSION}.
 * Buffer Management::           Working with multiple buffers.
 * Dired::                        Managing the files of a directory.
 * Markdown::                     The keys of a buffer of markdown.
-* The Markdown Agenda::         The headings that carry a state tag.
+* The Markdown Datatable::      One list of the headings that carry a state tag.
 * The ADW View::                 Browsing the runs of the agent workflows.
 * Configuration::              Customizing tmax with init files.
 * Plugin System::               Extending tmax with plugins.
@@ -5145,19 +5145,22 @@ Action Items; a file @file{meeting.md} under
 @end table
 
 @c ============================================================
-@node The Markdown Agenda
-@chapter The Markdown Agenda
-@cindex agenda, markdown
+@node The Markdown Datatable
+@chapter The Markdown Datatable
+@cindex datatable, markdown
 @cindex state tag
 
-@dfn{The agenda} lists, in the read-only buffer @code{*Agenda*}, the
-headings of the Markdown files of a set of folders that carry a
-@dfn{state tag}, one heading a row, grouped by state.  A heading is a task for the agenda when one of the state tags is among its tags.
-Open it with @kbd{M-x} and the name @code{markdown-agenda}: no key is
-bound to it.  The
-buffer is in the major mode @code{agenda} and carries a keymap of its
-own: the keys below are keys of the agenda; the other keys are those
-of the normal state.
+@dfn{The datatable} lists, in the read-only buffer @code{*Datatable*},
+the headings of the Markdown files of a set of folders that carry a
+@dfn{state tag}: one list, one heading a row, every task a row of the
+list.  A heading is a task for the datatable when one of the state tags
+is among its tags.  Open it with @kbd{M-x} and the name
+@code{markdown-datatable}: no key is bound to it.  The buffer is in the
+major mode @code{datatable} and carries a keymap of its own: the keys
+below are the keys of the datatable, and they take over the buffer.
+Every other key of the normal state answers that it is no key of the
+datatable, and changes nothing.  The buffer shows no numbers of lines:
+the lines of a view are numbered for nothing.
 
 A @dfn{tag} is a word after @samp{#}: letters, digits, a hyphen or an
 underscore, at the start of the heading or after a character that is
@@ -5165,54 +5168,116 @@ none of these.  @samp{#todo} is a tag; @samp{#todolist} is a tag of
 another name; a @samp{#} inside a word is no tag (@samp{C#},
 @samp{issue#12}); the marks of a heading are no tag.  A tag is read as
 it is written: @samp{#TODO} is not @samp{#todo}.  The @dfn{state tags}
-are @samp{todo}, @samp{next}, @samp{doing}, @samp{completed} and
-@samp{cancelled}.  The agenda reads headings only: a checkbox line is
-never a task, with a state tag or without.  A heading is read by the
+are the tags that make a heading a task; a tag that is not one of them
+is a @dfn{scope tag}.  The editor starts with five state tags,
+@samp{todo}, @samp{next}, @samp{doing}, @samp{completed} and
+@samp{cancelled}.  The datatable reads headings only: a checkbox line
+is never a task, with a state tag or without.  A heading is read by the
 rule of the scanner of the buffer, as the headings of a buffer are
 read (@pxref{Markdown}): a line inside a fenced block of code is not a
 heading.
 
 @table @kbd
+@item j
+Move to the task after, on its first line
+(@code{markdown-datatable-next-row}).
+@item k
+Move to the task before, on its first line
+(@code{markdown-datatable-previous-row}).
 @item Enter
 Open the file of the task under the cursor, with the cursor on its
-heading (@code{markdown-agenda-jump}).  A buffer that holds that file
-already is shown as it is, whatever the path it was opened by: a file
-is one buffer.  On a line that is no task, the status line says
+heading (@code{markdown-datatable-jump}).  A buffer that holds that
+file already is shown as it is, whatever the path it was opened by: a
+file is one buffer.  On a line that is no task, the status line says
 @code{No task on this line}.
+@item Tab
+Show the file of the task in the other window, on its heading, and go
+there (@code{markdown-datatable-display-other-window}).  With one
+window, the window is split on the right; the list stays open in its
+window.
+@item SPC
+Show the file of the task in the other window, on its heading, without
+going there (@code{markdown-datatable-show}): the cursor stays in the
+list, so @kbd{j} and @kbd{k} glance at each task in turn.
 @item g
-Read the files again (@code{markdown-agenda-refresh}); the cursor
-stays on its line.
+Read the files again (@code{markdown-datatable-refresh}); the cursor
+stays on its task.
+@item Home
+Move to the first task (@code{markdown-datatable-first-row}).
+@item End
+Move to the last task (@code{markdown-datatable-last-row}).
+@item G
+Move to the last task (@code{markdown-datatable-last-row}).
+@item C-d
+Move half a page down (@code{markdown-datatable-half-page-down}); the
+cursor ends on the first line of a task.
+@item C-u
+Move half a page up (@code{markdown-datatable-half-page-up}); the
+cursor ends on the first line of a task.
+@item C-f
+Show a page further to the right (@code{markdown-datatable-page-right}),
+for a row wider than the window.
+@item C-b
+Show a page further to the left
+(@code{markdown-datatable-page-left}), never left of the first column.
+@item H
+Show the first column of the rows (@code{markdown-datatable-first-column}).
+@item L
+Show the last columns of the widest row
+(@code{markdown-datatable-last-column}).
+@item C-l
+Put the row under the cursor in the middle of the window
+(@code{markdown-datatable-recentre}).
+@item ?
+Show every key of the view on a page of the help
+(@code{markdown-datatable-help}); @kbd{q} on the page returns to the
+view.
 @item q
-Close the agenda (@code{markdown-agenda-quit}).
+Close the view (@code{markdown-datatable-quit}): the window shows the
+buffer you were in when the view opened.
 @end table
 
-Each row shows the state tag, the other tags, the file and the line of
-its heading, and the text of the heading without its tags:
+Each row has one line format.  Two blank cells; the state as a word in
+capitals, in a band of nine cells; the name of the file, with its
+colon, in a band of fifteen cells; then the title of the heading
+without its tags.  Every title begins on the same column, whatever its
+state or its file, and the other tags of the heading end on the same
+column at the right, each between colons:
 @example
-Agenda: ~/journal (3 tasks)
+Datatable: ~/journal (3 tasks)
 
-Todo (2)
-#todo  #tmax  daily.md:14  fix the parser crash on lambdas
-  #todo  daily.md:18  write the failing row first
-Next (1)
-#next  daily.md:11  call the bank
+  TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+  TODO      daily.md:       write the failing row first
+  NEXT      daily.md:       call the bank
 @end example
-The groups stand in the order of the state tags; a state with no task
-has no group.  A @dfn{subtask} is a task under a task heading, at any
-deeper level up to the next heading of a level at or above the task;
-it is indented under its parent.  A heading without a state tag is no
-task and does not break the tree: a task under it keeps the nearest
-task heading above it as its parent.  A task whose parent stands in
-another group keeps its indent.
+The rows stand by state, in the order of the list of the state tags,
+then by file.  There is no header between two states: the state rides
+on each row.
+
+A title longer than the room before its tags wraps: it goes on the
+lines after, indented under the column of the title, and the state and
+the file stand on the first line alone.  A task that wraps is one row
+to the keys: on any line of it @kbd{Enter}, @kbd{Tab} and @kbd{SPC}
+act on that task, and @kbd{j} and @kbd{k} go from task to task.  The
+lines are drawn for the width of the window when the view is built; a
+window made narrower or wider draws nothing again until @kbd{g}.
+@kbd{M-x} and the name @code{markdown-datatable-ellipsis-toggle} put
+every title on one line instead, cut with an ellipsis when it does not
+fit, so that the view shows more tasks on one screen; the same command
+brings the wrap back.
+
+The word of the state has the face its tag has in the list of the
+faces of the tags (@code{markdown-tag-faces-set}, below); the name of
+the file is grey.
 
 The files are read from the disk each time the view is built: every
 file whose name ends in @samp{.md} under each folder and under the
 folders below it, with @file{.git} and @file{node_modules} left out.
 No file is opened in a buffer.  A heading typed and not saved is not
-in the agenda until it is saved; when a scanned file has a buffer with
-changes not saved, the first lines of the view say so.  The first line
-names the folders and the number of the tasks; a folder that is not
-there or cannot be listed is said there as @samp{cannot read}, and
+in the datatable until it is saved; when a scanned file has a buffer
+with changes not saved, the first lines of the view say so.  The first
+line names the folders and the number of the tasks; a folder that is
+not there or cannot be listed is said there as @samp{cannot read}, and
 beside the count it names the files and the folders under a folder that
 could not be read (@samp{not read: @var{names}}): a file in another
 encoding than UTF-8, a folder without the right to list it.  A file
@@ -5220,21 +5285,25 @@ written on Windows (a carriage return at the end of its lines) is read
 like any other.
 
 The folders are set in the init file (@pxref{Configuration}) with
-@code{markdown-agenda-folders-set}.  Until they are set, the agenda
-follows the journal of the editor: it reads the folder that
+@code{markdown-datatable-folders-set}.  Until they are set, the
+datatable follows the journal of the editor: it reads the folder that
 @code{markdown-journal-dir-set} names (the @file{daily} folder under
 the working folder by default), as the journal stands each time the
-view is built.  The state tags, in the order of the
-groups, are set with @code{markdown-agenda-state-tags-set}, as names
-without the hash:
+view is built.  The state tags are one list, set with
+@code{markdown-datatable-state-tags-set}, as names without the hash;
+a tag that is not in the list is a scope tag, never a state.  For
+example, with two states of your own beside the first three:
 @example
-(markdown-agenda-folders-set '("~/work" "~/notes"))
-(markdown-agenda-state-tags-set '("open" "doing" "done"))
+(markdown-datatable-folders-set '("~/work" "~/notes"))
+(markdown-datatable-state-tags-set '("todo" "next" "doing" "landed" "parked"))
 @end example
+The name @code{markdown-agenda}, the name the datatable had before,
+still opens the default view, for one release.
+
 
 In a buffer whose major mode is @code{markdown} every tag is
 coloured, on a heading and in a line of prose alike: a tag is a word
-after @samp{#}, read by the rule above.  The agenda reads headings
+after @samp{#}, read by the rule above.  The datatable reads headings
 only, so a state tag in a line of prose is coloured and is no task.  A
 tag is not coloured where it stands in code: on a line of a fenced
 block of code, or in a span of inline code (between two runs of
