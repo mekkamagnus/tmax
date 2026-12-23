@@ -534,4 +534,13 @@ three files of main — which no row of the piece reads — and the papers of th
 
 ### The landing
 
-LANDING-LINE
+- **Landed on main `630270e4` on 2026-12-23 at 11:51**: `git push origin issue-811-b:main`, without force, a fast-forward
+  of `02af526f` (the code head `22ced1cd`; the two commits after it are papers). `check-content --from origin/main --to
+  HEAD`: exit 0, read alone. Main had not moved a fifth time at the push (read before and after).
+- **ONE comment on #811** (`GRADE/811b/comment-811.md`), read whole before it went — four faults of the draft were found
+  by that reading (a backtick inside a backtick; 29 findings, not 26; "no suite had ever run" was false: nobody had run
+  those files ON THE BRANCH; a range of measures): it says that C-5 of the first piece is REPLACED, names the decisions
+  of the user and the later piece of Q-8 by its eight areas, and says the lead files it.
+  https://github.com/mekkamagnus/tmax/issues/811#issuecomment-7978471344. **The issue stays open.**
+- The stale `origin/issue-811-b` (at `9436d47e`) is the lead's to drop; the local branch is at the head that landed plus
+  the Status commit.

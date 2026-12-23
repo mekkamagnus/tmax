@@ -5,8 +5,12 @@
 - **Status**: built (2026-12-22, 23:25); measured before round 1 (RECORD-811, M-3; one defect of C-2 found and fixed);
   **round 1: 8/10** (C-8 on one MAJOR finding: the welcome of a first run WAITS for a key — measured, M-4); the twenty-two
   findings of the round fixed (RECORD-811, "Round 1"); **round 2: 9/10 — THE BAR** (every criterion met; its four MINOR
-  findings fixed at the bar); 35 rows green alone. Not landed yet: the chain runs next (C-11).
-- **Branch**: `issue-811-b`, from `origin/main` `202b0631`, rebased on `2a4df20a` on 2026-12-23.
+  findings fixed at the bar); 36 rows green alone. **LANDED on main `630270e4` on 2026-12-23 at 11:51** (the code head
+  `22ced1cd`), grade 9 at round 2; piece 1b of the three before the list: **the issue stays open** (piece 2: the list on
+  `SPC x a`; piece 3: the `*Agents*` buffer; and the later piece of Q-8, its own issue, filed by the lead). The evidence:
+  RECORD-811, "The landing on B" (C-11: the suite by name twice, then the comparison by delta by the decision of the
+  lead of 2026-12-23 at 10:25). [The comment on #811](https://github.com/mekkamagnus/tmax/issues/811#issuecomment-7978471344).
+- **Branch**: `issue-811-b`, from `origin/main` `202b0631`, rebased four times on 2026-12-23 (the last: `02af526f`).
 
 ## Goal
 
