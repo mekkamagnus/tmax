@@ -217,7 +217,7 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
     home = undefined;
   });
 
-  test("C-5 agent-hooks-install appends beside herdr's entries, writes the script, and is a no-op twice", { timeout: 60_000 }, () => {
+  test("C-5 agent-hooks-install appends beside herdr's entries and writes the script; a second install over what the FIRST wrote leaves the four files as they are", { timeout: 60_000 }, () => {
     executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
     executeTlisp(piece.ed, "(agent-hooks-install)");
     const claude = JSON.parse(readFileSync(join(home!, ".claude", "settings.json"), "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> };
@@ -234,8 +234,9 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
     const script = readFileSync(join(home!, ".claude", "hooks", "tmax-agent-report.sh"), "utf8");
     expect(script).toContain("TMAX_AGENT_SOCKET");
     expect(readFileSync(join(home!, ".codex", "hooks", "tmax-agent-report.sh"), "utf8")).toContain("TMAX_AGENT_SOCKET");
-    // a second install changes NOTHING: the four files byte for byte what the first install left (the script
-    // included: codex keeps a trust by hook, and a file that is rewritten asks for it again)
+    // a second install over the files the FIRST install wrote leaves them byte for byte. (This alone is a weak
+    // witness: it stayed green on an installer that rewrote the config each time, because the rewrite gave the
+    // same bytes back. The row after this one is the one that sees the rewrite: a file in the layout of the USER.)
     const files = [".claude/settings.json", ".codex/hooks.json", ".claude/hooks/tmax-agent-report.sh", ".codex/hooks/tmax-agent-report.sh"];
     const before = files.map((file) => readFileSync(join(home!, file), "utf8"));
     executeTlisp(piece.ed, "(agent-hooks-install)");

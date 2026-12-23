@@ -147,6 +147,18 @@ beside it. The clock is local.
   integration is not a hook file: a TypeScript EXTENSION pi loads from `~/.pi/agent/extensions/` (the settings
   file of pi carries no key for it: the folder is the registry), an API of events in a script of its own. Wiring
   pi is a THIRD mechanism (another file type, another registry, an async API), not the script of the two others.
+- **The red of M-15, SEEN** (2026-12-23 at 18:43, the suite of the other tab ended: the load 81 at the start,
+  101 at the end; `logs/red-c5-old-installer-2.log`): the installer of `438829e9` put back from its commit, the
+  two rows of C-5 run ALONE against it — 1 pass, 1 fail, and no `timed out` in the log. The new row is red at
+  its line 265 by the DEFECT: the config of the user, which already carried every entry of tmax, was written over
+  (the four-space layout of the user became the serialisation of tmax: 36 lines against 1). The fixed installer
+  brought back from `c0c37d11`, the WHOLE file of the piece alone (`logs/build-3-fixed-installer.log`, the load
+  101): **11 pass, 0 fail**, no `timed out`.
+- **A correction of the title of the first row of C-5**: it said "a no-op twice" and it stayed GREEN on the old
+  installer, which rewrote the config at each install — because the rewrite gave the same bytes back. The title now
+  says what the row sees (a second install over the files the FIRST install wrote), and the row that sees the
+  rewrite is the second. **A witness is asked of the code it is meant to catch**: a row that passes on the
+  defective code does not prove the fix.
 
 ## Round 1 — 2026-12-23
 
