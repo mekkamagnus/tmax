@@ -1,6 +1,6 @@
 # SPEC-840 — markdown-mode colours #tags inline (per-line, the agenda tag rule, a settable palette) (#840)
 
-Status: landed on main, grade 9 at round 2 (glm-5.4[1m]); the code head `1c4d5675` and the heavy runs of the end on it (`e2`, the walks `w1` and `w2` before the second rebase: their delta touched no line of the piece); the branch `issue-840`, on main `c3afc0b6`
+Status: landed on main `b7613d51` on 2026-12-23 at 08:03, grade 9 at round 2 (glm-5.4[1m]); the code head `1c4d5675`, the heavy runs of the end on it (`e2`; the walks `w1` and `w2` before the second rebase: their delta touched no line of the piece); the issue is closed; the comment: https://github.com/mekkamagnus/tmax/issues/840#issuecomment-7972744023
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-840-markdown-tags-coloured.md` beside this file. This file changes only when

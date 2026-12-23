@@ -382,5 +382,7 @@ does not make is written `none`, with its reason in a clause.
   - **Typechecks:** src, test, whole: exit 0. Logs: `GRADE/840/landing/e2-typecheck-*.log`.
   - **The content check:** `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` at exit 0 just
     before the push: read in the commit of the Status that follows the landing.
-  - **Landing:** the code head `1c4d5675` on main `c3afc0b6`, grade 9 at round 2 (glm-5.4[1m]). The comment on the
-    issue: posted at the landing; its link is in the commit of the Status that follows it, as #807 did.
+  - **Landing:** main `b7613d51` (the code head `1c4d5675`, on main `c3afc0b6`), at 08:03 on 2026-12-23; the content
+    check exit 0 just before the push (`GRADE/840/logs/check-content-land.log`); grade 9 at round 2 (glm-5.4[1m]).
+    The comment on the issue, which closes it:
+    https://github.com/mekkamagnus/tmax/issues/840#issuecomment-7972744023
