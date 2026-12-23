@@ -1,9 +1,11 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createEditorFixture, executeTlisp } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { DefaultSocketStandIn } from "../helpers/default-socket-standin.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 import type { TerminalManager } from "../../src/core/terminal-manager.ts";
 import { agentDeps } from "../../src/editor/api/agent-ops.ts";
@@ -72,6 +74,10 @@ beforeAll(() => {
   piece = { ed: undefined as unknown as Editor, work, bin: join(work, "bin") };
   symlinkSync("/bin/sleep", join(work, "bin", "claude"));
   symlinkSync("/bin/sleep", join(work, "bin", "codex"));
+  // a shell that runs the stand-in claude in the foreground (not by exec: a shell that becomes its program is no
+  // program of the family) and prints nothing: a terminal started with it runs an agent and never wrote
+  writeFileSync(join(work, "silent-claude"), `#!/bin/sh\n'${join(work, "bin", "claude")}' 60\n`);
+  chmodSync(join(work, "silent-claude"), 0o755);
 });
 beforeEach(async () => {
   process.env.SHELL = "/bin/sh";
@@ -185,6 +191,37 @@ describe("#811 piece 3 — the service and the merge, in the editor of the proce
     expect(agentOf(id)!).toMatchObject({ status: "working", session: "s-new" });
   });
 
+  test("C-3 the label names who answers: a report that maps no state leaves the label of the screen; a report that stands is named in it; a terminal that NEVER WROTE keeps its report standing", { timeout: 60_000 }, async () => {
+    const id = await withStandIn();
+    feed(id, `\x1b]0;${BUSY_TITLE}\x07`);
+    await sleep(100);
+    expect(agentOf(id)).toMatchObject({ status: "working", label: "osc_title_working" });
+    deliver("claude", id, { session_id: "s-1", hook_event_name: "SessionStart" });
+    expect(agentOf(id)).toMatchObject({ status: "working", label: "osc_title_working", session: "s-1" });
+    deliver("claude", id, { session_id: "s-1", hook_event_name: "Stop" });
+    expect(agentOf(id)).toMatchObject({ status: "done", label: "report:stop" });
+    // a terminal whose shell is the stand-in claude and prints nothing: it never wrote (output-ago nil), and
+    // what it reported stands — nothing on the screen is newer than the report
+    const shellBefore = process.env.SHELL;
+    process.env.SHELL = join(piece.work, "silent-claude");
+    try {
+      const quiet = String(plain(executeTlisp(piece.ed, `(shell ${JSON.stringify(join(piece.work, "one"))})`)));
+      expect(quiet.startsWith("term-")).toBe(true);
+      opened.push(quiet);
+      // the program of the terminal is read first (the stand-in in its family), as the other rows read it; THEN
+      // that it never wrote (a first read of output-ago is nil before any shell has started: it proves nothing alone)
+      const factOf = (key: string): unknown => plain(executeTlisp(piece.ed, `(hashmap-get (terminal-facts ${JSON.stringify(quiet)}) ${JSON.stringify(key)})`));
+      await waitFor(() => factOf("programs"), (programs) => Array.isArray(programs) && programs.includes("claude"), "the stand-in in the family of the terminal that never wrote");
+      await sleep(400);
+      expect(factOf("output-ago")).toBeNull();
+      expect(agentOf(quiet)).toMatchObject({ agent: "claude", status: "idle", session: null });
+      deliver("claude", quiet, { session_id: "s-quiet", hook_event_name: "Stop" });
+      expect(agentOf(quiet)).toMatchObject({ status: "done", label: "report:stop", session: "s-quiet" });
+    } finally {
+      if (shellBefore === undefined) delete process.env.SHELL; else process.env.SHELL = shellBefore;
+    }
+  });
+
   test("C-4 the store survives a restart: save, forget, load — the same session answers", () => {
     const id = "term-persist-1";
     deliver("claude", id, { session_id: "s-keep", hook_event_name: "SessionStart" }, 1_000);
@@ -226,10 +263,20 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
     expect(claude.hooks.SessionStart!.length).toBe(2);
     expect(claude.hooks.SessionStart![0]!.hooks[0]!.command).toContain("herdr-agent-state.sh");
     expect(claude.hooks.SessionStart![1]!.hooks[0]!.command).toContain("tmax-agent-report.sh");
+    // the entry of tmax names the script by its ABSOLUTE name (the links resolved): a `~` between quotes is
+    // opened by the file primitives of tmax alone, not by the shell of an agent (the installer of the first build
+    // wrote `sh '~/.claude/hooks/tmax-agent-report.sh' claude`: read in the hooks of a private HOME by the walk
+    // of the kit on the real agent)
+    const absolute = (rel: string): string => realpathSync(join(home!, rel));
+    expect(claude.hooks.SessionStart![1]!.hooks[0]!.command).toBe(`sh '${absolute(".claude/hooks/tmax-agent-report.sh")}' claude`);
+    expect(claude.hooks.Stop![0]!.hooks[0]!.command).toBe(`sh '${absolute(".claude/hooks/tmax-agent-report.sh")}' claude`);
+    expect(codex.hooks.SessionStart![1]!.hooks[0]!.command).toBe(`sh '${absolute(".codex/hooks/tmax-agent-report.sh")}' codex`);
     expect(claude.hooks.Stop!.length).toBe(1);
     expect(claude.hooks.Stop![0]!.hooks[0]!.command).toContain("tmax-agent-report.sh");
     expect(codex.hooks.SessionStart!.length).toBe(2);
     expect(codex.hooks.SessionStart![1]!.hooks[0]!.command).toContain("tmax-agent-report.sh");
+    expect(codex.hooks.Stop!.length).toBe(1);
+    expect(codex.hooks.Stop![0]!.hooks[0]!.command).toContain("tmax-agent-report.sh");
     // the script exists and names its agent
     const script = readFileSync(join(home!, ".claude", "hooks", "tmax-agent-report.sh"), "utf8");
     expect(script).toContain("TMAX_AGENT_SOCKET");
@@ -267,6 +314,20 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
     expect(readFileSync(dest, "utf8")).not.toBe(older);
     expect(readFileSync(dest, "utf8")).toContain("TMAX_AGENT_SOCKET");
   });
+
+  test("C-5 a second install writes NOTHING: the four files keep the time of their last change (a file rewritten into the same bytes would be seen here; Codex keeps a trust by hook, and a script that changes is asked for again)", { timeout: 60_000 }, async () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    const files = [".claude/settings.json", ".codex/hooks.json", ".claude/hooks/tmax-agent-report.sh", ".codex/hooks/tmax-agent-report.sh"];
+    const changed = (): number[] => files.map((file) => statSync(join(home!, file)).mtimeMs);
+    const first = changed();
+    await sleep(50);
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    expect(changed()).toEqual(first);
+    // the witness of the row: a file that IS written again gets a new time (the clock of the file system moves)
+    writeFileSync(join(home!, ".claude", "settings.json"), readFileSync(join(home!, ".claude", "settings.json"), "utf8"));
+    expect(changed()[0]).toBeGreaterThan(first[0]!);
+  });
 });
 
 /** ── the daemon of the test's own process ───────────────────────────────────────────────────────────── */
@@ -285,6 +346,11 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
     // the client the hook script calls: a wrapper that runs the repo's tmaxclient with the bun of this test
     writeFileSync(join(vault!, "bin", "tmaxclient"), `#!/bin/sh\nexec '${BUN}' '${join(REPO, "bin", "tmaxclient")}' "$@"\n`);
     chmodSync(join(vault!, "bin", "tmaxclient"), 0o755);
+    // the OTHER name of the client: on a machine where tmax is installed no `tmaxclient` is on the PATH, only the
+    // launcher `tmax` (measured, RECORD-811 M-23: under the PATH of the account the hook ended at its guard and wrote
+    // nothing). Its own folder: the rows that use it name a PATH with no tmaxclient in it.
+    mkdirSync(join(vault!, "bin-tmax"));
+    symlinkSync(join(REPO, "bin", "tmax"), join(vault!, "bin-tmax", "tmax"));
     process.env.HOME = home;
     process.env.SHELL = "/bin/sh";
     process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
@@ -312,8 +378,9 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
   });
 
   const socketOf = (): string => (server as unknown as { socketPath: string }).socketPath;
-  const observer = async (): Promise<{ evalIn: (code: string) => Promise<string>; stop: () => Promise<void> }> => {
-    const ed = new RemoteEditor(socketOf());
+  /** An observer on the daemon of this test, or on another socket (the stand-in for the default one). */
+  const observer = async (socket: string = socketOf()): Promise<{ evalIn: (code: string) => Promise<string>; stop: () => Promise<void> }> => {
+    const ed = new RemoteEditor(socket);
     await ed.start();
     return {
       evalIn: async (code: string): Promise<string> => String(plain(await (ed as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code }))),
@@ -326,18 +393,25 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
    *  own timeout, the report lost, the daemon's answer EPIPE). The real entry `bin/tmaxclient` is started through
    *  the hook script: its private HOME, TMPDIR and TMAX_SOCKET are typed in the environment of THIS spawn, each by
    *  itself (the standing rule: never the home, the temp folder or the socket of the account). */
-  const hook = async (script: string, agent: string, stdin: string, env: Record<string, string>): Promise<{ exit: number; stdout: string }> => {
-    const proc = Bun.spawn(["sh", script, agent], {
-      env: { ...process.env, PATH: `${join(vault!, "bin")}:${process.env.PATH ?? ""}`, HOME: home!, TMPDIR: vault!, TMAX_SOCKET: socketOf(), ...env },
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "pipe",
-    });
+  /** The PATH of a child of the rows: the bun of this test (the launcher `bin/tmax` is a script that execs `bun`),
+   *  then the folder of the client NAME, then the PATH of the run. */
+  const pathWith = (folder: string): string => `${join(BUN, "..")}:${folder}:${process.env.PATH ?? ""}`;
+  /** A child with its streams: what `command` printed and how it ended. */
+  const spawnOf = async (command: string[], env: Record<string, string>, stdin: string): Promise<{ exit: number; stdout: string; stderr: string }> => {
+    const proc = Bun.spawn(command, { env, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
     proc.stdin.write(stdin);
     proc.stdin.end();
-    const [stdout, exit] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-    return { exit: exit ?? 1, stdout };
+    const [stdout, stderr, exit] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+    return { exit: exit ?? 1, stdout, stderr };
   };
+  const hook = async (script: string, agent: string, stdin: string, env: Record<string, string>): Promise<{ exit: number; stdout: string }> => {
+    const run = await spawnOf(["sh", script, agent], { ...process.env, PATH: pathWith(join(vault!, "bin")), HOME: home!, TMPDIR: vault!, TMAX_SOCKET: socketOf(), ...env }, stdin);
+    return { exit: run.exit, stdout: run.stdout };
+  };
+  /** The session of the report of one terminal as the daemon keeps it, or "none" while there is no report. */
+  const sessionVia = (ed: Awaited<ReturnType<typeof observer>>, id: string): Promise<string> => ed.evalIn(`(let ((r (agent-reports ${JSON.stringify(id)}))) (if (null r) "none" (hashmap-get r "session")))`);
+  /** The environment of a hook of this test without the socket of the run in it (the hook names its own). */
+  const hookEnv = (folder: string, extra: Record<string, string>): Record<string, string> => ({ PATH: pathWith(folder), HOME: home!, TMPDIR: vault!, LANG: process.env.LANG ?? "en_US.UTF-8", ...extra });
 
   test("C-1 a terminal of a daemon that names its socket carries TMAX_AGENT_SOCKET and TMAX_AGENT_TERMINAL in its shell's environment", { timeout: 60_000 }, async () => {
     const ed = await observer();
@@ -375,6 +449,128 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
       const quiet = await hook(script, "claude", JSON.stringify({ session_id: "s-none", hook_event_name: "SessionStart" }), {});
       expect(quiet.exit).toBe(0);
       expect(await ed.evalIn(`(hashmap-get (agent-reports ${lisp(id)}) "session")`)).toBe("s-live");
+    } finally { await ed.stop(); }
+  });
+
+  test("C-2 the hook reaches the daemon with no tmaxclient on the PATH: it calls the launcher `tmax`, which hands the verb to its client (a machine where tmax is installed has that name alone)", { timeout: 90_000 }, async () => {
+    const ed = await observer();
+    try {
+      const id = await ed.evalIn("(shell-start)");
+      const script = await ed.evalIn("(tmax-agent-hook-path)");
+      // the PATH holds `tmax` (the launcher bin/tmax of this tree) and NO tmaxclient: the shape of an installed tmax
+      const env = { ...process.env, PATH: pathWith(join(vault!, "bin-tmax")), HOME: home!, TMPDIR: vault!, TMAX_SOCKET: socketOf(), TMAX_AGENT_SOCKET: socketOf(), TMAX_AGENT_TERMINAL: id };
+      expect(Bun.spawnSync(["/bin/sh", "-c", "command -v tmaxclient"], { env }).exitCode).not.toBe(0);
+      expect(Bun.spawnSync(["/bin/sh", "-c", "command -v tmax"], { env }).stdout.toString().trim()).toBe(join(vault!, "bin-tmax", "tmax"));
+      // the read says "none" while no report is there: the row ends on its own wait, not on an error of the eval
+      const sessionOf = (id: string): Promise<string> => ed.evalIn(`(let ((r (agent-reports ${lisp(id)}))) (if (null r) "none" (hashmap-get r "session")))`);
+      expect(await sessionOf(id)).toBe("none");
+      const start = await spawnOf(["sh", script, "claude"], env, JSON.stringify({ session_id: "s-launcher", hook_event_name: "SessionStart" }));
+      expect(start.exit).toBe(0);
+      await waitFor(() => sessionOf(id), (session) => session === "s-launcher", "the report delivered through the launcher");
+      expect(await ed.evalIn(`(hashmap-get (agent-reports ${lisp(id)}) "event")`)).toBe("session-start");
+    } finally { await ed.stop(); }
+  });
+
+  test("C-2 `tmax --agent-report` is a call of the client's door: it delivers to the daemon its socket names, and where nobody listens it starts nothing (no daemon, no socket file, no lock)", { timeout: 90_000 }, async () => {
+    const ed = await observer();
+    try {
+      const id = await ed.evalIn("(shell-start)");
+      const trio = { HOME: home!, TMPDIR: vault!, LANG: process.env.LANG ?? "en_US.UTF-8" };
+      const words = ["--not-private", "--agent-report", "--agent", "claude", "--terminal", id];
+      const payload = JSON.stringify({ session_id: "s-by-tmax", hook_event_name: "SessionStart" });
+      // the read says "none" while no report is there
+      const sessionOf = (): Promise<string> => ed.evalIn(`(let ((r (agent-reports ${lisp(id)}))) (if (null r) "none" (hashmap-get r "session")))`);
+      // the launcher bin/tmax of this tree, the settings typed in its env, the socket the daemon of this test listens on
+      const delivered = await spawnOf(["/bin/bash", join(REPO, "bin", "tmax"), ...words], { ...trio, PATH: pathWith(join(vault!, "bin")), TMAX_SOCKET: socketOf() }, payload);
+      expect(delivered.stderr).toBe("");
+      await waitFor(() => sessionOf(), (session) => session === "s-by-tmax", "the report delivered through tmax");
+      // a socket where nobody listens: the call fails, and nothing is started for it
+      const nobody = join(vault!, "nobody-s");
+      const refused = await spawnOf(["/bin/bash", join(REPO, "bin", "tmax"), ...words], { ...trio, PATH: pathWith(join(vault!, "bin")), TMAX_SOCKET: nobody }, payload);
+      expect(refused.exit).not.toBe(0);
+      expect(refused.stderr).toMatch(/not running|cannot reach|ECONNREFUSED|ENOENT/);
+      await sleep(1_500);
+      expect(existsSync(nobody)).toBe(false);
+      expect(existsSync(`${nobody}.lock`)).toBe(false);
+      expect(await sessionOf()).toBe("s-by-tmax");
+    } finally { await ed.stop(); }
+  });
+
+  test("C-2 the hook writes ONLY to the socket the terminal names: with TMAX_SOCKET naming ANOTHER socket in the environment of the hook, the report reaches the daemon that named the terminal — through tmaxclient and through tmax — and the other socket is never written to", { timeout: 90_000 }, async () => {
+    const ed = await observer();
+    // the other socket: a listener that keeps every byte it is sent and answers nothing
+    const other = join(vault!, "other-s");
+    let written = "";
+    const otherServer = createServer((connection) => { connection.on("data", (data) => { written += data.toString(); }); });
+    await new Promise<void>((resolve) => otherServer.listen(other, () => resolve()));
+    try {
+      const id = await ed.evalIn("(shell-start)");
+      const script = await ed.evalIn("(tmax-agent-hook-path)");
+      for (const folder of [join(vault!, "bin"), join(vault!, "bin-tmax")]) {
+        const session = `s-only-${basename(folder)}`;
+        const run = await spawnOf(["sh", script, "claude"], hookEnv(folder, { TMAX_SOCKET: other, TMAX_AGENT_SOCKET: socketOf(), TMAX_AGENT_TERMINAL: id }), JSON.stringify({ session_id: session, hook_event_name: "SessionStart" }));
+        expect(run.exit).toBe(0);
+        await waitFor(() => sessionVia(ed, id), (s) => s === session, `the report on the daemon that named the terminal (the client of ${basename(folder)})`);
+      }
+      expect(written).toBe("");
+    } finally { await new Promise<void>((resolve) => otherServer.close(() => resolve())); await ed.stop(); }
+  });
+
+  test("C-2 the terminal of the USER'S OWN EDITOR: on the socket that is the default one (a stand-in for it), with no TMAX_SOCKET in the environment of the hook, the report is delivered by --not-private alone", { timeout: 90_000 }, async () => {
+    const standIn = DefaultSocketStandIn.reserve();
+    let own: TmaxServer | undefined;
+    try {
+      own = new TmaxServer(standIn.socket, true);
+      await own.start();
+      const ed = await observer(standIn.socket);
+      try {
+        const id = await ed.evalIn("(shell-start)");
+        const script = await ed.evalIn("(tmax-agent-hook-path)");
+        const run = await spawnOf(["sh", script, "claude"], hookEnv(join(vault!, "bin-tmax"), { ...standIn.env(), TMAX_AGENT_SOCKET: standIn.socket, TMAX_AGENT_TERMINAL: id }), JSON.stringify({ session_id: "s-own-editor", hook_event_name: "SessionStart" }));
+        expect(run.exit).toBe(0);
+        await waitFor(() => sessionVia(ed, id), (s) => s === "s-own-editor", "the report on the daemon of the default socket");
+      } finally { await ed.stop(); }
+    } finally {
+      try { await (own as unknown as { shutdown?: () => Promise<void> } | undefined)?.shutdown?.(); } catch { /* already gone */ }
+      own = undefined;
+      standIn.clear();
+      standIn.release();
+    }
+  });
+
+  test("C-2 the three guards of the hook: without the socket of the terminal, without its id, without the agent, the hook starts NO client and ends 0", { timeout: 60_000 }, async () => {
+    const ed = await observer();
+    try {
+      const id = await ed.evalIn("(shell-start)");
+      const script = await ed.evalIn("(tmax-agent-hook-path)");
+      // both names of the client are a canary: a script that writes that it was called
+      const canary = join(vault!, "canary");
+      mkdirSync(canary);
+      for (const name of ["tmaxclient", "tmax"]) { writeFileSync(join(canary, name), `#!/bin/sh\necho "${name}\\n" >> '${join(canary, "called")}'\nexit 0\n`); chmodSync(join(canary, name), 0o755); }
+      const called = join(canary, "called");
+      const both = { TMAX_AGENT_SOCKET: socketOf(), TMAX_AGENT_TERMINAL: id };
+      const payload = JSON.stringify({ session_id: "s-guard", hook_event_name: "SessionStart" });
+      const noSocket = await spawnOf(["sh", script, "claude"], hookEnv(canary, { ...both, TMAX_AGENT_SOCKET: "" }), payload);
+      const noTerminal = await spawnOf(["sh", script, "claude"], hookEnv(canary, { ...both, TMAX_AGENT_TERMINAL: "" }), payload);
+      const noAgent = await spawnOf(["sh", script], hookEnv(canary, both), payload);
+      expect([noSocket.exit, noTerminal.exit, noAgent.exit]).toEqual([0, 0, 0]);
+      expect(existsSync(called)).toBe(false);
+      expect(await sessionVia(ed, id)).toBe("none");
+    } finally { await ed.stop(); }
+  });
+
+  test("C-2 the client refuses --agent-report without --agent and without --terminal before anything is sent; through tmaxclient and through tmax", { timeout: 60_000 }, async () => {
+    const ed = await observer();
+    try {
+      const trio = { HOME: home!, TMPDIR: vault!, LANG: process.env.LANG ?? "en_US.UTF-8", TMAX_SOCKET: socketOf() };
+      const payload = JSON.stringify({ session_id: "s-refused", hook_event_name: "SessionStart" });
+      const byClient = await spawnOf([BUN, join(REPO, "bin", "tmaxclient"), "--agent-report", "--terminal", "term-nobody"], { ...trio, PATH: pathWith(join(vault!, "bin")) }, payload);
+      const byTmax = await spawnOf(["/bin/bash", join(REPO, "bin", "tmax"), "--agent-report", "--agent", "claude"], { ...trio, PATH: pathWith(join(vault!, "bin")) }, payload);
+      expect(byClient.exit).toBe(1);
+      expect(byClient.stderr).toContain("--agent-report requires --agent and --terminal");
+      expect(byTmax.exit).toBe(1);
+      expect(byTmax.stderr).toContain("--agent-report requires --agent and --terminal");
+      expect(await ed.evalIn("(length (agent-reports))")).toBe("0");
     } finally { await ed.stop(); }
   });
 

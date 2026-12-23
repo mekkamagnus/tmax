@@ -34,7 +34,7 @@ These operate directly on the daemon's editor state:
 | `--status` | `status` | Query daemon state |
 | `--list-buffers` | `list-buffers` | List all buffers |
 | `--kill-buffer NAME` | `kill-buffer` | Kill a buffer |
-| `--agent-report --agent A --terminal T` (#811 piece 3; stdin = the hook JSON) | `agent-report` | Record an agent's self-report (the hook of an agent calls this; `--not-private`: it means the daemon that named its terminal) |
+| `--agent-report --agent A --terminal T` (#811 piece 3; stdin = the hook JSON) | `agent-report` | Record an agent's self-report (the hook of an agent calls this; `--not-private`: it means the daemon that named its terminal). The launcher `tmax` hands the verb to the client as it hands the diagnostic flags, and starts nothing: the hook calls `tmaxclient` when it is on the PATH, else `tmax` |
 | `filename` | `open` | Open file in editor |
 
 Stateless keypresses (`--key` without `--frame`) mutate the editor directly, then call `syncEditorToAllFrames()` to push state to all connected TUI frames.

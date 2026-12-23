@@ -84,11 +84,18 @@ file was written, nil when there was nothing to add."
         (write-file-content path (string-append (json-encode (agent-hooks-assoc-set "hooks" merged config)) "\n"))
         t))))
 
+(defun agent-hooks-opened (path)
+  "PATH as the shell of an agent opens it: the absolute name the system gives it, or PATH itself when the system
+names none. A leading `~' is expanded by the file primitives of tmax alone: between the quotes of a hook's command
+`sh' does not open it."
+  (let ((named (file-realpath path)))
+    (if (string= named "") path named)))
+
 (defun agent-hooks-install-for (script agent config-name events)
   "One agent: the hook SCRIPT beside its config (the folder made when absent), then the entries in its
 CONFIG-NAME. The script is written only when it is not there or is not the one of tmax: a file that is already
-the hook is not rewritten (codex keeps a trust by hook, and a file that changes is asked for again). The place
-of the script, for the record."
+the hook is not rewritten (codex keeps a trust by hook, and a file that changes is asked for again). The entries
+name the script by its absolute name. The place of the script, for the record."
   (let* ((dot (string-append "~/." agent))
          (hooks-dir (string-append dot "/hooks"))
          (dest (string-append hooks-dir "/tmax-agent-report.sh"))
@@ -97,7 +104,7 @@ of the script, for the record."
       (unless (file-exists-p hooks-dir) (file-mkdir hooks-dir))
       (unless (and (file-exists-p dest) (equal (read-file-content dest) text))
         (write-file-content dest text))
-      (agent-hooks-config-write (string-append dot "/" config-name) dest agent events)
+      (agent-hooks-config-write (string-append dot "/" config-name) (agent-hooks-opened dest) agent events)
       dest)))
 
 (defun agent-hooks-install ()

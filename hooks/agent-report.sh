@@ -12,11 +12,19 @@
 # The hook JSON the agent writes on stdin is forwarded unparsed; the daemon reads it.
 # A hook never fails its agent: whatever is missing or fails, this hook ends 0.
 
-agent="${1:-}"
-[ -n "$agent" ] || exit 0
-[ -n "${TMAX_AGENT_SOCKET:-}" ] || exit 0
-[ -n "${TMAX_AGENT_TERMINAL:-}" ] || exit 0
-command -v tmaxclient >/dev/null 2>&1 || exit 0
+# End quietly, AFTER reading the JSON the agent writes: a hook that ends with its stdin unread makes the write
+# of the agent fail (EPIPE — seen by the rows of this piece; Claude Code 2.1.329 shows nothing of it on its screen).
+quiet() { cat >/dev/null 2>&1; exit 0; }
 
-tmaxclient --not-private -s "$TMAX_AGENT_SOCKET" --agent-report --agent "$agent" --terminal "$TMAX_AGENT_TERMINAL" >/dev/null 2>&1
+# The client of tmax is called by name: tmaxclient when it is on the PATH (a tree of sources), else the
+# launcher tmax (the name a machine where tmax is installed has: it hands --agent-report to its client).
+# Neither on the PATH: nothing is written.
+client="$(command -v tmaxclient || command -v tmax)" || quiet
+
+agent="${1:-}"
+[ -n "$agent" ] || quiet
+[ -n "${TMAX_AGENT_SOCKET:-}" ] || quiet
+[ -n "${TMAX_AGENT_TERMINAL:-}" ] || quiet
+
+"$client" --not-private -s "$TMAX_AGENT_SOCKET" --agent-report --agent "$agent" --terminal "$TMAX_AGENT_TERMINAL" >/dev/null 2>&1
 exit 0

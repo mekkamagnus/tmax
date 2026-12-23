@@ -274,8 +274,9 @@ describe("#502: what a command line is", () => {
     };
     // What the launcher's own source handles among the guarded verbs (its pass-through and its `--workspace-kill`), and what it adds.
     const launcherVerbs = launcherGuardedVerbs(readFileSync(join(REPO, "src", "cli", "launcher.ts"), "utf8"));
-    // #505: --stop is a guarded verb of both doors now.
-    expect(launcherVerbs).toEqual(["--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--stop", "--test", "--workspace", "--workspace-kill", "--workspaces", "-e", "-w"]);
+    // #505: --stop is a guarded verb of both doors now. Piece 3 of #811: --agent-report is one of both too (the
+    // hook of an agent calls `tmax` by that name where no tmaxclient is on the PATH).
+    expect(launcherVerbs).toEqual(["--agent-report", "--backtrace", "--capture", "--capture-html", "--daemon", "--last-error", "--list-buffers", "--stop", "--test", "--workspace", "--workspace-kill", "--workspaces", "-e", "-w"]);
     expect(countOf("Guarded verbs of the launcher")).toBe(launcherVerbs.length);
     expect(countOf("Guarded verbs of the client")).toBe(GUARDED_FLAGS.size);
     const free = countOf("Calls that start nothing or open the editor \\(free\\)");

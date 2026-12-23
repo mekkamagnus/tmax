@@ -348,6 +348,15 @@ export async function runLauncher(argv: string[], guard: GuardDeps = realGuardDe
     console.error("Error: unknown flag '--workspace-new'. Use --help for usage.");
     process.exit(1);
   }
+  // #811 piece 3: the verb of the hook of an agent is one-shot too, and it NAMES ITS OWN SOCKET: the daemon
+  // that runs the terminal of the agent named it (TMAX_AGENT_SOCKET). The original argv goes whole, so that
+  // the socket the hook typed stands first in the client's door — the diagnostic flags below get the socket
+  // of TMAX_SOCKET put before theirs (#502, C-19). No auto-start: a hook never starts a daemon. On a machine
+  // where tmax is installed no `tmaxclient` is on the PATH: the hook calls `tmax` by that name.
+  if (args.includes('--agent-report')) {
+    await runTmaxClient(forClient(args), guard);
+    process.exit(0);
+  }
   for (const arg of args) {
     if (DIAGNOSTIC_FLAGS.has(arg)) {
       await runTmaxClient(forClient(['-s', SOCKET, ...args]), guard);

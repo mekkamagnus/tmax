@@ -8150,7 +8150,12 @@ hook script beside the config of each agent (@file{~/.claude/hooks/},
 (herdr's among them) are never touched, and an entry of tmax that is there
 already is not added twice: a second install changes nothing.  The hook is
 harmless outside a terminal of tmax: it writes only where the terminal's
-environment names the socket of its daemon.
+environment names the socket of its daemon.  It calls the client of tmax by
+name: @code{tmaxclient} when it is on the @env{PATH}, and the launcher
+@code{tmax} otherwise; where neither is on the @env{PATH}, it writes nothing.
+Codex asks you to review the hooks before it runs them the first time: at
+your first prompt choose @samp{Trust all and continue}; Claude Code runs them
+at once.
 @example
 (agent-hooks-install)
 @end example

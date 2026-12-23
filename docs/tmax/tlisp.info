@@ -7138,7 +7138,12 @@ which also puts what it writes into a buffer.
      tmax that is there already is not added twice: a second install
      changes nothing.  The hook is harmless outside a terminal of tmax:
      it writes only where the terminal's environment names the socket of
-     its daemon.
+     its daemon.  It calls the client of tmax by name: ‘tmaxclient’ when
+     it is on the ‘PATH’, and the launcher ‘tmax’ otherwise; where
+     neither is on the ‘PATH’, it writes nothing.  Codex asks you to
+     review the hooks before it runs them the first time: at your first
+     prompt choose ‘Trust all and continue’; Claude Code runs them at
+     once.
           (agent-hooks-install)
 
  -- Function: agent-list-preview value
@@ -11247,31 +11252,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes320276
-Node: Editor API --- Folds383545
-Node: Editor API --- Key Bindings394304
-Node: Editor API --- Modules394670
-Node: Editor API --- Hooks401449
-Node: Editor API --- Loading402239
-Node: Editor API --- Syntax403460
-Node: Editor API --- Major Modes424756
-Node: Editor API --- Minor Modes442345
-Node: Editor API --- Plugins448456
-Node: Editor API --- Windows449425
-Node: Editor API --- Registers450220
-Node: Editor API --- LSP451019
-Node: Editor API --- Navigation453188
-Node: Editor API --- Count Prefix471179
-Node: Editor API --- Dired471632
-Node: Editor API --- Replace482342
-Node: Editor API --- Indent483162
-Node: Editor API --- Miscellaneous483787
-Node: Editor API --- AST556167
-Node: Editor API --- Clipboard559736
-Node: Editor API --- Terminal & Viewport560473
-Node: Editor API --- Browse URL566560
-Node: Editor API --- Confirmations570908
-Node: Testing Framework588176
-Node: Index589555
+Node: Editor API --- Folds383910
+Node: Editor API --- Key Bindings394669
+Node: Editor API --- Modules395035
+Node: Editor API --- Hooks401814
+Node: Editor API --- Loading402604
+Node: Editor API --- Syntax403825
+Node: Editor API --- Major Modes425121
+Node: Editor API --- Minor Modes442710
+Node: Editor API --- Plugins448821
+Node: Editor API --- Windows449790
+Node: Editor API --- Registers450585
+Node: Editor API --- LSP451384
+Node: Editor API --- Navigation453553
+Node: Editor API --- Count Prefix471544
+Node: Editor API --- Dired471997
+Node: Editor API --- Replace482707
+Node: Editor API --- Indent483527
+Node: Editor API --- Miscellaneous484152
+Node: Editor API --- AST556532
+Node: Editor API --- Clipboard560101
+Node: Editor API --- Terminal & Viewport560838
+Node: Editor API --- Browse URL566925
+Node: Editor API --- Confirmations571273
+Node: Testing Framework588541
+Node: Index589920
 
 End Tag Table
 
