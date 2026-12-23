@@ -127,4 +127,61 @@ client) and `repl-hist-2.test.ts` (two rows of the real client); their logs
   prompt of the search and the screen at the end shows the history made by keys, the draft `TLISP> dra`
   and no search; the three passes are the two rows whose title says "(as on main)" (in the normal
   state of the REPL, in a buffer of another mode: `M-r` is unbound there on main and after the piece)
-  and the row of the guard of the removal.
+  and the row of the guard of the removal. Two rows were added after that red (the search on an EMPTY prompt,
+  in the editor of the process and through the real client: the path where a replacement over an empty range is
+  refused, M-9): both ran on the clone of main `/tmp/l839m/m` at `1cd8bdd8` with the files copied in
+  (`p3i2-red-first-5.log`, 04:12): 2 fail, each `no prompt of the search` / a wait of 15 s; the copies were
+  removed by their literal names. The rows are 25 in the editor of the process and 9 through the real client.
+- **M-16 — what the rows taught the build, in their order (03:39 to 03:51; `p3i2-rows-1.log`, `p3i2-rows-2.log`,
+  `p3i2-rows-3.log`, `p3i2-rows-client-1.log`, `p3i2-rows-client-2.log`, `p3i2-dbg-1.log`).**
+  (1) A helper given to `mapcar` BY NAME answers `Undefined function` when the function that calls it is reached
+  BY NAME from another module, unless the module exports it (the first run: 19 rows red by
+  `Undefined function: tlisp-repl-history-candidate`): the lambda is inline since.
+  (2) An input handed to the accept that is not in the history: the criterion first said "Down gives the draft
+  typed before"; the module reads the draft AT THE PROMPT whenever the place is the draft's, so what stands there
+  IS the draft. C-4 was corrected in a commit of its own (the input stands as the draft), and a guard that no
+  key could tell (`(>= place 0)`) was not written: it would have been an equivalent mutant.
+  (3) Faults of the ROWS on the built code, each corrected by what the editor answered: a value printed was
+  guessed (a string is printed with its quotes: read now from the evaluation of the same input); the direction of
+  `Up` and `Down` was written turned around in two rows (`Up` recalls the OLDER input, as the manual says); a
+  `.toBe` on an array, twice (the second was probed before it was read: `p3i2-dbg-1.log` shows the editor right);
+  the counter of a list was taken for selected/matches, where it reads MATCHES/TOTAL (`vertico.tlisp`); the
+  message of an unbound key in a buffer without the mode was taken from the message in the REPL
+  (`Unbound key in insert mode: M-r` there). With them the 24 rows of the process were green (`p3i2-rows-3.log`,
+  03:47) and the 8 of the real client (`p3i2-rows-client-2.log`, 03:51).
+  (4) The first search for a helper looked among the builtins of TypeScript alone and found nothing: the
+  inventory of #438 (`OF_438`, read while the two counting files were updated) names `position`, a function of
+  the list library written in T-Lisp. The private recursion of the first build was taken out for it.
+- **M-17 — the first neighbours (03:51 to 04:08; `p3i2-neighbours-a-1.log`: the inventories, the rules of the
+  text and the files that hold a frozen page of apropos, 17 files).** 14 green. `command-docstrings-429`: S-3
+  (the commands: `tlisp-repl-history-search` is missing) and S-4 (1778 received for 1775 expected: three
+  callables more); the title of S-4 said "the 1769 names" where its code expected 1775 on this head (a title of
+  another piece behind its code): both say 1778 since. `tlisp-repl-393`: 1778 received for 1775.
+  `definition-source-426`: its row `D-8 undo and redo change nothing in the source buffer` ended by TIMEOUT
+  (6.3 s for the limit of 5 s; the file ran 199 s) while the baseline of main of another tab held the lock: a red
+  by timeout under a load is read again alone on both trees before it is called anything (M-18).
+- **M-18 — the baseline of main `1cd8bdd8` (`GRADE/839/landing/i2b1-baseline.log`; `b1-baseline.log.refused`).**
+  The first start took the name `b1`, the name of the baseline of piece 1: refused (a log is never written
+  over). Started as `i2b1` at 03:18:40 under the lock: the suite was ended by the limit of the runner (40 m 8 s,
+  exit 124) and NOTHING was written (`main-baseline: … nothing is written`). In the same minutes the tab ran
+  its probes, the red of its rows and its typecheck of the tests. Another tab's baseline of the same head took
+  the lock at 03:58:48 (`tmax.wt-adw056-main2`): its file is the one every tab reads; the tab started nothing
+  more than one file at a time until it ended.
+- **M-19 — the runs before round 1 on the final code (04:35 to 04:50), and two corrections of M-17 and M-18.**
+  (1) M-18 says the tab started nothing but one file at a time: a list of 17 files (M-17), started at 03:51
+  before the tab knew of the other baseline, went on to its end at 04:08 beside it. (2) The baseline of main
+  `1cd8bdd8` was written at 04:34 by that other tab's run (27 failures named in its file): the one the chain
+  of the end compares with. (3) The lock was then taken by a heavy run of the engine tab (read at 04:35:
+  "ADWS9: step 9 of the order of the engine"): every run below is ONE file or a list of at most seventeen,
+  through `GRADE/839/one.ts`. (4) `p3i2-round-1-rows.log`: the 25 rows of the process, 25 pass (10 s).
+  The real client: 8 pass and 1 fail — the row of the popup read a screen HALF DRAWN (the line of the prompt
+  with neither counter nor rows): green in the two runs before under a load, red on the quiet machine; its
+  wait asks since for the counter of the list (`p3i2-round-1-rows-2.log`, `-3`, `-4`: 9 pass, three times).
+  (5) `p3i2-round-1-inventories.log`: `command-docstrings-429` 23 pass, `tlisp-repl-393` 25 pass (as
+  corrected: 1778 and 288), and `definition-source-426` 42 pass in 31 s alone: its red of M-17 was a timeout
+  under the load. (6) `p3i2-round-1-neighbours-a.log` (8 files: the rules of the text, the manuals, the frozen
+  pages of apropos and their counts) and `p3i2-round-1-neighbours-b.log` (17 files: the files that name the
+  module of the REPL, the inventories of the API, the page of a mode, the prompts and the completion): 25
+  files, 25 green. With M-17 the files around the piece are 30, all green on the final code but the two that
+  were corrected and are green since. (7) The three typechecks on the final tree: `typecheck:src` exit 0,
+  `typecheck:test` exit 0, `typecheck` exit 0 (`typecheck-*-p3i2-round-1.log`, 04:49 to 04:50).
