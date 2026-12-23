@@ -1,0 +1,106 @@
+(defmodule editor/agents/hooks
+  (export agent-hooks-install)
+
+;; hooks.tlisp --- #811 piece 3: the hook by which the agents report themselves
+;; (SPEC-811-the-agent-hooks.md). `agent-hooks-install` writes the hook script beside the config of each agent
+;; and appends the entries of tmax into the hooks arrays of that agent (claude: `~/.claude/settings.json`,
+;; codex: `~/.codex/hooks.json`). The entries of another integration (herdr's among them) are NEVER touched:
+;; the entries are appended, and an entry of tmax that is there already is not added twice (a second install
+;; changes nothing). Each hook writes to the socket its own terminal names (TMAX_AGENT_SOCKET), and neither
+;; reads the hooks of the other integration.
+;;
+;; The hooks files are JSON, read and written through `json-read-from-string' and `json-encode': an object is
+;; an ALIST of ("key" value) pairs, and everything here stays in that shape (no hashmap is built). `~' in a
+;; path is expanded by the file primitives against the HOME of the editor (a private HOME in a test).
+
+(defun agent-hooks-assoc (key alist)
+  "The value of KEY in ALIST (the alist `json-read-from-string' answers), or nil when it is not there."
+  (let ((found nil) (rest alist))
+    (while (and (not (null rest)) (null found))
+      (let ((pair (car rest)))
+        (if (and (listp pair) (equal (car pair) key))
+            (setq found (car (cdr pair)))))
+      (setq rest (cdr rest)))
+    found))
+
+(defun agent-hooks-assoc-set (key value alist)
+  "ALIST with KEY at VALUE: the pair replaced when it is there, one added at the end when it is not. A new
+alist is built; the one that came in is not changed."
+  (if (null alist)
+      (list (list key value))
+    (let ((pair (car alist)))
+      (if (and (listp pair) (equal (car pair) key))
+          (cons (list key value) (cdr alist))
+        (cons pair (agent-hooks-assoc-set key value (cdr alist)))))))
+
+(defun agent-hooks-has-tmax-p (groups)
+  "Whether the GROUPS of one event of a hooks array already carry an entry of tmax: a hook whose command names
+the hook script of tmax."
+  (let ((hit nil))
+    (if groups
+        (dolist (group groups)
+          (let ((inner (agent-hooks-assoc "hooks" group)))
+            (if inner
+                (dolist (hook inner)
+                  (let ((command (agent-hooks-assoc "command" hook)))
+                    (if (and command (string-contains-p "tmax-agent-report.sh" command)) (setq hit t))))))))
+    hit))
+
+(defun agent-hooks-array-with-tmax (groups group)
+  "GROUPS with the GROUP of tmax appended, or GROUPS when an entry of tmax is there already."
+  (if (agent-hooks-has-tmax-p groups) groups (append groups (list group))))
+
+(defun agent-hooks-group (script agent)
+  "One group of hooks for the hooks array of an agent: the hook SCRIPT of tmax, the AGENT as its argument."
+  (list (list "hooks" (list (list (list "type" "command")
+                                  (list "command" (string-append "sh '" script "' " agent)))))))
+
+(defun agent-hooks-events-merged (hooks script agent events)
+  "HOOKS (the alist the key `hooks' carries, or an empty one) with the entry of tmax under every event of
+EVENTS. An event that is not there yet is made; one that is there keeps its entries and gains tmax beside them."
+  (if (null events)
+      hooks
+    (let* ((event (car events))
+           (groups (agent-hooks-assoc event hooks))
+           (groups (if groups groups (list)))
+           (merged (agent-hooks-array-with-tmax groups (agent-hooks-group script agent))))
+      (agent-hooks-events-merged (agent-hooks-assoc-set event merged hooks) script agent (cdr events)))))
+
+(defun agent-hooks-config-write (path script agent events)
+  "Read the hooks file at PATH, give it the entries of tmax for every event of EVENTS, and write it back. A
+file that is not there yet starts empty. The entries of another integration are kept: only the events' arrays
+gain one group."
+  (let* ((text (if (file-exists-p path) (read-file-content path) "{}"))
+         (config (json-read-from-string text))
+         (config (if config config (list)))
+         (hooks (agent-hooks-assoc "hooks" config))
+         (hooks (if hooks hooks (list)))
+         (hooks (agent-hooks-events-merged hooks script agent events))
+         (config (agent-hooks-assoc-set "hooks" hooks config)))
+    (write-file-content path (string-append (json-encode config) "\n"))))
+
+(defun agent-hooks-install-for (script agent config-name events)
+  "One agent: the hook SCRIPT beside its config (the folder made when absent), then the entries in its
+CONFIG-NAME. The place of the script, for the record."
+  (let* ((dot (string-append "~/." agent))
+         (hooks-dir (string-append dot "/hooks"))
+         (dest (string-append hooks-dir "/tmax-agent-report.sh")))
+    (progn
+      (unless (file-exists-p hooks-dir) (file-mkdir hooks-dir))
+      (write-file-content dest (read-file-content script))
+      (agent-hooks-config-write (string-append dot "/" config-name) dest agent events)
+      dest)))
+
+(defun agent-hooks-install ()
+  "Write the hook by which the agents report themselves (#811 piece 3): the hook script beside the config of
+each agent, and the entries of tmax in its hooks array — claude in ~/.claude (settings.json), codex in ~/.codex
+(hooks.json), each for SessionStart and Stop. An entry of tmax that is there already is not added twice; the
+entries of another integration are never touched. The hook is harmless outside a terminal of tmax: without the
+terminal's environment it writes nothing."
+  (interactive)
+  (let ((script (tmax-agent-hook-path)))
+    (progn
+      (agent-hooks-install-for script "claude" "settings.json" (list "SessionStart" "Stop"))
+      (agent-hooks-install-for script "codex" "hooks.json" (list "SessionStart" "Stop"))
+      (log-message "info" "agent hooks installed for claude and codex (beside the entries that were there)"))))
+)

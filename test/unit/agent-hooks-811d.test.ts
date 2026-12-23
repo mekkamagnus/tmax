@@ -162,11 +162,12 @@ describe("#811 piece 3 — the service and the merge, in the editor of the proce
     feed(id, `\x1b]0;${BUSY_TITLE}\x07`);
     await sleep(100);
     expect(agentOf(id)!["status"]).toBe("working");
-    // the session binds, and maps no state: the screen still answers
-    deliver("claude", id, { session_id: "s-1", hook_event_name: "SessionStart" }, 1_000);
+    // the session binds, and maps no state: the screen still answers. The deliveries are at the real clock,
+    // AFTER the feed of the title — a stamp in the FUTURE would clamp its age to 0 and read as eternally newest.
+    deliver("claude", id, { session_id: "s-1", hook_event_name: "SessionStart" });
     expect(agentOf(id)!).toMatchObject({ status: "working", session: "s-1" });
     // the turn ends: done wins over the working the screen still shows
-    deliver("claude", id, { session_id: "s-1", hook_event_name: "Stop" }, 2_000);
+    deliver("claude", id, { session_id: "s-1", hook_event_name: "Stop" });
     expect(agentOf(id)!).toMatchObject({ status: "done", session: "s-1" });
     // a new turn writes output newer than the report: the screen rules answer again
     feed(id, "a new turn begins\n");

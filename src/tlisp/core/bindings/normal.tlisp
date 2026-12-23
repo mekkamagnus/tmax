@@ -74,6 +74,9 @@
   ;; #811 piece 2: the list of the agents on SPC x a (the rows are the agents of piece 1b; the key is bound there)
   (require-module editor/agents/list)
 
+  ;; #811 piece 3: the hook by which the agents report themselves (agent-hooks-install; no key)
+  (require-module editor/agents/hooks)
+
   (require-module editor/commands/vim-counts)
   (require-module editor/commands/insert-entries)
   (require-module editor/commands/edit-commands)

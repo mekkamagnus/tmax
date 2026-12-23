@@ -820,6 +820,22 @@ open the list again.  With no agent the status line says @samp{No agent
 runs in a terminal}.  A terminal whose agent ended is no agent and is not
 in the list.
 
+@cindex agents, report of their own
+@cindex hooks, of the agents
+An agent can also report itself.  @kbd{M-x agent-hooks-install} installs a
+small hook script beside the configuration of @code{claude} and of
+@code{codex}; the agent calls it at the start of its session and at the end
+of each turn, and the hook writes the session and the event to the daemon
+of the terminal it runs in.  A report wins over the screen while it is the
+newest signal of its terminal: a turn the agent said it ended reads
+@code{done} even if its screen still shows a turn in progress, and the
+screen takes back as soon as the terminal writes again.  The daemon keeps
+the session of each terminal, so a session is found again after the daemon
+restarts (@code{agent-reports}, in the T-Lisp reference).  The entries of
+another integration (herdr's among them) are never touched: each hook
+writes to its own socket, and a hook of tmax writes nothing outside a
+terminal of tmax.
+
 @node Major Modes
 @chapter Major Modes
 @cindex major modes

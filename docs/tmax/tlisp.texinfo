@@ -7992,7 +7992,13 @@ none matched), @code{folder} (the folder the terminal was opened in),
 last title the program set on the terminal, or @code{nil}) and
 @code{output-ago} (the milliseconds since the last output of the terminal,
 or @code{nil} when it never wrote: the list of the agents, @code{agent-list},
-orders its rows by it).  Without
+orders its rows by it) and @code{session} (the session id the agent reported
+through its hook, or @code{nil} when it reported none: @code{agent-reports}).
+The state is the one the manifest reads, or the one the report of the agent
+maps while that report is the newest signal of its terminal (a turn that
+@code{Stop} reported is @code{done} even while the screen still shows a turn
+in progress; the manifest takes back when the terminal writes again).
+Without
 @var{id} the answer is the list of the terminals that run an agent; with
 @var{id}, the hashmap of that terminal, or @code{nil} when no agent runs
 there.  The identity of an agent is the PROGRAM a terminal runs: the name
@@ -8106,6 +8112,47 @@ The rows are not read again: the table of processes is read once, at the
 opening.
 @example
 (hashmap-get (agent-list-table "" "metadata") "category")                  ; => "agent"
+@end example
+@end deffn
+
+@deffn Function agent-reports &optional id
+Give the reports the agents delivered through their hooks (#811 piece 3),
+one hashmap by terminal: @code{terminal}, @code{agent}, @code{session}
+(the session id the agent reported, or @code{nil}), @code{event} (the
+lifecycle event: @code{session-start}, @code{stop},
+@code{turn-complete}), @code{state} (the state the event maps:
+@code{done} for the end of a turn, @code{nil} otherwise) and
+@code{age} (the milliseconds since the daemon received the report).
+The newest report of each terminal is kept.  Without @var{id} the answer is
+the list; with @var{id}, the hashmap of that terminal, or @code{nil}.
+@example
+(agent-reports "term-no-such-one")                                        ; => nil
+@end example
+@end deffn
+
+@deffn Function tmax-agent-hook-path
+Give the absolute path of the hook script the agents report themselves
+through (@code{hooks/agent-report.sh}): in the tree when tmax runs from
+its sources; extracted once to @file{~/.cache/tmax/agent-report.sh} from
+the binary when tmax runs compiled.  @code{agent-hooks-install} copies it
+beside the config of each agent.
+@example
+(string-suffix-p "agent-report.sh" (tmax-agent-hook-path))                 ; => t
+@end example
+@end deffn
+
+@deffn Command agent-hooks-install
+Install the hook by which the agents report themselves (#811 piece 3): the
+hook script beside the config of each agent (@file{~/.claude/hooks/},
+@file{~/.codex/hooks/}), and the entries of tmax in its hooks array
+(@file{~/.claude/settings.json}, @file{~/.codex/hooks.json}), each for
+@code{SessionStart} and @code{Stop}.  The entries of another integration
+(herdr's among them) are never touched, and an entry of tmax that is there
+already is not added twice: a second install changes nothing.  The hook is
+harmless outside a terminal of tmax: it writes only where the terminal's
+environment names the socket of its daemon.
+@example
+(agent-hooks-install)
 @end example
 @end deffn
 

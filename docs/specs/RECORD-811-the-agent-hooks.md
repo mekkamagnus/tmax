@@ -12,6 +12,112 @@ file is never read whole in a round. Rule: `rules/specs.md`.
 
 ## Measured before round 1
 
+Every measure was made on the branch `issue-811-d` (from main `7e3f8379`) by the rows of the piece and by two probes of
+the kit (`GRADE/811d/probe-verb.sh`, `logs/red-*.log`, `logs/build-*.log`); a number below is read from the log named
+beside it. The clock is local.
+
+- **M-1 — the integrations of herdr on this machine** (2026-12-23 at about 17:40; `herdr integration status`): claude
+  v11 (`~/.claude/hooks/herdr-agent-state.sh`), codex v10 (`~/.codex/herdr-agent-state.sh`), pi v9
+  (`~/.pi/agent/extensions/herdr-agent-state.ts`). The handoff of piece 2 said claude v7 < v11 and codex v6 < v10:
+  they are CURRENT now. The hook of herdr is POSIX sh; its guards are `HERDR_ENV=1`, `HERDR_SOCKET_PATH`,
+  `HERDR_PANE_ID` and `python3`; it reads `SessionStart` alone and ignores a subagent. It is wired for claude in
+  `~/.claude/settings.json` and for codex in `~/.codex/hooks.json` — both files have the same shape
+  (`hooks.<Event>[].hooks[].{command,type,timeout}`), the shape the installer appends to.
+- **M-2 — the seam of the environment of a terminal**: `src/core/pty.ts` takes `env` (`opts.env` over `process.env`)
+  and `TerminalManager.createTerminal` gave none; the shell of a terminal inherited the environment of the daemon.
+- **M-3 — the seam of the listener**: a handler of the daemon reaches the editor through a service of one instance
+  by process (`confirmationService`, `src/editor/api/confirmation-service.ts`), and the T-Lisp primitives read the
+  same instance. A new method needs six places: `RpcMethodMap`, `HANDLES`, a param guard, a sync policy, a handler
+  module and the table of `TmaxServer.rpcHandlers()` — the typecheck names each one that is missing (measured: four
+  errors at the first typecheck of the build, `src/server/rpc/router.ts` twice).
+- **M-4 — the guard of the calls of a daemon** (`src/cli/daemon-call-guard.ts`): a call whose `TMAX_SOCKET` is the
+  default socket, or its HOME the home of the account, is refused unless it carries `--not-private`. A hook that
+  runs in a terminal of the editor of the USER inherits exactly those: the hook of tmax calls the client with
+  `--not-private`, the flag's own meaning ("you are a person and mean your own editor").
+- **M-5 — JSON in T-Lisp**: `json-read-from-string` decodes an object to an ALIST of `("key" value)` pairs and
+  `json-encode` encodes an alist whose every element is such a pair back to an object. The installer stays in that
+  shape. There is no `getenv`; the file primitives expand a leading `~` against the HOME of the editor
+  (`expandHomePath`, `src/core/file-text.ts`).
+- **M-6 — the delivery through a REAL daemon, in another process** (`GRADE/811d/probe-verb.sh`, 2026-12-23 at 17:50):
+  a private daemon, one terminal, the hook script run with the terminal's environment and a SessionStart on stdin:
+  exit 0, nothing on either stream, and `(agent-reports)` answers the report with `age` 60 ms. The first run of the
+  probe ended 126 (the script had no executable bit in a fresh tree: `Permission denied`); the bit is on the file now.
+- **M-7 — a synchronous spawn against the daemon of the test's own process deadlocks** (`logs/red-stage2d.log`): the
+  daemon of a row lives in the process of the test; `Bun.spawnSync` of the hook client blocks the loop of that
+  process, the request of the client is never answered, and it dies with the timeout of the client (76.8 s for the
+  row of C-2, 46.5 s for C-4) while the daemon says `write EPIPE`. The rows spawn the hook ASYNC. The same class
+  hid a fault of the rows: `RemoteEditor` has no `stop`; it has `abort`, and a helper that holds one has the method
+  it names.
+- **M-8 — a stamp in the future is clamped** (`logs/build-1.log`): `agent-reports` answers `age` as
+  `max(0, now - received-at)`; a report delivered with a `received-at` in the future reads age 0 and stands as the
+  newest signal for ever — the row that dated its deliveries 1 and 2 s ahead saw `done` survive the new output. The
+  rows date nothing: the real clock orders a feed, a delivery and a feed.
+- **M-9 — the store keeps ONE report by terminal** (the newest: `logs/red-stage3-pre.log`): two deliveries for one
+  terminal answer a list of length 1. The row of C-2 read the EVENT of that one report.
+- **M-10 — the contract of the engine grows by one key**: an agent answers `session` beside the eight keys of piece
+  2. Three rows of the two files before pin the keys or the folder: `agent-list-811c` (C-8, its title and its list),
+  `agent-state-manifest-811b` (C-5, C-6, its list) and its row of the translator (C-3: `hooks.tlisp` is CODE in the
+  folder of the manifests, as `list.tlisp` is). All three red by name (`logs/neighbours-1.log`), green after their
+  one line each.
+- **M-11 — the inventories** (`logs/inventories-1.log`): three callables enter — `agent-hooks-install` (a command of
+  T-Lisp), `agent-reports` and `tmax-agent-hook-path` (primitives). Red by name before their line: the frozen list of
+  the API (500 → 502), the two rows of `command-docstrings-429` (the list `ALL`, 1750 → 1753; the commands 285 → 286),
+  the count of `tlisp-repl-393` (1750 → 1753) and the row of the docstrings of the thirteen names of the REPL.
+- **M-12 — a row of the real client that is red by chance** (`logs/neighbours-811c.log`, `logs/neighbours-811c-2.log`,
+  `logs/red-811c-on-main.log`): the row "C-4, C-5, C-6 through the real client" of `agent-list-811c` was red twice on
+  the branch (the command typed in the shell echoed twice and the line wrapped at another cell: the screen held
+  `…/bin/claude 6` and `0` on two rows, where the row asks for `bin/claude 60` on one) and green once on a disposable
+  copy of main `7e3f8379` (21 pass, 0 fail). Two runs are not a measure: the row is counted again under the chain.
+
+## The build (2026-12-23, 17:25 to 18:25)
+
+- **RED first, by stages** — the rows were written before the code and seen red on the code of the day, stage by stage
+  (`GRADE/811d/logs/`): `red-stage1.log`, the file fails on the module that is not there (1 error); `red-stage2.log`,
+  3 pass 7 fail (the env of a terminal, the service and the store answer; the engine, the installer and the script
+  rows are red); `red-stage3-pre2.log`, 6 pass 4 fail (the script delivers through the daemon and the session
+  survives a restart; the merge and the installer stay red); `build-1.log`, 8 pass 2 fail; `build-2.log`, 10 pass.
+- **The facts layer** (`80f0942f`): `src/editor/api/agent-reports.ts` (the service: the newest report by terminal, the
+  payload read for its session id and its event, the store at `~/.config/tmax/agent-reports.json`, written atomically);
+  the method `agent-report` (its types, its guard, the policy `readonly`, `src/server/rpc/handlers/agents.ts`, the
+  table of the server); `TmaxServer` names its socket to the service and reads the store at its construction;
+  `TerminalManager` takes `hookEnv` and gives every terminal's shell `TMAX_AGENT_SOCKET` and `TMAX_AGENT_TERMINAL`;
+  `tmaxclient --agent-report --agent --terminal`; `hooks/agent-report.sh` (one script, the agent as its argument,
+  embedded by `build:tmax`, extracted by `tmax-agent-hook-path` in compiled mode); `agent-reports`, the primitive.
+- **The logic layer**: `src/tlisp/core/agents/hooks.tlisp` (the module `editor/agents/hooks`: `agent-hooks-install`,
+  the five helpers that walk the alists unexported) and the merge in `agent-fact-of` (`state.tlisp`): the report
+  wins while its age is less than the `output-ago` of its terminal, the session is on the fact, and a report that
+  maps no state changes none. The module is required beside the list (`bindings/normal.tlisp`).
+- **Two faults of the build, caught by the rows**: `log-message` takes a level and a text (the installer gave one
+  text: `logs/build-1.log`); and the example of the reference named `basename`, which is not a primitive of the tree
+  — replaced by `string-suffix-p`, whose arguments were read in `src/tlisp/stdlib.ts:640`.
+- **A slip of the build, repaired before any commit**: an edit of the entry of `agent-of-terminal` in the reference
+  wrote a damaged paragraph over two sound lines ("output-The age", "the list of the part of agents", `@void{nil}`).
+  It was read in `git diff` a minute later and replaced by the text the entry has now; the diff of the file was read
+  line by line after the repair. Nothing of it was committed. **Lesson:** an `old_string` of two lines is never
+  replaced by a paragraph written from memory: read the lines, replace them by what they said plus the one sentence.
+- **The built manuals**: `make info` in `docs/tmax` rebuilt `tmax.info` and `tlisp.info` from the sources (the build
+  refused an `@pxref` to a `@deffn`, which makes no node: the entry names the function in `@code`, as the reference
+  does).
+
+## The neighbours
+
+- `logs/neighbours-1.log`: the two files of the pieces 1b and 2 against the head of the facts layer — 4 red by name,
+  the three of M-10 and the row of chance of M-12.
+- `logs/inventories-1.log`: the four readers of the inventories — 5 red by name, those of M-11.
+- `logs/inventories-2.log`: the piece and the four readers after their lines, run at 18:17 to 18:23 (5 m 41 s) while
+  the full unit suite of another tab held the lock: the load was 250 at 18:21 and 346 at 18:23, and seven of the
+  eight workers of `bun test` on the machine ran in `tmax.wt-851` (read by the folder of work of each). 54 pass,
+  23 fail: **22 of the 23 are `timed out after 5000ms`** and are red by the load; they are not read as failures of
+  the piece and they are not read as green either — they run again under the chain.
+- **The ONE failure that is an assertion** (`logs/inventories-2.log`, the row S-3 of `command-docstrings-429`):
+  `agent-hooks-install` was in the callables and NOT in the commands of M-x — a `defun` is a command only when its
+  body begins with `(interactive)`, which the installer lacked (its docstring said "an M-x command"; the code did
+  not make it one). Fixed: `(interactive)` is the first form of its body.
+- **The first word of its docstring** (`logs/probe-command.log`, measured in an editor at 18:28): "Install" is NOT
+  an act of the list of `description-rules-447` (D5 R1), which would have been red at the first round. The sentence
+  begins with "Write", which is; the probe read the commands of M-x: 286, the command among them, its first word an
+  act. **A count in a title is read from the editor, never added by eye** (the 286 was typed before it was read).
+
 ## Round 1 — 2026-12-23
 
 ## Evidence (written once, at the end)

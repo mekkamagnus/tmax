@@ -199,8 +199,10 @@ describe("#811 piece 2 — the rows of the list, in the editor of the process", 
   test("C-8 the agent answers `output-ago`: the milliseconds since the last output of its terminal, a number", { timeout: 60_000 }, async () => {
     const claude = await withStandIn();
     const agent = plain(executeTlisp(piece.ed, `(agent-of-terminal ${JSON.stringify(claude)})`)) as Record<string, unknown>;
-    expect(Object.keys(agent).sort()).toEqual(["agent", "alive", "folder", "id", "label", "output-ago", "status", "title"]);
+    // (session since piece 3 of #811: the session the agent reported through its hook, nil without a report)
+    expect(Object.keys(agent).sort()).toEqual(["agent", "alive", "folder", "id", "label", "output-ago", "session", "status", "title"]);
     expect(typeof agent["output-ago"]).toBe("number");
+    expect(agent["session"]).toBeNull();
   });
 
   test("C-2 the rows are the most recent activity FIRST: the terminal that wrote last, then the other, and one that never wrote is last; each row is the agent its terminal runs", { timeout: 60_000 }, async () => {
