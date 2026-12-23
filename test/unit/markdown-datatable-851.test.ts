@@ -510,6 +510,21 @@ describe("#851: the default view is ONE list (C-4, C-9)", () => {
     open(ed);
     expect(statesOf(ed)).toEqual(["CANCELLED", "COMPLETED", "COMPLETED", "DOING", "NEXT", "NEXT", "TODO", "TODO", "TODO", "TODO"]);
   });
+
+  test("the title of the view names the folders in the order they were given", async () => {
+    const ed = await editor();
+    mkdirSync(inFolder("one"), { recursive: true });
+    mkdirSync(inFolder("two"), { recursive: true });
+    writeFileSync(inFolder("one", "a.md"), "## in one #todo\n", "utf-8");
+    writeFileSync(inFolder("two", "b.md"), "## in two #todo\n", "utf-8");
+    executeTlisp(ed, `(${M}/markdown-datatable-folders-set (list ${lit(inFolder("two"))} ${lit(inFolder("one"))}))`);
+    executeTlisp(ed, `(${M}/markdown-datatable)`);
+    expect(lines(ed)[0]).toBe(`Datatable: ${inFolder("two")} (1 tasks), ${inFolder("one")} (1 tasks)`);
+    executeTlisp(ed, `(${M}/markdown-datatable-folders-set (list ${lit(inFolder("one"))} ${lit(inFolder("two"))}))`);
+    executeTlisp(ed, `(${M}/markdown-datatable)`);
+    expect(lines(ed)[0]).toBe(`Datatable: ${inFolder("one")} (1 tasks), ${inFolder("two")} (1 tasks)`);
+    expect(statesOf(ed)).toEqual(["TODO", "TODO"]);
+  });
 });
 
 // ── the line format ────────────────────────────────────────────────────────────────────────────────────────
@@ -839,6 +854,10 @@ describe("#851: no key of the normal state fires inside the view (C-12)", () => 
     expect(wrong).toEqual([]);
     // the normal state holds 99 keys of one press (the record of #851, M-5): less the 18 of the view, the rest is taken over
     expect(takenOver).toBeGreaterThan(99 - 18 - 10);
+    // the keys of the handler stay the handler's: the take-over binds them nowhere (a press of C-g in the view quits
+    // the prompt or the pending prefix, as it does everywhere; Escape cancels what is pending)
+    const bindings = js(ed, '(hashmap-get (editor/keymaps/buffer-keymap "*Datatable*") "bindings")') as Record<string, string>;
+    for (const key of ["C-g", "Escape"]) expect(bindings[key] ?? null, key).toBe(null);
   });
 
   test("i, a, x, d, v, R, s, :, n, t, /, C-w, z, C-o and 0 change no buffer, no mode and no cursor: the editor stays in its normal state; the leader SPC x is unreachable: its first key is a key of the view", async () => {
@@ -1112,6 +1131,13 @@ describe("#851: the faces (C-17)", () => {
     executeTlisp(ed, `(${M}/markdown-datatable)`);
     expect(facesOn(lineOf(ed, "fix the parser crash on lambdas"))[0]).toEqual([INDENT, INDENT + 4, "error"]);
     expect((js(ed, "(buffer-faces)") as unknown[]).length).toBe(2 * TASKS.length); // a view built again has the faces of its lines alone
+    // a build whose rows are fewer leaves the faces of the rows that went behind: the ranges of the view built
+    // before are cleared at each build (the folder is narrowed to a file with one task)
+    mkdirSync(inFolder("only"), { recursive: true });
+    writeFileSync(inFolder("only", "solo.md"), "## the only task #todo\n", "utf-8");
+    executeTlisp(ed, `(${M}/markdown-datatable-folders-set (list ${lit(inFolder("only"))}))`);
+    executeTlisp(ed, `(${M}/markdown-datatable)`);
+    expect((js(ed, "(buffer-faces)") as unknown[]).length).toBe(2); // the faces of the rows that went are gone
   });
 });
 
