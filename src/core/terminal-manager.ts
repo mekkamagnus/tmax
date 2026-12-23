@@ -71,7 +71,8 @@ export interface TerminalManagerOptions {
    * #811 piece 3: the daemon names itself to the agents it hosts. When it is set, every terminal's shell gets
    * `TMAX_AGENT_SOCKET` (the socket of the daemon) and `TMAX_AGENT_TERMINAL` (the terminal's id) in its
    * environment, so an agent's hook can report to the daemon that owns its terminal. When it is not set, the
-   * environment carries neither (an editor that is not a daemon names nothing).
+   * environment carries neither, whatever the environment of the editor itself holds (an editor that is not a
+   * daemon names nothing, and never the name of another tmax it was started in).
    */
   hookEnv?: { socketPath: string };
 }
@@ -108,8 +109,11 @@ export class TerminalManager {
       cwd: opts?.cwd,
       cols,
       rows,
-      // #811 piece 3: the daemon names itself to the agents this terminal hosts
-      env: this.hookEnv ? { TMAX_AGENT_SOCKET: this.hookEnv.socketPath, TMAX_AGENT_TERMINAL: id } : undefined,
+      // #811 piece 3: the daemon names itself to the agents this terminal hosts; an editor that names nothing
+      // takes the two variables AWAY: its own environment may carry those of another tmax it was started in
+      env: this.hookEnv
+        ? { TMAX_AGENT_SOCKET: this.hookEnv.socketPath, TMAX_AGENT_TERMINAL: id }
+        : { TMAX_AGENT_SOCKET: undefined, TMAX_AGENT_TERMINAL: undefined },
     });
 
     const instance: TerminalInstance = {

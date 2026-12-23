@@ -105,9 +105,10 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #840: 496 -> 500 — buffer-set-face-line (the ranges with a face that lie on one line, in one call), buffer-fontify-request
     // (every buffer is read again by the fontifier of its mode), major-mode-fontify-set (the fontifier of a major mode) and
     // markdown-code-spans (the spans of a line that are code, while a fontifier reads the buffer).
-    // #811 piece 3: 500 -> 502 — agent-reports (the reports the agents delivered through their hooks) and
-    // tmax-agent-hook-path (the place of the hook script: extracted from the binary in compiled mode).
-    expect(live.length).toBe(502);
+    // #811 piece 3: 500 -> 503 — agent-reports (the reports the agents delivered through their hooks),
+    // tmax-agent-hook-path (the place of the hook script: extracted from the binary in compiled mode) and, at
+    // round 2, json-edit-file (a JSON file edited by structural edits).
+    expect(live.length).toBe(503);
     expect(live).toEqual(expected);
   });
 

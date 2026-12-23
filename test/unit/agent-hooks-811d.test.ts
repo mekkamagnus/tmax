@@ -1,7 +1,7 @@
 import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createEditorFixture, executeTlisp } from "../helpers/editor-fixture.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
@@ -10,6 +10,7 @@ import type { Editor } from "../../src/editor/editor.ts";
 import type { TerminalManager } from "../../src/core/terminal-manager.ts";
 import { agentDeps } from "../../src/editor/api/agent-ops.ts";
 import { agentReportsService } from "../../src/editor/api/agent-reports.ts";
+import { assetInstalled } from "../../src/editor/api/embedded-asset.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { RemoteEditor } from "../../src/editor/remote-editor.ts";
 
@@ -79,8 +80,16 @@ beforeAll(() => {
   writeFileSync(join(work, "silent-claude"), `#!/bin/sh\n'${join(work, "bin", "claude")}' 60\n`);
   chmodSync(join(work, "silent-claude"), 0o755);
 });
+let homeWas: string | undefined;
+let homeOfRun: string | undefined;
 beforeEach(async () => {
   process.env.SHELL = "/bin/sh";
+  // a private HOME BEFORE the editor: the service of the reports saves its store under the HOME of the process at
+  // every report, and the rows of the first block deliver reports through that service — under the HOME the run
+  // came with, the file would be the store of the account
+  homeWas = process.env.HOME;
+  homeOfRun = mkdtempSync(join(tmpdir(), "h811d-ed-"));
+  process.env.HOME = homeOfRun;
   fixture = await createEditorFixture({ initialContent: FORTY });
   piece.ed = fixture.editor;
 });
@@ -102,6 +111,11 @@ afterEach(() => {
   fixture = undefined;
   agentDeps.ps = psDefault;
   agentReportsService.reset();
+  // the HOME the run came with is put back after the private one is gone (a later block may have put its own over it)
+  if (homeOfRun) rmSync(homeOfRun, { recursive: true, force: true });
+  homeOfRun = undefined;
+  if (homeWas !== undefined) process.env.HOME = homeWas; else delete process.env.HOME;
+  homeWas = undefined;
 });
 
 /** A terminal opened in FOLDER by the primitive `shell`; the shell's prompt on the screen; the terminal's id. */
@@ -138,15 +152,28 @@ describe("#811 piece 3 — the service and the merge, in the editor of the proce
     executeTlisp(piece.ed, "(require-module editor/agents/state)");
   });
 
-  test("C-2 the service receives a report: a SessionStart payload binds the session and maps no state; a Stop payload maps done; a codex turn-complete maps done; nothing else of the payload is kept", () => {
+  test("C-2 the service receives a report: a SessionStart payload binds the session; a Stop payload is kept as its event; nothing else of the payload is kept and NO state is kept — which event ends a turn is the engine's", () => {
     const id = "term-deadbeef";
     deliver("claude", id, { session_id: "s-abc", transcript_path: "/x/y.jsonl", cwd: "/vault", hook_event_name: "SessionStart" }, 1_000);
     deliver("claude", id, { session_id: "s-abc", hook_event_name: "Stop" }, 2_000);
     deliver("codex", "term-c0ffee00", { type: "agent-turn-complete", "turn-id": "t-1" }, 3_000);
     const stop = agentReportsService.reportOf(id)!;
-    expect(stop).toMatchObject({ agent: "claude", terminal: id, session: "s-abc", event: "stop", state: "done" });
-    expect(Object.keys(stop).sort()).toEqual(["agent", "event", "received-at", "session", "state", "terminal"]);
-    expect(agentReportsService.reportOf("term-c0ffee00")).toMatchObject({ agent: "codex", event: "turn-complete", state: "done" });
+    expect(stop).toMatchObject({ agent: "claude", terminal: id, session: "s-abc", event: "stop" });
+    expect(Object.keys(stop).sort()).toEqual(["agent", "event", "received-at", "session", "terminal"]);
+    expect(agentReportsService.reportOf("term-c0ffee00")).toMatchObject({ agent: "codex", event: "agent-turn-complete" });
+  });
+
+  test("C-2 the service is a mechanism: its CODE names no event and no state (which event ends a turn is a rule about an agent, and that is data of the engine in T-Lisp)", () => {
+    const source = readFileSync(join(REPO, "src", "editor", "api", "agent-reports.ts"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    expect(source).not.toMatch(/["'`](stop|turn-complete|agent-turn-complete|session-start|done|SessionStart|SubagentStop)["'`]/);
+    expect(source).not.toMatch(/\bstate\b/);
+  });
+
+  test("C-2 the session of an earlier report is kept only from a report of the SAME agent: claude binds s-1 on a terminal; a payload of codex without session_id is received; the report says agent codex and session nil", () => {
+    const id = "term-two-agents";
+    deliver("claude", id, { session_id: "s-1", hook_event_name: "SessionStart" });
+    deliver("codex", id, { hook_event_name: "Stop" });
+    expect(agentReportsService.reportOf(id)).toMatchObject({ agent: "codex", session: null, event: "stop" });
   });
 
   test("C-2 a payload that is not JSON, or no agent or terminal, is refused: nothing recorded", () => {
@@ -222,6 +249,78 @@ describe("#811 piece 3 — the service and the merge, in the editor of the proce
     }
   });
 
+  test("C-3 a report counts for the agent that made it ALONE: claude reports s-1; the terminal then runs the codex stand-in; the fact says agent codex and session nil", { timeout: 60_000 }, async () => {
+    const id = await withStandIn("claude", 2);
+    deliver("claude", id, { session_id: "s-1", hook_event_name: "SessionStart" });
+    expect(agentOf(id)).toMatchObject({ agent: "claude", session: "s-1" });
+    // the same terminal runs codex now: the session claude bound is not on the fact of codex
+    run(id, `${join(piece.bin, "codex")} 60`);
+    await waitFor(() => plain(executeTlisp(piece.ed, `(hashmap-get (terminal-facts ${JSON.stringify(id)}) "programs")`)), (programs) => Array.isArray(programs) && programs.includes("codex") && !programs.includes("claude"), "codex alone in the family of the terminal");
+    expect(agentOf(id)).toMatchObject({ agent: "codex", session: null });
+  });
+
+  test("C-3 which events end a turn is data of the engine: a Stop report and a turn-complete report map done; a SubagentStop maps none", { timeout: 60_000 }, async () => {
+    const claude = await withStandIn("claude");
+    feed(claude, `\x1b]0;${BUSY_TITLE}\x07`);
+    await sleep(100);
+    deliver("claude", claude, { session_id: "s-1", hook_event_name: "SubagentStop" });
+    expect(agentOf(claude)).toMatchObject({ status: "working", label: "osc_title_working", session: "s-1" });
+    deliver("claude", claude, { session_id: "s-1", hook_event_name: "Stop" });
+    expect(agentOf(claude)).toMatchObject({ status: "done", label: "report:stop" });
+    const codex = await withStandIn("codex");
+    deliver("codex", codex, { type: "agent-turn-complete", "turn-id": "t-1" });
+    expect(agentOf(codex)).toMatchObject({ agent: "codex", status: "done", label: "report:agent-turn-complete" });
+  });
+
+  test("C-4 a store that cannot be written is said ONCE: two reports, one message, and the reports stay in the memory", () => {
+    const home = process.env.HOME;
+    // a HOME that is a FILE: the folder of the store cannot be made under it
+    const notAFolder = join(piece.work, "a-home-that-is-a-file");
+    writeFileSync(notAFolder, "not a folder\n");
+    process.env.HOME = notAFolder;
+    const said: string[] = [];
+    const errorOf = console.error;
+    console.error = (...words: unknown[]): void => { said.push(words.map(String).join(" ")); };
+    try {
+      deliver("claude", "term-unwritable-1", { session_id: "s-1", hook_event_name: "SessionStart" });
+      deliver("claude", "term-unwritable-2", { session_id: "s-2", hook_event_name: "SessionStart" });
+    } finally {
+      console.error = errorOf;
+      process.env.HOME = home;
+    }
+    expect(said.filter((line) => line.includes("the store could not be written"))).toHaveLength(1);
+    expect(agentReportsService.reports().map((report) => report.terminal).sort()).toEqual(["term-unwritable-1", "term-unwritable-2"]);
+  });
+
+  test("C-4 the store is written under the private HOME of the row, never under the HOME the run came with", () => {
+    const storeOf = (h: string): string => join(h, ".config", "tmax", "agent-reports.json");
+    const theirs = storeOf(homeWas ?? "/no-home-of-the-run");
+    const theirsBefore = existsSync(theirs) ? statSync(theirs).mtimeMs : "absent";
+    deliver("claude", "term-store-home", { session_id: "s-home", hook_event_name: "SessionStart" });
+    expect(JSON.parse(readFileSync(storeOf(homeOfRun!), "utf8"))).toMatchObject([{ terminal: "term-store-home", session: "s-home" }]);
+    expect(existsSync(theirs) ? statSync(theirs).mtimeMs : "absent").toBe(theirsBefore);
+  });
+
+  test("C-1 an editor that names no socket gives its terminals NEITHER variable, even when its own environment carries both (an editor started inside a terminal of tmax)", { timeout: 60_000 }, async () => {
+    const was = { socket: process.env.TMAX_AGENT_SOCKET, terminal: process.env.TMAX_AGENT_TERMINAL };
+    process.env.TMAX_AGENT_SOCKET = "/tmp/the-socket-of-another-tmax/s";
+    process.env.TMAX_AGENT_TERMINAL = "term-of-another-tmax";
+    try {
+      // an editor built AFTER the variables are in the environment of the process, as an editor of a test is
+      fixture?.dispose();
+      fixture = await createEditorFixture({ initialContent: FORTY });
+      piece.ed = fixture.editor;
+      const id = await terminalIn(join(piece.work, "one"));
+      const out = join(piece.work, "env-of-a-terminal-of-an-editor-without-socket.txt");
+      run(id, `env > ${out}`);
+      await waitFor(() => { try { return readFileSync(out, "utf8"); } catch { return ""; } }, (text) => text.includes("SHELL="), "the env of the shell");
+      expect(readFileSync(out, "utf8")).not.toMatch(/TMAX_AGENT_(SOCKET|TERMINAL)=/);
+    } finally {
+      if (was.socket === undefined) delete process.env.TMAX_AGENT_SOCKET; else process.env.TMAX_AGENT_SOCKET = was.socket;
+      if (was.terminal === undefined) delete process.env.TMAX_AGENT_TERMINAL; else process.env.TMAX_AGENT_TERMINAL = was.terminal;
+    }
+  });
+
   test("C-4 the store survives a restart: save, forget, load — the same session answers", () => {
     const id = "term-persist-1";
     deliver("claude", id, { session_id: "s-keep", hook_event_name: "SessionStart" }, 1_000);
@@ -230,6 +329,16 @@ describe("#811 piece 3 — the service and the merge, in the editor of the proce
     agentReportsService.load();
     expect(agentReportsService.reportOf(id)).toMatchObject({ agent: "claude", session: "s-keep", event: "session-start" });
   });
+
+  test("C-4 an entry of the store that is not a report is not loaded: a file that holds a valid report, a string, a number and a report without its time answers the valid one alone", () => {
+    const store = join(homeOfRun!, ".config", "tmax", "agent-reports.json");
+    mkdirSync(dirname(store), { recursive: true });
+    const valid = { agent: "claude", terminal: "term-kept", session: "s-file", event: "session-start", "received-at": 1 };
+    writeFileSync(store, JSON.stringify([valid, "a string", 42, { agent: "claude", terminal: "term-no-time", session: null, event: "stop" }, null]) + "\n");
+    agentReportsService.reset();
+    agentReportsService.load();
+    expect(agentReportsService.reports()).toEqual([valid]);
+  });
 });
 
 describe("#811 piece 3 — the installer, in a private HOME", () => {
@@ -237,6 +346,11 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
   const HERDR_CLAUDE = { hooks: { SessionStart: [{ hooks: [{ type: "command", command: "bash '/herdr/.claude/hooks/herdr-agent-state.sh' session", timeout: 10 }] }] } };
   const HERDR_CODEX = { hooks: { SessionStart: [{ hooks: [{ type: "command", command: "bash '/herdr/.codex/herdr-agent-state.sh' session", timeout: 10 }] }] } };
   let home: string | undefined;
+  /** The error CODE answers, as the editor shows it; "no error" when it answers none. (A handler of condition-case is
+   *  bound to `null` for the error of a PRIMITIVE, measured: the message is read from the interpreter itself.) */
+  const errorOf = (code: string): string => {
+    try { executeTlisp(piece.ed, code); return "no error"; } catch (error) { return error instanceof Error ? error.message : String(error); }
+  };
 
   beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), "h811d-home-"));
@@ -328,6 +442,123 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
     writeFileSync(join(home!, ".claude", "settings.json"), readFileSync(join(home!, ".claude", "settings.json"), "utf8"));
     expect(changed()[0]).toBeGreaterThan(first[0]!);
   });
+
+  test("C-5 the FIRST install over a config of a person keeps every other value as it is — an empty object, an empty array, a nested object, an array of pairs: the reader of T-Lisp alone cannot carry them (`{}` comes back `[]`, an array of pairs an object)", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const own = {
+      $schema: "https://json.schemastore.org/claude-code-settings.json",
+      enabledPlugins: {},
+      permissions: { allow: [], deny: ["Bash(rm:*)"] },
+      env: { ANTHROPIC_MODEL: "the-model", ANTHROPIC_SMALL_FAST_MODEL: "the-small-one" },
+      statusLine: { type: "command", command: "~/.statusline.sh", padding: 0 },
+      pairs: [["a", 1], ["b", 2]],
+      nothingHere: [],
+      hooks: { Notification: [], SessionStart: [{ hooks: [{ type: "command", command: "bash '/herdr/.claude/hooks/herdr-agent-state.sh' session", timeout: 10 }] }] },
+    };
+    writeFileSync(join(home!, ".claude", "settings.json"), JSON.stringify(own, null, 4) + "\n");
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    const { hooks, ...rest } = JSON.parse(readFileSync(join(home!, ".claude", "settings.json"), "utf8")) as typeof own;
+    const { hooks: hooksBefore, ...restBefore } = own;
+    expect(rest).toEqual(restBefore);
+    expect(hooks.Notification).toEqual([]);
+    expect(hooks.SessionStart).toHaveLength(2);
+    expect(hooks.SessionStart![0]).toEqual(hooksBefore.SessionStart[0]);
+    expect(hooks.SessionStart![1]!.hooks[0]!.command).toContain("tmax-agent-report.sh");
+    expect((hooks as Record<string, unknown>).Stop).toHaveLength(1);
+  });
+
+  test("C-5 a config that is not JSON is REFUSED, never replaced: a file with a comment is left byte for byte, and the command answers an error that names it", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const file = join(home!, ".claude", "settings.json");
+    const text = "{\n  // the note of the user: these are MY settings\n  \"hooks\": {}\n}\n";
+    writeFileSync(file, text);
+    const answer = errorOf("(agent-hooks-install)");
+    expect(answer).toMatch(/settings\.json/);
+    expect(answer).toMatch(/not JSON/);
+    expect(readFileSync(file, "utf8")).toBe(text);
+  });
+
+  test("C-5 an entry of tmax that is not the entry of today is replaced by it: the entry of the first installer named the script by `~`, which no shell opens (RECORD-811, M-24)", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const file = join(home!, ".claude", "settings.json");
+    writeFileSync(file, JSON.stringify({ ...HERDR_CLAUDE, hooks: { ...HERDR_CLAUDE.hooks, Stop: [{ hooks: [{ type: "command", command: "sh '~/.claude/hooks/tmax-agent-report.sh' claude" }] }] } }, null, 2) + "\n");
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    const claude = JSON.parse(readFileSync(file, "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> };
+    expect(claude.hooks.Stop).toHaveLength(1);
+    expect(claude.hooks.Stop![0]!.hooks[0]!.command).toBe(`sh '${realpathSync(join(home!, ".claude", "hooks", "tmax-agent-report.sh"))}' claude`);
+    expect(claude.hooks.SessionStart).toHaveLength(2);
+    expect(claude.hooks.SessionStart![1]!.hooks[0]!.command).toBe(`sh '${realpathSync(join(home!, ".claude", "hooks", "tmax-agent-report.sh"))}' claude`);
+  });
+
+  test("C-5 two entries of an earlier installer under one event both go, and a hook of the USER beside one of them stays: a group that is tmax's alone goes whole, in a mixed group the hook alone goes", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const file = join(home!, ".claude", "settings.json");
+    const older = (n: number): string => `sh '~/.claude/hooks/tmax-agent-report.sh' claude ${n}`;
+    const mine = { type: "command", command: "echo mine" };
+    writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: older(1) }] }, { hooks: [mine, { type: "command", command: older(2) }, { type: "command", command: older(3) }] }] } }, null, 2) + "\n");
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    const claude = JSON.parse(readFileSync(file, "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> };
+    expect(claude.hooks.Stop).toHaveLength(2);
+    expect(claude.hooks.Stop![0]!.hooks).toEqual([mine]);
+    expect(claude.hooks.Stop![1]!.hooks[0]!.command).toBe(`sh '${realpathSync(join(home!, ".claude", "hooks", "tmax-agent-report.sh"))}' claude`);
+  });
+
+  test("C-5 json-edit-file edits a JSON file by structural edits and writes it ONCE, every other value as it was: a value appended to the array at a path (the object and the array made when missing); an element removed by its index; a file that is not there starts empty", { timeout: 60_000 }, () => {
+    const file = join(home!, "a-config-of-a-person.json");
+    const before = { a: {}, b: [], c: { d: [1, { e: "" }] }, list: [["x", 1]], hooks: { One: [{ command: "old" }, { command: "keep" }] } };
+    writeFileSync(file, JSON.stringify(before, null, 4) + "\n");
+    const edits = '((("op" "append") ("at" "hooks" "Two") ("value" (("type" "command") ("command" "new")))) (("op" "append") ("at" "hooks" "One") ("value" (("hooks" ((("type" "command") ("command" "beside"))))))) (("op" "remove") ("at" "hooks" "One") ("index" 0)))';
+    expect(plain(executeTlisp(piece.ed, `(json-edit-file ${JSON.stringify(file)} '${edits})`))).toBe(true);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ ...before, hooks: { One: [{ command: "keep" }, { hooks: [{ type: "command", command: "beside" }] }], Two: [{ type: "command", command: "new" }] } });
+    // a file that is not there starts empty; a blank file is an empty document
+    const fresh = join(home!, "fresh", "new.json");
+    expect(plain(executeTlisp(piece.ed, `(json-edit-file ${JSON.stringify(fresh)} '${edits})`))).toBe(true);
+    expect((JSON.parse(readFileSync(fresh, "utf8")) as { hooks: Record<string, unknown> }).hooks.Two).toEqual([{ type: "command", command: "new" }]);
+    // a BLANK file is an empty document too (a file made empty by an editor that crashed, for one)
+    const blank = join(home!, "blank.json");
+    writeFileSync(blank, "  \n");
+    expect(plain(executeTlisp(piece.ed, `(json-edit-file ${JSON.stringify(blank)} '${edits})`))).toBe(true);
+    expect((JSON.parse(readFileSync(blank, "utf8")) as { hooks: Record<string, unknown> }).hooks.Two).toEqual([{ type: "command", command: "new" }]);
+  });
+
+  test("C-5 the place of an asset of the binary: written when it is absent, written AGAIN when it holds an older text (a script changed by an upgrade reaches what is installed from it), left alone when it holds the asset; nothing is written when the asset cannot be read", { timeout: 60_000 }, () => {
+    const out = join(home!, "cache", "tmax", "the-asset.sh");
+    const today = "the asset of today\n";
+    expect(assetInstalled(out, () => today)).toBe(out);
+    expect(readFileSync(out, "utf8")).toBe(today);
+    // it holds the asset: the time of its change does not move
+    const changed = statSync(out).mtimeMs;
+    expect(assetInstalled(out, () => today)).toBe(out);
+    expect(statSync(out).mtimeMs).toBe(changed);
+    // it holds an older text: the asset is written again
+    writeFileSync(out, "an older asset\n");
+    expect(assetInstalled(out, () => today)).toBe(out);
+    expect(readFileSync(out, "utf8")).toBe(today);
+    // the asset cannot be read: nothing is written, and the error goes on
+    const never = join(home!, "cache", "tmax", "never.sh");
+    expect(() => assetInstalled(never, () => { throw new Error("the asset is not there"); })).toThrow(/the asset is not there/);
+    expect(existsSync(never)).toBe(false);
+  });
+
+  test("C-5 json-edit-file REFUSES and writes nothing: a file that is not JSON (a comment), an edit that meets a value of another kind, an index that is not there, an edit that is not well formed", { timeout: 60_000 }, () => {
+    const answer = (file: string, edits: string): string => errorOf(`(json-edit-file ${JSON.stringify(file)} '${edits})`);
+    const append = (at: string): string => `((("op" "append") ("at" ${at}) ("value" 1)))`;
+    // a comment: the reader of T-Lisp would answer nil for it, and take it for an empty document
+    const commented = join(home!, "with-a-comment.json");
+    const text = "{\n  // mine\n  \"hooks\": {}\n}\n";
+    writeFileSync(commented, text);
+    expect(String(answer(commented, append('"hooks" "One"')))).toMatch(/not JSON/);
+    expect(readFileSync(commented, "utf8")).toBe(text);
+    // a value of another kind on the way: `a` is an object, not an array
+    const kinds = join(home!, "kinds.json");
+    writeFileSync(kinds, '{"a": {"x": 1}, "list": [1, 2]}\n');
+    expect(String(answer(kinds, append('"a"')))).toMatch(/not an array/);
+    expect(String(answer(kinds, append('"a" "x" "deep"')))).toMatch(/an object was needed/);
+    expect(String(answer(kinds, '((("op" "remove") ("at" "list") ("index" 5)))'))).toMatch(/index/);
+    expect(String(answer(kinds, '((("op" "append") ("at" "list")))'))).toMatch(/value/);
+    expect(String(answer(kinds, '((("op" "replace") ("at" "list") ("value" 1)))'))).toMatch(/op/);
+    expect(readFileSync(kinds, "utf8")).toBe('{"a": {"x": 1}, "list": [1, 2]}\n');
+  });
 });
 
 /** ── the daemon of the test's own process ───────────────────────────────────────────────────────────── */
@@ -356,9 +587,6 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
     process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
     previousCwd = process.cwd();
     process.chdir(vault!);
-    server = new TmaxServer(testSocketPath("agent-hooks-811d"), true);
-    await server.start();
-    agentReportsService.reset();
   });
   afterEach(async () => {
     try {
@@ -377,10 +605,25 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
     }
   });
 
-  const socketOf = (): string => (server as unknown as { socketPath: string }).socketPath;
+  /** Starts the daemon of this test when it is not started, and answers its socket: the FIRST step of a row, under
+   *  the limit of the ROW. A hook has five seconds of its own, and the start of a daemon takes longer under a load:
+   *  the rows that follow a heavy one were red in their beforeEach at a load of 59 and green alone at that load. */
+  const daemonSocket = async (): Promise<string> => {
+    if (!server) {
+      server = new TmaxServer(testSocketPath("agent-hooks-811d"), true);
+      await server.start();
+      agentReportsService.reset();
+    }
+    // the daemon that is THERE: a row may have restarted it on a socket of its own
+    return (server as unknown as { socketPath: string }).socketPath;
+  };
+  const socketOf = (): string => {
+    if (!server) throw new Error("the daemon of this test is not started: the row calls observer() first");
+    return (server as unknown as { socketPath: string }).socketPath;
+  };
   /** An observer on the daemon of this test, or on another socket (the stand-in for the default one). */
-  const observer = async (socket: string = socketOf()): Promise<{ evalIn: (code: string) => Promise<string>; stop: () => Promise<void> }> => {
-    const ed = new RemoteEditor(socket);
+  const observer = async (socket?: string): Promise<{ evalIn: (code: string) => Promise<string>; stop: () => Promise<void> }> => {
+    const ed = new RemoteEditor(socket ?? (await daemonSocket()));
     await ed.start();
     return {
       evalIn: async (code: string): Promise<string> => String(plain(await (ed as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest("eval", { code }))),
@@ -405,7 +648,11 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
     return { exit: exit ?? 1, stdout, stderr };
   };
   const hook = async (script: string, agent: string, stdin: string, env: Record<string, string>): Promise<{ exit: number; stdout: string }> => {
-    const run = await spawnOf(["sh", script, agent], { ...process.env, PATH: pathWith(join(vault!, "bin")), HOME: home!, TMPDIR: vault!, TMAX_SOCKET: socketOf(), ...env }, stdin);
+    // the environment of the RUN is not the environment of the hook: inside a terminal of tmax the run carries
+    // the two variables of ANOTHER daemon — they never reach a hook by the spread of process.env; a row types them
+    const { TMAX_AGENT_SOCKET: _socketOfTheRun, TMAX_AGENT_TERMINAL: _terminalOfTheRun, ...inherited } = process.env;
+    void _socketOfTheRun; void _terminalOfTheRun;
+    const run = await spawnOf(["sh", script, agent], { ...inherited, PATH: pathWith(join(vault!, "bin")), HOME: home!, TMPDIR: vault!, TMAX_SOCKET: socketOf(), ...env }, stdin);
     return { exit: run.exit, stdout: run.stdout };
   };
   /** The session of the report of one terminal as the daemon keeps it, or "none" while there is no report. */
@@ -445,9 +692,17 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
       const bad = await hook(script, "claude", "not json", env);
       expect(bad.exit).toBe(0);
       expect(await ed.evalIn(`(hashmap-get (agent-reports ${lisp(id)}) "event")`)).toBe("stop");
-      // no environment: the hook is harmless, nothing written, nothing recorded
-      const quiet = await hook(script, "claude", JSON.stringify({ session_id: "s-none", hook_event_name: "SessionStart" }), {});
-      expect(quiet.exit).toBe(0);
+      // no environment of tmax: the two variables typed EMPTY (never "unset by the run": inside a terminal of
+      // tmax the run itself carries them), and TMAX_SOCKET naming ANOTHER socket with a listener — nothing reaches it
+      const other = join(vault!, "the-other-s");
+      let written = "";
+      const otherServer = createServer((connection) => { connection.on("data", (data) => { written += data.toString(); }); });
+      await new Promise<void>((resolve) => otherServer.listen(other, () => resolve()));
+      try {
+        const quiet = await hook(script, "claude", JSON.stringify({ session_id: "s-none", hook_event_name: "SessionStart" }), { TMAX_AGENT_SOCKET: "", TMAX_AGENT_TERMINAL: "", TMAX_SOCKET: other });
+        expect(quiet.exit).toBe(0);
+        expect(written).toBe("");
+      } finally { await new Promise<void>((resolve) => otherServer.close(() => resolve())); }
       expect(await ed.evalIn(`(hashmap-get (agent-reports ${lisp(id)}) "session")`)).toBe("s-live");
     } finally { await ed.stop(); }
   });

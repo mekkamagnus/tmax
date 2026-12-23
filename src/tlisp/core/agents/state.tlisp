@@ -221,6 +221,22 @@ terminal never wrote. OUTPUT-AGO is the milliseconds since the last output, or n
       (if output-ago (< (hashmap-get report "age") output-ago) t)
     nil))
 
+(defvar agent-events-of-a-turn-end
+  (list "stop" "turn-complete" "agent-turn-complete")
+  "The names of the events of a report that mean a turn ENDED: the data of the engine. `stop' is the event of
+Claude Code and of Codex at the end of a turn; the two others are the turn end of the notify of Codex. Every other
+event maps no state: the screen answers.")
+
+(defun agent-report-state-of (event)
+  "The state the EVENT of a report maps: `done' for an event of a turn end (`agent-events-of-a-turn-end'), nil for
+every other event."
+  (if (member event agent-events-of-a-turn-end) "done" nil))
+
+(defun agent-report-of-agent-p (report program)
+  "Whether REPORT was made by PROGRAM. The report another agent left on the same terminal is not this agent's: a
+terminal that ran claude and then codex carries no session of claude on the fact of codex."
+  (and report (string= (hashmap-get report "agent") program)))
+
 (defun agent-fact-of (fact)
   "The agent of one FACT of `terminal-facts' (a hashmap with id, agent, status, label, folder, alive, title and
 output-ago — the milliseconds since the last output of its terminal, or nil when it never wrote: the list of the
@@ -228,21 +244,24 @@ agents orders its rows by it), or nil when no manifest names a program of its fa
 is the identity.
 A rule of the manifest that throws (a pattern of an init that does not compile) answers `unknown', and the label
 says so and carries the message: one manifest does not end the list, and the error is not hidden.
-The report the agent delivered through its hook, when it is there, wins over the screen while it
-is the newest signal — a turn that a Stop or a turn-complete reported is `done' even while the screen still
+The report the agent itself delivered through its hook, when it is there, wins over the screen while it
+is the newest signal — a turn whose end the agent reported is `done' even while the screen still
 shows a turn in progress, and the screen rules take back when the terminal writes again. The session the agent
-reported is on the fact (`session'), whatever reported last, and a report that maps no state changes none."
+reported is on the fact (`session'), and a report that maps no state changes none. A report of ANOTHER agent on
+the same terminal is not read."
   (let ((manifest (agent-manifest-for (hashmap-get fact "programs"))))
     (if manifest
         ;; a handler is (error (var) body…): the message of the error is bound to var
-        (let* ((state (condition-case nil
+        (let* ((program (hashmap-get manifest "program"))
+               (state (condition-case nil
                          (agent-state-of manifest (hashmap-get fact "title") (agent-screen-lines (hashmap-get fact "id")))
                          (error (err) (hashmap "state" "unknown" "label" (string-append "tmax_rule_error: " err)))))
-               (report (condition-case nil (agent-reports (hashmap-get fact "id")) (error nil)))
+               (report (let ((kept (condition-case nil (agent-reports (hashmap-get fact "id")) (error nil))))
+                         (if (agent-report-of-agent-p kept program) kept nil)))
                (from-report (and (agent-report-stands-p report (hashmap-get fact "output-ago"))
-                                 (hashmap-get report "state"))))
+                                 (agent-report-state-of (hashmap-get report "event")))))
           (hashmap "id" (hashmap-get fact "id")
-                   "agent" (hashmap-get manifest "program")
+                   "agent" program
                    "status" (if from-report from-report (hashmap-get state "state"))
                    "label" (if from-report (string-append "report:" (hashmap-get report "event")) (hashmap-get state "label"))
                    "folder" (hashmap-get fact "folder")

@@ -246,11 +246,18 @@ describe("#502: the scripts of the repository that call a door", () => {
     const spec = readFileSync(join(REPO, "docs", "specs", "SPEC-502-private-daemon-calls.md"), "utf8");
     const said = /^\| The callers of the repository whose call is guarded \| ([0-9]+) \|/m.exec(spec)?.[1];
     expect(said).toBeDefined();
-    // Six scripts (WAY_OF), twelve tests outside the pieces with the three settings (the live file of #504 since 2026-12-19, the live file of #496, the files of #640 and #641, the file of #681 since 2026-12-20), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
+    // Six scripts (WAY_OF), thirteen tests outside the pieces with the three settings (the live file of #504 since 2026-12-19, the live file of #496, the files of #640 and #641, the file of #681 since 2026-12-20), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
     expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings" || way === "flag").length + 1);
     // #681 adds its file: the 20. Piece 3 of #811 adds its file (the three settings): the 21.
     expect(Number(said)).toBe(21);
     expect(Object.keys(WAY_OF).length).toBe(6);
+    // The SENTENCE of the spec that counts the test files outside the pieces is read against the table of this file,
+    // by its four ways: it said twelve and nine while the table held eighteen and thirteen (round 1 of #811 piece 3).
+    const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "twenty-one", "twenty-two", "twenty-three", "twenty-four", "twenty-five"];
+    const inWords = (n: number): string => words[n]!;
+    const ofWay = (way: TestWay): string => inWords(Object.values(TEST_FILES).filter((w) => w === way).length);
+    const counted = /The ([a-z-]+) test files outside the pieces that name an entry of a door in a string are in the table of the scripts test \(([a-z-]+) with the three settings[^)]*?, ([a-z-]+) with the flag, ([a-z-]+) with free calls only, ([a-z-]+) that pass strings to a function\)/.exec(spec);
+    expect(counted?.slice(1)).toEqual([inWords(Object.keys(TEST_FILES).length), ofWay("settings"), ofWay("flag"), ofWay("free"), ofWay("mention")]);
   });
 
   test("C-14: every test file outside the piece that names an entry of a door in a string is in the table, with its way — a new one has to be classed", () => {

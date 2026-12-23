@@ -7160,6 +7160,38 @@ is not a string gives @samp{argument must be a string}.
 @end example
 @end deffn
 
+@deffn Function json-edit-file path edits
+Edit the JSON file at @var{path} by @var{edits} and write it once, with
+every other value of the file as it was.  @var{edits} is a list; each of its
+elements is an edit, a list of entries @code{("name" value)}:
+@table @code
+@item ("op" "append") ("at" @var{keys}@dots{}) ("value" @var{value})
+Append @var{value}, turned to JSON as @code{json-encode} does, to the array
+that @var{keys} name in the document.
+@item ("op" "remove") ("at" @var{keys}@dots{}) ("index" @var{n})
+Remove the element at @var{n} of that array.
+@end table
+A key is a string (a member of an object) or a whole number (an element of
+an array).  On the way to the array of an append, an object or an array that
+is missing is made; on the way to the array of a removal, a missing one is
+an error.  The edits are applied in the order of the list.  A file that is
+not there, or blank, is an empty document.  The file is written with an
+indentation of two spaces and a final newline.  The answer is @code{t} when
+the file was written and @code{nil} when the edits changed nothing.
+
+A file that is not JSON, an edit that meets a value of another kind, an
+index that is not there and an edit that is not well formed are errors whose
+message ends with @samp{nothing was written}: the file is left as it is.
+A file of yours is never written back through @code{json-read-from-string}
+and @code{json-encode} (an empty object comes back an empty array): edit it
+here.
+@example
+(json-edit-file "~/.claude/my-hooks.json"
+  '((("op" "append") ("at" "hooks" "Stop")
+     ("value" (("hooks" ((("type" "command") ("command" "my-hook.sh")))))))))
+@end example
+@end deffn
+
 @node Editor API --- Processes
 @chapter Editor API --- Processes
 
@@ -7997,7 +8029,11 @@ through its hook, or @code{nil} when it reported none: @code{agent-reports}).
 The state is the one the manifest reads, or the one the report of the agent
 maps while that report is the newest signal of its terminal (a turn that
 @code{Stop} reported is @code{done} even while the screen still shows a turn
-in progress; the manifest takes back when the terminal writes again).
+in progress; the manifest takes back when the terminal writes again).  The
+events that mean a turn ended are the list
+@code{agent-events-of-a-turn-end} of the module @code{editor/agents/state};
+every other event maps no state.  A report made by ANOTHER agent on the same
+terminal is not read: it is neither a state nor a session of this one.
 Without
 @var{id} the answer is the list of the terminals that run an agent; with
 @var{id}, the hashmap of that terminal, or @code{nil} when no agent runs
@@ -8118,13 +8154,15 @@ opening.
 @deffn Function agent-reports &optional id
 Give the reports the agents delivered through their hooks (#811 piece 3),
 one hashmap by terminal: @code{terminal}, @code{agent}, @code{session}
-(the session id the agent reported, or @code{nil}), @code{event} (the
-lifecycle event: @code{session-start}, @code{stop},
-@code{turn-complete}), @code{state} (the state the event maps:
-@code{done} for the end of a turn, @code{nil} otherwise) and
-@code{age} (the milliseconds since the daemon received the report).
-The newest report of each terminal is kept.  Without @var{id} the answer is
-the list; with @var{id}, the hashmap of that terminal, or @code{nil}.
+(the session id the agent reported, or @code{nil}; an event that carries no
+session id keeps the one the SAME agent reported before on that terminal),
+@code{event} (the name of the lifecycle event as the agent wrote it, in
+kebab case: @code{session-start}, @code{stop}, @dots{}) and @code{age}
+(the milliseconds since the daemon received the report).  The newest report
+of each terminal is kept.  What an event means is not here: the state a
+report maps is @code{agent-of-terminal}'s to answer.  Without @var{id} the
+answer is the list; with @var{id}, the hashmap of that terminal, or
+@code{nil}.
 @example
 (agent-reports "term-no-such-one")                                        ; => nil
 @end example
@@ -8133,9 +8171,12 @@ the list; with @var{id}, the hashmap of that terminal, or @code{nil}.
 @deffn Function tmax-agent-hook-path
 Give the absolute path of the hook script the agents report themselves
 through (@code{hooks/agent-report.sh}): in the tree when tmax runs from
-its sources; extracted once to @file{~/.cache/tmax/agent-report.sh} from
-the binary when tmax runs compiled.  @code{agent-hooks-install} copies it
-beside the config of each agent.
+its sources; beside the cache of the binary, at
+@file{~/.cache/tmax/agent-report.sh}, when tmax runs compiled (written the
+first time it is asked for, and again when the binary carries another text:
+a script changed by an upgrade reaches the config of the agents through
+here).  @code{agent-hooks-install} copies it beside the config of each
+agent.
 @example
 (string-suffix-p "agent-report.sh" (tmax-agent-hook-path))                 ; => t
 @end example
@@ -8147,8 +8188,14 @@ hook script beside the config of each agent (@file{~/.claude/hooks/},
 @file{~/.codex/hooks/}), and the entries of tmax in its hooks array
 (@file{~/.claude/settings.json}, @file{~/.codex/hooks.json}), each for
 @code{SessionStart} and @code{Stop}.  The entries of another integration
-(herdr's among them) are never touched, and an entry of tmax that is there
-already is not added twice: a second install changes nothing.  The hook is
+(herdr's among them) are never touched, and no other value of a config is
+changed: the arrays of the hooks are edited through @code{json-edit-file},
+and a file that already carries the entries is left exactly as it is.  An
+entry of tmax that is there already is not added twice: a second install
+changes nothing.  An entry of an earlier installer (one that names the
+script so that no shell opens it) is replaced by the entry of today.  A
+config that is not JSON (a comment in it, for one) is left as it is, and
+the command fails with an error that names it.  The hook is
 harmless outside a terminal of tmax: it writes only where the terminal's
 environment names the socket of its daemon.  It calls the client of tmax by
 name: @code{tmaxclient} when it is on the @env{PATH}, and the launcher

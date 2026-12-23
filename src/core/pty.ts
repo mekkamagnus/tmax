@@ -36,8 +36,9 @@ export interface PTYSpawnOptions {
   args?: string[];
   /** Working directory (default: cwd). */
   cwd?: string;
-  /** Environment variables (default: process.env). */
-  env?: Record<string, string>;
+  /** Environment variables (default: process.env). A variable given as `undefined` is NOT in the environment of
+   *  the child: the way a caller takes one away. */
+  env?: Record<string, string | undefined>;
   /** Initial terminal width (default: 80). */
   cols?: number;
   /** Initial terminal height (default: 24). */
@@ -58,13 +59,13 @@ export function spawn(opts: PTYSpawnOptions = {}): PTYHandle {
   const command = opts.command ?? process.env.SHELL ?? "/bin/sh";
   const args = opts.args ?? [];
   const cwd = opts.cwd ?? process.cwd();
-  const env = {
-    ...process.env,
-    ...(opts.env ?? {}),
-    // #201: never let TERM=dumb reach the child (Ink-based CLIs like claude
-    // degrade on it); unset (GUI daemon) also gets a real terminal type.
-    TERM: opts.env?.TERM ?? (process.env.TERM && process.env.TERM !== "dumb" ? process.env.TERM : "xterm-256color"),
-  };
+  // The environment of the child: that of the process, with the settings of the caller over it. A variable given
+  // as undefined by either is left out — the way a caller takes a variable of the process away from the child.
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries({ ...process.env, ...(opts.env ?? {}) })) if (value !== undefined) env[key] = value;
+  // #201: never let TERM=dumb reach the child (Ink-based CLIs like claude
+  // degrade on it); unset (GUI daemon) also gets a real terminal type.
+  env.TERM = opts.env?.TERM ?? (process.env.TERM && process.env.TERM !== "dumb" ? process.env.TERM : "xterm-256color");
   const cols = opts.cols ?? DEFAULT_COLS;
   const rows = opts.rows ?? DEFAULT_ROWS;
 

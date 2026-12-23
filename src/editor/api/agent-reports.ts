@@ -9,7 +9,8 @@
  * nothing else of the payload (a transcript path is not kept).
  *
  * Provides: agentReportsService (+ the pure helpers the handler and the rows read: eventOfPayload,
- * stateOfEvent, sessionOfPayload).
+ * sessionOfPayload). Mechanism only: the service keeps what an agent wrote; which event means what is the
+ * engine's (`editor/agents/state`).
  */
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -21,12 +22,11 @@ export interface AgentReport {
   agent: string;
   /** The terminal of tmax the agent runs in (named by the terminal's environment). */
   terminal: string;
-  /** The session id the agent reported (kept from the newest binding when an event carries none). */
+  /** The session id the agent reported (kept from the earlier report of the SAME agent on the terminal when an
+   *  event carries none). */
   session: string | null;
-  /** The lifecycle event, normalized: `session-start`, `stop`, `turn-complete`, or the kebab-cased raw name. */
+  /** The name of the lifecycle event as the agent wrote it, in kebab case. What an event MEANS is the engine's. */
   event: string;
-  /** The state the event maps (`done` for a turn end; nil otherwise). */
-  state: string | null;
   /** When the daemon received it (ms). */
   "received-at": number;
 }
@@ -35,31 +35,23 @@ export interface AgentReport {
 export interface ReceiveInput { agent: string; terminal: string; payload: string }
 export type ReceiveAnswer = { ok: true; report: AgentReport } | { ok: false; reason: string };
 
-/** Lower-camel and Upper-Camel to kebab: `SessionStart` → `session-start`, `agent-turn-complete` unchanged. */
+/** Lower-camel and Upper-camel to kebab: a name is kept in one spelling, whatever case the agent writes it in. */
 const kebabOf = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/_/g, "-").toLowerCase();
 
-/** The events this piece knows, by their kebab name. An event that is not here is kept as it came (it maps no state). */
-const KNOWN_EVENTS: ReadonlySet<string> = new Set(["session-start", "stop", "turn-complete"]);
-
 /**
- * The lifecycle event a hook payload carries: Claude Code names `hook_event_name` (SessionStart, Stop —
- * SubagentStop arrives as its own event and is recorded, mapping nothing, as herdr does); Codex's notify names
- * `type` (`agent-turn-complete`). The event is normalized to kebab; a name that means the same maps onto one
- * event (`agent-turn-complete` → `turn-complete`).
+ * The name of the lifecycle event a hook payload carries. Both agents measured name it by the key
+ * `hook_event_name`; a payload that has no such key is read by its key `type`. A payload that names no event by
+ * either key reads `unknown`. The name is kept as it came, in kebab case: which events end a turn, and what the
+ * others mean, is the engine's (T-Lisp).
  */
 export const eventOfPayload = (payload: Record<string, unknown>): string => {
   const named = payload["hook_event_name"];
   const typed = payload["type"];
   const raw = typeof named === "string" && named !== "" ? named : typeof typed === "string" && typed !== "" ? typed : "";
-  if (raw === "") return "unknown";
-  const kebab = kebabOf(raw);
-  return kebab === "agent-turn-complete" ? "turn-complete" : kebab;
+  return raw === "" ? "unknown" : kebabOf(raw);
 };
 
-/** The state an event maps: a turn end is `done`; every other event maps none. */
-export const stateOfEvent = (event: string): string | null => (event === "stop" || event === "turn-complete" ? "done" : null);
-
-/** The session id of a payload; a payload without one keeps what the terminal's earlier binding holds. */
+/** The session id a payload carries, or null when it carries none. */
 export const sessionOfPayload = (payload: Record<string, unknown>): string | null => {
   const session = payload["session_id"];
   return typeof session === "string" && session !== "" ? session : null;
@@ -99,8 +91,10 @@ class AgentReportsService {
     if (!payload) return { ok: false, reason: "the payload is not a JSON object" };
     const event = eventOfPayload(payload);
     const existing = this.byTerminal.get(input.terminal);
-    const session = sessionOfPayload(payload) ?? existing?.session ?? null;
-    const report: AgentReport = { agent: input.agent, terminal: input.terminal, session, event, state: stateOfEvent(event), "received-at": now };
+    // an event that carries no session id keeps the session the SAME agent bound on this terminal: never the one
+    // another agent bound there before
+    const session = sessionOfPayload(payload) ?? (existing?.agent === input.agent ? existing.session : null);
+    const report: AgentReport = { agent: input.agent, terminal: input.terminal, session, event, "received-at": now };
     this.byTerminal.set(input.terminal, report);
     this.save();
     return { ok: true, report };
@@ -111,7 +105,11 @@ class AgentReportsService {
   /** Every report kept, one by terminal. */
   reports(): AgentReport[] { return [...this.byTerminal.values()]; }
 
-  /** Write the store (atomic: a temp file, then the rename). A store that cannot be written is said, once, and the reports stay in memory. */
+  /** Whether the store that could not be written was already said. */
+  private unwritableSaid = false;
+
+  /** Write the store (atomic: a temp file, then the rename). A store that cannot be written is said, ONCE for the
+   *  life of the service, and the reports stay in memory. */
   save(): void {
     const said = "agent-reports: the store could not be written";
     try {
@@ -121,6 +119,8 @@ class AgentReportsService {
       writeFileSync(tmp, JSON.stringify(this.reports(), null, 2) + "\n");
       renameSync(tmp, path);
     } catch (error) {
+      if (this.unwritableSaid) return;
+      this.unwritableSaid = true;
       console.error(`${said}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -138,7 +138,7 @@ class AgentReportsService {
   }
 
   /** Forget the memory (the store on the disk stays). The lifecycle of a test; a daemon shutdown does not call it. */
-  reset(): void { this.byTerminal.clear(); }
+  reset(): void { this.byTerminal.clear(); this.unwritableSaid = false; }
 }
 
 /** The one service of the process (a daemon runs one editor; the handler and the editor primitives share it). */

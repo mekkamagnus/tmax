@@ -37,6 +37,9 @@ import { createConfirmationOps } from "./api/confirmation-ops.ts";
 import { createCursorOps } from "./api/cursor-ops.ts";
 import { createModeOps } from "./api/mode-ops.ts";
 import { createFileOps, expandHomePath } from "./api/file-ops.ts";
+import { applyJsonEdits, readJsonEdits } from "./api/json-file-edit.ts";
+import { tlispToJson } from "./api/json-value.ts";
+import { assetInstalled } from "./api/embedded-asset.ts";
 import { createBindingsOps } from "./api/bindings-ops.ts";
 import { createWordOps } from "./api/word-ops.ts";
 import { createLineOps } from "./api/line-ops.ts";
@@ -309,19 +312,17 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           }
         });
         // (tmax-agent-hook-path) — the hook script the agents report themselves through (#811 piece 3), the
-        // seam of tmax-mcp-bridge-path: source mode points into the tree; compiled mode extracts the embedded
-        // asset (hooks/agent-report.sh) to ~/.cache/tmax/ once — an out-of-process sh cannot read $bunfs.
+        // seam of tmax-mcp-bridge-path: source mode points into the tree; compiled mode puts the embedded asset
+        // (hooks/agent-report.sh) beside the cache of the binary — an out-of-process sh cannot read $bunfs. It
+        // is written again when that place holds another text: the installer compares the script beside the
+        // agent's config with THIS place, so a script changed by an upgrade reaches it through here.
         ops.set("tmax-agent-hook-path", (): Either<AppError, TLispValue> => {
           try {
             if (import.meta.dir.startsWith("/$bunfs")) {
-              const cacheDir = resolve(process.env.HOME ?? "~", ".cache", "tmax");
-              mkdirSync(cacheDir, { recursive: true });
-              const out = resolve(cacheDir, "agent-report.sh");
-              if (!existsSync(out)) {
-                const asset = readFileSync("/$bunfs/root/hooks/agent-report.sh", "utf8");
-                writeFileSync(out, asset, { mode: 0o700 });
-              }
-              return Either.right(createString(out));
+              return Either.right(createString(assetInstalled(
+                resolve(process.env.HOME ?? "~", ".cache", "tmax", "agent-report.sh"),
+                () => readFileSync("/$bunfs/root/hooks/agent-report.sh", "utf8"),
+              )));
             }
             return Either.right(createString(resolve(import.meta.dir, "../../hooks/agent-report.sh")));
           } catch (e) {
@@ -2379,56 +2380,48 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         // of non-pairs round-trip as arrays.
         ops.set('json-encode', (args: TLispValue[]): Either<AppError, TLispValue> => {
           if (args.length !== 1) return Either.left(createValidationError('FormatError', 'json-encode requires 1 argument'));
-          function toJson(val: TLispValue): unknown {
-            switch (val.type) {
-              case 'nil':
-                return null;
-              case 'boolean':
-                return val.value === true;
-              case 'number':
-                return Number(val.value);
-              case 'string':
-                return String(val.value);
-              case 'symbol':
-                // t / nil in symbol form map to JSON booleans; other symbols
-                // encode as their name (a pragmatic choice for tag enums).
-                if (val.value === 't') return true;
-                if (val.value === 'nil') return false;
-                return String(val.value);
-              case 'hashmap': {
-                const obj: Record<string, unknown> = {};
-                for (const [k, v] of (val.value as Map<string, TLispValue>).entries()) {
-                  obj[String(k)] = toJson(v);
-                }
-                return obj;
-              }
-              case 'list': {
-                const items = val.value as TLispValue[];
-                const isObject = items.length > 0 && items.every(
-                  (item) =>
-                    item.type === 'list' &&
-                    (item.value as TLispValue[]).length === 2 &&
-                    (item.value as TLispValue[])[0]!.type === 'string'
-                );
-                if (isObject) {
-                  const obj: Record<string, unknown> = {};
-                  for (const item of items) {
-                    const [k, v] = item.value as TLispValue[];
-                    obj[String(k!.value)] = toJson(v!);
-                  }
-                  return obj;
-                }
-                return items.map(toJson);
-              }
-              default:
-                return null;
-            }
-          }
           try {
-            return Either.right(createString(JSON.stringify(toJson(args[0]!))));
+            return Either.right(createString(JSON.stringify(tlispToJson(args[0]!))));
           } catch (e) {
             return Either.left(createValidationError('FormatError', `json-encode failed: ${e instanceof Error ? e.message : String(e)}`));
           }
+        });
+
+        // json-edit-file — Edits the JSON file at PATH by EDITS (a list of alists) and writes it ONCE, with every
+        // other value of the file as it was. An edit (("op" "append") ("at" KEYS…) ("value" V)) appends V (turned to
+        // JSON as json-encode does) to the array at KEYS of the document, making the objects and that array when
+        // they are missing; (("op" "remove") ("at" KEYS…) ("index" N)) removes the element at N of the array at KEYS.
+        // A key of KEYS is a string (a key of an object) or a whole number (an index of an array). A file that is
+        // not there or blank is an empty document. A file that is not JSON, an edit that meets a value of another
+        // kind or an index that is not there is refused and NOTHING is written. Answers t when the file was written,
+        // nil when the edits changed nothing. The reader of T-Lisp alone cannot write a file of a person back: it
+        // makes `{}` and `[]` one empty list, and an array of pairs an object.
+        // Usage: (json-edit-file PATH EDITS) → t or nil.
+        ops.set('json-edit-file', (args: TLispValue[]): Either<AppError, TLispValue> => {
+          if (args.length !== 2) return Either.left(createValidationError('FormatError', 'json-edit-file requires 2 arguments: a path and a list of edits'));
+          if (args[0]!.type !== 'string') return Either.left(createValidationError('TypeError', 'json-edit-file: the first argument is a path (a string)'));
+          const path = expandHomePath(String(args[0]!.value));
+          const said = `json-edit-file: ${path}`;
+          const read = readJsonEdits(args[1]!, tlispToJson);
+          if (!read.ok) return Either.left(createValidationError('FormatError', `${said} ${read.reason}: nothing was written`));
+          let text = '';
+          try {
+            text = existsSync(path) ? readFileSync(path, 'utf8') : '';
+          } catch (e) {
+            return Either.left(createValidationError('FormatError', `${said} could not be read: ${e instanceof Error ? e.message : String(e)}: nothing was written`));
+          }
+          const applied = applyJsonEdits(text, read.edits);
+          if (!applied.ok) return Either.left(createValidationError('FormatError', `${said} ${applied.reason}: nothing was written`));
+          if (!applied.changed) return Either.right(createBoolean(false));
+          try {
+            mkdirSync(dirname(path), { recursive: true });
+            const tmp = `${path}.tmp`;
+            writeFileSync(tmp, applied.text);
+            renameSync(tmp, path);
+          } catch (e) {
+            return Either.left(createValidationError('FormatError', `${said} could not be written: ${e instanceof Error ? e.message : String(e)}`));
+          }
+          return Either.right(createBoolean(true));
         });
 
         return ops;

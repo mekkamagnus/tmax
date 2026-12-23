@@ -182,14 +182,14 @@ const factValue = (fact: TerminalFact): TLispValue =>
     ["programs", createList(fact.programs.map(createString))],
   ]);
 
-/** One report of a terminal as the primitive `agent-reports` answers it (the spec's keys; `age` in ms). */
+/** One report of a terminal as the primitive `agent-reports` answers it (the spec's keys; `age` in ms). The state
+ *  an event maps is not here: which event means what is the engine's (`editor/agents/state`). */
 const reportValue = (report: AgentReport): TLispValue =>
   createHashmap([
     ["terminal", createString(report.terminal)],
     ["agent", createString(report.agent)],
     ["session", report.session === null ? createNil() : createString(report.session)],
     ["event", createString(report.event)],
-    ["state", report.state === null ? createNil() : createString(report.state)],
     ["age", createNumber(Math.max(0, Date.now() - report["received-at"]))],
   ]);
 
@@ -224,8 +224,9 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
 
   /**
    * agent-reports — The reports the agents delivered through their hooks, one hashmap by
-   * terminal: terminal, agent, session (or nil), event, state (or nil) and age (the milliseconds since the
-   * daemon received it). The newest report of each terminal is kept.
+   * terminal: terminal, agent, session (or nil), event (its name as the agent wrote it) and age (the
+   * milliseconds since the daemon received it). The newest report of each terminal is kept. What an event
+   * means is the engine's (`agent-of-terminal` answers the state).
    * Usage: (agent-reports) → the list; (agent-reports id) → one, or nil.
    */
   api.set("agent-reports", (args: TLispValue[]): Either<AppError, TLispValue> => {

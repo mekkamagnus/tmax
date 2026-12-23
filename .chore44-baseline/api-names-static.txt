@@ -1,6 +1,7 @@
-# #811 piece 3 — the hook by which the agents report themselves: 500 -> 502 — agent-reports (the reports the
+# #811 piece 3 — the hook by which the agents report themselves: 500 -> 503 — agent-reports (the reports the
 # agents delivered through their hooks: one hashmap by terminal) and tmax-agent-hook-path (the place of the
-# hook script: extracted from the binary in compiled mode).
+# hook script: extracted from the binary in compiled mode) and, at round 2, json-edit-file (a JSON file edited by
+# structural edits: the arrays of the hooks of an agent change, every other value stays as it was).
 # #840 — the tags of a Markdown buffer coloured: 496 -> 500 — buffer-set-face-line (the ranges with a face that lie on one line, in one call), buffer-fontify-request (every buffer is read again by the fontifier of its mode), major-mode-fontify-set (the fontifier of a major mode) and markdown-code-spans (the spans of a line that are code, while a fontifier reads the buffer).
 # #807 — the popup at a point of the buffer: 491 -> 493 — popup-at-point-show / popup-at-point-hide (rows tied to a line
 # and a column of the buffer: a display primitive).
@@ -291,6 +292,7 @@ indent-apply-region
 indent-calculate-column
 indent-get-rules
 indent-set-rules
+json-edit-file
 json-encode
 json-read-from-string
 jump-to-first-line
