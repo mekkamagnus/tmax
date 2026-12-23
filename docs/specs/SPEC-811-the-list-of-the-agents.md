@@ -6,8 +6,8 @@
   piece reads. The order of the pieces from 2026-12-23 at 02:34: the list (this piece), the hook by which the agents
   report themselves, the 17 rules dropped ([#884](https://github.com/mekkamagnus/tmax/issues/884)), the `*Agents*` buffer.
 - **Status**: planned (2026-12-23, 12:40); measured before round 1 (RECORD-811-the-list-of-the-agents, M-1 to M-11);
-  built (13:16); its neighbours read (13:44): in grading, branch `issue-811-c`. C-1 corrected at the build (M-7) and
-  C-5 at its rows (M-10): a commit of their own says why.
+  built (13:16); its neighbours read (13:44); its edges read (14:02). In grading, branch `issue-811-c`. C-1 corrected
+  at the build (M-7), C-5 at its rows (M-10), C-4 at its rows (M-12, M-13): a commit of their own says why.
 - **Branch**: `issue-811-c`, from `origin/main` `a08440b0`.
 
 ## Goal
@@ -52,8 +52,11 @@ list opens — never at a key.
 - **The preview.** The table names `agent-list-preview`; the stack asks it with the value of the selected row. It
   shows the view of that terminal behind the prompt (`terminal-view-preview`, the module of the shell: as
   `terminal-view-show` does, but the mode of the editor stays); a
-  terminal that has no view shows nothing. The view is live while it is shown: the cursor on its last line, the view
-  follows what the program writes. *(The first text said "the order of the buffers is not changed": measured, a view
+  terminal that has no view shows nothing, and the preview ANSWERS that: the stack gives the place of the opening
+  back (M-12). A terminal keeps the name of a view whose buffer is gone: there is no view to show then (M-13). The
+  view is live while it is shown: the cursor on its last line, the view
+  follows what the program writes. The annotations of the rows are those of the opening: they are re-read when the
+  input changes (M-13). *(The first text said "the order of the buffers is not changed": measured, a view
   that is shown is written to and rises in recency whatever the switch does — M-10. The module of the shell is
   required when the list asks it, not at the load of the module of the list — M-11.)*
 - **The place of return keeps the BUFFER of the opening** (the stack, `editor/completion/minibuffer.tlisp`): a
@@ -73,7 +76,7 @@ list opens — never at a key.
 | C-1 | The key, measured BEFORE it is bound `(record)`: `a` was free under `SPC x` — in the sources, in the popup of the model and on the screen of the real client. After the binding: the popup after `SPC x` lists `a : agent-list`, and `SPC x a` opens the list through the real client at every cut a keyboard makes (`SPC x` then `a`; `SPC`, `x`, `a`). *(The first text of this criterion asked for the three keys in ONE write too: measured, they run as three keys of their own through the client, for the existing ` x b` as for this key — M-7 — which is not of this piece.)* | RECORD, M-1, M-2 and M-7; `test/unit/agent-list-811c.test.ts` rows `C-1` |
 | C-2 | The rows: one by agent of `(agent-of-terminal)`, in no other way (a terminal that runs a shell alone is no row); most recent activity first; the value is the id of the terminal; the display is the agent, the state and the folder; the annotation is the name of the view; typing narrows across the three at once, and `&` the annotation. | `test/unit/agent-list-811c.test.ts` rows `C-2` |
 | C-3 | With no agent: the message `No agent runs in a terminal`; no prompt opens. | rows `C-3` |
-| C-4 | The preview: behind the prompt, the view of the terminal of the selected row, up to date, its last line the last row of the window; through the real client its text is on the screen under the prompt; a terminal with no view changes nothing. | rows `C-4` |
+| C-4 | The preview: behind the prompt, the view of the terminal of the selected row, up to date, its last line the last row of the window; through the real client its text is on the screen under the prompt. A terminal with no view shows nothing: the buffer of the opening is back (the preview ANSWERS whether it showed the row; the stack gives the place back on nil). From a row with a view to a row without and back. The view of a terminal killed while the list is open: the row stays, its preview shows the buffer of the opening, nothing throws (the annotations of the rows are those of the opening: they are re-read when the input changes). | rows `C-4` |
 | C-5 | C-g leaves the editor as it was: the buffer, the cursor and the top of the opening, and the recency of every buffer but the view is as it was (the return switches without raising the buffer of the opening; the view alone rises: it is written to while it is shown — M-10). With no row selected the buffer of the opening is back. A prompt opened over the list gives the place back first. A preview that changes the buffer shown is returned from in ANY list (the stack), and the list of #690 is as it was. | rows `C-5`; `test/unit/preview-of-a-list-690.test.ts`, `pick-a-heading-690.test.ts`, `narrow-by-a-level-690.test.ts` |
 | C-6 | Enter: the editor is in its terminal mode on the terminal of the row, from the buffer of the opening. A word no row holds picks nothing (a match is required). A terminal that ended while the list was open starts nothing. | rows `C-6` |
 | C-7 | The cost: the table of processes is read ONCE by opening and by NO key of the prompt; no timer runs while the list is open; the time of one opening is printed by the row and measured alone `(record)`. | rows `C-7`; RECORD, M-4 |

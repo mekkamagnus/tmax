@@ -69,6 +69,14 @@ read from the log named beside it. The clock is local.
   `major-mode-set`, the cursor and the top raise nothing. The buffer of the opening (`test`, 8) is then no more the
   most recent. So the first text of the piece ("the order of the buffers is not changed") did not hold: the helper of
   the shell has no argument `silent` any more, and C-5 says what the row reads.
+- **M-12 — a preview that shows nothing** (2026-12-23 at 13:53, the branch; `logs/edges-1.log`): the probe asked the
+  edges of the list. The first read: from the row WITH a view to the row without, the view STAYED behind the prompt —
+  the stack read no answer of a preview. Fixed: a preview answers whether it showed the row, and the stack gives the
+  place of the opening back on nil (the two lists of #690 answer that they showed the row).
+- **M-13 — a view whose buffer is gone** (the same probe): a terminal keeps the name of a view whose buffer was
+  killed (`terminal-view-name` answers the name; the buffer is not in `(buffer-list)`). `terminal-view-preview` and
+  the annotator ask for the buffer now. The annotations of the rows were built at the opening: after a kill they are
+  re-read when the input changes (a key of the prompt).
 - **M-11 — the references of a page** (`logs/nb-1.log`, 424 and 425; `logs/nb-2.log`): the page of `key-bind`
   gains `editor/agents/list` (the module binds a key), and gained `editor/commands/shell` while the module of the
   list required the module of the shell at its load. The references of a page are the LOADED modules whose source
