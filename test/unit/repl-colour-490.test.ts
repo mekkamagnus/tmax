@@ -20,6 +20,8 @@ import type { TextBuffer } from "../../src/core/contracts/buffer.ts";
 import type { EvalContext, TLispFunctionImpl, TLispValue } from "../../src/tlisp/types.ts";
 import { Either } from "../../src/utils/task-either.ts";
 import { createEditorFixture, createStartedEditor, executeTlisp } from "../helpers/editor-fixture.ts";
+import { privateHomePerRow } from "../helpers/private-home.ts";
+import { afterEach, beforeEach } from "bun:test";
 import { tokenizeTerminalInput } from "../../src/frontend/render/input.ts";
 import { captureFrame } from "../../src/render/capture-frame.ts";
 import { FACE_NAMES, FACE_STYLES } from "../../src/syntax/faces.ts";
@@ -124,6 +126,12 @@ function countCalls(editor: Editor, name: string): () => number {
   interpreter.defineBuiltin(name, (args: TLispValue[], context?: EvalContext) => { n++; return impl(args, context); });
   return () => n;
 }
+
+// #839 p3 item 3: the REPL keeps its history in a file under HOME (each input at the prompt is a line of it, and a
+// new editor reads it at its first need): the rows of this file type at the prompt, so each row has a HOME of its own.
+const home = privateHomePerRow("c490-home-");
+beforeEach(() => home.enter());
+afterEach(() => home.leave());
 
 describe("SPEC-490 C-1: one range by form, declared in lisp", () => {
   test("C-1 a form of one line: its line is declared in lisp, one range with both ends in", async () => {

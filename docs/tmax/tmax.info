@@ -1540,6 +1540,23 @@ another language that key does nothing and the status line says why
    On a line of a draft of several lines that is not the last, ‘Up’ and
 ‘Down’ move the cursor one line up or down and recall nothing.
 
+   The history is kept from one session to the next.  Each input
+evaluated at the prompt is written at once in
+‘~/.config/tmax/tlisp-repl-history’, one line by input, in hexadecimal:
+a line that is damaged is dropped alone.  A new session reads the file
+the first time its history is needed, and ‘Up’, ‘M-p’ and ‘M-r’ give the
+inputs of the session before, the newest first.  The newest 1,000 inputs
+are kept (‘tlisp-repl-history-size’); after 1,000 inputs more the file
+is cut to its own newest 1,000 lines.  Two settings are changed from an
+init file (*note Configuration::), before the history is first needed:
+‘(editor/commands/tlisp-repl/tlisp-repl-set-history-size 500)’ keeps the
+newest 500; ‘(editor/commands/tlisp-repl/tlisp-repl-set-history-file
+"~/.config/tmax/another-history")’ keeps them in another file, whose
+folder is yours to make; and
+‘(editor/commands/tlisp-repl/tlisp-repl-set-history-file nil)’ keeps the
+history in the memory of the session alone: nothing is read and nothing
+is written.
+
 
 File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The Buffer of the REPL,  Up: Major Modes
 
@@ -6209,23 +6226,23 @@ Node: The Index of a Buffer34192
 Node: Mode Detection35188
 Node: Buffers of the Tools38094
 Node: The Buffer of the REPL67627
-Node: Pages of Help72018
-Node: Minor Modes85827
-Node: Key Bindings87020
-Node: Operators and Text Objects194516
-Node: Search and Replace196838
-Node: Kill Ring198432
-Node: Buffer Management200203
-Node: Dired203063
-Node: Markdown209640
-Node: The Markdown Datatable241605
-Node: The ADW View251314
-Node: Configuration258225
-Node: Plugin System265972
-Node: Frontends268172
-Node: Troubleshooting270246
-Node: Command Reference272715
-Node: Index279329
+Node: Pages of Help73062
+Node: Minor Modes86871
+Node: Key Bindings88064
+Node: Operators and Text Objects195560
+Node: Search and Replace197882
+Node: Kill Ring199476
+Node: Buffer Management201247
+Node: Dired204107
+Node: Markdown210684
+Node: The Markdown Datatable242649
+Node: The ADW View252358
+Node: Configuration259269
+Node: Plugin System267016
+Node: Frontends269216
+Node: Troubleshooting271290
+Node: Command Reference273759
+Node: Index280373
 
 End Tag Table
 
