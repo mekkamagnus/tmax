@@ -8,8 +8,10 @@
  * `test/unit/markdown-datatable-826.test.ts`. The rows here are what #851 adds: the rename (C-1), ONE settable list of
  * the state tags (C-3), the list and its order (C-4), the line format (C-5), the wrap (C-6), the ellipsis (C-7), a task
  * that wraps as one row to the keys (C-8), the proof of the list (C-9), the mode and its keys (C-10 to C-15), the faces
- * (C-17) and the manual (C-19). The numbers in parentheses are the criteria of SPEC-851. The rows of the real client
- * (C-16) are `tmax-use/tests/datatable-851.tmax-use.ts`.
+ * (C-17) and the manual (C-19). The numbers in parentheses are the criteria of SPEC-851. THE REAL PATH (part of
+ * C-11 and C-16) is this file's last describe: the real terminal client in a pseudo-terminal; the measure in the
+ * harness of tmax-use (`tmax-use/tests/datatable-851.tmax-use.ts`) presses every key but Home and End at the width
+ * the daemon gives its window.
  *
  * The rows drive an editor of the process, each key by the name the key handler gives it (`handleKey`): the name of
  * the return key is `Enter`, never `RET`.
@@ -290,6 +292,14 @@ const lineOf = (ed: Editor, text: string): number => {
   return found;
 };
 
+/** The first line of the row of a task by the TEXT of its heading, read from the rows the view keeps (a title that wraps at a narrow window is not whole on any line of the buffer). */
+const lineOfTask = (ed: Editor, text: string): number => {
+  const rows = js(ed, `${M}/markdown-datatable-rows`) as [number, number, { text: string }][];
+  const found = rows.find(([, , task]) => task.text === text);
+  if (!found) throw new Error(`no row of the view holds the task ${JSON.stringify(text)}: ${JSON.stringify(rows.map(([, , task]) => task.text))}`);
+  return found[0];
+};
+
 /** The state word of every row of the view, in their order (a line of a wrap begins with the column of the title). */
 const statesOf = (ed: Editor): string[] => lines(ed).filter((line) => /^ {2}\S/.test(line)).map((line) => line.slice(INDENT, INDENT + STATE).trim());
 
@@ -345,6 +355,7 @@ describe("#851: the rename (C-1)", () => {
     let alias = 0;
     for (const file of files) {
       if (file.endsWith("markdown-datatable-851.test.ts")) continue; // this row writes the names it forbids
+      if (file.endsWith("command-docstrings-429.test.ts")) continue; // its row S-3 names the eight names of #826 as history (the alias among them), in a comment
       readFileSync(join(root, file), "utf-8").split("\n").forEach((line, i) => {
         alias += line.split("markdown-agenda").length - 1;
         if (names.test(line.replaceAll("markdown-agenda", ""))) offenders.push(`${file}:${i + 1}: ${line.trim().slice(0, 80)}`);
@@ -830,13 +841,13 @@ describe("#851: no key of the normal state fires inside the view (C-12)", () => 
     expect(takenOver).toBeGreaterThan(99 - 18 - 10);
   });
 
-  test("i, a, x, d, v, R, s, :, n, t, /, the leader SPC x, C-w, z, C-o and 0 change no buffer, no mode and no cursor: the editor stays in its normal state", async () => {
+  test("i, a, x, d, v, R, s, :, n, t, /, C-w, z, C-o and 0 change no buffer, no mode and no cursor: the editor stays in its normal state; the leader SPC x is unreachable: its first key is a key of the view", async () => {
     const ed = await editor();
     const held = new Set(heldEverywhere(ed));
     open(ed);
     const snapshot = (): unknown[] => [js(ed, "(buffer-current)"), mode(ed), cursor(ed), state(ed), js(ed, "(window-count)"), js(ed, "(buffer-count)"), lines(ed)];
     const before = snapshot();
-    const candidates: string[][] = [["i"], ["a"], ["x"], ["d"], ["v"], ["R"], ["s"], [":"], ["n"], ["t"], ["/"], ["\\"], [" ", "x"], ["C-w"], ["z"], ["C-o"], ["0"], ["C-e"], ["C-y"], ["e"], ["w"], ["b"], ["f", "x"], ["C-r"], ["U"], ["%"]];
+    const candidates: string[][] = [["i"], ["a"], ["x"], ["d"], ["v"], ["R"], ["s"], [":"], ["n"], ["t"], ["/"], ["\\"], ["C-w"], ["z"], ["C-o"], ["0"], ["C-e"], ["C-y"], ["e"], ["w"], ["b"], ["f", "x"], ["C-r"], ["U"], ["%"]];
     const presses = candidates.filter((press) => press.every((key) => held.has(key)));
     expect(presses.length).toBeGreaterThan(15); // the setup proves its list: the candidates are keys of the normal state
     for (const press of presses) {
@@ -845,6 +856,13 @@ describe("#851: no key of the normal state fires inside the view (C-12)", () => 
       expect(state(ed), press.join(" ")).toBe("normal");
       expect(status(ed), press.join(" ")).toContain("Not a key of the datatable");
     }
+    // the leader of the normal state is unreachable in the view: its first key (the space bar) is a key of the view
+    // (show), bound under the name of ONE space — the spelling the handler asks a press of it by. Asked for the whole
+    // sequence under SPC, the levels answer the leader of the state (the buffer binds the space bar, not SPC); a
+    // press of the space bar runs the view's key all the same, so the sequence cannot be typed.
+    const space = js(ed, `(key-binding-resolve " ")`) as string[] | null;
+    expect(space?.[0], JSON.stringify(space)).toBe("buffer");
+    expect(String(space?.[3])).toContain("markdown-datatable-show");
   });
 
   test("a digit is no key of the view in this piece: every key of the view drops the count it fed, so it leaks into no buffer", async () => {
@@ -875,16 +893,22 @@ describe("#851: Tab, the space bar, q (C-13)", () => {
     expect(js(ed, "(window-count)")).toBe(1);
     const row = lineOf(ed, "call the bank");
     executeTlisp(ed, `(cursor-move ${row} 0)`);
+    const linesBefore = lines(ed).length;
     await ed.handleKey("Tab");
     expect(js(ed, "(window-count)")).toBe(2);
     expect(js(ed, "(buffer-current)")).toBe(inFolder("daily.md"));
     expect(cursor(ed)).toBe(at(DAILY, "## call the bank #next"));
     expect(js(ed, "(window-current)")).toBe(1);
-    expect(js(ed, "(mapcar (lambda (w) (nth 2 w)) (window-list))")).toEqual([VIEW, inFolder("daily.md")]);
-    executeTlisp(ed, "(window-prev)"); // back in the window of the list
+    // the view drew itself again for the narrower window (Q-19): the window of the list is narrower, no line of the
+    // view is wider than it, and the cursor is on ITS task again (which the redraw may have moved down the buffer)
+    executeTlisp(ed, "(window-prev)");
     expect(js(ed, "(buffer-current)")).toBe(VIEW);
     expect(mode(ed)).toBe("datatable");
-    expect(cursor(ed)).toBe(row);
+    const narrowed = js(ed, "(window-text-width)") as number;
+    expect(narrowed).toBeLessThan(80); // the list has one window beside it now
+    // drawn again for the narrower window: every ROW fits it (the title of the view names the folders, and is no row)
+    expect(lines(ed).filter((line) => /^ {2}\S/.test(line)).every((line) => cells(line) <= narrowed)).toBe(true);
+    expect(cursor(ed)).toBe(lineOfTask(ed, "call the bank"));
   });
 
   test("the space bar shows the file of the task in the other window and keeps the cursor in the list, so j and k glance at each task in turn", async () => {
@@ -896,11 +920,11 @@ describe("#851: Tab, the space bar, q (C-13)", () => {
     expect(js(ed, "(window-count)")).toBe(2);
     expect(js(ed, "(buffer-current)")).toBe(VIEW);
     expect(js(ed, "(window-current)")).toBe(0);
-    expect(cursor(ed)).toBe(row);
+    expect(cursor(ed)).toBe(lineOfTask(ed, "call the bank")); // its task, in the view as drawn now
     expect(js(ed, "(mapcar (lambda (w) (nth 2 w)) (window-list))")).toEqual([VIEW, inFolder("daily.md")]);
     await ed.handleKey("k");
     await ed.handleKey(" ");
-    expect(cursor(ed)).toBe(row - 1);
+    expect(cursor(ed)).toBe(lineOfTask(ed, "measure the gathering cost first")); // the task before, as drawn now
     expect(js(ed, "(mapcar (lambda (w) (nth 2 w)) (window-list))")).toEqual([VIEW, inFolder("project", "note.md")]);
     executeTlisp(ed, "(window-next)");
     expect(cursor(ed)).toBe(at(NOTE, "### measure the gathering cost first #todo"));
@@ -1046,8 +1070,9 @@ describe("#851: ? is the help of the view (C-15)", () => {
     expect(keys.length).toBe(18);
     expect(new Set(keys).size).toBe(18);
     for (const key of keys) expect(page.some((line) => line.startsWith(key.padEnd(13))), key).toBe(true);
-    expect(page.filter((line) => /^.{13}\S/.test(line)).length).toBe(keys.length + 2); // the title and the last line
+    expect(page.filter((line) => /^.{13}\S/.test(line)).length).toBe(keys.length + 3); // the title, the last line, and the line of the ellipsis
     expect(page.filter((line) => line === "Every other key answers that it is no key of the datatable.").length).toBe(1);
+    expect(page.some((line) => line.includes("markdown-datatable-ellipsis-toggle") && line.includes("outside the view"))).toBe(true); // Q-18: the toggle is run outside the view
     await ed.handleKey("q");
     expect(js(ed, "(buffer-current)")).toBe(VIEW);
     expect(mode(ed)).toBe("datatable");
@@ -1255,8 +1280,9 @@ describe("#851 THE REAL PATH: the terminal client in a pseudo-terminal, at 100 c
     expect(lineShown(await press("\x1b[F", "the last task after End", (f) => lineShown(f) === 7))).toBe(7);
     expect(lineShown(await press("\x1bOH", "the first task after Home (the other sequence)", (f) => lineShown(f) === 3))).toBe(3);
     expect(lineShown(await press("\x1bOF", "the last task after End (the other sequence)", (f) => lineShown(f) === 7))).toBe(7);
-    // C-d and C-u from the last row: the cursor rests on a task (the last one: the view is shorter than its window)
-    expect(lineShown(await press("\x04", "the last task after C-d on it"))).toBe(7);
+    // C-d and C-u from the last row: the cursor rests on a task (the last one: the view is shorter than its window).
+    // The press waits for a frame that shows the key arrived: the line of the cursor was 7 before it, and stays 7.
+    expect(lineShown(await press("\x04", "the last task after C-d on it", (f) => f.text.includes("\x1b") || lineShown(f) === 7))).toBe(7);
     expect(lineShown(await press("\x15", "a task after C-u", (f) => lineShown(f) < 7))).toBe(3);
     // C-l, C-f, C-b, H and L: no row is wider than the window, the view moves from no column and the cursor stays
     for (const key of ["\x0c", "\x06", "\x02", "H", "L"]) await press(key, `the screen after ${JSON.stringify(key)}`);
@@ -1282,7 +1308,7 @@ describe("#851 THE REAL PATH: the terminal client in a pseudo-terminal, at 100 c
     expect(tabbed.text.split("\n")[0]?.includes("│")).toBe(true); // the two windows on the screen, parted by a rule
     // the cursor of the terminal is on the row of the heading (the cursor followed the task into the window of the
     // file). Its COLUMN is read and not asserted: the client draws it in the columns of the left window while the
-    // right one is current — a defect of the terminal client with a split, outside this piece (the record, M-8)
+    // right one is current — a defect of the terminal client with a split, outside this piece (the record, M-10)
     const cursor = client!.cursor();
     expect(cursor.row).toBe(DAILY.indexOf("### a subtask of the bank #todo #tmax") + 1);
     // the window of the list is the current one again (the keys of the windows are no keys of the view: the door of the windows is asked); the space bar keeps it

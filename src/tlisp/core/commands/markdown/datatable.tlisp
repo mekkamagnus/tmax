@@ -892,10 +892,13 @@
     t))
 
 (defun markdown-datatable-other-window ()
-  "Make the window that is not the one of the view the current one, with one window beside it: with one window, the window is split on the right. The cursor is in that window after."
+  "Make the window that is not the one of the view the current one, with one window beside it: with one window, the window is split on the right. The view is drawn again for the width its window has after the split (its rows were drawn for the whole width: left as they were, every title would be cut at the edge of the narrower window), with the cursor on its task. The cursor is in the other window after."
   (let ((from (window-current)))
     (if (= (window-count) 1)
-      (split-window-right)
+      (progn
+        (split-window-right)
+        ;; the window of the list is narrower now: its rows are drawn again for it, while the view is the buffer current
+        (markdown-datatable-render t))
       t)
     (markdown-datatable-window-at (if (= (+ from 1) (window-count)) 0 (+ from 1)))))
 
@@ -1073,9 +1076,11 @@
                                                 (markdown-datatable-help-text (markdown-datatable-keys) (list)))))
 
 (defun markdown-datatable-help-text (keys lines)
-  "The text of the page of the keys: one line by one of KEYS (its key, what it does), then a line for every other key."
+  "The text of the page of the keys: one line by one of KEYS (its key, what it does), then a line for every other key and a line for the ellipsis, whose command is reached outside the view (M-x is SPC ;, and the space bar is a key of the view)."
   (if (null keys)
-    (string-join "\n" (reverse (cons "Every other key answers that it is no key of the datatable." lines)))
+    (string-join "\n" (reverse (append (list "Every other key answers that it is no key of the datatable."
+                                              "The ellipsis is toggled by M-x markdown-datatable-ellipsis-toggle, run outside the view (q first).")
+                                        lines)))
     (let ((key (car keys)))
       (markdown-datatable-help-text (cdr keys)
                                     (cons (concat (markdown-datatable-pad (nth 0 key) 13) (nth 1 key)) lines)))))

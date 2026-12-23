@@ -4876,10 +4876,13 @@ the file stand on the first line alone.  A task that wraps is one row to
 the keys: on any line of it ‘Enter’, ‘Tab’ and ‘SPC’ act on that task,
 and ‘j’ and ‘k’ go from task to task.  The lines are drawn for the width
 of the window when the view is built; a window made narrower or wider
-draws nothing again until ‘g’.  ‘M-x’ and the name
-‘markdown-datatable-ellipsis-toggle’ put every title on one line
-instead, cut with an ellipsis when it does not fit, so that the view
-shows more tasks on one screen; the same command brings the wrap back.
+draws nothing again until ‘g’.  When ‘Tab’ splits the window, the list
+draws itself again for the width its window has after the split.  ‘M-x’
+and the name ‘markdown-datatable-ellipsis-toggle’ put every title on one
+line instead, cut with an ellipsis when it does not fit, so that the
+view shows more tasks on one screen; the same command brings the wrap
+back.  The command is run outside the view (press ‘q’ first: the space
+bar, which opens M-x, is a key of the view).
 
    The word of the state has the face its tag has in the list of the
 faces of the tags (‘markdown-tag-faces-set’, below); the name of the
@@ -6202,13 +6205,13 @@ Node: Buffer Management199293
 Node: Dired202153
 Node: Markdown208730
 Node: The Markdown Datatable240695
-Node: The ADW View250181
-Node: Configuration257092
-Node: Plugin System264839
-Node: Frontends267039
-Node: Troubleshooting269113
-Node: Command Reference271582
-Node: Index278196
+Node: The ADW View250404
+Node: Configuration257315
+Node: Plugin System265062
+Node: Frontends267262
+Node: Troubleshooting269336
+Node: Command Reference271805
+Node: Index278419
 
 End Tag Table
 

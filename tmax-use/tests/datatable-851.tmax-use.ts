@@ -65,7 +65,7 @@ const lawsOf = (lines: readonly string[], width: number, rows: number, what: str
   for (const line of wrapsOf(lines)) if (line.trimEnd().length > width - RIGHT) throw new Error(`${what}: a line of a wrap is wider than the room of the screen:\n${JSON.stringify(line)}`);
 };
 
-test('#851: M-x markdown-datatable opens one list in the line format; its keys take over the buffer; the rows follow the width of the window (80 and 100 columns)', async ({ frame, tmpDir, artifactsDir }) => {
+test('#851: M-x markdown-datatable opens one list in the line format; its keys take over the buffer; the rows follow the width of the window (80 columns)', async ({ frame, tmpDir, artifactsDir }) => {
   // 58 cells: more than the room at 80 columns (43, with a tag of six cells), within the room at 100 (63)
   const LONG = 'a title that is long enough to wrap at eighty columns only';
   if (LONG.length !== 58) throw new Error(`the setup proves its title: ${LONG.length} cells, not 58`);

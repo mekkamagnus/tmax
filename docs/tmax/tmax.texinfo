@@ -5260,11 +5260,14 @@ the file stand on the first line alone.  A task that wraps is one row
 to the keys: on any line of it @kbd{Enter}, @kbd{Tab} and @kbd{SPC}
 act on that task, and @kbd{j} and @kbd{k} go from task to task.  The
 lines are drawn for the width of the window when the view is built; a
-window made narrower or wider draws nothing again until @kbd{g}.
+window made narrower or wider draws nothing again until @kbd{g}.  When
+@kbd{Tab} splits the window, the list draws itself again for the width
+its window has after the split.
 @kbd{M-x} and the name @code{markdown-datatable-ellipsis-toggle} put
 every title on one line instead, cut with an ellipsis when it does not
 fit, so that the view shows more tasks on one screen; the same command
-brings the wrap back.
+brings the wrap back.  The command is run outside the view (press
+@kbd{q} first: the space bar, which opens M-x, is a key of the view).
 
 The word of the state has the face its tag has in the list of the
 faces of the tags (@code{markdown-tag-faces-set}, below); the name of

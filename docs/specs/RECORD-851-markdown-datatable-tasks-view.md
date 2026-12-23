@@ -14,18 +14,24 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | No round has run. | |
+| F-1 | 1 | C-7 | MINOR | The toggle of the ellipsis cannot be run while the view is shown: M-x is `SPC ;` and the space bar is a key of the view. The combination of Q-2 and Q-6 was not measured at its door | fixed after round 1 (Q-18: the command is run outside the view; the manual and the help say so) |
+| F-2 | 1 | C-14 | MINOR | The step `C-d` of the real path waited for no frame that shows the key arrived: the row passed whether or not the key acted | fixed after round 1 |
+| F-3 | 1 | C-12 | MINOR | The candidate "the leader `SPC x`" was never pressed: the list of the names holds `SPC`, the candidate was built with `" "`. The right assertion: the leader is unreachable (its first key is the view's own) | fixed after round 1 |
+| F-4 | 1 | none (lines of the record and of the rows) | MINOR | `SPEC-851` named `terminal-height-get` among the primitives (the module never calls it) and said sixteen names over fourteen; `SPEC-851` said 17 files of the change (16 with `-M`); the record had two measures labelled M-6; the header of the rows of the piece sent the real-client rows to the measure of the harness; a comment named M-8 for the cursor of the split (M-10); the title of the measure of the harness said "80 and 100 columns" (80 alone); the row S-3 of the inventories named no command of #851 in its enumeration | fixed after round 1 |
+| F-5 | 1 | Q-11 | MINOR | The split that `Tab` makes narrows the window of the list, and the rows kept the width they were drawn for: every title cut at the edge until `g` (said once, as the point) | fixed after round 1 (Q-19 (a): the view draws itself again at the split) |
+| F-6 | 1 | none (results in no log) | MINOR | `markdown-module-boundaries` was said red on main with no log of main showing it; `mode-page-445` C6 was red once under load, green alone | answered in the record (M-12 and round 1) |
 
 ## Measured before round 1
 
 Every measure ran in a private editor built from the CODE OF THE WORKTREE (`bun src/server/server.ts`
-on main `c759c02d`): a private socket, a private temp folder and a private HOME, made by the kit
+on the head it names): a private socket, a private temp folder and a private HOME, made by the kit
 (`GRADE/851/measures/kit.ts`); the daemon was stopped by `src/main.ts --stop`, and what survived was
 ended by its own pid after its start time was read again. The binary of the user was never run. The
 FILE OF THE USER (`~/Documents/md-journal/tmax-task.md`) was read and copied under the private
 folder of each measure, never written. The papers of the measures are `GRADE/851/measures/m1-…md`
-to `m5-…md`, with the scripts that made them. The lock of the machine was held by the chain of
-#811 from 08:05 (two waiting); none of these measures is a heavy run and none took the lock.
+to `m8-…md`, with the scripts that made them (M-8 to M-12 were written after the build; each names
+the head its editor ran). The lock of the machine was held by the chain of #811 from 08:05 (two
+waiting); none of these measures is a heavy run and none took the lock.
 
 - **M-1 — the file of the user by the scanner as landed.** `m1-user-file.ts` (08:33; the copy under
   the private folder). The file has 216 lines and 57 headings that the scanner reads. Under the
@@ -77,7 +83,8 @@ to `m5-…md`, with the scripts that made them. The lock of the machine was held
     MODE inside the view; `d`, `v` and the space bar were then typed in insert mode (Q-6).
   - A page of the help (`describe-to-help`) opens `*Help*` in the mode `help`, with the gutter; `q`
     there returns to the buffer it was opened from, in its mode.
-- **M-6 — the census on main `c759c02d`, by command.** The module of the agenda: 46 `defun`, 7
+- **M-6 — the census on main `c759c02d`, by command (08:55; a correction of 2026-12-23 at 14:10: the init-file
+  measure of 10:04 was labelled M-6 too; the census keeps the name, the init-file measure is M-6b).** The module of the agenda: 46 `defun`, 7
   `defvar`, 4 `(interactive)`, 3 `keymap-set-key`, 0 `key-bind`, 620 lines. The file of rows
   `test/unit/markdown-agenda-826.test.ts`: 56 tests in 5 `describe`, 1020 lines; the measure e2e
   `tmax-use/tests/agenda-826.tmax-use.ts`: one. The manual names the agenda at line 78 of
@@ -87,7 +94,7 @@ to `m5-…md`, with the scripts that made them. The lock of the machine was held
   `markdown.tlisp` loads `editor/commands/markdown/agenda` by the name of the module, which that
   search does not match. The module of the colours (`markdown/tags.tlisp`) reads `agenda-spans-of`
   three times, by the name of its module.
-- **M-6 — how an init file sets the list of the state tags (10:04).** `GRADE/851/measures/m6-init-file.ts`: four
+- **M-6b — how an init file sets the list of the state tags (10:04; the census of 08:55 is M-6).** `GRADE/851/measures/m6-init-file.ts`: four
   private editors, one by form, each with the form in the init file of its private HOME (the path a user's config
   takes), the list read after the daemon had loaded it. A `setq` by the bare name: the default list stays. A `setq` by
   the name of the module: the default stays. The setter by the name of the module: the list of the user. The setter by
@@ -162,6 +169,15 @@ to `m5-…md`, with the scripts that made them. The lock of the machine was held
   measures of tmax-use in the harness OF THE COPY (`GRADE/851/e2e-in-tree.ts`;
   `GRADE/851/logs/e2e-round-1-red-on-main-datatable-851.log`, `…-datatable-826.log`): both fail by the name
   (`Undefined symbol: markdown-datatable-folders-set`).
+
+## Round 1 — 2026-12-23
+
+- **Head:** `100a090a`, `docs(specs): SPEC-851 — Status: in grading`. **Grader:** glm-5.4[1m] (verifier-glm.sh).
+- **Verdict:** C-1 to C-19 MET (C-9, C-16, C-18 with the record deferred); C-20, C-21 DEFERRED. Findings 1 to 6, all MINOR (F-1 to F-6 of the table). `GRADE: 9/10`.
+- **Coach:** none (a 9 at the first round: the loop stops at the first 9; the coach was started for the reading of the fix and its answer is kept for the fix of nothing — read `GRADE/851/round-1/COACH.md` when it lands).
+- **Classes:** two open points whose combination was not measured (F-1); a row that cannot fail (F-2); a candidate built from the wrong spelling (F-3); lines of the papers against their own files (F-4); two open points whose combination narrows the view (F-5); results named without their log (F-6).
+- **Fix:** F-1: the manual and the page of the help say the toggle is run outside the view (Q-18); F-2: the step waits for a frame; F-3: the leader is asserted at its press; F-4: the five lines corrected; F-5: the view draws itself again at the split (Q-19) and the two rows read the view AS DRAWN (the tasks from the rows the view keeps); F-6: the two logs named. Commits: the fix of round 1 (see the log of the branch).
+- **Tokens (bytes / 4):** prompt 23379, spec 8904, verdict `(read from grade.md: 2459 bytes ≈ 615)`, coach `(started; read coach.log)`.
 
 ## Evidence (written once, at the end)
 

@@ -119,11 +119,11 @@ the Evidence).
 | The keys the keymap of the view holds | 18 written in the module, each to ONE command (`j`, `k`, `Enter`, `Tab`, the space bar under the name of one space, `q`, `g`, `Home`, `End`, `G`, `C-d`, `C-u`, `C-f`, `C-b`, `H`, `L`, `C-l`, `?`), and one binding of the take-over by key of ONE press among those the lookup holds and the view does not bind | `rg -o 'keymap-set-key kmap "[^"]*"' …` on the file answers the 18; the row of C-12 counts the take-over over every name of `keymap-all-keys` |
 | The calls of `key-bind` in the module | 0 before and after: no key of another buffer opens the view | `rg -c 'key-bind' …` on the file answers 0 |
 | The keys of the normal state the take-over covers | 216 bindings: 99 of one key, 117 sequences, with 24 beginnings; `keymap-all-keys` answers 304 names in `*scratch*` with no client window (M-5) | `keymap-bindings-local` of `normal-keymap` in an editor of the process (`normal.tlisp` alone holds 73 `key-bind`: the state holds those of the modes it loads too) |
-| The primitives of TypeScript the module asks | those the agenda as landed asked (C-15 of SPEC-826) and, for the view: `window-text-width`, `string-display-width`, `window-count`, `split-window-right`, `window-next`, `viewport-left-set`, `viewport-left-get`, `half-page-down`, `half-page-up`, `terminal-height-get`, `minor-mode-set`, `buffer-set-face-line`, `buffer-face-clear`, `buffer-set-read-only`; none added | `rg -n -o -e 'api\.set\("[a-z-]+"' -e 'ops\.set\("[a-z-]+"' src/editor/api` (each of the sixteen names is answered) |
+| The primitives of TypeScript the module asks | those the agenda as landed asked (C-15 of SPEC-826) and, for the view: `window-text-width`, `string-display-width`, `window-count`, `split-window-right`, `window-next`, `viewport-left-set`, `viewport-left-get`, `half-page-down`, `half-page-up`, `minor-mode-set`, `buffer-set-face-line`, `buffer-face-clear`, `buffer-set-read-only`, `buffer-list`; none added | `rg -n -o -e 'api\.set\("[a-z-]+"' -e 'ops\.set\("[a-z-]+"' src/editor/api` (each of the fourteen names is answered) |
 | The rows of #826 the piece keeps | 55 in `test/unit/markdown-datatable-826.test.ts` (56 on main: the row of the manual is read by the rows of #851 now): the rows of the scanner as they were under the new names, and the rows of the view written again for the flat list | `grep -c '^  test(' …` on the file of the head and on the file of main |
 | The rows of the piece | 47 in `test/unit/markdown-datatable-851.test.ts` (two of them THE REAL PATH: the terminal client in a pseudo-terminal at 100 columns and at 80), and two measures in the harness of tmax-use (`datatable-851.tmax-use.ts`, `datatable-826.tmax-use.ts`) | `grep -c '^  test(' …` on the file of the head |
 | The files that name the agenda on main | 19: the baseline of the functions of the markdown, the module of the agenda, the module of the colours, five files of rows (826, 840, docstrings-429, mode-keys-470, repl-393), the measure e2e of 826, the manual and its `.info`, the RFC, its example and its index, three records (826, 839, 840) and two specs (826, 840) | `git grep -l -i -e 'markdown-agenda' -e 'agenda-' -e '\*Agenda\*' -e '"agenda"' c759c02d` (the aggregator, which loads `markdown/agenda` by the name of its module, makes a twentieth file that the search does not match); the RFC, its example and index, and the specs and records are history and keep their words |
-| The files of the change | 17 beside the spec and the record: the module under its new name (the file of the agenda removed), the aggregator, the module of the colours, the two files of rows under their new names and the one of the piece, the two measures of tmax-use, the manual and its `.info`, the baseline of the functions of the markdown, four files of the inventories (docstrings-429, repl-393, mode-keys-470, tags-840) | `git diff --name-status -M c759c02d -- .` on the branch |
+| The files of the change | 16 beside the spec and the record: the module under its new name (the file of the agenda removed), the aggregator, the module of the colours, the two files of rows under their new names and the one of the piece, the two measures of tmax-use, the manual and its `.info`, the baseline of the functions of the markdown, four files of the inventories (docstrings-429, repl-393, mode-keys-470, tags-840) | `git diff --name-status -M c759c02d -- .` on the branch |
 
 ## Open (proposals, until the user decides)
 
@@ -180,7 +180,7 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
   them to a level; (b) `3 j` goes three rows. Recommended: (a). Built on (a).
 - **Q-14** `Escape` in the view is not bound: the handler answers as it does with nothing pending.
   Recommended: leave; a later piece may bind it as `q`. State: open.
-- **Q-16 (asks)** How an init file sets the list of the state tags. Measured (the record, M-6): a `setq` of a
+- **Q-16 (asks)** How an init file sets the list of the state tags. Measured (the record, M-6b): a `setq` of a
   variable of a module is refused by the evaluator, under the bare name and under the name of the module, from an
   init file too; the setter sets it under either name (the journal of the editor is set the same way). (a) with
   `markdown-datatable-state-tags-set`, by its bare name: `(markdown-datatable-state-tags-set '("todo" "next"
@@ -193,6 +193,17 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
   filed as its own issue; (b) while the defect is there, `Tab` does not split: it shows the file in the place of the
   list, as `Enter` does, and `q` comes back; (c) this piece mends the client. Recommended: (a): the piece adds no
   TypeScript, and the defect reaches every split. Built on (a).
+- **Q-18 (asks)** The toggle of the ellipsis and the take-over, together (the grader of round 1, finding 1). M-x is
+  `SPC ;`, and inside the view the space bar is a key of the view: the toggle cannot be run while the view is shown.
+  (a) the command `M-x markdown-datatable-ellipsis-toggle` stays, run outside the view (press `q` first, then `M-x`,
+  then open the view again); the manual and the page of the help say so; a key of the view for the toggle would take
+  one of the keys of a later piece (`v` is the menu of #853); (b) bind the toggle to a key of the view now.
+  Recommended: (a). Built on (a).
+- **Q-19 (asks)** The split that `Tab` makes narrows the window of the list (the grader of round 1, finding 5): the
+  rows were drawn for the width the list had before the split, and every title is cut at the edge until `g`. (a) the
+  view draws itself again for the width its window has after the split (the drawing the view does at its build, made
+  again at the one place where the piece itself narrows the window); (b) leave it to #855 (the live refresh), which
+  also draws the view again at a resize. Recommended: (a). Built on (a).
 - **Q-15** A buffer `*Agenda*` kept by a saved workspace of an earlier session: its mode `agenda` is
   no more. Recommended: leave; the editor shows it as it shows a buffer whose mode is not known.
   State: open.
