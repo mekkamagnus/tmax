@@ -499,6 +499,18 @@ A fresh session (the lead started it at 03:03). The clock is that of the shell o
     `daemon-call-guard-scripts` 11 of 0, `-505` 27 of 0, `-505-doors` 7 of 0, `-505-live` 9 of 0, `cli-launcher` 8 of 0,
     `default-socket-guard` 15 of 0, `server-frame-sync` 9 of 0, `server-rpc-router` 38 of 0, `architecture-boundaries`
     7 of 0, `test-suite-contracts` 2 of 0.
+- **M-32 — the readers of the WHOLE TREE, each alone** (`logs/tree-readers-m31-1.log`, 05:02 to 05:07; then
+  `logs/tree-readers-428-m32.log`): eleven of twelve exit 0 — `tlisp-reference-469` 30 of 0 (247 s), `help-text-424`
+  28 of 0, `variable-page-425` 32 of 0, `docstring-reader-448` 10 of 0, `manual-keys-470` 6 of 0, `manual-mode-keys-470`
+  6 of 0, `info-nodes-428` 5 of 0, `describe-function` 7 of 0, `apropos-command` 8 of 0, `help-page-faces` 16 of 0,
+  `tlisp-standalone-profile` 3 of 0. **`special-forms-428` was red BY THIS PIECE**: 18 pass 1 fail — the page of apropos
+  for `terminal` holds the row `[agent-hooks-install]` (its docstring names a terminal), and the piece had declared no
+  row (`ROWS_OF_811D`): the class of lesson 112 of the tab, met again. The census of the spec names that file, and the
+  batches of the session before did not run it (its name matches no word of the pattern of the search). The row is
+  declared now, and read by name on the page: **19 pass, 0 fail**. The mutant I6 asks it of the row
+  (`GRADE/811d/mutants-list.ts`: 55 mutants, every text found once in its file).
+- **The three typechecks** (`logs/typecheck-*-m31.log`, 05:01 to 05:02): `typecheck:src`, `typecheck:test` and
+  `typecheck` exit 0. The built reference is rebuilt from its source (`make info` in `docs/tmax`, 04:55 and 04:58).
 
 ## Round 1 — 2026-12-24
 

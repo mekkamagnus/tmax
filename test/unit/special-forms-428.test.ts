@@ -239,6 +239,11 @@ const ROWS_OF_811B = ["[agent-of-terminal]", "[agent-manifest-for]", "[agent-sta
  *  window (the view's own take-over docstrings name no key of another buffer). */
 const ROWS_OF_851 = ["[markdown-datatable-display-other-window]"];
 
+/** The row that piece 3 of #811 (the hook by which the agents report themselves) adds to the page of
+ *  apropos-documentation for `terminal`: the installer names a terminal of tmax in its docstring. The record of
+ *  main holds it not. (The two primitives of the piece are of TypeScript: not on that page.) */
+const ROWS_OF_811D = ["[agent-hooks-install]"];
+
 const formData = (ed: Editor, name: string): unknown => ev(ed, `(describe-form-data "${name}")`);
 /** A page with the brackets around its names taken off: what the page is before `help-linkify` puts them. */
 const withoutBrackets = (page: string): string => page.replace(/\[([a-zA-Z][-a-zA-Z0-9]*)\]/g, "$1");
@@ -790,11 +795,13 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           const live = text.split("\n");
           // (and round 1 of the repair of the run, R3: the first sentence of shell-start on the page, read by sentenceOfShellStart)
           const record = sentenceOfShellStart(MAIN_PAGE(label), live.join("\n")).split("\n");
-          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C]).join("\n"));
+          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C, ...ROWS_OF_811D]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C, ...ROWS_OF_811D]).join("\n"));
           // (#811 piece 1b: its three rows are on the page, each read by name — a page without one of them is not the page of this code)
           for (const added of ROWS_OF_811B) expect(live.some((line) => isRowOf(line, added)), `the page holds ${added}`).toBe(true);
           // (#811 piece 2: its five rows are on the page, each read by name)
           for (const added of ROWS_OF_811C) expect(live.some((line) => isRowOf(line, added)), `the page holds ${added}`).toBe(true);
+          // (#811 piece 3: its row is on the page, read by name)
+          for (const added of ROWS_OF_811D) expect(live.some((line) => isRowOf(line, added)), `the page holds ${added}`).toBe(true);
           expect(MAIN_PAGE(label).includes("[agent-of-terminal]")).toBe(false);
           const at = live.findIndex((line) => isRowOf(line, row));
           const atRecord = record.findIndex((line) => isRowOf(line, row));
