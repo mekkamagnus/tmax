@@ -5,7 +5,8 @@
   [SPEC-811-agent-state-by-manifest.md](SPEC-811-agent-state-by-manifest.md) (landed `630270e4`), whose contract this
   piece reads. The order of the pieces from 2026-12-23 at 02:34: the list (this piece), the hook by which the agents
   report themselves, the 17 rules dropped ([#884](https://github.com/mekkamagnus/tmax/issues/884)), the `*Agents*` buffer.
-- **Status**: planned (2026-12-23, 12:40); measured before round 1 (RECORD-811-the-list-of-the-agents, M-1 to M-5).
+- **Status**: planned (2026-12-23, 12:40); measured before round 1 (RECORD-811-the-list-of-the-agents, M-1 to M-8);
+  built (13:16). C-1 corrected at the build (M-7): a commit of its own says why.
 - **Branch**: `issue-811-c`, from `origin/main` `a08440b0`.
 
 ## Goal
@@ -65,7 +66,7 @@ list opens — never at a key.
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| C-1 | The key, measured BEFORE it is bound `(record)`: `a` was free under `SPC x` — in the sources, in the popup of the model and on the screen of the real client. After the binding: the popup after `SPC x` lists `a : agent-list`, and `SPC x a` opens the list through the real client at every cut of the three keys (one write; `SPC x` then `a`; `SPC`, `x`, `a`). | RECORD, M-1 and M-2; `test/unit/agent-list-811c.test.ts` rows `C-1` |
+| C-1 | The key, measured BEFORE it is bound `(record)`: `a` was free under `SPC x` — in the sources, in the popup of the model and on the screen of the real client. After the binding: the popup after `SPC x` lists `a : agent-list`, and `SPC x a` opens the list through the real client at every cut a keyboard makes (`SPC x` then `a`; `SPC`, `x`, `a`). *(The first text of this criterion asked for the three keys in ONE write too: measured, they run as three keys of their own through the client, for the existing ` x b` as for this key — M-7 — which is not of this piece.)* | RECORD, M-1, M-2 and M-7; `test/unit/agent-list-811c.test.ts` rows `C-1` |
 | C-2 | The rows: one by agent of `(agent-of-terminal)`, in no other way (a terminal that runs a shell alone is no row); most recent activity first; the value is the id of the terminal; the display is the agent, the state and the folder; the annotation is the name of the view; typing narrows across the three at once, and `&` the annotation. | `test/unit/agent-list-811c.test.ts` rows `C-2` |
 | C-3 | With no agent: the message `No agent runs in a terminal`; no prompt opens. | rows `C-3` |
 | C-4 | The preview: behind the prompt, the view of the terminal of the selected row, up to date, its last line the last row of the window; through the real client its text is on the screen under the prompt; a terminal with no view changes nothing. | rows `C-4` |
@@ -99,8 +100,8 @@ list opens — never at a key.
   report says that an agent ended and what it was; (b) this piece makes the facts of a terminal keep the last agent it
   saw and lists it, marked, until the editor ends. Recommended: (a). State: open — built on (a).
 - **Q-2 (asks)** How long a row keeps its state. The table of processes is read by a synchronous call that the editor
-  waits for (115 to 170 ms alone — RECORD-811-agent-state-by-manifest, 115.4 and 140 to 170 — and 240 to 481 ms
-  under the suite of another tab: M-4). (a) The rows are read once, at the
+  waits for (115 to 170 ms alone — RECORD-811-agent-state-by-manifest, 115.4 and 140 to 170 — and 183 to 481 ms
+  under the suite of another tab, in two runs: M-4 and its correction). (a) The rows are read once, at the
   opening: a row shows the state at the opening, the preview behind the prompt is the screen as it is now, and no
   timer runs; reopening the list reads again; (b) the state of each row is read again at every key by the manifest
   alone (no read of the table: the engine costs 2.6 to 8.8 ms by agent, the record of piece 1b), so that a row changes as the user types; (c) a timer while
@@ -115,6 +116,11 @@ list opens — never at a key.
 - A state read again at a key, a timer (Q-2); the `*Agents*` buffer and its slow timer (a later piece).
 - Ending a terminal from the list (`k`), and any other act on a row (#702).
 - The hook by which the agents report themselves (the next piece of #811).
+- **Three keys in ONE write run as three keys of their own through the real client** — ` x a` after this piece as
+  the existing ` x b` before it (M-7): the server puts the frame back before each key of a sequence typed without a
+  pause. A keyboard makes a pause between two keys; a paste does not. The lead files it.
+- **A prompt opened over another leaves the editor in the mode `mx` with no prompt when it closes** (M-8; on main
+  `a08440b0` as on the branch): its mode of return is the mode at its opening, which was `mx`. The lead files it.
 - The third key of an unbound sequence under a prefix runs as its own key: `SPC x a`, before this piece, ran `a`
   (append: the insert mode) — found at the census (M-2), left as it is.
 
