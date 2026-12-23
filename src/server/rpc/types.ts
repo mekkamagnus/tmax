@@ -503,6 +503,22 @@ export interface ConfirmationMediateResult {
   scope: string;
 }
 
+/** #811 piece 3: one report a hook of an agent delivered (the hook's stdin, unparsed). */
+export interface AgentReportParams {
+  /** The agent that reported (the hook script's argument: claude, codex, …). */
+  agent: string;
+  /** The terminal of tmax the agent runs in (the terminal's environment names it). */
+  terminal: string;
+  /** The hook JSON, unparsed; the daemon reads it (session_id, hook_event_name / type). */
+  payload: string;
+}
+
+export interface AgentReportResult {
+  received: boolean;
+  /** The lifecycle event as the daemon normalized it. */
+  event: string;
+}
+
 export interface RpcMethodMap {
   open: { params: OpenParams; result: OpenResult };
   eval: { params: EvalParams; result: EvalResult };
@@ -529,6 +545,7 @@ export interface RpcMethodMap {
   "workspace-load": { params: WorkspaceLoadParams; result: WorkspaceLoadResult };
   "workspace-move-window": { params: WorkspaceMoveWindowParams; result: WorkspaceMoveWindowResult };
   "confirmation/mediate": { params: ConfirmationMediateParams; result: ConfirmationMediateResult };
+  "agent-report": { params: AgentReportParams; result: AgentReportResult };
 }
 
 /** Every recognized method name (the authoritative route inventory). */

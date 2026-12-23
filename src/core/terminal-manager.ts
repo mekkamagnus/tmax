@@ -65,6 +65,17 @@ const keepTitle = (instance: TerminalInstance, chunk: string): void => {
   }
 };
 
+/** Options a terminal manager is built with. */
+export interface TerminalManagerOptions {
+  /**
+   * #811 piece 3: the daemon names itself to the agents it hosts. When it is set, every terminal's shell gets
+   * `TMAX_AGENT_SOCKET` (the socket of the daemon) and `TMAX_AGENT_TERMINAL` (the terminal's id) in its
+   * environment, so an agent's hook can report to the daemon that owns its terminal. When it is not set, the
+   * environment carries neither (an editor that is not a daemon names nothing).
+   */
+  hookEnv?: { socketPath: string };
+}
+
 /**
  * Manages terminal instances. One per terminal window.
  * The editor creates one via createTerminal(), feeds keys via write(),
@@ -74,6 +85,11 @@ export class TerminalManager {
   private terminals = new Map<string, TerminalInstance>();
   /** #681: the views of these terminals: the name of the buffer of a view, and the terminal it shows. */
   readonly views = new Map<string, string>();
+  private readonly hookEnv: TerminalManagerOptions["hookEnv"];
+
+  constructor(options: TerminalManagerOptions = {}) {
+    this.hookEnv = options.hookEnv;
+  }
 
   /** Create a new terminal (spawns $SHELL in a PTY). Returns the terminal ID. `historyLimit`: how many rows it keeps above its screen. */
   createTerminal(opts?: { cols?: number; rows?: number; cwd?: string; historyLimit?: number }): string {
@@ -92,6 +108,8 @@ export class TerminalManager {
       cwd: opts?.cwd,
       cols,
       rows,
+      // #811 piece 3: the daemon names itself to the agents this terminal hosts
+      env: this.hookEnv ? { TMAX_AGENT_SOCKET: this.hookEnv.socketPath, TMAX_AGENT_TERMINAL: id } : undefined,
     });
 
     const instance: TerminalInstance = {

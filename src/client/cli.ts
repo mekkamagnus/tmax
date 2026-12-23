@@ -66,6 +66,8 @@ Options:
   --kill-buffer NAME     Kill specific buffer
   --insert TEXT          Insert text at cursor
   --insert-stdin         Insert from stdin
+  --agent-report         Forward the hook JSON on stdin as one agent report (#811); needs
+                         --agent NAME and --terminal ID. The hook of an agent calls this.
   --script FILE          Execute T-Lisp file
   --server-info          Get server info
   --status               Get daemon/client/frame status
@@ -124,6 +126,9 @@ Examples:
   let ping = args.includes('--ping');
   let stopDaemon = args.includes('--stop');
   let insertStdin = args.includes('--insert-stdin');
+  let agentReport = args.includes('--agent-report');
+  let agentName: string | undefined;
+  let terminalId: string | undefined;
   let tuiMode = args.includes('--tui');
   let showDiagnostics = args.includes('--diagnostics');
   let showLastError = args.includes('--last-error');
@@ -240,6 +245,28 @@ Examples:
       console.error('Error: --insert requires a text argument');
       process.exit(1);
     }
+  }
+
+  // #811 piece 3: the agent and the terminal a hook reports for
+  const agentIndex = args.indexOf('--agent');
+  if (agentIndex !== -1) {
+    agentName = args[agentIndex + 1];
+    if (!agentName || agentName.startsWith('-')) {
+      console.error('Error: --agent requires a name argument');
+      process.exit(1);
+    }
+  }
+  const terminalIndex = args.indexOf('--terminal');
+  if (terminalIndex !== -1) {
+    terminalId = args[terminalIndex + 1];
+    if (!terminalId || terminalId.startsWith('-')) {
+      console.error('Error: --terminal requires an id argument');
+      process.exit(1);
+    }
+  }
+  if (agentReport && (!agentName || !terminalId)) {
+    console.error('Error: --agent-report requires --agent and --terminal');
+    process.exit(1);
   }
 
   // Parse script file
@@ -539,6 +566,18 @@ Examples:
     if (workspaceTarget) insertParams.workspaceId = workspaceTarget;
     const result = await client.sendRequest('insert', insertParams);
     console.log(result);
+  } else if (agentReport) {
+    // #811 piece 3: one report of an agent through its hook. The hook JSON on stdin is forwarded unparsed.
+    const stdin = await readStdin();
+    const reportParams: any = { agent: agentName, terminal: terminalId, payload: stdin };
+    try {
+      const result = await client.sendRequest('agent-report', reportParams);
+      console.log(typeof result === 'object' ? JSON.stringify(result) : result);
+    } catch (error: any) {
+      // the daemon refused the report; the hook ends 0 whatever this answers, and the answer is said
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exit(1);
+    }
   } else if (insertStdin) {
     // Read from stdin and insert
     const stdin = await readStdin();

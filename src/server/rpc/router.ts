@@ -254,6 +254,14 @@ const confirmationMediateGuard: ParamGuard = (r: unknown) => {
   if ('timeoutMs' in o && !isOptNumber(o.timeoutMs)) throw new ParamError('timeoutMs', 'number');
 };
 
+// #811 piece 3: one report of an agent (the hook's stdin, unparsed).
+const agentReportGuard: ParamGuard = (r: unknown) => {
+  const o = asRecord(r, true);
+  if (!isString(o.agent)) throw new ParamError('agent', 'string');
+  if (!isString(o.terminal)) throw new ParamError('terminal', 'string');
+  if (!isString(o.payload)) throw new ParamError('payload', 'string');
+};
+
 const PARAM_GUARDS: Readonly<Record<RpcMethodName, ParamGuard>> = {
   open: openGuard,
   eval: evalGuard,
@@ -280,6 +288,7 @@ const PARAM_GUARDS: Readonly<Record<RpcMethodName, ParamGuard>> = {
   "workspace-load": workspaceLoadGuard,
   "workspace-move-window": workspaceMoveWindowGuard,
   "confirmation/mediate": confirmationMediateGuard,
+  "agent-report": agentReportGuard,
 };
 
 // ── Sync policy table (AC5.3–AC5.5 + workspaceOverride exception) ─────────
@@ -329,6 +338,8 @@ export const SYNC_POLICY: Readonly<Record<RpcMethodName, SyncPolicy>> = {
   "workspace-load": "workspace-override",
   "workspace-move-window": "workspace-override",
   "confirmation/mediate": "stateless",
+  // #811 piece 3: a report touches no editor state — no sync of any frame
+  "agent-report": "readonly",
 };
 
 // ── Method inventory ─────────────────────────────────────────────────────
@@ -338,7 +349,7 @@ const HANDLES: ReadonlySet<RpcMethodName> = new Set<RpcMethodName>([
   "client-event", "save-file", "capture", "ping", "status", "clients", "frames",
   "shutdown", "server-identity", "workspace-list", "workspace-new", "workspace-switch", "workspace-save",
   "workspace-kill", "workspace-rename", "workspace-load", "workspace-move-window",
-  "confirmation/mediate",
+  "confirmation/mediate", "agent-report",
 ]);
 
 /** True if `method` is a recognized RPC method name. */

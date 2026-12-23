@@ -42,6 +42,8 @@ import type { ServerContext, ClientRecord, FrameObservability } from './rpc/hand
 import { createEditingHandlers, tlispStringOf } from './rpc/handlers/editing.ts';
 import { createFramesHandlers } from './rpc/handlers/frames.ts';
 import { createConfirmationHandlers } from './rpc/handlers/confirmation.ts';
+import { createAgentHandlers } from './rpc/handlers/agents.ts';
+import { agentReportsService } from '../editor/api/agent-reports.ts';
 import { confirmationService } from '../editor/api/confirmation-service.ts';
 import { createWorkspaceHandlers } from './rpc/handlers/workspaces.ts';
 import { createLifecycleHandlers } from './rpc/handlers/lifecycle.ts';
@@ -342,6 +344,11 @@ export class TmaxServer {
 
   constructor(socketPath?: string, testMode: boolean = false, editor?: Editor, initFilePath?: string, cleanStart: boolean = false, readTextOf?: (filename: string) => string | undefined) {
     this.socketPath = socketPath || this.getDefaultSocketPath();
+    // #811 piece 3: the daemon names its socket to the reports service before anything builds a terminal, so
+    // every terminal's shell carries it in its environment (the agents' hooks report there); a daemon that
+    // starts again reads the store back (the sessions of before are found).
+    agentReportsService.setSocketPath(this.socketPath);
+    agentReportsService.load();
     this.server = createServer();
     this.clients = new Map();
     this.testMode = testMode;
@@ -2030,6 +2037,7 @@ export class TmaxServer {
     const lifecycle = createLifecycleHandlers(ctx);
     const serverIdentity = lifecycle["server-identity"];
     const confirmation = createConfirmationHandlers(ctx);
+    const agents = createAgentHandlers(ctx);
     return {
       open: editing.open,
       eval: editing.eval,
@@ -2056,6 +2064,7 @@ export class TmaxServer {
       'workspace-load': workspaces['workspace-load'],
       'workspace-move-window': workspaces['workspace-move-window'],
       'confirmation/mediate': confirmation['confirmation/mediate'],
+      'agent-report': agents['agent-report'],
     };
   }
 

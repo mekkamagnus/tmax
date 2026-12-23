@@ -5,7 +5,8 @@
  * program set on the terminal, and the time of its last output. TypeScript answers FACTS and names no agent
  * and reads no state: the manifests and the engine are T-Lisp (`editor/agents/state`).
  *
- * Provides: terminal-facts.
+ * Provides: terminal-facts, agent-reports (the reports the agents deliver through their hooks, #811 piece 3 —
+ * the service is agent-reports.ts).
  * @see SPEC-811-agent-state-by-manifest.md (piece 1b; the first piece, SPEC-811-agent-of-terminal, named the
  * agents and read their state here: replaced)
  */
@@ -16,6 +17,7 @@ import type { TerminalManager } from "../../core/terminal-manager.ts";
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import type { AppError } from "../../error/types.ts";
+import { agentReportsService, type AgentReport } from "./agent-reports.ts";
 
 /** What a read of the table of processes answers: its exit status and its two streams; `undefined` when it could not be run. */
 export interface ProcessTableAnswer { status: number | null; stdout: string; stderr: string }
@@ -180,6 +182,17 @@ const factValue = (fact: TerminalFact): TLispValue =>
     ["programs", createList(fact.programs.map(createString))],
   ]);
 
+/** One report of a terminal as the primitive `agent-reports` answers it (the spec's keys; `age` in ms). */
+const reportValue = (report: AgentReport): TLispValue =>
+  createHashmap([
+    ["terminal", createString(report.terminal)],
+    ["agent", createString(report.agent)],
+    ["session", report.session === null ? createNil() : createString(report.session)],
+    ["event", createString(report.event)],
+    ["state", report.state === null ? createNil() : createString(report.state)],
+    ["age", createNumber(Math.max(0, Date.now() - report["received-at"]))],
+  ]);
+
 /** Create the primitive of the terminals for one editor (one TerminalManager). */
 export function createAgentOps(terminalManager: TerminalManager): Map<string, TLispFunctionImpl> {
   const api = new Map<string, TLispFunctionImpl>();
@@ -207,6 +220,26 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
     if (id === undefined) return Either.right(createList(facts.map(factValue)));
     const fact = facts.find((candidate) => candidate.id === id);
     return Either.right(fact ? factValue(fact) : createNil());
+  });
+
+  /**
+   * agent-reports — The reports the agents delivered through their hooks (#811 piece 3), one hashmap by
+   * terminal: terminal, agent, session (or nil), event, state (or nil) and age (the milliseconds since the
+   * daemon received it). The newest report of each terminal is kept.
+   * Usage: (agent-reports) → the list; (agent-reports id) → one, or nil.
+   */
+  api.set("agent-reports", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    if (args.length > 1) {
+      const count = validateArgsCount(args, 1, "agent-reports");
+      return Either.isLeft(count) ? Either.left(count.left) : Either.right(createNil());
+    }
+    if (args.length === 1) {
+      const checked = validateArgType(args[0], "string", 0, "agent-reports");
+      if (Either.isLeft(checked)) return Either.left(checked.left);
+      const report = agentReportsService.reportOf(args[0]!.value as string);
+      return Either.right(report ? reportValue(report) : createNil());
+    }
+    return Either.right(createList(agentReportsService.reports().map(reportValue)));
   });
 
   return api;

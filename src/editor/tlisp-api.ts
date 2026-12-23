@@ -87,6 +87,7 @@ import { createProjectOps } from "./api/project-ops.ts";
 import { createShellOps } from "./api/shell-ops.ts";
 import { createTerminalViewOps } from "./api/terminal-view-ops.ts";
 import { createAgentOps } from "./api/agent-ops.ts";
+import { agentReportsService } from "./api/agent-reports.ts";
 import { TerminalManager } from "../core/terminal-manager.ts";
 import { createComintOps, ComintManager } from "./api/comint-ops.ts";
 import { createSnippetOps, SnippetManager } from "./api/snippet-ops.ts";
@@ -305,6 +306,26 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
             return Either.right(createString(resolve(import.meta.dir, "../../bin/tmax-mcp-confirmation.ts")));
           } catch (e) {
             return Either.left(createValidationError("FormatError", `tmax-mcp-bridge-path: ${e instanceof Error ? e.message : String(e)}`));
+          }
+        });
+        // (tmax-agent-hook-path) — the hook script the agents report themselves through (#811 piece 3), the
+        // seam of tmax-mcp-bridge-path: source mode points into the tree; compiled mode extracts the embedded
+        // asset (hooks/agent-report.sh) to ~/.cache/tmax/ once — an out-of-process sh cannot read $bunfs.
+        ops.set("tmax-agent-hook-path", (): Either<AppError, TLispValue> => {
+          try {
+            if (import.meta.dir.startsWith("/$bunfs")) {
+              const cacheDir = resolve(process.env.HOME ?? "~", ".cache", "tmax");
+              mkdirSync(cacheDir, { recursive: true });
+              const out = resolve(cacheDir, "agent-report.sh");
+              if (!existsSync(out)) {
+                const asset = readFileSync("/$bunfs/root/hooks/agent-report.sh", "utf8");
+                writeFileSync(out, asset, { mode: 0o700 });
+              }
+              return Either.right(createString(out));
+            }
+            return Either.right(createString(resolve(import.meta.dir, "../../hooks/agent-report.sh")));
+          } catch (e) {
+            return Either.left(createValidationError("FormatError", `tmax-agent-hook-path: ${e instanceof Error ? e.message : String(e)}`));
           }
         });
         return ops;
@@ -2543,8 +2564,10 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       name: "shell",
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         // Lazily create + cache the TerminalManager on the context (typed
-        // contract: EditorAPIContext.terminalManager — #201)
-        const tm = ctx.terminalManager ??= new TerminalManager();
+        // contract: EditorAPIContext.terminalManager — #201). #811 piece 3: when the daemon named its socket to
+        // the service, every terminal's shell carries it in its environment (the agents' hooks report there).
+        const hookSocket = agentReportsService.socketPath();
+        const tm = ctx.terminalManager ??= new TerminalManager(hookSocket ? { hookEnv: { socketPath: hookSocket } } : undefined);
         const ops = createShellOps(tm, () => {
           // #203: the REAL terminal size — the old closure read
           // model.terminalWidth, a field that does not exist anywhere, so
