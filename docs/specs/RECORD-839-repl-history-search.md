@@ -225,3 +225,44 @@ client) and `repl-hist-2.test.ts` (two rows of the real client); their logs
   `docs(specs): RECORD-839-repl-history-search — round 1 …` (its sha is named in the Evidence, a rebase
   renames it).
 - **Tokens (bytes / 4):** prompt 13985, spec 4539, verdict 534, coach 0.
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec (C-7 and C-8) are judged from these lines. The piece was NOT
+rebased before the landing: main stood at `1cd8bdd8`, the base of the branch, from the first commit to the
+push. The head that lands is the one this Evidence is committed on; its code and its rows are those of
+`55f3bce2`, the head the walk copied and the chain ran on (`git diff --stat 55f3bce2..HEAD` names the
+record alone).
+
+- **Rows seen red on the tree of main (C-7):** M-15 — 34 rows; 32 ran in the worktree on the tree of main
+  `1cd8bdd8` (the branch at that head, no tracked file changed) and 2, added after, on the clone of main with
+  the files copied in; each red read as the defect's. The three passes say "(as on main)" or guard a removal.
+- **Mutations (C-8):** 27 of 27 killed; the control green, each file of rows alone (`repl-history-839`: 25
+  pass; `repl-history-client-839`: 9 pass; `tlisp-repl-393`: 25 pass; `manual-mode-keys-470`: 6 pass). On
+  `55f3bce2`, a disposable copy of its commits, under the lock from 05:17:32 for 12 m 19 s on 2026-12-24.
+  Logs: `GRADE/839/landing/i2w1-walk.log`, `GRADE/839/logs/mutations-i2w1/`.
+- **Full unit suite:** 10,160 pass, 10 skip, 1 todo, 25 fail; 10,196 rows across 510 files, in 29 m 14 s, on
+  `55f3bce2` (05:36:29 to 06:05:43, under the lock). By name against the baseline of main `1cd8bdd8`
+  (27 failures in its file; written at 04:34 by another tab's run of the same head, M-19): **19 AS ON MAIN,
+  6 NEW, 8 GONE.** The six NEW are rows of a budget of time or of the handling of processes, in four files
+  that do not name the module of the REPL: `#497 … tab-ts4-zs`, `#807 … the budget: a key with the popup open
+  adds less than 20 ms`, `#807 … the pause is the delay`, `#840 … the budget > on the synthetic buffer the
+  recolour of the edited line`, and two of `run-bounded` (`endTreeOfPid signals neither a group nor a pid…`,
+  `a look at the processes that cannot be made does not end the run…`). Each ran ALONE on the tree of main
+  (`/tmp/l839m/m`): 0 red. Each ran alone on the branch (`p3i2-landing-alone-1.log` to `-4.log`): five green
+  at once; the budget of `#807` was red once — a wait of the popup that did not end while the landing suite
+  of the engine tab held the lock from 06:06:56 — and green three times out of three on the branch and three
+  out of three on the tree of main, back to back under that same load (`p3i2-landing-807-branch-1..3.log`,
+  `p3i2-landing-807-main-1..3.log`). None of the six is this piece's; each is a row that goes red under a
+  load, on main as on the branch. The compare exits 1 although none is red alone ("6 named with the separator
+  of the log made wide"): its line says so, and is for the tool. Logs: `GRADE/839/landing/i2e1-suite.log`,
+  `i2e1-compare.log`, `i2e1-chain.log`.
+- **Sweep:** 66 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml`, the name the sweep of main fails (in
+  397 s, on `55f3bce2`). Log: `GRADE/839/landing/i2e1-sweep.log`.
+- **Typechecks:** src, test, whole: exit 0, 0, 0 on `55f3bce2`, under the lock after the suite (06:05:43 to
+  06:06:39: `i2e1-typecheck-typecheck:src.log`, `i2e1-typecheck-typecheck:test.log`,
+  `i2e1-typecheck-typecheck.log`), and before round 1 on the tree that was committed (M-19).
+- **The check of the content:** `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` exit 0
+  before each push (`GRADE/839/logs/p3i2-content-check-1.log`, `-2.log`).
+- **Landing:** main: the head this Evidence is committed on. Grade 9 at round 1. The comment on the issue is
+  written from this record.
