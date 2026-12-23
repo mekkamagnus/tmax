@@ -9,6 +9,23 @@ file is never read whole in a round. Rule: `rules/specs.md`.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-5 | MAJOR | The first install over a real config rewrote the whole file through the reader and the writer of JSON of T-Lisp: `{}` came back `[]` (and an array of pairs an object), the layout of the person was lost, and a file that was not JSON was taken for an empty one and replaced | fixed after round 1 |
+| F-2 | 1 | C-1 | MINOR | The second half of C-1 had no row; and an editor that names no socket passed `env: undefined`, so its terminals carried both variables whenever the editor was started inside a terminal of tmax | fixed after round 1 |
+| F-3 | 1 | C-2 | MINOR | The witness "with the environment unset it writes nothing" leaned on the environment of the run: the helper of the rows spread `process.env` | fixed after round 1 |
+| F-4 | 1 | C-3 | MINOR | A report was read by the id of the terminal alone: its agent was never compared with the program the terminal runs, and nothing ended a binding | fixed after round 1 |
+| F-5 | 1 | none (the rule of the tree) | MINOR | `stateOfEvent` held in TypeScript which event ends a turn: a rule about the state of an agent | fixed after round 1 |
+| F-6 | 1 | C-5 | MINOR | The asset was put beside the cache only when it was absent: a script changed by an upgrade never reached the file beside the config of an agent | fixed after round 1 |
+| F-7 | 1 | C-8 | MINOR | A sentence of SPEC-502 still counted twelve test files and nine with the three settings where the table holds eighteen and thirteen | fixed after round 1 |
+| F-8 | 1 | none (three lines of the record) | MINOR | M-25 did not say where the session the daemon kept is read; M-29 said the walk ends the processes Codex leaves, of a walk that did not; M-31 said the load was read beside the measure while its log prints `?` | corrected after round 1 |
+| F-9 | 1 | Q-1 | MINOR | Said once: on Codex the report is the newest signal for 27 to 37 ms, and the screen then says `idle` where the report said `done` | for the user (Q-1) |
+| F-10 | 1 | Q-4 | MINOR | Said once: one store by HOME; two daemons under one HOME overwrite each other's entries on the disk; a report is never dropped when its terminal ends | for the user (Q-4) |
+| F-11 | 1 (a member of the coach) | C-3 | MINOR | The session of an earlier report was carried into a report of ANOTHER agent on the same terminal | fixed after round 1 |
+| F-12 | 1 (a member of the coach) | C-4 | MAJOR | The first block of the file of the piece set no private HOME: every report it delivered saved the store under the HOME the run came with | fixed after round 1 |
+| F-13 | 1 (a member of the coach) | none (the rule of the tree) | MINOR | The service held the names of the events and an alias of Codex's notify, and a list of events that nothing read | fixed after round 1 |
+| F-14 | 1 (a member of the coach) | C-5 | MINOR | An entry of tmax was known by the name of the script alone: the entry with a `~`, which no shell opens, was kept as if it were the entry of today | fixed after round 1 |
+| F-15 | 1 (a member of the coach) | C-8 | MINOR | A comment of the scripts test said twelve tests with the three settings where its table classes thirteen | fixed after round 1 |
+| F-16 | 1 (a member of the coach) | C-8 | MINOR | Six readers of the whole tree had no log after the rebase: their last green was on the head before it | fixed after round 1 |
+| F-17 | 1 (a member of the coach) | C-4 | MINOR | `save` said a store that cannot be written is said once, and said it at every report | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -530,5 +547,129 @@ A fresh session (the lead started it at 03:03). The clock is that of the shell o
     5 of 0. The remote branch `issue-811-d` stays at `435eac8c` (no force after a rebase: it is the lead's to drop).
 
 ## Round 1 — 2026-12-24
+
+- **Head:** `06abd183` (the branch rebased on main `1cd8bdd8`; the piece in fifteen commits). **Grader:** glm-5.4[1m].
+- **Tokens:** the prompt 23,670 (94,680 bytes: the spec 5,340, the summary 1,835, the measures before the round
+  1,461, the build 754, the neighbours 4,509, the session 6,838); the verdict 1,834 (7,338 bytes); the coach — its
+  prompt 8,623 (34,494 bytes), its answer 2,966 (11,865 bytes).
+- **Verdict:** C-5 NOT MET (its finding 1, MAJOR); C-1 to C-4 and C-6 to C-9 MET — C-6, C-7 and C-9 on the logs of the
+  record. Nine findings more, all MINOR. **`GRADE: 7/10`** (`GRADE/811d/round-1/grade.md`, 05:21 to 05:30).
+- **Coach:** nineteen lines, read against the code (`GRADE/811d/round-1/COACH.md`, 05:31 to 05:35): the ten findings
+  of the grader and SEVEN members it found beyond them (F-11 to F-17 above). Two of its members change what the round
+  weighs: F-12 is MAJOR (the first block of the file of the piece set no private HOME), and F-1's class is wider than
+  the grader wrote (a config of a person is edited, never rewritten).
+- **The fix, by class.** The rows first, seen red on the head of the round (`logs/red-r2-rows-1.log`: 1 pass, 11 fail,
+  each by the defect it names; `logs/red-r2-inventories-1.log`: the four inventories red by name on a primitive no
+  inventory names):
+  1. **CLASS "a config of a person is EDITED, never rewritten"** (F-1, F-14). A new primitive, `json-edit-file`
+     (`src/editor/api/json-file-edit.ts`; the primitive beside `json-encode` in `tlisp-api.ts`; the conversion of a
+     value of T-Lisp to JSON in `src/editor/api/json-value.ts`, read by both): it edits a JSON file by structural
+     edits — a value APPENDED to the array at a path (the objects and the array made when missing), an element
+     REMOVED by its index — and writes it ONCE with every other value as it was; a file that is not JSON, an edit that
+     meets a value of another kind, an index that is not there are refusals whose message ends "nothing was written".
+     WHICH edits is the installer's to decide, in T-Lisp (`agent-hooks-edits-for`): a hook of tmax that is not the hook
+     of today is removed — a group that is tmax's alone goes whole, in a mixed group the hook alone — and the hook is
+     appended where it is not. **"The hook of today" is read as the shell of the agent opens it** (`agent-hooks-opens-p`):
+     `sh`, the script by an ABSOLUTE path that the system says is the script of the install (whatever its spelling:
+     `/var/…` and `/private/var/…` are one), and the agent. So the entry with a `~` is replaced, and an entry of the
+     user's by another spelling of the same file is kept (the first rule I wrote — equality of the text — rewrote the
+     file of the user's layout in its own row: `logs/fix-r2-installer-1.log`). The file is written only when there is an
+     edit; the reader of T-Lisp reads the file for the decision alone and is never the one that writes it.
+  2. **CLASS "what an agent wrote is the service's; what it MEANS is the engine's"** (F-5, F-13). The service keeps
+     `agent`, `terminal`, `session`, `event` (the name as the agent wrote it, in kebab case) and `received-at` — no
+     state, no name of an event in its code, and the list of events that nothing read is gone. The events that end a
+     turn are DATA of the engine (`agent-events-of-a-turn-end` in `state.tlisp`: `stop`, `turn-complete`,
+     `agent-turn-complete`), read by `agent-report-state-of`; the primitive `agent-reports` answers no `state`.
+  3. **CLASS "a report counts for the agent that made it"** (F-4, F-11). The merge reads no report of another agent
+     on the same terminal (`agent-report-of-agent-p`): neither its state nor its session. The service keeps the session
+     of an earlier report only from a report of the SAME agent.
+  4. **CLASS "the environment inherited"** (F-2, F-3, F-12). A pseudo-terminal leaves out a setting given as
+     `undefined` (`src/core/pty.ts`), and a terminal manager that names no socket gives the two variables as
+     `undefined`: an editor started inside a terminal of ANOTHER tmax gives its terminals neither. The helper of the
+     rows no longer spreads the two variables of the run into a hook; the witness of absence types them EMPTY, with a
+     listener on another socket that receives nothing. The first block of the file makes a private HOME before the
+     editor, and a row reads the store under it (the file under the HOME the run came with keeps its time).
+  5. **The members of one line each:** a store that cannot be written is said ONCE (F-17, with a row); the asset is
+     written again when its place holds another text (`src/editor/api/embedded-asset.ts`, with a row: F-6); the sentence
+     of SPEC-502 and the comment of the scripts test say what the table holds — **eighteen** test files outside the
+     pieces (thirteen with the three settings, one with the flag, one with free calls, three that pass a string), and a
+     pin in the row C-14 reads that sentence against the table by its four ways (F-7, F-15: the grader and the coach
+     both said thirteen where the table says eighteen: the sentence was stale before this piece).
+  6. **The start of the daemon under the limit of the ROW**: two rows of the block of the daemon were red in their
+     `beforeEach` at a load of 59 (`logs/build-r2-1.log`) and green alone at that load (`logs/build-r2-2.log`) — the
+     class of M-26, read again. A hook has five seconds of its own; the daemon is started now by the first step of a
+     row (`observer()`), under the row's limit. The whole file under a load of 39 to 42: **34 pass, 0 fail** in 130 s
+     (`logs/build-r2-4.log`, 31 rows then; the three rows of the store, the mixed group and the blank file came after).
+- **What the building of the fix taught, each read in its own log:**
+  - A handler of `condition-case` is bound to `null` for the error of a PRIMITIVE (`logs/fix-r2-primitive-2.log`:
+    "Received: null" where the message of the refusal was looked for): the rows read the error from the interpreter
+    itself, as the editor shows it. For the lead: a defect of the interpreter, out of this piece.
+  - The edits are DATA given to the primitive quoted; unquoted they were read as code and called ("Cannot call
+    non-function: string").
+  - The reader of the edits followed the convention of the rows and of the primitive's own comment (`"at"` followed by
+    the keys), not the nested list I had coded.
+  - A form of T-Lisp rebuilt by hand three times closed the wrong forms (`logs/fix-r2-installer-1.log` to `-4.log`):
+    the depth of the parentheses is READ line by line before the rows run, and the rows do not run on a module that
+    does not parse.
+  - A group emptied is not a group removed: the first rule took the hook out of its group and left `{"hooks": []}` in
+    the file (read in a probe).
+  - An edit of a whole group is an element of the array of the EVENT, not the array named by the group.
+  - A row of the registry forbids a loop of the shape `for (const [k,v] of X.entries())` before the next `api.set` in
+    the file of the API, whatever it feeds: the conversion of a value to JSON lives in a module of its own.
+- **The inventories** of the new primitive (red first, `logs/red-r2-inventories-1.log`; green after their lines,
+  `logs/fix-r2-counts-1.log`, `logs/neighbours-r2-1.log`): the frozen list 502 → **503**, the callables 1778 →
+  **1779** (`command-docstrings-429`: its list `OF_811D` and the titles of S-3 and S-4; `tlisp-repl-393`), the entry of
+  the reference (`@deffn Function json-edit-file`, its example RUN as it is written), the entries of `agent-reports`,
+  `tmax-agent-hook-path`, `agent-hooks-install` and `agent-of-terminal` brought up to date; `tlisp.info` rebuilt.
+- **The mutants**: the list is written again for the code as it is (`GRADE/811d/mutants-list.ts`: **72**, every text
+  found once in its file). The walk runs once, at the 9.
+- **After the fix** (`logs/neighbours-r2-1.log`, 06:40 to 06:45, the load 5 to 12): **20 of 20 files exit 0** — the
+  file of the piece **34 pass, 0 fail** (38,962 ms), `command-docstrings-429` 23 of 0, `tlisp-repl-393` 25 of 0,
+  `special-forms-428` 19 of 0, `info-nodes-428` 5 of 0, `description-rules-447` 15 of 0, `editor-api-registry` 12
+  of 0, `chore44-baseline-inventory` 7 of 0, `agent-state-manifest-811b` 36 of 0, `agent-list-811c` 21 of 0,
+  `daemon-call-guard` 29 of 0, `daemon-call-guard-live` 25 of 0, `daemon-call-guard-scripts` 11 of 0, `-505` 27 of
+  0, `-505-doors` 7 of 0, `-505-live` 9 of 0, `cli-launcher` 8 of 0, `default-socket-guard` 15 of 0,
+  `server-frame-sync` 9 of 0, `server-rpc-router` 38 of 0.
+- **The second batch** (`logs/neighbours-r2-2.out`, 06:46 to 06:58, the load 50 to 70: the fifteen test files that
+  use the module of the pseudo-terminal, since its rule changed, and the first readers of the reference): seventeen
+  of twenty exit 0 — `alt-chord-399` 40 of 0, `capture-tab-bar-411` 14 of 0, `definition-source-426-real` 2 of 0,
+  `help-text-424` 28 of 0, `mode-page-445` 39 of 0, `pty` 5 of 0, `shell-resume-641` 7 of 0, `special-forms-428-real`
+  2 of 0, `terminal-repaint-640` 4 of 0, `terminal-view-681` 21 of 0, `variable-page-425` 32 of 0,
+  `view-of-next-buffer-420` 21 of 0, `docstring-reader-448` 10 of 0, `manual-keys-470` 6 of 0, `manual-mode-keys-470`
+  6 of 0, `architecture-boundaries` 7 of 0. Three were red, each by a LIMIT ("timed out after 5000ms", a hook that
+  timed out): `reconnect-tui` 11 pass 8 fail, `search-face-422` 3 pass 20 fail, `selection-face-421` 9 pass 19 fail.
+  **Read, not assumed** (lesson 104 of the tab): the same files on a DISPOSABLE COPY of main `1cd8bdd8`
+  (`logs/on-main-r2-real-client-1.log`, the load 72 to 92) — `reconnect-tui` red by the same limits (7 timeouts), the
+  other two green; on a copy of the committed HEAD `06abd183`, which holds none of the changes of the round
+  (`logs/on-head-commit-r2-1.log`, the load 67 to 74) — `selection-face-421` 28 of 0, `search-face-422` 22 pass 1
+  fail (a row at 5,071 ms); and on the WORKTREE right after, under the same load (`logs/neighbours-r2-2c.log`, 07:20
+  to 07:22, the load 82 to 95) — `search-face-422` 22 pass 1 fail (a row at 5,003.70 ms), `selection-face-421` 27 pass
+  1 fail (a row at 5,734 ms): a DIFFERENT row over the limit each time. So they are rows of timing at 5,000 ms, and
+  their red is the load's, not the piece's. They run again alone when the machine is quiet.
+- **The corrections of F-8 (three lines of this record that said more than their log):**
+  - **M-25** said the daemon of tmax received `session-start` with the same session id and named no place where it is
+    read: it is read in the PAPERS of the walks (`real-hooks-claude-both-193241.json`, `-193651.json`,
+    `-194618.json`: `samples[].agent.session` and `dense[].agent.session` — `5d51d5b6-5127-…`, `4a15fa79-2ee1-…`,
+    `e01895f0-6dc9-…`), which the logs do not print.
+  - **M-29** said the walk ends the processes Codex leaves, of a walk that did not: **measured again at 07:30**
+    (`logs/real-hooks-codex-both-6.log`): the walk's own ending reaches NONE of them (Codex detaches its daemon from
+    the tree of the run), and the RUNNER ends them ("ended 2 processes"), as each of the four walks says. The
+    sentence of M-29 is wrong where it says "the walk ends them itself now"; the comment of the walk says what it
+    does. (In that walk the hooks fired again in both sessions: two lines to herdr's stand-in, the captures 2 then
+    3; the turn of the second session had not reported its `Stop` when the walk ended it, under a load of 80.)
+  - **M-31** said the load "4.96 to 5.22" was read beside the measure: it was read by the shell of the tab, beside
+    the run — the log printed `load averages ?` because the reader of the load in the measure did not trim what
+    `uptime` answers. The reader is trimmed; the measure runs again under the lock at the 9 with the load in its log.
+- **The third batch** (`logs/neighbours-r2-3.out`, 07:26 to 07:56, the load 48 to 61 — the engine tab's unit suite
+  held the lock from 07:37; the readers of the reference and of the help): **19 of 20 files exit 0** —
+  `tlisp-reference-469` 30 of 0 (1,099,882 ms under that load), `describe-function` 7 of 0, `apropos-command` 8 of
+  0, `server-daemon` 3 of 0, `server-sweep` 18 of 0, `legacy-scaffolding-removed` 8 of 0, `capture-meta-411` 38 of
+  0, `capture-size-411` 58 of 0, `daemon-capture-parity` 3 of 0, `help-page-faces` 16 of 0, `helpgrep` 5 of 0,
+  `help-mode` 7 of 0, `mx-nested-describe-status` 1 of 0, `info-reader` 6 of 0, `help-quit` 34 of 0,
+  `help-scroll-449` 25 of 0, `help-search-451` 18 of 0, `tlisp-standalone-profile` 3 of 0. The twentieth,
+  `shell-integration`, was 7 pass 2 fail under the runner of one file, which hands a test no `SHELL` (lesson 104 of
+  the tab): **9 pass, 0 fail with the environment of the account inherited** (`logs/shell-integration-r2-here.log`,
+  the load 52). (The list of the batch named `apropos-command` twice by a slip of the hand: it ran twice, green both
+  times; the count above is of the files.)
 
 ## Evidence (written once, at the end)
