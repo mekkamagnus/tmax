@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEditorFixture, executeTlisp, expectLeft, type EditorFixture } from "../helpers/editor-fixture.ts";
 import type { Editor } from "../../src/editor/editor.ts";
+// #839 p3 item 3: the REPL keeps its history in a file under HOME (each input at the prompt is a line of it, and a
+// new editor reads it at its first need): the rows of this file type at the prompt, so each row has a HOME of its own.
+import { privateHomePerRow } from "../helpers/private-home.ts";
 
 /**
  * #839, piece 3 — completion at the prompt of the REPL, in an editor of the process: the mode of the REPL in the
@@ -32,15 +35,17 @@ const docShown = (editor: Editor, name: string): unknown =>
   ev(editor, `(let ((hit (car (filter (lambda (c) (string= (hashmap-get c "value") ${JSON.stringify(name)})) (completion-at-point-table))))) (if hit (hashmap-get (hashmap-get hit "metadata") "documentation") 'absent))`);
 
 describe("#839 piece 3 — completion at the prompt of the REPL", () => {
+  const home = privateHomePerRow("rc839p-home-");
   let fixture: EditorFixture;
   let editor: Editor;
   beforeEach(async () => {
+    home.enter();
     fixture = await createEditorFixture({ initialContent: ';; the row buffer\n(buffer-lin 0)\nalpha beta\n' });
     editor = fixture.editor;
     executeTlisp(editor, "(require-module editor/completion/at-point)");
     executeTlisp(editor, "(completion-at-point-trigger-set nil)"); // every row arms what it measures
   });
-  afterEach(async () => { await fixture?.dispose(); });
+  afterEach(async () => { await fixture?.dispose(); home.leave(); });
 
   /** The buffer of the REPL, the cursor at the end of its prompt, in the insert state. */
   const inRepl = (): void => {

@@ -1,7 +1,8 @@
 (defmodule editor/commands/tlisp-repl
   (export tlisp-repl tlisp-repl-mode tlisp-repl-eval-at-point
           tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit
-          tlisp-repl-history-search tlisp-repl-history-table tlisp-repl-history-accept)
+          tlisp-repl-history-search tlisp-repl-history-table tlisp-repl-history-accept
+          tlisp-repl-history-file tlisp-repl-history-size tlisp-repl-set-history-file tlisp-repl-set-history-size)
 
 (defvar tlisp-repl--name "*tlisp-repl*")
 (defvar tlisp-repl--prompt "TLISP> ")
@@ -172,12 +173,13 @@
 
 (defun tlisp-repl-recall (delta)
   "Put at the prompt the input DELTA steps away in the history of the REPL, in place of the draft, and go to the end of the prompt."
-  (let ((next (+ tlisp-repl--index delta)))
-    (when (and (>= next -1) (< next (length tlisp-repl--history)))
+  ;; the history is read once by this call: the file too, the first time it is needed in this editor
+  (let ((next (+ tlisp-repl--index delta)) (history (tlisp-repl--inputs)))
+    (when (and (>= next -1) (< next (length history)))
       (when (= tlisp-repl--index -1)
         (setq tlisp-repl--draft (tlisp-repl--input)))
       (setq tlisp-repl--index next)
-      (tlisp-repl--put-input (if (= next -1) tlisp-repl--draft (nth next tlisp-repl--history)))
+      (tlisp-repl--put-input (if (= next -1) tlisp-repl--draft (nth next history)))
       (tlisp-repl-resume))))
 
 ;; The input at the prompt, the draft or an input of the history, is replaced by TEXT. With no input
@@ -205,7 +207,7 @@
   (if (string= action "metadata")
       (hashmap "category" "plain")
       (mapcar (lambda (one) (hashmap "value" one "display" one "annotation" "" "metadata" (hashmap)))
-              tlisp-repl--history)))
+              (tlisp-repl--inputs))))
 
 (defun tlisp-repl-history-accept (input)
   "Put INPUT, chosen from the history, at the prompt of the REPL in place of the draft; the recall of the history goes on from the newest place of that input."
@@ -224,8 +226,97 @@
   (interactive)
   (cond
     ((not (string= (buffer-current) tlisp-repl--name)) (editor-set-status tlisp-repl--not-repl))
-    ((null tlisp-repl--history) (editor-set-status tlisp-repl--no-history))
+    ((null (tlisp-repl--inputs)) (editor-set-status tlisp-repl--no-history))
     (t (completing-read "History search: " "tlisp-repl-history-table" nil t "" "tlisp-repl-history-search" "tlisp-repl-history-accept"))))
+
+;; THE HISTORY KEPT ACROSS SESSIONS (#839 p3i3). Each input evaluated at the prompt is one line of
+;; tlisp-repl-history-file, in hexadecimal: a newline, a quote or an emoji of the input changes nothing in
+;; the lines of the file, and a line that is damaged (cut by a crash, written by hand) is told before it
+;; is decoded, and dropped alone. The file is read ONCE by an editor, the first time its history is
+;; needed: every door that reads the history goes through tlisp-repl--inputs, for a door that read the
+;; variable alone would see none. After tlisp-repl-history-size inputs since that reading the file is
+;; written again with its own newest lines, read from the disk at that moment: nothing another editor
+;; appended is lost by the cut. A daemon makes the folder of the configuration at its start and another
+;; editor has none: the folder is asked for before each append. The file never keeps an input from
+;; being evaluated: an append or a cut that fails is said on the status line.
+;; The two settings are variables of this module: one is read from outside it by its qualified name and
+;; is not set from outside it, so each has a function to set it (from an init file).
+(defvar tlisp-repl-history-file "~/.config/tmax/tlisp-repl-history"
+  "The file that keeps the history of the REPL from one session to the next: each input evaluated at its prompt is a line of it. nil keeps the history in the memory of the session alone.")
+(defvar tlisp-repl-history-size 1000
+  "How many inputs the history of the REPL keeps, the newest.")
+(defvar tlisp-repl--history-read nil)
+;; The inputs this editor appended to the file since it read it: at tlisp-repl-history-size the file is cut.
+(defvar tlisp-repl--history-appended 0)
+(defvar tlisp-repl--history-not-written "The history of the REPL was not written: ")
+
+(defun tlisp-repl-set-history-file (path)
+  "Set the file that keeps the history of the REPL from one session to the next: PATH, or nil to keep the history in the memory of the session alone. Set it in the init file, before the history is first needed. Its folder is made when the file is the one of the editor: anywhere else, make the folder yourself."
+  (setq tlisp-repl-history-file path))
+
+(defun tlisp-repl-set-history-size (inputs)
+  "Set how many inputs the history of the REPL keeps, the newest: INPUTS. Set it in the init file, before the history is first needed."
+  (setq tlisp-repl-history-size inputs))
+
+;; The inputs of TEXT, the oldest first. The file is one line by input. A text that does not end with a
+;; newline lost the end of its last line: that line is dropped. A line is decoded only when it is an
+;; even count of hexadecimal digits; every other line (written by hand, cut) is dropped alone.
+(defun tlisp-repl--history-decode (text)
+  (let ((lines (string-split text "\n")))
+    (filter (lambda (one) (stringp one))
+            (mapcar (lambda (line) (if (regexp-test "^([0-9a-f]{2})+$" line) (hex-decode line) nil))
+                    ;; the lines of a text that ends with a newline are all whole; the last of another is cut
+                    (if (string-suffix-p "\n" text) lines (list-slice lines 0 (- (length lines) 1)))))))
+
+;; The newest tlisp-repl-history-size inputs of the file, the newest first; none when the file is not
+;; there or is not text.
+(defun tlisp-repl--history-load ()
+  (let ((text (read-file-content tlisp-repl-history-file)))
+    (if (stringp text)
+        (list-slice (reverse (tlisp-repl--history-decode text)) 0 tlisp-repl-history-size)
+        (list))))
+
+;; The history of the REPL, the newest first: the file is read the first time it is needed in this
+;; editor. Every door that reads the history goes through here: the recall, the table of the search,
+;; the command of the search, and the entry of a new input, which goes before the inputs of the file.
+(defun tlisp-repl--inputs ()
+  (when (and (not tlisp-repl--history-read) tlisp-repl-history-file)
+    (setq tlisp-repl--history-read t)
+    (setq tlisp-repl--history (tlisp-repl--history-load)))
+  tlisp-repl--history)
+
+;; The folder of the configuration is asked for before an append: mkdir answers that it is there, which
+;; is no error. A write that fails is said on the status line with the message of the error.
+(defun tlisp-repl--history-append (input)
+  (mkdir "~/.config/tmax")
+  (condition-case nil
+      (append-file tlisp-repl-history-file (concat (hex-encode input) "\n"))
+    (error (the-message) (editor-set-status (concat tlisp-repl--history-not-written the-message)))))
+
+;; The file is written again with ITS OWN newest lines (read again at this moment), the oldest first,
+;; each ended by a newline; the history in memory is what the file kept then.
+(defun tlisp-repl--history-cut ()
+  (setq tlisp-repl--history-appended 0)
+  (condition-case nil
+      (let ((text (read-file-content tlisp-repl-history-file)))
+        (if (stringp text)
+            (let ((kept (list-slice (reverse (tlisp-repl--history-decode text)) 0 tlisp-repl-history-size)))
+              (write-file-content tlisp-repl-history-file
+                                  (concat (string-join "\n" (mapcar (lambda (one) (hex-encode one)) (reverse kept))) "\n"))
+              (setq tlisp-repl--history kept))
+            nil))
+    (error (the-message) (editor-set-status (concat tlisp-repl--history-not-written the-message)))))
+
+;; INPUT joins the history, before the inputs the file gave (the newest first), and no more than
+;; tlisp-repl-history-size inputs are kept. With a file, the line of INPUT is appended to it, and after
+;; tlisp-repl-history-size inputs since the file was read the file is cut.
+(defun tlisp-repl--history-add (input)
+  (setq tlisp-repl--history (list-slice (cons input (tlisp-repl--inputs)) 0 tlisp-repl-history-size))
+  (when tlisp-repl-history-file
+    (tlisp-repl--history-append input)
+    (setq tlisp-repl--history-appended (+ tlisp-repl--history-appended 1))
+    (when (>= tlisp-repl--history-appended tlisp-repl-history-size)
+      (tlisp-repl--history-cut))))
 
 (defun tlisp-repl-arrow (delta)
   "On the last line of the REPL recall the input before (DELTA 1) or the input after (DELTA -1); on an earlier line of a draft of several lines move the cursor one line down or up."
@@ -266,7 +357,7 @@
         (buffer-insert-at-position (tlisp-repl--last) (tlisp-repl--end)
           (concat "\n" output "\n" tlisp-repl--prompt))
         (buffer-set-fixed-lines (tlisp-repl--last) tlisp-repl--name (length tlisp-repl--prompt))
-        (setq tlisp-repl--history (cons form tlisp-repl--history))
+        (tlisp-repl--history-add form)
         (setq tlisp-repl--index -1)))
     (tlisp-repl--colour-from first)
     (tlisp-repl--paint-prompt (if from-file first (buffer-fixed-lines)))
@@ -315,7 +406,7 @@
           (editor-set-status (hashmap-get form "error")))))))
 
 (major-mode-register "tlisp-repl-mode" '() nil)
-(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. Tab completes the name before the cursor. M-p and M-n recall input. M-r searches the history of the input. Escape navigates, A or o resumes editing, and q returns to the source.")
+(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. Tab completes the name before the cursor. M-p and M-n recall input. M-r searches the history of the input. The history is kept from one session to the next. Escape navigates, A or o resumes editing, and q returns to the source.")
 (key-bind "Enter" "(tlisp-repl-enter)" "insert" "tlisp-repl-mode")
 (key-bind "C-j" "(buffer-insert \"\\n\")" "insert" "tlisp-repl-mode")
 ;; #839 p3: Tab completes the name before the cursor (the decision of the user of 2026-12-23 on the census

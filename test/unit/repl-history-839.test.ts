@@ -3,6 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import type { Editor } from "../../src/editor/editor.ts";
+// #839 p3 item 3: the REPL keeps its history in a file under HOME (each input at the prompt is a line of it, and a
+// new editor reads it at its first need): the rows of this file type at the prompt, so each row has a HOME of its own.
+import { privateHomePerRow } from "../helpers/private-home.ts";
 
 /**
  * #839, piece 3, item 2 — a search of the history at the prompt of the REPL on `M-r`, in an editor of the process:
@@ -25,9 +28,11 @@ const PROMPT = "TLISP> ";
 const H2 = "(+ 1 2)", H1 = "(buffer-name)", H0 = "(zz-last)";
 
 describe("#839 piece 3, item 2 — a search of the history at the prompt of the REPL", () => {
+  const home = privateHomePerRow("rh839p-home-");
   let fixture: EditorFixture;
   let editor: Editor;
   beforeEach(async () => {
+    home.enter();
     fixture = await createEditorFixture({ initialContent: "" });
     editor = fixture.editor;
     executeTlisp(editor, "(require-module editor/commands/tlisp-repl)");
@@ -35,7 +40,7 @@ describe("#839 piece 3, item 2 — a search of the history at the prompt of the 
     executeTlisp(editor, "(completion-at-point-trigger-set nil)"); // the popup is not what these rows measure
     executeTlisp(editor, "(tlisp-repl)");
   });
-  afterEach(async () => { await fixture?.dispose(); });
+  afterEach(async () => { await fixture?.dispose(); home.leave(); });
 
   const key = (name: string): Promise<void> => editor.handleKey(name);
   /** The text typed at the prompt of the REPL (or of a prompt), character by character, as a key would. */
