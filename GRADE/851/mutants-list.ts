@@ -75,8 +75,12 @@ export const MUTANTS: Mutant[] = [
 `, ``, "the buffer the user came from is not kept: q does not show it again"),
   of("B7", `(editor/commands/markdown/tags/markdown-tag-face-of (hashmap-get task "state")))`, `"help-key"))`, "every state word has the face of todo: the list of the faces is not read"),
   of("B8", `                "help-note"))))`, `                "help-key"))))`, "the band of the file is not grey"),
-  of("B9", `      (buffer-face-clear)
-`, ``, "the faces of the view built before are not cleared"),
+  // B9 (`buffer-face-clear` removed from the render) is GONE from the list, measured 2026-12-23 (w3: it survived with
+  // the row "a view built again has the faces of its lines alone" green): the erase of a build drops every range by
+  // itself — src/core/buffer-faces.ts moveFaces drops a range whose whole text the edit replaced, and the erase of
+  // clear-buffer covers the whole buffer — so `buffer-face-clear` before a full erase adds nothing any row can see.
+  // The guarantee "a build leaves the faces of its rows alone" is pinned by that row against the erase, not by the
+  // primitive before it.
   of("B10", `(let ((kept (markdown-datatable-row-of-task task 0)))`, `(let ((kept nil))`, "g does not keep the cursor on its task", [T, K]),
   // ── the file of a task and the other window (C-13) ─────────────────────────────────────────────────────────
   of("J1", `(jump-to-line (+ (hashmap-get task "line") 1))`, `(jump-to-line (hashmap-get task "line"))`, "Enter opens the file one line above the heading", [T, K]),
