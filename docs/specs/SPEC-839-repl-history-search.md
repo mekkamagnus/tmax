@@ -1,8 +1,10 @@
 # SPEC-839-repl-history-search — a search of the history at the prompt of the REPL on `M-r` (#839, piece 3, item 2)
 
-Status: in grading, branch `issue-839-p3i2` — piece 3, ITEM 2 of the census of the REPL (the item after the
-completion at the prompt, landed on main `1b334cfd`), built on the decision of the user of 2026-12-23 (Q-C "One by
-one") and on the recommended options of Q-I, Q-J and Q-K
+Status: landed on main `d8a86b2c` on 2026-12-24 at 06:14, grade 9 at round 1 (glm-5.4[1m]; the two MINOR of the
+round, both lines of the record, fixed at the bar); piece 3, ITEM 2 of the census of the REPL (the item after the
+completion at the prompt, landed on main `1b334cfd`) — built on the decision of the user of 2026-12-23 (Q-C "One by
+one") and on the recommended options of Q-I, Q-J and Q-K; **the issue STAYS OPEN**: the items 3 to 7 of the census
+follow, one by one
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-839-repl-history-search.md` beside this file. This file changes only when
