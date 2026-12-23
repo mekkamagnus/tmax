@@ -156,9 +156,29 @@ read from the log named beside it. The clock is local.
 - **Tokens (bytes / 4):** prompt 40737 (10184), spec 3734 (934), summary 7202 (1801), measured 1732 (433),
   build 609 (152), verdict 32 lines of `grade.md`; coach 0.
 
+## Evidence (written once, at the end)
 
-## Round 1 — not yet run
+The chain of the end ran UNDER THE LOCK as ONE take (rules/machine.md), on the head `5dc31692`, from 14:52 to
+15:52 on 2026-12-23 — after the baseline of main `e78d84f6`, which held the lock first (its take 14:22 to 14:52).
+Every log below is `GRADE/811c/landing/e1-*.log`, unless another folder is named.
 
-## Evidence
+- **Full unit suite:** 10,114 rows across 507 files, 19 fail (exit 1; 1583 s). Log: `e1-chain-suite.log`.
+  Compared by name with the baseline of main `e78d84f6` (made 14:22–14:52; `e1-baseline.log`):
+  **16 as on main, 3 new, 4 gone** (`e1-compare-e78d84f6.log`). The 3 new are red ONLY under the full suite —
+  the compare ran each alone on the clone of main: 0 red; this session ran their two files alone on the head:
+  `hscroll-497-client` 24 pass, `server-save-file` 3 pass (`logs/new-1.log`, 16:56). The 4 gone are failures of
+  the baseline of main that pass now (two of #426 real path, one of #497, one of run-bounded): rows of timing on
+  main's side, not of this piece. Nothing of the piece is named.
+- **Sweep:** 65 passed, 1 failed — `eval-47-tabs-viewport-misc`, red on main too (at its step of the remote of
+  git; named in the handoff of the tab). Log: `e1-chain-sweep.log`.
+- **Mutations:** **43 of 43 killed**; the control green, each file of rows alone (`agent-list-811c`, the preview
+  of #690, 429, 393). Log: `e1-chain-mutations.log`.
+- **Typechecks:** `typecheck:src`, `typecheck:test`, `typecheck` — exit 0, all three
+  (`e1-chain-typecheck-*.log`).
+- **The cost under the lock** (C-7; the table of processes given by the test, so the read of `ps` is not in it):
+  the opening of the list with two agents **69 ms**, and **49 ms** at its second opening; eight keys typed in the
+  prompt and 1.5 s open: one read of the table, the one of the opening. Log: `logs/e1-measure.log` (the console
+  of the take is `e1-chain-measure.log`).
+- **Landing:** main `<sha of the push>`, grade 9 at round 1. The comment on the issue: <link — filled at the
+  landing>.
 
-Written once, at the end.
