@@ -516,3 +516,22 @@ lead, not a word of the user; the lead reports it.
 - **What stands for the full suite on this head**: the suite of `e2` ran whole on `ab785c52`. Between that head and
   `6d67ba43` there are the delta of #840 — no file of code in common with the piece, by the lead's measure — and the
   papers of the tab. Every test file that delta can reach ran alone on the head that lands; nothing new by name.
+### Main moved a FOURTH time, under the sweep `s2`: `c759c02d` → `02af526f` (one commit of docs of the engine)
+
+`adws/engine/README.md`, `docs/learnings.md` (four lines: its rule 6, a text is never handed to an edit from a line
+number nobody read) and `test/unit/adw-flow.test.ts` (+21). **No file in common with the piece.** Rebased clean, no
+stop: the head that lands is `22ced1cd`. Between `6d67ba43`, where the lighter set ran, and this head there are those
+three files of main — which no row of the piece reads — and the papers of the tab.
+
+- **The three typechecks** on this head: 0, 0, 0 (`logs/landingB2-typecheck-*.log`).
+- **The test file main changed**, alone: `adw-flow.test.ts` is the engine's, and the wrapper of the unit suite leaves
+  `adw-*` out. On the head: **105 pass, 1 fail** — "(unnamed): a beforeEach/afterEach hook timed out for this test"
+  (`logs/landingB2-adw-flow.log`). **On the clone of `02af526f`, alone: 103 pass, 3 fail, all by time** (two rows "timed
+  out after 5000ms" and the same hook; `logs/landingB2-adw-flow-on-main-02af526f.log`). The head that lands does no
+  worse than main: nothing new by name, nothing of the piece.
+- **The sweep, once on this head** (`landing/s3-sweep.log`, under the lock): **65 passed, 1 failed** —
+  `eval-47-tabs-viewport-misc`, at its step of the remote of git, as on main.
+
+### The landing
+
+LANDING-LINE
