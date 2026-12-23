@@ -239,6 +239,10 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
   the datatable: the one list of the faces, #840).
 - The file of the user is living: between M-1 (08:33: 50 tasks under the list of the user) and M-7 (about 12:10: 54)
   it changed. A count of it names the hour of its copy; the proof of the list (C-9) compares two views on ONE copy.
+- The playbook `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml` is red on main `7e3f8379` itself, at its step "when
+  run inside the tmax repo the github remote resolves" (`"has-remote"` not found): it is the one failure of the sweep in
+  each of the three chains of this piece, and it fails the same way alone on a tree of main (the record, Evidence). Its
+  cause was not looked for here. To file.
 
 ## Where the rest is
 
