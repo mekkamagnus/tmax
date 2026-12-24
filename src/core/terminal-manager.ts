@@ -29,20 +29,28 @@ export interface TerminalInstance {
   title?: string;
   /** #811 piece 1b: the beginning of a sequence of a title that a chunk of the output cut before its end; it waits for the next chunk. */
   titleTail?: string;
+  /** #884: the last progress a program set on the terminal (an OSC 9;4 of its output: the part after `9;`), its characters of control dropped; undefined before the first. */
+  progress?: string;
 }
 
 /** The end of a sequence of the terminal: BEL, or ST (ESC \). */
 const OSC_END = /\x07|\x1b\\/g;
 /** A sequence that sets the title: OSC 0 (icon and title) or OSC 2 (the title), ended by BEL or by ST. */
 const OSC_TITLE = /^\x1b\][02];/;
+/** A sequence that reports a progress: OSC 9 (its payload after `9;`; the rules of herdr read the ones of OSC 9;4). */
+const OSC_PROGRESS = /^\x1b\]9;/;
+/** The most characters a title or a progress keeps (the cap of herdr: the text is the output of a program). */
+const OSC_MAX_CHARS = 256;
+/** A payload without its characters of control (the categories Cc), cut at OSC_MAX_CHARS: the sanitizing of herdr. */
+const oscPayload = (text: string): string => Array.from(text).filter((ch) => !(ch <= "\x1f" || (ch >= "\x7f" && ch <= "\x9f"))).slice(0, OSC_MAX_CHARS).join("");
 
 /**
- * #811 piece 1b: keep the last title a program sets on the terminal. Only a chunk that holds the start of an
- * operating-system command is read; a sequence that the chunk cuts before its end is kept whole for the next one
- * (the tail of the chunk before is put in front of it), at any cut: between the ESC and the bracket too. The screen
- * is fed as before: this reads and keeps nothing else.
+ * #811 piece 1b, #884: keep the last title and the last progress a program sets on the terminal. Only a chunk that
+ * holds the start of an operating-system command is read; a sequence that the chunk cuts before its end is kept
+ * whole for the next one (the tail of the chunk before is put in front of it), at any cut: between the ESC and the
+ * bracket too. The screen is fed as before: this reads and keeps nothing else.
  */
-const keepTitle = (instance: TerminalInstance, chunk: string): void => {
+const keepOsc = (instance: TerminalInstance, chunk: string): void => {
   let rest = (instance.titleTail ?? "") + chunk;
   instance.titleTail = undefined;
   for (;;) {
@@ -61,6 +69,8 @@ const keepTitle = (instance: TerminalInstance, chunk: string): void => {
     }
     const sequence = rest.slice(start, end.index + end[0].length);
     if (OSC_TITLE.test(sequence)) instance.title = sequence.replace(OSC_TITLE, "").slice(0, -end[0].length);
+    // #884: the progress is kept as it came, under the cap of herdr; an empty OSC 9 clears it (a notification does)
+    if (OSC_PROGRESS.test(sequence)) instance.progress = oscPayload(sequence.replace(OSC_PROGRESS, "").slice(0, -end[0].length));
     rest = rest.slice(end.index + end[0].length);
   }
 };
@@ -124,7 +134,7 @@ export class TerminalManager {
       feed: (data: string) => {
         instance.lastOutputAt = Date.now();
         // a chunk that holds an ESC may hold — or begin with its last byte — the start of a sequence of a title
-        if (data.includes("\x1b") || instance.titleTail !== undefined) keepTitle(instance, data);
+        if (data.includes("\x1b") || instance.titleTail !== undefined) keepOsc(instance, data);
         core.feed(data);
       },
       alive: true,

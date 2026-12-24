@@ -1,0 +1,284 @@
+import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { basename, join } from "node:path";
+import { tmpdir } from "node:os";
+import { createEditorFixture, executeTlisp } from "../helpers/editor-fixture.ts";
+import type { Editor } from "../../src/editor/editor.ts";
+import type { TerminalManager } from "../../src/core/terminal-manager.ts";
+
+/**
+ * #884 (#811 piece 4) — the 17 rules of herdr that the translator dropped (SPEC-884-the-seventeen-rules-of-herdr.md):
+ * the reader learns the eight areas of a screen it did not read (the progress of OSC 9;4 and seven regions cut from
+ * the rows of the screen as the terminal holds them), the two patterns the RegExp of JavaScript could not compile
+ * are written in a form it runs, and the translator REFUSES to drop a rule.
+ * The rows of a real capture feed the rows of a screen as the program drew them into a terminal whose family runs a
+ * stand-in NAMED for the agent (a link to `sleep`), read by the REAL table of processes.
+ */
+
+const REPO = join(import.meta.dir, "../..");
+const FIXTURE = join(REPO, "test/fixtures/terminal-811b/herdr-remote");
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A T-Lisp value as plain JavaScript (a list is an array, a hashmap an object). */
+const plain = (value: unknown): unknown => {
+  const v = value as { type?: string; value?: unknown } | null;
+  if (!v || typeof v !== "object") return value;
+  if (v.type === "list" && Array.isArray(v.value)) return v.value.map(plain);
+  if (v.type === "hashmap" && v.value instanceof Map) return Object.fromEntries([...v.value.entries()].map(([k, x]) => [k, plain(x)]));
+  return v.value;
+};
+const val = (ed: Editor, code: string): unknown => plain(executeTlisp(ed, code));
+const lisp = (text: string): string => JSON.stringify(text);
+/** A PATTERN handed to T-Lisp through a code string: a backslash is decoded twice on that path, so it is written twice. */
+const lispPattern = (pattern: string): string => JSON.stringify(pattern.replace(/\\/g, "\\\\"));
+/** A T-Lisp list literal of strings. */
+const listOf = (lines: readonly string[]): string => `(list ${lines.map(lisp).join(" ")})`;
+
+async function waitFor<T>(read: () => T, ok: (value: T) => boolean, what: string, ms = 15_000): Promise<T> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const value = read();
+    if (ok(value)) return value;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}; the last value: ${JSON.stringify(value)}`);
+    await sleep(100);
+  }
+}
+const managerOf = (ed: Editor): TerminalManager => (ed as unknown as { apiContext?: { terminalManager?: TerminalManager } }).apiContext?.terminalManager!;
+
+interface Piece { ed: Editor; work: string; bin: string }
+let piece: Piece;
+let fixture: { editor: Editor; dispose: () => void } | undefined;
+let shellWas: string | undefined;
+const opened: string[] = [];
+
+const standInPath = (name: string): string => join(piece.bin, name);
+
+/** A terminal opened in FOLDER by the primitive `shell`; its shell's prompt on the screen; the terminal's id. */
+async function terminalIn(folder: string): Promise<string> {
+  const id = String(val(piece.ed, `(shell ${JSON.stringify(folder)})`));
+  expect(id.startsWith("term-")).toBe(true);
+  opened.push(id);
+  managerOf(piece.ed).resize(id, 100, 30);
+  await waitFor(() => managerOf(piece.ed).getVisibleLines(id).join("\n"), (text) => /[%$#] ?$/.test(text.trimEnd()) || text.includes("$ "), "the prompt of the shell", 15_000);
+  await sleep(300);
+  return id;
+}
+/** Run COMMAND in the shell of the terminal ID (written to its pseudo-terminal, as a person types it). */
+const run = (id: string, command: string): void => { executeTlisp(piece.ed, `(shell-send ${JSON.stringify(id)} ${JSON.stringify(command + "\r")})`); };
+/** A terminal in the folder ONE whose shell runs a program named NAME; the terminal's id. */
+async function withStandIn(name: string): Promise<string> {
+  const id = await terminalIn(join(piece.work, "one"));
+  run(id, standInPath(name));
+  return id;
+}
+const agentOf = (id: string): Record<string, unknown> | null => (val(piece.ed, `(agent-of-terminal ${JSON.stringify(id)})`) ?? null) as Record<string, unknown> | null;
+const factsOf = (id: string): Record<string, unknown> => val(piece.ed, `(terminal-facts ${JSON.stringify(id)})`) as Record<string, unknown>;
+const feed = (id: string, text: string): void => { managerOf(piece.ed).get(id)!.feed(text); };
+
+/** A manifest of ONE rule: id, state, region and the match given as the text of its keys. */
+const oneRule = (region: string, match: string): string => `(hashmap "program" "one" "rules" (list (hashmap "id" "the-rule" "state" "unknown" "priority" 1 "region" ${lisp(region)} ${match})))`;
+/** The state the engine answers for a rule of REGION and MATCH, from TITLE, LINES and PROGRESS. */
+const stateOf = (region: string, match: string, title: string | null, lines: string, progress: string | null = null): string | null =>
+  (val(piece.ed, `(hashmap-get (agent-state-of ${oneRule(region, match)} ${title === null ? "nil" : lisp(title)} ${lines} ${progress === null ? "nil" : lisp(progress)}) "state")`) as string | null);
+/** The rule of a match that holds when its region, as ONE text, is exactly EXPECTED (a pattern of the text as a whole). */
+const textIs = (expected: string): string => `"regex" (list ${lispPattern(expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))}) "regex-flags" (list "")`;
+
+beforeAll(async () => {
+  shellWas = process.env.SHELL;
+  process.env.SHELL = "/bin/sh";
+  const work = mkdtempSync(join(tmpdir(), "a884-"));
+  mkdirSync(join(work, "bin"));
+  mkdirSync(join(work, "one"));
+  piece = { ed: undefined as unknown as Editor, work, bin: join(work, "bin") };
+  for (const name of ["claude", "codex", "kiro", "copilot", "qwen", "letta", "grok"]) symlinkSync("/bin/sleep", standInPath(name));
+});
+beforeEach(async () => {
+  // an editor of the process by test, as the rows of #681 make one; it is disposed after the test
+  fixture = await createEditorFixture({ initialContent: "a note\n" });
+  piece.ed = fixture.editor;
+  executeTlisp(piece.ed, "(require-module editor/agents/state)");
+});
+afterAll(() => {
+  if (shellWas === undefined) delete process.env.SHELL;
+  else process.env.SHELL = shellWas;
+  removeWork();
+});
+/** Removes the folder this file made, and only one: under the temp folder, its name begins with `a884-`. */
+function removeWork(): void {
+  const root = piece?.work;
+  if (!root) return;
+  if (!realpathSync(root).startsWith(realpathSync(tmpdir())) || !basename(root).startsWith("a884-")) throw new Error(`not a folder of this test: ${root}`);
+  rmSync(root, { recursive: true, force: true });
+}
+afterEach(() => {
+  for (const id of opened.splice(0)) executeTlisp(piece.ed, `(shell-kill ${JSON.stringify(id)})`);
+  fixture?.dispose();
+  fixture = undefined;
+});
+
+/** The translator run on a folder of manifests, writing to OUT; what it said and how it ended. */
+const translate = (from: string, out: string): { exit: number | null; stdout: string; stderr: string } => {
+  const run = Bun.spawnSync([process.execPath, join(REPO, "scripts/translate-agent-manifests.ts"), from, out]);
+  return { exit: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
+};
+/** A private folder of this row under the temp folder, removed after by the function that reads it. */
+function withFolder<T>(prefix: string, read: (folder: string) => T): T {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  try { return read(folder); }
+  finally {
+    if (!realpathSync(folder).startsWith(realpathSync(tmpdir())) || !basename(folder).startsWith(prefix)) throw new Error(`not a folder of this row: ${folder}`);
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+describe("#884 — the translator carries every rule, or refuses", () => {
+  test("C-2 the 17 rules that were dropped are carried: on the fixture the translator carries 144 and drops 0; no file of data says Dropped", () => withFolder("tr884-", (out) => {
+    const run = translate(FIXTURE, out);
+    expect({ exit: run.exit, stderr: run.stderr }).toEqual({ exit: 0, stderr: "" });
+    expect(run.stdout).toContain("22 manifests of herdr: 144 rules carried, 0 dropped; 1 manifest of tmax (codebuddy)");
+    // the 17 by agent: claude 5, codex 5, and one or two by each of the four others
+    for (const line of ["claude     17 carried + 4 of tmax", "codex       9 carried", "copilot     4 carried", "kiro        8 carried", "letta      10 carried", "grok       13 carried", "qwen       10 carried"]) expect(run.stdout).toContain(line);
+    for (const file of readdirSync(out)) expect([file, readFileSync(join(out, file), "utf8")]).toEqual([file, expect.not.stringContaining("Dropped")]);
+  }));
+
+  test("C-2 the translator REFUSES to drop a rule: it names each rule it cannot carry and why, writes NO file and exits 1", () => withFolder("tr884-", (root) => {
+    // a copy of the fixture with two rules more: a region tmax does not read, and a pattern JavaScript cannot compile
+    const from = join(root, "manifests");
+    cpSync(FIXTURE, from, { recursive: true });
+    appendFileSync(join(from, "claude.toml"), `
+[[rules]]
+id = "tmax_a_region_not_read"
+state = "blocked"
+priority = 1
+region = "above_prompt_box"
+contains = ["x"]
+
+[[rules]]
+id = "tmax_a_pattern_not_written"
+state = "blocked"
+priority = 1
+region = "whole_recent"
+regex = ['(?P<name>a)']
+`);
+    const out = join(root, "out");
+    const run = translate(from, out);
+    expect(run.exit).toBe(1);
+    expect(run.stderr).toContain("REFUSED: 2 rule(s) of herdr cannot be carried; nothing is written:");
+    expect(run.stderr).toContain("claude/tmax_a_region_not_read: the region above_prompt_box is not read by tmax");
+    expect(run.stderr).toContain("claude/tmax_a_pattern_not_written: a pattern that cannot be written for the RegExp of JavaScript");
+    // nothing is written — not one file of the 22 that could be carried
+    expect(readdirSync(root)).toEqual(["manifests"]);
+  }));
+});
+
+describe("#884 — the seven regions of the screen, cut as herdr cuts them", () => {
+  // the vectors of the test of herdr (`screen_regions_extract_structure_without_classifying_agent_state`,
+  // `top_non_empty_lines_uses_top_occurrence_for_repeated_text`, `bottom_non_empty_lines_uses_bottom_occurrence`),
+  // and the edge of each region: nothing, every row, a box that is not made of rules
+  type Vector = [region: string, rows: string[], expected: string[] | null];
+  const VECTORS: Vector[] = [
+    ["top_non_empty_lines(2)", ["", "marker", "old", "", "middle", "marker", "new"], ["", "marker", "old"]],
+    ["top_non_empty_lines(2)", ["marker", "old"], ["marker", "old"]],
+    ["top_non_empty_lines(3)", ["a", "b"], null],
+    ["top_non_empty_lines(1)", ["a", "b"], ["a"]],
+    ["top_non_empty_lines(2)", ["", "a", "", "b", "c"], ["", "a", "", "b"]],
+    ["(bottom 2)", ["marker", "old", "", "middle", "marker", "new"], ["marker", "new"]],
+    ["after_last_prompt_marker", ["before", "› input", "after"], ["after"]],
+    ["after_last_prompt_marker", ["no marker"], ["no marker"]],
+    ["after_last_prompt_marker", ["› a", "• new"], ["• new"]],
+    ["before_current_prompt_marker", ["before", "› input", "after"], ["before"]],
+    ["before_current_prompt_marker", ["no marker"], ["no marker"]],
+    ["before_current_prompt_marker", ["› old", "• new"], ["› old", "• new"]],
+    ["before_current_prompt_marker", ["a", "› ", "b"], ["a"]],
+    ["whole_recent_without_current_prompt_marker", ["before", "› input", "after"], null],
+    ["whole_recent_without_current_prompt_marker", ["no marker"], ["no marker"]],
+    ["whole_recent_without_current_prompt_marker", ["› old", "• new"], ["› old", "• new"]],
+    ["prompt_box_body", ["above", "", "───", "body", "───", "footer"], ["body"]],
+    ["prompt_box_body", ["above", "───", "body", "───", "footer"], ["body"]],
+    ["prompt_box_body", ["above", "─x", "body", "footer"], null],
+    ["prompt_box_body", ["╭────╮", "x", "╰────╯", "footer"], null],
+    ["prompt_box_body", ["a", "────", "b", "────", "c", "────", "d"], ["c"]],
+    ["last_non_empty_above_prompt_box", ["above", "", "───", "body", "───", "footer"], ["above"]],
+    ["last_non_empty_above_prompt_box", ["", "", "───", "body", "───", "footer"], null],
+    ["last_non_empty_above_prompt_box", ["no box"], ["no box"]],
+    ["after_last_horizontal_rule", ["above", "───", "body", "───", "footer"], ["footer"]],
+    ["after_last_horizontal_rule", ["no rule"], ["no rule"]],
+    ["after_last_horizontal_rule", ["a", "─ b", "c"], ["a", "─ b", "c"]],
+    ["after_last_horizontal_rule", ["a", " ───── x", "c"], ["c"]],
+  ];
+  test.each(VECTORS as unknown as [string, string[], string[] | null][])("C-3 the region %s reads the rows it must", (region, rows, expected) => {
+    // a region that is nothing has no line: no string of the screen is in it
+    const read = expected === null ? `"contains" (list ${rows.map(lisp).join(" ")})` : textIs(expected.join("\n"));
+    expect({ rows, state: stateOf(region, read, null, listOf(rows)) }).toEqual({ rows, state: expected === null ? "idle" : "unknown" });
+  });
+
+  test("C-3 a region the engine does not know reads nothing", () => {
+    expect(stateOf("above_prompt_box", `"contains" (list "a")`, null, listOf(["a"]))).toBe("idle");
+    expect(stateOf("(top 2)", `"contains" (list "a")`, null, listOf(["a", "b"]))).toBe("idle");
+  });
+
+  test("C-3 the three regions of piece 1b still read the rows that are not blank, from the rows of the screen as the terminal holds them", () => {
+    expect(stateOf("(bottom 2)", textIs("a\nb"), null, listOf(["x", "", "a", "", "b", "", ""]))).toBe("unknown");
+    expect(stateOf("screen", textIs("a\nb"), null, listOf(["", "a", "", "b", ""]))).toBe("unknown");
+    // the region is cut from the rows first: the two rows above the bottom 2 are not in it, blank or not
+    expect(stateOf("(bottom 2)", textIs("x\na\nb"), null, listOf(["x", "", "a", "", "b", "", ""]))).toBe("idle");
+  });
+
+  test("C-3 a horizontal rule as herdr reads one: `─' alone and nothing after it, or three and more before a text; a border with a corner is none", () => {
+    // a pattern anchored at the start and at the end: the region must read exactly `end` (the rows after the rule)
+    const rule = (line: string): boolean => stateOf("after_last_horizontal_rule", '"regex" (list "^end$") "regex-flags" (list "")', null, listOf([line, "end"])) === "unknown";
+    expect(["───", "  ───  ", "─", "────────── text", "───── text after"].map(rule)).toEqual([true, true, true, true, true]);
+    expect(["─x", "── text", "╭────╮", "╰────╯", "text ───", "", " "].map(rule)).toEqual([false, false, false, false, false, false, false]);
+  });
+
+  test("C-3 the progress of OSC 9;4 is a region: read from the PROGRESS of the terminal; nothing when the program set none", () => {
+    // claude: `osc_progress_idle' (250) reads `4;0' — the clear of the progress; the title says nothing, the screen is empty
+    expect(val(piece.ed, `(agent-state-of (agent-manifest-for (list "claude")) nil ${listOf([])} "4;0;")`)).toMatchObject({ state: "idle", label: "osc_progress_idle" });
+    // without a progress the same screen is the idle of the fallback
+    expect(val(piece.ed, `(agent-state-of (agent-manifest-for (list "claude")) nil ${listOf([])} nil)`)).toMatchObject({ state: "idle", label: "default_known_agent_idle_fallback" });
+    expect(val(piece.ed, `(agent-state-of (agent-manifest-for (list "claude")) nil ${listOf([])} "4;3;;")`)).toMatchObject({ state: "idle", label: "default_known_agent_idle_fallback" });
+    // a progress that is not a number of state matches no rule of the progress
+    expect(stateOf("progress", `"regex" (list "^4;3") "regex-flags" (list "")`, null, listOf([]), "a notification")).toBe("idle");
+  });
+});
+
+describe("#884 — the two patterns the RegExp of JavaScript could not compile", () => {
+  /** The state and the label the engine answers for the PROGRAM, from LINES (the rows of a screen) and PROGRESS. */
+  const answerOf = (program: string, lines: readonly string[], progress: string | null = null): Record<string, unknown> =>
+    val(piece.ed, `(agent-state-of (agent-manifest-for (list ${lisp(program)})) nil ${listOf(lines)} ${progress === null ? "nil" : lisp(progress)})`) as Record<string, unknown>;
+
+  test("C-2 the extended mode is taken out of the pattern: copilot/selection_blocker reads its footer, written from the words of the rule", () => {
+    // the footer of a selection of Copilot, either order
+    for (const footer of ["enter to select · esc to cancel", "esc to cancel · enter to select", "enter to select, esc to cancel"]) {
+      expect([footer, answerOf("github-copilot", ["Kilo Code", "", footer])]).toEqual([footer, { state: "blocked", label: "selection_blocker" }]);
+    }
+    // the same footer cut by the end of a row, with the borders of a box
+    expect(answerOf("github-copilot", ["│ ❯ 1. accept   2. reject │", "│ enter to select", "│   esc to cancel │"])).toEqual({ state: "blocked", label: "selection_blocker" });
+    // without the footer of a selection, the hint of cancel alone is a turn that goes on (the rule under it)
+    expect(answerOf("github-copilot", ["Kilo Code", "", "esc to cancel"])).toMatchObject({ state: "working", label: "working_cancel_hint" });
+  });
+
+  test("C-2 under the multi-line flag `\\z' is the end of the text alone: kiro/tool_approval_edit reads its screen, written from the words of the rule", () => {
+    const screen = ["────────────────────────────", "Kiro requires approval · modify request", "› the change it asks for", "────────────────────────────", "esc to close"];
+    // without the blank rows the program draws (the screen of piece 1b) and with them
+    expect(answerOf("kiro", screen)).toMatchObject({ state: "blocked", label: "tool_approval_edit" });
+    expect(answerOf("kiro", ["", screen[0]!, "", screen[1]!, "", screen[2]!, "", screen[3]!, screen[4]!, ""])).toMatchObject({ state: "blocked", label: "tool_approval_edit" });
+    // one row more under the footer: the dialog is no longer the last thing on the screen
+    expect(answerOf("kiro", [...screen, "a row more"]).label).not.toBe("tool_approval_edit");
+    // the same dialog with another verb is not the one the rule names
+    expect(answerOf("kiro", [screen[0]!, "Kiro requires approval · run request", screen[2]!, screen[3]!, screen[4]!]).label).not.toBe("tool_approval_edit");
+  });
+
+  test("C-2 the five rules of the progress of the agents that are not on this machine, written from the words of each rule", () => {
+    // qwen, kiro, letta and grok have no login here (SPEC-884, Open): each rule is proven by its own words
+    expect(answerOf("qwen", [], "4;3;")).toMatchObject({ state: "working", label: "osc_tool_progress_working" });
+    expect(answerOf("qwen", [], "4;0;").label).not.toBe("osc_tool_progress_working");
+    // kiro: `4;3' with its semicolon or without it
+    expect(answerOf("kiro", [], "4;3;")).toMatchObject({ state: "working", label: "osc_progress_working" });
+    expect(answerOf("kiro", [], "4;3")).toMatchObject({ state: "working", label: "osc_progress_working" });
+    expect(answerOf("letta", [], "4;3;")).toMatchObject({ state: "blocked", label: "osc_progress_blocked" });
+    expect(answerOf("grok", [], "4;1;-1")).toMatchObject({ state: "working", label: "osc_progress_working" });
+    expect(answerOf("grok", [], "4;0;0")).toMatchObject({ state: "idle", label: "osc_progress_idle" });
+    expect(answerOf("grok", [], "4;0;0;").label).not.toBe("osc_progress_idle");
+  });
+});

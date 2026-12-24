@@ -7032,37 +7032,38 @@ which also puts what it writes into a buffer.
      terminal, or ‘nil’ when it never wrote: the list of the agents,
      ‘agent-list’, orders its rows by it) and ‘session’ (the session id
      the agent reported through its hook, or ‘nil’ when it reported
-     none: ‘agent-reports’).  The state is the one the manifest reads,
-     or the one the report of the agent maps while that report is the
-     newest signal of its terminal (a turn that ‘Stop’ reported is
-     ‘done’ even while the screen still shows a turn in progress; the
-     manifest takes back when the terminal writes again).  The events
-     that mean a turn ended are the list ‘agent-events-of-a-turn-end’ of
-     the module ‘editor/agents/state’; every other event maps no state.
-     A report made by ANOTHER agent on the same terminal is not read: it
-     is neither a state nor a session of this one.  Without ID the
-     answer is the list of the terminals that run an agent; with ID, the
-     hashmap of that terminal, or ‘nil’ when no agent runs there.  The
-     identity of an agent is the PROGRAM a terminal runs: the name of a
-     program started by the shell of the terminal or by a program it
-     started (‘claude’, ‘codex’, ‘gemini’, ‘pi’, ...), the name of the
-     program alone, or under an interpreter (‘node’, ‘bun’, ‘sh’,
-     ‘bash’, ‘zsh’, ‘env’) the name of the program it runs; never a path
-     and never a word among its arguments.  A trace on the screen is
-     nothing: a shell that merely printed the footer of Claude Code is
-     no agent.  After the program of an agent ended the terminal is no
-     agent and is not in the list: no agent is kept as exited.  The
-     state (‘idle’, ‘working’, ‘blocked’, ‘done’ or ‘unknown’) is what
-     the program draws, read by the rules of a manifest of data, one
-     file by agent under ‘src/tlisp/core/agents/’: the title the program
-     set on the terminal first, then the lines at the end of its screen.
-     Of the rules that match, the one with the highest priority gives
-     the state; when none matches the state is ‘idle’ and the label says
-     so (‘blocked’ is strict on purpose).  A rule that throws (a pattern
-     of an init that does not compile) gives ‘unknown’, and the label
-     begins with ‘tmax_rule_error:’ and carries the message: one
-     manifest does not end the list, and the error is not hidden.  The
-     manifests of herdr are carried under Apache 2.0
+     none: ‘agent-reports’).  The state is the one the manifest reads --
+     from the title, the progress (‘OSC 9;4’) and the screen (its eight
+     regions) -- or the one the report of the agent maps while that
+     report is the newest signal of its terminal (a turn that ‘Stop’
+     reported is ‘done’ even while the screen still shows a turn in
+     progress; the manifest takes back when the terminal writes again).
+     The events that mean a turn ended are the list
+     ‘agent-events-of-a-turn-end’ of the module ‘editor/agents/state’;
+     every other event maps no state.  A report made by ANOTHER agent on
+     the same terminal is not read: it is neither a state nor a session
+     of this one.  Without ID the answer is the list of the terminals
+     that run an agent; with ID, the hashmap of that terminal, or ‘nil’
+     when no agent runs there.  The identity of an agent is the PROGRAM
+     a terminal runs: the name of a program started by the shell of the
+     terminal or by a program it started (‘claude’, ‘codex’, ‘gemini’,
+     ‘pi’, ...), the name of the program alone, or under an interpreter
+     (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘zsh’, ‘env’) the name of the program
+     it runs; never a path and never a word among its arguments.  A
+     trace on the screen is nothing: a shell that merely printed the
+     footer of Claude Code is no agent.  After the program of an agent
+     ended the terminal is no agent and is not in the list: no agent is
+     kept as exited.  The state (‘idle’, ‘working’, ‘blocked’, ‘done’ or
+     ‘unknown’) is what the program draws, read by the rules of a
+     manifest of data, one file by agent under ‘src/tlisp/core/agents/’:
+     the title the program set on the terminal first, then the lines at
+     the end of its screen.  Of the rules that match, the one with the
+     highest priority gives the state; when none matches the state is
+     ‘idle’ and the label says so (‘blocked’ is strict on purpose).  A
+     rule that throws (a pattern of an init that does not compile) gives
+     ‘unknown’, and the label begins with ‘tmax_rule_error:’ and carries
+     the message: one manifest does not end the list, and the error is
+     not hidden.  The manifests of herdr are carried under Apache 2.0
      (‘scripts/translate-agent-manifests.ts’ writes the files from a
      fixture of the manifests of herdr; a row of the suite reads that
      the files are what it writes); an init corrects the rules without a
@@ -7071,22 +7072,35 @@ which also puts what it writes into a buffer.
      when it opens, never at a key.  The example names no terminal.
           (agent-of-terminal "term-no-such-one")                                     ; => nil
 
- -- Function: agent-state-of manifest title lines
+ -- Function: agent-state-of manifest title lines &optional progress
      Give the state of an agent by its MANIFEST, the TITLE of its
-     terminal and the LINES of its screen that are not blank: a hashmap
-     with ‘state’ and ‘label’.  A manifest is a hashmap with ‘program’,
-     ‘aliases’, ‘source’ and ‘rules’; a rule has ‘id’, ‘state’,
-     ‘priority’, ‘region’ and its match.  A region is a string:
-     ‘"title"’ reads the title, ‘"(bottom N)"’ the last N lines,
-     ‘"screen"’ every line.  The match is ‘regex’ (a pattern of the text
-     of the region as a whole, with ‘regex-flags’), ‘line-regex’ (a
-     pattern of one line, with ‘line-flags’), ‘contains’ (every string,
-     in the text, the case kept), and ‘any’, ‘all’, ‘not’ of
-     sub-conditions; every key a rule has must hold, and a rule without
-     a match matches nothing.  Of the rules that match, the one with the
-     highest priority wins, whatever the order of the manifest; a rule
-     without a priority has none (0); of two of one priority that both
-     match, the first in the manifest.
+     terminal, the LINES of its screen -- its rows as the terminal holds
+     them, a blank row the empty string -- and PROGRESS (the payload of
+     the last ‘OSC 9;4’ the program wrote on the terminal, or ‘nil’): a
+     hashmap with ‘state’ and ‘label’.  A manifest is a hashmap with
+     ‘program’, ‘aliases’, ‘source’ and ‘rules’; a rule has ‘id’,
+     ‘state’, ‘priority’, ‘region’ and its match.  A region is a string:
+     ‘"title"’ reads the title, ‘"progress"’ the progress, ‘"(bottom
+     N)"’ the last N lines that are not blank, ‘"screen"’ every line
+     that is not blank, and the seven of herdr read the rows as they are
+     -- ‘"top_non_empty_lines(N)"’, ‘"after_last_prompt_marker"’,
+     ‘"before_current_prompt_marker"’,
+     ‘"whole_recent_without_current_prompt_marker"’,
+     ‘"prompt_box_body"’, ‘"last_non_empty_above_prompt_box"’ and
+     ‘"after_last_horizontal_rule"’ -- cut the way the manifest of the
+     agent cuts them (a horizontal rule is a row of ‘`-'’ of which
+     nothing follows, or of three or more before a text; a prompt of
+     Codex is a row ‘`>'’ alone or begun with ‘`> '’; a prompt of Codex
+     that a marker row ‘bullet’, ‘black square’, ‘ballot X’ or ‘check’
+     follows is no longer the current one).  The match is ‘regex’ (a
+     pattern of the text of the region as a whole, with ‘regex-flags’),
+     ‘line-regex’ (a pattern of one line, with ‘line-flags’), ‘contains’
+     (every string, in the text, the case kept), and ‘any’, ‘all’, ‘not’
+     of sub-conditions; every key a rule has must hold, and a rule
+     without a match matches nothing.  Of the rules that match, the one
+     with the highest priority wins, whatever the order of the manifest;
+     a rule without a priority has none (0); of two of one priority that
+     both match, the first in the manifest.
           (agent-state-of (hashmap "rules" nil) nil nil)                             ; => a hashmap: idle, the fallback
 
  -- Function: agent-manifest-for programs
@@ -7107,16 +7121,18 @@ which also puts what it writes into a buffer.
  -- Function: terminal-facts &optional id
      Give the facts of the terminals of the editor, one hashmap by
      terminal: ‘id’, ‘folder’, ‘alive’, ‘title’ (the last title a
-     program set on the terminal, or ‘nil’), ‘output-ago’ (the
-     milliseconds since its last output, or ‘nil’) and ‘programs’ (the
-     names of the programs alive under the shell of the terminal -- its
-     children and theirs, the nearest first; the shell itself is not
-     among them, nor is a program that ended; the empty list when the
-     table of processes could not be read).  TypeScript answers these
-     facts alone and names no agent: the manifests and the engine are
-     T-Lisp (‘agent-of-terminal’).  Without ID the answer is the list;
-     with ID, the hashmap of that terminal, or ‘nil’.  One read of the
-     table of processes is made by a call.
+     program set on the terminal, or ‘nil’), ‘progress’ (the payload of
+     the last ‘OSC 9;4’ a program wrote on the terminal -- its report of
+     a progress -- or ‘nil’), ‘output-ago’ (the milliseconds since its
+     last output, or ‘nil’) and ‘programs’ (the names of the programs
+     alive under the shell of the terminal -- its children and theirs,
+     the nearest first; the shell itself is not among them, nor is a
+     program that ended; the empty list when the table of processes
+     could not be read).  TypeScript answers these facts alone and names
+     no agent: the manifests and the engine are T-Lisp
+     (‘agent-of-terminal’).  Without ID the answer is the list; with ID,
+     the hashmap of that terminal, or ‘nil’.  One read of the table of
+     processes is made by a call.
           (terminal-facts "term-no-such-one")                                        ; => nil
 
  -- Command: agent-list
@@ -11301,31 +11317,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes322005
-Node: Editor API --- Folds387105
-Node: Editor API --- Key Bindings397864
-Node: Editor API --- Modules398230
-Node: Editor API --- Hooks405009
-Node: Editor API --- Loading405799
-Node: Editor API --- Syntax407020
-Node: Editor API --- Major Modes428316
-Node: Editor API --- Minor Modes445905
-Node: Editor API --- Plugins452016
-Node: Editor API --- Windows452985
-Node: Editor API --- Registers453780
-Node: Editor API --- LSP454579
-Node: Editor API --- Navigation456748
-Node: Editor API --- Count Prefix474739
-Node: Editor API --- Dired475192
-Node: Editor API --- Replace485902
-Node: Editor API --- Indent486722
-Node: Editor API --- Miscellaneous487347
-Node: Editor API --- AST559727
-Node: Editor API --- Clipboard563296
-Node: Editor API --- Terminal & Viewport564033
-Node: Editor API --- Browse URL570120
-Node: Editor API --- Confirmations574468
-Node: Testing Framework591736
-Node: Index593115
+Node: Editor API --- Folds388314
+Node: Editor API --- Key Bindings399073
+Node: Editor API --- Modules399439
+Node: Editor API --- Hooks406218
+Node: Editor API --- Loading407008
+Node: Editor API --- Syntax408229
+Node: Editor API --- Major Modes429525
+Node: Editor API --- Minor Modes447114
+Node: Editor API --- Plugins453225
+Node: Editor API --- Windows454194
+Node: Editor API --- Registers454989
+Node: Editor API --- LSP455788
+Node: Editor API --- Navigation457957
+Node: Editor API --- Count Prefix475948
+Node: Editor API --- Dired476401
+Node: Editor API --- Replace487111
+Node: Editor API --- Indent487931
+Node: Editor API --- Miscellaneous488556
+Node: Editor API --- AST560936
+Node: Editor API --- Clipboard564505
+Node: Editor API --- Terminal & Viewport565242
+Node: Editor API --- Browse URL571329
+Node: Editor API --- Confirmations575677
+Node: Testing Framework592945
+Node: Index594324
 
 End Tag Table
 

@@ -129,8 +129,8 @@ describe("#811 piece 1b — the facts primitive terminal-facts", () => {
   test("C-1 with no argument the list, one hashmap by terminal; with an id one; an id that is no terminal answers nil; a terminal that runs a shell alone names no agent", { timeout: 30_000 }, async () => {
     const id = await terminalIn(join(piece.work, "one"));
     const fact = factsOf(id);
-    expect(Object.keys(fact)).toEqual(["id", "folder", "alive", "title", "output-ago", "programs"]);
-    expect(fact).toMatchObject({ id, folder: join(piece.work, "one"), alive: true, title: null, programs: [] });
+    expect(Object.keys(fact)).toEqual(["id", "folder", "alive", "title", "progress", "output-ago", "programs"]);
+    expect(fact).toMatchObject({ id, folder: join(piece.work, "one"), alive: true, title: null, progress: null, programs: [] });
     expect(typeof fact["output-ago"]).toBe("number");
     // output-ago is a clock: it is not compared between two calls
     expect(val(piece.ed, "(terminal-facts)")).toEqual([expect.objectContaining({ id, folder: join(piece.work, "one"), alive: true, title: null, programs: [] })]);
@@ -284,7 +284,7 @@ describe("#811 piece 1b — regexp-test", () => {
 describe("#811 piece 1b — the manifests, one file of data by agent", () => {
   const MANIFESTS = "agy amp claude cline codex copilot cursor devin droid gemini grok hermes kilo kimi kiro letta maki muse opencode pi qodercli qwen codebuddy".split(" ");
 
-  test("C-3 the engine knows 23 manifests, one by agent; every rule has its head and one of the three regions, in the order of its priority", () => {
+  test("C-3 the engine knows 23 manifests, one by agent; every rule has its head and one of the regions, in the order of its priority", () => {
     const names: string[] = val(piece.ed, "(mapcar (lambda (m) (hashmap-get m \"program\")) editor/agents/state/agent-manifests)") as string[];
     expect([...names].sort()).toEqual([...MANIFESTS].sort());
     for (const name of names) {
@@ -297,10 +297,10 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
       for (const rule of rules) {
         expect(rule["id"]).toEqual(expect.any(String));
         expect(["idle", "working", "blocked", "done", "unknown"]).toContain(String(rule["state"]));
-        // the engine takes a priority for a number and a region for a STRING of the three shapes: a list would throw at every call
+        // the engine takes a priority for a number and a region for a STRING of one of the eleven shapes: a list would throw at every call
         expect(typeof rule["priority"]).toBe("number");
         const region = rule["region"];
-        expect(typeof region === "string" && (region === "title" || region === "screen" || /^\(bottom \d+\)$/.test(region))).toBe(true);
+        expect(typeof region === "string" && (region === "title" || region === "progress" || region === "screen" || /^\(bottom \d+\)$/.test(region) || /^top_non_empty_lines\(\d+\)$/.test(region) || ["after_last_prompt_marker", "before_current_prompt_marker", "whole_recent_without_current_prompt_marker", "prompt_box_body", "last_non_empty_above_prompt_box", "after_last_horizontal_rule"].includes(region))).toBe(true);
         // every pattern compiles with its flags, in the rules and in their sub-conditions
         const walk = (condition: Record<string, unknown>): void => {
           for (const key of ["regex", "line-regex"]) {
@@ -316,19 +316,19 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
     }
   });
 
-  test("C-3 claude: the 12 rules of herdr that are carried (17 in its manifest, 5 dropped) and the 4 rules of tmax; the title is read before the screen; the file says its source and its count", () => {
+  test("C-3 claude: the 17 rules of herdr are ALL carried and the 4 rules of tmax; the title is read before the screen; the file says its source and its count", () => {
     const claude = val(piece.ed, '(agent-manifest-for (list "zsh" "claude-code"))') as Record<string, unknown>;
     expect(claude["program"]).toBe("claude");
     expect(String(claude["source"])).toContain("herdr 2026.10.11.1");
     expect(String(claude["source"])).toContain("Apache 2.0");
     const ids = (claude["rules"] as Record<string, unknown>[]).map((rule) => rule["id"]);
-    // 17 in claude.toml of herdr: 5 are dropped by the translator (their regions are not read); the rest are here
-    expect(ids).toHaveLength(16);
-    expect(ids.filter((id) => !String(id).startsWith("tmax_"))).toHaveLength(12);
+    // #884: every rule of claude.toml is carried now (the translator refuses to drop one); the 4 rules of tmax beside them
+    expect(ids).toHaveLength(21);
+    expect(ids.filter((id) => !String(id).startsWith("tmax_"))).toHaveLength(17);
     expect(ids.filter((id) => String(id).startsWith("tmax_"))).toHaveLength(4);
     // the header of the file counts what it names: the rules of tmax are not "carried"
     const head = readFileSync(join(REPO, "src/tlisp/core/agents/claude.tlisp"), "utf8").split("\n").slice(0, 12).join("\n");
-    expect(head).toMatch(/^;; 12 rules carried and 4 of tmax, in the order of their priority\./m);
+    expect(head).toMatch(/^;; 17 rules carried and 4 of tmax, in the order of their priority\./m);
     expect(head).not.toMatch(/rules carried\./);
     // the prompt of permission of a bash command is carried: its region is the screen (measured, RECORD-811, M-3)
     expect(ids).toContain("bash_permission_prompt");
@@ -340,6 +340,8 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
       tmax_trust_dialog: ["trust this folder", "Enter to confirm", "Esc to cancel"],
     });
     expect(ids.slice(0, 2)).toEqual(["osc_title_working", "transcript_viewer"]);
+    // the rules of the two areas of #884 are in the file: the progress of the title, the regions of the screen
+    for (const id of ["osc_progress_idle", "background_agents_working", "live_blocked_form", "generic_permission_prompt", "live_prompt_box"]) expect(ids).toContain(id);
     // the rule of tmax sits under the rule of a turn that goes on (970) and over the idle of the title (250)
     expect(ids.indexOf("tmax_turn_done")).toBeGreaterThan(ids.indexOf("live_turn_working"));
     expect(ids.indexOf("tmax_turn_done")).toBeLessThan(ids.indexOf("osc_title_idle"));
@@ -353,8 +355,9 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
     const out = mkdtempSync(join(tmpdir(), "tr811b-"));
     try {
       const run = Bun.spawnSync([process.execPath, join(REPO, "scripts/translate-agent-manifests.ts"), join(REPO, "test/fixtures/terminal-811b/herdr-remote"), out]);
+      // #884: the translator refuses to drop a rule: on the fixture of the 22 manifests, 144 carried, 0 dropped
       expect({ exit: run.exitCode, stderr: run.stderr.toString() }).toEqual({ exit: 0, stderr: "" });
-      expect(run.stdout.toString()).toContain("22 manifests of herdr: 127 rules carried, 17 dropped; 1 manifest of tmax (codebuddy)");
+      expect(run.stdout.toString()).toContain("22 manifests of herdr: 144 rules carried, 0 dropped; 1 manifest of tmax (codebuddy)");
       const inTree = join(REPO, "src/tlisp/core/agents");
       // the files of data of the tree: every file of the folder beside the engine (and beside the list of the
       // agents, which is code too: piece 2 of #811; and beside the hooks, code too: piece 3 of #811)
@@ -505,7 +508,8 @@ describe("#811 piece 1b — agent-of-terminal", () => {
     feed(id, RAW_PIECE_1.subarray(0, AT_PROMPT).toString());
     expect(agentOf(id)).toMatchObject({ status: "idle" });
     feed(id, RAW_PIECE_1.subarray(0, DONE_AT).toString());
-    expect(agentOf(id)).toMatchObject({ status: "done", label: "tmax_turn_done" });
+    // #884: the box of the prompt (950) reads idle from its body alone, over the line of the end (500)
+    expect(agentOf(id)).toMatchObject({ status: "idle", label: "live_prompt_box" });
     feed(id, RAW_PIECE_1.subarray(0, WORKING_AT).toString());
     expect(agentOf(id)).toMatchObject({ status: "working", label: "osc_title_working", title: "◐ Claude Code" });
   });
@@ -577,10 +581,11 @@ describe("#811 piece 1b — measured on the real agent (test/fixtures/terminal-8
     "security-notes": ["blocked", "tmax_first_run_continue"],
     "trust-dialog": ["blocked", "tmax_trust_dialog"],
     // the title is read first: the rule of the title beats every rule of the screen of a lower priority
-    prompt: ["idle", "osc_title_idle"],
+    // #884: the box of the prompt (950) reads idle over the idle of the title (250); a turn keeps its title (1100)
+    prompt: ["idle", "live_prompt_box"],
     working: ["working", "osc_title_working"],
     // the title says idle then (250): the line of the end on the screen says done (500)
-    done: ["done", "tmax_turn_done"],
+    done: ["idle", "live_prompt_box"],
   };
 
   test("C-8 the six moments of a REAL Claude Code in a terminal of tmax, with the title it had set", { timeout: 60_000 }, async () => {
@@ -588,7 +593,8 @@ describe("#811 piece 1b — measured on the real agent (test/fixtures/terminal-8
     const id = await withStandIn();
     await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
     for (const m of MOMENTS) expect([m.name, ...answer(id, m.name)]).toEqual([m.name, ...ANSWERS[m.name]!]);
-    expect(agentOf(id)).toMatchObject({ agent: "claude", status: "done", title: "✳ Claude Code" });
+    // #884: the box of the prompt (950) reads idle over the line of the end (500) on the same screen
+    expect(agentOf(id)).toMatchObject({ agent: "claude", status: "idle", label: "live_prompt_box", title: "✳ Claude Code" });
   });
 
   test("C-8 without the title the screen alone is read: a line of thought says working (the rule of herdr), the end of a turn done, the three screens of a first run blocked, the prompt the idle of the fallback", { timeout: 60_000 }, async () => {
@@ -598,8 +604,8 @@ describe("#811 piece 1b — measured on the real agent (test/fixtures/terminal-8
     expect(moment("working").lines.some((l) => l.includes("esc to interrupt"))).toBe(false);
     expect(moment("working").lines.some((l) => /^✢ .*…$/.test(l.trim()))).toBe(true);
     expect(answer(id, "working", false)).toEqual(["working", "live_turn_working"]);
-    expect(answer(id, "prompt", false)).toEqual(["idle", "default_known_agent_idle_fallback"]);
-    expect(answer(id, "done", false)).toEqual(["done", "tmax_turn_done"]);
+    expect(answer(id, "prompt", false)).toEqual(["idle", "live_prompt_box"]);
+    expect(answer(id, "done", false)).toEqual(["idle", "live_prompt_box"]);
     expect(answer(id, "security-notes", false)).toEqual(["blocked", "tmax_first_run_continue"]);
     expect(answer(id, "trust-dialog", false)).toEqual(["blocked", "tmax_trust_dialog"]);
     expect(answer(id, "welcome", false)).toEqual(["blocked", "tmax_first_run_welcome"]);
@@ -666,12 +672,13 @@ describe("#811 piece 1b — the reference and the inventories", () => {
 });
 
 describe("#811 piece 1b — the cost", () => {
-  test("C-7b the engine answers for the screen of claude and its sixteen rules in under 40 ms; the facts alone make the read of the table of processes (its time is printed)", { timeout: 60_000 }, () => {
+  test("C-7b the engine answers for the screen of claude and its twenty-one rules in under 40 ms; the facts alone make the read of the table of processes (its time is printed)", { timeout: 60_000 }, () => {
     const fixture = JSON.parse(readFileSync(join(REPO, "test/fixtures/terminal-811b/claude-real-811b.json"), "utf8")) as { moments: { name: string; title: string | null; lines: string[] }[] };
     const done = fixture.moments.find((m) => m.name === "done")!;
     const lines = `(list ${done.lines.map((l) => lisp(l)).join(" ")})`;
     const code = `(agent-state-of editor/agents/claude/claude-manifest ${lisp(done.title!)} ${lines})`;
-    expect(val(piece.ed, code)).toMatchObject({ state: "done" });
+    // #884: the box of the prompt (950) reads idle over the line of the end (500); the measure prints the cost
+    expect(val(piece.ed, code)).toMatchObject({ state: "idle", label: "live_prompt_box" });
     const t0 = performance.now();
     for (let i = 0; i < 10; i++) val(piece.ed, code);
     const ms = (performance.now() - t0) / 10;

@@ -129,6 +129,8 @@ export interface TerminalFact {
   alive: boolean;
   /** The last title a program set on the terminal (OSC 0 or 2). */
   title: string | undefined;
+  /** #884: the last progress a program set on the terminal (the payload of an OSC 9;4), or undefined before the first. */
+  progress: string | undefined;
   /** Milliseconds since the last output of the terminal; `undefined` when it wrote nothing. */
   outputAgo: number | undefined;
   /**
@@ -165,6 +167,7 @@ export const terminalFacts = (manager: TerminalManager, deps: AgentDeps = agentD
       folder: instance.cwd ?? "",
       alive: instance.alive,
       title: instance.title,
+      progress: instance.progress,
       outputAgo: instance.lastOutputAt === undefined ? undefined : Math.max(0, now - instance.lastOutputAt),
       programs,
     });
@@ -178,6 +181,7 @@ const factValue = (fact: TerminalFact): TLispValue =>
     ["folder", createString(fact.folder)],
     ["alive", createBoolean(fact.alive)],
     ["title", fact.title === undefined ? createNil() : createString(fact.title)],
+    ["progress", fact.progress === undefined ? createNil() : createString(fact.progress)],
     ["output-ago", fact.outputAgo === undefined ? createNil() : createNumber(fact.outputAgo)],
     ["programs", createList(fact.programs.map(createString))],
   ]);
@@ -199,7 +203,8 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
 
   /**
    * terminal-facts — The facts of the terminals of the editor, one hashmap by terminal.
-   * Each hashmap has id, folder, alive, title (the last title a program set on the terminal, or nil), output-ago
+   * Each hashmap has id, folder, alive, title (the last title a program set on the terminal, or nil), progress
+   * (the payload of the last OSC 9;4 the program wrote, or nil; the rules of herdr read it), output-ago
    * (milliseconds, or nil) and programs (the names of the programs alive under the shell of the terminal, the
    * nearest first; the shell itself and a program that ended are not among them).
    * Usage: (terminal-facts) → the list; (terminal-facts id) → one, or nil.

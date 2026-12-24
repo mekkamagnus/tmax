@@ -8027,7 +8027,9 @@ last title the program set on the terminal, or @code{nil}) and
 or @code{nil} when it never wrote: the list of the agents, @code{agent-list},
 orders its rows by it) and @code{session} (the session id the agent reported
 through its hook, or @code{nil} when it reported none: @code{agent-reports}).
-The state is the one the manifest reads, or the one the report of the agent
+The state is the one the manifest reads --- from the title, the progress
+(@code{OSC 9;4}) and the screen (its eight regions) --- or the one the
+report of the agent
 maps while that report is the newest signal of its terminal (a turn that
 @code{Stop} reported is @code{done} even while the screen still shows a turn
 in progress; the manifest takes back when the terminal writes again).  The
@@ -8068,14 +8070,27 @@ never at a key.  The example names no terminal.
 @end example
 @end deffn
 
-@deffn Function agent-state-of manifest title lines
+@deffn Function agent-state-of manifest title lines &optional progress
 Give the state of an agent by its @var{manifest}, the @var{title} of its
-terminal and the @var{lines} of its screen that are not blank: a hashmap
-with @code{state} and @code{label}.  A manifest is a hashmap with
+terminal, the @var{lines} of its screen --- its rows as the terminal holds
+them, a blank row the empty string --- and @var{progress} (the payload of
+the last @code{OSC 9;4} the program wrote on the terminal, or @code{nil}):
+a hashmap with @code{state} and @code{label}.  A manifest is a hashmap with
 @code{program}, @code{aliases}, @code{source} and @code{rules}; a rule has
 @code{id}, @code{state}, @code{priority}, @code{region} and its match.  A
-region is a string: @code{"title"} reads the title, @code{"(bottom N)"} the
-last N lines, @code{"screen"} every line.  The match is @code{regex} (a
+region is a string: @code{"title"} reads the title, @code{"progress"} the
+progress, @code{"(bottom N)"} the last N lines that are not blank,
+@code{"screen"} every line that is not blank, and the seven of herdr read
+the rows as they are --- @code{"top_non_empty_lines(N)"},
+@code{"after_last_prompt_marker"}, @code{"before_current_prompt_marker"},
+@code{"whole_recent_without_current_prompt_marker"},
+@code{"prompt_box_body"}, @code{"last_non_empty_above_prompt_box"} and
+@code{"after_last_horizontal_rule"} --- cut the way the manifest of the
+agent cuts them (a horizontal rule is a row of @code{`-'} of which nothing
+follows, or of three or more before a text; a prompt of Codex is a row
+@code{`>'} alone or begun with @code{`> '}; a prompt of Codex that a marker
+row @code{bullet}, @code{black square}, @code{ballot X} or @code{check}
+follows is no longer the current one).  The match is @code{regex} (a
 pattern of the text of the region as a whole, with @code{regex-flags}),
 @code{line-regex} (a pattern of one line, with @code{line-flags}),
 @code{contains} (every string, in the text, the case kept), and
@@ -8112,7 +8127,9 @@ is a variable: the example reads it by its qualified name.
 @deffn Function terminal-facts &optional id
 Give the facts of the terminals of the editor, one hashmap by terminal:
 @code{id}, @code{folder}, @code{alive}, @code{title} (the last title a
-program set on the terminal, or @code{nil}), @code{output-ago} (the
+program set on the terminal, or @code{nil}), @code{progress} (the payload
+of the last @code{OSC 9;4} a program wrote on the terminal --- its report
+of a progress --- or @code{nil}), @code{output-ago} (the
 milliseconds since its last output, or @code{nil}) and @code{programs}
 (the names of the programs alive under the shell of the terminal --- its
 children and theirs, the nearest first; the shell itself is not among them,
