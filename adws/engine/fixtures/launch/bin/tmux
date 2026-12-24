@@ -1,0 +1,20 @@
+#!/bin/sh
+# tmux — NOT tmux: a stand-in for the tests of the door of a caller (SPEC-885,
+# test/unit/adw-default-switch.test.ts). This folder is first on the PATH of every command of that file, and a
+# stand-in stands in only under the NAME of the program: a file named `fake-tmux` stood in for nothing, and
+# three rows reached the real tmux on 2026-12-25 (two sessions were made; both were ended).
+# It opens nothing: every call is written to the file FAKE_TMUX_LOG names (a line `call`, then one line by
+# argument), and it answers as a test tells it:
+#   FAKE_TMUX_NO=1     `-V` fails (exit 1): tmux is not installed
+#   FAKE_TMUX_HAS=1    `has-session` answers that the session is there (exit 0)
+#   FAKE_TMUX_FAIL=1   `new-window` fails (exit 1)
+# Every other call exits 0. Without FAKE_TMUX_LOG nothing is written.
+if [ -n "${FAKE_TMUX_LOG:-}" ]; then
+  { echo "call"; for a in "$@"; do echo "$a"; done; } >> "$FAKE_TMUX_LOG"
+fi
+case "$1" in
+  -V) [ "${FAKE_TMUX_NO:-}" = "1" ] && exit 1 ;;
+  has-session) [ "${FAKE_TMUX_HAS:-}" != "1" ] && exit 1 ;;
+  new-window) [ "${FAKE_TMUX_FAIL:-}" = "1" ] && exit 1 ;;
+esac
+exit 0

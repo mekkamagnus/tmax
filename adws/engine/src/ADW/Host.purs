@@ -45,6 +45,8 @@ module ADW.Host
   , writePrivateExclusive
   , spawnDetached
   , runLogged
+  , runStatus
+  , runInherit
   ) where
 
 import Prelude
@@ -190,3 +192,10 @@ foreign import createExclusive :: String -> String -> Effect Boolean
 foreign import writePrivateExclusive :: String -> String -> Effect Boolean
 foreign import spawnDetached :: String -> Array String -> String -> Effect Int
 foreign import runLogged :: String -> String -> Array String -> Effect Int
+
+-- A command run for its exit code alone: nothing shown, nothing kept. -1 when it could not be started.
+foreign import runStatus :: String -> Array String -> Effect Int
+
+-- A command run in the place of this one: the caller sees its output, and gives it the exit code. -1 when it
+-- could not be started.
+foreign import runInherit :: String -> Array String -> Effect Int

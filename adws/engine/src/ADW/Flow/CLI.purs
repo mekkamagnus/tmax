@@ -23,6 +23,7 @@
 module ADW.Flow.CLI
   ( flow
   , usage
+  , valueFlags
   ) where
 
 import Prelude

@@ -31,6 +31,7 @@ import ADW.Codex (run) as Codex
 import ADW.Ledger.CLI (ledger)
 import ADW.Private (record, release, make, handTo, recordPath) as Private
 import ADW.Flow.CLI (flow)
+import ADW.Launch (launch)
 import ADW.Trigger.CLI (trigger)
 import ADW.Workspace (safeName)
 import ADW.Workspace.CLI (runCommand, ws)
@@ -66,6 +67,7 @@ data Command
   | LedgerOf (Array String) -- the `ledger` commands: the committed record of runs (ADW.Ledger.CLI)
   | FlowOf (Array String) -- the `flow` commands: workflows of typed steps in a run (ADW.Flow.CLI)
   | TriggerOf (Array String) -- the `trigger` commands: local triggers of workflows, opt-in (ADW.Trigger.CLI)
+  | LaunchOf (Array String) -- `launch`: the door of a caller, the default since SPEC-885 (ADW.Launch)
   | Child
       { receipt :: String
       , logFile :: String
@@ -92,6 +94,7 @@ main = do
     Right (LedgerOf words'') -> ledger words''
     Right (FlowOf words'') -> flow words''
     Right (TriggerOf words'') -> trigger words''
+    Right (LaunchOf words'') -> launch words''
     Right (Child { receipt, logFile, usageFile, pidFile, accountHome, command }) -> child { receipt, logFile, usageFile, pidFile, accountHome, command }
     Right (Run args)
       -- An id a path is made of is a name a workspace can have: no slash, no `..`.
@@ -121,6 +124,7 @@ parseCommand words' = case uncons words' of
     "ledger" -> Right (LedgerOf tail)
     "flow" -> Right (FlowOf tail)
     "trigger" -> Right (TriggerOf tail)
+    "launch" -> Right (LaunchOf tail)
     "start" -> parseRun Start tail defaults
     "resume" -> parseRun Resume tail defaults
     "status" -> parseRun Status tail defaults

@@ -1,0 +1,5 @@
+#!/bin/sh
+# codex — NOT the CLI: a stand-in first on the PATH of the tests of the door of a caller (SPEC-885). These rows
+# give the engine the stand-in of the flows as their provider; a caller that reached a real CLI would find
+# this one instead, and it answers that no model is there (exit 1). Nothing is called.
+exit 1

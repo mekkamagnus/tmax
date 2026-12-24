@@ -89,6 +89,20 @@ export const spawnDetached = (command) => (args) => (cwd) => () => {
   return child.pid;
 };
 
+// A command run for its exit code alone, nothing shown and nothing kept (the door of a caller asks tmux
+// whether a session is there: SPEC-885). -1 when it could not be started.
+export const runStatus = (command) => (args) => () => {
+  const r = spawnSync(command, args, { stdio: "ignore" });
+  return r.status ?? -1;
+};
+
+// A command run in the place of the one that started it: the caller sees its output and gives it its exit code (the
+// hand-over to the other runner: SPEC-885). -1 when it could not be started.
+export const runInherit = (command) => (args) => () => {
+  const r = spawnSync(command, args, { stdio: "inherit", env: { ...process.env } });
+  return r.status ?? -1;
+};
+
 // A file for its owner alone: read and written by nobody else.
 export const makePrivate = (path) => () => {
   fs.chmodSync(path, 0o600);
