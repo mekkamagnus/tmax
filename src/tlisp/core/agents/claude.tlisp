@@ -5,7 +5,7 @@
 ;; (a TRANSLATION of claude.toml of herdr 2026.10.11.1; its copyright is its authors; its rules of tmax (tmax_…) are the marker of the first piece and the three screens of a first run, measured in a real client).
 ;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
 ;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
-;; 17 rules carried and 4 of tmax, in the order of their priority.
+;; 17 rules carried and 7 of tmax, in the order of their priority.
 ;; Regions: title (the title the program set on the terminal); progress (the last OSC 9;4 the program set on it);
 ;; (bottom N) (the last N lines of the screen that are not blank); screen (every line that is not blank);
 ;; and the seven of #884, cut from the rows of the screen as the terminal holds them: top_non_empty_lines(N),
@@ -44,6 +44,13 @@
       (hashmap "id" "background_mcp_task_working" "state" "working" "priority" 965 "region" "(bottom 12)"
                "regex" (list "^[\\\\u{002A}\\\\u{00B7}\\\\u{2722}\\\\u{2736}\\\\u{273B}\\\\u{273D}][ \\\\t]+\\\\S[^\\\\n]*?(?:\\\\n[ \\\\t]+[^\\\\n]*?){0,3}·(?:[ \\\\t]+|\\\\n[ \\\\t]*)[1-9]\\\\d*(?:[ \\\\t]+|\\\\n[ \\\\t]*)MCP(?:[ \\\\t]+|\\\\n[ \\\\t]*)tasks?(?:[ \\\\t]+|\\\\n[ \\\\t]*)still(?:[ \\\\t]+|\\\\n[ \\\\t]*)running[ \\\\t]*$") "regex-flags" (list "m")
                "not" (list (hashmap "contains" (list "do you want to proceed?")) (hashmap "contains" (list "esc to cancel")) (hashmap "contains" (list "waiting for permission")) (hashmap "contains" (list "do you want to allow this connection?")) (hashmap "contains" (list "tab to amend")) (hashmap "contains" (list "ctrl+e to explain"))))
+      (hashmap "id" "tmax_bash_permission" "state" "blocked" "priority" 960 "region" "screen"
+               "contains" (list "Do you want to proceed?" "Esc to cancel"))
+      (hashmap "id" "tmax_fetch_permission" "state" "blocked" "priority" 960 "region" "screen"
+               "contains" (list "Do you want to allow")
+               "any" (list (hashmap "contains" (list "esc)")) (hashmap "contains" (list "Esc to cancel"))))
+      (hashmap "id" "tmax_ask_question" "state" "blocked" "priority" 960 "region" "screen"
+               "contains" (list "Enter to select" "to navigate" "Esc to cancel"))
       (hashmap "id" "live_prompt_box" "state" "idle" "priority" 950 "region" "prompt_box_body"
                "line-regex" (list "^\\\\s*❯") "line-regex-flags" (list "")
                "not" (list (hashmap "contains" (list "enter to select")) (hashmap "contains" (list "esc to cancel")) (hashmap "contains" (list "tab/arrow keys")) (hashmap "contains" (list "arrow keys to navigate")) (hashmap "contains" (list "↑/↓ to navigate"))))

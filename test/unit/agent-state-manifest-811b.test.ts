@@ -260,6 +260,46 @@ describe("#811 piece 1b — the title a program sets on the terminal", () => {
     expect(screen).not.toContain("\x1b]");
     expect(screen).toContain("a link");
   });
+
+  // #884: the progress a program sets on the terminal (the payload of an OSC 9;4) is kept as the title is
+  test("C-5, #884 the last progress set by OSC 9 is kept, ended by BEL or by ST; no progress answers nil; a sequence of another kind changes it not", { timeout: 30_000 }, async () => {
+    const id = await terminalIn(join(piece.work, "one"));
+    expect(factsOf(id)["progress"]).toBeNull();
+    feed(id, `a line\r\n${OSC("9", "4;3;50", "\x07")}`);
+    expect(factsOf(id)["progress"]).toBe("4;3;50");
+    feed(id, OSC("9", "4;3;75", "\x1b\\"));
+    expect(factsOf(id)["progress"]).toBe("4;3;75");
+    // an empty payload clears it (a notification does)
+    feed(id, OSC("9", "", "\x07"));
+    expect(factsOf(id)["progress"]).toBe("");
+    // a payload with a character of control loses it
+    feed(id, `${OSC("9", "a\x01b\x7fc\x1b", "\x07")}x`);
+    expect(factsOf(id)["progress"]).toBe("abc");
+    // a sequence of another kind changes nothing
+    feed(id, `${OSC("133;A", "", "\x07")}${OSC("0", "a title", "\x07")}${OSC("1", "an icon", "\x07")}${OSC("52", "c;aGVsbG8=", "\x07")}`);
+    expect(factsOf(id)["progress"]).toBe("abc");
+    expect(factsOf(id)["title"]).toBe("a title");
+  });
+
+  test("C-5, #884 a progress cut between two chunks is read whole, AT EVERY CUT of the stream", { timeout: 60_000 }, async () => {
+    const id = await terminalIn(join(piece.work, "one"));
+    const sequence = "before\x1b]9;4;1;25\x07after";
+    for (let cut = 0; cut <= sequence.length; cut++) {
+      feed(id, "\x1b]9;4;0\x07"); // a progress of reset before each cut
+      expect(factsOf(id)["progress"]).toBe("4;0");
+      feed(id, sequence.slice(0, cut));
+      feed(id, sequence.slice(cut));
+      expect({ cut, progress: factsOf(id)["progress"] }).toEqual({ cut, progress: "4;1;25" });
+    }
+  });
+
+  test("C-5, #884 a payload longer than the cap of 256 characters is cut at 256", { timeout: 30_000 }, async () => {
+    const id = await terminalIn(join(piece.work, "one"));
+    feed(id, OSC("9", "x".repeat(300), "\x07"));
+    expect(factsOf(id)["progress"]).toHaveLength(256);
+    feed(id, OSC("9", "✳".repeat(300), "\x07"));
+    expect([...factsOf(id)["progress"] as string]).toHaveLength(256);
+  });
 });
 
 describe("#811 piece 1b — regexp-test", () => {
@@ -316,19 +356,19 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
     }
   });
 
-  test("C-3 claude: the 17 rules of herdr are ALL carried and the 4 rules of tmax; the title is read before the screen; the file says its source and its count", () => {
+  test("C-3 claude: the 17 rules of herdr are ALL carried and the 7 rules of tmax; the title is read before the screen; the file says its source and its count", () => {
     const claude = val(piece.ed, '(agent-manifest-for (list "zsh" "claude-code"))') as Record<string, unknown>;
     expect(claude["program"]).toBe("claude");
     expect(String(claude["source"])).toContain("herdr 2026.10.11.1");
     expect(String(claude["source"])).toContain("Apache 2.0");
     const ids = (claude["rules"] as Record<string, unknown>[]).map((rule) => rule["id"]);
-    // #884: every rule of claude.toml is carried now (the translator refuses to drop one); the 4 rules of tmax beside them
-    expect(ids).toHaveLength(21);
+    // #884: every rule of claude.toml is carried now (the translator refuses to drop one); the 7 rules of tmax beside them
+    expect(ids).toHaveLength(24);
     expect(ids.filter((id) => !String(id).startsWith("tmax_"))).toHaveLength(17);
-    expect(ids.filter((id) => String(id).startsWith("tmax_"))).toHaveLength(4);
+    expect(ids.filter((id) => String(id).startsWith("tmax_"))).toHaveLength(7);
     // the header of the file counts what it names: the rules of tmax are not "carried"
     const head = readFileSync(join(REPO, "src/tlisp/core/agents/claude.tlisp"), "utf8").split("\n").slice(0, 12).join("\n");
-    expect(head).toMatch(/^;; 17 rules carried and 4 of tmax, in the order of their priority\./m);
+    expect(head).toMatch(/^;; 17 rules carried and 7 of tmax, in the order of their priority\./m);
     expect(head).not.toMatch(/rules carried\./);
     // the prompt of permission of a bash command is carried: its region is the screen (measured, RECORD-811, M-3)
     expect(ids).toContain("bash_permission_prompt");
@@ -584,7 +624,7 @@ describe("#811 piece 1b — measured on the real agent (test/fixtures/terminal-8
     // #884: the box of the prompt (950) reads idle over the idle of the title (250); a turn keeps its title (1100)
     prompt: ["idle", "live_prompt_box"],
     working: ["working", "osc_title_working"],
-    // the title says idle then (250): the line of the end on the screen says done (500)
+    // F-11: the box of the prompt (950) reads idle here; done comes from the report of the hook (piece 3)
     done: ["idle", "live_prompt_box"],
   };
 
@@ -655,6 +695,11 @@ describe("#811 piece 1b — the reference and the inventories", () => {
     expect(agent).not.toMatch(/@code\{exited\}|@code\{waiting\}|is taken for one|the agent left its trace/);
     expect(page("terminal-facts")).toMatch(/names no agent/);
     expect(page("agent-state-of")).toMatch(/@code\{"\(bottom N\)"\}/);
+    // #884: the page names the seven regions of herdr, the progress, and how a prompt of Codex is read
+    expect(page("agent-state-of")).toMatch(/cut the way the manifest of herdr/);
+    expect(page("agent-state-of")).toMatch(/a prompt of Codex is looked/);
+    expect(page("terminal-facts")).toMatch(/cut at 256 characters/);
+    expect(page("agent-of-terminal")).toMatch(/the progress/);
     expect(page("agent-manifests-set")).toMatch(/no new build is needed/);
     expect(page("regexp-test")).toMatch(/@code\{i\} \(the case folded\)/);
     const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");

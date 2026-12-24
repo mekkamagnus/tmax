@@ -8080,16 +8080,18 @@ a hashmap with @code{state} and @code{label}.  A manifest is a hashmap with
 @code{id}, @code{state}, @code{priority}, @code{region} and its match.  A
 region is a string: @code{"title"} reads the title, @code{"progress"} the
 progress, @code{"(bottom N)"} the last N lines that are not blank,
-@code{"screen"} every line that is not blank, and the seven of herdr read
-the rows as they are --- @code{"top_non_empty_lines(N)"},
+@code{"screen"} every line that is not blank, and seven more read the rows
+as the terminal holds them (each without its trailing blanks) ---
+@code{"top_non_empty_lines(N)"},
 @code{"after_last_prompt_marker"}, @code{"before_current_prompt_marker"},
 @code{"whole_recent_without_current_prompt_marker"},
 @code{"prompt_box_body"}, @code{"last_non_empty_above_prompt_box"} and
-@code{"after_last_horizontal_rule"} --- cut the way the manifest of the
-agent cuts them (a horizontal rule is a row of @code{`-'} of which nothing
-follows, or of three or more before a text; a prompt of Codex is a row
-@code{`>'} alone or begun with @code{`> '}; a prompt of Codex that a marker
-row @code{bullet}, @code{black square}, @code{ballot X} or @code{check}
+@code{"after_last_horizontal_rule"} --- cut the way the manifest of herdr
+cuts them (a horizontal rule is a row of @code{`-'} of which nothing
+follows, or of three or more before a text; a prompt of Codex is looked
+for on the row as held: @code{`>'} alone or begun with @code{`> '}; a
+prompt of Codex that a marker row @code{bullet}, @code{black square},
+@code{ballot X} or @code{check}
 follows is no longer the current one).  The match is @code{regex} (a
 pattern of the text of the region as a whole, with @code{regex-flags}),
 @code{line-regex} (a pattern of one line, with @code{line-flags}),
@@ -8129,7 +8131,8 @@ Give the facts of the terminals of the editor, one hashmap by terminal:
 @code{id}, @code{folder}, @code{alive}, @code{title} (the last title a
 program set on the terminal, or @code{nil}), @code{progress} (the payload
 of the last @code{OSC 9;4} a program wrote on the terminal --- its report
-of a progress --- or @code{nil}), @code{output-ago} (the
+of a progress --- or @code{nil}: its characters of control are dropped and
+it is cut at 256 characters; an empty payload clears it), @code{output-ago} (the
 milliseconds since its last output, or @code{nil}) and @code{programs}
 (the names of the programs alive under the shell of the terminal --- its
 children and theirs, the nearest first; the shell itself is not among them,
