@@ -171,6 +171,104 @@ taken.
 - The 48th row was seen red on the source of main ALONE after the record of before round 1 was committed (`red-on-main-860-row48.log`): red by its first key, as every row is.
 - The list of mutants of the piece is in the kit (`GRADE/860/mutants-list.ts`: 43 mutants; `mutations.ts --check` at `8f3bd427`: every text found once). The walk is not run at this line.
 
+## After round 1 — the first chain of the end (e1), and what it found (2026-12-25, 02:57 to 05:24)
+
+A fresh session of the tab took the piece at 02:57. Every log is under `GRADE/860/` (not committed).
+
+- **The baseline `b1` of main `29449c88` was ended by the limit of the runner** (40 minutes; 01:58:15 to
+  02:38:24): `make exit 1 … nothing is written`. The load of the machine read 73 while it ran. Two processes
+  its receipt could not verify were gone at 02:57; no daemon of it was left.
+- **Main had moved under the piece** (`git fetch origin main` at 02:57: `origin/main` is `817aa0d6`, 22
+  commits after `29449c88`: the landing of #884 and a rule of `CLAUDE.md`; no file of the delta met a file of
+  the piece). So the piece was REBASED FIRST, onto `817aa0d6`: the rebase was clean (`e14bcf78`, 21 commits;
+  the files the piece changes were byte for byte those of `12124c47`), then the commit of the decisions Q-7
+  and Q-10 (`1c25ed4d`). On that head, before the chain: nineteen files green, each alone — the piece 49,
+  #852 31, #851 49, #826 55, #840 52, `command-docstrings-429` 23, `tlisp-repl-393` 25,
+  `special-forms-428` 19, `chore44-baseline-inventory` 7, `editor-api-registry` 12, `description-rules-447`
+  15, `variable-page-425` 32, `docstring-reader-448` 10, the two files the delta of #884 touched 45 and 39,
+  `major-mode-docs` 3, `documentation` 18, `tlisp-reference-473` 3, `tlisp-reference-469` 30 — and the three
+  typechecks exit 0 (`rebase-817aa0d6-files.log`, `typecheck-*-rebase-817aa0d6.log`).
+- **The baseline `b2` of `817aa0d6` was ended by the limit a second time**, UNDER the lock (03:40:57 to
+  04:21:05): the load averages read 22, 57 and 57 at 04:22 on 8 cores; their cause was not read. Nothing is
+  written. The lead decided at 04:55 that no third baseline is measured by this tab.
+- **The order of the runs on the lock**, by arrival: `b2` (02:59:45), the chain `e1` (03:10:56). `e1` took
+  the lock at 04:21:05 on `1c25ed4d` and gave it back at 05:23:53. Its steps (`landing/e1-chain.log.part`):
+  the walk 04:21:05 to 04:36:50; the sweep to 04:43:38; the suite to 05:23:52.
+- **The walk** (`landing/e1-walk.log`, `logs/mutations-e1/`): the control GREEN (the rows of the piece 49
+  pass, those of #851 49 pass, each file alone); **41 of 43 killed; W3 and P3 stood.** Each was measured
+  before anything was written (`logs/probe-w3-p3-2/`, the rows `measures/w3-p3-rows.ts`, in a disposable copy
+  of the head):
+  - **W3 is a gap of the ROWS, not of the code**: W3 takes the comparison by name out of the write. The two
+    rows that refused a changed line put a line that is NO heading on the scanned line, so the write was
+    refused there without the name. With ANOTHER heading on the scanned line (a heading inserted above on the
+    disk; a heading typed above in the buffer) the head refuses, and under W3 both probe rows went red
+    ("Tags written to 1 heading"). Two rows were written, one by door (C-6, C-7); the file of the piece holds
+    51 rows. W3 alone, on the rebased head that holds them, in the shape of the walk: KILLED (2 fail of 51;
+    `logs/mutations-e1-w3-2/`).
+  - **P3 is EQUIVALENT**: with the length of the input before the word not read, the clause after it still
+    reads the last character of that input — for an empty input the read answers `""` (`(substring "" -1 0)`:
+    no error), which is neither a blank nor a hash — so the empty word offers nothing. Under the mutant the
+    rows stayed 49 pass. P3 is out of the list with this measure; the list holds 42 mutants.
+- **The sweep** (`landing/e1-sweep.log`): 67 passed, **2 failed** in 407 s. One is `eval-47-tabs-viewport-misc.yaml`,
+  at the step the record of #852 names red on main. **The other was NEW and real**: `datatable-851.tmax-use.ts`,
+  "a key of the normal state fired inside the view". The playbook of piece 1 pressed `x` among the keys that
+  change nothing in the view, and `x` marks a row since this piece. Run ALONE on both trees with the runner of
+  each (`logs/e2e-e1-851-alone-branch.log`: 0 passed, 1 failed on the branch;
+  `e2e-e1-851-alone-main-817aa0d6.log`: 1 passed on the tree of main). Fixed as the unit row of #851 was: the
+  keys `i`, `d`, `:` and `v` are pressed; green alone on the rebased head (`e2e-e1-851-fixed-probe.log`). The
+  playbook of the piece passed in the sweep.
+- **The suite** (`landing/e1-suite.log`): 10,355 pass, 10 skip, 1 todo, **31 fail**, 10,397 rows across 516
+  files in 2,414 s. No file of the piece and no file of the datatable is among them. The 31 by name are under
+  "Evidence".
+- **What did NOT run inside `e1`: the three typechecks and the compare by name.** The script the launcher
+  wrote under the lock stopped at the line of the typechecks (`landing/e1-take.log`: `BUN: unbound
+  variable`): the tab had rewritten that loop and left in it a name the inside script never had. So `e1` says
+  nothing of the typechecks and nothing of the compare. The typechecks of the code that suite ran are those
+  of the rebase (exit 0; the commit between the two changes the spec alone). The compare could not have run
+  far in any case: no baseline stood. The launcher is corrected.
+- **The rows of #341 and of #469 in the suite of `e1`** (two names of the 31) were read by their runs alone,
+  with the other names: see "The full unit suite" under "Evidence".
+
+## After round 1 — main moved again; the second rebase; the lighter set (2026-12-25, 04:55 to 07:00)
+
+- **Main moved a second time**, to `ce3bf118` (the landing of #839, piece 3, item 4: a command that clears
+  the REPL). Its delta shares FOUR files with the piece: `test/unit/command-docstrings-429.test.ts`,
+  `test/unit/tlisp-repl-393.test.ts` (both pieces add to the same lines: main `tlisp-repl-clear`, the piece
+  its names), `docs/tmax/tmax.texinfo` and the built `docs/tmax/tmax.info`. It holds no line of the datatable.
+- **THE LEAD decided at 04:55** (the last block of `DT860-ORDER.md`, answering a `DT860: WAITING FOR THE
+  LEAD` of 04:24): the LIGHTER SET on the rebased head — the files that can see both, alone; the three
+  typechecks; the sweep once — and NOT the whole suite again; the whole suite of `e1` stands in the Evidence;
+  no third baseline (the one of `ce3bf118` is the tab of #900's, read when it is written; each name it does
+  not know red on main runs alone on both trees). This is the decision of the lead of 2026-12-18 at 23:25,
+  read as it was for #811 piece 1b, #839 item 2 and item 4. The tab asked with that recommendation and went
+  on at once on it.
+- **The rebase was made first in a disposable clone** (`git rebase --onto ce3bf118 817aa0d6 1c25ed4d`: 22
+  commits) while the suite of `e1` held the worktree. Its conflicts: the built `.info` at the commit of the
+  manual and again at the fix of round 1 (main's copy taken at each, then the file BUILT again from the merged
+  text: `makeinfo --no-split`, the way of `docs/tmax/Makefile`; the tool gives back the committed file of
+  `ce3bf118` and of `1c25ed4d` byte for byte, and the build of the merged text holds the section of the edit
+  of the tags and the section of the clear of the REPL); the two counting files at the commit of the
+  inventories (both sides taken). The commits were then taken into the worktree (`git status --short` read
+  first: no tracked file changed).
+- **The commits after the rebase**, each through the hook of the tree (a clean index passes; a staged marker
+  is refused by name): `be016014` the built `.info`; `4f364712` the two rows of W3; `efa96f3c` the playbook
+  of #851; `574b9355` the titles of S-3 and S-4 of `command-docstrings-429` — they now say what the two lists
+  HOLD at the head (295 commands, 1802 callables; on main `ce3bf118` the lists hold 292 and 1792, and their
+  titles said 290 and 1785), each measured in a disposable copy (`logs/probe-counts-efa96f3c.log`,
+  `probe-counts-ce3bf118.log`). The numbers this piece wrote in that title before (292, then 293 and 1795)
+  were sums over prose that was short already, and S-4 had not been raised by the ten callables of the piece.
+- **The lighter set on the rebased head** (`efa96f3c`, in the clone; `logs/lighter-ce3bf118-a.log`, `-b.log`,
+  `typecheck-*-lighter-ce3bf118.log`): the nineteen files and the files that read what #839 changed
+  (`repl-clear-839` 28, `repl-clear-client-839` 3, `manual-mode-keys-470` 6, `manual-keys-470` 6, `repl` 16).
+  **23 of 24 files green** — the piece 51, #852 31, #851 49, #826 55, #840 52, the inventories 23, 25, 19, 7
+  and 12, `description-rules-447` 15, `variable-page-425` 32, `docstring-reader-448` 10, the two files of
+  #884 45 and 39, `major-mode-docs` 3, `documentation` 18, `tlisp-reference-473` 3, and the five of #839. The
+  three typechecks exit 0. RED: `tlisp-reference-469` — ended by the limit of one file (ten minutes; 0 pass,
+  0 fail). After `574b9355`: `command-docstrings-429` 23 pass, `tlisp-repl-393` 25 pass
+  (`counts-titles-efa96f3c.log`), `typecheck:test` exit 0 (`typecheck-test-counts-titles.log`).
+- **The sweep once on the rebased head** (`s1`, under the lock): its lines are under "The sweep" in the
+  Evidence.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
