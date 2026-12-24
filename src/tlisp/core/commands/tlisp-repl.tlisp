@@ -241,7 +241,8 @@
 ;; never keeps an input from being evaluated: an append or a cut that fails is said on the status line.
 ;; The two settings are variables of this module: one is read from outside it by its qualified name and
 ;; is not set from outside it, so each has a function to set it (from an init file).
-(defvar tlisp-repl-history-file "~/.config/tmax/tlisp-repl-history"
+(defvar tlisp-repl--history-file-default "~/.config/tmax/tlisp-repl-history")
+(defvar tlisp-repl-history-file tlisp-repl--history-file-default
   "The file that keeps the history of the REPL from one session to the next: each input evaluated at its prompt is a line of it. nil keeps the history in the memory of the session alone.")
 (defvar tlisp-repl-history-size 1000
   "How many inputs the history of the REPL keeps, the newest.")
@@ -286,12 +287,18 @@
   (setq tlisp-repl--history-appended 0)
   nil)
 
-;; The folder of the configuration is made when it is not there: mkdir speaks on the status line, so it is
-;; asked for at no other time. A write that fails is said on the status line with the message of the error.
+;; The folder of the file by default is made when it is not there, for that file alone: with another file set,
+;; its folder is the person's to make. It is asked for inside the guard (a folder that cannot be made is said like a
+;; write that fails) and at no other time: mkdir speaks on the status line. A write that fails is said on the status
+;; line with the message of the error.
 (defun tlisp-repl--history-append (input)
-  (unless (file-exists-p "~/.config/tmax") (mkdir "~/.config/tmax"))
   (condition-case nil
-      (append-file tlisp-repl-history-file (concat (hex-encode input) "\n"))
+      (progn
+        (when (and tlisp-repl-history-file
+                   (string= tlisp-repl-history-file tlisp-repl--history-file-default)
+                   (not (file-exists-p "~/.config/tmax")))
+          (mkdir "~/.config/tmax"))
+        (append-file tlisp-repl-history-file (concat (hex-encode input) "\n")))
     (error (the-message) (editor-set-status (concat tlisp-repl--history-not-written the-message)))))
 
 ;; The file is written again with ITS OWN newest lines (read again at this moment), the oldest first,
@@ -319,8 +326,10 @@
     (when (>= tlisp-repl--history-appended tlisp-repl-history-size)
       (tlisp-repl--history-cut))))
 
-;; The file is read when the module is loaded: at the start of every editor, before the init file.
-(tlisp-repl--history-read-again)
+;; The file is read when the module is loaded and the history is empty: at the start of every editor, before
+;; the init file. A module loaded again keeps the value of its variables (reload-module): the inputs of a session
+;; stay, and a file that is nil or cannot be read does not empty them.
+(when (and tlisp-repl-history-file (null tlisp-repl--history)) (tlisp-repl--history-read-again))
 
 (defun tlisp-repl-arrow (delta)
   "On the last line of the REPL recall the input before (DELTA 1) or the input after (DELTA -1); on an earlier line of a draft of several lines move the cursor one line down or up."
