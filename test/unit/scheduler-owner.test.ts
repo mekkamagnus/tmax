@@ -22,7 +22,7 @@ import type { FrameTarget } from "../../src/server/rpc/types.ts";
 
 /**
  * SPEC-DBG-SCHEDULER-S1-OWNER: T1 of the scheduler design, part 7.
- * The table of the 25 methods, and of the two entries that are not methods:
+ * The table of the 26 methods, and of the two entries that are not methods:
  * each has one owner, one class and one entry identity. This is piece A of
  * step 1 (SPEC-DBG-SCHEDULER-S1-OWNER.md); the mark on the frame is piece B
  * (test/unit/scheduler-client-kind.test.ts).
@@ -38,10 +38,12 @@ const WORKSPACE_METHODS = [
   "workspace-kill", "workspace-rename", "workspace-load", "workspace-move-window",
 ];
 const PUBLISHED_METHODS = ["render-state", "capture", "status", "frames", "clients", "client-event"];
-const NO_EDITOR_METHODS = ["ping", "server-identity", "shutdown", "confirmation/mediate"];
+// #811 piece 3: a report of a hook of an agent needs no editor either — its handler hands the payload to the
+// service of the reports.
+const NO_EDITOR_METHODS = ["ping", "server-identity", "shutdown", "confirmation/mediate", "agent-report"];
 const ALL_METHODS = [...EDITOR_METHODS, ...WORKSPACE_METHODS, ...PUBLISHED_METHODS, ...NO_EDITOR_METHODS];
 
-/** The 27 entries: the 25 methods and the two that are not methods. */
+/** The 28 entries: the 26 methods and the two that are not methods. */
 type Expected = { owner: string; cls: string; origin: string; method: string; queuedBy: string };
 
 const entry = (method: string, params: Record<string, unknown> | undefined, facts: Partial<Facts> = {}) =>
@@ -66,17 +68,17 @@ const shape = (value: ReturnType<typeof entryOfRequest>): Expected => {
   };
 };
 
-// ── CC1, CC2: the table of the 25 methods ─────────────────────────────────
+// ── CC1, CC2: the table of the 26 methods ─────────────────────────────────
 
-describe("T1: the table of the 25 methods", () => {
+describe("T1: the table of the 26 methods", () => {
   const sorted = (names: string[]): string[] => [...names].sort();
 
   test("CC1: the table covers exactly the methods the router knows: no method without a class, no name the router does not know", () => {
-    expect(Object.keys(REQUEST_CLASS)).toHaveLength(25);
+    expect(Object.keys(REQUEST_CLASS)).toHaveLength(26);
     expect(sorted(Object.keys(REQUEST_CLASS))).toEqual(sorted(ALL_METHODS));
     expect(sorted(Object.keys(SYNC_POLICY))).toEqual(sorted(ALL_METHODS));
     for (const method of ALL_METHODS) expect(isRpcMethod(method)).toBe(true);
-    // Asked of the function too, not only of its table: the function gives an entry for exactly these 25
+    // Asked of the function too, not only of its table: the function gives an entry for exactly these 26
     // names, and each comes back in the class the table gives it.
     const noFrames = { frames: new Map<string, Frame>(), activeFrameId: null, activeWorkspaceId: "ws" };
     const placed = sorted(ALL_METHODS.filter((method) => entryOfRequest(method, {}, noFrames) !== undefined));
@@ -98,7 +100,7 @@ describe("T1: the table of the 25 methods", () => {
     expect(shape(entryOfRequest("ping", {}, facts)).owner).toBe("workspace ws");
   });
 
-  test("CC1: the four classes hold 7, 8, 6 and 4 methods, the ones the design names, as the function gives them", () => {
+  test("CC1: the four classes hold 7, 8, 6 and 5 methods, the ones the design names and agent-report (piece 3 of #811), as the function gives them", () => {
     // Asked of the function, not of its table: each method, sent as a request, comes back in its class.
     const ofClass = (cls: string): string[] =>
       sorted(ALL_METHODS.filter((method) => entryOfRequest(method, {}, { frames: new Map<string, Frame>(), activeFrameId: null, activeWorkspaceId: "ws" })?.entryClass === cls));
@@ -109,7 +111,7 @@ describe("T1: the table of the 25 methods", () => {
     expect(new Set(Object.values(REQUEST_CLASS))).toEqual(new Set(["editor", "workspace", "published", "none"]));
   });
 
-  test("CC2: keypress is a command, eval is an eval, and the other 23 are rpc with the name of the method", () => {
+  test("CC2: keypress is a command, eval is an eval, and the other 24 are rpc with the name of the method", () => {
     expect(shape(entry("keypress", { key: "x" })).origin).toBe("command");
     expect(shape(entry("eval", { code: "(+ 1 2)" })).origin).toBe("eval");
     for (const method of ALL_METHODS.filter((name) => name !== "keypress" && name !== "eval")) {
@@ -198,9 +200,9 @@ describe("T1: the owner of a request", () => {
   });
 });
 
-// ── T1: one owner for each of the 25 methods, over five shapes of request ──
+// ── T1: one owner for each of the 26 methods, over five shapes of request ──
 
-describe("T1: each of the 25 methods has one owner, for seven shapes of request", () => {
+describe("T1: each of the 26 methods has one owner, for seven shapes of request", () => {
   // The seven shapes of a request, and the owner each one has, whatever the method.
   const shapes: [string, Record<string, unknown>, Partial<Facts>, string][] = [
     ["a frame it names", { frameId: "A" }, {}, "frame A in ws-a"],
@@ -217,7 +219,7 @@ describe("T1: each of the 25 methods has one owner, for seven shapes of request"
       const owners = ALL_METHODS.map((method) => [method, shape(entryOfRequest(method, { ...params }, {
         frames: new Map<string, Frame>(FRAMES), activeFrameId: "B", activeWorkspaceId: "ws-b", ...facts,
       })).owner] as const);
-      // Every one of the 25 answers, and each answers the same.
+      // Every one of the 26 answers, and each answers the same.
       expect(owners.map(([method]) => method)).toEqual(ALL_METHODS);
       expect(owners.map(([, own]) => own)).toEqual(ALL_METHODS.map(() => owner));
     });
@@ -231,6 +233,7 @@ describe("T1: each of the 25 methods has one owner, for seven shapes of request"
       ["render-state", { frameId: "A" }], ["capture", { format: "ansi" }], ["status", {}], ["clients", {}], ["frames", {}],
       ["client-event", { event: "resize", frameId: "A" }], ["ping", {}], ["server-identity", {}], ["shutdown", {}],
       ["confirmation/mediate", { source: "s", token: "t", kind: "k", detail: "d" }],
+      ["agent-report", { agent: "claude", terminal: "term-1", payload: "{}" }],
       ["workspace-list", {}], ["workspace-new", { name: "w" }], ["workspace-switch", { name: "w" }], ["workspace-save", { name: "w" }],
       ["workspace-kill", { name: "w" }], ["workspace-rename", { oldName: "a", newName: "b" }], ["workspace-load", { filename: "/f" }],
       ["workspace-move-window", { windowId: "w", target: "t" }],
@@ -476,7 +479,7 @@ describe("T1: the handshake and the cleanup", () => {
     });
   });
 
-  test("CC5: neither is a method the router knows, so there are 27 entries and 25 methods", () => {
+  test("CC5: neither is a method the router knows, so there are 28 entries and 26 methods", () => {
     const noFrames = { frames: new Map<string, Frame>(), activeFrameId: null, activeWorkspaceId: "ws" };
     expect(isRpcMethod("connect-frame")).toBe(false);
     expect(isRpcMethod("disconnect")).toBe(false);
@@ -485,7 +488,7 @@ describe("T1: the handshake and the cleanup", () => {
     expect(entryOfRequest("disconnect", {}, noFrames)).toBeUndefined();
     expect(REQUEST_CLASS["connect-frame"]).toBeUndefined();
     expect(REQUEST_CLASS["disconnect"]).toBeUndefined();
-    expect(Object.keys(REQUEST_CLASS)).toHaveLength(25);
+    expect(Object.keys(REQUEST_CLASS)).toHaveLength(26);
   });
 });
 

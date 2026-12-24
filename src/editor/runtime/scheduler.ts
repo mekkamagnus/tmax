@@ -81,7 +81,7 @@ const HANDSHAKE = "connect-frame";
 const CLEANUP = "disconnect";
 
 /**
- * The class of each of the 25 methods the router knows
+ * The class of each of the 26 methods the router knows
  * (`src/server/rpc/router.ts`, `HANDLES`). The design's part 3.4 has the same
  * table. A test reads the router's list against this one: a method that is
  * added there has to have its class here.
@@ -116,6 +116,8 @@ export const REQUEST_CLASS: Readonly<Record<string, EntryClass>> = Object.freeze
   "server-identity": "none",
   shutdown: "none",
   "confirmation/mediate": "none",
+  // No editor either: the hook of an agent hands its report to the service of the reports (#811 piece 3).
+  "agent-report": "none",
 });
 
 /** What the scheduler needs to know about the daemon to place one request. */
@@ -144,7 +146,7 @@ const named = (value: unknown): string | undefined =>
   typeof value === "string" && value.length > 0 ? value : undefined;
 
 /**
- * The class of a method, or undefined for a name that is not one of the 25.
+ * The class of a method, or undefined for a name that is not one of the 26.
  * The lookup is by a property of the table itself, so that a name from the
  * prototype of an object (`toString`) is not taken for a method.
  */
@@ -237,7 +239,7 @@ const markOfConnection = (facts: EntryFacts): ClientKind | undefined =>
     : undefined;
 
 /**
- * Give the handshake (`connect-frame`) its entry. It is not one of the 25
+ * Give the handshake (`connect-frame`) its entry. It is not one of the 26
  * methods. The frame is made inside the job, so the owner is the workspace the
  * handshake asks for, with no frame. The class is that of an operation on a
  * workspace: the handshake changes the editor and the workspaces.
@@ -254,7 +256,7 @@ export const entryOfHandshake = (workspaceId: string, params: EntryParams | unde
 
 /**
  * Give the cleanup of a connection that goes away its entry. It is not one of
- * the 25 methods. The owner is the frame that goes away: a job of an owner
+ * the 26 methods. The owner is the frame that goes away: a job of an owner
  * that is gone is dropped and is not run (design, part 3.4).
  * @param frame - The frame that goes away
  * @param activeWorkspaceId - The workspace that is active

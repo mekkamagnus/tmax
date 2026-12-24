@@ -869,6 +869,21 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
     } finally { await ed.stop(); }
   });
 
+  test("C-2 the hook READS its stdin before it ends at a guard: a payload bigger than a pipe (2 MB) written to a hook without the agent is taken whole — the write ends and the hook exits 0; a hook that ends with its stdin unread hands its writer a closed pipe", { timeout: 60_000 }, async () => {
+    // a transcript of an agent is megabytes: the hook gets it whole on its stdin, also when it has nothing to deliver
+    const script = join(REPO, "hooks", "agent-report.sh");
+    const payload = JSON.stringify({ session_id: "s-big", hook_event_name: "SessionStart", transcript_path: "/nowhere", transcript: "x".repeat(2_000_000) });
+    const proc = Bun.spawn(["sh", script], { env: hookEnv(join(vault!, "bin"), {}), stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+    let written = "the write did not end";
+    const first = proc.stdin.write(payload);
+    // more than a pipe holds is written in parts: the answer is a promise, refused when the reader is gone
+    if (first instanceof Promise) await first.then(() => { written = "the write ended"; }, (e: Error) => { written = `the write was refused: ${e.message}`; });
+    else written = "the write ended";
+    try { proc.stdin.end(); } catch (e) { written += `; end: ${(e as Error).message}`; }
+    const [stderr, exit] = await Promise.all([new Response(proc.stderr).text(), proc.exited]);
+    expect([written, exit, stderr]).toEqual(["the write ended", 0, ""]);
+  });
+
   test("C-2 the client refuses --agent-report without --agent and without --terminal before anything is sent; through tmaxclient and through tmax", { timeout: 60_000 }, async () => {
     const ed = await observer();
     try {
@@ -899,5 +914,56 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
     try {
       expect(await second.evalIn(`(hashmap-get (agent-reports ${lisp(id)}) "session")`)).toBe("s-keep");
     } finally { await second.stop(); }
+  });
+});
+
+/** ── the reference ─────────────────────────────────────────────────────────────────────────────────── */
+
+describe("#811 piece 3 — the reference", () => {
+  const flat = (text: string): string => text.replace(/\s+/g, " ");
+  /** The text of an entry of the reference: from its FIRST line, named exactly, to `@end deffn`, one blank between two words. */
+  const entry = (source: string, kind: string, name: string): string => {
+    const at = new RegExp(`^@deffn ${kind} ${name}( |\\n)`, "m").exec(source)?.index ?? -1;
+    return at < 0 ? "" : flat(source.slice(at, source.indexOf("\n@end deffn", at)));
+  };
+  const CALLED: [string, string][] = [["Command", "agent-hooks-install"], ["Function", "json-edit-file"], ["Function", "agent-reports"], ["Function", "tmax-agent-hook-path"]];
+
+  test("C-5 the reference has an entry for each of the four callables of the piece, named exactly, and the .info is built from it", () => {
+    const source = readFileSync(join(REPO, "docs", "tmax", "tlisp.texinfo"), "utf8");
+    const info = readFileSync(join(REPO, "docs", "tmax", "tlisp.info"), "utf8");
+    for (const [kind, name] of CALLED) {
+      expect([kind, name, entry(source, kind, name).length > 40]).toEqual([kind, name, true]);
+      // the BUILT manual holds the entry under the head of its line in the source (@r{…} unwrapped)
+      const args = new RegExp(`^@deffn ${kind} ${name}(.*)$`, "m").exec(source)![1]!.trim().replace(/@r\{([^}]*)\}/g, "$1");
+      expect([name, info.includes(` -- ${kind}: ${name}${args ? ` ${args}` : ""}\n`)]).toEqual([name, true]);
+    }
+  });
+
+  test("C-5 the entries say what the rows proved: the config of a person is edited, never rewritten; the hook reads its shape; Codex asks for trust", () => {
+    const source = readFileSync(join(REPO, "docs", "tmax", "tlisp.texinfo"), "utf8");
+    const install = entry(source, "Command", "agent-hooks-install");
+    for (const said of [
+      "are never touched, and no other value of a config is changed",
+      "the arrays of the hooks are edited through @code{json-edit-file}",
+      "a file that already carries the entries is left exactly as it is",
+      "replaced by the entry of today",
+      "left as it is, and the command fails with an error that names it",
+      "writes only where the terminal's environment names the socket of its daemon",
+      "@code{tmaxclient} when it is on the @env{PATH}, and the launcher @code{tmax} otherwise",
+      "known by its shape",
+      "the file keeps its own indentation",
+      "When a config is refused, the script stays beside it; no entry calls it.",
+      "Codex asks you to review the hooks before it runs them the first time",
+    ]) expect([said, install.includes(said)]).toEqual([said, true]);
+    for (const [kind, name, said] of [
+      ["Function", "json-edit-file", "in the indentation of the file itself"],
+      ["Function", "json-edit-file", "message ends with @samp{nothing was written}: the file is left as it is."],
+      ["Function", "agent-reports", "keeps the one the SAME agent reported before on that terminal"],
+      ["Function", "agent-reports", "What an event means is not here"],
+      ["Function", "tmax-agent-hook-path", "@file{~/.cache/tmax/agent-report.sh}"],
+      ["Function", "tmax-agent-hook-path", "again when the binary carries another text"],
+      ["Function", "agent-of-terminal", "the one the report of the agent maps while that report is the newest signal of its terminal"],
+      ["Function", "agent-of-terminal", "A report made by ANOTHER agent on the same terminal is not read"],
+    ] as [string, string, string][]) expect([name, said, entry(source, kind, name).includes(said)]).toEqual([name, said, true]);
   });
 });

@@ -25,6 +25,8 @@ import { mkdtempSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { TmaxServer } from '../../src/server/server.ts';
+import { agentReportsService } from '../../src/editor/api/agent-reports.ts';
+import { SYNC_POLICY } from '../../src/server/rpc/router.ts';
 import type { JSONRPCRequest } from '../../src/server/rpc/router.ts';
 
 // ── Spies ────────────────────────────────────────────────────────────────
@@ -260,5 +262,35 @@ describe('CHORE-44 Change 5 — frame/editor sync invariants (AC5.3–AC5.5)', (
     expect(spies.frameToEditor.calls).toBe(0);
     expect(spies.editorToFrame.calls).toBe(0);
     expect(spies.editorToAllFrames.calls).toBe(0);
+  });
+
+  // #811 piece 3: a report comes from the HOOK of an agent, not from a client: nothing of a frame is put back
+  // before it and nothing is pushed to the frames after it. The store of the reports is written under the HOME
+  // the process names at that moment, and the fixture of this file puts the HOME of the account back after the
+  // editor starts: the row names its private HOME for its calls alone. The table is a declaration no code
+  // reads (the sync calls live in the handlers): the row reads its word AND the calls, so that the two cannot
+  // drift apart.
+  test('readonly agent-report never syncs — with a frame and without one', async () => {
+    if (!server) throw new Error('server not started');
+    expect(SYNC_POLICY['agent-report']).toBe('readonly');
+    const spies = installSyncSpies(server);
+    const frameId = server.createFrame('client-1', 'tui');
+    const was = process.env.HOME;
+    process.env.HOME = homeDir;
+    try {
+      for (const params of [{}, { frameId }]) {
+        reset(spies);
+        const response = await send(server, 'agent-report', {
+          agent: 'claude', terminal: 'term-readonly', payload: JSON.stringify({ session_id: 's-readonly', hook_event_name: 'SessionStart' }), ...params,
+        });
+        expect(response.error).toBeUndefined();
+        expect(spies.frameToEditor.calls).toBe(0);
+        expect(spies.editorToFrame.calls).toBe(0);
+        expect(spies.editorToAllFrames.calls).toBe(0);
+      }
+    } finally {
+      if (was === undefined) delete process.env.HOME; else process.env.HOME = was;
+      agentReportsService.reset();
+    }
   });
 });
