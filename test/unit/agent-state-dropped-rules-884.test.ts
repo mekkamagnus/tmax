@@ -282,3 +282,15 @@ describe("#884 — the two patterns the RegExp of JavaScript could not compile",
     expect(answerOf("grok", [], "4;0;0;").label).not.toBe("osc_progress_idle");
   });
 });
+
+describe("#884 — a class that a dash ends, as the regex of Rust reads it", () => {
+  test("C-7 the class [^\\s─-] of kiro under u excludes exactly the blanks, the rule character and the dash: an out-of-order range contributes nothing between", () => {
+    // measured 2026-12-24 (RECORD-884, M-13): [─-] under u matches only its two ends; [^\s─-] therefore
+    // excludes only \s, ─ and - — the same members the regex of Rust reads. The region after the last rule
+    // keeps the footer (the pattern reads it) whatever stands between the two rules: a row of the plane of
+    // symbols (›, •), a row of text, a blank row.
+    const between = (line: string): boolean =>
+      stateOf("after_last_horizontal_rule", '"regex" (list "esc to close") "regex-flags" (list "")', null, listOf(["───", "requires approval · modify request", line, "───", "esc to close"])) === "unknown";
+    expect(["> the change", "• a block", "› the change", "x y", "", "   ", "──── a rule of its own"].map(between)).toEqual([true, true, true, true, true, true, true]);
+  });
+});
