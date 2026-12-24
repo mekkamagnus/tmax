@@ -274,7 +274,7 @@ it (a marker after it makes that prompt an old one); nil when there is none."
 
 (defun agent-lines-for (region lines)
   "The LINES a REGION reads — a region is a string. The regions of piece 1b read the lines that are not blank: the
-last N for \"(bottom N)\", all for \"screen\". The seven of #884 are cut from LINES as they are, as herdr cuts them.
+last N for \"(bottom N)\", all for \"screen\". The seven regions of herdr are cut from LINES as they are, as herdr cuts them.
 Nothing for another region."
   (cond ((equal region "screen") (agent-non-blank lines))
         ((string-prefix-p "(bottom " region)
@@ -345,7 +345,7 @@ here: every list is guarded before it is read)."
 (defun agent-state-of (manifest title lines &optional progress)
   "The state an agent is in, by its MANIFEST, the TITLE of its terminal, the LINES of its screen (its rows as the
 terminal holds them: a blank row is the empty string) and PROGRESS (the last OSC 9;4 the program set on the
-terminal, or nil: #884). A hashmap with state and label. Of the rules that match, the one with the highest
+terminal, or nil). A hashmap with state and label. Of the rules that match, the one with the highest
 priority gives them (a rule without a priority has none); when none matches the state is `idle' and the label says
 it is the fallback."
   (let ((rules (hashmap-get manifest "rules")) (answer nil))
