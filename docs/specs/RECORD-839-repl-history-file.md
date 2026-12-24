@@ -403,3 +403,120 @@ of a probe has its own log under `GRADE/839/logs/`: `p3i3-probe-a-1.log`; `p3i3-
   the file set to nil the rows read that nothing is written and that no folder is made, not that nothing is ASKED FOR;
   the row reads the status line since (`eb5349e5`). A walk copies HEAD, and the row that kills a mutant is in the copy:
   the walk ran a second time on the head that lands (M-32).
+- **M-31 — the two mutants the walk left, tried alone (12:56 to 12:57; `GRADE/839/logs/mutations-i3t1/`).** A second
+  whole walk was queued at 12:49:46 (`i3w2`) and was third in the queue of the lock; the lead answered the point of 12:51
+  at 12:54 (the lighter set) and the tab stopped that take by its own two numbers (66426 and 66435, both started
+  12:49:46: read before they were ended), so that no run of the tab waited unwatched. In its place: the control and the
+  two mutants, on the committed head `344c9a3f` (the code of `dbf06113`, the rows with one assertion more), OUTSIDE the
+  lock with a folder of the lock of their own, each a trial of one. The control green (29, 3, 25 and 25 pass); R13 KILLED
+  (28 pass, 1 fail); S5 KILLED (28 pass, 1 fail). So every mutant of the list is killed: 34 on `dbf06113` in the walk,
+  2 on `344c9a3f` in the trial; no file of `src` differs between the two heads.
+- **M-32 — MAIN MOVED A SECOND TIME, and the second rebase (about 12:55 to 12:59).** #811 piece 3 landed on main
+  `5b93fc59`: 44 files, and FIVE of them files of this piece — the manual `tmax.texinfo` and its built `tmax.info`, the
+  two counting files (the callables 1,782 and the commands 289 after #811) and the table of #502. The tab posted the
+  point to the lead at 13:01 with two options and went on at once with what both need. The branch was rebased on
+  `5b93fc59` at 12:59: fifteen commits; the rebase stopped twice (at the commit of the code, on `tmax.info` and the two
+  counting files; at the commit of the rule of the reading, on `tmax.info`). In each hunk the side of MAIN was taken and
+  the piece set on top (`GRADE/839/resolve-rebase-2.ts`): the callables 1,784 (the 1,782 of main and the two setters), the
+  commands 289 (the piece adds none), `OF_839_P3I3` in the list, one entry in the table of #502; the built info is that
+  of main built AGAIN from the manual merged (the lesson of #691). `git diff 344c9a3f <the head after>` names nothing
+  under the module, the rows, the helper and the two specs of the piece: their content is identical before and after.
+  The head after the rebase is `aca9b3d4`.
+- **M-33 — THE DECISION OF THE LEAD for the landing after the second rebase (the order, its end: 12:54 and 13:24).**
+  (1) At 12:54, on the point of 12:51: "the lighter set applies" — the suite and the sweep had run on `dbf06113`; the
+  head that would land differed from it by two TEST files (the entry of the table of #502 and one assertion of a row),
+  each green alone on the final tree, and by the record; no file of `src` differed. "WITHOUT the suite and the sweep a
+  second time." (2) At 13:24, on the point of 13:01: "THE LIGHTER SET" — what runs on the rebased head (the files that
+  can see both, alone in their three lists; the three typechecks) PLUS the sweep once under the lock, in order of
+  arrival; each failure NEW by name alone on the branch and on a tree of main; "the full unit suite of the branch and
+  the baseline of `5b93fc59` are NOT run." The reason, as the lead wrote it: a decision of the lead under its own decision
+  of 2026-12-18 at 23:25 (the lighter set when the delta does not touch the piece), reported to the user, not a word of
+  the user. So the full unit suite of this piece ran ONCE, on `dbf06113` (M-29); the sweep ran on `dbf06113` and runs
+  once more on `aca9b3d4` (M-34); the comparison by name is that of `dbf06113` with the baseline of `c72dab54`.
+- **M-34 — the lighter set on the rebased head `aca9b3d4` (13:00 to 13:48).** (1) The files that can see both, ALONE, one
+  list at a time, outside the lock (`GRADE/839/logs/p3i3-evidence-3.log`, `p3i3-after-rebase-2-a.log`, `-b.log`, `-c.log`).
+  The list b (the eight tests of the delta of main and twelve files around the piece): 20 of 20 green. The list c: 6 of 6
+  green. The list a (20 files): 16 green — `repl-history-file-839` 29, `repl-history-file-client-839` 3,
+  `repl-history-839` 25, `repl-history-client-839` 9, `tlisp-repl-393` 25, `repl-colour-490` 38, `repl-completion-839` 18,
+  `repl-completion-client-839` 10, `command-docstrings-429` 23, `manual-mode-keys-470` 6, `description-rules-447` 15,
+  `special-forms-428` 19, `editor-api-registry` 12, `chore44-baseline-inventory` 7, `help-text-424` 28,
+  `variable-page-425` 32. Four red: three by TIME under the load of the lock — `definition-source-426` 41 pass and its
+  row D-8, `mode-page-445` 30 pass and 9 rows, `fixed-lines-393` ended by the limit of 10 minutes; and one the piece's
+  own, in one second: `daemon-call-guard-scripts` 10 pass and its row "C-14: the census of the spec counts what the
+  lists here hold" — to class a file in the table of that test is also to count it in the sentence of the census of
+  `SPEC-502-private-daemon-calls.md` (eighteen files and three mentions on main): green on the tree of main
+  (`p3i3-502-on-main-1.log`), red on the rebased head by the piece. The sentence says nineteen and four since (its commit
+  of its own); the file is 11 pass alone on the branch (`p3i3-502-classed-1.log`).
+  (2) The three red by time, ALONE and back to back (`GRADE/839/logs/p3i3-evidence-4.log`,
+  `p3i3-after-rebase-2-time-branch.log`, `-main.log`): on the branch `definition-source-426` 42 pass (40 s),
+  `mode-page-445` 39 pass (59 s), `fixed-lines-393` 39 pass (257 s); on the tree of main `5b93fc59` 42 pass (26 s),
+  39 pass (50 s), 39 pass (216 s).
+  (3) THE SWEEP ONCE MORE, under the lock (`GRADE/839/landing/i3l1-*`, 13:27:48 to 13:34:57): 66 passed, 1 failed in
+  428 s — `eval-47-tabs-viewport-misc.yaml`, the name the sweep of main fails. (4) The three typechecks on
+  `aca9b3d4`: exit 0, 0, 0 outside the lock (`typecheck-*-p3i3-after-rebase-2.log`, 13:38) and under the lock in the
+  take of the sweep (`i3l1-typecheck-*.log`, 13:35).
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec (C-11 and C-12) are judged from these lines. The branch was rebased TWICE
+before the landing: on `c72dab54` at 11:30 and on `5b93fc59` at 12:59 (M-32). The full unit suite ran ONCE, on `dbf06113`
+(the head after the first rebase); on the head after the second the LIGHTER SET ran, by the decision of the lead (M-33).
+
+- **Rows seen red on the tree of main (C-11):** M-17, M-26 and the section of round 1 — 32 rows (29 in the editor of the
+  process and 3 through the real client); each red on the tree of main `21b450f3` before the code, by its defect.
+- **Mutations (C-12):** the walk once, `i3w1`, on `dbf06113` (12:01:10 to 12:09:34 under the lock, a disposable copy of
+  its commits): the control green (29, 3, 25 and 25 pass, each file of rows alone); 34 of 36 killed (M-30). The two left
+  were killed in a trial on `344c9a3f`, each a trial of one (M-31): R13 28 pass and 1 fail, S5 28 pass and 1 fail, the
+  control green. So every mutant of the list is killed. The module is the same file on `dbf06113`, on `344c9a3f` and on
+  the head that lands (`git diff dbf06113 HEAD -- src/tlisp/core/commands/tlisp-repl.tlisp` is empty); the two files of
+  rows differ by one assertion, the one that kills S5.
+- **Full unit suite, ONCE:** 10,197 pass, 10 skip, 1 todo, 20 fail; 10,228 rows across 512 files, in 1,648 s, on
+  `dbf06113` (12:16:06 to 12:43:35, under the lock; `GRADE/839/landing/i3e1-suite.log`). By name against the baseline
+  of main `c72dab54` (written at 12:01 by another tab's run of that head; `i3e1-compare.log`): **17 AS ON MAIN, 3 NEW,
+  5 GONE.** The three NEW each ran ALONE on the tree of main (green each) and ALONE on the branch: two are rows of a
+  budget of time (`#497 … tab-ts4-gM`, `SPEC-411 … --size 1000x500`), green on the branch; the third was the piece's own
+  — `#502 … C-14: every test file outside the piece that names an entry of a door in a string is in the table` — and is
+  closed: the file classed (M-29) and, after the second rebase, the sentence of its census set (M-34). The compare exits
+  1 as its line says: for the tool (#850).
+- **Sweep:** on `dbf06113`, 65 passed and 2 failed in 391 s (`eval-47`, the name the sweep of main fails; and
+  `baseline.tmax-use.ts`, red by the second of the clock between its two captures, green alone on both trees: M-29).
+  On the head after the second rebase, `aca9b3d4`, under the lock: **66 passed, 1 failed in 428 s** — `eval-47` alone
+  (`i3l1-sweep.log`; M-34).
+- **On the rebased head (the lighter set, M-34):** 43 files that can see both, alone: 42 green in their lists and one
+  closed (the census of #502); three files red by time green alone on both trees; the typechecks exit 0, 0, 0.
+- **What the landing head differs by:** from `dbf06113`, the head of the full unit suite and of the first sweep — by the
+  delta of main `c72dab54..5b93fc59` (44 files of #811 piece 3; five shared with the piece: the manual and its built
+  info, the two counting files and the table of #502, where the side of main was taken and the piece set on top), by two
+  TEST files of the piece (the entry of the table of #502, one assertion of a row), by the sentence of the census of
+  #502, and by this record. No line of the module, of the helper or of the two files of rows of the piece differs from
+  `dbf06113` but that one assertion. From `aca9b3d4`, the head of the lists, of the second sweep and of the typechecks
+  of the lighter set — by the sentence of the census of `SPEC-502`, by the Status of the spec and by this record alone.
+  The full unit suite and a baseline of `5b93fc59` were NOT run: the decision of the lead (M-33).
+- **Typechecks:** `src`, `test` and the whole at exit 0 on `631e92d3` (`typecheck-*-p3i3-rows-3.log`), at the bar
+  (`typecheck-*-p3i3-bar.log`), on `dbf06113` under the lock (`i3e1-typecheck-*.log`) and on `aca9b3d4` (M-34).
+- **The check of the content:** `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` exit 0 before each
+  push (`GRADE/839/logs/p3i3-content-check-1.log` to `-5.log`).
+- **The commits of the branch, by subject and by their shas:** before the first rebase, after it (on `c72dab54`), and
+  after the second (on `5b93fc59`; the last two are later than the second rebase).
+
+| Subject | Before | After the first | After the second |
+|---|---|---|---|
+| the spec and its record, before round 1 | `c2a2818d` | `fc25c8d1` | `019a4b03` |
+| feat: a history of the REPL kept across sessions | `116732ca` | `ac52d722` | `1731a988` |
+| test: the rows (26 and 3) | `321d4d4c` | `70e21621` | `bde5ab58` |
+| fix: the file is read when the module is loaded | `43b0d63d` | `efb29fdb` | `3461a314` |
+| docs(specs): the rule of the reading changed | `0273dd0b` | `95443239` | `05c5da20` |
+| test: the rows follow the rule of the reading | `3dd228e8` | `19e4e14e` | `b0137d4c` |
+| RECORD: M-17 to M-27 | `631e92d3` | `000890d4` | `d807d87c` |
+| RECORD: M-28 | `171b0f39` | `100f98a1` | `9b719d96` |
+| fix: at the bar of round 1 | `4ada9841` | `18f721ec` | `58bc6c3b` |
+| test: at the bar of round 1 | `2f66af4c` | `cbad301c` | `0d6531f0` |
+| RECORD: round 1 | `f7946c48` | `1105cc19` | `971108e3` |
+| SPEC: C-12, the base after the rebase | — | `9ec42d67` | `05622a1c` |
+| RECORD: the rebase of 11:30 | — | `dbf06113` | `ca78c872` |
+| test: at the landing (the table of #502) | — | `eb5349e5` | `8cd25c33` |
+| RECORD: M-29 and M-30 | — | `344c9a3f` | `aca9b3d4` |
+| SPEC-502: the sentence of the census | — | — | `c562a77e` |
+
+- **Landing:** main: the head that carries the Status of the spec, after this Evidence. Grade 9 at round 1. The comment
+  on the issue is written from this record and leaves the issue open.
