@@ -78,7 +78,7 @@ read again at the head that goes to round 1, and at the head that lands (the rec
 | Class | Count | Where the list comes from |
 |---|---|---|
 | The functions of the module | 97 as landed; the piece adds its filter functions beside them (read at the head) | `rg -c '^\(defun ' src/tlisp/core/commands/markdown/datatable.tlisp` |
-| The variables of the module | 17 as landed; the piece adds three: the filter standing, the scan the view kept, the folders of that scan | `rg -c '^\(defvar ' src/tlisp/core/commands/markdown/datatable.tlisp` |
+| The variables of the module | 17 as landed; the piece adds four: the filter standing, the scan the view kept, the folders of that scan, and the name of the history of the match strings (the census as first written said three; the round-1 grader read four at the head, M-4 of the record) | `rg -c '^\(defvar ' src/tlisp/core/commands/markdown/datatable.tlisp` |
 | The keys the keymap of the view holds | 18 written in the module as landed → 20 (`/`, `\`), each to ONE command | `rg -o 'keymap-set-key kmap "[^"]*"' src/tlisp/core/commands/markdown/datatable.tlisp` |
 | The commands that enter M-x | 6 as landed → 8 (`markdown-datatable-filter-ask`, `markdown-datatable-filter-clear`) | the `(interactive)` of the module; `COMMANDS_OF_851` in `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` |
 | The rows of #851 the piece rewrites | four rows pin the eighteen keys or press `/` as no key of the view: the keymap row, the take-over row (its comment and bound), the candidates row (`/` leaves the list of the not-keys: it is a key now), the help-page row | `test/unit/markdown-datatable-851.test.ts` lines 793–810, 864–865, 874–880, 1108–1116 at the head of main |
