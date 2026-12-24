@@ -1,6 +1,6 @@
 # SPEC-860 — the datatable, piece 2b: edit the tags of a row in the minibuffer (`t`; completion over every tag; Enter writes the heading; `x` and `X` mark rows) (#860)
 
-Status: planned, branch `issue-860`, from main `29449c88`
+Status: in grading, branch `issue-860`, from main `29449c88` (the head that goes to round 1 is read in the record)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-860-datatable-edit-tags.md` beside this file. This file changes only when the

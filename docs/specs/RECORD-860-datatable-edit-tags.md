@@ -69,6 +69,81 @@ FILE OF THE USER (`~/Documents/md-journal/tmax-task.md`) was read and COPIED und
   minibuffer holds 44 names of a history; three categories have a list of styles of their own. The
   rows that pin the twenty keys stand where the census of the spec names them.
 
+- **M-4 — the census at the head `b61cdc5a`** (2026-12-25 01:55, the searches of the spec): the
+  module holds 159 `defun` (the 114 of main and the 45 of the piece: 46 written, and the helper no
+  code read gone with the change of C-13), 24 `defvar` (21 and 3), 23 bindings of the keymap and
+  11 `(interactive)`; it exports 11 names with the piece (3 commands, 7 functions, 1 variable); the
+  frozen inventory of the markdown functions 282 → 327; the callables of the editor 1791 → 1801
+  (the row of `tlisp-repl-393`), the commands 289 → 292 (S-3 of `command-docstrings-429`); the
+  histories of the minibuffer 44 → 45; the categories with a list of styles of their own 3 → 4.
+  The file of the piece holds 48 rows. At this tree (`GRADE/860/logs/round-1-piece.log`): the
+  piece 48 pass, #851 49, #852 31, #826 55, and the ten inventories green (23, 25, 7, 12, 32, 15,
+  19, 6, 6, 3); the three typechecks exit 0 (`typecheck-*-round-1.log`); the playbook passes
+  (`e2e-round-1-playbook.log`).
+- **M-5 — the flow of the piece in an editor of the process, before the rows were written**
+  (2026-12-25 at about 01:10; `GRADE/860/measures/m5-flow.test.ts`,
+  `GRADE/860/logs/m5-flow-4.log`). On a file no buffer holds: the prompt
+  `Tags (1 file not open in the editor: no undo): ` with `todo tmax`; a hash typed and a word
+  after it; Enter wrote `## fix the parser crash #todo #ne` and no other line; the row showed
+  `:ne:`; the history held the answer; the empty answer opened the confirm and an empty confirm
+  wrote nothing; `x` put a star in the first cell and `Marked: 1 row` on the first line. Through
+  a buffer: the line changed in the buffer, the disk as it was, `u` gave it back, and the first
+  line named the buffer not saved.
+- **M-6 — a probe of `G` after a silent switch** (`GRADE/860/measures/m6-g.test.ts`,
+  `GRADE/860/logs/m6-g-5.log`). `G` holds after `buffer-switch-silent` back to the view. What
+  the flow measure read as a fault was its own doing: it had pressed `t` in the buffer of the
+  file, where `t` in the normal state is an operator waiting for a motion, and `G` was that
+  motion. A fact by the way: the cursor is ONE position of the editor — after the switch back it
+  reads where the buffer left had it (line 1 there, where `j` had put it in the file), and no
+  per-buffer place is restored by the silent switch; the write does not move it, so the view
+  finds it where it was.
+- **M-7 — a probe of the completion at the end of an input** (`GRADE/860/measures/m7-probe.test.ts`,
+  `GRADE/860/logs/m7-probe-3.log`). It found a wart of the first build, which the row of the
+  refusal had met: an input ending in a character no tag can spell (`todo (later)`) offered every
+  tag glued to it (`todo (later)todo`) and Enter took that candidate, so the refusal named
+  `(later)todo`. From the build on: every tag is offered after a blank or a hash alone; after any
+  other character none is, and Enter takes the input as typed. The same rows found that an input
+  whose last word was empty offered NOTHING (an empty list is `null` in T-Lisp): fixed before the
+  first green run. A write under a filter keeps the row out of the view, as C-9 says.
+- **M-8 — the file of the user: the edit on a COPY, compared line for line** (C-18; the copy of
+  2026-12-25 at 01:52, `GRADE/860/logs/m8-user-file-6.log`;
+  `GRADE/860/measures/m8-user-file.test.ts`). The source at the copy: 10,480 bytes, mtime
+  2026-12-24T17:27:09.155Z (01:27 local: the file is living, a third state of it), 282 lines,
+  sha256 `240eb8af…b7183f1`; 40 tasks in the view. In an editor of the process on the folder of
+  the copy, each answer typed by keys: row 2 (line 24) `todo` → `next`; row 10 (line 56) the tag
+  `someday` added; row 20 (line 112) `todo` → `cancelled`; two rows marked (the last two of the
+  view, `doing` both) asked `Tags of 2 rows (1 file not open in the editor: no undo): ` with
+  `doing` shared, and the set `doing` written; the empty answer on the first task, confirmed with
+  `y`: every tag off. THE COMPARISON: the copy before and the copy after hold 283 parts each
+  (282 lines and the empty part after the final newline); the lines that differ are 16, 24, 56
+  and 112 — four; the six headings edited hold what an independent reader of a heading (written
+  in the script, apart from the module) says their answer writes (6 of 6; the two marked rows
+  already carried `#doing`, so their lines are equal before and after). The view after: 39 tasks,
+  the cursor on the first row. The file of the user was read and copied: 10,480 bytes and the
+  same mtime after the measure. The FIRST run of this measure (`m8-user-file-2.log`) found the
+  trap that changed C-13: marks left by an answer that changed nothing were the rows the next `t`
+  edited, and every tag went off two headings of the copy.
+- **M-9 — the rows SEEN red before round 1** (C-19; the module of main `29449c88` swapped into
+  the worktree for a run and put back, its sha read at each step; and the tree of main in a clone
+  of this tab at that sha, `~/.cache/tmax-tabs/work-860-edit-tags/main-29449c88-git`).
+  - The file of the piece as it stands (48 rows at the head; 47 when the last runs were made —
+    the 48th pins the change of C-13 and is red on main by its first key, as every row is):
+    on the SOURCE of main 1 green of 47 (`red-on-main-860-final.log`), the green one the row of
+    the MANUAL, which reads the chapter of the branch and not the module swapped; on the TREE of
+    main **0 green of 47** (`red-on-main-tree-860.log`,
+    `red-on-main-tree-860.junit.xml`). The first file as it was first written: 0 green of 47
+    on the source of main (`red-on-main-860-2.log`, `red-on-main-860.junit.xml`).
+  - The playbook: red on the source of main at its first read of the prompt
+    (`e2e-red-on-main-playbook.log`); red on the tree of main with the runner of the clone
+    (`e2e-red-on-main-tree-2.log`). A first run on the clone started the runner of the WORKTREE
+    there and read the playbook green: it ran the code of the branch and says nothing of main.
+  - The rows of #851 and #852 that the piece rewrote, on the tree of main
+    (`red-on-main-tree-rewritten.log`): four red — the keymap row, the help-page row and the row
+    of the manual of #851, and the keymap row of #852; the candidates row of the take-over and
+    the row of the real path are green there: they are rows of piece 1 that this piece adapts.
+  - `none` for the two playbooks of #851 and #826 in the sweep of a tree of main: the piece does
+    not change them.
+
 The grader of the rounds is glm-5.4[1m] (`GRADE/860/verifier-glm.sh`), as those of pieces 1 and 2
 were; the order of this piece names no grader, and the standing one of the datatable pieces is
 taken.
