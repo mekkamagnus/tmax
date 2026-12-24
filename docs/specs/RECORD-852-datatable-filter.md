@@ -14,6 +14,11 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-12 | MINOR | The manual says "Enter takes the string as it stands"; Enter takes the tag under the selection, or the string as typed when no candidate is offered (the playbook types `tod` and Enter, and the first line reads `Filter: todo (2 of 5 tasks)`) | fixed after round 1 (the sentence said in the words that hold, the `.info` built; commit `cdc51dcf`) |
+| F-2 | 1 | C-9 (its words are met); the docstring of the history name | MINOR | The history holds what the door added, not what the prompt accepted: a refused match string (`todo &`) and the empty string that cleared are in it, and M-p brings the refused string back | fixed after round 1 (`minibuffer-history-drop-last`, the accept takes an answer that did not stand off the history; a row pins it; commit `331c67f4`) |
+| F-3 | 1 | C-8 | MINOR | The docstring and the row comment say the sign of the last term is "a leading `+` or `-` of the run"; only the hyphen can be one (`+` is no character a name can spell, so a run never begins with one — a `+` stays in the prefix, and the candidates are right anyway). The branch itself is needed: without it a run that begins with a hyphen (`tmax -to`) would complete to nothing | fixed after round 1 (the words said in what holds, the branch kept, a row for the `+` in the prefix beside it; commit `331c67f4`) |
+| F-4 | 1 | none (a line of the record and of the census) | MINOR | The census of the spec says the piece adds three variables; the head holds four (the name of the history among them), and M-4 of the record says four | fixed after round 1 (the census row corrected, its own commit: `3d0bea2b`) |
+| F-5 | 1 | none (the evidence cells of C-11 and C-12) | MINOR | C-11's evidence names `test/unit/chore44-baseline-inventory.test.ts`, in no log of round 1 (three files were run); C-12's evidence names "the row of the manual in `test/unit/markdown-datatable-852.test.ts`", a row the file did not hold (the row that reads the manual was the one of #851) | fixed after round 1 (the row of the manual written in the file of the piece; the fourth inventory run and its baseline: `round-1-inventories-2.log` red (the frozen set held none of the seventeen functions of the filter), the frozen inventory regenerated the way its test computes the live set, green in `round-1-inventories-3.log`; commits `331c67f4`, the baseline commit) |
 
 ## Measured before round 1
 
@@ -59,3 +64,12 @@ that pin the eighteen keys or press `/` stand at `test/unit/markdown-datatable-8
 793–810, 864–865, 874–880 and 1108–1116. The grader of the rounds is glm-5.4[1m]
 (`scripts/verifier-glm.sh`), as piece 1's was; the order of this piece names no grader, and the
 standing one of the datatable pieces is taken.
+
+## Round 1 — 2026-12-24
+
+- **Head:** `b03f5a4a`, `test: #852 — the table of the keys in the manual row of #851 reads the twenty keys (the two of the filter among them)`. **Grader:** glm-5.4[1m] (`GRADE/852/round.sh grade`, `verifier-glm.sh`).
+- **Verdict:** C-1 to C-13 MET; C-14 MET (the record: DEFERRED); C-15, C-16 DEFERRED. Findings 1 to 5, all MINOR or lines of the record (F-1 to F-5 of the table). `GRADE: 9/10`. The bar is 9 and the loop stops at the first 9.
+- **Coach:** none (a 9 at the first round: the coach runs in every round below the bar).
+- **Classes:** sentences that say less or more than the door does (F-1, F-2, F-3); a history that holds what was not accepted (F-2); a census row that was not read again at the head (F-4); an evidence cell that names a row not written and a file not run (F-5).
+- **Fix:** F-1 the sentence and the built `.info` (`cdc51dcf`); F-2 `minibuffer-history-drop-last` in the minibuffer module, the accept of the filter takes an answer that did not stand off the history, a row pins the refusal and the empty string, the docstring says what holds (`331c67f4`); F-3 the words of the docstring and of the row comment, the branch kept, a row for `tmax +to` beside it (`331c67f4`); F-4 the census row (`3d0bea2b`); F-5 the row of the manual in the file of the piece, and the fourth inventory run: red at `round-1-inventories-2.log` (the frozen inventory of the markdown functions held none of the seventeen of the filter), the baseline regenerated the way its test computes the live set, green at `round-1-inventories-3.log`. After the fix: the file of the piece 31 pass 0 fail; #851 49 pass 0 fail; the minibuffer files beside it green (`round-1-fix.log`); the playbook of the piece green (`e2e-round-1-fix.log`); the three typechecks exit 0.
+- **Tokens (bytes / 4):** prompt 34,843 bytes (8,711; of it spec 4,467, summary 1,224, measured 927), verdict 3,878 bytes (970, read from `grade.md`), coach 0.
