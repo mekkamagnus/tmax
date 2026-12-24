@@ -1704,10 +1704,35 @@ on several rows of the list, and an input evaluated twice on two.  With
 no input in the history no prompt opens and the status line says so;
 run from another buffer, the command opens no prompt and the status
 line says so.
+@item C-l
+Clear the REPL (@code{tlisp-repl-clear}): the lines above the prompt
+are removed, and the editor stays in the insert state.
 @end table
 
 On a line of a draft of several lines that is not the last, @kbd{Up}
 and @kbd{Down} move the cursor one line up or down and recall nothing.
+
+A clear removes from the buffer the inputs evaluated at the prompt and
+what they printed, and nothing else.  The line of the prompt stays
+where it is, with the cursor on it and the draft typed there: when the
+cursor was on a line that the clear removes (in the normal state, when
+the command is taken by name), it goes to the start of the line of the
+prompt.  With nothing above the prompt the command changes nothing.  The
+history of the inputs is not touched: @kbd{Up}, @kbd{Down} and
+@kbd{M-r} offer the same inputs after a clear, and the file of the
+history keeps its lines.  A workspace saves the buffer as the clear
+leaves it: in a new session the REPL shows the prompt alone.  Run by
+name from another buffer, the command removes nothing there and nothing
+in the REPL, and the status line says so.  @kbd{C-l} is bound in the
+@code{insert} state of the REPL alone: in its normal state, and in a
+buffer of another mode, the key is bound to nothing.
+
+The clear puts no edit in the history of the undo and forgets none.  A
+clear made in the @code{insert} state joins the visit of the typing,
+like any change of that visit: @kbd{ESC} then @kbd{u} puts the lines
+removed back, with what was typed in that visit, until the next
+evaluation at the prompt, which begins the history of the undo anew.  A
+clear made in the normal state cannot be undone.
 
 The history is kept from one session to the next.  Each input evaluated
 at the prompt is written at once in @file{~/.config/tmax/tlisp-repl-history},
