@@ -1558,11 +1558,11 @@ another language that key does nothing and the status line says why
 evaluated at the prompt is written at once in
 ‘~/.config/tmax/tlisp-repl-history’, one line by input, in hexadecimal:
 a line that is damaged is dropped alone.  A new session reads the file
-the first time its history is needed, and ‘Up’, ‘M-p’ and ‘M-r’ give the
-inputs of the session before, the newest first.  The newest 1,000 inputs
-are kept (‘tlisp-repl-history-size’); after 1,000 inputs more the file
-is cut to its own newest 1,000 lines.  Two settings are changed from an
-init file (*note Configuration::), before the history is first needed:
+when it starts, and ‘Up’, ‘M-p’ and ‘M-r’ give the inputs of the session
+before, the newest first.  The newest 1,000 inputs are kept
+(‘tlisp-repl-history-size’); after 1,000 inputs more the file is cut to
+its own newest 1,000 lines.  Two settings are changed from an init file
+(*note Configuration::), where the history is read again with them:
 ‘(editor/commands/tlisp-repl/tlisp-repl-set-history-size 500)’ keeps the
 newest 500; ‘(editor/commands/tlisp-repl/tlisp-repl-set-history-file
 "~/.config/tmax/another-history")’ keeps them in another file, whose
@@ -6244,23 +6244,23 @@ Node: The Index of a Buffer35079
 Node: Mode Detection36075
 Node: Buffers of the Tools38981
 Node: The Buffer of the REPL68514
-Node: Pages of Help73949
-Node: Minor Modes87758
-Node: Key Bindings88951
-Node: Operators and Text Objects196447
-Node: Search and Replace198769
-Node: Kill Ring200363
-Node: Buffer Management202134
-Node: Dired204994
-Node: Markdown211571
-Node: The Markdown Datatable243536
-Node: The ADW View253245
-Node: Configuration260156
-Node: Plugin System267903
-Node: Frontends270103
-Node: Troubleshooting272177
-Node: Command Reference274646
-Node: Index281260
+Node: Pages of Help73934
+Node: Minor Modes87743
+Node: Key Bindings88936
+Node: Operators and Text Objects196432
+Node: Search and Replace198754
+Node: Kill Ring200348
+Node: Buffer Management202119
+Node: Dired204979
+Node: Markdown211556
+Node: The Markdown Datatable243521
+Node: The ADW View253230
+Node: Configuration260141
+Node: Plugin System267888
+Node: Frontends270088
+Node: Troubleshooting272162
+Node: Command Reference274631
+Node: Index281245
 
 End Tag Table
 
