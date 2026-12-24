@@ -4863,6 +4863,13 @@ line inside a fenced block of code is not a heading.
      Show the file of the task in the other window, on its heading,
      without going there (‘markdown-datatable-show’): the cursor stays
      in the list, so ‘j’ and ‘k’ glance at each task in turn.
+‘/’
+     Ask a match string over the tags in the minibuffer
+     (‘markdown-datatable-filter-ask’), with completion; the rows that
+     do not match are not drawn.  *Note The filter of the view::.
+‘\’
+     Clear the filter (‘markdown-datatable-filter-clear’); the view is
+     drawn again with every row, from the scan it keeps.
 ‘g’
      Read the files again (‘markdown-datatable-refresh’); the cursor
      stays on its task.
@@ -4945,6 +4952,51 @@ files and the folders under a folder that could not be read (‘not read:
 NAMES’): a file in another encoding than UTF-8, a folder without the
 right to list it.  A file written on Windows (a carriage return at the
 end of its lines) is read like any other.
+
+* Menu:
+
+* The filter of the view::
+
+
+File: tmax.info,  Node: The filter of the view,  Up: The Markdown Datatable
+
+14.1 The filter of the view
+===========================
+
+‘/’ in the view asks a “match string” in the minibuffer, in the style of
+org's tag matcher, and the view shows only the rows that match it: the
+filter is a predicate over the rows the view already holds, and no file
+is read for it.  The first line of the view names the filter and what it
+keeps of what the scan found, as ‘Filter: todo -tmax (12 of 50 tasks)’.
+‘g’ reads the files again and the filter stands; ‘\’ clears it; ‘/’ with
+an empty string clears it too; ‘q’ clears it with the view.  ‘C-g’ and
+‘Escape’ leave the prompt, and the view, as they were.
+
+   The match string is read left to right.  ‘tmax’ keeps the rows that
+carry the tag ‘tmax’; ‘+tmax’ is the same; ‘-tmax’ keeps the rows that
+do not carry it.  ‘|’ splits the string into groups, and a row that
+matches any one group is kept, so ‘next|todo’ keeps the rows of either
+state; the terms inside one group all have to hold, and blanks are read
+as separators (‘tmax -work’ is ‘tmax’ AND NOT ‘work’).  A state is
+matched by its name: ‘todo’ keeps the rows that draw ‘TODO’.  The names
+are read as the files spell them.
+
+   A run of name characters is one tag when the files the view scanned
+carry it under the whole name, so a tag with a hyphen (‘well-being’) is
+named as itself.  A run the scan does not carry is read at its hyphens,
+org's way: ‘tmax-work’ is ‘tmax’ AND NOT ‘work’.  Everything else org
+takes -- ‘&’, the parentheses, a regexp between braces, the state after
+a slash, a property with ‘=’ -- is refused with the mark and its place
+in the string named, the view kept as it was, and the prompt open again
+with the string, for another try.
+
+   While you type, the prompt completes: the state tags, then every tag
+the files the view scanned carry, in the order they first appear.  The
+completion matches the last term of the string only -- the words of the
+match string are never completed -- and it is fuzzy and
+case-insensitive; ‘Tab’ puts the tag under the selection into the
+string, and Enter takes the string as it stands.  The strings that were
+accepted are kept: ‘M-p’ and ‘M-n’ walk them in a later prompt.
 
    The folders are set in the init file (*note Configuration::) with
 ‘markdown-datatable-folders-set’.  Until they are set, the datatable
@@ -6004,6 +6056,8 @@ Index
 * export, markdown:                      Markdown.           (line  478)
 * FAQ:                                   Troubleshooting.    (line    6)
 * file-local variables:                  Mode Detection.     (line    6)
+* filter, datatable:                     The filter of the view.
+                                                             (line    6)
 * first steps:                           Basic Usage.        (line   24)
 * folds, markdown:                       Markdown.           (line   89)
 * Frame:                                 Daemon/Client Architecture.
@@ -6077,6 +6131,8 @@ Index
 * man:                                   Pages of Help.      (line  216)
 * man page:                              Pages of Help.      (line    6)
 * markdown:                              Markdown.           (line    6)
+* match string:                          The filter of the view.
+                                                             (line    6)
 * Messages buffer:                       Introduction.       (line   47)
 * messages buffer:                       Basic Usage.        (line   78)
 * minor modes:                           Minor Modes.        (line    6)
@@ -6254,13 +6310,14 @@ Node: Buffer Management202119
 Node: Dired204979
 Node: Markdown211556
 Node: The Markdown Datatable243521
-Node: The ADW View253230
-Node: Configuration260141
-Node: Plugin System267888
-Node: Frontends270088
-Node: Troubleshooting272162
-Node: Command Reference274631
-Node: Index281245
+Node: The filter of the view250789
+Node: The ADW View255961
+Node: Configuration262872
+Node: Plugin System270619
+Node: Frontends272819
+Node: Troubleshooting274893
+Node: Command Reference277362
+Node: Index283976
 
 End Tag Table
 

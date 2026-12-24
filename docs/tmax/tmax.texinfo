@@ -5247,6 +5247,13 @@ window.
 Show the file of the task in the other window, on its heading, without
 going there (@code{markdown-datatable-show}): the cursor stays in the
 list, so @kbd{j} and @kbd{k} glance at each task in turn.
+@item /
+Ask a match string over the tags in the minibuffer
+(@code{markdown-datatable-filter-ask}), with completion; the rows that
+do not match are not drawn.  @xref{The filter of the view}.
+@item \
+Clear the filter (@code{markdown-datatable-filter-clear}); the view is
+drawn again with every row, from the scan it keeps.
 @item g
 Read the files again (@code{markdown-datatable-refresh}); the cursor
 stays on its task.
@@ -5334,6 +5341,50 @@ could not be read (@samp{not read: @var{names}}): a file in another
 encoding than UTF-8, a folder without the right to list it.  A file
 written on Windows (a carriage return at the end of its lines) is read
 like any other.
+
+@node The filter of the view
+@section The filter of the view
+@cindex filter, datatable
+@cindex match string
+
+@kbd{/} in the view asks a @dfn{match string} in the minibuffer, in
+the style of org's tag matcher, and the view shows only the rows that
+match it: the filter is a predicate over the rows the view already
+holds, and no file is read for it.  The first line of the view names
+the filter and what it keeps of what the scan found, as
+@samp{Filter: todo -tmax (12 of 50 tasks)}.  @kbd{g} reads the files
+again and the filter stands; @kbd{\} clears it; @kbd{/} with an empty
+string clears it too; @kbd{q} clears it with the view.  @kbd{C-g} and
+@kbd{Escape} leave the prompt, and the view, as they were.
+
+The match string is read left to right.  @samp{tmax} keeps the rows
+that carry the tag @samp{tmax}; @samp{+tmax} is the same; @samp{-tmax}
+keeps the rows that do not carry it.  @samp{|} splits the string into
+groups, and a row that matches any one group is kept, so
+@samp{next|todo} keeps the rows of either state; the terms inside one
+group all have to hold, and blanks are read as separators
+(@samp{tmax -work} is @samp{tmax} AND NOT @samp{work}).  A state is
+matched by its name: @samp{todo} keeps the rows that draw @samp{TODO}.
+The names are read as the files spell them.
+
+A run of name characters is one tag when the files the view scanned
+carry it under the whole name, so a tag with a hyphen
+(@samp{well-being}) is named as itself.  A run the scan does not carry
+is read at its hyphens, org's way: @samp{tmax-work} is @samp{tmax} AND
+NOT @samp{work}.  Everything else org takes --- @samp{&}, the
+parentheses, a regexp between braces, the state after a slash, a
+property with @samp{=} --- is refused with the mark and its place in
+the string named, the view kept as it was, and the prompt open again
+with the string, for another try.
+
+While you type, the prompt completes: the state tags, then every tag
+the files the view scanned carry, in the order they first appear.
+The completion matches the last term of the string only --- the words
+of the match string are never completed --- and it is fuzzy and
+case-insensitive; @kbd{Tab} puts the tag under the selection into the
+string, and Enter takes the string as it stands.  The strings that
+were accepted are kept: @kbd{M-p} and @kbd{M-n} walk them in a later
+prompt.
 
 The folders are set in the init file (@pxref{Configuration}) with
 @code{markdown-datatable-folders-set}.  Until they are set, the
