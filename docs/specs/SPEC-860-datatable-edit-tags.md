@@ -1,6 +1,6 @@
 # SPEC-860 — the datatable, piece 2b: edit the tags of a row in the minibuffer (`t`; completion over every tag; Enter writes the heading; `x` and `X` mark rows) (#860)
 
-Status: in grading, branch `issue-860`, from main `29449c88` (the head that goes to round 1 is read in the record)
+Status: grade 9 at round 1 (glm-5.4[1m]) on `fc037976`; the fix of the round is committed (`8f3bd427`); the chain of the end is not run yet; branch `issue-860`, from main `29449c88`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-860-datatable-edit-tags.md` beside this file. This file changes only when the
@@ -94,7 +94,7 @@ again at the head that goes to round 1, and at the head that lands (the record).
 
 | Class | Count | Where the list comes from |
 |---|---|---|
-| The functions of the module | 114 on main → 159 at the head `b61cdc5a`: the 45 of the piece (46 written, and the helper no code read gone with the change of the marks). 11 names are exported with them: 3 commands, 7 functions and 1 variable | `rg -c '^\(defun ' src/tlisp/core/commands/markdown/datatable.tlisp`; the names are the lines the regenerated `.chore44-baseline/markdown-fns.txt` adds (282 → 327) |
+| The functions of the module | 114 on main → 160 at the head `8f3bd427`: the 46 of the piece (47 written; the helper no code read went with the change of the marks, and the fix of round 1 added `markdown-datatable-write-written`). 11 names are exported with them: 3 commands, 7 functions and 1 variable | `rg -c '^\(defun ' src/tlisp/core/commands/markdown/datatable.tlisp`; the names are the lines the regenerated `.chore44-baseline/markdown-fns.txt` adds (282 → 328) |
 | The variables of the module | 21 on main → 24 at the head: the marks, the write that waits for its confirm, the name of the history | `rg -c '^\(defvar ' src/tlisp/core/commands/markdown/datatable.tlisp` |
 | The keys the keymap of the view holds | 20 on main → 23 (`t`, `x`, `X`), each to ONE command | `rg -o 'keymap-set-key kmap "[^"]*"' src/tlisp/core/commands/markdown/datatable.tlisp` answers 23 |
 | The commands that enter M-x | 8 on main → 11; the callables of the editor: 1791 on main → 1801 at the head (the ten exports of the piece that are functions; its exported variable is no callable) | the `(interactive)` of the module; `COMMANDS_OF_860` and `OF_860` in `test/unit/command-docstrings-429.test.ts`; the count in `test/unit/tlisp-repl-393.test.ts` (both green at the head, `GRADE/860/logs/round-1-piece.log`) |
@@ -104,7 +104,7 @@ again at the head that goes to round 1, and at the head that lands (the record).
 | The primitives of TypeScript the module asks | those the view already asked and, for the write: `read-file-content`, `write-file-content`, `buffer-replace-range`, `buffer-switch-silent`, `undo-begin`, `undo-commit`; none added | `rg -n -o -e 'api\.set\("[a-z-]+"' src/editor/api` (each of the six names is answered) |
 | The files of the change | 13 with the spec and the record: the module, the frozen inventory of the markdown functions, the manual and its `.info`, the file of rows of the piece, the playbook, the two files of rows of pieces 1 and 2, and the three files of the inventories (`command-docstrings-429`, `tlisp-repl-393`, `special-forms-428`) | `git diff --name-status 29449c88..HEAD` |
 | The file of the user | 6 distinct at the copy of 2026-12-24 16:4x (the count of the record of #852, M-1: `tmax`, `next`, `todo`, `parked`, `doing`, `landed`); the file is LIVING and was not counted again for its tags. At the copy of 2026-12-25 00:54 (10,447 bytes, mtime 2026-12-25 00:48:46): 283 lines, 73 headings, 41 task headings — every one of them the marks, one blank, the text, then the tags at the end; no closing marks, no carriage return, no BOM, the state first in all 41 | the record, M-1 |
-| The rows of the piece | 48 in `test/unit/markdown-datatable-860.test.ts`, and one measure in the harness of tmax-use (`tmax-use/tests/datatable-860.tmax-use.ts`) | the log of the file under `GRADE/860/logs/round-1-piece.log`: 48 pass; `e2e-round-1-playbook.log`: 1 passed |
+| The rows of the piece | 49 in `test/unit/markdown-datatable-860.test.ts` (48 at round 1; the fix of F-1 and F-5 add one), and one measure in the harness of tmax-use (`tmax-use/tests/datatable-860.tmax-use.ts`) | the log of the file under `GRADE/860/logs/round-1-piece.log`: 48 pass; `e2e-round-1-playbook.log`: 1 passed |
 
 ## Open (proposals, until the user decides)
 

@@ -14,6 +14,13 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-14 | MINOR | The history kept two answers that wrote nothing: one whose every write a file refused, and one already the tags of the heading | fixed after round 1 (`8f3bd427`: `markdown-datatable-write-written` takes an answer that wrote nothing off the history; a row pins the two cases) |
+| F-2 | 1 | C-7 | MINOR | A buffer with unsaved changes was refused with the remedy of the disk ("g reads it again"), and g cannot end that refusal | fixed after round 1 (`8f3bd427`: the refusal names the buffer — save it, then g; the row reads it) |
+| F-3 | 1 | Q-5 (the words of C-4 are met) | MINOR | Two sentences of the spec disagreed: C-4 (the first of the state tags among the words is the state) and the sentence of Q-5 (a state word typed becomes the state of the row); the code follows C-4 | fixed after round 1 (`e66e280b`: the sentence of Q-5 agrees with C-4; the point stays the user's, Q-5) |
+| F-4 | 1 | C-5 | MINOR | The evidence of the criterion named a tag inside the name; no row held it | fixed after round 1 (`8f3bd427`: two expectations in the row of the line written) |
+| F-5 | 1 | C-12 | MINOR | No row read a mark after a `g` that finds the task still there | fixed after round 1 (`8f3bd427`: a `g` between the clearing of the filter and the change of the file, the marks read after it) |
+| F-6 | 1 | C-17 | MINOR | The playbook read the cursor and compared nothing | fixed after round 1 (`8f3bd427`: the cursor compared with the first line of the row written, through the client door) |
+| F-7 | 1 | none (a line of the record) | MINOR | The logs of the live half of round 1 name `8feab4d0` with three files modified in the tree: taken before the commits of the change of the marks | answered in the record ("After round 1": the files ran again at the fixed head) |
 
 ## Measured before round 1
 
@@ -147,6 +154,22 @@ FILE OF THE USER (`~/Documents/md-journal/tmax-task.md`) was read and COPIED und
 The grader of the rounds is glm-5.4[1m] (`GRADE/860/verifier-glm.sh`), as those of pieces 1 and 2
 were; the order of this piece names no grader, and the standing one of the datatable pieces is
 taken.
+
+## Round 1 — 2026-12-25
+
+- **Head:** `fc037976`, `docs(specs): RECORD-860 — what was measured before round 1 is whole`. **Grader:** glm-5.4[1m] (`GRADE/860/round.sh grade`, `verifier-glm.sh`; started 01:58:19, answered 02:05:27).
+- **Verdict:** C-1 to C-17 MET — findings 1 to 6 attach to C-14, C-7, Q-5, C-5, C-12 and C-17; C-18, C-19, C-20 DEFERRED. Findings 1 to 7, all MINOR (F-1 to F-7 of the table). `GRADE: 9/10`. The bar is 9 and the loop stops at the first 9.
+- **Coach:** none (a 9 at the first round: the coach runs in every round below the bar).
+- **Classes:** a sentence wider than the code (F-1, F-3); a refusal whose remedy names another door (F-2); a row named by a criterion and not written (F-4, F-5); a check named by a criterion and not made through the client door (F-6); logs taken before the head was committed (F-7).
+- **Fix:** F-1 `markdown-datatable-write-written` — a write that changes no line takes the answer off the history, and a row pins the tags already those of the heading and a file that refused; F-2 the refusal built in `markdown-datatable-new-lines` ends with what REMEDY names: the disk for a file (`g reads it again`), the buffer for a buffer (`save it, then g reads the files again`); F-4 two expectations (`## fix #tmax the crash #todo` with `next` gives `## fix the crash #next`; with `next tmax`, `## fix the crash #next #tmax`); F-5 a `g` after the clearing of the filter, the mark and the star read after it; F-6 `frame.cursor()` compared with the first line of the row written; F-3 the sentence of Q-5. Commits `e66e280b` (the sentence of the spec) and `8f3bd427` (the rest). After the fix: fourteen files green (`GRADE/860/logs/round-1-fix.log`, under a load of 73 while the baseline of main held the lock); the playbook green (`e2e-round-1-fix-2.log`: the first run of the fix was red by a name of mine — the door of the harness names the column `col`); the three typechecks exit 0 (`typecheck-*-round-1-fix-2.log`; the first whole one stopped at that error of type).
+- **Tokens (bytes / 4):** prompt 54,996 bytes (13,749; of it spec 6,642, summary 1,449, measured 2,760), verdict 5,088 bytes (1,272, read from `grade.md`), coach 0.
+
+## After round 1 — the head of the fix (2026-12-25, 02:35)
+
+- The head `8f3bd427`: the module holds 160 `defun` (the fix adds `markdown-datatable-write-written`), 24 `defvar`, 23 keys, 11 commands; the frozen inventory 328; the file of the piece 49 rows; 20 commits from main.
+- The baseline of main `29449c88` (`b1`) was started detached at 01:58:15 on the clone of this tab (`GRADE/860/landing/b1-baseline.log`): its end line is read by the chain of the end.
+- The 48th row was seen red on the source of main ALONE after the record of before round 1 was committed (`red-on-main-860-row48.log`): red by its first key, as every row is.
+- The list of mutants of the piece is in the kit (`GRADE/860/mutants-list.ts`: 43 mutants; `mutations.ts --check` at `8f3bd427`: every text found once). The walk is not run at this line.
 
 ## Evidence (written once, at the end)
 
