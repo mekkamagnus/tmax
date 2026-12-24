@@ -139,6 +139,81 @@ row A7 alone), `p3i4-probe-a-3.log` (01:00:21, the row A4 alone, red by its own 
   cursor on a line that goes is put at (0, 0) by `cursor-move`, which clamps (M-11). (6) The status line says
   nothing (Q-AA): the prototype says nothing; a print says nothing.
 
+- **M-17 — a CORRECTION of M-5 (5).** M-5 (5) says "with a draft of two lines and the cursor on its first (4, 14)".
+  Read again in the log: the probe had typed the two lines of a draft and then pressed `Up` ON THE LAST LINE of the
+  REPL, which recalls an input: the prompt then held `TLISP> (car 1)`, the newest input, in place of the draft, and the
+  cursor stood at its end (4, 14). What was measured there is a recalled input with the cursor on it, not a draft of
+  two lines. The draft of several lines with the cursor on its second line is M-5 (6). The fact both give is the same:
+  the line of the prompt keeps its text and the cursor its column. The rows of the piece place the cursor by
+  `cursor-move` (C-2, C-5).
+- **M-18 — THE DECISIONS OF THE USER (01:14; the last block of the order).** In a dialog of the lead the user chose
+  **"Clear the screen only (Recommended)"** (the option said: "The clear wipes the screen and the buffer. Your typed
+  inputs stay in the history and stay searchable. The values printed before the clear are gone from the saved
+  session.") and **"Ctrl-L in the REPL (Recommended)"** ("Ctrl-L clears the REPL, as it does in a terminal. It is bound
+  only if the editor really receives that key there and nothing else uses it."). The piece was built on these options
+  from 00:58; the spec closes Q-T, Q-U, Q-V and Q-W in a commit of its own. The condition of the key is the measure
+  M-4. The fifth point of the lead (the undo) stays on its recommended option (Q-Y).
+- **M-19 — the files of rows and their red on the tree of main.** The files are `test/unit/repl-clear-839.test.ts`
+  (the editor of the process, 26 rows) and `test/unit/repl-clear-client-839.test.ts` (the real client, 3 rows); every
+  row of the process has a HOME of its own and a limit of 60 s. The red was made FIVE times as the rows were corrected
+  (M-20 names each fault of the rows): `p3i4-red-first-1.log` (01:06:49 to 01:07:45: the file of the process did not
+  PARSE — a string literal not closed — 0 pass and 1 fail; the file of the real client 3 red, each by the buffer that
+  does not change after the byte of Ctrl-L), `p3i4-red-first-2.log` (01:07:59: the same fault of parsing),
+  `p3i4-red-first-3.log` (01:08:27: 1 pass, 25 fail — two red by a setup typed from memory, see M-20),
+  `p3i4-red-first-4.log` (01:09:13: a patch of the rows broke a parenthesis: 0 pass, 1 fail), `p3i4-red-first-5.log`
+  (01:09:26: 1 pass, 25 fail, every red that of main). THE RUN THAT STANDS is on the FINAL rows, in a clone of main
+  `/tmp/l839m/m` at `29449c88` with the two files copied in: `p3i4-red-first-main-6.log` (01:21:58 to 01:23:06):
+  **29 rows, 29 red, none by time.** By the reason of each, counted in the log: 21 end on
+  `Undefined symbol: tlisp-repl-clear` (20 rows, and the row C-9, which asks the command twice); 8 end on an
+  expectation: the name is not among the commands (C-1), `key-binding` answers null (C-8), the buffer is whole after
+  `C-l` typed at the prompt (C-8), the note of the unbound key in the insert state of ANOTHER buffer is
+  `Unbound key: C-l` where the row expects `Unbound key in insert mode: C-l` (C-8: M-21), the manual has no
+  `@item C-l` (C-11), and the three of the real client read the buffer whole after the byte of Ctrl-L. So every row
+  is red on main by the absence of the piece; no row is green there. The two copies were removed from the clone by
+  their literal names after the run; `git -C /tmp/l839m/m status --short` is empty.
+- **M-20 — what the rows taught before any code was trusted (01:06 to 01:20).** No fault of the CODE was found by a
+  row; the faults were of the ROWS, each read in its log and corrected: (1) three strings not closed and one
+  parenthesis broken by a patch (M-19). (2) Two setups typed from memory: a draft of two lines has 8 lines, not 9
+  (`Enter` on a draft that is not complete adds a line); the face of the line of an error has the length of ITS
+  message. The setup of a row is now what the row derives or a count it proves. (3) `(buffer-text "*tlisp-repl*")`:
+  the primitive takes no name (the text of the REPL is read after a switch, and the buffer that was current is put
+  back). (4) Two lists compared with `.toBe` where the row means `.toEqual` ("serializes to the same string": the
+  arrays were equal; a print in a COPY of the file under the kit showed it, `p3i4-probe-c-4.log`). (5) The note of an
+  unbound key in the insert state of another buffer (M-21). (6) The cursor read after a change of the mode, where the
+  change had moved it: the row reads the buffer as it is when the command runs. (7) In the real client: the keys
+  written before the client attached its listener of keys (` ez` lost: the first row of the file waited 20 s for a
+  prompt that never came); `Up` asked for the newest input AFTER an input was typed in the session: asked before.
+  The runs on the built tree: `p3i4-rows-1.log` (01:10:34: 21 pass, 5 fail), `-2.log` (01:12:09: 23 and 3), `-3.log`
+  (01:15:47: 24 and 2), `-4.log` (01:16:28: 25 and 1, the manual not yet written), `-5.log` (01:18:54: 26 pass; the
+  real client 1 pass and 2 fail), `p3i4-rows-client-2.log` (01:20:09: the real client 3 pass).
+- **M-21 — two facts measured by the rows, which changed the spec (a commit of its own).** (1) THE NOTE OF THE
+  UNBOUND KEY: on main, `C-l` in the insert state of a buffer of another mode says `Unbound key: C-l`; with the
+  binding of the mode in the tree it says `Unbound key in insert mode: C-l` (`p3i4-red-first-3.log` against
+  `p3i4-rows-1.log`): the handler of the insert state has two notes (`src/editor/handlers/insert-handler.ts`, lines
+  220 and 227) and writes the second for a key that a major mode binds somewhere. The same change came with `M-r`
+  in item 2 (its record). The buffer changes nothing in either case. C-8 says the two notes. (2) THE TABLE OF #502:
+  `p3i4-502-before.log` (01:20:35): `daemon-call-guard-scripts` 11 pass with the new file of the real client present
+  and classed nowhere. Its pattern (`ENTRY_IN_A_STRING`) reads a `join` whose LAST argument is `tmax`; the file of the
+  piece names the folder in the middle of a `join` (the file of the workspace). The first draft of C-11 and of the
+  census said the file had to be classed: corrected.
+- **M-22 — the inventories, the manual and the typechecks on the built tree (01:17 to 01:25).** (1) The two counting
+  files follow the command: `command-docstrings-429` (the callables 1785, the commands 290; `OF_839_P3I4`) and
+  `tlisp-repl-393` (1792); `p3i4-inventories-1.log` (01:18:12 to 01:18:45): 5 files, 5 green — `command-docstrings-429`
+  23 pass, `tlisp-repl-393` 25, `description-rules-447` 15, `manual-mode-keys-470` 6, `special-forms-428` 19. (2) The
+  manual: `@item C-l` in the table of the insert state of the REPL and two paragraphs; `tmax.info` built again from
+  it with `makeinfo --no-split` (exit 0, `p3i4-makeinfo-1.log`). (3) The typechecks: `typecheck-*-p3i4-rows.log`
+  (01:21:25 to 01:22:15): `src` exit 0, `test` exit 2, the whole exit 2 — one error, in a file of rows (an element of
+  a list typed `unknown`); the list typed as the tuple it is: `typecheck-*-p3i4-rows-2.log` (01:24:03 to 01:24:56):
+  `src`, `test` and the whole exit 0.
+- **M-23 — slips of the tab after M-15, named so that none is read as a defect of the editor.** (1) An anchor typed
+  with one parenthesis too many (the guard refused: nothing was written) and an anchor whose text was found after
+  the pieces of it were counted one by one. (2) A patch that replaced a fragment instead of a whole line broke a
+  parenthesis of the rows (M-19). (3) A file of rows written with `.toBe` on arrays (M-20). (4) A wait written as a
+  condition that always held was read again before its first run and replaced by the wait it meant. (5) The expected
+  value of an input was guessed in a first draft (`#<function …>`) and replaced by an input whose print the row knows.
+  (6) The first draft of the record and of the spec carried three counts typed from memory (M-15 (8)) and one wrong
+  reading of a probe (M-17).
+
 ## Round 1
 
 Not yet run.
