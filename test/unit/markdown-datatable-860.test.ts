@@ -969,6 +969,28 @@ describe("#860: t with rows marked (C-13)", () => {
     expect(rowsOf(ed)).toEqual([["note.md", 2, "todo", ["learning"]], ["daily.md", 1, "next", ["errand"]], ["daily.md", 0, "doing", []], ["daily.md", 3, "doing", []], ["note.md", 0, "doing", []], ["daily.md", 2, "completed", ["tmax"]], ["note.md", 1, "cancelled", []]]);
   });
 
+  test("an answer that changes nothing on the marked rows clears the marks too: a later t on another row asks for that row alone", async () => {
+    const ed = await editor();
+    open(ed);
+    goto(ed, "daily.md", 1);
+    const before = statSync(inFolder("daily.md"));
+    await ed.handleKey("x");
+    await ed.handleKey("t");
+    expect(prompt(ed)).toBe("Tags of 1 row (1 file not open in the editor: no undo): ");
+    expect(input(ed)).toBe("next errand");
+    await ed.handleKey("Enter"); // the answer as it stands
+    expect(statSync(inFolder("daily.md")).mtimeMs).toBe(before.mtimeMs); // the file is not touched
+    expect(marks(ed)).toEqual([]); // and the question is answered: the marks are cleared
+    expect(lines(ed)[0]).not.toContain("Marked");
+    expect(status(ed)).toBe("The tags are already those of the 1 heading: nothing was written");
+    // so the next t, on another row, is for that row alone
+    goto(ed, "daily.md", 0);
+    await ed.handleKey("t");
+    expect(prompt(ed)).toBe("Tags (1 file not open in the editor: no undo): ");
+    expect(input(ed)).toBe("todo tmax");
+    await ed.handleKey("Escape");
+  });
+
   test("rows marked that share a state: the prompt starts with it, first", async () => {
     const ed = await editor();
     open(ed);
