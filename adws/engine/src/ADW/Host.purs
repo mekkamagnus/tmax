@@ -24,6 +24,7 @@ module ADW.Host
   , removeDirIfEmpty
   , envNames
   , envValues
+  , hashText
   , realPath
   , exitCodeIs
   , removeFile
@@ -140,6 +141,10 @@ foreign import makeDirExclusive :: String -> Effect Boolean
 -- Removes a folder only when it holds exactly the files named (one this worker made and
 -- did not use). False when anything else is in it.
 foreign import removeDirWithOnly :: String -> Array String -> Effect Boolean
+
+-- The id Git gives to a TEXT (forty hexadecimal signs, of the content alone; nothing is written): the
+-- exit code and the id. A run alone is named by it (#881).
+foreign import hashText :: String -> Effect { code :: Int, out :: String }
 
 -- The path with every link and `..` resolved.
 foreign import realPath :: String -> Effect String

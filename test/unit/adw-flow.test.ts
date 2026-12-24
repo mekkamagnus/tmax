@@ -2546,10 +2546,13 @@ describe("adw flow, graded: one correction after final checks that fail on a fai
     const j = journal(b);
     expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final", "reopened", "corrected", "round", "verify", "verdict", "final"]);
     // the reopening is written after the round that failed; the correction is the FIRST request of the next round; that round's final check is its own
-    expect([j[4]!.round, j[5]!.round, j[5]!.request, j[6]!.round, j[9]!.round, j[9]!.request, j[9]!.exitCode]).toEqual([1, 2, "correct.2", 2, 2, "final.2", 0]);
+    // the reopening is written after the round that failed; the correction is the FIRST request of the next round — under an id that says
+    // what it follows (#882: `correct.<round>.after-final`; before this piece it was `correct.<round>`, the id that round's own correction
+    // needs when its check fails); that round's final check is its own
+    expect([j[4]!.round, j[5]!.round, j[5]!.request, j[6]!.round, j[9]!.round, j[9]!.request, j[9]!.exitCode]).toEqual([1, 2, "correct.2.after-final", 2, 2, "final.2", 0]);
     expect(j[6]!.candidate === j[0]!.candidate).toBe(false);
     expect(j[9]!.candidate).toBe(j[6]!.candidate);
-    expect(reserved(b).slice(before)).toEqual(["correct.2", "verify.2", "review.2", "final.2"]);
+    expect(reserved(b).slice(before)).toEqual(["correct.2.after-final", "verify.2", "review.2", "final.2"]);
     expect(roles(b).slice(askedBefore)).toEqual(["build", "verdict"]); // one correction and one review more: no second fix, no coach
     expect(text(join(b.wt, "made-by-the-model.txt"))).toBe("version two, mended by the correction\n");
     expect(loopOf(b)).toMatchObject({ state: "verified", rule: "verified", round: 2, reopened: 1, scores: [9, 9], next: "nothing: the loop is over" });
@@ -2568,6 +2571,40 @@ describe("adw flow, graded: one correction after final checks that fail on a fai
     expect(prompt).not.toContain("`final.2`"); // the round before is told; nothing of the round to come is there yet
     canonical(committed(b));
     committedIsPublic(b);
+  });
+
+  test("#882: a second correction in the round that a correction after failed final checks OPENED is launched under an id of its own: the two corrections are never one request, and the loop goes on instead of reading the old receipt", 240_000, () => {
+    const s = source();
+    // The final checks of round 1 fail; the reopening opens round 2 with a correction; the CHECK of round 2 fails too.
+    // The check of a round: its SECOND call (the check of round 2) fails on one name; the first (round 1) and the third (round 3) pass.
+    const verify = join(s.folder, "verify-fails-once.ts");
+    writeFileSync(verify, 'import { existsSync, readFileSync, writeFileSync } from "node:fs";\nconst c = import.meta.dir + "/verify-calls.txt";\nconst n = (existsSync(c) ? Number(readFileSync(c, "utf8")) : 0) + 1;\nwriteFileSync(c, String(n));\nif (n === 2) { console.log("(fail) test/unit/new.test.ts > fresh [3ms]"); console.log(" 1 fail"); process.exit(1); }\nconsole.log(" 1 pass");\n');
+    const final = finalStandIn(s, [[NEW_1], []]);
+    // The stand-in's answers are taken in order by role. build: the fix, then each correction — the one after the final checks writes the
+    // second text, the one the failed check of round 2 asks for writes the third. verdict: one review by round that has one (1 and 3: round 2
+    // has none, its check failed). No coach is asked: a FIRST failure of a check gets one correction with no coach.
+    script(s, { build: [versions[0], "version two, after the final checks\n", "version three, the second correction\n"], verdict: [V(9, "minor"), V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOnFinal(final, ["--check-verify", `bun ${verify}`]));
+    expect(r.all).toContain("is FAILED (final-checks-failed)");
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
+    // Before the piece the correction round 2 needed was `correct.2`: an id the ledger held as settled, read as `corrected` seconds after
+    // the check, never launched; the next round opened on the same candidate and the loop was BLOCKED `candidate-unchanged` (the pilot run
+    // 698e9b04: seq 23 and seq 27 of its journal, both `correct.5`).
+    expect(again.all).not.toContain("candidate-unchanged");
+    expect([again.code, again.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
+    const j = journal(b);
+    expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final", "reopened", "corrected", "round", "verify", "corrected", "round", "verify", "verdict", "final"]);
+    // The correction that opens round 2 follows the failed final checks: its id says so. The correction round 2 needs follows its failed
+    // check: `correct.2`. Two corrections in one round, two ids.
+    expect([j[5]!.round, j[5]!.request, j[8]!.round, j[8]!.request]).toEqual([2, "correct.2.after-final", 2, "correct.2"]);
+    // Both were LAUNCHED, each a run of its own: three builds of the model in all — the fix and TWO corrections. Before the piece there were
+    // two: the second correction was never launched, its id read as settled.
+    expect(reserved(b).filter((x) => x.startsWith("correct."))).toEqual(["correct.2.after-final", "correct.2"]);
+    expect(asked(b).filter((x) => x.role === "build").length).toBe(3);
+    expect(text(join(b.wt, "made-by-the-model.txt"))).toBe("version three, the second correction\n");
+    // Rounds 1 and 3 are reviewed (9 each); round 2 is not: its check failed, and a correction followed.
+    expect(loopOf(b)).toMatchObject({ state: "verified", rule: "verified", round: 3, reopened: 1, scores: [9, 9] });
+    canonical(committed(b));
   });
 
   test("with a baseline of main the correction is told the failures that main has NOT, alone: those the baseline has are named as allowed, under the first lines", 180_000, () => {
@@ -2616,7 +2653,8 @@ describe("adw flow, graded: one correction after final checks that fail on a fai
       expect([again.code, again.out, again.all]).toEqual([1, expect.stringContaining(`(reopened ${n} of 3): one correction more`), expect.stringContaining("is FAILED (final-checks-failed)")]);
     }
     expect(loopOf(b)).toMatchObject({ state: "failed", rule: "final-checks-failed", round: 4, reopened: 3, scores: [9, 9, 9, 9] });
-    expect(reserved(b).filter((x) => x.startsWith("final.") || x.startsWith("correct."))).toEqual(["final.1", "correct.2", "final.2", "correct.3", "final.3", "correct.4", "final.4"]);
+    // Each reopening opens its round with the correction that follows the failed final checks: `correct.<round>.after-final` (#882).
+    expect(reserved(b).filter((x) => x.startsWith("final.") || x.startsWith("correct."))).toEqual(["final.1", "correct.2.after-final", "final.2", "correct.3.after-final", "final.3", "correct.4.after-final", "final.4"]);
     const fourth = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
     expect([fourth.code, fourth.err]).toEqual([2, expect.stringContaining("The loop was opened again three times in this run: it is not opened again")]);
     expect(waysNamed(fourth.err)).toEqual(["--fresh"]);
@@ -2665,6 +2703,15 @@ const CHANCE_2 = "test/unit/other.test.ts > tab-g$-cut (a tab)"; // characters o
 const RED_1 = "test/unit/real.test.ts > broken by the change";
 const NOFILE_1 = "test/unit/nowhere.test.ts > the log names no file for it";
 const OLD_2 = "test/unit/old.test.ts > already on main";
+
+/** The id of a run alone SINCE #881 (2026-12-24): `alone.<check>.` and twelve hexadecimal signs, the id Git gives to what the run is
+ *  (the row, its pattern, the command as it is run, the pass and the tree). Before, a number of a pass: `alone.final.1.1`. A row that
+ *  pinned those numbers now matches the SHAPE and keeps the order — which is what it pinned. */
+const ANY_ALONE = /^alone\.final\.1\.[0-9a-f]{12}$/;
+/** The matcher of a list of reserved ids, where every run alone is any id of that shape, in its place. */
+const withAlone = (ids: string[]) => ids.map((id) => (/^alone\.final\.1\.\d+$/.test(id) ? expect.stringMatching(ANY_ALONE) : id));
+/** Every id of runs alone among those reserved, in their order. */
+const aloneIds = (b: Box, from = 0): string[] => reserved(b).slice(from).filter((x) => x.startsWith("alone."));
 
 /** A stand-in for the FINAL CHECKS of an operator AND for the command of a row alone, as `bun test` answers:
  *  `bun <it> <plan.json> <k>` is the suite: call `k` names the rows of `calls[k - 1]` as failing — the file of a row
@@ -2758,18 +2805,22 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     expect([j[3]!.exitCode, j[3]!.why]).toEqual([0, "3 failures: 1 in the baseline of main, 2 green alone (rows of chance): the receipt says exit code 1"]);
     expect(roles(b)).toEqual(["build", "verdict"]); // the fix and its review: no correction
     // each name was run alone under the id of the check it comes from: the name as printed named no row, its separator made wide named one
-    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "final.1", "alone.final.1.1", "alone.final.1.2", "alone.final.1.3", "alone.final.1.4"]);
-    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", "alone.final.1.2.log"))).toContain(`(pass) ${CHANCE_1} [1ms]`);
-    expect(JSON.parse(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", "alone.final.1.4.json"))).exitCode).toBe(0);
+    expect(reserved(b)).toEqual(withAlone(["patch.1", "verify.1", "review.1", "final.1", "alone.final.1.1", "alone.final.1.2", "alone.final.1.3", "alone.final.1.4"]));
+    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", `${aloneIds(b)[1]}.log`))).toContain(`(pass) ${CHANCE_1} [1ms]`);
+    expect(JSON.parse(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", `${aloneIds(b)[3]}.json`))).exitCode).toBe(0);
     // the record of the comparison names the rows of chance apart from what main has not
     expect(recordOf(b, "baseline-final.1.json")).toMatchObject({ request: "final.1", exitCode: 1, new: [], chance: [CHANCE_1, CHANCE_2], allowedByName: true });
     expect(recordOf(b, "baseline-final.1.json").failures).toEqual([CHANCE_1, CHANCE_2, OLD_2].sort());
     expect(recordOf(b, "alone-final.1.json")).toMatchObject({ request: "final.1", chance: [CHANCE_1, CHANCE_2], runs: [
-      { name: CHANCE_1, file: "test/unit/chance.test.ts", request: "alone.final.1.1", exitCode: 1, ran: 0, outcome: "not-made" },
-      { name: CHANCE_1, file: "test/unit/chance.test.ts", request: "alone.final.1.2", exitCode: 0, ran: 1, outcome: "green" },
-      { name: CHANCE_2, file: "test/unit/other.test.ts", request: "alone.final.1.3", exitCode: 1, ran: 0, outcome: "not-made" },
-      { name: CHANCE_2, file: "test/unit/other.test.ts", request: "alone.final.1.4", exitCode: 0, ran: 1, outcome: "green" },
+      { name: CHANCE_1, file: "test/unit/chance.test.ts", request: aloneIds(b)[0], exitCode: 1, ran: 0, outcome: "not-made" },
+      { name: CHANCE_1, file: "test/unit/chance.test.ts", request: aloneIds(b)[1], exitCode: 0, ran: 1, outcome: "green" },
+      { name: CHANCE_2, file: "test/unit/other.test.ts", request: aloneIds(b)[2], exitCode: 1, ran: 0, outcome: "not-made" },
+      { name: CHANCE_2, file: "test/unit/other.test.ts", request: aloneIds(b)[3], exitCode: 0, ran: 1, outcome: "green" },
     ] });
+    // The record names each run by the id the ledger reserved for it, and each id is of the shape of a run alone (#881).
+    expect(recordOf(b, "alone-final.1.json").runs.map((x: Record<string, any>) => x.request)).toEqual(aloneIds(b));
+    for (const id of aloneIds(b)) expect(id).toMatch(ANY_ALONE);
+    expect(new Set(aloneIds(b)).size).toBe(4);
     expect([loopOf(b).state, loopOf(b).rule]).toEqual(["verified", "verified"]);
     canonical(committed(b));
     committedIsPublic(b);
@@ -2788,12 +2839,12 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     const { box: b, r } = startWith(s, gradedOnAlone(standIn, true, ["--baseline", baseline]));
     expect([r.code, r.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
     expect(r.all).toContain("verified: 1 failures: 0 in the baseline of main, 1 green alone (rows of chance): the receipt says exit code 1");
-    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "final.1", "alone.final.1.1", "alone.final.1.2"]);
-    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", "alone.final.1.2.log"))).toContain(`(pass) ${bracketed} [1ms]`);
+    expect(reserved(b)).toEqual(withAlone(["patch.1", "verify.1", "review.1", "final.1", "alone.final.1.1", "alone.final.1.2"]));
+    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", `${aloneIds(b)[1]}.log`))).toContain(`(pass) ${bracketed} [1ms]`);
     // the pattern as printed named no row, the one with its separator made wide named the row: its last run is its answer
     expect(recordOf(b, "alone-final.1.json")).toMatchObject({ chance: [bracketed], runs: [
-      { name: bracketed, file: "test/unit/edge.test.ts", request: "alone.final.1.1", ran: 0, outcome: "not-made" },
-      { name: bracketed, file: "test/unit/edge.test.ts", request: "alone.final.1.2", ran: 1, outcome: "green" },
+      { name: bracketed, file: "test/unit/edge.test.ts", request: aloneIds(b)[0], ran: 0, outcome: "not-made" },
+      { name: bracketed, file: "test/unit/edge.test.ts", request: aloneIds(b)[1], ran: 1, outcome: "green" },
     ] });
     // the same final checks, with the name in the file of the baseline: allowed by name, nothing runs alone
     const { box: c, r: r2 } = startWith(s, gradedOnAlone(standIn, true, ["--baseline", baselineWhole]), {}, "1a2b3c4d", "bbbbbbbb", ids("1a2b3c4d", "bbbbbbbb"));
@@ -2811,7 +2862,7 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("is FAILED (final-checks-failed)")]);
     expect(r.all).toContain("BLOCKED: a failure that main has not: " + RED_1);
     expect(recordOf(b, "baseline-final.1.json")).toMatchObject({ new: [RED_1], chance: [CHANCE_1], allowedByName: false });
-    expect(reserved(b)).toEqual(["patch.1", "verify.1", "review.1", "final.1", "alone.final.1.1", "alone.final.1.2", "alone.final.1.3", "alone.final.1.4"]);
+    expect(reserved(b)).toEqual(withAlone(["patch.1", "verify.1", "review.1", "final.1", "alone.final.1.1", "alone.final.1.2", "alone.final.1.3", "alone.final.1.4"]));
     const before = asked(b).length;
     const again = cmd(["flow", "resume", ...withRun(b, ["--retry"])], gradedEnv(b));
     expect([again.code, again.all]).toEqual([0, expect.stringContaining("is VERIFIED (verified): the candidate was accepted and the final checks passed on it")]);
@@ -2820,6 +2871,78 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     const prompt = String(asked(b)[before]!.stdin);
     expect(leadOf(prompt)).toBe(LEAD + `- ${RED_1}\n\n(2 other failures are in the baseline of main (1) or green alone (1: a row of chance): allowed, not this correction's to mend.)`);
     expect(prompt).not.toContain(`- ${CHANCE_1}`);
+  });
+
+  test("#881: a run alone is known by WHAT IT RUNS: a pass of runs alone that a hold cut is resumed with another list, and no receipt of the pass before is read as the answer of a row it did not run", 240_000, () => {
+    const s = source();
+    // The final checks fail on two names main has not. The first pass: both GREEN alone (plan one). The allowance of calls
+    // ends the pass before its record is written — as the pilot run 698e9b04 was held after 22 runs alone. The second pass (the
+    // baseline of the run completed by the operator, the plan changed): the SAME two names are RED alone. The receipts of the
+    // first pass answer nothing of the second.
+    const first = { chance: [CHANCE_1, CHANCE_2], calls: [[CHANCE_1, CHANCE_2]] };
+    const standIn = aloneStandIn(s, first);
+    const planOne = join(s.folder, "plan-1.json");
+    const baseline = join(s.folder, "baseline.txt");
+    writeFileSync(baseline, BASELINE);
+    script(s, { build: [versions[0]], verdict: [V(9, "minor")] });
+    // SIX calls: the fix, its check, its review, the final checks, the first pattern of the first name (it names no row), and its second
+    // pattern — the run that ANSWERS the first name. The seventh (the first pattern of the second name) is held: the pass is cut with one
+    // answer standing under its number, as the pilot's was cut with twenty-two.
+    const { box: b, r } = startWith(s, gradedOnAlone(standIn, true, ["--baseline", baseline, "--calls", "6"]));
+    expect([r.code, r.all]).toEqual([6, expect.stringContaining("is HELD")]);
+    expect(existsSync(join(b.agents, b.ws, "runs", b.run, "alone-final.1.json"))).toBe(false); // the record of a cut pass is written by no one
+    const before = reserved(b).length;
+    // The pass before the hold: what it launched, and the ids it launched it under (kept to be compared with the second pass).
+    const heldIds = reserved(b).filter((x) => x.startsWith("alone."));
+    expect(heldIds.length).toBe(2); // the pattern that named no row, then the run that answers the first name
+    const answerOfFirst = heldIds[1]!;
+    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", `${answerOfFirst}.log`))).toContain(`(pass) ${CHANCE_1}`);
+    // The allowance is extended on record (the way of the lead, 2026-12-23 at 09:27: `task extend`); the plan of the stand-in changes.
+    const extended = cmd(["task", "extend", ...withRun(b, ["--by", "coordinator", "--calls", "5", "--reason", "the runs alone need their calls"]), "--no-ledger"], FAKE_ENV);
+    expect(extended.code).toBe(0);
+    writeFileSync(planOne, JSON.stringify({ red: [CHANCE_1, CHANCE_2], calls: [[CHANCE_1, CHANCE_2]] }));
+    const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    // THE CLAIM, first: two names red alone, that the pass before had found green — a failure that main has not. The engine before this
+    // piece read the receipt of the cut pass and said "green" for the first: this is where it is red.
+    expect([again.code, again.all]).toEqual([1, expect.stringContaining("BLOCKED: a failure that main has not: " + CHANCE_1)]);
+    expect(again.all).not.toContain("green alone (rows of chance)");
+    const record = recordOf(b, "alone-final.1.json");
+    expect([record.chance, record.red.map((name: string) => name)]).toEqual([[], [CHANCE_1, CHANCE_2]]);
+    // The second pass is ANOTHER pass: four runs were reserved under it (the two patterns of each name), and none of its ids is an id
+    // of the pass the hold cut — the row the first pass answered green was RUN AGAIN, under an id of its own, and found red.
+    const secondIds = reserved(b).slice(before).filter((x) => x.startsWith("alone."));
+    expect(secondIds.length).toBe(4);
+    for (const id of secondIds) expect(heldIds).not.toContain(id);
+    const answerOfFirstAgain = secondIds[1]!;
+    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", `${answerOfFirstAgain}.log`))).toContain(`(fail) ${CHANCE_1}`);
+    expect(text(join(b.agents, b.ws, "runs", b.run, "p2-task", "receipts", `${answerOfFirst}.log`))).toContain(`(pass) ${CHANCE_1}`); // the old receipt is untouched: it is simply not read
+    // Then HOW a run is named: by what it is — `alone.<check>.` and twelve hexadecimal signs, never a number of a pass; two runs, two ids.
+    for (const id of [...heldIds, ...secondIds]) expect(id).toMatch(/^alone\.final\.1\.[0-9a-f]{12}$/);
+    expect(new Set([...heldIds, ...secondIds]).size).toBe(6);
+    expect(recordOf(b, "baseline-final.1.json")).toMatchObject({ new: [CHANCE_1, CHANCE_2].sort(), chance: [], allowedByName: false });
+  });
+
+  test("#881, the other side (a GUARD, green on the engine before the piece too): a pass that a STOP cut — no hold between — is the SAME pass at the resume: what ran before is not run again, and its answer stands; the fix must not make every resume a new pass, for a run alone costs a call", 240_000, () => {
+    const s = source();
+    // The final checks fail on one name main has not; its two patterns are the answer (the first names no row). The command is stopped by
+    // the hook after the final checks settle and before the runs alone — or in the middle of them is a hold only; so: the stop comes first,
+    // the resume makes the whole pass, and the pass is counted by its reservations: four at most (two by name), never one more.
+    const standIn = aloneStandIn(s, { chance: [CHANCE_1], calls: [[CHANCE_1]] });
+    const baseline = join(s.folder, "baseline.txt");
+    writeFileSync(baseline, BASELINE);
+    script(s, { build: [versions[0]], verdict: [V(9, "minor")] });
+    const { box: b, r } = startWith(s, gradedOnAlone(standIn, true, ["--baseline", baseline]), { ADW_TEST_STOP_AFTER: "final" });
+    expect(r.all).toContain("STOPPED BY THE TEST HOOK");
+    const [before, idsBefore] = [reserved(b).length, reserved(b).filter((x) => x.startsWith("alone."))];
+    const again = cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b));
+    // A run that ends within its flow is DONE (the wording of a run that ends in one command; `VERIFIED` is that of a reopening).
+    expect([again.code, again.all]).toEqual([0, expect.stringContaining("the final checks passed on it")]);
+    // No hold since the pass opened: the number of the pass is the same. Nothing of the pass is made twice.
+    const idsAfter = reserved(b).slice(before).filter((x) => x.startsWith("alone."));
+    for (const id of idsAfter) expect(idsBefore).not.toContain(id);
+    expect(idsBefore.length + idsAfter.length).toBe(2); // the pattern that named no row, the run that answers: once each
+    expect(recordOf(b, "alone-final.1.json")).toMatchObject({ chance: [CHANCE_1], red: [] });
+    expect(loopOf(b).loop ?? loopOf(b)).toMatchObject({ state: "verified", rule: "verified" });
   });
 
   test("`--retry` on a loop that FAILED its final checks RE-JUDGES FIRST when the resume gives --check-alone to a run started without it: each name main has not is run alone on the candidate the round pinned; every one green makes the loop VERIFIED (`rejudged`), with no correction, no model asked and no reopening spent; the command is kept with the run", 240_000, () => {
@@ -2842,7 +2965,7 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final", "rejudged"]);
     expect([j[4]!.round, j[4]!.request, j[4]!.exitCode, j[4]!.candidate]).toEqual([1, "final.1", 0, j[0]!.candidate]);
     expect(loopOf(b)).toMatchObject({ state: "verified", rule: "rejudged", round: 1, reopened: 0, scores: [9], next: "nothing: the loop is over" });
-    expect(reserved(b).slice(reservedBefore)).toEqual(["alone.final.1.1", "alone.final.1.2", "alone.final.1.3", "alone.final.1.4"]);
+    expect(reserved(b).slice(reservedBefore)).toEqual(withAlone(["alone.final.1.1", "alone.final.1.2", "alone.final.1.3", "alone.final.1.4"]));
     expect(asked(b).length).toBe(askedBefore); // no model was asked
     expect(recordOf(b, "alone-final.1.json").chance).toEqual([CHANCE_1, CHANCE_2]);
     // the command the resume gave is kept with the run: a later resume needs it no more
@@ -2871,10 +2994,11 @@ describe("adw flow, graded: a failure that main has not is measured ALONE before
     expect(j.map((e) => e.kind)).toEqual(["round", "verify", "verdict", "final", "rejudged", "reopened", "corrected", "round", "verify", "verdict", "final"]);
     expect([j[4]!.exitCode, j[4]!.findings, j[5]!.round]).toEqual([1, [NOFILE_1, RED_1], 1]);
     // the record: the name without a file was not run; the red one took two tries (the pattern as printed named no row), and its LAST run is its answer
+    const rejudged = aloneIds(b); // the ids of the runs alone of the re-judgement (none other ran), as the ledger reserved them
     expect(recordOf(b, "alone-final.1.json").runs.map((x: Record<string, any>) => [x.name, x.file, x.request, x.outcome, x.why])).toEqual([
       [NOFILE_1, "", "", "not-made", "the log of the check names no file for it"],
-      [RED_1, "test/unit/real.test.ts", "alone.final.1.1", "not-made", "the pattern named no row"],
-      [RED_1, "test/unit/real.test.ts", "alone.final.1.2", "red", "red alone: the line of the row"],
+      [RED_1, "test/unit/real.test.ts", rejudged[0], "not-made", "the pattern named no row"],
+      [RED_1, "test/unit/real.test.ts", rejudged[1], "red", "red alone: the line of the row"],
     ]);
     expect(recordOf(b, "alone-final.1.json")).toMatchObject({ chance: [], red: [RED_1], notMade: [NOFILE_1] }); // a try is not an answer
     const prompt = String(asked(b)[before]!.stdin);

@@ -49,13 +49,13 @@ import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkN
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
 import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, againLimit, afterFinalChecks, askId, baseId, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
-import ADW.Flow.Baseline (failuresOf, fileOf, fresh, isNoneGiven, namesOf, noneGiven, patternsFor, ranOf) as B
+import ADW.Flow.Baseline (aloneIdOf, aloneText, failuresOf, fileOf, fresh, isNoneGiven, namesOf, noneGiven, patternsFor, ranOf) as B
 import ADW.Flow.Frozen (make, release, sweep) as Frozen
 import ADW.Flow.Printed (apartOf, headerOf, windowOf) as P
 import ADW.Flow.Research (Research, parseResearch, researchText, toMeasure) as R
 import ADW.Flow.Limits (limitOf, limits, minutesText, mostOf, needsOf, recipesIn, stagesOf, usesOf, whyOf) as Lm
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
-import ADW.Host (appendLine, copyFile, getEnv, gitIn, listDir, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, runLogged, writePrivateExclusive)
+import ADW.Host (appendLine, copyFile, getEnv, gitIn, hashText, listDir, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, runLogged, writePrivateExclusive)
 import ADW.Json (decArrStr, decInt, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
 import ADW.Ledger (releaseLock, syncRun, takeLock)
@@ -1283,7 +1283,7 @@ rejudgeOf ctx flags kept l = do
                   pure (Right "correction")
               | otherwise -> do
                   printedM <- readIfThere (ctx.dir <> "/receipts/" <> request <> ".log")
-                  rE <- aloneAll ctx flags kept.flow kept.worktree request (targetsOf (fromMaybe "" printedM) names) command
+                  rE <- aloneAll ctx flags kept.flow kept.worktree request l.candidate (targetsOf (fromMaybe "" printedM) names) command
                   case rE of
                     Left _ -> pure (Right "stopped")
                     Right runs -> do
@@ -3225,8 +3225,9 @@ commandOf fl name = fromMaybe [] (map (_.argv) (find (\c -> c.name == name) fl.c
 -- 2026-12-21 ended on rows that fail only in a whole run under load: three names that the baseline of the run held
 -- not, each green alone. The rule of scripts/main-baseline.ts alone: a name that is new is run alone once before it is
 -- called new. The engine knows no runner: the OPERATOR gives the command of a row alone (`--check-alone`), with
--- `{file}`, `{name}` and `{pattern}` in it, and a run alone is a check of the ledger under `alone.<check>.<n>`: a
--- receipt, no tokens, no lock of the machine. What a run alone says is read from its receipt (ADW.Flow.Baseline):
+-- `{file}`, `{name}` and `{pattern}` in it, and a run alone is a check of the ledger under `alone.<check>.<12 hex>`
+-- — the id of WHAT THE RUN IS (#881: `runAlone`, `aloneAll`): a receipt, no tokens, no lock of the machine.
+-- What a run alone says is read from its receipt (ADW.Flow.Baseline):
 -- red on the line of the row; green when it ended well and names no failing test; anything else is NOT MADE, and
 -- the name stays one that main has not.
 
@@ -3288,98 +3289,122 @@ aloneWord file name pattern word =
     (StrR.replaceAll (Pattern "{name}") (Replacement name) (StrR.replaceAll (Pattern "{pattern}") (Replacement pattern) word))
 
 -- ONE try of one name: the command of the operator in the worktree of the run, a check of the ledger under
--- `alone.<check>.<n>`. A request that settled (now, or before: a resume finds it) is read from its receipt, never from
--- the exit of the dispatch. One that did not settle ends the command as a check of the loop does: the loop stands
--- where it stood, and `flow resume` goes on from the journal.
-runAlone :: Ctx -> Flags -> Flow -> Worktree -> String -> Int -> { name :: String, file :: String, pattern :: String } -> Array String -> Effect (Either String AloneRun)
-runAlone ctx flags fl wt check n row command = do
+-- `alone.<check>.<twelve signs>` — the id of WHAT THE RUN IS (#881, 2026-12-24: `ADW.Flow.Baseline.aloneText`:
+-- the row, its pattern, the command as it is run and the tree it runs on). A request that settled (now, or
+-- before: a resume finds it) is read from its receipt, never from the exit of the dispatch: it is the same run.
+-- Before this the id was a NUMBER in a pass, from 1 at each pass; a second pass with another list read the
+-- receipts of the first as the answers of other rows (the pilot run 698e9b04: `alone.final.3.1` on disk is the
+-- run of `#201`, and the record of that check says it is `#470`, not made). One that did not settle ends the
+-- command as a check of the loop does: the loop stands where it stood, and `flow resume` goes on.
+runAlone :: Ctx -> Flags -> Flow -> Worktree -> String -> String -> { name :: String, file :: String, pattern :: String } -> Array String -> Effect (Either String AloneRun)
+runAlone ctx flags fl wt check candidate row command = do
   let
-    request = "alone." <> check <> "." <> show n
-
     argv = map (aloneWord row.file row.name row.pattern) command
 
-    ask =
-      (loopRequest flags fl "alone" "" request "check" "the row alone" Build)
-        { question = "the row `" <> Str.take 80 row.name <> "` alone, for `" <> check <> "` (run " <> show n <> ", the pattern `" <> Str.take 60 row.pattern <> "`)" }
-  log ("a failure that main has not is run alone: `" <> Str.take 100 row.name <> "` (the pattern `" <> Str.take 80 row.pattern <> "`), `" <> joinWith " " argv <> "`")
-  out <- dispatch (ctx { childCwd = wt.path }) ask false argv
-  if out.kind == "settled" || out.kind == "settled-before" then do
-    codeM <- readIfThere (ctx.dir <> "/receipts/" <> request <> ".json")
-    printedM <- readIfThere (ctx.dir <> "/receipts/" <> request <> ".log")
-    let
-      code = case codeM of
-        Nothing -> 0
-        Just text -> either (const 0) identity (Json.parse text >>= decObj "the receipt" >>= decInt "exitCode")
+  hashed <- hashText (B.aloneText { name: row.name, file: row.file, pattern: row.pattern, words: argv, candidate })
+  case B.aloneIdOf check hashed.out of
+    Nothing -> do
+      log ("the row `" <> Str.take 100 row.name <> "` is NOT run alone: Git gave no id of what the run is (" <> Str.take 120 hashed.out <> "): nothing is launched")
+      pure (Right { name: row.name, file: row.file, request: "", exitCode: 0, ran: 0, outcome: "not-made", why: "Git gave no id of the run: nothing was launched" })
+    Just request -> do
+      let
+        ask =
+          (loopRequest flags fl "alone" "" request "check" "the row alone" Build)
+            { question = "the row `" <> Str.take 80 row.name <> "` alone, for `" <> check <> "` (the pattern `" <> Str.take 60 row.pattern <> "`)" }
+      log ("a failure that main has not is run alone: `" <> Str.take 100 row.name <> "` (the pattern `" <> Str.take 80 row.pattern <> "`), `" <> joinWith " " argv <> "`")
+      out <- dispatch (ctx { childCwd = wt.path }) ask false argv
+      if out.kind == "settled" || out.kind == "settled-before" then do
+        codeM <- readIfThere (ctx.dir <> "/receipts/" <> request <> ".json")
+        printedM <- readIfThere (ctx.dir <> "/receipts/" <> request <> ".log")
+        let
+          code = case codeM of
+            Nothing -> 0
+            Just text -> either (const 0) identity (Json.parse text >>= decObj "the receipt" >>= decInt "exitCode")
 
-      printed = fromMaybe "" printedM
+          printed = fromMaybe "" printedM
 
-      ran = fromMaybe 0 (B.ranOf printed)
+          ran = fromMaybe 0 (B.ranOf printed)
 
-      red = elem row.name (B.failuresOf printed)
+          red = elem row.name (B.failuresOf printed)
 
-      outcome
-        | red = "red"
-        | ran > 1 = "not-made"
-        | ran == 0 = "not-made"
-        | code == 0 = "green"
-        | otherwise = "not-made"
+          outcome
+            | red = "red"
+            | ran > 1 = "not-made"
+            | ran == 0 = "not-made"
+            | code == 0 = "green"
+            | otherwise = "not-made"
 
-      why
-        | red = "red alone: the line of the row"
-        | ran > 1 = "the pattern names " <> show ran <> " rows: not one"
-        | ran == 0 = "the pattern named no row"
-        | code == 0 = "green alone: the run ended well and names no failing test"
-        | otherwise = "the run ended with exit code " <> show code <> " and no line of the row"
-    log ("`" <> request <> "`: " <> outcome <> " (exit code " <> show code <> ", " <> show ran <> " row(s) ran): " <> why)
-    pure
-      ( Right
-          { name: row.name
-          , file: row.file
-          , request
-          , exitCode: code
-          , ran
-          , outcome
-          , why
-          }
-      )
-  else do
-    _ <- mirror ctx flags
-    stop
-      (if out.code == 0 then 3 else out.code)
-      [ (if out.kind == "held" then "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD: the request `" else "the loop stops here: the request `")
-          <> request
-          <> "` was not launched ("
-          <> out.kind
-          <> ")."
-      , "what ends it is on record (an extension, an approval); then `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run
-          <> "` goes on from the journal of the loop."
-      ]
-    pure (Left "the command was stopped")
+          why
+            | red = "red alone: the line of the row"
+            | ran > 1 = "the pattern names " <> show ran <> " rows: not one"
+            | ran == 0 = "the pattern named no row"
+            | code == 0 = "green alone: the run ended well and names no failing test"
+            | otherwise = "the run ended with exit code " <> show code <> " and no line of the row"
+        log ("`" <> request <> "`: " <> outcome <> " (exit code " <> show code <> ", " <> show ran <> " row(s) ran): " <> why)
+        pure
+          ( Right
+              { name: row.name
+              , file: row.file
+              , request
+              , exitCode: code
+              , ran
+              , outcome
+              , why
+              }
+          )
+      else do
+        _ <- mirror ctx flags
+        stop
+          (if out.code == 0 then 3 else out.code)
+          [ (if out.kind == "held" then "the loop in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is HELD: the request `" else "the loop stops here: the request `")
+              <> request
+              <> "` was not launched ("
+              <> out.kind
+              <> ")."
+          , "what ends it is on record (an extension, an approval); then `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run
+              <> "` goes on from the journal of the loop."
+          ]
+        pure (Left "the command was stopped")
 
 -- EVERY name given, run alone for a check that settled and failed: the patterns of a name in order until one names
--- rows (`ADW.Flow.Baseline.patternsFor`); a name whose log names no file is not made. `n` numbers the runs of that
--- check, one id by run. When every name has its answer the record of the check is written (`aloneRecordFile`): one
--- that is there already stands.
-aloneAll :: Ctx -> Flags -> Flow -> Worktree -> String -> Array { name :: String, file :: String } -> Array String -> Effect (Either String (Array AloneRun))
-aloneAll ctx flags fl wt check targets command = go 1 [] targets
+-- rows (`ADW.Flow.Baseline.patternsFor`); a name whose log names no file is not made. Each run is named by what
+-- it is (#881: `runAlone`), on the tree CANDIDATE, the one the check ran on. When every name has its answer
+-- the record of the check is written (`aloneRecordFile`): one that is there already stands.
+--
+-- A PASS, and what closes it (#881). A receipt of a run alone answers in the pass that made it and in no other:
+-- a pass ends when the record of the check is written; it is CUT when a hold of the task ends the command —
+-- and between a hold and the resume that follows it the operator acts on the run (an extension, the baseline
+-- completed by hand, a file of the worktree rebuilt). So the number of holds the ledger of the task holds
+-- (`t.holds`) names the pass: it is read when the pass opens, and every id of the pass carries it. A resume
+-- with no hold between (a stop, a kill) reads the same number: the pass goes on and its receipts stand. After
+-- a hold the number is another: the pass that follows is another pass, and none of the receipts of the pass
+-- before is read as the answer of a row. In the pilot run 698e9b04 the pass before the hold left 22 receipts
+-- under `alone.final.3.*`; the pass after it read them as it went.
+aloneAll :: Ctx -> Flags -> Flow -> Worktree -> String -> String -> Array { name :: String, file :: String } -> Array String -> Effect (Either String (Array AloneRun))
+aloneAll ctx flags fl wt check candidate targets command = do
+  tE <- readLedger ctx
+  let
+    -- A ledger that cannot be read numbers no pass: the runs are made, and none of a pass before is trusted.
+    holds = either (const 0) (_.holds) tE
+  go holds [] targets
   where
-  go n runs rest = case uncons rest of
+  go holds runs rest = case uncons rest of
     Nothing -> keep (Right runs)
     Just { head: t, tail: more }
-      | t.file == "" -> go n (runs <> [ notMade t "the log of the check names no file for it" ]) more -- no request, no number
-      | otherwise -> try n runs t more (B.patternsFor t.name)
+      | t.file == "" -> go holds (runs <> [ notMade t "the log of the check names no file for it" ]) more -- no request, no id
+      | otherwise -> try holds runs t more (B.patternsFor t.name)
 
   -- The patterns of one name in order. The one that named no row is followed by the next, where there is one;
   -- anything else is the answer of the name.
-  try n' runs' t' more' ps = case uncons ps of
-    Nothing -> go (n' + 1) runs' more' -- `patternsFor` always gives one
+  try holds runs' t' more' ps = case uncons ps of
+    Nothing -> go holds runs' more' -- `patternsFor` always gives one
     Just { head: p, tail: left } -> do
-      rE <- runAlone ctx flags fl wt check n' { name: t'.name, file: t'.file, pattern: p } command
+      rE <- runAlone ctx flags fl wt check (show holds <> "\n" <> candidate) { name: t'.name, file: t'.file, pattern: p } command
       case rE of
         Left why -> pure (Left why)
         Right r
-          | r.outcome == "not-made" && r.ran == 0, Just _ <- uncons left -> try (n' + 1) (runs' <> [ r ]) t' more' left
-          | otherwise -> go (n' + 1) (runs' <> [ r ]) more'
+          | r.outcome == "not-made" && r.ran == 0, Just _ <- uncons left -> try holds (runs' <> [ r ]) t' more' left
+          | otherwise -> go holds (runs' <> [ r ]) more'
 
   notMade t why ={ name: t.name, file: "", request: "", exitCode: 0, ran: 0, outcome: "not-made", why }
 
@@ -3847,7 +3872,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
                   if not fresh.withBaseline || length fresh.new == 0 then next l
                     else do
                       printedM <- readIfThere (ctx.dir <> "/receipts/" <> L.requestId l <> ".log")
-                      rE <- aloneAll ctx flags fl wt (L.requestId l) (targetsOf (fromMaybe "" printedM) fresh.new) command
+                      rE <- aloneAll ctx flags fl wt (L.requestId l) l.candidate (targetsOf (fromMaybe "" printedM) fresh.new) command
                       case rE of
                         Left _ -> pure unit -- the command was stopped: nothing is judged
                         -- A run alone that changed the worktree is no measure of the candidate: it is read again.

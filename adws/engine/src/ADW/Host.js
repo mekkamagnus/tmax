@@ -541,6 +541,15 @@ export const gitCommitTree = (repo) => (tree) => (parent) => () => {
   return { code: r.status ?? 1, out: r.stdout.toString() };
 };
 
+// The id Git gives to a TEXT (`git hash-object --stdin --no-filters`): forty hexadecimal signs, of the
+// content alone — the same text gives the same id in every folder and under any configuration
+// (measured 2026-12-24 from three folders, with core.autocrlf and a filter set). Nothing is written:
+// `-w` is what stores the object, and it is not given. A run alone is named by the id of what it runs (#881).
+export const hashText = (text) => () => {
+  const r = spawnSync("git", ["hash-object", "--stdin", "--no-filters"], { input: text, encoding: "utf8" });
+  return { code: r.status ?? 1, out: r.stdout.toString() };
+};
+
 // The path with every link and `..` of it resolved.
 export const realPath = (path) => () => fs.realpathSync(path);
 

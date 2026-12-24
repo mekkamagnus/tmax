@@ -18,7 +18,7 @@ import Data.String.Pattern (Pattern(..), Replacement(..))
 import Data.Traversable (traverse)
 
 import ADW.Flow (Criterion, Recipe, StepKind(..), parseCriterion, recipeOf)
-import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, askId, baseId, blankEvent, decodeEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, requestId, ruleSaid, withLoop)
+import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, afterFinalChecks, askId, baseId, blankEvent, decodeEvent, emptyLoop, foldEvents, parseCoach, parseVerdict, requestId, ruleSaid, withLoop)
 import Test.Support (Case, describe, expectEq, expectTrue, failWith, it)
 
 c1 :: Criterion
@@ -110,6 +110,55 @@ journalOfB30cd8e3At0939 =
 -- `final.6`, exit code 1). The engine then ended the loop `failed` (`final-checks-failed`) a second time. Two reopenings
 -- were spent (seq 8 and seq 25). Its final checks named 25 failures: 22 in the baseline of the run and 3 that main has
 -- not there; each of the three is green alone in the worktree of the run (measured 2026-12-22 at 00:40).
+-- The journal of the pilot run `698e9b04` of the workspace `ae8c1582` (#499, the third run; the first the engine ended
+-- VERIFIED by itself), as the engine left it on 2026-12-23 at 11:43:47: forty events, seq 0 to 39, copied line for line.
+-- It holds the defect of #882 as the engine wrote it: seq 23 is the correction that opened round 5 after the final checks of
+-- round 4 failed (`reopened` at seq 22), and seq 27 is the `corrected` the loop wrote when the check of round 5 failed —
+-- the same request, `correct.5`, with no correction between the two. A journal is read as it was written: the fold
+-- names no id of its own for an event that is there already.
+journalOf698e9b04At1143 :: Array String
+journalOf698e9b04At1143 =
+  [ "{\"v\":1,\"seq\":0,\"at\":1797957344187,\"kind\":\"build\",\"round\":1,\"request\":\"build.1\",\"exitCode\":0,\"candidate\":\"e8efb70e07dd9bf9a655f14311d30bf58df8894e\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":1,\"at\":1797957344286,\"kind\":\"round\",\"round\":1,\"request\":\"\",\"exitCode\":0,\"candidate\":\"e8efb70e07dd9bf9a655f14311d30bf58df8894e\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":2,\"at\":1797958935273,\"kind\":\"verify\",\"round\":1,\"request\":\"verify.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":3,\"at\":1797959095089,\"kind\":\"verdict\",\"round\":1,\"request\":\"review.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":5,\"blocking\":1,\"major\":2,\"minor\":1,\"unmet\":2,\"findings\":[\"F1\",\"F2\",\"F3\",\"F4\"],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":4,\"at\":1797959409674,\"kind\":\"coach\",\"round\":1,\"request\":\"coach.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"below-the-bar\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":5,\"at\":1797960001243,\"kind\":\"corrected\",\"round\":1,\"request\":\"correct.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":6,\"at\":1797960001600,\"kind\":\"build\",\"round\":2,\"request\":\"build.2\",\"exitCode\":0,\"candidate\":\"6e08cf3a4c828797ff5ee37196d1221eaa05c576\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":7,\"at\":1797960001738,\"kind\":\"round\",\"round\":2,\"request\":\"\",\"exitCode\":0,\"candidate\":\"6e08cf3a4c828797ff5ee37196d1221eaa05c576\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":8,\"at\":1797960525073,\"kind\":\"verify\",\"round\":2,\"request\":\"verify.2\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":9,\"at\":1797960579210,\"kind\":\"corrected\",\"round\":2,\"request\":\"correct.2\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":10,\"at\":1797960579595,\"kind\":\"build\",\"round\":3,\"request\":\"build.3\",\"exitCode\":0,\"candidate\":\"10edec91e89bed2f3977787a6a97b0b5ce398293\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":11,\"at\":1797960579731,\"kind\":\"round\",\"round\":3,\"request\":\"\",\"exitCode\":0,\"candidate\":\"10edec91e89bed2f3977787a6a97b0b5ce398293\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":12,\"at\":1797961109927,\"kind\":\"verify\",\"round\":3,\"request\":\"verify.3\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":13,\"at\":1797961313650,\"kind\":\"verdict\",\"round\":3,\"request\":\"review.3\",\"exitCode\":0,\"candidate\":\"\",\"score\":9,\"blocking\":0,\"major\":0,\"minor\":1,\"unmet\":0,\"findings\":[\"F1\"],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":14,\"at\":1797990009402,\"kind\":\"final\",\"round\":3,\"request\":\"final.3\",\"exitCode\":1,\"candidate\":\"10edec91e89bed2f3977787a6a97b0b5ce398293\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":15,\"at\":1797990214213,\"kind\":\"reopened\",\"round\":3,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":16,\"at\":1797990287866,\"kind\":\"corrected\",\"round\":4,\"request\":\"correct.4\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":17,\"at\":1797990288206,\"kind\":\"build\",\"round\":4,\"request\":\"build.4\",\"exitCode\":0,\"candidate\":\"984513c340aeeed23cc72eb95da273c4c1ce043d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":18,\"at\":1797990288304,\"kind\":\"round\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"984513c340aeeed23cc72eb95da273c4c1ce043d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":19,\"at\":1797990615734,\"kind\":\"verify\",\"round\":4,\"request\":\"verify.4\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":20,\"at\":1797990941345,\"kind\":\"verdict\",\"round\":4,\"request\":\"review.4\",\"exitCode\":0,\"candidate\":\"\",\"score\":9,\"blocking\":0,\"major\":0,\"minor\":2,\"unmet\":0,\"findings\":[\"F1\",\"F2\"],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":21,\"at\":1797992723668,\"kind\":\"final\",\"round\":4,\"request\":\"final.4\",\"exitCode\":1,\"candidate\":\"984513c340aeeed23cc72eb95da273c4c1ce043d\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":22,\"at\":1797992905091,\"kind\":\"reopened\",\"round\":4,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":23,\"at\":1797993087997,\"kind\":\"corrected\",\"round\":5,\"request\":\"correct.5\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":24,\"at\":1797993088338,\"kind\":\"build\",\"round\":5,\"request\":\"build.5\",\"exitCode\":0,\"candidate\":\"43bd5c70e057dff8822345741e7cdddca65da4d6\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":25,\"at\":1797993088475,\"kind\":\"round\",\"round\":5,\"request\":\"\",\"exitCode\":0,\"candidate\":\"43bd5c70e057dff8822345741e7cdddca65da4d6\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":26,\"at\":1797993514460,\"kind\":\"verify\",\"round\":5,\"request\":\"verify.5\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":27,\"at\":1797993514518,\"kind\":\"corrected\",\"round\":5,\"request\":\"correct.5\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":28,\"at\":1797993514845,\"kind\":\"build\",\"round\":6,\"request\":\"build.6\",\"exitCode\":0,\"candidate\":\"43bd5c70e057dff8822345741e7cdddca65da4d6\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":29,\"at\":1797993514975,\"kind\":\"round\",\"round\":6,\"request\":\"\",\"exitCode\":0,\"candidate\":\"43bd5c70e057dff8822345741e7cdddca65da4d6\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":30,\"at\":1797994611356,\"kind\":\"reopened\",\"round\":6,\"request\":\"\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":31,\"at\":1797994611861,\"kind\":\"build\",\"round\":7,\"request\":\"build.7\",\"exitCode\":0,\"candidate\":\"5871d9bf9af5e7324470e772e2f440ed06cb6710\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":32,\"at\":1797994611990,\"kind\":\"round\",\"round\":7,\"request\":\"\",\"exitCode\":0,\"candidate\":\"5871d9bf9af5e7324470e772e2f440ed06cb6710\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":33,\"at\":1797994996787,\"kind\":\"verify\",\"round\":7,\"request\":\"verify.7\",\"exitCode\":1,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":34,\"at\":1797995253334,\"kind\":\"corrected\",\"round\":7,\"request\":\"correct.7\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":35,\"at\":1797995253641,\"kind\":\"build\",\"round\":8,\"request\":\"build.8\",\"exitCode\":0,\"candidate\":\"6a69ad10eee6b62281a7bb1291e83d68a4b2bd5b\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":36,\"at\":1797995253740,\"kind\":\"round\",\"round\":8,\"request\":\"\",\"exitCode\":0,\"candidate\":\"6a69ad10eee6b62281a7bb1291e83d68a4b2bd5b\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":37,\"at\":1797995650567,\"kind\":\"verify\",\"round\":8,\"request\":\"verify.8\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":38,\"at\":1797995853624,\"kind\":\"verdict\",\"round\":8,\"request\":\"review.8\",\"exitCode\":0,\"candidate\":\"\",\"score\":9,\"blocking\":0,\"major\":0,\"minor\":1,\"unmet\":0,\"findings\":[\"F1\"],\"state\":\"\",\"rule\":\"\",\"why\":\"\",\"limit\":0}"
+  , "{\"v\":1,\"seq\":39,\"at\":1797997413243,\"kind\":\"final\",\"round\":8,\"request\":\"final.8\",\"exitCode\":0,\"candidate\":\"6a69ad10eee6b62281a7bb1291e83d68a4b2bd5b\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"93 failures: 91 in the baseline of main, 2 green alone (rows of chance): the receipt says exit code 1\",\"limit\":0}"
+  ]
 journalOfB30cd8e3At1901 :: Array String
 journalOfB30cd8e3At1901 =
   [ "{\"v\":1,\"seq\":0,\"at\":1797607705093,\"kind\":\"build\",\"round\":1,\"request\":\"build.1\",\"exitCode\":0,\"candidate\":\"\",\"score\":0,\"blocking\":0,\"major\":0,\"minor\":0,\"unmet\":0,\"findings\":[],\"state\":\"\",\"rule\":\"\",\"why\":\"\"}"
@@ -405,17 +454,21 @@ cases =
         expectEq "one correction, for the failures main has not" (CorrectRound "final-checks-failed") l1.phase
         expectEq "in the next round" 2 l1.round
         expectEq "reopened once" 1 l1.reopened
-        expectEq "the id of the correction" "correct.2" (requestId l1)
+        -- The id it asks under says what it follows (#882): `correct.<round>` is the correction after a review or a coach, and may be
+        -- taken in this round already; this one is `correct.<round>.after-final`.
+        expectEq "the id of the correction" "correct.2.after-final" (requestId l1)
         expectEq "the candidate that failed is kept" "aaaa" l1.candidate
         -- The correction is a job of the loop: asked again when its limit of tokens in flight ends it (#739).
-        l1' <- folded (first <> [ at 4 "reopened" (_ { round = 1 }), at 5 "extended" (_ { round = 2, request = "correct.2", exitCode = 125, limit = 9000 }) ])
+        l1' <- folded (first <> [ at 4 "reopened" (_ { round = 1 }), at 5 "extended" (_ { round = 2, request = "correct.2.after-final", exitCode = 125, limit = 9000 }) ])
         expectEq "asked again once" 1 l1'.again
         expectEq "at the limit the event names" 9000 l1'.limit
-        expectEq "under the id of that asking" "correct.2.2" (requestId l1')
+        expectEq "under the id of that asking" "correct.2.after-final.2" (requestId l1')
         -- The correction made: the NEXT round opens (not the one after it), from its build.
         let
-          correction = [ at 4 "reopened" (_ { round = 1 }), at 5 "corrected" (_ { round = 2, request = "correct.2" }) ]
+          correction = [ at 4 "reopened" (_ { round = 1 }), at 5 "corrected" (_ { round = 2, request = "correct.2.after-final" }) ]
         expectEq "the opening of round 2" (OpenRound 2) =<< phaseOf (first <> correction)
+        -- A journal the engine wrote BEFORE #882 names that correction `correct.2`: the event is read as it was written.
+        expectEq "an old journal's event for the same correction" (OpenRound 2) =<< phaseOf (first <> [ at 4 "reopened" (_ { round = 1 }), at 5 "corrected" (_ { round = 2, request = "correct.2" }) ])
         expectEq "after the build of round 2, before its pin" (OpenRound 2) =<< phaseOf (first <> correction <> take 1 second)
         l2 <- folded (first <> correction <> second)
         expectEq "verified at last, in round 2" (Over "verified" "verified") l2.phase
@@ -468,7 +521,7 @@ cases =
         opened <- folded (events <> [ next ])
         expectEq "one correction more, for the failures main has not" (CorrectRound "final-checks-failed") opened.phase
         expectEq "in round 6" 6 opened.round
-        expectEq "the id of the correction, a free one" "correct.6" (requestId opened)
+        expectEq "the id of the correction, a free one: it says what it follows (#882)" "correct.6.after-final" (requestId opened)
         expectEq "the candidate is kept" "b92a9883" opened.candidate
         expectEq "reopened twice: one is left" 2 opened.reopened
         expectEq "the coach asked last is still on record" (Just { round: 4, why: "verify-failed" }) opened.coach
@@ -632,6 +685,43 @@ cases =
         expectEq "a recipe with the pair at its end" [ "research", "fix", "loop" ] (map (_.name) (withLoop bugfix).steps)
         research <- recipe "research"
         expectEq "a recipe without the pair keeps its steps" (map (_.name) research.steps) (map (_.name) (withLoop research).steps)
+    ]
+  <> describe "the loop: a correction has a free id (#882, 2026-12-24)"
+    [ it "the correction that follows a review or a coach of a round keeps the id every journal has held for it; the correction that opens a round after the final checks failed says what it follows"
+        do
+          let
+            atRound n why = emptyLoop { round = n, phase = CorrectRound why }
+          expectEq "after a coach" "correct.4" (baseId (atRound 4 "below-the-bar"))
+          expectEq "after a failed check" "correct.4" (baseId (atRound 4 "verify-failed"))
+          expectEq "after the final checks" "correct.4.after-final" (baseId (atRound 4 afterFinalChecks))
+          expectEq "asked again, still free" "correct.4.after-final.2" (askId (baseId (atRound 4 afterFinalChecks)) 1)
+    , it "the journal of the pilot run 698e9b04 as the engine left it folds as it stands: VERIFIED at round 8, opened again three times; and the two `corrected` of round 5 name one request, as the engine wrote them"
+        do
+          events <-
+            either (\why -> throwException (error ("a line of the journal cannot be read: " <> why))) pure
+              (traverse decodeEvent journalOf698e9b04At1143)
+          expectEq "forty events" 40 (length events)
+          l <- folded events
+          expectEq "verified" (Over "verified" "verified") l.phase
+          expectEq "round 8" 8 l.round
+          expectEq "opened again three times" 3 l.reopened
+          expectEq "the four reviews at 9" [ 5, 9, 9, 9 ] l.scores
+          -- seq 23 and seq 27 are the record of the defect: one id for two corrections.
+          expectEq "seq 23: the correction that opened round 5 after the final checks" (Just "correct.5") (map (_.request) (events !! 23))
+          expectEq "seq 27: the `corrected` written when the check of round 5 failed — no correction between" (Just "correct.5") (map (_.request) (events !! 27))
+    -- A GUARD, green under the rule before too: the second correction was `correct.5` then as well — that sameness IS the defect. What tells
+    -- the two rules apart is the case above (the reopening's own correction is `.after-final` now). This one holds the loop to its phase.
+    , it "the same journal cut at seq 26 — the check of round 5 has failed, no correction was launched — stands at the correction round 5 needs, under `correct.5` (a guard: the rule before gave the same id, and that sameness is the defect; the case above tells them apart)"
+        do
+          whole <-
+            either (\why -> throwException (error ("a line of the journal cannot be read: " <> why))) pure
+              (traverse decodeEvent journalOf698e9b04At1143)
+          let
+            cut = take 27 whole -- seq 0 to 26: the last is the failed `verify.5`
+          l <- folded cut
+          expectEq "at the correction of round 5" (CorrectRound "verify-failed") l.phase
+          expectEq "round 5" 5 l.round
+          expectEq "the id it asks under: the ledger holds `correct.5.after-final` (seq 23) and not this" "correct.5" (requestId l)
     ]
   where
   range from upto = if from > upto then [] else [ from ] <> range (from + 1) upto

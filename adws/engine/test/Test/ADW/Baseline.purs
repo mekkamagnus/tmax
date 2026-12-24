@@ -7,8 +7,9 @@ import Prelude
 
 import Data.Array (length)
 import Data.Maybe (Maybe(..))
+import Data.String.Common (joinWith)
 
-import ADW.Flow.Baseline (escapeRegex, failuresOf, fileOf, namesOf, normalize, patternsFor, ranOf, fresh)
+import ADW.Flow.Baseline (aloneIdOf, aloneText, escapeRegex, failuresOf, fileOf, namesOf, normalize, patternsFor, ranOf, fresh)
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
 cases :: Array Case
@@ -94,4 +95,65 @@ cases =
           expectEq "with a fraction" "a > b" (normalize "a > b [12.34ms]")
           expectEq "a bracket group, then the time" "a > b [x]" (normalize "a > b [x] [3ms]")
           expectEq "a bracket group that is no time" "a > b [3 tests]" (normalize "a > b [3 tests]")
+    ]
+  <>
+  describe "the id of a run alone (#881, 2026-12-24): a run alone is known by what it runs"
+    [ it "the text that names a run: one field by line — the row, its file, its pattern, the pass and the tree, a line by word of the command as it is run"
+        do
+          expectEq
+            "the text"
+            (joinWith "\n"
+              [ "name: test/unit/a.test.ts > one"
+              , "file: test/unit/a.test.ts"
+              , "pattern: test/unit/a\\.test\\.ts > one"
+              , "candidate: 0\naaaa"
+              , "word: bun"
+              , "word: x.ts"
+              , "word: --alone"
+              , "word: test/unit/a.test.ts"
+              , ""
+              ]
+            )
+            (aloneText { name: "test/unit/a.test.ts > one", file: "test/unit/a.test.ts", pattern: "test/unit/a\\.test\\.ts > one", words: [ "bun", "x.ts", "--alone", "test/unit/a.test.ts" ], candidate: "0\naaaa" })
+    , it "the same run gives the same text; another row, another file, another pattern, another command, another pass or another tree gives another"
+        do
+          let
+            run =
+              { name: "test/unit/a.test.ts > one"
+              , file: "test/unit/a.test.ts"
+              , pattern: "test/unit/a\\.test\\.ts > one"
+              , words: [ "bun", "x.ts", "--alone", "test/unit/a.test.ts" ]
+              , candidate: "0\naaaa"
+              }
+
+            other f = aloneText (f run) /= aloneText run
+          expectTrue "itself" (aloneText run == aloneText run)
+          expectTrue "another row" (other (_ { name = "test/unit/a.test.ts > two" }))
+          expectTrue "another file" (other (_ { file = "test/unit/b.test.ts" }))
+          expectTrue "another pattern" (other (_ { pattern = "test/unit/a\\.test\\.ts.*one" }))
+          expectTrue "another word of the command" (other (_ { words = [ "bun", "y.ts", "--alone", "test/unit/a.test.ts" ] }))
+          expectTrue "the name of the row IN the command" (other (_ { words = [ "bun", "x.ts", "--alone", "test/unit/a.test.ts > one" ] }))
+          expectTrue "another pass" (other (_ { candidate = "1\naaaa" }))
+          expectTrue "another tree" (other (_ { candidate = "0\nbbbb" }))
+    , it "a name with a new line or the word of a field in it cannot make two runs read as one: each field is one line, under its own name, and the words are last"
+        do
+          let
+            one =
+              { name: "a > one"
+              , file: "f"
+              , pattern: "a > one"
+              , words: [ "w" ]
+              , candidate: "0\nt"
+              }
+
+            two = one { name = "a > one\nfile: g", file = "f\npattern: a > one", pattern = "a > one" }
+          expectTrue "not one text" (aloneText one /= aloneText two)
+    , it "the id of the request: `alone.<check>.` and the first twelve signs of the forty Git gives; anything else is no id (the run is then not made)"
+        do
+          expectEq "the id" (Just "alone.final.3.422c2b7ab3b3") (aloneIdOf "final.3" "422c2b7ab3b3c668038da977e4e93a5fc623169c\n")
+          expectEq "the empty text has an id of its own" (Just "alone.verify.1.e69de29bb2d1") (aloneIdOf "verify.1" "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391")
+          expectEq "too short" Nothing (aloneIdOf "final.3" "422c2b7ab3b3")
+          expectEq "not hexadecimal" Nothing (aloneIdOf "final.3" "zz2c2b7ab3b3c668038da977e4e93a5fc623169c")
+          expectEq "an error of Git" Nothing (aloneIdOf "final.3" "fatal: not a git repository")
+          expectEq "nothing" Nothing (aloneIdOf "final.3" "")
     ]

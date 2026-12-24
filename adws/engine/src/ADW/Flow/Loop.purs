@@ -389,12 +389,21 @@ blankEvent =
 -- under the id of THAT round, as its check and its review are (SPEC-560, round 2): a loop that
 -- is opened again accepts a candidate in a new round, and the final check of the round before
 -- must never be read as the check of that tree.
+--
+-- A CORRECTION is named by what it FOLLOWS (#882, 2026-12-24): `correct.<round>` is the correction
+-- that follows a review or a coach of that round — the id every journal has always held for it —
+-- and the correction that opens a round after the final checks of the round before failed
+-- (#797) is `correct.<round>.after-final`. Before this the two had one name. In the pilot run
+-- 698e9b04 the reopening of round 5 wrote `correct.5` (seq 23); the check of round 5 failed; the
+-- correction it needed was `correct.5` too — an id the ledger held as settled — so the loop read
+-- the old receipt, wrote `corrected` again (seq 27) and launched nothing; the next round opened on
+-- the same candidate and the loop was BLOCKED `candidate-unchanged`. The reason is in the phase.
 baseId :: Loop -> String
 baseId l = case l.phase of
   VerifyRound -> "verify." <> show l.round
   ReviewRound -> "review." <> show l.round
   CoachRound _ -> "coach." <> show l.round
-  CorrectRound _ -> "correct." <> show l.round
+  CorrectRound why -> "correct." <> show l.round <> (if why == afterFinalChecks then ".after-final" else "")
   FinalChecks -> "final." <> show l.round
   _ -> ""
 
@@ -564,10 +573,11 @@ step l e = do
       -- A loop that FAILED its final checks is opened again at ONE CORRECTION (#797): the candidate
       -- was accepted by its review and failed on a failure that main has not, so what the round
       -- before lacked is a correction, not a round on the same candidate. The correction stands in
-      -- the round AFTER the one that failed (`correct.<round + 1>`: a free id — `correct.<round>` may
-      -- be taken by a correction that was made before the round was accepted), and that round opens
-      -- from it, as every round does: its build, its candidate, its check, its review and its final
-      -- checks under the ids of that round. Counted with the reopenings of a blocked loop.
+      -- the round AFTER the one that failed, under an id of its own (`correct.<round + 1>.after-final`:
+      -- #882 — `correct.<round + 1>` is the correction that round needs when ITS check fails, and
+      -- the two were one id before), and that round opens from it, as every round does: its build,
+      -- its candidate, its check, its review and its final checks under the ids of that round.
+      -- Counted with the reopenings of a blocked loop.
       Over "failed" rule
         | rule == afterFinalChecks && l'.reopened >= reopenCap -> Left ("event " <> show e.seq <> ": the loop was opened again " <> show reopenCap <> " times in this run already")
         | rule == afterFinalChecks -> Right (l' { round = l'.round + 1, phase = CorrectRound afterFinalChecks, reopened = l'.reopened + 1, verifyFails = 0, buildFails = 0 })

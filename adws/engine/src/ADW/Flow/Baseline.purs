@@ -13,6 +13,9 @@ module ADW.Flow.Baseline
   , escapeRegex
   , patternsFor
   , ranOf
+  , AloneKey
+  , aloneText
+  , aloneIdOf
   ) where
 
 import Prelude
@@ -23,6 +26,7 @@ import Data.Maybe (Maybe(..))
 import Data.String (drop, endsWith, indexOf, lastIndexOf, length, startsWith, take) as Str
 import Data.String.Common (joinWith, split, trim)
 import Data.String.Pattern (Pattern(..))
+import ADW.Workspace (isHexOf)
 
 -- The name of a failing test, as the line gives it after `(fail)`: the TIME in brackets a reporter
 -- adds is dropped (`[3ms]`, `[12.34ms]`), so is a colon that ends it and a `./` that begins it.
@@ -162,3 +166,40 @@ ranOf text = case filter (Str.startsWith (Pattern "Ran ")) (split (Pattern "\n")
       | length words >= 2 -> fromString n -- `<n> test(s) across …`: a number, then the word of the runner
     _ -> Nothing
   _ -> Nothing
+
+-- -- -- the id of a run alone (#881, 2026-12-24): a run alone is known by WHAT IT RUNS
+
+-- What a run alone is: one row, asked one way, on one tree, in one pass. `words` is the command AS IT IS RUN
+-- (the words of the operator with the row's file, name and pattern in place: ADW.Flow.CLI builds them, with
+-- `aloneWord`). `candidate` says on what and in which pass: the number of holds of the task when the pass
+-- opened, a new line, and the tree the check ran on (ADW.Flow.CLI, `aloneAll`: why a hold begins another pass).
+type AloneKey =
+  { name :: String -- the name of the row, as the log of the check prints it
+  , file :: String -- the file of the row
+  , pattern :: String -- the pattern that names it
+  , words :: Array String -- the command as it is run
+  , candidate :: String -- the pass and the tree: `<holds>\n<candidate>`
+  }
+
+-- The TEXT whose Git id names the run: one field by line, each under its own name, so that no character of a
+-- name (a space, a ` > `, a new line) can make two runs read as one. The same text gives the same id on every
+-- machine (the id is of the content alone: `ADW.Host.hashText`); another row, another pattern, another command
+-- or another tree gives another text, and so another id.
+aloneText :: AloneKey -> String
+aloneText k =
+  joinWith "\n"
+    ( [ "name: " <> k.name, "file: " <> k.file, "pattern: " <> k.pattern, "candidate: " <> k.candidate ]
+        <> map (\w -> "word: " <> w) k.words
+    )
+    <> "\n"
+
+-- The id of a request of a run alone, from the id Git gives the text: `alone.<check>.<twelve signs>`. Nothing
+-- when Git gave no id of forty signs: the run is then not made at all (never under a number of a pass: that
+-- is the defect of #881).
+aloneIdOf :: String -> String -> Maybe String
+aloneIdOf check text =
+  let
+    sha = trim text
+  in
+    if isHexOf 40 sha then Just ("alone." <> check <> "." <> Str.take 12 sha)
+    else Nothing
