@@ -71,7 +71,11 @@ function envOf(given: Record<string, string> = {}): Record<string, string> {
  *  several). Bun ends a row after five seconds by default. */
 const t = (name: string, fn: () => void | Promise<void>): void => test(name, fn, 180_000);
 
-function cmd(argv: string[], o: { cwd?: string; env?: Record<string, string> } = {}): Run {
+function cmd(given: string[], o: { cwd?: string; env?: Record<string, string> } = {}): Run {
+  // A command that begins with `bun` runs under the Bun THAT RUNS THIS FILE, never the first of the PATH: the
+  // door names its own executable in the command of a tmux window, and under Bun 1.3.9 the first `bun` of the
+  // PATH was another one (the row of tmux was red there for it, on 2026-12-25).
+  const argv = given[0] === "bun" ? [process.execPath, ...given.slice(1)] : given;
   const result = Bun.spawnSync(argv, { cwd: o.cwd ?? ROOT, stdout: "pipe", stderr: "pipe", stdin: "ignore", env: envOf(o.env) });
   const out = result.stdout.toString();
   const err = result.stderr.toString();
