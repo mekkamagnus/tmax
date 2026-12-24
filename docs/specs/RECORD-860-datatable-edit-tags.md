@@ -273,3 +273,201 @@ A fresh session of the tab took the piece at 02:57. Every log is under `GRADE/86
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
+ The logs are under `GRADE/860/` (not committed), copied outside the worktree at each safe point.
+
+### The head that lands
+
+The head that lands is on main `ce3bf118`, a fast-forward of `issue-860`. The piece was rebased TWICE under
+the chain: from `29449c88` onto `817aa0d6` (clean), then onto `ce3bf118` (three conflicts, "the second
+rebase" above). The suite of `e1` read `1c25ed4d`, on main `817aa0d6`. Between that head and the head that
+lands there are: the delta of main `817aa0d6` → `ce3bf118` (nine files: the two counting files, the manual
+and its `.info`, the module of the REPL, two new files of rows, the spec and the record of #839 — no line of
+the datatable); and the commits of the piece after the chain — `be016014` (the built `.info`),
+`4f364712` (the two rows of W3), `efa96f3c` (the playbook of piece 1), `574b9355` (the titles of S-3 and
+S-4), `5ecb32b8` (this record), `e8dec98a` (the census of the spec), and the commit of the Status. **No line
+under `src/` changed after the fix of round 1** (`git diff c8713316 HEAD -- src/` is empty). Measured at
+the head that lands: the module holds 160 `defun`, 24 `defvar`, 23 keys, 11 `(interactive)`; the frozen
+inventory of the markdown functions 328; the callables of the editor 1802, its commands 295 as the list of
+S-3 holds them; the file of the piece 51 rows. The three typechecks exit 0 at `efa96f3c`
+(`typecheck-*-lighter-ce3bf118.log`), `typecheck:test` again at `574b9355` (`typecheck-test-counts-titles.log`),
+and the three at the head of the push (`typecheck-*-landing.log`).
+
+### The rounds
+
+Round 1 only: 9/10 at the bar (its section above: the tokens, the verdict). No second round: a 9 stops the loop.
+
+### The mutation walk (`GRADE/860/mutants-list.ts`; the logs under `GRADE/860/logs/mutations-<name>/`)
+
+| Walk | Head | Read |
+|---|---|---|
+| e1 (inside the chain) | `1c25ed4d` | the control green (49, 49); **41 of 43 killed; W3 and P3 stood** |
+| W3 alone, after its two rows | `efa96f3c` | the control green (51, 49); **W3 KILLED** (2 fail of 51) |
+
+- **W3 was a gap of the rows.** The two rows that refused a changed line put a line that is no heading on the
+  scanned line. Two rows were written — a heading inserted above on the disk (C-6), a heading typed above in
+  the buffer (C-7) — green on the head, red under W3 (`logs/probe-w3-p3-2/`), and W3 is killed by them. The code
+  was not changed: it compared the name from the first build.
+- **P3 is out of the list, measured EQUIVALENT.** With the length of the input before the word not read, the
+  clause after it still reads the last character of that input; for an empty input that read answers `""`,
+  which is neither a blank nor a hash, so the empty word offers nothing (`(substring "" -1 0)` answers `""`:
+  `logs/probe-w3-p3-2/under-P3.log`, 3 pass under the mutant). The list holds 42 mutants from now on.
+- The walk is not made again after the second rebase: the module is byte for byte what the walk read
+  (`git diff 1c25ed4d HEAD -- src/tlisp/core/commands/markdown/datatable.tlisp` is empty), and its two files
+  of rows ran alone at the head that lands (the rows of the piece with the two that kill W3).
+
+### The sweep (once by head)
+
+| Run | Head | Read |
+|---|---|---|
+| e1 | `1c25ed4d` | 67 passed, **2 failed** in 407 s: `eval-47-tabs-viewport-misc.yaml`, and `datatable-851.tmax-use.ts` — NEW, fixed |
+| s1 (the lighter set) | `e8dec98a` | **68 passed, 1 failed** in 418.87 s: `eval-47-tabs-viewport-misc.yaml` |
+
+- **The playbook of piece 1** was red in the sweep of `e1` by a claim this piece made false: it pressed `x`
+  among the keys of the normal state that change nothing in the view. Alone with the runner of each tree:
+  red on the branch, green on the tree of main `817aa0d6` (`e2e-e1-851-alone-branch.log`,
+  `e2e-e1-851-alone-main-817aa0d6.log`). Fixed (`efa96f3c`: `d` where it pressed `x`), green alone
+  (`e2e-e1-851-fixed-probe.log`) and in the sweep of `s1`. The playbook of the piece passes in both sweeps,
+  with those of #826, #852 and #840.
+- **`eval-47-tabs-viewport-misc.yaml`** fails at its step "when run inside the tmax repo the github remote
+  resolves" (`"has-remote"` not found). Run ALONE on both trees with the runner of each
+  (`e2e-s1-eval47-alone-branch.log`: 0 passed, 1 failed on the branch;
+  `e2e-s1-eval47-alone-main-ce3bf118.log`: 0 passed, 1 failed on the tree of main `ce3bf118`): the same step.
+  The records of #851 and #852 name it red on main. Its cause was not looked for here: no file of the piece is
+  near a remote of git.
+
+### The full unit suite (once: in e1)
+
+| Chain | Head | Ran | Fail | By name |
+|---|---|---|---|---|
+| e1 | `1c25ed4d` | 10,397 rows across 516 files in 2,414 s | 31 (10,355 pass, 10 skip, 1 todo) | 24 in the baseline of main `ce3bf118`; **7 green alone on both trees; none NEW** |
+
+- **The whole suite was run ONCE, in `e1`, on a head that is not the head that lands.** It stands here by the
+  decision of the lead of 04:55: the head that lands differs from it by the delta of main and by commits that
+  change no line under `src/`; on the head that lands ran the lighter set (below). The suite on the head that
+  lands: `none` (that decision).
+- **The baseline the names are read against** is that of main `ce3bf118`, measured by the tab of #900 from a
+  log with a limit of three hours (`tmax-lead-captures/baselines/ce3bf118….json`: ran 10,379, pass 10,336,
+  fail 32, 2,577 s). The suite of `e1` ran on a head whose base is `817aa0d6`; the names were ALSO read against
+  the partial log of the suite of main `817aa0d6` (the run of `b2`, cut at forty minutes: 24 of the 31 are
+  red in it) and against the baseline of `b7bafeb7`, the nearest complete one before (18 of the 31 are in it).
+- **The 7 that are in no baseline** are rows of load in the suite: each is GREEN alone on both trees —
+  `completion-at-point-client-807` ("the popup of the trigger appears on the frame that typed"),
+  `hscroll-497-client` (`tab-g$-cut`, `tab-zl`), `process-ops` ("chunks arrive in order and the sentinel runs
+  after ALL filter calls"), `reconnect-tui` ("a daemon that refuses the re-attach with a protocol mismatch is
+  PERMANENT at once", "guard: two outages in a row", "an escape sequence that BEGINS under the banner"),
+  `selection-colour-432` (S-7, the real path).
+- **The runs alone** (`GRADE/860/alone.ts`: each file alone, the environment of the account inherited with a
+  private `HOME`, `TMPDIR` and `TMAX_SOCKET`; the 18 files on the tree of main `817aa0d6` first,
+  `e1-names-alone-main-817aa0d6.log`, 05:49 to 06:27 — the load averages read 32, 34 and 40 at its start —
+  then on the branch `efa96f3c`, `e1-names-alone-branch-efa96f3c.log`, 06:28 to 06:51; the names compared
+  whole, from the output of each run). Of the 31 names: **15 are red alone on BOTH trees** (the eight of
+  `confirmation-mediate`, `buffer-default-directory`, `editor-fixture-isolation`, `helpful-rich-help`, the
+  two of `markdown-module-boundaries`, `save-as-mode-detect`, `test-core-bindings-split`); **9 have no red name
+  on either tree** (the seven above, `heavy-run`, and one of `reconnect-tui` — eight green on both, and
+  `tlisp-reference-469`, ended by the limit on both); **6 are red on main alone and green on the branch** (the
+  two of `definition-source-426-real`, `server-test-exit-regression`, the two of `special-forms-428-real`, one
+  of `reconnect-tui`); **1 was red alone on the branch once and green alone on main once** (below).
+- **`read-only-operators`, "after a refused operator the editor is as one that never got the keys"**, was red
+  alone on the branch once (245.9 s) and green alone on main once. It is a row with a limit of 240 s that runs
+  past it in a whole file and in a suite on MAIN as well: it timed out in the suites of main at `29449c88`
+  (245.7 s, the log of `b1`) and at `817aa0d6` (245.6 s, the log of `b2`), it is in the baseline of
+  `ce3bf118`, and in the suite of `e1` (246.8 s). BY ITS NAME, in a file of its own, it passed four times in
+  about 25 s — twice on the branch, twice on the tree of main, one after the other
+  (`ro341-branch-2`, `ro341-main-2`, `ro341-branch-3`, `ro341-main-3`). No file of the piece is near an
+  operator in a read-only buffer. This is what was measured.
+- **`tlisp-reference-469`**, "piece 5, the last names of the editor API: the signature line of an entry fits the
+  form that names it": red in the suite of `e1` at 300,313 ms and in the baseline of `ce3bf118`. Alone with the
+  whole file it did not end within ten minutes on EITHER tree (exit 124, 0 pass, 0 fail); it passed once alone
+  at the first rebased head in 303,086 ms (`rebase-817aa0d6-files.log`). Its 48 names are fixed and none is of
+  this piece.
+- The load of the machine (the one, five and fifteen minute averages on 8 cores), read at: 02:57 — 9, 10 and
+  30; 03:10 — 11, 10 and 17; 04:22 — 22, 57 and 57; 04:24 — 11, 42 and 51; 04:55 — 27, 26 and 25; 05:15 —
+  39, 37 and 32; 05:49 — 32, 34 and 40; 06:55 — 7, 18 and 35. It was not read during the suite of `e1` (04:43
+  to 05:23); its causes were not read at any time.
+
+### The lighter set on the head that lands (the decision of the lead of 04:55)
+
+- **The files that can see both, alone** (`lighter-ce3bf118-a.log`, `-b.log`, in a clone of the rebased head
+  `efa96f3c`; 05:15 to 05:43): the nineteen files of the first rebase and the files that read what #839
+  changed. **23 of 24 green**; the one red is `tlisp-reference-469` (ended by the limit of one file: in the
+  baseline of main, above). After the last change to a file of rows (`574b9355`): `command-docstrings-429` 23
+  pass, `tlisp-repl-393` 25 pass (`counts-titles-efa96f3c.log`). **A file red alone on the rebased head that
+  is not in the baseline of main would have stopped the landing: there is none.**
+- **The three typechecks**: exit 0 (`typecheck-src-`, `typecheck-test-`, `typecheck-whole-lighter-ce3bf118.log`),
+  and at the head of the push (`typecheck-*-landing.log`).
+- **The sweep once**: `s1`, 68 passed, 1 failed (above).
+
+### The baselines of main
+
+- `29449c88` (`b1`): ENDED BY THE LIMIT of a suite in the runner (40 minutes, 01:58 to 02:38, under a load of
+  73) — `nothing is written` (`landing/b1-baseline.log`).
+- `817aa0d6` (`b2`): ENDED BY THE LIMIT a second time, under the lock (03:41 to 04:21; the load averages 22,
+  57 and 57 at 04:22) — `nothing is written` (`landing/b2-baseline.log`). The lead decided that this tab
+  measures no third one.
+- `ce3bf118`: measured by the tab of #900 from the log of a suite with a limit of three hours — ran 10,379,
+  pass 10,336, fail 32, 2,577 s. It is the baseline the 31 names of `e1` are read against.
+
+### The rebases (a rebase renames the commits: `rules/specs.md`)
+
+| First name (before any rebase) | Name at the head that lands | Subject |
+|---|---|---|
+| `b61cdc5a` | `aa79b2b2` | `test: a row pins the clearing of the marks by an answer that changes nothing…` |
+| `8feab4d0` | `e9baf42b` | `docs(specs): SPEC-860 — C-13 says when the marks are cleared…` |
+| `fc037976` | `126e513d` | `docs(specs): RECORD-860 — what was measured before round 1 is whole…` (the head of round 1) |
+| `e66e280b` | `b8c45d0e` | `docs(specs): SPEC-860 — the sentence of Q-5 agrees with C-4…` |
+| `8f3bd427` | `c8713316` | `fix: round 1 of the datatable, piece 2b (the seven findings, all MINOR)…` |
+| `12124c47` | `6f14002d` | `docs(specs): RECORD-860 — round 1 written…` |
+
+The shas in the table of findings and in the sections before "After round 1" are the first names; the
+subjects are whole in `git log`. The content of every commit is that of its first name: the rebase onto
+`817aa0d6` was clean, and the rebase onto `ce3bf118` touched the built `.info` and the two counting files alone.
+
+### The rows seen red on the previous commit (C-19)
+
+As measured before round 1 (M-9): on the SOURCE of main `29449c88` 1 green of 47, on the TREE of main **0
+green of 47** (`red-on-main-tree-860.log`); the playbook red on both; the 48th row red by its first key
+(`red-on-main-860-row48.log`). The three rows added after (the one of F-1 and F-5, the two of W3) are rows of
+behaviour the module of main does not have: the file is red there by its first key, as every row was.
+
+### The file of the user (C-18)
+
+`~/Documents/md-journal/tmax-task.md` was read and COPIED; the file of the user was never written. M-1 and
+M-8: the edit on a copy of 01:52 compared line for line — four lines differ of 282, the six headings edited
+hold what an independent reader says their answer writes. The file is living (three states were copied in
+one night); the copy is named by its hour.
+
+### What the piece does not make
+
+- A second round: `none` (a 9 stops the loop). A coach: `none` (the coach runs in a round below the bar).
+- The whole unit suite on the head that lands: `none` — the lighter set is the decision of the lead of
+  2026-12-18, answered for this piece at 04:55; the whole suite ran once, in `e1`.
+- The compare by name of a suite on the head that lands: `none` (same decision); the 31 of `e1` were read
+  by name against the baseline of `ce3bf118` and by runs alone on both trees.
+- A third baseline of main by this tab: `none` (the decision of the lead).
+- A terminal in a pseudo-terminal driven for this piece: `none`. The keys `t`, `x` and `X` are pressed by
+  `handleKey` in the rows of the unit file and through the client door of the harness in the playbook.
+- A real client on the copy of the file of the user: `none` (M-8 drives an editor of the process).
+
+### The content check
+
+`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`: exit 0 at the head of the push, just
+before it (`GRADE/860/logs/content-check-landing.log`). Every commit of the piece after the first rebase was
+made through the hook of the tree.
+
+### The slips of the tab in the chain of the end (each was corrected before the push)
+
+- A commit was typed with `--no-verify`, so the hook did not run; it was made again through the hook at once,
+  unpushed (`6350ee7b` became `1c25ed4d`).
+- The inside script of the launcher was edited by the tab and left with a name unbound there: the three
+  typechecks and the compare did not run inside `e1`. The launcher is corrected; nothing is claimed for them
+  inside `e1`.
+- Two numbers in the titles of S-3 and S-4 were sums over prose that was short already (292, then 293 and
+  1795; the lists hold 295 and 1802): corrected by a measurement (`574b9355`).
+- The playbook of piece 1 was believed untouched by the piece before the first sweep; the sweep found it red
+  (it pressed `x`). The unit row had been adapted; the playbook had not.
+- Two wrong git commands inside a disposable clone (a name that is no ref of a clone; a reset before the
+  status was read); a file written beside the worktree (removed by its exact name); a reader that compared
+  names cut at 200 letters and matched nothing (read again from the whole output); a probe row that read the
+  prompt before `t` opened it (its own red, corrected).
+- The sweep leaves two entries in the working folder (`daily/`, `test-markdown-full.tex`): untracked, never
+  staged, removed at the clean.
