@@ -532,3 +532,13 @@ before the landing: on `c72dab54` at 11:30 and on `5b93fc59` at 12:59 (M-32). Th
   piece: the lighter set of M-34 stands as it ran. `git diff --stat aca9b3d4 HEAD -- src test docs/tmax` is empty:
   the head that lands differs from the head of the lists, of the second sweep and of the typechecks by the record of
   #811 (main's), the sentence of the census of #502, the Status of the spec and this record alone.
+- **M-36 — MY SLIP AT THE LANDING: the push closed the issue; reopened at 13:53:49.** The push of `issue-839-p3i3:main`
+  was made at 13:52:02 (`a4b7a988..1dccb184`, without force; origin/main held `1dccb184` at 13:52:07). The comment on
+  #839 was posted at 13:52:52 (`https://github.com/mekkamagnus/tmax/issues/839#issuecomment-8022628591`). In the same
+  command the state of the issue read `CLOSED`: GitHub had closed it at 13:52:08, six seconds after the push, because two
+  commits of the piece carry the subject `fix: #839 p3 item 3 — …` (`9f25bbe3`, the rule of the reading; `ff23cd31`, at
+  the bar of round 1): a closing keyword followed by the number of the issue, in a commit that reaches the default
+  branch. The order and the user's decision asked that the issue stay open ("One by one"). The timeline was read (one
+  event `closed`, by the push; no other) and the issue was reopened at 13:53:49: `OPEN`. The comment itself closed
+  nothing. The rule is in `docs/learnings.md` since ("A commit subject that carries a closing keyword closes the issue
+  at the push"): the items 4 to 7 of this issue name it in no subject that begins with a closing keyword.

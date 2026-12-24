@@ -650,3 +650,24 @@ back), the files of `~/.codex` of the account were read by their dates, and the 
 
 **Rule:** a private HOME is a setting, not a wall: whatever a real program can run, give it a place of its own to run
 it in, and read the machine after it ran.
+
+## A commit subject that carries a closing keyword closes the issue at the push (#839, the tab `work-839-lisp-environment`, 2026-12-24)
+
+Piece 3, item 3 of #839 landed on main `1dccb184` at 13:52:02 with two commits whose subject begins `fix: #839 p3
+item 3 — …`. GitHub reads `fix`, `fixes`, `fixed`, `close`, `closes`, `closed`, `resolve`, `resolves` and `resolved`
+followed by `#N` in a commit that reaches the DEFAULT branch as a request to close the issue N: #839 was CLOSED at
+13:52:08, six seconds after the push, by the push itself — an issue the user had decided to keep open ("One by one":
+its items 4 to 7 follow). The tab read `CLOSED` where it expected `OPEN` in the same command that posted the comment,
+read the timeline (the event `closed`, the two commits named) and reopened the issue at 13:53:49. Items 1 and 2 of the
+same piece landed with the subjects `test: #839 …`, `docs(specs): …` and closed nothing.
+
+**Rules:**
+1. **A piece that must leave its issue open names the issue in no subject that begins with a closing keyword.** The
+   types `feat:`, `test:`, `docs:`, `chore:` and `refactor:` close nothing. A fix inside such a piece is written
+   `fix-repl: #N …`, `repair: #N …` or `fix: the REPL … (#839 p3 item 3)` — the keyword apart from the number.
+2. **The state of the issue is read right after the push to main and right after the comment** (`gh issue view N --json
+   state`): the order of a landing says which is expected. A state that is not the expected one is read in the timeline
+   (`gh api repos/OWNER/REPO/issues/N/timeline`) before anything else, and put back by `gh issue reopen N`.
+3. **The subject of every commit of a branch is read against this before the first push to main**:
+   `git log --format='%s' origin/main..HEAD | grep -iE '^(fix|close[sd]?|resolve[sd]?)\b.*#[0-9]+'` answers nothing
+   for an issue that stays open.
