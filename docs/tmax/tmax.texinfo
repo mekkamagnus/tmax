@@ -1696,12 +1696,12 @@ and @kbd{Down} move the cursor one line up or down and recall nothing.
 The history is kept from one session to the next.  Each input evaluated
 at the prompt is written at once in @file{~/.config/tmax/tlisp-repl-history},
 one line by input, in hexadecimal: a line that is damaged is dropped
-alone.  A new session reads the file the first time its history is
-needed, and @kbd{Up}, @kbd{M-p} and @kbd{M-r} give the inputs of the
-session before, the newest first.  The newest 1,000 inputs are kept
+alone.  A new session reads the file when it starts, and @kbd{Up},
+@kbd{M-p} and @kbd{M-r} give the inputs of the session before, the
+newest first.  The newest 1,000 inputs are kept
 (@code{tlisp-repl-history-size}); after 1,000 inputs more the file is cut
 to its own newest 1,000 lines.  Two settings are changed from an init
-file (@pxref{Configuration}), before the history is first needed:
+file (@pxref{Configuration}), where the history is read again with them:
 @code{(editor/commands/tlisp-repl/tlisp-repl-set-history-size 500)} keeps
 the newest 500;
 @code{(editor/commands/tlisp-repl/tlisp-repl-set-history-file
