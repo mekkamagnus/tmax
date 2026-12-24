@@ -58,23 +58,32 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
 - **M-9 — the captures of a real Claude Code** (GRADE/811e/, the papers
   `capture-claude-<scenario>-<clock>.json`, every one on the MANUAL mode, a private HOME, socket,
   temp folder and folder of work; the raw stream of the terminal kept whole, every OSC read):
-  - `permission` (055619 and the earlier runs): the prompt of permission of Bash
-    (`Do you want to proceed?` with the numbered options) — the engine reads it by the rules
-    CARRIED in this piece (`live_blocked_form` through `after_last_horizontal_rule`,
-    `generic_permission_prompt`); the captures of 053944 and 054819 (the auto mode) show the turn
-    RUNNING (no prompt stood); the screen of each moment is in the paper.
-  - `fetch` (055945): the prompt of WebFetch (the same form, options 1/2/3 with `esc` in the
-    third); the footer of the modes and the sentence of the check of the gateway on the same
-    screen; read `idle` by `live_prompt_box` before the piece, read by the rules of
-    `after_last_horizontal_rule` with them.
-  - `question` (061709): AskUserQuestion — `Enter to select · ↑/↓ to navigate · Esc to cancel`
-    under the options; `live_blocked_form` reads it (the variant `enter to select` with
-    `↑/↓ to navigate`).
-  - `background` (062941): two agents in the background — the line
+  - `permission` (080544, on the manual mode; the earlier runs 053944/054819 were the AUTO mode
+    and their turn RAN without a prompt — 053944 keeps 0 bytes and 0 OSC, its writer never wrote
+    the stream): the prompt of permission of Bash for a command the rules cannot allow (curl),
+    `Do you want to proceed?` with `Esc to cancel · Tab to amend`. What the samples of the paper
+    ANSWER is `working osc_title_working` or `idle live_prompt_box` (the labels of piece 1b):
+    NOT ONE of the rules carried reads this screen — `live_blocked_form` asks the lower-case
+    `esc to cancel` and the case is kept (C-4 of the spec of piece 1b). The fix of the round 1
+    (F-2): three rules of tmax (`tmax_bash_permission`, 960) written for the footers 2.1.329
+    writes; the row of the suite reads the fixture `test/fixtures/terminal-884/claude-real-884.json`.
+  - `fetch` (055945): the prompt of WebFetch, `Do you want to allow Claude to fetch this
+    content?`. The samples answer `working osc_title_working` / `idle osc_title_idle`: no rule
+    carried asks for this sentence. Fixed by `tmax_fetch_permission` (960) the same way.
+  - `question` (061709): AskUserQuestion, `Enter to select · ↑/↓ to navigate · Esc to cancel`.
+    The samples answer `working live_turn_working` / `idle live_prompt_box`: herdr's
+    `live_blocked_form` asks the LOWER-CASE `enter to select`. Fixed by `tmax_ask_question` (960).
+  - `background` (062941): two agents in the background, the line
     `✻ Waiting for 2 background agents to finish` above the box; `background_agents_working`
-    (965) reads it through `last_non_empty_above_prompt_box` (the box on the same screen):
-    **measured, the engine answers `working` by `background_agents_working`** on the rows of the
-    paper (a probe of the session on the exact rows).
+    (965) reads it through `last_non_empty_above_prompt_box` — measured on the rows of the paper
+    (a probe of the session on the exact rows: `working` by `background_agents_working`). The
+    samples of the paper answer `working osc_title_working` because the TITLE of a turn (1100)
+    stands over the rule of the line (965) — herdr's own ranking; the line is read when the title
+    is at rest (✳, 250).
+  - THE FOOTERS OF THE MODES: the samples of the question paper at 06:18:48–49 hold
+    `⏵⏵ auto mode on` in the footer of one moment (the shift+tab of the launch loop ran on the
+    first screens); every moment a screen of a dialog stands was captured on the MANUAL mode
+    (`⏸ manual mode on` on its screen).
   - `modes` (055422): what shift+tab does — auto (`⏵⏵ auto mode on`) → manual (`⏸ manual mode
     on`) → accept edits (`⏵⏵ accept edits on`) → plan (`⏸ plan mode on`), and back; a press lands
     as one key; the footer of the manual mode is where a tool asks.
@@ -114,3 +123,23 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
 ## Evidence
 
 *(the runs of the end: the suite under the lock, the sweep, the mutation walk)*
+
+## Rounds
+
+### Round 1
+
+- Prompt: GRADE/811e/round-1/prompt.txt (38,124 bytes / 9,531 tokens)
+- Verdict: GRADE/811e/round-1/grade.md (grade 7/10; 11 findings: 2 MAJOR, 9 MINOR)
+- Coach: GRADE/811e/round-1/COACH.md (11 lines, one by finding; 5,698 bytes; every line read
+  against the code — all 11 held)
+- Fixes: GRADE/811e/round-1/FIXES.md (one line by finding, with what was changed); the commits
+  `eee34272` (F-9), `cd293611` (F-1 to F-8, F-10, F-11)
+- What the round found, in one line each: the progress of the terminal had no row that saw it
+  (F-1); not one of the four papers answered `blocked` by a rule carried — herdr's `contains`
+  keeps the case and 2.1.329 writes the footers with capitals (F-2, the big one); four sentences
+  of the record did not hold against their own papers (F-3); the counts of M-10 were stale (F-4);
+  the list had no run at the head (F-5); a region of the screen that is nothing read as the empty
+  text (F-6); a match key a later herdr adds would be dropped without a word (F-7); the spec said
+  "the ends trimmed" where herdr trims nothing but the horizontal rules (F-8); a no-op line and a
+  stale comment (F-9); the manual said "eight regions" and "the manifest of the agent" (F-10); a
+  comment said done where the engine answers idle (F-11).
