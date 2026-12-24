@@ -246,9 +246,13 @@ describe("#900: the list of tags under the prompt from the start (C-1); it narro
     // t is in todo, next, completed and tmax
     expect(shown(ed)).toEqual(["todo", "next", "completed", "tmax"]);
     expect(session(ed)[1]).toBe(0);
+    // the message says how many tags match of how many the view knows (on main it counted the row under the cursor of
+    // the rows shown, for the table offered nothing for the empty input)
+    expect(view(ed).message).toBe("4/8");
     await ed.handleKey("Backspace");
     expect(session(ed)).toEqual(["", -1, 0, 10, 8]);
     expect(shown(ed)).toEqual(KNOWN);
+    expect(view(ed).message).toBe("8/8");
   });
 
   test("a new term brings the whole list back: after a first term, a blank, the mark of OR, a hyphen or a plus; each value keeps the words before", async () => {
@@ -295,6 +299,28 @@ describe("#900: no row under the cursor while the list is whole (C-3)", () => {
     expect(session(ed)[1]).toBe(0);
     await ed.handleKey("C-p");
     expect(session(ed)[1]).toBe(-1);
+  });
+
+  test("a refresh that changes nothing in the input KEEPS the cursor on its row of a whole list: the cycle of the annotations (M-A), Left and Right", async () => {
+    const ed = await editor();
+    open(ed);
+    await ask(ed);
+    await ed.handleKey("Down");
+    expect(session(ed)[1]).toBe(0);
+    // three turns bring the level of the annotations back to where it was
+    for (let turn = 0; turn < 3; turn += 1) {
+      await ed.handleKey("M-A");
+      expect(session(ed)[1]).toBe(0);
+      expect(view(ed).selected).toEqual(KNOWN.map((_, i) => i === 0));
+    }
+    await ed.handleKey("Left");
+    expect(session(ed)[1]).toBe(0);
+    await ed.handleKey("Right");
+    expect(session(ed)[1]).toBe(0);
+    // the input changes: no row under the cursor again
+    await type(ed, "t");
+    await ed.handleKey("Backspace");
+    expect(session(ed)).toEqual(["", -1, 0, 10, 8]);
   });
 
   test("Tab with no row under the cursor changes nothing; Enter with no row applies the input as typed: the empty input clears the filter and closes the prompt", async () => {
@@ -455,6 +481,26 @@ describe("#900: one door of the minibuffer: a table answers two keys in its meta
     expect(session(ed)).toEqual(["a", 0, 0, 10, 1]);
     await ed.handleKey("Backspace");
     expect(session(ed)).toEqual(["", -1, 0, 10, 2]);
+    await ed.handleKey("Escape");
+    expect(promptOpen(ed)).toBe(false);
+  });
+
+  test("a prompt that REQUIRES a match, opened through the door: a row is always under the cursor (the first at the opening, the last one stands when Up is pressed), as the door is for a prompt that allows input", async () => {
+    const ed = await editor();
+    executeTlisp(ed, DOOR_TABLE);
+    executeTlisp(ed, '(completing-read "Q: " "door-table-900" nil t "" "door-history-900" "door-accept-900")');
+    expect(promptOpen(ed)).toBe(true);
+    expect(session(ed)).toEqual(["", 0, 0, 10, 2]);
+    await ed.handleKey("Down");
+    expect(session(ed)[1]).toBe(1);
+    await ed.handleKey("Down");
+    expect(session(ed)[1]).toBe(1);
+    await ed.handleKey("Up");
+    await ed.handleKey("Up");
+    expect(session(ed)[1]).toBe(0);
+    await type(ed, "a");
+    await ed.handleKey("Backspace");
+    expect(session(ed)).toEqual(["", 0, 0, 10, 2]);
     await ed.handleKey("Escape");
     expect(promptOpen(ed)).toBe(false);
   });

@@ -127,9 +127,30 @@ or the preview answers nil (it had nothing to show), put the editor where it was
 
 ;; THE DOOR OF THE LIST FROM THE START. A table that answers `list-from-start` in its metadata opens its prompt
 ;; through this door: its list is on the screen before anything is typed (the table answers every candidate for
-;; the input it is asked with, the empty one too), no row is under the cursor while the metadata of the table,
-;; asked with that input, answers `whole-list`, and the list is cut to the room (minibuffer-room). A table that
-;; answers neither key opens its prompt as before: nothing here is read for it.
+;; the input it is asked with, the empty one too), and the list is cut to the room (minibuffer-room). THE CURSOR:
+;; when the input changes — at the opening and at each new input (minibuffer-selection-at-input) — no row is under
+;; the cursor while the metadata of the table, asked with that input, answers `whole-list`; the first arrow down
+;; goes to the first row, Tab does nothing and Enter takes the input as typed. A refresh that changes nothing in
+;; the input (the cycle of the annotations, a move of the point in the input) leaves the cursor where it is. The
+;; door is for a prompt that ALLOWS INPUT: a prompt that requires a match always has a row under the cursor. A
+;; table that answers neither key opens its prompt as before: nothing here is read for it.
+
+(defun minibuffer-whole-p (session input)
+  "Whether the table of SESSION answers `whole-list` in its metadata for INPUT: asked of a session opened through the door of the list from the start alone."
+  (and (hashmap-get session "list-from-start")
+       (completion-metadata-get
+         (completion-table-dispatch
+           (hashmap-get session "table")
+           input
+           "metadata")
+         "whole-list")))
+
+(defun minibuffer-selection-at-input (session input)
+  "The row under the cursor when the input of SESSION becomes INPUT: no row (the prompt) when the prompt allows input and its table answers the whole list for INPUT; else the first row."
+  (if (and (hashmap-get session "allow-input")
+           (minibuffer-whole-p session input))
+    -1
+    0))
 
 (defun minibuffer-room ()
   "The most rows a prompt opened through the door of the list from the start shows under its input: the less of vertico-count and what the terminal of the frame holds — its rows less two, the line of the input and the status line, one less when the tab bar is shown — and one row at least."
@@ -155,30 +176,27 @@ or the preview answers nil (it had nothing to show), put the editor where it was
                              (hashmap-get session "selection")
                              (length matches)
                              (hashmap-get session "allow-input")))))
-        ;; a whole list has no row under the cursor: the first arrow down goes to its first row, Tab does nothing
-        ;; and Enter takes the input as typed
-        (let ((whole (and (hashmap-get session "list-from-start")
-                          (completion-metadata-get
-                            (completion-table-dispatch
-                              (hashmap-get session "table")
-                              (hashmap-get session "input")
-                              "metadata")
-                            "whole-list"))))
           (let ((with-matches (hashmap-set session "matches" matches)))
             (minibuffer-replace-session
               (if (hashmap-get session "list-from-start")
                 ;; the room is read again at each refresh: the terminal of the frame whose key is handled
                 (hashmap-set
-                  (hashmap-set with-matches "selection" (if whole -1 selection))
+                  (hashmap-set with-matches "selection" selection)
                   "max-visible" (minibuffer-room))
-                (hashmap-set with-matches "selection" selection))))))))))
+                (hashmap-set with-matches "selection" selection)))))))))
 
 (defun completing-read (prompt table predicate require-match initial-input history accept-function)
   "Start a named, serializable completion read. When the metadata of TABLE answers `preview`, that names the function asked with the value of the selected row, and the session keeps the place of return. When it answers `list-from-start`, the prompt goes through the door of the list from the start: its list is cut to the room, and no row is under the cursor while the metadata of the table answers `whole-list` for the input."
   (setq minibuffer-generation (+ minibuffer-generation 1))
   (setq minibuffer-opened minibuffer-generation)
   (let* ((metadata (completion-table-dispatch table initial-input "metadata"))
-         (preview (completion-metadata-get metadata "preview")))
+         (preview (completion-metadata-get metadata "preview"))
+         ;; read ONCE here: whether the prompt goes through the door of the list from the start
+         (from-start (completion-metadata-get metadata "list-from-start"))
+         ;; no row is under the cursor at the opening of a prompt that allows input and whose list is whole from the start
+         (whole-at-opening (and from-start
+                                (not require-match)
+                                (completion-metadata-get metadata "whole-list"))))
     ;; a prompt opened over one that kept a place of return gives that place back first
     (minibuffer-preview-return (minibuffer-state-get))
     (let ((session
@@ -188,14 +206,13 @@ or the preview answers nil (it had nothing to show), put the editor where it was
               "input-point" (length initial-input)
               "table" table
               "predicate" predicate
-              ;; read ONCE here: whether the prompt goes through the door of the list from the start
-              "list-from-start" (completion-metadata-get metadata "list-from-start")
+              "list-from-start" from-start
               "category" (completion-metadata-get metadata "category")
               "require-match" require-match
               "allow-input" (not require-match)
               "history" history
               "history-index" (length (minibuffer-history-values history))
-              "selection" 0
+              "selection" (if whole-at-opening -1 0)
               "scroll" 0
               "max-visible" vertico-count
               "return-mode" (editor-mode)
@@ -278,7 +295,8 @@ its own opening; a handler called by hand gets nil."
         (hashmap-set
           (hashmap-set session "input" input)
           "input-point" (length input))
-        "selection" 0))))
+        ;; the input changes: a whole list has no row under the cursor again (minibuffer-selection-at-input)
+        "selection" (minibuffer-selection-at-input session input)))))
 
 (defun minibuffer-refresh-after-input (session)
   (progn
