@@ -366,3 +366,9 @@ of a probe has its own log under `GRADE/839/logs/`: `p3i3-probe-a-1.log`; `p3i3-
   text of the guard with the module byte by byte (`GRADE/839/probe-guard.ts`). Three counts by hand were refused by
   their guards on the way (10, 4, 4 where the list held 8, 3, 3).
 - **Tokens (bytes / 4):** prompt 24909, spec 5171, verdict 1068, coach 0.
+- **Rebased at 11:30 on main `c72dab54`.** Main moved by one commit under the piece (the landing of step 9 of the
+  engine of the lead: 20 files under `adws/`, `docs/rfcs/` and three tests under `test/unit`; none of the files of the
+  piece, and none that it reads). Eleven commits rebased without a conflict; `git diff <the head before> HEAD` is the
+  delta of main alone. Every sha in this record before this line is the sha BEFORE the rebase; the Evidence names each
+  commit by its subject and its two shas. The piece changes code, so the whole rule stands on the head that lands (the
+  lighter set of the lead is not for a piece of code: the suite, the sweep, the walk, the typechecks).
