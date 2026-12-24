@@ -372,3 +372,34 @@ of a probe has its own log under `GRADE/839/logs/`: `p3i3-probe-a-1.log`; `p3i3-
   delta of main alone. Every sha in this record before this line is the sha BEFORE the rebase; the Evidence names each
   commit by its subject and its two shas. The piece changes code, so the whole rule stands on the head that lands (the
   lighter set of the lead is not for a piece of code: the suite, the sweep, the walk, the typechecks).
+- **M-29 — the chain of the end on `dbf06113`, the head after the rebase (under the lock from 12:09:34 to 12:44:31;
+  `GRADE/839/landing/i3e1-*`).** (1) THE SWEEP ONCE (`i3e1-sweep.log`): 65 passed, 2 failed, in 391 s.
+  `eval-47-tabs-viewport-misc.yaml`, the name the sweep of main fails. And `tmax-use/tests/baseline.tmax-use.ts`: its two
+  captures of one file differ in the SECOND of the clock of their header alone — `time: 04:15:43Z` and
+  `time: 04:15:44Z` in a diff of 326 lines (`GRADE/839/read-sweep-diff.ts`): two captures made across the turn of a
+  second, in a test that is not of this piece (it passed in the sweep of item 2). Alone, back to back: 1 passed on the
+  tree of main (`p3i3-sweep-baseline-main-2.log`) and 1 passed on the branch (`p3i3-sweep-baseline-branch-2.log`). For
+  the tool.
+  (2) THE FULL UNIT SUITE ONCE (`i3e1-suite.log`): 10,197 pass, 10 skip, 1 todo, 20 fail; 10,228 rows across 512 files,
+  in 1,648 s (12:16:06 to 12:43:35).
+  (3) THE TYPECHECKS: `src`, `test` and the whole exit 0 (12:43:35 to 12:44:27; `i3e1-typecheck-*.log`).
+  (4) THE COMPARE BY NAME (`i3e1-compare.log`) with the baseline of main `c72dab54` (its file written at 12:01 by
+  another tab's run of that head): 17 AS ON MAIN, 3 NEW, 5 GONE. Each of the three NEW ran ALONE on the tree of main
+  (green each) and then ALONE on the branch: `#497 … tab-ts4-gM` green (`p3i3-landing-new-branch-1.log` in
+  `hscroll-497-table.test.ts`, the first file the search named, and `-5.log` in `hscroll-497-client.test.ts`, where its
+  row of the real client is); `SPEC-411 … --size 1000x500 gives 500 lines` green (`-3.log`); and `#502 … C-14: every
+  test file outside the piece that names an entry of a door in a string is in the table` RED ALONE on the branch
+  (`-2.log`): the piece's own. The new file of the real client builds the path of the history by a `join` that names the
+  folder of a configuration `tmax`, and every test file that does so is in the table of that test (as the files of #851
+  and #506 are). It is classed since, a mention; the file is 11 pass alone on the branch
+  (`p3i3-landing-new-branch-4.log`). The census of the spec had not listed that table among those a new test file
+  turns red. The compare exits 1 as its last line says ("3 named with the separator of the log made wide"): for the
+  tool (#850).
+- **M-30 — the walk ONCE, and then a second time (12:01 to 12:09, `GRADE/839/landing/i3w1-walk.log`,
+  `GRADE/839/logs/mutations-i3w1/`), on `dbf06113`.** The control green (29, 3, 25 and 25 pass, each file of rows
+  alone); 34 of 36 killed; R13 and S5 SURVIVED. R13 was ill-written: its text kept the guard of the file, which makes it
+  equal to the code for the one row that reads a module loaded again with the file nil; the mutant of that fault is the
+  reading with NO guard (the code before the fix at the bar, which that row was seen red on). S5 survived for real: with
+  the file set to nil the rows read that nothing is written and that no folder is made, not that nothing is ASKED FOR;
+  the row reads the status line since (`eb5349e5`). A walk copies HEAD, and the row that kills a mutant is in the copy:
+  the walk ran a second time on the head that lands (M-32).
