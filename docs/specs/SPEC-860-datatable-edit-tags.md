@@ -37,6 +37,15 @@ answer changes nothing. The logic is T-Lisp; nothing of TypeScript is added.
   `/ask-user-question` of the lead; the last block of `DT860-ORDER.md`). So a file open in the
   editor is changed in its buffer, which stays with changes not saved; a file that is not open is
   written on the disk.
+- 2026-12-25, written in the order at 01:14 (the lead wrote 01:00 before it read the clock): "Ask y
+  once (Recommended)" — to "What should happen when you remove every tag of a task and press
+  Enter?"; the option said: "When you remove every tag and press Enter, the editor asks for y once.
+  With y the heading is written without tags and leaves the list. Anything else changes nothing."
+- The same dialog: "Write the shared set (Recommended)" — to "How should that one edit apply to
+  the marked rows?"; the option said: "The prompt shows the tags the marked rows share, and Enter
+  writes that set to every marked row. Tags a row had on its own are replaced. The first line of
+  the list says how many rows will change." (both in a second dialog `/ask-user-question` of the
+  lead; the last block of `DT860-ORDER.md`).
 
 The file of the user is living: between the two copies of M-1 (00:47 and 00:54 on 2026-12-25) the
 lead changed it. A count of it in this piece names the hour of its copy.
@@ -100,9 +109,9 @@ again at the head that goes to round 1, and at the head that lands (the record).
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1. The piece goes on at once on the recommended option
-(the rule of the user, 2026-12-17: "Recommended options at once"). Q-2 to Q-6 are the open points
-of the order of the tab with the recommended options of the lead; Q-1 was one too, and the user
-decided it.
+(the rule of the user, 2026-12-17: "Recommended options at once"). Q-2, Q-5 and Q-6 are the open
+points of the order of the tab that stand on the recommended options of the lead; Q-1, Q-3 and Q-4
+were its points too, and the user decided them.
 
 - **Q-1** Where the write goes when the file is open in the editor. DECIDED 2026-12-25 at 00:55:
   "Into the open buffer (Recommended)" (under "Decisions of the user"). Built on it — C-6, C-7.
@@ -110,15 +119,14 @@ decided it.
   that buffer); a file no buffer holds is written on the disk and has no undo in this piece — the
   first line of the prompt says, before the write, how many files are not open; (b) a file written
   on the disk is opened in a buffer to have an undo. Recommended: (a). Built on (a) — C-8.
-- **Q-3 (asks)** Removing every tag: the issue says both "refused with a message … ask for `y`"
-  and "an empty answer changes nothing". (a) the empty answer asks ONCE (`y` confirms: the heading
-  is no task any more and leaves the view); anything else changes nothing; (b) always refused.
-  Recommended: (a). Built on (a) — C-11.
-- **Q-4 (asks)** `t` with rows marked. (a) the prompt holds the tags the marked rows share; Enter
-  writes that set to every marked row, the state of the set first; the marks are cleared after the
-  write and kept after a cancel; on a row not marked, `t` edits the marked rows alone; the view
-  says how many rows a write will change; (b) `t` always edits the row under the cursor. Recommended:
-  (a). Built on (a) — C-12, C-13.
+- **Q-3** Removing every tag: the issue says both "refused with a message … ask for `y`" and "an
+  empty answer changes nothing". DECIDED 2026-12-25: "Ask y once (Recommended)" (under "Decisions
+  of the user"). Built on it — C-11.
+- **Q-4** `t` with rows marked. DECIDED 2026-12-25: "Write the shared set (Recommended)" (under
+  "Decisions of the user"): the prompt holds the tags the marked rows share; Enter writes that set
+  to every marked row, the state of the set first; the marks are cleared after the write and kept
+  after a cancel; on a row not marked, `t` edits the marked rows alone; the first line of the view
+  says how many rows a write will change. Built on it — C-12, C-13.
 - **Q-5 (asks)** A tag no file has, and a `#` typed before a word. (a) a new word is taken (a tag
   is made by writing it; completion only offers); a `#` before a word is dropped; a tag named
   twice is written once, in the order typed; a state word typed becomes the state of the row;
