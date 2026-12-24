@@ -46,6 +46,14 @@ answer changes nothing. The logic is T-Lisp; nothing of TypeScript is added.
   writes that set to every marked row. Tags a row had on its own are replaced. The first line of
   the list says how many rows will change." (both in a second dialog `/ask-user-question` of the
   lead; the last block of `DT860-ORDER.md`).
+- 2026-12-25, written in the order at 03:10: "Show at once (Recommended)" — to "When you change the
+  tags of a task whose file is open with unsaved changes, the change goes into that buffer and the
+  file is not saved. What should the datatable row show then?" (a third dialog `/ask-user-question` of
+  the lead). Q-7 is decided as the piece was built (C-9): the row shows the tags written at once.
+- The same dialog: "Write hidden rows too (Recommended)" — to "A filter can hide some of the rows you
+  marked. Should the edit also change the marked rows you cannot see?". Q-10 is decided as the piece
+  was built (C-13): `t` writes the marked rows a filter keeps out too, and the first line of the view
+  says how many marked rows are not shown.
 
 The file of the user is living: between the two copies of M-1 (00:47 and 00:54 on 2026-12-25) the
 lead changed it. A count of it in this piece names the hour of its copy.
@@ -112,7 +120,8 @@ A point under Open is not a finding. "asks" marks a point whose answer changes t
 text: it is put to the user before round 1. The piece goes on at once on the recommended option
 (the rule of the user, 2026-12-17: "Recommended options at once"). Q-2, Q-5 and Q-6 are the open
 points of the order of the tab that stand on the recommended options of the lead; Q-1, Q-3 and Q-4
-were its points too, and the user decided them.
+were its points too, and the user decided them. Q-7 and Q-10 were points of this tab: the user
+decided them on 2026-12-25. Q-8 and Q-9 stand on their recommended options.
 
 - **Q-1** Where the write goes when the file is open in the editor. DECIDED 2026-12-25 at 00:55:
   "Into the open buffer (Recommended)" (under "Decisions of the user"). Built on it — C-6, C-7.
@@ -135,13 +144,9 @@ were its points too, and the user decided them.
 - **Q-6 (asks)** The tags the completion offers. (a) the tags of the last scan of the view, as the
   prompt of the filter knows them, the states first; no scan of the disk; (b) a scan of its own.
   Recommended: (a). Built on (a) — C-3.
-- **Q-7 (asks)** What the row shows after a write into a buffer that is not saved (the order says
-  where the write goes, not what the view draws). (a) the row shows the tags written at once — the
-  lines written are kept in the scan the view holds — and the first line names the buffer as not
-  saved; `g` reads the disk again, as ever; (b) the view is read from the disk again after every
-  write, and the row keeps the tags of the disk until the buffer is saved. Recommended: (a): the
-  issue says "the view refreshes that row", and the first line already says that the disk is the
-  truth. Built on (a) — C-9.
+- **Q-7** What the row shows after a write into a buffer that is not saved (the order says where
+  the write goes, not what the view draws). DECIDED 2026-12-25 at 03:10: "Show at once
+  (Recommended)" (under "Decisions of the user"). Built on it — C-9.
 - **Q-8 (asks)** An answer with scope tags but NO state tag (`tmax` alone): the heading is no task
   any more, as when every tag is removed. (a) the same confirm as the empty answer (Q-3) asks for
   it too; (b) it is written without a question. Recommended: (a): the row leaves the view either
@@ -149,10 +154,8 @@ were its points too, and the user decided them.
 - **Q-9 (asks)** Where the count of the files not open is said. (a) in the first line of the
   PROMPT, before the write (the view itself has no row to name before `t` is pressed); (b) in the
   first line of the view at all times. Recommended: (a). Built on (a) — C-8.
-- **Q-10 (asks)** Rows marked that a filter keeps out of the view. (a) `t` writes them too — they
-  are marked — and the first line of the view says how many marked rows are not shown; (b) `t`
-  writes the marked rows shown alone. Recommended: (a): "every marked row", and nothing marked is
-  changed in silence. Built on (a) — C-13.
+- **Q-10** Rows marked that a filter keeps out of the view. DECIDED 2026-12-25 at 03:10: "Write
+  hidden rows too (Recommended)" (under "Decisions of the user"). Built on it — C-13.
 
 ## Out of this piece
 
