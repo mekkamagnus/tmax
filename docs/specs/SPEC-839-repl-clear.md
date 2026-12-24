@@ -3,7 +3,8 @@
 Status: IN GRADING, branch `issue-839-p3i4` (from main `29449c88`) — piece 3, ITEM 4 of the census of the
 REPL (after the completion at the prompt, main `1b334cfd`; the search of the history, main `d8a86b2c`; the
 history kept across sessions, main `1dccb184`) — built on the decision of the user of 2026-12-23 (Q-C "One by
-one") and on the recommended options of the lead of 2026-12-25 at 00:46 and of Q-T to Q-AC below; the issue
+one") and on its decisions of 2026-12-25 at 01:14 ("Clear the screen only", "Ctrl-L in the REPL"), on the recommended
+option of the lead for the undo, and on the recommended options of Q-X to Q-AC below; the issue
 STAYS OPEN: the items 5 to 7 of the census follow, one by one
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
@@ -36,9 +37,17 @@ primitive of TypeScript changes.
 - 2026-12-23, about 00:10 (a dialog of the lead; `LISPENV839-ORDER.md`), the census of
   the REPL: **Q-C: "One by one (Recommended)"** — the items 2 to 7 of the census are built one by
   one, each starting when the one before lands. This piece is the fourth.
+- 2026-12-25, 01:14 (a dialog `/ask-user-question` of the lead; `LISPENV839-ORDER.md`, its last block), on
+  item 4: **"Clear the screen only (Recommended)"** — asked "When you clear the REPL, what should be thrown
+  away?"; the option said: "The clear wipes the screen and the buffer. Your typed inputs stay in the history and
+  stay searchable. The values printed before the clear are gone from the saved session." And **"Ctrl-L in the
+  REPL (Recommended)"** — asked "How should you call the command that clears the REPL?"; the option said:
+  "Ctrl-L clears the REPL, as it does in a terminal. It is bound only if the editor really receives that key
+  there and nothing else uses it."
 
-The five points of the lead of 2026-12-25 at 00:46 (`LISPENV839-ORDER.md`, its last block) are not decisions
-of the user: each stands under Open with its recommended option, and the lead reports them.
+The five points of the lead of 2026-12-25 at 00:46 (`LISPENV839-ORDER.md`) were proposals, each with its
+recommended option. The decisions of 01:14 close the first four as they stood; the fifth (the undo) stands on
+the recommended option of the lead, under Open (Q-Y).
 
 ## Criteria
 
@@ -96,27 +105,16 @@ A point under Open is not a finding. "asks" marks a point whose answer changes t
 text: it is put to the user before round 1.
 
 The labels Q-A to Q-C are those of the CENSUS, Q-E to Q-H those of item 1, Q-I to Q-K those of
-item 2, Q-L to Q-S those of item 3. The points of this item begin at Q-T. Q-T to Q-Y are the five points
-the lead wrote at 00:46 with their recommended options; they are built on them and none is decided by the user.
+item 2, Q-L to Q-S those of item 3. The points of this item begin at Q-T. Q-T to Q-Y were the five points
+the lead wrote at 00:46 with their recommended options; four are decided by the user on 2026-12-25 at 01:14
+(under "Decisions of the user").
 
-- **Q-T (asks) What the clear does.** (a) The lines above the prompt are removed; the prompt line stays
-  with the cursor on it, where it was; the mode is unchanged. (b) The buffer is killed and made again: the
-  draft typed at the prompt goes too. (c) The text is scrolled out of sight only (the `clear` of Eshell): the
-  buffer keeps everything. Recommended: (a) — the model of `comint-clear-buffer`: what was before the last
-  prompt goes, the prompt and what follows stay. State: built on (a).
-- **Q-U (asks) The history.** (a) The history of the inputs is NOT touched: neither the file of item 3 nor
-  what `M-r` offers. (b) A clear empties the history too, as `history -c` of a shell. Recommended: (a): a clear
-  is of the screen and of the buffer, not of what was typed. State: built on (a).
-- **Q-V (asks) What the workspace saves after a clear.** (a) What the buffer holds: the inputs stay in the
-  file of the history, and the VALUES printed before the clear are gone from the transcript of the workspace.
-  (b) The workspace keeps the transcript as it was before the clear (a clear is of the session alone).
-  Recommended: (a): the workspace saves the buffer as it is (SPEC-495), for every buffer alike. State: built
-  on (a); C-10 (c) pins it.
-- **Q-W (asks) The command and its key.** (a) One command by `M-x`, named `tlisp-repl-clear` as its siblings
-  are (the noun of the thing, then the act), bound in the buffer of the REPL on `C-l`, the key that clears in
-  a shell. (b) `M-x` alone. (c) `C-c M-o`, the key of comint. Recommended: (a). Measured: the real client
-  delivers `C-l` under its name, in both states; nothing of the REPL and nothing of the editor binds it (the
-  census). State: built on (a).
+- Q-T: DECIDED 2026-12-25: "Clear the screen only (Recommended)" — the lines above the prompt are removed.
+- Q-U: DECIDED 2026-12-25: "Clear the screen only (Recommended)" — the history of the inputs is not touched.
+- Q-V: DECIDED 2026-12-25: "Clear the screen only (Recommended)" — the workspace saves what the buffer holds (C-10 c).
+- Q-W: DECIDED 2026-12-25: "Ctrl-L in the REPL (Recommended)" — one command, `tlisp-repl-clear`, on `C-l` at the
+  prompt, its condition measured (the census: the real client delivers the key; nothing else binds it). The state
+  of the key is Q-X.
 - **Q-X (asks) In which state `C-l` is bound.** (a) The insert state alone: a clear is made at the prompt,
   where a person is when the transcript is in the way; `C-l` stays bound to nothing in the normal state of
   every buffer, as it is today (one binding of it in the tree, the keymap of the datatable); and only from the
