@@ -30,6 +30,13 @@ answer changes nothing. The logic is T-Lisp; nothing of TypeScript is added.
   sections 16.1 and 16.4).
 - 2026-12-25: the row of this piece first among the rows `#todo` of the task file of the user
   (the order of the tab, `DT860-ORDER.md`); the lead marked it `#doing` at 00:48.
+- 2026-12-25 at 00:55: "Into the open buffer (Recommended)" — to the question "When that task's
+  file is open in the editor with changes you have not saved, where should the tag change go?";
+  the option said: "The heading changes in the open buffer, and the file is written only when you
+  save it. Nothing is saved behind your back; you can undo it there." (a dialog
+  `/ask-user-question` of the lead; the last block of `DT860-ORDER.md`). So a file open in the
+  editor is changed in its buffer, which stays with changes not saved; a file that is not open is
+  written on the disk.
 
 The file of the user is living: between the two copies of M-1 (00:47 and 00:54 on 2026-12-25) the
 lead changed it. A count of it in this piece names the hour of its copy.
@@ -93,14 +100,12 @@ again at the head that goes to round 1, and at the head that lands (the record).
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1. The piece goes on at once on the recommended option
-(the rule of the user, 2026-12-17: "Recommended options at once"). Q-1 to Q-6 are the open points
-of the order of the tab with the recommended options of the lead.
+(the rule of the user, 2026-12-17: "Recommended options at once"). Q-2 to Q-6 are the open points
+of the order of the tab with the recommended options of the lead; Q-1 was one too, and the user
+decided it.
 
-- **Q-1 (asks)** Where the write goes when the file is open in the editor. (a) through the BUFFER:
-  the line is changed in the buffer, which keeps its changes not saved (the view never saves a
-  file); a file no buffer holds is written to the disk — a write to the disk alone under an open
-  buffer would be erased by the next save of that buffer; (b) always to the disk. Recommended: (a).
-  Built on (a) — C-6, C-7.
+- **Q-1** Where the write goes when the file is open in the editor. DECIDED 2026-12-25 at 00:55:
+  "Into the open buffer (Recommended)" (under "Decisions of the user"). Built on it — C-6, C-7.
 - **Q-2 (asks)** The undo. (a) one step of undo by open buffer (one row, or every marked row of
   that buffer); a file no buffer holds is written on the disk and has no undo in this piece — the
   first line of the prompt says, before the write, how many files are not open; (b) a file written
