@@ -113,7 +113,7 @@ decided it.
 - **Q-3 (asks)** Removing every tag: the issue says both "refused with a message … ask for `y`"
   and "an empty answer changes nothing". (a) the empty answer asks ONCE (`y` confirms: the heading
   is no task any more and leaves the view); anything else changes nothing; (b) always refused.
-  Recommended: (a). Built on (a) — C-10, C-11.
+  Recommended: (a). Built on (a) — C-11.
 - **Q-4 (asks)** `t` with rows marked. (a) the prompt holds the tags the marked rows share; Enter
   writes that set to every marked row, the state of the set first; the marks are cleared after the
   write and kept after a cancel; on a row not marked, `t` edits the marked rows alone; the view
@@ -134,8 +134,9 @@ decided it.
   issue says "the view refreshes that row", and the first line already says that the disk is the
   truth. Built on (a) — C-9.
 - **Q-8 (asks)** An answer with scope tags but NO state tag (`tmax` alone): the heading is no task
-  any more, as when every tag is removed. (a) the confirm of Q-3 asks for it too; (b) it is written
-  without a question. Recommended: (a): the row leaves the view either way. Built on (a) — C-11.
+  any more, as when every tag is removed. (a) the same confirm as the empty answer (Q-3) asks for
+  it too; (b) it is written without a question. Recommended: (a): the row leaves the view either
+  way. Built on (a) — C-11.
 - **Q-9 (asks)** Where the count of the files not open is said. (a) in the first line of the
   PROMPT, before the write (the view itself has no row to name before `t` is pressed); (b) in the
   first line of the view at all times. Recommended: (a). Built on (a) — C-8.
