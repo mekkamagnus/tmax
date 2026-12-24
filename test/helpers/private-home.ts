@@ -2,7 +2,7 @@
  * @file private-home.ts
  * @description A private HOME for the rows of ONE test file, one by row. The REPL keeps its history in a file under
  * HOME (`~/.config/tmax/tlisp-repl-history`, #839 piece 3 item 3): every input evaluated at the prompt is a line of
- * that file, and a new editor reads it the first time its history is needed. A file whose rows type at the prompt of
+ * that file, and a new editor reads it when it starts. A file whose rows type at the prompt of
  * the REPL under the HOME of the whole run would write beside the other files and read, in each new editor, what the
  * files before it wrote.
  *
