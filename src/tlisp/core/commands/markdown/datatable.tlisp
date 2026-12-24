@@ -15,7 +15,11 @@
           markdown-datatable-half-page-down markdown-datatable-half-page-up
           markdown-datatable-page-right markdown-datatable-page-left
           markdown-datatable-first-column markdown-datatable-last-column markdown-datatable-recentre
-          markdown-datatable-help markdown-datatable-not-a-key)
+          markdown-datatable-help markdown-datatable-not-a-key
+          markdown-datatable-edit-tags markdown-datatable-mark markdown-datatable-unmark
+          markdown-datatable-parse-tags markdown-datatable-heading-line markdown-datatable-tags-table
+          markdown-datatable-marks markdown-datatable-marked-tasks markdown-datatable-shared-tags
+          markdown-datatable-tags-accept markdown-datatable-confirm-accept)
 
 ;; markdown/datatable.tlisp — the datatable of the headings that carry a state tag (RFC-063, sections 13 to 16; the
 ;; rename of the agenda of #826 and its piece 1, #851).
@@ -62,7 +66,7 @@
 ;; windows with the primitives that stand; nothing of TypeScript was added for the datatable.
 
 (major-mode-register "datatable" '() nil)
-(major-mode-doc "datatable" "The datatable of the Markdown files: one list of the headings that carry a state tag, sorted by state then by file, in the line format. j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, / asks a match string over the tags in the minibuffer and the view shows only the rows it keeps, the backslash clears the filter, g reads the files again, ? shows every key, q closes the view.")
+(major-mode-doc "datatable" "The datatable of the Markdown files: one list of the headings that carry a state tag, sorted by state then by file, in the line format. j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, / asks a match string over the tags in the minibuffer and the view shows only the rows it keeps, the backslash clears the filter, t asks the tags of the task under the cursor in the minibuffer and Enter writes them to the line of its heading, x marks a task and X unmarks it (with tasks marked, t edits every marked task), g reads the files again, ? shows every key, q closes the view.")
 
 (defvar markdown-datatable-buffer-name "*Datatable*"
   "The buffer of the view.")
@@ -107,6 +111,17 @@
 
 (defvar markdown-datatable-carriage-return (make-string 1 13)
   "A carriage return, made without a literal: it ends a line of a file written on Windows.")
+
+;; The marks and the edit of the tags (RFC-063, 13.6, piece 5; 16.1). The references to the design stand in
+;; comments: a docstring names no RFC and no issue.
+(defvar markdown-datatable-marks (list)
+  "The tasks marked in the view, each as (the path of the file of the task, the line of its heading), in the order they were marked. A mark belongs to a task by its file and its line: it holds while the task is in the scan the view keeps, over the filter and over a reading of the files again; q clears the marks with the view.")
+
+(defvar markdown-datatable-pending nil
+  "The answer that waits for its question: (the number of the opening of the question, and what the accept of that question needs). nil when no answer waits. A question is tied to its opening by that number: the accept writes only for the dispatch of its own opening, and a call by hand writes nothing.")
+
+(defvar markdown-datatable-tags-history-name "markdown-datatable-tags-history"
+  "The history of the answers of the prompt of the tags that were written to a heading: the door of the prompt already has it (M-p and M-n walk it in a later prompt). An answer refused, or asked for and not confirmed, is taken off the history: it holds what was written alone.")
 
 ;; The line format (RFC-063, 13.5), in cells of the screen: an indent, the band of the state, a blank, the band of
 ;; the file with its colon, a blank, then the title; the tags end two cells before the last column.
@@ -594,7 +609,10 @@
          (room (- width markdown-datatable-right markdown-datatable-title-column tag-cells
                   (if (> (length tags) 0) 1 0)))
          (plain (- width markdown-datatable-right markdown-datatable-title-column))
-         (bands (concat (make-string markdown-datatable-indent 32)
+         ;; a marked row shows a star in the first cell of its first line, in the place of the indent
+         (bands (concat (if (markdown-datatable-marked-p task)
+                            (concat "*" (make-string (- markdown-datatable-indent 1) 32))
+                            (make-string markdown-datatable-indent 32))
                         (markdown-datatable-pad word markdown-datatable-state-width)
                         " "
                         (markdown-datatable-pad file markdown-datatable-file-width)
@@ -656,8 +674,8 @@
 
 ;; ── the lines of the view ───────────────────────────────────────────────
 
-(defun markdown-datatable-first-lines (scanned given unsaved states filter-line)
-  "The lines over the rows: the line of the filter standing (when one stands: the first line of the view names it, with the count of what it keeps), the title of the view, the line of what is not saved (when a scanned file has a buffer with changes not saved) and a blank line. GIVEN is the list the scan was given, folder by folder with SCANNED: each is named as it was given. STATES names the list of the state tags, for the line that says there is no task."
+(defun markdown-datatable-first-lines (scanned given unsaved states filter-line marked-line)
+  "The lines over the rows: the line of the marks (when tasks are marked: the first line of the view says how many), the line of the filter standing (when one stands: the first line of the view names it, with the count of what it keeps), the title of the view, the line of what is not saved (when a scanned file has a buffer with changes not saved) and a blank line. GIVEN is the list the scan was given, folder by folder with SCANNED: each is named as it was given. STATES names the list of the state tags, for the line that says there is no task."
   (let* ((folders (list))
          (i 0)
          ;; the lines are drawn from the last built to the first (markdown-datatable-view reverses them): the
@@ -687,8 +705,9 @@
                           (list (concat "Not saved, so not in the datatable (the view reads the disk): "
                                         (string-join ", " unsaved))))))
     (setq lines (append lines (list (concat "Datatable: " (string-join ", " (reverse folders))))))
-    ;; the filter stands over the rows: it is named on the first line of the view
+    ;; the filter stands over the rows: it is named on the first line of the view; the marks over it
     (if filter-line (setq lines (append lines (list filter-line))))
+    (if marked-line (setq lines (append lines (list marked-line))))
     lines))
 
 (defun markdown-datatable-task-lines (tasks first)
@@ -717,7 +736,8 @@
                                 " of " (number-to-string (length all)) " tasks)")
                         nil))
          (unsaved (markdown-datatable-unsaved-among (markdown-datatable-scanned-files scanned)))
-         (over (markdown-datatable-first-lines scanned given unsaved states filter-line))
+         (marked-line (markdown-datatable-marked-line tasks))
+         (over (markdown-datatable-first-lines scanned given unsaved states filter-line marked-line))
          ;; the first row stands on the line after the last of the lines over the rows
          (task-lines (markdown-datatable-task-lines (markdown-datatable-ordered tasks) (length over)))
          ;; the lines over the rows are made from the last to the first: the blank, then the title
@@ -812,6 +832,8 @@
         (states (markdown-datatable-states)))
     (setq markdown-datatable-given given)
     (setq markdown-datatable-scanned (markdown-datatable-read-folders given))
+    ;; a task gone from the files is unmarked
+    (markdown-datatable-prune-marks)
     (markdown-datatable-draw keep)))
 
 (defun markdown-datatable-draw (keep)
@@ -979,6 +1001,8 @@
         (setq markdown-datatable-filter nil)
         (setq markdown-datatable-scanned nil)
         (setq markdown-datatable-given nil)
+        (setq markdown-datatable-marks (list))
+        (setq markdown-datatable-pending nil)
         (buffer-kill markdown-datatable-buffer-name)
         ;; the buffer the user came from, when it is still there
         (if (and back (member back (buffer-list)))
@@ -1135,6 +1159,9 @@
         (list "SPC" "the file of the task in the other window; the cursor stays in the list" "markdown-datatable-show")
         (list "/" "the match string of the filter, asked in the minibuffer with completion" "markdown-datatable-filter-ask")
         (list "\\" "the filter cleared; the view drawn from the scan it kept" "markdown-datatable-filter-clear")
+        (list "t" "the tags of the task under the cursor in the minibuffer; Enter writes them to the heading" "markdown-datatable-edit-tags")
+        (list "x" "the task under the cursor marked" "markdown-datatable-mark")
+        (list "X" "the task under the cursor unmarked" "markdown-datatable-unmark")
         (list "q" "close the view" "markdown-datatable-quit")
         (list "g" "read the files again" "markdown-datatable-refresh")
         (list "Home" "the first task" "markdown-datatable-first-row")
@@ -1419,10 +1446,10 @@
                                      "(editor/commands/markdown/datatable/markdown-datatable-not-a-key)")))
   t)
 
-;; The twenty keys, each bound under the name the editor gives it, to ONE command (the tests of the manual read
+;; The twenty-three keys, each bound under the name the editor gives it, to ONE command (the tests of the manual read
 ;; these lines: a search of `keymap-set-key` with a literal key).
 (defun markdown-datatable-ensure-keymap ()
-  "Attach the keymap of the view to the buffer of the view (idempotent): built once, with the twenty keys of the view, each under the name the editor gives it and to ONE command, and the take-over of every other key. The buffer of the view is current while the view is drawn: it is the one asked for the keys of the lookup."
+  "Attach the keymap of the view to the buffer of the view (idempotent): built once, with the twenty-three keys of the view, each under the name the editor gives it and to ONE command, and the take-over of every other key. The buffer of the view is current while the view is drawn: it is the one asked for the keys of the lookup."
   (let ((kmap (editor/keymaps/buffer-keymap markdown-datatable-buffer-name)))
     (if kmap
       t
@@ -1439,6 +1466,10 @@
   ;; the escape the reader takes to one (see the keys of the view)
   (editor/keymaps/keymap-set-key kmap "/" "(editor/commands/markdown/datatable/markdown-datatable-filter-ask)")
   (editor/keymaps/keymap-set-key kmap "\\" "(editor/commands/markdown/datatable/markdown-datatable-filter-clear)")
+  ;; the three keys of the edit of the tags: the ask, the mark and the unmark (the shifted pair of one letter)
+  (editor/keymaps/keymap-set-key kmap "t" "(editor/commands/markdown/datatable/markdown-datatable-edit-tags)")
+  (editor/keymaps/keymap-set-key kmap "x" "(editor/commands/markdown/datatable/markdown-datatable-mark)")
+  (editor/keymaps/keymap-set-key kmap "X" "(editor/commands/markdown/datatable/markdown-datatable-unmark)")
   (editor/keymaps/keymap-set-key kmap "q" "(editor/commands/markdown/datatable/markdown-datatable-quit)")
   (editor/keymaps/keymap-set-key kmap "g" "(editor/commands/markdown/datatable/markdown-datatable-refresh)")
   (editor/keymaps/keymap-set-key kmap "Home" "(editor/commands/markdown/datatable/markdown-datatable-first-row)")
@@ -1461,6 +1492,563 @@
 ;; styles would match the whole input against the tags. An empty list of styles leaves the candidates of the table
 ;; as they are (measured: completion-apply-styles reads a list with no style as the end).
 (completion-set-category-styles "markdown-datatable-filter" (list))
+;; The category of the prompt of the tags takes no style either: its table matches the LAST word of the input.
+(completion-set-category-styles "markdown-datatable-tags" (list))
+
+;; ── the marks and the edit of the tags (RFC-063, 13.6, piece 5; 16.1) ──
+;; `t` opens the tags of a task in the minibuffer AS WORDS, the state first; Enter writes them to the line of the
+;; heading. THE FILE IS THE TRUTH (16.1): the view never saves a file. A file a buffer holds is changed in ITS
+;; BUFFER, which keeps its changes not saved; a file no buffer holds is written on the disk, and that write has no
+;; undo here — the prompt says, before it, how many files are not open. The write is ONE edit of the ONE line of the
+;; heading: every other byte of the file as it is (the file is split at its newlines, the one line replaced, and the
+;; parts joined again: the empty part after a final newline is kept by the split). The heading is read AT THE WRITE
+;; and compared with the one the view scanned: a file that changed since the view was built is refused, and nothing
+;; is written to it. After the write the lines written are read again by the scanner into the scan the view keeps
+;; (the row shows its tags at once, and the first line names a buffer not saved); `g` reads the disk, as ever.
+
+;; ── the marks ──
+
+(defun markdown-datatable-mark-key (task)
+  "The key of the mark of TASK: (the path of its file, the line of its heading)."
+  (list (hashmap-get task "file") (hashmap-get task "line")))
+
+(defun markdown-datatable-same-task-p (a b)
+  "Whether A and B are the same task for the view: the same file and the same line (a task that was written and read again is the same task)."
+  (and (string= (hashmap-get a "file") (hashmap-get b "file"))
+       (= (hashmap-get a "line") (hashmap-get b "line"))))
+
+(defun markdown-datatable-task-in (tasks task)
+  "The task among TASKS that is TASK (the same file and the same line), or nil."
+  (if (null tasks)
+    nil
+    (if (markdown-datatable-same-task-p (car tasks) task)
+      (car tasks)
+      (markdown-datatable-task-in (cdr tasks) task))))
+
+(defun markdown-datatable-scanned-tasks ()
+  "Every task of the scan the view keeps, with or without a filter: the marks are read against them, for a marked task stays marked under a filter that keeps its row out of the view."
+  (if markdown-datatable-scanned
+    (markdown-datatable-tasks-of markdown-datatable-scanned)
+    (list)))
+
+(defun markdown-datatable-marked-tasks ()
+  "The tasks of the rows marked in the view, in the order they were marked; a mark whose task is gone from the scan the view keeps names nothing here."
+  (let ((out (list)))
+    (dolist (key markdown-datatable-marks)
+      (let ((task (markdown-datatable-task-in (markdown-datatable-scanned-tasks)
+                                              (hashmap "file" (car key) "line" (car (cdr key))))))
+        (if task (setq out (append out (list task))))))
+    out))
+
+(defun markdown-datatable-prune-marks ()
+  "Take off the marks of the tasks that are gone from the scan the view keeps. Called after each reading of the files."
+  (setq markdown-datatable-marks
+    (mapcar (lambda (task) (markdown-datatable-mark-key task)) (markdown-datatable-marked-tasks))))
+
+(defun markdown-datatable-marked-p (task)
+  "Whether the row of TASK is marked."
+  (not (null (markdown-datatable-task-in (markdown-datatable-marked-tasks) task))))
+
+(defun markdown-datatable-count-text (count one many)
+  "COUNT followed by ONE when it is 1 and by MANY otherwise (1 row, 3 rows)."
+  (concat (number-to-string count) " " (if (= count 1) one many)))
+
+(defun markdown-datatable-toggle-mark (mark)
+  "Mark the task under the cursor when MARK is t and unmark it when MARK is nil: the view is drawn again from the scan it kept, the cursor on its task. A task already as MARK asks leaves the marks as they are, and the status line says so."
+  (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+    (message "Not in the datatable")
+    (let* ((task (markdown-datatable-task-under-cursor))
+           (marked (if task (markdown-datatable-marked-p task) nil)))
+      (cond
+        ((null task) (message "No task on this line"))
+        ((and mark marked)
+         (message (concat "The task is marked already: "
+                          (markdown-datatable-count-text (length (markdown-datatable-marked-tasks)) "row" "rows")
+                          " marked")))
+        ((and (not mark) (not marked)) (message "The task is not marked"))
+        (mark
+         (progn
+           (setq markdown-datatable-marks
+             (append markdown-datatable-marks (list (markdown-datatable-mark-key task))))
+           (markdown-datatable-draw t)
+           (message (concat "Marked: " (markdown-datatable-count-text (length markdown-datatable-marks) "row" "rows")))))
+        (t
+         (progn
+           (setq markdown-datatable-marks
+             (mapcar (lambda (one) (markdown-datatable-mark-key one))
+                     (filter (lambda (one) (not (markdown-datatable-same-task-p one task)))
+                             (markdown-datatable-marked-tasks))))
+           (markdown-datatable-draw t)
+           (message (concat "Unmarked: "
+                            (markdown-datatable-count-text (length markdown-datatable-marks) "row" "rows")
+                            " marked"))))))))
+
+(defun markdown-datatable-mark ()
+  "Mark the task under the cursor (x): a star stands in the first cell of its row, and the first line of the view says how many tasks are marked. With tasks marked, t asks the tags of every marked task at once. Nothing is written to any file."
+  (interactive)
+  (progn (markdown-datatable-drop-count)
+      (markdown-datatable-toggle-mark t)))
+
+(defun markdown-datatable-unmark ()
+  "Clear the mark of the task under the cursor (X): its star goes, and the first line of the view counts the tasks still marked."
+  (interactive)
+  (progn (markdown-datatable-drop-count)
+      (markdown-datatable-toggle-mark nil)))
+
+(defun markdown-datatable-marked-line (tasks)
+  "The first line of the view when tasks are marked: how many tasks are marked, and how many of them TASKS (the rows the view draws) leave out, under a filter. nil when no task is marked."
+  (let* ((marked (markdown-datatable-marked-tasks))
+         (hidden (length (filter (lambda (task) (null (markdown-datatable-task-in tasks task))) marked))))
+    (if (> (length marked) 0)
+      (concat "Marked: " (markdown-datatable-count-text (length marked) "row" "rows")
+              (if (> hidden 0) (concat " (" (number-to-string hidden) " not shown)") ""))
+      nil)))
+
+;; ── what the prompt starts with ──
+
+(defun markdown-datatable-shared-tags (tasks)
+  "The tags that every one of TASKS carries, as words, in the order of the first (its state first): what the prompt of the marked tasks starts with."
+  (filter (lambda (tag) (markdown-datatable-tag-in-every tag (cdr tasks)))
+          (markdown-datatable-tags-for-match (car tasks))))
+
+(defun markdown-datatable-tag-in-every (tag tasks)
+  "Whether TAG is among the tags of every one of TASKS."
+  (or (null tasks)
+      (and (not (null (member tag (markdown-datatable-tags-for-match (car tasks)))))
+           (markdown-datatable-tag-in-every tag (cdr tasks)))))
+
+(defun markdown-datatable-files-not-open (tasks)
+  "The files of TASKS that no buffer of the editor holds, each once, in the order of the tasks: a write to them goes to the disk, where it has no undo."
+  (let ((paths (list)))
+    (dolist (task tasks)
+      (let ((file (hashmap-get task "file")))
+        (if (and (not (member file paths))
+                 (= (length (markdown-datatable-buffers-holding (list file))) 0))
+          (setq paths (append paths (list file))))))
+    paths))
+
+(defun markdown-datatable-tags-prompt (tasks marked)
+  "The prompt of the tags for TASKS: Tags: for the task under the cursor; Tags of N rows: when MARKED is t (the tasks are the rows marked, whatever their number — so that a prompt opened on a row that is not marked says which rows it edits). When files of the tasks are not open in the editor, the prompt says how many, before the write: their write goes to the disk and has no undo."
+  (concat "Tags"
+          (if marked (concat " of " (markdown-datatable-count-text (length tasks) "row" "rows")) "")
+          (let ((closed (length (markdown-datatable-files-not-open tasks))))
+            (if (> closed 0)
+              (concat " (" (markdown-datatable-count-text closed "file" "files") " not open in the editor: no undo)")
+              ""))
+          ": "))
+
+;; ── the answer, read ──
+
+(defun markdown-datatable-parse-tags (answer)
+  "The answer ANSWER of the prompt of the tags, read: (\"ok\" (the words)) or (\"no\" why), why naming the word refused. Blanks part the words and one hash before a word is dropped; every word is a name a tag can spell (the word rule of the scanner: letters, digits, a hyphen or an underscore), else the answer is refused; a word given twice is written once, where it was typed first; the state stands FIRST: the first of the state tags among the words, then the others in the order typed."
+  (let ((words (list))
+        (why nil)
+        (parts (string-split (string-replace answer (make-string 1 9) " ") " ")))
+    (while (and (null why) (> (length parts) 0))
+      (let* ((part (car parts))
+             (word (if (string-prefix-p "#" part) (substring part 1) part)))
+        (setq parts (cdr parts))
+        (if (not (string= part ""))
+          (cond
+            ((not (markdown-datatable-tag-names-p (list word)))
+             (setq why (concat "the word \"" part
+                               "\" is no name a tag can spell (letters, digits, a hyphen or an underscore)")))
+            ((not (member word words)) (setq words (append words (list word))))))))
+    (if why
+      (list "no" why)
+      (let ((state (markdown-datatable-state-of words)))
+        (if state
+          (list "ok" (cons state (markdown-datatable-without words state)))
+          (list "ok" words))))))
+
+;; ── the line written ──
+
+(defun markdown-datatable-without-cr (line)
+  "LINE without the carriage return at its end, when it has one."
+  (if (string-suffix-p markdown-datatable-carriage-return line)
+    (substring line 0 (- (length line) 1))
+    line))
+
+(defun markdown-datatable-heading-parts (rest)
+  "REST of a heading (what follows its marks and their blanks) as (its text without its tags, trimmed; the marks that close the heading as they are written, with the blank before them — an empty string when it has none)."
+  (let* ((trimmed (string-trim rest))
+         (closing (if (and (string-contains-p "#" trimmed)
+                           (string-match markdown-datatable-closing-marks trimmed))
+                      (match-string 0)
+                      ""))
+         (name (markdown-datatable-without-closing-marks trimmed)))
+    (list (markdown-datatable-text-of name (markdown-datatable-spans-of name)) closing)))
+
+(defun markdown-datatable-heading-line (line tags)
+  "The heading LINE with TAGS (names without the hash) where its tags stood, as the line written to the file: the indent, the marks and the blanks after them as they were; the text of the heading, without its tags; one blank; each tag with its hash, the first of TAGS first; the marks that close the heading, and a carriage return at the end of the line, kept. nil when LINE is no heading."
+  (let* ((cr (if (string-suffix-p markdown-datatable-carriage-return line) markdown-datatable-carriage-return ""))
+         (body (markdown-datatable-without-cr line))
+         ;; the rule of a heading, as markdown-datatable-heading-of-line reads it; the match is made here again,
+         ;; for the searches that read the name of the heading would leave no match to read the place of
+         (heading (if (string-match "^ {0,3}(#{1,6})([ \t]+|$)(.*)$" body) (match-string 3) nil)))
+    (if heading
+      (let* ((rest (match-string 3))
+             ;; read before the parts are searched: a search leaves its own match behind
+             (before (substring body 0 (match-beginning 3)))
+             (parts (markdown-datatable-heading-parts rest))
+             (text (car parts)))
+        (concat before
+                text
+                (if (> (length tags) 0)
+                  (concat (if (string= text "") "" " ") "#" (string-join " #" tags))
+                  "")
+                (car (cdr parts))
+                cr))
+      nil)))
+
+(defun markdown-datatable-heading-there-p (line name)
+  "Whether LINE is a heading whose name is NAME: the heading the view scanned still stands on that line."
+  (and (stringp line)
+       (let ((heading (markdown-datatable-heading-of-line (markdown-datatable-without-cr line))))
+         (and heading (string= (car (cdr heading)) name)))))
+
+;; ── the write, file by file ──
+
+(defun markdown-datatable-new-lines (tasks words line-of)
+  "For each of TASKS, (the task, the line of its heading as LINE-OF holds it (a function of the number of the line), and the line written with WORDS): (\"ok\" (the triples, one by task)) or (\"no\" why). A line that is gone, or a heading that is not the one the view scanned, refuses the whole set before anything is written."
+  (let ((triples (list))
+        (why nil))
+    (while (and (null why) (> (length tasks) 0))
+      (let* ((task (car tasks))
+             (line (funcall line-of (hashmap-get task "line")))
+             (new (if (markdown-datatable-heading-there-p line (hashmap-get task "name"))
+                    (markdown-datatable-heading-line line words)
+                    nil)))
+        (if new
+          (setq triples (cons (list task line new) triples))
+          (setq why (concat "the heading at line "
+                            (number-to-string (+ (hashmap-get task "line") 1))
+                            " is not the one the view scanned (the file changed since the view was built: g reads it again)")))
+        (setq tasks (cdr tasks))))
+    (if why (list "no" why) (list "ok" (reverse triples)))))
+
+(defun markdown-datatable-changed (triples)
+  "The triples among TRIPLES ((the task, the old line, the new line) …) whose line changes."
+  (filter (lambda (one) (not (string= (nth 1 one) (nth 2 one)))) triples))
+
+(defun markdown-datatable-change-at (changes at)
+  "The new line written at the index AT among CHANGES ((the index, the line) …), or nil when none is."
+  (if (null changes)
+    nil
+    (if (= (car (car changes)) at)
+      (car (cdr (car changes)))
+      (markdown-datatable-change-at (cdr changes) at))))
+
+(defun markdown-datatable-lines-with (lines changes)
+  "LINES with the line at each index of CHANGES ((the index, its new line) …) replaced by that line."
+  (let ((at 0))
+    (mapcar (lambda (line)
+              (setq at (+ at 1))
+              (let ((new (markdown-datatable-change-at changes (- at 1))))
+                (if new new line)))
+            lines)))
+
+(defun markdown-datatable-written (triples)
+  "The triples of a write as the scan the view keeps reads them: ((the task, the line written) …)."
+  (mapcar (lambda (one) (list (nth 0 one) (nth 2 one))) triples))
+
+(defun markdown-datatable-write-file (file tasks words)
+  "Write the tags WORDS to the heading of each of TASKS in FILE, which no buffer of the editor holds: the file is read, the line of each heading is replaced and the file is written back, every other byte as it was. Nothing is written when a heading is not the one the view scanned, and nothing when no line changes. (\"no\" why) or (\"written\" how many lines changed, (the task and the line written) one by task)."
+  (let ((text (read-file-content file)))
+    (if text
+      (let* ((lines (string-split text "\n"))
+             (made (markdown-datatable-new-lines tasks words (lambda (at) (nth at lines)))))
+        (if (string= (car made) "no")
+          made
+          (let ((changed (markdown-datatable-changed (car (cdr made)))))
+            (if (> (length changed) 0)
+              (write-file-content
+                file
+                (string-join "\n"
+                             (markdown-datatable-lines-with
+                               lines
+                               (mapcar (lambda (one) (list (hashmap-get (nth 0 one) "line") (nth 2 one))) changed)))))
+            (list "written" (length changed) (markdown-datatable-written (car (cdr made)))))))
+      (list "no" "the file cannot be read"))))
+
+(defun markdown-datatable-write-buffer (name tasks words)
+  "Write the tags WORDS to the heading of each of TASKS in the buffer NAME, which holds their file: the line of each heading is replaced in the buffer, which keeps its changes not saved — the view never saves a file — and the write is ONE step of the history of that buffer (every task of the buffer is one edit). The buffer is the current one only while its lines are written: the buffer of the view is current again when this ends, whatever happens. Nothing is written when a heading is not the one the view scanned; a read-only buffer refuses. (\"no\" why) or (\"written\" how many lines changed, (the task and the line written) one by task)."
+  (unwind-protect
+    (progn
+      (buffer-switch-silent name)
+      (if (buffer-read-only-p)
+        (list "no" "the buffer is read-only")
+        (let ((made (markdown-datatable-new-lines tasks words (lambda (at) (buffer-line at)))))
+          (if (string= (car made) "no")
+            made
+            (let ((changed (markdown-datatable-changed (car (cdr made)))))
+              (if (> (length changed) 0)
+                (progn
+                  (undo-begin)
+                  (dolist (one changed)
+                    (buffer-replace-range (hashmap-get (nth 0 one) "line") 0
+                                          (hashmap-get (nth 0 one) "line") (length (nth 1 one))
+                                          (nth 2 one)))
+                  (undo-commit (concat "the tags of "
+                                       (markdown-datatable-count-text (length changed) "row" "rows")
+                                       " from the datatable"))))
+              (list "written" (length changed) (markdown-datatable-written (car (cdr made)))))))))
+    (buffer-switch-silent markdown-datatable-buffer-name)))
+
+;; ── the scan after the write ──
+
+(defun markdown-datatable-task-rewritten (task line)
+  "TASK as the heading LINE written to its place makes it: the line is read by the scanner again, with the line and the depth of the task, its file and its folder. nil when the line is no task any more (no state tag): the task is gone from the scan."
+  (let ((heading (car (markdown-datatable-scan-text line))))
+    (if (hashmap-get heading "state")
+      (hashmap-set (hashmap-set (hashmap-set (hashmap-set heading "line" (hashmap-get task "line"))
+                                             "depth" (hashmap-get task "depth"))
+                                "file" (hashmap-get task "file"))
+                   "root" (hashmap-get task "root"))
+      nil)))
+
+(defun markdown-datatable-line-written (task written)
+  "The line written to the heading of TASK among WRITTEN ((the task, the line) …), or nil when TASK is not among them."
+  (if (null written)
+    nil
+    (if (markdown-datatable-same-task-p task (car (car written)))
+      (car (cdr (car written)))
+      (markdown-datatable-line-written task (cdr written)))))
+
+(defun markdown-datatable-tasks-rewritten (tasks written)
+  "TASKS with each task that is among WRITTEN read again from the line written to its heading, and gone when that line is no task any more."
+  (let ((out (list)))
+    (dolist (task tasks)
+      (let ((line (markdown-datatable-line-written task written)))
+        (if line
+          (let ((again (markdown-datatable-task-rewritten task line)))
+            (if again (setq out (append out (list again)))))
+          (setq out (append out (list task))))))
+    out))
+
+(defun markdown-datatable-scan-rewritten (scanned written)
+  "SCANNED with the tasks among WRITTEN read again from the lines written to their headings; the folders, what could not be read and the files are as they were."
+  (mapcar (lambda (folder)
+            (list (nth 0 folder)
+                  (markdown-datatable-tasks-rewritten (nth 1 folder) written)
+                  (nth 2 folder)
+                  (nth 3 folder)))
+          scanned))
+
+(defun markdown-datatable-write-said (changed in-buffers refused count)
+  "What the status line says after a write: how many headings changed and how many of them in a buffer that is not saved, each file that refused and why, and — when nothing changed and nothing refused — that the tags were already those of the COUNT headings."
+  (concat
+    (if (> changed 0)
+      (concat "Tags written to " (markdown-datatable-count-text changed "heading" "headings")
+              (if (> in-buffers 0)
+                (concat " (in " (markdown-datatable-count-text in-buffers "buffer" "buffers")
+                        " not saved: save " (if (= in-buffers 1) "it" "them") ", then g reads the files again)")
+                ""))
+      (if (> (length refused) 0)
+        ""
+        (concat "The tags are already those of the " (markdown-datatable-count-text count "heading" "headings")
+                ": nothing was written")))
+    (if (> (length refused) 0)
+      (concat (if (> changed 0) "; " "") "refused: " (string-join "; " refused))
+      "")))
+
+(defun markdown-datatable-write-one (file tasks words)
+  "Write the tags WORDS to the heading of each of TASKS, all of FILE: through the buffer that holds the file, else to the file on the disk (markdown-datatable-write-buffer, markdown-datatable-write-file). (\"written\" how many lines changed, (the task and the line written) one by task, nil, whether the write went to a buffer) or (\"no\" 0 nil why with the file named, nil)."
+  (let* ((holding (markdown-datatable-buffers-holding (list file)))
+         (held (> (length holding) 0))
+         (made (if held
+                 (markdown-datatable-write-buffer (car (car holding)) tasks words)
+                 (markdown-datatable-write-file file tasks words))))
+    (if (string= (car made) "written")
+      (list "written" (nth 1 made) (nth 2 made) nil held)
+      (list "no" 0 (list)
+            (concat (markdown-datatable-relative file (hashmap-get (car tasks) "root")) ": " (car (cdr made)))
+            nil))))
+
+(defun markdown-datatable-rows-written (tasks written)
+  "The tasks among TASKS that are among WRITTEN ((the task, the line written) …)."
+  (filter (lambda (task) (not (null (markdown-datatable-line-written task written)))) tasks))
+
+(defun markdown-datatable-write-rows (tasks words)
+  "Write the tags WORDS to the heading of each of TASKS, file by file (markdown-datatable-write-one). The lines written are read again by the scanner into the scan the view keeps, and the view is drawn from it with the cursor on its task; the marks of the tasks written are cleared. A file that refuses keeps its tasks and its marks as they were. The status line says what was written and what was refused."
+  (let ((files (list))
+        (written (list))
+        (refused (list))
+        (in-buffers 0)
+        (changed 0))
+    (dolist (task tasks)
+      (if (not (member (hashmap-get task "file") files))
+        (setq files (append files (list (hashmap-get task "file"))))))
+    (dolist (file files)
+      (let ((mine (filter (lambda (task) (string= (hashmap-get task "file") file)) tasks)))
+        ;; ONE answer, of one shape: ("written" how many lines changed, (the task and the line) …, nil, to a buffer?)
+        ;; or ("no" 0 nil why, nil)
+        (let ((answer (markdown-datatable-write-one file mine words)))
+          (if (string= (nth 0 answer) "written")
+            (progn
+              (setq written (append written (nth 2 answer)))
+              (if (> (nth 1 answer) 0)
+                (setq changed (+ changed (nth 1 answer)))
+                nil)
+              (if (and (> (nth 1 answer) 0) (nth 4 answer))
+                (setq in-buffers (+ in-buffers 1))
+                nil))
+            (setq refused (append refused (list (nth 3 answer))))))))
+    ;; what each file became: written, or refused with why
+    (if (> changed 0)
+      (progn
+        (setq markdown-datatable-scanned
+          (markdown-datatable-scan-rewritten markdown-datatable-scanned written))
+        ;; the marks of the tasks written are cleared; a task whose file refused keeps its mark
+        (setq markdown-datatable-marks
+          (mapcar (lambda (task) (markdown-datatable-mark-key task))
+                  (filter (lambda (task) (null (markdown-datatable-task-in (markdown-datatable-rows-written tasks written) task)))
+                          (markdown-datatable-marked-tasks))))
+        (if (string= (buffer-current) markdown-datatable-buffer-name)
+          (markdown-datatable-draw t)
+          nil)))
+    (message (markdown-datatable-write-said changed in-buffers refused (length tasks)))))
+
+;; ── the prompt and its completion ──
+
+(defun markdown-datatable-tags-word-of (input)
+  "The last word of INPUT, as (the input before it, the word): the run of the name characters at the end of the input (a hash before it stays in the input before)."
+  (let ((start (length input)))
+    (while (and (> start 0)
+                (markdown-datatable-name-char-p (substring input (- start 1) start)))
+      (setq start (- start 1)))
+    (list (substring input 0 start) (substring input start))))
+
+(defun markdown-datatable-tags-offered-p (word before)
+  "Whether the prompt of the tags offers candidates for a last word WORD with BEFORE the input before it: for a word that is not empty, always; for an empty word (the run of the name characters at the end of the input is nothing) when the input ends with a blank or with a hash — never for an input that is empty (Enter takes the empty answer as typed), nor after any other character, which no tag can spell: Enter then takes the input as typed."
+  (if (string= word "")
+    (and (> (length before) 0)
+         (let ((after (substring before (- (length before) 1) (length before))))
+           (or (string= after " ") (string= after (make-string 1 9)) (string= after "#"))))
+    t))
+
+(defun markdown-datatable-tags-candidates (input)
+  "The candidates of the prompt of the tags for INPUT: every tag the view knows (the states first, in the order of the list; then the scope tags of the scan, in the order of first appearance) whose name the LAST word of the input matches, fuzzy and case-insensitive (the flex matcher of the editor, both sides downcased). The value of a candidate is the input with its last word replaced by the tag. An input that is EMPTY offers none, so that Enter takes the empty answer as typed; an input whose last word is empty because it ends with a blank or with a hash offers every tag; after any other character none is offered (markdown-datatable-tags-offered-p)."
+  (let* ((parts (markdown-datatable-tags-word-of input))
+         (before (car parts))
+         (word (car (cdr parts)))
+         (low (string-downcase word))
+         (out (list)))
+    (if (markdown-datatable-tags-offered-p word before)
+      (dolist (tag (markdown-datatable-filter-known-tags))
+        ;; an empty list is null here: with an empty word every tag is taken, and the spans are none
+        (let ((spans (if (string= word "")
+                       (list)
+                       (string-flex-spans low (string-downcase tag) t))))
+          (if (or (string= word "") (not (null spans)))
+            (setq out (cons (hashmap "value" (concat before tag)
+                                     "display" tag
+                                     "annotation" ""
+                                     "spans" spans
+                                     "annotation-spans" (list))
+                            out))))))
+    (reverse out)))
+
+
+(defun markdown-datatable-tags-table (input action)
+  "The completion table of the prompt of the tags, asked by its name: the metadata names the category markdown-datatable-tags, whose list of styles is EMPTY — the table matches the LAST word of the input itself, for the words before it are the tags already typed and are not completed."
+  (if (string= action "metadata")
+    (hashmap "category" "markdown-datatable-tags")
+    (markdown-datatable-tags-candidates input)))
+
+;; ── the doors: the ask and its two accepts ──
+
+(defun markdown-datatable-tags-open-prompt (tasks prompt initial)
+  "Open the prompt of the tags for TASKS over the view: PROMPT with INITIAL as the input, the table by its name, no require-match (a new tag is taken as typed), the history of the answers and the accept of the module. The opening is tied to its tasks: its accept acts only for the dispatch of its own opening."
+  (completing-read prompt
+                   "markdown-datatable-tags-table"
+                   nil
+                   nil
+                   initial
+                   markdown-datatable-tags-history-name
+                   "markdown-datatable-tags-accept")
+  ;; the record of the opening keeps the prompt: a refusal opens the prompt again with the same words
+  (setq markdown-datatable-pending (list (minibuffer-opening) prompt nil tasks))
+  t)
+
+(defun markdown-datatable-edit-tags ()
+  "Ask the tags of the task under the cursor in the minibuffer (t): the prompt starts with its tags as words, the state first, and completes over every tag the view scanned, the states first; Enter writes the tags to the line of the heading — through the buffer that holds the file, else on the disk — and the row shows them where it stands. With tasks marked the prompt is for every marked task: it starts with the tags they share, and Enter writes that set to each. C-g and Escape change nothing."
+  (interactive)
+  (progn (markdown-datatable-drop-count)
+      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+        (message "Not in the datatable")
+        (let* ((marked (markdown-datatable-marked-tasks))
+               (tasks (if (> (length marked) 0)
+                        marked
+                        (let ((task (markdown-datatable-task-under-cursor)))
+                          (if task (list task) (list))))))
+          (if (= (length tasks) 0)
+            (message "No task on this line")
+            (markdown-datatable-tags-open-prompt
+              tasks
+              (markdown-datatable-tags-prompt tasks (> (length marked) 0))
+              (if (> (length marked) 0)
+                (string-join " " (markdown-datatable-shared-tags marked))
+                (string-join " " (markdown-datatable-tags-for-match (car tasks))))))))))
+
+(defun markdown-datatable-take-pending ()
+  "The answer that waits for the question whose dispatch is now (markdown-datatable-take-answer), taken off before any work can fail; nil when no dispatch is now, or when the answer that waits is that of another opening."
+  (let ((number (minibuffer-take-answer)))
+    (if (and number markdown-datatable-pending (= number (car markdown-datatable-pending)))
+      (let ((pending (cdr markdown-datatable-pending)))
+        (setq markdown-datatable-pending nil)
+        pending)
+      nil)))
+
+(defun markdown-datatable-tags-accept (value)
+  "One answer of the prompt of the tags, for the tasks of its own opening (a call by hand writes nothing). An answer with a word no tag can spell is refused with the word named: nothing is written, and the prompt opens again with the answer. An answer with no state tag asks once before anything is written (markdown-datatable-confirm-ask). Any other answer is written to every task of the opening."
+  (let ((pending (markdown-datatable-take-pending)))
+    (if pending
+      (let* ((asked (nth 0 pending))
+             (tasks (nth 2 pending))
+             (parsed (markdown-datatable-parse-tags value))
+             (words (car (cdr parsed))))
+        (cond
+          ((string= (car parsed) "no")
+           (progn
+             (minibuffer-history-drop-last markdown-datatable-tags-history-name)
+             (markdown-datatable-tags-open-prompt
+               tasks
+               (concat "Refused: " (car (cdr parsed)) " — " asked)
+               value)))
+          ((null (markdown-datatable-state-of words))
+           (progn
+             ;; the answer leaves the history until it is confirmed
+             (minibuffer-history-drop-last markdown-datatable-tags-history-name)
+             (markdown-datatable-confirm-ask value words tasks)))
+          (t (markdown-datatable-write-rows tasks words))))
+      nil)))
+
+(defun markdown-datatable-confirm-ask (answer words tasks)
+  "Ask once whether the answer ANSWER, whose words are WORDS with no state tag among them, is written to the tasks TASKS: the heading would be no task any more. The question is tied to its opening."
+  (read-from-minibuffer "No state tag: the heading is no task any more and leaves the view. y writes it; anything else changes nothing: "
+                        ""
+                        markdown-datatable-tags-history-name
+                        "markdown-datatable-confirm-accept")
+  (setq markdown-datatable-pending (list (minibuffer-opening) answer (cons words tasks)))
+  t)
+
+(defun markdown-datatable-confirm-accept (value)
+  "One answer of the confirm of an answer with no state tag, for the opening of its own question (a call by hand writes nothing): y writes the answer to every task of the prompt, and anything else changes nothing. The confirm keeps no history: the answer is put back in the history of the prompt only when it is written."
+  (let ((pending (markdown-datatable-take-pending)))
+    (if pending
+      (let ((answer (car pending))
+            (words (car (car (cdr pending))))
+            (tasks (cdr (car (cdr pending)))))
+        ;; the door added the answer of the confirm to the history of the prompt: the confirm keeps none
+        (minibuffer-history-drop-last markdown-datatable-tags-history-name)
+        (if (string= (string-trim value) "y")
+          (progn
+            (minibuffer-history-add-to markdown-datatable-tags-history-name answer)
+            (markdown-datatable-write-rows tasks words))
+          (message "Nothing was written: the answer has no state tag"))
+        t)
+      nil)))
 
 (provide "markdown-commands/datatable")
 )
