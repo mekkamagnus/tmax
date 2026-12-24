@@ -133,6 +133,11 @@ skills say what is true after the piece.
   (`ADW056-ORDER.md`, word of question 13). The profile keeps it until the engine measures the
   deadline itself (#843).
 
+- 2026-12-25 at 03:10: "Once, at landing (Recommended)" — the end-to-end playbooks run once, when a piece
+  lands, and not in every round of a graded run (a dialog `/ask-user-question` of the lead; `ADW056-ORDER.md`).
+  Q-2 to Q-5 under Open were not asked of the user at that time: they stand on the recommended option of the
+  tab (the lead, `ADW056-ORDER.md`).
+
 The shape of the switch and of the door is the design of the tab, on the recommendation of the lead
 of 2026-12-25 at 01:17 (one setting, an environment name; `ADW056-ORDER.md`): it is not a decision
 of the user. A real run of the switch waits for the lead.
@@ -173,26 +178,22 @@ are in the record, "Measured before round 1".
 
 ## Open (proposals, until the user decides)
 
-- **Q-1 (asks)** The sweep in the final checks of a run. Today the final checks are the unit
-  suite, as in the three pilots; the sweep is run at the landing, as every landing of this
-  repository does. The old runner ran its e2e track in its test stage. (a) The sweep is a second
-  command of the final checks, after its known failure (`eval-47-tabs-viewport-misc`) is measured
-  alone on main; (b) the sweep stays at the landing. Recommended: (b) now, (a) as its own piece.
-  State: open.
+- Q-1 (the end-to-end playbooks: once, at the landing, not in every round): DECIDED 2026-12-25 at
+  03:10: "Once, at landing (Recommended)".
 - **Q-2 (asks)** A base without a baseline is refused, and the command that makes it is named (a
   heavy run of twenty to forty minutes). (a) Stay so; (b) `launch` makes the baseline itself when
   it is missing. Recommended: (a): a heavy run is never started by a side door, and
-  `--baseline-of <rev>` names an ancestor that was measured. State: open.
+  `--baseline-of <rev>` names an ancestor that was measured. State: open — not asked of the user: built on the recommended option, on which it stands (2026-12-25 at 03:10).
 - **Q-3 (asks)** A planning run leaves its specification uncommitted in the worktree of the run; the
   operator commits it, then `launch <path>`. (a) Stay so (RFC-056, 5.7: no step commits; the
   commit is the operator's); (b) `launch --resume <planned workspace>` commits the specification on
-  the branch of the run and starts the implementation on it. Recommended: (a). State: open.
+  the branch of the run and starts the implementation on it. Recommended: (a). State: open — not asked of the user: built on the recommended option, on which it stands (2026-12-25 at 03:10).
 - **Q-4** The criteria of a specification are read from its table `## Criteria` only
   (`rules/specs.md`). A specification of another form (an older `Acceptance Criteria` list) is
   refused. Recommended: leave; the operator gives `--recipe implement --spec <path> --input …
-  --criterion …` to `launch` as flags of the engine. State: open.
+  --criterion …` to `launch` as flags of the engine. State: open — not asked of the user: built on the recommended option, on which it stands (2026-12-25 at 03:10).
 - **Q-5** A criterion marked `(record)` in a specification is pinned like the others and judged by
-  the review from what it can read. Recommended: leave. State: open.
+  the review from what it can read. Recommended: leave. State: open — not asked of the user: built on the recommended option, on which it stands (2026-12-25 at 03:10).
 
 ## Out of this piece
 
