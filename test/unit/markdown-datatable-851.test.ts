@@ -1189,9 +1189,9 @@ describe("#851: the manual (C-19)", () => {
       expect(source).toContain(word);
       expect(built).toContain(word);
     }
-    // the table of the keys of the chapter: one item by key of the view, each naming its command
+    // the table of the keys of the chapter: one item by key of the view, each naming its command (the two of the filter of #852 among them)
     const chapter = source.slice(source.indexOf("@chapter The Markdown Datatable"), source.indexOf("@chapter The ADW View"));
-    const keys = (["j", "k", "Enter", "Tab", "SPC", "g", "Home", "End", "G", "C-d", "C-u", "C-f", "C-b", "H", "L", "C-l", "?", "q"] as const);
+    const keys = (["j", "k", "Enter", "Tab", "SPC", "/", "\\", "g", "Home", "End", "G", "C-d", "C-u", "C-f", "C-b", "H", "L", "C-l", "?", "q"] as const);
     const items = [...chapter.matchAll(/^@item (\S+)\n([\s\S]*?)(?=^@item |^@end table)/gm)].map((m) => [m[1]!, m[2]!] as const);
     expect(items.map(([key]) => key)).toEqual([...keys]);
     for (const [key, body] of items) expect(body, key).toMatch(/\(@code\{markdown-datatable-[a-z-]+\}\)/);
