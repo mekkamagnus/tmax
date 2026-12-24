@@ -14,6 +14,12 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | none (C-8, beside its words) | MINOR | The folder of the file by default is named by a literal and made whatever file is set; the row of another path reads only that the file by default is absent | fixed at the bar (round 1): the folder is made for the file by default alone, inside the guard; the row reads that the folder by default is not made |
+| F-2 | 1 | C-7 (a case the criterion does not name) | MINOR | `mkdir` stands outside the guard: a folder that cannot be made is caught by nothing and said by no status line; no row reads that path | fixed at the bar (round 1): asked for inside the guard; a row replaces the door `mkdir` by one that answers an error |
+| F-3 | 1 | C-8 | MINOR | The reading at the end of the module runs at every load: a module loaded again sets the history from the file, and with a file that is nil or cannot be read the inputs of the session are lost from the memory | fixed at the bar (round 1): it runs only when the history is empty; a row loads the module again |
+| F-4 | 1 | C-1, C-5 (the rows) | MINOR | No row makes a new editor recall an input of several lines from the file; `Up` on an empty file and on a file that is not text is not read | fixed at the bar (round 1): both are read |
+| F-5 | 1 | C-10 (text) | MINOR | Five comments added by the piece say the rule of the first build ("a new editor reads it at its first need") | fixed at the bar (round 1): they say the rule since `43b0d63d` |
+| F-6 | 1 | none (a line of the record, M-28 (4)) | MINOR | M-28 says nothing of the rest of the receipt of `scratch-buffer-805`: the runner ended six processes and warned that three were not signalled by pid | fixed at the bar (round 1): the nine numbers of the three logs were read in the table (none there) |
 
 ## Measured before round 1
 
@@ -323,3 +329,40 @@ of a probe has its own log under `GRADE/839/logs/`: `p3i3-probe-a-1.log`; `p3i3-
   green by its rows whose guard saw the socket of the user appear. The logs of the first evidence (`p3i3-round-1-*`
   without suffix) are those of the head before the change of the rule, `321d4d4c` (M-23). The three typechecks on
   `631e92d3` before its commits: `src`, `test` and the whole exit 0 (`typecheck-*-p3i3-rows-3.log`, 10:49 to 10:50).
+
+## Round 1 — 2026-12-24
+
+- **Head:** `171b0f39`, the eighth commit from main (the spec and its record; the code; the rows; the change of the rule
+  of the reading; the evidence of round 1). **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET — findings 4 and 5; C-2 MET; C-3 MET; C-4 MET; C-5 MET — finding 4; C-6 MET; C-7 MET — finding 2
+  (a case the criterion does not name); C-8 MET — findings 1 and 3; C-9 MET; C-10 MET — finding 5; C-11 DEFERRED;
+  C-12 DEFERRED. `GRADE: 9/10` (11:13; `GRADE/839/round-1/grade.md`).
+- **Coach:** none (the bar at the first round: the loop stops there).
+- **Classes:** three in the module (a folder asked for by a literal, outside the guard; a reading that runs at every
+  load of the module), two in the rows (what they do not read), one in the text of five comments, one in a line of the
+  record.
+- **Fix at the bar (the loop asked for nothing):** (1) The rows of the findings were written FIRST and run on the head
+  of the round, before any fix: `p3i3-round-1-rows-before-fix.log` (11:16: 25 pass, 4 fail — two by the hand of the
+  tab, an Escape typed where no prompt had opened; the row of the folder that cannot be made GREEN there: `mkdir`
+  answers a string in that case, not an error). The door `mkdir` is replaced in the editor of that row by one that
+  answers an error (the way the rows of #387 prove a call): `p3i3-round-1-rows-before-fix-2.log` (11:17: 26 pass,
+  3 fail): the evaluation at the prompt ends in an error and the prompt is not back (F-2); `Up` gives nothing after
+  the module was loaded again (F-3); the folder by default is made with another file set (F-1).
+  (2) The module (`GRADE/839/patch-build-i3-4.ts`): the folder of the file by default is made when it is not there, for
+  that file alone, inside the guard; the reading at the end of the module runs only when the history is empty (the
+  value of a `defvar` stays when a module is loaded again: `reload.tlisp`). `p3i3-round-1-rows-fixed-1.log`
+  (11:19): 29 pass. The rows are 32: 29 in the editor of the process and 3 through the real client.
+  (3) The five comments (`GRADE/839/patch-comments-i3-1.ts`). (4) `p3i3-round-1-after-bar-1.log` (11:26 to 11:27, the
+  tree as it is committed by the fixes): 9 files, 9 green — `repl-history-file-839` 29, `repl-history-file-client-839`
+  3, `repl-history-client-839` 9, `repl-history-839` 25, `tlisp-repl-393` 25, `repl-colour-490` 38,
+  `repl-completion-839` 18, `command-docstrings-429` 23, `description-rules-447` 15.
+  (5) F-6: the three logs name nine processes the runner could not verify (60244, 60359, 60922 at 10:57; 5464, 5556,
+  5991 at 11:07 and 11:08; 6465, 6528, 6927 at 11:08): the table was read by those numbers at 11:24 — none is there,
+  and no process names the client of this worktree or of its clone of main. The file is not this piece's.
+  (6) The three typechecks on the fixed tree: `src`, `test` and the whole exit 0 (`typecheck-*-p3i3-bar.log`, 11:25
+  to 11:26). (7) The list of mutants follows the module: 36, every text found once. Two patches cut that list
+  badly (an entry that spans lines replaced by its first line; a parenthesis of the append that closes the `progn`
+  too since): the section of the writers was written again whole from a file of its own, and a probe compared the
+  text of the guard with the module byte by byte (`GRADE/839/probe-guard.ts`). Three counts by hand were refused by
+  their guards on the way (10, 4, 4 where the list held 8, 3, 3).
+- **Tokens (bytes / 4):** prompt 24909, spec 5171, verdict 1068, coach 0.
