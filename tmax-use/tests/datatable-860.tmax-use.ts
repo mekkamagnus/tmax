@@ -33,7 +33,7 @@ const AFTER: Record<string, string[]> = {
   'daily after the marked rows': ['## fix the parser crash #doing', '## call the bank #doing', ...DAILY.slice(2)],
 };
 
-type Door = { eval: (form: string) => Promise<unknown>; keys: (sequence: string) => Promise<unknown>; bufferName: () => Promise<string | undefined>; bufferText: () => Promise<string | undefined>; cursor: () => Promise<unknown>; statusLine: () => Promise<string | undefined>; openFile: (path: string) => Promise<unknown>; capture: (opts?: unknown) => Promise<{ lines: string[] }> };
+type Door = { eval: (form: string) => Promise<unknown> }; // the rows are an exported variable of the module, read by one form
 
 /** One line by row of the view, read from the rows it built: its file, the line of its heading, its state and its tags. */
 const rowsOf = async (frame: Door, folder: string): Promise<string[]> => {
@@ -114,7 +114,7 @@ test('#860: t asks the tags of the row with completion; Enter writes the one lin
   expectThat(text.split('\n').some((line) => line.startsWith('* TODO')), 'a star in the first cell of the marked row');
   await frame.keys('X');
   text = await frame.bufferText();
-  expectThat(!text.split('\n')[0].startsWith('Marked'), 'no line of the marks after X', text.split('\n')[0]);
+  expectThat(!(text.split('\n')[0] ?? '').startsWith('Marked'), 'no line of the marks after X', text.split('\n')[0]);
 
   // ── an empty answer changes nothing: it asks, and anything but y changes nothing ──
   await frame.keys('t');
@@ -178,7 +178,7 @@ test('#860: t asks the tags of the row with completion; Enter writes the one lin
   expectThat(same(await linesOf(daily), [...AFTER['daily after the marked rows']!, '']), 'daily.md after the write on the marked rows', await linesOf(daily));
   expectThat(same(await linesOf(note), firstNote), 'note.md untouched by the write on the marked rows');
   text = await frame.bufferText();
-  expectThat(!text.split('\n')[0].startsWith('Marked'), 'the marks cleared after the write', text.split('\n')[0]);
+  expectThat(!(text.split('\n')[0] ?? '').startsWith('Marked'), 'the marks cleared after the write', text.split('\n')[0]);
   const afterMarked = await rowsOf(frame, folder);
   expectThat(afterMarked.filter((one) => one.startsWith('daily.md:0:') || one.startsWith('daily.md:1:')).join(' | ') === 'daily.md:0:doing: | daily.md:1:doing:', 'the two rows with the set written', afterMarked);
   await fs.writeFile(join(artifactsDir, 'datatable-860-after-the-marked-rows.txt'), `${(await frame.capture({ width: 80, height: 30 })).lines.map(plain).join('\n')}\n`, 'utf-8');
