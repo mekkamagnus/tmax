@@ -1,6 +1,6 @@
 # SPEC-860 — the datatable, piece 2b: edit the tags of a row in the minibuffer (`t`; completion over every tag; Enter writes the heading; `x` and `X` mark rows) (#860)
 
-Status: grade 9 at round 1 (glm-5.4[1m]) on `fc037976`; the fix of the round is committed (`8f3bd427`); the chain of the end is not run yet; branch `issue-860`, from main `29449c88`
+Status: grade 9 at round 1 (glm-5.4[1m]) on `fc037976`; the fix of the round is committed (`8f3bd427`); the chain of the end is read (the whole suite once, the walk, the sweep; then the LIGHTER SET on the head that lands — the decision of the lead of 2026-12-25 at 04:55); landing on main on 2026-12-25, a fast-forward of `issue-860` on main `ce3bf118` (the piece was rebased twice under the chain: from `29449c88` onto `817aa0d6`, then onto `ce3bf118`; the record names the commits by their first names and by theirs at the head that lands); branch `issue-860`, from main `29449c88`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-860-datatable-edit-tags.md` beside this file. This file changes only when the
