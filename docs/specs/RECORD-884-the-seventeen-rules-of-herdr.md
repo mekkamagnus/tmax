@@ -171,3 +171,39 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
   `-` and `─` do). The rows of kiro/tool_approval_edit pin it; the no-op line the first commit
   carried (`replaceAll("─-]", "─-]")`) is gone (F-9 of round 1, the round 2 grader confirmed the
   wording).
+
+### Round 2
+
+- Prompt: GRADE/811e/round-2/prompt.txt (38,005 bytes / 9,501 tokens)
+- Verdict: GRADE/811e/round-2/grade.md — **GRADE: 9/10**, every criterion MET, 8 findings all MINOR;
+  the bar is met and the loop stops here (WHICH713-ORDER.md: stop at the first 9)
+- Coach: none (a round at the bar runs none)
+- The findings and what was done (each read against the code before anything was changed):
+  1. (C-4) The join row was missing — a progress fed to a REAL terminal and read through
+     `agent-of-terminal`. ADDED (the row of C-4/C-5 at the end of the file of the piece).
+  2. (C-9) The three fixture moments carry a spinner title; the answer at the title at rest (what
+     most samples of the papers hold) was not read. ADDED: the row reads each moment three times
+     (no title, ✳ at rest, ◐ spinner). The comment that said "the dialog stood while the turn ran"
+     was FALSE for the Bash prompt — corrected (the papers hold mostly samples of the title at
+     rest; the fixture keeps the title of the moment the rows were taken).
+  3. (none) The three rules of tmax sit under the title of a turn: a point for the user that was
+     not under Open. ADDED as Q-2 of the spec, recommended (a) leave.
+  4. (C-10) The manual said `-` and `>` where the engine reads `─` and `›`, named the markers in
+     words, and still said "its eight regions" and "the lines at the end of its screen". FIXED,
+     the .info rebuilt; the row reads the characters now.
+  5. (C-8) Eight rules carried were shown by no row (codex five, claude three). ADDED: one screen
+     written from the words of each rule, the rule alone against it.
+  6. (none) Three rows read less than their titles: the class row ran a pattern without the class
+     (REWRITTEN: it reads the rule the DATA holds and runs it on the screens of between-rows); the
+     hers row of the fixtures never ran without a title (the rewritten C-9 row does); the third
+     row said "still read blocked BEFORE" and asserted strings (rewritten to what it checks). The
+     vector of an indented `› input` was missing (ADDED).
+  7. (none) `[─-]` is NOT an out-of-order range — a dash first or last in a class is a member, in
+     JavaScript as in Rust; the conclusion stands, the words corrected (the spec, the translator
+     comment, M-13 of the record written; the citation fixed). The dead `dropped` field stays as
+     the shape of the header (it is printed only when a drop could happen, which the refusal makes
+     never).
+  8. (none) Six lines of the record did not hold against their own papers. CORRECTED as new lines
+     under "Corrections", each saying what it corrects; the duplicate empty "Rounds" block of the
+     template removed.
+- The commit of the fixes: `1a83ec4a` (+ the record corrections and M-13 in the same commit).
