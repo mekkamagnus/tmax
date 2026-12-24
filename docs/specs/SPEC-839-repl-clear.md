@@ -1,10 +1,15 @@
 # SPEC-839-repl-clear — a command that clears the REPL (#839, piece 3, item 4)
 
-Status: IN GRADING, branch `issue-839-p3i4` (from main `29449c88`) — piece 3, ITEM 4 of the census of the
+Status: GRADE 9 at round 1 (glm-5.4[1m], 2026-12-25 at 01:57; the five MINOR of the record fixed at the bar and one
+said) and LANDING on main on 2026-12-25: the commit that carries this line, pushed without force (its head and its hour
+are in the comment on the issue and in the lines of the tab: a time is read from the clock, never typed for a push to
+come); piece 3, ITEM 4 of the census of the
 REPL (after the completion at the prompt, main `1b334cfd`; the search of the history, main `d8a86b2c`; the
 history kept across sessions, main `1dccb184`) — built on the decision of the user of 2026-12-23 (Q-C "One by
 one") and on its decisions of 2026-12-25 at 01:14 ("Clear the screen only", "Ctrl-L in the REPL"), on the recommended
-option of the lead for the undo, and on the recommended options of Q-X to Q-AC below; the issue
+option of the lead for the undo, and on the recommended options of Q-X to Q-AC below; the branch was rebased once before
+the landing (on main `817aa0d6`, whose delta shares no file with the piece) and the LIGHTER SET ran on the rebased head,
+which the head that lands differs from by this Status and the record alone (the record, M-27 and M-28); the issue
 STAYS OPEN: the items 5 to 7 of the census follow, one by one
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
