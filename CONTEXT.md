@@ -32,17 +32,11 @@ TypeScript core handles terminal I/O, file system, rendering, and runs the T-Lis
 
 ## ADW (Agent-Driven Workflow)
 
-**adw** is the project's automated development pipeline: **plan → spec-review → build → patch-review**, with a build↔patch retry loop. Each stage is a TypeScript dispatcher (`adws/adw-*.ts`) that spawns an LLM CLI (`claude -p` or `codex exec`) as a subprocess. The pipeline runs in a detached tmux window (`adw-launch.ts`) so it survives agent timeouts.
+**adw** is the project's development pipeline. Since SPEC-885 (2026-12-25) it runs on the **engine** of RFC-056 (`adws/engine/`, PureScript): a graded run in a worktree of its own — the build, the check of the round, a review, a coach and a correction below 9, and the final checks. The door of every caller is `bun adws/engine/bundle/adw-gate.js launch` (`bun run adw <spec>`): a committed specification with a table `## Criteria` is a graded `implement`; `--plan "<a description>"` writes and reviews a specification. What the engine cannot do from what it is given is refused before anything starts. The commands, the bounds and the allowances of a run are in `adws/operator.json`.
 
-**Workspace** — one `adw_id` per spec. All stages write events under `agents/{id}/{agent}/events.jsonl`. The orchestrator owns the sole `agents/{id}/adw-state.json`. Spec-anchored discovery (`findWorkspaceBySpecPath`) reuses existing workspaces automatically when a user runs a dispatcher on a spec without `--id`.
+**Workspace** — one id of eight hexadecimal characters by piece, one run by execution of it. The record of a run is under `agents/<workspace>/runs/<run>/` and in the committed ledger `agents/ledger/`. A run ends VERIFIED, BLOCKED, FAILED or HELD; the change it made stays uncommitted in its worktree, and the landing is the caller's.
 
-**Stages:**
-- **plan** (`adw-plan.ts`) — free-text description → spec (via `claude -p /feature|/bug|/chore`)
-- **spec-review** (`adw-spec-review.ts`) — spec → reviewed spec (via `codex exec`, review + upgrade)
-- **build** (`adw-build.ts`) — spec → implementation (via `claude -p /implement`)
-- **patch-review** (`adw-patch-review.ts`) — implementation → audit verdict (gather diff + gates + `claude -p --json-schema`)
-
-**Orchestrators** — `adw-plan-reviewspec-build.ts` (3-stage) and `adw-plan-review-build-patch.ts` (4-stage with retry loop). Both support `--id` resume (auto-detects completed stages), `--from-stage` override, and checkpoint persistence.
+**The way back** — the TypeScript runner (`adws/adw-*.ts`, ADR-0094) stays in the repository until its own piece removes it: `ADW_RUNNER=typescript` before a command runs it.
 
 **TRT (tmax Runtime Testing)** — the T-Lisp-native test framework (`src/tlisp/core/trt/`), replacing the old TS test framework. Run via `bin/trt` or `bun run test:trt`.
 

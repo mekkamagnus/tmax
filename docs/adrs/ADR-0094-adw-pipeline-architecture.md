@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted. Since [ADR-0337](ADR-0337-adw-engine-default.md) (2026-12-25) the default of the pipeline is the engine of RFC-056; these dispatchers stay in the repository as the way back (`ADW_RUNNER=typescript`) until their removal in its own piece.
 
 ## Context
 

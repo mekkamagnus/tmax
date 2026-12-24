@@ -1,97 +1,87 @@
 ---
 name: adw-plan
-description: "Run the planning half of the adw pipeline (plan → spec-review) via the tmux launcher, leaving a reviewed, revised spec and a resumable workspace. Takes a spec path or free-text description as the argument. Hand off to /adw-implement --resume <id> to build. Triggers on: adw-plan, adw plan, /adw-plan."
-argument-hint: '<spec-path-or-description>'
+description: "Write and review a specification with the ADW engine (the default pipeline since SPEC-885): a planning run in a detached tmux window that ends at planned. Takes a free-text description. Commit its specification, then build it with /adw-implement. Triggers on: adw-plan, adw plan, /adw-plan."
+argument-hint: '<description>'
 allowed-tools: Bash
 user-invocable: true
 ---
 
 # adw-plan
 
-Run the 2-stage planning pipeline in a detached tmux window:
+Plan one piece with the engine of the pipeline (RFC-056), in a detached tmux window:
 
 ```
-plan → spec-review (stop — revised spec on disk + resumable workspace)
+write the specification → review it (the answer is a list of findings)
 ```
 
-The pipeline runs in the `tmax` tmux session, surviving agent timeouts and terminal disconnects. After review the workspace is left with `status: planned` and `completed_stages: [plan, review]` — ready for `/adw-implement` to pick up at build.
+The run ends at *planned*: nothing is built, nothing is graded.
 
 ## Usage
 
 ```
-/adw-plan "add a URL bar to the status line"        # free-text → plan → spec-review
-/adw-plan docs/specs/SPEC-064-adw-plan-skill.md     # existing spec → spec-review only (plan skipped)
-/adw-plan --chore "rename adw-build-dispatcher"      # chore classification
+/adw-plan "add a URL bar to the status line: <what is wrong, and what right looks like>"
 ```
 
 ## What it does
 
-Runs `bun adws/adw-launch.ts --script adw-plan-reviewspec.ts <arg>` which:
+Runs `bun adws/engine/bundle/adw-gate.js launch --plan $ARGUMENTS`: the door of a caller, with the recipe `planning`.
 
-1. **Plan** — classifies the arg (feature/bug/chore), dispatches to matching skill, produces a spec in `docs/specs/`. (Skipped when the arg is an existing spec path.)
-2. **Spec review** — reviews the spec via codex, upgrades in place if issues found.
+1. **The specification** is written under `docs/specs/` of the worktree of the run, in the form of the specifications that are there (`rules/specs.md`): the goal and a table `## Criteria`, one criterion by row. It is **not committed**: no step of the engine commits.
+2. **The review** reads the change and answers with its findings. It changes nothing: the findings are for the caller to read and to act on.
 
-Stops after review. The workspace is left with `status: planned` and `completed_stages: [plan, review]`.
-
-All stages share one workspace id (`agents/<id>/`) with event streams for observability.
+The worktree of the run is a sibling of the checkout (`<repo>.adw-<run>`); `flow status` names it.
 
 ## Invocation protocol
 
-**Step 1 — Validate the argument.** The argument must be a spec path (e.g. `docs/specs/SPEC-064-adw-plan-skill.md`) or a free-text description in quotes. If empty, report usage and stop.
+**Step 1 — Validate the argument.** The argument is a description in quotes: what is wanted, and what right looks like so that a test can tell. If it is empty, report usage and stop. A path of a specification is refused: the engine has no step that reviews a specification alone.
 
-**Step 2 — Launch via the tmux launcher.** Run:
+**Step 2 — Launch.** Run:
 
 ```bash
-bun adws/adw-launch.ts --script adw-plan-reviewspec.ts $ARGUMENTS
+bun adws/engine/bundle/adw-gate.js launch --plan $ARGUMENTS
 ```
 
-This launches the pipeline in a detached tmux window named `adw-<HHMMSS>` inside the `tmax` session. The launcher returns immediately.
+The run starts in a new tmux window named `adw-<HHMMSS>` inside the `tmax` session (created if missing). The command returns at once. Add `--dry-run` to see the command of the engine, with nothing started.
 
-**Step 3 — Report launch details.** Print the tmux window name and attach instructions:
-
-```
-Pipeline launched in tmux session 'tmax', window 'adw-<name>'.
-Attach: tmux attach -t tmax
-```
-
-**Step 4 — STOP.** Do not wait for the pipeline to complete. The user can attach to tmux to watch progress or check `agents/<id>/` artifacts later.
-
-## Handoff to implementation
-
-After `/adw-plan` completes, the workspace is ready to build. Resume it with the full pipeline — plan and review are auto-detected as completed and skipped. You can hand off two ways:
+**Step 3 — Report.** Print the lines the door printed:
 
 ```
-# By workspace id (explicit):
-/adw-implement --resume <id>
-
-# By spec path (no id needed — the workspace is discovered automatically):
-/adw-implement docs/specs/SPEC-###.md
+Launched in tmux session 'tmax', window 'adw-<HHMMSS>'.
+Read the run with: bun adws/engine/bundle/adw-gate.js flow status --id <workspace>
 ```
 
-Both run `build → test → patch-review`. The spec-path form finds the most recent resumable workspace for that spec (the `status: planned` one `/adw-plan` just wrote) via spec-anchored discovery, so you don't need to copy the id. If you pass a spec whose workspace is `completed` (a finished build), a fresh workspace is minted and the full pipeline re-runs from spec-review.
+**Step 4 — STOP.** Do not wait for the run.
 
-## Workspace artifacts
+## After the run
 
-After the pipeline runs, the workspace contains:
+```bash
+B=adws/engine/bundle/adw-gate.js
+bun $B flow status --id <workspace>                    # says where it stands and names the worktree
+git -C <the worktree> status --short                   # the files the planning wrote (uncommitted)
+git -C <the worktree> diff                             # what it wrote
+```
+
+Read the specification and the answer of the review (kept with the run, under `agents/<workspace>/runs/<run>/`). Mend the specification where a finding holds. Then **commit it where the piece is built**: what is not committed is not in the worktree of the next run. Then build it:
 
 ```
-agents/<id>/
-├── adw-state.json              — pipeline state (status: planned, spec path)
-├── orchestrator/events.jsonl   — stage transitions
-├── planner/events.jsonl        — plan stage events
-├── reviewer/events.jsonl       — spec review events
-└── upgrader/events.jsonl       — written by spec-review (if upgrade runs)
+/adw-implement docs/specs/SPEC-###-<name>.md
 ```
+
+Do not `/adw-implement --resume <workspace of a planning>`: a run that ended *planned* has nothing to go on to; the implementation is a new run on the committed specification.
 
 ## Prerequisites
 
-- `tmux` installed and the `tmax` tmux session available.
+- `tmux` installed.
 - `bun` on PATH.
-- `claude` CLI on PATH (used by plan stage).
-- `codex` CLI (used by spec-review stage). NOT required on PATH — it is resolved by `resolveCodex()` in `adws-modules/reviewer.ts`, which scans `~/.nvm/versions/node/*/bin/codex` (newest version first) and only then falls back to PATH. **Do not preflight codex with `command -v codex`** — that produces a false negative. Trust the pipeline's own `ensureCodex()` guard, which runs the resolved binary's `--version` and reports the actual path on failure.
+- The CLI of the model, named by the profile (`adws/operator.json`).
+
+## The way back
+
+The TypeScript runner (`adws/*.ts`, ADR-0094) stays in the repository until it is removed in its own piece. It runs when `ADW_RUNNER=typescript` is set before a command: `ADW_RUNNER=typescript bun adws/adw-launch.ts --script adw-plan-reviewspec.ts "<description>"`. Without that setting an old command typed by hand goes to the engine the same way.
 
 ## See also
 
-- `adw-launch.ts` — tmux launcher (ADR-0094)
-- `adw-plan-reviewspec.ts` — 2-stage planning orchestrator
-- `/adw-implement` — resume the workspace here (`--resume <id>` or by spec path) to run build → test → patch-review
+- `adws/engine/README.md` — the engine: `launch` (the door of a caller), the recipe `planning`
+- `adws/README.md` — the commands and the way back
+- `/adw-implement` — build a committed specification
+- RFC-056 (`docs/rfcs/RFC-056-purescript-adw-efficiency.md`), SPEC-885, ADR-0337

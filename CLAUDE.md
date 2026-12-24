@@ -272,56 +272,37 @@ Detailed coding rules live in `rules/` — each file declares its scope on the f
 
 ## adw Pipeline (Agent-Driven Workflow)
 
-The adw pipeline automates the full development cycle: **plan → spec-review → build → test → patch-review**, with a build↔test↔patch retry loop. Each stage is a TypeScript dispatcher that spawns an LLM CLI (`claude -p` or `codex exec`) as a subprocess. Stages share one workspace id (`agents/{adw-id}/`) where events, raw output, and state are collected.
+The **adw** pipeline takes a specification to a change that is built, checked, reviewed and finally checked. Since SPEC-885 (2026-12-25) it runs on the **PureScript engine** (`adws/engine/`, RFC-056, [ADR-0337](docs/adrs/ADR-0337-adw-engine-default.md)): one graded run in a worktree of its own — build → the check of the round → a review → (below 9: a coach, a correction, again) → the final checks. The TypeScript runner (ADR-0094) stays in the repository as the way back.
 
-**Architecture:** [ADR-0094](docs/adrs/ADR-0094-adw-pipeline-architecture.md). Full details in [the adws/ README](adws/).
-
-**Worktree isolation (SPEC-065):** Fresh runs serialize plan + spec-review + spec-commit in the main checkout via a planning lock, then create a **sibling worktree** at `<repo>.<adw-id>/` on branch `adw/<id>`. Build/test/patch-review execute inside that worktree (`ADW_WORKTREE`), so concurrent pipelines never collide. Resume **validates** the recorded worktree (real `git worktree list --porcelain` check, not `existsSync`) and reuses or recreates it from the recorded `base_sha` (BUG-20). Specs: [SPEC-065](docs/specs/SPEC-065-adw-worktree-isolation.md), [BUG-20](docs/specs/BUG-20-worktree-duplication-on-resume.md).
-
-### Running a pipeline
+**Running a pipeline**
 
 ```bash
-# Full 5-stage pipeline in a detached tmux window (survives terminal disconnects):
-bun adws/adw-launch.ts "add a feature description"
-
-# On an existing spec (skips plan):
-bun adws/adw-launch.ts docs/specs/SPEC-056-browse-url.md
-
-# Resume an interrupted run:
-bun adws/adw-launch.ts --resume <workspace-id>
-
-# Planning only (plan → spec-review, stops with status: planned):
-bun adws/adw-launch.ts --script adw-plan-reviewspec.ts "add a feature description"
-
-# Run a specific stage standalone:
-bun adws/adw-spec-review.ts docs/specs/SPEC-056-browse-url.md
-bun adws/adw-build.ts docs/specs/SPEC-056-browse-url.md
+bun run adw docs/specs/SPEC-###-name.md      # a graded run on a committed specification (in a detached tmux window)
+bun run adw:resume 0f0e0d0c                   # go on where a run stands (eight hexadecimal characters)
+bun adws/engine/bundle/adw-gate.js launch --plan "<a description>"     # write and review a specification: it ends at planned
+bun adws/engine/bundle/adw-gate.js launch --dry-run <spec>            # the command and a preview: nothing is started
+bun adws/engine/bundle/adw-gate.js flow status --id <workspace>       # where a run stands, and the way on
 ```
 
-`/adw-plan "<description>"` (or `adw-launch.ts --script adw-plan-reviewspec.ts`) runs only plan → spec-review and leaves a resumable (`status: planned`) workspace. Build it with either `/adw-implement --resume <id>` or `/adw-implement docs/specs/SPEC-###.md` — both skip straight to build via spec-anchored discovery.
-
-### Key concepts
-
-- **Workspace id**: one `adw_id` per spec. All stages write under `agents/{id}/`. Spec-anchored discovery (`findWorkspaceBySpecPath`) reuses existing workspaces automatically.
-- **tmux launcher**: `adw-launch.ts` runs pipelines in the `tmax` tmux session so they survive agent tool-call timeouts (~10 min ceiling). Always use the launcher for full pipeline runs.
-- **Resume**: `--id <workspace>` auto-detects which stages completed and resumes at the first incomplete one. `--from-stage <stage>` overrides.
-- **Checkpoint**: state is persisted after each stage completes, so resume is always correct.
-- **build↔patch loop**: if patch-review finds gaps, the pipeline re-runs build (up to 3 times) before releasing.
+- **The door is `launch`** (`adws/engine/src/ADW/Launch.purs`). The scripts `adw` and `adw:resume` of `package.json` and the skills `/adw-plan` and `/adw-implement` name it.
+- **What a caller gets.** A specification that is committed and has a table `## Criteria` (`rules/specs.md`): a graded `implement`, its criteria pinned from that table. A description with `--plan`: the recipe `planning` (its specification stays uncommitted in the worktree of the run: commit it, then `bun run adw <path>`). With `--recipe <name>`: that recipe. Every other flag of `flow` goes to the engine as given.
+- **What is refused** (exit 2, nothing started): a description without `--plan` or `--recipe` (a graded run is held to criteria, and none is invented); a specification without its table, or not in the commit the run starts from; a base without a baseline of main (the message names `scripts/main-baseline.ts make` and the nearest ancestor that has one); a flag of the old runner; an id of another shape.
+- **The profile of the operator**, `adws/operator.json`, gives what the caller does not: the commands of the checks (`scripts/adw-verify.ts`, the unit suite through `scripts/run-bounded.ts`, a row alone, the built manual), the bounds and the allowances (40 calls, 6 hours, 30 M tokens, a deadline of 60 minutes). The baseline of main is read from the folder `scripts/main-baseline.ts` writes.
+- **The way back is one setting.** `ADW_RUNNER=typescript` before a command sends it to the TypeScript runner (`adws/adw-launch.ts` and its stages), whole and tested (`bun run test:adw:typescript`). An old command typed by hand goes to the engine, and a resume of a ten-character workspace id goes to the old runner, which keeps its own runs. Any other value of the setting is refused.
+- **After a run.** VERIFIED: the change is in the worktree of the run (`<repo>.adw-<run>`), **uncommitted**; the commit, the suite and the sweep compared with main by name, the commit check and the push are the caller's. BLOCKED, FAILED or HELD: `flow status` names the way on (`flow resume --id <workspace> --retry`). The record is under `agents/<workspace>/runs/<run>/` and in `agents/ledger/`.
+- **Tests**: `bun run test:adw` runs the tests of the engine (`adws/engine/tests.txt`); `bun run test:adw:typescript` those of the old runner (`adws/typescript-runner-tests.txt`).
 
 ### Pipeline files
 
 | File | Role |
 |------|------|
-| `adws/adw-launch.ts` | tmux launcher CLI (entry point for full runs) |
-| `adws/adw-plan-review-build-patch.ts` | 5-stage orchestrator (plan → review → build → test → patch-review) |
-| `adws/adw-plan-reviewspec-build.ts` | 3-stage orchestrator (no patch-review) |
-| `adws/adw-plan-reviewspec.ts` | 2-stage planning-only orchestrator (plan → review; terminal `status: planned`) |
-| `adws/adw-plan.ts` | Stage 1: description → spec |
-| `adws/adw-spec-review.ts` | Stage 2: spec → reviewed spec |
-| `adws/adw-build.ts` | Stage 3: spec → implementation |
-| `adws/adw-test.ts` | Stage 4: implementation → test results (unit + tmax-use e2e) |
-| `adws/adw-patch-review.ts` | Stage 5: implementation → audit verdict |
-| `adws/adws-modules/` | LLM interface modules (agent, reviewer, builder, patch-reviewer, workspace, tmux-launcher) |
+| `adws/engine/bundle/adw-gate.js` | The engine (a committed bundle, made by `adws/engine/build.sh`): `launch`, `flow`, `task`, `ws`, `ledger`, `trigger` |
+| `adws/engine/src/ADW/Launch.purs` | `launch`: the door of a caller (the switch, the profile, the baseline, tmux) |
+| `adws/operator.json` | The profile of the operator: the commands, the bounds and the allowances of a run of this repository |
+| `scripts/adw-verify.ts` | The check of a round: the tests of the fix, the four typechecks, the red witness |
+| `adws/adw-forward.ts` | The switch at the door of the old runner: the first import of each of its entry scripts |
+| `adws/README.md` | The commands, and the way back |
+| `adws/adw-*.ts`, `adws/adws-modules/` | The TypeScript runner (ADR-0094): the way back, until its own piece removes it |
 
 ## Common Tasks
 

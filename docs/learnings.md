@@ -699,3 +699,14 @@ saw the shells pile up in the pane. In the same piece a mutation walk restored a
 
 **Rule:** a file that exists is read; a waiter is one by file and is ended by its pid; nothing is
 uncommitted when a walk starts.
+
+## A stand-in stands in only under the name of the program; a tool by hand that starts a launcher puts it first on the PATH (2026-12-25, the tab `work-rfc056-adw-engine`, SPEC-885)
+
+The rule of 2026-12-17 was already here: no command of tmux while no server runs, because the configuration of the user restores eight sessions in the server it starts. In one session I broke it twice with tools of my own.
+
+1. **A stand-in on a PATH must carry the NAME of the program.** Three rows of a test file put a folder first on their PATH to keep the real `tmux` from being reached; the file in it was named `fake-tmux`, so it stood in for nothing and the rows called the real one. A stand-in is one file per program it replaces (`tmux`, `claude`, `codex`), and the test that needs it puts the folder first on the PATH of EVERY command in one place, not row by row.
+2. **A tool of a tab that starts a launcher does the same, or it does not run.** A script of mine run by hand called the new door of the engine without `--foreground`; it had no stand-in of tmux first on its PATH. No server was running: the call started one, and `@continuum-restore on` restored eight sessions of the user in it (the same as on 2026-12-17).
+3. **After an accidental start, read and kill nothing: the decision is the lead's.** The first time I killed the two sessions my rows had made, by name, because they were provably mine. The rule says otherwise; the second time I read what the server held, wrote it in the handoff and told the lead.
+4. **A door that detaches (tmux by default) is tested with `--foreground`, `--dry-run` or the stand-in, never bare.** A row that forgets `--foreground` does not fail: it opens a window on the machine of the user.
+
+**Rule:** before a command of a test or of a tool can reach `tmux` or a CLI of a model, read the PATH it will have: the stand-ins, under their own names, come first. And a tool that starts the door of a pipeline gives `--foreground` or `--dry-run`.

@@ -1,5 +1,54 @@
 # adws/ — Agent-Driven Workflow Pipeline
 
+**Since SPEC-885 (2026-12-25) the pipeline runs on the engine** (`adws/engine/`, PureScript; RFC-056; [ADR-0337](../docs/adrs/ADR-0337-adw-engine-default.md)). One command takes a specification to a change that is built, checked, reviewed and finally checked, in a worktree of its own. The TypeScript runner stays in this folder as the way back (the rest of this file is its manual).
+
+## The commands
+
+```bash
+bun run adw docs/specs/SPEC-###-name.md        # = bun adws/engine/bundle/adw-gate.js launch <spec>: a graded run, in a detached tmux window
+bun run adw:resume 0f0e0d0c                     # go on where a run stands (eight hexadecimal characters)
+bun adws/engine/bundle/adw-gate.js launch --plan "<a description>"   # write and review a specification: it ends at planned
+bun adws/engine/bundle/adw-gate.js launch --dry-run <spec>          # the command of the engine and a preview: nothing is started
+bun adws/engine/bundle/adw-gate.js flow status --id <workspace>     # where a run stands, and the way on
+```
+
+`launch` is the door of every caller ([`adws/engine/src/ADW/Launch.purs`](engine/src/ADW/Launch.purs)):
+
+| The caller gives | The engine runs |
+|---|---|
+| A specification that is committed and has a table `## Criteria` | A graded `implement`: its criteria are pinned from that table; a verdict at 9 or 10 sends the candidate to the final checks (the unit suite, its failures compared by name with the baseline of main). |
+| A description, with `--plan` | `planning`: a specification is written, then reviewed. The specification stays **uncommitted** in the worktree of the run: commit it, then `bun run adw <path>`. |
+| A description, with `--recipe <name>` | That recipe, the description as its `--input`. |
+| `--resume <eight hexadecimal characters>` | `flow resume`. Ten characters name a workspace of the old runner: it keeps its runs. |
+| Any other flag of `flow` | Goes to the engine as given (`--repo`, `--base`, `--issue`, `--route`, `--calls`, `--criterion`, a `--check-<name>` …). |
+
+**What is refused** (exit 2, nothing started): a description without `--plan` or `--recipe`; a specification without its table, or not in the commit the run starts from; a base without a baseline of main (the message names `bun scripts/main-baseline.ts make --sha <sha>` and the nearest ancestor that has one: `--baseline-of <rev>`); a flag of the old runner; an id of another shape.
+
+**The profile of the operator**, [`adws/operator.json`](operator.json), gives every flag the caller did not: the commands of the checks (`scripts/adw-verify.ts`: the tests of the fix, the four typechecks, the red witness; the unit suite through `scripts/run-bounded.ts`; a row alone; the built manual), the route, the bounds and the allowances (40 calls, 6 hours, 30 M tokens, a deadline of 60 minutes). The baseline of main is read from the folder `scripts/main-baseline.ts` writes, beside the repository.
+
+**tmux.** By default the run is detached in a window `adw-<HHMMSS>` of the session `tmax` (created if missing; with no server running, the first launch starts one). `--foreground` runs it here; `--session` and `--window` name others.
+
+**After a run.** VERIFIED: the change is in the worktree of the run (`<repo>.adw-<run>`), uncommitted; the commit, the suite and the sweep compared with main by name, the commit check and the push are the caller's. BLOCKED, FAILED or HELD: `flow status` names the way on. The engine commits nothing and lands nothing.
+
+**The tests.** `bun run test:adw` runs the tests of the engine ([`engine/tests.txt`](engine/tests.txt)); `bun run test:adw:typescript` those of the old runner ([`typescript-runner-tests.txt`](typescript-runner-tests.txt)).
+
+## The way back
+
+The TypeScript runner (ADR-0094) is whole in this folder and tested. It runs when **`ADW_RUNNER=typescript`** is set before a command; unset, empty or `engine` runs the engine; any other value is refused.
+
+```bash
+ADW_RUNNER=typescript bun adws/adw-launch.ts --script adw-plan-review-build-patch.ts "<a description or a spec>"
+ADW_RUNNER=typescript bun adws/adw-launch.ts --script adw-plan-reviewspec.ts "<a description>"
+```
+
+Without the setting, an old command typed by hand reaches the engine: `adws/adw-launch.ts` and the three orchestrators that plan or implement hand their words to `launch` (a planning with `--plan`), and the seven scripts the engine has no equivalent for (`adw-spec-review`, `adw-build`, `adw-test`, `adw-patch-review`, `adw-status`, `adw-watchdog`, `adw-plan-reviewspec-build`) are refused with the way back named. Each entry script begins with that door: [`adws/adw-forward.ts`](adw-forward.ts).
+
+The removal of the old runner is its own piece, by the word of the user again. Everything below is the runner's manual, true when it runs.
+
+---
+
+# The TypeScript runner (the way back)
+
 The **adw** package automates the full software-development cycle: **plan → spec-review → build → test → patch-review**, with a build↔patch retry loop. Each stage is a TypeScript dispatcher that spawns an LLM CLI (`claude -p` for build/test/patch-review, `codex exec` for spec-review) as a subprocess. Stages share one workspace id (`agents/{adw-id}/`) with event streams for observability.
 
 ## Pipeline overview

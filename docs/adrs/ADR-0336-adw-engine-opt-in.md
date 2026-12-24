@@ -2,7 +2,7 @@
 
 **Issue:** the pilot of [RFC-056](../rfcs/RFC-056-purescript-adw-efficiency.md) · **Spec:**
 [RFC-056](../rfcs/RFC-056-purescript-adw-efficiency.md), section 6
-**Status:** accepted · **Date:** 2026-12-17
+**Status:** accepted · **Date:** 2026-12-17. Amended on 2026-12-25: point 2 (the default) is replaced by [ADR-0337](ADR-0337-adw-engine-default.md).
 
 ## Context
 

@@ -4,7 +4,7 @@ A PureScript program that replays a recorded run, reports the repeated work and 
 
 **It is read-only.** It starts no worker, sends nothing and writes nothing: it reads one file and prints one report. Nothing it prints happened. The runner under `adws/*.ts` is not touched, and live scheduling, enforcement and the cutover are not in this phase.
 
-**The engine is on `main`, opt-in (2026-12-17).** The sections below are its stages and commands as they stand; the default runner is still the TypeScript one, and nothing under `adws/*.ts` calls the engine. To run one real issue on it while the default stays: [Run one issue on the engine](#run-one-issue-on-the-engine--the-short-real-pilot-rfc-056).
+**The engine is on `main` (2026-12-17) and, since SPEC-885 (2026-12-25), the default of the pipeline.** The sections below are its stages and commands as they stand. Every caller comes through its door, [`launch`](#launch--the-door-of-a-caller-spec-885-2026-12-25); the TypeScript runner under `adws/*.ts` stays as the way back behind `ADW_RUNNER=typescript`. To run one real issue with every flag typed on the line: [Run one issue on the engine](#run-one-issue-on-the-engine--the-short-real-pilot-rfc-056).
 
 ## Usage
 
@@ -1167,9 +1167,54 @@ the hold is a record of the ledger; nothing was launched
 
 **Tests.** `test/unit/adw-quota-before-launch.test.ts` (6), with a stand-in of the endpoint that is a process of its own (`fixtures/quota/fake-quota.ts`: the shape of section 10.2, the percentage scripted through a file of state): the state said before the launch and the key sent to the address alone; the hold at 93 % (nothing reserved, one record), no second hold while there is no room, the hold ended and the launch made when there is room; `--quota-limit 95` and `--no-quota`; a window that cannot be read (no file of settings; an answer of another shape) holds nothing; a job of Codex ends the hold and reads nothing; a shadow writes nothing; a flow held at 93 % and taken to its end by a resume once the window has room. The real endpoint is not asked by the tests.
 
+## `launch` — the door of a caller (SPEC-885, 2026-12-25)
+
+Since SPEC-885 the engine is **the default** of the pipeline ([ADR-0337](../../docs/adrs/ADR-0337-adw-engine-default.md)): every caller comes through one door, written in PureScript (`ADW.Launch`), so that nothing is left to port when the TypeScript runner goes. The scripts `adw` and `adw:resume` of `package.json` and the skills `/adw-plan` and `/adw-implement` name it; the entry scripts of the old runner hand their words to it.
+
+```sh
+B=adws/engine/bundle/adw-gate.js
+bun $B launch docs/specs/SPEC-885-adw-default-switch.md        # a graded run on a specification, in a detached tmux window
+bun $B launch --plan "<a description>"                          # write and review a specification: it ends at planned
+bun $B launch --resume 0f0e0d0c                                 # go on where a run stands
+bun $B launch --dry-run <a specification or --plan …>           # the command of the engine and a preview: nothing is started
+```
+
+| The caller gives | The engine runs |
+|---|---|
+| A path of a specification that is in the commit the run starts from | A graded `implement`. Its criteria are pinned from the table `## Criteria` of the file (`rules/specs.md`): one by row, its ID and its text. |
+| A description, with `--plan` | The recipe `planning`: not graded. The specification it writes stays **uncommitted** in the worktree of the run: no step commits. |
+| A description, with `--recipe <name>` | That recipe, the description as its `--input`. Not graded unless `--graded` is given. |
+| `--resume`, eight lowercase hexadecimal characters | `flow resume --id <workspace>`, with the flags of the caller and the bounds of the profile. |
+| `--resume`, ten characters of a Crockford base32 ULID | The old runner: a workspace of the old layout keeps its runs whatever the switch says (RFC-056, 5.1). One line says so. |
+| Any other flag of `flow` | Goes to the engine as given. |
+
+**What is refused** (exit 2, nothing started; the message says what is missing):
+
+- a description without `--plan` and without `--recipe`: a graded run is held to criteria pinned at its start, and none is invented;
+- a specification without a table `## Criteria`, or with a table of no row; `--plan` with a file that is there (the engine reviews no specification alone: its review of one is the second step of a planning);
+- a specification that is in the checkout and not in the commit the run starts from: what is not committed is not in the worktree of the run;
+- a graded run whose base has no baseline of main, when the profile names a folder: the message names the command that makes it (`bun scripts/main-baseline.ts make --sha <sha>`) and the nearest ancestor that has one. `--baseline-of <rev>` names a commit that has one; it must be an ancestor of the base, or it is refused;
+- a profile with a key nobody reads, or a flag that is not the operator's; a file that is not there;
+- an id of another shape; a work given twice; a flag nobody reads. A flag of the old runner (`--remote`, `--watchdog`, `--chore`, `--model` …) is refused with the way back named.
+
+**The profile of the operator: `adws/operator.json`.** The commands, the bounds and the allowances a run of a repository needs, so that a caller who gives only a specification gets what the three pilots had. `--profile <file>` names another; no file, no defaults.
+
+- `flags`: an object whose keys are flags of the OPERATOR of `flow` (`--route`, `--calls`, `--time-ms`, `--tokens`, `--deadline-ms`, `--max-tokens`, the `--check-<name>` a recipe can have …), each with a string for its value. A flag given on the command line wins. The scope of a run (`--recipe`, `--input`, `--spec`, `--issue`, `--criterion`, `--id`, `--base`, `--repo`) is never the profile's. A check goes only to the recipe that has it: `--check-final` to a graded run, not to a planning.
+- `baseline`: the folder where `scripts/main-baseline.ts make` writes `<sha>.json`. For a graded run the names in `<sha>.json` are written under the folder of the agents (`agents/baseline-<sha>.txt`) and given to the engine as `--baseline`, when the caller gives none.
+
+The profile of this repository names: `scripts/adw-verify.ts` for the check of a round (the tests of the fix, each alone; the four typechecks; the red witness), the unit suite through `scripts/run-bounded.ts` for the final checks, a row alone through the same runner, `make -C docs/tmax tlisp.info` for the build before each round, 40 calls, 6 hours, 30 M tokens, a deadline of 60 minutes and an estimate of an hour for the final checks.
+
+**tmux.** By default the run is detached in a window `adw-<HHMMSS>` of the session `tmax`, created if missing: a run lasts hours and a tool call of an agent minutes. With no server of tmux running, the first launch starts one (as the launcher of the old runner did). The command of the window carries the PATH of the caller: the server of tmux has its own. `--foreground` runs it here; `--session <name>` and `--window <name>` name others. `--dry-run` prints the command of the engine and runs `flow preview` with it.
+
+**The switch: `ADW_RUNNER`.** `typescript` before a command hands its words to the old runner (`adws/adw-launch.ts`), in the place of this one: the way back. Not set, empty or `engine` is the engine. Any other value is refused. The same setting is read at the first import of each entry script of the old runner (`adws/adw-forward.ts`).
+
+**Exit:** 0 launched, or done; with `--foreground` the exit of `flow` (0 done, 1 a step failed, 3 stopped or paused, 4 denied, 6 held); 1 tmux failed; 2 refused.
+
+Tests: `Test.ADW.Launch` (13 cases: what the caller gave, the id of a workspace, the criteria of a specification, the profile, the flags a recipe can take, the words of a start, the baseline, the command of a tmux window, the words for the old runner) and `test/unit/adw-default-switch.test.ts` (29 rows: every caller through the door in a copy of the tree where the files of the old runner say so when they are loaded, the switch, the way back, an old script typed by hand, a resume, what a caller gets, what is refused, tmux with a stand-in, the tests classed, the texts). The stand-ins of these rows are in `fixtures/launch/bin/`: `tmux` that opens nothing, and `claude` and `codex` that are not the CLIs. They are first on the PATH of every command of that file: a stand-in stands in only under the name of the program.
+
 ## Run one issue on the engine — the short real pilot (RFC-056)
 
-The engine is on `main` and **opt-in**: the default is still the TypeScript runner (`bun run adw`, the skills `/adw-plan` and `/adw-implement`), and nothing under `adws/*.ts` calls the engine. Three real issues run on the engine before the default switches to it (RFC-056, section 6; [ADR-0336](../../docs/adrs/ADR-0336-adw-engine-opt-in.md)). The lead names the three issues; this section starts none.
+The engine is on `main` and, since SPEC-885, **the default**: `launch` (the section above) is how a caller runs one issue. This section is the command with every flag typed on the line, as the three pilots ran it (#484, #481, #499) and as a tab that wants each setting in its own hand still can. The record of the pilot is [ADR-0336](../../docs/adrs/ADR-0336-adw-engine-opt-in.md); the default is [ADR-0337](../../docs/adrs/ADR-0337-adw-engine-default.md).
 
 The block below was run as it is written on 2026-12-22 (with `--check-alone`, #829), with the stand-in in place of the CLI of GLM (no model is called), the final checks a stand-in that fails with one failure the baseline has and one it lacks, and the command of a row alone a stand-in that answers the second green: the run said `verified: 2 failures: 1 in the baseline of main, 1 green alone (rows of chance): the receipt says exit code 1` and ended DONE. What is replaced when it is run so: `<N>` by a number, the two placeholders of the text by a sentence, the placeholder of the tests by `true`, and the three placeholders of the baseline, of the final checks and of the row alone by files of a private folder. The preview of the block is run by a row of `test/unit/adw-flow.test.ts` on the words of this file, as they stand.
 

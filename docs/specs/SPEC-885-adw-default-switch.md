@@ -1,6 +1,6 @@
 # SPEC-885 — the default switch: every caller of the pipeline goes through the engine (RFC-056)
 
-Status: in building, branch `rfc-056-default-switch` (cut from `origin/main` `817aa0d6` on 2026-12-25)
+Status: built on the branch `rfc-056-default-switch` (cut from `origin/main` `817aa0d6` on 2026-12-25), in its proofs; the evidence of the end is in the record
 
 The fixed part of step 10 of the order of the engine (`ADW056-ORDER.md`, not committed). The
 history and the measures are in the record file: `RECORD-885-adw-default-switch.md` beside this
@@ -31,8 +31,8 @@ the old runner has that the engine will keep after step 11 is nothing to port la
 | `typescript` | The old runner: the words are handed to `bun adws/adw-launch.ts` with the environment as it is, and the exit is its exit. |
 | anything else | Refused (exit 2). Nothing is started. The message names the two values. |
 
-Two doors read it. (1) `launch`, the default door. (2) The nine entry scripts of the old runner
-typed by hand (`adws/adw-launch.ts`, the three orchestrators, the five stages): each begins with
+Two doors read it. (1) `launch`, the default door. (2) The eleven entry scripts of the old runner
+typed by hand (`adws/adw-launch.ts`, the three orchestrators, the five stages, `adw-status.ts`, `adw-watchdog.ts`): each begins with
 one import, `adws/adw-forward.ts`, that hands the words to `launch` when the script is the one
 Bun runs (not when a test imports it) and the switch is not `typescript`. Four of them become a
 `launch` (`adw-launch.ts` and `adw-plan-review-build-patch.ts` as they are; `adw-plan-reviewspec.ts`
@@ -141,7 +141,7 @@ of the user. A real run of the switch waits for the lead.
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| C-1 | **The switch.** Not set, empty or `engine`: the engine. `typescript`: the old runner, with the words as given. Any other value: exit 2, nothing started, the two values named. On the two doors. | `test/unit/adw-default-switch.test.ts`, the rows whose title begins `the switch:` |
+| C-1 | **The switch.** Not set, empty or `engine`: the engine. `typescript`: the old runner, with the words as given. Any other value: exit 2, nothing started, the two values named. On the two doors. | `test/unit/adw-default-switch.test.ts`, the rows whose title begins `the switch:`; the stand-ins are first on the PATH of every command of that file |
 | C-2 | **Every caller calls the engine.** `bun run adw <spec>`, `bun run adw:resume <id>` and the command line of each of the two skills (read from `SKILL.md` as it stands) start the engine: the files of the engine's layout are written (`workspace.json`, `runs/<run>/flow.json`, `worktree.json`) and in a copy of the tree where every file of the TypeScript runner says so when it is loaded, nothing says so. | same file, `every caller:` and `no file of the TypeScript runner is read` |
 | C-3 | **The way back is whole.** With the switch each caller runs the old runner as before (its own words of `--dry-run`), the old entry scripts typed by hand run as before, and the tests of the old runner pass: the seventeen under `test:adw:typescript`, the ten others in the unit suite. | same file, `the way back:`; `bun run test:adw:typescript` (record) |
 | C-4 | **An old script typed by hand.** Without the switch four hand over to `launch` and seven are refused naming the way back (exit 2, nothing started); a flag of the old runner that the engine does not read is refused the same way. | same file, `an old script typed by hand:` |
@@ -152,7 +152,7 @@ of the user. A real run of the switch waits for the lead.
 | C-9 | **The check of a round.** `scripts/adw-verify.ts` runs the test files the fix changed or added, then the four typechecks, then the red witness; without `node_modules` the link is made and removed; no row red on the code before the fix fails the check; by hand a default socket is refused. | `test/unit/adw-verify.test.ts` |
 | C-10 | **The tests are classed.** `test:adw` selects the list of the engine; `test:adw:typescript` the list of the old runner; a file `adw-*.test.ts` in neither is refused by the wrapper. | same file as C-1 to C-8, `the tests are classed:` |
 | C-11 | **The texts say what is true.** The two scripts of `package.json` name the bundle and no file of the old runner; the command lines of the two skills name `launch`; the old commands appear in them only as the way back. RFC-056, the ADRs, `CLAUDE.md`, `AGENTS.md`, `CONTEXT.md`, the two READMEs are read against the code (record). | same file as C-1 to C-8, `the texts:`; the record |
-| C-12 | **Nothing of the old runner is deleted.** The 33 files of it under `adws/` are in the tree after the piece; the 17 `.ts` files that are not entry scripts and the four playbooks are byte for byte as before (`adws/README.md` gains the commands of the engine above what it says); each of the nine entry scripts differs from `817aa0d6` by its first import line alone. | the record: `git diff --stat 817aa0d6..HEAD -- adws` |
+| C-12 | **Nothing of the old runner is deleted.** The 33 files of it under `adws/` are in the tree after the piece; the 17 `.ts` files that are not entry scripts and the four playbooks are byte for byte as before (`adws/README.md` gains the commands of the engine above what it says); each of its eleven entry scripts differs from `817aa0d6` by the three lines of its first import alone (a comment of two lines and the import); `.gitignore` names `node_modules` without a slash, so that a link a killed check leaves stays out of a candidate. | the record: `git diff --stat 817aa0d6..HEAD -- adws` |
 | C-13 | **The proofs of the end.** The PureScript tests; the files of the engine under both Buns; `bun run typecheck` exit 0; the whole unit suite behind the gate, its failures compared by name with the baseline of main; the sweep; the commit check at exit 0. `(record)` | the record, "Evidence" |
 
 ## The census of each class
