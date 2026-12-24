@@ -1347,29 +1347,33 @@
       (list (substring input 0 start) "" (substring input start end)))))
 
 (defun markdown-datatable-filter-candidates (input)
-  "The candidates of the prompt for INPUT: every tag the view knows (the states first, in the order of the list; then the scope tags of the scan, in the order of first appearance) whose name the LAST term of the input matches, fuzzy and case-insensitive (the flex matcher of the editor, both sides downcased). The value of a candidate is the input with its last term replaced by the tag, so `Tab` and Enter keep the words before the term. An input whose last term holds no letter — the input empty, or ending after a word of the match string (`|`, a sign, a blank) — offers NONE: there is no term to complete, and Enter takes the input as typed (an empty input clears the filter; the words of the match string are never completed)."
+  "The candidates of the prompt for INPUT: every tag the view knows (the states first, in the order of the list; then the scope tags of the scan, in the order of first appearance) whose name the LAST term of the input matches, fuzzy and case-insensitive (the flex matcher of the editor, both sides downcased; the matched part is highlighted). The value of a candidate is the input with its last term replaced by the tag, so `Tab` and Enter keep the words before the term. An input whose last term is empty — the input empty, or ending after a word of the match string (`|`, a sign, a blank) — offers EVERY tag, each whole (nothing is highlighted): the list is on the screen from the start and comes back whole when a new term begins, with no row under the cursor, and Enter takes the input as typed (an empty input clears the filter)."
   (let* ((parts (markdown-datatable-filter-term-of input))
          (prefix (car parts))
          (sign (car (cdr parts)))
          (term (car (cdr (cdr parts))))
          (low (string-downcase term))
          (out (list)))
-    (if (not (string= term ""))
-      (dolist (tag (markdown-datatable-filter-known-tags))
-        (let ((spans (string-flex-spans low (string-downcase tag) t)))
-          (if (not (null spans))
-            (setq out (cons (hashmap "value" (concat prefix sign tag)
-                                     "display" tag
-                                     "annotation" ""
-                                     "spans" spans
-                                     "annotation-spans" (list))
-                            out))))))
+    (dolist (tag (markdown-datatable-filter-known-tags))
+      ;; an empty list is null here: with an empty term every tag is taken, and the spans are none
+      (let ((spans (if (string= term "")
+                     (list)
+                     (string-flex-spans low (string-downcase tag) t))))
+        (if (or (string= term "") (not (null spans)))
+          (setq out (cons (hashmap "value" (concat prefix sign tag)
+                                   "display" tag
+                                   "annotation" ""
+                                   "spans" spans
+                                   "annotation-spans" (list))
+                          out)))))
     (reverse out)))
 
 (defun markdown-datatable-filter-table (input action)
-  "The completion table of the prompt of the filter, asked by its name: the metadata names the category `markdown-datatable-filter`, whose list of styles is EMPTY — this table matches the LAST term of the input itself, for the words of the match string are not what is completed, and the styles of the editor would match the whole input against the tags."
+  "The completion table of the prompt of the filter, asked by its name: the metadata names the category `markdown-datatable-filter`, whose list of styles is EMPTY — this table matches the LAST term of the input itself, for the words of the match string are not what is completed, and the styles of the editor would match the whole input against the tags. The metadata opens the door of the list from the start, with two keys: `list-from-start` says that the prompt shows its list before anything is typed and cuts it to the room; `whole-list` says of the input asked whether the list it answers is the whole list (its last term is empty), which has no row under the cursor."
   (if (string= action "metadata")
-    (hashmap "category" "markdown-datatable-filter")
+    (hashmap "category" "markdown-datatable-filter"
+             "list-from-start" t
+             "whole-list" (string= (nth 2 (markdown-datatable-filter-term-of input)) ""))
     (markdown-datatable-filter-candidates input)))
 
 ;; ── the doors of the filter: the ask, the accept, the clear ─────────────
@@ -1385,7 +1389,7 @@
                    "markdown-datatable-filter-accept"))
 
 (defun markdown-datatable-filter-ask ()
-  "Ask the match string of the filter (/): the minibuffer opens over the view, with completion against the tags and the states the view scanned — the last term of the string is completed, the words of the match string are kept. Enter applies the filter to the rows the view already holds (no file is read); an empty string clears the filter; a string the grammar refuses is refused with the part named, the view kept as it was and the prompt open again for another try. M-p and M-n walk the strings accepted before."
+  "Ask the match string of the filter (/): the minibuffer opens over the view with the list of the tags under the input from the start, the states first, and completes the last term of the string against them; the arrows move in the list and Tab puts the tag under the cursor into the string. Enter applies the filter to the rows the view already holds (no file is read); an empty string clears the filter; a string the grammar refuses is refused with the part named and the prompt opens again. M-p and M-n walk the strings accepted before."
   (interactive)
   (progn (markdown-datatable-drop-count)
       (if (not (string= (buffer-current) markdown-datatable-buffer-name))

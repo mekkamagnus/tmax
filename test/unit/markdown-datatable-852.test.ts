@@ -436,16 +436,20 @@ describe("#852: the proof of the filter is the rows (C-14)", () => {
 // ── the completion, the history, the refusal at the door (C-8, C-9, C-10) ───────────────────────────────────
 
 describe("#852: the completion of the prompt (C-8), the history (C-9), a wrong string refused at the door (C-10)", () => {
-  test("the candidates: the states first, in the order of the list, then the scope tags of the scan, in the order of first appearance; a term with no letter in it offers none (Enter takes the input as typed)", async () => {
+  // SPEC-900 rewrote this row: it pinned that a last term with nothing typed offers none; the list of the tags is
+  // under the input from the start now, and comes back whole when a new term begins (no row is under the cursor then,
+  // and Enter takes the input as typed: test/unit/markdown-datatable-900.test.ts)
+  test("the candidates: the states first, in the order of the list, then the scope tags of the scan, in the order of first appearance; a last term with nothing typed offers every tag (Enter takes the input as typed)", async () => {
     const ed = await editor();
     open(ed);
     const all = candidates(ed, "o").map((c) => c.display);
     expect(all).toEqual(["todo", "doing", "completed"]); // the states with an o (the scope tags tmax, errand, learning have none)
-    // an empty last term offers none: the words of the match string are never completed, and the empty input clears
-    expect(candidates(ed, "")).toEqual([]);
-    expect(candidates(ed, "tmax|")).toEqual([]);
-    expect(candidates(ed, "tmax ")).toEqual([]);
-    expect(candidates(ed, "tmax -")).toEqual([]);
+    // an empty last term offers every tag: the words of the match string are never completed, and the empty input clears
+    const every = ["todo", "next", "doing", "completed", "cancelled", "tmax", "errand", "learning"];
+    expect(candidates(ed, "")).toEqual(every.map((display) => ({ value: display, display, annotation: "", spans: [], "annotation-spans": [] })));
+    expect(candidates(ed, "tmax|").map((c) => c.value)).toEqual(every.map((tag) => `tmax|${tag}`));
+    expect(candidates(ed, "tmax ").map((c) => c.value)).toEqual(every.map((tag) => `tmax ${tag}`));
+    expect(candidates(ed, "tmax -").map((c) => c.value)).toEqual(every.map((tag) => `tmax -${tag}`));
   });
 
   test("the match is against the LAST term only: the words of the match string are kept word for word; the match is fuzzy and case-insensitive", async () => {
@@ -563,7 +567,8 @@ describe("#852: the manual (C-12)", () => {
       "The completion matches the last term of the string only",
       "fuzzy and case-insensitive",
       "@kbd{M-p} and @kbd{M-n} walk them in a later prompt",
-      "Enter takes the tag under the selection, or the string as typed when no candidate is offered",
+      // SPEC-900 says this sentence in the words that hold since the list is under the input from the start
+      "Enter takes the tag under the cursor; Enter with no row under the cursor applies the string as typed",
       "the history holds what was accepted alone",
     ]) {
       expect(flat(section), sentence).toContain(flat(sentence));

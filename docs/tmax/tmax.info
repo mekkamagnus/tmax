@@ -5028,16 +5028,27 @@ a slash, a property with ‘=’ -- is refused with the mark and its place
 in the string named, the view kept as it was, and the prompt open again
 with the string, for another try.
 
-   While you type, the prompt completes: the state tags, then every tag
-the files the view scanned carry, in the order they first appear.  The
-completion matches the last term of the string only -- the words of the
-match string are never completed -- and it is fuzzy and
-case-insensitive; ‘Tab’ puts the tag under the selection into the
-string, and Enter takes the tag under the selection, or the string as
-typed when no candidate is offered.  The strings that were accepted are
-kept: ‘M-p’ and ‘M-n’ walk them in a later prompt.  An answer that did
-not stand -- a string the grammar refused, the empty string that cleared
--- is not kept: the history holds what was accepted alone.
+   The prompt completes against the state tags, then every tag the files
+the view scanned carry, in the order they first appear.  The list of the
+tags is under the input from the start, before you type: one tag on a
+line, the tag alone, and the state tags first.  No row is under the
+cursor while the list is whole: ‘Down’, ‘Up’, ‘C-n’ and ‘C-p’ move in
+the list, and the first ‘Down’ goes to the first tag.  ‘Tab’ puts the
+tag under the cursor into the string, and the filter is not applied
+until Enter.  Enter takes the tag under the cursor; Enter with no row
+under the cursor applies the string as typed, so an empty string clears
+the filter.
+
+   The completion matches the last term of the string only -- the words
+of the match string are never completed -- and it is fuzzy and
+case-insensitive: the list narrows while you type the last term, and it
+comes back whole when a new term begins (after a blank, after ‘|’, or
+after a sign that follows one of them).  The list is cut to what the
+terminal holds under the input, so the input line stays on the screen.
+The strings that were accepted are kept: ‘M-p’ and ‘M-n’ walk them in a
+later prompt.  An answer that did not stand -- a string the grammar
+refused, the empty string that cleared -- is not kept: the history holds
+what was accepted alone.
 
 
 File: tmax.info,  Node: The edit of the tags,  Next: The marks of the view,  Prev: The filter of the view,  Up: The Markdown Datatable
@@ -6435,15 +6446,15 @@ Node: Dired206474
 Node: Markdown213051
 Node: The Markdown Datatable245016
 Node: The filter of the view252839
-Node: The edit of the tags255426
-Node: The marks of the view258341
-Node: The ADW View262308
-Node: Configuration269219
-Node: Plugin System276966
-Node: Frontends279166
-Node: Troubleshooting281240
-Node: Command Reference283709
-Node: Index290323
+Node: The edit of the tags256070
+Node: The marks of the view258985
+Node: The ADW View262952
+Node: Configuration269863
+Node: Plugin System277610
+Node: Frontends279810
+Node: Troubleshooting281884
+Node: Command Reference284353
+Node: Index290967
 
 End Tag Table
 

@@ -5414,17 +5414,27 @@ property with @samp{=} --- is refused with the mark and its place in
 the string named, the view kept as it was, and the prompt open again
 with the string, for another try.
 
-While you type, the prompt completes: the state tags, then every tag
-the files the view scanned carry, in the order they first appear.
+The prompt completes against the state tags, then every tag the files
+the view scanned carry, in the order they first appear.  The list of
+the tags is under the input from the start, before you type: one tag
+on a line, the tag alone, and the state tags first.  No row is under
+the cursor while the list is whole: @kbd{Down}, @kbd{Up}, @kbd{C-n}
+and @kbd{C-p} move in the list, and the first @kbd{Down} goes to the
+first tag.  @kbd{Tab} puts the tag under the cursor into the string,
+and the filter is not applied until Enter.  Enter takes the tag under
+the cursor; Enter with no row under the cursor applies the string as
+typed, so an empty string clears the filter.
+
 The completion matches the last term of the string only --- the words
 of the match string are never completed --- and it is fuzzy and
-case-insensitive; @kbd{Tab} puts the tag under the selection into the
-string, and Enter takes the tag under the selection, or the string as
-typed when no candidate is offered.  The strings that were accepted
-are kept: @kbd{M-p} and @kbd{M-n} walk them in a later prompt.  An
-answer that did not stand --- a string the grammar refused, the empty
-string that cleared --- is not kept: the history holds what was
-accepted alone.
+case-insensitive: the list narrows while you type the last term, and
+it comes back whole when a new term begins (after a blank, after
+@samp{|}, or after a sign that follows one of them).  The list is cut to what the terminal
+holds under the input, so the input line stays on the screen.  The
+strings that were accepted are kept: @kbd{M-p} and @kbd{M-n} walk
+them in a later prompt.  An answer that did not stand --- a string the
+grammar refused, the empty string that cleared --- is not kept: the
+history holds what was accepted alone.
 
 @node The edit of the tags
 @section The edit of the tags
