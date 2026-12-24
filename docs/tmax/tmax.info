@@ -4895,6 +4895,17 @@ line inside a fenced block of code is not a heading.
 ‘\’
      Clear the filter (‘markdown-datatable-filter-clear’); the view is
      drawn again with every row, from the scan it keeps.
+‘t’
+     Ask the tags of the task under the cursor in the minibuffer
+     (‘markdown-datatable-edit-tags’); Enter writes them to the line of
+     the heading.  With tasks marked, the prompt is for every marked
+     task.  *Note The edit of the tags::.
+‘x’
+     Mark the task under the cursor (‘markdown-datatable-mark’); a star
+     stands in the first cell of its row.  *Note The marks of the
+     view::.
+‘X’
+     Unmark the task under the cursor (‘markdown-datatable-unmark’).
 ‘g’
      Read the files again (‘markdown-datatable-refresh’); the cursor
      stays on its task.
@@ -4981,9 +4992,11 @@ end of its lines) is read like any other.
 * Menu:
 
 * The filter of the view::
+* The edit of the tags::
+* The marks of the view::
 
 
-File: tmax.info,  Node: The filter of the view,  Up: The Markdown Datatable
+File: tmax.info,  Node: The filter of the view,  Next: The edit of the tags,  Up: The Markdown Datatable
 
 14.1 The filter of the view
 ===========================
@@ -5025,6 +5038,83 @@ typed when no candidate is offered.  The strings that were accepted are
 kept: ‘M-p’ and ‘M-n’ walk them in a later prompt.  An answer that did
 not stand -- a string the grammar refused, the empty string that cleared
 -- is not kept: the history holds what was accepted alone.
+
+
+File: tmax.info,  Node: The edit of the tags,  Next: The marks of the view,  Prev: The filter of the view,  Up: The Markdown Datatable
+
+14.2 The edit of the tags
+=========================
+
+‘t’ in the view asks the tags of the task under the cursor in the
+minibuffer (‘markdown-datatable-edit-tags’).  The prompt starts with the
+tags of the task as words, the state tag first, as ‘todo tmax’: there
+you add a tag, take one off, or change the state, which is a tag like
+the others.  ‘C-g’ and ‘Escape’ change nothing.
+
+   While you type, the prompt completes over every tag the files the
+view scanned carry, the states first.  The last word of the prompt alone
+is matched, fuzzy and case-insensitive; ‘Tab’ puts the tag under the
+selection into the prompt, and Enter takes the tag under the selection,
+or the words as typed when no candidate is offered.  An empty prompt
+offers no candidate.  A word no file carries yet is a tag: a tag is made
+by writing it.  A ‘#’ typed before a word is dropped, a word given twice
+is written once, and the state tag stands first in the heading whatever
+the order typed.
+
+   Enter writes the tags to the line of the heading, and to that line
+alone: the indent, the marks and the text of the heading stay as they
+are.  Where the write goes depends on the file:
+
+   • When a buffer of the editor holds the file, the heading is changed
+     in that buffer and is not saved: the view never saves a file.  The
+     write is one edit of the history of that buffer, so ‘u’ there gives
+     the line back; you save the buffer when you want.  Until it is
+     saved, the first line of the view names it among the files not
+     saved, and ‘g’ reads the file from the disk.
+   • When no buffer holds the file, the line is written to the file on
+     the disk.  That write has no undo: the prompt says, before it, how
+     many files are not open in the editor.
+
+   The heading is read again at the write.  If the file changed since
+the view was built, nothing is written to it and the status line names
+the file.  An answer that is already the tags of the heading writes
+nothing.  After the write the row shows its tags, and the task does not
+move: a task whose state changed stands with its new state.
+
+   An answer with no state tag -- every tag taken off the task, or scope
+tags alone -- leaves the heading no task.  The editor asks once before
+it writes: ‘y’ writes the answer and the row leaves the view; anything
+else changes nothing.  An answer with a word no tag can spell is refused
+with the word named, and the prompt opens again with the answer.
+
+   The answers that were written are kept: ‘M-p’ and ‘M-n’ walk them in
+a later prompt.  An answer that wrote nothing is not kept: one that was
+refused, one that was already the tags of the heading, one whose file
+refused the write, and one that was asked for and not confirmed.
+
+
+File: tmax.info,  Node: The marks of the view,  Prev: The edit of the tags,  Up: The Markdown Datatable
+
+14.3 The marks of the view
+==========================
+
+‘x’ marks the task under the cursor (‘markdown-datatable-mark’) and ‘X’
+unmarks it (‘markdown-datatable-unmark’): a star stands in the first
+cell of a marked row, and the first line of the view says how many tasks
+are marked.  A mark belongs to a task by its file and its line: it holds
+when the files are read again, and under a filter that keeps the row out
+of the view; the first line then says how many marked rows are not
+shown.  ‘q’ clears the marks with the view.
+
+   With tasks marked, ‘t’ asks their tags together, wherever the cursor
+stands: the prompt names their count and starts with the tags they
+share.  Enter writes that set to every marked task, so a tag a task had
+on its own is replaced.  Rows that a filter keeps out of the view are
+written too.  The marks are cleared after the write, and kept when the
+prompt is left.
+
+   Nothing else is written from the view: no key deletes from a file,
+and no key saves one.  The file is the truth.
 
    The folders are set in the init file (*note Configuration::) with
 ‘markdown-datatable-folders-set’.  Until they are set, the datatable
@@ -6062,6 +6152,8 @@ Index
 * development scripts:                   Installation.       (line   61)
 * directory editor:                      Dired.              (line    6)
 * dired:                                 Dired.              (line    6)
+* edit, datatable:                       The edit of the tags.
+                                                             (line    6)
 * editing modes:                         Introduction.       (line   27)
 * editing modes <1>:                     Editing Modes.      (line    6)
 * editing workflow:                      Basic Usage.        (line   44)
@@ -6159,6 +6251,8 @@ Index
 * man:                                   Pages of Help.      (line  216)
 * man page:                              Pages of Help.      (line    6)
 * markdown:                              Markdown.           (line    6)
+* marks, datatable:                      The marks of the view.
+                                                             (line    6)
 * match string:                          The filter of the view.
                                                              (line    6)
 * Messages buffer:                       Introduction.       (line   47)
@@ -6256,6 +6350,8 @@ Index
                                                              (line    6)
 * T-Lisp testing:                        Command Reference.  (line  151)
 * tables, markdown:                      Markdown.           (line  395)
+* tags, edit of a task:                  The edit of the tags.
+                                                             (line    6)
 * tags, markdown:                        Markdown.           (line  215)
 * terminal frontend:                     Frontends.          (line   14)
 * terminal view:                         The View of a Terminal.
@@ -6338,14 +6434,16 @@ Node: Buffer Management203614
 Node: Dired206474
 Node: Markdown213051
 Node: The Markdown Datatable245016
-Node: The filter of the view252284
-Node: The ADW View257665
-Node: Configuration264576
-Node: Plugin System272323
-Node: Frontends274523
-Node: Troubleshooting276597
-Node: Command Reference279066
-Node: Index285680
+Node: The filter of the view252839
+Node: The edit of the tags255426
+Node: The marks of the view258341
+Node: The ADW View262308
+Node: Configuration269219
+Node: Plugin System276966
+Node: Frontends279166
+Node: Troubleshooting281240
+Node: Command Reference283709
+Node: Index290323
 
 End Tag Table
 
