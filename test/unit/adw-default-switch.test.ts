@@ -602,7 +602,8 @@ describe("the default switch (SPEC-885, RFC-056): every caller goes through the 
     expect(tmuxCalls(log)).toEqual([["-V"], ["has-session", "-t", "dev"], ["new-window", "-t", "dev:", "-n", "plan-1", expect.stringContaining("flow 'start' '--recipe' 'planning'")]]);
 
     const here = door(["--plan", "a feature", "--repo", b.src, "--agents-dir", b.agents, "--foreground", ...COMMON], { env: ({ FAKE_TMUX_LOG: log + ".fore" }) });
-    expect([here.code, existsSync(log + ".fore"), started(b)]).toEqual([0, false, true]);
+    // The last words of the door travel with the row: a run that ends HELD (exit 6) says why there.
+    expect([here.code, existsSync(log + ".fore"), started(b), here.all.slice(-1500)]).toEqual([0, false, true, here.all.slice(-1500)]);
 
     const dry = door(["--plan", "a feature", "--repo", b.src, "--agents-dir", b.agents, "--dry-run", ...COMMON], { env: ({ FAKE_TMUX_LOG: log + ".dry" }) });
     expect([dry.code, existsSync(log + ".dry"), dry.err.includes("[dry-run] the command of the engine:"), dry.out.includes("recipe `planning`: planned")]).toEqual([0, false, true, true]);
