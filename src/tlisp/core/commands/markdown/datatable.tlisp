@@ -1161,7 +1161,7 @@
 ;; names is C-4.
 
 (defvar markdown-datatable-filter-history-name "markdown-datatable-filter-history"
-  "The history of the match strings the prompt of the filter accepted: the door `completing-read` already has (M-p and M-n walk it in a later prompt).")
+  "The history of the match strings the prompt of the filter accepted: the door `completing-read` already has (M-p and M-n walk it in a later prompt). An answer that did not stand — the empty string that cleared, a string the grammar refused — is taken off the history by the accept of the module (minibuffer-history-drop-last, the door adds every answer before its accept function reads it): the history holds what was accepted alone.")
 
 (defun markdown-datatable-name-char-p (char)
   "Whether CHAR is a character a tag name can spell: a letter, a digit, a hyphen or an underscore (the word rule of the tags, markdown-datatable-tag-names-p)."
@@ -1304,7 +1304,7 @@
 ;; ── the completion of the prompt (the tags and the states, the last term alone) ──
 
 (defun markdown-datatable-filter-term-of (input)
-  "The last term of INPUT, as (the prefix, the sign, the name): the run of the name characters at the end of the input, a leading `+` or `-` of the run its sign. The prefix is the input before the run, word for word: the words of the match string (`|`, the signs, the blanks) are kept and are not completed."
+  "The last term of INPUT, as (the prefix, the sign, the name): the run of the name characters at the end of the input, a leading HYPHEN of the run its sign — a `+` is no character a name can spell, so a run never begins with one, and a `+` stays in the prefix (the term after it is completed alone). The prefix is the input before the run, word for word: the words of the match string (`|`, the signs, the blanks) are kept and are not completed."
   (let ((end (length input))
         (start (length input)))
     (while (and (> start 0) (markdown-datatable-name-char-p (substring input (- start 1) start)))
@@ -1365,10 +1365,11 @@
                                                (if markdown-datatable-filter markdown-datatable-filter "")))))
 
 (defun markdown-datatable-filter-accept (value)
-  "One answer of the prompt of the filter: an empty string clears the filter; a string the grammar takes stands as the filter and the view is drawn again from the scan it kept, the rows that do not match not drawn and the first line naming the filter; a string the grammar refuses is refused with the part named — the view keeps its rows and its filter as they were, and the prompt opens again with the refused string as the input, the refusal said on its first line."
+  "One answer of the prompt of the filter: an empty string clears the filter; a string the grammar takes stands as the filter and the view is drawn again from the scan it kept, the rows that do not match not drawn and the first line naming the filter; a string the grammar refuses is refused with the part named — the view keeps its rows and its filter as they were, and the prompt opens again with the refused string as the input, the refusal said on its first line. An answer that did not stand — the empty string that cleared, a string refused — is taken off the history (the door adds every answer before this one reads it): the history holds the match strings accepted alone."
   (let ((trimmed (string-trim value)))
     (if (string= trimmed "")
       (progn
+        (minibuffer-history-drop-last markdown-datatable-filter-history-name)
         (setq markdown-datatable-filter nil)
         (if (string= (buffer-current) markdown-datatable-buffer-name)
           (markdown-datatable-draw t)
@@ -1378,9 +1379,11 @@
           (progn
             (setq markdown-datatable-filter trimmed)
             (markdown-datatable-draw t))
-          (markdown-datatable-filter-open-prompt
-            (concat "Refused: " (car (cdr parsed)) " — Match: ")
-            value))))))
+          (progn
+            (minibuffer-history-drop-last markdown-datatable-filter-history-name)
+            (markdown-datatable-filter-open-prompt
+              (concat "Refused: " (car (cdr parsed)) " — Match: ")
+              value)))))))
 
 (defun markdown-datatable-filter-clear ()
   "Clear the filter of the datatable (\\): the filter stands no more and the view is drawn again FROM MEMORY — from the scan it kept, with every row; no file is read (the key that reads again is `g`). With no filter standing, the view is drawn as it was. When the datatable is not the buffer shown, the filter is cleared and nothing is drawn."

@@ -1,5 +1,5 @@
 (defmodule editor/completion/minibuffer
-  (export minibuffer-history-values minibuffer-history minibuffer-history-add-to minibuffer-history-add minibuffer-empty-table minibuffer-selection-clamp minibuffer-scroll-for-selection minibuffer-exact-selection-index minibuffer-exact-selection-index-recursive minibuffer-replace-session minibuffer-refresh completing-read read-from-minibuffer minibuffer-set-input minibuffer-opening minibuffer-take-answer minibuffer-refresh-after-input minibuffer-insert-character minibuffer-backward-delete-char minibuffer-move-point minibuffer-history-previous minibuffer-history-next minibuffer-close minibuffer-cancel minibuffer-accept minibuffer-dispatch-key)
+  (export minibuffer-history-values minibuffer-history minibuffer-history-add-to minibuffer-history-add minibuffer-history-drop-last minibuffer-empty-table minibuffer-selection-clamp minibuffer-scroll-for-selection minibuffer-exact-selection-index minibuffer-exact-selection-index-recursive minibuffer-replace-session minibuffer-refresh completing-read read-from-minibuffer minibuffer-set-input minibuffer-opening minibuffer-take-answer minibuffer-refresh-after-input minibuffer-insert-character minibuffer-backward-delete-char minibuffer-move-point minibuffer-history-previous minibuffer-history-next minibuffer-close minibuffer-cancel minibuffer-accept minibuffer-dispatch-key)
 
 ;; minibuffer.tlisp --- Serializable Lisp-owned minibuffer state machine
 
@@ -21,6 +21,18 @@
 (defun minibuffer-history-add (value)
   "Add VALUE to execute-extended-command history."
   (minibuffer-history-add-to "command-history" value))
+
+;; An accept function that refuses its answer takes it off the history, so that the history holds
+;; what was accepted alone (the door of minibuffer-accept adds the value BEFORE the accept function
+;; reads it: #852, the filter of the datatable, whose refused match strings came back on M-p).
+(defun minibuffer-history-drop-last (name)
+  "Take the last value of the history NAME off, when the history holds one."
+  (let ((values (minibuffer-history-values name)))
+    (if (> (length values) 0)
+      (set! minibuffer-histories
+        (hashmap-set minibuffer-histories name
+          (list-slice values 0 (- (length values) 1))))
+      t)))
 
 (defun minibuffer-empty-table (input action)
   (if (string= action "metadata")

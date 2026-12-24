@@ -451,9 +451,12 @@ describe("#852: the completion of the prompt (C-8), the history (C-9), a wrong s
   test("the match is against the LAST term only: the words of the match string are kept word for word; the match is fuzzy and case-insensitive", async () => {
     const ed = await editor();
     open(ed);
-    // the sign of the last term is its operator: the candidates carry it
+    // the sign of the last term is its operator, read as the leading hyphen of the run (a + is no name character:
+    // a run never begins with one, and a + stays in the prefix, the term after it completed alone)
     const signed = candidates(ed, "tmax -to").map((c) => c.value);
     expect(signed).toEqual(["tmax -todo"]);
+    const plus = candidates(ed, "tmax +to").map((c) => c.value);
+    expect(plus).toEqual(["tmax +todo"]);
     // fuzzy: tm matches tmax and nothing else of the tags the view knows
     expect(candidates(ed, "tm").map((c) => c.display)).toEqual(["tmax"]);
     // case-insensitive
@@ -482,15 +485,27 @@ describe("#852: the completion of the prompt (C-8), the history (C-9), a wrong s
     expectKept(ed, "-errand", KEPT["-errand"]!);
   });
 
-  test("the strings accepted are kept under the history of the filter, and M-p walks them in a later prompt", async () => {
+  test("the strings accepted are kept under the history of the filter, M-p walks them in a later prompt, and an answer that did not stand — a refusal, the empty string that cleared — is taken off", async () => {
     const ed = await editor();
     open(ed);
     await ed.handleKey("/");
     await type(ed, "todo");
     await ed.handleKey("Enter");
     expect(js(ed, `(funcall "minibuffer-history-values" "markdown-datatable-filter-history")`)).toEqual(["todo"]);
-    // the filter is cleared, so the prompt opens empty and the history is what M-p walks
+    // a string refused is taken off the history: the prompt reopens, the string was not accepted
+    await ed.handleKey("/");
+    await type(ed, " &");
+    await ed.handleKey("Enter");
+    expect(promptOpen(ed)).toBe(true);
+    await ed.handleKey("Escape");
+    expect(js(ed, `(funcall "minibuffer-history-values" "markdown-datatable-filter-history")`)).toEqual(["todo"]);
+    // the empty string that cleared is taken off too
     await ed.handleKey("\\");
+    await ed.handleKey("/");
+    await ed.handleKey("Enter");
+    expect(js(ed, `${M}/markdown-datatable-filter`)).toBe(null);
+    expect(js(ed, `(funcall "minibuffer-history-values" "markdown-datatable-filter-history")`)).toEqual(["todo"]);
+    // the filter is cleared, so the prompt opens empty and the history is what M-p walks
     await ed.handleKey("/");
     expect(input(ed)).toBe("");
     await ed.handleKey("M-p");
@@ -521,6 +536,49 @@ describe("#852: the completion of the prompt (C-8), the history (C-9), a wrong s
     expect(lines(ed)).toEqual(before);
   });
 });
+
+// ── the manual (C-12) ────────────────────────────────────────────────────────────────────────────────────────
+
+describe("#852: the manual (C-12)", () => {
+  test("the chapter of the datatable holds the two keys in its table, each naming its command, and the section of the filter: the grammar, the completion, the refusal, the first line; the .info built from it says the same", () => {
+    const root = join(import.meta.dir, "../..");
+    const source = readFileSync(join(root, "docs/tmax/tmax.texinfo"), "utf-8");
+    const built = readFileSync(join(root, "docs/tmax/tmax.info"), "utf-8");
+    // the .info rewraps its lines and renders the marks with quotes of their own (`@dfn{match string}` is
+    // “match string”): both texts are flattened to one line with the quotes taken out, and the marks are
+    // taken off the sentence, before the comparison
+    const flat = (text: string): string => text.replace(/[‘’“”'"`]/g, "").replace(/\s+/g, " ");
+    const plain = (text: string): string => text.replace(/@(?:dfn|kbd|samp|code|command)\{([^}]*)\}/g, "$1");
+    const chapter = source.slice(source.indexOf("@chapter The Markdown Datatable"), source.indexOf("@chapter The ADW View"));
+    const section = chapter.slice(chapter.indexOf("@node The filter of the view"));
+    for (const sentence of [
+      "asks a @dfn{match string} in the minibuffer",
+      "the filter is a predicate over the rows the view already",
+      "@samp{-tmax} keeps the rows that do not carry it",
+      "@samp{next|todo} keeps the rows of either state",
+      "A state is matched by its name",
+      "a tag with a hyphen (@samp{well-being}) is named as itself",
+      "@samp{tmax-work} is @samp{tmax} AND NOT @samp{work}",
+      "refused with the mark and its place in the string named",
+      "The completion matches the last term of the string only",
+      "fuzzy and case-insensitive",
+      "@kbd{M-p} and @kbd{M-n} walk them in a later prompt",
+      "Enter takes the tag under the selection, or the string as typed when no candidate is offered",
+      "the history holds what was accepted alone",
+    ]) {
+      expect(flat(section), sentence).toContain(flat(sentence));
+      expect(flat(built), sentence).toContain(flat(plain(sentence)));
+    }
+    // the two keys in the table of the keys of the chapter, each naming its command
+    const table = chapter.slice(chapter.indexOf("@table @kbd"), chapter.indexOf("@end table"));
+    expect(table).toContain("@item /\nAsk a match string over the tags in the minibuffer\n(@code{markdown-datatable-filter-ask})");
+    expect(table).toContain("@item \\\nClear the filter (@code{markdown-datatable-filter-clear})");
+    for (const file of ["docs/tmax/tmax.texinfo", "docs/tmax/tmax.info", "src/tlisp/core/commands/markdown/datatable.tlisp"]) {
+      expect(readFileSync(join(root, file), "utf-8"), file).not.toContain("md-journal");
+    }
+  });
+});
+
 
 // ── the logic is T-Lisp (C-11) ───────────────────────────────────────────────────────────────────────────────
 
