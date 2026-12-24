@@ -1,6 +1,6 @@
 # SPEC-884 — the 17 rules of herdr that the translator dropped (#884, #811 piece 4)
 
-Status: in grading, branch `issue-811-e`
+Status: landed `fed3de1a` on 2026-12-25 at 01:10, grade 9 at round 2 (round 1: 7)
 
 ## Goal
 
