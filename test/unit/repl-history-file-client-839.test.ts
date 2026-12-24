@@ -161,9 +161,14 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions, t
   };
 
   test("C-9 a file left by a session before, as the editor writes it: in a new daemon and a new client Up puts its newest input at the prompt, nothing is evaluated, and M-r lists the three inputs, the newest first, 3/3", async () => {
+    // the editor reads the file when it starts: the file is written BEFORE the daemon of the row starts
+    await (server as unknown as { shutdown: () => Promise<void> }).shutdown();
     mkdirSync(join(home!, ".config", "tmax"), { recursive: true });
     writeFileSync(file(), fileOf(H2, H1, H0));
+    server = new TmaxServer(testSocketPath("repl-history-file-839-left"), true);
+    await server.start();
     await openRepl();
+    expect(await evalIn(`(read-file-content "${file()}")`)).toBe(fileOf(H2, H1, H0)); // the row proves its own setup
     const linesBefore = await lineCount();
     tui!.write("\x1b[A"); // the key Up, as a terminal sends it
     await waitLastLine("TLISP> " + H0);
@@ -179,6 +184,8 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions, t
     await openRepl();
     await history(H2, H1, H0);
     expect(await evalIn(`(read-file-content "${file()}")`)).toBe(fileOf(H2, H1, H0));
+    // the status line after an input does not speak of the folder of the configuration (the daemon made it at its start)
+    expect(await evalIn("(editor-status)")).not.toContain("mkdir");
   }, 120_000);
 
   test("C-9 session 2, a NEW daemon and a NEW client under the same HOME: Up puts the newest input of session 1 at the prompt and nothing is evaluated; M-r lists the three inputs, the newest first, 3/3; Escape leaves the input at the prompt as it was before; Down gives the empty prompt back; an input typed in session 2 is the fourth line of the file", async () => {
