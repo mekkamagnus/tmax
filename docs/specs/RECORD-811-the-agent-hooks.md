@@ -835,7 +835,16 @@ its row of the rename GREEN, another row of it red once ("THE REAL PATH … at 1
   minutes: the tool runs the control of twelve files before the mutants it is asked for, and the load was 41 (the
   baseline of main `c72dab54` of another tab ran); nothing of the mutants ran in it, its copy is listed for the
   cleaning. **The same four are queued under the lock as `w4`** (`walk-some`, 11:51:06) behind two runs of the tab
-  of #839: its result is a line added below when it is read.
+  of #839: its result is the line M-42, added below after the landing.
+- **M-42 — the walk `w4` under the lock, on `5b93fc59`** (the head of main after the landing; `landing/w4-walk.log`,
+  the logs `logs/mutations-w4/`, 12:44:32 to 12:56:49, 12m17s; it waited in the queue from 11:51:06, behind the
+  baseline of main of another tab and two runs of the tab of #839): **the control GREEN on twelve files** (the file
+  of the piece 40/40); **I5, I7, I8, I9 KILLED** — each 38 pass, 2 fail in the file of the piece (the two rows of
+  the reference). **Five mutants ran for four, and both the fifth and the cause are named here**: the mutant of the
+  name of `json-edit-file` had been given the id `I7`, which an older mutant of the list already carried (the frozen
+  list of the API lacks the new primitive); the tool of the walk chooses by id, so that older one ran too (killed:
+  `chore44-baseline-inventory` 6 pass, 1 fail). The new one is `I10` in the list now, and the check of the list
+  refuses an id taken twice (83 mutants, every text found once, no id twice).
 
 ## Evidence (written once, at the end)
 
@@ -858,6 +867,14 @@ its row of the rename GREEN, another row of it red once ("THE REAL PATH … at 1
   (written), one by a declaration no code reads (its row reads the word now), one that stands by measure (T6). On
   `c23307a6` (`w2`): the six others killed. The three mutants added after `w2` (I7 to I9) and I5 with its list
   corrected: red on their row in the copy (M-41); `w4` under the lock says it on the head when it is read.
+- **Added at 12:59, after the landing** (the piece is `02f75011`, the Status `5b93fc59`; both pushed without force,
+  12:00:34 and 12:01:25): `w4` under the lock on `5b93fc59` — the control green on twelve files, **I5, I7, I8, I9
+  killed** (M-42). Every mutant of the list is then killed on a head of main but T6, which stands by measure. The
+  older mutants not named in `w2` or `w4` were killed in `e2` on `a3b6f9a7`; between that head and `5b93fc59` only
+  TWO files that mutants live in changed (`git diff --name-only a3b6f9a7 5b93fc59` against the files of the list):
+  the scheduler (its three mutants killed in `w2`) and the inventory `tlisp-repl-393` (its line 429 rewritten; the
+  text of its mutant I1 is in the new line, and **I1 was seen red on it**: 24 pass, 1 fail, in a fresh disposable
+  copy of the head, 12:59). The three files of rows gained rows and lost none.
 - **The real agents** (C-6, C-7): M-25 to M-29 — Claude Code 2.1.329; Codex 0.178.0 with a local stand-in for the
   model, its hooks trusted once by the person.
 - **The cost** (C-9): M-38, under the lock, the load in its log.
