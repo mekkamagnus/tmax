@@ -277,7 +277,10 @@ file in common with the piece**. So the landing is on the LIGHTER SET (the word 
 - **The four checks**: `typecheck:src`, `typecheck:test`, `typecheck` exit 0;
   `bun run build` exit 0; `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`
   exit 0.
-- **The sweep once under the lock** on the rebased head (s2): see the line the tab adds below.
+- **The sweep once under the lock** on the rebased head `e32ad148` (`s2-chain-sweep.log`,
+  2026-12-25 from 00:59 to 01:05): **67 passed, 1 failed** — `eval-47-tabs-viewport-misc`, the
+  one failure of main. The two untracked files the sweep leaves were removed again by their literal
+  names.
 - **The whole unit suite did NOT run again on `e32ad148`**: said here, with why (the delta of the
   rebase touches nothing of the piece; the fix after the chain is two words of two docstrings, and
   the row that reads descriptions is green).
