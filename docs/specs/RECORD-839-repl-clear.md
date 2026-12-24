@@ -264,7 +264,93 @@ row A7 alone), `p3i4-probe-a-3.log` (01:00:21, the row A4 alone, red by its own 
   of the real client too, where the prompt of a new session is asked to be protected since. (6) The three typechecks on
   the fixed tree: `src`, `test` and the whole exit 0 (`typecheck-*-p3i4-bar.log`, 02:01:52 to 02:07:56).
 - **Tokens (bytes / 4):** prompt 18247, spec 6171, verdict 905, coach 0.
+- **Rebased between 02:08 and 02:09 on main `817aa0d6`.** Main moved under the piece by the landing of #884 (36
+  files under `src/tlisp/core/agents/`, `test/`, `docs/`): NO file in common with the piece, in code or elsewhere. Fourteen
+  commits rebased without a conflict; `git diff --stat f1c977ba HEAD -- <the nine files of the piece>` is empty: the
+  content of the piece is identical before and after. Every sha in this record before this line is the sha BEFORE the
+  rebase; the Evidence names each commit by its subject and its two shas.
+- **M-27 — THE WALK ONCE, under the lock from 02:38:23 to 02:45:51 (`GRADE/839/landing/i4w1-walk.log`,
+  `GRADE/839/logs/mutations-i4w1/`), on `d04bd555`, the head after the rebase.** The take waited from 02:09:31 behind
+  the baseline of main `29449c88` that another tab measured. The copy is of HEAD (`git archive`), in a disposable folder
+  (`mut839i4-`), removed at the end of the walk. The control green, each file of rows alone: `repl-clear-839` 28 pass,
+  `repl-clear-client-839` 3 pass, `tlisp-repl-393` 25 pass, `command-docstrings-429` 23 pass. **19 of 19 mutants KILLED**:
+  K1 to K14 (the command: its guard of the buffer, its guard of the empty transcript, the lifting of the fixed lines, the
+  deletion, the prefix set again and its width, the cursor put back and a cursor on a removed line, the saved text, the
+  flag of modification, the declaration interactive, the export, the note), B1 to B3 (the binding: absent, in the wrong
+  state, in every buffer), D1 (the page of the mode), M1 (the item of the manual). K6 and K7 were killed by the file of the
+  real client too, where the prompt of a new session is asked to be protected since the bar.
+- **M-28 — THE LIGHTER SET on the rebased head `d04bd555` (by the word of the lead in the order: the delta of main
+  shares no file of CODE with the piece, so the lighter set is this tab's without asking).** (1) THE SWEEP ONCE and THE
+  TYPECHECKS, under the lock from 02:45:52 to 02:53:25 (`GRADE/839/landing/i4l1-*`; the take waited from 02:09:45): the
+  sweep **67 passed, 1 failed in 397.52 s** — `eval-47-tabs-viewport-misc.yaml`, the name the sweep of main fails
+  (`i4l1-sweep.log`); the typechecks `src`, `test` and the whole exit 0 (`i4l1-chain.log`). (2) THE FILES THAT CAN SEE
+  BOTH, ALONE, one list at a time, outside the lock (`GRADE/839/logs/p3i4-evidence-2.log`, 02:54:05 to 03:10:42; the
+  lock was held through it by the engine tab, its step 10): the same five lists as M-25, 55 files — **54 green**: the rows
+  (`repl-clear-839` 28 pass, `repl-clear-client-839` 3 pass); the inventories (`command-docstrings-429` 23,
+  `tlisp-repl-393` 25, `definition-source-426` 42); the 20 files that name the module of the REPL and the table of #502;
+  the 20 files that read the manual of the editor and the registry of the API; 9 of the 10 others. One red by TIME:
+  `mode-page-445` 38 pass and 1 fail (its row C6, in 65.9 s), under the load of the engine tab. Alone, back to back
+  (`p3i4-after-rebase-mode-page-branch.log`, `-main.log`): 39 pass on the branch (53.8 s) and 39 pass on the tree of main
+  `817aa0d6` (the clone, moved to that head: 49.4 s). So its red was by time. The full unit suite and a baseline of
+  `817aa0d6` were NOT run: the lighter set is the decision.
+
 
 ## Evidence (written once, at the end)
 
-The criteria marked `(record)` in the spec (C-12 and C-13) are judged from these lines.
+The criteria marked `(record)` in the spec (C-12 and C-13) are judged from these lines. The branch was rebased ONCE
+before the landing: on `817aa0d6` between 02:08 and 02:09 (M-28). The full unit suite was NOT run: the delta of main
+shares no file of code with the piece, and the lighter set is this tab's by the word of the lead in the order.
+
+- **Rows seen red on the tree of main (C-12):** M-19, M-24 and the section of round 1 — 31 rows (28 in the editor of the
+  process and 3 through the real client). (1) The 30 rows before round 1, run together on the tree of main `29449c88`
+  (`p3i4-red-first-main-7.log`, 01:31:35 to 01:32:43): 30 red. (2) THE FINAL 31 ROWS, as they are at the landing, run
+  together on the tree of the NEW main `817aa0d6` (the clone moved to that head; `p3i4-red-first-main-8.log`, 03:13:53 to
+  03:15:01): **31 rows, 31 red, none by time** — 23 end on `Undefined symbol: tlisp-repl-clear`; 1 on the name that is
+  not among the commands; 7 on an expectation (the binding answers null; the buffer is whole after `C-l` typed at the
+  prompt; the note of the unbound key in the insert state of another buffer; the manual has no `@item C-l`; the three of
+  the real client read the buffer whole). So every row of the piece, the row added at the bar and the row changed there
+  included, is red where the piece is absent. (3) The three rows changed at the bar were green on the head of the round
+  before and after their change (`p3i4-bar-1.log`): they read more than they read, the code being right.
+- **Mutations (C-13):** the walk once, `i4w1`, on `d04bd555` (02:38:23 to 02:45:51 under the lock, a disposable copy of
+  its commits): the control green (28, 3, 25 and 23 pass, each file of rows alone); **19 of 19 killed** (M-27).
+- **Full unit suite:** none. The reason: the delta of main `29449c88..817aa0d6` (the landing of #884, 36 files) shares
+  no file with the piece; the order gives this tab the lighter set without asking in that case (the block of the lead of
+  2026-12-25 at 00:46); no baseline of `817aa0d6` was needed and none was made by this tab.
+- **Sweep:** on `d04bd555`, under the lock: **67 passed, 1 failed in 397.52 s** — `eval-47-tabs-viewport-misc.yaml`,
+  the name the sweep of main fails (`i4l1-sweep.log`).
+- **On the rebased head (the lighter set, M-28):** 55 files that can see both, alone: 54 green in their lists, and one
+  (`mode-page-445`) red by time under the load of the engine tab and green alone, back to back, on the branch and on the
+  tree of main `817aa0d6`.
+- **Before the rebase, for round 1 (M-25):** on `f60ff766`, 55 files green in the same five lists; the typechecks exit 0,
+  0, 0. On the tree with the fixes of the bar (`f1c977ba` before the rebase): the three files of the bar green
+  (`p3i4-bar-1.log`); the typechecks exit 0, 0, 0 (`typecheck-*-p3i4-bar.log`).
+- **What the landing head differs by:** from `d04bd555`, the head of the walk, of the sweep and of the typechecks of the
+  lighter set and of the lists — by this record and by the Status of the spec alone.
+- **Typechecks:** `src`, `test` and the whole at exit 0 on `f60ff766` (`typecheck-*-p3i4-round-1.log`), at the bar
+  (`typecheck-*-p3i4-bar.log`) and on `d04bd555` under the lock (`i4l1-chain.log`).
+- **The check of the content:** `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` at exit 0 before
+  the push of the branch under its own name (`GRADE/839/logs/p3i4-content-check-1.log`) and just before the push to main
+  (the line of the tab says the exit; its log is `p3i4-content-check-2.log`).
+- **The commits of the branch, by subject and by their shas:** before the rebase (on `29449c88`) and after it (on
+  `817aa0d6`).
+
+| Subject | Before | After the rebase |
+|---|---|---|
+| docs(specs): the spec and its record, before round 1 | `87833392` | `df79cd02` |
+| docs(specs): the decisions of the user of 01:14 | `5a87a002` | `ce9b2afa` |
+| feat: a command that clears the REPL | `1b76e59c` | `79dcec39` |
+| test: the rows (26 and 3) | `ad972da2` | `56550c52` |
+| test: the two counting files follow the command | `d6d3f525` | `5f1f24ae` |
+| docs(manual): the section of the REPL tells C-l; tmax.info | `e03835b5` | `8464a6b1` |
+| docs(specs): C-8 and C-11 corrected by measures | `023c5c38` | `7611cd32` |
+| docs(specs): RECORD: M-17 to M-23 | `c9677ce3` | `f2025d9f` |
+| test: a row of what a reopening shows | `d30e64cd` | `2b60ee4f` |
+| test: the row from another buffer gives it a fixed line | `f60ff766` | `f89906b9` |
+| test: at the bar, three rows read what their criteria say | `930652e0` | `1e769d29` |
+| test: at the bar, the title of S-3 | `85017afe` | `f7af3056` |
+| docs(specs): Q-Y says a consequence (F-4) | `d8a24e67` | `7d6fc3fb` |
+| docs(specs): RECORD: round 1 | `f1c977ba` | `d04bd555` |
+| docs(specs): RECORD: the chain of the end, the Evidence | — | the commit that follows `d04bd555` |
+
+- **Landing:** main: the head that carries the Status of the spec, after this Evidence. Grade 9 at round 1. The comment on
+  the issue is written from this record and leaves the issue open.
