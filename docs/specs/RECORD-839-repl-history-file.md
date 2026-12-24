@@ -302,3 +302,24 @@ of a probe has its own log under `GRADE/839/logs/`: `p3i3-probe-a-1.log`; `p3i3-
   in the diff against main before the rows ran). (3) Two counts by hand in the guards of the list of mutants (10 for 8;
   4 for 3): each refused, each corrected against the list. (4) The generator of the probe E was written and removed in
   the same ten minutes (its one text differed from the copy): the copy is the evidence, the generator is gone.
+- **M-28 — the evidence of round 1 on the head that goes to the grader, `631e92d3` (10:50 to 11:07;
+  `GRADE/839/logs/p3i3-evidence-2.log` and the logs `p3i3-round-1-*-2.log`).** (1) `p3i3-round-1-rows-2.log`:
+  `repl-history-file-839` 27 pass (11 s), `repl-history-file-client-839` 3 pass (8 s): the 30 rows of the piece.
+  (2) `p3i3-round-1-inventories-2.log`: `command-docstrings-429` 23, `tlisp-repl-393` 25, `definition-source-426` 42.
+  (3) `p3i3-round-1-neighbours-a-2.log`: 8 files, 8 green (6, 15, 6, 19, 20, 26, 34, 34).
+  (4) `p3i3-round-1-neighbours-b-2.log`: 16 of 17 green — `fixed-lines-393` 39 (235 s), `ranges-travel-495` 18,
+  `reload-module-406` 16, `repl-colour-490` 38, `repl-completion-839` 18, `repl-completion-client-839` 10,
+  `workspace-major-mode-496` 8, `workspace-major-mode-live-496` 8, `editor-api-registry` 12,
+  `chore44-baseline-inventory` 7, `mode-page-445` 39 (51 s), `interactive-spec-839` 17, `minibuffer-input` 7,
+  `completion-at-point-807` 46, `keymap-ops` 8, `tlisp-completion-framework` 2. `scratch-buffer-805`: 8 pass, and its
+  row after the last is red by the GUARD of the isolation of the suite, not by a row of #805: "the default socket
+  changed while this test file ran: a socket file was created at /tmp/tmax-501/server" — the socket of the editor of the
+  USER appeared while the file ran (the lead restarts that editor after a rebuild). No test of this tab made it or
+  touched it, and this tab does not read that folder. The file alone, back to back: 8 pass on the branch
+  (`p3i3-805-again-branch-1.log`) and 8 pass on the tree of main (`p3i3-805-again-main-1.log`).
+  (5) `p3i3-round-1-neighbours-c-2.log`: `repl-history-839` 25, `repl-history-client-839` 9 (the row of the popup open
+  with them), `help-text-424` 28, `variable-page-425` 32. (6) `p3i3-round-1-time-main-2.log` (the tree of main):
+  `fixed-lines-393` 39, `repl-colour-490` 38, `mode-page-445` 39. So 32 files around the piece: 31 green, and one
+  green by its rows whose guard saw the socket of the user appear. The logs of the first evidence (`p3i3-round-1-*`
+  without suffix) are those of the head before the change of the rule, `321d4d4c` (M-23). The three typechecks on
+  `631e92d3` before its commits: `src`, `test` and the whole exit 0 (`typecheck-*-p3i3-rows-3.log`, 10:49 to 10:50).
