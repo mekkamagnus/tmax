@@ -113,17 +113,6 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
 - **M-11 — the private folders of the measures** are named in `.private-folders-of-811e.txt` of
   the worktree (the kit reads it); the folder of the tree of main of M-4 is on the list too.
 
-## Rounds
-
-*(written after each round)*
-
-### Round 1
-
-- Prompt: GRADE/811e/round-1/prompt.txt (tokens: …)
-- Verdict: GRADE/811e/round-1/grade.md (tokens: …)
-- Coach: none
-- Findings and fixes: …
-
 ## Evidence
 
 *(the runs of the end: the suite under the lock, the sweep, the mutation walk)*
@@ -147,3 +136,38 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
   "the ends trimmed" where herdr trims nothing but the horizontal rules (F-8); a no-op line and a
   stale comment (F-9); the manual said "eight regions" and "the manifest of the agent" (F-10); a
   comment said done where the engine answers idle (F-11).
+
+## Corrections (after round 2; each says what it corrects)
+
+- M-9, the permission bullet: it said the samples answer `working osc_title_working` or
+  `idle live_prompt_box`. CORRECTED: the 88 samples of the dialog in the permission paper
+  (080544) answer `idle osc_title_idle` (the title at rest, ✳); the turn before the prompt is the
+  one that answered `working`. The label `live_prompt_box` belongs to the samples of the fetch
+  and question papers (ten and ten, the box of the prompt over an empty screen while the dialog
+  stands above it).
+- M-9, the heading sentence: it said "every one on the MANUAL mode"; two of the papers (054819,
+  055619) are runs of the AUTO mode named nowhere. CORRECTED: the papers of the dialogs of the
+  round 1 fixture are the manual-mode ones (080544, 055945, 061709); 053944, 054819 and 055619 are
+  the earlier runs of the auto mode kept for the screens they show (the turn, the check of the
+  gateway); 055619 shows a turn that ran without a prompt.
+- M-9, the background bullet: it said "the line is read when the title is at rest (✳, 250)". The
+  one sample at rest with the line on the screen (06:32:42.954) answers `idle live_prompt_box`:
+  the turn had ENDED above the box by then. CORRECTED: the line is read (working, 965 over the
+  title at rest) in the samples the probe of the session fed (the rows of the paper with the title
+  ✳ given by hand); no sample of the paper itself holds that combination.
+- M-9, the fetch bullet: the ten samples `idle live_prompt_box` of the WebFetch paper (06:01:34
+  to 06:01:59) were not said. SAID: the box of the prompt (950) reads idle over an empty screen
+  while the dialog stands above the box — herdr's own answer, the reason the rules of tmax sit at
+  960.
+- M-9, the titles: a title in a sample is read in a call APART from its state
+  (`GRADE/811e/capture.test.ts`): three samples hold a spinner title beside the answer of the
+  title at rest. The reading of a sample is the state of ONE call, its title of ANOTHER.
+- M-12: the numbers stand; the row of the suite read 5.22 ms by call at the head after the fixes
+  (log `round-2-agents`), under the bar of 40.
+- **M-13 — the class that a dash ends, measured.** A first reading said `[─-]` under the flag u
+  is an out-of-order range that matches its two ends only. WRONG WORDS, right conclusion: a dash
+  FIRST or LAST in a class is a literal member in JavaScript as in Rust — `[-─]` is the two
+  characters, no range, nothing between. Measured on 2026-12-24 (`K` 0x4B does not match `[-─]`;
+  `-` and `─` do). The rows of kiro/tool_approval_edit pin it; the no-op line the first commit
+  carried (`replaceAll("─-]", "─-]")`) is gone (F-9 of round 1, the round 2 grader confirmed the
+  wording).

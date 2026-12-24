@@ -189,7 +189,7 @@ describe("#884 — the seven regions of the screen, cut as herdr cuts them", () 
   const VECTORS: Vector[] = [
     ["top_non_empty_lines(2)", ["", "marker", "old", "", "middle", "marker", "new"], ["", "marker", "old"]],
     ["top_non_empty_lines(2)", ["marker", "old"], ["marker", "old"]],
-    ["top_non_empty_lines(3)", ["a", "b"], null],
+    ["top_non_empty_lines(3)", ["a", "b"], ["a", "b"]],
     ["top_non_empty_lines(1)", ["a", "b"], ["a"]],
     ["top_non_empty_lines(2)", ["", "a", "", "b", "c"], ["", "a", "", "b"]],
     ["(bottom 2)", ["marker", "old", "", "middle", "marker", "new"], ["marker", "new"]],
@@ -200,6 +200,7 @@ describe("#884 — the seven regions of the screen, cut as herdr cuts them", () 
     ["before_current_prompt_marker", ["no marker"], ["no marker"]],
     ["before_current_prompt_marker", ["› old", "• new"], ["› old", "• new"]],
     ["before_current_prompt_marker", ["a", "› ", "b"], ["a"]],
+    ["before_current_prompt_marker", ["a", "  › input", "b"], ["a", "  › input", "b"]],
     ["whole_recent_without_current_prompt_marker", ["before", "› input", "after"], null],
     ["whole_recent_without_current_prompt_marker", ["no marker"], ["no marker"]],
     ["whole_recent_without_current_prompt_marker", ["› old", "• new"], ["› old", "• new"]],
@@ -296,14 +297,22 @@ describe("#884 — the two patterns the RegExp of JavaScript could not compile",
 });
 
 describe("#884 — a class that a dash ends, as the regex of Rust reads it", () => {
-  test("C-7 the class [^\\s─-] of kiro under u excludes exactly the blanks, the rule character and the dash: an out-of-order range contributes nothing between", () => {
-    // measured 2026-12-24 (RECORD-884, M-13): [─-] under u matches only its two ends; [^\s─-] therefore
-    // excludes only \s, ─ and - — the same members the regex of Rust reads. The region after the last rule
-    // keeps the footer (the pattern reads it) whatever stands between the two rules: a row of the plane of
-    // symbols (›, •), a row of text, a blank row.
-    const between = (line: string): boolean =>
-      stateOf("after_last_horizontal_rule", '"regex" (list "esc to close") "regex-flags" (list "")', null, listOf(["───", "requires approval · modify request", line, "───", "esc to close"])) === "unknown";
-    expect(["> the change", "• a block", "› the change", "x y", "", "   ", "──── a rule of its own"].map(between)).toEqual([true, true, true, true, true, true, true]);
+  test("C-7 the class [^\\s─-] of kiro under u is two members: a row between the two rules of its dialog passes whatever it holds, and a rule between them cuts the dialog", () => {
+    // measured 2026-12-24 (RECORD-884, M-13): [─-] is two members — a dash first or last in a class is a
+    // literal, in JavaScript as in Rust. The row reads the pattern the DATA holds (the first rule of the
+    // manifest of kiro, the rule itself) and runs it on screens that differ in what stands between the two
+    // rules: a row of the plane of symbols (›, •), a row of text, a blank row pass; a HORIZONTAL RULE
+    // between the rules ends the dialog (the loop of the pattern stops at it).
+    const readState = (between: string[]): boolean => {
+      const rows = ["────────────────────────────", "Kiro requires approval · modify request", ...between, "────────────────────────────", "esc to close"];
+      const answer = val(piece.ed, `(agent-state-of (hashmap "rules" (list (nth 2 (hashmap-get (agent-manifest-for (list "kiro")) "rules")))) nil (list ${rows.map((r) => JSON.stringify(r)).join(" ")}) nil)`) as Record<string, unknown>;
+      return String(answer["label"]) === "tool_approval_edit";
+    };
+    // the pattern asks for the row of the change (`›` or `>`) between the two rules: the dialog
+    // reads whatever rows stand AROUND that row (a row of the plane of symbols, a row of text, blank rows);
+    // a HORIZONTAL RULE between the rules ends the dialog (the loop of the pattern stops at it).
+    expect([["› the change"], ["• a block", "› the change"], ["› the change", "", "• more"], ["> the change"]].map(readState)).toEqual([true, true, true, true]);
+    expect(readState(["────────────────────────────", "› the change"])).toBe(false);
   });
 });
 
@@ -312,33 +321,37 @@ describe("#884 — the screens of a turn of a REAL Claude Code 2.1.329 that wait
   const PAPER = JSON.parse(readFileSync(join(REPO, "test/fixtures/terminal-884/claude-real-884.json"), "utf8")) as { cols: number; moments: Moment[] };
   const MOMENTS = PAPER.moments;
   const moment = (name: string): Moment => MOMENTS.find((m) => m.name === name)!;
-  /** What the engine answers for the moment NAME: its title on the terminal, then its screen on a cleared one. */
-  const answer = (id: string, name: string, withTitle = true): [string | undefined, string | undefined] => {
+  /** What the engine answers for the moment NAME: a title on the terminal (the one of the paper, or
+   * OVERRIDE), then its screen on a cleared one. */
+  const answer = (id: string, name: string, withTitle = true, override?: string): [string | undefined, string | undefined] => {
     const m = moment(name);
     managerOf(piece.ed).resize(id, PAPER.cols, 40);
     feed(id, "\x1b[2J\x1b[H");
-    if (withTitle && m.title !== null) feed(id, `\x1b]0;${m.title}\x07`);
+    if (withTitle) { const title = override ?? m.title; if (title !== null) feed(id, `\x1b]0;${title}\x07`); }
     feed(id, `${m.lines.join("\r\n")}\r\n`);
     const agent = agentOf(id);
     return [agent?.status as string | undefined, agent?.label as string | undefined];
   };
   const ANSWERS: Record<string, [string, string]> = {
-    // the screens ask for a key and the rules of tmax read them. The title each paper holds is the SPINNER
-    // of a turn (◐/◑, 1100 — the dialog stood while the turn ran): with it the engine answers working, as
-    // herdr ranks the title of a turn over the prompts; the state a person reads on such a screen is the
-    // screen: the row of the dialog alone (no title) reads blocked.
+    // the screens ask for a key and the rules of tmax read them. The title of a SPINNER of a turn
+    // (◐/◑, 1100) ranks over the three rules (960, the ranking of herdr — Q-2): with it the engine
+    // answers working; at the title AT REST (✳, 250) and with no title at all the three rules read
+    // blocked. The papers of the three dialogs hold mostly samples of the title at rest: that is the
+    // answer a person sees for most of the life of a dialog.
     "bash-permission": ["blocked", "tmax_bash_permission"],
     "fetch-permission": ["blocked", "tmax_fetch_permission"],
     question: ["blocked", "tmax_ask_question"],
   };
 
-  test("C-9 the three screens of a turn that wait for a key, captured on a REAL Claude Code 2.1.329, read blocked by the rules of tmax (the dialog alone, no title)", { timeout: 90_000 }, async () => {
+  test("C-9 the three screens of a turn that wait for a key, captured on a REAL Claude Code 2.1.329, read blocked by the rules of tmax: with no title, with the title at rest, and working under the spinner of a turn", { timeout: 90_000 }, async () => {
     expect(MOMENTS.map((m) => m.name)).toEqual(["bash-permission", "fetch-permission", "question"]);
     const id = await withStandIn("claude");
     await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
     for (const m of MOMENTS) expect([m.name, ...answer(id, m.name, false)]).toEqual([m.name, ...ANSWERS[m.name]!]);
-    // with the title each paper holds (the spinner of a turn), the title says working — as herdr ranks it
-    for (const m of MOMENTS) expect([m.name, ...answer(id, m.name)]).toEqual([m.name, "working", "osc_title_working"]);
+    // the title at rest (✳): what most samples of the papers hold — blocked
+    for (const m of MOMENTS) expect([m.name, ...answer(id, m.name, true, "✳ Claude Code")]).toEqual([m.name, ...ANSWERS[m.name]!]);
+    // the spinner of a turn: working (the ranking of herdr; Q-2)
+    for (const m of MOMENTS) expect([m.name, ...answer(id, m.name, true, "◐ Claude Code")]).toEqual([m.name, "working", "osc_title_working"]);
   });
 
   test("C-9 WITHOUT the rules of tmax the same three screens read what herdr carries: the title of a turn says working, or the box of the prompt idle — herdr reads none of the three", { timeout: 90_000 }, async () => {
@@ -368,5 +381,55 @@ describe("#884 — the screens of a turn of a REAL Claude Code 2.1.329 that wait
     const screen = moment("bash-permission").lines;
     expect(screen.some((l) => l.includes("trust this folder"))).toBe(false);
     expect(screen.some((l) => l.includes("Do you want to proceed?"))).toBe(true);
+  });
+});
+
+describe("#884 — the join: a progress fed to a REAL terminal is read by the engine through agent-of-terminal", () => {
+  test("C-4, C-5 the terminal keeps the progress, the facts carry it and the engine reads it: kiro on `4;3;` answers working, claude on `4;0;` answers idle", { timeout: 90_000 }, async () => {
+    const id = await withStandIn("kiro");
+    feed(id, "\x1b]9;4;3;\x07");
+    await waitFor(() => agentOf(id), (a) => a?.status === "working", "the progress read by the engine");
+    expect(agentOf(id)).toMatchObject({ agent: "kiro", status: "working", label: "osc_progress_working" });
+    expect(factsOf(id)["progress"]).toBe("4;3;");
+    // claude on the same payload: the clear of the progress is its idle
+    const id2 = await withStandIn("claude");
+    feed(id2, "\x1b]9;4;0;\x07");
+    await waitFor(() => agentOf(id2), (a) => a?.label === "osc_progress_idle", "the idle of claude read from the progress");
+    expect(agentOf(id2)).toMatchObject({ agent: "claude", status: "idle", label: "osc_progress_idle" });
+  });
+});
+
+describe("#884 — the eight rules carried that no row of the regions or the patterns reads, each on a screen written from its words", () => {
+  /** The state and the label the engine answers for the PROGRAM with ONE rule of its manifest (by INDEX, read
+   * from the file of the agent by this helper) and LINES. */
+  const ruleIndex = (program: string, ruleId: string): number => {
+    const ids = val(piece.ed, `(mapcar (lambda (r) (hashmap-get r "id")) (hashmap-get (agent-manifest-for (list ${lisp(program)})) "rules"))`) as string[];
+    const at = ids.indexOf(ruleId);
+    if (at < 0) throw new Error(`no rule ${ruleId} in the manifest of ${program}`);
+    return at;
+  };
+  const ruleState = (program: string, ruleId: string, lines: readonly string[]): Record<string, unknown> =>
+    val(piece.ed, `(agent-state-of (hashmap "rules" (list (nth ${ruleIndex(program, ruleId)} (hashmap-get (agent-manifest-for (list ${lisp(program)})) "rules")))) nil ${listOf(lines)} nil)`) as Record<string, unknown>;
+
+  test("C-8 the five rules of codex that the regions and the patterns do not read, each on the screen its words name", () => {
+    // transcript_viewer (unknown, 1000, bottom 3): the viewer of the transcript of codex
+    expect(ruleState("codex", "transcript_viewer", ["a turn", "↑/↓ to scroll · pgup/pgdn to · home/end to jump · q to quit", "esc to edit prev"])).toMatchObject({ state: "unknown", label: "transcript_viewer" });
+    // trust_directory (blocked, 950, top 20): the dialog of trust of codex
+    expect(ruleState("codex", "trust_directory", ["> You are in /tmp/x", "", "Do you trust the contents of this directory?"])).toMatchObject({ state: "blocked", label: "trust_directory" });
+    // live_strong_blocker (blocked, 900, after the last prompt): the approval of a command
+    expect(ruleState("codex", "live_strong_blocker", ["› ", "press enter to confirm or esc to cancel"])).toMatchObject({ state: "blocked", label: "live_strong_blocker" });
+    // weak_blocker (blocked, 600, without the current prompt): a question of yes/no
+    expect(ruleState("codex", "weak_blocker", ["Do you want to continue? [y/n]"])).toMatchObject({ state: "blocked", label: "weak_blocker" });
+    // screen_working_fallback (working, 500, before the current prompt): a turn with its timer
+    expect(ruleState("codex", "screen_working_fallback", ["Fixing the tests (12s • 3 to interrupt)"])).toMatchObject({ state: "working", label: "screen_working_fallback" });
+  });
+
+  test("C-8 the three rules of claude that the regions and the patterns do not read, each on the screen its words name", () => {
+    // background_agents_working (working, 965, the last non-blank above the box)
+    expect(ruleState("claude", "background_agents_working", ["✻ Waiting for 2 background agents to finish"])).toMatchObject({ state: "working", label: "background_agents_working" });
+    // live_blocked_form (blocked, 980, after the last rule): the footer of a dialog of claude, the case herdr asks
+    expect(ruleState("claude", "live_blocked_form", ["a dialog", "enter to confirm · esc to cancel"])).toMatchObject({ state: "blocked", label: "live_blocked_form" });
+    // generic_permission_prompt (blocked, 840, after the last rule): the numbered options with a lower-case esc
+    expect(ruleState("claude", "generic_permission_prompt", ["do you want to proceed?", "1. yes", "2. no", "esc to cancel"])).toMatchObject({ state: "blocked", label: "generic_permission_prompt" });
   });
 });
