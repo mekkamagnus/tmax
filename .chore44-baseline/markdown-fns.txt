@@ -120,7 +120,6 @@ markdown-datatable-row-lines
 markdown-datatable-row-of-line
 markdown-datatable-row-of-task
 markdown-datatable-row-until
-markdown-datatable-rows-written
 markdown-datatable-same-task-p
 markdown-datatable-scan-folders
 markdown-datatable-scan-rewritten

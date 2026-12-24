@@ -1865,14 +1865,11 @@
             (concat (markdown-datatable-relative file (hashmap-get (car tasks) "root")) ": " (car (cdr made)))
             nil))))
 
-(defun markdown-datatable-rows-written (tasks written)
-  "The tasks among TASKS that are among WRITTEN ((the task, the line written) …)."
-  (filter (lambda (task) (not (null (markdown-datatable-line-written task written)))) tasks))
-
 (defun markdown-datatable-write-rows (tasks words)
-  "Write the tags WORDS to the heading of each of TASKS, file by file (markdown-datatable-write-one). The lines written are read again by the scanner into the scan the view keeps, and the view is drawn from it with the cursor on its task; the marks of the tasks written are cleared. A file that refuses keeps its tasks and its marks as they were. The status line says what was written and what was refused."
+  "Write the tags WORDS to the heading of each of TASKS, file by file (markdown-datatable-write-one). The lines written are read again by the scanner into the scan the view keeps, and the view is drawn from it with the cursor on its task. The marks of the tasks whose file took the write are cleared — an answer that changes nothing clears them too, for the question is answered — and a task whose file refused keeps its mark. The status line says what was written and what was refused."
   (let ((files (list))
         (written (list))
+        (answered (list))
         (refused (list))
         (in-buffers 0)
         (changed 0))
@@ -1887,6 +1884,7 @@
           (if (string= (nth 0 answer) "written")
             (progn
               (setq written (append written (nth 2 answer)))
+              (setq answered (append answered mine))
               (if (> (nth 1 answer) 0)
                 (setq changed (+ changed (nth 1 answer)))
                 nil)
@@ -1894,20 +1892,21 @@
                 (setq in-buffers (+ in-buffers 1))
                 nil))
             (setq refused (append refused (list (nth 3 answer))))))))
-    ;; what each file became: written, or refused with why
-    (if (> changed 0)
+    ;; the tasks whose file took the write, whatever it changed
+    (if (> (length answered) 0)
       (progn
         (setq markdown-datatable-scanned
           (markdown-datatable-scan-rewritten markdown-datatable-scanned written))
-        ;; the marks of the tasks written are cleared; a task whose file refused keeps its mark
+        ;; their marks are cleared; a task whose file refused keeps its mark
         (setq markdown-datatable-marks
           (mapcar (lambda (task) (markdown-datatable-mark-key task))
-                  (filter (lambda (task) (null (markdown-datatable-task-in (markdown-datatable-rows-written tasks written) task)))
+                  (filter (lambda (task) (null (markdown-datatable-task-in answered task)))
                           (markdown-datatable-marked-tasks))))
         (if (string= (buffer-current) markdown-datatable-buffer-name)
           (markdown-datatable-draw t)
           nil)))
     (message (markdown-datatable-write-said changed in-buffers refused (length tasks)))))
+
 
 ;; ── the prompt and its completion ──
 
