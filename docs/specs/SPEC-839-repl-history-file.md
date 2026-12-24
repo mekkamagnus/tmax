@@ -1,9 +1,14 @@
 # SPEC-839-repl-history-file — a history of the REPL kept across sessions (#839, piece 3, item 3)
 
-Status: in the loop (round 1 not run); piece 3, ITEM 3 of the census of the REPL (after the completion at the
-prompt, landed on main `1b334cfd`, and the search of the history, landed on main `d8a86b2c`) — built on the decision
-of the user of 2026-12-23 (Q-C "One by one") and on the recommended options of Q-L to Q-R; the issue STAYS OPEN: the
-items 4 to 7 of the census follow, one by one
+Status: GRADE 9 at round 1 (glm-5.4[1m], 2026-12-24 at 11:13; the six MINOR of the record fixed at the bar) and
+LANDING on main on 2026-12-24: the commit that carries this line, pushed without force (its head and its hour are in
+the comment on the issue and in the lines of the tab: a time is read from the clock, never typed for a push to
+come); piece 3, ITEM 3 of the census of the REPL (after the completion at the prompt, landed on main `1b334cfd`, and
+the search of the history, landed on main `d8a86b2c`) — built on the decision of the user of 2026-12-23 (Q-C "One by
+one") and on the recommended options of Q-L to Q-S; the full unit suite ran once on the head after the first rebase and
+the lighter set on the head after the second rebase, which the head that lands differs from by documents
+alone (a decision of the lead: the record, M-33 to M-35); the issue STAYS OPEN: the items 4
+to 7 of the census follow, one by one
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-839-repl-history-file.md` beside this file. This file changes only when

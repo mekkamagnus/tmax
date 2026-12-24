@@ -520,3 +520,15 @@ before the landing: on `c72dab54` at 11:30 and on `5b93fc59` at 12:59 (M-32). Th
 
 - **Landing:** main: the head that carries the Status of the spec, after this Evidence. Grade 9 at round 1. The comment
   on the issue is written from this record and leaves the issue open.
+
+- **M-35 — MAIN MOVED A THIRD TIME, a correction to the table of the Evidence (13:49 to 13:51).** While the lists of
+  M-34 ran, #811 landed one commit more on main: `a4b7a988`, `docs/specs/RECORD-811-the-agent-hooks.md` alone. The
+  branch was rebased on it at 13:50 (seventeen commits, no conflict), after the commit of the Evidence. The third
+  column of the table above is no longer the sha of any commit of the branch: a rebase renames every sha. The subjects
+  are the same, in the same order; the shas after the THIRD rebase, in the order of the table, are `c1b889f0`,
+  `b59229c4`, `03e3bd7b`, `9f25bbe3`, `ea8d68f4`, `d143e330`, `56d91004`, `5b781038`, `ff23cd31`, `c18ab6d0`,
+  `b39d4b94`, `92e5f8ba`, `18b9491c`, `8c1ff188`, `d90c75e6`, `4285d751`, and `4cc2c81e` (the Evidence itself); the
+  commit that carries the Status of the spec and this line follows it. The delta of that landing touches no file of the
+  piece: the lighter set of M-34 stands as it ran. `git diff --stat aca9b3d4 HEAD -- src test docs/tmax` is empty:
+  the head that lands differs from the head of the lists, of the second sweep and of the typechecks by the record of
+  #811 (main's), the sentence of the census of #502, the Status of the spec and this record alone.
