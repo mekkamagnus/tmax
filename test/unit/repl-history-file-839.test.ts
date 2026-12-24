@@ -5,6 +5,7 @@ import { createEditorFixture, executeTlisp, type EditorFixture } from "../helper
 import { privateHomePerRow } from "../helpers/private-home.ts";
 import { MockFileSystem } from "../mocks/filesystem.ts";
 import type { Editor } from "../../src/editor/editor.ts";
+import { Either } from "../../src/utils/task-either.ts";
 
 /**
  * #839, piece 3, item 3 — a history of the REPL kept across sessions, in an editor of the process: the file each
@@ -136,6 +137,11 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     await key(editor, "Enter");
     const input = "(defun zz (x)" + NL + "  (+ x 1))";
     expect([textOfFile(), lines()]).toEqual([fileOf(input), [input]]);
+    await fixtures[0]!.dispose();
+    const two = await session();
+    await key(two, "Up");
+    // the input stands at the prompt on its two lines, whole
+    expect([lineCount(two), line(two, 0), lastLine(two)]).toEqual([2, PROMPT + "(defun zz (x)", "  (+ x 1))"]);
   }, 60_000);
 
   test("C-1 an input recalled with Up and evaluated again is a second line of the file", async () => {
@@ -302,6 +308,8 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     const editor = await session();
     await key(editor, "M-r");
     expect([status(editor), ev(editor, "(minibuffer-active)")]).toEqual([NO_HISTORY, false]);
+    await key(editor, "Up");
+    expect([lastLine(editor), mode(editor)]).toEqual([PROMPT, "insert"]); // Up changes nothing (no prompt was opened: there is nothing to leave)
     await evaluate(editor, H2);
     expect(lines()).toEqual([H2]);
   }, 60_000);
@@ -312,6 +320,8 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     const editor = await session();
     await key(editor, "M-r");
     expect([status(editor), ev(editor, "(minibuffer-active)")]).toEqual([NO_HISTORY, false]);
+    await key(editor, "Up");
+    expect([lastLine(editor), mode(editor)]).toEqual([PROMPT, "insert"]); // Up changes nothing (no prompt was opened: there is nothing to leave)
     await evaluate(editor, H2);
     const text = readFileSync(file);
     expect(text.subarray(text.length - hex(H2).length - 1).toString("utf8")).toBe(hex(H2) + NL);
@@ -387,6 +397,32 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     expect(statSync(file).isDirectory()).toBe(true); // the folder is still a folder: nothing was written
   }, 60_000);
 
+  test("C-7 with a folder of the configuration that cannot be made (the door mkdir answers an error): the input is evaluated and its value printed, the prompt is back in the insert state, Up recalls the input, and the status line says that the history was not written, with the message", async () => {
+    const editor = await session();
+    expect(existsSync(join(home.path(), ".config"))).toBe(false); // the row proves its own setup: the folder is not there, so it is asked for
+    let asked = 0;
+    // biome-ignore lint/suspicious/noExplicitAny: a row replaces a primitive in the editor of its own session, to prove the call
+    (editor.getInterpreter() as any).defineBuiltin("mkdir", () => { asked++; return Either.left({ type: "EvalError", variant: "RuntimeError", message: "mkdir: ~/.config/tmax: not made" }); });
+    await type(editor, H2);
+    await key(editor, "Enter");
+    expect([line(editor, 0), line(editor, 1), lastLine(editor), mode(editor)]).toEqual([PROMPT + H2, "=> 3", PROMPT, "insert"]);
+    expect([asked, status(editor)]).toEqual([1, "The history of the REPL was not written: mkdir: ~/.config/tmax: not made"]);
+    await key(editor, "Up");
+    expect(lastLine(editor)).toBe(PROMPT + H2);
+    expect(existsSync(file)).toBe(false);
+  }, 60_000);
+
+  test("C-8 the module loaded again keeps the inputs of the session when the file is set to nil: they live in the memory alone", async () => {
+    const editor = await session(`(${SET}tlisp-repl-set-history-file nil)`);
+    await evaluate(editor, H2);
+    await evaluate(editor, H1);
+    expect(ev(editor, '(reload-module "editor/commands/tlisp-repl")')).toBe(true); // the row proves its own setup: the module was loaded again
+    await key(editor, "Up");
+    expect(lastLine(editor)).toBe(PROMPT + H1);
+    await key(editor, "Up");
+    expect(lastLine(editor)).toBe(PROMPT + H2);
+  }, 60_000);
+
   // ── C-8: the two settings ─────────────────────────────────────────────────────────────────────────────
 
   test("C-8 tlisp-repl-set-history-file and tlisp-repl-set-history-size are functions of the module of the REPL among the callables of the editor, and are no command", async () => {
@@ -435,6 +471,7 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     expect(lastLine(editor)).toBe(PROMPT + H2); // read from the other file
     expect(readFileSync(other, "utf8")).toBe(fileOf(H2, H1));
     expect(existsSync(file)).toBe(false); // the file by default is not made
+    expect(existsSync(join(home.path(), ".config"))).toBe(false); // and neither is its folder: the folder of another file is the person's to make
   }, 60_000);
 
   test("C-8 set in the init file: another length is the length kept", async () => {

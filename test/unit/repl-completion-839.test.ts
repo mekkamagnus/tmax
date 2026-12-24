@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createEditorFixture, executeTlisp, expectLeft, type EditorFixture } from "../helpers/editor-fixture.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 // #839 p3 item 3: the REPL keeps its history in a file under HOME (each input at the prompt is a line of it, and a
-// new editor reads it at its first need): the rows of this file type at the prompt, so each row has a HOME of its own.
+// new editor reads it when it starts): the rows of this file type at the prompt, so each row has a HOME of its own.
 import { privateHomePerRow } from "../helpers/private-home.ts";
 
 /**
