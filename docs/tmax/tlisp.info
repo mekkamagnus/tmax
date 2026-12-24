@@ -6254,9 +6254,10 @@ below say which of the two a name gives or takes.
      object or an array that is missing is made; on the way to the array
      of a removal, a missing one is an error.  The edits are applied in
      the order of the list.  A file that is not there, or blank, is an
-     empty document.  The file is written with an indentation of two
-     spaces and a final newline.  The answer is ‘t’ when the file was
-     written and ‘nil’ when the edits changed nothing.
+     empty document.  The file is written with an final newline, in the
+     indentation of the file itself (two spaces when it has none).  The
+     answer is ‘t’ when the file was written and ‘nil’ when the edits
+     changed nothing.
 
      A file that is not JSON, an edit that meets a value of another
      kind, an index that is not there and an edit that is not well
@@ -7183,9 +7184,15 @@ which also puts what it writes into a buffer.
      environment names the socket of its daemon.  It calls the client of
      tmax by name: ‘tmaxclient’ when it is on the ‘PATH’, and the
      launcher ‘tmax’ otherwise; where neither is on the ‘PATH’, it
-     writes nothing.  Codex asks you to review the hooks before it runs
-     them the first time: at your first prompt choose ‘Trust all and
-     continue’; Claude Code runs them at once.
+     writes nothing.  An entry of tmax is known by its shape (‘sh’, the
+     script between single quotes, the agent after them); an entry of
+     yours that names the script in another shape is never touched, and
+     the entry of tmax goes beside it.  The arrays of the hooks are
+     edited, and the file keeps its own indentation.  When a config is
+     refused, the script stays beside it; no entry calls it.  Codex asks
+     you to review the hooks before it runs them the first time: at your
+     first prompt choose ‘Trust all and continue’; Claude Code runs them
+     at once.
           (agent-hooks-install)
 
  -- Function: agent-list-preview value
@@ -11293,32 +11300,32 @@ Node: Editor API --- Undo/Redo282015
 Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
-Node: Editor API --- Processes321963
-Node: Editor API --- Folds386661
-Node: Editor API --- Key Bindings397420
-Node: Editor API --- Modules397786
-Node: Editor API --- Hooks404565
-Node: Editor API --- Loading405355
-Node: Editor API --- Syntax406576
-Node: Editor API --- Major Modes427872
-Node: Editor API --- Minor Modes445461
-Node: Editor API --- Plugins451572
-Node: Editor API --- Windows452541
-Node: Editor API --- Registers453336
-Node: Editor API --- LSP454135
-Node: Editor API --- Navigation456304
-Node: Editor API --- Count Prefix474295
-Node: Editor API --- Dired474748
-Node: Editor API --- Replace485458
-Node: Editor API --- Indent486278
-Node: Editor API --- Miscellaneous486903
-Node: Editor API --- AST559283
-Node: Editor API --- Clipboard562852
-Node: Editor API --- Terminal & Viewport563589
-Node: Editor API --- Browse URL569676
-Node: Editor API --- Confirmations574024
-Node: Testing Framework591292
-Node: Index592671
+Node: Editor API --- Processes322005
+Node: Editor API --- Folds387105
+Node: Editor API --- Key Bindings397864
+Node: Editor API --- Modules398230
+Node: Editor API --- Hooks405009
+Node: Editor API --- Loading405799
+Node: Editor API --- Syntax407020
+Node: Editor API --- Major Modes428316
+Node: Editor API --- Minor Modes445905
+Node: Editor API --- Plugins452016
+Node: Editor API --- Windows452985
+Node: Editor API --- Registers453780
+Node: Editor API --- LSP454579
+Node: Editor API --- Navigation456748
+Node: Editor API --- Count Prefix474739
+Node: Editor API --- Dired475192
+Node: Editor API --- Replace485902
+Node: Editor API --- Indent486722
+Node: Editor API --- Miscellaneous487347
+Node: Editor API --- AST559727
+Node: Editor API --- Clipboard563296
+Node: Editor API --- Terminal & Viewport564033
+Node: Editor API --- Browse URL570120
+Node: Editor API --- Confirmations574468
+Node: Testing Framework591736
+Node: Index593115
 
 End Tag Table
 

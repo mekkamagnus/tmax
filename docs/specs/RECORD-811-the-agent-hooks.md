@@ -26,6 +26,13 @@ file is never read whole in a round. Rule: `rules/specs.md`.
 | F-15 | 1 (a member of the coach) | C-8 | MINOR | A comment of the scripts test said twelve tests with the three settings where its table classes thirteen | fixed after round 1 |
 | F-16 | 1 (a member of the coach) | C-8 | MINOR | Six readers of the whole tree had no log after the rebase: their last green was on the head before it | fixed after round 1 |
 | F-17 | 1 (a member of the coach) | C-4 | MINOR | `save` said a store that cannot be written is said once, and said it at every report | fixed after round 1 |
+| F-18 | 2 | C-5 | MINOR | A hook that carries no `command` (one of the type `prompt` of Claude Code) made the install end with an error that named neither the file nor the reason | fixed after round 2 |
+| F-19 | 2 | C-5 | MINOR | An entry of tmax was read by a substring of its command, and the entry of today never looked at the word before the quotes: an entry of the person's own that names the script in another shape was removed | fixed after round 2 |
+| F-20 | 2 | C-5 | MINOR | Every write put the file out again with an indentation of two spaces, whatever the person's | fixed after round 2 |
+| F-21 | 2 | C-5 | MINOR | When a config is refused the script of tmax stays beside it, with no entry that calls it | said in the spec and the reference after round 2 (harmless) |
+| F-22 | 2 | none (a line of the record) | MINOR | A correction of F-8 named the first session `5d51d5b6-5127-…`; the paper holds `5d51d5b6-512f-4d9c-…` | corrected after round 2 |
+| F-23 | 2 | C-8 | MINOR | Three files of timing (`reconnect-tui`, `search-face-422`, `selection-face-421`) had no green run on the final code | fixed after round 2 (`logs/neighbours-r2-2b.log`) |
+| F-24 | 2 | none (a rule of the tree) | MINOR | Four recursive removals of the file of the piece took a path that was computed, with nothing read before | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -671,5 +678,48 @@ A fresh session (the lead started it at 03:03). The clock is that of the shell o
   the tab): **9 pass, 0 fail with the environment of the account inherited** (`logs/shell-integration-r2-here.log`,
   the load 52). (The list of the batch named `apropos-command` twice by a slip of the hand: it ran twice, green both
   times; the count above is of the files.)
+
+## Round 2 — 2026-12-24
+
+- **Head:** `278ebd3d` (eighteen commits from main `1cd8bdd8`). **Grader:** glm-5.4[1m].
+- **Tokens:** the prompt 29,225 (116,901 bytes: the spec 6,488, the summary 1,845, the section of round 1 and its
+  fifteen findings carried); the verdict 1,285 (5,143 bytes).
+- **Verdict:** C-1 to C-9 MET. Fifteen findings carried: all closed (F-8 "its correction line holds one slip":
+  F-22). Seven findings, all MINOR. **`GRADE: 9/10` — THE BAR, at round 2** (`GRADE/811d/round-2/grade.md`, 08:09 to
+  08:15). The loop stops here.
+- **Coach:** none (a 9).
+- **The evidence of the round** (on `278ebd3d`): the file of the piece **34 pass, 0 fail** (130,799 ms under a load
+  of 38 to 61; `logs/round-2-piece.log`); nineteen neighbours **19 of 19 exit 0** (`logs/round-2-neighbours.log`).
+- **The findings and their fix (a commit at the bar, by class):**
+  1. **CLASS "an entry of tmax is read by its SHAPE"** (F-19, and F-18 with it). What an installer of tmax writes
+     is `sh`, a path between single quotes, and ONE word after them (the agent): `agent-hooks-parts`,
+     `agent-hooks-shape-p`. An entry of a person's that names the script in another shape — a redirection after the
+     agent, another interpreter, more quotes — is not an entry of tmax and is never touched; the entry of today goes
+     beside it. "The entry of today" reads the word before the quotes too. A hook that carries no command is no hook
+     of tmax (`stringp` before the split). Rows: three (a hook of the type `prompt`; three entries of the person's
+     own by other shapes, kept, with today's beside them; the row of the two stale entries rewritten in the
+     installer's real shape). Seen red first (`logs/red-r2b-rows-2.log`: 0 pass, 3 fail).
+  2. **The row of the hook without a command found a defect of the build beyond the grader's** (read in a probe):
+     a group whose hooks carry no `hooks` array made the form that lists what must go ask `(length nil)` — an
+     EMPTY list is truthy in T-Lisp (lesson 5 of the tab). The form skips a group without hooks now.
+  3. **The indentation of a file is its own** (F-20): `json-edit-file` writes in the indentation of the file (the
+     blanks of its first indented line; two spaces when it has none). Row: a file of four spaces keeps them, and
+     every line that was in it is still there, in its order. (The first witness of that row stayed GREEN on the
+     defective code — a line "found" at zero after a miss; it was rewritten to end the search at a line not found.)
+  4. **A config that is refused leaves the script beside it** (F-21): the script is written first, and it is
+     harmless without an entry. The spec and the entry of the reference say so (the grader offered that way).
+  5. **The three files of timing on the final code** (F-23): **`logs/neighbours-r2-2b.log`**, 08:11 to 08:13, the
+     load falling from 14.6 to 6.0 — `reconnect-tui` **19 pass, 0 fail** (93,850 ms), `search-face-422` **23 pass,
+     0 fail** (12,529 ms), `selection-face-421` **28 pass, 0 fail** (13,627 ms); no `timed out` in the log. (The
+     run began two minutes after the grader started reading: it could not be in its evidence.)
+  6. **A removal reads its operand first** (F-24): the four recursive removals of the file of the piece go through
+     one helper (`removePrivate`), which refuses a folder that is not directly under the temp folder of the run.
+- **The mutants**: 77, every text found once in its file (five of the new code, with the row that kills each: the
+  entry with four quotes went into the row of the person's own for the one no row would have killed).
+- **A correction of the correction of F-8 (F-22)**: the first session of the fourth walk is `5d51d5b6-512f-4d9c-
+  8080-12bf316e9419` (the paper `real-hooks-claude-both-193241.json`, `samples[].agent.session`; the log `-4`), not
+  `5d51d5b6-5127-…`. The cost is measured again in the chain, with the load in its log.
+- **Main moved during the round** (to `c72dab54` at 08:21: the search of the REPL's history, and the step 9 of the
+  engine): the branch is rebased onto it before the heavy runs of the end, on the head that lands.
 
 ## Evidence (written once, at the end)

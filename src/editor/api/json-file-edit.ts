@@ -88,8 +88,18 @@ export const applyJsonEdits = (text: string, edits: readonly JsonEdit[]): JsonEd
     }
   }
   const after = JSON.stringify(read.doc);
-  // an indentation of two spaces and a final newline: the layout of the writers of the agents themselves
-  return { ok: true, text: `${JSON.stringify(read.doc, null, 2)}\n`, changed: before !== after };
+  // the indentation of the file itself (two spaces when it has none): a file a person wrote with four spaces or
+  // with tabs keeps them, and its lines outside the arrays that changed keep their bytes
+  return { ok: true, text: `${JSON.stringify(read.doc, null, indentOf(text))}\n`, changed: before !== after };
+};
+
+/**
+ * The indentation of a JSON text: the blanks that begin its first indented line. Two spaces when no line is
+ * indented (a file on one line, or empty) or when the blanks are longer than a writer of JSON repeats (ten).
+ */
+const indentOf = (text: string): string => {
+  const blanks = /^([ \t]+)\S/m.exec(text)?.[1] ?? "";
+  return blanks.length === 0 || blanks.length > 10 ? "  " : blanks;
 };
 
 /** What an edit says of KEY: the values that follow its name in the edit, or undefined when it says nothing. */

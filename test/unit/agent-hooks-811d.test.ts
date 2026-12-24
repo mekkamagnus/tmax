@@ -105,6 +105,13 @@ function removeWork(): void {
   if (!realpathSync(root).startsWith(realpathSync(tmpdir())) || !basename(root).startsWith("a811d-")) throw new Error(`not a folder of this test: ${root}`);
   rmSync(root, { recursive: true, force: true });
 }
+/** Removes a folder this file made, and only one DIRECTLY under the temp folder of the run: its operand is read
+ *  before the removal (a removal never runs on a path that was computed). A folder already gone is nothing to do. */
+function removePrivate(path: string | undefined): void {
+  if (!path || !existsSync(path)) return;
+  if (dirname(realpathSync(path)) !== realpathSync(tmpdir())) throw new Error(`not a folder of this test (not directly under the temp folder): ${path}`);
+  rmSync(path, { recursive: true, force: true });
+}
 afterEach(() => {
   for (const id of opened.splice(0)) executeTlisp(piece.ed, `(shell-kill ${JSON.stringify(id)})`);
   fixture?.dispose();
@@ -112,7 +119,7 @@ afterEach(() => {
   agentDeps.ps = psDefault;
   agentReportsService.reset();
   // the HOME the run came with is put back after the private one is gone (a later block may have put its own over it)
-  if (homeOfRun) rmSync(homeOfRun, { recursive: true, force: true });
+  removePrivate(homeOfRun);
   homeOfRun = undefined;
   if (homeWas !== undefined) process.env.HOME = homeWas; else delete process.env.HOME;
   homeWas = undefined;
@@ -364,7 +371,7 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
   });
   afterEach(() => {
     if (piece.homeWas !== undefined) process.env.HOME = piece.homeWas;
-    if (home) rmSync(home, { recursive: true, force: true });
+    removePrivate(home);
     home = undefined;
   });
 
@@ -490,12 +497,60 @@ describe("#811 piece 3 — the installer, in a private HOME", () => {
     expect(claude.hooks.SessionStart![1]!.hooks[0]!.command).toBe(`sh '${realpathSync(join(home!, ".claude", "hooks", "tmax-agent-report.sh"))}' claude`);
   });
 
+  test("C-5 a hook that carries no command (one of the type `prompt') beside herdr's entry: the install succeeds, that hook stays as it was, and the entry of tmax is beside it", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const file = join(home!, ".claude", "settings.json");
+    const prompt = { type: "prompt", prompt: "Review the change before every commit" };
+    writeFileSync(file, JSON.stringify({ hooks: { SessionStart: [HERDR_CLAUDE.hooks.SessionStart[0], prompt] } }, null, 2) + "\n");
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    const claude = JSON.parse(readFileSync(file, "utf8")) as { hooks: Record<string, { type?: string; prompt?: string; hooks?: { command?: string }[] }[]> };
+    expect(claude.hooks.SessionStart).toHaveLength(3);
+    expect(claude.hooks.SessionStart![1]).toEqual(prompt);
+    expect(claude.hooks.SessionStart![2]!.hooks![0]!.command).toContain("tmax-agent-report.sh");
+  });
+
+  test("C-5 an entry of the PERSON's own that names the script in another shape stays, and the entry of today goes beside it: a redirection after the agent, or another interpreter", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const file = join(home!, ".claude", "settings.json");
+    // the path as the person spells it (the entry of today names the same file by the name the system gives it)
+    const dest = join(home!, ".claude", "hooks", "tmax-agent-report.sh");
+    const mine = (command: string): { hooks: [{ type: string; command: string }] } => ({ hooks: [{ type: "command", command }] });
+    const theirs = [mine(`sh '${dest}' claude 2>>~/hook.log`), mine(`bash '${dest}' claude`), mine(`sh '${dest}' claude 'and more'`)];
+    writeFileSync(file, JSON.stringify({ hooks: { Stop: theirs } }, null, 2) + "\n");
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    const claude = JSON.parse(readFileSync(file, "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> };
+    expect(claude.hooks.Stop).toHaveLength(4);
+    expect(claude.hooks.Stop!.slice(0, 3)).toEqual(theirs);
+    expect(claude.hooks.Stop![3]!.hooks[0]!.command).toBe(`sh '${realpathSync(dest)}' claude`);
+  });
+
+  test("C-5 a config the person wrote with FOUR spaces keeps them: after an install every line that was in the file is still there, in its order", { timeout: 60_000 }, () => {
+    executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
+    const file = join(home!, ".codex", "hooks.json");
+    const own = { model: "the-model-of-the-user", hooks: { SessionStart: [{ hooks: [{ type: "command", command: "bash '/herdr/.codex/herdr-agent-state.sh' session", timeout: 10 }] }] } };
+    writeFileSync(file, JSON.stringify(own, null, 4) + "\n");
+    executeTlisp(piece.ed, "(agent-hooks-install)");
+    const after = readFileSync(file, "utf8").split("\n");
+    // every line of the file of the person is found AFTER the one before it (a line not found ends the search)
+    const lines = JSON.stringify(own, null, 4).split("\n");
+    let at = 0;
+    const missing = lines.findIndex((line) => { const found = after.indexOf(line, at); if (found < 0) return true; at = found + 1; return false; });
+    expect(missing).toBe(-1);
+    // the new key of tmax is indented as its neighbours: eight spaces, under `hooks` at four; its command at twenty-four
+    expect(after).toContainEqual('        "Stop": [');
+    const commands = after.filter((line) => line.includes("tmax-agent-report.sh"));
+    expect(commands.length).toBeGreaterThan(0);
+    expect(commands.every((line) => line.startsWith("                        \"command\": \"sh '"))).toBe(true);
+  });
+
   test("C-5 two entries of an earlier installer under one event both go, and a hook of the USER beside one of them stays: a group that is tmax's alone goes whole, in a mixed group the hook alone goes", { timeout: 60_000 }, () => {
     executeTlisp(piece.ed, "(require-module editor/agents/hooks)");
     const file = join(home!, ".claude", "settings.json");
-    const older = (n: number): string => `sh '~/.claude/hooks/tmax-agent-report.sh' claude ${n}`;
+    // the entry of an earlier installer, three times: the installer's own shape (sh, the path between quotes, the
+    // agent alone) with a `~` that no shell opens
+    const older = "sh '~/.claude/hooks/tmax-agent-report.sh' claude";
     const mine = { type: "command", command: "echo mine" };
-    writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: older(1) }] }, { hooks: [mine, { type: "command", command: older(2) }, { type: "command", command: older(3) }] }] } }, null, 2) + "\n");
+    writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: older }] }, { hooks: [mine, { type: "command", command: older }, { type: "command", command: older }] }] } }, null, 2) + "\n");
     executeTlisp(piece.ed, "(agent-hooks-install)");
     const claude = JSON.parse(readFileSync(file, "utf8")) as { hooks: Record<string, { hooks: { command: string }[] }[]> };
     expect(claude.hooks.Stop).toHaveLength(2);
@@ -600,8 +655,8 @@ describe("#811 piece 3 — the hook script through the daemon of the test's own 
       else process.env.TMAX_WORKSPACE_AUTOSAVE_MS = envBefore.autosave;
       if (envBefore.shell === undefined) delete process.env.SHELL;
       else process.env.SHELL = envBefore.shell;
-      if (home) rmSync(home, { recursive: true, force: true });
-      if (vault) rmSync(vault, { recursive: true, force: true });
+      removePrivate(home);
+      removePrivate(vault);
     }
   });
 

@@ -36,24 +36,45 @@
   (list (list "hooks" (list (list (list "type" "command")
                                   (list "command" command))))))
 
+(defun agent-hooks-parts (command)
+  "The parts of COMMAND around its single quotes — the text before, the text between them, the text after — or nil
+when COMMAND is not a string or has not exactly two quotes (a hook that carries no command gives nil)."
+  (if (stringp command)
+      (let ((parts (string-split command "'")))
+        (if (= (length parts) 3) parts nil))
+    nil))
+
+(defun agent-hooks-shape-p (command)
+  "Whether COMMAND has the shape of the entry an installer of tmax writes: `sh', a path between single quotes, and
+ONE word after them (the agent). An entry of a person that names the script in another shape — a redirection after
+the agent, another interpreter — is not an entry of tmax, and is never touched."
+  (let ((parts (agent-hooks-parts command)))
+    (and parts
+         (string= (string-trim (car parts)) "sh")
+         (not (string-contains-p " " (string-trim (car (cdr (cdr parts)))))))))
+
 (defun agent-hooks-tmax-p (command)
-  "Whether COMMAND is the command of a hook of tmax: it names the script of tmax."
-  (and command (string-contains-p "tmax-agent-report.sh" command)))
+  "Whether COMMAND is an entry an installer of tmax wrote, whatever its path: it has that shape and names the
+script of tmax."
+  (and (agent-hooks-shape-p command)
+       (string-contains-p "tmax-agent-report.sh" (car (cdr (agent-hooks-parts command))))))
 
 (defun agent-hooks-opens-p (command script agent)
-  "Whether COMMAND is the hook of tmax for AGENT by the SCRIPT, as the shell of the agent opens it: `sh', the
-script by an ABSOLUTE path that the system says is SCRIPT (whatever its spelling), and the agent. A `~' between
-quotes is opened by no shell, and the script of an older installer is another file."
-  (let* ((parts (string-split command "'"))
-         (path (car (cdr parts))))
-    (and path
-         (string-prefix-p "/" path)
-         (string= (string-trim (car (cdr (cdr parts)))) agent)
-         (let ((mine (file-realpath path))
-               (todays (file-realpath script)))
-           (if (or (string= mine "") (string= todays ""))
-               (string= path script)
-             (string= mine todays))))))
+  "Whether COMMAND is the hook of tmax for AGENT by the SCRIPT, as the shell of the agent opens it: the shape of
+an installer's entry, the script by an ABSOLUTE path that the system says is SCRIPT (whatever its spelling), and
+the agent after the quotes. A `~' between quotes is opened by no shell, and the script of an older installer is
+another file. A hook that carries no command is no hook of tmax."
+  (let ((parts (agent-hooks-parts command)))
+    (and parts
+         (agent-hooks-shape-p command)
+         (let ((path (car (cdr parts))))
+           (and (string-prefix-p "/" path)
+                (string= (string-trim (car (cdr (cdr parts)))) agent)
+                (let ((mine (file-realpath path))
+                      (todays (file-realpath script)))
+                  (if (or (string= mine "") (string= todays ""))
+                      (string= path script)
+                    (string= mine todays))))))))
 
 (defun agent-hooks-has-p (groups script agent)
   "Whether the GROUPS of one event of a hooks array carry the hook of tmax for AGENT by the SCRIPT."
@@ -82,7 +103,7 @@ and no empty group is left in the file); (G H) when only the hook H of the group
                       (if (and (agent-hooks-tmax-p their) (not (agent-hooks-opens-p their script agent)))
                           (setq stale (append stale (list h)))))
                     (setq h (+ h 1)))))
-            (if stale
+            (if inner
                 (if (= (length stale) (length inner))
                     (setq gone (append gone (list (list g))))
                   (dolist (h stale) (setq gone (append gone (list (list g h)))))))

@@ -66,8 +66,9 @@ the state read from the report beside the state read from the screen, in a termi
   - **`json-edit-file`** (primitive; `src/editor/api/json-file-edit.ts`, with `src/editor/api/json-value.ts`, the
     conversion of a value of T-Lisp to JSON that `json-encode` reads too): edits a JSON file by structural edits —
     a value APPENDED to the array at a path (the objects and the array made when missing), an element REMOVED by its
-    index — and writes it ONCE with every other value as it was. A file that is not JSON, an edit that meets a value
-    of another kind, an index that is not there: refused, and nothing is written (round 1, F-1). The reader of JSON of
+    index — and writes it ONCE with every other value as it was, in the indentation of the file itself (two spaces when it
+    has none: a file written with four spaces or with tabs keeps them — round 2). A file that is not JSON, an edit
+    that meets a value of another kind, an index that is not there: refused, and nothing is written (round 1, F-1). The reader of JSON of
     T-Lisp makes `{}` and `[]` one empty list and an array of pairs an object on the way back: a config of a person
     is never written again through it. WHICH edits are made is decided in T-Lisp.
   - **The hook script**: `hooks/agent-report.sh` in the tree — ONE script, the agent as its argument, herdr's shape.
@@ -97,12 +98,17 @@ the state read from the report beside the state read from the screen, in a termi
     **Each entry names the script by its ABSOLUTE name** (`file-realpath` of the script just written): a `~`
     between the quotes of a command is expanded by the file primitives of tmax alone, not by the shell of an agent
     (read at the build, RECORD-811, M-24: the first installer wrote `sh '~/.claude/hooks/tmax-agent-report.sh'`).
-    **"The entry of today" is read as the shell of the agent opens it**: `sh`, the script by an absolute path
-    that the system says is the script of the install (whatever its spelling), and the agent. An entry of tmax that
+    **What is an entry of tmax is read by its SHAPE**: `sh`, a path between single quotes, and ONE word after
+    them (the agent) — the entry an installer of tmax writes. An entry of a person's that names the script in
+    another shape (a redirection after the agent, another interpreter, more quotes) is never touched, and the entry
+    of today goes beside it; a hook that carries no command is no hook of tmax (round 2).
+    **"The entry of today" is read as the shell of the agent opens it**: that shape, the script by an absolute
+    path that the system says is the script of the install (whatever its spelling), and the agent. An entry of tmax that
     is there already is not added twice (a second install changes nothing); an entry of an earlier installer (one
     that names the script so that no shell opens it) is REPLACED — a group that is tmax's alone goes whole, in a
     mixed group the hook alone (round 1, F-14). **A config that is not JSON is refused, left as it is, and named in
-    the error.** Entries and every other value of another integration are never touched.
+    the error.** When a config is refused, the script of tmax stays beside it (it was written first): harmless,
+    since no entry calls it. Entries and every other value of another integration are never touched.
   - `agent-reports` (primitive): the reports as facts — `(agent-reports)` the list, `(agent-reports id)` one or
     nil. Each: terminal, agent, session (or nil), event, age (ms since received). No state: the state a report maps
     is `agent-of-terminal`'s to answer.

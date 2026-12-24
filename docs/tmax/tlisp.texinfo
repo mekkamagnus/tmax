@@ -7176,8 +7176,9 @@ an array).  On the way to the array of an append, an object or an array that
 is missing is made; on the way to the array of a removal, a missing one is
 an error.  The edits are applied in the order of the list.  A file that is
 not there, or blank, is an empty document.  The file is written with an
-indentation of two spaces and a final newline.  The answer is @code{t} when
-the file was written and @code{nil} when the edits changed nothing.
+final newline, in the indentation of the file itself (two spaces when it has
+none).  The answer is @code{t} when the file was written and @code{nil} when
+the edits changed nothing.
 
 A file that is not JSON, an edit that meets a value of another kind, an
 index that is not there and an edit that is not well formed are errors whose
@@ -8200,6 +8201,11 @@ harmless outside a terminal of tmax: it writes only where the terminal's
 environment names the socket of its daemon.  It calls the client of tmax by
 name: @code{tmaxclient} when it is on the @env{PATH}, and the launcher
 @code{tmax} otherwise; where neither is on the @env{PATH}, it writes nothing.
+An entry of tmax is known by its shape (@code{sh}, the script between
+single quotes, the agent after them); an entry of yours that names the script
+in another shape is never touched, and the entry of tmax goes beside it.
+The arrays of the hooks are edited, and the file keeps its own indentation.
+When a config is refused, the script stays beside it; no entry calls it.
 Codex asks you to review the hooks before it runs them the first time: at
 your first prompt choose @samp{Trust all and continue}; Claude Code runs them
 at once.
