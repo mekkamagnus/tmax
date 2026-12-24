@@ -16,7 +16,7 @@ file is never read whole in a round. Rule: `rules/specs.md`.
 | F-5 | 1 | none (the rule of the tree) | MINOR | `stateOfEvent` held in TypeScript which event ends a turn: a rule about the state of an agent | fixed after round 1 |
 | F-6 | 1 | C-5 | MINOR | The asset was put beside the cache only when it was absent: a script changed by an upgrade never reached the file beside the config of an agent | fixed after round 1 |
 | F-7 | 1 | C-8 | MINOR | A sentence of SPEC-502 still counted twelve test files and nine with the three settings where the table holds eighteen and thirteen | fixed after round 1 |
-| F-8 | 1 | none (three lines of the record) | MINOR | M-25 did not say where the session the daemon kept is read; M-29 said the walk ends the processes Codex leaves, of a walk that did not; M-31 said the load was read beside the measure while its log prints `?` | corrected after round 1 |
+| F-8 | 1 | none (three lines of the record) | MINOR | M-25 did not say where the session the daemon kept is read; M-29 said the walk ends the processes Codex leaves, of a walk that did not; M-31 said the load was read beside the measure while its log prints `?` | corrected after round 1 (to judge) |
 | F-9 | 1 | Q-1 | MINOR | Said once: on Codex the report is the newest signal for 27 to 37 ms, and the screen then says `idle` where the report said `done` | for the user (Q-1) |
 | F-10 | 1 | Q-4 | MINOR | Said once: one store by HOME; two daemons under one HOME overwrite each other's entries on the disk; a report is never dropped when its terminal ends | for the user (Q-4) |
 | F-11 | 1 (a member of the coach) | C-3 | MINOR | The session of an earlier report was carried into a report of ANOTHER agent on the same terminal | fixed after round 1 |
