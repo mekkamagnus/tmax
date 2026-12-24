@@ -654,6 +654,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       // #406: the row of reload-module is the last, after the two of the REPL (its docstring holds the word too)
       // #851: the row of the major mode datatable is the last, after the interaction mode (its doc holds the word
       // in "the line format"): the tail of the page is nine lines
+    // #852: the doc of that mode names the filter and its two keys now ("the line format" is still the word of the row)
       expect(docPage.splice(-9)).toEqual([
         "", "[reload-module]  (function)",
         "  Load the module NAME again into the running editor, from the file PATH. Without PATH, from the file the module was loaded from; in a binary, when that is not a file on the disk, from the first file of the module that the loader finds there. The new definitions take effect at once; a defvar keeps its value; a form that fails leaves the module as it was. With NAME nil, the module is the one the file PATH declares. Answers t; an error of the file is signaled with its place. Without NAME, in a T-Lisp file buffer: the same as SPC l r.",
@@ -662,7 +663,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         "  T-Lisp interaction (the *scratch* buffer): C-j prints the value of the form before the point into the buffer; the defun at the point is evaluated by C-M-x, and in a buffer of any mode by SPC e f.",
         // #851: the doc of the major mode datatable holds the word too (in "the line format"), and sorts after it
         "", "[datatable]  (major-mode)",
-        "  The datatable of the Markdown files: one list of the headings that carry a state tag, sorted by state then by file, in the line format. j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, g reads the files again, ? shows every key, q closes the view.",
+        "  The datatable of the Markdown files: one list of the headings that carry a state tag, sorted by state then by file, in the line format. j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, / asks a match string over the tags in the minibuffer and the view shows only the rows it keeps, the backslash clears the filter, g reads the files again, ? shows every key, q closes the view.",
       ]);
       expect(docPage.splice(-6)).toEqual([
         "", "[tlisp-repl-eval-at-point]  (function)",

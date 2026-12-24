@@ -155,6 +155,8 @@ const COMMANDS_OF_851 = ["markdown-agenda", "markdown-datatable-ellipsis-toggle"
 const COMMANDS_OF_852 = ["markdown-datatable-filter-ask", "markdown-datatable-filter-clear"];
 const OF_852 = [...COMMANDS_OF_852, "markdown-datatable-filter-accept", "markdown-datatable-filter-table",
   "markdown-datatable-parse-matcher", "markdown-datatable-make-matcher"];
+/** #852, after round 1: the fix of the history of the filter exports one function of the minibuffer. */
+const OF_852B = ["minibuffer-history-drop-last"];
 const OF_851 = [...COMMANDS_OF_851, "markdown-tag-face-of",
   "markdown-datatable-states", "markdown-datatable-ordered", "markdown-datatable-row-lines", "markdown-datatable-fields-of",
   "markdown-datatable-first-lines", "markdown-datatable-keys", "markdown-datatable-row-of-line",
@@ -254,7 +256,7 @@ const OF_839_P3I3 = ["tlisp-repl-set-history-file", "tlisp-repl-set-history-size
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_839_P3I2, ...OF_839_P3I3, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_811C, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840, ...OF_499, ...OF_851, ...OF_811D].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_839_P3I2, ...OF_839_P3I3, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_811C, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840, ...OF_499, ...OF_851, ...OF_852B, ...OF_811D].sort();
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
 const evalRaw = (ed: Editor, form: string): unknown => {
