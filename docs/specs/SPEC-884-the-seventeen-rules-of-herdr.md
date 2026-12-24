@@ -42,8 +42,10 @@ read the same thing, and the translator itself refuses to write data that droppe
   beside the title; the same reader of the sequences (whole at every cut of the stream) reads it.
   `terminal-facts` carries it as `progress`.
 - **The engine** (`editor/agents/state`) cuts the seven regions from the rows of the screen AS THE
-  TERMINAL HOLDS THEM — a blank row is the empty string, the ends trimmed — the way `manifest.rs`
-  cuts them (its test vectors of the regions are rows of this piece): `top_non_empty_lines(N)` the
+  TERMINAL HOLDS THEM — a blank row is the empty string, each row without its trailing blanks — the
+  way `manifest.rs`
+  cuts them (its test vectors of the regions are rows of this piece; a prompt of Codex is looked
+  for on the row as held — herdr trims nothing but the horizontal rules): `top_non_empty_lines(N)` the
   rows up to the end of the Nth from the top that is not blank; `after_last_prompt_marker` the rows
   after the last line of a prompt of Codex; `before_current_prompt_marker` the rows before the
   prompt that is current (a prompt of Codex that a marker row follows is no longer the current

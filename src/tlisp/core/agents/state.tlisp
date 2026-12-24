@@ -17,8 +17,8 @@
 ;; file). The regions:
 ;; - `title` (the title the program set on the terminal) and `progress` (the last OSC 9;4 the program set on it);
 ;; - `(bottom N)` (the last N lines of the screen that are not blank) and `screen` (every line that is not blank);
-;; - the seven of #884, cut from the rows of the screen AS THE TERMINAL HOLDS THEM (the blank ones kept, the ends
-;;   trimmed), as herdr cuts them: `top_non_empty_lines(N)`, `after_last_prompt_marker`,
+;; - the seven of #884, cut from the rows of the screen AS THE TERMINAL HOLDS THEM (the blank ones kept, each row
+;;   without its trailing blanks), as herdr cuts them: `top_non_empty_lines(N)`, `after_last_prompt_marker`,
 ;;   `before_current_prompt_marker`, `whole_recent_without_current_prompt_marker`, `prompt_box_body`,
 ;;   `last_non_empty_above_prompt_box` and `after_last_horizontal_rule`.
 ;; The match: `regex` (a pattern of the text of the region as a
@@ -320,15 +320,16 @@ Nothing for another region."
 
 (defun agent-rule-matches-p (rule title progress lines)
   "Whether RULE matches: on the TITLE for the region `title' and on the PROGRESS for `progress' (nothing when the
-program set neither), else on what its region reads of LINES — the rows of the screen as the terminal holds them."
+program set neither), else on what its region reads of LINES — the rows of the screen as the terminal holds them.
+A region the engine does not know, and a region of the screen that is nothing, are NO match (nil is not a list
+here: every list is guarded before it is read)."
   (let* ((region (hashmap-get rule "region"))
          (on-title (equal region "title"))
          (on-progress (equal region "progress"))
          ;; the title and the progress are one line: a rule of a line reads them as such
          (chosen (cond (on-title (list title)) (on-progress (list progress)) (t (agent-lines-for region lines))))
-         ;; a region with no line reads as the empty text (nil is not a list here)
          (text (cond (on-title title) (on-progress progress) (t (if chosen (string-join "\n" chosen) "")))))
-    (and text (agent-condition-matches-p rule text chosen) t)))
+    (and chosen text (agent-condition-matches-p rule text chosen) t)))
 
 ;; ── a manifest ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -356,8 +357,8 @@ it is the fallback."
 ;; ── the terminals ──────────────────────────────────────────────────────────────────────────────────────────
 
 (defun agent-screen-lines (id)
-  "The rows of the screen of the terminal ID as the terminal holds them, the ends trimmed (a blank row is the empty
-string); nil when it has none."
+  "The rows of the screen of the terminal ID as the terminal holds them, each without its trailing blanks (a blank
+row is the empty string); nil when it has none."
   (let ((shown (condition-case nil (shell-get-lines id) (error nil))))
     (if shown (mapcar (lambda (line) (replace-regexp-in-string "[ \t]+$" "" line)) shown) nil)))
 
@@ -421,8 +422,8 @@ the same terminal is not read."
 
 (defun agent-of-terminal (&optional id)
   "The agents of the terminals of the editor, with the state of each.
-The program each terminal RUNS is its identity, and its state is read from the title it set and the bottom lines
-of its screen by the manifest of that program (idle, working,
+The program each terminal RUNS is its identity, and its state is read from the title it set, the progress it set
+and the regions of its screen by the manifest of that program (idle, working,
 blocked, done or unknown) — or from the report the agent delivered through its hook, while that
 report is the newest signal. Each is a hashmap with id, agent, status, label, folder, alive, title, output-ago and
 session (the session the agent reported, or nil). A terminal whose family runs no known program is no agent,

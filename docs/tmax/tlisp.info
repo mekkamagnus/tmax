@@ -7082,25 +7082,26 @@ which also puts what it writes into a buffer.
      ‘state’, ‘priority’, ‘region’ and its match.  A region is a string:
      ‘"title"’ reads the title, ‘"progress"’ the progress, ‘"(bottom
      N)"’ the last N lines that are not blank, ‘"screen"’ every line
-     that is not blank, and the seven of herdr read the rows as they are
-     -- ‘"top_non_empty_lines(N)"’, ‘"after_last_prompt_marker"’,
+     that is not blank, and seven more read the rows as the terminal
+     holds them (each without its trailing blanks) --
+     ‘"top_non_empty_lines(N)"’, ‘"after_last_prompt_marker"’,
      ‘"before_current_prompt_marker"’,
      ‘"whole_recent_without_current_prompt_marker"’,
      ‘"prompt_box_body"’, ‘"last_non_empty_above_prompt_box"’ and
-     ‘"after_last_horizontal_rule"’ -- cut the way the manifest of the
-     agent cuts them (a horizontal rule is a row of ‘`-'’ of which
-     nothing follows, or of three or more before a text; a prompt of
-     Codex is a row ‘`>'’ alone or begun with ‘`> '’; a prompt of Codex
-     that a marker row ‘bullet’, ‘black square’, ‘ballot X’ or ‘check’
-     follows is no longer the current one).  The match is ‘regex’ (a
-     pattern of the text of the region as a whole, with ‘regex-flags’),
-     ‘line-regex’ (a pattern of one line, with ‘line-flags’), ‘contains’
-     (every string, in the text, the case kept), and ‘any’, ‘all’, ‘not’
-     of sub-conditions; every key a rule has must hold, and a rule
-     without a match matches nothing.  Of the rules that match, the one
-     with the highest priority wins, whatever the order of the manifest;
-     a rule without a priority has none (0); of two of one priority that
-     both match, the first in the manifest.
+     ‘"after_last_horizontal_rule"’ -- cut the way the manifest of herdr
+     cuts them (a horizontal rule is a row of ‘`-'’ of which nothing
+     follows, or of three or more before a text; a prompt of Codex is
+     looked for on the row as held: ‘`>'’ alone or begun with ‘`> '’; a
+     prompt of Codex that a marker row ‘bullet’, ‘black square’, ‘ballot
+     X’ or ‘check’ follows is no longer the current one).  The match is
+     ‘regex’ (a pattern of the text of the region as a whole, with
+     ‘regex-flags’), ‘line-regex’ (a pattern of one line, with
+     ‘line-flags’), ‘contains’ (every string, in the text, the case
+     kept), and ‘any’, ‘all’, ‘not’ of sub-conditions; every key a rule
+     has must hold, and a rule without a match matches nothing.  Of the
+     rules that match, the one with the highest priority wins, whatever
+     the order of the manifest; a rule without a priority has none (0);
+     of two of one priority that both match, the first in the manifest.
           (agent-state-of (hashmap "rules" nil) nil nil)                             ; => a hashmap: idle, the fallback
 
  -- Function: agent-manifest-for programs
@@ -7123,16 +7124,17 @@ which also puts what it writes into a buffer.
      terminal: ‘id’, ‘folder’, ‘alive’, ‘title’ (the last title a
      program set on the terminal, or ‘nil’), ‘progress’ (the payload of
      the last ‘OSC 9;4’ a program wrote on the terminal -- its report of
-     a progress -- or ‘nil’), ‘output-ago’ (the milliseconds since its
-     last output, or ‘nil’) and ‘programs’ (the names of the programs
-     alive under the shell of the terminal -- its children and theirs,
-     the nearest first; the shell itself is not among them, nor is a
-     program that ended; the empty list when the table of processes
-     could not be read).  TypeScript answers these facts alone and names
-     no agent: the manifests and the engine are T-Lisp
-     (‘agent-of-terminal’).  Without ID the answer is the list; with ID,
-     the hashmap of that terminal, or ‘nil’.  One read of the table of
-     processes is made by a call.
+     a progress -- or ‘nil’: its characters of control are dropped and
+     it is cut at 256 characters; an empty payload clears it),
+     ‘output-ago’ (the milliseconds since its last output, or ‘nil’) and
+     ‘programs’ (the names of the programs alive under the shell of the
+     terminal -- its children and theirs, the nearest first; the shell
+     itself is not among them, nor is a program that ended; the empty
+     list when the table of processes could not be read).  TypeScript
+     answers these facts alone and names no agent: the manifests and the
+     engine are T-Lisp (‘agent-of-terminal’).  Without ID the answer is
+     the list; with ID, the hashmap of that terminal, or ‘nil’.  One
+     read of the table of processes is made by a call.
           (terminal-facts "term-no-such-one")                                        ; => nil
 
  -- Command: agent-list
@@ -11317,31 +11319,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes322005
-Node: Editor API --- Folds388314
-Node: Editor API --- Key Bindings399073
-Node: Editor API --- Modules399439
-Node: Editor API --- Hooks406218
-Node: Editor API --- Loading407008
-Node: Editor API --- Syntax408229
-Node: Editor API --- Major Modes429525
-Node: Editor API --- Minor Modes447114
-Node: Editor API --- Plugins453225
-Node: Editor API --- Windows454194
-Node: Editor API --- Registers454989
-Node: Editor API --- LSP455788
-Node: Editor API --- Navigation457957
-Node: Editor API --- Count Prefix475948
-Node: Editor API --- Dired476401
-Node: Editor API --- Replace487111
-Node: Editor API --- Indent487931
-Node: Editor API --- Miscellaneous488556
-Node: Editor API --- AST560936
-Node: Editor API --- Clipboard564505
-Node: Editor API --- Terminal & Viewport565242
-Node: Editor API --- Browse URL571329
-Node: Editor API --- Confirmations575677
-Node: Testing Framework592945
-Node: Index594324
+Node: Editor API --- Folds388486
+Node: Editor API --- Key Bindings399245
+Node: Editor API --- Modules399611
+Node: Editor API --- Hooks406390
+Node: Editor API --- Loading407180
+Node: Editor API --- Syntax408401
+Node: Editor API --- Major Modes429697
+Node: Editor API --- Minor Modes447286
+Node: Editor API --- Plugins453397
+Node: Editor API --- Windows454366
+Node: Editor API --- Registers455161
+Node: Editor API --- LSP455960
+Node: Editor API --- Navigation458129
+Node: Editor API --- Count Prefix476120
+Node: Editor API --- Dired476573
+Node: Editor API --- Replace487283
+Node: Editor API --- Indent488103
+Node: Editor API --- Miscellaneous488728
+Node: Editor API --- AST561108
+Node: Editor API --- Clipboard564677
+Node: Editor API --- Terminal & Viewport565414
+Node: Editor API --- Browse URL571501
+Node: Editor API --- Confirmations575849
+Node: Testing Framework593117
+Node: Index594496
 
 End Tag Table
 

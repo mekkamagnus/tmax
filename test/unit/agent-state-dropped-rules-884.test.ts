@@ -65,10 +65,11 @@ async function terminalIn(folder: string): Promise<string> {
 }
 /** Run COMMAND in the shell of the terminal ID (written to its pseudo-terminal, as a person types it). */
 const run = (id: string, command: string): void => { executeTlisp(piece.ed, `(shell-send ${JSON.stringify(id)} ${JSON.stringify(command + "\r")})`); };
-/** A terminal in the folder ONE whose shell runs a program named NAME; the terminal's id. */
+/** A terminal in the folder ONE whose shell runs a program named NAME for an hour (the rows end the terminal); the terminal's id. */
 async function withStandIn(name: string): Promise<string> {
   const id = await terminalIn(join(piece.work, "one"));
-  run(id, standInPath(name));
+  run(id, `${standInPath(name)} 3600`);
+  await waitFor(() => factsOf(id)["programs"] as string[], (programs) => (programs as string[]).includes(name), `the stand-in ${name} in the family of the terminal`, 15_000);
   return id;
 }
 const agentOf = (id: string): Record<string, unknown> | null => (val(piece.ed, `(agent-of-terminal ${JSON.stringify(id)})`) ?? null) as Record<string, unknown> | null;
@@ -137,12 +138,13 @@ describe("#884 — the translator carries every rule, or refuses", () => {
     expect({ exit: run.exit, stderr: run.stderr }).toEqual({ exit: 0, stderr: "" });
     expect(run.stdout).toContain("22 manifests of herdr: 144 rules carried, 0 dropped; 1 manifest of tmax (codebuddy)");
     // the 17 by agent: claude 5, codex 5, and one or two by each of the four others
-    for (const line of ["claude     17 carried + 4 of tmax", "codex       9 carried", "copilot     4 carried", "kiro        8 carried", "letta      10 carried", "grok       13 carried", "qwen       10 carried"]) expect(run.stdout).toContain(line);
+    for (const line of ["claude     17 carried + 7 of tmax", "codex       9 carried", "copilot     4 carried", "kiro        8 carried", "letta      10 carried", "grok       13 carried", "qwen       10 carried"]) expect(run.stdout).toContain(line);
     for (const file of readdirSync(out)) expect([file, readFileSync(join(out, file), "utf8")]).toEqual([file, expect.not.stringContaining("Dropped")]);
   }));
 
   test("C-2 the translator REFUSES to drop a rule: it names each rule it cannot carry and why, writes NO file and exits 1", () => withFolder("tr884-", (root) => {
-    // a copy of the fixture with two rules more: a region tmax does not read, and a pattern JavaScript cannot compile
+    // a copy of the fixture with three rules more: a region tmax does not read, a pattern JavaScript cannot
+    // compile, and a match key of a later herdr that tmax does not read
     const from = join(root, "manifests");
     cpSync(FIXTURE, from, { recursive: true });
     appendFileSync(join(from, "claude.toml"), `
@@ -159,13 +161,21 @@ state = "blocked"
 priority = 1
 region = "whole_recent"
 regex = ['(?P<name>a)']
+
+[[rules]]
+id = "tmax_a_key_not_read"
+state = "blocked"
+priority = 1
+region = "whole_recent"
+line_contains = ["x"]
 `);
     const out = join(root, "out");
     const run = translate(from, out);
     expect(run.exit).toBe(1);
-    expect(run.stderr).toContain("REFUSED: 2 rule(s) of herdr cannot be carried; nothing is written:");
+    expect(run.stderr).toContain("REFUSED: 3 rule(s) of herdr cannot be carried; nothing is written:");
     expect(run.stderr).toContain("claude/tmax_a_region_not_read: the region above_prompt_box is not read by tmax");
     expect(run.stderr).toContain("claude/tmax_a_pattern_not_written: a pattern that cannot be written for the RegExp of JavaScript");
+    expect(run.stderr).toContain("claude/tmax_a_key_not_read: the match key line_contains is not read by tmax");
     // nothing is written — not one file of the 22 that could be carried
     expect(readdirSync(root)).toEqual(["manifests"]);
   }));
@@ -212,9 +222,11 @@ describe("#884 — the seven regions of the screen, cut as herdr cuts them", () 
     expect({ rows, state: stateOf(region, read, null, listOf(rows)) }).toEqual({ rows, state: expected === null ? "idle" : "unknown" });
   });
 
-  test("C-3 a region the engine does not know reads nothing", () => {
+  test("C-3 a region the engine does not know reads nothing; a region of the screen that is nothing is no match, even for a pattern of the empty text", () => {
     expect(stateOf("above_prompt_box", `"contains" (list "a")`, null, listOf(["a"]))).toBe("idle");
     expect(stateOf("(top 2)", `"contains" (list "a")`, null, listOf(["a", "b"]))).toBe("idle");
+    expect(stateOf("prompt_box_body", '"regex" (list ".*") "regex-flags" (list "s")', null, listOf(["no box"]))).toBe("idle");
+    expect(stateOf("prompt_box_body", '"contains" (list "")', null, listOf(["no box"]))).toBe("idle");
   });
 
   test("C-3 the three regions of piece 1b still read the rows that are not blank, from the rows of the screen as the terminal holds them", () => {
@@ -292,5 +304,69 @@ describe("#884 — a class that a dash ends, as the regex of Rust reads it", () 
     const between = (line: string): boolean =>
       stateOf("after_last_horizontal_rule", '"regex" (list "esc to close") "regex-flags" (list "")', null, listOf(["───", "requires approval · modify request", line, "───", "esc to close"])) === "unknown";
     expect(["> the change", "• a block", "› the change", "x y", "", "   ", "──── a rule of its own"].map(between)).toEqual([true, true, true, true, true, true, true]);
+  });
+});
+
+describe("#884 — the screens of a turn of a REAL Claude Code 2.1.329 that wait for a key (test/fixtures/terminal-884/claude-real-884.json)", () => {
+  interface Moment { name: string; note?: string; title: string | null; lines: string[] }
+  const PAPER = JSON.parse(readFileSync(join(REPO, "test/fixtures/terminal-884/claude-real-884.json"), "utf8")) as { cols: number; moments: Moment[] };
+  const MOMENTS = PAPER.moments;
+  const moment = (name: string): Moment => MOMENTS.find((m) => m.name === name)!;
+  /** What the engine answers for the moment NAME: its title on the terminal, then its screen on a cleared one. */
+  const answer = (id: string, name: string, withTitle = true): [string | undefined, string | undefined] => {
+    const m = moment(name);
+    managerOf(piece.ed).resize(id, PAPER.cols, 40);
+    feed(id, "\x1b[2J\x1b[H");
+    if (withTitle && m.title !== null) feed(id, `\x1b]0;${m.title}\x07`);
+    feed(id, `${m.lines.join("\r\n")}\r\n`);
+    const agent = agentOf(id);
+    return [agent?.status as string | undefined, agent?.label as string | undefined];
+  };
+  const ANSWERS: Record<string, [string, string]> = {
+    // the screens ask for a key and the rules of tmax read them. The title each paper holds is the SPINNER
+    // of a turn (◐/◑, 1100 — the dialog stood while the turn ran): with it the engine answers working, as
+    // herdr ranks the title of a turn over the prompts; the state a person reads on such a screen is the
+    // screen: the row of the dialog alone (no title) reads blocked.
+    "bash-permission": ["blocked", "tmax_bash_permission"],
+    "fetch-permission": ["blocked", "tmax_fetch_permission"],
+    question: ["blocked", "tmax_ask_question"],
+  };
+
+  test("C-9 the three screens of a turn that wait for a key, captured on a REAL Claude Code 2.1.329, read blocked by the rules of tmax (the dialog alone, no title)", { timeout: 90_000 }, async () => {
+    expect(MOMENTS.map((m) => m.name)).toEqual(["bash-permission", "fetch-permission", "question"]);
+    const id = await withStandIn("claude");
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    for (const m of MOMENTS) expect([m.name, ...answer(id, m.name, false)]).toEqual([m.name, ...ANSWERS[m.name]!]);
+    // with the title each paper holds (the spinner of a turn), the title says working — as herdr ranks it
+    for (const m of MOMENTS) expect([m.name, ...answer(id, m.name)]).toEqual([m.name, "working", "osc_title_working"]);
+  });
+
+  test("C-9 WITHOUT the rules of tmax the same three screens read what herdr carries: the title of a turn says working, or the box of the prompt idle — herdr reads none of the three", { timeout: 90_000 }, async () => {
+    const id = await withStandIn("claude");
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    const hers = (name: string): [string | undefined, string | undefined] => {
+      const m = moment(name);
+      // the manifest of HERDR ONLY: its rules, no rule of tmax
+      managerOf(piece.ed).resize(id, PAPER.cols, 40);
+      feed(id, "\x1b[2J\x1b[H");
+      if (m.title !== null) feed(id, `\x1b]0;${m.title}\x07`);
+      feed(id, `${m.lines.join("\r\n")}\r\n`);
+      // the manifest of HERDR ONLY: its rules, the rules of tmax taken out (read through a let, not plugged)
+      return val(piece.ed, `(let* ((hers (hashmap "rules" (filter (lambda (r) (not (string-prefix-p "tmax_" (hashmap-get r "id")))) (hashmap-get (agent-manifest-for (list "claude")) "rules")))) (f (terminal-facts ${JSON.stringify(id)})) (a (agent-state-of hers (hashmap-get f "title") (filter (lambda (l) t) (let ((shown (shell-get-lines ${JSON.stringify(id)}))) (if shown (mapcar (lambda (line) (replace-regexp-in-string "[ \\t]+$" "" line)) shown) nil))) (hashmap-get f "progress")))) (list (hashmap-get a "state") (hashmap-get a "label")))`) as [string, string];
+    };
+    for (const m of MOMENTS) {
+      const [state, label] = hers(m.name);
+      // the title of a turn (◐/◑, 1100) says working; without the title the box of the prompt (950) says idle
+      expect({ name: m.name, state, label }).toEqual({ name: m.name, state: "working", label: "osc_title_working" });
+    }
+  });
+
+  test("C-9 the screens of a first run still read blocked BEFORE the screens of a turn: a rule of the first run and a rule of a turn never stand on one screen", { timeout: 90_000 }, async () => {
+    const id = await withStandIn("claude");
+    await waitFor(() => agentOf(id), (a) => a?.agent === "claude", "the stand-in in the family of the terminal");
+    // the trust dialog carries `Esc to cancel` — and none of the sentences of the rules of a turn
+    const screen = moment("bash-permission").lines;
+    expect(screen.some((l) => l.includes("trust this folder"))).toBe(false);
+    expect(screen.some((l) => l.includes("Do you want to proceed?"))).toBe(true);
   });
 });

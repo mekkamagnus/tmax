@@ -150,6 +150,20 @@ const conditionText = (condition: Condition): string | undefined => {
   return parts.join("\n               ");
 };
 
+/** The keys of a match the translator reads; another key of a rule (a key of a later herdr) REFUSES the rule:
+ * a rule carried with a key nothing reads would match more than the agent draws. */
+const MATCH_KEYS = ["regex", "line_regex", "contains", "any", "all", "not"];
+const unreadKeyOf = (condition: Condition): string | undefined => {
+  for (const key of Object.keys(condition)) {
+    if (!MATCH_KEYS.includes(key)) return key;
+    for (const child of (condition[key] as Condition[] | undefined) ?? []) if (key === "any" || key === "all" || key === "not") { const inner = unreadKeyOf(child); if (inner) return inner; }
+  }
+  return undefined;
+};
+
+/** The keys of the HEAD of a rule (not its match). */
+const HEAD_KEYS = ["id", "state", "priority", "region", "visible_blocker", "visible_working", "visible_idle", "skip_state_update"];
+
 const ruleText = (rule: Rule, region: string): string => {
   const { id, state, priority, region: _region, visible_blocker: _b, visible_working: _w, visible_idle: _i, skip_state_update: _s, ...match } = rule;
   const body = conditionText(match) ?? "";
@@ -192,10 +206,20 @@ const TMAX_OWN: Record<string, { program: string; aliases: string[]; rules: Rule
     // C-8; test/fixtures/terminal-811b/claude-real-811b.json): no rule of herdr knows them, and each WAITS for a key — the
     // welcome, the selector of the theme, too (measured on 2026-12-23 with nothing typed: it stood for 82 seconds; RECORD-811, M-4).
     // Each asks for two strings of ITS screen: a rule of `blocked` is strict on purpose.
+    // #884 (F-2 of round 1): the three screens of a TURN that wait for a key on Claude Code 2.1.329, measured in
+    // this piece (test/fixtures/terminal-884/claude-real-884.json). herdr asks the lower-case footers and reads
+    // none of them (its `contains` keeps the case); tmax carries the footers 2.1.329 writes, as the rules of the
+    // first run do. Each asks for the sentence of ITS dialog AND the footer of its own line.
+    // - the prompt of permission of Bash: `Do you want to proceed?` with `Esc to cancel` and `Tab to amend`
+    // - the prompt of permission of WebFetch: `Do you want to allow` with an `esc` in the third option
+    // - a question of AskUserQuestion: `Enter to select · ↑/↓ to navigate · Esc to cancel`
     rules: [{ id: "tmax_turn_done", state: "done", priority: 500, region: "bottom_non_empty_lines(12)", line_regex: ["· done \\d{1,2}:\\d\\d"], not: [{ contains: ["esc to interrupt"] }] },
     { id: "tmax_trust_dialog", state: "blocked", priority: 980, region: "whole_recent", contains: ["trust this folder", "Enter to confirm", "Esc to cancel"] },
     { id: "tmax_first_run_continue", state: "blocked", priority: 900, region: "whole_recent", contains: ["Security notes:", "Press Enter to continue"] },
-    { id: "tmax_first_run_welcome", state: "blocked", priority: 890, region: "whole_recent", contains: ["Let's get started.", "To change this later, run /theme"] }],
+    { id: "tmax_first_run_welcome", state: "blocked", priority: 890, region: "whole_recent", contains: ["Let's get started.", "To change this later, run /theme"] },
+    { id: "tmax_bash_permission", state: "blocked", priority: 960, region: "whole_recent", contains: ["Do you want to proceed?", "Esc to cancel"] },
+    { id: "tmax_fetch_permission", state: "blocked", priority: 960, region: "whole_recent", contains: ["Do you want to allow"], any: [{ contains: ["esc)"] }, { contains: ["Esc to cancel"] }] },
+    { id: "tmax_ask_question", state: "blocked", priority: 960, region: "whole_recent", contains: ["Enter to select", "to navigate", "Esc to cancel"] }],
   },
   codebuddy: { program: "codebuddy", aliases: [], rules: [] },
 };
@@ -209,6 +233,9 @@ for (const file of files) {
   const kept: Rule[] = [];
   for (const rule of manifest.rules) {
     if (!REGION_OF(rule.region)) { lost.push(`${manifest.id}/${rule.id}: the region ${rule.region} is not read by tmax`); continue; }
+    const { id: _i0, state: _i1, priority: _i2, region: _i3, visible_blocker: _i4, visible_working: _i5, visible_idle: _i6, skip_state_update: _i7, ...ruleMatch } = rule;
+    const unread = unreadKeyOf(ruleMatch);
+    if (unread !== undefined) { lost.push(`${manifest.id}/${rule.id}: the match key ${unread} is not read by tmax`); continue; }
     if (conditionText(rule) === undefined) { lost.push(`${manifest.id}/${rule.id}: a pattern that cannot be written for the RegExp of JavaScript`); continue; }
     kept.push(rule);
   }
