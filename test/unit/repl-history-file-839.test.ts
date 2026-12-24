@@ -118,6 +118,15 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     expect(lines()).toEqual(inputs);
   }, 60_000);
 
+  test("C-1 with the folder of the configuration there (as a daemon makes it), an input at the prompt leaves the status line as it was before it: the folder is asked for at no other time", async () => {
+    writeFile(fileOf(H2));
+    const editor = await session();
+    await key(editor, "Down"); // a key that says nothing: the status line is read as it is
+    const before = status(editor);
+    await evaluate(editor, H1);
+    expect([lines(), status(editor)]).toEqual([[H2, H1], before]);
+  }, 60_000);
+
   test("C-1 an input of several lines is one line of the file and comes back whole", async () => {
     const editor = await first();
     await type(editor, "(defun zz (x)");
@@ -151,7 +160,7 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
 
   // ── C-2: a new session reads the file ────────────────────────────────────────────────────────────────
 
-  test("C-2 a new editor under the same HOME reads the file the first time its history is needed: Up gives the newest input of the file, Up again the one before, and no further; Down past the newest gives the draft back", async () => {
+  test("C-2 a new editor under the same HOME has the inputs of the file: it reads the file when it starts. Up gives the newest input of the file, Up again the one before, and no further; Down past the newest gives the draft back", async () => {
     const one = await first();
     await evaluate(one, H2);
     await evaluate(one, H1);
@@ -207,7 +216,7 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     expect([mode(two), lineCount(two), lastLine(two)]).toEqual(["insert", 1, PROMPT + H1]);
   }, 60_000);
 
-  test("C-2 the file is read ONCE by an editor: a line another editor appends after that is in no list of this editor, and is met by the next editor (Q-R, built on the recommended option)", async () => {
+  test("C-2 the file is read ONCE by an editor, when it starts: a line another editor appends after that is in no list of this editor, and is met by the next editor (Q-R, built on the recommended option)", async () => {
     writeFile(fileOf(H2, H1, H0));
     const two = await session();
     await key(two, "Up");
