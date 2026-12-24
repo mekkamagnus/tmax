@@ -150,13 +150,18 @@ const OF_840 = [...COMMANDS_OF_840, "markdown-datatable-spans-of", "buffer-fonti
  *  1769 at the rebased head (the 1744 of main after #499, and these twenty-five; read in the run of the branch rebased
  *  on main e78d84f6, on 2026-12-23). */
 const COMMANDS_OF_851 = ["markdown-agenda", "markdown-datatable-ellipsis-toggle"];
+/** #852 (the filter of the datatable): the two commands of the filter, and the doors the prompt and a caller in code
+ *  read (the table of the completion, the parse and the matcher, the accept). */
+const COMMANDS_OF_852 = ["markdown-datatable-filter-ask", "markdown-datatable-filter-clear"];
+const OF_852 = [...COMMANDS_OF_852, "markdown-datatable-filter-accept", "markdown-datatable-filter-table",
+  "markdown-datatable-parse-matcher", "markdown-datatable-make-matcher"];
 const OF_851 = [...COMMANDS_OF_851, "markdown-tag-face-of",
   "markdown-datatable-states", "markdown-datatable-ordered", "markdown-datatable-row-lines", "markdown-datatable-fields-of",
   "markdown-datatable-first-lines", "markdown-datatable-keys", "markdown-datatable-row-of-line",
   "markdown-datatable-next-row", "markdown-datatable-previous-row", "markdown-datatable-display-other-window", "markdown-datatable-show",
   "markdown-datatable-first-row", "markdown-datatable-last-row", "markdown-datatable-half-page-down", "markdown-datatable-half-page-up",
   "markdown-datatable-page-right", "markdown-datatable-page-left", "markdown-datatable-first-column", "markdown-datatable-last-column",
-  "markdown-datatable-recentre", "markdown-datatable-help", "markdown-datatable-not-a-key"];
+  "markdown-datatable-recentre", "markdown-datatable-help", "markdown-datatable-not-a-key", ...OF_852];
 /** #499 (a question of `read-string` reaches the accept function the caller names): the three commands of the markdown
  *  that asked with no accept function named are each an opener and its accept function now. Four functions which are not
  *  commands enter the callables — `markdown-insert-link-accept-url` and `markdown-insert-link-accept-text` (the two
@@ -174,7 +179,7 @@ const OF_811C = [...COMMANDS_OF_811C, "agent-list-accept", "agent-list-annotatio
  *  callables are those of the piece 2 plus four; the commands one more. */
 const COMMANDS_OF_811D = ["agent-hooks-install"];
 const OF_811D = [...COMMANDS_OF_811D, "agent-reports", "tmax-agent-hook-path", "json-edit-file"];
-const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, "tlisp-repl-history-search", ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805, ...COMMANDS_OF_839, ...COMMANDS_OF_807P2, ...COMMANDS_OF_840, ...COMMANDS_OF_811C, ...COMMANDS_OF_851, ...COMMANDS_OF_811D].sort();/** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
+const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, "tlisp-repl-history-search", ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805, ...COMMANDS_OF_839, ...COMMANDS_OF_807P2, ...COMMANDS_OF_840, ...COMMANDS_OF_811C, ...COMMANDS_OF_851, ...COMMANDS_OF_852, ...COMMANDS_OF_811D].sort();/** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
  *  key mappings, the functions of the levels and the list of the references of a page. No command of M-x
  *  changes (the 252). */

@@ -790,11 +790,11 @@ describe("#851: the view is a mode (C-10, C-11)", () => {
     expect(js(ed, "(window-text-width)")).toBe(WIDTH); // the whole window: no gutter
   });
 
-  test("the keymap of the buffer holds the eighteen keys of the view, each under a name a press gives; it is built once", async () => {
+  test("the keymap of the buffer holds the twenty keys of the view (the two of the filter of #852 among them), each under a name a press gives; it is built once", async () => {
     const ed = await editor();
     open(ed);
-    const own = ["?", "C-b", "C-d", "C-f", "C-l", "C-u", "End", "Enter", "G", "H", "Home", "L", "SPC", "Tab", "g", "j", "k", "q"];
-    expect(own.length).toBe(18);
+    const own = ["?", "/", "\\", "C-b", "C-d", "C-f", "C-l", "C-u", "End", "Enter", "G", "H", "Home", "L", "SPC", "Tab", "g", "j", "k", "q"];
+    expect(own.length).toBe(20);
     expect(own.filter((key) => js(ed, `(key-binding-resolve ${lit(key)})`) === null)).toEqual([]); // each is a name the handler gives
     const bound = js(ed, '(mapcar (lambda (entry) (nth 0 entry)) (keymap-bindings-local (editor/keymaps/buffer-keymap "*Datatable*")))') as string[];
     // the space bar is bound in the keymap under the name of ONE space: measured (M-2), that is the name the handler
@@ -803,7 +803,7 @@ describe("#851: the view is a mode (C-10, C-11)", () => {
     expect(bound).not.toContain("SPC");
     expect(bound).toContain(" ");
     const withoutTakeOver = bound.filter((key) => js(ed, `(key-binding-resolve ${lit(key)})`) !== null && String((js(ed, `(key-binding-resolve ${lit(key)})`) as string[])[3]).includes("markdown/datatable/") && !String((js(ed, `(key-binding-resolve ${lit(key)})`) as string[])[3]).includes("not-a-key"));
-    expect(withoutTakeOver.length).toBe(18); // eighteen keys of the view, and no more
+    expect(withoutTakeOver.length).toBe(20); // twenty keys of the view, and no more
     for (const spelling of ["RET", "TAB", "<Tab>"]) {
       // a second spelling is no key to bind: it answers for the name of the handler, which the keymap of the buffer holds
       const answer = js(ed, `(key-binding-resolve ${lit(spelling)})`) as string[] | null;
@@ -861,21 +861,21 @@ describe("#851: no key of the normal state fires inside the view (C-12)", () => 
       else takenOver += 1;
     }
     expect(wrong).toEqual([]);
-    // the normal state holds 99 keys of one press (the record of #851, M-5): less the 18 of the view, the rest is taken over
-    expect(takenOver).toBeGreaterThan(99 - 18 - 10);
+    // the normal state holds 99 keys of one press (the record of #851, M-5): less the 20 of the view, the rest is taken over
+    expect(takenOver).toBeGreaterThan(99 - 20 - 10);
     // the keys of the handler stay the handler's: the take-over binds them nowhere (a press of C-g in the view quits
     // the prompt or the pending prefix, as it does everywhere; Escape cancels what is pending)
     const bindings = js(ed, '(hashmap-get (editor/keymaps/buffer-keymap "*Datatable*") "bindings")') as Record<string, string>;
     for (const key of ["C-g", "Escape"]) expect(bindings[key] ?? null, key).toBe(null);
   });
 
-  test("i, a, x, d, v, R, s, :, n, t, /, C-w, z, C-o and 0 change no buffer, no mode and no cursor: the editor stays in its normal state; the leader SPC x is unreachable: its first key is a key of the view", async () => {
+  test("i, a, x, d, v, R, s, :, n, t, C-w, z, C-o and 0 change no buffer, no mode and no cursor: the editor stays in its normal state; the leader SPC x is unreachable: its first key is a key of the view (/ is a key of the view since #852: the filter is asked by it)", async () => {
     const ed = await editor();
     const held = new Set(heldEverywhere(ed));
     open(ed);
     const snapshot = (): unknown[] => [js(ed, "(buffer-current)"), mode(ed), cursor(ed), state(ed), js(ed, "(window-count)"), js(ed, "(buffer-count)"), lines(ed)];
     const before = snapshot();
-    const candidates: string[][] = [["i"], ["a"], ["x"], ["d"], ["v"], ["R"], ["s"], [":"], ["n"], ["t"], ["/"], ["C-w"], ["z"], ["C-o"], ["0"], ["C-e"], ["C-y"], ["e"], ["w"], ["b"], ["f", "x"], ["C-r"], ["U"], ["%"]];
+    const candidates: string[][] = [["i"], ["a"], ["x"], ["d"], ["v"], ["R"], ["s"], [":"], ["n"], ["t"], ["C-w"], ["z"], ["C-o"], ["0"], ["C-e"], ["C-y"], ["e"], ["w"], ["b"], ["f", "x"], ["C-r"], ["U"], ["%"]];
     const presses = candidates.filter((press) => press.every((key) => held.has(key)));
     expect(candidates.filter((press) => !press.every((key) => held.has(key)))).toEqual([]); // a candidate dropped is a red row
     expect(presses.length).toBeGreaterThan(15); // the setup proves its list: the candidates are keys of the normal state
@@ -1108,8 +1108,8 @@ describe("#851: ? is the help of the view (C-15)", () => {
     const page = lines(ed);
     expect(page[0]).toBe("The datatable: every key of the view");
     const keys = (js(ed, `(${M}/markdown-datatable-keys)`) as string[][]).map(([key]) => key!);
-    expect(keys.length).toBe(18);
-    expect(new Set(keys).size).toBe(18);
+    expect(keys.length).toBe(20); // the two keys of the filter of #852 among them
+    expect(new Set(keys).size).toBe(20);
     for (const key of keys) expect(page.some((line) => line.startsWith(key.padEnd(13))), key).toBe(true);
     expect(page.filter((line) => /^.{13}\S/.test(line)).length).toBe(keys.length + 3); // the title, the last line, and the line of the ellipsis
     expect(page.filter((line) => line === "Every other key answers that it is no key of the datatable.").length).toBe(1);
