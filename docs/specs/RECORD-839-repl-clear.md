@@ -14,7 +14,12 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | | |
+| F-1 | 1 | C-2 | MINOR | A draft of several lines is never evaluated after a clear: the row keeps its lines and its cursor and presses no Enter on it | fixed at the bar (round 1): a row evaluates a draft of two lines after the clear and compares the print and the colour with a fresh REPL |
+| F-2 | 1 | C-3 | MINOR | The row of the print from a file compares the colour of the buffer of the FILE (current after that print) with itself | fixed at the bar (round 1): the colour is read with the buffer of the REPL current |
+| F-3 | 1 | C-10 | MINOR | In the new session the row reads the count of the fixed lines and asks no question that proves the prompt protected | fixed at the bar (round 1): an insert at the start of the prompt is asked for and refused, the text whole |
+| F-4 | 1 | none (Q-Y, said once) | MINOR | After `Escape` then `u` the transcript is back in the buffer and the text the module keeps for a reopening still holds the prompt alone: a buffer killed then, and not left with `q`, is opened again cleared | said once (round 1): a consequence of the option Q-Y is built on; Q-Y of the spec says it |
+| F-5 | 1 | none (the record) | MINOR | M-19 counts 29 rows and the head has 30: the two commits after M-23 have no red on main written, and the typechecks of M-22 run before them | fixed at the bar (round 1): M-24 and M-25 |
+| F-6 | 1 | C-11 | MINOR | The title of S-3 of `command-docstrings-429` says "the 290 commands (the 289 after #839 p3 item 3 and the one of #839 p3 item 2 and the one of piece 3 of #811 …)": the 289 already holds those, and the one that makes the 290 is not named | fixed at the bar (round 1): "the 289 after #839 p3 item 3, and the one of #839 p3 item 4" |
 
 ## Measured before round 1
 
@@ -214,9 +219,51 @@ row A7 alone), `p3i4-probe-a-3.log` (01:00:21, the row A4 alone, red by its own 
   (6) The first draft of the record and of the spec carried three counts typed from memory (M-15 (8)) and one wrong
   reading of a probe (M-17).
 
-## Round 1
+- **M-24 — THE RED OF THE FINAL ROWS ON MAIN (a correction of the count of M-19, which was read before the
+  last two commits of rows).** `p3i4-red-first-main-7.log` (01:31:35 to 01:32:43), in the clone `/tmp/l839m/m` at
+  `29449c88` with the two files of rows copied in: **30 rows, 30 red** (27 in the editor of the process, 3 through the
+  real client), none by time. By `GRADE/839/count-red-i4.ts`: 22 end on `Undefined symbol: tlisp-repl-clear`; 1 on the
+  name that is not among the commands; 7 on an expectation — `key-binding` answers null; the buffer is whole after
+  `C-l` typed at the prompt; the note of the unbound key in the insert state of another buffer (M-21); the manual has
+  no `@item C-l`; and the three of the real client read the buffer whole after the byte of Ctrl-L. The two rows that
+  came after M-19 are among them: the row of a reopening (`d30e64cd`) and the row from another buffer with a fixed line
+  (`f60ff766`). The copies were removed from the clone by their literal names.
+- **M-25 — the evidence before round 1, on `f60ff766`.** (1) The typechecks: `typecheck-*-p3i4-round-1.log` (01:36:27
+  to 01:37:28): `src`, `test` and the whole exit 0. (2) `GRADE/839/logs/p3i4-evidence.log` (01:37:37 to 01:52:48; the
+  lock free at the start and at the end): FIVE lists, 55 files, every file exit 0 — `p3i4-round-1-rows.log`:
+  `repl-clear-839` 27 pass, `repl-clear-client-839` 3 pass; `p3i4-round-1-inventories.log`: `command-docstrings-429` 23,
+  `tlisp-repl-393` 25, `definition-source-426` 42; `p3i4-round-1-neighbours-a.log` (20 files that name the module of the
+  REPL and the table of #502); `p3i4-round-1-neighbours-b.log` (20 files that read the manual of the editor and the
+  registry of the API); `p3i4-round-1-neighbours-c.log` (10 files: the pages of the help, the keymaps, the inventory
+  frozen, the prompt of M-x). The counts by file are in `GRADE/839/round-1/SUMMARY.md`, read by `summarize-i4.ts`.
+- **M-26 — the lock at the bar.** At 02:01 the lock was held by the baseline of main `29449c88` that the tab
+  `work-860-edit-tags` measures (taken 01:58:16, in a worktree of its own): the three files of the bar ran in 54 s,
+  25 s and 56 s where they took 9 s, 16 s and 10 s in the evidence, and the typechecks took 2 to 4 minutes each. They
+  are green all the same; nothing heavy is started by this tab until that baseline has written its file.
 
-Not yet run.
+## Round 1 — 2026-12-25
+
+- **Head:** `f60ff766`, the tenth commit from main (the spec and its record; the decisions of the user; the command;
+  the rows; the counting files; the manual; C-8 and C-11 corrected; M-17 to M-23; a row of a reopening; the row from
+  another buffer with a fixed line). **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET — finding 1; C-3 MET — finding 2; C-4 MET; C-5 MET; C-6 MET; C-7 MET — finding 4;
+  C-8 MET; C-9 MET; C-10 MET — finding 3; C-11 MET — finding 6; C-12 DEFERRED — finding 5; C-13 DEFERRED — finding 5.
+  `GRADE: 9/10` (01:57:06; `GRADE/839/round-1/grade.md`, 45 lines).
+- **Coach:** none (the bar at the first round: the loop stops there).
+- **Classes:** three rows that read less than their criterion says (findings 1, 2, 3: a case not pressed, a reading
+  made on the wrong buffer, a protection not asked for); one title that miscounts (finding 6); the record behind the
+  head of the round (finding 5); one consequence of an open point, said once (finding 4).
+- **Fix at the bar (the loop asked for nothing):** (1) The rows of findings 1 to 3 were written FIRST and run on the
+  head of the round, the code untouched: `p3i4-bar-1.log` (01:58:33 to 02:00:49) — `repl-clear-839` 28 pass (one row
+  more), `repl-clear-client-839` 3 pass, `command-docstrings-429` 23 pass. GREEN on `f60ff766`: no fault of the code;
+  the rows now read what the criteria say (M-26 says why they were slow). (2) The commits: `930652e0`, "test: #839 p3
+  item 4 — at the bar of round 1, three rows read what their criteria say …" (the three rows); `85017afe`, "test: …
+  the title of S-3 of command-docstrings-429 counts the commands as they stand …" (finding 6). The rows are 31: 28 in
+  the editor of the process and 3 through the real client. (3) F-4: the spec says it under Q-Y, in a commit of its own.
+  (4) F-5: M-24 and M-25. (5) The list of mutants follows: the two mutants of the prefix set again (K6, K7) run the file
+  of the real client too, where the prompt of a new session is asked to be protected since. (6) The three typechecks on
+  the fixed tree: `src`, `test` and the whole exit 0 (`typecheck-*-p3i4-bar.log`, 02:01:52 to 02:07:56).
+- **Tokens (bytes / 4):** prompt 18247, spec 6171, verdict 905, coach 0.
 
 ## Evidence (written once, at the end)
 
