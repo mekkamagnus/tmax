@@ -14,7 +14,11 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| none | | | | no round has run | |
+| F-1 | 1 | C-5; C-1 | MINOR | The message on a NARROWED list changed and nothing named it: on main `total-count` was 0 for this table, so the message fell back to the row under the cursor of the rows shown (`1/3` for `t`); at the head it reads `4/8`. The record M-4 says the list narrowed "as on main": the message did not | fixed after round 1 (C-1 says what the message says and why it reads otherwise; the row of the narrowing asserts `4/8` and `8/8`; M-4 corrected in the section of round 1) |
+| F-2 | 1 | C-3; C-6 | MINOR | The door forced the selection to no row at EVERY refresh: `M-A` (the cycle of the annotations) changes nothing in the input, yet on a whole list it took the cursor off the row it was on. And the text of C-6 (a) read plainly contradicted C-3 and C-4 (the code held C-3) | fixed after round 1 (the cursor is put on no row where the input changes: the opening and each new input, `minibuffer-selection-at-input`; a refresh leaves it; C-6 says when, the keys table names `Left`, `Right` and `M-A`; a row pins the three keys) |
+| F-3 | 1 | C-6; C-8 | MINOR | An unstated condition of a shared door: a table opened with `require-match` t got no row under the cursor on a whole list, a state the clamp never gives such a prompt (Enter then did nothing until an arrow) | fixed after round 1 (the door is for a prompt that allows input, in the code: at the opening and at each new input; said in the comment of the door and in C-6; a row opens the table of the test with `require-match` t) |
+| F-4 | 1 | C-7 | MINOR | `terminal-height-get` was read as "the size of the one terminal of the editor, the last size it was told", so that frames of different sizes cut each other's room (read in the code, not measured) | said at the bar (not in the code as read: for a key of a frame the terminal of the editor stands in for the terminal of THAT frame, `src/server/frame-terminal.ts`, pinned by `test/unit/frame-terminal-size.test.ts` for `terminal-height-get` with two clients). What holds: the view of a prompt is one for the daemon, so a SECOND frame of another size sees the list cut to the room of the frame whose key was handled last — a point under "Out of this piece" of the spec, to file |
+| F-5 | 1 | none (the evidence) | MINOR | The summary of the evidence printed no line of `typecheck-round-1.log` (the log of the whole typecheck ends `typecheck exit 0`: one word fewer than the reader of the summary took) | fixed after round 1 (`GRADE/900/summarize.ts` reads the line of the whole typecheck too; untracked, the kit of the tab) |
 
 ## Measured before round 1
 
@@ -128,3 +132,35 @@ datatable holds 114 `defun` and 21 `defvar`; the module of the minibuffer holds 
 `.chore44-baseline/markdown-fns.txt` holds 282 lines. The grader of the rounds is glm-5.4[1m]
 (`GRADE/900/verifier-glm.sh`), the one the pieces of the datatable take; the order of this piece
 names no grader.
+
+## Round 1 — 2026-12-25
+
+- **Head:** `726b18d0`, `docs(specs): SPEC-900 — Q-7 under Open: / pressed while a filter stands keeps the string of
+  the filter as the input and shows the list narrowed to it (as SPEC-852 lands it)`. The logs of the evidence were
+  made on `5b3eccc4`: the commit between touches the spec alone. **Grader:** glm-5.4[1m] (`GRADE/900/round.sh grade`,
+  `verifier-glm.sh`; 04:32:15 to 04:35:31; its answer `GRADE/900/round-1/grade.md`).
+- **Verdict:** C-1 to C-11 MET (C-3, C-5, C-6 and C-7 each with a MINOR finding; C-8 MET, its part of the record
+  DEFERRED); C-12, C-13 DEFERRED. Findings 1 to 5, all MINOR (F-1 to F-5 of the table). `GRADE: 9/10`. The bar is 9
+  and the loop stops at the first 9.
+- **Coach:** none (a 9 at the first round: the coach runs in every round below the bar). The fixes were made by
+  CLASS, as a coach would have asked: the class is named in each row of the table.
+- **Classes:** a change in what a person sees that the spec did not name (F-1); a refresh that changes nothing in
+  the input taken for a new input, and beside it a sentence of the spec that contradicted two others (F-2); an
+  unstated condition of a shared door (F-3); a limit read for a defect (F-4); a reader that skips a line (F-5).
+- **Fix:** F-2 and F-3 in the module of the minibuffer — the cursor is put on no row where the input CHANGES
+  (`minibuffer-selection-at-input`, called at the opening in `completing-read` and in `minibuffer-set-input`), never
+  by a refresh; and only for a prompt that allows input; `minibuffer-refresh` gives the room alone. Two rows were
+  added (a refresh that changes nothing in the input keeps the cursor: `M-A` three times, `Left`, `Right`; a prompt
+  that requires a match through the door keeps a row) and the row of the narrowing asserts the message: commit
+  `2b88bb88`, `fix-door: the fix of round 1 of SPEC-900 — the cursor is put on no row where the input CHANGES …`.
+  The two new rows were SEEN red on the module of the head of the round (`GRADE/900/logs/red-on-main-round-1-fix.log`
+  and its report: 23 green of 25 on `726b18d0`; green at the head after: `round-1-fix.log`, 25 pass, with the file of
+  the filter and seven files of the completion). F-1, F-2 (its text), F-3 and F-4 in the spec: commit `7304c913`,
+  `docs(specs): SPEC-900 — after round 1 (five MINOR) …`. F-5 in the kit. Nothing of TypeScript was added.
+- **M-4 corrected** (F-1): the sentence "the first character typed (`t`): the list narrowed to `todo`, `next`,
+  `completed` as on main" holds for the list and not for the message on the prompt line: on main it read `1/3`, at
+  the head it reads `4/8`. Why: the message of a prompt says how many candidates match of the whole count taken at
+  the opening, and falls back to the row under the cursor of the rows shown when the whole count is 0 — as it was
+  for this table on main, which offered nothing for the empty input.
+- **Tokens (bytes / 4):** prompt 50,567 bytes (12,642; of it spec 5,087, summary 2,783, measured 2,543), verdict
+  4,559 bytes (1,140, read from `grade.md`), coach 0.
