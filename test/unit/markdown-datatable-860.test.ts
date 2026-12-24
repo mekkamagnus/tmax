@@ -525,6 +525,24 @@ describe("#860: the write to a file no buffer holds (C-6)", () => {
     expect(disk("note.md")).toBe(`${NOTE.join("\n")}\n`);
   });
 
+  test("a heading INSERTED above since the view was built puts ANOTHER heading on the scanned line: the heading there is compared by its name, the write is refused and nothing is written", async () => {
+    const ed = await editor();
+    open(ed);
+    goto(ed, "note.md", 0);
+    const dailyBefore = readFileSync(inFolder("daily.md"));
+    // the file changes on the disk after the view was built: a HEADING stands before the heading of the task now,
+    // so the line the view scanned holds another task — a heading still, and not the one the view scanned
+    const changed = `## a task typed in another editor #todo\n${NOTE.join("\n")}\n`;
+    writeFileSync(inFolder("note.md"), changed, "utf-8");
+    await ed.handleKey("t");
+    expect(input(ed)).toBe("next tmax"); // the prompt still holds the tags of the task the view scanned
+    await answer(ed, "doing");
+    expect(status(ed)).toBe("refused: note.md: the heading at line 1 is not the one the view scanned (the file changed since the view was built: g reads it again)");
+    expect(disk("note.md")).toBe(changed); // the other heading keeps its tags
+    expect(readFileSync(inFolder("daily.md")).equals(dailyBefore)).toBe(true);
+    expect(history(ed)).toEqual([]); // an answer that wrote nothing is not kept
+  });
+
   test("with rows marked over two files, a file that refuses keeps the other file's write: each is named", async () => {
     const ed = await editor();
     open(ed);
@@ -610,6 +628,21 @@ describe("#860: the write through the buffer (C-7)", () => {
     expect(status(ed)).toBe("refused: note.md: the heading at line 1 is not the one the view scanned (the buffer holds changes the view has not read: save it, then g reads the files again)");
     expect(disk("note.md")).toBe(`${NOTE.join("\n")}\n`);
     expect(inBuffer(ed, "note.md", "(buffer-line 1)")).toBe("## Write the renderer spike #next #tmax");
+    expect(history(ed)).toEqual([]); // an answer that wrote nothing is not kept
+  });
+
+  test("a buffer whose scanned line holds ANOTHER heading (a heading typed above it, not saved) is refused: the heading there is compared by its name, nothing is written in the buffer nor on the disk", async () => {
+    const ed = await editor();
+    open(ed);
+    // a heading typed in the buffer above the task and not saved: the line the view scanned holds another task there
+    withBuffer(ed, "note.md", '(progn (cursor-move 0 0) (buffer-insert "## a task typed in the buffer, not saved #todo\\n") (cursor-move 0 0) nil)');
+    goto(ed, "note.md", 0);
+    await ed.handleKey("t");
+    await answer(ed, "doing");
+    expect(status(ed)).toBe("refused: note.md: the heading at line 1 is not the one the view scanned (the buffer holds changes the view has not read: save it, then g reads the files again)");
+    expect(inBuffer(ed, "note.md", "(buffer-line 0)")).toBe("## a task typed in the buffer, not saved #todo"); // the other heading keeps its tags
+    expect(inBuffer(ed, "note.md", "(buffer-line 1)")).toBe("## Write the renderer spike #next #tmax");
+    expect(disk("note.md")).toBe(`${NOTE.join("\n")}\n`);
     expect(history(ed)).toEqual([]); // an answer that wrote nothing is not kept
   });
 });
