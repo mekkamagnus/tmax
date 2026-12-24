@@ -128,7 +128,10 @@ the lead wrote at 00:46 with their recommended options; four are decided by the 
   no longer be undone, and the visit of the typing being closed, what is typed after the clear is undone by no
   `u` either. (c) A clear records an edit of its own: `u` brings the lines back from both states until the next
   print. Recommended: (a) — nothing is lost that `u` could bring back today, and no undo of its own is built;
-  (b) loses the undo of a draft. State: built on (a); C-7 says what `u` does in each case.
+  (b) loses the undo of a draft. State: built on (a); C-7 says what `u` does in each case. A consequence,
+  named by the grader of round 1 (the record, F-4) and not changed: after that `u` the text the module keeps for a
+  reopening still holds the prompt alone, so a buffer killed then — and not left with `q`, which keeps the buffer as
+  it is — opens again cleared.
 - **Q-Z (asks) From another buffer.** (a) Nothing is removed and the status line says `The clear of the REPL
   runs in the REPL` (the way of the search of the history, item 2). (b) The command shows the REPL and clears
   it. Recommended: (a): a command run by name from the buffer of a file must never remove a line of that file.
