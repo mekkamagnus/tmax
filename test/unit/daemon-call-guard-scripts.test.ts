@@ -40,6 +40,9 @@ const TEST_FILES: Record<string, TestWay> = {
   "test/unit/markdown-datatable-851.test.ts": "mention",
   // #506: a folder of a configuration named `tmax` in a `join` — nothing is started.
   "test/unit/harness-home-506.test.ts": "mention",
+  // #839 p3 item 3: a folder of a configuration named `tmax` in a `join` (the file of the history of the REPL under
+  // the private HOME of the real path) — nothing is started by it.
+  "test/unit/repl-history-file-client-839.test.ts": "mention",
   "test/unit/legacy-scaffolding-removed.test.ts": "free",
   "test/unit/server-daemon.test.ts": "settings",
   "test/unit/server-sweep.test.ts": "mention",

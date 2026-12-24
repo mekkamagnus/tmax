@@ -453,6 +453,7 @@ describe("#839 piece 3, item 3 — a history of the REPL kept across sessions", 
     expect(existsSync(join(home.path(), ".config"))).toBe(false); // and no folder of the configuration is there
     await evaluate(one, H2);
     expect(existsSync(join(home.path(), ".config"))).toBe(false); // nothing was written: no folder, so no file
+    expect(status(one)).not.toContain("not written"); // and nothing was asked for: the status line does not say that a write failed
     await fixtures[0]!.dispose();
     const two = await session();
     await key(two, "Up");
