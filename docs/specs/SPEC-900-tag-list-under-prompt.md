@@ -128,6 +128,12 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
 - **Q-6** The history of the match strings (`M-p`, `M-n` of #852): untouched; a history walk puts
   a string in the input and the list narrows with it or comes back whole when the string ends
   after a word of the match string. Recommended: leave. State: open; the piece goes on so.
+- **Q-7 (asks)** `/` pressed while a filter stands. (a) as #852 lands it: the prompt starts with
+  the standing string as its input, and the list under it is narrowed to that string (one tag,
+  under the cursor) — the whole list comes back when a blank is typed or the string erased;
+  (b) the prompt starts with an empty input and the whole list, the standing filter forgotten
+  until Enter. Recommended: (a): Enter at once keeps the filter, as before. The piece goes on
+  on (a) — C-5.
 
 ## Out of this piece
 
