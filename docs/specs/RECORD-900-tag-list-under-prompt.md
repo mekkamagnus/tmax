@@ -155,7 +155,7 @@ names no grader.
   `2b88bb88`, `fix-door: the fix of round 1 of SPEC-900 — the cursor is put on no row where the input CHANGES …`.
   The two new rows were SEEN red on the module of the head of the round (`GRADE/900/logs/red-on-main-round-1-fix.log`
   and its report: 23 green of 25 on `726b18d0`; green at the head after: `round-1-fix.log`, 25 pass, with the file of
-  the filter and seven files of the completion). F-1, F-2 (its text), F-3 and F-4 in the spec: commit `7304c913`,
+  the filter and six files of the completion). F-1, F-2 (its text), F-3 and F-4 in the spec: commit `7304c913`,
   `docs(specs): SPEC-900 — after round 1 (five MINOR) …`. F-5 in the kit. Nothing of TypeScript was added.
 - **M-4 corrected** (F-1): the sentence "the first character typed (`t`): the list narrowed to `todo`, `next`,
   `completed` as on main" holds for the list and not for the message on the prompt line: on main it read `1/3`, at
