@@ -103,9 +103,13 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
   2.585 ms): 6.68 ms warm by the probe of the session, 15.08 ms by the row of the suite (a machine
   with another suite on it), under the bar. Nothing of the behaviour changed: the same 28 vectors
   and the rows of the two patterns stand green.
-- **M-10 — the neighbourhood.** Piece 1b 35 pass (after the updates), piece 4 37 pass, the list
-  and the hooks 40 pass each, the ledger green; the manual rebuilt (`makeinfo`), the rows of C-10
-  green.
+- **M-10 — the neighbourhood.** At the head after the fixes of round 1 (the commit `cd293611`),
+  one file alone through `GRADE/811e/one.ts`, the logs
+  `GRADE/811e/logs/round-1-r2-*.log`: piece 4 (`agent-state-dropped-rules-884`) **41 pass,
+  0 fail**; piece 1b (`agent-state-manifest-811b`) **39 pass, 0 fail**; the list
+  (`agent-list-811c`) **21 pass, 0 fail**; the hooks (`agent-hooks-811d`) **40 pass, 0 fail**;
+  the ledger (`agent-ledger-schema`) green (26 pass, log `round-1-r1-agents`). The manual
+  rebuilt (`makeinfo`), the rows of C-10 green.
 - **M-11 — the private folders of the measures** are named in `.private-folders-of-811e.txt` of
   the worktree (the kit reads it); the folder of the tree of main of M-4 is on the list too.
 
