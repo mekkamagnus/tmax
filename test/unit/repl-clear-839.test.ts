@@ -415,8 +415,8 @@ describe("#839 piece 3, item 4 — a command that clears the REPL", () => {
   test("C-9 from a buffer that is not the REPL the command removes nothing there and nothing in the REPL, and the status line says the clear runs in the REPL", async () => {
     const editor = await session();
     await three(editor);
-    executeTlisp(editor, '(progn (buffer-create "zz-other.txt") (buffer-switch "zz-other.txt") (buffer-insert-at-position 0 0 "a line\\nanother") (cursor-move 1 3) (editor-set-status "zz-the-note-of-the-row"))');
-    expect([String(ev(editor, "(buffer-current)")), cursor(editor)]).toEqual(["zz-other.txt", [1, 3]]); // the row proves its own setup
+    executeTlisp(editor, '(progn (buffer-create "zz-other.txt") (buffer-switch "zz-other.txt") (buffer-insert-at-position 0 0 "a line\\nanother") (buffer-set-fixed-lines 1 "zz-other.txt") (cursor-move 1 3) (editor-set-status "zz-the-note-of-the-row"))');
+    expect([String(ev(editor, "(buffer-current)")), cursor(editor), ev(editor, '(buffer-fixed-lines "zz-other.txt")')]).toEqual(["zz-other.txt", [1, 3], 1]); // the row proves its own setup: the first line of that buffer is fixed, as the lines above a prompt are
     for (const state of ["insert", "normal"]) {
       executeTlisp(editor, `(editor-set-mode "${state}")`);
       const before = [text(editor), cursor(editor), mode(editor)]; // the buffer as it is when the command runs: its cursor is where the change of the mode left it
