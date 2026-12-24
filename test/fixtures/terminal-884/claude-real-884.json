@@ -2,13 +2,13 @@
  "when": "2026-12-24",
  "agent": "claude",
  "version": "2.1.329",
- "what": "Three screens of a REAL Claude Code 2.1.329 that wait for a key, on the MANUAL mode, in a terminal of a private tmax through the real client (the papers GRADE/811e/capture-claude-permission-080544.json, capture-claude-fetch-055945.json and capture-claude-question-061709.json of the tab of #884). Each moment is the rows of the screen AS THE TERMINAL HOLDS THEM (the ends trimmed) and the title the program had set. What the rules of herdr read on each is in the note of the moment; what tmax reads is said by the row of the suite.",
+ "what": "Three screens of a REAL Claude Code 2.1.329 that wait for a key, on the MANUAL mode, in a terminal of a private tmax through the real client (the papers GRADE/811e/capture-claude-permission-080544.json, capture-claude-fetch-055945.json and capture-claude-question-061709.json of the tab of #884; each moment keeps the capture its rows came from in its note). Each moment is the rows of the screen AS THE TERMINAL HOLDS THEM (the ends trimmed) and the title the program had set. What the rules of herdr read on each is in the note of the moment; what tmax reads is said by the row of the suite.",
  "cols": 120,
  "rows": 40,
  "moments": [
   {
    "name": "bash-permission",
-   "note": "The prompt of permission of Bash for a command the allowed rules cannot allow (curl): `Esc to cancel · Tab to amend` under four options. herdr: live_blocked_form (980) asks the LOWER-CASE `esc to cancel` with `enter to confirm`/`enter to select`; generic_permission_prompt (840) asks `esc to cancel` too. NOT READ by the rules carried (the case is kept).",
+   "note": "The prompt of permission of Bash for a command the allowed rules cannot allow (curl), from capture-claude-permission-080544.json (08:07:26): `Esc to cancel · Tab to amend` under four options. herdr: live_blocked_form (980) asks the LOWER-CASE `esc to cancel` with `enter to confirm`/`enter to select`; generic_permission_prompt (840) asks `esc to cancel` too. NOT READ by the rules carried (the case is kept).",
    "title": "◑ Claude Code",
    "lines": [
     "",
@@ -54,7 +54,7 @@
   },
   {
    "name": "fetch-permission",
-   "note": "The prompt of permission of WebFetch: `Do you want to allow Claude to fetch this content?` with `esc` inside the third option. herdr: no rule asks for this sentence. NOT READ by the rules carried.",
+   "note": "The prompt of permission of WebFetch, from capture-claude-fetch-055945.json (06:02:16): `Do you want to allow Claude to fetch this content?` with `esc` inside the third option. herdr: no rule asks for this sentence. NOT READ by the rules carried.",
    "title": "◐ Claude Code",
    "lines": [
     "",
@@ -100,7 +100,7 @@
   },
   {
    "name": "question",
-   "note": "A question of AskUserQuestion: `Enter to select · ↑/↓ to navigate · Esc to cancel` under the options. herdr: live_blocked_form asks the LOWER-CASE `enter to select` with `↑/↓ to navigate`; the sentence here begins with a capital `Enter`. NOT READ by the rules carried.",
+   "note": "A question of AskUserQuestion, from capture-claude-question-061709.json: `Enter to select · ↑/↓ to navigate · Esc to cancel` under the options. herdr: live_blocked_form asks the LOWER-CASE `enter to select` with `↑/↓ to navigate`; the sentence here begins with a capital `Enter`. NOT READ by the rules carried.",
    "title": "◑ Claude Code",
    "lines": [
     "",
