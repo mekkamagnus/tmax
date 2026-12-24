@@ -130,7 +130,7 @@ were its points too, and the user decided them.
   says how many rows a write will change. Built on it — C-12, C-13.
 - **Q-5 (asks)** A tag no file has, and a `#` typed before a word. (a) a new word is taken (a tag
   is made by writing it; completion only offers); a `#` before a word is dropped; a tag named
-  twice is written once, in the order typed; a state word typed becomes the state of the row;
+  twice is written once, in the order typed; a state word typed becomes the state of the row when it is the only state word of the answer — with two state words the first of the list is the state, as the scanner reads a heading (C-4);
   (b) only the tags the files already have. Recommended: (a). Built on (a) — C-3, C-4.
 - **Q-6 (asks)** The tags the completion offers. (a) the tags of the last scan of the view, as the
   prompt of the filter knows them, the states first; no scan of the disk; (b) a scan of its own.
