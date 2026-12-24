@@ -101,18 +101,13 @@ const patternOf = (source: string): { pattern: string; flags: string } | undefin
   }
   // under m, ^ and $ match at every line: the two anchors of the WHOLE text are look-arounds
   pattern = pattern.replaceAll("\\A", multi ? "(?<![\\s\\S])" : "^").replaceAll("\\z", multi ? "(?![\\s\\S])" : "$");
-  // A class that holds `\u2500-\' (a character of the plane of symbols, then a dash before the end of the class) is a
-  // RANGE of a thousand characters in JavaScript under u, and TWO MEMBERS in the regex of Rust (what herdr reads:
-  // the dash last in a class is a member, not a range). The flag u is only needed by \u{…} and \p{…}; when a pattern
-  // needs no escape of them, u is taken away and the class reads as Rust reads it. When it needs one, the class is
-  // closed on the dash (a dash that ends a class is a member, what the regex.org of JavaScript reads).
+  // A class that holds `\u2500-\x27 (a character of the plane of symbols, then a dash before the end of the
+  // class) is an out-of-order range in JavaScript under u: MEASURED 2026-12-24 (GRADE/811e/), it matches ONLY
+  // its two ends — the same thing the regex of Rust reads (a dash that ends a class is a member, not a range).
+  // Nothing is rewritten for it; the rows of kiro/tool_approval_edit pin it (F-9 of round 1).
   if (/\\Z/.test(pattern)) return undefined;
   pattern = pattern.replace(/\\x\{([0-9A-Fa-f]{1,5})\}/g, (_all, hex: string) => `\\u{${hex}}`);
-  // u is ALWAYS kept: an escape `\\u{…}' keeps its range ([\x{2800}-\x{28FF}] of the titles of the spinners). A class
-  // that holds a character of the plane of symbols and then a dash that ENDS the class is a range of a thousand
-  // characters in JavaScript under u, and TWO MEMBERS in the regex of Rust (what herdr reads: a dash that ends a
-  // class is a member, not a range): it is closed on the dash.
-  pattern = pattern.replaceAll("─-]", "─-]");
+  // u is ALWAYS kept: an escape \u{…} keeps its range ([\x{2800}-\x{28FF}] of the titles of the spinners).
   try { new RegExp(pattern, `u${flags}`); } catch { return undefined; }
   return { pattern, flags };
 };
