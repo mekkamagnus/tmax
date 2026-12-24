@@ -121,9 +121,9 @@ test('#851: M-x markdown-datatable opens one list in the line format; its keys t
   let cursor = await frame.cursor();
   if (cursor.line !== rowLines[0]) throw new Error(`expected the cursor on the first task (line ${rowLines[0]}), got ${JSON.stringify(cursor)}`);
 
-  // a key of the normal state changes nothing: i, x, : and v are no keys of the datatable
+  // a key of the normal state changes nothing: i, d, : and v are no keys of the datatable (x marks a row since #860)
   const before = await frame.eval('(list (editor-mode) (buffer-current) (cursor-line) (window-count))');
-  for (const key of ['i', 'x', ':', 'v']) await frame.keys(key);
+  for (const key of ['i', 'd', ':', 'v']) await frame.keys(key);
   const after = await frame.eval('(list (editor-mode) (buffer-current) (cursor-line) (window-count))');
   if (after !== before) throw new Error(`a key of the normal state fired inside the view: ${JSON.stringify([before, after])}`);
   if (!(await status()).includes("Not a key of the datatable")) throw new Error(`expected the status line to say the key is no key of the datatable, got ${JSON.stringify(await status())}`);
