@@ -155,3 +155,150 @@ of a probe has its own log under `GRADE/839/logs/`: `p3i3-probe-a-1.log`; `p3i3-
   `(buffer-text "*tlisp-repl*")` and a listing whose names ended with their size: the run 3 of the
   probe C stopped at the first and printed no file at the second. (8) A daemon not waited for stays
   in the table as `<defunct>`: the last run reaps it. (9) "17 files" (M-12).
+- **M-17 — the rows and their red (06:50 to 07:11).** The files are `test/unit/repl-history-file-839.test.ts`
+  (the editor of the process) and `test/unit/repl-history-file-client-839.test.ts` (the real client); every row
+  of the process has a HOME of its own (a new helper, `test/helpers/private-home.ts`), and a limit of 60 s of its
+  own. `p3i3-red-first-1.log` (06:50, the worktree on the tree of main: the head `c2a2818d` is main and the spec
+  alone, no file of `src` changed): 24 rows, 23 red and one PASS — the row of the file set to nil, which read
+  nothing that told the setting had taken effect (no witness); three rows were red by the limit of 5 s of a row
+  alone, with the sweep of the engine tab on the machine (`C-2 M-p and M-n`, `C-3 the session goes on`,
+  `C-5 a line a person wrote`): not the red of the defect. `p3i3-red-first-2.log` (06:54: each row with its limit
+  and the row without witness with one): 24 rows, 24 red, none by time. By the reason of each, read from the log by
+  `GRADE/839/count-red-i3.ts` and by hand for the nine that compare a list: 7 rows meet NO FILE where the row
+  expects its lines (`lines()` answers null: four of C-1, the witness of the first row of C-2, the two of C-3);
+  2 read the file as it was (an empty file, a file that is not text: no line was appended); 1 finds the two
+  setters among no callables; 3 read an empty prompt where an input of the file should stand (M-p and M-n; the row
+  of the file read once; the row of another path); 5 find no search open, the history empty; 4 find a name that
+  does not exist (`tlisp-repl-set-history-size` twice, `tlisp-repl-history-size`, `tlisp-repl-history-file`); 1
+  reads the mode `insert` where the search should be open; 1 reads `Welcome to tmax` where the status should say
+  that the history was not written.
+  `p3i3-red-first-client-1.log` (06:56) and `-2.log` (06:57): 2 rows, then 3, all red — one by `Up` that leaves
+  `TLISP> ` for 15 s in a new daemon and a new client (the row of a file written by hand, as a session before
+  leaves it), two by a file that is not there (the second at the witness of its own setup).
+  Two rows were added or strengthened after that red, and each ran on the CLONE of main `/tmp/l839m/m` at
+  `21b450f3` with the helper and the file of rows copied in: `p3i3-red-first-3.log` (07:08: the whole file, 25
+  rows, 25 red, none by time; the row of the manual is red by its text: the five sentences it asks for are
+  absent), `p3i3-red-first-4.log` (07:11: the row of a file set to nil where no file is there, red
+  `Undefined symbol: editor/commands/tlisp-repl/tlisp-repl-history-file`). The copies were removed from the clone
+  by their literal names after each run; `git -C /tmp/l839m/m status --short` is empty. The rows are 29: 26 in
+  the editor of the process and 3 through the real client.
+- **M-18 — what the rows taught the build, in their order (06:59 to 07:12).** (1) `p3i3-rows-1.log` (06:59): 20
+  pass, 4 fail. The three rows of the init file were red because the ROWS wrote the init file on the disk: the
+  editor reads it through the file system it is GIVEN (`binding-runtime.ts`, `loadInitFile`;
+  `init-file.test.ts` seeds a `MockFileSystem`), and the core bindings are loaded before the init file
+  (`editor.ts`, `start`). The fourth was the row of the cut, which asked the list for the six inputs of the
+  session where the criterion says that the history holds at most the length: the editor was right.
+  (2) `p3i3-rows-2.log` (07:01): 24 pass. `p3i3-rows-client-1.log` (07:01): 3 pass, at the first run of the real
+  client. (3) The list of mutants, written next, showed two calls no key could tell apart: the recall asked the
+  reader of the history twice (it binds it once since), and the accept of the search needed no call (it reads
+  the variable as item 2 wrote it). A row of the manual and of the page of the mode was added (C-10 had none),
+  and two rows read what the code does (the list after a cut; no folder made when the file is nil).
+  (4) `p3i3-rows-3.log` (07:10): 23 pass, 2 fail, both faults of the ROWS: the built `tmax.info` breaks its
+  lines and closes a path with an apostrophe (the row folds both sides before it compares), and the row of the
+  file set to nil asked that no folder of the configuration was made after making it itself (it writes the file
+  by hand first): that reading went to a row of its own, where nothing is there before.
+  (5) `p3i3-rows-4.log` (07:12): 26 pass. No fault of the CODE was found by a row.
+- **M-19 — the inventories, the files around, and the typechecks on the built tree (07:02 to 07:45).** (1)
+  `p3i3-inventories-1.log`: `command-docstrings-429` 21 pass, 2 fail (S-4: 1780 received for 1778 expected; S-3: the list
+  of the callables); `tlisp-repl-393` 24 pass, 1 fail (1780 for 1778). The probe D reads the order from the editor
+  (`p3i3-probe-d-2.log`; its run 1 is red by the reader of the probe itself): the callables are 1780 and the commands
+  288, and the two setters stand after `tlisp-repl-resume`. The two files are updated (1780; `OF_839_P3I3`).
+  (2) `p3i3-neighbours-a-1.log` (10 files): 8 green — `manual-mode-keys-470` 6, `description-rules-447` 15,
+  `apropos` 6, `special-forms-428` 19, `eval-435` 20, `symbols-436` 26, `list-library-438` 34, `idioms-437` 34.
+  `tlisp-reference-469` was ended BY THE LIMIT of 10 minutes of the runner (6 pass and 0 fail before it; its rows took
+  282 s and 117 s): a slow file under a load, which names neither the module nor the manual of the editor (`rg -c`
+  answers nothing): it is no neighbour of this piece and was put in the list by hand. `help-pages-445.test.ts` does not
+  exist: a name guessed; the file is `mode-page-445`.
+  (3) `p3i3-neighbours-b-1.log` (17 files): 14 green — `ranges-travel-495` 18, `reload-module-406` 16,
+  `repl-completion-839` 18, `repl-completion-client-839` 10, `scratch-buffer-805` 8 (the runner ended the processes
+  its leader left behind, as on main: for #805), `workspace-major-mode-496` 8, `workspace-major-mode-live-496` 8,
+  `editor-api-registry` 12, `chore44-baseline-inventory` 7, `interactive-spec-839` 17, `minibuffer-input` 7,
+  `completion-at-point-807` 46, `keymap-ops` 8, `tlisp-completion-framework` 2. Three red: `fixed-lines-393` ended
+  BY THE LIMIT of 10 minutes (2 pass before it, of 229 s and 230 s each); `repl-colour-490` 37 pass, 1 fail (C-2 the
+  capture, at 5,120 ms); `mode-page-445` 28 pass, 11 fail (each at 5.5 to 14 s). The status of the lock was read at
+  06:44 (the sweep of the engine tab, taken at 06:39:09) and at 07:46 (its unit suite, taken at 07:37:23); the load
+  of the machine read 80 at 07:46: a red by time under a load is read again, alone on both trees, before it is called anything (M-21).
+  (4) The typechecks (`typecheck-*-p3i3-rows.log`, 07:15 to 07:20): `src` exit 0; `test` exit 2; the whole exit 2 —
+  every error in the file of rows of this piece and of one kind (`path()` of the helper typed `string | undefined`).
+  The helper corrected: `typecheck-*-p3i3-rows-2.log` (07:28): `src`, `test` and the whole exit 0, 0 errors each. The
+  tree they read is the tree of the two commits that follow (`116732ca`, `321d4d4c`: no tracked file changed between).
+- **M-20 — slips of the tab after M-16, named so that none is read as a defect of the editor.** (1) A scratch file
+  straight under `/tmp` once more (the script of a patch): moved into the folder of the tab, then into the kit. (2)
+  The name of a file guessed in a list (`help-pages-445`: M-19). (3) The list of mutants: `"\n"` typed in a template
+  literal is a newline when the list is read, where the module holds a backslash and an n (the check of the list
+  refused it and nothing ran); the count of those places typed as 10 where the list holds 8 (the guard refused); a
+  message with backticks written inside a template literal (it did not parse). (4) A line of the record written with a
+  placeholder where the number of a process belongs (M-1): read from the log and corrected before the commit. (5)
+  Three lines of the first draft of the rows (a `path()` the helper did not have, a line that meant nothing, a hook
+  that read a folder as a file): corrected before the first run. (6) The reader of the log of the red looked for
+  `Expected` and `Received` after the line of the stack: they stand before it (the reader corrected; a count comes
+  from a script that reads its own log).
+- **M-22 — MY SLIP: the chain of the evidence began at 09:42, not at 08:11.** The first start (08:11:04) never ran:
+  the script of the chain refused an EMPTY suffix (`${1:?…}`), which is what its launcher gives the first run, and left
+  with no log; the waiter of the tab slept its 90 minutes on an end line that nothing would write (the lesson of the
+  order: a launcher writes its end file on EVERY exit, and a run is SEEN to begin). Nothing of the machine was touched;
+  an hour and a half was lost. The guard takes an empty suffix since (`GRADE/839/patch-evidence-i3-1.ts`), and the
+  start is read in the first line of the log.
+- **M-23 — the evidence of round 1 on the head committed `321d4d4c` (09:42 to 10:22; `GRADE/839/logs/p3i3-evidence.log`
+  and the logs `p3i3-round-1-*`; through it all the lock was held by the chain of the end of another tab, with one
+  waiting).** (1) `p3i3-round-1-rows.log`: `repl-history-file-839` 26 pass (57 s) and `repl-history-file-client-839`
+  3 pass (16 s): the 29 rows of the piece. (2) `p3i3-round-1-inventories.log`: `command-docstrings-429` 23 pass,
+  `tlisp-repl-393` 25 pass, `definition-source-426` 41 pass and 1 fail — its row D-8 at 5,586 ms for a limit of 5 s,
+  the row that went red by time in the round of item 2 too (the record of item 2, M-17).
+  (3) `p3i3-round-1-neighbours-a.log`: 8 files, 8 green (6, 15, 6, 19, 20, 26, 34, 34 pass).
+  (4) `p3i3-round-1-neighbours-b.log`: 15 of 17 green — `ranges-travel-495` 18, `reload-module-406` 16,
+  `repl-colour-490` 38 (green with its HOME by row), `repl-completion-839` 18, `repl-completion-client-839` 10,
+  `scratch-buffer-805` 8, `workspace-major-mode-496` 8, `workspace-major-mode-live-496` 8, `editor-api-registry` 12,
+  `chore44-baseline-inventory` 7, `interactive-spec-839` 17, `minibuffer-input` 7, `completion-at-point-807` 46,
+  `keymap-ops` 8, `tlisp-completion-framework` 2. Red: `fixed-lines-393` ended BY THE LIMIT of 10 minutes, no row
+  counted (39 pass in 238 s on a quiet machine, in the round of item 2); `mode-page-445` 28 pass and 11 fail, each at
+  5.0 to 17.2 s. (5) `p3i3-round-1-neighbours-c.log`: `repl-history-839` 25 pass, `help-text-424` 28,
+  `variable-page-425` 32, and `repl-history-client-839` 8 pass and 1 fail: its row of the popup open read, a moment
+  after the counter of the search was seen, a screen with neither the row of the prompt nor its counter — a screen
+  not drawn whole, under the load (the same row as in the round of item 2, its record M-19).
+  (6) `p3i3-round-1-time-main.log` (10:17 to 10:22, the tree of main `/tmp/l839m/m`): `fixed-lines-393` 39 pass in
+  212 s, `repl-colour-490` 38 pass in 20 s, `mode-page-445` 39 pass in 48 s. So 32 files around the piece: 28 green,
+  and 4 with a red by time under the load (`definition-source-426`, `fixed-lines-393`, `mode-page-445`,
+  `repl-history-client-839`). They run again alone, back to back on both trees (M-24).
+- **M-24 — the second run of the four, alone and back to back (10:23 to 10:30; `GRADE/839/logs/p3i3-evidence-again.log`,
+  `p3i3-round-1-again-branch.log`, `p3i3-round-1-again-main.log`; the lock held through it by the chain of the lead's
+  engine).** On the branch: `definition-source-426` 42 pass (37 s) and `fixed-lines-393` 39 pass (230 s): their red of
+  M-23 was by time. `mode-page-445` 38 pass and 1 fail (C6, another row than in M-23). `repl-history-client-839` 8 pass
+  and 1 fail: the SAME row as in M-23, the one with the popup of the completion open. On the tree of main:
+  `repl-history-client-839` 9 pass (21 s), `definition-source-426` 42 pass. So that row was red twice in two runs of its
+  whole file on the branch and green twice on main: no longer read as a flake. The row presses `M-r` in the REPL.
+- **M-25 — the red that was not a flake: a read of the file inside the handling of a key (10:31 to 10:43).** (1) The row
+  alone, back to back three times on each tree (`p3i3-row807-branch-1..3.log`, `p3i3-row807-main-1..3.log`): 1 pass each.
+  (2) A COPY of the file under the kit, with a print of the editor at its two reads (`GRADE/839/probes-p3i3/probe-e.test.ts`;
+  the committed file untouched): its first run (`p3i3-probe-e-1.log`) stopped on its own print — the value of
+  `(minibuffer-state-get)` was nothing on the wire: a moment after the search had been seen open (its counter on the
+  screen, then 200 ms), NO prompt was open. So the search opened and closed again: not a screen drawn by halves. The
+  next seven runs of the copy were green (`p3i3-probe-e-3.log` to `-9.log`: 9 pass each; its run 2 stopped on a name the
+  probe guessed): the print itself moved the instant of the reading. (3) The cause, read in the code: on the first build
+  the command of the search read the file before it opened the prompt, and in a daemon `read-file-content` waits for the
+  disk (a promise the evaluator awaits): a pause inside the handling of `M-r` that main has not, between the moment the
+  popup of the completion closes and the moment the search opens. In the editor of the process the same rows were green
+  at every run. (4) The design was wrong there, not the row: the file is read when the module is LOADED — at the start of
+  every editor, where the bindings are loaded before the init file, on the synchronous path — and again when an init file
+  sets the file or the length (`tlisp-repl--history-read-again`). No door of a key reads the file; the recall, the table,
+  the accept and the command of the search are the text of main again; the flag of "already read" and the reader of the
+  history are gone. `git diff 21b450f3 -- src` changes four places: the export list, the section of the history kept,
+  one line of the print and the page of the mode. (5) The same copy showed a fault of the first build that no row had
+  read: after an input at the prompt the status line said `mkdir: ~/.config/tmax already exists` — `mkdir` speaks on the
+  status line even when the folder is there, and the build asked for the folder before every append. The folder is made
+  only when it is not there since; a row reads the status line (C-1) in the editor of the process and in the real client.
+  (6) After the change: `p3i3-client839-again-1.log` to `-4.log`: `repl-history-client-839` 9 pass at each of four runs of
+  its whole file. The criterion C-2, C-1 and C-8, the goal, Q-P, Q-R and Q-S of the spec say the rule since, in a commit
+  of their own; the manual too.
+- **M-26 — the rows on the module as it is now (10:40 to 10:45).** `p3i3-rows-5.log`: 26 pass (14 s). `p3i3-rows-client-2.log`:
+  2 pass, 1 fail — the row of a file left by a session before wrote its file by hand AFTER the daemon had started, and
+  the editor reads the file when it starts: the row was written for the old rule; it writes the file before its daemon
+  starts since. `p3i3-rows-client-3.log`: 3 pass. `p3i3-rows-6.log` (the row of the status line added): 27 pass.
+  `p3i3-red-first-5.log` (10:45, the clone of main at `21b450f3`, the copies in): that new row alone, red (no second line
+  in a file that is not there). The rows are 30: 27 in the editor of the process and 3 through the real client.
+- **M-27 — slips of the tab after M-22, named so that none is read as a defect of the editor.** (1) The print of the
+  probe called `.slice` on a value that was undefined (it was the fact sought), and asked for a name that does not exist
+  (`editor-focus`): two runs of the copy lost. (2) A parenthesis one too many put back in the table of the search (read
+  in the diff against main before the rows ran). (3) Two counts by hand in the guards of the list of mutants (10 for 8;
+  4 for 3): each refused, each corrected against the list. (4) The generator of the probe E was written and removed in
+  the same ten minutes (its one text differed from the copy): the copy is the evidence, the generator is gone.
