@@ -1,9 +1,3 @@
-# #851 — the datatable, piece 1 (markdown/datatable.tlisp): the rename of the agenda and the flat view. The inventory reads every defun whose name begins with markdown-, exported or not: the 97 of the module (markdown-agenda, the alias of the old name, among them) stand here. Its exported variables are not defuns and stand in no inventory of functions.
-# #840 — the tags of a Markdown buffer coloured (markdown/tags.tlisp): one command (markdown-tags-fontify-buffer), two functions that are not commands and are exported (markdown-tag-faces-set, markdown-tags-fontify), and eight helpers named markdown-tags-… or markdown-tag-face-of (the inventory reads every defun whose name begins with markdown-, exported or not).
-# #826 — the agenda of the headings that carry a state tag: its eight public functions were renamed by #851 with the module (markdown/agenda.tlisp became markdown/datatable.tlisp): the four commands markdown-datatable, markdown-datatable-jump, markdown-datatable-quit, markdown-datatable-refresh; the two setters markdown-datatable-folders-set, markdown-datatable-state-tags-set; the two scans markdown-datatable-scan-folders, markdown-datatable-scan-text. The helpers of the module are named markdown-datatable- too since #851 (the inventory reads every defun whose name begins with markdown-).
-# #690 piece 2 — the preview of a list: markdown-tag-table joins the public functions (the table of the list of the tags, found by name through the completion stack). Its two helpers of the list are named tag-known-p and tag-rows-build (no markdown- prefix: they are not commands).
-# #691 — the index of a buffer: markdown-heading-at, markdown-heading-level and markdown-headings-flat join the public functions of the markdown (navigation.tlisp asks the one scanner of the headings). The note of #681 before this one said that the defuns the pieces before added are written as the sources have them.
-# #499 — the answers of the three commands that asked through read-string are taken by their own functions: markdown-insert-link-accept-url, markdown-insert-link-accept-text, markdown-insert-link-to-file-accept and markdown-rename-note-accept join the public functions. No command enters (the commands stay the 282).
 markdown-agenda
 markdown-align-table
 markdown-align-tables-in-buffer
@@ -33,6 +27,7 @@ markdown-datatable-by-name
 markdown-datatable-clear-buffer
 markdown-datatable-cut
 markdown-datatable-display-other-window
+markdown-datatable-draw
 markdown-datatable-drop-count
 markdown-datatable-ellipsis-toggle
 markdown-datatable-ensure-buffer
@@ -41,12 +36,22 @@ markdown-datatable-fence-closed-p
 markdown-datatable-fence-opened
 markdown-datatable-fields-of
 markdown-datatable-file-of
+markdown-datatable-filter-accept
+markdown-datatable-filter-ask
+markdown-datatable-filter-candidates
+markdown-datatable-filter-clear
+markdown-datatable-filter-known-tags
+markdown-datatable-filter-open-prompt
+markdown-datatable-filter-table
+markdown-datatable-filter-term-of
 markdown-datatable-first-column
 markdown-datatable-first-lines
 markdown-datatable-first-row
 markdown-datatable-folders-of
 markdown-datatable-folders-set
 markdown-datatable-goto-row
+markdown-datatable-group-kept-p
+markdown-datatable-groups-kept-p
 markdown-datatable-half-page-down
 markdown-datatable-half-page-up
 markdown-datatable-heading-of-line
@@ -59,8 +64,11 @@ markdown-datatable-keys
 markdown-datatable-last-column
 markdown-datatable-last-row
 markdown-datatable-line-map
+markdown-datatable-make-matcher
 markdown-datatable-mark-of
 markdown-datatable-markdown-files
+markdown-datatable-name-char-p
+markdown-datatable-name-run
 markdown-datatable-next-row
 markdown-datatable-not-a-key
 markdown-datatable-once-p
@@ -72,6 +80,7 @@ markdown-datatable-packed
 markdown-datatable-pad
 markdown-datatable-page-left
 markdown-datatable-page-right
+markdown-datatable-parse-matcher
 markdown-datatable-pieces
 markdown-datatable-place
 markdown-datatable-place-after
@@ -103,12 +112,14 @@ markdown-datatable-state-tags-set
 markdown-datatable-states
 markdown-datatable-strings-p
 markdown-datatable-tag-names-p
+markdown-datatable-tags-for-match
 markdown-datatable-tags-of
 markdown-datatable-take-over
 markdown-datatable-task-lines
 markdown-datatable-task-under-cursor
 markdown-datatable-tasks-of
 markdown-datatable-tasks-of-file
+markdown-datatable-terms-of-run
 markdown-datatable-text-of
 markdown-datatable-title-lines
 markdown-datatable-top-line
