@@ -4995,8 +4995,11 @@ the files the view scanned carry, in the order they first appear.  The
 completion matches the last term of the string only -- the words of the
 match string are never completed -- and it is fuzzy and
 case-insensitive; ‘Tab’ puts the tag under the selection into the
-string, and Enter takes the string as it stands.  The strings that were
-accepted are kept: ‘M-p’ and ‘M-n’ walk them in a later prompt.
+string, and Enter takes the tag under the selection, or the string as
+typed when no candidate is offered.  The strings that were accepted are
+kept: ‘M-p’ and ‘M-n’ walk them in a later prompt.  An answer that did
+not stand -- a string the grammar refused, the empty string that cleared
+-- is not kept: the history holds what was accepted alone.
 
    The folders are set in the init file (*note Configuration::) with
 ‘markdown-datatable-folders-set’.  Until they are set, the datatable
@@ -6311,13 +6314,13 @@ Node: Dired204979
 Node: Markdown211556
 Node: The Markdown Datatable243521
 Node: The filter of the view250789
-Node: The ADW View255961
-Node: Configuration262872
-Node: Plugin System270619
-Node: Frontends272819
-Node: Troubleshooting274893
-Node: Command Reference277362
-Node: Index283976
+Node: The ADW View256170
+Node: Configuration263081
+Node: Plugin System270828
+Node: Frontends273028
+Node: Troubleshooting275102
+Node: Command Reference277571
+Node: Index284185
 
 End Tag Table
 

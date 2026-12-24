@@ -5382,9 +5382,12 @@ the files the view scanned carry, in the order they first appear.
 The completion matches the last term of the string only --- the words
 of the match string are never completed --- and it is fuzzy and
 case-insensitive; @kbd{Tab} puts the tag under the selection into the
-string, and Enter takes the string as it stands.  The strings that
-were accepted are kept: @kbd{M-p} and @kbd{M-n} walk them in a later
-prompt.
+string, and Enter takes the tag under the selection, or the string as
+typed when no candidate is offered.  The strings that were accepted
+are kept: @kbd{M-p} and @kbd{M-n} walk them in a later prompt.  An
+answer that did not stand --- a string the grammar refused, the empty
+string that cleared --- is not kept: the history holds what was
+accepted alone.
 
 The folders are set in the init file (@pxref{Configuration}) with
 @code{markdown-datatable-folders-set}.  Until they are set, the
