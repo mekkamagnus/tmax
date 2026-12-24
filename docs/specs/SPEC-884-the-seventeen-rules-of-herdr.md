@@ -121,6 +121,16 @@ read the same thing, and the translator itself refuses to write data that droppe
   `accept edits`); the state of a mode of permission is not a rule of herdr. If a user asks for
   it, it is a manifest of tmax of its own (TMAX_OWN), not this piece.
 
+- The sweep leaves two untracked files in the worktree it runs in (`daily/<date>.md` and
+  `test-markdown-full.tex`, written at 20:09 by the sweep of the chain): removed by their literal
+  names here; a playbook writes into the folder of the tree.
+- herdr 2026.10.11.1 reads the three screens of a turn of Claude Code 2.1.329 as `working` or `idle`
+  too (its `contains` keeps the case; the footers 2.1.329 writes begin with a capital): upstream
+  of tmax; tmax carries three rules of its own for them.
+- The cost row of piece 1b (`C-7b`, under 40 ms) is red beside the full suite under a load of 28
+  and green alone (5 to 15 ms): a bar that a loaded machine breaks — for the lead, with #497, #807,
+  #839 and the others of the 14 names of chance.
+
 ## Where the rest is
 
 - The record of the run: `RECORD-884-the-seventeen-rules-of-herdr.md`.

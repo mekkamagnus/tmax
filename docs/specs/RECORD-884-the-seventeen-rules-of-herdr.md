@@ -113,10 +113,6 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
 - **M-11 — the private folders of the measures** are named in `.private-folders-of-811e.txt` of
   the worktree (the kit reads it); the folder of the tree of main of M-4 is on the list too.
 
-## Evidence
-
-*(the runs of the end: the suite under the lock, the sweep, the mutation walk)*
-
 ## Rounds
 
 ### Round 1
@@ -136,41 +132,6 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
   "the ends trimmed" where herdr trims nothing but the horizontal rules (F-8); a no-op line and a
   stale comment (F-9); the manual said "eight regions" and "the manifest of the agent" (F-10); a
   comment said done where the engine answers idle (F-11).
-
-## Corrections (after round 2; each says what it corrects)
-
-- M-9, the permission bullet: it said the samples answer `working osc_title_working` or
-  `idle live_prompt_box`. CORRECTED: the 88 samples of the dialog in the permission paper
-  (080544) answer `idle osc_title_idle` (the title at rest, ✳); the turn before the prompt is the
-  one that answered `working`. The label `live_prompt_box` belongs to the samples of the fetch
-  and question papers (ten and ten, the box of the prompt over an empty screen while the dialog
-  stands above it).
-- M-9, the heading sentence: it said "every one on the MANUAL mode"; two of the papers (054819,
-  055619) are runs of the AUTO mode named nowhere. CORRECTED: the papers of the dialogs of the
-  round 1 fixture are the manual-mode ones (080544, 055945, 061709); 053944, 054819 and 055619 are
-  the earlier runs of the auto mode kept for the screens they show (the turn, the check of the
-  gateway); 055619 shows a turn that ran without a prompt.
-- M-9, the background bullet: it said "the line is read when the title is at rest (✳, 250)". The
-  one sample at rest with the line on the screen (06:32:42.954) answers `idle live_prompt_box`:
-  the turn had ENDED above the box by then. CORRECTED: the line is read (working, 965 over the
-  title at rest) in the samples the probe of the session fed (the rows of the paper with the title
-  ✳ given by hand); no sample of the paper itself holds that combination.
-- M-9, the fetch bullet: the ten samples `idle live_prompt_box` of the WebFetch paper (06:01:34
-  to 06:01:59) were not said. SAID: the box of the prompt (950) reads idle over an empty screen
-  while the dialog stands above the box — herdr's own answer, the reason the rules of tmax sit at
-  960.
-- M-9, the titles: a title in a sample is read in a call APART from its state
-  (`GRADE/811e/capture.test.ts`): three samples hold a spinner title beside the answer of the
-  title at rest. The reading of a sample is the state of ONE call, its title of ANOTHER.
-- M-12: the numbers stand; the row of the suite read 5.22 ms by call at the head after the fixes
-  (log `round-2-agents`), under the bar of 40.
-- **M-13 — the class that a dash ends, measured.** A first reading said `[─-]` under the flag u
-  is an out-of-order range that matches its two ends only. WRONG WORDS, right conclusion: a dash
-  FIRST or LAST in a class is a literal member in JavaScript as in Rust — `[-─]` is the two
-  characters, no range, nothing between. Measured on 2026-12-24 (`K` 0x4B does not match `[-─]`;
-  `-` and `─` do). The rows of kiro/tool_approval_edit pin it; the no-op line the first commit
-  carried (`replaceAll("─-]", "─-]")`) is gone (F-9 of round 1, the round 2 grader confirmed the
-  wording).
 
 ### Round 2
 
@@ -208,6 +169,41 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
      template removed.
 - The commit of the fixes: `1a83ec4a` (+ the record corrections and M-13 in the same commit).
 
+## Corrections (after round 2; each says what it corrects)
+
+- M-9, the permission bullet: it said the samples answer `working osc_title_working` or
+  `idle live_prompt_box`. CORRECTED: the 88 samples of the dialog in the permission paper
+  (080544) answer `idle osc_title_idle` (the title at rest, ✳); the turn before the prompt is the
+  one that answered `working`. The label `live_prompt_box` belongs to the samples of the fetch
+  and question papers (ten and ten, the box of the prompt over an empty screen while the dialog
+  stands above it).
+- M-9, the heading sentence: it said "every one on the MANUAL mode"; two of the papers (054819,
+  055619) are runs of the AUTO mode named nowhere. CORRECTED: the papers of the dialogs of the
+  round 1 fixture are the manual-mode ones (080544, 055945, 061709); 053944, 054819 and 055619 are
+  the earlier runs of the auto mode kept for the screens they show (the turn, the check of the
+  gateway); 055619 shows a turn that ran without a prompt.
+- M-9, the background bullet: it said "the line is read when the title is at rest (✳, 250)". The
+  one sample at rest with the line on the screen (06:32:42.954) answers `idle live_prompt_box`:
+  the turn had ENDED above the box by then. CORRECTED: the line is read (working, 965 over the
+  title at rest) in the samples the probe of the session fed (the rows of the paper with the title
+  ✳ given by hand); no sample of the paper itself holds that combination.
+- M-9, the fetch bullet: the ten samples `idle live_prompt_box` of the WebFetch paper (06:01:34
+  to 06:01:59) were not said. SAID: the box of the prompt (950) reads idle over an empty screen
+  while the dialog stands above the box — herdr's own answer, the reason the rules of tmax sit at
+  960.
+- M-9, the titles: a title in a sample is read in a call APART from its state
+  (`GRADE/811e/capture.test.ts`): three samples hold a spinner title beside the answer of the
+  title at rest. The reading of a sample is the state of ONE call, its title of ANOTHER.
+- M-12: the numbers stand; the row of the suite read 5.22 ms by call at the head after the fixes
+  (log `round-2-agents`), under the bar of 40.
+- **M-13 — the class that a dash ends, measured.** A first reading said `[─-]` under the flag u
+  is an out-of-order range that matches its two ends only. WRONG WORDS, right conclusion: a dash
+  FIRST or LAST in a class is a literal member in JavaScript as in Rust — `[-─]` is the two
+  characters, no range, nothing between. Measured on 2026-12-24 (`K` 0x4B does not match `[-─]`;
+  `-` and `─` do). The rows of kiro/tool_approval_edit pin it; the no-op line the first commit
+  carried (`replaceAll("─-]", "─-]")`) is gone (F-9 of round 1, the round 2 grader confirmed the
+  wording).
+
 ## The walk of the end (at the bar)
 
 The mutants of the piece (GRADE/811e/mutations.ts, 14 written, one obsolete): every one run at the
@@ -233,3 +229,74 @@ of the translator regenerates the data before the rows run). Thirteen killed, on
   data the rows read. The walker was fixed (it regenerates and restores the data for a mutant of
   the translator) and T5 was run again — killed by the row of the dialog with a row under the
   footer. The logs of every mutant: GRADE/811e/logs/walk-<id>.log.
+
+## Evidence
+
+The runs of the end, each number read from its log under `GRADE/811e/landing/` and
+`GRADE/811e/logs/` (not committed; a copy is with the papers of the tab).
+
+### The chain c1 (under the lock, 2026-12-24 from 19:26:58 to 20:12:43, on `dea68378`)
+
+- The lock was taken at 19:26:58 after a wait behind the baseline of `b7bafeb7` and the two runs of
+  the DT852 tab. **The load when the suite began was 10.16, 22.70, 28.73** (`c1-chain.log`).
+- **The full unit suite once** (`c1-chain-suite.log`): 10,274 pass, 32 fail, 10 skip; 10,317 rows
+  across 514 files in 2,245 s.
+- **The compare by name** with the baseline of `c72dab54` (the nearest ancestor of the branch point
+  with a baseline; `c1-compare-c72dab54.log`): **18 as on main, 14 new, 4 gone**. Every one of the
+  14 new names ran ALONE on a tree of `c72dab54` under the runner: **0 red there**. Thirteen of them carry the mark "green
+  alone on c72dab54: red only with its file" (a row red beside the rest of its file, green alone).
+- **The 14 new names ran alone on the branch too** (`logs/chain-c1-new-alone.log`: the ten files
+  that hold them, each alone): nine green; **one file red, and it was the piece's**: the two rows R2
+  of `description-rules-447.test.ts` — two docstrings of `editor/agents/state` named `#884` ("the
+  seven of #884", "or nil: #884"). A description names no issue (R2). FIXED in `e32ad148` (two
+  words); the row green after it. The other 12 names are rows of chance under that load, green
+  alone on the branch and on main: three of `#497` (the horizontal scroll through the real client),
+  three of `#807` (the completion at point through the real client), one of `#341`, one of
+  `#447`, one of `#839`, one of `SPEC-448`, the file of `BUG-16`, the contract of the awaited
+  startup — **and the row of the cost of piece 1b** (`C-7b`, under 40 ms): red under a load of
+  28, 5 to 15 ms by call when the file runs alone (the bar is 40).
+- **The sweep once** (`c1-chain-sweep.log`): 66 passed, 1 failed — `eval-47-tabs-viewport-misc`,
+  red on main since the record of piece 3 (not this piece's).
+- **The three typechecks**: exit 0 each (`c1-chain-typecheck-*.log`).
+- The sweep left two untracked files in the worktree (`daily/2026-12-24.md` and
+  `test-markdown-full.tex`, both written at 20:09): removed by their literal names. A point for the
+  lead (under "Out of this piece").
+
+### The rebase and the lighter set (2026-12-25, on `e32ad148`)
+
+Main moved twice while the piece ran: `b7bafeb7` (the engine) before the chain, and `29449c88`
+(#852, the filter of the datatable) after it. The delta `b7bafeb7..29449c88` (13 files) has **no
+file in common with the piece**. So the landing is on the LIGHTER SET (the word of the lead of
+2026-12-23 at 10:25, B), not the whole suite again:
+
+- **Fifteen files alone, each through the runner** (`logs/landing-lighter-e32ad148.log`): the
+  five files of the agents (piece 4 45 pass; piece 1b 39; the list 21; the hooks 40; the ledger 26),
+  the descriptions (447: 15), the two test files #852 brought (49 and 31), the four readers of the
+  inventories (429: 23; 428: 19; 393: 25; 425: 32), the registry (12), the guard of the scripts (11)
+  and the control of the agents (14): **15 of 15 files exit 0**.
+- **The four checks**: `typecheck:src`, `typecheck:test`, `typecheck` exit 0;
+  `bun run build` exit 0; `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`
+  exit 0.
+- **The sweep once under the lock** on the rebased head (s2): see the line the tab adds below.
+- **The whole unit suite did NOT run again on `e32ad148`**: said here, with why (the delta of the
+  rebase touches nothing of the piece; the fix after the chain is two words of two docstrings, and
+  the row that reads descriptions is green).
+
+### The commits of the piece (rebased: the shas the record named before the rebase are gone)
+
+The record names commits by their sha as it read them. Two rebases moved every one of them; by
+subject, on the head that lands: the first change `b4dea176` (was `95dca849`), the spec and the
+record `57d8290e` (was `2be32146`), the regexp read of a rule line `ea9a197b` (was `22a38e80`),
+M-12 `fd0f5906`, the class measured `1ccb4022`, F-9 `5f6e27f1` (was `eee34272`), the fixes of
+round 1 `f57a8749` (was `cd293611`), the rounds in the record `5a362010` and `22494281`, the
+walk `a3676f4b` (was `dea68378`), the fix of the two docstrings `e32ad148`.
+
+### What this piece did not do (said once, here)
+
+- No turn of Claude Code 2.1.329 drew its progress bar in the captures: **no OSC 9 was ever fed by a
+  real program** in this piece. The six rules of the progress stand by the rows that feed the bytes
+  by hand (the terminal, the facts, the engine) and by the words of each rule.
+- kiro, copilot, letta, grok and qwen were not run: no login on this machine for qwen, the four
+  others are not installed (Q-1 of the spec).
+- Codex was not run in this piece: its five carried rules are proven from the words of each rule
+  (the row of C-8), not on a real capture.
