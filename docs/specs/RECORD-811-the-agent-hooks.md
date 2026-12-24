@@ -722,4 +722,149 @@ A fresh session (the lead started it at 03:03). The clock is that of the shell o
 - **Main moved during the round** (to `c72dab54` at 08:21: the search of the REPL's history, and the step 9 of the
   engine): the branch is rebased onto it before the heavy runs of the end, on the head that lands.
 
+## The chain of the end (`e2`) and what it found — 2026-12-24, 08:39 to 10:26; its fixes to `c23307a6`
+
+The loop stopped at round 2 (9). The chain ran ONCE under the lock of the machine on `a3b6f9a7` (twenty commits from
+main `c72dab54`): `GRADE/811d/landing/e2-*`. One holder of the lock the whole time, read twice while it ran (ADW881
+waited in the queue from 09:41). **Its first start, `e1` (08:36:34), was ended by the tab at 08:38** by the pid of its
+take, its start time read first: the walk refused at its first line — the mutant I1 still named the count of the
+callables of before the second rebase. The list of mutants is checked again after every rebase.
+
+- **M-34 — the walk of the 77 mutants** (`e2-chain-mutations.log`, 08:39:12 to 09:40:27, the load 32 at its start):
+  **73 killed, the control GREEN** (each of the eleven files of rows alone), **4 stood** — H8, T6, S2, I5. Each was
+  read in its own log, then measured in a disposable copy of the head outside the worktree (`/tmp/c811d-s-t`, made
+  while the chain still ran: no tracked file of the worktree was touched before the chain ended):
+  1. **H8 — "the hook ends at a guard with its stdin unread": a row was missing.** The row of the three guards writes
+     a payload of a few hundred bytes, which fits in a pipe before the hook ends, so it cannot see it. Measured three
+     times by size: on the hook as it is a payload of 2 MB or 8 MB ends its write and the hook exits 0; on the mutant
+     the write is refused (`EPIPE: broken pipe, write`) and the hook does not exit 0. **Row**: a payload of 2 MB,
+     its write awaited. **Red on the mutant** (0 pass, 1 fail), green on the head.
+  2. **I5 — "the entry of the reference names the command wrong": a row was missing.** The file of the piece read no
+     manual (the file of the reference, `tlisp-reference-469`, checks no name of this piece). **Two rows**: the four
+     entries named EXACTLY (a name that is only the prefix of another is not the entry: `agent-hooks-installx` would
+     have passed a search by prefix) and the built `.info` under the head of each line; and nineteen sentences of the
+     entries that say what the rows proved. **Red on the mutant** (0 pass, 2 fail).
+  3. **S2 — "the policy of the method is not readonly": the row first written for it stayed GREEN on the mutant.**
+     The table of the policies of the router is a DECLARATION: no code reads it (the sync calls live in the
+     handlers), so the calls alone cannot see a wrong word in it. The row, in `server-frame-sync.test.ts`, reads the
+     word AND the calls (zero sync before and after, with a frame and without one). **Red on the mutant** (9 pass,
+     1 fail). In that file's fixture the HOME of the account is put back after the editor starts, and the store of
+     the reports is written under the HOME the process names at that moment: **the row names its private HOME for
+     its calls alone** and resets the service after them.
+  4. **T6 — "a setting given as `undefined` reaches the child": STANDS; a check the rows cannot see.** Measured
+     (`GRADE/811d/scratch-undefined-env.ts`, `scratch-undefined-pty.ts`): Bun itself leaves a setting given as
+     `undefined` out of the environment of the child, with a terminal and without one. The line of `pty.ts` changes
+     nothing for the child; it stays as the statement of the contract of the option (its doc says so), and the row
+     that proves the contract is the row of the child (`C-1 an editor that names no socket …`).
+- **M-35 — the suite** (`e2-chain-suite.log`, 09:40:27 to 10:17:11): **10195 pass, 27 fail**, 10233 tests in 511
+  files. **Compared by name with the baseline of `21b450f3`** (`e2-compare-21b450f3.log`: main `c72dab54` has no
+  baseline; `21b450f3` is its nearest ancestor that has one, ONE commit before): **17 as on main, 6 gone, 10 new**;
+  the ten ran alone in a clone of that tree (made by the chain at `…/T/c811d-21b450f3/m`): none red there. The ten:
+  - **Two were the piece's own, and are fixed:**
+    - **The method had no class in the scheduler.** `T1 … CC1: the table covers exactly the methods the router
+      knows` (`scheduler-owner.test.ts`) was red: the piece had put `agent-report` in the router without a line in
+      the table of the classes (`src/editor/runtime/scheduler.ts`, whose comment asks: "a method that is added
+      there has to have its class here"). No code reads that table today (the owner of the scheduler comes with
+      step 8 of the engine), so the reports were delivered; the scheduler would have known no class for the
+      method. **Fix**: `"agent-report": "none"` — no editor: its handler hands the payload to the service of the
+      reports (as `confirmation/mediate`). The file of rows counts 26 methods and 28 entries and sends one real
+      report. Three mutants: the line taken out, `editor`, `published` (S4, S5, S6) — each red on its row. The
+      file was not among the neighbours: it reads the router by its IMPORT, and the search of the neighbours was by
+      the name of a file (`router|rpc|protocol|sync|method`).
+    - **The line of the count of the callables carried the history TWICE.** `#851: the rename (C-1) … names the
+      agenda` was red on `test/unit/tlisp-repl-393.test.ts:429`: each of the two rebases had settled its conflict by
+      keeping the line of the branch and appending the rest of the line of main after it (6,794 characters); the
+      first copy kept `agenda-spans-of`, a name #851 forbids. **Fix** (`GRADE/811d/line-429-811d.ts`, which
+      refuses unless the line is exactly the sentence of the piece, the line of `435eac8c` from its second
+      sentence, and the line of main): the line of main with the one sentence of the piece in front (3,730
+      characters). The sentence said "the 1782 of main" where main counts 1778: it says now what the row measured.
+  - **Eight were rows of the real client or of the runner, red under the load of the suite (67 at 09:48), each run
+    ALONE on the head TWICE** (`logs/new-names-alone-1.log`, `-2.log`, 10:42 to 10:49): six files **green twice** —
+    `alt-chord-399` 40/40, `definition-source-426-real` 2/2, `hscroll-497-client` 24/24 (its two names),
+    `terminal-view-681` 21/21, `at-point-popup-client-807` 9/9, `capture-size-411` 58/58. **`run-bounded.test.ts`
+    is red twice alone — on ANOTHER row of its own** ("endTreeOfPid signals neither a group nor a pid of a leader
+    whose pid reads as another's": three children too few ended), its row of the suite (SIGHUP, exit 129) green
+    alone; **and red twice alone on the same row on the tree of the base** (`logs/run-bounded-on-base-1.log`). The
+    branch touches nothing under `scripts/`: a row of chance of that file, as on main.
+- **M-36 — the sweep** (`e2-chain-sweep.log`, 10:17:11 to 10:24:09): **66 passed, 1 failed** —
+  `eval-47-tabs-viewport-misc.yaml`, at its step "when run inside the tmax repo the github remote resolves"
+  (`has-remote` not found): the same playbook at the same step in every sweep of the pieces of this tab (eight logs
+  before this one), red on main too (RECORD-811 of piece 1b, RECORD-851). **A fault of the tab beside it**: two runs
+  of the file of the piece in the disposable copy (10:22 to 10:24) overlapped the sweep — no tracked file was
+  touched, but the load of the sweep was not the sweep's alone; the sweep runs again on the head that lands
+  (`s1`, under the lock). The sweep left `daily/2026-12-24.md` and `test-markdown-full.tex` in the worktree (the
+  playbook of markdown): both read, each removed by its literal name.
+- **M-37 — the typechecks**: `typecheck:src`, `typecheck:test`, `typecheck` exit 0 (10:24:09 to 10:25:36).
+- **M-38 — the cost, under the lock, with the load in its log** (`e2-chain-cost.log`, 10:25:36 to 10:25:50; the load
+  9.94 / 13.22 / 24.20 at its start, 9.22 / 12.90 / 23.89 at its end; tmax from its SOURCES):
+  1. the merge: `agent-reports` of one terminal **14 µs a call** (2000 calls; the store in the memory); ONE read of
+     the table of processes by a call of `agent-of-terminal` — 146,623 µs without a report, 170,894 µs with a stop
+     report standing (20 calls each; `terminal-facts` of one terminal 149,250 µs);
+  2. the daemon answers `agent-report` (200 calls, each answer writing the store): **min 410 µs, median 553 µs, p95
+     896 µs**; a ping on the same socket: median 68 µs;
+  3. the chain of the hook, five times by name of the client: **by `tmaxclient` 65 to 84 ms**; **by the launcher
+     `tmax` 171 to 195 ms** (by `tmaxclient` the first wall time was 565 ms and the four after it 68 to 84 ms; by
+     `tmax` the five are within 24 ms of each other).
+
+**After the chain, on the worktree** (the fixes applied by two scripts that refuse what they do not recognise, and
+the two files of rows copied from the copy after a diff against the head): `logs/after-chain-1.log` (10:34 to 10:40),
+twelve files alone — **eleven exit 0**: the file of the piece **40 pass, 0 fail** (37 rows and the three new ones),
+`server-frame-sync` 10/10, `scheduler-owner` 27/27, `tlisp-repl-393` 25/25, `server-rpc-router`, 429, 428, the
+registry, the frozen list, `tlisp-reference-469` 30/30, the guard 29/29; `markdown-datatable-851` 48 pass, 1 fail —
+its row of the rename GREEN, another row of it red once ("THE REAL PATH … at 100 columns"), then **green twice**
+(`logs/after-chain-1b.log`: 49/49, 49/49). **The three typechecks exit 0** (`logs/after-chain-typecheck-*.log`,
+10:52 to 10:54). Committed as **`c23307a6`** (twenty-one commits from main).
+
+- **M-39 — the walk on the committed head `c23307a6`** (`landing/w2-walk.log`, the logs `logs/mutations-w2/`, under
+  the lock from 11:10:52 to 11:22:49, 10m58s; it waited in the queue behind ADW881 from 10:55:08): **the control
+  GREEN on twelve files** (the file of the piece 40/40); **H8 killed** (39 pass, 1 fail), **S2 killed** (9 pass, 1
+  fail), **S4 killed** (14 pass, 13 fail), **S5 killed** and **S6 killed** (26 pass, 1 fail each). **T6 stands**, as
+  measured (M-34). **I5 stood there, and the cause was the kit's**: the mutant still named its old file of rows
+  (`tlisp-reference-469`, which reads no name of this piece); its row was in the file of the piece, where it had been
+  seen red at 10:26. Its list is corrected (`[the file of the piece, the file of the reference]`), and one mutant
+  was added for each of the other three entries of the reference (I7 `json-edit-file`, I8 `agent-reports`, I9
+  `tmax-agent-hook-path`: 83 mutants, every text found once).
+- **M-40 — the sweep on `c23307a6`** (`landing/s1-sweep.log`, under the lock from 11:22:38 to 11:28:38, ALONE —
+  it waited in the queue behind ADW881 and `w2`): **66 passed, 1 failed (406 s)** — `eval-47-tabs-viewport-misc`
+  at its step of the remote of git, as on main and as in the chain (M-36). Its two leftovers removed again by their
+  literal names.
+- **M-41 — the four mutants of the reference, red on their row**: in the disposable copy that holds the files of
+  the committed head (its file of the piece and its `tlisp.texinfo` compared with `HEAD` first), each with the name
+  of its entry made wrong: **I5, I7, I8, I9 — 0 pass, 2 fail each** (the two rows of the reference). A first attempt
+  to run the four by the tool of the walk WITHOUT the lock (`w3`, 11:29 to 11:49) was ended by its limit of twenty
+  minutes: the tool runs the control of twelve files before the mutants it is asked for, and the load was 41 (the
+  baseline of main `c72dab54` of another tab ran); nothing of the mutants ran in it, its copy is listed for the
+  cleaning. **The same four are queued under the lock as `w4`** (`walk-some`, 11:51:06) behind two runs of the tab
+  of #839: its result is a line added below when it is read.
+
 ## Evidence (written once, at the end)
+
+**Written at 2026-12-24, 11:53. The piece lands at `GRADE: 9/10` (round 2, 08:15).**
+
+- **The heads.** The head of each round is in the section of that round. The chain ran on
+  `a3b6f9a7` (twenty commits from main `c72dab54`). **The head that lands is `c23307a6`** (twenty-one commits): the
+  head of the chain and ONE commit after it, the one the chain asked for (M-34, M-35).
+- **What ran on the head that lands:** the walk of the six mutants the chain left or added with the fix (`w2`:
+  five killed, one stands by measure) and its control of twelve files; the sweep once (`s1`: 66 passed, the one
+  failure of main); the three typechecks; twelve files alone and the eight new names alone twice; the content
+  check of the landing.
+- **What did NOT run again on the head that lands, and why: the whole unit suite.** The delta from `a3b6f9a7` (where
+  it ran once: 10195 pass, 27 fail, compared by name — M-35) is: one line in the table of the classes of the
+  scheduler, which no code reads today and whose ONE reader by import ran alone (green, and red before the line);
+  test rows in three files (each ran alone); a comment in an inventory (its file ran alone). No source of the editor,
+  of the daemon or of a client changed. (Lesson 75 of the tab: a commit of rows after the chain does not make the
+  suite run again; the three typechecks and the files that can see the delta did.)
+- **The walk, once, whole**: 77 mutants on `a3b6f9a7` (`e2`): 73 killed, 4 stood — two by a row that was missing
+  (written), one by a declaration no code reads (its row reads the word now), one that stands by measure (T6). On
+  `c23307a6` (`w2`): the six others killed. The three mutants added after `w2` (I7 to I9) and I5 with its list
+  corrected: red on their row in the copy (M-41); `w4` under the lock says it on the head when it is read.
+- **The real agents** (C-6, C-7): M-25 to M-29 — Claude Code 2.1.329; Codex 0.178.0 with a local stand-in for the
+  model, its hooks trusted once by the person.
+- **The cost** (C-9): M-38, under the lock, the load in its log.
+- **The sweep**: once on `a3b6f9a7` (beside two runs of the tab: M-36) and once alone on `c23307a6` (M-40): the same
+  66 passed and the same one failure, `eval-47` at its step of the remote of git, red on main.
+- **The names of the suite against the baseline of main** (`21b450f3`, one commit before main): 17 as on main, 6
+  gone, 10 new — two the piece's and fixed, eight rows of chance (M-35).
+- **Not measured**: a turn of Codex on the model of the account (Q-5); the compiled binary (the cost ran from the
+  sources; `tmaxclient` is not on the PATH of the account, so the hook goes through the launcher, 171 to 195 ms a
+  report).
