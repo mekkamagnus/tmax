@@ -33,10 +33,10 @@ read the same thing, and the translator itself refuses to write data that droppe
   with # are not patterns — outside a class of characters); `\A` and `\z` become `^` and `$`, and
   under the multi-line flag (m), where `^` and `$` match at every line, the two look-arounds
   `(?<![\s\S])` and `(?![\s\S])` that hold at the start and at the end of the text alone. The flag
-  u is always kept (an escape `\u{…}` keeps its range: the classes of the spinners). A class that
-  a character of the plane of symbols opens and a dash that ENDS it closes is a range of a thousand
-  characters in JavaScript under u and TWO MEMBERS in the regex of Rust (what herdr reads: a dash
-  that ends a class is a member): it is closed on the dash.
+  u is always kept (an escape `\u{…}` keeps its range: the classes of the spinners). A class
+  that a dash ENDS (`[─-]`, the rule of kiro) is two members in JavaScript as in Rust — a dash
+  first or last in a class is a literal, never the end of a range; nothing is rewritten for it
+  (MEASURED, RECORD-884 M-13).
 - **The terminal keeps the progress** (`src/core/terminal-manager.ts`): the last payload of an
   OSC 9, its characters of control dropped and cut at 256 characters (the sanitizer of herdr),
   beside the title; the same reader of the sequences (whole at every cut of the stream) reads it.
@@ -94,7 +94,12 @@ read the same thing, and the translator itself refuses to write data that droppe
   (a)** — the rules are data carried from herdr, the vectors are herdr's own; a capture of each
   agent can be added where it runs. State: DECIDED 2026-12-24 (the line of the tab
   `WHICH713: POINTS FOR THE LEAD #884` at 13:49, go on at once on the recommended option).
-- **Q-2** The OSC 9 of Claude Code 2.1.329 is emitted only while a progress bar is drawn (the
+- **Q-2 (asks)** The three rules of tmax of this piece (960) sit UNDER the title of a turn
+  (1100, the ranking of herdr): on a dialog that waits while the title still spins, tmax answers
+  `working` for as long as the spinner turns. (a) leave: herdr reads the same, the state takes
+  back at the title at rest (✳, 250); (b) raise the three rules over the title of a turn. That
+  changes what herdr says. **Recommended (a)**. State: open.
+- **Q-3** The OSC 9 of Claude Code 2.1.329 is emitted only while a progress bar is drawn (the
   setting `terminalProgressBarEnabled`, default true): in the captures of this piece the five
   turns held NO OSC 9 (the bar of the gateway of the account is not drawn). (a) leave: the rules
   read the progress when a program writes it, and claude writes it when its bar runs; (b) find a

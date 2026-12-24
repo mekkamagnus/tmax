@@ -282,14 +282,20 @@ Nothing for another region."
          (agent-last (string-to-number (substring region 8 (- (length region) 1))) (agent-non-blank lines)))
         ;; the rows up to the END of the Nth from the top that is not blank; nothing when there are fewer than N
         ((string-prefix-p "top_non_empty_lines(" region)
+         ;; herdr: the rows up to the END of the Nth non-blank row — the LAST non-blank when there are
+         ;; fewer than N (measured on the screens of codex: fewer than 20 rows, the region is all of them)
          (let ((count (string-to-number (substring region 20 (- (length region) 1)))) (seen 0) (end nil) (i 0) (rest lines))
-           (while (and (not (null rest)) (null end))
+           (while (not (null rest))
              (if (agent-not-blank-p (car rest))
                  (setq seen (+ seen 1)))
              (setq i (+ i 1))
              (if (= seen count) (setq end i))
              (setq rest (cdr rest)))
-           (if end (agent-take end lines))))
+           ;; no Nth non-blank row: the rows up to the last non-blank (nil when the screen has none)
+           (if end
+               (agent-take end lines)
+             (let ((last (agent-last-where (lambda (line) (agent-not-blank-p line)) lines)))
+               (if last (agent-take (+ last 1) lines))))))
         ;; the rows after the last line of a prompt of Codex; every row when there is none
         ((equal region "after_last_prompt_marker")
          (let ((last (agent-last-where (lambda (line) (agent-codex-prompt-line-p line)) lines)))

@@ -7033,31 +7033,32 @@ which also puts what it writes into a buffer.
      ‘agent-list’, orders its rows by it) and ‘session’ (the session id
      the agent reported through its hook, or ‘nil’ when it reported
      none: ‘agent-reports’).  The state is the one the manifest reads --
-     from the title, the progress (‘OSC 9;4’) and the screen (its eight
-     regions) -- or the one the report of the agent maps while that
-     report is the newest signal of its terminal (a turn that ‘Stop’
-     reported is ‘done’ even while the screen still shows a turn in
-     progress; the manifest takes back when the terminal writes again).
-     The events that mean a turn ended are the list
-     ‘agent-events-of-a-turn-end’ of the module ‘editor/agents/state’;
-     every other event maps no state.  A report made by ANOTHER agent on
-     the same terminal is not read: it is neither a state nor a session
-     of this one.  Without ID the answer is the list of the terminals
-     that run an agent; with ID, the hashmap of that terminal, or ‘nil’
-     when no agent runs there.  The identity of an agent is the PROGRAM
-     a terminal runs: the name of a program started by the shell of the
-     terminal or by a program it started (‘claude’, ‘codex’, ‘gemini’,
-     ‘pi’, ...), the name of the program alone, or under an interpreter
-     (‘node’, ‘bun’, ‘sh’, ‘bash’, ‘zsh’, ‘env’) the name of the program
-     it runs; never a path and never a word among its arguments.  A
-     trace on the screen is nothing: a shell that merely printed the
-     footer of Claude Code is no agent.  After the program of an agent
-     ended the terminal is no agent and is not in the list: no agent is
-     kept as exited.  The state (‘idle’, ‘working’, ‘blocked’, ‘done’ or
-     ‘unknown’) is what the program draws, read by the rules of a
-     manifest of data, one file by agent under ‘src/tlisp/core/agents/’:
-     the title the program set on the terminal first, then the lines at
-     the end of its screen.  Of the rules that match, the one with the
+     from the title, the progress (‘OSC 9;4’) and the screen (its
+     regions, the eleven shapes of the page of ‘agent-state-of’) -- or
+     the one the report of the agent maps while that report is the
+     newest signal of its terminal (a turn that ‘Stop’ reported is
+     ‘done’ even while the screen still shows a turn in progress; the
+     manifest takes back when the terminal writes again).  The events
+     that mean a turn ended are the list ‘agent-events-of-a-turn-end’ of
+     the module ‘editor/agents/state’; every other event maps no state.
+     A report made by ANOTHER agent on the same terminal is not read: it
+     is neither a state nor a session of this one.  Without ID the
+     answer is the list of the terminals that run an agent; with ID, the
+     hashmap of that terminal, or ‘nil’ when no agent runs there.  The
+     identity of an agent is the PROGRAM a terminal runs: the name of a
+     program started by the shell of the terminal or by a program it
+     started (‘claude’, ‘codex’, ‘gemini’, ‘pi’, ...), the name of the
+     program alone, or under an interpreter (‘node’, ‘bun’, ‘sh’,
+     ‘bash’, ‘zsh’, ‘env’) the name of the program it runs; never a path
+     and never a word among its arguments.  A trace on the screen is
+     nothing: a shell that merely printed the footer of Claude Code is
+     no agent.  After the program of an agent ended the terminal is no
+     agent and is not in the list: no agent is kept as exited.  The
+     state (‘idle’, ‘working’, ‘blocked’, ‘done’ or ‘unknown’) is what
+     the program draws, read by the rules of a manifest of data, one
+     file by agent under ‘src/tlisp/core/agents/’: the title the program
+     set on the terminal first, then the progress, then what its regions
+     read of the screen.  Of the rules that match, the one with the
      highest priority gives the state; when none matches the state is
      ‘idle’ and the label says so (‘blocked’ is strict on purpose).  A
      rule that throws (a pattern of an init that does not compile) gives
@@ -7089,19 +7090,19 @@ which also puts what it writes into a buffer.
      ‘"whole_recent_without_current_prompt_marker"’,
      ‘"prompt_box_body"’, ‘"last_non_empty_above_prompt_box"’ and
      ‘"after_last_horizontal_rule"’ -- cut the way the manifest of herdr
-     cuts them (a horizontal rule is a row of ‘`-'’ of which nothing
+     cuts them (a horizontal rule is a row of ‘─’ of which nothing
      follows, or of three or more before a text; a prompt of Codex is
-     looked for on the row as held: ‘`>'’ alone or begun with ‘`> '’; a
-     prompt of Codex that a marker row ‘bullet’, ‘black square’, ‘ballot
-     X’ or ‘check’ follows is no longer the current one).  The match is
-     ‘regex’ (a pattern of the text of the region as a whole, with
-     ‘regex-flags’), ‘line-regex’ (a pattern of one line, with
-     ‘line-flags’), ‘contains’ (every string, in the text, the case
-     kept), and ‘any’, ‘all’, ‘not’ of sub-conditions; every key a rule
-     has must hold, and a rule without a match matches nothing.  Of the
-     rules that match, the one with the highest priority wins, whatever
-     the order of the manifest; a rule without a priority has none (0);
-     of two of one priority that both match, the first in the manifest.
+     looked for on the row as held: ‘›’ alone or begun with ‘› ’; a
+     prompt of Codex that a marker row ‘•’, ‘■’, ‘✗’ or ‘✓’ follows is
+     no longer the current one).  The match is ‘regex’ (a pattern of the
+     text of the region as a whole, with ‘regex-flags’), ‘line-regex’ (a
+     pattern of one line, with ‘line-flags’), ‘contains’ (every string,
+     in the text, the case kept), and ‘any’, ‘all’, ‘not’ of
+     sub-conditions; every key a rule has must hold, and a rule without
+     a match matches nothing.  Of the rules that match, the one with the
+     highest priority wins, whatever the order of the manifest; a rule
+     without a priority has none (0); of two of one priority that both
+     match, the first in the manifest.
           (agent-state-of (hashmap "rules" nil) nil nil)                             ; => a hashmap: idle, the fallback
 
  -- Function: agent-manifest-for programs
@@ -11319,31 +11320,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes322005
-Node: Editor API --- Folds388486
-Node: Editor API --- Key Bindings399245
-Node: Editor API --- Modules399611
-Node: Editor API --- Hooks406390
-Node: Editor API --- Loading407180
-Node: Editor API --- Syntax408401
-Node: Editor API --- Major Modes429697
-Node: Editor API --- Minor Modes447286
-Node: Editor API --- Plugins453397
-Node: Editor API --- Windows454366
-Node: Editor API --- Registers455161
-Node: Editor API --- LSP455960
-Node: Editor API --- Navigation458129
-Node: Editor API --- Count Prefix476120
-Node: Editor API --- Dired476573
-Node: Editor API --- Replace487283
-Node: Editor API --- Indent488103
-Node: Editor API --- Miscellaneous488728
-Node: Editor API --- AST561108
-Node: Editor API --- Clipboard564677
-Node: Editor API --- Terminal & Viewport565414
-Node: Editor API --- Browse URL571501
-Node: Editor API --- Confirmations575849
-Node: Testing Framework593117
-Node: Index594496
+Node: Editor API --- Folds388541
+Node: Editor API --- Key Bindings399300
+Node: Editor API --- Modules399666
+Node: Editor API --- Hooks406445
+Node: Editor API --- Loading407235
+Node: Editor API --- Syntax408456
+Node: Editor API --- Major Modes429752
+Node: Editor API --- Minor Modes447341
+Node: Editor API --- Plugins453452
+Node: Editor API --- Windows454421
+Node: Editor API --- Registers455216
+Node: Editor API --- LSP456015
+Node: Editor API --- Navigation458184
+Node: Editor API --- Count Prefix476175
+Node: Editor API --- Dired476628
+Node: Editor API --- Replace487338
+Node: Editor API --- Indent488158
+Node: Editor API --- Miscellaneous488783
+Node: Editor API --- AST561163
+Node: Editor API --- Clipboard564732
+Node: Editor API --- Terminal & Viewport565469
+Node: Editor API --- Browse URL571556
+Node: Editor API --- Confirmations575904
+Node: Testing Framework593172
+Node: Index594551
 
 End Tag Table
 

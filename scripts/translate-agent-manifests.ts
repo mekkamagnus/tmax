@@ -101,10 +101,9 @@ const patternOf = (source: string): { pattern: string; flags: string } | undefin
   }
   // under m, ^ and $ match at every line: the two anchors of the WHOLE text are look-arounds
   pattern = pattern.replaceAll("\\A", multi ? "(?<![\\s\\S])" : "^").replaceAll("\\z", multi ? "(?![\\s\\S])" : "$");
-  // A class that holds `\u2500-\x27 (a character of the plane of symbols, then a dash before the end of the
-  // class) is an out-of-order range in JavaScript under u: MEASURED 2026-12-24 (GRADE/811e/), it matches ONLY
-  // its two ends — the same thing the regex of Rust reads (a dash that ends a class is a member, not a range).
-  // Nothing is rewritten for it; the rows of kiro/tool_approval_edit pin it (F-9 of round 1).
+  // A class that a dash ENDS (`[─-]', as the rule of kiro holds it) is two MEMBERS in JavaScript as in Rust:
+  // a dash first or last in a class is a literal, not the end of a range; nothing is rewritten for it (MEASURED
+  // 2026-12-24, the rows of kiro/tool_approval_edit pin it; RECORD-884, M-13).
   if (/\\Z/.test(pattern)) return undefined;
   pattern = pattern.replace(/\\x\{([0-9A-Fa-f]{1,5})\}/g, (_all, hex: string) => `\\u{${hex}}`);
   // u is ALWAYS kept: an escape \u{…} keeps its range ([\x{2800}-\x{28FF}] of the titles of the spinners).
