@@ -23,6 +23,9 @@
  *   agents/{adw-id}/upgrader/events.jsonl         — upgrade lifecycle events (if upgrade runs)
  *   agents/{adw-id}/upgrader/raw-output.jsonl     — codex upgrade output (if upgrade runs)
  */
+// THE SWITCH AT THE DOOR OF THE OLD RUNNER (RFC-056; SPEC-885): unless ADW_RUNNER=typescript, this script hands its
+// words to the engine (`adws/engine/bundle/adw-gate.js launch`). This import stays the first of the file.
+import "./adw-forward.ts";
 import { runAdwEntrypoint } from "./adws-modules/process-supervisor.ts";
 import { existsSync, readFileSync, realpathSync } from "fs";
 import { join } from "path";

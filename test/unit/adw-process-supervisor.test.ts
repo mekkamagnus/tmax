@@ -203,7 +203,9 @@ describe("ProcessSupervisor", () => {
 describe("runAdwEntrypoint exit codes", () => {
   test("--help path returns 0 through the wrapper", async () => {
     // Exercises the awaited-cleanup finalizer without spawning agents.
-    const child = spawn("bun", ["adws/adw-build.ts", "--help"], { stdio: "ignore" });
+    // ADW_RUNNER=typescript: this row starts an entry script of the OLD runner, and since SPEC-885 such a
+    // script hands its words to the engine unless the switch names the old runner (the way back).
+    const child = spawn("bun", ["adws/adw-build.ts", "--help"], { stdio: "ignore", env: { ...process.env, ADW_RUNNER: "typescript" } });
     track(child.pid!);
     const code = await exitCodeOf(child, 15_000);
     expect(code).toBe(0);

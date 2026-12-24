@@ -23,6 +23,9 @@
  * Exit codes: 0 = spec created (adw-id + path printed to stdout); 1 = usage
  * error; 2 = classification/dispatch failure (message on stderr).
  */
+// THE SWITCH AT THE DOOR OF THE OLD RUNNER (RFC-056; SPEC-885): unless ADW_RUNNER=typescript, this script hands its
+// words to the engine (`adws/engine/bundle/adw-gate.js launch`). This import stays the first of the file.
+import "./adw-forward.ts";
 import { runAdwEntrypoint } from "./adws-modules/process-supervisor.ts";
 import { join } from "path";
 import { realpathSync } from "fs";

@@ -28,6 +28,9 @@
  *   agents/{id}/tester/e2e-report-itN/         — tmax-use HTML + JUnit reports
  *   agents/{id}/tester/results.json            — normalized result bundle
  */
+// THE SWITCH AT THE DOOR OF THE OLD RUNNER (RFC-056; SPEC-885): unless ADW_RUNNER=typescript, this script hands its
+// words to the engine (`adws/engine/bundle/adw-gate.js launch`). This import stays the first of the file.
+import "./adw-forward.ts";
 import { runAdwEntrypoint } from "./adws-modules/process-supervisor.ts";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "fs";
 import { join } from "path";

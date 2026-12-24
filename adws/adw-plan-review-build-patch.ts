@@ -44,6 +44,9 @@
  *   agents/{id}/tester/events.jsonl        — written by adw-test subprocess
  *   agents/{id}/patch-reviewer/events.jsonl — written by adw-patch-review subprocess
  */
+// THE SWITCH AT THE DOOR OF THE OLD RUNNER (RFC-056; SPEC-885): unless ADW_RUNNER=typescript, this script hands its
+// words to the engine (`adws/engine/bundle/adw-gate.js launch`). This import stays the first of the file.
+import "./adw-forward.ts";
 import { runAdwEntrypoint } from "./adws-modules/process-supervisor.ts";
 import { execSync } from "child_process";
 import { existsSync, readFileSync, realpathSync, statSync } from "fs";
