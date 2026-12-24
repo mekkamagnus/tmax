@@ -207,3 +207,29 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
      under "Corrections", each saying what it corrects; the duplicate empty "Rounds" block of the
      template removed.
 - The commit of the fixes: `1a83ec4a` (+ the record corrections and M-13 in the same commit).
+
+## The walk of the end (at the bar)
+
+The mutants of the piece (GRADE/811e/mutations.ts, 14 written, one obsolete): every one run at the
+head `1a83ec4a` by GRADE/811e/walk-one.sh (one at a time, the rows alone, a private trio; a mutant
+of the translator regenerates the data before the rows run). Thirteen killed, one DROPPED:
+
+- **T4 — DROPPED, its line no longer exists.** It mutated the no-op `replaceAll("─-]", "─-]")`,
+  which the fix of round 1 (F-9) removed; a mutant of a line that is not there is refused by the
+  applier. Nothing stood.
+- Killed (the row that saw each): T1 the count of the translator (the row of C-2 runs the
+  translator itself); T2 the refusal exits green (the same row reads the exit); T3 the refusal
+  names nothing (the same row reads the stderr); T5 `\z` under m becomes `$` (the kiro row of the
+  dialog with a row under the footer); T6 the seven regions refused by the translator (the count
+  row); T7 the progress not kept (the row of C-5 of 811b); T8 the sanitizer gone (the same row
+  feeds a payload with U+0001/U+007F); T9 the facts name no progress (the row of C-1 reads the
+  key); T10 the progress no argument of the engine (the rows of the progress throw); T11 the
+  region without the current prompt answers everything (its vector); T12 the body of a box never
+  cut (its vectors); T13 any run of dashes a rule (the row of the horizontal rule: `─x`, `── text`);
+  T14 an unknown region answers every row (the row of the unknown region); T15 with no box the
+  last above is nothing (the vector of `no box`).
+- The first pass of the walk (GRADE/811e/walk-all.log, on the head before the fixes of round 2)
+  found T5 standing: the walker applied the mutant to the translator but did not regenerate the
+  data the rows read. The walker was fixed (it regenerates and restores the data for a mutant of
+  the translator) and T5 was run again — killed by the row of the dialog with a row under the
+  footer. The logs of every mutant: GRADE/811e/logs/walk-<id>.log.
