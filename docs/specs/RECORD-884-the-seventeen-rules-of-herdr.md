@@ -86,6 +86,14 @@ here; the spec holds the goal, the decisions, the criteria and Open. Rule: `rule
     `terminalProgressBarEnabled` (default true) draws the bar only for long operations — none of
     these turns drew it. The rules of the progress stand by their words and the vectors; a turn
     that draws the bar can be captured later (Q-2).
+- **M-12 — the cost of the carried rules, measured.** A first measure of the row of the cost of
+  piece 1b read 98 ms by call for the 21 rules of claude on the screen of the end of a turn (the
+  bar was 40 ms). The read of the rules alone found the three regions of the box and the walk by
+  character of `agent-rule-line-p` (2.6 ms by a line of 120 characters of the rule character). The
+  walk became a read by a regexp (`string-match` and `match-string`; measured 0.007 ms against
+  2.585 ms): 6.68 ms warm by the probe of the session, 15.08 ms by the row of the suite (a machine
+  with another suite on it), under the bar. Nothing of the behaviour changed: the same 28 vectors
+  and the rows of the two patterns stand green.
 - **M-10 — the neighbourhood.** Piece 1b 35 pass (after the updates), piece 4 37 pass, the list
   and the hooks 40 pass each, the ledger green; the manual rebuilt (`makeinfo`), the rows of C-10
   green.
