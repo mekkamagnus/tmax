@@ -710,6 +710,20 @@ agents again, open the list again.  With no agent the status line says
 ‘No agent runs in a terminal’.  A terminal whose agent ended is no agent
 and is not in the list.
 
+   An agent can also report itself.  ‘M-x agent-hooks-install’ installs
+a small hook script beside the configuration of ‘claude’ and of ‘codex’;
+the agent calls it at the start of its session and at the end of each
+turn, and the hook writes the session and the event to the daemon of the
+terminal it runs in.  A report wins over the screen while it is the
+newest signal of its terminal: a turn the agent said it ended reads
+‘done’ even if its screen still shows a turn in progress, and the screen
+takes back as soon as the terminal writes again.  The daemon keeps the
+session of each terminal, so a session is found again after the daemon
+restarts (‘agent-reports’, in the T-Lisp reference).  The entries of
+another integration (herdr's among them) are never touched: each hook
+writes to its own socket, and a hook of tmax writes nothing outside a
+terminal of tmax.
+
 
 File: tmax.info,  Node: Major Modes,  Next: Key Bindings,  Prev: Editing Modes,  Up: Top
 
@@ -5875,6 +5889,8 @@ Index
 * agent workflows, browsing:             The ADW View.       (line    6)
 * agents, list of the:                   The List of the Agents.
                                                              (line    6)
+* agents, report of their own:           The List of the Agents.
+                                                             (line   30)
 * ANSI terminal:                         Frontends.          (line   14)
 * API categories:                        Command Reference.  (line   13)
 * apropos-command:                       Troubleshooting.    (line   68)
@@ -5990,6 +6006,8 @@ Index
 * help source:                           Pages of Help.      (line   98)
 * help system:                           Introduction.       (line   39)
 * helpgrep:                              Pages of Help.      (line  121)
+* hooks, of the agents:                  The List of the Agents.
+                                                             (line   30)
 * i:                                     Insert Mode.        (line    9)
 * if:                                    Configuration.      (line  247)
 * implementation, buffer:                Buffer Management.  (line   82)
@@ -6203,29 +6221,29 @@ Node: Command Mode20422
 Node: M-x Mode22053
 Node: The View of a Terminal23010
 Node: The List of the Agents25440
-Node: Major Modes27190
-Node: Built-in Major Modes28096
-Node: The Index of a Buffer34192
-Node: Mode Detection35188
-Node: Buffers of the Tools38094
-Node: The Buffer of the REPL67627
-Node: Pages of Help72018
-Node: Minor Modes85827
-Node: Key Bindings87020
-Node: Operators and Text Objects194516
-Node: Search and Replace196838
-Node: Kill Ring198432
-Node: Buffer Management200203
-Node: Dired203063
-Node: Markdown209640
-Node: The Markdown Datatable241605
-Node: The ADW View251314
-Node: Configuration258225
-Node: Plugin System265972
-Node: Frontends268172
-Node: Troubleshooting270246
-Node: Command Reference272715
-Node: Index279329
+Node: Major Modes28077
+Node: Built-in Major Modes28983
+Node: The Index of a Buffer35079
+Node: Mode Detection36075
+Node: Buffers of the Tools38981
+Node: The Buffer of the REPL68514
+Node: Pages of Help72905
+Node: Minor Modes86714
+Node: Key Bindings87907
+Node: Operators and Text Objects195403
+Node: Search and Replace197725
+Node: Kill Ring199319
+Node: Buffer Management201090
+Node: Dired203950
+Node: Markdown210527
+Node: The Markdown Datatable242492
+Node: The ADW View252201
+Node: Configuration259112
+Node: Plugin System266859
+Node: Frontends269059
+Node: Troubleshooting271133
+Node: Command Reference273602
+Node: Index280216
 
 End Tag Table
 
