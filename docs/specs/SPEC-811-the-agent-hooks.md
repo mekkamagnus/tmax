@@ -6,9 +6,12 @@
   [SPEC-811-the-list-of-the-agents.md](SPEC-811-the-list-of-the-agents.md) (landed `c11a2d12`), whose contract this
   piece reads. The order of the pieces from 2026-12-23 at 02:34: the list, **the hook (this piece)**, the 17 rules
   dropped ([#884](https://github.com/mekkamagnus/tmax/issues/884)), the `*Agents*` buffer.
-- **Status**: planned (2026-12-23, 17:55). In grading, branch `issue-811-d`.
+- **Status**: planned (2026-12-23, 17:55); built; **graded 7/10 at round 1 and 9/10 at round 2 (2026-12-24, 08:15)**;
+  the chain of the end run once under the lock, and its two findings fixed (RECORD-811, "The chain of the end");
+  **landed on main `02f75011` on 2026-12-24 at 12:00, grade 9 at round 2.** #811 STAYS OPEN: piece 4 is #884 and
+  piece 5 follows.
 - **Branch**: `issue-811-d`, from `origin/main` `7e3f8379`; rebased onto `1cd8bdd8` on 2026-12-24 at 05:13, before its first
-  round (RECORD-811, M-33).
+  round (RECORD-811, M-33), and onto `c72dab54` at 08:32, before the chain of the end.
 
 ## Goal
 
