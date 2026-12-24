@@ -14,9 +14,14 @@
 ;; A rule is a hashmap: id, state, priority, region and its match. The files hold their rules in the order of the
 ;; priority (the highest first), and of the rules that match — whatever the order of a file, as an init may write
 ;; it — the one with the highest priority gives the state and its label (of two of one priority, the first in the
-;; file). Three regions are read:
-;; `title` (the title the program set on the terminal), `(bottom N)` (the last N lines of the screen that are not
-;; blank) and `screen` (every line that is not blank). The match: `regex` (a pattern of the text of the region as a
+;; file). The regions:
+;; - `title` (the title the program set on the terminal) and `progress` (the last OSC 9;4 the program set on it);
+;; - `(bottom N)` (the last N lines of the screen that are not blank) and `screen` (every line that is not blank);
+;; - the seven of #884, cut from the rows of the screen AS THE TERMINAL HOLDS THEM (the blank ones kept, the ends
+;;   trimmed), as herdr cuts them: `top_non_empty_lines(N)`, `after_last_prompt_marker`,
+;;   `before_current_prompt_marker`, `whole_recent_without_current_prompt_marker`, `prompt_box_body`,
+;;   `last_non_empty_above_prompt_box` and `after_last_horizontal_rule`.
+;; The match: `regex` (a pattern of the text of the region as a
 ;; whole, with `regex-flags`), `line-regex` (a pattern of ONE line, with `line-flags`), `contains` (every string,
 ;; in the text, the case kept), and `any`, `all`, `not` of sub-conditions; every key a rule has must hold. No rule
 ;; matched: `idle`, and the label says it is the fallback — `blocked` is strict on purpose.
@@ -164,24 +169,167 @@ names must hold."
          (if (hashmap-get condition "all") (agent-every-p (hashmap-get condition "all") text lines) t)
          (not (agent-some-p (hashmap-get condition "not") text lines)))))
 
+;; ── the regions of the screen (#884) ──────────────────────────────────────────────────────────────────────
+;; The seven regions herdr cuts from a screen are cut here as its manifest.rs cuts them: from LINES, the rows of the
+;; screen as the terminal holds them — a blank row is the empty string. A region that is empty is nil (nil is not a
+;; list here: every list is guarded before it is read).
+
+(defun agent-not-blank-p (line)
+  "Whether LINE holds a character that is not blank."
+  (not (equal (string-trim line) "")))
+
+(defun agent-non-blank (lines)
+  "The lines of LINES that are not blank."
+  (filter (lambda (line) (agent-not-blank-p line)) lines))
+
+(defun agent-drop (n lines)
+  "LINES without their first N (all of them when there are fewer)."
+  (let ((rest lines) (left n))
+    (while (and (not (null rest)) (> left 0))
+      (setq rest (cdr rest))
+      (setq left (- left 1)))
+    rest))
+
+(defun agent-take (n lines)
+  "The first N of LINES (all of them when there are fewer)."
+  (let ((kept (list)) (rest lines) (left n))
+    (while (and (not (null rest)) (> left 0))
+      (setq kept (cons (car rest) kept))
+      (setq rest (cdr rest))
+      (setq left (- left 1)))
+    (reverse kept)))
+
+(defun agent-take-until (predicate lines)
+  "The lines of LINES before the FIRST that PREDICATE holds for (all of them when none does)."
+  (let ((kept (list)) (rest lines))
+    (while (and (not (null rest)) (not (funcall predicate (car rest))))
+      (setq kept (cons (car rest) kept))
+      (setq rest (cdr rest)))
+    (reverse kept)))
+
+(defun agent-last-where (predicate lines)
+  "The index of the LAST line of LINES that PREDICATE holds for; nil when none does."
+  (let ((found nil) (i 0) (rest lines))
+    (while (not (null rest))
+      (if (funcall predicate (car rest)) (setq found i))
+      (setq rest (cdr rest))
+      (setq i (+ i 1)))
+    found))
+
+(defun agent-some-where (predicate lines)
+  "Whether SOME line of LINES has PREDICATE hold for it (none: no)."
+  (let ((hit nil) (rest lines))
+    (while (and (not (null rest)) (null hit))
+      (if (funcall predicate (car rest)) (setq hit t))
+      (setq rest (cdr rest)))
+    hit))
+
+(defun agent-last-non-blank (lines)
+  "The last line of LINES that is not blank; nil when there is none."
+  (let ((found nil) (rest lines))
+    (while (not (null rest))
+      (if (agent-not-blank-p (car rest)) (setq found (car rest)))
+      (setq rest (cdr rest)))
+    found))
+
+(defun agent-rule-line-p (line)
+  "Whether LINE is a horizontal rule as herdr reads one: after its blanks, one character `─' or more, then nothing —
+or three or more, whatever follows them."
+  (let ((trimmed (string-trim line)) (run 0))
+    (cond ((equal trimmed "") nil)
+          (t (progn
+           ;; the characters `─' the trimmed line begins with
+           (while (and (< run (length trimmed)) (string= (substring trimmed run (+ run 1)) "─"))
+             (setq run (+ run 1)))
+           (if (= run 0)
+               nil
+             ;; the suffix is empty, or the rule has three characters or more
+             (or (equal (string-trim (substring trimmed run)) "") (>= run 3))))))))
+
+(defun agent-second-rule-from-bottom (lines)
+  "The index of the SECOND horizontal rule of LINES from the bottom (the top border of a box of two rules); nil
+when there are fewer than two."
+  (let ((found nil) (seen 0) (rest (reverse lines)) (i (- (length lines) 1)))
+    (while (and (not (null rest)) (null found))
+      (if (agent-rule-line-p (car rest))
+          (setq seen (+ seen 1)))
+      (if (= seen 2) (setq found i))
+      (setq rest (cdr rest))
+      (setq i (- i 1)))
+    found))
+
+(defun agent-codex-prompt-line-p (line)
+  "Whether LINE is the line of a prompt of Codex: `›' alone, or `› ' and what was typed."
+  (or (equal line "›") (string-prefix-p "› " line)))
+
+(defun agent-codex-block-line-p (line)
+  "Whether LINE begins with the marker of a block of Codex."
+  (and (> (length line) 0) (not (null (member (substring line 0 1) (list "•" "■" "✗" "✓"))))))
+
+(defun agent-current-prompt-index (lines)
+  "The index of the prompt of Codex that is CURRENT: the last line of a prompt that has no marker of a block after
+it (a marker after it makes that prompt an old one); nil when there is none."
+  (let ((last (agent-last-where (lambda (line) (agent-codex-prompt-line-p line)) lines)))
+    (if last
+        (if (agent-some-where (lambda (line) (agent-codex-block-line-p line)) (agent-drop (+ last 1) lines)) nil last)
+      nil)))
+
 (defun agent-lines-for (region lines)
-  "The LINES a REGION reads — a region is a string: the last N of them for \"(bottom N)\", all of them for
-\"screen\"; nothing for another."
-  (cond ((equal region "screen") lines)
+  "The LINES a REGION reads — a region is a string. The regions of piece 1b read the lines that are not blank: the
+last N for \"(bottom N)\", all for \"screen\". The seven of #884 are cut from LINES as they are, as herdr cuts them.
+Nothing for another region."
+  (cond ((equal region "screen") (agent-non-blank lines))
         ((string-prefix-p "(bottom " region)
          ;; the number between "(bottom " and the closing paren
-         (agent-last (string-to-number (substring region 8 (- (length region) 1))) lines))
+         (agent-last (string-to-number (substring region 8 (- (length region) 1))) (agent-non-blank lines)))
+        ;; the rows up to the END of the Nth from the top that is not blank; nothing when there are fewer than N
+        ((string-prefix-p "top_non_empty_lines(" region)
+         (let ((count (string-to-number (substring region 20 (- (length region) 1)))) (seen 0) (end nil) (i 0) (rest lines))
+           (while (and (not (null rest)) (null end))
+             (if (agent-not-blank-p (car rest))
+                 (setq seen (+ seen 1)))
+             (setq i (+ i 1))
+             (if (= seen count) (setq end i))
+             (setq rest (cdr rest)))
+           (if end (agent-take end lines))))
+        ;; the rows after the last line of a prompt of Codex; every row when there is none
+        ((equal region "after_last_prompt_marker")
+         (let ((last (agent-last-where (lambda (line) (agent-codex-prompt-line-p line)) lines)))
+           (if last (agent-drop (+ last 1) lines) lines)))
+        ;; the rows before the prompt that is current; every row when there is none
+        ((equal region "before_current_prompt_marker")
+         (let ((current (agent-current-prompt-index lines)))
+           (if current (agent-take current lines) lines)))
+        ;; every row when there is no current prompt, nothing when there is one
+        ((equal region "whole_recent_without_current_prompt_marker")
+         (if (agent-current-prompt-index lines) nil lines))
+        ;; the rows between the top border of a box of two rules and the rule under them; nothing without a box
+        ((equal region "prompt_box_body")
+         (let ((top (agent-second-rule-from-bottom lines)))
+           (if top (agent-take-until (lambda (line) (agent-rule-line-p line)) (agent-drop (+ top 1) lines)))))
+        ;; the last row that is not blank above the box of two rules (above every row when there is no box);
+        ;; nothing when the rows above are all blank
+        ((equal region "last_non_empty_above_prompt_box")
+         (let* ((top (agent-second-rule-from-bottom lines))
+                (above (if top (agent-take top lines) lines))
+                (last (agent-last-non-blank above)))
+           (if last (list last))))
+        ;; the rows after the last horizontal rule; every row when there is none
+        ((equal region "after_last_horizontal_rule")
+         (let ((last (agent-last-where (lambda (line) (agent-rule-line-p line)) lines)))
+           (if last (agent-drop (+ last 1) lines) lines)))
         (t nil)))
 
-(defun agent-rule-matches-p (rule title lines)
-  "Whether RULE matches: on the TITLE for the region `title' (nothing when there is no title), else on what its
-region reads of LINES — the lines of the screen that are not blank."
+(defun agent-rule-matches-p (rule title progress lines)
+  "Whether RULE matches: on the TITLE for the region `title' and on the PROGRESS for `progress' (nothing when the
+program set neither), else on what its region reads of LINES — the rows of the screen as the terminal holds them."
   (let* ((region (hashmap-get rule "region"))
          (on-title (equal region "title"))
-         ;; the title is one line: a rule of a line reads it as such
-         (chosen (if on-title (list title) (agent-lines-for region lines)))
-         ;; a screen with no line reads as the empty text (nil is not a list here)
-         (text (if on-title title (if chosen (string-join "\n" chosen) ""))))
+         (on-progress (equal region "progress"))
+         ;; the title and the progress are one line: a rule of a line reads them as such
+         (chosen (cond (on-title (list title)) (on-progress (list progress)) (t (agent-lines-for region lines))))
+         ;; a region with no line reads as the empty text (nil is not a list here)
+         (text (cond (on-title title) (on-progress progress) (t (if chosen (string-join "\n" chosen) "")))))
     (and text (agent-condition-matches-p rule text chosen) t)))
 
 ;; ── a manifest ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -189,16 +337,18 @@ region reads of LINES — the lines of the screen that are not blank."
 (defun agent-priority-of (rule)
   "The priority of RULE; a rule without one has none (0)."
   (if (hashmap-get rule "priority") (hashmap-get rule "priority") 0))
-(defun agent-state-of (manifest title lines)
-  "The state an agent is in, by its MANIFEST, the TITLE of its terminal and the LINES of its screen that are not blank.
-A hashmap with state and label. Of the rules that match, the one with the highest priority gives them (a rule
-without a priority has none); when none matches the state is `idle' and the label says it is the fallback."
+(defun agent-state-of (manifest title lines &optional progress)
+  "The state an agent is in, by its MANIFEST, the TITLE of its terminal, the LINES of its screen (its rows as the
+terminal holds them: a blank row is the empty string) and PROGRESS (the last OSC 9;4 the program set on the
+terminal, or nil: #884). A hashmap with state and label. Of the rules that match, the one with the highest
+priority gives them (a rule without a priority has none); when none matches the state is `idle' and the label says
+it is the fallback."
   (let ((rules (hashmap-get manifest "rules")) (answer nil))
     ;; every rule is read: the match of the HIGHEST priority wins, whatever the order of the file (a rule without
     ;; a priority has none: 0); of two of the same priority the first in the file
     (if rules
         (dolist (rule rules)
-          (if (and (agent-rule-matches-p rule title lines)
+          (if (and (agent-rule-matches-p rule title progress lines)
                    (or (null answer) (> (agent-priority-of rule) (agent-priority-of answer))))
               (setq answer rule))))
     (if answer
@@ -208,9 +358,10 @@ without a priority has none); when none matches the state is `idle' and the labe
 ;; ── the terminals ──────────────────────────────────────────────────────────────────────────────────────────
 
 (defun agent-screen-lines (id)
-  "The lines of the screen of the terminal ID that are not blank; nil when it has none."
+  "The rows of the screen of the terminal ID as the terminal holds them, the ends trimmed (a blank row is the empty
+string); nil when it has none."
   (let ((shown (condition-case nil (shell-get-lines id) (error nil))))
-    (if shown (filter (lambda (line) (not (equal (string-trim line) ""))) shown) nil)))
+    (if shown (mapcar (lambda (line) (replace-regexp-in-string "[ \t]+$" "" line)) shown) nil)))
 
 ;; ── the report of the agent itself (#811 piece 3) ─────────────────────────────────────────────────────────
 
@@ -254,7 +405,7 @@ the same terminal is not read."
         ;; a handler is (error (var) body…): the message of the error is bound to var
         (let* ((program (hashmap-get manifest "program"))
                (state (condition-case nil
-                         (agent-state-of manifest (hashmap-get fact "title") (agent-screen-lines (hashmap-get fact "id")))
+                         (agent-state-of manifest (hashmap-get fact "title") (agent-screen-lines (hashmap-get fact "id")) (hashmap-get fact "progress"))
                          (error (err) (hashmap "state" "unknown" "label" (string-append "tmax_rule_error: " err)))))
                (report (let ((kept (condition-case nil (agent-reports (hashmap-get fact "id")) (error nil))))
                          (if (agent-report-of-agent-p kept program) kept nil)))

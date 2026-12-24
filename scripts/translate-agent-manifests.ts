@@ -3,22 +3,32 @@
  * @file translate-agent-manifests.ts
  * @description THE MANIFESTS OF THE AGENTS OF HERDR, TRANSLATED TO DATA OF T-LISP (#811 piece 1b,
  *              SPEC-811-agent-state-by-manifest.md). Reads the folder of herdr (READ ONLY — nothing is
- *              written there), writes one file of data by agent under src/tlisp/core/agents/, and
- *              prints what it carried and what it dropped.
+ * *              written there), writes one file of data by agent under src/tlisp/core/agents/, and
+ *              prints how many rules it carried by agent.
  *
  *              herdr is Apache 2.0 (herdr.dev): the rules carried are a translation of its data, and
  *              every file written says so.
  *
  *              What is carried: the four keys of the head of a rule (id, state, priority, region), and
- *              the match — regex, line_regex, contains, any, all, not. Three regions are read by tmax:
- *              `osc_title` → title; `bottom_non_empty_lines(N)` → (bottom N); `whole_recent` → screen.
+ *              the match — regex, line_regex, contains, any, all, not. Every region the 22 manifests of the
+ *              fixture name is read by tmax (#884): `osc_title` → title; `osc_progress` → progress (the last
+ *              OSC 9;4 the program wrote); `whole_recent` → screen; `bottom_non_empty_lines(N)` → (bottom N);
+ *              and the other seven under the name herdr gives them: top_non_empty_lines(N),
+ *              after_last_prompt_marker, before_current_prompt_marker,
+ *              whole_recent_without_current_prompt_marker, prompt_box_body, last_non_empty_above_prompt_box
+ *              and after_last_horizontal_rule.
  *              The keys visible_blocker, visible_working, visible_idle and skip_state_update are hints of
  *              the state machine of herdr: not carried.
- *              A rule is DROPPED whole, and printed, when its region is not read or one of its patterns
- *              cannot be written for the RegExp of JavaScript (a flag given in the middle of a pattern,
- *              the extended mode, an anchor that needs the two meanings of `^`).
- *              The patterns are written for the `u` flag: \x{…} becomes \u{…}, \A becomes ^, \z becomes $; and a
- *              backslash is written four times in the file (the escapes of a string are decoded twice).
+ *              A rule is NEVER dropped silently (#884): when its region is not read or one of its patterns
+ *              cannot be written for the RegExp of JavaScript, the translator NAMES each rule it cannot
+ *              carry and why, writes NO file and exits 1. The count of the rules carried is a row of the
+ *              suite against the fixture: 144 carried, 0 dropped.
+ *              The patterns are written for the `u` flag: \x{…} becomes \u{…}; a flag given at the head of a
+ *              pattern becomes the flags of the RegExp, and the extended mode (x) is removed from the pattern
+ *              itself (its whitespace and its comments are not patterns); \A becomes ^ and \z becomes $, and
+ *              under the multi-line flag (m), where ^ and $ match at every line, the two look-arounds that hold
+ *              at the start and at the end of the text alone; and a backslash is written four times in the file
+ *              (the escapes of a string are decoded twice).
  *
  *              An ALIAS with a space in it ("letta code" beside "letta-code") is a name a program can never
  *              have: it is not carried, and it is printed.
@@ -42,11 +52,37 @@ type Condition = Record<string, unknown>;
 type Rule = { id: string; state: string; priority: number; region: string } & Condition;
 type Manifest = { id: string; version: string; aliases?: string[]; rules: Rule[] };
 
+/** A pattern that needs the flag u: an escape of a character of the Unicode or a class of one. */
+const needsU = /\\u\{|\\p\{/;
+/** The regions herdr names and tmax reads under the SAME name (the engine of editor/agents/state cuts them). */
+const SAME_REGIONS = ["after_last_prompt_marker", "before_current_prompt_marker", "whole_recent_without_current_prompt_marker", "prompt_box_body", "last_non_empty_above_prompt_box", "after_last_horizontal_rule"];
 const REGION_OF = (region: string): string | undefined => {
   if (region === "osc_title") return "title";
+  if (region === "osc_progress") return "progress";
   if (region === "whole_recent") return "screen";
   const bottom = /^bottom_non_empty_lines\((\d+)\)$/.exec(region);
-  return bottom ? `(bottom ${bottom[1]})` : undefined;
+  if (bottom) return `(bottom ${bottom[1]})`;
+  if (/^top_non_empty_lines\(\d+\)$/.test(region) || SAME_REGIONS.includes(region)) return region;
+  return undefined;
+};
+
+/**
+ * A pattern without the extended mode (x): the whitespace that is not escaped and the comments that start with #
+ * are not patterns — outside a class of characters. A whitespace that IS escaped is a character.
+ */
+const unextend = (pattern: string): string => {
+  let out = "";
+  let inClass = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!;
+    if (ch === "\\") { out += ch + (pattern[i + 1] ?? ""); i++; continue; }
+    if (inClass) { out += ch; if (ch === "]") inClass = false; continue; }
+    if (ch === "[") { inClass = true; out += ch; continue; }
+    if (ch === "#") { const end = pattern.indexOf("\n", i); if (end < 0) break; i = end; continue; }
+    if (/\s/.test(ch)) continue;
+    out += ch;
+  }
+  return out;
 };
 
 /** A pattern for the RegExp of JavaScript with the `u` flag, and the flags it keeps. `undefined` when it cannot be written. */
@@ -56,18 +92,27 @@ const patternOf = (source: string): { pattern: string; flags: string } | undefin
   const head = /^\(\?([imsx]+)\)/.exec(pattern);
   if (head) {
     flags = head[1]!.replace("x", "");
-    if (head[1]!.includes("x")) return undefined;
-    pattern = pattern.slice(head[0].length);
+    pattern = head[1]!.includes("x") ? unextend(pattern.slice(head[0].length)) : pattern.slice(head[0].length);
   }
   const multi = flags.includes("m");
   if (pattern.includes("(?")) {
     const rest = pattern.replace(/\(\?[ims]+:[\s\S]*\)/g, "").replace(/\(\?:/g, "").replace(/\(\?[!=]/g, "");
     if (/\(\?[a-z]+/.test(rest)) return undefined;
   }
-  if (pattern.includes("\\A")) { if (multi) return undefined; pattern = pattern.replaceAll("\\A", "^"); }
-  if (pattern.includes("\\z")) { if (multi) return undefined; pattern = pattern.replaceAll("\\z", "$"); }
+  // under m, ^ and $ match at every line: the two anchors of the WHOLE text are look-arounds
+  pattern = pattern.replaceAll("\\A", multi ? "(?<![\\s\\S])" : "^").replaceAll("\\z", multi ? "(?![\\s\\S])" : "$");
+  // A class that holds `\u2500-\' (a character of the plane of symbols, then a dash before the end of the class) is a
+  // RANGE of a thousand characters in JavaScript under u, and TWO MEMBERS in the regex of Rust (what herdr reads:
+  // the dash last in a class is a member, not a range). The flag u is only needed by \u{…} and \p{…}; when a pattern
+  // needs no escape of them, u is taken away and the class reads as Rust reads it. When it needs one, the class is
+  // closed on the dash (a dash that ends a class is a member, what the regex.org of JavaScript reads).
   if (/\\Z/.test(pattern)) return undefined;
   pattern = pattern.replace(/\\x\{([0-9A-Fa-f]{1,5})\}/g, (_all, hex: string) => `\\u{${hex}}`);
+  // u is ALWAYS kept: an escape `\\u{…}' keeps its range ([\x{2800}-\x{28FF}] of the titles of the spinners). A class
+  // that holds a character of the plane of symbols and then a dash that ENDS the class is a range of a thousand
+  // characters in JavaScript under u, and TWO MEMBERS in the regex of Rust (what herdr reads: a dash that ends a
+  // class is a member, not a range): it is closed on the dash.
+  pattern = pattern.replaceAll("─-]", "─-]");
   try { new RegExp(pattern, `u${flags}`); } catch { return undefined; }
   return { pattern, flags };
 };
@@ -128,8 +173,11 @@ const writeManifest = (id: string, lines: { program: string; aliases: string[]; 
     ";; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never",
     `;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).`,
     `;; ${carried} rules carried${lines.own ? ` and ${lines.own} of tmax` : ""}, in the order of their priority.${lines.dropped.length ? ` Dropped: ${lines.dropped.join("; ")}.` : ""}`,
-    ";; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen",
-    ";; that are not blank); screen (every line of the screen that is not blank).",
+    ";; Regions: title (the title the program set on the terminal); progress (the last OSC 9;4 the program set on it);",
+    ";; (bottom N) (the last N lines of the screen that are not blank); screen (every line that is not blank);",
+    ";; and the seven of #884, cut from the rows of the screen as the terminal holds them: top_non_empty_lines(N),",
+    ";; after_last_prompt_marker, before_current_prompt_marker, whole_recent_without_current_prompt_marker,",
+    ";; prompt_box_body, last_non_empty_above_prompt_box, after_last_horizontal_rule.",
     "",
     `(defvar ${id}-manifest`,
     `  (hashmap "program" ${tcl(lines.program)} "aliases" (list ${lines.aliases.map(tcl).join(" ")})`,
@@ -158,31 +206,39 @@ const TMAX_OWN: Record<string, { program: string; aliases: string[]; rules: Rule
 };
 
 const files = readdirSync(DIR).filter((name) => name.endsWith(".toml")).sort();
-let carried = 0;
-let dropped = 0;
+// TWO passes: every manifest is read before one file is written — a rule that cannot be carried stops the run
+const read: { id: string; lines: Parameters<typeof writeManifest>[1]; aliases: string[]; carried: number }[] = [];
+const lost: string[] = [];
 for (const file of files) {
   const manifest = Bun.TOML.parse(readFileSync(join(DIR, file), "utf8")) as Manifest;
   const kept: Rule[] = [];
-  const lost: string[] = [];
   for (const rule of manifest.rules) {
-    const region = REGION_OF(rule.region);
-    const rest = { ...rule };
-    if (!region) { lost.push(`${rule.id} (the region ${rule.region})`); continue; }
-    if (conditionText(rest) === undefined) { lost.push(`${rule.id} (a pattern)`) ; continue; }
+    if (!REGION_OF(rule.region)) { lost.push(`${manifest.id}/${rule.id}: the region ${rule.region} is not read by tmax`); continue; }
+    if (conditionText(rule) === undefined) { lost.push(`${manifest.id}/${rule.id}: a pattern that cannot be written for the RegExp of JavaScript`); continue; }
     kept.push(rule);
   }
   const own = TMAX_OWN[manifest.id];
-  const all = [...kept, ...(own?.rules ?? [])];
-  writeManifest(manifest.id, {
-    // an alias with a space in it can never be the name of a program (a command line is cut on its spaces): said, not carried
-    program: manifest.id, aliases: [...(manifest.aliases ?? []), ...(own?.aliases ?? [])].filter((a, i, l) => l.indexOf(a) === i && !a.startsWith("herdr:") && !/\s/.test(a)),
-    source: `herdr ${manifest.version}, ${LICENSE}`,
-    rules: all, own: own?.rules.length ?? 0, dropped: lost,
-    note: `a TRANSLATION of ${file} of herdr ${manifest.version}; its copyright is its authors'${own ? "; its rules of tmax (tmax_…) are the marker of the first piece and the three screens of a first run, measured in a real client" : ""}`,
-  });
+  // an alias with a space in it can never be the name of a program (a command line is cut on its spaces): said, not carried
+  const aliases = [...(manifest.aliases ?? []), ...(own?.aliases ?? [])].filter((a, i, l) => l.indexOf(a) === i && !a.startsWith("herdr:") && !/\s/.test(a));
   for (const alias of manifest.aliases ?? []) if (/\s/.test(alias)) console.log(`${manifest.id.padEnd(10)}   alias not carried: "${alias}" (a name with a space)`);
-  carried += kept.length;
-  dropped += lost.length;
+  read.push({
+    id: manifest.id, aliases, carried: kept.length,
+    lines: {
+      program: manifest.id, aliases,
+      source: `herdr ${manifest.version}, ${LICENSE}`,
+      rules: [...kept, ...(own?.rules ?? [])], own: own?.rules.length ?? 0, dropped: [],
+      note: `a TRANSLATION of ${file} of herdr ${manifest.version}; its copyright is its authors${own ? "; its rules of tmax (tmax_…) are the marker of the first piece and the three screens of a first run, measured in a real client" : ""}`,
+    },
+  });
 }
+if (lost.length > 0) {
+  // NEVER silent (#884): each rule is named with its reason, and NO file is written — a rule that disappears from the
+  // data of an agent is a state tmax reads wrong
+  console.error(`REFUSED: ${lost.length} rule(s) of herdr cannot be carried; nothing is written:`);
+  for (const line of lost) console.error(`  ${line}`);
+  process.exit(1);
+}
+let carried = 0;
+for (const { id, lines, carried: count } of read) { writeManifest(id, lines); carried += count; }
 writeManifest("codebuddy", { program: "codebuddy", aliases: [], source: "tmax (herdr has no manifest of it; idle by the fallback, said so)", rules: [], own: 0, dropped: [], note: "tmax's own: no rule — idle by the fallback, said so" });
-console.log(`${files.length} manifests of herdr: ${carried} rules carried, ${dropped} dropped; 1 manifest of tmax (codebuddy)`);
+console.log(`${files.length} manifests of herdr: ${carried} rules carried, 0 dropped; 1 manifest of tmax (codebuddy)`);

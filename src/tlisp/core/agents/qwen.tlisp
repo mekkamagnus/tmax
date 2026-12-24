@@ -2,12 +2,15 @@
   (export qwen-manifest)
 
 ;; qwen.tlisp --- the manifest of qwen: the rules that tell its state from what it draws
-;; (a TRANSLATION of qwen.toml of herdr 2026.08.14.1; its copyright is its authors').
+;; (a TRANSLATION of qwen.toml of herdr 2026.08.14.1; its copyright is its authors).
 ;; A file of DATA, read by editor/agents/state. WRITTEN BY scripts/translate-agent-manifests.ts: never
 ;; edited by hand — a rule of your own goes in your init (SPEC-811-agent-state-by-manifest.md, C-7).
-;; 9 rules carried, in the order of their priority. Dropped: osc_tool_progress_working (the region osc_progress).
-;; Regions: title (the title the program set on the terminal); (bottom N) (the last N lines of the screen
-;; that are not blank); screen (every line of the screen that is not blank).
+;; 10 rules carried, in the order of their priority.
+;; Regions: title (the title the program set on the terminal); progress (the last OSC 9;4 the program set on it);
+;; (bottom N) (the last N lines of the screen that are not blank); screen (every line that is not blank);
+;; and the seven of #884, cut from the rows of the screen as the terminal holds them: top_non_empty_lines(N),
+;; after_last_prompt_marker, before_current_prompt_marker, whole_recent_without_current_prompt_marker,
+;; prompt_box_body, last_non_empty_above_prompt_box, after_last_horizontal_rule.
 
 (defvar qwen-manifest
   (hashmap "program" "qwen" "aliases" (list "qwen-code")
@@ -31,6 +34,8 @@
                "line-regex" (list "^\\\\s*(?:[⠁-⣿]|\\\\.{1,2})\\\\s+.*\\\\(\\\\d+(?:m(?:\\\\s+\\\\d+s)?|s).*\\\\s·\\\\sesc to cancel\\\\)\\\\s*$") "line-regex-flags" (list ""))
       (hashmap "id" "narrow_cancel_hint_working" "state" "working" "priority" 890 "region" "(bottom 8)"
                "line-regex" (list "^\\\\s*\\\\(\\\\d+(?:m(?:\\\\s+\\\\d+s)?|s)\\\\s·\\\\sesc to cancel\\\\)\\\\s*$") "line-regex-flags" (list ""))
+      (hashmap "id" "osc_tool_progress_working" "state" "working" "priority" 850 "region" "progress"
+               "regex" (list "^4;3(?:;|$)") "regex-flags" (list ""))
       (hashmap "id" "composer_idle" "state" "idle" "priority" 100 "region" "(bottom 30)"
                "line-regex" (list "^\\\\s*>\\\\s*(?:type\\\\s*)?.*$") "line-regex-flags" (list "")
                "any" (list (hashmap "contains" (list "type your message")) (hashmap "contains" (list "your message or @path/to/file")) (hashmap "contains" (list "@path/to/file")) (hashmap "contains" (list "type" "mes" "sage" "@pat" "h/to" "/fil"))))
