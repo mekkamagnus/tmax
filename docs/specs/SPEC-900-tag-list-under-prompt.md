@@ -92,8 +92,9 @@ goes to round 1 and at the head that lands (the record).
 | The candidates of the prompt of `/` on an EMPTY input | 0 on main (measured, M-1: `No match`) → every tag the scan knows: 8 on the fixture of the unit rows (5 states, 3 scope tags), 13 on the fixture of the playbook, 5 on the copy of the file of the user at the measure (its tasks carry no scope tag) | the unit file, the playbook, the record |
 | The keys of the prompt the piece binds | 0 new; 6 read by the rows: `Down`, `Up`, `C-n`, `C-p`, `Tab`, `Enter` | `minibuffer-dispatch-key`, `src/tlisp/core/completion/minibuffer.tlisp` |
 | The commands that enter M-x from the module | 8 on main → 8 at the head | the `(interactive)` of the module; `COMMANDS_OF_852` in `test/unit/command-docstrings-429.test.ts` |
-| The rows of #852 the piece rewrites | one: the row of the candidates whose last term holds no letter (it pinned that they offer none); and its title | `git diff ce3bf118..HEAD -- test/unit/markdown-datatable-852.test.ts` |
-| The rows of the piece | counted at the head (the record) | `test/unit/markdown-datatable-900.test.ts`; the playbook |
+| The rows of #852 the piece rewrites | two: the row of the candidates whose last term holds no letter (it pinned that they offer none; its title and its comment too), and one sentence of its row of the manual (the Enter of a narrowed list) | `git diff ce3bf118..HEAD -- test/unit/markdown-datatable-852.test.ts` |
+| The rows of the piece | 23 in `test/unit/markdown-datatable-900.test.ts` (three are guards of what the piece keeps, green on main: the record, M-2), and one measure in the playbook `tmax-use/tests/datatable-900.tmax-use.ts` | the log of the file under `GRADE/900/logs/`: 23 pass |
+| The files of the change | seven beside the spec and the record: the two modules, the manual and its `.info`, the file of rows of the piece, the playbook, and the file of the filter (two of its rows). Nothing of `src/` that is TypeScript; no inventory file changes (the piece adds no name) | `git diff --name-status ce3bf118..HEAD` |
 
 ## Open (proposals, until the user decides)
 
