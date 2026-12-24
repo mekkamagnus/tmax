@@ -202,6 +202,9 @@ describe("#839 piece 3, item 4 — a command that clears the REPL, through the r
     expect(entry === undefined ? "no entry" : [entry.content, entry.modified, entry.fixedLines, entry.fixedPrefixColumns, entry.faces, entry.languages]).toEqual(["TLISP> ", false, 0, 7, [{ start: { line: 0, column: 0 }, end: { line: 0, column: 7 }, face: "help-link" }], []]);
     await secondSession();
     expect(await evalIn("(list (buffer-text) (buffer-fixed-lines) (buffer-languages) (buffer-faces) (editor-mode))")).toEqual([...CLEARED, "insert"]);
+    // the prompt is PROTECTED in the new session, as the prompt of a fresh REPL is: an insert at its start is refused
+    const atStart = String(await evalIn('(condition-case nil (progn (buffer-insert-at-position 0 0 "X") "WENT IN") (error (the-message) (concat "REFUSED: " the-message)))'));
+    expect([atStart, await evalIn("(buffer-text)")]).toEqual([expect.stringMatching(/^REFUSED: /), "TLISP> "]);
     // Up gives the newest input evaluated before the clear: it is asked BEFORE an input is typed in this session
     tui!.write("\x1b[A"); // the key Up, as a terminal sends it
     await waitLastLine("TLISP> " + H0);

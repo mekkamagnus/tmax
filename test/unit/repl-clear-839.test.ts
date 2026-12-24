@@ -59,9 +59,11 @@ describe("#839 piece 3, item 4 — a command that clears the REPL", () => {
   const status = (editor: Editor): string => String(editor.getState().statusMessage ?? "");
   const cursor = (editor: Editor): unknown[] => ev(editor, "(list (cursor-line) (cursor-column))") as unknown[];
   /** What the rows compare with a fresh REPL: the fixed lines, the ranges in a language and those with a face, each list as the buffer holds it. */
-  const colour = (editor: Editor): unknown[] => ev(editor, "(list (buffer-fixed-lines) (buffer-languages) (buffer-faces))") as unknown[];
-  /** The same, the ranges with a face by their line: for a print from a file their order in the buffer is not the order of a print at the prompt (the record of item 4, M-6), and no row reads it. */
-  const colourByLine = (editor: Editor): unknown[] => { const [fixed, languages, faces] = colour(editor) as [unknown, unknown, unknown[][]]; return [fixed, languages, [...faces].sort((a, b) => Number(a[0]) - Number(b[0]) || Number(a[1]) - Number(b[1]))]; };
+  const colour = (editor: Editor): unknown[] => ev(editor, "(list (buffer-fixed-lines) (buffer-languages) (buffer-faces))") as unknown[]; // the buffer that is CURRENT: the rows that use it have the REPL current
+  /** What colour reads, as code for the buffer that is current. */
+  const COLOUR = "(list (buffer-fixed-lines) (buffer-languages) (buffer-faces))";
+  /** A colour with the ranges with a face by their line: for a print from a file their order in the buffer is not the order of a print at the prompt (the record of item 4, M-6), and no row reads it. */
+  const byLine = (value: unknown[]): unknown[] => { const [fixed, languages, faces] = value as [unknown, unknown, unknown[][]]; return [fixed, languages, [...faces].sort((a, b) => Number(a[0]) - Number(b[0]) || Number(a[1]) - Number(b[1]))]; };
   /** INPUT typed at an empty prompt and evaluated by Enter: its line and what the evaluation printed are under it. */
   const evaluate = async (editor: Editor, input: string): Promise<void> => {
     expect(lastLine(editor)).toBe(PROMPT); // the row proves its own setup: the prompt is empty
@@ -192,7 +194,30 @@ describe("#839 piece 3, item 4 — a command that clears the REPL", () => {
     }
     expect(inRepl(fresh, "(buffer-text)")).toBe(PROMPT + "(+ 20 22)" + NL + "=> 42" + NL + PROMPT); // the row proves its own setup: the print went into the fresh REPL
     expect(inRepl(editor, "(list (buffer-text) (buffer-fixed-lines) (buffer-languages) (buffer-faces))")).toEqual(inRepl(fresh, "(list (buffer-text) (buffer-fixed-lines) (buffer-languages) (buffer-faces))"));
-    expect(colourByLine(editor)).toEqual(colourByLine(fresh));
+    // the current buffer is the buffer of the FILE again after the print: the colour is read with the buffer of the REPL current
+    expect(byLine(inRepl(editor, COLOUR) as unknown[])).toEqual(byLine(inRepl(fresh, COLOUR) as unknown[]));
+  }, 60_000);
+
+  test("C-2 a draft of several lines evaluates after the clear as one input over its lines, and prints as in a fresh REPL", async () => {
+    const editor = await session();
+    await three(editor);
+    await type(editor, "(+ 1");
+    await key(editor, "Enter"); // the input is not complete: a line is added
+    await type(editor, "   2)");
+    expect([lineCount(editor), line(editor, 6), lastLine(editor), cursor(editor)]).toEqual([8, PROMPT + "(+ 1", "   2)", [7, 5]]); // the row proves its own setup: a draft of two lines, the cursor at its end
+    clear(editor);
+    expect(text(editor)).toBe(PROMPT + "(+ 1" + NL + "   2)");
+    await key(editor, "Enter");
+    expect(text(editor)).toBe(PROMPT + "(+ 1" + NL + "   2)" + NL + "=> 3" + NL + PROMPT);
+    const fresh = await session();
+    await type(fresh, "(+ 1");
+    await key(fresh, "Enter");
+    await type(fresh, "   2)");
+    await key(fresh, "Enter");
+    expect([text(fresh), colour(fresh), cursor(fresh), ev(fresh, "(buffer-modified-p)")]).toEqual([text(editor), colour(editor), cursor(editor), false]);
+    // and the input is in the history: Up gives it back, over its two lines
+    await key(editor, "Up");
+    expect([text(editor), lineCount(editor)]).toEqual([PROMPT + "(+ 1" + NL + "   2)" + NL + "=> 3" + NL + PROMPT + "(+ 1" + NL + "   2)", 5]);
   }, 60_000);
 
   // ── C-3: the colour, and what follows the clear ──────────────────────────────────────────────────────
