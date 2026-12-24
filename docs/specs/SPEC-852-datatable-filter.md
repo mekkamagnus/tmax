@@ -1,6 +1,6 @@
 # SPEC-852 — the datatable, piece 2: the filter in the minibuffer (org's match string over the tags, with completion) (#852)
 
-Status: in grading, branch `issue-852` (from main `b7bafeb7`; the head of the build `5f4b9007`).
+Status: grade 9 at round 1 (glm-5.4[1m]); the chain of the end (e2) on `3bf34c53`, on main `b7bafeb7` (unmoved under the piece); landing on main on 2026-12-24, a fast-forward of `issue-852`.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-852-datatable-filter.md` beside this file. This file changes only when the
@@ -131,9 +131,9 @@ text: it is put to the user before round 1. The piece goes on at once on the rec
 - The playbook `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml` is red on main `b7bafeb7` alone too (the record of
   #851 names it on `7e3f8379`): its step "when run inside the tmax repo the github remote resolves". The one failure of
   the sweep of each chain of this piece. To file.
-- The baseline of a head of main can be ended by the limit of a suite in the runner (40 minutes) when the machine is
-  loaded: the first `make` of `b7bafeb7` (a load of 26 on 8 cores) was ended at the limit and wrote nothing; the second
-  (33 minutes, under the lock, the machine quiet) wrote it. For the lead (RFC-060).
+- The baseline of a head of main was ended ONCE by the limit of a suite in the runner (40 minutes): the first `make`
+  of `b7bafeb7` was ended at the limit and wrote nothing; the second took 33 minutes
+  under the lock and wrote it. The load of the machine was read in neither run. For the lead (RFC-060).
 - The budget row of #807 (`test/unit/completion-at-point-client-807.test.ts`: "a key with the popup open adds less
   than 20 ms … at 500 rows") was red ALONE ONCE on the branch, at a load of 16 falling (the record, Evidence); green in
   the six runs after on the branch and in the six on the tree of main. The piece touches nothing of the completion at

@@ -77,7 +77,7 @@ standing one of the datatable pieces is taken.
 ## After round 1 — the first chain of the end (e1), and what it found (2026-12-24, the evening)
 
 - **The order of the runs.** Three heavy runs were queued on the lock at 17:33 by arrival: the baseline of main `b7bafeb7` (`b1`), the mutation walk (`w1`), the chain (`e1`), all on the head `0aaf1fc5` (the commits of the fix of round 1 and of the record). `GRADE/852/landing/` holds their logs.
-- **The baseline b1 was ended by the runner's limit** (40 minutes, the limit of a suite in `scripts/run-bounded.ts`; the load average of the machine was 26 on 8 cores, another tab's suite beside): `make exit 1 … the suite was ended by the limit of the runner (exit 124): nothing is written`. So the compare of e1 read nothing (`no baseline for b7bafeb7…: nothing is compared`, exit 2). The baseline is made again as `b2` (queued 19:36).
+- **The baseline b1 was ended by the runner's limit** (40 minutes, the limit of a suite in `scripts/run-bounded.ts`; the load of the machine was NOT read during that run — it read 26 to 28 on 8 cores at 19:29, more than an hour after, and its cause was not read): `make exit 1 … the suite was ended by the limit of the runner (exit 124): nothing is written`. So the compare of e1 read nothing (`no baseline for b7bafeb7…: nothing is compared`, exit 2). The baseline is made again as `b2` (queued 19:36).
 - **The walk w1** (`GRADE/852/logs/mutations-w1/`): the control GREEN (the rows of the piece 31 pass, those of #851 49 pass); **23 of 24 killed; C1 survived.** C1 is measured EQUIVALENT and is out of the list: the gate on an empty last term (`markdown-datatable-filter-candidates`) has no effect a row can see, for the flex matcher answers no span for an empty pattern — `GRADE/852/build/probe-c1.test.ts`: `(string-flex-spans "" tag t)` is nil for `todo`, `next`, `tmax`, `well-being`; the body C1 lets run offers nothing; the table answers none for `""`, `tmax|`, `tmax ` and `tmax -`; under C1 the rows of the piece stayed 31 pass. The gate stays in the module as piece 1 kept B9. The list holds 23 mutants from now on.
 - **The walk inside e1 is VOID**: its control was RED (the rows of #851: 48 pass, 1 fail — the real-client row "at 100 columns: M-x typed in the terminal opens one list in the line format…", `cursor.row` 30 for 3, read in 88 s). Run alone on both trees at a load of 28 (`e1-control-row-branch.log`, `e1-control-row-main.log`): 49 pass, 0 fail on the branch and on the tree of main. The row is piece 1's and was not changed here.
 - **The sweep** (`e1-sweep.log`): 67 passed, 1 failed in 396 s — `eval-47-tabs-viewport-misc.yaml`, at its step "when run inside the tmax repo the github remote resolves" (`"has-remote"` not found): the playbook the record of #851 names red on the tree of main too, in each of its three chains. The playbook of the piece and those of #851 and #826 pass.
@@ -94,3 +94,89 @@ standing one of the datatable pieces is taken.
   - The fix of round 1 exported one function; after it the two inventory files I had edited BEFORE the fix were not run again (the neighbouring files of the minibuffer were). The grader had passed; only the suite could see it.
   - The docstrings of the piece were written in the manner of the comments of piece 1 (an RFC, an issue, an example with two hyphens) and three files that read every docstring were not run before the first chain.
   - The frozen inventory of the markdown functions (`.chore44-baseline/markdown-fns.txt`) was regenerated only when the round-1 grader named the file it had not seen run (F-5); it was red before.
+
+## After round 1 — the second chain of the end (e2), on the fixed head (2026-12-24, 20:46 to 21:30)
+
+- **The head:** `3bf34c53` (the fix of what the first chain found: `2eadb716`, `39e69811`; then the record). The baseline `b2` had the lock before it (33 min 16 s) and was written: **23 fail of 10,269 rows**.
+- **The steps** (`GRADE/852/landing/e2-chain.log.part`): the walk 20:46:00 to 20:51:07 (exit 0); the sweep 20:51:07 to 20:57:33 (exit 0); the suite 20:57:33 to 21:29:21 (exit 1: the suite has failures, as main's has); the three typechecks exit 0 (21:29:26, 21:29:44, 21:30:13); the compare by name exit 1 (four NEW; each read alone below).
+- **The walk:** the control GREEN (the rows of the piece 31 pass in 9.5 s, those of #851 49 pass in 19 s); **23 of 23 killed** (`GRADE/852/logs/mutations-e2/`).
+- **The sweep:** 67 passed, 1 failed in 386 s — `eval-47-tabs-viewport-misc.yaml`, the same step as in e1.
+- **The suite:** 10,268 pass, 10 skip, **21 fail**, 10,300 rows in 1,907 s.
+- **The compare by name** (`e2-compare.log`): **17 as on main, 4 NEW, 6 gone.** None of the eight regressions of e1 is red any more. The four NEW name no row of the piece.
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written `none`, with its reason in a clause.
+
+### The head that lands
+
+The chain e2 read `3bf34c53` on `issue-852`, on main `b7bafeb7`. Main did not move under the piece (`git fetch origin main` at 21:42: `origin/main` is `b7bafeb7`): no rebase. The head that lands differs from the head the chain read by commits of the spec and the record alone (`feaa5b0d` C-1 says five rows; `7659627b` the census read again; this commit). Measured in an editor at the head: the module of the datatable enters M-x with **8 commands** (the 6 of piece 1 and the 2 of the filter); the callables of the editor are **1791** (the row of `tlisp-repl-393` and S-4 of `command-docstrings-429`, green in `GRADE/852/logs/e2-docstrings.log`). The three typechecks exit 0 at the head the chain read (`GRADE/852/landing/e2-typecheck-*.log`) and at `39e69811` before it (`typecheck-*-e2-docstrings.log`).
+
+### The rounds
+
+Round 1 only: 9/10 at the bar (its section above: the tokens, the verdict). No second round: a 9 stops the loop.
+
+### The mutation walk (`GRADE/852/mutants-list.ts`; the logs under `GRADE/852/logs/mutations-<name>/`)
+
+| Walk | Head | Read |
+|---|---|---|
+| w1 | `0aaf1fc5` | the control green; 23 of 24 killed; **C1 survived** |
+| e1 (inside the first chain) | `0aaf1fc5` | VOID: the control red (a real-client row of #851, green alone on both trees) |
+| e2 (inside the second chain) | `3bf34c53` | the control green; **23 of 23 killed** |
+
+- **C1 is out of the list, measured equivalent.** The gate on an empty last term in `markdown-datatable-filter-candidates` has no effect a row can see: the flex matcher answers no span for an empty pattern (`GRADE/852/build/probe-c1.test.ts`: `(string-flex-spans "" tag t)` is nil for `todo`, `next`, `tmax` and `well-being`; the table answers none for `""`, `tmax|`, `tmax ` and `tmax -`). Under C1 the rows of the piece stayed 31 pass (`mutations-w1/mutation-C1-1.log`). The gate stays in the module as piece 1 kept B9 of its list.
+- The mutants are of what this piece adds: the grammar and the matcher (R1 to R7), the doors and the view (D1 to D10), the completion (C2 to C5), the keys (K1 to K3). What piece 1 graded is not made again here.
+
+### The sweep (once by chain)
+
+| Chain | Head | Read |
+|---|---|---|
+| e1 | `0aaf1fc5` | 67 passed, 1 failed in 396 s: `eval-47-tabs-viewport-misc.yaml` |
+| e2 | `3bf34c53` | 67 passed, 1 failed in 386 s: the same playbook |
+
+The one failure is `eval-47-tabs-viewport-misc.yaml` at its step "when run inside the tmax repo the github remote resolves" (`"has-remote"` not found). Run ALONE on both trees with the three private settings typed (`GRADE/852/logs/e2e-eval47-alone-branch.log`, `e2e-eval47-alone-main.log`): the same step fails on the branch and on the tree of main `b7bafeb7` (0 passed, 1 failed each). The record of #851 names it red on main `7e3f8379`. Its cause was not looked for here: no file of the piece is near a remote of git. The playbook of the piece passes in each sweep, with those of #851 and #826.
+
+### The full unit suite (once by chain)
+
+| Chain | Head | Ran | Fail | By name (the baseline of `b7bafeb7`) |
+|---|---|---|---|---|
+| e1 | `0aaf1fc5` | 10,300 rows in 2,054 s | 32 | 20 as on main, **12 NEW**, 3 gone (`e1-compare-2.log`) |
+| e2 | `3bf34c53` | 10,300 rows in 1,907 s | 21 | 17 as on main, **4 NEW**, 6 gone (`e2-compare.log`) |
+
+- **The 12 NEW of e1.** Eight are regressions of the piece, every one from its fix of round 1 or from a docstring it wrote — found by reading the 32 by name before any baseline stood, each seen red ALONE on the branch (`e1-suspects-branch.log`), and fixed (`2eadb716`, `39e69811`): `description-rules-447` D5 (three rows), `variable-page-425` V-3, `special-forms-428` S-8, `command-docstrings-429` S-3 and S-4, `tlisp-repl-393` (the count). The other four are real-client rows of other pieces, red under the load of the suite: `hscroll-497-client` (`tab-g$`, `tab-zl`, `wrap-after-scroll`) and `repl-history-client-839` (C-5). They are green in the suite of e2; the file of #497 ran green alone on both trees afterwards (`e2-new-alone-branch.log`, `e2-new-alone-main.log`: 24 pass each).
+- **The 4 NEW of e2.** None names a row of the piece. The compare ran each alone on the tree of main: 0 red. Alone on the branch and on the tree of main (`e2-new-alone-branch.log`, `e2-new-alone-main.log`): `read-only-operators` 85 pass, 0 fail on both; `hscroll-497-client` 24 pass, 0 fail on both; `server-observability` 5 pass, 0 fail on both; `completion-at-point-client-807` — the NEW row of the suite ("the pause is the delay: 100 ms, 200 ms and 300 ms") is green alone on the branch, and the file was red alone ONCE on the branch by ANOTHER row, its budget row ("a key with the popup open adds less than 20 ms … at 500 rows": "timed out waiting for the popup open", 17.4 s), with the load average read at 21:32 as 5, 17 and 20 (the one and five minute averages: it was falling). That file was then run five times more on the branch and six times on the tree of main, interleaved (`e2-807-alone-branch-2` to `-6`, `e2-807-alone-main-1` to `-6`): 13 pass, 0 fail each time; the load average read 4 to 6 at 21:42. The budget row is green in the suite of main (it is in no baseline). The piece touches two files under `src`: the module of the datatable and the module of the minibuffer (one function added); neither is of the completion at point. This is what was measured; it is not a proof that the four are rows of load.
+- **The 3 gone of e1 and the 6 of e2** are rows red in the suite of main and green in the suite of the branch: `#497 tab-ts4-zs`, `#807 piece 2` ("a stale M-/ …"), `#811 piece 1b C-6`, `#426` ("on the page of a function of TypeScript …"), `#807` ("a popup belongs to the frame …", "in two panes …").
+- The load of the machine: 26 to 28 on 8 cores at 19:29 and 19:32, while the suite of e1 ran (`uptime`); 5 at 21:32, after the suite of e2. The load was not read during e2; its cause was not read at any time.
+
+### The baselines of main
+
+`b7bafeb7`: made by this tab on a clone of main it made (`main-b7bafeb7-git`, a clone with alternates at that sha, `node_modules` linked). **b1**: ended by the limit of a suite in the runner (40 minutes) — `nothing is written` (`GRADE/852/landing/b1-baseline.log`). **b2**: 23 fail of 10,269 rows in 33 min 16 s under the lock (a week-day evening; the load of the machine was not read during it) — the baseline both compares name (`b2-baseline.log`; `tmax-lead-captures/baselines/b7bafeb7….json`).
+
+### The rows seen red on the previous commit (C-15)
+
+- **The rows of the piece on the SOURCE of main** (before round 1; the module of main swapped into the worktree, the runs made, the module of the branch put back): `markdown-datatable-852.test.ts` 1 pass, 29 fail (`red-on-main-852.log`) — the green one is the guard of the view with no filter; the playbook red at its first read of the prompt (`red-on-main-playbook.log`).
+- **The rows of the piece on the TREE of main** (after the fix; the file copied into the clone of main): **1 pass, 30 fail** of 31 (`red-on-main-final.log`); the green one is the same guard. The playbook in the clone: 0 passed, 1 failed (`e2e-playbook-on-main-tree.log`).
+- **The rows the piece rewrote, on the tree of main** (`red-on-main-rewritten.log`): of #851, the keymap row, the help-page row and the row of the manual are red (46 pass, 3 fail); **the take-over row's bound and the candidates row are GREEN there** — they are rows of piece 1 that this piece adapts (they assert that keys other than `/` change nothing), not rows that prove it. `command-docstrings-429` S-3 and S-4, `tlisp-repl-393` (the count) and `special-forms-428` S-8 are red.
+- `none` for the two playbooks of #851 and #826 in the sweep of a tree of main: they are not changed by the piece.
+
+### The file of the user (the measure of the piece)
+
+`~/Documents/md-journal/tmax-task.md` was read and COPIED; the file of the user was never written. M-1: 6 tags, none with a hyphen; 44 tasks under the default list. M-3: the view in an editor of the process on a copy of 17:04 (284 lines), 44 rows; seven match strings keep exactly what an independent reader of the grammar keeps, the first line naming the kept and the whole each time. The copy is of the source as it stood at 05:41.
+
+### What the piece does not make
+
+- A second round: `none` (a 9 stops the loop).
+- A coach: `none` (the coach runs in a round below the bar).
+- A terminal in a pseudo-terminal driven for this piece: `none`. The keys `/` and `\` are pressed by `handleKey` in the rows of the unit file, and through the client door of the harness of tmax-use in the playbook (`frame.keys('/')`, `frame.keys('\\')`, the characters a terminal sends); the page of the prompt is read from the capture of the daemon.
+- A real client on the copy of the file of the user: `none` (M-3 drives an editor of the process).
+
+### The content check
+
+`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`: exit 0 at `7659627b` (`GRADE/852/logs/content-check-7659627b.log`), and run again at the head of the push, just before it.
+
+### The slips of the tab in the chain of the end (none reached main)
+
+- The fix of round 1 exported one function and the inventories were not re-run; the docstrings broke three files that read every description (the section "After round 1"). The first full suite found them.
+- The first baseline was ended by the limit of the runner: a second take of 33 minutes made it. The load of the machine was not read during the first.
+- **The clone of main lost four tracked files for a minute.** To see the rewritten rows red on the tree of main, the four files of the branch were copied over their names in the clone and, after the run, removed by their exact paths — but those four files are tracked on main: the clone then showed them deleted. The clone is this tab's own (made for the baseline); its status was read (` D` four files, two untracked entries), and the four were put back by `git checkout -- <the four paths>`, which touches no untracked file: the clone is at `b7bafeb7` again, with no tracked file differing from main. The baseline had been measured before, on the whole clone.
+- zsh dropped a search over folders whose pattern matched nothing (`no matches found`): the search was made again with `find`.
