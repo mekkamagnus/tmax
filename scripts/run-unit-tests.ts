@@ -42,12 +42,18 @@ const INACTIVITY_TIMEOUT_MS = 120_000;
 // EXCLUDING adw-* tests (they spawn real LLM subprocesses and belong in
 // test:integration, not test:unit — they block the suite under concurrent
 // pipeline load; see BUG-16 scope-closure docs).
-import { readdirSync, mkdtempSync } from "fs";
+import { readdirSync, readFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { removeOwnedDir, RETENTION_FILE, RUN_DIR_VARIABLE } from "./run-unit-tests-retention.ts";
 import { canonicalSocketPath, namesCanonicalSocket } from "../src/core/socket-path.ts";
 import { describeSocketFileChange, readSocketFileState, type SocketFileState } from "../test/fixtures/default-socket-guard.ts";
+import { classAdwFiles, type AdwClasses } from "./adw-test-classes.ts";
+
+/** The paths a list of the adw tests names: one by line; an empty line and a line that begins with `#` are not paths. */
+function listOf(path: string): string[] {
+  return readFileSync(path, "utf8").split("\n").map((l) => l.trim()).filter((l) => l !== "" && !l.startsWith("#"));
+}
 
 // Keep cross-file contention low enough that test-local 20s/60s deadlines
 // remain meaningful on loaded developer machines. Five files still amortize
@@ -224,24 +230,48 @@ process.on("exit", () => {
 
 function buildTestBatches(): string[][] {
   const explicitTarget = process.argv.slice(2).find((a) => !a.startsWith("-"));
-  const flags = process.argv.slice(2).filter((a) => a.startsWith("-") && a !== "--adw" && a !== "--tabled");
+  const flags = process.argv.slice(2).filter((a) => a.startsWith("-") && a !== "--adw" && a !== "--adw-typescript" && a !== "--tabled");
   if (explicitTarget) {
     return [["test", "--timeout", String(PER_TEST_TIMEOUT_MS), explicitTarget, ...flags]];
   }
   // Default: all test/unit/*.test.ts EXCEPT adw-* (LLM-subprocess integration tests)
   // and EXCEPT the tabled file(s) (RFC-045: the fikra ollama backend test —
   // tabled by the user 2026-11-28; run on purpose with `bun run test:tabled`).
-  // --adw: ONLY adw-* (routes test:adw through this BUG-16 force-exit harness — issue #31)
+  // --adw: ONLY the tests of the ENGINE, the files named in adws/engine/tests.txt
+  // (RFC-056, the default switch; SPEC-885), through this BUG-16 force-exit harness.
+  // --adw-typescript: ONLY the tests of the old runner named adw-*, the files of
+  // adws/typescript-runner-tests.txt, with ADW_RUNNER=typescript in their environment (the way back).
+  // A file adw-*.test.ts in neither list is refused: the two lists are the census.
   // --tabled: ONLY the tabled file(s), through the same harness (the ollama
   // suite runs long; the force-exit wrapper is exactly what it needs).
   const adwOnly = process.argv.includes("--adw");
+  const adwOldOnly = process.argv.includes("--adw-typescript");
   const tabledOnly = process.argv.includes("--tabled");
   const TABLED = ["fikra-backend-ollama.test.ts"];
   const unitDir = join(import.meta.dir, "..", "test", "unit");
+  const adwPaths = readdirSync(unitDir).filter((f) => f.startsWith("adw-") && f.endsWith(".test.ts")).map((f) => join("test/unit", f));
+  let classed: AdwClasses = { engine: [], old: [], unclassed: [] };
+  if (adwOnly || adwOldOnly) {
+    const engineList = listOf(join(import.meta.dir, "..", "adws", "engine", "tests.txt"));
+    const oldList = listOf(join(import.meta.dir, "..", "adws", "typescript-runner-tests.txt"));
+    classed = classAdwFiles(adwPaths, engineList, oldList);
+    if (classed.unclassed.length > 0) {
+      process.stderr.write(
+        `run-unit-tests: a file test/unit/adw-*.test.ts is in neither adws/engine/tests.txt nor adws/typescript-runner-tests.txt:\n${classed.unclassed.map((p) => `  ${p}`).join("\n")}\nClass it in one of the two lists, then run again. Nothing was run.\n`,
+      );
+      process.exit(2);
+    }
+    const gone = [...engineList, ...oldList].filter((p) => !adwPaths.includes(p));
+    if (gone.length > 0) process.stderr.write(`run-unit-tests: named in a list of adw tests and not there any more:\n${gone.map((p) => `  ${p}`).join("\n")}\n`);
+    // The tests of the old runner start its entry scripts: the switch lets them pass.
+    if (adwOldOnly) process.env.ADW_RUNNER = "typescript";
+  }
   const allFiles = readdirSync(unitDir)
     .filter((f) => f.endsWith(".test.ts"))
     .filter((f) => {
-      if (adwOnly) return f.startsWith("adw-");
+      const path = join("test/unit", f);
+      if (adwOnly) return classed.engine.includes(path);
+      if (adwOldOnly) return classed.old.includes(path);
       if (tabledOnly) return TABLED.includes(f);
       return !f.startsWith("adw-") && !TABLED.includes(f);
     })

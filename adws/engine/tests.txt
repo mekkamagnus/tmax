@@ -1,0 +1,27 @@
+# The tests of the engine under test/unit/, one path by line (RFC-056; SPEC-885, the default switch).
+# `bun run test:adw` runs these (scripts/run-unit-tests.ts --adw reads this file). A file test/unit/adw-*.test.ts
+# that is in neither this list nor adws/typescript-runner-tests.txt is refused by the wrapper.
+# The list is read as it is: a search by name is not it (RECORD-885, M-8).
+# Nineteen of step 9 (2026-12-23), the view inside tmax (RFC-056, checkpoint 10), and the rows of the door.
+test/unit/adw-auto-route.test.ts
+test/unit/adw-default-switch.test.ts
+test/unit/adw-flow.test.ts
+test/unit/adw-frozen-review.test.ts
+test/unit/adw-gate-stage.test.ts
+test/unit/adw-glm-builder.test.ts
+test/unit/adw-inflight-limit.test.ts
+test/unit/adw-ledger.test.ts
+test/unit/adw-live.test.ts
+test/unit/adw-open-status.test.ts
+test/unit/adw-private-folders.test.ts
+test/unit/adw-quota-before-launch.test.ts
+test/unit/adw-replay-bundle.test.ts
+test/unit/adw-slow-start.test.ts
+test/unit/adw-stream-recorded.test.ts
+test/unit/adw-task-controls.test.ts
+test/unit/adw-trigger.test.ts
+test/unit/adw-usage-env.test.ts
+test/unit/adw-verify.test.ts
+test/unit/adw-view.test.ts
+test/unit/adw-worker-isolation.test.ts
+test/unit/adw-workspace.test.ts

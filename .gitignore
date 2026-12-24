@@ -10,7 +10,10 @@ TODO.org~
 # Build artifacts
 deno.lock
 package-lock.json
-node_modules/
+# No slash: a LINK of that name is ignored too. scripts/adw-verify.ts links the dependencies of the main
+# checkout into the worktree of a run for the time of a check; one a killed check leaves must stay out of a
+# candidate (the engine pins the candidate with `git add -A`).
+node_modules
 bun.lockb
 .next/
 .playwright-cli/

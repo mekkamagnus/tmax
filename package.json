@@ -14,6 +14,7 @@
     "test": "bun run test:unit && bun run test:adw && bun run test:integration",
     "test:unit": "bun scripts/run-unit-tests.ts",
     "test:adw": "bun scripts/run-unit-tests.ts --adw",
+    "test:adw:typescript": "bun scripts/run-unit-tests.ts --adw-typescript",
     "test:tabled": "bun scripts/run-unit-tests.ts --tabled",
     "test:bench": "bun scripts/run-unit-tests.ts bench/tests/",
     "test:integration": "bun test --timeout 30000 test/integration/",
@@ -33,8 +34,8 @@
     "build:tlisp": "bun build --compile ./src/tlisp/cli.ts --outfile dist/tlisp",
     "build:tmax-use": "bun build --compile ./tmax-use/test/cli.ts --outfile dist/tmax-use",
     "test:trt": "bin/trt",
-    "adw": "bun adws/adw-launch.ts",
-    "adw:resume": "bun adws/adw-launch.ts --resume"
+    "adw": "bun adws/engine/bundle/adw-gate.js launch",
+    "adw:resume": "bun adws/engine/bundle/adw-gate.js launch --resume"
   },
   "dependencies": {},
   "devDependencies": {

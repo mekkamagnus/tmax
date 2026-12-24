@@ -1,0 +1,22 @@
+# The tests of the TypeScript runner under test/unit/ that are named adw-*, one path by line (RFC-056; SPEC-885,
+# the default switch). `bun run test:adw:typescript` runs these, with ADW_RUNNER=typescript in their environment:
+# they are the proof that the way back is whole. The runner goes in its own piece (step 11), and this list with it.
+# Its ten other test files (builder, claude-529-retry, github, heartbeat, live-filter, remote, spec-frontmatter,
+# tmux-launcher, workspace, worktree) are not named adw-*: they run in the default unit suite, as before.
+test/unit/adw-build.test.ts
+test/unit/adw-compile-gate.test.ts
+test/unit/adw-dispatcher-runtime.test.ts
+test/unit/adw-feedback-stall.test.ts
+test/unit/adw-launch.test.ts
+test/unit/adw-patch-review-gates-phase.test.ts
+test/unit/adw-patch-review.test.ts
+test/unit/adw-pipeline-loop.test.ts
+test/unit/adw-pipeline.test.ts
+test/unit/adw-plan-resume-by-spec.test.ts
+test/unit/adw-plan-reviewspec.test.ts
+test/unit/adw-process-cleanup.test.ts
+test/unit/adw-process-supervisor.test.ts
+test/unit/adw-spec-review-verdict-line.test.ts
+test/unit/adw-status.test.ts
+test/unit/adw-test.test.ts
+test/unit/adw-watchdog.test.ts

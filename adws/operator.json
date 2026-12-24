@@ -1,0 +1,16 @@
+{
+  "flags": {
+    "--route": "glm-auto",
+    "--by": "launch",
+    "--calls": "40",
+    "--time-ms": "21600000",
+    "--tokens": "30000000",
+    "--final-estimate-ms": "3600000",
+    "--deadline-ms": "3600000",
+    "--check-verify": "bun scripts/adw-verify.ts",
+    "--check-final": "bun scripts/run-bounded.ts --kind suite --limit 90m -- bun scripts/run-unit-tests.ts",
+    "--check-alone": "bun scripts/run-bounded.ts --limit 4m -- bun test {file} -t {pattern}",
+    "--check-build": "make -C docs/tmax tlisp.info"
+  },
+  "baseline": "../tmax-lead-captures/baselines"
+}
