@@ -671,3 +671,31 @@ same piece landed with the subjects `test: #839 …`, `docs(specs): …` and clo
 3. **The subject of every commit of a branch is read against this before the first push to main**:
    `git log --format='%s' origin/main..HEAD | grep -iE '^(fix|close[sd]?|resolve[sd]?)\b.*#[0-9]+'` answers nothing
    for an issue that stays open.
+
+## One waiter by file, and a walk restores only what it changed (2026-12-24, the tab `work-811-agents-reading`, piece 4 of #811)
+
+A session armed 158 waiters on one grade file: every few minutes a new `sleep 5980; grep …` was
+started "to be sure", while the file had been there for hours and its grade had been read. The lead
+saw the shells pile up in the pane. In the same piece a mutation walk restored a file with
+`git checkout --` and took an uncommitted fix with it.
+
+1. **ONE waiter by file.** A wait on a file that is already there is a read, not a wait. A second
+   waiter for the same file is never armed; when the first ends, its answer is read. A waiter that
+   must be replaced is ended by its pid before the new one starts.
+2. **A waiter ended by a kill leaves its shell.** After the sleeps are ended, the wrappers are read
+   in the process table and ended by their pids too; a sleep whose parent is 1 is an orphan of a
+   kill before, and it is ended the same way.
+3. **Commit before a walk.** A walk that applies a mutant and restores the file from git takes
+   every uncommitted edit of that file with it. A fix that lands between two mutants is committed
+   first.
+4. **A mutant of a generator regenerates what it writes.** A mutant of the translator of the
+   manifests changed nothing while the rows read the data files: the walker runs the translator
+   after the mutant is applied, and restores the script and the data.
+5. **A description names no issue.** Two docstrings written for the piece named its number (R2 of
+   #447); the full suite found it, a reader of the inventories would have found it in four seconds
+   before the chain.
+6. **After a rebase the branch is never pushed with force.** The remote branch of a rebased head is
+   stale; it is the lead's to drop. The landing pushes `<branch>:main` without force.
+
+**Rule:** a file that exists is read; a waiter is one by file and is ended by its pid; nothing is
+uncommitted when a walk starts.
