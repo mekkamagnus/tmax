@@ -1,6 +1,6 @@
 # SPEC-852 — the datatable, piece 2: the filter in the minibuffer (org's match string over the tags, with completion) (#852)
 
-Status: planned; branch `issue-852` from main `b7bafeb7`.
+Status: in grading, branch `issue-852` (from main `b7bafeb7`; the head of the build `5f4b9007`).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-852-datatable-filter.md` beside this file. This file changes only when the
