@@ -85,6 +85,43 @@ joins this section and names the round. A row is not changed.
   (`~/.cache/tmax-tabs/work-900-tag-list/main-ce3bf118-git`), with a limit of three hours, and then
   written from its log by `bun scripts/main-baseline.ts make --from-log`.
 
+- **M-2 — the rows and the playbook are SEEN red on the source of main `ce3bf118`** (C-12; 2026-12-25 at 04:25;
+  `GRADE/900/red-on-main.ts ce3bf118… m2`, its log `GRADE/900/logs/red-on-main-m2.log` and its report
+  `red-on-main-m2.junit.xml`: the two modules, the manual and its `.info` of main swapped in by `git show`, the
+  runs made, the four files of the head put back by `git show HEAD:…` in a `finally`; the tree clean after). The
+  file of the piece: 20 of its 23 rows red. The 3 green are the GUARDS of what the piece keeps, and their titles
+  say it: "a NARROWED list keeps its cursor on its first row after the input changes", "a prompt opened with a
+  filter standing starts with that string as its input …", "a table that answers neither key opens its prompt as
+  before …". The file of the filter: 29 pass, 2 red — its row of the candidates rewritten by this piece and its
+  row of the manual (the sentence of Enter). The playbook: red at its first read of the screen ("expected every
+  tag under the prompt before a key"). A first run (`m1`) swapped the two modules alone: the row of the manual
+  was green there because it reads the manual from the tree; the second run swaps the manual too.
+- **M-3 — the census at the head `0d0901a6`** (04:27): the module of the datatable holds 114 `defun` and 21
+  `defvar` (the piece adds none); the module of the minibuffer holds 30 `defun` (29 and `minibuffer-room`, not
+  exported) and 4 `defvar`; four keys of the metadata of a table are read by the minibuffer (`category`,
+  `preview`, `list-from-start` once at the opening, `whole-list` at each refresh); one table answers the two keys
+  (`markdown-datatable-filter-table`); `.chore44-baseline/markdown-fns.txt` holds 282 lines; the module enters
+  M-x with eight commands. The piece is four commits past main; it touches, beside the spec and the record, seven
+  files: the two modules, the manual and its `.info`, the file of rows of the piece (687 lines, 23 rows), the
+  playbook (188 lines) and the file of the filter (two of its rows). Nothing of `src/` that is TypeScript.
+- **M-4 — the prompt on the head, on a COPY of the file of the user** (04:26; the script of M-1 run on
+  `0d0901a6`; `GRADE/900/logs/e2e-measure-on-the-head.log`; the copy: 10,963 bytes, modified
+  2026-12-24T19:27:04Z before and after, untouched). `/` pressed, no key yet: the line `Match: ` on the row 23 of
+  a screen of 30 rows with `5/5` at its right end; FIVE rows under it (24 to 28): `todo`, `next`, `doing`,
+  `completed`, `cancelled` (the tasks of the file carry no scope tag); the status line on the row 29. The session:
+  the input `""`, the selection `-1`, 5 candidates. `Enter` on the empty input: the prompt closes and no filter
+  stands. The first character typed (`t`): the list narrowed to `todo`, `next`, `completed` as on main.
+- **M-5 — green at the head before round 1** (04:1x to 04:27; the logs under `GRADE/900/logs/`): the file of the
+  piece 23 pass (`probe-7.log`); the file of the filter 31 pass and the file of piece 1 49 pass (`probe-6.log`);
+  the ten files of the completion green beside the file of the filter (`probe-1.log`, the modules changed and
+  the rows of the filter not yet rewritten: its two red were the row of the candidates, which this piece
+  rewrites, and the row that reads the docstring of the command `markdown-datatable-filter-ask` — the docstring
+  written for the piece was too long and `(interactive)` fell past its 600 characters; the docstring was
+  shortened and that row is untouched); the thirteen
+  inventories and the files that read every docstring and the manual green (`probe-inventories-1.log`); the
+  three playbooks of the datatable green (`playbook-3`, `playbook-852`, `playbook-851`); the three typechecks
+  exit 0 (`typecheck-*-round-1.log`).
+
 The census searches of the spec were run on main `ce3bf118` (2026-12-25, 03:4x): the module of the
 datatable holds 114 `defun` and 21 `defvar`; the module of the minibuffer holds 29 `defun` and 4
 `defvar`; two keys of the metadata of a table are read by the minibuffer (`category`, `preview`);
