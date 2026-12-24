@@ -411,7 +411,8 @@ describe("#860: the completion of the prompt (C-3)", () => {
     await ed.handleKey("Enter");
     expect(promptOpen(ed)).toBe(false);
     expect(disk("daily.md").split("\n")[0]).toBe("## fix the parser crash #todo #errand #next");
-    // Enter took the candidate under the selection: the scope tag next, after the state
+    // Enter took the candidate under the selection: next after todo — a state tag too: with two state words the first
+    // of the list is the state (C-4), and the other stands among the tags, as the scanner reads such a heading
     expect(rowsOf(ed)[0]).toEqual(["daily.md", 0, "todo", ["errand", "next"]]);
   });
 
@@ -467,6 +468,8 @@ describe("#860: the line written (C-5)", () => {
     expect(write("## Title #todo ###\r", ["next"])).toBe("## Title #next ###\r"); // a carriage return kept
     expect(write("## learn C# #doing", ["todo"])).toBe("## learn C# #todo"); // a hash inside a word is no tag
     expect(write("## Title #todo [due:: 2026-12-24]", ["next"])).toBe("## Title [due:: 2026-12-24] #next"); // what stood after the tags ends after the text
+    expect(write("## fix #tmax the crash #todo", ["next"])).toBe("## fix the crash #next"); // a tag that stood inside the name: the blank after it goes with it
+    expect(write("## fix #tmax the crash #todo", ["next", "tmax"])).toBe("## fix the crash #next #tmax"); // …and comes back after the text
     expect(write("## Title #todo", [])).toBe("## Title"); // every tag off
     expect(write("## #todo", ["next"])).toBe("## #next"); // a heading of tags alone
     expect(write("no heading #todo", ["next"])).toBe(null);
@@ -603,9 +606,11 @@ describe("#860: the write through the buffer (C-7)", () => {
     goto(ed, "note.md", 0);
     await ed.handleKey("t");
     await answer(ed, "doing");
-    expect(status(ed)).toBe("refused: note.md: the heading at line 1 is not the one the view scanned (the file changed since the view was built: g reads it again)");
+    // the refusal names what ends it: g reads the disk and cannot end this one — the buffer has to be saved
+    expect(status(ed)).toBe("refused: note.md: the heading at line 1 is not the one the view scanned (the buffer holds changes the view has not read: save it, then g reads the files again)");
     expect(disk("note.md")).toBe(`${NOTE.join("\n")}\n`);
     expect(inBuffer(ed, "note.md", "(buffer-line 1)")).toBe("## Write the renderer spike #next #tmax");
+    expect(history(ed)).toEqual([]); // an answer that wrote nothing is not kept
   });
 });
 
@@ -924,6 +929,11 @@ describe("#860: the marks (C-12)", () => {
     expect(marks(ed)).toEqual([[inFolder("note.md"), 2]]);
     await ed.handleKey("\\");
     expect(lines(ed)[0]).toBe("Marked: 1 row");
+    // g reads the files again and finds the task: its mark holds
+    await ed.handleKey("g");
+    expect(marks(ed)).toEqual([[inFolder("note.md"), 2]]);
+    expect(lines(ed)[0]).toBe("Marked: 1 row");
+    expect(shown(ed, "note.md", 2).star).toBe(true);
     // the file changes on the disk: the heading is gone; g reads the files again
     writeFileSync(inFolder("note.md"), `${NOTE.slice(0, 2).join("\n")}\n`, "utf-8");
     await ed.handleKey("g");
@@ -1068,6 +1078,28 @@ describe("#860: the history of the prompt (C-14)", () => {
     expect(input(ed)).toBe(""); // past the last answer kept: the input is empty, as the door of the history does
     await ed.handleKey("Escape");
     expect(history(ed)).toEqual(["next tmax", "cancelled"]);
+  });
+
+  test("an answer that wrote nothing is not kept: the tags already those of the heading, and an answer whose file refused", async () => {
+    const ed = await editor();
+    open(ed);
+    goto(ed, "daily.md", 1);
+    await ed.handleKey("t");
+    await answer(ed, "next errand"); // the tags as they stand
+    expect(history(ed)).toEqual([]);
+    // the file changed on the disk since the view was built: the write is refused
+    goto(ed, "daily.md", 0);
+    writeFileSync(inFolder("daily.md"), `moved\n${DAILY.join("\n")}\n`, "utf-8");
+    await ed.handleKey("t");
+    await answer(ed, "next");
+    expect(status(ed)).toContain("refused");
+    expect(history(ed)).toEqual([]);
+    // an answer that wrote is kept, beside the two
+    await ed.handleKey("g");
+    goto(ed, "daily.md", 1);
+    await ed.handleKey("t");
+    await answer(ed, "next home");
+    expect(history(ed)).toEqual(["next home"]);
   });
 });
 

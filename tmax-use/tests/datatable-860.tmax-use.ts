@@ -104,6 +104,10 @@ test('#860: t asks the tags of the row with completion; Enter writes the one lin
   const afterFirst = await rowsOf(frame, folder);
   expectThat(afterFirst[0] === 'daily.md:0:todo:home', 'the first row with its new tag', afterFirst[0]);
   expectThat(same(afterFirst.slice(1), before.slice(1)), 'every other row as it was', afterFirst.slice(1));
+  // and the cursor is on the first line of the row written (read from the rows the view built)
+  const rowLine = Number(await frame.eval('(nth 0 (nth 0 editor/commands/markdown/datatable/markdown-datatable-rows))'));
+  const cursorAt = (await frame.cursor()) as { line: number; col: number }; // the door names the column col
+  expectThat(cursorAt.line === rowLine && cursorAt.col === 0, 'the cursor on the first line, at column 0, of the row written', { cursorAt, rowLine });
   expectThat(String(await frame.statusLine()).includes('Tags written to 1 heading'), 'the status line to say what was written', await frame.statusLine());
   await fs.writeFile(join(artifactsDir, 'datatable-860-after-the-write.txt'), `${(await frame.capture({ width: 80, height: 30 })).lines.map(plain).join('\n')}\n`, 'utf-8');
 
@@ -140,7 +144,6 @@ test('#860: t asks the tags of the row with completion; Enter writes the one lin
   expectThat((await frame.bufferName()) === note, 'the buffer of note.md', await frame.bufferName());
   await openTheView();
   await frame.keys('j'); // the second row: note.md, line 2
-  expectThat(String((await frame.cursor())).length > 0, 'the cursor read');
   await frame.keys('t');
   prompt = await promptOf();
   expectThat(prompt.prompt === 'Tags: ', 'the prompt of a file that is open (no write without undo)', prompt.prompt);

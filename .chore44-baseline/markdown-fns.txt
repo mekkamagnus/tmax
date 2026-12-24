@@ -176,6 +176,7 @@ markdown-datatable-write-file
 markdown-datatable-write-one
 markdown-datatable-write-rows
 markdown-datatable-write-said
+markdown-datatable-write-written
 markdown-datatable-written
 markdown-delete-line
 markdown-demote-heading

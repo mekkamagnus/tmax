@@ -1709,8 +1709,8 @@
 
 ;; ── the write, file by file ──
 
-(defun markdown-datatable-new-lines (tasks words line-of)
-  "For each of TASKS, (the task, the line of its heading as LINE-OF holds it (a function of the number of the line), and the line written with WORDS): (\"ok\" (the triples, one by task)) or (\"no\" why). A line that is gone, or a heading that is not the one the view scanned, refuses the whole set before anything is written."
+(defun markdown-datatable-new-lines (tasks words line-of remedy)
+  "For each of TASKS, (the task, the line of its heading as LINE-OF holds it (a function of the number of the line), and the line written with WORDS): (\"ok\" (the triples, one by task)) or (\"no\" why). A line that is gone, or a heading that is not the one the view scanned, refuses the whole set before anything is written, and why ends with REMEDY: what ends the refusal of that file."
   (let ((triples (list))
         (why nil))
     (while (and (null why) (> (length tasks) 0))
@@ -1723,7 +1723,7 @@
           (setq triples (cons (list task line new) triples))
           (setq why (concat "the heading at line "
                             (number-to-string (+ (hashmap-get task "line") 1))
-                            " is not the one the view scanned (the file changed since the view was built: g reads it again)")))
+                            " is not the one the view scanned " remedy)))
         (setq tasks (cdr tasks))))
     (if why (list "no" why) (list "ok" (reverse triples)))))
 
@@ -1757,7 +1757,8 @@
   (let ((text (read-file-content file)))
     (if text
       (let* ((lines (string-split text "\n"))
-             (made (markdown-datatable-new-lines tasks words (lambda (at) (nth at lines)))))
+             (made (markdown-datatable-new-lines tasks words (lambda (at) (nth at lines))
+                                             "(the file changed since the view was built: g reads it again)")))
         (if (string= (car made) "no")
           made
           (let ((changed (markdown-datatable-changed (car (cdr made)))))
@@ -1778,7 +1779,8 @@
       (buffer-switch-silent name)
       (if (buffer-read-only-p)
         (list "no" "the buffer is read-only")
-        (let ((made (markdown-datatable-new-lines tasks words (lambda (at) (buffer-line at)))))
+        (let ((made (markdown-datatable-new-lines tasks words (lambda (at) (buffer-line at))
+                                               "(the buffer holds changes the view has not read: save it, then g reads the files again)")))
           (if (string= (car made) "no")
             made
             (let ((changed (markdown-datatable-changed (car (cdr made)))))
@@ -1866,7 +1868,7 @@
             nil))))
 
 (defun markdown-datatable-write-rows (tasks words)
-  "Write the tags WORDS to the heading of each of TASKS, file by file (markdown-datatable-write-one). The lines written are read again by the scanner into the scan the view keeps, and the view is drawn from it with the cursor on its task. The marks of the tasks whose file took the write are cleared — an answer that changes nothing clears them too, for the question is answered — and a task whose file refused keeps its mark. The status line says what was written and what was refused."
+  "Write the tags WORDS to the heading of each of TASKS, file by file (markdown-datatable-write-one). The lines written are read again by the scanner into the scan the view keeps, and the view is drawn from it with the cursor on its task. The marks of the tasks whose file took the write are cleared — an answer that changes nothing clears them too, for the question is answered — and a task whose file refused keeps its mark. The status line says what was written and what was refused. Answers whether a line changed."
   (let ((files (list))
         (written (list))
         (answered (list))
@@ -1905,8 +1907,17 @@
         (if (string= (buffer-current) markdown-datatable-buffer-name)
           (markdown-datatable-draw t)
           nil)))
-    (message (markdown-datatable-write-said changed in-buffers refused (length tasks)))))
+    (message (markdown-datatable-write-said changed in-buffers refused (length tasks)))
+    (> changed 0)))
 
+
+(defun markdown-datatable-write-written (tasks words)
+  "Write the tags WORDS to the headings of TASKS (markdown-datatable-write-rows), and when no line changed — the tags were already those of the headings, or a file refused — take the answer off the history of the prompt: it holds what was written alone. Answers whether a line changed."
+  (let ((written (markdown-datatable-write-rows tasks words)))
+    (if written
+      nil
+      (minibuffer-history-drop-last markdown-datatable-tags-history-name))
+    written))
 
 ;; ── the prompt and its completion ──
 
@@ -2020,7 +2031,7 @@
              ;; the answer leaves the history until it is confirmed
              (minibuffer-history-drop-last markdown-datatable-tags-history-name)
              (markdown-datatable-confirm-ask value words tasks)))
-          (t (markdown-datatable-write-rows tasks words))))
+          (t (markdown-datatable-write-written tasks words))))
       nil)))
 
 (defun markdown-datatable-confirm-ask (answer words tasks)
@@ -2044,7 +2055,7 @@
         (if (string= (string-trim value) "y")
           (progn
             (minibuffer-history-add-to markdown-datatable-tags-history-name answer)
-            (markdown-datatable-write-rows tasks words))
+            (markdown-datatable-write-written tasks words))
           (message "Nothing was written: the answer has no state tag"))
         t)
       nil)))

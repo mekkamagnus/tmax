@@ -5480,8 +5480,10 @@ spell is refused with the word named, and the prompt opens again with
 the answer.
 
 The answers that were written are kept: @kbd{M-p} and @kbd{M-n} walk
-them in a later prompt.  An answer that was refused, or asked for and
-not confirmed, is not kept.
+them in a later prompt.  An answer that wrote nothing is not kept: one
+that was refused, one that was already the tags of the heading, one
+whose file refused the write, and one that was asked for and not
+confirmed.
 
 @node The marks of the view
 @section The marks of the view
