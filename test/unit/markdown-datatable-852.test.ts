@@ -175,11 +175,11 @@ afterAll(() => removeFixture(folder));
 // ── the keys of the filter (C-1, C-2) ────────────────────────────────────────────────────────────────────────
 
 describe("#852: the keys / and \\ join the view (C-1), and the prompt they open (C-2)", () => {
-  test("the keymap of the view holds the twenty keys of its own, / and \\ among them, each a name a press gives; the doc of the mode names the filter and the clear", async () => {
+  test("the keymap of the view holds the twenty-three keys of its own (the twenty of pieces 1 and 2, and the three of the edit of the tags of #860 since), / and \\ among them, each a name a press gives; the doc of the mode names the filter and the clear", async () => {
     const ed = await editor();
     open(ed);
     const own = (js(ed, `(${M}/markdown-datatable-keys)`) as string[][]).map(([key]) => key!);
-    expect(own.length).toBe(20);
+    expect(own.length).toBe(23);
     expect(own).toContain("/");
     expect(own).toContain("\\");
     for (const key of own) {
