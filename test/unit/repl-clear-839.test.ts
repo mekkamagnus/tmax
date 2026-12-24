@@ -136,6 +136,17 @@ describe("#839 piece 3, item 4 — a command that clears the REPL", () => {
     expect([cursor(editor), mode(editor)]).toEqual([[0, 7], "insert"]);
   }, 60_000);
 
+  test("C-1 the buffer of the REPL killed after the clear and the REPL opened again by its command: the prompt alone is shown, as the clear left it, not the transcript of before", async () => {
+    const editor = await session();
+    await three(editor);
+    clear(editor);
+    expect(text(editor)).toBe(PROMPT); // the row proves its own setup: the clear is made
+    executeTlisp(editor, '(buffer-kill "*tlisp-repl*")');
+    expect(ev(editor, "(buffer-list)") as string[]).not.toContain("*tlisp-repl*"); // the row proves its own setup: the buffer is gone
+    executeTlisp(editor, "(tlisp-repl)");
+    expect([String(ev(editor, "(buffer-current)")), text(editor), lineCount(editor), colour(editor)]).toEqual(["*tlisp-repl*", PROMPT, 1, [0, [], [[0, 0, 0, 7, "help-link"]]]]);
+  }, 60_000);
+
   // ── C-2: the draft stays ──────────────────────────────────────────────────────────────────────────────
 
   test("C-2 a draft typed at the prompt stays, whole, with the cursor on it, and evaluates after the clear as it would have", async () => {
