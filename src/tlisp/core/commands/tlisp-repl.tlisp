@@ -1,6 +1,6 @@
 (defmodule editor/commands/tlisp-repl
   (export tlisp-repl tlisp-repl-mode tlisp-repl-eval-at-point
-          tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit
+          tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit tlisp-repl-clear
           tlisp-repl-history-search tlisp-repl-history-table tlisp-repl-history-accept
           tlisp-repl-history-file tlisp-repl-history-size tlisp-repl-set-history-file tlisp-repl-set-history-size)
 
@@ -164,6 +164,38 @@
   "Leave the REPL for the buffer tlisp-repl was called from, the cursor where it was there."
   (setq tlisp-repl--saved (list (buffer-text) (buffer-fixed-lines)))
   (funcall "bury-buffer-and-switch" tlisp-repl--name tlisp-repl--return tlisp-repl--position))
+
+;; THE CLEAR (#839 p3i4). The lines above the prompt, the inputs evaluated and what they printed, go; the
+;; line of the prompt stays with the cursor on it and the draft typed there, as the clear of comint leaves
+;; its last prompt. Those lines are fixed: the rule of the buffer refuses a change of them, so the fixed lines
+;; and the prefix are lifted, the lines are deleted, and the prefix is set again on the line the prompt is
+;; then, the first (the way tlisp-repl--print lifts it for a print from a file). The buffer is then that of a
+;; REPL before its first input: the ranges with a face that were on the lines removed went with their text,
+;; and a print after the clear colours the buffer as it colours a fresh one. The history of the inputs is not
+;; touched. The command records no edit of the undo and forgets none: in the insert state the clear joins the
+;; visit of the typing, and u brings the lines back after Escape until the next print; in the normal state
+;; the history of the undo is what the last print left, and u takes nothing back. A cursor that was on a
+;; line removed goes to the start of the line of the prompt (cursor-move holds a line and a column to the
+;; lines of the buffer).
+;; Run from another buffer, nothing is removed: a command taken by name from the buffer of a file must never
+;; remove a line of that file.
+(defvar tlisp-repl--not-repl-clear "The clear of the REPL runs in the REPL")
+
+(defun tlisp-repl-clear ()
+  "Clear the REPL: remove the lines above the prompt, the inputs evaluated there and what they printed. The line of the prompt stays with the cursor on it and the draft typed there; the history of the inputs is not touched. Run from another buffer, nothing is removed and the status line says so."
+  (interactive)
+  (cond
+    ((not (string= (buffer-current) tlisp-repl--name)) (editor-set-status tlisp-repl--not-repl-clear))
+    ;; nothing above the prompt: the buffer, its flag and the history of the undo stay as they are
+    ((> (buffer-fixed-lines) 0)
+     (let ((fixed (buffer-fixed-lines)) (line (cursor-line)) (column (cursor-column)))
+       (buffer-set-fixed-lines 0)
+       (buffer-delete-range 0 0 fixed 0)
+       (buffer-set-fixed-lines 0 tlisp-repl--name (length tlisp-repl--prompt))
+       (cursor-move (if (> line fixed) (- line fixed) 0) (if (< line fixed) 0 column))
+       ;; as a print leaves the buffer: not modified, and what a reopening shows
+       (setq tlisp-repl--saved (list (buffer-text) (buffer-fixed-lines)))
+       (set-buffer-modified-p nil)))))
 
 ;; The first editable line starts the whole draft, even when the cursor
 ;; has moved to a continuation line.
@@ -419,7 +451,7 @@
           (editor-set-status (hashmap-get form "error")))))))
 
 (major-mode-register "tlisp-repl-mode" '() nil)
-(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. Tab completes the name before the cursor. M-p and M-n recall input. M-r searches the history of the input. The history is kept from one session to the next. Escape navigates, A or o resumes editing, and q returns to the source.")
+(major-mode-doc "tlisp-repl-mode" "Evaluate live T-Lisp with Enter. C-j inserts a newline. Tab completes the name before the cursor. M-p and M-n recall input. M-r searches the history of the input. The history is kept from one session to the next. C-l clears the lines above the prompt. Escape navigates, A or o resumes editing, and q returns to the source.")
 (key-bind "Enter" "(tlisp-repl-enter)" "insert" "tlisp-repl-mode")
 (key-bind "C-j" "(buffer-insert \"\\n\")" "insert" "tlisp-repl-mode")
 ;; #839 p3: Tab completes the name before the cursor (the decision of the user of 2026-12-23 on the census
@@ -437,6 +469,10 @@
 ;; as before. With the popup of the completion open, the popup closes before this binding runs (any
 ;; key the popup does not name closes it).
 (key-bind "M-r" "(tlisp-repl-history-search)" "insert" "tlisp-repl-mode")
+;; The clear (#839 p3i4): the key that clears in a shell. Bound in the insert state of this mode alone, like
+;; M-r: a clear is made at the prompt, and the key stays bound to nothing in the normal state of every buffer,
+;; as it is. With the popup of the completion open, the popup closes before this binding runs.
+(key-bind "C-l" "(tlisp-repl-clear)" "insert" "tlisp-repl-mode")
 (key-bind "A" "(tlisp-repl-resume)" "normal" "tlisp-repl-mode")
 (key-bind "o" "(tlisp-repl-resume)" "normal" "tlisp-repl-mode")
 (key-bind "q" "(tlisp-repl-quit)" "normal" "tlisp-repl-mode")
