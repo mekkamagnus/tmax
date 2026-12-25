@@ -7,7 +7,8 @@
   reading this piece reuses. pi is [#888](https://github.com/mekkamagnus/tmax/issues/888).
 - **Status**: planned (2026-12-25, 11:05); measured before round 1 (RECORD-811-agents-buffer, M-1 to M-9); BUILT
   the same day; graded: round 1 **7** (14:48), round 2 **9** (21:38) — the bar; the six findings of round 2, all
-  MINOR, fixed at the bar (RECORD-811-agents-buffer). Branch `issue-811-f`, from `origin/main` `c9dde429`, rebased
+  MINOR, fixed at the bar; **landed on main `06ec3f75c` on 2026-12-26 at 07:16; #811 stays OPEN** (pi reports
+  itself: #888) (RECORD-811-agents-buffer). Branch `issue-811-f`, from `origin/main` `c9dde429`, rebased
   onto `029398ec` before the first round. What the building changed in this text is said in the record (M-10, M-11).
 - **The order of the lead** (WHICH713-ORDER.md, 2026-12-25 at 09:58): the measure of what is slow today first, then
   the spec; five open points with its recommended options — none decided by the user.
