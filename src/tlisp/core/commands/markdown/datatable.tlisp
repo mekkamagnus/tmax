@@ -2119,15 +2119,16 @@
     (if markdown-datatable-scanned
       (dolist (folder markdown-datatable-scanned)
         (dolist (file (nth 3 folder))
-          (setq out (append out (list (list (markdown-datatable-relative file (car folder)) file)))))))
-    out))
+          (setq out (cons (list (markdown-datatable-relative file (car folder)) file) out)))))
+    (reverse out)))
 
 (defun markdown-datatable-refile-file-of (spelling)
   "The file of the folder set spelled SPELLING, as the prompt of the refile offers its files: (\"ok\" its path), or (\"no\" why) when no file is so spelled and when two files are — the rows of the view spell them alike, and a move must not choose between them."
   (let ((found (list)))
     (dolist (one (markdown-datatable-refile-files))
       (if (string= (car one) spelling)
-        (setq found (append found (list (car (cdr one)))))))
+        (setq found (cons (car (cdr one)) found))))
+    (setq found (reverse found))
     (cond
       ((null found) (list "no" (concat "no file of the folder set is spelled \"" spelling "\"")))
       ((> (length found) 1)
@@ -2143,20 +2144,22 @@
     (if spelled spelled file)))
 
 (defun markdown-datatable-text-in (name)
-  "The text of the buffer NAME, read with that buffer the current one only while it is read: the buffer of the view is current again when this ends, whatever happens."
-  (unwind-protect
-    (progn
-      (buffer-switch-silent name)
-      (buffer-text))
-    (buffer-switch-silent markdown-datatable-buffer-name)))
+  "The text of the buffer NAME, read with that buffer the current one only while it is read: the buffer that was current is current again when this ends, whatever happens."
+  (let ((was (buffer-current)))
+    (unwind-protect
+      (progn
+        (buffer-switch-silent name)
+        (buffer-text))
+      (buffer-switch-silent was))))
 
 (defun markdown-datatable-read-only-in (name)
-  "Whether the buffer NAME is read-only, read with that buffer the current one only while it is read."
-  (unwind-protect
-    (progn
-      (buffer-switch-silent name)
-      (buffer-read-only-p))
-    (buffer-switch-silent markdown-datatable-buffer-name)))
+  "Whether the buffer NAME is read-only, read with that buffer the current one only while it is read: the buffer that was current is current again when this ends, whatever happens."
+  (let ((was (buffer-current)))
+    (unwind-protect
+      (progn
+        (buffer-switch-silent name)
+        (buffer-read-only-p))
+      (buffer-switch-silent was))))
 
 (defun markdown-datatable-source-of (file)
   "Where a change reads and writes FILE: (its text, the name of the buffer that holds it) or (its text, nil) when no buffer holds it and the disk is read; nil when the file cannot be read. A buffer is asked by the file it DENOTES (markdown-datatable-buffers-holding): the buffer holds the changes the view has not read, and it is what the editor has."
@@ -2167,7 +2170,7 @@
         (if text (list text nil) nil)))))
 
 (defun markdown-datatable-refile-headings (file)
-  "The names of the headings of FILE for the prompt of the refile, each once, in the order of the file, as the scanner reads them outside every fenced block. Read ONCE for a file while the prompt is open (markdown-datatable-refile-headings): a file of many lines costs a scan, so none is scanned at each key; the file is read where its text is."
+  "The names of the headings of FILE for the prompt of the refile, each once, in the order of the file, as the scanner reads them outside every fenced block. Read ONCE for a file while the prompt is open (the variable markdown-datatable-refile-headings-read holds what was read): a file of many lines costs a scan, so none is scanned at each key; the file is read where its text is."
   (if (and markdown-datatable-refile-headings-read (string= (car markdown-datatable-refile-headings-read) file))
     (car (cdr markdown-datatable-refile-headings-read))
     (let ((source (markdown-datatable-source-of file))
@@ -2175,7 +2178,8 @@
       (if source
         (dolist (heading (markdown-datatable-scan-text (car source)))
           (if (not (member (hashmap-get heading "name") names))
-            (setq names (append names (list (hashmap-get heading "name")))))))
+            (setq names (cons (hashmap-get heading "name") names)))))
+      (setq names (reverse names))
       (setq markdown-datatable-refile-headings-read (list file names))
       names)))
 
@@ -2688,12 +2692,15 @@
 (defun markdown-datatable-buffer-splice (a b replacement)
   "In the buffer that is current, the lines from A up to B (B not counted) are replaced by REPLACEMENT, by ONE call of the primitive. The empty line that ends a buffer whose file ends with a newline is that newline: it is never taken. The primitive takes no EMPTY range at the very end of a buffer (measured), so when the region ends where the text ends the line before it is replaced together with it, and an empty buffer takes what is inserted as it is."
   (let* ((count (buffer-line-count))
-         ;; whether the last line of the buffer is the empty line of a final newline
-         (final (and (> count 1) (string= (buffer-line (- count 1)) "")))
+         ;; whether the last line of the buffer is the empty line of a final newline (the one line of an
+         ;; empty buffer is that empty line: the buffer holds no text)
+         (final (and (> count 0) (string= (buffer-line (- count 1)) "")))
          (held (- count (if final 1 0)))
          (text (string-join "\n" replacement)))
     (cond
-      ((= held 0) (buffer-insert text))
+      ;; the buffer holds no text: the insert lands where the cursor of THIS buffer is, and a switch does not
+      ;; move it — the cursor is set to the first line first
+      ((= held 0) (progn (cursor-move 0 0) (buffer-insert text)))
       ((= b held)
        ;; the range ends at the END of the last line of text, never at the start of the empty line after it: a range
        ;; that ends there takes that line with it, and the file would lose its final newline (measured)
@@ -2723,41 +2730,57 @@
             (markdown-datatable-without-cuts lines (cdr cuts) (nth 4 (car cuts))))))
 
 (defun markdown-datatable-edit-buffer (name edits description)
-  "In the buffer NAME, the edits EDITS — a function of no argument, run with that buffer the current one — are ONE step of the history of that buffer, named DESCRIPTION; a step that changes nothing is not recorded. The buffer of the view is the one current again when this ends, whatever happens."
-  (unwind-protect
-    (progn
-      (buffer-switch-silent name)
-      (unwind-protect
-        (progn
-          (undo-begin)
-          (funcall edits))
-        (undo-commit description)))
-    (buffer-switch-silent markdown-datatable-buffer-name)))
+  "In the buffer NAME, the edits EDITS — a function of no argument, run with that buffer the current one — are ONE step of the history of that buffer, named DESCRIPTION; a step that changes nothing is not recorded. The buffer that was current is the one current again when this ends, whatever happens."
+  (let ((was (buffer-current)))
+    (unwind-protect
+      (progn
+        (buffer-switch-silent name)
+        (unwind-protect
+          (progn
+            (undo-begin)
+            (funcall edits))
+          (undo-commit description)))
+      (buffer-switch-silent was))))
+
+(defun markdown-datatable-refile-tried (file thunk)
+  "What THUNK does with a primitive that can fail: nil when it stood, (list \"failed\" FILE why) when it did not — the failure comes back as a value and no throw, so the writes after it are not begun and the caller reads the files and says what stands."
+  (condition-case why
+    (progn (funcall thunk) nil)
+    (error (why) (list "failed" file why))))
 
 (defun markdown-datatable-refile-write (plan)
-  "Carry out a plan of the refile (the answer of markdown-datatable-refile-plan): the DESTINATION first, then each source — a write that fails between the two leaves the text in both places and in none lost. In a buffer the change is one step of the history of that buffer; a destination at the end of a file no buffer holds is APPENDED and its other lines are not rewritten; any other file no buffer holds is written whole."
+  "Carry out a plan of the refile (the answer of markdown-datatable-refile-plan): the DESTINATION first, then each source — a write that fails stops the writes, leaves the text in both places and in none lost, and comes back as the answer (list \"failed\" <the file of the write that failed> why); the answer is nil when every write stood. In a buffer the change is one step of the history of that buffer; a destination at the end of a file no buffer holds is APPENDED and its other lines are not rewritten; any other file no buffer holds is written whole."
   (let ((destination (car plan))
-        (sources (car (cdr plan))))
+        (sources (car (cdr plan)))
+        (failed nil))
     (let ((file (hashmap-get destination "file"))
           (buffer (hashmap-get destination "buffer")))
-      (if buffer
-        (markdown-datatable-edit-buffer
-          buffer
-          (lambda () (markdown-datatable-buffer-splice (hashmap-get destination "at")
-                                                       (hashmap-get destination "at")
-                                                       (hashmap-get destination "inserted")))
-          (concat "a heading refiled to this file by the datatable"))
-        (if (hashmap-get destination "appended")
-          (append-file file (hashmap-get destination "appended"))
-          (write-file-content file (hashmap-get destination "text")))))
-    (dolist (source sources)
-      (if (hashmap-get source "buffer")
-        (markdown-datatable-edit-buffer
-          (hashmap-get source "buffer")
-          (lambda () (markdown-datatable-buffer-cut (hashmap-get source "cuts")))
-          (concat "a heading refiled from this file by the datatable"))
-        (write-file-content (hashmap-get source "file") (hashmap-get source "text"))))
-    t))
+      (setq failed
+        (if buffer
+          (markdown-datatable-refile-tried file
+            (lambda () (markdown-datatable-edit-buffer
+                         buffer
+                         (lambda () (markdown-datatable-buffer-splice (hashmap-get destination "at")
+                                                                      (hashmap-get destination "at")
+                                                                      (hashmap-get destination "inserted")))
+                         (concat "a heading refiled to this file by the datatable"))))
+          (if (hashmap-get destination "appended")
+            (markdown-datatable-refile-tried file (lambda () (append-file file (hashmap-get destination "appended"))))
+            (markdown-datatable-refile-tried file (lambda () (write-file-content file (hashmap-get destination "text"))))))))
+    (let ((rest sources))
+      (while (and (> (length rest) 0) (null failed))
+        (let ((source (car rest)))
+          (setq failed
+            (markdown-datatable-refile-tried (hashmap-get source "file")
+              (if (hashmap-get source "buffer")
+                (lambda () (markdown-datatable-edit-buffer
+                             (hashmap-get source "buffer")
+                             (lambda () (markdown-datatable-buffer-cut (hashmap-get source "cuts")))
+                             (concat "a heading refiled from this file by the datatable")))
+                (lambda () (write-file-content (hashmap-get source "file") (hashmap-get source "text"))))))
+          (setq rest (cdr rest)))))
+    ;; nil when every write stood: the caller reads a failure as a list and the success as nil
+    (if failed failed nil)))
 
 ;; ── the scan after the move, and what is said ──
 
@@ -2832,19 +2855,30 @@
             (if (null said) "" (concat " (" (string-join "; " said) ")")))))
 
 (defun markdown-datatable-refile-carry (rows inner plan)
-  "Carry out the plan of a refile of ROWS (markdown-datatable-refile-write); read the tasks of the files that changed again into the scan the view keeps; clear the marks (the question is answered); draw the view with the cursor on the row of the first task refiled; say what moved."
-  (let ((destination (car plan))
-        (sources (car (cdr plan)))
-        (before markdown-datatable-scanned))
-    (markdown-datatable-refile-write plan)
+  "Carry out the plan of a refile of ROWS (markdown-datatable-refile-write); read the tasks of the files that changed again into the scan the view keeps; draw the view with the cursor on the row of the first task refiled; say what moved. A write that failed is said, with the file that did not take the text (the heading is in both files); the marks of the rows still at their lines in the files kept stay — the marks of a file the move wrote are gone with the move."
+  (let* ((destination (car plan))
+         (sources (car (cdr plan)))
+         (before markdown-datatable-scanned)
+         (failed (markdown-datatable-refile-write plan)))
     (setq markdown-datatable-scanned (markdown-datatable-scan-refiled before (markdown-datatable-refile-fresh plan)))
-    (setq markdown-datatable-marks (list))
+    (setq markdown-datatable-marks
+          (if failed
+            (filter (lambda (key)
+                      (markdown-datatable-task-in (markdown-datatable-scanned-tasks)
+                                                  (hashmap "file" (car key) "line" (car (cdr key)))))
+                    markdown-datatable-marks)
+            (list)))
     (if (string= (buffer-current) markdown-datatable-buffer-name)
       (markdown-datatable-draw t (markdown-datatable-task-in (markdown-datatable-scanned-tasks)
                                                             (hashmap "file" (hashmap-get destination "file")
                                                                      "line" (car (cdr (car (hashmap-get destination "landed")))))))
       nil)
-    (message (markdown-datatable-refile-said rows inner destination sources))
+    (message (if failed
+                 (concat (markdown-datatable-refile-said rows inner destination sources)
+                         "; " (markdown-datatable-refile-spelled (nth 1 failed))
+                         " not written: " (nth 2 failed)
+                         " (the heading is in both files)")
+               (markdown-datatable-refile-said rows inner destination sources)))
     t))
 
 ;; ── the accept ──
