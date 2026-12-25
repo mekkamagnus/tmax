@@ -45,6 +45,12 @@ const before = echo && existsSync(echo) ? readFileSync(echo, "utf8").split("\n")
 const answers: string[] = script[role] ?? [];
 const answer = answers[before] ?? "";
 
+// Whether this try fails: the script says every try does, or it is among the first tries of its role that do.
+const failing = process.env.FAKE_MODEL_FAIL === "1" || before < Number(process.env.FAKE_MODEL_FAIL_FIRST ?? "0");
+// The first try of a role sleeps: its deadline ends it where the job was given less than this.
+const sleepFirstMs = Number(process.env.FAKE_MODEL_SLEEP_FIRST_MS ?? "0");
+if (sleepFirstMs > 0 && before === 0) await Bun.sleep(sleepFirstMs);
+
 // FAKE_MODEL_TOUCH=<file>      a review (a verdict or a coach) changes that file BEFORE it answers: a hand that edits the
 //                              checkout of the run while a review goes (the tests of the frozen checkout)
 // FAKE_MODEL_READ=<path>       a path, relative to its checkout: the line of the echo carries what the job READ there
@@ -74,7 +80,7 @@ if (review && process.env.FAKE_MODEL_HOSTILE === "1" && (!process.env.FAKE_MODEL
     // refused: said by nothing here; the tree of the checkout is what the test looks at
   }
 }
-if (!review && process.env.FAKE_MODEL_FAIL !== "1") {
+if (!review && !failing) {
     // An entry of the script may name several files: `FILES {"<path>": "<content>", …}`.
   const made = answer || process.env.FAKE_MODEL_CONTENT || "made by the fake model\n";
   if (made.startsWith("FILES ")) {
@@ -96,7 +102,7 @@ const plain = process.env.FAKE_MODEL_RESEARCH_PLAIN === "1";
 
 const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 300 };
 const base = { type: "result", duration_ms: 1234, duration_api_ms: 1000, num_turns: 3, session_id: "fake-flow-1" };
-const failed = process.env.FAKE_MODEL_FAIL === "1" || process.env.FAKE_MODEL_FAIL_WRITES === "1";
+const failed = failing || process.env.FAKE_MODEL_FAIL_WRITES === "1";
 console.log(
   JSON.stringify({
     ...base,
@@ -113,3 +119,5 @@ console.log(
     modelUsage: { [reported]: modelUse(0.0123) },
   }),
 );
+// A failing job that ends with another code than the one the stage reads from an answer of error (FAKE_MODEL_EXIT).
+if (failing && process.env.FAKE_MODEL_EXIT !== undefined) process.exit(Number(process.env.FAKE_MODEL_EXIT));

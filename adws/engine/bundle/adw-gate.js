@@ -21155,7 +21155,7 @@ var triedBeforeOf = function(wt) {
             if (otherwise) {
               return "`" + (a.request + "` was asked before this one and never settled.");
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2085, column 9 - line 2091, column 93): " + [a.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2092, column 9 - line 2098, column 93): " + [a.constructor.name]);
           };
           var told = function() {
             var v1 = uncons(v);
@@ -21189,7 +21189,7 @@ var timeTold = function(deadlineMs2) {
     return joinWith(`
 `)(["", "## How long this try is", "", "This try ends at its deadline, " + (howLong(toNumber2(deadlineMs2)) + " after it began: what is not done by then is left unfinished, and the try counts as one that did not stand. Finish the step and give your final answer before it.")]);
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1679, column 1 - line 1679, column 26): " + [deadlineMs2.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1686, column 1 - line 1686, column 26): " + [deadlineMs2.constructor.name]);
 };
 var testStopIn = function(name) {
   return function(kind) {
@@ -21404,7 +21404,7 @@ var stepWays = function(ctx) {
       if (otherwise) {
         return "it was tried " + (show30(s.attempts) + (" times in this run: another try is a new run (`flow start --id " + (ctx.workspace + " --fresh \u2026`), and that is a decision")));
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2487, column 5 - line 2511, column 164): " + [unit.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2494, column 5 - line 2518, column 164): " + [unit.constructor.name]);
     };
   };
 };
@@ -21489,7 +21489,7 @@ var resultIn = function(text) {
       }
       return Nothing.value;
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2424, column 11 - line 2428, column 22): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2431, column 11 - line 2435, column 22): " + [v.constructor.name]);
   };
   return last(mapMaybe(one2)(filter(function(l) {
     return l !== "";
@@ -21551,7 +21551,7 @@ var researchAskedAt = function(ctx) {
         var text = readText(dir + ("/" + v.value0.head))();
         return contains("End your final answer with ONE JSON object")(text);
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2300, column 7 - line 2304, column 90): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2307, column 7 - line 2311, column 90): " + [v.constructor.name]);
     };
   };
 };
@@ -21598,9 +21598,9 @@ var reportOf2 = function(ctx) {
     return function __do5() {
       var textM = readIfThere(attemptDir(stageDir(ctx.agents)(ctx.workspace)(ctx.run)(a.stage))(a.attempt) + "/private/report.json")();
       return bind26(textM)(function() {
-        var $1356 = either($$const(Nothing.value))(Just.create);
-        return function($1357) {
-          return $1356(decodeReport($1357));
+        var $1357 = either($$const(Nothing.value))(Just.create);
+        return function($1358) {
+          return $1357(decodeReport($1358));
         };
       }());
     };
@@ -21722,7 +21722,7 @@ var positionOf = function(r) {
             $copy_rest = v.value0.tail;
             return;
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2128, column 15 - line 2132, column 27): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2135, column 15 - line 2139, column 27): " + [v.constructor.name]);
         }
         while (!$tco_done) {
           $tco_result = $tco_loop($tco_var_i, $copy_rest);
@@ -21763,7 +21763,7 @@ var overReservationOf = function(a) {
   if (otherwise) {
     return "";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3036, column 1 - line 3036, column 39): " + [a.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3043, column 1 - line 3043, column 39): " + [a.constructor.name]);
 };
 var needsIn = function(ledgerDir) {
   return function(recipe) {
@@ -21783,7 +21783,7 @@ var needsIn = function(ledgerDir) {
             };
           })(mostOf(recipe)(needsOf(recipes2)(usesE.value0.uses)));
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2269, column 3 - line 2277, column 10): " + [usesE.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2276, column 3 - line 2284, column 10): " + [usesE.constructor.name]);
       };
     };
   };
@@ -21809,7 +21809,7 @@ var loopStateOf = function(l) {
     }
     return "in-progress";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3583, column 1 - line 3583, column 32): " + [l.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3590, column 1 - line 3590, column 32): " + [l.constructor.name]);
 };
 var loopSaid = function(l) {
   if (l.phase instanceof Over2) {
@@ -21902,7 +21902,7 @@ var liveSaid = function(now) {
                 v: jInt(r.usage.value0.limit)
               }]);
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2979, column 17 - line 2981, column 176): " + [r.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2986, column 17 - line 2988, column 176): " + [r.usage.constructor.name]);
           }();
           var running = r.provider.state === "running";
           var rejected = function(e) {
@@ -21925,7 +21925,7 @@ var liveSaid = function(now) {
                 return "";
               }() + (", the first " + (howLong(r.output.firstAt - r.provider.startedAt) + " after its start")))));
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2945, column 5 - line 2949, column 110): " + []);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2952, column 5 - line 2956, column 110): " + []);
           }();
           var limitOf2 = function(u) {
             var $396 = u.limit > 0;
@@ -21973,7 +21973,7 @@ var liveSaid = function(now) {
                 }() + " \u2014 what came whole is counted; the turn in flight is not")))));
               }
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2962, column 17 - line 2975, column 76): " + [r.usage.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2969, column 17 - line 2982, column 76): " + [r.usage.constructor.name]);
           }();
           var lastLine = "  the report holds " + (privacyNote + (": " + (file + " (private)")));
           var eventsLine = function() {
@@ -21990,7 +21990,7 @@ var liveSaid = function(now) {
                 })(r.events.value0.byKind)) + rejected(r.events.value0))))))));
               }
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2951, column 18 - line 2958, column 28): " + [r.events.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2958, column 18 - line 2965, column 28): " + [r.events.constructor.name]);
           }();
           var deadline = function() {
             if (r.deadlineAt < 0) {
@@ -22002,7 +22002,7 @@ var liveSaid = function(now) {
             if (otherwise) {
               return clock(r.deadlineAt) + (" (PASSED " + (howLong(now - r.deadlineAt) + " ago)"));
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2922, column 5 - line 2925, column 107): " + []);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2929, column 5 - line 2932, column 107): " + []);
           }();
           var asked = "  asked: role " + (r.role + ("; " + (r.stage + (" " + (r.model + ("; in the worktree " + (r.worktree + ("; the deadline of the provider is " + deadline))))))));
           var age = now - r.at;
@@ -22036,7 +22036,7 @@ var liveSaid = function(now) {
             if (otherwise) {
               return "  the provider is pid " + (show30(r.provider.pid) + (", looked at " + (howLong(age) + (" ago: alive " + (howLong(now - r.provider.startedAt) + " \u2014 a living pid says nothing of its progress")))));
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2929, column 5 - line 2943, column 107): " + []);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2936, column 5 - line 2950, column 107): " + []);
           }();
           return {
             lines: [head2, "  " + (clock(r.startedAt) + (": the stage started (pid " + (show30(r.stagePid) + ")"))), asked, providerLine, outputLine, eventsLine, usageLine, lastLine],
@@ -22107,7 +22107,7 @@ var liveSaid = function(now) {
                   }])
                 }];
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 3001, column 16 - line 3003, column 201): " + [r.events.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 3008, column 16 - line 3010, column 201): " + [r.events.constructor.name]);
             }()))
           };
         };
@@ -22177,7 +22177,7 @@ var liveOf = function(ctx) {
               if (v2 instanceof Right) {
                 return liveSaid(now)(head2)(v.value0)(v2.value0)(file);
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 2898, column 19 - line 2904, column 65): " + [v2.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 2905, column 19 - line 2911, column 65): " + [v2.constructor.name]);
             };
           }
           return none;
@@ -22197,18 +22197,18 @@ var researchBesideOf = function(ctx) {
       return function __do5() {
         var textM = readIfThere(researchBesideFile(ctx)(v.value0.attempt))();
         return map115(function() {
-          var $1358 = filter(function(l) {
+          var $1359 = filter(function(l) {
             return l !== "";
           });
-          var $1359 = split(`
+          var $1360 = split(`
 `);
-          return function($1360) {
-            return $1358($1359($1360));
+          return function($1361) {
+            return $1359($1360($1361));
           };
         }())(textM);
       };
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1778, column 26 - line 1782, column 71): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1785, column 26 - line 1789, column 71): " + [v.constructor.name]);
   };
 };
 var latestAsk = function(t) {
@@ -22229,7 +22229,7 @@ var latestAsk = function(t) {
             $tco_done = true;
             return found;
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4164, column 16 - line 4166, column 21): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4171, column 16 - line 4173, column 21): " + [v.constructor.name]);
         }
         while (!$tco_done) {
           $tco_result = $tco_loop($tco_var_n, $copy_found);
@@ -22267,7 +22267,7 @@ var loopAgainSaid = function(t) {
         return "";
       }()))))))))))];
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4171, column 1 - line 4171, column 48): " + [t.constructor.name, l.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4178, column 1 - line 4178, column 48): " + [t.constructor.name, l.constructor.name]);
   };
 };
 var kindName = function(v) {
@@ -22318,7 +22318,7 @@ var keepAnswerIn = function(dir) {
 `)();
       return unit;
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2414, column 7 - line 2418, column 20): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2421, column 7 - line 2425, column 20): " + [v.constructor.name]);
   };
 };
 var keepAnswer = function(ctx) {
@@ -22340,7 +22340,7 @@ var keepAnswer = function(ctx) {
         }
         return pure27(unit);
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2396, column 25 - line 2403, column 19): " + [step4.kind.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2403, column 25 - line 2410, column 19): " + [step4.kind.constructor.name]);
     };
   };
 };
@@ -22375,7 +22375,7 @@ var jobWhyOf = function(ctx) {
             return either($$const(""))(identity14)(decStr("why")(o));
           })(bind118(parse(textM.value0))(decObj("the summary of the job")));
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1697, column 7 - line 1699, column 145): " + [textM.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1704, column 7 - line 1706, column 145): " + [textM.constructor.name]);
       };
     };
   };
@@ -22514,7 +22514,7 @@ var requestOf3 = function(flags) {
             if (step4.kind instanceof DocsStep) {
               return "check";
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2138, column 11 - line 2142, column 26): " + [step4.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2145, column 11 - line 2149, column 26): " + [step4.kind.constructor.name]);
           }(),
           question: step4.title + (" (attempt " + (show30(n) + ")")),
           target: "",
@@ -22539,7 +22539,7 @@ var requestOf3 = function(flags) {
             if (step4.kind instanceof DocsStep) {
               return 600000;
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2156, column 17 - line 2160, column 25): " + [step4.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2163, column 17 - line 2167, column 25): " + [step4.kind.constructor.name]);
           }(),
           estimateTokens: function() {
             if (step4.kind instanceof Model) {
@@ -22554,7 +22554,7 @@ var requestOf3 = function(flags) {
             if (step4.kind instanceof DocsStep) {
               return 1;
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2161, column 21 - line 2165, column 20): " + [step4.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2168, column 21 - line 2172, column 20): " + [step4.kind.constructor.name]);
           }(),
           role: function() {
             if (step4.kind instanceof Model) {
@@ -22569,7 +22569,7 @@ var requestOf3 = function(flags) {
             if (step4.kind instanceof DocsStep) {
               return "check";
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2166, column 11 - line 2170, column 26): " + [step4.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 2173, column 11 - line 2177, column 26): " + [step4.kind.constructor.name]);
           }(),
           provider: "",
           model: "",
@@ -22618,7 +22618,7 @@ var mirror = function(ctx) {
           return true;
         }
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2435, column 3 - line 2446, column 31): " + [out.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2442, column 3 - line 2453, column 31): " + [out.constructor.name]);
     };
   };
 };
@@ -22663,7 +22663,7 @@ var exitOf = function(a) {
   if (otherwise) {
     return "exit pending";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3028, column 1 - line 3028, column 28): " + [a.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3035, column 1 - line 3035, column 28): " + [a.constructor.name]);
 };
 var emit2 = function(ctx) {
   return function(l) {
@@ -22708,7 +22708,7 @@ var emit2 = function(ctx) {
           appendLine(loopFile(ctx))(encodeEvent3(e))();
           return new Right(v.value0);
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3605, column 3 - line 3613, column 24): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3612, column 3 - line 3620, column 24): " + [v.constructor.name]);
       };
     };
   };
@@ -22723,7 +22723,7 @@ var docsStateOf = function(d) {
     }
     return "in-progress";
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3265, column 1 - line 3265, column 32): " + [d.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3272, column 1 - line 3272, column 32): " + [d.constructor.name]);
 };
 var docsSaid = function(d) {
   if (d.phase instanceof Over) {
@@ -22781,7 +22781,7 @@ var emitDocs = function(ctx) {
           appendLine(docsFile(ctx))(encodeEvent(e))();
           return new Right(v.value0);
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3278, column 3 - line 3286, column 24): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3285, column 3 - line 3293, column 24): " + [v.constructor.name]);
       };
     };
   };
@@ -22889,7 +22889,7 @@ var statusLine = function(r) {
             if (v1.value0.kind instanceof DocsStep) {
               return "";
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 3017, column 11 - line 3021, column 25): " + [v1.value0.kind.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 3024, column 11 - line 3028, column 25): " + [v1.value0.kind.constructor.name]);
           }()))))))))))))));
         }
         return show30(i) + (". " + (s.name + ("  " + s.state)));
@@ -23010,7 +23010,7 @@ var coachInstructionOf = function(why) {
       return "build";
     }() + " of the operator failed twice in a row, and a correction told by what it printed did not make it pass. Read what each try printed. For every failing test named below, name the defect class, every location of that class in this checkout, and the smallest correction that covers the whole class. When the cause is outside this checkout (a tool, a dependency, a test that is wrong itself, a file that is built elsewhere), say so as the class and name what the operator has to do. Do not change anything.");
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4032, column 1 - line 4032, column 39): " + [why.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4039, column 1 - line 4039, column 39): " + [why.constructor.name]);
 };
 var checksOf = function(ctx) {
   return function(fl) {
@@ -23039,7 +23039,7 @@ var checksOf = function(ctx) {
                   if (v2 instanceof Right) {
                     return new Just(v2.value0);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4143, column 31 - line 4145, column 40): " + [v2.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4150, column 31 - line 4152, column 40): " + [v2.constructor.name]);
                 })(filter(function(x) {
                   return x !== "";
                 })(split(`
@@ -23049,7 +23049,7 @@ var checksOf = function(ctx) {
                 }
                 return "";
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 4137, column 18 - line 4150, column 22): " + [journalM.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 4144, column 18 - line 4157, column 22): " + [journalM.constructor.name]);
             }();
             var code = function() {
               if (codeM instanceof Nothing) {
@@ -23065,9 +23065,9 @@ var checksOf = function(ctx) {
                 if (v1 instanceof Left) {
                   return "not read";
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4131, column 24 - line 4133, column 33): " + [v1.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4138, column 24 - line 4140, column 33): " + [v1.constructor.name]);
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 4129, column 16 - line 4133, column 33): " + [codeM.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 4136, column 16 - line 4140, column 33): " + [codeM.constructor.name]);
             }();
             return new Just("### `" + (check4.request + ("` \u2014 `" + (joinWith(" ")(v) + ("` \u2014 exit code " + (code + (saidOf + (`
 
@@ -23283,7 +23283,7 @@ var budgetLines = function(t) {
       return "";
     }()))))))))];
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3053, column 1 - line 3053, column 36): " + [t.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3060, column 1 - line 3060, column 36): " + [t.constructor.name]);
 };
 var budgetJson = function(t) {
   if (t.seqOf < 0) {
@@ -23349,7 +23349,7 @@ var budgetJson = function(t) {
       }()))
     }]);
   }
-  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3073, column 1 - line 3073, column 27): " + [t.constructor.name]);
+  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3080, column 1 - line 3080, column 27): " + [t.constructor.name]);
 };
 var blocksOf3 = function(ctx) {
   return function(kept) {
@@ -23671,7 +23671,7 @@ var jsonOf2 = function(ctx) {
                               if (v1.value0.kind instanceof DocsStep) {
                                 return "docs";
                               }
-                              throw new Error("Failed pattern match at ADW.Flow.CLI (line 3217, column 33 - line 3221, column 31): " + [v1.value0.kind.constructor.name]);
+                              throw new Error("Failed pattern match at ADW.Flow.CLI (line 3224, column 33 - line 3228, column 31): " + [v1.value0.kind.constructor.name]);
                             }())
                           }, {
                             k: "role",
@@ -23939,7 +23939,7 @@ var beforeOf = function(ctx) {
             };
           };
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2380, column 11 - line 2391, column 10): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2387, column 11 - line 2398, column 10): " + [v.constructor.name]);
       };
       var endedWell = function(s) {
         var v = find2(function(x) {
@@ -23987,7 +23987,7 @@ var docsPrompt = function(ctx) {
 
 ` + more));
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3310, column 3 - line 3319, column 104): " + [tE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3317, column 3 - line 3326, column 104): " + [tE.constructor.name]);
                 };
               };
             };
@@ -24029,7 +24029,7 @@ var loopPrompt = function(ctx) {
 
 ` + (checks + more)));
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4061, column 3 - line 4071, column 112): " + [tE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4068, column 3 - line 4078, column 112): " + [tE.constructor.name]);
                   };
                 };
               };
@@ -24323,9 +24323,9 @@ var jobArgs = function(ctx) {
                         maxTokens: limitOf(v.value0.head.most)
                       };
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2254, column 29 - line 2263, column 60): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2261, column 29 - line 2270, column 60): " + [v.constructor.name]);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2244, column 9 - line 2263, column 60): " + [usesE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2251, column 9 - line 2270, column 60): " + [usesE.constructor.name]);
                 };
               };
             };
@@ -24391,7 +24391,7 @@ var noteResearchShape = function(ctx) {
         return unit;
       };
     }
-    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1749, column 27 - line 1767, column 21): " + [v.constructor.name]);
+    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1756, column 27 - line 1774, column 21): " + [v.constructor.name]);
   };
 };
 var researchOf = function(ctx) {
@@ -24424,15 +24424,15 @@ var researchOf = function(ctx) {
               if (asked) {
                 return new Right(new Just(either(Left.create)(Right.create)(parseResearch(text))));
               }
-              return new Right(either($$const(Nothing.value))(function($1361) {
-                return Just.create(Right.create($1361));
+              return new Right(either($$const(Nothing.value))(function($1362) {
+                return Just.create(Right.create($1362));
               })(parseResearch(text)));
             };
           }
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2313, column 13 - line 2325, column 14): " + [v1.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2320, column 13 - line 2332, column 14): " + [v1.constructor.name]);
       }
-      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2311, column 22 - line 2325, column 14): " + [v.constructor.name]);
+      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2318, column 22 - line 2332, column 14): " + [v.constructor.name]);
     };
   };
 };
@@ -24469,7 +24469,7 @@ var researchToldOf = function(ctx) {
             return fromMaybe("")(map115(researchText)(found));
           };
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2340, column 31 - line 2346, column 53): " + [v.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2347, column 31 - line 2353, column 53): " + [v.constructor.name]);
       };
     };
   };
@@ -24548,10 +24548,10 @@ var researchRefusedOf = function(ctx) {
               if (v1 instanceof Right) {
                 return "";
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 2360, column 15 - line 2362, column 30): " + [v1.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 2367, column 15 - line 2369, column 30): " + [v1.constructor.name]);
             };
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2350, column 37 - line 2363, column 14): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2357, column 37 - line 2370, column 14): " + [v.constructor.name]);
         };
       };
     };
@@ -24676,7 +24676,7 @@ var blockCauseOf = function(ctx) {
               if (lastA instanceof Nothing) {
                 return "";
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1608, column 16 - line 1610, column 20): " + [lastA.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1615, column 16 - line 1617, column 20): " + [lastA.constructor.name]);
             }();
             if (s.state === "denied") {
               return {
@@ -24816,7 +24816,7 @@ var aloneCommandOf = function(ctx) {
             return new Left("the command of a row alone could not be kept with the run (" + (aloneFile(ctx) + " is there already, and could not be read)"));
           }
         }
-        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3796, column 5 - line 3806, column 16): " + [keptM.constructor.name]);
+        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3803, column 5 - line 3813, column 16): " + [keptM.constructor.name]);
       };
     };
   };
@@ -24864,7 +24864,7 @@ var againLeadOf = function(ctx) {
                   if (reportM instanceof Nothing) {
                     return "";
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1723, column 17 - line 1725, column 26): " + [reportM.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1730, column 17 - line 1732, column 26): " + [reportM.constructor.name]);
                 }();
                 var ended = function() {
                   var v1 = tryEndOf(v.value0.exitCode);
@@ -24884,9 +24884,9 @@ var againLeadOf = function(ctx) {
                 }())(['What it left in this checkout is under "The try before", at the end of this prompt: read it first and GO ON from what is there. Do not begin again, and do not redo what is done.', ""])));
               };
             }
-            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1718, column 17 - line 1743, column 12): " + [v.constructor.name]);
+            throw new Error("Failed pattern match at ADW.Flow.CLI (line 1725, column 17 - line 1750, column 12): " + [v.constructor.name]);
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1705, column 1 - line 1705, column 71): " + [ctx.constructor.name, step4.constructor.name, n.constructor.name, again.constructor.name, t.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1712, column 1 - line 1712, column 71): " + [ctx.constructor.name, step4.constructor.name, n.constructor.name, again.constructor.name, t.constructor.name]);
         };
       };
     };
@@ -25060,7 +25060,7 @@ var blockedOf = function(ctx) {
                 if (v.value0.kind instanceof DocsStep) {
                   return "";
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2581, column 11 - line 2585, column 27): " + [v.value0.kind.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2588, column 11 - line 2592, column 27): " + [v.value0.kind.constructor.name]);
               }();
               var refused3 = s.state === "denied";
               var what = function() {
@@ -25084,7 +25084,7 @@ var blockedOf = function(ctx) {
               };
             });
           }
-          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2514, column 26 - line 2609, column 10): " + [v.constructor.name]);
+          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2521, column 26 - line 2616, column 10): " + [v.constructor.name]);
         };
       };
     };
@@ -25196,11 +25196,11 @@ var shadowRun = function(flags) {
                         return go(r)(fl)(wt)(t)(v.value0.tail)();
                       };
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2628, column 13 - line 2652, column 28): " + [v.value0.head.kind.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2635, column 13 - line 2659, column 28): " + [v.value0.head.kind.constructor.name]);
                   });
                 });
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 2621, column 24 - line 2652, column 28): " + [v.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 2628, column 24 - line 2659, column 28): " + [v.constructor.name]);
             };
           };
         };
@@ -25499,7 +25499,7 @@ var runAlone = function(ctx) {
                         if (codeM instanceof Just) {
                           return either($$const(0))(identity14)(bind118(bind118(parse(codeM.value0))(decObj("the receipt")))(decInt("exitCode")));
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3850, column 18 - line 3852, column 116): " + [codeM.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3857, column 18 - line 3859, column 116): " + [codeM.constructor.name]);
                       }();
                       var outcome = function() {
                         if (red) {
@@ -25517,7 +25517,7 @@ var runAlone = function(ctx) {
                         if (otherwise) {
                           return "not-made";
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3860, column 11 - line 3865, column 37): " + []);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3867, column 11 - line 3872, column 37): " + []);
                       }();
                       var why = function() {
                         if (red) {
@@ -25535,7 +25535,7 @@ var runAlone = function(ctx) {
                         if (otherwise) {
                           return "the run ended with exit code " + (show30(code) + " and no line of the row");
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3867, column 11 - line 3872, column 100): " + []);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3874, column 11 - line 3879, column 100): " + []);
                       }();
                       log7("`" + (v.value0 + ("`: " + (outcome + (" (exit code " + (show30(code) + (", " + (show30(ran) + (" row(s) ran): " + why)))))))))();
                       return new Right({
@@ -25564,7 +25564,7 @@ var runAlone = function(ctx) {
                     }() + (v.value0 + ("` was not launched (" + (out.kind + ")."))), "what ends it is on record (an extension, an approval); then `flow resume --id " + (ctx.workspace + (" --run " + (ctx.run + "` goes on from the journal of the loop.")))])();
                     return new Left("the command was stopped");
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3835, column 3 - line 3897, column 46): " + [v.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3842, column 3 - line 3904, column 46): " + [v.constructor.name]);
                 };
               };
             };
@@ -25661,7 +25661,7 @@ var aloneAll = function(ctx) {
                       return new Right(v.value0);
                     };
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3941, column 3 - line 3941, column 36): " + [v.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3948, column 3 - line 3948, column 36): " + [v.constructor.name]);
                 };
                 var $$try = function(holds) {
                   return function(runs$prime) {
@@ -25687,7 +25687,7 @@ var aloneAll = function(ctx) {
                                 if (rE instanceof Right && otherwise) {
                                   return go(holds)(append119(runs$prime)([rE.value0]))(more$prime);
                                 }
-                                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3913, column 1 - line 3913, column 168): " + [rE.constructor.name]);
+                                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3920, column 1 - line 3920, column 168): " + [rE.constructor.name]);
                               };
                               if (rE instanceof Right) {
                                 var $877 = rE.value0.outcome === "not-made" && rE.value0.ran === 0;
@@ -25703,7 +25703,7 @@ var aloneAll = function(ctx) {
                               return v1(true)();
                             };
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 3929, column 33 - line 3937, column 57): " + [v.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 3936, column 33 - line 3944, column 57): " + [v.constructor.name]);
                         };
                       };
                     };
@@ -25734,7 +25734,7 @@ var aloneAll = function(ctx) {
                             return $$try(holds)(runs)(v.value0.head)(v.value0.tail)(patternsFor(v.value0.head.name));
                           }
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3921, column 24 - line 3925, column 66): " + [v.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3928, column 24 - line 3932, column 66): " + [v.constructor.name]);
                       }
                       while (!$tco_done) {
                         $tco_result = $tco_loop($tco_var_holds, $tco_var_runs, $copy_rest);
@@ -25852,10 +25852,9 @@ var standingOf = function(ctx) {
                         if (v instanceof Just && v.value0 instanceof Check) {
                           return function __do7() {
                             var vE = checkAgainOf(ctx)(flags)(r)(fl)(wt)(t1)(s)();
-                            if (vE instanceof Left) {
-                              return new Left(vE.value0);
-                            }
                             if (vE instanceof Right && (vE.value0 instanceof Just && vE.value0.value0 === verifiedAgain)) {
+                              var failures = failuresSaid(ctx)(s.request)();
+                              log7("the check `" + (s.request + ("` failed (exit code " + (show30(s.exitCode) + ("): " + (failures + ": it stands as one that ended well, judged by name"))))))();
                               return new Right({
                                 attempts: s.attempts,
                                 exitCode: s.exitCode,
@@ -25864,12 +25863,15 @@ var standingOf = function(ctx) {
                                 state: "ok"
                               });
                             }
+                            if (vE instanceof Left) {
+                              return new Left(vE.value0);
+                            }
                             return new Right(s);
                           };
                         }
                         return pure27(new Right(s));
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 1565, column 3 - line 1576, column 28): " + [t1.constructor.name, s.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 1565, column 3 - line 1583, column 28): " + [t1.constructor.name, s.constructor.name]);
                     };
                   };
                   var collect = function() {
@@ -25997,8 +25999,8 @@ var rejudgeOf = function(ctx) {
                     })(append119(byOutcome("red"))(byOutcome("not-made"))));
                     var verified = length(stays) === 0;
                     var said = "--retry: the failures that main has not are re-judged first: " + (show30(length(answered)) + (" name(s) run alone in the worktree of the run, " + (show30(green) + (" green (rows of chance), " + (show30(red) + (" red" + (function() {
-                      var $934 = notMade > 0;
-                      if ($934) {
+                      var $935 = notMade > 0;
+                      if ($935) {
                         return ", " + (show30(notMade) + " not made");
                       }
                       return "";
@@ -26073,10 +26075,10 @@ rounds: ` + (show30(l.round) + ("; reviewed: " + (show30(length(l.scores)) + (";
 var reopenLoop = function(ctx) {
   return function(flags) {
     return function(kept) {
-      if (!kept.flow.graded || !any2(function($1362) {
+      if (!kept.flow.graded || !any2(function($1363) {
         return isLoopStep(function(v) {
           return v.kind;
-        }($1362));
+        }($1363));
       })(kept.recipe.steps)) {
         return pure27(new Right(true));
       }
@@ -26159,8 +26161,8 @@ var reopenLoop = function(ctx) {
                 if (nowE instanceof Right) {
                   if (nowE.value0 === lE.value0.candidate || nowE.value0 === lE.value0.builtOn) {
                     return new Left("the loop of the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is NOT opened: the candidate in the worktree is " + (function() {
-                      var $967 = lE.value0.candidate !== "";
-                      if ($967) {
+                      var $968 = lE.value0.candidate !== "";
+                      if ($968) {
                         return "the candidate of round " + show30(lE.value0.round);
                       }
                       return "the tree the build of round " + (show30(lE.value0.round) + " left");
@@ -26223,8 +26225,8 @@ var runDocs = function(ctx) {
                 return Nothing.value;
               };
               if (lE instanceof Right) {
-                var $976 = lE.value0.seqOf >= 0;
-                if ($976) {
+                var $977 = lE.value0.seqOf >= 0;
+                if ($977) {
                   if (lE.value0.phase instanceof Over2 && lE.value0.phase.value0 === "verified") {
                     return new Just(lE.value0.candidate);
                   }
@@ -26246,11 +26248,11 @@ var runDocs = function(ctx) {
                         if (mwhy instanceof Nothing) {
                           return "";
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3558, column 15 - line 3560, column 28): " + [mwhy.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3565, column 15 - line 3567, column 28): " + [mwhy.constructor.name]);
                       }() + (`
 ` + ("documents named: " + (function() {
-                        var $983 = length(d.documents) === 0;
-                        if ($983) {
+                        var $984 = length(d.documents) === 0;
+                        if ($984) {
                           return "none";
                         }
                         return joinWith(", ")(d.documents);
@@ -26260,14 +26262,14 @@ var runDocs = function(ctx) {
                         }
                         return "not proposed";
                       }() + (function() {
-                        var $985 = d.before === "";
-                        if ($985) {
+                        var $986 = d.before === "";
+                        if ($986) {
                           return "";
                         }
                         return "; the candidate before the documentation " + take3(12)(d.before);
                       }() + function() {
-                        var $986 = d.after === "";
-                        if ($986) {
+                        var $987 = d.after === "";
+                        if ($987) {
                           return "";
                         }
                         return ", with its documentation " + take3(12)(d.after);
@@ -26304,20 +26306,20 @@ var runDocs = function(ctx) {
                 })(loopRequest(flags)(fl)("docs")("")("docs.1")("check")("the validation of the documentation")(Build.value))(false)(v)();
                 log7(joinWith(`
 `)(out.said))();
-                var $988 = out.kind === "settled" || out.kind === "settled-before";
-                if ($988) {
+                var $989 = out.kind === "settled" || out.kind === "settled-before";
+                if ($989) {
                   return true;
                 }
                 mirror(ctx)(flags)();
                 stop(function() {
-                  var $989 = out.code === 0;
-                  if ($989) {
+                  var $990 = out.code === 0;
+                  if ($990) {
                     return 3;
                   }
                   return out.code;
                 }())([function() {
-                  var $990 = out.kind === "held";
-                  if ($990) {
+                  var $991 = out.kind === "held";
+                  if ($991) {
                     return "the documentation in run " + (ctx.run + " is HELD: the request `");
                   }
                   return "the documentation stops here: the request `";
@@ -26339,9 +26341,9 @@ var runDocs = function(ctx) {
                   var text = answerAt(ctx)("impact")(v.value0.attempt)();
                   return parseImpact(text);
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3549, column 18 - line 3553, column 36): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3556, column 18 - line 3560, column 36): " + [v.constructor.name]);
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 3547, column 5 - line 3553, column 36): " + [tE.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 3554, column 5 - line 3560, column 36): " + [tE.constructor.name]);
             };
             var emitThen = function(d) {
               return function(kind) {
@@ -26397,8 +26399,8 @@ var runDocs = function(ctx) {
                 return function __do7() {
                   var treeE = candidateOf(wt.path)(loopIndex(ctx))();
                   var recorded = function() {
-                    var $1001 = d.after === "";
-                    if ($1001) {
+                    var $1002 = d.after === "";
+                    if ($1002) {
                       return d.before;
                     }
                     return d.after;
@@ -26418,7 +26420,7 @@ var runDocs = function(ctx) {
                       return false;
                     }
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3494, column 5 - line 3507, column 23): " + [treeE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 3501, column 5 - line 3514, column 23): " + [treeE.constructor.name]);
                 };
               };
             };
@@ -26443,7 +26445,7 @@ var runDocs = function(ctx) {
                         if (v instanceof Nothing) {
                           return launch3;
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3385, column 45 - line 3390, column 22): " + [v.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3392, column 45 - line 3397, column 22): " + [v.constructor.name]);
                       };
                     };
                   };
@@ -26455,8 +26457,8 @@ var runDocs = function(ctx) {
                 return report(d)(d.phase.value0)(d.phase.value1)(Nothing.value);
               }
               return orStopM(readLedger(ctx))(function(t) {
-                var $1010 = isJust(t.held);
-                if ($1010) {
+                var $1011 = isJust(t.held);
+                if ($1011) {
                   return function __do7() {
                     mirror(ctx)(flags)();
                     return stop(6)(["the documentation in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is HELD (" + (fromMaybe("")(map115(function(v) {
@@ -26485,7 +26487,7 @@ var runDocs = function(ctx) {
                             var args = jobArgs(ctx)(stage)("")(flags)(fl)(wt)(role)(fileE.value0)();
                             return job(ctx)(loopRequest(flags)(fl)(stage)("")(stage + ".1")("delegate")(title)(role))(args)(false)(pass(d))();
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 3395, column 5 - line 3400, column 110): " + [fileE.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 3402, column 5 - line 3407, column 110): " + [fileE.constructor.name]);
                         };
                       });
                     };
@@ -26519,7 +26521,7 @@ var runDocs = function(ctx) {
                     };
                   })(pass)();
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3474, column 5 - line 3485, column 86): " + [treeE.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3481, column 5 - line 3492, column 86): " + [treeE.constructor.name]);
               };
             };
             var act = function(d) {
@@ -26533,15 +26535,15 @@ var runDocs = function(ctx) {
 
 ## The shape of your answer
 ` + impactFormat)))(function(a) {
-                      var $1019 = a.exitCode !== 0;
-                      if ($1019) {
+                      var $1020 = a.exitCode !== 0;
+                      if ($1020) {
                         return end(d)("impact-failed")("the job that reads the impact ended with exit code " + show30(a.exitCode));
                       }
                       return function __do7() {
                         var text = answerAt(ctx)("impact")(a.attempt)();
                         var same = unchanged(d)("while the impact was read")();
-                        var $1020 = !same;
-                        if ($1020) {
+                        var $1021 = !same;
+                        if ($1021) {
                           return unit;
                         }
                         var v = parseImpact(text);
@@ -26566,7 +26568,7 @@ var runDocs = function(ctx) {
                             };
                           })(pass)();
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3416, column 24 - line 3421, column 31): " + [v.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 3423, column 24 - line 3428, column 31): " + [v.constructor.name]);
                       };
                     });
                   }
@@ -26582,10 +26584,10 @@ var runDocs = function(ctx) {
 
 ` + impactText(imE.value0)))();
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 3426, column 11 - line 3428, column 166): " + [imE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 3433, column 11 - line 3435, column 166): " + [imE.constructor.name]);
                   })(function(a) {
-                    var $1027 = a.exitCode !== 0;
-                    if ($1027) {
+                    var $1028 = a.exitCode !== 0;
+                    if ($1028) {
                       return end(d)("docs-failed")("the job that writes the documentation ended with exit code " + show30(a.exitCode));
                     }
                     return function __do7() {
@@ -26599,8 +26601,8 @@ var runDocs = function(ctx) {
                         }
                         if (otherwise) {
                           var diffE = gitIn(wt.path)(["diff", "--name-status", "--no-renames", d.before, treeE.value0])();
-                          var $1030 = diffE.code !== 0;
-                          if ($1030) {
+                          var $1031 = diffE.code !== 0;
+                          if ($1031) {
                             return end(d)("docs-failed")("the tree before the documentation and the tree after it cannot be compared (git ended with " + (show30(diffE.code) + ")"))();
                           }
                           var v = judge2(d.documents)(d.adr)(changesOf(filter(function(x) {
@@ -26629,10 +26631,10 @@ var runDocs = function(ctx) {
                               };
                             })(pass)();
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 3443, column 30 - line 3455, column 39): " + [v.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 3450, column 30 - line 3462, column 39): " + [v.constructor.name]);
                         }
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 3436, column 15 - line 3455, column 39): " + [treeE.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 3443, column 15 - line 3462, column 39): " + [treeE.constructor.name]);
                     };
                   });
                 }
@@ -26669,7 +26671,7 @@ var runDocs = function(ctx) {
                 if (d.phase instanceof Over) {
                   return report(d)(d.phase.value0)(d.phase.value1)(Nothing.value);
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3402, column 13 - line 3467, column 53): " + [d.phase.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 3409, column 13 - line 3474, column 53): " + [d.phase.constructor.name]);
               };
             };
             return orStopM(readDocs(ctx))(function(d0) {
@@ -26710,8 +26712,8 @@ var withRun = function(flags) {
       return function __do7() {
         var agents = agentsDir(f2("agents-dir")("agents")(flags))();
         return orStopM(ctxOf2(agents)(v.value0)(givenOrNothing(f2("run")("")(flags))))(function(ctx) {
-          var $1041 = ctx.run === "";
-          if ($1041) {
+          var $1042 = ctx.run === "";
+          if ($1042) {
             return stop(2)(["adw-flow: `" + (v.value0 + "` is a workspace of the old layout: a flow works in a run of a workspace of the new layout")]);
           }
           return command(ctx);
@@ -26747,7 +26749,7 @@ var statusOf = function(flags) {
                 if (v instanceof Nothing) {
                   return [];
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2778, column 15 - line 2780, column 30): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2785, column 15 - line 2787, column 30): " + [v.constructor.name]);
               }())(function() {
                 if (researchM instanceof Nothing) {
                   return [];
@@ -26768,7 +26770,7 @@ var statusOf = function(flags) {
                     if (v instanceof Nothing) {
                       return "";
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2792, column 24 - line 2799, column 38): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2799, column 24 - line 2806, column 38): " + [v.constructor.name]);
                   }() + ("; " + (show30(length(researchM.value0.blockers)) + (" blocker(s) outside the issue" + function() {
                     var v = uncons(researchM.value0.blockers);
                     if (v instanceof Nothing) {
@@ -26779,10 +26781,10 @@ var statusOf = function(flags) {
                         return x.what + (" (" + (x.at + ")"));
                       })(researchM.value0.blockers));
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2805, column 24 - line 2807, column 112): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2812, column 24 - line 2814, column 112): " + [v.constructor.name]);
                   }()))))))))))))];
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2782, column 20 - line 2809, column 16): " + [researchM.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2789, column 20 - line 2816, column 16): " + [researchM.constructor.name]);
               }());
               var researchBlocked = isJust(researchRule);
               var proofBlocked = function() {
@@ -26793,7 +26795,7 @@ var statusOf = function(flags) {
                 if (v instanceof Nothing) {
                   return false;
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2705, column 26 - line 2707, column 29): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2712, column 26 - line 2714, column 29): " + [v.constructor.name]);
               }();
               var loopState = loopStateOf(l);
               var docsState = docsStateOf(dd);
@@ -26821,9 +26823,9 @@ var statusOf = function(flags) {
                       return "blocked";
                     }
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2712, column 27 - line 2716, column 43): " + [p.current.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2719, column 27 - line 2723, column 43): " + [p.current.constructor.name]);
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2709, column 11 - line 2716, column 43): " + []);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2716, column 11 - line 2723, column 43): " + []);
               }();
               var said = function() {
                 if (state === "done") {
@@ -26845,8 +26847,8 @@ var statusOf = function(flags) {
                   return ["the documentation: not begun"];
                 }
                 return ["the documentation: " + docsSaid(dd), "documents named: " + (function() {
-                  var $1064 = length(dd.documents) === 0;
-                  if ($1064) {
+                  var $1065 = length(dd.documents) === 0;
+                  if ($1065) {
                     return "none";
                   }
                   return joinWith(", ")(dd.documents);
@@ -26869,9 +26871,9 @@ var statusOf = function(flags) {
                   if (p.current instanceof Just) {
                     return " (at step " + (show30(positionOf(kept.recipe)(p.current.value0.name)) + (" of " + (show30(length(kept.recipe.steps)) + (": `" + (p.current.value0.name + ("` " + (p.current.value0.state + ")")))))));
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2721, column 24 - line 2723, column 167): " + [p.current.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2728, column 24 - line 2730, column 167): " + [p.current.constructor.name]);
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2719, column 21 - line 2723, column 167): " + [researchRule.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2726, column 21 - line 2730, column 167): " + [researchRule.constructor.name]);
               }();
               var blocks = blocksOf3(ctx)(kept)(t)(l)(dd)(researchOfE);
               var wayOf = function(kind) {
@@ -26884,7 +26886,7 @@ var statusOf = function(flags) {
                 if (v instanceof Nothing) {
                   return [];
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2736, column 24 - line 2738, column 26): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2743, column 24 - line 2745, column 26): " + [v.constructor.name]);
               };
               var loopLines = function() {
                 if (!kept.flow.graded) {
@@ -26900,10 +26902,10 @@ var statusOf = function(flags) {
                   if (l.coach instanceof Just) {
                     return ["the coach was asked in round " + (show30(l.coach.value0.round) + (" for " + reasonSaid(l.coach.value0.why)))];
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2769, column 22 - line 2771, column 115): " + [l.coach.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2776, column 22 - line 2778, column 115): " + [l.coach.constructor.name]);
                 }())(append119(function() {
-                  var $1076 = l.reopened > 0;
-                  if ($1076) {
+                  var $1077 = l.reopened > 0;
+                  if ($1077) {
                     return ["opened again in this run: " + (show30(l.reopened) + (" of " + (show30(reopenCap) + " time(s)")))];
                   }
                   return [];
@@ -26929,14 +26931,14 @@ var statusOf = function(flags) {
                       return " \u2014 the step is tried again, told what the proof printed; the loop is not opened until a try is proven";
                     }()))));
                   }()))])(function() {
-                    var $1081 = v.value0.atCap || v.value0.denied;
-                    if ($1081) {
+                    var $1082 = v.value0.atCap || v.value0.denied;
+                    if ($1082) {
                       return wayOf("proof");
                     }
                     return [];
                   }());
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2747, column 24 - line 2759, column 73): " + [kept.flow.graded.constructor.name, v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2754, column 24 - line 2766, column 73): " + [kept.flow.graded.constructor.name, v.constructor.name]);
               }();
               var stepLines = function(s) {
                 return append119([statusLine(kept.recipe)(t)(positionOf(kept.recipe)(s.name))(s)])(function() {
@@ -26958,12 +26960,12 @@ var statusOf = function(flags) {
                 if (baseM instanceof Just) {
                   return ["the baseline of main: " + (show30(length(namesOf(baseM.value0))) + " failing name(s) in `baseline.txt`: a check that failed and whose failures are all in it is verified, by name")];
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2824, column 27 - line 2831, column 16): " + [baseM.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 2831, column 27 - line 2838, column 16): " + [baseM.constructor.name]);
               }();
               var live = liveOf(ctx)(kept.recipe)(p.current)(t)();
               (function() {
-                var $1088 = on2("--json")(flags);
-                if ($1088) {
+                var $1089 = on2("--json")(flags);
+                if ($1089) {
                   return log7(jsonWithAgain(jsonOf2(ctx)(kept)(state)(t)(p)(l)(dd)(live.json)(researchM)(researchOfE))(append119(againOfLedger(t))(loopAskings))(jobDeadlineSaid(kept.flow)(flags)))();
                 }
                 return log7(joinWith(`
@@ -26981,7 +26983,7 @@ var statusOf = function(flags) {
                       return "`" + (x + "`");
                     })(beside.value0)) + (" beside `research`, not inside it: read there (the record: " + (researchBesideFile(ctx)(0) + "<attempt>.beside.txt)")))];
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2855, column 28 - line 2861, column 32): " + [beside.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 2862, column 28 - line 2868, column 32): " + [beside.constructor.name]);
                 }())(append119(loopLines)(docsLines)))))))))))))();
               })();
               return setExitCode(0)();
@@ -27015,9 +27017,9 @@ var runLoop = function(ctx) {
                       var text = answerAt(ctx)("review")(v.value0.attempt)();
                       return parseVerdict(fl.criteria)(text);
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 5038, column 18 - line 5042, column 49): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 5045, column 18 - line 5049, column 49): " + [v.constructor.name]);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 5036, column 5 - line 5042, column 49): " + [tE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 5043, column 5 - line 5049, column 49): " + [tE.constructor.name]);
                 };
               };
               var verdictOf = function(l) {
@@ -27033,7 +27035,7 @@ var runLoop = function(ctx) {
                 if (otherwise) {
                   return Nothing.value;
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4660, column 3 - line 4663, column 26): " + [l.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4667, column 3 - line 4670, column 26): " + [l.constructor.name]);
               };
               var report = function(l) {
                 return function(state) {
@@ -27056,7 +27058,7 @@ var runLoop = function(ctx) {
                           if (mwhy instanceof Nothing) {
                             return "";
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 5054, column 15 - line 5056, column 28): " + [mwhy.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 5061, column 15 - line 5063, column 28): " + [mwhy.constructor.name]);
                         }() + (`
 ` + ("rounds: " + (show30(l.round) + ("; reviewed: " + (show30(length(l.scores)) + ("; scores: " + (scoresText(l) + ("; the candidate last pinned: " + take3(12)(l.candidate))))))))))))))))))))();
                         return after();
@@ -27100,7 +27102,7 @@ var runLoop = function(ctx) {
                               v: fromMaybe(jArr([]))(lookup("runs")(v.value0))
                             }];
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4511, column 27 - line 4513, column 131): " + [v.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4518, column 27 - line 4520, column 131): " + [v.constructor.name]);
                         }();
                         var allowed = length(fresh2["new"]) === 0 && length(fresh2.named) > 0;
                         var why = function() {
@@ -27116,7 +27118,7 @@ var runLoop = function(ctx) {
                           if (otherwise) {
                             return "a failure that main has not: " + joinWith(", ")(fresh2["new"]);
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4498, column 15 - line 4505, column 83): " + []);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4505, column 15 - line 4512, column 83): " + []);
                         }();
                         writePrivateExclusive(recordFile)(stringify2(enc(append119([{
                           k: "v",
@@ -27172,10 +27174,10 @@ var runLoop = function(ctx) {
                         }());
                       }
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4480, column 9 - line 4536, column 82): " + [baseM.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4487, column 9 - line 4543, column 82): " + [baseM.constructor.name]);
                   };
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4476, column 3 - line 4536, column 82): " + [ev.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4483, column 3 - line 4543, column 82): " + [ev.constructor.name]);
               };
               var jobOf2 = function(phase) {
                 if (phase instanceof ReviewRound) {
@@ -27212,7 +27214,7 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     if (baseM instanceof Nothing) {
                       return false;
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4920, column 22 - line 4922, column 25): " + [baseM.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4927, column 22 - line 4929, column 25): " + [baseM.constructor.name]);
                   }();
                   var named = failuresOf(fromMaybe("")(printedM));
                   var kept = bind26(recordM)(function(text) {
@@ -27228,7 +27230,7 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     if (otherwise) {
                       return named;
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4930, column 17 - line 4934, column 31): " + [kept.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4937, column 17 - line 4941, column 31): " + [kept.constructor.name]);
                   }();
                   var chance = fromMaybe([])(chanceM);
                   var $$new2 = filter(function(n) {
@@ -27256,8 +27258,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     }
                     if (length($$final.chance) === 0) {
                       return "(" + (show30(others) + (" other " + (function() {
-                        var $1116 = others === 1;
-                        if ($1116) {
+                        var $1117 = others === 1;
+                        if ($1117) {
                           return "failure is";
                         }
                         return "failures are";
@@ -27265,23 +27267,23 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     }
                     if (otherwise) {
                       return "(" + (show30(others) + (" other " + (function() {
-                        var $1117 = others === 1;
-                        if ($1117) {
+                        var $1118 = others === 1;
+                        if ($1118) {
                           return "failure is";
                         }
                         return "failures are";
                       }() + (" in the baseline of main (" + (show30(inBaseline) + (") or green alone (" + (show30(length($$final.chance)) + (function() {
-                        var $1118 = length($$final.chance) === 1;
-                        if ($1118) {
+                        var $1119 = length($$final.chance) === 1;
+                        if ($1119) {
                           return ": a row of chance";
                         }
                         return ": rows of chance";
                       }() + "): allowed, not this correction's to mend.)"))))))));
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4948, column 7 - line 4961, column 63): " + []);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4955, column 7 - line 4968, column 63): " + []);
                   }();
-                  var $1119 = length($$final["new"]) === 0;
-                  if ($1119) {
+                  var $1120 = length($$final["new"]) === 0;
+                  if ($1120) {
                     return joinWith(`
 `)(["## The final checks failed and named no failing test", "", "Read what they printed, below, and correct what made them fail."]);
                   }
@@ -27294,15 +27296,15 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
               var failingsOf = function(l) {
                 return function(why) {
                   var name = function() {
-                    var $1120 = why === "verify-failed";
-                    if ($1120) {
+                    var $1121 = why === "verify-failed";
+                    if ($1121) {
                       return "verify";
                     }
                     return "build";
                   }();
                   var kind = function() {
-                    var $1121 = why === "verify-failed";
-                    if ($1121) {
+                    var $1122 = why === "verify-failed";
+                    if ($1122) {
                       return "check";
                     }
                     return "build";
@@ -27356,9 +27358,9 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                         if (v instanceof Left) {
                           return "not read";
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 4797, column 22 - line 4799, column 31): " + [v.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 4804, column 22 - line 4806, column 31): " + [v.constructor.name]);
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 4795, column 14 - line 4799, column 31): " + [codeM.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 4802, column 14 - line 4806, column 31): " + [codeM.constructor.name]);
                     }();
                     var unnamed = [{
                       id: "C1",
@@ -27370,8 +27372,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     }];
                     var allNames = failuresOf(fromMaybe("")(printedM));
                     var names2 = function() {
-                      var $1128 = length(freshNames) > 0;
-                      if ($1128) {
+                      var $1129 = length(freshNames) > 0;
+                      if ($1129) {
                         return freshNames;
                       }
                       return allNames;
@@ -27386,8 +27388,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                         };
                       })(fl.criteria),
                       findings: function() {
-                        var $1129 = length(names2) === 0;
-                        if ($1129) {
+                        var $1130 = length(names2) === 0;
+                        if ($1130) {
                           return unnamed;
                         }
                         return mapWithIndex2(finding)(take(namedLimit)(names2));
@@ -27436,13 +27438,13 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                             if (v instanceof Left) {
                               return "not read";
                             }
-                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 4763, column 24 - line 4765, column 33): " + [v.constructor.name]);
+                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 4770, column 24 - line 4772, column 33): " + [v.constructor.name]);
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4761, column 16 - line 4765, column 33): " + [codeM.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4768, column 16 - line 4772, column 33): " + [codeM.constructor.name]);
                         }();
                         return "`" + (e.request + ("` (`" + (joinWith(" ")(commandOf2(fl)(name2)) + ("`): exit code " + (code + function() {
-                          var $1135 = length(names2) === 0;
-                          if ($1135) {
+                          var $1136 = length(names2) === 0;
+                          if ($1136) {
                             return "; it names no failing test: read what it printed";
                           }
                           return "; the failing tests it names: " + joinWith(", ")(names2);
@@ -27451,22 +27453,22 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     };
                   };
                   var name = function() {
-                    var $1136 = why === "verify-failed";
-                    if ($1136) {
+                    var $1137 = why === "verify-failed";
+                    if ($1137) {
                       return "verify";
                     }
                     return "build";
                   }();
                   var kind = function() {
-                    var $1137 = why === "verify-failed";
-                    if ($1137) {
+                    var $1138 = why === "verify-failed";
+                    if ($1138) {
                       return "check";
                     }
                     return "build";
                   }();
                   var k = function() {
-                    var $1138 = why === "verify-failed";
-                    if ($1138) {
+                    var $1139 = why === "verify-failed";
+                    if ($1139) {
                       return l.verifyFails;
                     }
                     return l.buildFails;
@@ -27540,8 +27542,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
               var unchanged = function(l) {
                 return function(next) {
                   return orStopM(candidateOf(wt.path)(loopIndex(ctx)))(function(now) {
-                    var $1143 = now === l.candidate;
-                    if ($1143) {
+                    var $1144 = now === l.candidate;
+                    if ($1144) {
                       return next(l);
                     }
                     return end(l)("blocked")("candidate-changed")("the worktree changed since round " + (show30(l.round) + (" pinned " + (take3(12)(l.candidate) + (" (it is " + (take3(12)(now) + "): what was verified is not what is there"))))));
@@ -27565,8 +27567,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                       stages: ctx.stages,
                       childCwd: wt.path
                     })(loopRequest(flags)(fl)(stage)("")(requestId(l))("check")(function() {
-                      var $1144 = stage === "final";
-                      if ($1144) {
+                      var $1145 = stage === "final";
+                      if ($1145) {
                         return "the final checks";
                       }
                       return "the check of the round";
@@ -27585,8 +27587,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                 return function(a) {
                   return function __do7() {
                     var text = answerAt(ctx)("review")(a.attempt)();
-                    var $1145 = text === "";
-                    if ($1145) {
+                    var $1146 = text === "";
+                    if ($1146) {
                       return new Left("the review left no answer");
                     }
                     var v = parseVerdict(fl.criteria)(text);
@@ -27610,17 +27612,17 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                         blocking: countOf("blocking")(v.value0),
                         major: countOf("major")(v.value0),
                         minor: countOf("minor")(v.value0),
-                        unmet: length(filter(function($1363) {
+                        unmet: length(filter(function($1364) {
                           return !function(v3) {
                             return v3.met;
-                          }($1363);
+                          }($1364);
                         })(v.value0.criteria)),
                         findings: map40(function(v3) {
                           return v3.id;
                         })(v.value0.findings)
                       });
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4998, column 14 - line 5013, column 16): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 5005, column 14 - line 5020, column 16): " + [v.constructor.name]);
                   };
                 };
               };
@@ -27634,7 +27636,7 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     if (tE instanceof Left) {
                       return Nothing.value;
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4987, column 15 - line 4989, column 26): " + [tE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4994, column 15 - line 4996, column 26): " + [tE.constructor.name]);
                   }();
                   if (found instanceof Just) {
                     return answerAt(ctx)("coach")(found.value0.attempt)();
@@ -27642,14 +27644,14 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                   if (found instanceof Nothing) {
                     return "(the plan of the coach of the round was not kept)";
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4990, column 5 - line 4992, column 74): " + [found.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4997, column 5 - line 4999, column 74): " + [found.constructor.name]);
                 };
               };
               var planOf = function(l) {
                 return function __do7() {
                   var plan3 = coachAnswer(l)();
-                  var $1154 = startsWith("(the plan of the coach")(plan3);
-                  if ($1154) {
+                  var $1155 = startsWith("(the plan of the coach")(plan3);
+                  if ($1155) {
                     return "";
                   }
                   return `### The plan of the coach of this round
@@ -27673,8 +27675,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
               };
               var askedOf = function(l) {
                 return function(why) {
-                  var $1157 = why === "below-the-bar";
-                  if ($1157) {
+                  var $1158 = why === "below-the-bar";
+                  if ($1158) {
                     return verdictOf(l);
                   }
                   return failingsOf(l)(why);
@@ -27686,8 +27688,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     return function __do7() {
                       var planText = answerAt(ctx)("coach")(a.attempt)();
                       var askedE = askedOf(l)(why)();
-                      var $1158 = planText === "";
-                      if ($1158) {
+                      var $1159 = planText === "";
+                      if ($1159) {
                         return new Left("the coach left no answer");
                       }
                       if (askedE instanceof Left) {
@@ -27719,9 +27721,9 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                             why
                           });
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 5025, column 22 - line 5027, column 114): " + [v1.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 5032, column 22 - line 5034, column 114): " + [v1.constructor.name]);
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 5023, column 14 - line 5027, column 114): " + [askedE.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 5030, column 14 - line 5034, column 114): " + [askedE.constructor.name]);
                     };
                   };
                 };
@@ -27746,8 +27748,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                           }
                           if (doneM instanceof Nothing) {
                             var fresh2 = freshOf(ctx)(requestId(l))();
-                            var $1171 = !fresh2.withBaseline || length(fresh2["new"]) === 0;
-                            if ($1171) {
+                            var $1172 = !fresh2.withBaseline || length(fresh2["new"]) === 0;
+                            if ($1172) {
                               return next(l)();
                             }
                             var printedM = readIfThere(ctx.dir + ("/receipts/" + (requestId(l) + ".log")))();
@@ -27758,11 +27760,11 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                             if (rE instanceof Right) {
                               return unchanged(l)(next)();
                             }
-                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 4463, column 23 - line 4466, column 52): " + [rE.constructor.name]);
+                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 4470, column 23 - line 4473, column 52): " + [rE.constructor.name]);
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4455, column 15 - line 4466, column 52): " + [doneM.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4462, column 15 - line 4473, column 52): " + [doneM.constructor.name]);
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 4450, column 11 - line 4466, column 52): " + [commandE.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 4457, column 11 - line 4473, column 52): " + [commandE.constructor.name]);
                       };
                     }
                     return next(l);
@@ -27781,17 +27783,17 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                         return "";
                       };
                       if (tE instanceof Right) {
-                        var $1180 = latestAsk(tE.value0)(baseId(l));
-                        if ($1180 instanceof Just) {
+                        var $1181 = latestAsk(tE.value0)(baseId(l));
+                        if ($1181 instanceof Just) {
                           return joinWith(`
-`)(["## Why you are asked again", "", "Your try before, `" + ($1180.value0.request + ("`, did not finish the work: " + (endSaid2($1180.value0.exitCode) + ". Do the same work again, and give your answer before the deadline of this try."))), ""]);
+`)(["## Why you are asked again", "", "Your try before, `" + ($1181.value0.request + ("`, did not finish the work: " + (endSaid2($1181.value0.exitCode) + ". Do the same work again, and give your answer before the deadline of this try."))), ""]);
                         }
                         return v(true);
                       }
                       return v(true);
                     };
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4362, column 3 - line 4379, column 12): " + [ctx1.constructor.name, l.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4369, column 3 - line 4386, column 12): " + [ctx1.constructor.name, l.constructor.name]);
                 };
               };
               var launchJob = function(l) {
@@ -27812,8 +27814,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                                 if (fileE instanceof Just) {
                                   log7("round " + (show30(l.round) + (": a job of a model, " + (stage + (", role " + roleName2(role))))))();
                                   var args = function() {
-                                    var $1184 = l.limit > 0;
-                                    if ($1184) {
+                                    var $1185 = l.limit > 0;
+                                    if ($1185) {
                                       log7("the limit of tokens in flight of this job: " + (show30(l.limit) + (" (kept from the asking before of `" + (baseId(l) + "`)"))))();
                                       var v = argsOf(flags)(fl)(wt$prime)(role)(fileE.value0);
                                       return {
@@ -27839,7 +27841,7 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                                   }();
                                   return job(ctx)(loopRequest(flags)(fl)(stage)(askedWhy(l))(requestId(l))("delegate")(title)(role))(args)(false)(settled)();
                                 }
-                                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4631, column 5 - line 4640, column 119): " + [fileE.constructor.name]);
+                                throw new Error("Failed pattern match at ADW.Flow.CLI (line 4638, column 5 - line 4647, column 119): " + [fileE.constructor.name]);
                               };
                             });
                           };
@@ -27875,8 +27877,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                               if (v instanceof Just) {
                                 if (v.value0.exitCode !== 0 && v.value0.rkind !== "check") {
                                   return end(l)("blocked")(rule)("the request `" + (rid + ("` did not end well: " + (endSaid2(v.value0.exitCode) + function() {
-                                    var $1189 = l.again > 0;
-                                    if ($1189) {
+                                    var $1190 = l.again > 0;
+                                    if ($1190) {
                                       return "; it was asked again " + (show30(l.again) + " time(s) by the engine, and no try remains");
                                     }
                                     return "";
@@ -27897,22 +27899,22 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                                         return readE.value0;
                                       })(pass)();
                                     }
-                                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4285, column 11 - line 4294, column 60): " + [readE.constructor.name]);
+                                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4292, column 11 - line 4301, column 60): " + [readE.constructor.name]);
                                   };
                                 }
                               }
                               if (v instanceof Nothing) {
                                 return launch3;
                               }
-                              throw new Error("Failed pattern match at ADW.Flow.CLI (line 4203, column 1 - line 4203, column 94): " + [v.constructor.name]);
+                              throw new Error("Failed pattern match at ADW.Flow.CLI (line 4210, column 1 - line 4210, column 94): " + [v.constructor.name]);
                             };
                             if (v instanceof Just) {
-                              var $1196 = jobOf2(l.phase);
-                              if ($1196) {
-                                var $1197 = againWhy(v.value0.exitCode) !== "";
-                                if ($1197) {
-                                  var $1198 = l.again < (attemptCap - 1 | 0);
-                                  if ($1198) {
+                              var $1197 = jobOf2(l.phase);
+                              if ($1197) {
+                                var $1198 = againWhy(v.value0.exitCode) !== "";
+                                if ($1198) {
+                                  var $1199 = l.again < (attemptCap - 1 | 0);
+                                  if ($1199) {
                                     return askedAgainJob(l)(v.value0);
                                   }
                                   return v1(true);
@@ -27937,8 +27939,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                   return report(l)(l.phase.value0)(l.phase.value1)(Nothing.value);
                 }
                 return orStopM(readLedger(ctx))(function(t) {
-                  var $1203 = isJust(t.held);
-                  if ($1203) {
+                  var $1204 = isJust(t.held);
+                  if ($1204) {
                     return function __do7() {
                       mirror(ctx)(flags)();
                       return stop(6)(["the loop in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is HELD (" + (fromMaybe("")(map115(function(v) {
@@ -27989,10 +27991,10 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                               return frozenLead(frozenE.value0) + v1;
                             }))(promptOf(frozenWt)))(frozenWt)(settled)();
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4670, column 7 - line 4683, column 111): " + [frozenE.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 4677, column 7 - line 4690, column 111): " + [frozenE.constructor.name]);
                         };
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 4665, column 41 - line 4683, column 111): " + [v.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 4672, column 41 - line 4690, column 111): " + [v.constructor.name]);
                     };
                   };
                 };
@@ -28012,7 +28014,7 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     if (verdictE instanceof Right) {
                       return verdictText(verdictE.value0);
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4883, column 17 - line 4885, column 33): " + [verdictE.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 4890, column 17 - line 4892, column 33): " + [verdictE.constructor.name]);
                   }();
                   var told = `## What this correction answers
 
@@ -28026,11 +28028,11 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                 return function(why) {
                   return function __do7() {
                     var given = function() {
-                      var $1212 = why === "verify-failed" || why === "build-failed";
-                      if ($1212) {
+                      var $1213 = why === "verify-failed" || why === "build-failed";
+                      if ($1213) {
                         var name = function() {
-                          var $1213 = why === "verify-failed";
-                          if ($1213) {
+                          var $1214 = why === "verify-failed";
+                          if ($1214) {
                             return "verify";
                           }
                           return "build";
@@ -28044,8 +28046,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                           return [];
                         }();
                         var named = function() {
-                          var $1215 = length(newNames) === 0;
-                          if ($1215) {
+                          var $1216 = length(newNames) === 0;
+                          if ($1216) {
                             return "";
                           }
                           return `## The failures that main has NOT (the others are in its baseline, allowed by name)
@@ -28072,16 +28074,16 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                   return orStopM(askedOf(l)(why))(function(v) {
                     return function __do7() {
                       var failed = function() {
-                        var $1216 = why === "below-the-bar";
-                        if ($1216) {
+                        var $1217 = why === "below-the-bar";
+                        if ($1217) {
                           return "";
                         }
                         return failedText(l)(why)();
                       }();
                       return launchFrozen(l)("coach")("the plan of the coach")(function(fwt) {
                         return loopPrompt(ctx)(r)(fl)(fwt)(l)("coach")(Review.value)(coachInstructionOf(why))(function() {
-                          var $1217 = why === "below-the-bar";
-                          if ($1217) {
+                          var $1218 = why === "below-the-bar";
+                          if ($1218) {
                             return "## The verdict of the review (round " + (show30(l.round) + `)
 
 `);
@@ -28110,15 +28112,15 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     }
                     return function __do7() {
                       log7("round " + (show30(l.round) + (": the check `" + (stage + ("`, `" + (joinWith(" ")(argv2) + ("`" + function() {
-                        var $1219 = stage === "final";
-                        if ($1219) {
+                        var $1220 = stage === "final";
+                        if ($1220) {
                           return " (once, on the candidate that was accepted)";
                         }
                         return "";
                       }())))))))();
                       var outE = function() {
-                        var $1220 = stage !== "final";
-                        if ($1220) {
+                        var $1221 = stage !== "final";
+                        if ($1221) {
                           var out = dispatchCheck(l)(stage)(argv2)();
                           return new Right(out);
                         }
@@ -28133,26 +28135,26 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                       if (outE instanceof Right) {
                         log7(joinWith(`
 `)(outE.value0.said))();
-                        var $1223 = outE.value0.kind === "settled" || outE.value0.kind === "settled-before";
-                        if ($1223) {
+                        var $1224 = outE.value0.kind === "settled" || outE.value0.kind === "settled-before";
+                        if ($1224) {
                           return pass(l)();
                         }
                         mirror(ctx)(flags)();
                         return stop(function() {
-                          var $1224 = outE.value0.code === 0;
-                          if ($1224) {
+                          var $1225 = outE.value0.code === 0;
+                          if ($1225) {
                             return 3;
                           }
                           return outE.value0.code;
                         }())([function() {
-                          var $1225 = outE.value0.kind === "held";
-                          if ($1225) {
+                          var $1226 = outE.value0.kind === "held";
+                          if ($1226) {
                             return "the loop in run " + (ctx.run + (" of the workspace " + (ctx.workspace + " is HELD: the request `")));
                           }
                           return "the loop stops here: the request `";
                         }() + (requestId(l) + ("` was not launched (" + (outE.value0.kind + ")."))), "what ends it is on record (an extension, an approval); then `flow resume --id " + (ctx.workspace + (" --run " + (ctx.run + "` goes on from the journal of the loop.")))])();
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 4555, column 7 - line 4580, column 18): " + [outE.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 4562, column 7 - line 4587, column 18): " + [outE.constructor.name]);
                     };
                   };
                 };
@@ -28180,20 +28182,20 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                     })(loopRequest(flags)(fl)("build")("")("build." + show30(n))("check")("the build of the round")(Build.value))(false)(buildOf)();
                     log7(joinWith(`
 `)(out.said))();
-                    var $1228 = out.kind === "settled" || out.kind === "settled-before";
-                    if ($1228) {
+                    var $1229 = out.kind === "settled" || out.kind === "settled-before";
+                    if ($1229) {
                       return pass(l)();
                     }
                     mirror(ctx)(flags)();
                     return stop(function() {
-                      var $1229 = out.code === 0;
-                      if ($1229) {
+                      var $1230 = out.code === 0;
+                      if ($1230) {
                         return 3;
                       }
                       return out.code;
                     }())([function() {
-                      var $1230 = out.kind === "held";
-                      if ($1230) {
+                      var $1231 = out.kind === "held";
+                      if ($1231) {
                         return "the loop in run " + (ctx.run + (" of the workspace " + (ctx.workspace + " is HELD: the request `")));
                       }
                       return "the loop stops here: the request `";
@@ -28308,7 +28310,7 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                                 candidate: treeE.value0
                               });
                             }
-                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 4408, column 27 - line 4410, column 154): " + [treeE.constructor.name]);
+                            throw new Error("Failed pattern match at ADW.Flow.CLI (line 4415, column 27 - line 4417, column 154): " + [treeE.constructor.name]);
                           }();
                           return event;
                         };
@@ -28379,8 +28381,8 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                   }
                   if (l.phase instanceof CorrectRound) {
                     return withRequest(l)(t)("correct-failed")(function() {
-                      var $1239 = l.phase.value0 === afterFinalChecks;
-                      if ($1239) {
+                      var $1240 = l.phase.value0 === afterFinalChecks;
+                      if ($1240) {
                         return launchCorrectAfterFinal(l);
                       }
                       return launchCorrect(l)(l.phase.value0);
@@ -28436,7 +28438,7 @@ You are given a FROZEN CHECKOUT of the candidate this round pinned: \`` + (froze
                   if (l.phase instanceof Over2) {
                     return report(l)(l.phase.value0)(l.phase.value1)(Nothing.value);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4398, column 13 - line 4439, column 53): " + [l.phase.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 4405, column 13 - line 4446, column 53): " + [l.phase.constructor.name]);
                 };
               };
               return orStopM(readLoop(ctx))(function(l0) {
@@ -28467,7 +28469,7 @@ var drive2 = function(ctx) {
                 if (v instanceof Nothing) {
                   return stop(3)(["adw-flow: the research of the run stands nowhere in the ledger of the run"]);
                 }
-                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1864, column 27 - line 1871, column 102): " + [v.constructor.name]);
+                throw new Error("Failed pattern match at ADW.Flow.CLI (line 1871, column 27 - line 1878, column 102): " + [v.constructor.name]);
               };
             };
             var researchState = function(t) {
@@ -28491,7 +28493,7 @@ var drive2 = function(ctx) {
                   };
                 })(research.blockers))));
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1906, column 29 - line 1914, column 10): " + [v.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1913, column 29 - line 1921, column 10): " + [v.constructor.name]);
             };
             var proveOf = commandOf2(fl)("prove");
             var proofRequest = function(_step) {
@@ -28564,20 +28566,20 @@ var drive2 = function(ctx) {
                   })(proofRequest(step4)(attempt))(false)(proveOf)();
                   log7(joinWith(`
 `)(out.said))();
-                  var $1248 = out.kind === "settled" || out.kind === "settled-before";
-                  if ($1248) {
+                  var $1249 = out.kind === "settled" || out.kind === "settled-before";
+                  if ($1249) {
                     return drive2(ctx)(flags)(r)(fl)(wt)(false)();
                   }
                   mirror(ctx)(flags)();
                   return stop(function() {
-                    var $1249 = out.code === 0;
-                    if ($1249) {
+                    var $1250 = out.code === 0;
+                    if ($1250) {
                       return 3;
                     }
                     return out.code;
                   }())([function() {
-                    var $1250 = out.kind === "held";
-                    if ($1250) {
+                    var $1251 = out.kind === "held";
+                    if ($1251) {
                       return "the flow `" + (r.name + ("` in run " + (ctx.run + " is HELD: the request `prove.")));
                     }
                     return "the flow stops here: the request `prove.";
@@ -28586,10 +28588,10 @@ var drive2 = function(ctx) {
               };
             };
             var isTheLoop = function(s) {
-              return fromMaybe(false)(map115(function($1364) {
+              return fromMaybe(false)(map115(function($1365) {
                 return isLoopStep(function(v) {
                   return v.kind;
-                }($1364));
+                }($1365));
               })(find2(function(x) {
                 return x.name === s.name;
               })(r.steps)));
@@ -28600,8 +28602,8 @@ var drive2 = function(ctx) {
                   return function __do7() {
                     mirror(ctx)(flags)();
                     return stop(1)(["the flow `" + (r.name + ("` in run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" is BLOCKED before its loop: the proof of what `" + (step4.name + ("` wrote FAILED at each of its " + (show30(attemptCap) + (" tries (fix-unproven). No round was opened." + function() {
-                      var $1251 = why === "";
-                      if ($1251) {
+                      var $1252 = why === "";
+                      if ($1252) {
                         return "";
                       }
                       return " " + why;
@@ -28703,7 +28705,7 @@ var drive2 = function(ctx) {
                               prompt: fileE.value0
                             })(false)(afterStep(v.value0))();
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2053, column 9 - line 2055, column 126): " + [fileE.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 2060, column 9 - line 2062, column 126): " + [fileE.constructor.name]);
                         };
                       }
                       if (v.value0.kind instanceof Check) {
@@ -28764,7 +28766,7 @@ var drive2 = function(ctx) {
                             return afterStep(v.value0)();
                           };
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2056, column 21 - line 2062, column 25): " + [v1.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 2063, column 21 - line 2069, column 25): " + [v1.constructor.name]);
                       }
                       if (v.value0.kind instanceof Loop2) {
                         return runLoop(ctx)(flags)(r)(fl)(wt)(v.value0.kind.value0)(afterStep(v.value0));
@@ -28772,9 +28774,9 @@ var drive2 = function(ctx) {
                       if (v.value0.kind instanceof DocsStep) {
                         return runDocs(ctx)(flags)(r)(fl)(wt)(afterStep(v.value0));
                       }
-                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2030, column 18 - line 2064, column 61): " + [v.value0.kind.constructor.name]);
+                      throw new Error("Failed pattern match at ADW.Flow.CLI (line 2037, column 18 - line 2071, column 61): " + [v.value0.kind.constructor.name]);
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2028, column 29 - line 2064, column 61): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 2035, column 29 - line 2071, column 61): " + [v.constructor.name]);
                   };
                 };
               };
@@ -28808,9 +28810,9 @@ var drive2 = function(ctx) {
                       reportBlockers(foundE.value0.value0.value0)();
                       return next(unit)();
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1878, column 29 - line 1899, column 20): " + [foundE.value0.value0.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1885, column 29 - line 1906, column 20): " + [foundE.value0.value0.constructor.name]);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1875, column 5 - line 1899, column 20): " + [foundE.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1882, column 5 - line 1906, column 20): " + [foundE.constructor.name]);
                 };
               };
             };
@@ -28868,13 +28870,13 @@ var drive2 = function(ctx) {
                             return blockedUnproven(v.value0)(v2.value0.attempt)("");
                           }
                         }
-                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1931, column 30 - line 1952, column 63): " + [v3.constructor.name]);
+                        throw new Error("Failed pattern match at ADW.Flow.CLI (line 1938, column 30 - line 1959, column 63): " + [v3.constructor.name]);
                       }
                       return stop(3)(["adw-flow: the step `" + (v.value0.name + "` has no attempt in the ledger of the run, and the loop asks for its proof: nothing was dispatched")]);
                     }
-                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1924, column 19 - line 1956, column 16): " + [v.constructor.name]);
+                    throw new Error("Failed pattern match at ADW.Flow.CLI (line 1931, column 19 - line 1963, column 16): " + [v.constructor.name]);
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1922, column 3 - line 1956, column 16): " + [t.constructor.name, l.constructor.name, next.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1929, column 3 - line 1963, column 16): " + [t.constructor.name, l.constructor.name, next.constructor.name]);
                 };
               };
             };
@@ -28925,12 +28927,12 @@ var drive2 = function(ctx) {
                           if (p.current instanceof Just) {
                             if (p.current.value0.state === "pending" || p.current.value0.state === "open") {
                               return guardResearch(tE.value0)(function(v) {
-                                var $1291 = isTheLoop(p.current.value0);
-                                if ($1291) {
+                                var $1292 = isTheLoop(p.current.value0);
+                                if ($1292) {
                                   return beforeTheLoop(tE.value0)(l)(function(v1) {
                                     return runStep(tE.value0)(p.current.value0)(function() {
-                                      var $1292 = p.current.value0.state === "open";
-                                      if ($1292) {
+                                      var $1293 = p.current.value0.state === "open";
+                                      if ($1293) {
                                         return p.current.value0.attempts;
                                       }
                                       return p.current.value0.attempts + 1 | 0;
@@ -28938,8 +28940,8 @@ var drive2 = function(ctx) {
                                   });
                                 }
                                 return runStep(tE.value0)(p.current.value0)(function() {
-                                  var $1293 = p.current.value0.state === "open";
-                                  if ($1293) {
+                                  var $1294 = p.current.value0.state === "open";
+                                  if ($1294) {
                                     return p.current.value0.attempts;
                                   }
                                   return p.current.value0.attempts + 1 | 0;
@@ -28955,13 +28957,13 @@ var drive2 = function(ctx) {
                                   if (otherwise) {
                                     return blockedOf(ctx)(r)(wt)(p.current.value0)(l);
                                   }
-                                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1794, column 1 - line 1794, column 78): " + [again.constructor.name]);
+                                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1801, column 1 - line 1801, column 78): " + [again.constructor.name]);
                                 };
                                 if (again instanceof Just) {
-                                  var $1296 = again.value0 !== verifiedAgain;
-                                  if ($1296) {
-                                    var $1297 = p.current.value0.attempts < attemptCap;
-                                    if ($1297) {
+                                  var $1297 = again.value0 !== verifiedAgain;
+                                  if ($1297) {
+                                    var $1298 = p.current.value0.attempts < attemptCap;
+                                    if ($1298) {
                                       return runStepAgain(tE.value0)(p.current.value0)(again.value0);
                                     }
                                     return v(true);
@@ -28972,15 +28974,15 @@ var drive2 = function(ctx) {
                               });
                             }
                           }
-                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1827, column 136 - line 1847, column 58): " + [p.current.constructor.name]);
+                          throw new Error("Failed pattern match at ADW.Flow.CLI (line 1834, column 136 - line 1854, column 58): " + [p.current.constructor.name]);
                         });
                       });
                     })();
                   }
-                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1801, column 22 - line 1847, column 58): " + [tE.value0.held.constructor.name]);
+                  throw new Error("Failed pattern match at ADW.Flow.CLI (line 1808, column 22 - line 1854, column 58): " + [tE.value0.held.constructor.name]);
                 }
               }
-              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1797, column 3 - line 1847, column 58): " + [tE.constructor.name]);
+              throw new Error("Failed pattern match at ADW.Flow.CLI (line 1804, column 3 - line 1854, column 58): " + [tE.constructor.name]);
             };
           };
         };
@@ -29069,8 +29071,8 @@ var startRunIn = function(flags) {
                     var hasWorktree = pathExists(worktreeFile(ctx))();
                     return orStopM(runIsEnded(ctx))(function(ended) {
                       var endedSaid = ["adw-flow: the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" was ended (a record of its ledger says so): nothing is dispatched in it. A new run starts with `flow start --id " + (ctx.workspace + " --fresh \u2026`")))))];
-                      var $1319 = hasFlow || hasWorktree;
-                      if ($1319) {
+                      var $1320 = hasFlow || hasWorktree;
+                      if ($1320) {
                         return stop(2)(["adw-flow: the run " + (ctx.run + (" of the workspace " + (ctx.workspace + (" was given a flow already: go on with `flow resume --id " + (ctx.workspace + (" --run " + (ctx.run + "`, or start a new run")))))))]);
                       }
                       if (ended) {
@@ -29100,14 +29102,14 @@ var startRunIn = function(flags) {
                                   return false;
                                 }();
                                 var wroteBaseline = function() {
-                                  var $1323 = !(wroteWorktree && wroteFlow) || !(fl.graded || hasCheck(r));
-                                  if ($1323) {
+                                  var $1324 = !(wroteWorktree && wroteFlow) || !(fl.graded || hasCheck(r));
+                                  if ($1324) {
                                     return true;
                                   }
                                   return writePrivateExclusive(baselineFile(ctx))(fromMaybe(noneGiven)(baseline))();
                                 }();
-                                var $1324 = !(wroteWorktree && (wroteFlow && wroteBaseline));
-                                if ($1324) {
+                                var $1325 = !(wroteWorktree && (wroteFlow && wroteBaseline));
+                                if ($1325) {
                                   return stop(2)(["adw-flow: the flow of the run " + (ctx.run + (" could not be recorded (" + (flowFile(ctx) + (", " + (worktreeFile(ctx) + (", " + (baselineFile(ctx) + ("): the worktree " + (wt.path + " was made; nothing was dispatched")))))))))])();
                                 }
                                 (function() {
@@ -29117,8 +29119,8 @@ var startRunIn = function(flags) {
                                   return opened(ctx)(flags)();
                                 })();
                                 return orStopM(readLedger(ctx))(function(t2) {
-                                  var $1326 = !t2.opened;
-                                  if ($1326) {
+                                  var $1327 = !t2.opened;
+                                  if ($1327) {
                                     return stop(2)(["adw-flow: the task of the run was not opened: nothing was dispatched. Give its allowances (--calls <n> --time-ms <n> [--tokens <n>])"]);
                                   }
                                   return function __do10() {
@@ -29172,8 +29174,8 @@ var startRun = function(flags) {
           return function(w) {
             return function __do7() {
               var mayStart = function() {
-                var $1331 = isJust(givenOrNothing(f2("run")("")(flags))) || on2("--fresh")(flags);
-                if ($1331) {
+                var $1332 = isJust(givenOrNothing(f2("run")("")(flags))) || on2("--fresh")(flags);
+                if ($1332) {
                   return new Right(unit);
                 }
                 return stoppedOf(agents)(w.id)();
@@ -29199,8 +29201,8 @@ var startOf = function(flags) {
           var repoGiven = f2("repo")(".")(flags);
           return function __do7() {
             var repoThere = pathExists(repoGiven)();
-            var $1336 = !repoThere;
-            if ($1336) {
+            var $1337 = !repoThere;
+            if ($1337) {
               return stop(2)(["adw-flow: --repo: the folder " + (repoGiven + " is not there")])();
             }
             var source = realPath(repoGiven)();
@@ -29208,8 +29210,8 @@ var startOf = function(flags) {
               return orStop(flowFrom(base)(flags)(graded)(docs))(function(v) {
                 var recipe = recipeFor(graded)(docs)(v.recipe);
                 return orStop(function() {
-                  var $1338 = isJust(givenOrNothing(f2("run")("")(flags)));
-                  if ($1338) {
+                  var $1339 = isJust(givenOrNothing(f2("run")("")(flags)));
+                  if ($1339) {
                     return new Right(unit);
                   }
                   return needAllowances(flags);
@@ -29292,12 +29294,12 @@ var flow = function(words$prime) {
         return listRecipes;
       }
       if (v.value0.head === "preview") {
-        var $1350 = isJust(givenOrNothing(f2("id")("")(flags))) && isJust(givenOrNothing(f2("recipe")("")(flags)));
-        if ($1350) {
+        var $1351 = isJust(givenOrNothing(f2("id")("")(flags))) && isJust(givenOrNothing(f2("recipe")("")(flags)));
+        if ($1351) {
           return refuseWith("adw-flow")("preview takes `--recipe <name>` (a recipe as it would run: nothing is read of a run) or `--id <workspace> [--run <run>]` (the shadow of a run as its record stands), not both. " + "To preview another recipe for that workspace, leave `--id` out; to run it there, `flow start --id \u2026 --recipe \u2026`.");
         }
-        var $1351 = isJust(givenOrNothing(f2("id")("")(flags)));
-        if ($1351) {
+        var $1352 = isJust(givenOrNothing(f2("id")("")(flags)));
+        if ($1352) {
           return withRun(flags)(shadowRun(flags));
         }
         return previewOf(flags)(g.graded)(g.docs);

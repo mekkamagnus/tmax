@@ -1567,12 +1567,19 @@ standingOf ctx flags r fl wt t l d launch = do
     | otherwise = case map (_.kind) (find (\x -> x.name == s.name) r.steps) of
         Just (Check _) -> do
           vE <- checkAgainOf ctx flags r fl wt t s
-          pure
-            ( case vE of
-                Left why -> Left why
-                Right (Just why) | why == verifiedAgain -> Right s { state = "ok" }
-                _ -> Right s
-            )
+          case vE of
+            Right (Just why)
+              | why == verifiedAgain -> do
+                  -- Said as the check of a loop is: what the receipt said, and what the names made of it.
+                  failures <- failuresSaid ctx s.request
+                  log
+                    ( "the check `" <> s.request <> "` failed (exit code " <> show s.exitCode <> "): " <> failures
+                        <> ": it stands as one that ended well, judged by name"
+                    )
+                  pure (Right (s { state = "ok" }))
+            _ -> pure (case vE of
+                Left why' -> Left why'
+                _ -> Right s)
         _ -> pure (Right s)
 
 -- How many failures the check named, and which main has not ("" when the run has no baseline of main).
