@@ -1,6 +1,6 @@
 # SPEC-886 — the engine goes on by itself: a run that can go on DOES go on (RFC-056)
 
-Status: proved, branch `engine-goes-on`, on main `34904728` (no grading round: the way of work of the engine's own pieces, the word of the user of 2026-12-12; the Evidence is in the record)
+Status: landed on main `3c5f69775` on 2026-12-26 at 05:54 (no grading round: the way of work of the engine's own pieces, the word of the user of 2026-12-12; the Evidence is in the record). #906, #910 and #911 stay open for the lead to close
 
 The fixed part of the piece ordered by the user on 2026-12-25 at 20:04 ("Start now (Recommended)"),
 with the sentence of 19:52 as its goal. The history of the rounds is in the record file:

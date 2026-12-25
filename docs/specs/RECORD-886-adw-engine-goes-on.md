@@ -175,6 +175,10 @@ Two takes of their own, after the deadlock, on `cd25ddc6` (the engine and its bu
 
 Main had not moved at 05:50 on 2026-12-26 (`origin/main` is `34904728`, the base of the branch).
 
+### The landing
+
+The content check `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` at exit 0 just before the push (05:53); `git push -u origin engine-goes-on`; then `git push origin engine-goes-on:main` WITHOUT force: `349047285..3c5f69775` at 05:54 on 2026-12-26. Read right after: #906, #910 and #911 OPEN (the lead closes them); #739 was closed before, and no subject of the branch names an issue beside a closing keyword. The engine and its bundle on main are those the takes proved.
+
 ## The slips of the tab
 
 - 20:23: a command of mine made a file under the shared temp folder and removed it in the SAME
@@ -208,4 +212,11 @@ Main had not moved at 05:50 on 2026-12-26 (`origin/main` is `34904728`, the base
   sweep was queued as a take of its OWN at the end of the queue (`GRADE/886/tools/sweep-886.ts`:
   `heavy-run.ts take -- env HOME=… TMPDIR=… TMAX_SOCKET=… scripts/run-bounded.ts -- bin/tmax-use
   test`). **A sweep never takes the lock from inside a take.** The tool of the chains before this
-  piece is not called under a take again; the lead files the fault of `heavy-run` as an issue.
+    `heavy-run` as an issue.
+- About 05:51: a loop of mine meant to rebuild the history ran its cherry-picks to no effect (their
+  output was piped away and their exit codes not read) and AMENDED the commit of main under its own
+  branch, twice, with the subjects it meant to give two commits of the piece. A branch of its own
+  (`ego-subjects`), nothing pushed, nothing of `engine-goes-on` touched: the branch was made again
+  from `origin/main`, and the loop is a script that reads every exit code and stops at the first one
+  that is not 0 (`GRADE/886/tools/subjects-886.sh`). **A step that rewrites history reads the exit
+  code of every command it runs.**
