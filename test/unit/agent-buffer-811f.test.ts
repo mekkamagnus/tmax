@@ -505,6 +505,26 @@ describe("#811 piece 5 — C-2 to C-5: the buffer and its keys, in the editor of
     await sleep(400);
     expect(text()).toContain("MARK");
   });
+
+  test("C-5 q gives back the buffer that was shown when the buffer of the agents opened, its cursor where it was; opened again while it is shown, the first buffer is kept with the cursor it had there; when that buffer is gone *scratch* is shown", { timeout: 60_000 }, async () => {
+    const file = current();
+    executeTlisp(piece.ed, "(cursor-move 5 3)");
+    await open();
+    expect(current()).toBe("*Agents*");
+    await piece.ed.handleKey("q");
+    expect([current(), L("(cursor-line)"), L("(cursor-column)"), L('(member "*Agents*" (buffer-list))')]).toEqual([file, 5, 3, null]);
+    // opened again while the buffer of the agents is shown: the buffer before is the one of the first opening
+    await open();
+    await open();
+    await piece.ed.handleKey("q");
+    expect([current(), L("(cursor-line)"), L("(cursor-column)"), L('(member "*Agents*" (buffer-list))')]).toEqual([file, 5, 3, null]);
+    // the buffer before is gone: *scratch* is shown
+    executeTlisp(piece.ed, '(progn (buffer-create "gone") (buffer-switch "gone") (cursor-move 2 1) nil)');
+    await open();
+    executeTlisp(piece.ed, '(progn (buffer-kill "gone") (buffer-switch "*Agents*") (editor/agents/buffer/agent-timer-stop) nil)');
+    await piece.ed.handleKey("q");
+    expect([current(), L("(cursor-line)"), L('(member "*Agents*" (buffer-list))')]).toEqual(["*scratch*", 0, null]);
+  });
 });
 
 describe("#811 piece 5 — C-8, C-9: the timer", () => {

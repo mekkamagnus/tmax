@@ -44,6 +44,12 @@ the table is old: the next look asks for a read.")
 (defvar agent-end-pending nil
   "The question of k opened last and not yet taken: the number of its opening, the id of the terminal, the program
 and the folder it named. PRIVATE to this module.")
+(defvar agent-return-id nil
+  "The identity (buffer-id) of the buffer that was shown when the buffer of the agents was opened. q closes the
+buffer and shows that buffer again. nil when the buffer of the agents was opened from itself.")
+(defvar agent-return-cursor nil
+  "The (line column) the cursor had in the buffer that was shown when the buffer of the agents was opened: q puts
+it back.")
 
 ;; ── the timer ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -253,6 +259,11 @@ its terminal and its folder —, kept up to date while the buffer is shown. Ente
 ends an agent, g reads the agents again, q closes."
   (interactive)
   (let ((agents (editor/agents/state/agent-of-terminal)))
+    ;; where this buffer was opened from: a buffer killed puts the cursor of the editor where it was in the
+    ;; buffer closed, on the line of its row. Opened again from itself, the buffer of the first opening is kept.
+    (unless (string= (buffer-current) "*Agents*")
+      (setq agent-return-id (buffer-id))
+      (setq agent-return-cursor (list (cursor-line) (cursor-column))))
     (setq agent-table-read-at (editor-time-now))
     (agent-buffer-show)
     (agent-buffer-draw agents)
@@ -301,12 +312,23 @@ ends an agent, g reads the agents again, q closes."
   (if (> (cursor-line) 1) (cursor-move (- (cursor-line) 1) 0) nil))
 
 (defun agent-buffer-quit ()
-  "Close the buffer of the agents and stop its timer."
+  "Close the buffer of the agents, stop its timer and show again the buffer that was shown when it was opened,
+with its cursor where it was."
   (interactive)
   (agent-timer-stop)
   (setq agent-buffer-agents nil)
   (setq agent-buffer-drawn "")
-  (buffer-kill "*Agents*"))
+  ;; the buffer before is shown by its identity and its cursor put back (the way q leaves a help page); then the
+  ;; buffer of the agents is killed from there
+  (let ((closed (funcall "bury-buffer-and-switch" "*Agents*" agent-return-id agent-return-cursor)))
+    ;; a buffer killed while another is shown moves the editor to the next of its order: the buffer given back is
+    ;; shown again, its cursor with it
+    (let ((shown (buffer-current)) (line (cursor-line)) (column (cursor-column)))
+      (if (member "*Agents*" (buffer-list)) (buffer-kill "*Agents*") nil)
+      (if (string= (buffer-current) shown)
+          nil
+        (progn (buffer-switch shown) (cursor-move line column))))
+    closed))
 
 ;; ── k: the question and its answer ─────────────────────────────────────────────────────────────────────────
 ;; What the question promises (the id of the terminal, the program, the folder) is kept in ONE record private to
