@@ -75,7 +75,8 @@ describe("RFC-056: the status of a flow while the job of its step is open", () =
 
     // The text: the step is open, its exit is pending, its cost is pending; never `exit 0` nor `cost 0.0`
     const line = seen.out.split("\n").find((l) => l.startsWith("1. research"))!;
-    expect(line).toMatch(/^1\. research  open  research\.1  exit pending  100000 tokens reserved, cost pending  its result: not yet$/);
+    // (SPEC-886: the line says how long the job's deadline is, after its cost)
+    expect(line).toMatch(/^1\. research  open  research\.1  exit pending  100000 tokens reserved, cost pending; its job had a deadline of 20 min  its result: not yet$/);
     expect({ exit0: line.includes("exit 0"), cost0: seen.out.includes("cost 0.0") }).toEqual({ exit0: false, cost0: false });
     // The JSON: the same fields as before; null for what is not known, and `open` says why
     const step = JSON.parse(asText.out).steps[0];

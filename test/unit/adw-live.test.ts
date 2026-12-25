@@ -354,8 +354,11 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     expect(lines.at(-1)).toMatch(/^live: `research\.1` \d\d:\d\d:\d\d: the provider ended with exit code 124 after under 1 s — its deadline ended it \(SIGTERM\)$/);
     const rep = report(b);
     expect([rep.state, rep.endedByDeadline, rep.provider.state, rep.provider.exitCode, rep.provider.signal, rep.deadlineAt - rep.startedAt]).toEqual(["over", true, "exited", 124, "SIGTERM", 700]);
-    expect(journal(b).at(-1)).toMatchObject({ request: "research.1", event: "over", exitCode: 124, byDeadline: true, signal: "SIGTERM" });
-    expect(status(b).out).toContain("1. research  failed  research.1  exit 124"); // the exit, where it always was
+    // The engine asked the research again twice, by itself (SPEC-886): each try was ended the same way, and said the same way.
+    const overs = journal(b).filter((e) => e.event === "over");
+    expect(overs.map((e) => e.request)).toEqual(["research.1", "research.2", "research.3"]);
+    for (const e of overs) expect(e).toMatchObject({ event: "over", exitCode: 124, byDeadline: true, signal: "SIGTERM" });
+    expect(status(b).out).toContain("1. research  failed  research.3  exit 124"); // the exit, where it always was
   }, 60_000);
 
   test("a report that stops: the status says so after five seconds — the provider may be blocked, or its reporter gone; it does not say the job is dead", async () => {
@@ -419,7 +422,8 @@ describe("adw live: the reporting of a job of a model while its provider runs", 
     // (RFC-056, 2026-12-14: the status gains `budget`: what the task allowed, what is used, whether an allowance is passed)
     // (SPEC-560, 2026-12-20: the status gains `proof`, where the proof of the step that writes stands, and `research`, what the research holds)
     // (SPEC-560, round 5: `rule` and `way` of the block of the run, null when nothing blocks it)
-    expect(Object.keys(asJson).sort()).toEqual(["base", "budget", "current", "docs", "live", "loop", "proof", "recipe", "research", "rule", "run", "state", "steps", "v", "way", "workspace", "worktree"]);
+    // (SPEC-886, 2026-12-25: `again`, every asking again of the engine, and `jobDeadline`, the deadline of the jobs of the run)
+    expect(Object.keys(asJson).sort()).toEqual(["again", "base", "budget", "current", "docs", "jobDeadline", "live", "loop", "proof", "recipe", "research", "rule", "run", "state", "steps", "v", "way", "workspace", "worktree"]);
   }, 60_000);
   test("a job that runs long and writes nothing is not left in silence: each minute its state is said again — still running, how long, how much written; a state, never a proof of progress", () => {
     const b = box();
