@@ -2579,8 +2579,9 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           mode: () => String(ctx.access.getModel().mode),
         });
         for (const [name, impl] of view) ops.set(name, impl);
-        // #811: the facts of the agents in the terminals (the list of the agents is T-Lisp)
-        for (const [name, impl] of createAgentOps(tm)) ops.set(name, impl);
+        // #811: the facts of the agents in the terminals (the list of the agents is T-Lisp); the host is for the
+        // form a read of the table in the background runs when the table has answered
+        for (const [name, impl] of createAgentOps(tm, { evalTlisp: ctx.evalTlisp, reportCallbackError: ctx.reportCallbackError })) ops.set(name, impl);
         return ops;
       },
     },

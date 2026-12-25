@@ -6,7 +6,8 @@
  * and reads no state: the manifests and the engine are T-Lisp (`editor/agents/state`).
  *
  * Provides: terminal-facts, agent-reports (the reports the agents deliver through their hooks, #811 piece 3 —
- * the service is agent-reports.ts).
+ * the service is agent-reports.ts), terminal-facts-last and terminal-facts-refresh (the table read in the
+ * background, piece 5: the buffer of the agents keeps its rows without stopping the editor).
  * @see SPEC-811-agent-state-by-manifest.md (piece 1b; the first piece, SPEC-811-agent-of-terminal, named the
  * agents and read their state here: replaced)
  */
@@ -16,7 +17,9 @@ import { createBoolean, createHashmap, createList, createNil, createNumber, crea
 import type { TerminalManager } from "../../core/terminal-manager.ts";
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
-import type { AppError } from "../../error/types.ts";
+import type { AppError, EvalError } from "../../error/types.ts";
+import { reportCallbackResult } from "../error-report.ts";
+import { currentScope, runInScope, type EvaluationScope } from "../../tlisp/evaluation-scope.ts";
 import { agentReportsService, type AgentReport } from "./agent-reports.ts";
 
 /** What a read of the table of processes answers: its exit status and its two streams; `undefined` when it could not be run. */
@@ -29,21 +32,46 @@ export interface ProcessLine { pid: number; ppid: number; command: string }
 export interface AgentDeps {
   /** The table of the processes of the machine: pid, ppid and the command line of each. */
   ps: () => ProcessTableAnswer | undefined;
+  /**
+   * The same table read in a child process the editor does not wait for (piece 5 of the agents): it answers when
+   * the table has answered, and `undefined` when the read could not be started.
+   */
+  psAsync?: () => Promise<ProcessTableAnswer | undefined>;
+}
+
+/** What a form asked by a primitive of this module needs from the editor: the scope of the chain that asked is the scope it runs in. */
+export interface AgentHost {
+  /** Evaluate a T-Lisp expression against the editor's interpreter (the run-after precedent). */
+  evalTlisp?: (expr: string, filename?: string) => unknown;
+  /** Where an error T-Lisp did not handle is reported. */
+  reportCallbackError?: (error: EvalError) => void;
 }
 
 const C_LOCALE = { LC_ALL: "C" } as const;
+const PS_COMMAND = ["ps", "-axo", "pid=,ppid=,command="] as const;
 
 /** The table of the processes with the command line of each, as `ps` gives it (the same reader on macOS and on Linux). */
 const readProcessTable = (): ProcessTableAnswer | undefined => {
   try {
-    const out = Bun.spawnSync(["ps", "-axo", "pid=,ppid=,command="], { env: { ...process.env, ...C_LOCALE }, stdout: "pipe", stderr: "pipe" });
+    const out = Bun.spawnSync([...PS_COMMAND], { env: { ...process.env, ...C_LOCALE }, stdout: "pipe", stderr: "pipe" });
     return { status: out.exitCode, stdout: out.stdout.toString(), stderr: out.stderr.toString() };
   } catch {
     return undefined;
   }
 };
 
-export const agentDeps: AgentDeps = { ps: readProcessTable };
+/** The same read, in a child process: the two streams are read while the table is written (a pipe would hold the rest), then the exit is waited for. */
+const readProcessTableInBackground = async (): Promise<ProcessTableAnswer | undefined> => {
+  try {
+    const child = Bun.spawn([...PS_COMMAND], { env: { ...process.env, ...C_LOCALE }, stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    return { status: await child.exited, stdout, stderr };
+  } catch {
+    return undefined;
+  }
+};
+
+export const agentDeps: AgentDeps = { ps: readProcessTable, psAsync: readProcessTableInBackground };
 
 /** The programs that run another program: the program of the command line is then the one they run. */
 const INTERPRETERS: readonly string[] = ["node", "bun", "sh", "bash", "zsh", "env"];
@@ -146,9 +174,19 @@ export interface TerminalFact {
  * made, whatever the number of terminals, and the table is indexed once. A terminal that ended is answered too
  * (its family is empty). When the table could not be read the programs of every terminal are empty.
  */
-export const terminalFacts = (manager: TerminalManager, deps: AgentDeps = agentDeps): TerminalFact[] => {
-  const answer = deps.ps();
-  const lines = answer !== undefined && answer.status === 0 ? parseProcessTable(answer.stdout) : undefined;
+export const terminalFacts = (manager: TerminalManager, deps: AgentDeps = agentDeps): TerminalFact[] => factsOfTable(manager, deps.ps());
+
+/** Whether a read of the table ANSWERED: it ran and exited without an error (its text may be empty). */
+const tableAnswered = (answer: ProcessTableAnswer | undefined): answer is ProcessTableAnswer => answer !== undefined && answer.status === 0;
+
+/**
+ * The facts of the terminals of the manager from a table of processes that was READ: in the order of the list of
+ * the manager, and the table is indexed once. The title, the progress, the time of the last output and the life
+ * of a terminal are read from the terminal NOW; its programs are those of the table. A terminal that ended is
+ * answered too (its family is empty). A table that could not be read leaves the programs of every terminal empty.
+ */
+export const factsOfTable = (manager: TerminalManager, answer: ProcessTableAnswer | undefined): TerminalFact[] => {
+  const lines = tableAnswered(answer) ? parseProcessTable(answer.stdout) : undefined;
   const children = lines ? indexChildren(lines) : undefined;
   const now = Date.now();
   const facts: TerminalFact[] = [];
@@ -198,8 +236,12 @@ const reportValue = (report: AgentReport): TLispValue =>
   ]);
 
 /** Create the primitive of the terminals for one editor (one TerminalManager). */
-export function createAgentOps(terminalManager: TerminalManager): Map<string, TLispFunctionImpl> {
+export function createAgentOps(terminalManager: TerminalManager, host: AgentHost = {}): Map<string, TLispFunctionImpl> {
   const api = new Map<string, TLispFunctionImpl>();
+  /** The table of processes read LAST by this editor, by either primitive; `undefined` before any read answered. */
+  let last: ProcessTableAnswer | undefined;
+  /** Whether a read in the background is on its way: one at a time. */
+  let reading = false;
 
   /**
    * terminal-facts — The facts of the terminals of the editor, one hashmap by terminal.
@@ -221,7 +263,9 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
       if (Either.isLeft(checked)) return Either.left(checked.left);
       id = args[0]!.value as string;
     }
-    const facts = terminalFacts(terminalManager);
+    const answer = agentDeps.ps();
+    if (tableAnswered(answer)) last = answer;
+    const facts = factsOfTable(terminalManager, answer);
     if (id === undefined) return Either.right(createList(facts.map(factValue)));
     const fact = facts.find((candidate) => candidate.id === id);
     return Either.right(fact ? factValue(fact) : createNil());
@@ -246,6 +290,52 @@ export function createAgentOps(terminalManager: TerminalManager): Map<string, TL
       return Either.right(report ? reportValue(report) : createNil());
     }
     return Either.right(createList(agentReportsService.reports().map(reportValue)));
+  });
+
+  /**
+   * terminal-facts-last — The facts of the terminals of the editor built from the table of processes read LAST,
+   * by terminal-facts or by terminal-facts-refresh: the same hashmaps, with the title, the progress, the time of
+   * the last output and the life of each terminal as they are now. nil before any read answered.
+   * Usage: (terminal-facts-last)
+   */
+  api.set("terminal-facts-last", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const count = validateArgsCount(args, 0, "terminal-facts-last");
+    if (Either.isLeft(count)) return Either.left(count.left);
+    return Either.right(last === undefined ? createNil() : createList(factsOfTable(terminalManager, last).map(factValue)));
+  });
+
+  /**
+   * terminal-facts-refresh — Read the table of processes in a child process the editor does not wait for.
+   * When the table has answered it is the table read last (terminal-facts-last answers from it) and FORM (a
+   * string of T-Lisp) runs once, in the scope of the chain that asked. A read that fails leaves the table read
+   * last as it was; FORM runs all the same. Answers t when a read started, and nil — starting nothing — when a
+   * read is already on its way.
+   * Usage: (terminal-facts-refresh FORM)
+   */
+  api.set("terminal-facts-refresh", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const count = validateArgsCount(args, 1, "terminal-facts-refresh");
+    if (Either.isLeft(count)) return Either.left(count.left);
+    const checked = validateArgType(args[0], "string", 0, "terminal-facts-refresh");
+    if (Either.isLeft(checked)) return Either.left(checked.left);
+    if (reading) return Either.right(createNil());
+    reading = true;
+    const scope: EvaluationScope = currentScope() ?? { origin: "callback" };
+    const expr = args[0]!.value as string;
+    const reader = agentDeps.psAsync ?? (async () => undefined);
+    reader().then(
+      (answer) => {
+        reading = false;
+        if (tableAnswered(answer)) last = answer;
+        reportCallbackResult(host.reportCallbackError, host.evalTlisp ? runInScope(scope, () => host.evalTlisp!(expr)) : undefined);
+      },
+      (error: unknown) => {
+        // the read could not be made: the table read last stays, and the form runs all the same
+        reading = false;
+        reportCallbackResult(host.reportCallbackError, host.evalTlisp ? runInScope(scope, () => host.evalTlisp!(expr)) : undefined);
+        if (host.reportCallbackError) host.reportCallbackError(error as EvalError);
+      },
+    );
+    return Either.right(createBoolean(true));
   });
 
   return api;

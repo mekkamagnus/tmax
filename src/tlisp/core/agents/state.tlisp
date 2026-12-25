@@ -1,5 +1,5 @@
 (defmodule editor/agents/state
-  (export agent-of-terminal agent-manifests agent-manifests-set agent-manifest-for agent-state-of)
+  (export agent-of-terminal agent-manifests agent-manifests-set agent-manifest-for agent-state-of agents-of-facts)
 
 ;; state.tlisp --- #811 piece 1b: the state of an agent in a terminal of the editor, read from what the program
 ;; draws by rules in a MANIFEST OF DATA (SPEC-811-agent-state-by-manifest.md). TypeScript answers facts alone
@@ -89,7 +89,9 @@
   "Make MANIFESTS the manifests the engine reads, in their order: the first that names a program wins. For an
 init that adds an agent or corrects the rules of one — no new build is needed.
 Usage: (agent-manifests-set (cons my-manifest editor/agents/state/agent-manifests))"
-  (setq agent-manifests manifests))
+  (setq agent-manifests manifests)
+  ;; a state read by the rules of the manifests before is not the answer of these
+  (setq agent-states-kept (hashmap)))
 
 (defun agent-manifest-for (programs)
   "The manifest of the first program of PROGRAMS that one names.
@@ -393,13 +395,11 @@ every other event."
 terminal that ran claude and then codex carries no session of claude on the fact of codex."
   (and report (string= (hashmap-get report "agent") program)))
 
-(defun agent-fact-of (fact)
+(defun agent-fact-of (fact state)
   "The agent of one FACT of `terminal-facts' (a hashmap with id, agent, status, label, folder, alive, title and
 output-ago — the milliseconds since the last output of its terminal, or nil when it never wrote: the list of the
-agents orders its rows by it), or nil when no manifest names a program of its family — the program
-is the identity.
-A rule of the manifest that throws (a pattern of an init that does not compile) answers `unknown', and the label
-says so and carries the message: one manifest does not end the list, and the error is not hidden.
+agents orders its rows by it) in the STATE its rules answered (a hashmap with state and label), or nil when no
+manifest names a program of its family — the program is the identity.
 The report the agent itself delivered through its hook, when it is there, wins over the screen while it
 is the newest signal — a turn whose end the agent reported is `done' even while the screen still
 shows a turn in progress, and the screen rules take back when the terminal writes again. The session the agent
@@ -407,11 +407,7 @@ reported is on the fact (`session'), and a report that maps no state changes non
 the same terminal is not read."
   (let ((manifest (agent-manifest-for (hashmap-get fact "programs"))))
     (if manifest
-        ;; a handler is (error (var) body…): the message of the error is bound to var
         (let* ((program (hashmap-get manifest "program"))
-               (state (condition-case nil
-                         (agent-state-of manifest (hashmap-get fact "title") (agent-screen-lines (hashmap-get fact "id")) (hashmap-get fact "progress"))
-                         (error (err) (hashmap "state" "unknown" "label" (string-append "tmax_rule_error: " err)))))
                (report (let ((kept (condition-case nil (agent-reports (hashmap-get fact "id")) (error nil))))
                          (if (agent-report-of-agent-p kept program) kept nil)))
                (from-report (and (agent-report-stands-p report (hashmap-get fact "output-ago"))
@@ -424,7 +420,66 @@ the same terminal is not read."
                    "alive" (hashmap-get fact "alive")
                    "title" (hashmap-get fact "title")
                    "output-ago" (hashmap-get fact "output-ago")
-                   "session" (if report (hashmap-get report "session") nil))))))
+                   "session" (if report (hashmap-get report "session") nil)))
+      nil)))
+
+;; ── what did not change is not read again ────────────────────────────────────────────────────────────────────
+;; The state of an agent is read from the programs of its terminal, its title, its progress and the lines of its
+;; screen. While those are what they were when its rules answered, that answer is given again and no rule runs: the
+;; rules cost 8 to 11 ms by agent whose screen changed, and its screen 0.2 ms to read. What is kept is private to
+;; the engine and holds the agents of the last call alone.
+
+(defvar agent-states-kept (hashmap)
+  "The state read last for each agent of the last call, with what it was read from: the id of its terminal to a
+hashmap with key (the programs, the title, the progress and the lines of the screen, as one text) and state (the
+answer of its rules). Private to the engine: no function answers it.")
+
+(defun agent-key-of (fact lines)
+  "What the state of the agent of FACT is read from, as one text: its programs, its title, its progress and LINES
+(the lines of its screen). Each of the first three is a text without a line break."
+  (concat (string-join "\n" (hashmap-get fact "programs")) "\n"
+          (let ((title (hashmap-get fact "title"))) (if title title "")) "\n"
+          (let ((progress (hashmap-get fact "progress"))) (if progress progress "")) "\n"
+          (if lines (string-join "\n" lines) "")))
+
+(defun agent-state-now (manifest fact lines)
+  "The state the rules of MANIFEST answer for the agent of FACT: from the title and the progress of the fact and
+LINES (the lines of its screen).
+A rule that throws (a pattern of an init that does not compile) answers `unknown', and the label says so and
+carries the message: one manifest does not end the list, and the error is not hidden."
+  ;; a handler is (error (var) body…): the message of the error is bound to var
+  (condition-case nil
+      (agent-state-of manifest (hashmap-get fact "title") lines (hashmap-get fact "progress"))
+    (error (err) (hashmap "state" "unknown" "label" (string-append "tmax_rule_error: " err)))))
+
+(defun agents-of-facts (facts &optional one-changed)
+  "The agents of FACTS (what `terminal-facts' or `terminal-facts-last' answers), in the order of the list, each as
+`agent-of-terminal' answers it. The screen of every agent is read once. An agent whose programs, title, progress or
+screen are what they were when its rules answered last keeps that state; one that changed is read again by its
+rules. With ONE-CHANGED nil every agent that changed is read again in the call; with ONE-CHANGED at most ONE is —
+the first — and the others keep the state read last, and an agent with no state yet is always read.
+Usage: (agents-of-facts FACTS) or (agents-of-facts FACTS t)."
+  (let ((fresh (hashmap)) (old agent-states-kept) (out (list)) (again t))
+    (dolist (fact facts)
+      (if (hashmapp fact)
+          (let ((manifest (agent-manifest-for (hashmap-get fact "programs"))))
+            (if manifest
+                (let* ((id (hashmap-get fact "id"))
+                       (lines (agent-screen-lines id))
+                       (key (agent-key-of fact lines))
+                       (kept (hashmap-get old id))
+                       (same (and kept (string= key (hashmap-get kept "key"))))
+                       ;; an agent with no state yet is always read; then at most one that changed, the first
+                       (read (or same (null kept) (not one-changed) again)))
+                  (if (and (not same) one-changed kept again) (setq again nil) nil)
+                  (let ((state (cond (same (hashmap-get kept "state"))
+                                     (read (agent-state-now manifest fact lines))
+                                     (t (hashmap-get kept "state")))))
+                    ;; an agent not read again keeps the state read last WITH the key it was read from: its change waits for its own call
+                    (keymap-mutable-set! fresh id (hashmap "key" (if read key (hashmap-get kept "key")) "state" state))
+                    (setq out (cons (agent-fact-of fact state) out))))))))
+    (setq agent-states-kept fresh)
+    (reverse out)))
 
 (defun agent-of-terminal (&optional id)
   "The agents of the terminals of the editor, with the state of each.
@@ -435,12 +490,7 @@ report is the newest signal. Each is a hashmap with id, agent, status, label, fo
 session (the session the agent reported, or nil). A terminal whose family runs no known program is no agent,
 whatever its screen holds.
 Usage: (agent-of-terminal) → the list; (agent-of-terminal id) → one, or nil."
-  (let* ((facts (if id (terminal-facts id) (terminal-facts)))
-         (all (if id (list facts) facts))
-         ;; with an id the facts are ONE hashmap, or nil for a terminal that is not there
-         (agents (if all
-                     (filter (lambda (agent) (not (null agent)))
-                             (mapcar (lambda (fact) (if (hashmapp fact) (agent-fact-of fact) nil)) all))
-                   nil)))
+  ;; with an id the facts are ONE hashmap, or nil for a terminal that is not there
+  (let ((agents (agents-of-facts (if id (list (terminal-facts id)) (terminal-facts)))))
     (if id (if agents (car agents) nil) agents)))
 )

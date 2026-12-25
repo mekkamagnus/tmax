@@ -1,0 +1,373 @@
+(defmodule editor/agents/buffer
+  (export agent-buffer agent-buffer-refresh agent-buffer-enter agent-buffer-end agent-buffer-end-accept
+          agent-buffer-quit agent-buffer-next agent-buffer-prev
+          agent-tick agent-timer-stop agent-tick-ms-set agent-read-ms-set)
+;; buffer.tlisp --- the buffer of the agents, the second surface (SPEC-811-agents-buffer.md). One row by agent that
+;; runs in a terminal of the editor — its program, its state, the view of its terminal, its folder —, kept up to date
+;; while the buffer is shown, without stopping the editor.
+;;
+;; The rows are read once, when the buffer opens (the table of processes is read on the thread of the editor, as the
+;; list does). Then a TICK runs while the buffer is shown (`agent-tick`, a chain of `run-after`): every screen is read
+;; once, at most ONE agent whose screen, title, progress or programs changed is read again by its rules
+;; (`agents-of-facts`), and the rows are drawn when a line of the buffer would change. The table of processes is read
+;; in a CHILD PROCESS the editor does not wait for (`terminal-facts-refresh`), and less often than the screens: each
+;; of its reads costs about 0.12 s of the processor.
+;;
+;; What a tick may change is the TEXT of the buffer and nothing else: a frame of a client keeps its own cursor, its
+;; viewport and its status line, and a timer syncs no frame. So the time of a read is not on the buffer (T-Lisp has
+;; no clock of the place), and when rows leave, the cursor of a client stays on its line.
+;;
+;; The buffer is live while it is SHOWN. No hook tells a module that its buffer is shown again: the tick stops the
+;; chain when the buffer is not the buffer shown, and the keys of the buffer arm it again. This is not a sandbox
+;; against T-Lisp: code can end a terminal with its primitive without a question.
+
+(require-module editor/agents/state)
+
+(defvar agent-tick-ms 1000
+  "How often the rows of the buffer of the agents are looked at while the buffer is shown, in milliseconds.
+Default: 1000. A tick may take at most one frame of the editor's time in a second: the worst tick measured
+takes 8 to 11 ms (the rules of one agent).")
+(defvar agent-read-ms 5000
+  "How often the table of processes is read in the background while the buffer of the agents is shown, in
+milliseconds. Default: 5000. The table tells which terminals run an agent; a read costs about 0.12 s of the processor.")
+(defvar agent-timer nil
+  "The number of the timer of the next tick, or nil when none is armed.")
+(defvar agent-timer-generation 0
+  "The number of the chain of ticks now: each tick armed carries it, and a tick of another number does nothing.")
+(defvar agent-table-read-at nil
+  "When the table of processes was read or asked for last (the clock of the editor, in milliseconds); nil when
+the table is old: the next look asks for a read.")
+(defvar agent-buffer-agents nil
+  "The agents of the rows of the buffer of the agents as they were drawn last, in the order of the rows.")
+(defvar agent-buffer-drawn ""
+  "The text of the buffer of the agents as it was drawn last: nothing is written when the rows would draw the same text.")
+(defvar agent-end-pending nil
+  "The question of k opened last and not yet taken: the number of its opening, the id of the terminal, the program
+and the folder it named. PRIVATE to this module.")
+
+;; ── the timer ────────────────────────────────────────────────────────────────────────────────────────────────
+
+(defun agent-buffer-shown-p ()
+  "Whether the buffer of the agents is the buffer shown."
+  (if (string= (buffer-current) "*Agents*") t nil))
+
+;; ONE chain. Every tick armed carries the number of its generation, and a tick runs only with the number of the
+;; generation now: a tick whose chain was stopped, or armed by a call of the last tick, does nothing. So a chain
+;; that is armed again (a key of the buffer, a tick called by hand while one is armed) never makes two.
+(defun agent-timer-arm ()
+  "Arm the next tick when none is armed, with the next number of generation."
+  (if agent-timer
+      nil
+    (progn
+      (setq agent-timer-generation (+ agent-timer-generation 1))
+      (setq agent-timer (run-after agent-tick-ms
+                                    (concat "(editor/agents/buffer/agent-tick "
+                                            (number-to-string agent-timer-generation) ")"))))))
+
+(defun agent-timer-stop ()
+  "Stop the timer of the buffer of the agents: the tick that was armed does not run, and a tick of its chain that
+is on its way does nothing."
+  (if (numberp agent-timer) (cancel-timer agent-timer) nil)
+  (setq agent-timer nil)
+  (setq agent-timer-generation (+ agent-timer-generation 1)))
+
+(defun agent-tick-ms-set (ms)
+  "Set how often the rows of the buffer of the agents are looked at while it is shown: MS milliseconds.
+Takes effect at the next tick."
+  (setq agent-tick-ms ms))
+
+(defun agent-read-ms-set (ms)
+  "Set how often the table of processes is read in the background while the buffer of the agents is shown: MS
+milliseconds. Takes effect at the next look."
+  (setq agent-read-ms ms))
+
+;; One tick: the next is armed first, so that an error of the look leaves the chain running and the error is
+;; reported; then the look. With the buffer not shown the chain ends here: nothing wakes after it. With a prompt
+;; open the tick looks at nothing and waits.
+(defun agent-tick (&optional generation)
+  "Keep the rows of the buffer of the agents up to date, once: the timer runs it while the buffer is shown.
+GENERATION is the number of the chain the tick belongs to: a tick of a chain that was stopped, or not the one
+now, does nothing."
+  (if (and generation (not (= generation agent-timer-generation)))
+      nil
+    (progn
+      (setq agent-timer nil)
+      (if (agent-buffer-shown-p)
+          (progn
+            (agent-timer-arm)
+            (if (minibuffer-active) nil (agent-buffer-step)))
+        ;; the chain ends: a tick of it that is on its way does nothing
+        (setq agent-timer-generation (+ agent-timer-generation 1))))))
+
+(defun agent-table-old-p ()
+  "Whether the table of processes was not read (or asked for) within the last `agent-read-ms'."
+  (or (null agent-table-read-at) (>= (- (editor-time-now) agent-table-read-at) agent-read-ms)))
+
+;; One look: the table is asked for in the background when the last is old (the form it runs is this look again,
+;; with the new table); the rows are the agents of the table read last, ONE changed agent read again by its rules.
+(defun agent-buffer-step ()
+  "Read the rows of the buffer of the agents from the table of processes read last and draw them when a line
+would change."
+  (if (agent-table-old-p)
+      (progn
+        (setq agent-table-read-at (editor-time-now))
+        (terminal-facts-refresh "(editor/agents/buffer/agent-buffer-step)"))
+    nil)
+  (if (and (agent-buffer-shown-p) (not (minibuffer-active)))
+      (let ((facts (terminal-facts-last)))
+        (if facts (agent-buffer-draw (editor/agents/state/agents-of-facts facts t)) nil))
+    nil))
+
+(defun agent-buffer-live ()
+  "Arm the timer of the buffer of the agents when the buffer is shown."
+  (if (agent-buffer-shown-p) (agent-timer-arm) nil))
+
+;; ── the rows ────────────────────────────────────────────────────────────────────────────────────────────────
+
+(defun agent-buffer-blanks (n)
+  "N blanks."
+  (if (> n 0) (concat " " (agent-buffer-blanks (- n 1))) ""))
+
+(defun agent-buffer-widest (lengths widest)
+  "The greatest of LENGTHS and WIDEST."
+  (if (null lengths)
+      widest
+      (agent-buffer-widest (cdr lengths) (if (> (car lengths) widest) (car lengths) widest))))
+
+(defun agent-buffer-view-of (agent)
+  "The name of the view of the terminal of AGENT while that buffer is there; nil when the terminal has no view
+(or its view was killed)."
+  (let ((view (terminal-view-name (hashmap-get agent "id"))))
+    (if (and view (member view (buffer-list))) view nil)))
+
+(defun agent-buffer-rows (agents width)
+  "The rows of the buffer for AGENTS, each in columns of WIDTH: the program, the state, the view, the folder."
+  (if (null agents)
+      (list)
+    (let ((agent (car agents))
+          (view (agent-buffer-view-of (car agents))))
+      (cons (concat (agent-buffer-cell (hashmap-get agent "agent") width)
+                    (agent-buffer-cell (hashmap-get agent "status") width)
+                    (agent-buffer-cell (if view view "-") width)
+                    (hashmap-get agent "folder"))
+            (agent-buffer-rows (cdr agents) width)))))
+
+(defun agent-buffer-cell (text width)
+  "TEXT followed by blanks to WIDTH, then two more."
+  (concat text (agent-buffer-blanks (max 2 (+ 2 (- width (length text)))))))
+
+(defun agent-buffer-lines (agents)
+  "The lines of the buffer of the agents for AGENTS: the header and a row by agent."
+  (if (null agents)
+      (list "No agent runs in a terminal.")
+    (cons (concat "Agents: " (number-to-string (length agents))
+                  "  (Enter the view, k ends, n/p a row, g reads again, q closes)")
+          (agent-buffer-rows agents (agent-buffer-widest (mapcar (lambda (agent) (length (hashmap-get agent "agent"))) agents) 8)))))
+
+(defun agent-buffer-last-line (lines)
+  "The index of the last line that holds a text among LINES."
+  (- (length lines) 1))
+
+(defun agent-buffer-clear ()
+  "Empty the buffer shown."
+  (let ((count (buffer-line-count)))
+    (if (> count 1) (buffer-delete-range 0 0 (- count 1) 0) nil))
+  (let ((first (buffer-line 0)))
+    (if (and first (> (length first) 0)) (buffer-delete-range 0 0 0 (length first)) nil)))
+
+;; The rows are written when a line would change, and only then: a write changes the text of the buffer, which
+;; every client that shows it draws again at its next poll. The cursor stays on its line: a write moves it in the
+;; editor, and the frame of a client puts its own back at the next key.
+(defun agent-buffer-draw (agents)
+  "Make the buffer of the agents hold AGENTS: written again when a line would change."
+  (setq agent-buffer-agents agents)
+  (let* ((lines (agent-buffer-lines agents))
+         (text (string-join "\n" lines))
+         (line (cursor-line))
+         (column (cursor-column)))
+    (if (string= text agent-buffer-drawn)
+        nil
+      (progn
+        (setq agent-buffer-drawn text)
+        (buffer-set-read-only nil)
+        (agent-buffer-clear)
+        (dolist (text-of-line lines) (buffer-append (concat text-of-line "\n")))
+        (buffer-set-read-only t)
+        (set-buffer-modified-p nil)
+        ;; the cursor stays on its line, on the last row when rows left
+        (cursor-move (min line (agent-buffer-last-line lines)) column)))))
+
+(defun agent-buffer-agent-at-point ()
+  "The agent of the row under the cursor, or nil when the cursor is on the header or past the last row."
+  (if (and agent-buffer-agents (> (cursor-line) 0) (<= (cursor-line) (length agent-buffer-agents)))
+      (nth (- (cursor-line) 1) agent-buffer-agents)
+    nil))
+
+(defun agent-buffer-row-of (agent line)
+  "The line of the row of AGENT in the rows drawn last, or LINE kept inside them when the agent is gone or nil."
+  (let ((found nil) (i 1) (rest agent-buffer-agents))
+    (while (and agent (not (null rest)) (null found))
+      (if (string= (hashmap-get (car rest) "id") (hashmap-get agent "id")) (setq found i) nil)
+      (setq rest (cdr rest))
+      (setq i (+ i 1)))
+    ;; the agent is gone or nil: the line stays, inside the rows (none: the header)
+    (if found found (min line (length agent-buffer-agents)))))
+
+;; ── the buffer and its keys ────────────────────────────────────────────────────────────────────────────────
+
+(defun agent-buffer-keymap ()
+  "Give the buffer of the agents its keys when it has none yet."
+  (let ((kmap (editor/keymaps/buffer-keymap "*Agents*")))
+    (if (not kmap)
+        (progn
+          (setq kmap (editor/keymaps/keymap-init "agent-buffer"))
+          (editor/keymaps/keymap-set-key kmap "Enter" "(editor/agents/buffer/agent-buffer-enter)")
+          (editor/keymaps/keymap-set-key kmap "k" "(editor/agents/buffer/agent-buffer-end)")
+          (editor/keymaps/keymap-set-key kmap "g" "(editor/agents/buffer/agent-buffer-refresh)")
+          (editor/keymaps/keymap-set-key kmap "q" "(editor/agents/buffer/agent-buffer-quit)")
+          (editor/keymaps/keymap-set-key kmap "n" "(editor/agents/buffer/agent-buffer-next)")
+          (editor/keymaps/keymap-set-key kmap "p" "(editor/agents/buffer/agent-buffer-prev)")
+          (editor/keymaps/buffer-set-keymap "*Agents*" kmap))
+        nil)))
+
+(defun agent-buffer-show ()
+  "Make the buffer of the agents if it is not there and show it: read-only, in its mode, with its keys."
+  (if (not (member "*Agents*" (buffer-list)))
+      (progn
+        (buffer-create "*Agents*")
+        ;; a new buffer is empty: the rows are written even when they are those drawn before it was closed
+        (setq agent-buffer-drawn ""))
+    nil)
+  (buffer-switch "*Agents*")
+  (major-mode-set "agent-buffer-mode")
+  (editor-set-mode "normal")
+  (buffer-set-read-only t)
+  (agent-buffer-keymap))
+
+(major-mode-register "agent-buffer-mode" '() nil)
+(major-mode-doc "agent-buffer-mode" "The buffer of the agents: one row by agent that runs in a terminal. Enter shows the view of its terminal, k asks before it ends the agent, n and p move between the rows, g reads the agents again, q closes. While the buffer is shown its rows are kept up to date.")
+
+(defun agent-buffer ()
+  "Open the buffer of the agents: one row by agent that runs in a terminal — its program, its state, the view of
+its terminal and its folder —, kept up to date while the buffer is shown. Enter shows the view, k asks before it
+ends an agent, g reads the agents again, q closes."
+  (interactive)
+  (let ((agents (editor/agents/state/agent-of-terminal)))
+    (setq agent-table-read-at (editor-time-now))
+    (agent-buffer-show)
+    (agent-buffer-draw agents)
+    ;; an empty list is truthy: the cursor goes to the first row only when there is one
+    (cursor-move (if (null agents) 0 1) 0)
+    (agent-timer-arm)
+    nil))
+
+(defun agent-buffer-refresh ()
+  "Read the agents again now and draw their rows; the cursor stays on the row of the same agent."
+  (interactive)
+  (let ((was (agent-buffer-agent-at-point)) (line (cursor-line)) (column (cursor-column)))
+    (setq agent-table-read-at (editor-time-now))
+    (agent-buffer-draw (editor/agents/state/agent-of-terminal))
+    (cursor-move (agent-buffer-row-of was line) column)
+    (agent-buffer-live)
+    nil))
+
+(defun agent-buffer-enter ()
+  "Show the view of the terminal of the row under the cursor; a terminal with no view gets the keys."
+  (interactive)
+  (let ((agent (agent-buffer-agent-at-point)))
+    (if agent
+        (progn
+          (require-module editor/commands/shell)
+          (if (agent-buffer-view-of agent)
+              ;; the view of the shell, shown as its preview does it (up to date, the cursor on its last line); the
+              ;; state is the normal one already, and the message of a view must not cover its last row
+              (progn
+                (editor/commands/shell/terminal-view-preview (hashmap-get agent "id"))
+                (message ""))
+            (editor/commands/shell/shell-resume (hashmap-get agent "id")))
+          nil)
+      (message "No agent on this line"))))
+
+(defun agent-buffer-next ()
+  "Move to the next row of the buffer of the agents; the last row keeps the cursor."
+  (interactive)
+  (agent-buffer-live)
+  (if (< (cursor-line) (length agent-buffer-agents)) (cursor-move (+ (cursor-line) 1) 0) nil))
+
+(defun agent-buffer-prev ()
+  "Move to the previous row of the buffer of the agents; the first row keeps the cursor."
+  (interactive)
+  (agent-buffer-live)
+  (if (> (cursor-line) 1) (cursor-move (- (cursor-line) 1) 0) nil))
+
+(defun agent-buffer-quit ()
+  "Close the buffer of the agents and stop its timer."
+  (interactive)
+  (agent-timer-stop)
+  (setq agent-buffer-agents nil)
+  (setq agent-buffer-drawn "")
+  (buffer-kill "*Agents*"))
+
+;; ── k: the question and its answer ─────────────────────────────────────────────────────────────────────────
+;; What the question promises (the id of the terminal, the program, the folder) is kept in ONE record private to
+;; this module and bound to the OPENING of its question by the number the minibuffer gives that opening: its answer
+;; handler ends something only when that question is being answered. The minibuffer keeps the number to itself
+;; (minibuffer-opening, minibuffer-take-answer): a handler called by hand, or after its question was cancelled or
+;; replaced, ends nothing. This is confirmation integrity, not a sandbox.
+
+(defun agent-folder-short (folder)
+  "The FOLDER as the question of k names it: as it is when it is short, else its last two names after three dots."
+  (if (<= (length folder) 40)
+      folder
+    (let* ((names (filter (lambda (name) (> (length name) 0)) (string-split folder "/")))
+           (n (length names)))
+      (if (null names)
+          folder
+        (if (> n 1)
+            (concat "..." "/" (nth (- n 2) names) "/" (nth (- n 1) names))
+          (concat ".../" (nth (- n 1) names)))))))
+
+(defun agent-buffer-end ()
+  "Ask to end the agent of the row under the cursor, naming it and its folder: only y ends it."
+  (interactive)
+  (let ((agent (agent-buffer-agent-at-point)))
+    (if agent
+        (let ((id (hashmap-get agent "id")) (program (hashmap-get agent "agent")) (folder (hashmap-get agent "folder")))
+          (read-from-minibuffer (concat "End " program " in " (agent-folder-short folder) "? Type y: ") "" "agent-end-history" "agent-buffer-end-accept")
+          (setq agent-end-pending (list (minibuffer-opening) id program folder))
+          nil)
+      (message "No agent on this line"))))
+
+(defun agent-buffer-end-accept (answer)
+  "Answer the question of k: y ends the agent the question named, when that question is the one answered;
+anything else ends nothing."
+  (let ((record agent-end-pending) (number (minibuffer-take-answer)))
+    ;; the record is taken before any work: a second call, or a call by hand, finds nothing
+    (if (numberp number) (setq agent-end-pending nil) nil)
+    (if (and record (numberp number) (= number (car record)))
+        (if (string= answer "y") (agent-buffer-end-run record) (message "Not ended: only y ends an agent"))
+      nil)))
+
+(defun agent-buffer-end-run (record)
+  "End the terminal of the RECORD of a question of k answered y: only while it still runs, alive, the program the
+question named in the folder it named."
+  (let* ((id (car (cdr record)))
+         (program (car (cdr (cdr record))))
+         (folder (car (cdr (cdr (cdr record)))))
+         ;; the table of processes is read again: what the question named must still be there
+         (now (editor/agents/state/agent-of-terminal id)))
+    (if (and now
+             (hashmap-get now "alive")
+             (string= (hashmap-get now "agent") program)
+             (string= (hashmap-get now "folder") folder))
+        (progn
+          (require-module editor/commands/shell)
+          (shell-kill id)
+          ;; the table is old now: the next look reads it, and the row of the terminal that ended leaves
+          (setq agent-table-read-at nil)
+          (if (agent-buffer-shown-p) (agent-buffer-step) nil)
+          (message (concat "Ended " program " in " folder)))
+      (message (concat "Not ended: that terminal no longer runs " program " in " (agent-folder-short folder))))))
+
+(key-bind "SPC x A" "(agent-buffer)" "normal")
+)

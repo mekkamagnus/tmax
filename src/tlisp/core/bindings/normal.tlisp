@@ -73,6 +73,8 @@
   (require-module editor/completion/minibuffer)
   ;; #811 piece 2: the list of the agents on SPC x a (the rows are the agents of piece 1b; the key is bound there)
   (require-module editor/agents/list)
+  ;; #811 piece 5: the buffer of the agents on SPC x A (its rows are the same agents; the key is bound there)
+  (require-module editor/agents/buffer)
 
   ;; #811 piece 3: the hook by which the agents report themselves (agent-hooks-install; no key)
   (require-module editor/agents/hooks)
