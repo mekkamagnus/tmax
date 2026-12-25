@@ -2174,7 +2174,10 @@ requestOf flags r step n =
   , why: ""
     -- The deadline of its job is what it may run, and what it reserves where no estimate is given (SPEC-886):
     -- until 2026-12-25 a job given an hour reserved twenty minutes, and the record of the run read as if it had them.
-  , deadlineMs: fi "deadline-ms" 1200000 flags
+    -- A check has no deadline: it says none.
+  , deadlineMs: case step.kind of
+      Model _ _ -> fi "deadline-ms" 1200000 flags
+      _ -> 0
   , stage: step.name
   , attempt: 0
   , findings: ""

@@ -402,16 +402,22 @@ tryEndOf code = case code of
 -- tokens in flight), a configuration (another model answered, the provider cannot start or be found), and a
 -- signal. In the LOOP a job its limit ended is asked again as before (#739), uncapped.
 askedAgain :: Int -> Boolean
-askedAgain code = case tryEndOf code of
-  ByDeadline -> true
-  JobFailed -> true
-  Unreadable -> true
-  Crashed -> true
-  _ -> false
+askedAgain code
+  | code <= 0 = false -- it ended well (0), or never ran (-1): a class `tryEndOf` does not give
+  | otherwise = case tryEndOf code of
+      ByDeadline -> true
+      JobFailed -> true
+      Unreadable -> true
+      Crashed -> true
+      _ -> false
 
--- How a try ended, in words (the exit code is said where it tells something).
+-- How a try ended, in words (the exit code is said where it tells something). A try that ended well has
+-- no class of a try that did not: it is said so (the first build of the rows of 2026-12-25 was asked again
+-- as "crashed (exit code 0)" by a reader that gave every code a class).
 endSaid :: Int -> String
-endSaid code = case tryEndOf code of
+endSaid code
+  | code <= 0 = "it ended well (exit code " <> show code <> ")"
+  | otherwise = case tryEndOf code of
   ByDeadline -> "its deadline ended it (exit code 124)"
   JobFailed -> "it failed: the CLI said the job did not succeed (exit code 1)"
   Unreadable -> "its answer could not be read (exit code 2)"
