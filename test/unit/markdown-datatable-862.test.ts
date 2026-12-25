@@ -242,6 +242,8 @@ const modified = (ed: Editor, file: string): unknown =>
   js(ed, `(mapcar (lambda (b) (hashmap-get b "modified")) (filter (lambda (b) (string= (hashmap-get b "name") ${lit(inFolder(file))})) (buffer-list-details)))`);
 
 const marksCount = (ed: Editor): number => (js(ed, `${M}/markdown-datatable-marks`) as unknown[]).length;
+/** The marks as they stand: (the file, the line) of each, in the order they were marked. */
+const marks = (ed: Editor): [string, number][] => js(ed, `${M}/markdown-datatable-marks`) as [string, number][];
 
 /** The candidates of the prompt of the refile for an input, through the table the prompt asks by name. */
 const candidates = (ed: Editor, value: string): { value: string; display: string }[] =>
@@ -1311,6 +1313,27 @@ describe("#862: nothing moves on a refusal; a failure loses nothing (C-13)", () 
     await refile(ed, "inbox.md", 5, "archive.md");
     expect(diskLines("archive.md").filter((line) => line === INBOX[5]!).length).toBe(2); // the second refile files the row again: the text was in both files, and now the destination holds two copies
     expect(marksCount(ed)).toBe(0); // the marks are cleared after a move
+  });
+
+  test("when the destination took a marked row and the write of another source fails, the mark of the row that moved is gone and the mark of the row still at its line stays", async () => {
+    const ed = await editor();
+    openRaw(ed, { ...Object.fromEntries(Object.keys(FILES).map((name) => [name, file(name)])), "second.md": "## a task of a second file #todo\n" });
+    goto(ed, "inbox.md", 1);
+    await ed.handleKey("x");
+    goto(ed, "second.md", 0);
+    await ed.handleKey("x");
+    // the sources are written in the order the rows were marked: inbox.md first (its write stands), second.md after (it fails)
+    ed.getInterpreter().defineBuiltin("write-file-content", (args: TLispValue[]) => {
+      if (String(args[0]!.value).endsWith("second.md")) return Either.left(createValidationError("FormatError", "the disk is full"));
+      writeFileSync(String(args[0]!.value), String(args[1]!.value), "utf-8"); // the write that stands is made for real
+      return Either.right(createNil());
+    });
+    await refile(ed, "inbox.md", 5, "archive.md"); // R on a row that is not marked refiles the marked rows
+    expect(status(ed)).toBe("Refiled: 2 headings to archive.md; second.md not written: the disk is full (the heading is in both files)");
+    expect(diskLines("inbox.md")).toEqual([INBOX[0]!, ...INBOX.slice(5), ""]); // the first source was written: its marked row moved (the row at line 5, not marked, stays)
+    expect(diskLines("second.md")).toEqual(["## a task of a second file #todo", ""]); // the second source was not written
+    expect(diskLines("archive.md").filter((line) => line === INBOX[1]).length).toBe(1); // the destination took the first row; the second never reached it
+    expect(marks(ed)).toEqual([[inFolder("second.md"), 0]]); // the mark of the row that moved is gone; the mark of the row still at its line stays
   });
 
   test("the order of the writes with the edit of a buffer: the destination's buffer first, the source's file after; no append and no insert on this move", async () => {

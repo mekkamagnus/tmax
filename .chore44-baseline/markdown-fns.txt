@@ -97,10 +97,12 @@ markdown-datatable-make-matcher
 markdown-datatable-mark
 markdown-datatable-mark-key
 markdown-datatable-mark-of
+markdown-datatable-mark-still-there-p
 markdown-datatable-markdown-files
 markdown-datatable-marked-line
 markdown-datatable-marked-p
 markdown-datatable-marked-tasks
+markdown-datatable-marks-still-there
 markdown-datatable-name-char-p
 markdown-datatable-name-run
 markdown-datatable-new-lines
