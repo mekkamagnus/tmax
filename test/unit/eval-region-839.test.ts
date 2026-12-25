@@ -116,7 +116,7 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
     expect(said(s)).toEqual({ state: ["visual", file(), 3, 0, [3, 6, 3, 0, "char"]], status: "=> 2", last: "[info] => 2" });
   });
 
-  test("C-1 a selection of two lines: the first from its column to the end of the line, the last to the end of that line (a form on the first line beyond the selection is not read)", async () => {
+  test("C-1 a selection of two lines: the first from its column to the end of the line, the last to the end of that line (the form before the selection on the first line is not read)", async () => {
     const s = await onFile(file(), FILE);
     await s.keys(["2j", ...n(9, "l"), "v", "j"]);
     // in the visual state the cursor stands one column past the last character of a line: the text is read to the end of that line
@@ -335,7 +335,7 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
     expect((markdown.ev("(key-bindings)") as unknown[]).filter((one) => JSON.stringify(one).includes("eval-region"))).toEqual([["Z", "(eval-region)", "visual"]]);
   });
 
-  test("C-3 eval-region and load-file are commands M-x lists", async () => {
+  test("C-1 C-7 eval-region and load-file are commands M-x lists", async () => {
     const s = await onFile(file(), FILE);
     const details = (s.ev("(callable-command-details)") as { name: string }[]).filter((one) => ["eval-region", "load-file"].includes(one.name));
     expect(details.map((one) => one.name).sort()).toEqual(["eval-region", "load-file"]);
@@ -612,7 +612,6 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(s.answer("(zz-fnbad-839)")).toBe(1); // the forms before ran
       expect(status(s)).toBe(`load-file: Undefined symbol: undefined-name-839 at ${realpathSync(fnbad)}:2:2`);
       expect(s.ev('(definition-location "zz-fnbad-839")')).toMatchObject({ source: realpathSync(fnbad), line: 1, column: 1 });
-      void fnbad;
     });
 
     test("C-8 a folder is no file: nothing is evaluated, and the line is the line of a file that is not there", async () => {
@@ -636,6 +635,19 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       const s = await inFolder("here.tlisp", FILE);
       expect(s.ev("(load-path-list)")).toEqual([join(process.cwd(), "src", "tlisp", "core")]); // the load path is the folder of the core alone
       expect([s.answer('(load "reload")'), s.ev('(module-loaded? "editor/commands/reload")')]).toEqual([null, true]);
+    });
+
+    test("C-12 a relative name that goes through a link and back is read as the system reads it: .. is not folded by hand", async () => {
+      const s = await inFolder("here.tlisp", FILE);
+      const other = join(home.path(), "other-839");
+      mkdirSync(join(other, "nested-839"), { recursive: true });
+      writeFileSync(join(other, "x-839.tlisp"), "(defun zz-through-link-839 () 8)\n");
+      symlinkSync(join(other, "nested-839"), join(home.path(), "link-839")); // the link goes INTO the folder: link-839/../x-839 is other-839/x-839 for the system
+      expect(s.ev(`(file-exists-p "${join(other, "x-839.tlisp")}")`)).toBe(true); // the row proves its own setup: the file is there
+      const before = process.cwd();
+      process.chdir(home.path());
+      try { expect(s.answer('(load "link-839/../x-839")')).toBe(null); } finally { process.chdir(before); }
+      expect(s.answer("(zz-through-link-839)")).toBe(8);
     });
 
     test("C-17 load-path-add adds its folder to the load path of the editor: the list names it once (a second call adds nothing), and load finds a file of that folder by its name", async () => {
@@ -696,14 +708,15 @@ describe("#839 piece 3, item 7 — the manual", () => {
     const text = readFileSync(TLISP, "utf8");
     const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
     const manual = readFileSync(TMAX, "utf8");
-    const entries: [string, string][] = [["@deffn Function load file", "load"], ["@deffn Command eval-region", "eval-region"], ["@deffn Command load-file", "load-file"]];
+    const entries: [string, string][] = [["@deffn Function load file", "load"], ["@deffn Function load-path-add directory", "load-path-add"], ["@deffn Command eval-region", "eval-region"], ["@deffn Command load-file", "load-file"]];
     const fixture = await createEditorFixture({ initialContent: "", bufferName: "start.txt" });
     fixtures.push(fixture);
     const ed = fixture.editor;
     executeTlisp(ed, '(require-module "editor/commands/eval")');
     for (const [entry, name] of entries) {
       expect([entry, text.includes(entry)]).toEqual([entry, true]);
-      if (name !== "load") {
+      // the two commands are in the manual of the editor and named by the built reference as commands; the two functions of the load path are not commands
+      if (name === "eval-region" || name === "load-file") {
         expect([name, manual.includes(`@code{${name}}`), info.includes(` -- Command: ${name}`)]).toEqual([name, true, true]);
       }
       const at = text.indexOf(entry);

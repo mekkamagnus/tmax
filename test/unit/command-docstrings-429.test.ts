@@ -292,8 +292,8 @@ const OF_839_P3I5 = ["tlisp-repl-pretty-print-toggle"];
  *  main `029398ec`) and the commands 299 (the 296). */
 const OF_839_P3I6 = ["definition-location", "list-around-position", "tlisp-repl-form-at-point", "markdown-datatable-buffers-holding", "find-definition", "find-definition-other-window", "macroexpand-at-point"];
 /** #839 p3, item 7 (evaluate a region, and load a file that is not open): three callables — the two commands `eval-region` and `load-file`,
- *  and the accept of the prompt of the file, `load-file-accept`. The three helpers of the piece (`load-file-do`, `eval-region--source`,
- *  `eval--failure-line`) are not exported: they are not in the list. With them the callables are 1813 (the 1810 of main `34904728`) and the
+ *  and the accept of the prompt of the file, `load-file-accept`. The four helpers of the piece (`load-file-do`, `load-file--held-p`,
+ *  `eval-region--source`, `eval--failure-line`) are not exported: they are not in the list. With them the callables are 1813 (the 1810 of main `34904728`) and the
  *  commands 301 (the 299). */
 const OF_839_P3I7 = ["eval-region", "load-file", "load-file-accept"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
