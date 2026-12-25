@@ -123,7 +123,9 @@ test('callable-command-details with interactive-only excludes stdlib + internal 
     // #198: ceiling bumped — the interactive command surface grew with the
     // fikra (SPC a *) and markdown feature landings; the GUARD is
     // filtered << full (the 1,164 stdlib explosion), not an exact count.
-    expect(filtered).toBeLessThan(300); // 207 today (#249: interactive-only; was 234 with the key-bound arm)
+    // 2026-12-26 (#862): the refile of the datatable adds its one command, markdown-datatable-refile: the
+    // interactive commands are 300 on the branch and 299 on main — the ceiling moves by that one.
+    expect(filtered).toBeLessThan(301); // 300 today (#249: interactive-only; was 234 with the key-bound arm)
     // Stdlib and internal helpers are excluded.
     for (const name of ['car', 'cdr', 'string-join', 'mapcar', '+']) {
       expect(inFiltered(editor, name)).toBe(false);
