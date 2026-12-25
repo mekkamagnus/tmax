@@ -29,6 +29,8 @@ const REPO = join(import.meta.dir, "../..");
 const CORE = join(REPO, "src/tlisp/core");
 const DESCRIBE = join(CORE, "commands/describe.tlisp");
 const KEYMAPS = join(CORE, "keymaps.tlisp");
+const TMAX = join(REPO, "docs/tmax/tmax.texinfo");
+const TLISP = join(REPO, "docs/tmax/tlisp.texinfo");
 const MACROEXPAND = "*Macroexpand*";
 const REPL = "*tlisp-repl*";
 const PROMPT = "TLISP> ";
@@ -55,7 +57,7 @@ const MOD_B = ["(defmodule mod839b", "  (defvar shared839 1)", "  (defun shared-
 const MOD_C = ["(defmodule mod839c", "  (defvar shared839 2)", "  (defun shared-fn839 () 2))", ""].join(NL);
 /** A variable set by a form that is not at the top level of its module: no form names it. */
 const MOD_E = ["(defmodule mod839e", "  (defvar top839e 1)", "  (when t (defvar deep839e 7)))", ""].join(NL);
-const MODS: [string, string][] = [["mod839a", MOD_A], ["mod839b", MOD_B], ["mod839c", MOD_C], ["mod839e", MOD_E]];
+const MODS: [string, string][] = [["mod839a", MOD_A], ["mod839b", MOD_B], ["mod839c", MOD_C], ["mod839e", MOD_E], ["mod839x", ["(defmodule mod839x", "  (export twice839x)", "  (defvar twice839x 1))", ""].join(NL)], ["mod839y", ["(defmodule mod839y", "  (export twice839x)", "  (defvar twice839x 2))", ""].join(NL)], ["mod839z", ["(defmodule mod839z", "  (export once839z)", "  (defvar once839z 1))", ""].join(NL)], ["mod839w", ["(defmodule mod839w", "  (defvar once839z 9))", ""].join(NL)]];
 /** A file a person is writing: its defun is evaluated from the buffer. */
 const LIVE = ["; a comment", "(defun zz-from-file-839 ()", "  41)", "(defvar zz-from-file-var-839 5)", "twice839a", ""].join(NL);
 const FOLLOW = "(defun help-follow (";
@@ -70,8 +72,8 @@ const CASE = "(let ((#:G x)) (cond ((equal #:G (quote 1)) 2)))";
 const STATE = "(list (buffer-list) (window-count) (window-current) (buffer-current) (cursor-line) (cursor-column) (editor-mode) (viewport-top-get))";
 const NOT_FOUND = (name: string, modules: unknown): string => `No definition of ${name} found: it is not a name of this session, nor of the ${modules} modules loaded`;
 const NO_NAME = "No name at the cursor: put it on a name to go to its definition";
-const NOT_LISP = "SPC l m shows what the macro call at the cursor becomes in a buffer of T-Lisp: the major mode of this buffer is not lisp";
-const PRINTED = "The cursor is on what the REPL printed, not on a form or a name";
+const NOT_LISP = "SPC l m expands the macro at the cursor of a T-Lisp buffer: the major mode of this buffer is not lisp";
+const PRINTED = "The cursor is on what the REPL printed, not on a form";
 
 /** A new editor under the HOME of the row: the four modules are on its load path and loaded, the module of the help is loaded. */
 const newEditor = async (home: { path(): string }, fixtures: EditorFixture[], withLive: boolean): Promise<{ ed: Editor; dir: string; mods: string; live: string }> => {
@@ -167,6 +169,14 @@ describe("#839 piece 3, item 6 — the fact and the reader", () => {
     expect(ev('(definition-location "shared-fn839")')).toEqual({ name: "shared-fn839", kind: "ambiguous", modules: ["mod839b", "mod839c"] });
   });
 
+  test("C-1 a bare name two modules EXPORT: answered nil (the resolver calls it ambiguous, and no module binds it without exporting it), and by its public name the module's own; a name one module exports and another binds without exporting is the one that exports it", async () => {
+    const { ev, mods } = await editor();
+    expect(ev('(definition-location "twice839x")')).toBeNull();
+    expect(ev('(definition-location "mod839x/twice839x")')).toEqual({ name: "mod839x/twice839x", kind: "variable", origin: "user", source: join(mods, "mod839x.tlisp"), module: "mod839x", line: 3, column: 3 });
+    expect(ev('(definition-location "once839z")')).toEqual({ name: "once839z", kind: "variable", origin: "user", source: join(mods, "mod839z.tlisp"), module: "mod839z", line: 3, column: 3 });
+    expect(ev("once839z")).toBe(1);
+  });
+
   test("C-1 a definition made live: a defun typed at the top level keeps no file (<string>) and the place of its form; a defvar made live keeps no place", async () => {
     const { ed, ev } = await editor();
     executeTlisp(ed, "(defun zz-live-839 () 1)");
@@ -232,8 +242,10 @@ describe("#839 piece 3, item 6 — the fact and the reader", () => {
     expect(read(ev, THREE, 1, 1)).toEqual(ok("(defun f ()\n  (when x\n    (push 1 lst)))", 0, 0, 2, 18));
   });
 
-  test("C-2 a quote, a quasiquote, an unquote and a splicing before the parenthesis: the list begins at the sign", async () => {
+  test("C-2 a quote, a quasiquote, an unquote and a splicing before the parenthesis: the list begins at the sign, and the cursor on the sign is inside the list", async () => {
     const { ev } = await editor();
+    expect(read(ev, "(car '(1 2))", 0, 5)).toEqual(ok("'(1 2)", 0, 5, 0, 11)); // the cursor on the quote: the quoted list
+    expect(read(ev, "(car '(1 2))", 0, 4)).toEqual(ok("(car '(1 2))", 0, 0, 0, 12)); // the space before it: the list around
     expect(read(ev, "(car '(1 2))", 0, 9)).toEqual(ok("'(1 2)", 0, 5, 0, 11));
     expect(read(ev, "(a `(b ,c))", 0, 8)).toEqual(ok("`(b ,c)", 0, 3, 0, 10));
     expect(read(ev, "(a `(b ,c ,@(d e)))", 0, 16)).toEqual(ok(",@(d e)", 0, 10, 0, 17));
@@ -269,6 +281,46 @@ describe("#839 piece 3, item 6 — the fact and the reader", () => {
     expect(answer('(list-around-position "x" "0" 0)')).toBe("ERROR list-around-position requires a number for argument at position 2");
     expect(answer('(list-around-position "x" 0 "0")')).toBe("ERROR list-around-position requires a number for argument at position 3");
   });
+  test("C-10 every checked line of the two entries of the reference gives what the entry says (the examples are run as written)", async () => {
+    const { answer } = await editor();
+    const source = readFileSync(TLISP, "utf8");
+    const entry = (name: string): string => {
+      const at = source.indexOf(`@deffn Function ${name} `);
+      if (at < 0) throw new Error(`no entry of ${name}`);
+      return source.slice(at, source.indexOf("@end deffn", at));
+    };
+    /** What a checked line of an entry says, read back from the text of the manual: nil, a string, an error, or a hashmap literal @{...@}. */
+    const said = (text: string): unknown => {
+      if (text === "nil") return null;
+      if (text.startsWith("error ")) return `ERROR ${text.slice("error ".length).trim().replace(/^"(.*)"$/, "$1")}`;
+      if (text.startsWith('"') && text.endsWith('"')) return text.slice(1, -1);
+      if (!text.startsWith('@{"')) throw new Error(`the manual says what cannot be read: ${text}`);
+      const body = text.slice(2, -1);
+      const out: Record<string, unknown> = {};
+      const parts = body.match(/"[^"]*"|\d+|nil\b|t\b/g) ?? [];
+      for (let i = 0; i + 1 < parts.length; i += 2) {
+        const value = parts[i + 1]!;
+        // inside a hashmap literal the manual writes nil where the editor answers boolean false (the printer of a hashmap writes false as nil)
+        out[parts[i]!.slice(1, -1)] = value.startsWith('"') ? value.slice(1, -1) : value === "t" ? true : value === "nil" ? false : Number(value);
+      }
+      return out;
+    };
+    const failures: string[] = [];
+    for (const name of ["definition-location", "list-around-position"]) {
+      for (const lineText of entry(name).split(NL)) {
+        const m = lineText.match(/^(\(.*)\s+; => (.*)$/);
+        if (!m) continue;
+        const got = answer(m[1]!);
+        const want = said(m[2]!.trim());
+        const same = want === null ? got === null
+          : typeof want === "string" ? got === want
+          : JSON.stringify(got) === JSON.stringify(want);
+        if (!same) failures.push(`${name}: ${m[1]}  ; the entry says ${m[2]!.trim()}, the editor answers ${JSON.stringify(got)}`);
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
 });
 
 describe("#839 piece 3, item 6 — the commands in an editor of the process", () => {
@@ -394,11 +446,17 @@ describe("#839 piece 3, item 6 — the commands in an editor of the process", ()
     expect(s.ev("(list (cursor-line) (cursor-column))")).toEqual([0, (PROMPT + "help-follow").length]);
   });
 
-  test("C-4 in the REPL the key is bound in the insert state alone: after Escape, in the normal state, the cursor on a name of the draft, M-. does nothing and says that it is unbound", async () => {
+  test("C-4 in the REPL the key is bound in the insert state alone: at the prompt, the cursor on the draft name, M-. opens the file and the draft stays; after Escape, in the normal state, it does nothing and says that it is unbound", async () => {
     const s = await session();
     s.ev("(tlisp-repl)");
     await type(s.ed, "help-follow");
-    await key(s.ed, "Escape");
+    expect([s.ed.getState().mode, s.ev('(key-binding "M-." "insert")'), lastLine(s)]).toEqual(["insert", ["(find-definition)", "source", "insert"], PROMPT + "help-follow"]); // the row proves its own setup
+    await key(s.ed, "M-.");
+    expect(where(s)).toEqual([DESCRIBE, HELP_FOLLOW - 1, 0, HELP_FOLLOW - 1, "normal"]);
+    s.ev(`(buffer-switch ${JSON.stringify(REPL)})`);
+    expect(lastLine(s)).toBe(PROMPT + "help-follow"); // the draft stays at the prompt
+    s.ev(`(buffer-switch ${JSON.stringify(REPL)})`);
+    await key(s.ed, "Escape"); // the normal state, the cursor right after the name
     s.ev("(cursor-move 0 4)");
     expect([s.ed.getState().mode, s.ev('(key-binding "M-." "normal")'), lastLine(s)]).toEqual(["normal", null, PROMPT + "help-follow"]); // the row proves its own setup
     const before = s.ev(STATE);
@@ -523,9 +581,9 @@ describe("#839 piece 3, item 6 — the commands in an editor of the process", ()
     const s = await session();
     for (const [text, column, note] of [
       ["(when x y)", 3, "Not a macro call: when is a special form of the language: the evaluator runs it, no macro expands it"],
-      ["(car x)", 3, "Not a macro call: the head of the list, car, is bound to no macro"],
-      ['(concat "(" (push 1 lst))', 9, "Not a macro call: the head of the list, concat, is bound to no macro"],
-      ["(1 2)", 2, "Not a macro call: the head of the list, 1, is bound to no macro"],
+      ["(car x)", 3, "Not a macro call: the head of the form, car, is bound to no macro"],
+      ['(concat "(" (push 1 lst))', 9, "Not a macro call: the head of the form, concat, is bound to no macro"],
+      ["(1 2)", 2, "Not a macro call: the head of the form, 1, is bound to no macro"],
       ["()", 1, "Not a macro call: the list is empty"],
       ["'(1 2)", 4, "Not a macro call: the list is quoted, and a quoted list is data"],
     ] as [string, number, string][]) {
@@ -539,8 +597,8 @@ describe("#839 piece 3, item 6 — the commands in an editor of the process", ()
   test("C-7 an atom before a list, a list that does not close, a text the tokenizer refuses: the note, and nothing is written", async () => {
     const s = await session();
     for (const [text, column, note] of [
-      ["zz-atom" + NL, 3, "No list at the cursor: put the cursor in a macro call"],
-      ["a (b)" + NL, 0, "No list at the cursor: put the cursor in a macro call"],
+      ["zz-atom" + NL, 3, "No form at the cursor: put the cursor in a list"],
+      ["a (b)" + NL, 0, "No form at the cursor: put the cursor in a list"],
       ["(progn (push 1 lst)" + NL, 2, "The list at the cursor does not close"],
       ['"a' + NL, 1, "Unterminated string literal starting at line 1, column 1"],
     ] as [string, number, string][]) {
@@ -632,8 +690,6 @@ describe("#839 piece 3, item 6 — the commands in an editor of the process", ()
 });
 
 describe("#839 piece 3, item 6 — the manual", () => {
-  const TMAX = join(REPO, "docs/tmax/tmax.texinfo");
-  const TLISP = join(REPO, "docs/tmax/tlisp.texinfo");
 
   test("C-10 the manual of the editor says M-. among the meta keys and SPC l m under the keys SPC l, with the names of the commands", () => {
     const text = readFileSync(TMAX, "utf8");
@@ -644,12 +700,18 @@ describe("#839 piece 3, item 6 — the manual", () => {
     expect([l.includes("@item @kbd{SPC l m}"), l.includes("@code{macroexpand-at-point}")]).toEqual([true, true]);
   });
 
-  test("C-10 the reference describes the two primitives, each with a line that calls it with its signature whole; the manual of the editor names the three commands", () => {
+  test("C-10 the reference describes the two primitives and the three commands, each with a line that calls it with its signature whole; the manual of the editor names the three commands and the .info names each once", () => {
     const text = readFileSync(TLISP, "utf8");
+    const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
     const manual = readFileSync(TMAX, "utf8");
-    for (const entry of ["@deffn Function definition-location name", "@deffn Function list-around-position text line column"]) {
+    for (const entry of ["@deffn Function definition-location name", "@deffn Function list-around-position text line column", "@deffn Command find-definition", "@deffn Command find-definition-other-window", "@deffn Command macroexpand-at-point"]) {
       expect([entry, text.includes(entry)]).toEqual([entry, true]);
     }
-    for (const command of ["find-definition", "find-definition-other-window", "macroexpand-at-point"]) expect([command, manual.includes(`@code{${command}}`)]).toEqual([command, true]);
+    for (const command of ["find-definition", "find-definition-other-window", "macroexpand-at-point"]) {
+      expect([command, manual.includes(`@code{${command}}`)]).toEqual([command, true]);
+      expect([command, info.includes(` -- Command: ${command}`)]).toEqual([command, true]);
+    }
   });
+
 });
+
