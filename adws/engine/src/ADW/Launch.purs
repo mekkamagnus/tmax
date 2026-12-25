@@ -66,7 +66,7 @@ import Effect.Class.Console (error, log)
 import Foreign.Object (Object, keys, lookup)
 import Node.Process (exit, setExitCode)
 
-import ADW.Flow (checkNames, extraChecks, givenCheckNames, recipeOf)
+import ADW.Flow (checkNames, extraChecks, givenCheckNames, hasCheck, recipeOf)
 import ADW.Flow.CLI (flow, valueFlags)
 import ADW.Flow.Worktree (resolveBase)
 import ADW.Host (getEnv, gitIn, listDir, nowMs, pathExists, putEnv, readText, realPath, runInherit, runStatus, thisCwd, thisExec, thisScript, writeAtomic)
@@ -617,12 +617,21 @@ relativeTo repo text
   | Str.take (Str.length repo + 1) text == repo <> "/" = Right (Str.drop (Str.length repo + 1) text)
   | otherwise = Left ("`" <> text <> "` is not under the checkout `" <> repo <> "`.")
 
+-- Whether a run reads the failures of its check by name, and so needs a baseline of main: a graded run, and — since
+-- SPEC-886 (#911) — any run of a recipe that HAS a check. The first real run, on `bugfix` (not graded), blocked on a
+-- row past thirty seconds on a loaded machine: nothing could tell it from a row of logic.
+needsBaseline :: Array String -> Boolean
+needsBaseline words = has "--graded" words
+  || case recipeOf (lastOf "--recipe" words) of
+    Right r -> hasCheck r
+    Left _ -> false
+
 -- The baseline of a graded run: the file the caller gave, else the one of the commit the run starts from (or
 -- of the commit `--baseline-of` names), written under the folder of the agents for the engine to read. An empty
 -- array when nothing is added.
 baselineFor :: String -> Ask -> String -> String -> Profile -> Array String -> Effect (Either (Array String) (Array String))
 baselineFor cwd a repo base p words
-  | not (has "--graded" words) || has "--baseline" words || p.baseline == "" = pure (Right [])
+  | not (needsBaseline words) || has "--baseline" words || p.baseline == "" = pure (Right [])
   | otherwise = do
       let folder = if Str.take 1 p.baseline == "/" then p.baseline else repo <> "/" <> p.baseline
       shaE <-

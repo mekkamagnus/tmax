@@ -266,6 +266,8 @@ requestOf l =
   , { k: "tokens-reserved", v: if l.tokens == unknownTokens then jNull else jInt l.tokens }
   ]
     <> routeOf l
+    -- The deadline its job had (SPEC-886): said where there is one; nothing for a check and for a record written before.
+    <> (if l.deadlineMs > 0 then [ { k: "deadline-ms", v: jInt l.deadlineMs } ] else [])
 
 -- A settlement, or a usage given by hand: what was reported, and null for what was not.
 -- `reserved` is the reservation of the request (for all it says of the request); `l` is

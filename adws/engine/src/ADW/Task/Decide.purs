@@ -67,6 +67,9 @@ type Request =
   , findings :: String
   , remaining :: String
   , proposal :: String
+    -- The deadline of its job (0: none, or not a job): kept in the ledger on its reservation, so that the
+    -- record of a run says which deadline each job had (SPEC-886).
+  , deadlineMs :: Int
   }
 
 data Decision

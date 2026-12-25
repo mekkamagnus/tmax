@@ -94,6 +94,7 @@ base =
   , why: ""
   , stage: ""
   , attempt: 0
+  , deadlineMs: 0
   , findings: ""
   , remaining: ""
   , proposal: ""

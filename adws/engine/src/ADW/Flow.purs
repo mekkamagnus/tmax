@@ -25,6 +25,19 @@ module ADW.Flow
   , keptJobFlags
   , keptJobOf
   , withKeptJob
+  , TryEnd(..)
+  , tryEndOf
+  , askedAgain
+  , endSaid
+  , againWhy
+  , againSaid
+  , againMark
+  , researchAgain
+  , killedAgain
+  , checkAgain
+  , verifiedAgain
+  , killed
+  , hasCheck
   , Framing
   , StepState
   , Plan
@@ -340,6 +353,127 @@ keptJobOf = filter (\g -> elem g.k keptJobFlags)
 withKeptJob :: Flow -> Array { k :: String, v :: String } -> Array { k :: String, v :: String }
 withKeptJob fl flags = flags <> concatMap (\g -> if elem g.k (map (_.k) flags) then [] else [ g ]) fl.job
 
+-- How a try of a JOB OF A MODEL ended, by the exit code of its stage (SPEC-886; the codes are the host's and
+-- the GLM stage's: ADW.Host, ADW.GLM `processStatus` and `responseOutcome`; ADW.Codex ends by the host's).
+data TryEnd
+  = ByDeadline -- 124: its deadline ended it
+  | JobFailed -- 1: the CLI said the job failed (an error of the API, a tool refused …)
+  | Unreadable -- 2: its answer could not be read
+  | Crashed -- any other code: it crashed
+  | TokenLimit -- 125: the limit of tokens in flight ended it
+  | OtherModel -- 3: another model answered
+  | NotStarted -- 126: the provider could not start
+  | NotFound -- 127: the provider cannot be found
+  | Signalled -- 129: a signal ended it
+
+-- Each class by its name: how two are told apart, and how one is shown.
+endName :: TryEnd -> String
+endName = case _ of
+  ByDeadline -> "its deadline ended it"
+  JobFailed -> "the CLI said the job failed"
+  Unreadable -> "its answer could not be read"
+  Crashed -> "it crashed"
+  TokenLimit -> "the limit of tokens in flight ended it"
+  OtherModel -> "another model answered"
+  NotStarted -> "the provider could not start"
+  NotFound -> "the provider cannot be found"
+  Signalled -> "a signal ended it"
+
+instance eqTryEnd :: Eq TryEnd where
+  eq a b = endName a == endName b
+
+instance showTryEnd :: Show TryEnd where
+  show = endName
+
+tryEndOf :: Int -> TryEnd
+tryEndOf code = case code of
+  124 -> ByDeadline
+  1 -> JobFailed
+  2 -> Unreadable
+  125 -> TokenLimit
+  3 -> OtherModel
+  126 -> NotStarted
+  127 -> NotFound
+  129 -> Signalled
+  _ -> Crashed
+
+-- Whether a try that ended so is ASKED AGAIN BY THE ENGINE, inside the three attempts of its step: the try did
+-- not stand and nothing bounds it. What stays a stop at its first try: a bound of the operator (the limit of
+-- tokens in flight), a configuration (another model answered, the provider cannot start or be found), and a
+-- signal. In the LOOP a job its limit ended is asked again as before (#739), uncapped.
+askedAgain :: Int -> Boolean
+askedAgain code = case tryEndOf code of
+  ByDeadline -> true
+  JobFailed -> true
+  Unreadable -> true
+  Crashed -> true
+  _ -> false
+
+-- How a try ended, in words (the exit code is said where it tells something).
+endSaid :: Int -> String
+endSaid code = case tryEndOf code of
+  ByDeadline -> "its deadline ended it (exit code 124)"
+  JobFailed -> "it failed: the CLI said the job did not succeed (exit code 1)"
+  Unreadable -> "its answer could not be read (exit code 2)"
+  Crashed -> "it crashed (exit code " <> show code <> ")"
+  TokenLimit -> "the limit of tokens in flight ended it (exit code 125)"
+  OtherModel -> "another model answered, not the one reserved (exit code 3)"
+  NotStarted -> "the provider could not start (exit code 126)"
+  NotFound -> "the provider cannot be found (exit code 127)"
+  Signalled -> "a signal ended it (exit code 129)"
+
+-- The name a reservation of the ledger keeps for a try the engine asked again (`why`, a rule name as the
+-- committed ledger takes them: lowercase letters and dashes, 48 at the most), or "" for a try nobody asked
+-- again. `asked-again-` is the mark: the report of a run and `flow status` list every reservation whose `why`
+-- begins so.
+againWhy :: Int -> String
+againWhy code
+  | not (askedAgain code) = ""
+  | otherwise = case tryEndOf code of
+      ByDeadline -> "asked-again-deadline"
+      JobFailed -> "asked-again-failed"
+      Unreadable -> "asked-again-unreadable"
+      _ -> "asked-again-crashed"
+
+-- The mark every asking again begins with, as the reservations of the ledger keep it (`why`).
+againMark :: String
+againMark = "asked-again-"
+
+-- The name a reservation keeps when a RESEARCH is asked again because its structured end does not stand:
+-- the try before ended well by its exit code.
+researchAgain :: String
+researchAgain = "asked-again-answer"
+
+-- The names a reservation keeps when a CHECK of the recipe is asked again by the engine (SPEC-886, #911): it was
+-- killed before it ended (a signal: exit code 128 and the number of the signal, as 137), or it failed where the
+-- run has no baseline of main to tell a row of load from a row of logic.
+killedAgain :: String
+killedAgain = "asked-again-killed"
+
+checkAgain :: String
+checkAgain = "asked-again-check"
+
+-- The word by which a failed check that stands (every failure in the baseline of main or green alone) is told
+-- apart from the checks that are asked again or that stop the run.
+verifiedAgain :: String
+verifiedAgain = "verified-by-name"
+
+-- Whether a try was killed before it ended: by a signal (128 and its number), or by its deadline.
+killed :: Int -> Boolean
+killed code = code >= 128 || code == 124
+
+-- The name of an asking again, in words: how the try before ended.
+againSaid :: String -> String
+againSaid why = case Str.drop (Str.length againMark) why of
+  "deadline" -> "the try before it was ended by its deadline"
+  "failed" -> "the try before it failed"
+  "unreadable" -> "the answer of the try before it could not be read"
+  "crashed" -> "the try before it crashed"
+  "answer" -> "the answer of the try before it does not stand"
+  "killed" -> "the check before it was killed before it ended"
+  "check" -> "the check before it failed, and the run could not tell a row of load from a row of logic"
+  _ -> why
+
 -- Whether a recipe has the loop of a graded run (one it has when it is graded counts: `patch` has it
 -- only then; `planning`, `rfc` and `research` never have it).
 hasLoop :: Recipe -> Boolean
@@ -371,12 +505,28 @@ pairedSteps r = go r.steps
 -- that writes produced (optional; #562), and the command of a row alone (optional; the word of the
 -- user of 2026-12-22 on question 11, #829) — where its recipe has a LOOP (SPEC-560, round 3: a flag
 -- accepted where it does nothing is refused); a run that documents its change has their validation.
+-- A row alone (`--check-alone`) goes to every recipe that HAS a check (SPEC-886, #911: until 2026-12-25
+-- to a graded run alone, and the first real run, on `bugfix`, blocked on a row past thirty seconds on a
+-- loaded machine): a failure of a check is judged by name there as a graded run judges it.
 extraChecks :: String -> Boolean -> Boolean -> Array String
-extraChecks recipe graded docs = (if graded && loops then [ "build", "final", "prove", "alone" ] else []) <> (if docs then [ "docs" ] else [])
+extraChecks recipe graded docs = (if graded && loops then [ "build", "final", "prove" ] else []) <> (if checks then [ "alone" ] else []) <> (if docs then [ "docs" ] else [])
   where
   loops = case recipeOf recipe of
     Right r -> pairedSteps r
     Left _ -> true -- said by the recipe itself
+
+  checks = case recipeOf recipe of
+    Right r -> hasCheck r
+    Left _ -> true -- said by the recipe itself
+
+-- Whether a recipe has a check: a controlled command the operator gives, or the loop of a graded run.
+hasCheck :: Recipe -> Boolean
+hasCheck r = length (filter isACheck r.steps) > 0
+  where
+  isACheck s = case s.kind of
+    Check _ -> true
+    Loop _ -> true
+    _ -> false
 
 -- Every name a `--check-<name>` flag can carry on a command line: the checks of EVERY recipe, and those a
 -- graded or documented run has beside its own. ONE LIST for a start and for the preview: a door that reads
@@ -392,12 +542,15 @@ knownChecks extra recipe cs = case recipeOf recipe of
   where
   one r c
     | elem c.name (checkNames r) || elem c.name extra = Right unit
-    -- A build, the final checks, a proof or a row alone given to a recipe that never has a loop: said by its cause.
-    | elem c.name [ "build", "final", "prove", "alone" ] && not (hasLoop r) =
+    -- A build, the final checks or a proof given to a recipe that never has a loop: said by its cause.
+    | elem c.name [ "build", "final", "prove" ] && not (hasLoop r) =
         Left
           ( "the recipe `" <> r.name
-              <> "` has no loop: --check-build, --check-final, --check-prove and --check-alone are refused there (a build, the final checks, a proof and a row alone run in a loop)"
+              <> "` has no loop: --check-build, --check-final and --check-prove are refused there (a build, the final checks and a proof run in a loop)"
           )
+    -- A row alone given to a recipe that has no check (SPEC-886: it goes to every recipe that has one).
+    | c.name == "alone" && not (hasCheck r) =
+        Left ("the recipe `" <> r.name <> "` has no check: --check-alone is refused there (a row alone runs a failing row of a check)")
     | otherwise = Left ("--check-" <> c.name <> " was given, and the recipe `" <> r.name <> "` has no such check")
 
 -- The record of a flow a run is started with: its scope, and every check of the recipe

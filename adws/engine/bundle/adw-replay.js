@@ -2,19 +2,19 @@
 // bundle/adw-replay.js — made by adws/engine/build.sh with purs 0.15.16 and package set 82.0.1. Do not edit it.
 // output/Data.Ordering/index.js
 var LT = /* @__PURE__ */ function() {
-  function LT() {}
-  LT.value = new LT;
-  return LT;
+  function LT2() {}
+  LT2.value = new LT2;
+  return LT2;
 }();
 var GT = /* @__PURE__ */ function() {
-  function GT() {}
-  GT.value = new GT;
-  return GT;
+  function GT2() {}
+  GT2.value = new GT2;
+  return GT2;
 }();
 var EQ = /* @__PURE__ */ function() {
-  function EQ() {}
-  EQ.value = new EQ;
-  return EQ;
+  function EQ2() {}
+  EQ2.value = new EQ2;
+  return EQ2;
 }();
 var eqOrdering = {
   eq: function(v) {
@@ -35,103 +35,103 @@ var eqOrdering = {
 
 // output/ADW.Workflow/index.js
 var Met = /* @__PURE__ */ function() {
-  function Met() {}
-  Met.value = new Met;
-  return Met;
+  function Met2() {}
+  Met2.value = new Met2;
+  return Met2;
 }();
 var NotMet = /* @__PURE__ */ function() {
-  function NotMet() {}
-  NotMet.value = new NotMet;
-  return NotMet;
+  function NotMet2() {}
+  NotMet2.value = new NotMet2;
+  return NotMet2;
 }();
 var NotChecked = /* @__PURE__ */ function() {
-  function NotChecked() {}
-  NotChecked.value = new NotChecked;
-  return NotChecked;
+  function NotChecked2() {}
+  NotChecked2.value = new NotChecked2;
+  return NotChecked2;
 }();
 var NotJudged = /* @__PURE__ */ function() {
-  function NotJudged() {}
-  NotJudged.value = new NotJudged;
-  return NotJudged;
+  function NotJudged2() {}
+  NotJudged2.value = new NotJudged2;
+  return NotJudged2;
 }();
 var PlanOnly = /* @__PURE__ */ function() {
-  function PlanOnly() {}
-  PlanOnly.value = new PlanOnly;
-  return PlanOnly;
+  function PlanOnly2() {}
+  PlanOnly2.value = new PlanOnly2;
+  return PlanOnly2;
 }();
 var PlanReviewBuild = /* @__PURE__ */ function() {
-  function PlanReviewBuild() {}
-  PlanReviewBuild.value = new PlanReviewBuild;
-  return PlanReviewBuild;
+  function PlanReviewBuild2() {}
+  PlanReviewBuild2.value = new PlanReviewBuild2;
+  return PlanReviewBuild2;
 }();
 var FullGraded = /* @__PURE__ */ function() {
-  function FullGraded() {}
-  FullGraded.value = new FullGraded;
-  return FullGraded;
+  function FullGraded2() {}
+  FullGraded2.value = new FullGraded2;
+  return FullGraded2;
 }();
 var Passed = /* @__PURE__ */ function() {
-  function Passed() {}
-  Passed.value = new Passed;
-  return Passed;
+  function Passed2() {}
+  Passed2.value = new Passed2;
+  return Passed2;
 }();
 var Failed = /* @__PURE__ */ function() {
-  function Failed() {}
-  Failed.value = new Failed;
-  return Failed;
+  function Failed2() {}
+  Failed2.value = new Failed2;
+  return Failed2;
 }();
 var Unknown = /* @__PURE__ */ function() {
-  function Unknown(value0) {
+  function Unknown2(value0) {
     this.value0 = value0;
   }
-  Unknown.create = function(value0) {
-    return new Unknown(value0);
+  Unknown2.create = function(value0) {
+    return new Unknown2(value0);
   };
-  return Unknown;
+  return Unknown2;
 }();
 var FocusedTests = /* @__PURE__ */ function() {
-  function FocusedTests() {}
-  FocusedTests.value = new FocusedTests;
-  return FocusedTests;
+  function FocusedTests2() {}
+  FocusedTests2.value = new FocusedTests2;
+  return FocusedTests2;
 }();
 var Typecheck = /* @__PURE__ */ function() {
-  function Typecheck() {}
-  Typecheck.value = new Typecheck;
-  return Typecheck;
+  function Typecheck2() {}
+  Typecheck2.value = new Typecheck2;
+  return Typecheck2;
 }();
 var UnitSuite = /* @__PURE__ */ function() {
-  function UnitSuite() {}
-  UnitSuite.value = new UnitSuite;
-  return UnitSuite;
+  function UnitSuite2() {}
+  UnitSuite2.value = new UnitSuite2;
+  return UnitSuite2;
 }();
 var E2eSweep = /* @__PURE__ */ function() {
-  function E2eSweep() {}
-  E2eSweep.value = new E2eSweep;
-  return E2eSweep;
+  function E2eSweep2() {}
+  E2eSweep2.value = new E2eSweep2;
+  return E2eSweep2;
 }();
 var BaselineSuite = /* @__PURE__ */ function() {
-  function BaselineSuite() {}
-  BaselineSuite.value = new BaselineSuite;
-  return BaselineSuite;
+  function BaselineSuite2() {}
+  BaselineSuite2.value = new BaselineSuite2;
+  return BaselineSuite2;
 }();
 var FirstCandidate = /* @__PURE__ */ function() {
-  function FirstCandidate() {}
-  FirstCandidate.value = new FirstCandidate;
-  return FirstCandidate;
+  function FirstCandidate2() {}
+  FirstCandidate2.value = new FirstCandidate2;
+  return FirstCandidate2;
 }();
 var SourceChanged = /* @__PURE__ */ function() {
-  function SourceChanged() {}
-  SourceChanged.value = new SourceChanged;
-  return SourceChanged;
+  function SourceChanged2() {}
+  SourceChanged2.value = new SourceChanged2;
+  return SourceChanged2;
 }();
 var TestsChanged = /* @__PURE__ */ function() {
-  function TestsChanged() {}
-  TestsChanged.value = new TestsChanged;
-  return TestsChanged;
+  function TestsChanged2() {}
+  TestsChanged2.value = new TestsChanged2;
+  return TestsChanged2;
 }();
 var ProseChanged = /* @__PURE__ */ function() {
-  function ProseChanged() {}
-  ProseChanged.value = new ProseChanged;
-  return ProseChanged;
+  function ProseChanged2() {}
+  ProseChanged2.value = new ProseChanged2;
+  return ProseChanged2;
 }();
 var verdictName = function(v) {
   if (v instanceof Met) {
@@ -782,18 +782,18 @@ var show = function(dict) {
 // output/Data.Maybe/index.js
 var identity2 = /* @__PURE__ */ identity(categoryFn);
 var Nothing = /* @__PURE__ */ function() {
-  function Nothing() {}
-  Nothing.value = new Nothing;
-  return Nothing;
+  function Nothing2() {}
+  Nothing2.value = new Nothing2;
+  return Nothing2;
 }();
 var Just = /* @__PURE__ */ function() {
-  function Just(value0) {
+  function Just2(value0) {
     this.value0 = value0;
   }
-  Just.create = function(value0) {
-    return new Just(value0);
+  Just2.create = function(value0) {
+    return new Just2(value0);
   };
-  return Just;
+  return Just2;
 }();
 var maybe = function(v) {
   return function(v1) {
@@ -833,7 +833,7 @@ var fromJust = function() {
   };
 };
 var eqMaybe = function(dictEq) {
-  var eq2 = eq(dictEq);
+  var eq3 = eq(dictEq);
   return {
     eq: function(x) {
       return function(y) {
@@ -841,7 +841,7 @@ var eqMaybe = function(dictEq) {
           return true;
         }
         if (x instanceof Just && y instanceof Just) {
-          return eq2(x.value0)(y.value0);
+          return eq3(x.value0)(y.value0);
         }
         return false;
       };
@@ -883,22 +883,22 @@ var bindMaybe = {
 
 // output/Data.Either/index.js
 var Left = /* @__PURE__ */ function() {
-  function Left(value0) {
+  function Left2(value0) {
     this.value0 = value0;
   }
-  Left.create = function(value0) {
-    return new Left(value0);
+  Left2.create = function(value0) {
+    return new Left2(value0);
   };
-  return Left;
+  return Left2;
 }();
 var Right = /* @__PURE__ */ function() {
-  function Right(value0) {
+  function Right2(value0) {
     this.value0 = value0;
   }
-  Right.create = function(value0) {
-    return new Right(value0);
+  Right2.create = function(value0) {
+    return new Right2(value0);
   };
-  return Right;
+  return Right2;
 }();
 var note = function(a) {
   return maybe(new Left(a))(Right.create);
@@ -1120,7 +1120,7 @@ function unsafeFreezeThawImpl(xs) {
 var unsafeFreezeImpl = unsafeFreezeThawImpl;
 var unsafeThawImpl = unsafeFreezeThawImpl;
 var sortByImpl2 = function() {
-  function mergeFromTo(compare, fromOrdering, xs1, xs2, from, to) {
+  function mergeFromTo(compare2, fromOrdering, xs1, xs2, from, to) {
     var mid;
     var i;
     var j;
@@ -1130,16 +1130,16 @@ var sortByImpl2 = function() {
     var c;
     mid = from + (to - from >> 1);
     if (mid - from > 1)
-      mergeFromTo(compare, fromOrdering, xs2, xs1, from, mid);
+      mergeFromTo(compare2, fromOrdering, xs2, xs1, from, mid);
     if (to - mid > 1)
-      mergeFromTo(compare, fromOrdering, xs2, xs1, mid, to);
+      mergeFromTo(compare2, fromOrdering, xs2, xs1, mid, to);
     i = from;
     j = mid;
     k = from;
     while (i < mid && j < to) {
       x = xs2[i];
       y = xs2[j];
-      c = fromOrdering(compare(x)(y));
+      c = fromOrdering(compare2(x)(y));
       if (c > 0) {
         xs1[k++] = y;
         ++j;
@@ -1155,10 +1155,10 @@ var sortByImpl2 = function() {
       xs1[k++] = xs2[j++];
     }
   }
-  return function(compare, fromOrdering, xs) {
+  return function(compare2, fromOrdering, xs) {
     if (xs.length < 2)
       return xs;
-    mergeFromTo(compare, fromOrdering, xs, xs.slice(0), 0, xs.length);
+    mergeFromTo(compare2, fromOrdering, xs, xs.slice(0), 0, xs.length);
     return xs;
   };
 }();
@@ -1167,14 +1167,14 @@ var pushImpl = function(a, xs) {
 };
 
 // output/Control.Monad.ST.Uncurried/foreign.js
-var runSTFn1 = function runSTFn1(fn) {
+var runSTFn1 = function runSTFn12(fn) {
   return function(a) {
     return function() {
       return fn(a);
     };
   };
 };
-var runSTFn2 = function runSTFn2(fn) {
+var runSTFn2 = function runSTFn22(fn) {
   return function(a) {
     return function(b) {
       return function() {
@@ -1215,16 +1215,16 @@ var foldlArray = function(f) {
 };
 // output/Data.Tuple/index.js
 var Tuple = /* @__PURE__ */ function() {
-  function Tuple(value0, value1) {
+  function Tuple2(value0, value1) {
     this.value0 = value0;
     this.value1 = value1;
   }
-  Tuple.create = function(value0) {
+  Tuple2.create = function(value0) {
     return function(value1) {
-      return new Tuple(value0, value1);
+      return new Tuple2(value0, value1);
     };
   };
-  return Tuple;
+  return Tuple2;
 }();
 var snd = function(v) {
   return v.value1;
@@ -1345,24 +1345,24 @@ var traverseArrayImpl = function() {
       return xs.concat(ys);
     };
   }
-  return function(apply) {
-    return function(map) {
-      return function(pure) {
+  return function(apply2) {
+    return function(map4) {
+      return function(pure2) {
         return function(f) {
           return function(array) {
-            function go(bot, top) {
-              switch (top - bot) {
+            function go(bot, top2) {
+              switch (top2 - bot) {
                 case 0:
-                  return pure([]);
+                  return pure2([]);
                 case 1:
-                  return map(array1)(f(array[bot]));
+                  return map4(array1)(f(array[bot]));
                 case 2:
-                  return apply(map(array2)(f(array[bot])))(f(array[bot + 1]));
+                  return apply2(map4(array2)(f(array[bot])))(f(array[bot + 1]));
                 case 3:
-                  return apply(apply(map(array3)(f(array[bot])))(f(array[bot + 1])))(f(array[bot + 2]));
+                  return apply2(apply2(map4(array3)(f(array[bot])))(f(array[bot + 1])))(f(array[bot + 2]));
                 default:
-                  var pivot = bot + Math.floor((top - bot) / 4) * 2;
-                  return apply(map(concat2)(go(bot, pivot)))(go(pivot, top));
+                  var pivot = bot + Math.floor((top2 - bot) / 4) * 2;
+                  return apply2(map4(concat2)(go(bot, pivot)))(go(pivot, top2));
               }
             }
             return go(0, array.length);
@@ -1401,21 +1401,21 @@ var traversableArray = {
 };
 
 // output/Data.Unfoldable/foreign.js
-var unfoldrArrayImpl = function(isNothing) {
-  return function(fromJust) {
-    return function(fst) {
-      return function(snd) {
+var unfoldrArrayImpl = function(isNothing2) {
+  return function(fromJust2) {
+    return function(fst2) {
+      return function(snd2) {
         return function(f) {
           return function(b) {
             var result = [];
             var value = b;
             while (true) {
-              var maybe = f(value);
-              if (isNothing(maybe))
+              var maybe2 = f(value);
+              if (isNothing2(maybe2))
                 return result;
-              var tuple = fromJust(maybe);
-              result.push(fst(tuple));
-              value = snd(tuple);
+              var tuple = fromJust2(maybe2);
+              result.push(fst2(tuple));
+              value = snd2(tuple);
             }
           };
         };
@@ -1425,21 +1425,21 @@ var unfoldrArrayImpl = function(isNothing) {
 };
 
 // output/Data.Unfoldable1/foreign.js
-var unfoldr1ArrayImpl = function(isNothing) {
-  return function(fromJust) {
-    return function(fst) {
-      return function(snd) {
+var unfoldr1ArrayImpl = function(isNothing2) {
+  return function(fromJust2) {
+    return function(fst2) {
+      return function(snd2) {
         return function(f) {
           return function(b) {
             var result = [];
             var value = b;
             while (true) {
               var tuple = f(value);
-              result.push(fst(tuple));
-              var maybe = snd(tuple);
-              if (isNothing(maybe))
+              result.push(fst2(tuple));
+              var maybe2 = snd2(tuple);
+              if (isNothing2(maybe2))
                 return result;
-              value = fromJust(maybe);
+              value = fromJust2(maybe2);
             }
           };
         };
@@ -1545,7 +1545,7 @@ var nubBy = function(comp) {
       return map1(snd)(sortWith1(fst)(function __do() {
         var result = unsafeThaw(singleton2(v.value0))();
         foreach(indexedAndSorted)(function(v1) {
-          return function __do() {
+          return function __do2() {
             var lst = map22(function() {
               var $178 = function($180) {
                 return fromJust4(last($180));
@@ -1576,10 +1576,10 @@ var find2 = function(f) {
 };
 var filter = /* @__PURE__ */ runFn2(filterImpl);
 var elemIndex = function(dictEq) {
-  var eq2 = eq(dictEq);
+  var eq22 = eq(dictEq);
   return function(x) {
     return findIndex(function(v) {
-      return eq2(v)(x);
+      return eq22(v)(x);
     });
   };
 };
@@ -1631,169 +1631,169 @@ var eligible = function(p) {
 
 // output/ADW.Event/index.js
 var GraderFallback = /* @__PURE__ */ function() {
-  function GraderFallback() {}
-  GraderFallback.value = new GraderFallback;
-  return GraderFallback;
+  function GraderFallback2() {}
+  GraderFallback2.value = new GraderFallback2;
+  return GraderFallback2;
 }();
 var Scope = /* @__PURE__ */ function() {
-  function Scope() {}
-  Scope.value = new Scope;
-  return Scope;
+  function Scope2() {}
+  Scope2.value = new Scope2;
+  return Scope2;
 }();
 var Policy = /* @__PURE__ */ function() {
-  function Policy() {}
-  Policy.value = new Policy;
-  return Policy;
+  function Policy2() {}
+  Policy2.value = new Policy2;
+  return Policy2;
 }();
 var CandidateDisposition = /* @__PURE__ */ function() {
-  function CandidateDisposition() {}
-  CandidateDisposition.value = new CandidateDisposition;
-  return CandidateDisposition;
+  function CandidateDisposition2() {}
+  CandidateDisposition2.value = new CandidateDisposition2;
+  return CandidateDisposition2;
 }();
 var Renewal = /* @__PURE__ */ function() {
-  function Renewal() {}
-  Renewal.value = new Renewal;
-  return Renewal;
+  function Renewal2() {}
+  Renewal2.value = new Renewal2;
+  return Renewal2;
 }();
 var Resume = /* @__PURE__ */ function() {
-  function Resume() {}
-  Resume.value = new Resume;
-  return Resume;
+  function Resume2() {}
+  Resume2.value = new Resume2;
+  return Resume2;
 }();
 var RunStarted = /* @__PURE__ */ function() {
-  function RunStarted(value0) {
+  function RunStarted2(value0) {
     this.value0 = value0;
   }
-  RunStarted.create = function(value0) {
-    return new RunStarted(value0);
+  RunStarted2.create = function(value0) {
+    return new RunStarted2(value0);
   };
-  return RunStarted;
+  return RunStarted2;
 }();
 var DecisionRecorded = /* @__PURE__ */ function() {
-  function DecisionRecorded(value0) {
+  function DecisionRecorded2(value0) {
     this.value0 = value0;
   }
-  DecisionRecorded.create = function(value0) {
-    return new DecisionRecorded(value0);
+  DecisionRecorded2.create = function(value0) {
+    return new DecisionRecorded2(value0);
   };
-  return DecisionRecorded;
+  return DecisionRecorded2;
 }();
 var ScopeChanged = /* @__PURE__ */ function() {
-  function ScopeChanged(value0) {
+  function ScopeChanged2(value0) {
     this.value0 = value0;
   }
-  ScopeChanged.create = function(value0) {
-    return new ScopeChanged(value0);
+  ScopeChanged2.create = function(value0) {
+    return new ScopeChanged2(value0);
   };
-  return ScopeChanged;
+  return ScopeChanged2;
 }();
 var PolicyChanged = /* @__PURE__ */ function() {
-  function PolicyChanged(value0) {
+  function PolicyChanged2(value0) {
     this.value0 = value0;
   }
-  PolicyChanged.create = function(value0) {
-    return new PolicyChanged(value0);
+  PolicyChanged2.create = function(value0) {
+    return new PolicyChanged2(value0);
   };
-  return PolicyChanged;
+  return PolicyChanged2;
 }();
 var CandidateRecorded = /* @__PURE__ */ function() {
-  function CandidateRecorded(value0) {
+  function CandidateRecorded2(value0) {
     this.value0 = value0;
   }
-  CandidateRecorded.create = function(value0) {
-    return new CandidateRecorded(value0);
+  CandidateRecorded2.create = function(value0) {
+    return new CandidateRecorded2(value0);
   };
-  return CandidateRecorded;
+  return CandidateRecorded2;
 }();
 var CheckRequested = /* @__PURE__ */ function() {
-  function CheckRequested(value0) {
+  function CheckRequested2(value0) {
     this.value0 = value0;
   }
-  CheckRequested.create = function(value0) {
-    return new CheckRequested(value0);
+  CheckRequested2.create = function(value0) {
+    return new CheckRequested2(value0);
   };
-  return CheckRequested;
+  return CheckRequested2;
 }();
 var CheckRefused = /* @__PURE__ */ function() {
-  function CheckRefused(value0) {
+  function CheckRefused2(value0) {
     this.value0 = value0;
   }
-  CheckRefused.create = function(value0) {
-    return new CheckRefused(value0);
+  CheckRefused2.create = function(value0) {
+    return new CheckRefused2(value0);
   };
-  return CheckRefused;
+  return CheckRefused2;
 }();
 var CheckAbandoned = /* @__PURE__ */ function() {
-  function CheckAbandoned(value0) {
+  function CheckAbandoned2(value0) {
     this.value0 = value0;
   }
-  CheckAbandoned.create = function(value0) {
-    return new CheckAbandoned(value0);
+  CheckAbandoned2.create = function(value0) {
+    return new CheckAbandoned2(value0);
   };
-  return CheckAbandoned;
+  return CheckAbandoned2;
 }();
 var CheckStarted = /* @__PURE__ */ function() {
-  function CheckStarted(value0) {
+  function CheckStarted2(value0) {
     this.value0 = value0;
   }
-  CheckStarted.create = function(value0) {
-    return new CheckStarted(value0);
+  CheckStarted2.create = function(value0) {
+    return new CheckStarted2(value0);
   };
-  return CheckStarted;
+  return CheckStarted2;
 }();
 var CheckWaited = /* @__PURE__ */ function() {
-  function CheckWaited(value0) {
+  function CheckWaited2(value0) {
     this.value0 = value0;
   }
-  CheckWaited.create = function(value0) {
-    return new CheckWaited(value0);
+  CheckWaited2.create = function(value0) {
+    return new CheckWaited2(value0);
   };
-  return CheckWaited;
+  return CheckWaited2;
 }();
 var CheckFinished = /* @__PURE__ */ function() {
-  function CheckFinished(value0) {
+  function CheckFinished2(value0) {
     this.value0 = value0;
   }
-  CheckFinished.create = function(value0) {
-    return new CheckFinished(value0);
+  CheckFinished2.create = function(value0) {
+    return new CheckFinished2(value0);
   };
-  return CheckFinished;
+  return CheckFinished2;
 }();
 var CoachRecorded = /* @__PURE__ */ function() {
-  function CoachRecorded(value0) {
+  function CoachRecorded2(value0) {
     this.value0 = value0;
   }
-  CoachRecorded.create = function(value0) {
-    return new CoachRecorded(value0);
+  CoachRecorded2.create = function(value0) {
+    return new CoachRecorded2(value0);
   };
-  return CoachRecorded;
+  return CoachRecorded2;
 }();
 var GradeRecorded = /* @__PURE__ */ function() {
-  function GradeRecorded(value0) {
+  function GradeRecorded2(value0) {
     this.value0 = value0;
   }
-  GradeRecorded.create = function(value0) {
-    return new GradeRecorded(value0);
+  GradeRecorded2.create = function(value0) {
+    return new GradeRecorded2(value0);
   };
-  return GradeRecorded;
+  return GradeRecorded2;
 }();
 var EvidenceReviewed = /* @__PURE__ */ function() {
-  function EvidenceReviewed(value0) {
+  function EvidenceReviewed2(value0) {
     this.value0 = value0;
   }
-  EvidenceReviewed.create = function(value0) {
-    return new EvidenceReviewed(value0);
+  EvidenceReviewed2.create = function(value0) {
+    return new EvidenceReviewed2(value0);
   };
-  return EvidenceReviewed;
+  return EvidenceReviewed2;
 }();
 var Reconciled = /* @__PURE__ */ function() {
-  function Reconciled(value0) {
+  function Reconciled2(value0) {
     this.value0 = value0;
   }
-  Reconciled.create = function(value0) {
-    return new Reconciled(value0);
+  Reconciled2.create = function(value0) {
+    return new Reconciled2(value0);
   };
-  return Reconciled;
+  return Reconciled2;
 }();
 var subjectName = function(v) {
   if (v instanceof GraderFallback) {
@@ -1892,34 +1892,34 @@ var eqSubject = {
 
 // output/ADW.Command/index.js
 var Allow = /* @__PURE__ */ function() {
-  function Allow() {}
-  Allow.value = new Allow;
-  return Allow;
+  function Allow2() {}
+  Allow2.value = new Allow2;
+  return Allow2;
 }();
 var Deny = /* @__PURE__ */ function() {
-  function Deny() {}
-  Deny.value = new Deny;
-  return Deny;
+  function Deny2() {}
+  Deny2.value = new Deny2;
+  return Deny2;
 }();
 var Hold = /* @__PURE__ */ function() {
-  function Hold() {}
-  Hold.value = new Hold;
-  return Hold;
+  function Hold2() {}
+  Hold2.value = new Hold2;
+  return Hold2;
 }();
 var Require2 = /* @__PURE__ */ function() {
-  function Require2() {}
-  Require2.value = new Require2;
-  return Require2;
+  function Require3() {}
+  Require3.value = new Require3;
+  return Require3;
 }();
 var Pause = /* @__PURE__ */ function() {
-  function Pause() {}
-  Pause.value = new Pause;
-  return Pause;
+  function Pause2() {}
+  Pause2.value = new Pause2;
+  return Pause2;
 }();
 var Note = /* @__PURE__ */ function() {
-  function Note() {}
-  Note.value = new Note;
-  return Note;
+  function Note2() {}
+  Note2.value = new Note2;
+  return Note2;
 }();
 var eqAction = {
   eq: function(x) {
@@ -1984,41 +1984,41 @@ var actionName = function(v) {
 };
 
 // output/ADW.State/index.js
-var eq4 = /* @__PURE__ */ eq(eqAction);
+var eq5 = /* @__PURE__ */ eq(eqAction);
 var eq22 = /* @__PURE__ */ eq(eqSubject);
 var map5 = /* @__PURE__ */ map(functorArray);
 var eq32 = /* @__PURE__ */ eq(/* @__PURE__ */ eqMaybe(eqString));
 var append2 = /* @__PURE__ */ append(semigroupArray);
-var eq42 = /* @__PURE__ */ eq(eqCandidateChange);
+var eq4 = /* @__PURE__ */ eq(eqCandidateChange);
 var Pending = /* @__PURE__ */ function() {
-  function Pending() {}
-  Pending.value = new Pending;
-  return Pending;
+  function Pending2() {}
+  Pending2.value = new Pending2;
+  return Pending2;
 }();
 var Refused = /* @__PURE__ */ function() {
-  function Refused() {}
-  Refused.value = new Refused;
-  return Refused;
+  function Refused2() {}
+  Refused2.value = new Refused2;
+  return Refused2;
 }();
 var Abandoned = /* @__PURE__ */ function() {
-  function Abandoned() {}
-  Abandoned.value = new Abandoned;
-  return Abandoned;
+  function Abandoned2() {}
+  Abandoned2.value = new Abandoned2;
+  return Abandoned2;
 }();
 var Waiting = /* @__PURE__ */ function() {
-  function Waiting() {}
-  Waiting.value = new Waiting;
-  return Waiting;
+  function Waiting2() {}
+  Waiting2.value = new Waiting2;
+  return Waiting2;
 }();
 var InFlight = /* @__PURE__ */ function() {
-  function InFlight() {}
-  InFlight.value = new InFlight;
-  return InFlight;
+  function InFlight2() {}
+  InFlight2.value = new InFlight2;
+  return InFlight2;
 }();
 var Finished = /* @__PURE__ */ function() {
-  function Finished() {}
-  Finished.value = new Finished;
-  return Finished;
+  function Finished2() {}
+  Finished2.value = new Finished2;
+  return Finished2;
 }();
 var statusOf = function(l) {
   if (isJust(l.outcome)) {
@@ -2061,14 +2061,14 @@ var initial = /* @__PURE__ */ function() {
 var hasCommand = function(a) {
   return function(cs) {
     return any2(function(c) {
-      return eq4(c.action)(a);
+      return eq5(c.action)(a);
     })(cs);
   };
 };
 var firstRule = function(a) {
   return function(cs) {
     var v = find2(function(c) {
-      return eq4(c.action)(a);
+      return eq5(c.action)(a);
     })(cs);
     if (v instanceof Just) {
       return new Just(v.value0.rule);
@@ -2240,7 +2240,7 @@ var step = function(p) {
             };
           };
         };
-        var fold = function(v1) {
+        var fold2 = function(v1) {
           if (v1 instanceof RunStarted) {
             return {
               accepted: s.accepted,
@@ -2321,7 +2321,7 @@ var step = function(p) {
                 change: v1.value0.change
               }]),
               carried: function() {
-                var $61 = isJust(s.accepted) && eq42(v1.value0.change)(ProseChanged.value);
+                var $61 = isJust(s.accepted) && eq4(v1.value0.change)(ProseChanged.value);
                 if ($61) {
                   return append2(s.carried)([v1.value0.sha]);
                 }
@@ -2530,7 +2530,7 @@ var step = function(p) {
           }
           throw new Error("Failed pattern match at ADW.State (line 172, column 3 - line 172, column 74): " + [v1.constructor.name]);
         };
-        return withPause(fold(v.o));
+        return withPause(fold2(v.o));
       };
     };
   };
@@ -2555,9 +2555,9 @@ var map6 = /* @__PURE__ */ map(functorArray);
 var nub2 = /* @__PURE__ */ nub(ordInt);
 var eq23 = /* @__PURE__ */ eq(eqVerdict);
 var append1 = /* @__PURE__ */ append(semigroupArray);
-var eq43 = /* @__PURE__ */ eq(eqCheckKind);
+var eq42 = /* @__PURE__ */ eq(eqCheckKind);
 var notEq22 = /* @__PURE__ */ notEq(eqLaunchStatus);
-var eq5 = /* @__PURE__ */ eq(eqLaunchStatus);
+var eq52 = /* @__PURE__ */ eq(eqLaunchStatus);
 var elem3 = /* @__PURE__ */ elem2(eqString);
 var eq6 = /* @__PURE__ */ eq(/* @__PURE__ */ eqMaybe(eqVerdict));
 var eq7 = /* @__PURE__ */ eq(eqSubject);
@@ -2687,7 +2687,7 @@ var inFlight = function(s) {
         return map6(function(v) {
           return v.request;
         })(filter(function(l) {
-          return l.request !== request && (eq43(l.check)(check) && (l.sha === sha && (notEq22(statusOf(l))(Finished.value) && (notEq22(statusOf(l))(Refused.value) && notEq22(statusOf(l))(Abandoned.value)))));
+          return l.request !== request && (eq42(l.check)(check) && (l.sha === sha && (notEq22(statusOf(l))(Finished.value) && (notEq22(statusOf(l))(Refused.value) && notEq22(statusOf(l))(Abandoned.value)))));
         })(s.requests));
       };
     };
@@ -2697,7 +2697,7 @@ var finished = function(s) {
   return function(check) {
     return function(sha) {
       return any2(function(l) {
-        return eq43(l.check)(check) && (l.sha === sha && eq5(statusOf(l))(Finished.value));
+        return eq42(l.check)(check) && (l.sha === sha && eq52(statusOf(l))(Finished.value));
       })(s.requests);
     };
   };
@@ -2921,7 +2921,7 @@ var requestCommands = function(p) {
             }
             throw new Error("Failed pattern match at ADW.Decide (line 106, column 14 - line 108, column 91): " + [s.paused.constructor.name]);
           }();
-          var $85 = eq43(check)(BaselineSuite.value);
+          var $85 = eq42(check)(BaselineSuite.value);
           if ($85) {
             return [command(Allow.value)("baseline-diagnostic")(request)("the unit suite on a clean base: a diagnostic run with its own allowance, not a full check of the candidate")];
           }
@@ -3032,14 +3032,14 @@ var decide = function(p) {
 var map7 = /* @__PURE__ */ map(functorArray);
 var append3 = /* @__PURE__ */ append(semigroupArray);
 var Observed = /* @__PURE__ */ function() {
-  function Observed() {}
-  Observed.value = new Observed;
-  return Observed;
+  function Observed2() {}
+  Observed2.value = new Observed2;
+  return Observed2;
 }();
 var Synthetic = /* @__PURE__ */ function() {
-  function Synthetic() {}
-  Synthetic.value = new Synthetic;
-  return Synthetic;
+  function Synthetic2() {}
+  Synthetic2.value = new Synthetic2;
+  return Synthetic2;
 }();
 var ofCommands = function(n) {
   return function(e) {
@@ -3346,9 +3346,9 @@ var object = function(what) {
   };
 };
 var field = function(k) {
-  return function(read) {
+  return function(read3) {
     return function(o) {
-      var v = bind3(lookup(k)(o))(read);
+      var v = bind3(lookup(k)(o))(read3);
       if (v instanceof Just) {
         return new Right(v.value0);
       }
@@ -3466,7 +3466,7 @@ var grade = function(o) {
       });
     }));
   };
-  return bind1($$int("round")(o))(function(round) {
+  return bind1($$int("round")(o))(function(round3) {
     return bind1(str("sha")(o))(function(sha) {
       return bind1(str("grader")(o))(function(grader) {
         return bind1(num("score")(o))(function(score) {
@@ -3476,7 +3476,7 @@ var grade = function(o) {
                 return bind1($$int("medium")(o))(function(medium) {
                   return bind1($$int("low")(o))(function(low) {
                     return pure2({
-                      round,
+                      round: round3,
                       sha,
                       grader,
                       score,
@@ -3581,7 +3581,7 @@ var checkHistory = function(runId) {
         return function(request) {
           return function(known) {
             return function(problem) {
-              return function(write) {
+              return function(write3) {
                 var v = knownRequest(request)(known);
                 if (v instanceof Nothing) {
                   return new Left(why(n)(e)("speaks of the request `" + (request + "`, which was never asked for")));
@@ -3595,7 +3595,7 @@ var checkHistory = function(runId) {
                     return new Right(map8(function(k$prime) {
                       var $49 = k$prime.request === request;
                       if ($49) {
-                        return write(k$prime);
+                        return write3(k$prime);
                       }
                       return k$prime;
                     })(known));
@@ -3712,10 +3712,10 @@ var changes = /* @__PURE__ */ function() {
 var observation = function(o) {
   return function(v) {
     if (v === "run-started") {
-      return bind1(str("run")(o))(function(run) {
+      return bind1(str("run")(o))(function(run3) {
         return bind1(pick("variant")(variants)(o))(function(variant) {
           return pure2(new RunStarted({
-            run,
+            run: run3,
             variant
           }));
         });
@@ -3843,10 +3843,10 @@ var observation = function(o) {
       });
     }
     if (v === "coach-recorded") {
-      return bind1($$int("round")(o))(function(round) {
+      return bind1($$int("round")(o))(function(round3) {
         return bind1(str("reader")(o))(function(reader) {
           return pure2(new CoachRecorded({
-            round,
+            round: round3,
             reader
           }));
         });
@@ -3920,7 +3920,7 @@ var decodeRecording = function(j) {
       k: basisName(Synthetic.value),
       v: Synthetic.value
     }])(o))(function(basis) {
-      return bind1(str("run")(o))(function(run) {
+      return bind1(str("run")(o))(function(run3) {
         return bind1(str("note")(o))(function(noteText) {
           return bind1(strs("unknowns")(o))(function(unknowns) {
             return bind1(field("entries")(toArray)(o))(function(raw) {
@@ -3939,10 +3939,10 @@ var decodeRecording = function(j) {
                   }
                   return new Left("entry 1: a recording begins with run-started");
                 }())(function() {
-                  return bind1(checkHistory(run)(entries))(function() {
+                  return bind1(checkHistory(run3)(entries))(function() {
                     return pure2({
                       basis,
-                      run,
+                      run: run3,
                       note: noteText,
                       unknowns,
                       entries
@@ -3964,15 +3964,15 @@ var hasStringIterator = typeof Symbol !== "undefined" && Symbol != null && typeo
 var hasFromCodePoint = typeof String.prototype.fromCodePoint === "function";
 var hasCodePointAt = typeof String.prototype.codePointAt === "function";
 var _unsafeCodePointAt0 = function(fallback) {
-  return hasCodePointAt ? function(str) {
-    return str.codePointAt(0);
+  return hasCodePointAt ? function(str2) {
+    return str2.codePointAt(0);
   } : fallback;
 };
 var _toCodePointArray = function(fallback) {
   return function(unsafeCodePointAt0) {
     if (hasArrayFrom) {
-      return function(str) {
-        return Array.from(str, unsafeCodePointAt0);
+      return function(str2) {
+        return Array.from(str2, unsafeCodePointAt0);
       };
     }
     return fallback;
@@ -4579,49 +4579,49 @@ var $$try = function(action) {
 
 // output/Node.Encoding/index.js
 var ASCII = /* @__PURE__ */ function() {
-  function ASCII() {}
-  ASCII.value = new ASCII;
-  return ASCII;
+  function ASCII2() {}
+  ASCII2.value = new ASCII2;
+  return ASCII2;
 }();
 var UTF8 = /* @__PURE__ */ function() {
-  function UTF8() {}
-  UTF8.value = new UTF8;
-  return UTF8;
+  function UTF82() {}
+  UTF82.value = new UTF82;
+  return UTF82;
 }();
 var UTF16LE = /* @__PURE__ */ function() {
-  function UTF16LE() {}
-  UTF16LE.value = new UTF16LE;
-  return UTF16LE;
+  function UTF16LE2() {}
+  UTF16LE2.value = new UTF16LE2;
+  return UTF16LE2;
 }();
 var UCS2 = /* @__PURE__ */ function() {
-  function UCS2() {}
-  UCS2.value = new UCS2;
-  return UCS2;
+  function UCS22() {}
+  UCS22.value = new UCS22;
+  return UCS22;
 }();
 var Base64 = /* @__PURE__ */ function() {
-  function Base64() {}
-  Base64.value = new Base64;
-  return Base64;
+  function Base642() {}
+  Base642.value = new Base642;
+  return Base642;
 }();
 var Base64Url = /* @__PURE__ */ function() {
-  function Base64Url() {}
-  Base64Url.value = new Base64Url;
-  return Base64Url;
+  function Base64Url2() {}
+  Base64Url2.value = new Base64Url2;
+  return Base64Url2;
 }();
 var Latin1 = /* @__PURE__ */ function() {
-  function Latin1() {}
-  Latin1.value = new Latin1;
-  return Latin1;
+  function Latin12() {}
+  Latin12.value = new Latin12;
+  return Latin12;
 }();
 var Binary = /* @__PURE__ */ function() {
-  function Binary() {}
-  Binary.value = new Binary;
-  return Binary;
+  function Binary2() {}
+  Binary2.value = new Binary2;
+  return Binary2;
 }();
 var Hex = /* @__PURE__ */ function() {
-  function Hex() {}
-  Hex.value = new Hex;
-  return Hex;
+  function Hex2() {}
+  Hex2.value = new Hex2;
+  return Hex2;
 }();
 var showEncoding = {
   show: function(v) {
@@ -4748,13 +4748,13 @@ var usage = /* @__PURE__ */ function() {
 var run3 = function(path) {
   return function(asJson) {
     return function __do() {
-      var read = $$try(readTextFile(UTF8.value)(path))();
-      if (read instanceof Left) {
+      var read4 = $$try(readTextFile(UTF8.value)(path))();
+      if (read4 instanceof Left) {
         error4("adw-replay: cannot read " + path)();
         return setExitCode(2)();
       }
-      if (read instanceof Right) {
-        var v = bind12(jsonParser(read.value0))(decodeRecording);
+      if (read4 instanceof Right) {
+        var v = bind12(jsonParser(read4.value0))(decodeRecording);
         if (v instanceof Left) {
           error4("adw-replay: the recording is refused: " + v.value0)();
           error4("  Nothing was replayed. A recording with a missing field, a value of another kind or an unknown name is refused whole.")();
@@ -4779,7 +4779,7 @@ var run3 = function(path) {
         }
         throw new Error("Failed pattern match at ADW.CLI (line 50, column 19 - line 65, column 31): " + [v.constructor.name]);
       }
-      throw new Error("Failed pattern match at ADW.CLI (line 46, column 3 - line 65, column 31): " + [read.constructor.name]);
+      throw new Error("Failed pattern match at ADW.CLI (line 46, column 3 - line 65, column 31): " + [read4.constructor.name]);
     };
   };
 };

@@ -302,7 +302,7 @@ withRoom :: Ctx -> Args -> (Array String -> Boolean -> Effect Unit) -> Effect Un
 withRoom ctx a next =
   quotaBefore ctx { id: "", kind: "", question: "", target: "", whyBroad: "", after: "", reason: "", scope: "", expect: "", stop: "", checked: ""
                   , newTool: false, estimateMs: 0, estimateTokens: 0, role: "", provider: "", model: "", note: "", why: "", stage: "", attempt: 0
-                  , findings: "", remaining: "", proposal: ""
+                  , findings: "", remaining: "", proposal: "", deadlineMs: 0
                   } a false "glm" (\r -> next (either identity identity r) (either (const false) (const true) r))
 
 -- Whether the task is held for the window of the plan.

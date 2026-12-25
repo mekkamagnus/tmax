@@ -473,6 +473,7 @@ requestOf flags =
   , findings: f "findings" "" flags
   , remaining: f "remaining" "" flags
   , proposal: f "proposal" "" flags
+  , deadlineMs: fi "deadline-ms" 0 flags
   }
 
 -- -- -- what is printed

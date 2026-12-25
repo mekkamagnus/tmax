@@ -162,7 +162,12 @@ cases =
             "a graded implement: its check, the final checks and the command of a row alone; not the validation of a documentation"
             [ { k: "--calls", v: "40" }, { k: "--check-verify", v: "bun scripts/adw-verify.ts" }, { k: "--check-final", v: "bun scripts/run-bounded.ts" }, { k: "--check-alone", v: "bun scripts/adw-alone.ts {file} {pattern}" } ]
             (flagsForRecipe "implement" true false flags)
-          expectEq "an implement that is not graded: its check alone" [ { k: "--calls", v: "40" }, { k: "--check-verify", v: "bun scripts/adw-verify.ts" } ] (flagsForRecipe "implement" false false flags)
+          -- Since SPEC-886 (#911) a run that is not graded takes a row alone too: its check is judged by name.
+          expectEq
+            "an implement that is not graded: its check and the command of a row alone"
+            [ { k: "--calls", v: "40" }, { k: "--check-verify", v: "bun scripts/adw-verify.ts" }, { k: "--check-alone", v: "bun scripts/adw-alone.ts {file} {pattern}" } ]
+            (flagsForRecipe "implement" false false flags)
+          expectEq "a bugfix that is not graded: the same two" 3 (length (flagsForRecipe "bugfix" false false flags))
           expectEq "a run that documents its change: the validation of its documentation too" 5 (length (flagsForRecipe "implement" true true flags))
           expectEq "a research gives nothing to a check" [ { k: "--calls", v: "40" } ] (flagsForRecipe "research" true false flags)
     , it "what the engine runs: a description with --plan is the recipe `planning`, not graded; a specification is a graded `implement` with its criteria"

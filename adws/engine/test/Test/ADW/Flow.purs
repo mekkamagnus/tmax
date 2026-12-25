@@ -3,19 +3,20 @@
 -- its text, where a run stands in its recipe, and what the prompt of a step passes on and
 -- never asks. The commands, with a worktree and the stand-in of a provider, are
 -- test/unit/adw-flow.test.ts.
-module Test.ADW.Flow (cases) where
+module Test.ADW.Flow (cases, againCases) where
 
 import Prelude
 
 import Data.Array ((!!), all, any, drop, elem, filter, find, length, nub, take, uncons)
-import Data.Either (Either(..))
+import Data.Either (Either(..), either)
 import Data.Maybe (Maybe(..))
-import Data.String (contains, replace) as Str
+import Data.String (contains, length, replace, take) as Str
 import Data.String.Pattern (Pattern(..), Replacement(..))
+import Data.String.Common (split)
 import Effect (Effect)
 import Effect.Exception (throwException, error)
 
-import ADW.Flow (Check, Flow, Recipe, StepKind(..), attemptCap, checkNames, decodeFlow, encodeFlow, flowOf, keptJobFlags, keptJobOf, plan, promptText, recipes, recipeOf, withKeptJob)
+import ADW.Flow (Check, Flow, Recipe, StepKind(..), TryEnd(..), againMark, againSaid, againWhy, askedAgain, attemptCap, checkAgain, checkNames, decodeFlow, encodeFlow, endSaid, extraChecks, flowOf, hasCheck, keptJobFlags, keptJobOf, killed, killedAgain, knownChecks, plan, promptText, recipes, recipeOf, researchAgain, tryEndOf, withKeptJob)
 import ADW.Args (on, valueOf)
 import ADW.Flow.Loop (withLoop)
 import ADW.Route (Role(..))
@@ -278,3 +279,64 @@ cases =
   stepAt r i = case r.steps !! i of
     Just s -> pure s
     Nothing -> throwException (error ("no step " <> show i))
+
+-- The classes of the end of a try of a job of a model, what the engine asks again, and which recipes take
+-- a row alone (SPEC-886).
+againCases :: Array Case
+againCases = describe "the classes of the end of a try, and what the engine asks again (SPEC-886)"
+  [ it "nine exit codes, each in one class; asked again: a deadline, a failure, an unreadable answer, a crash; stays: the limit of tokens, another model, a provider that cannot start or be found, a signal" do
+        expectEq "the deadline" ByDeadline (tryEndOf 124)
+        expectEq "the CLI said failed" JobFailed (tryEndOf 1)
+        expectEq "unreadable" Unreadable (tryEndOf 2)
+        expectEq "a crash" Crashed (tryEndOf 7)
+        expectEq "the limit of tokens" TokenLimit (tryEndOf 125)
+        expectEq "another model" OtherModel (tryEndOf 3)
+        expectEq "not started" NotStarted (tryEndOf 126)
+        expectEq "not found" NotFound (tryEndOf 127)
+        expectEq "a signal" Signalled (tryEndOf 129)
+        expectEq "asked again" [ true, true, true, true, false, false, false, false, false ] (map askedAgain [ 124, 1, 2, 7, 125, 3, 126, 127, 129 ])
+        -- A check: killed by a signal (128 and the number of the signal, as 137) or by its deadline.
+        expectEq "killed" [ true, true, false, false, false ] (map killed [ 137, 124, 1, 0, 128 - 1 ])
+    , it "each class in words, and the name its reservation keeps: a rule name as the committed ledger takes them" do
+        expectEq "the deadline" "its deadline ended it (exit code 124)" (endSaid 124)
+        expectEq "a crash names its code" "it crashed (exit code 7)" (endSaid 7)
+        expectEq "the names" [ "asked-again-deadline", "asked-again-failed", "asked-again-unreadable", "asked-again-crashed", "", "" ]
+          (map againWhy [ 124, 1, 2, 7, 125, 129 ])
+        -- A JOB killed by a kill (137, as a shell reports a SIGKILL) is asked again too: nothing bounds it.
+        expectEq "a job killed by a kill" "asked-again-crashed" (againWhy 137)
+        expectEq "the name of a research" "asked-again-answer" researchAgain
+        expectEq "the name of a check killed" "asked-again-killed" killedAgain
+        expectEq "the name of a check that failed untold" "asked-again-check" checkAgain
+        let
+          names = map againWhy [ 124, 1, 2, 7 ] <> [ researchAgain, killedAgain, checkAgain ]
+
+          letters = split (Pattern "") "abcdefghijklmnopqrstuvwxyz-"
+
+          isRule n = Str.length n <= 48 && all (\c -> elem c letters) (split (Pattern "") n)
+        expectTrue "each begins with the mark" (all (\n -> Str.take (Str.length againMark) n == againMark) names)
+        expectTrue "each is a rule name" (all isRule names)
+        expectEq "in words"
+          [ "the try before it was ended by its deadline", "the try before it failed", "the answer of the try before it does not stand", "the check before it was killed before it ended" ]
+          (map againSaid [ "asked-again-deadline", "asked-again-failed", researchAgain, killedAgain ])
+    , it "a row alone goes to every recipe that HAS a check, graded or not; a recipe without one is refused it; the build, the final checks and the proof stay with a loop" do
+        expectEq "six recipes with a check" 6 (length (filter hasCheck recipes))
+        expectTrue "`research` and `planning` have none" (all (not <<< hasCheck) (map recipeOr [ "research", "planning" ]))
+        expectEq "bugfix, not graded: a row alone" [ "alone" ] (extraChecks "bugfix" false false)
+        expectEq "graded: all four" [ "build", "final", "prove", "alone" ] (extraChecks "implement" true false)
+        expectEq "planning: none" [] (extraChecks "planning" false false)
+        let
+          alone = { name: "alone", argv: [ "x", "{pattern}" ] }
+        case knownChecks (extraChecks "research" false false) "research" [ alone ] of
+          Left why -> expectTrue "refused by its cause" (has "has no check: --check-alone is refused there" why)
+          Right _ -> throwException (error "a row alone was accepted by `research`, which has no check")
+        case knownChecks (extraChecks "bugfix" false false) "bugfix" [ alone ] of
+          Left why -> throwException (error ("a row alone was refused by `bugfix`: " <> why))
+          Right _ -> pure unit
+        case knownChecks (extraChecks "research" false false) "research" [ { name: "build", argv: [ "x" ] } ] of
+          Left why -> expectTrue "a build to a recipe without a loop names build, final and prove alone" (has "--check-build, --check-final and --check-prove are refused there" why)
+          Right _ -> throwException (error "a build was accepted by `research`")
+  ]
+
+  where
+  -- A recipe of the eight by its name; one nobody knows reads as a recipe with no step (and no check).
+  recipeOr name = either (\_ -> { name: "", said: "", steps: [] }) identity (recipeOf name)

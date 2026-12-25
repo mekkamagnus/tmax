@@ -33,7 +33,7 @@ import Data.Either (Either(..), either)
 import Data.Int (floor, fromString, round, toNumber)
 import Data.Maybe (Maybe(..), fromMaybe, isJust, maybe)
 import Data.Number (fromString) as Number
-import Data.String (contains, drop, endsWith, length, startsWith, take, toLower) as Str
+import Data.String (contains, drop, endsWith, indexOf, length, startsWith, take, toLower) as Str
 import Data.String (replaceAll) as StrR
 import Data.String.Common (joinWith, split, toUpper, trim)
 import Data.String.Pattern (Pattern(..), Replacement(..))
@@ -42,25 +42,25 @@ import Effect (Effect)
 import Effect.Class.Console (error, log)
 import Effect.Ref (Ref, new, read, write)
 import Effect.Unsafe (unsafePerformEffect)
-import Foreign.Object (lookup)
+import Foreign.Object (insert, lookup)
 import Node.Process (setExitCode)
 
 import ADW.Args (Flags, givenOrNothing, on, parse, refuseWith, valueOf, valuesOf)
-import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, extraChecks, flowOf, givenCheckNames, hasLoop, knownChecks, plan, promptText, recipes, recipeOf, scopeOf, withDocs)
+import ADW.Flow (Flow, Recipe, Step, StepKind(..), StepState, attemptCap, checkNames, decodeFlow, encodeFlow, extraChecks, flowOf, givenCheckNames, hasLoop, knownChecks, plan, promptText, recipes, recipeOf, scopeOf, withDocs, Plan, withKeptJob, keptJobOf, hasCheck, againWhy, againSaid, againMark, researchAgain, killedAgain, checkAgain, verifiedAgain, killed, TryEnd(..), tryEndOf, endSaid)
 import ADW.Flow.Worktree (Worktree, branchName, decodeWorktree, destination, encodeWorktree, make, resolveBase, verify)
 import ADW.Flow.Loop (Event, Loop, Phase(..), Verdict, againLimit, afterFinalChecks, askId, baseId, coachFormat, decodeEvent, emptyLoop, encodeEvent, foldEvents, parseCoach, parseVerdict, phaseName, reopenCap, requestId, ruleSaid, step, verdictFormat, withLoop) as L
 import ADW.Flow.Loop (blankEvent)
 import ADW.Flow.Baseline (aloneIdOf, aloneText, failuresOf, fileOf, fresh, isNoneGiven, namesOf, noneGiven, patternsFor, ranOf) as B
 import ADW.Flow.Frozen (make, release, sweep) as Frozen
 import ADW.Flow.Printed (apartOf, headerOf, windowOf) as P
-import ADW.Flow.Research (Research, parseResearch, researchText, toMeasure) as R
+import ADW.Flow.Research (Research, parseResearch, readResearch, researchText, toMeasure) as R
 import ADW.Flow.Limits (limitOf, limits, minutesText, mostOf, needsOf, recipesIn, stagesOf, usesOf, whyOf) as Lm
 import ADW.Flow.Docs (Docs, Event, Impact, Phase(..), blankEvent, changesOf, decodeEvent, judge, emptyDocs, encodeEvent, foldEvents, impactFormat, parseImpact, phaseName, ruleSaid, step) as D
 import ADW.Host (appendLine, copyFile, getEnv, gitIn, hashText, listDir, gitWithIndex, makeDirs, nowMs, pathExists, readText, realPath, removeFile, runLogged, writePrivateExclusive)
 import ADW.Json (decArrStr, decInt, decObj, decStr, enc, jArr, jBool, jInt, jNull, jNum, jStr, stringify)
 import ADW.Json (parse) as Json
 import ADW.Ledger (releaseLock, syncRun, takeLock)
-import Data.Argonaut.Core (Json)
+import Data.Argonaut.Core (Json, fromObject, toObject)
 import ADW.Job.Report as Report
 import ADW.Route (Role(..))
 import ADW.Task.Live as Live
@@ -221,7 +221,10 @@ wordsOf text = filter (\w -> w /= "") (split (Pattern " ") text)
 stop :: Int -> Array String -> Effect Unit
 stop code lines = do
   release
-  (if code == 2 || code == 3 then error else log) (joinWith "\n" lines)
+  -- The report of a command that worked in a run ends with ONE line: every retry the engine made by itself
+  -- (SPEC-886). A refusal (exit 2) prints its words alone.
+  again <- if code == 2 then pure [] else againLine
+  (if code == 2 || code == 3 then error else log) (joinWith "\n" (lines <> again))
   setExitCode code
 
 -- The lock of the run that the command holds, if it holds one. Every end of the driver
@@ -231,6 +234,11 @@ stop code lines = do
 -- with its pid: the next one takes it over.
 held :: Ref (Maybe String)
 held = unsafePerformEffect (new Nothing)
+
+-- The run a command works in while it holds the lock of the run: `stop` reads the askings again of its
+-- ledger and of the journal of its loop, from the run and not from what this process remembers.
+inRun :: Ref (Maybe Ctx)
+inRun = unsafePerformEffect (new Nothing)
 
 release :: Effect Unit
 release = do
@@ -259,6 +267,7 @@ underRunLock ctx act = do
         ]
     Right _ -> do
       write (Just (runLockOf ctx)) held
+      write (Just ctx) inRun
       act
 
 -- Where the lock of the machine is: ONE by machine, taken through scripts/heavy-run.ts,
@@ -401,7 +410,8 @@ flowFrom base flags graded docs = do
     , docs
     , criteria: valuesOf "--criterion" flags
       }
-  pure { recipe: r, flow: fl }
+  -- The flags of a job the start was GIVEN are kept with the run (SPEC-886, #910): a resume reads them again.
+  pure { recipe: r, flow: fl { job = keptJobOf flags } }
 
 -- The folder of the agents, as an absolute path (made when it is not there).
 agentsDir :: String -> Effect String
@@ -1048,7 +1058,8 @@ startRunIn flags agents source r fl w = do
             -- fail). A graded run without one says so there too, so that a record that is gone is told
             -- from none given. A run that is not graded has no such record.
             wroteBaseline <-
-              if not (wroteWorktree && wroteFlow) || not fl.graded then pure true
+              -- A run that reads its failures by name keeps it: a graded run, and any run of a recipe with a check (SPEC-886).
+              if not (wroteWorktree && wroteFlow) || not (fl.graded || hasCheck r) then pure true
               else writePrivateExclusive (baselineFile ctx) (fromMaybe B.noneGiven baseline)
             if not (wroteWorktree && wroteFlow && wroteBaseline) then
               stop 2
@@ -1099,8 +1110,11 @@ needAllowances flags = case fromString (f "calls" "" flags), fromString (f "time
 
 -- Goes on where the run stands. The worktree is read again and checked against what was
 -- recorded: a run never continues in a folder that is not the one it was given.
+-- The flags a resume works with: those of its command line, and the flags of a job the run kept at its start
+-- where the command line gives none (SPEC-886, #910). Read once here, where the flow of the run is read:
+-- every job of the resume has the deadline the run was started with.
 resumeWith :: Flags -> Boolean -> Ctx -> Effect Unit
-resumeWith flags retry ctx = do
+resumeWith given retry ctx = do
   endedE <- runIsEnded ctx
   keptE <- readFlow ctx
   case endedE, keptE of
@@ -1117,6 +1131,9 @@ resumeWith flags retry ctx = do
         Left why ->
           stop 2 [ "adw-flow: the worktree of the run does not stand as it was recorded: " <> why, "nothing was dispatched" ]
         Right _ -> do
+          let
+            flags = withKeptJob kept.flow given
+
           underRunLock ctx do
             -- The frozen checkouts that no controller released (ADW.Flow.Frozen): removed here,
             -- before anything of the resume runs — on a run that goes on, and on one that is over.
@@ -1346,8 +1363,434 @@ rejudgeOf ctx flags kept l = do
                           else pure unit
                           pure (Right (if verified then "verified" else "correction"))
 
+-- -- -- the asking again by the engine (SPEC-886)
+
+-- Whether an attempt of the ledger is a try the ENGINE asked again: its reservation keeps a name that
+-- begins with the mark. A try asked by a hand (`--retry`) keeps none, and neither does any record written
+-- before (a coach keeps the reason it was asked for: never the mark).
+isAgain :: Attempt -> Boolean
+isAgain a = Str.take (Str.length againMark) a.why == againMark
+
+-- The report the stage of an attempt kept while its job ran (private): how long the job had, and when its
+-- provider ended. Nothing when it has none (never launched, a check, or a report that cannot be read).
+reportOf :: Ctx -> Attempt -> Effect (Maybe Report.Report)
+reportOf ctx a = do
+  textM <- readIfThere (attemptDir (stageDir ctx.agents ctx.workspace ctx.run a.stage) a.attempt <> "/private/report.json")
+  pure (textM >>= (either (const Nothing) Just <<< Report.decodeReport))
+
+-- How long the job of an attempt had, as its reservation in the ledger says ("; its job had a deadline of 1 h");
+-- "" without one (a check; a record written before SPEC-886).
+deadlineSaidOf :: Ctx -> Attempt -> Effect String
+deadlineSaidOf _ a = pure (deadlineSaid a)
+
+-- The same, pure.
+deadlineSaid :: Attempt -> String
+deadlineSaid a
+  | a.deadlineMs > 0 = "; its job had a deadline of " <> Live.howLong (toNumber a.deadlineMs)
+  | otherwise = ""
+
+-- The text between two marks of a text ("" when a mark is not there).
+within :: String -> String -> String -> String
+within open close text = case Str.indexOf (Pattern open) text of
+  Nothing -> ""
+  Just at ->
+    let
+      rest = Str.drop (at + Str.length open) text
+    in
+      case Str.indexOf (Pattern close) rest of
+        Nothing -> ""
+        Just end -> Str.take end rest
+
+-- One asking again of the ledger, in words: the request asked, how the try before ended, and the deadline
+-- its job had.
+againOne :: Ctx -> Attempt -> Effect String
+againOne ctx a = do
+  deadline <- deadlineSaidOf ctx a
+  pure ("`" <> a.request <> "` (" <> againSaid a.why <> deadline <> ")")
+
+-- The askings again of the run that its LEDGER holds, in words, in the order of the ledger.
+againOfLedger :: Task -> Array String
+againOfLedger t = map one (filter isAgain t.attempts)
+  where
+  one a = "`" <> a.request <> "` (" <> againSaid a.why <> deadlineSaid a <> ")"
+
+-- The askings again of the LOOP: the events `extended` whose rule is a name of the engine's asking again.
+-- The one for the limit of tokens in flight (#739) is not among them: it has its rule of its own.
+loopAgainOf :: Ctx -> Effect (Array { id :: String, said :: String })
+loopAgainOf ctx = do
+  textM <- readIfThere (loopFile ctx)
+  pure
+    ( case textM of
+        Nothing -> []
+        Just text -> mapMaybe one (filter (\l -> l /= "") (split (Pattern "\n") text))
+    )
+  where
+  one l = case L.decodeEvent l of
+    Left _ -> Nothing
+    Right e
+      | e.kind /= "extended" || Str.take (Str.length againMark) e.rule /= againMark -> Nothing
+      | otherwise -> Just { id: within "as `" "`" e.why, said: againSaid e.rule }
+
+-- The same, in words, with the deadline of each job from the ledger.
+loopAskingsSaid :: Ctx -> Task -> Effect (Array String)
+loopAskingsSaid ctx t = do
+  loop <- loopAgainOf ctx
+  pure
+    ( map
+        ( \a ->
+            "`" <> a.id <> "` (" <> a.said
+              <> (case findAttempt t a.id of
+                  Just asked -> deadlineSaid asked
+                  Nothing -> "; its job is not in the ledger")
+              <> ")"
+        )
+        loop
+    )
+
+-- How the report of a run speaks of its askings again (SPEC-886): one line, the same in the report of a
+-- command and in `flow status`.
+againHeadSaid :: Array String -> String
+againHeadSaid all =
+  "asked again by the engine in this run: "
+    <> ( case all of
+          [] -> "none"
+          _ -> show (length all) <> ": " <> joinWith "; " all
+      )
+
+-- The line of the report of a run: every retry the engine made by itself, in the order of the ledger.
+-- Read from the ledger and from the journal of the loop, never from what this process remembers: a command
+-- that goes on in a run finds the askings again of the commands before it.
+againLine :: Effect (Array String)
+againLine = do
+  runM <- read inRun
+  case runM of
+    Nothing -> pure []
+    Just ctx -> do
+      tE <- readLedger ctx
+      case tE of
+        Left why -> pure [ "asked again by the engine in this run: NOT READ (the ledger of the run cannot be read: " <> why <> ")" ]
+        Right t -> do
+          ofLoop <- loopAskingsSaid ctx t
+          pure [ againHeadSaid (againOfLedger t <> ofLoop) ]
+
+-- The deadline of the jobs of a run as a resume gives it, in words: the flag of this command line, else the
+-- one the run kept at its start, else the default of the engine.
+jobDeadlineSaid :: Flow -> Flags -> String
+jobDeadlineSaid fl flags = case f "deadline-ms" "" merged of
+  "" -> Live.howLong (toNumber defaultDeadline) <> " (the default of the engine: the run kept none, and none is given)"
+  v -> Live.howLong (toNumber (fromMaybe defaultDeadline (fromString v)))
+      <> ( if f "deadline-ms" "" flags /= "" then " (given on this command line)"
+           else " (kept at the start of the run)"
+         )
+  where
+  merged = withKeptJob fl flags
+
+defaultDeadline :: Int
+defaultDeadline = 1200000
+
+-- What the engine does with a step that did not end well (SPEC-886): `Just why` when it asks the step again
+-- BY ITSELF (the reservation of the next try keeps `why`); Nothing when the run stops there (a hand may
+-- still ask again under --retry while a try remains).
+stepVerdictOf :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Task -> StepState -> Effect (Either String (Maybe String))
+stepVerdictOf ctx flags r fl wt t s = case map (_.kind) (find (\x -> x.name == s.name) r.steps) of
+  Just (Check _) -> checkAgainOf ctx flags r fl wt t s
+  _ -> pure (Right (stepAgain r s))
+
+-- What a CHECK that failed is to the run (SPEC-886, #911): judged by name against the baseline of main as a
+-- graded run judges it — each failure main has not is run ALONE first, when the run has both — and then:
+--   `Just "verified-by-name"`: every failure is in the baseline of main or green alone: the check stands;
+--   `Just "asked-again-killed"`: a signal or its deadline ended the check before it said anything: asked again;
+--   `Just "asked-again-check"`: the run has no baseline of main: nothing tells a row of load from a row of
+--     logic (a row past thirty seconds on a loaded machine): asked again, while a try remains;
+--   `Nothing`: a failure that main has not, red alone or not one row: the run stops there;
+--   `Left why`: a command of the operator could not be given.
+-- The first real run through the door (2026-12-25) blocked on such a row with nothing to tell it by.
+checkAgainOf :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Task -> StepState -> Effect (Either String (Maybe String))
+checkAgainOf ctx flags _r fl wt _t s
+  | s.state /= "failed" = pure (Right Nothing)
+  | killed s.exitCode = pure (Right (Just killedAgain))
+  | otherwise = do
+      commandE <- aloneCommandOf ctx flags fl
+      case commandE of
+        Left why -> pure (Left why)
+        Right [] -> judged
+        Right command -> do
+          doneM <- readIfThere (aloneRecordFile ctx s.request)
+          case doneM of
+            Just _ -> judged
+            Nothing -> do
+              fresh <- freshOf ctx s.request
+              if not fresh.withBaseline || length fresh.new == 0 then judged
+                else do
+                  -- Each failure that main has not is run alone, once, on the tree of the worktree as it stands.
+                  candidateE <- candidateOf wt.path (loopIndex ctx)
+                  case candidateE of
+                    Left _ -> judged
+                    Right candidate -> do
+                      printedM <- readIfThere (ctx.dir <> "/receipts/" <> s.request <> ".log")
+                      _ <- aloneAll ctx flags fl wt s.request candidate (targetsOf (fromMaybe "" printedM) fresh.new) command
+                      judged
+  where
+  judged = do
+    fresh <- freshOf ctx s.request
+    pure
+      ( Right
+          ( if not fresh.withBaseline then Just checkAgain
+            else if length fresh.new == 0 && length fresh.named > 0 then Just verifiedAgain
+            else Nothing
+          )
+      )
+
+-- Where the run stands, its CHECKS judged as a graded run judges them (SPEC-886): a check that failed and
+-- whose failures are all in the baseline of main, or green alone, stands as one that ended well. With
+-- `launch` false nothing is run (the status is read only): the judgement is read from the records that are
+-- there.
+standingOf :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Task -> L.Loop -> D.Docs -> Boolean -> Effect (Either String Plan)
+standingOf ctx flags r fl wt t l d launch = do
+  let
+    bare = plan r t { loop: loopStateOf l, docs: docsStateOf d }
+  marked <- traverse (one t) bare.steps
+  pure
+    ( case collect marked of
+        Left why -> Left why
+        Right steps -> Right (bare { steps = steps, current = find (\s -> s.state /= "ok") steps })
+    )
+  where
+  -- The marks of the steps, in order; the first refusal refuses them all.
+  collect :: Array (Either String StepState) -> Either String (Array StepState)
+  collect = foldl step (Right [])
+    where
+    step acc x = acc >>= \xs -> x >>= \v -> Right (xs <> [ v ])
+
+  one t s
+    | s.state /= "failed" || not launch = pure (Right s)
+    | otherwise = case map (_.kind) (find (\x -> x.name == s.name) r.steps) of
+        Just (Check _) -> do
+          vE <- checkAgainOf ctx flags r fl wt t s
+          pure
+            ( case vE of
+                Left why -> Left why
+                Right (Just why) | why == verifiedAgain -> Right s { state = "ok" }
+                _ -> Right s
+            )
+        _ -> pure (Right s)
+
+-- How many failures the check named, and which main has not ("" when the run has no baseline of main).
+failuresSaid :: Ctx -> String -> Effect String
+failuresSaid ctx request = do
+  fresh <- freshOf ctx request
+  pure
+    ( if not fresh.withBaseline then ""
+      else
+        show (length fresh.named)
+          <> " failing name(s), "
+          <> show (length fresh.new)
+          <> " that main has not"
+          <> (if length fresh.new == 0 then "" else ": " <> joinWith ", " (map (\n -> Str.take 100 n) fresh.new))
+          <> (if length fresh.chance == 0 then "" else "; " <> show (length fresh.chance) <> " green alone (rows of chance)")
+    )
+
+-- Why a step blocks the run, and the way out (SPEC-886): `detail` says in a sentence what ended it (how
+-- the try before ended; for a check, which failures main has not), `way` is the first thing a person can
+-- do. Both are printed in the FIRST line of the block.
+blockCauseOf :: Ctx -> Recipe -> Worktree -> Task -> StepState -> Effect { detail :: String, way :: String }
+blockCauseOf ctx r wt t s = do
+  freshSaid <- case kind of
+    Just (Check _) -> failuresSaid ctx s.request
+    _ -> pure ""
+  let
+    lastA = last (triesOf t s.name)
+
+    fresh = "flow start --id " <> ctx.workspace <> " --fresh"
+
+    resume = "flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --retry"
+
+    deadline = case lastA of
+      Just a -> deadlineSaid a
+      Nothing -> ""
+
+    noBaseline = "The run has no baseline of main: nothing tells a row of load from a row of logic."
+
+    spent = "Its " <> show s.attempts <> " tries are spent: another try is a new run (`" <> fresh <> " …`). What each try left is in " <> wt.path
+
+    onceMore n = "asks it again (attempt " <> show n <> " of " <> show attemptCap <> ")"
+  pure $ case kind, s.state of
+    _, "denied" ->
+      { detail: "The task controls refused it: `task status --id " <> ctx.workspace <> " --run " <> ctx.run <> "` says by which rule."
+      , way: "What ends it is on record (an extension, an approval, a reconciliation); then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+      }
+    Just (Model _ _), _
+      | s.exitCode == 124 && s.attempts >= attemptCap ->
+          { detail: "Its deadline ended it" <> deadline <> ", at each of its tries."
+          , way: "A job that needs more than that begins a new run with another deadline (`" <> fresh <> " … --deadline-ms <ms>`), or the work is finished by hand in " <> wt.path
+          }
+      | s.exitCode == 124 ->
+          { detail: "Its deadline ended it" <> deadline <> "."
+          , way: "The engine asks it again while a try remains; another deadline is given by `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --deadline-ms <ms>`"
+          }
+      | s.exitCode == 125 ->
+          { detail: "The limit of tokens in flight ended it."
+          , way: "Another limit is the operator's: `flow resume --id " <> ctx.workspace <> " --run " <> ctx.run <> " --max-tokens <n>` (or `--no-token-limit` for none), then `" <> resume <> "` while a try remains; at the cap a new run (`" <> fresh <> " …`) begins with it"
+          }
+      | elem s.exitCode [ 3, 126, 127 ] ->
+          { detail: capitalize (endSaid s.exitCode) <> "."
+          , way: "The provider is not as the run expects it (its executable, its configuration, its model): see that first; then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+          }
+      | s.attempts >= attemptCap ->
+          { detail: "It did not end well at each of its tries; the last: " <> endSaid s.exitCode <> "."
+          , way: spent
+          }
+      | otherwise ->
+          { detail: capitalize (endSaid s.exitCode) <> "."
+          , way: "Fix the cause, then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+          }
+    Just (Check _), _
+      | s.attempts >= attemptCap ->
+          { detail: "It failed at each of its tries. " <> (if freshSaid == "" then noBaseline else "The last: " <> freshSaid <> ".")
+          , way: "The recipe `" <> r.name <> "` has no step that corrects: the change is in " <> wt.path <> " for a hand to finish; another try of the recipe is a new run (`" <> fresh <> " …`)"
+          }
+      | killed s.exitCode ->
+          { detail: "It was killed before it ended (a signal: what sent it is not said by the check)."
+          , way: "The engine runs it again while a try remains; `" <> resume <> "` runs it once more by hand"
+          }
+      | otherwise ->
+          { detail: if freshSaid == "" then noBaseline else "The check named " <> freshSaid <> "."
+          , way: "The recipe `" <> r.name <> "` has no step that corrects: change " <> wt.path <> " by hand, then `" <> resume <> "` runs the check once more (" <> onceMore (s.attempts + 1) <> "). To begin from nothing: `" <> fresh <> " …`"
+          }
+    _, _ ->
+      { detail: capitalize (endSaid s.exitCode) <> "."
+      , way: "Fix the cause, then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+      }
+  where
+  kind = map (_.kind) (find (\x -> x.name == s.name) r.steps)
+
+  triesOf t name = filter (\a -> Str.take (Str.length name + 1) a.request == name <> ".") t.attempts
+
+-- Why a step of a MODEL is asked again BY THE ENGINE, as the reservation of its next try keeps it: Nothing
+-- when the step is not one the engine asks again (a check, the documentation, a step the task controls
+-- denied, a job that a bound or a configuration ended). The try before did not stand in a way nobody bounds.
+stepAgain :: Recipe -> StepState -> Maybe String
+stepAgain r s = case map (_.kind) (find (\x -> x.name == s.name) r.steps) of
+  Just (Model _ _) | s.state == "failed" && againWhy s.exitCode /= "" -> Just (againWhy s.exitCode)
+  _ -> Nothing
+
+-- What every job of a model is told of its deadline (SPEC-886): the bound the operator gave, so that a
+-- model paces itself and answers before it. Nothing where there is none.
+timeTold :: Int -> String
+timeTold deadlineMs
+  | deadlineMs <= 0 = ""
+  | otherwise =
+      joinWith
+        "\n"
+        [ ""
+        , "## How long this try is"
+        , ""
+        , "This try ends at its deadline, " <> Live.howLong (toNumber deadlineMs)
+            <> " after it began: what is not done by then is left unfinished, and the try counts as one that did not stand. Finish the step and give your final answer before it."
+        ]
+
+-- What the provider said of a try that did not stand (the summary of its job, private): "" when it said nothing.
+jobWhyOf :: Ctx -> String -> Int -> Effect String
+jobWhyOf ctx step n = do
+  textM <- readIfThere (privateOf ctx step n <> "/job.json")
+  pure
+    ( case textM of
+        Nothing -> ""
+        Just text -> either (const "") (\o -> either (const "") identity (decStr "why" o)) (Json.parse text >>= decObj "the summary of the job")
+    )
+
+-- What a try the ENGINE asked again is told FIRST (SPEC-886): why it is asked again — how the try before
+-- ended and what the provider said of it — and that the work goes on from what the try before left. The
+-- try before is `<step>.<n - 1>`; its answer's refusal is told apart (a research), under its own heading.
+againLeadOf :: Ctx -> String -> Int -> String -> Task -> Effect String
+againLeadOf ctx step n again t
+  | again == "" || n <= 1 = pure ""
+  | again == researchAgain =
+      pure
+        ( joinWith
+            "\n"
+            [ "## Why you are asked again"
+            , ""
+            , "Your answer before (`" <> step <> "." <> show (n - 1) <> "`) was refused: the reason is under \"Why the answer before was refused\", below. Give the whole answer again, and end it with the ONE JSON object as asked: `facts`, `size` and `blockers`, each inside `research` or beside it."
+            , ""
+            ]
+        )
+  | otherwise = case findAttempt t (step <> "." <> show (n - 1)) of
+      Nothing -> pure ""
+      Just before -> do
+        reportM <- reportOf ctx before
+        let
+          ran = case reportM of
+            Just r -> ", " <> Live.howLong (r.provider.exitedAt - r.startedAt) <> " after it began"
+            Nothing -> ""
+
+          ended = case tryEndOf before.exitCode of
+            ByDeadline -> "its deadline ended it" <> ran
+            _ -> endSaid before.exitCode
+        why <- jobWhyOf ctx step (n - 1)
+        pure
+          ( joinWith
+              "\n"
+              ( [ "## Why you are asked again"
+                , ""
+                , "Your try before, `" <> before.request <> "`, did not finish the step: " <> ended <> "."
+                ]
+                  <> (if why == "" then [] else [ "What the provider said of it: " <> why <> "." ])
+                  <> [ "What it left in this checkout is under \"The try before\", at the end of this prompt: read it first and GO ON from what is there. Do not begin again, and do not redo what is done."
+                     , ""
+                     ]
+              )
+          )
+
+-- What the answer of the research held BESIDE `research` (SPEC-886, #906), said once to the record of the
+-- run (a file beside the prompts of the flow, written once) and on the output: the parts were there, one
+-- level up from where the prompt prints them.
+noteResearchShape :: Ctx -> Task -> Effect Unit
+noteResearchShape ctx t = case latestOf t "research" of
+  Nothing -> pure unit
+  Just a -> do
+    text <- answerAt ctx "research" a.attempt
+    case R.readResearch text of
+      Right read
+        | length read.beside > 0 -> do
+            let
+              file = runDir ctx.agents ctx.workspace ctx.run <> "/flow/research." <> show a.attempt <> ".beside.txt"
+            there <- pathExists file
+            if there then pure unit
+            else do
+              _ <- writePrivateExclusive file (joinWith "\n" read.beside <> "\n")
+              log
+                ( "the answer of the research (attempt " <> show a.attempt <> ") holds " <> joinWith " and " (map (\x -> "`" <> x <> "`") read.beside)
+                    <> " beside `research`, not inside it: read there (the three parts are looked for inside `research`, then beside it). Said in "
+                    <> file
+                )
+      _ -> pure unit
+
+-- The file where the shape of the answer of a research was said ("" when none was).
+
+-- The file where the shape of the answer of a research was said.
+researchBesideFile :: Ctx -> Int -> String
+researchBesideFile ctx attempt = runDir ctx.agents ctx.workspace ctx.run <> "/flow/research." <> show attempt <> ".beside.txt"
+
+-- What the answer of the latest research of the run held beside `research`, as its record says (nothing when
+-- every part was inside it).
+researchBesideOf :: Ctx -> Task -> Effect (Maybe (Array String))
+researchBesideOf ctx t = case latestOf t "research" of
+  Nothing -> pure Nothing
+  Just a -> do
+    textM <- readIfThere (researchBesideFile ctx a.attempt)
+    pure (map (filter (\l -> l /= "") <<< split (Pattern "\n")) textM)
+
+-- The JSON of the status with what SPEC-886 adds: `again`, every asking again of the engine, and
+-- `jobDeadline`, the deadline of the jobs of the run as this command reads it.
+jsonWithAgain :: String -> Array String -> String -> String
+jsonWithAgain text again deadline = case Json.parse text of
+  Right j
+    | Just o <- toObject j ->
+        stringify (fromObject (insert "again" (jArr (map jStr again)) (insert "jobDeadline" (jStr deadline) o)))
+  _ -> text
+
 -- One pass: where the run stands in its recipe, and what is done about it. When a step
--- was run, the ledger is read again and the next pass begins from what it says.
 drive :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Boolean -> Effect Unit
 drive ctx flags r fl wt retry = do
   tE <- readLedger ctx
@@ -1381,7 +1824,7 @@ drive ctx flags r fl wt retry = do
                   <> "` says what ends it (a recorded extension, an approval, a reconciliation); then `flow resume --id "
                   <> ctx.workspace <> " --run " <> ctx.run <> "`."
               ]
-          Nothing -> orStopM (readLoop ctx) \l -> orStopM (readDocs ctx) \d -> case (plan r t { loop: loopStateOf l, docs: docsStateOf d }).current of
+          Nothing -> orStopM (readLoop ctx) \l -> orStopM (readDocs ctx) \d -> orStopM (standingOf ctx flags r fl wt t l d true) \p -> case p.current of
             Nothing -> doneOf ctx flags r fl wt
             Just s
               | s.state == "pending" || s.state == "open" ->
@@ -1392,9 +1835,16 @@ drive ctx flags r fl wt retry = do
                       beforeTheLoop t l \_ -> runStep t s (if s.state == "open" then s.attempts else s.attempts + 1)
                     else
                       runStep t s (if s.state == "open" then s.attempts else s.attempts + 1)
-              -- A failed step is tried once more under --retry (as before this piece).
-              | retry && s.attempts < attemptCap -> runStep t s (s.attempts + 1)
-              | otherwise -> blockedOf ctx r s l
+              -- A step that did not end well is asked again BY THE ENGINE while a try of its three remains
+              -- (SPEC-886): a job of a model whose deadline ended it, that failed, whose answer could not be
+              -- read, that crashed; a research whose structured end does not stand; a check that was killed, or
+              -- that failed where nothing tells a row of load from a row of logic. The next try is told what
+              -- was wrong. What the engine does not ask again stops the run, and its first line says why.
+              | otherwise -> orStopM (stepVerdictOf ctx flags r fl wt t s) \again -> case again of
+                  Just why | why /= verifiedAgain, s.attempts < attemptCap -> runStepAgain t s why
+                  -- Any failed step is tried once more under --retry (a hand), as before this piece.
+                  _ | retry && s.attempts < attemptCap -> runStep t s (s.attempts + 1)
+                    | otherwise -> blockedOf ctx r wt s l
   where
   -- The PROOF of what the step that writes produced (#562): a command of the OPERATOR
   -- (`--check-prove`), run in the worktree right after that step ended well and BEFORE the loop
@@ -1428,14 +1878,23 @@ drive ctx flags r fl wt retry = do
       Right (Just found) -> case found of
         Left why -> case researchState t of
           Just st
-            | retry && st.attempts < attemptCap -> do
-                log ("the research of the run does not stand: " <> why <> ". It is asked again, told why.")
-                runStep t st (st.attempts + 1)
+            -- Asked again BY THE ENGINE while a try remains (SPEC-886): before, under `--retry` alone.
+            | st.attempts < attemptCap -> do
+                log
+                  ( "the research of the run does not stand: " <> why <> ". It is asked again BY THE ENGINE (attempt "
+                      <> show (st.attempts + 1)
+                      <> " of "
+                      <> show attemptCap
+                      <> "), told why: a try remains, nobody types --retry"
+                  )
+                runStepWith researchAgain t st (st.attempts + 1)
             -- Tries left or not, the place and the ways of the block are read in one place (`researchBlockOf`),
             -- as the refusal of a new run and the status read them (SPEC-560, round 3).
             | otherwise -> researchStops t (Left why)
           _ -> stop 3 [ "adw-flow: the research of the run stands nowhere in the ledger of the run" ]
         Right research -> do
+          -- What the answer held beside `research` is said once to the record of the run (SPEC-886, #906).
+          noteResearchShape ctx t
           reportBlockers research
           next unit
 
@@ -1551,7 +2010,22 @@ drive ctx flags r fl wt retry = do
     (requestOf flags r { name: "prove", title: "the proof of what the step that writes produced", kind: Check "prove" } attempt)
       { question = "the proof of what the step that writes produced (attempt " <> show attempt <> ")" }
 
-  runStep t s n = case find (\x -> x.name == s.name) r.steps of
+  runStep t s n = runStepWith "" t s n
+
+  -- A step the ENGINE asked again (`again`: the name its reservation keeps; "" for any other try): the try is
+  -- told FIRST why it is asked again, and its reservation says who asked it (SPEC-886).
+  runStepAgain t s again = do
+    log
+      ( "the step `" <> s.name <> "` is asked again BY THE ENGINE (attempt " <> show (s.attempts + 1) <> " of " <> show attemptCap
+          <> "): `"
+          <> s.request
+          <> "` "
+          <> againSaid again
+          <> ". While a try remains, nobody types --retry"
+      )
+    runStepWith again t s (s.attempts + 1)
+
+  runStepWith again t s n = case find (\x -> x.name == s.name) r.steps of
     Nothing -> stop 3 [ "adw-flow: the step `" <> s.name <> "` is not a step of the recipe `" <> r.name <> "`" ]
     Just step -> case step.kind of
       Model role _ -> do
@@ -1564,6 +2038,8 @@ drive ctx flags r fl wt retry = do
         told <- researchToldOf ctx r t step
         whyBefore <- researchRefusedOf ctx r step n t
         args <- jobArgs ctx s.name "" flags fl wt role ""
+        -- Why the engine asks this try again (SPEC-886), and how long the try is.
+        lead <- againLeadOf ctx s.name n again t
         let
           base =
             promptText { workspace: ctx.workspace, run: ctx.run, worktree: wt.path, branch: wt.branch } fl r step
@@ -1572,16 +2048,16 @@ drive ctx flags r fl wt retry = do
               <> told
               <> whyBefore
 
-          prompt = base <> tried <> proof
+          prompt = lead <> base <> tried <> proof <> timeTold args.deadlineMs
         fileE <- writePrompt ctx s.name n prompt
         case fileE of
           Nothing -> stop 2 [ "adw-flow: no free name was found for the prompt of " <> s.name <> "." <> show n <> ": nothing was dispatched" ]
-          Just file -> Job.job ctx (requestOf flags r step n) args { prompt = file } false (afterStep step)
+          Just file -> Job.job ctx ((requestOf flags r step n) { why = again }) args { prompt = file } false (afterStep step)
       Check name -> case find (\c -> c.name == name && length c.argv > 0) fl.checks of
         Nothing -> stop 2 [ "adw-flow: the check `" <> name <> "` has no command in the flow of this run" ]
         Just c -> do
           log (stepLine r s n <> ": a check, `" <> joinWith " " c.argv <> "`, in " <> wt.path)
-          out <- dispatch (ctx { childCwd = wt.path }) (requestOf flags r step n) false c.argv
+          out <- dispatch (ctx { childCwd = wt.path }) ((requestOf flags r step n) { why = again }) false c.argv
           log (joinWith "\n" out.said)
           afterStep step
       Loop name -> runLoop ctx flags r fl wt name (afterStep step)
@@ -1608,6 +2084,9 @@ triedBeforeOf wt name n t = case triesBefore name n t of
 
         said a
           | a.state == "denied" = "`" <> a.request <> "` was DENIED by the task controls before this one: it never ran."
+          -- How a try that did not end well ended is said by its class (SPEC-886): "exit code 124" alone told the next try nothing.
+          | a.state == "settled" && a.exitCode /= 0 =
+              "`" <> a.request <> "` was tried before this one and did not end well: " <> endSaid a.exitCode <> "."
           | a.state == "settled" = "`" <> a.request <> "` was tried before this one and ended with exit code " <> show a.exitCode <> "."
           | otherwise = "`" <> a.request <> "` was asked before this one and never settled."
 
@@ -1675,7 +2154,7 @@ requestOf flags r step n =
   , -- A check is given ten minutes. A task with a token allowance charges every request its
     -- estimate: a check reports no tokens, so it reserves the least there is, one token.
     estimateMs: case step.kind of
-      Model _ _ -> fi "estimate-ms" 1200000 flags
+      Model _ _ -> fi "estimate-ms" (fi "deadline-ms" 1200000 flags) flags
       Check _ -> 600000
       Loop _ -> 600000
       DocsStep -> 600000
@@ -1693,6 +2172,9 @@ requestOf flags r step n =
   , model: ""
   , note: ""
   , why: ""
+    -- The deadline of its job is what it may run, and what it reserves where no estimate is given (SPEC-886):
+    -- until 2026-12-25 a job given an hour reserved twenty minutes, and the record of the run read as if it had them.
+  , deadlineMs: fi "deadline-ms" 1200000 flags
   , stage: step.name
   , attempt: 0
   , findings: ""
@@ -2025,8 +2507,8 @@ stepWays ctx step s =
         | otherwise ->
             "it was tried " <> show s.attempts <> " times in this run: another try is a new run (`flow start --id " <> ws <> " --fresh …`), and that is a decision"
 
-blockedOf :: Ctx -> Recipe -> StepState -> L.Loop -> Effect Unit
-blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
+blockedOf :: Ctx -> Recipe -> Worktree -> StepState -> L.Loop -> Effect Unit
+blockedOf ctx r wt s l = case find (\x -> x.name == s.name) r.steps of
   Nothing -> stop 3 [ "adw-flow: the step `" <> s.name <> "` is not a step of the recipe `" <> r.name <> "`" ]
   Just step -> case step.kind of
     -- The documentation is over: what ended it is on record, and `--retry` does not open it again.
@@ -2083,7 +2565,7 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
                 <> " --fresh …`), and that is a decision."
           ]
       _ -> stop 3 [ "adw-flow: the loop stands in the middle of round " <> show l.round <> ": `flow resume` goes on from its journal" ]
-    _ -> do
+    _ -> orStopM (readLedger ctx) \t -> do
       let
         refused = s.state == "denied"
 
@@ -2095,12 +2577,16 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
         whereToLook =
           case step.kind of
             Check _ -> "what the check printed is in " <> ctx.dir <> "/receipts/" <> s.request <> ".log"
-            Model _ _ -> "the private files of the job are under " <> attemptDir (stageDir ctx.agents ctx.workspace ctx.run s.name) 1
+            Model _ _ -> "the private files of the job are under " <> attemptDir (stageDir ctx.agents ctx.workspace ctx.run s.name) s.attempts
             Loop _ -> ""
             DocsStep -> ""
 
         -- The ways out of this block: the same that the refusal of a new run beside it names.
         advice = stepWays ctx (Just step) s
+
+        lastA = last (filter (\a -> Str.take (Str.length s.name + 1) a.request == s.name <> ".") t.attempts)
+      -- Why the step blocks the run and the way out, in the FIRST line: one a person can act on (SPEC-886).
+      cause <- blockCauseOf ctx r wt t s
       stop (if refused then 4 else 1)
         [ "the flow `" <> r.name <> "` in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> " is BLOCKED at step "
             <> show (positionOf r s.name) <> " of " <> show (length r.steps) <> ": `" <> s.name <> "` " <> what <> " ("
@@ -2110,6 +2596,11 @@ blockedOf ctx r s l = case find (\x -> x.name == s.name) r.steps of
             <> " of "
             <> show attemptCap
             <> ")"
+            <> fromMaybe "" (map deadlineSaid lastA)
+            <> ". "
+            <> cause.detail
+            <> " "
+            <> capitalize cause.way
         , whereToLook
         , advice
         ]
@@ -2175,6 +2666,11 @@ statusOf flags ctx =
         -- (the user, 2026-12-20, "Report only"): it is named below.
         researchM <- researchIn ctx kept.recipe t
         researchOfE <- researchOf ctx kept.recipe t
+        -- What the engine asked again by itself in the loop of the run (its journal), and what the answer of
+        -- the research held beside `research` (SPEC-886): read, nothing run.
+        loopAskings <- loopAskingsSaid ctx t
+        beside <- researchBesideOf ctx t
+        pJudgedE <- standingOf ctx flags kept.recipe kept.flow kept.worktree t l dd false
         let
           -- A research that does not stand: the status names its rule and its way, as the report and
           -- the refusal do (SPEC-560, round 3). A blocker outside the issue blocks nothing (the user,
@@ -2187,7 +2683,17 @@ statusOf flags ctx =
 
           loopState = loopStateOf l
 
-          p = plan kept.recipe t { loop: loopState, docs: docsState }
+          -- Where the run stands, its checks judged by name as a graded run judges them (SPEC-886); a
+          -- judgement that could not be read falls back to the plan as the ledger alone gives it.
+          plain = plan kept.recipe t { loop: loopState, docs: docsState }
+
+          p = either (const plain) identity pJudgedE
+
+          -- The deadline of the jobs of the run (kept at its start, given here, or the default), and every
+          -- asking again of the engine (SPEC-886).
+          deadlineLines = [ "the deadline of the jobs of this run: " <> jobDeadlineSaid kept.flow flags ]
+
+          againLines = [ againHeadSaid (againOfLedger t <> loopAskings) ]
 
           docsState = docsStateOf dd
 
@@ -2253,7 +2759,7 @@ statusOf flags ctx =
             _, "" -> [ "the loop: not begun" ]
             _, _ ->
               [ "the loop: " <> loopSaid l ]
-                <> againSaid l
+                <> loopAgainSaid t l
                 <> [ "rounds reviewed: " <> show (length l.scores) <> "; scores: " <> scoresText l
                       <> "; the candidate last pinned: " <> Str.take 12 l.candidate
                   ]
@@ -2321,7 +2827,12 @@ statusOf flags ctx =
                   <> " failing name(s) in `baseline.txt`: a check that failed and whose failures are all in it is verified, by name"
               ]
         live <- liveOf ctx kept.recipe p.current t
-        if on "--json" flags then log (jsonOf ctx kept state t p l dd live.json researchM researchOfE)
+        if on "--json" flags then
+          log
+            (jsonWithAgain
+              (jsonOf ctx kept state t p l dd live.json researchM researchOfE)
+              (againOfLedger t <> loopAskings)
+              (jobDeadlineSaid kept.flow flags))
           else            log
               ( joinWith "\n"
                   ( [ "the flow `" <> kept.recipe.name <> "` in run " <> ctx.run <> " of the workspace " <> ctx.workspace <> ": " <> said <> current
@@ -2332,10 +2843,20 @@ statusOf flags ctx =
                     ]
                       <> concatMap stepLines p.steps
                       <> budgetLines t
+                      <> deadlineLines
+                      <> againLines
                       <> baselineLines
                       <> live.lines
                       <> proofLines
                       <> researchLines
+                      <> ( case beside of
+                            Nothing -> []
+                            Just parts ->
+                              [ "the answer of the research holds " <> joinWith " and " (map (\x -> "`" <> x <> "`") parts)
+                                  <> " beside `research`, not inside it: read there (the record: " <> researchBesideFile ctx 0
+                                  <> "<attempt>.beside.txt)"
+                              ]
+                        )
                       <> loopLines
                       <> docsLines
                   )
@@ -2486,6 +3007,10 @@ statusLine r t i s = case find (\x -> x.name == s.name) r.steps, latestOf t s.na
   Just step, Just a ->
     show i <> ". " <> s.name <> "  " <> s.state <> "  " <> s.request <> "  " <> exitOf a <> "  " <> usageOf a
       <> overReservationOf a
+      -- The deadline its job had and how it ended, in the words of its class (SPEC-886); an asking again of the engine says so.
+      <> deadlineSaid a
+      <> (if a.state == "settled" && a.exitCode /= 0 then " (" <> endSaid a.exitCode <> ")" else "")
+      <> (if isAgain a then " (asked again by the engine: " <> againSaid a.why <> ")" else "")
       <> (case step.kind of
           Model _ _ -> "  its result: " <> (if a.state /= "settled" then "not yet" else if a.used == "" then "outcome not recorded" else a.used)
           Check _ -> ""
@@ -3200,7 +3725,7 @@ loopRequest flags fl stage why request kind title role =
     -- token allowance charges every request its estimate: a check reports none, so it
     -- reserves the least there is.
     estimateMs:
-      if kind == "delegate" then fi "estimate-ms" 1200000 flags
+      if kind == "delegate" then fi "estimate-ms" (fi "deadline-ms" 1200000 flags) flags
       else if stage == "final" then fi "final-estimate-ms" 1800000 flags
       else 600000
   , estimateTokens: if kind == "delegate" then fi "estimate-tokens" 100000 flags else 1
@@ -3209,6 +3734,7 @@ loopRequest flags fl stage why request kind title role =
   , model: ""
   , note: ""
   , why
+  , deadlineMs: if kind == "delegate" then fi "deadline-ms" 1200000 flags else 0
   , stage
   , attempt: 0
   , findings: ""
@@ -3636,19 +4162,24 @@ latestAsk t base = go 0 Nothing
     Just a -> go (n + 1) (Just a)
     Nothing -> found
 
--- What is asked again in the phase the loop stands in (#739): the request its limit of tokens ended, and the
--- asking that follows it. Nothing while no job of the phase was asked again.
-againSaid :: L.Loop -> Array String
-againSaid l
+-- What is asked again in the phase the loop stands in (#739; SPEC-886): the job of the phase asked again, and
+-- the asking that follows it. HOW the asking before ended is read from the ledger (its exit code: the limit
+-- of tokens in flight ended it, or the engine asked it again). Nothing while no job of the phase was asked again.
+loopAgainSaid :: Task -> L.Loop -> Array String
+loopAgainSaid t l
   | l.again <= 0 = []
   | otherwise =
-      [ "`" <> L.baseId l <> "` was ended by its limit of tokens in flight and is asked again (" <> show l.again <> " time" <> (if l.again == 1 then "" else "s")
-          <> " so far): the next asking is `"
+      [ "`" <> L.baseId l <> "` is asked again (" <> show l.again <> " time" <> (if l.again == 1 then "" else "s")
+          <> " so far): the last asking ended as " <> lastEnded
+          <> "; the next asking is `"
           <> L.requestId l
-          <> "`, bounded at "
-          <> show l.limit
-          <> " tokens"
+          <> "`"
+          <> (if l.limit > 0 then ", bounded at " <> show l.limit <> " tokens" else "")
       ]
+  where
+  lastEnded = case latestAsk t (L.baseId l) of
+    Just a | a.state == "settled" -> endSaid a.exitCode
+    _ -> "not settled"
 
 -- The answer of a job, by its stage and its attempt ("" when it left none).
 answerAt :: Ctx -> String -> Int -> Effect String
@@ -3731,11 +4262,19 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
       -- bound) is that end, and nothing else: a check, an opening and the final checks are never asked again
       -- by it.
       | a.exitCode == 125 && a.reported && a.rkind == "delegate" && jobOf l.phase -> askAgain l a
+      -- A JOB of the loop whose try did not stand in a way nobody bounds is ASKED AGAIN BY THE ENGINE
+      -- (SPEC-886): its deadline ended it, it failed, its answer could not be read, it crashed. Inside
+      -- three askings of the job of the phase: at the third the loop is BLOCKED, by the rule it had before.
+      -- The next asking is told how the one before ended.
+      | jobOf l.phase, againWhy a.exitCode /= "", l.again < attemptCap - 1 -> askedAgainJob l a
       -- A JOB that ended badly is an end of the loop. A CHECK is read whatever its exit
       -- code is: the code is what the rules of the loop act on (a correction, a second
       -- failure, the final checks that fail).
       | a.exitCode /= 0 && a.rkind /= "check" ->
-          end l "blocked" rule ("the request `" <> rid <> "` ended with exit code " <> show a.exitCode)
+          end l "blocked" rule
+            ( "the request `" <> rid <> "` did not end well: " <> endSaid a.exitCode
+                <> (if l.again > 0 then "; it was asked again " <> show l.again <> " time(s) by the engine, and no try remains" else "")
+            )
       | otherwise -> do
           -- Read here by hand, not through `orStopM`: an answer that cannot be read ends
           -- the LOOP, by its rule, and is not a refusal of the command.
@@ -3791,8 +4330,52 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
     emitThen l "extended"
       (_ { kind = "extended", round = l.round, request = a.request, exitCode = a.exitCode, rule = "limit-tokens", limit = limit, why = "it is asked again as `" <> next <> "`, bounded at " <> show limit <> " tokens" })
       pass
-  -- Whether a command of the operator builds before each round, and whether the round `n` is
-  -- to be built: once by round (the user, 2026-12-17: "A build step in the engine").
+  -- The asking again BY THE ENGINE of a job of the loop (SPEC-886): the event `extended` is its record, with
+  -- the name of the asking (`asked-again-…`) and the id of the next asking in its `why`. The limit of tokens in
+  -- flight is what it was: this is not #739, and no count of the limit is spent.
+  askedAgainJob l a = do
+    -- The hook of a test, as before every other event of the loop.
+    stopIt <- testStopBefore "extended"
+    if stopIt then
+      stop 0
+        [ "STOPPED BY THE TEST HOOK before `extended` (the request `" <> a.request <> "` settled; its event is not in the journal): `flow resume` goes on from the journal" ]
+      else do
+        let
+          next = L.askId (L.baseId l) (l.again + 1)
+        log
+          ( "the request `" <> a.request <> "` " <> endSaid a.exitCode <> ": it is asked again BY THE ENGINE as `" <> next
+              <> "` (try "
+              <> show (l.again + 2)
+              <> " of "
+              <> show attemptCap
+              <> "), told how the try before ended"
+          )
+        emitThen l "extended"
+          (_ { kind = "extended", round = l.round, request = a.request, exitCode = a.exitCode, rule = againWhy a.exitCode, limit = l.limit
+             , why = "asked again by the engine as `" <> next <> "`: " <> endSaid a.exitCode })
+          pass
+
+  -- Why a job of the loop is asked again (SPEC-886): the try before did not finish the work.
+  againLead ctx l
+    | l.again <= 0 = pure ""
+    | otherwise = do
+        tE <- readLedger ctx
+        pure
+          ( case tE of
+              Right t
+                | Just before <- latestAsk t (L.baseId l) ->
+                    joinWith
+                      "\n"
+                      [ "## Why you are asked again"
+                      , ""
+                      , "Your try before, `" <> before.request <> "`, did not finish the work: " <> endSaid before.exitCode
+                          <> ". Do the same work again, and give your answer before the deadline of this try."
+                      , ""
+                      ]
+              _ -> ""
+          )
+
+  -- Whether a command of the operator builds before each round, and whether the round `n` is  -- to be built: once by round (the user, 2026-12-17: "A build step in the engine").
   buildOf :: Array String
   buildOf = commandOf fl "build"
 
@@ -4035,7 +4618,12 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
   -- goes on from there (and a frozen checkout is released before it does). The coach carries the
   -- reason it was asked into the ledgers (#738). A job asked again after its limit ended it (#739)
   -- is bounded at the limit its event names, whatever the flags or the ledgers would give.
-  launchJob l stage role title promptE wt' settled = orStopM promptE \prompt -> do
+  launchJob l stage role title promptE wt' settled = orStopM promptE \body -> do
+    -- A job the engine asked again is told FIRST how the try before ended (SPEC-886), and every job how long
+    -- its try is.
+    lead <- againLead ctx l
+    let
+      prompt = lead <> body <> timeTold ((argsOf flags fl wt' role "").deadlineMs)
     fileE <- writePrompt ctx stage l.round prompt
     case fileE of
       Nothing -> stop 2 [ "adw-flow: no free name was found for the prompt of the " <> stage <> " of round " <> show l.round <> ": nothing was dispatched" ]
@@ -4043,7 +4631,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         log ("round " <> show l.round <> ": a job of a model, " <> stage <> ", role " <> roleName role)
         args <-
           if l.limit > 0 then do
-            log ("the limit of tokens in flight of this job: " <> show l.limit <> " (asked again: `" <> L.baseId l <> "` was ended by its limit)")
+            log ("the limit of tokens in flight of this job: " <> show l.limit <> " (kept from the asking before of `" <> L.baseId l <> "`)")
             pure ((argsOf flags fl wt' role file) { maxTokens = l.limit })
             else jobArgs ctx stage (askedWhy l) flags fl wt' role file
         Job.job ctx (loopRequest flags fl stage (askedWhy l) (L.requestId l) "delegate" title role) args false settled

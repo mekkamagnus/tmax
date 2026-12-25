@@ -75,6 +75,7 @@ type Line =
   , run :: String -- the run of the workspace; empty in a task of the old layout
   , stage :: String -- the stage of the run the execution belongs to; empty when none
   , attempt :: Int -- the number of that stage's attempt; 0 when none
+  , deadlineMs :: Int -- the deadline of its job, as the reservation of its request names it (SPEC-886: the record of a run says which deadline each job had); 0 for none, and for a record written before
   }
 
 blank :: Line
@@ -108,6 +109,7 @@ blank =
   , run: ""
   , stage: ""
   , attempt: 0
+  , deadlineMs: 0
   }
 
 knownKinds :: Array String
@@ -157,6 +159,8 @@ type Attempt =
   , used :: String -- a delegation: used | unused | unknown, or "" while not said
   , stage :: String -- the stage of the run (empty in a task of the old layout)
   , attempt :: Int -- the number of that stage's attempt (0 when none)
+  , deadlineMs :: Int -- the deadline its job had, as its reservation names it (0: none)
+  , why :: String -- why the request was asked (kept since SPEC-886: "asked again by the engine: …" for a try the engine asked again; "" for any other, and for every record written before)
   }
 
 type Task =
@@ -229,6 +233,8 @@ attemptOf l =
   , used: ""
   , stage: l.stage
   , attempt: l.attempt
+  , deadlineMs: l.deadlineMs
+  , why: l.why
   }
 
 -- -- -- one record, to and from its file
@@ -266,6 +272,7 @@ encodeLine l = compact
       , { k: "run", v: jStr l.run }
       , { k: "stage", v: jStr l.stage }
       , { k: "attempt", v: jInt l.attempt }
+      , { k: "deadlineMs", v: jInt l.deadlineMs }
       ]
   ) <> "\n"
 
@@ -304,11 +311,13 @@ decodeLine number text = do
   run <- keptStr "run" o
   stage <- keptStr "stage" o
   attempt <- keptInt "attempt" o
+  -- Kept since SPEC-886 (2026-12-25): the deadline of the job, on a reservation.
+  deadlineMs <- keptInt "deadlineMs" o
   -- Kept since #738 (2026-12-21): why a coach was asked.
   why <- keptStr "why" o
   pure
     { seq, at, kind, request, rkind, question, role, provider, model, calls, timeMs, tokens, cached, credits, costSource
-    , exitCode, rule, reason, by, note, used, counted, how, resource, workspace, run, stage, attempt, why
+    , exitCode, rule, reason, by, note, used, counted, how, resource, workspace, run, stage, attempt, deadlineMs, why
     }
   where
   ctx (Left why) = Left ("record " <> show number <> ": " <> why)
