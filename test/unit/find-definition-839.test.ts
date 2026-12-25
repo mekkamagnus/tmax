@@ -353,7 +353,7 @@ describe("#839 piece 3, item 6 — the commands in an editor of the process", ()
     await key(s.ed, "M-.");
     expect([where(s), line(s, HELP_FOLLOW - 1), status(s.ed)]).toEqual([[DESCRIBE, HELP_FOLLOW - 1, 0, HELP_FOLLOW - 1, "normal"], "(defun help-follow ()", `Opened ${DESCRIBE}`]);
     const after = s.ev("(buffer-list)") as string[];
-    expect([after.slice(0, (before as string[]).length), after.slice((before as string[]).length)]).toEqual([before, [DESCRIBE]]);
+    expect([after.slice(0, (before as string[]).length), after.slice((before as string[]).length)]).toEqual([before as string[], [DESCRIBE]]);
   });
 
   test("C-4 a variable opens on its defvar, a variable set twice on the form that runs, and a defun evaluated from a file opens the buffer of that file on the line of its form", async () => {

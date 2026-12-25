@@ -103,14 +103,14 @@ describe("#839 piece 3, item 6 — through the real client", () => {
     evalIn = async (code: string): Promise<unknown> => plain(await send("eval", { code }));
     await evalIn(`(find-file "${join(vault!, "a.tlisp")}")`);
     tui = startTuiInPty(socket, home!, COLS, ROWS);
-    await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(defun zz-client-839 ()"), "the file on the screen", tui.mark(), 40_000);
+    await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(defun zz-client-839 ()"), "the file on the screen", tui!.mark(), 40_000);
     await sleep(800); // the client attaches its listener of keys after its first frame: a key written before is lost
     expect([await evalIn("(buffer-current)"), await evalIn("(major-mode-get)")]).toEqual([join(vault!, "a.tlisp"), "lisp"]);
   }
   /** The REPL is opened by its keys from the buffer shown; the cursor is at the end of the prompt, in the insert state. */
   async function openRepl(): Promise<void> {
     tui!.write(" ez");
-    await tui!.waitForFrame((f) => f.text.includes("TLISP> "), "the prompt of the REPL", tui.mark(), 20_000);
+    await tui!.waitForFrame((f) => f.text.includes("TLISP> "), "the prompt of the REPL", tui!.mark(), 20_000);
     await sleep(500);
     expect([await evalIn("(buffer-current)"), await evalIn("(editor-mode)")]).toEqual(["*tlisp-repl*", "insert"]);
   }
@@ -150,7 +150,7 @@ describe("#839 piece 3, item 6 — through the real client", () => {
     await openFile();
     await openRepl();
     tui!.write("help-follow");
-    await tui!.waitForFrame((f) => f.text.includes("TLISP> help-follow"), "the name typed at the prompt", tui.mark(), 20_000);
+    await tui!.waitForFrame((f) => f.text.includes("TLISP> help-follow"), "the name typed at the prompt", tui!.mark(), 20_000);
     await sleep(300);
     tui!.write(META_DOT);
     await waitRow("(defun help-follow ()");
@@ -165,7 +165,7 @@ describe("#839 piece 3, item 6 — through the real client", () => {
     await openFile();
     await openRepl();
     tui!.write("help-follow");
-    await tui!.waitForFrame((f) => f.text.includes("TLISP> help-follow"), "the name typed at the prompt", tui.mark(), 20_000);
+    await tui!.waitForFrame((f) => f.text.includes("TLISP> help-follow"), "the name typed at the prompt", tui!.mark(), 20_000);
     await sleep(300);
     tui!.write("\x1b"); // Escape: the normal state, the cursor right after the name
     await sleep(300);
@@ -187,7 +187,7 @@ describe("#839 piece 3, item 6 — through the real client", () => {
     // the status line is the row above the mode line (the last row)
     expect(gensyms(rows.at(-2) ?? "")).toContain("(let ((#:G 1))");
     tui!.write("x");
-    await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("Buffer is read-only")), "the note of the read-only buffer", tui.mark(), 20_000);
+    await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("Buffer is read-only")), "the note of the read-only buffer", tui!.mark(), 20_000);
     expect([gensyms(String(await evalIn("(buffer-text)"))), await evalIn("(buffer-read-only-p)")]).toEqual([PUSH_LINE, true]);
   }, 60_000);
 
