@@ -68,8 +68,37 @@ joins this section and names the round. A row is not changed.
   this piece" of the spec).
   5. `length` counts the units of UTF-16 (`(length "a😀")` is 3), the units of the columns of the
      primitives.
-- **M-2 — the rows and the playbook are SEEN red on the source of main `d5e203bf`** (C-20): written
-  when the rows exist.
+- **M-2 — the rows and the playbook are SEEN red on the source of main `d5e203bf`** (C-20; 2026-12-25 at 12:02, at
+  13:10 and at 13:22; the lock free; a disposable copy of the tree of `d5e203bf` made by `git archive` under the private
+  temp folder of the tab, `node_modules` linked, the file of rows and the playbook of the piece copied into it; through
+  `scripts/run-bounded.ts` with the private trio; the logs `GRADE/862/logs/m2-red-on-main-tree-2.log` and
+  `m2-red-on-main-tree-playbook.log`).
+  1. `test/unit/markdown-datatable-862.test.ts` as it stands at `384db1c5`: **60 rows, 59 red, 1 green.** The one
+     green there is `the fixture proves its view`, which proves the fixture and nothing of the piece. The names:
+     `m2-red-on-main-tree-2-names.txt`; the compare by name: `m2-red-on-main-tree-2-compare.log` (`rows: 60;
+     failed: 59`). Why they are red there: on main `R` is no key of the view, so the prompt never opens — 33 rows
+     fail reading the input of a session that is not there, 8 reading its prompt, 5 name the table undefined, 9
+     compare a file or a view that did not change.
+  2. `tmax-use/tests/datatable-862.tmax-use.ts`: **0 passed, 1 failed**, at its second assertion (`expected the
+     prompt of the refile after R`).
+  3. A first run, before the rows were corrected (`m2-red-on-main-tree.log`, 59 rows): 58 red and ONE green, the
+     cancel row: on main nothing is ever open to cancel, so the row passed without proving the cancel. The row now
+     proves that the prompt is open before `C-g` and names the input typed; at `384db1c5` it is red on main.
+- **M-4 — the census at the head `384db1c5`**, the head that goes to round 1 (2026-12-25 at 13:29; the searches of
+  the spec): the module of the datatable holds 218 `defun` (161 on main: the 57 of the refile, 5 exported), 24 →
+  26 `defvar`, 23 → 24 keys of its keymap, 11 → 12 commands; the module of the minibuffer 32 `defun` (none added);
+  45 → 46 histories; 2 → 3 tables that answer the two keys of the door; 4 → 5 annotators of the marginalia; the call
+  1802 → 1807, the commands 295 → 296 (`test/unit/command-docstrings-429.test.ts`, `tlisp-repl-393.test.ts`); the
+  frozen list 329 → 386 lines (+57). The files of the change from `d5e203bf`: fourteen with the spec and the record
+  (`git diff --name-status d5e203bf..HEAD`). The rows of the piece: 60 in `test/unit/markdown-datatable-862.test.ts`
+  (59 of the criteria and the row of the manual), and one measure in the playbook.
+- **M-5 — green at the head `384db1c5`, before round 1** (2026-12-25 from 13:23 to 13:29; the lock free at 13:28;
+  the logs under `GRADE/862/logs/`): `test/unit/markdown-datatable-862.test.ts` 60 pass (`piece-run-20.log`, on the
+  module of `d379e04e`; the head `384db1c5` adds the playbook alone); the seven files of the pieces in two halves —
+  `m5-pieces-a.log` (851, 852, 826, tags-840: 187 rows, 0 fail) and `m5-pieces-b.log` (860, 900, 862: 142 rows, 0
+  fail); the ten files of the inventories 148 rows, 0 fail (`m5-inventories.log`); the three typechecks exit 0
+  (`m5-typecheck-*.log`); the playbook through the client door of the harness: 1 passed in 6.5 s
+  (`e2e-playbook-6.log`; no daemon of the harness is left, read in the table of the processes after each run).
 - **M-3 — the census on main `d5e203bf`** (2026-12-25 at 11:45; the searches of the spec): the
   module of the datatable holds 161 `defun`, 24 `defvar`, 23 keys of its keymap and 11 commands;
   the module of the minibuffer 32 `defun`; 45 histories; two tables that answer the two keys of the
