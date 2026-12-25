@@ -244,6 +244,10 @@ const ROWS_OF_851 = ["[markdown-datatable-display-other-window]"];
  *  main holds it not. (The two primitives of the piece are of TypeScript: not on that page.) */
 const ROWS_OF_811D = ["[agent-hooks-install]"];
 
+/** The rows that #839 p3 item 6 (the definition of a name at point) adds to pages of apropos: a name that holds the
+ *  word of the page. The record of main holds neither. */
+const ROWS_OF_839_I6 = ["[tlisp-repl-form-at-point]", "[find-definition-other-window]"];
+
 const formData = (ed: Editor, name: string): unknown => ev(ed, `(describe-form-data "${name}")`);
 /** A page with the brackets around its names taken off: what the page is before `help-linkify` puts them. */
 const withoutBrackets = (page: string): string => page.replace(/\[([a-zA-Z][-a-zA-Z0-9]*)\]/g, "$1");
@@ -796,7 +800,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           const live = text.split("\n");
           // (and round 1 of the repair of the run, R3: the first sentence of shell-start on the page, read by sentenceOfShellStart)
           const record = sentenceOfShellStart(MAIN_PAGE(label), live.join("\n")).split("\n");
-          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C, ...ROWS_OF_811D]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C, ...ROWS_OF_811D]).join("\n"));
+          expect(withoutRows(live, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C, ...ROWS_OF_811D, ...ROWS_OF_839_I6]).join("\n")).toBe(withoutRows(record, [row, ...rowsOf447(record), ...ROWS_OF_681, ...ROWS_OF_811B, ...ROWS_OF_811C, ...ROWS_OF_811D, ...ROWS_OF_839_I6]).join("\n"));
           // (#811 piece 1b: its three rows are on the page, each read by name — a page without one of them is not the page of this code)
           for (const added of ROWS_OF_811B) expect(live.some((line) => isRowOf(line, added)), `the page holds ${added}`).toBe(true);
           // (#811 piece 2: its five rows are on the page, each read by name)
@@ -821,7 +825,7 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
           // #447 (RFC-054): the row of balance-windows no longer names two changes; without that row the page is the record
           // #851: the row its command adds is cut the same way
           const record = MAIN_PAGE(label).split("\n");
-          sameAsMain = withoutRows(text.split("\n"), [...rowsOf447(record), ...ROWS_OF_851]).join("\n") === withoutRows(record, [...rowsOf447(record), ...ROWS_OF_851]).join("\n");
+          sameAsMain = withoutRows(text.split("\n"), [...rowsOf447(record), ...ROWS_OF_851, ...ROWS_OF_839_I6]).join("\n") === withoutRows(record, [...rowsOf447(record), ...ROWS_OF_851, ...ROWS_OF_839_I6]).join("\n");
         } else if (label === "describe-variable help-buffer-name (a variable of a module)") {
           // #447 (RFC-054): the reference the docstring of help-return-id carried is a comment above its definition now.
           // The page ends with the first line of the form that follows the definition: the record holds the head of
@@ -946,7 +950,10 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         expect({ word, rowsReadApart: names.length }).toEqual({ word, rowsReadApart: word === "form" ? 3 : 4 }); // three rows more for `form`; four rows written again for `describe` (the table of #805 with the three)
         // (#447: the rows of OF_447 are read apart by the test after this one)
         const of447 = rowsOf447(main);
-        expect({ word, same: withoutRows(lines, [...(word === "form" ? names : ["[describe-form-data]", ...names]), ...of447]).join("\n") === withoutRows(main, [...names, ...of447, "[describe-binding-line]"]).join("\n") }).toEqual({ word, same: true });
+        // #839 p3 item 6: the row of tlisp-repl-form-at-point is the LAST of the page for `form`: cut, it leaves the empty line
+        // that ended the row before it. One empty line at the end of a page is read as nothing, on both sides.
+        const cut = (rows: string[], apart: string[]): string => withoutRows(rows, apart).join("\n").replace(/\n$/, "");
+        expect({ word, same: cut(lines, [...(word === "form" ? names : ["[describe-form-data]", ...names]), ...of447, ...ROWS_OF_839_I6]) === cut(main, [...names, ...of447, "[describe-binding-line]", ...ROWS_OF_839_I6]) }).toEqual({ word, same: true });
       }
       expect(MAIN_PAGE("apropos-run describe")).not.toContain("special form");
       // help-form-text, which composes the page, is known inside its module only: apropos does not list it

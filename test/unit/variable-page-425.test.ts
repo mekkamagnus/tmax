@@ -725,11 +725,15 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
           let text = page(ed, call);
           if (label === "describe-function key-bind (a function of TypeScript with an entry in the table)") {
             const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
-            expect({ label, lastReference: line?.split(", ").pop() }).toEqual({ label, lastReference: "editor/commands/reload" });
+            expect({ label, lastReference: line?.split(", ").pop() }).toEqual({ label, lastReference: "editor/commands/find-definition" });
             // #807 piece 2: the module of the completion at point references key-bind too (it binds M-/ in the
             // insert state): it is cut like the three (as test/unit/help-text-424.test.ts does).
             // #811 piece 2: the module of the list of the agents references key-bind too (it binds SPC x a): it is cut the same way.
-            text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/commands\/reload(\n)/, "$1");
+            // #839 p3 item 6: the module of the definitions references key-bind too (it binds M-. and SPC l m): it is named after the
+            // reload, the last, and is cut the same way (as test/unit/help-text-424.test.ts does).
+          // #839 p3 item 6: the module of the definitions references key-bind too (it binds M-. and SPC l m): it is named after the
+          // reload, the last, and is cut the same way.
+            text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/commands\/find-definition(\n)/, "$1").replace(/, editor\/commands\/reload(\n)/, "$1"); // the last is cut first: a module is cut with the newline that follows it // #839 p3 item 6: the module of the piece references key-bind too: cut the same way
           }
           // the docstring of help-follow has two sentences more since SPEC-445 (help-pages-445.ts cuts them exactly)
           const mine = withoutSourceSection(withoutBracketsOfTheSignature(label, text));
@@ -745,8 +749,8 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       const apropos = page(ed, `(editor/commands/describe/apropos-run "window")`).split("\n");
       const row = apropos.indexOf("[window-text-width]");
       expect(apropos.slice(row, row! + 3)).toEqual(["[window-text-width]", "  No documentation available", ""]); // a row is three lines: its name, its docstring, an empty line
-      // (#851, the datatable, piece 1: the one row its command adds — the last block of the page: the blank before
-      // it, its name, its docstring — is named here and cut with the row of window-text-width)
+      // (#851, the datatable, piece 1: the one row its command adds — the last block of the page until #839 p3 item 6:
+      // the blank before it, its name, its docstring — is named here and cut with the row of window-text-width)
       const row851 = apropos.indexOf("[markdown-datatable-display-other-window]");
       expect(apropos.slice(row851 - 1, row851 + 2)).toEqual(["", "[markdown-datatable-display-other-window]", "  Show the file of the task under the cursor on its heading in the OTHER window and go to it (Tab): the list stays open in its window, with its mode. With one window, the window is split on the right."]);
       // (#447, RFC-054: the row of balance-windows no longer names two changes; it is read apart — its text is on
@@ -754,7 +758,11 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       const balance = apropos.indexOf("[balance-windows]");
       expect({ balance: apropos.slice(balance, balance! + 2) }).toEqual({ balance: ["[balance-windows]", "  Equalize window heights and widths across all windows."] });
       const withoutBalance = (lines: string[]): string[] => { const out: string[] = []; for (let i = 0; i < lines.length; i++) { if (lines[i] === "[balance-windows]") { while (i + 1 < lines.length && lines[i + 1] !== "") i++; continue; } out.push(lines[i]!); } return out; };
-      expect({ rest: withoutBalance(apropos.filter((_, i) => (i < row! || i > row! + 2) && (i < row851 - 1 || i > row851 + 1))).join("\n") }).toEqual({ rest: withoutBalance(MAIN_PAGE("apropos-run window").split("\n")).join("\n") }); // a row is three lines: its name, its docstring, an empty line
+      // (#839 p3 item 6, the definition of a name at point: the row of find-definition-other-window, whose name holds the word,
+      // is the last block of the page now: the blank before it, its name, its docstring, and no line after — named and cut the same way)
+      const row839 = apropos.indexOf("[find-definition-other-window]");
+      expect(apropos.slice(row839 - 1, row839 + 2)).toEqual(["", "[find-definition-other-window]", "  Go to the definition of the name at the cursor in the other window: with one window, the window is split on the right first. The file that holds the definition is opened on the line that defines it, and the cursor goes there. When no file can be opened, the status line says why and no window is split."]);
+      expect({ rest: withoutBalance(apropos.filter((_, i) => (i < row! || i > row! + 2) && (i < row851 - 1 || i > row851 + 1) && (i < row839 - 1 || i > row839 + 1))).join("\n") }).toEqual({ rest: withoutBalance(MAIN_PAGE("apropos-run window").split("\n")).join("\n") }); // a row is three lines: its name, its docstring, an empty line
       // the page of a mode (SPEC-445): one row for each key that acts in the buffer shown (*Help*: the
       // major mode help). The key v is the key this spec binds in help mode (its row is written here by
       // itself: the first sentence of the docstring), and the v of the normal mode is on no row: it does
