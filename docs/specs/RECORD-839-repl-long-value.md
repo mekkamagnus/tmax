@@ -190,6 +190,20 @@ written over, so each run has its own log under `GRADE/839/logs/`: `p3i5-probe-a
   never handed to the formatter, the cells left, the two switches, the margin, the two calls of the door); F1 to F7 the
   formatter; E1 to E4 the door; M1 to M4 the manuals. NOT in the list: a comment; the branch of `formatValue` that is the
   code of main (its rows are those of `variable-page-425`).
+- **M-22 — the evidence of round 1 read (`p3i5-evidence.log`, 09:32:48 to 10:31:17, on `ecb55e29`; its lists
+  `p3i5-round-1-rows.log`, `-inventories.log`, `-neighbours-a.log`, `-b.log`, `-c.log`).** 61 files in five lists, each at most
+  twenty. Green: the rows (45 and 4), the inventories (`command-docstrings-429` 23, `tlisp-repl-393` 25, `variable-page-425` 32),
+  the list a (20 files: all that name the module of the REPL or the two primitives, among them the four that were red by time in
+  M-19 — `definition-source-426` 42 pass, `fixed-lines-393` 39 pass, `repl-colour-490` 38 pass — and `eval-435`,
+  `description-rules-447`), and the list c (18 files that read a manual). Red: `tlisp-reference-469` (one row: "no successful
+  checked line is a call with its 1 required words and 2 of its 2 optional words" — the entry had the call with its three
+  arguments inside a `let` only; a plain call was added: commit `528eefbd`; green alone, 30 pass, `p3i5-469-3.log`), and four
+  files red by TIME under the walk and the sweep of #900 (the lock was held from 09:24): `adw-flow` (three rows at 5 s),
+  `agent-hooks-811d` (two: a hook of before each by time, and a cost of 42 ms asked under 40), `agent-state-manifest-811b` (one
+  by time), `files-439` (S-14b by time). None of the four reads a file of the piece. When the lock was free (10:38 to about
+  10:50) the eight files red by time ran again on the branch, back to back: 8 of 8 exit 0 (`p3i5-time-red-branch-1.log`).
+- **M-23 — the typechecks before round 1 (`p3i5-typecheck-src-3.log`, `-test-3.log`, `-all-3.log`).** Run on `528eefbd`; the
+  head of round 1 differs from it by the record alone. (Their exits are read in the section of round 1.)
 
 ## Evidence (written once, at the end)
 
