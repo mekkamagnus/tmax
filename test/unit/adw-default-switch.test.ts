@@ -332,13 +332,13 @@ describe("the default switch (SPEC-885, RFC-056): every caller goes through the 
 
   t("SPEC-886: through the door a run KEEPS the flags of a job the profile gives, with its baseline and its row alone: a resume typed on the engine alone gives them again", () => {
     const b = source();
-    profile(b, { "--deadline-ms": "3600000", "--check-verify": "false", "--check-alone": "bun row.ts {file} {pattern}" }, { baseline: b.caps });
+    profile(b, { "--time-ms": "7200000", "--deadline-ms": "3600000", "--check-verify": "false", "--check-alone": "bun row.ts {file} {pattern}" }, { baseline: b.caps });
     baseline(b, b.base, []);
     const first = door(["--foreground", "--recipe", "bugfix", "fix the count", "--issue", "7", "--repo", b.src, "--agents-dir", b.agents, ...COMMON], { env: { ADW_SWITCH_MARKER: MARKER } });
     expect([first.code, started(b)]).toEqual([1, true]); // its check fails, where nothing in the profile tells a row of load from one of logic: three tries, then it blocks
     const run = workspaceOf(b);
     const flow = JSON.parse(readFileSync(join(run.dir, "flow.json"), "utf8"));
-    expect(flow.job).toEqual([{ k: "--deadline-ms", v: "3600000" }]);
+    expect(flow.job).toEqual([{ k: "--quota-deadline-ms", v: "5000" }, { k: "--deadline-ms", v: "3600000" }]); // the quota deadline of COMMON, and the deadline of the profile
     expect(flow.checks.map((c: { name: string }) => c.name)).toEqual(["verify", "alone"]);
     expect(existsSync(join(run.dir, "baseline.txt"))).toBe(true); // not graded, and it keeps the baseline of main
     expect(first.all).toContain("asked again by the engine in this run: 2:");

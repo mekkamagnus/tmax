@@ -3130,7 +3130,10 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
   test("#910: the flags of a job are KEPT with the run: a resume typed without them gives every job the deadline of the start, and one typed wins; the reservation names the deadline and is it (C-1, C-2, C-21)", 300_000, () => {
     const s = source();
     const still = { FAKE_MODEL_FAIL: "1", FAKE_MODEL_EXIT: "3" }; // a class that stays: the run blocks at its first try
-    const { box: b, r } = startWith(s, [...PATCH, "--deadline-ms", "3600000", "--max-tokens", "900000", "--route", "glm-auto"], still);
+    // Two hours of time: a job given an hour reserves an hour until it settles, so three jobs of an hour want more than one.
+    const TWO_HOURS = ["--time-ms", "7200000"];
+    const { box: b, r } = startWith(s, [...PATCH, ...TWO_HOURS, "--deadline-ms", "3600000", "--max-tokens", "900000"], still);
+    // (A flag of the scope, as `--route` is, is not kept with the jobs: only the twelve names of `keptJobFlags`.)
     expect(r.code).toBe(1);
     // The record of the run, version 2: the flags of a job the start was GIVEN, and no other.
     const flow = JSON.parse(text(join(runDir(b), "flow.json")));
@@ -3148,13 +3151,14 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(reservationOf(b, "patch.2")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
     expect(reservationOf(b, "review.1")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
     // The committed ledger says it too.
-    const said = lines(committed(b)).filter((l) => l.includes('"result":"settled"') && l.includes("record-1")).map((l) => JSON.parse(l));
-    expect(said.length).toBeGreaterThan(0);
-    for (const e of said) expect(JSON.stringify(e.adw)).toContain('"deadline-ms":3600000');
+    const settledLines = lines(committed(b)).filter((l) => l.includes('"result":"settled"'));
+    expect(settledLines.length).toBeGreaterThan(0);
+    for (const l of settledLines) expect(l).toContain('"deadline-ms":3600000'); // what the reservation said, in the committed record
     // A flag typed at the resume wins.
     const t = source();
-    const { box: c } = startWith(t, [...PATCH, "--deadline-ms", "3600000"], still);
-    expect(cmd(["flow", "resume", ...withRun(c, ["--deadline-ms", "900000"])], { ...FAKE_ENV, FAKE_MODEL_ECHO: c.echo }).code).toBe(0);
+    const { box: c } = startWith(t, [...PATCH, ...TWO_HOURS, "--deadline-ms", "3600000"], still);
+    expect(cmd(["flow", "resume", ...withRun(c, ["--retry", "--deadline-ms", "900000"])], { ...FAKE_ENV, FAKE_MODEL_ECHO: c.echo }).code).toBe(0);
+    expect(deadlineLine(c)).toBe("the deadline of the jobs of this run: 1 h (kept at the start of the run)"); // the flag of the resume was for that resume alone
     expect(reservationOf(c, "patch.2")).toMatchObject({ deadlineMs: 900000, timeMs: 900000 });
     // A run started with no deadline: the default of the engine, said as that.
     const u = source();
@@ -3201,13 +3205,15 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(told.indexOf("## Why you are asked again")).toBeGreaterThan(-1);
     expect(told.indexOf("## Why you are asked again")).toBeLessThan(told.indexOf("# patch: make the change the request names")); // told FIRST
     expect(told).toContain("## Why you are asked again\n\nYour try before, `patch.1`, did not finish the step: its deadline ended it, ");
-    expect(told).toContain("8 s after it began. What it left in this checkout is under \"The try before\"");
+    expect(told).toContain("8 s after it began.\nWhat the provider said of it: the deadline ended the command.\nWhat it left in this checkout is under \"The try before\"");
     expect(told).toContain("GO ON from what is there. Do not begin again, and do not redo what is done.");
     expect(told).toContain("This try ends at its deadline, 8 s after it began");
     expect(told).toContain("## The try before");
     expect(told).toContain("`patch.1` was tried before this one and did not end well: its deadline ended it (exit code 124).");
-    expect(r.out.trimEnd().split("\n").at(-1)).toMatch(/^asked again by the engine in this run: 1: `patch\.2` \(the try before it was ended by its deadline; its job had a deadline of 8 s\)$/);
-    expect(statusJson(b).again).toEqual(["`patch.2` (the try before it was ended by its deadline; its job had a deadline of 8 s)"]);
+    // The review slept at its first try too: it was asked again the same way. Two askings, and the run is DONE.
+    expect(r.out.trimEnd().split("\n").at(-1)).toMatch(/^asked again by the engine in this run: 2: `patch\.2` \(the try before it was ended by its deadline; its job had a deadline of 8 s\); `review\.2` \(the try before it was ended by its deadline; its job had a deadline of 8 s\)$/);
+    expect(statusJson(b).again).toEqual(["`patch.2` (the try before it was ended by its deadline; its job had a deadline of 8 s)", "`review.2` (the try before it was ended by its deadline; its job had a deadline of 8 s)"]);
+    expect(cmd(["flow", "status", ...withRun(b, [])], FAKE_ENV).out).toContain("2. verify  ok  verify.1  exit 0");
     canonical(committed(b));
     committedIsPublic(b);
   });
@@ -3282,7 +3288,8 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(second.r.out).toContain("a failure that main has not is run alone: `test/unit/chance.test.ts > flaky under load`");
     expect(second.r.out).toContain("green alone");
     expect(second.r.out).toContain("1 green alone (rows of chance): it stands as one that ended well, judged by name");
-    expect(reserved(second.box).filter((x) => x.startsWith("alone."))).toHaveLength(1);
+    // Two asks of a row alone and one answer: the first pattern named no row, the second (with ` > ` made wide) is the answer.
+    expect(reserved(second.box).filter((x) => x.startsWith("alone."))).toHaveLength(2);
     expect(text(join(runDir(second.box), "baseline.txt"))).toBe(BASELINE);
   });
 
@@ -3335,5 +3342,21 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(told).toContain("This try ends at its deadline, 20 min after it began");
     expect(statusJson(b).again).toEqual(["`patch.2` (the try before it failed; its job had a deadline of 20 min)", "`review.1.2` (the try before it failed; its job had a deadline of 20 min)"]);
     canonical(committed(b));
+  });
+
+  test("the LOOP at the cap: a review whose job fails at every try is asked again twice, and at the third the loop is BLOCKED by its rule, with no fourth asking (C-13)", 300_000, () => {
+    const s = source();
+    // Every role fails its first two tries and answers after; the review has no answer that stands after them.
+    script(s, { build: ["", "", "version two\n"], verdict: ["", "", ""] });
+    const { box: b, r } = startWith(s, GRADED, gradedEnv(s, { FAKE_MODEL_FAIL_FIRST: "2" }));
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (review-failed): the request `review.1.3` did not end well: it failed: the CLI said the job did not succeed (exit code 1); it was asked again 2 time(s) by the engine, and no try remains")]);
+    expect(r.all).toContain("asked again by the engine in this run: 4: `patch.2` (the try before it failed; its job had a deadline of 20 min); `patch.3` (the try before it failed; its job had a deadline of 20 min); `review.1.2` (the try before it failed; its job had a deadline of 20 min); `review.1.3` (the try before it failed; its job had a deadline of 20 min)");
+    expect(reserved(b)).toEqual(["patch.1", "patch.2", "patch.3", "verify.1", "review.1", "review.1.2", "review.1.3"]);
+    expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "extended", "extended", "over"]);
+    expect(statusJson(b).again).toHaveLength(4);
+    expect(loopOf(b)).toMatchObject({ state: "blocked", rule: "review-failed" });
+    // Nothing is asked again by a resume without --retry.
+    const before = reserved(b).length;
+    expect([cmd(["flow", "resume", ...withRun(b, [])], gradedEnv(b)).code, reserved(b).length]).toEqual([1, before]);
   });
 });
