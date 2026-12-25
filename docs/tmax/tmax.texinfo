@@ -5383,6 +5383,11 @@ star stands in the first cell of its row.
 @item X
 Unmark the task under the cursor
 (@code{markdown-datatable-unmark}).
+@item R
+Move the task under the cursor, with everything under it, to a file of
+the folder set (@code{markdown-datatable-refile}); the destination is
+asked in the minibuffer.  With tasks marked, every marked task moves.
+@xref{The refile}.
 @item g
 Read the files again (@code{markdown-datatable-refresh}); the cursor
 stays on its task.
@@ -5614,6 +5619,51 @@ when the prompt is left.
 
 Nothing else is written from the view: no key deletes from a file, and
 no key saves one.  The file is the truth.
+
+@node The refile
+@section The refile
+@cindex refile, datatable
+
+@kbd{R} moves a task to another file of the folder set
+(@code{markdown-datatable-refile}): the minibuffer asks for a
+destination, and the list of the files is under the input from the
+start, as the list of the tags is under the prompt of the filter.  A
+file is chosen as the rows spell it.  A file, two colons and the name
+of a heading of it (@code{notes.md :: Work}) files the task under that
+heading: the list under the input is then the list of the headings of
+that file, and a heading is named by its name or by its text without
+its tags.  Enter moves the heading @emph{with everything under it}: its
+notes and its subtasks, up to the next heading of the same or a higher
+level.  The task keeps its tags.  It changes file, so it moves in the
+sort of the view, and the cursor follows it.
+
+At the end of the file the heading keeps its level.  Under a heading it
+becomes one level deeper than that heading, and the headings under it
+keep their distance from it.  A blank line parts the subtree from what
+stands before it and from what stands after it.  In the file it leaves,
+the blank lines that stood above the heading go with it and those that
+stood below it stay; a file left without a task is left as it is: it is
+never deleted and never emptied of its other text.
+
+The move goes where an edit of the tags goes (@pxref{The edit of the
+tags}).  A file a buffer holds is changed in that buffer, which keeps
+its changes not saved; a file no buffer holds is written on the disk,
+and a subtree that lands at the end of such a file is appended: the
+other lines of the file are not rewritten.  In the list of the files, a
+file no buffer holds carries @code{not open: no undo}, and the prompt
+says how many of the files of the task are not open.  In a buffer the
+move is one step of the undo history, in the file the task leaves and
+in the file it lands in; @kbd{u} in that buffer gives its lines back.
+A file on the disk has no undo here.
+
+With tasks marked, every marked task moves to the same destination, in
+the order they were marked, and the marks are cleared after the move; a
+task marked that stands under another marked task goes with it.  The
+file the task stands in is refused as a destination, and so is a file
+that changed since the view was built: nothing moves, the marks stay,
+and the prompt says why.  Read the files again with @kbd{g} and press
+@kbd{R} once more.  The destinations that moved something are kept, and
+@kbd{M-p} and @kbd{M-n} walk them in a later prompt.
 
 The folders are set in the init file (@pxref{Configuration}) with
 @code{markdown-datatable-folders-set}.  Until they are set, the

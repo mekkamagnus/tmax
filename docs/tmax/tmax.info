@@ -4993,6 +4993,11 @@ line inside a fenced block of code is not a heading.
      view::.
 ‘X’
      Unmark the task under the cursor (‘markdown-datatable-unmark’).
+‘R’
+     Move the task under the cursor, with everything under it, to a file
+     of the folder set (‘markdown-datatable-refile’); the destination is
+     asked in the minibuffer.  With tasks marked, every marked task
+     moves.  *Note The refile::.
 ‘g’
      Read the files again (‘markdown-datatable-refresh’); the cursor
      stays on its task.
@@ -5081,6 +5086,7 @@ end of its lines) is read like any other.
 * The filter of the view::
 * The edit of the tags::
 * The marks of the view::
+* The refile::
 
 
 File: tmax.info,  Node: The filter of the view,  Next: The edit of the tags,  Up: The Markdown Datatable
@@ -5196,7 +5202,7 @@ refused, one that was already the tags of the heading, one whose file
 refused the write, and one that was asked for and not confirmed.
 
 
-File: tmax.info,  Node: The marks of the view,  Prev: The edit of the tags,  Up: The Markdown Datatable
+File: tmax.info,  Node: The marks of the view,  Next: The refile,  Prev: The edit of the tags,  Up: The Markdown Datatable
 
 14.3 The marks of the view
 ==========================
@@ -5218,6 +5224,53 @@ prompt is left.
 
    Nothing else is written from the view: no key deletes from a file,
 and no key saves one.  The file is the truth.
+
+
+File: tmax.info,  Node: The refile,  Prev: The marks of the view,  Up: The Markdown Datatable
+
+14.4 The refile
+===============
+
+‘R’ moves a task to another file of the folder set
+(‘markdown-datatable-refile’): the minibuffer asks for a destination,
+and the list of the files is under the input from the start, as the list
+of the tags is under the prompt of the filter.  A file is chosen as the
+rows spell it.  A file, two colons and the name of a heading of it
+(‘notes.md :: Work’) files the task under that heading: the list under
+the input is then the list of the headings of that file, and a heading
+is named by its name or by its text without its tags.  Enter moves the
+heading _with everything under it_: its notes and its subtasks, up to
+the next heading of the same or a higher level.  The task keeps its
+tags.  It changes file, so it moves in the sort of the view, and the
+cursor follows it.
+
+   At the end of the file the heading keeps its level.  Under a heading
+it becomes one level deeper than that heading, and the headings under it
+keep their distance from it.  A blank line parts the subtree from what
+stands before it and from what stands after it.  In the file it leaves,
+the blank lines that stood above the heading go with it and those that
+stood below it stay; a file left without a task is left as it is: it is
+never deleted and never emptied of its other text.
+
+   The move goes where an edit of the tags goes (*note The edit of the
+tags::).  A file a buffer holds is changed in that buffer, which keeps
+its changes not saved; a file no buffer holds is written on the disk,
+and a subtree that lands at the end of such a file is appended: the
+other lines of the file are not rewritten.  In the list of the files, a
+file no buffer holds carries ‘not open: no undo’, and the prompt says
+how many of the files of the task are not open.  In a buffer the move is
+one step of the undo history, in the file the task leaves and in the
+file it lands in; ‘u’ in that buffer gives its lines back.  A file on
+the disk has no undo here.
+
+   With tasks marked, every marked task moves to the same destination,
+in the order they were marked, and the marks are cleared after the move;
+a task marked that stands under another marked task goes with it.  The
+file the task stands in is refused as a destination, and so is a file
+that changed since the view was built: nothing moves, the marks stay,
+and the prompt says why.  Read the files again with ‘g’ and press ‘R’
+once more.  The destinations that moved something are kept, and ‘M-p’
+and ‘M-n’ walk them in a later prompt.
 
    The folders are set in the init file (*note Configuration::) with
 ‘markdown-datatable-folders-set’.  Until they are set, the datatable
@@ -6402,6 +6455,7 @@ Index
 * quote:                                 Configuration.      (line  245)
 * React frontend:                        Frontends.          (line   35)
 * reference:                             Command Reference.  (line    6)
+* refile, datatable:                     The refile.         (line    6)
 * REGISTER:                              Configuration.      (line  105)
 * reindent buffer:                       Built-in Major Modes.
                                                              (line   49)
@@ -6541,16 +6595,17 @@ Node: Buffer Management208866
 Node: Dired211726
 Node: Markdown218303
 Node: The Markdown Datatable250268
-Node: The filter of the view258091
-Node: The edit of the tags261322
-Node: The marks of the view264615
-Node: The ADW View268582
-Node: Configuration275493
-Node: Plugin System283240
-Node: Frontends285440
-Node: Troubleshooting287514
-Node: Command Reference289983
-Node: Index296597
+Node: The filter of the view258365
+Node: The edit of the tags261596
+Node: The marks of the view264889
+Node: The refile266052
+Node: The ADW View271494
+Node: Configuration278405
+Node: Plugin System286152
+Node: Frontends288352
+Node: Troubleshooting290426
+Node: Command Reference292895
+Node: Index299509
 
 End Tag Table
 
