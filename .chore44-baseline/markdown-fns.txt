@@ -157,6 +157,7 @@ markdown-datatable-refile-source-of-row
 markdown-datatable-refile-sources
 markdown-datatable-refile-spelled
 markdown-datatable-refile-table
+markdown-datatable-refile-tried
 markdown-datatable-refile-under
 markdown-datatable-refile-write
 markdown-datatable-refresh
