@@ -112,6 +112,7 @@ const lit = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"
 const js = (ed: Editor, form: string): unknown => toJs(executeTlisp(ed, form));
 const editorState = (ed: Editor): string => js(ed, "(editor-mode)") as string;
 const promptOpen = (ed: Editor): boolean => js(ed, "(minibuffer-active)") === true;
+const inputOf = (ed: Editor): string => js(ed, '(hashmap-get (minibuffer-state-get) "input")') as string;
 /** The session of the prompt: (the input, the selection, the scroll, the most rows shown, how many candidates). */
 const session = (ed: Editor): [string, number, number, number, number] =>
   js(ed, '(let ((s (minibuffer-state-get))) (list (hashmap-get s "input") (hashmap-get s "selection") (hashmap-get s "scroll") (hashmap-get s "max-visible") (length (hashmap-get s "matches"))))') as [string, number, number, number, number];
@@ -695,6 +696,126 @@ describe("#900: measured in a real client — the list under the input before a 
   }, 120_000);
 });
 
+// ── `t` takes the same list through the same door (C-8) ────────────────────────────────────────────────────
+
+describe("#900: `t`, the edit of the tags, takes the same list through the same door (C-8)", () => {
+  /** The first task of the view on the fixture: `## fix the parser crash #todo #tmax` (daily.md, its first line). */
+  const FIRST = "## fix the parser crash #todo #tmax";
+  const diskLine = (): string => readFileSync(inFolder("journal", "daily.md"), "utf-8").split("\n")[0]!;
+  const tagsOfFirstRow = (ed: Editor): string[] => js(ed, `(hashmap-get (nth 2 (nth 0 ${M}/markdown-datatable-rows)) "tags")`) as string[];
+  /** The candidates of the prompt of `t` for an input, through its table. */
+  const tCandidates = (ed: Editor, text: string): { value: string; display: string; spans: unknown }[] =>
+    js(ed, `(${M}/markdown-datatable-tags-table ${lit(text)} "all-completions")`) as never;
+  const tWhole = (ed: Editor, text: string): unknown => js(ed, `(hashmap-get (${M}/markdown-datatable-tags-table ${lit(text)} "metadata") "whole-list")`);
+  const history = (ed: Editor): unknown => js(ed, '(minibuffer-history-values "markdown-datatable-tags-history")');
+  /** `t` pressed on the first task of the view: the proof that the prompt opened on its tags. */
+  const ask = async (ed: Editor): Promise<void> => {
+    await ed.handleKey("t");
+    if (!promptOpen(ed)) throw new Error("the setup proves its prompt: `t` opened none");
+  };
+
+  test("the table of t answers the two keys of the door; its list is whole while the last word is a whole tag the view knows, or is empty after a blank or a hash — not for the empty input, not for a word being typed", async () => {
+    const ed = await editor();
+    open(ed);
+    expect(js(ed, `(hashmap-get (${M}/markdown-datatable-tags-table "todo" "metadata") "list-from-start")`)).toBe(true);
+    for (const input of ["todo tmax", "todo", "todo tmax errand", "todo ", "todo #", "#"]) {
+      expect(tWhole(ed, input), JSON.stringify(input)).toBe(true);
+    }
+    for (const input of ["", "todo ta", "todo NEXT", "todo someday", "todo (later)"]) {
+      expect(tWhole(ed, input) ?? false, JSON.stringify(input)).toBe(false);
+    }
+    // on the whole list every tag is offered with no part matched, and the value ADDS the tag as the next word
+    expect(tCandidates(ed, "todo tmax")).toEqual(KNOWN.map((tag) => ({ value: `todo tmax ${tag}`, display: tag, annotation: "", spans: [], "annotation-spans": [] })));
+    expect(tCandidates(ed, "todo").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`));
+    expect(tCandidates(ed, "todo ").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`));
+    expect(tCandidates(ed, "todo #").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo #${tag}`));
+    // a word being typed is matched alone, fuzzy and case-insensitive, and its candidate replaces the word
+    expect(tCandidates(ed, "todo ta").map((one) => one.value)).toEqual(["todo tmax"]);
+    expect(tCandidates(ed, "todo NEXT").map((one) => one.value)).toEqual(["todo next"]);
+    // an input that is empty offers none, as the piece that built the prompt lands it
+    expect(tCandidates(ed, "")).toEqual([]);
+  });
+
+  test("t opens with EVERY tag under the input — the tags of the task — and no row under the cursor; Enter at once writes nothing and the answer is not kept", async () => {
+    const ed = await editor();
+    open(ed);
+    await ask(ed);
+    expect(inputOf(ed)).toBe("todo tmax");
+    expect(session(ed)).toEqual(["todo tmax", -1, 0, 10, 8]);
+    expect(shown(ed)).toEqual(KNOWN);
+    expect(view(ed).selected).toEqual(KNOWN.map(() => false));
+    await ed.handleKey("Enter");
+    expect(promptOpen(ed)).toBe(false);
+    expect(diskLine()).toBe(FIRST);
+    expect(history(ed)).toEqual([]);
+  });
+
+  test("Tab ADDS the tag under the cursor as the next word: the prompt stays open, nothing is written until Enter, and the list is whole again", async () => {
+    const ed = await editor();
+    open(ed);
+    await ask(ed);
+    // errand is the seventh tag of the whole list: from no row, the seventh press of Down is on it
+    await times(ed, "Down", 7);
+    expect(session(ed)[1]).toBe(6);
+    await ed.handleKey("Tab");
+    expect(promptOpen(ed)).toBe(true);
+    expect(session(ed)).toEqual(["todo tmax errand", -1, 0, 10, 8]);
+    expect(view(ed).rows).toEqual(KNOWN);
+    expect(diskLine()).toBe(FIRST);
+    // a second tag, without the arrows taken back to the start: from no row again
+    await ed.handleKey("Down");
+    await ed.handleKey("Tab");
+    expect(session(ed)).toEqual(["todo tmax errand todo", -1, 0, 10, 8]);
+    await ed.handleKey("Enter");
+    expect(promptOpen(ed)).toBe(false);
+    // a word given twice is written once, and the state stands first
+    expect(diskLine()).toBe("## fix the parser crash #todo #tmax #errand");
+    expect(tagsOfFirstRow(ed)).toEqual(["tmax", "errand"]);
+  });
+
+  test("a word being typed narrows the list with its tag under the cursor, and Tab REPLACES that word; the whole word typed, the list is whole again", async () => {
+    const ed = await editor();
+    open(ed);
+    await ask(ed);
+    await times(ed, "Backspace", 2);
+    expect(session(ed)).toEqual(["todo tm", 0, 0, 10, 1]);
+    await ed.handleKey("Tab");
+    expect(session(ed)).toEqual(["todo tmax", -1, 0, 10, 8]);
+    // the last word erased with the blank before it: the whole list under the state alone
+    await times(ed, "Backspace", 5);
+    expect(session(ed)).toEqual(["todo", -1, 0, 10, 8]);
+    await type(ed, " err");
+    expect(session(ed)).toEqual(["todo err", 0, 0, 10, 1]);
+    await ed.handleKey("Tab");
+    expect(session(ed)).toEqual(["todo errand", -1, 0, 10, 8]);
+    await ed.handleKey("Escape");
+    expect(diskLine()).toBe(FIRST);
+  });
+
+  test("after a blank the whole list is under the words: Tab with no row does nothing, and Tab on a row adds the tag after the blank", async () => {
+    const ed = await editor();
+    open(ed);
+    await ask(ed);
+    await times(ed, "Backspace", 5);
+    await type(ed, " ");
+    expect(session(ed)).toEqual(["todo ", -1, 0, 10, 8]);
+    await ed.handleKey("Tab");
+    expect(session(ed)).toEqual(["todo ", -1, 0, 10, 8]);
+    await ed.handleKey("Down");
+    await ed.handleKey("Tab");
+    expect(session(ed)).toEqual(["todo todo", -1, 0, 10, 8]);
+    expect(promptOpen(ed)).toBe(true);
+    expect(diskLine()).toBe(FIRST);
+  });
+
+  test("the room cuts the list of t as the list of the filter", async () => {
+    const ed = await editor(new SizedTerminal(80, 11) as TerminalIO);
+    open(ed);
+    await ask(ed);
+    expect(session(ed)).toEqual(["todo tmax", -1, 0, 9, 8]);
+  });
+});
+
 // ── the manual (C-10) ────────────────────────────────────────────────────────────────────────────────────────
 
 describe("#900: the manual (C-10)", () => {
@@ -707,7 +828,9 @@ describe("#900: the manual (C-10)", () => {
     const flat = (text: string): string => text.replace(/[‘’“”'"`]/g, "").replace(/\s+/g, " ");
     const plain = (text: string): string => text.replace(/@(?:dfn|kbd|samp|code|command|var)\{([^}]*)\}/g, "$1");
     const chapter = source.slice(source.indexOf("@chapter The Markdown Datatable"), source.indexOf("@chapter The ADW View"));
-    const section = chapter.slice(chapter.indexOf("@node The filter of the view"));
+    const section = chapter.slice(chapter.indexOf("@node The filter of the view"), chapter.indexOf("@node The edit of the tags"));
+    // the section of the edit of the tags (the piece wires its table through the door: C-8)
+    const edit = chapter.slice(chapter.indexOf("@node The edit of the tags"), chapter.indexOf("@node The marks of the view"));
     expect(section.length).toBeGreaterThan(200);
     for (const sentence of [
       "The list of the tags is under the input from the start",
@@ -726,7 +849,15 @@ describe("#900: the manual (C-10)", () => {
       expect(flat(built), sentence).toContain(flat(plain(sentence)));
     }
     expect(flat(section)).not.toContain("when no candidate is offered");
-    for (const file of ["docs/tmax/tmax.texinfo", "docs/tmax/tmax.info", "src/tlisp/core/commands/markdown/datatable.tlisp"]) {
+    for (const sentence of [
+      "the list of the tags is under the input from the start, as for the filter",
+      "the prompt opens on the tags of the task and every tag is listed under them",
+      "No row is under the cursor while the last word is a whole tag",
+      "@kbd{Tab} then adds the tag under the cursor as the next word, and Enter takes the words as typed",
+    ]) {
+      expect(flat(edit), sentence).toContain(flat(sentence));
+      expect(flat(built), sentence).toContain(flat(plain(sentence)));
+    }    for (const file of ["docs/tmax/tmax.texinfo", "docs/tmax/tmax.info", "src/tlisp/core/commands/markdown/datatable.tlisp"]) {
       expect(readFileSync(join(root, file), "utf-8"), file).not.toContain("md-journal");
     }
   });

@@ -1941,21 +1941,33 @@
            (or (string= after " ") (string= after (make-string 1 9)) (string= after "#"))))
     t))
 
+(defun markdown-datatable-tags-whole-p (word before)
+  "Whether the list of the prompt of the tags is WHOLE for a last word WORD with BEFORE the input before it: while the word is a whole tag the view knows (the words typed so far are whole tags: the list is under the input from the opening of the prompt, and it comes back whole after each tag taken), and while the word is empty after a blank or after a hash. Then every tag is offered with no part matched, no row is under the cursor (Enter takes the answer as typed) and Tab ADDS the tag as the next word. An input that is empty offers none (markdown-datatable-tags-offered-p): its answer is asked before anything is written."
+  (if (string= word "")
+    (markdown-datatable-tags-offered-p word before)
+    ;; member answers the tail of the list: the door reads t or nil
+    (if (member word (markdown-datatable-filter-known-tags)) t nil)))
+
 (defun markdown-datatable-tags-candidates (input)
-  "The candidates of the prompt of the tags for INPUT: every tag the view knows (the states first, in the order of the list; then the scope tags of the scan, in the order of first appearance) whose name the LAST word of the input matches, fuzzy and case-insensitive (the flex matcher of the editor, both sides downcased). The value of a candidate is the input with its last word replaced by the tag. An input that is EMPTY offers none, so that Enter takes the empty answer as typed; an input whose last word is empty because it ends with a blank or with a hash offers every tag; after any other character none is offered (markdown-datatable-tags-offered-p)."
+  "The candidates of the prompt of the tags for INPUT: every tag the view knows (the states first, in the order of the list; then the scope tags of the scan, in the order of first appearance) whose name the LAST word of the input matches, fuzzy and case-insensitive (the flex matcher of the editor, both sides downcased). The value of a candidate is the input with its last word replaced by the tag. While the last word is a whole tag the view knows, or is empty after a blank or a hash, the list is the WHOLE list (markdown-datatable-tags-whole-p): each tag is offered with no part matched, and the value of a candidate ADDS the tag as the next word. An input that is EMPTY offers none, so that Enter takes the empty answer as typed; after any other character none is offered (markdown-datatable-tags-offered-p)."
   (let* ((parts (markdown-datatable-tags-word-of input))
          (before (car parts))
          (word (car (cdr parts)))
          (low (string-downcase word))
+         (whole (markdown-datatable-tags-whole-p word before))
          (out (list)))
     (if (markdown-datatable-tags-offered-p word before)
       (dolist (tag (markdown-datatable-filter-known-tags))
-        ;; an empty list is null here: with an empty word every tag is taken, and the spans are none
-        (let ((spans (if (string= word "")
+        ;; an empty list is null here: on the whole list every tag is taken, and the spans are none
+        (let ((spans (if whole
                        (list)
                        (string-flex-spans low (string-downcase tag) t))))
-          (if (or (string= word "") (not (null spans)))
-            (setq out (cons (hashmap "value" (concat before tag)
+          (if (or whole (not (null spans)))
+            (setq out (cons (hashmap "value" (if whole
+                                               (if (string= word "")
+                                                 (concat before tag)
+                                                 (concat input " " tag))
+                                               (concat before tag))
                                      "display" tag
                                      "annotation" ""
                                      "spans" spans
@@ -1965,9 +1977,12 @@
 
 
 (defun markdown-datatable-tags-table (input action)
-  "The completion table of the prompt of the tags, asked by its name: the metadata names the category markdown-datatable-tags, whose list of styles is EMPTY — the table matches the LAST word of the input itself, for the words before it are the tags already typed and are not completed."
+  "The completion table of the prompt of the tags, asked by its name: the metadata names the category markdown-datatable-tags, whose list of styles is EMPTY — the table matches the LAST word of the input itself, for the words before it are the tags already typed and are not completed. The metadata opens the door of the list from the start, with two keys: `list-from-start` says that the prompt shows its list before anything is typed and cuts it to the room; `whole-list` says of the input asked whether its list is the whole list (markdown-datatable-tags-whole-p), which has no row under the cursor."
   (if (string= action "metadata")
-    (hashmap "category" "markdown-datatable-tags")
+    (let ((parts (markdown-datatable-tags-word-of input)))
+      (hashmap "category" "markdown-datatable-tags"
+               "list-from-start" t
+               "whole-list" (markdown-datatable-tags-whole-p (nth 1 parts) (nth 0 parts))))
     (markdown-datatable-tags-candidates input)))
 
 ;; ── the doors: the ask and its two accepts ──

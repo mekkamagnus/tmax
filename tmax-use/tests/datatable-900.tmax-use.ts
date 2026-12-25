@@ -65,10 +65,10 @@ const mustBe = (what: string, got: unknown, expected: unknown): void => {
   if (JSON.stringify(got) !== JSON.stringify(expected)) throw new Error(`expected ${what}, got ${JSON.stringify(got)}`);
 };
 
-/** The list of tags under the line of the prompt as the SCREEN shows it: (the number of the row of the prompt, the tags under it, the places under the cursor), read from the capture of the daemon. The status line must be the last row. */
-const listOnScreen = async (frame: Frame): Promise<{ promptRow: number; rows: string[]; selected: number[] }> => {
+/** The list of tags under the line of the prompt as the SCREEN shows it: (the number of the row of the prompt, the tags under it, the places under the cursor), read from the capture of the daemon. The status line must be the last row. PROMPT is how the line of the prompt begins (`Match: ` for the filter, `Tags` for the edit of the tags). */
+const listOnScreen = async (frame: Frame, prompt = 'Match: '): Promise<{ promptRow: number; rows: string[]; selected: number[] }> => {
   const raw = (await frame.capture({ width: WIDTH, height: HEIGHT })).lines;
-  const promptRow = raw.findIndex((line) => plain(line).startsWith('Match: '));
+  const promptRow = raw.findIndex((line) => plain(line).startsWith(prompt));
   if (promptRow < 0) throw new Error(`no line of the prompt on the screen:\n${raw.map(plain).join('\n')}`);
   if (!STATUS.test(plain(raw[raw.length - 1]!))) throw new Error(`the status line is not the last row of the screen:\n${raw.map(plain).join('\n')}`);
   const rows: string[] = [];
@@ -181,6 +181,21 @@ test('SPEC-900: / opens the input box with the list of tags under it from the st
   mustBe('the prompt closed after C-g', await promptOpen(frame), false);
   mustBe('no filter applied by a prompt left with C-g', (await firstLine(frame)).startsWith('Filter:'), false);
   mustBe('every row of the view after C-g', await rowsOf(frame, folder), before);
+
+  // t (the edit of the tags) shows the SAME list through the same door: the first task of the view is `todo tmax`
+  await frame.keys('t');
+  mustBe('the prompt of the tags open after t', await promptOpen(frame), true);
+  const editOpened = await listOnScreen(frame, 'Tags');
+  mustBe('every tag under the input of t before a key, no row under the cursor', [editOpened.rows, editOpened.selected], [EVERY_TAG, []]);
+  mustBe('the input of t: the tags of the task as words', await session(frame), 'todo tmax -1 8');
+  // errand is the seventh tag of the whole list: from no row, the seventh press of Down is on it
+  for (let i = 0; i < 7; i += 1) await frame.keys('<Down>');
+  await frame.keys('<Tab>');
+  mustBe('Tab ADDS the tag as the next word, the prompt still open, the list whole again', [await session(frame), await promptOpen(frame), (await listOnScreen(frame, 'Tags')).rows], ['todo tmax errand -1 8', true, EVERY_TAG]);
+  await frame.keys('<Escape>');
+  mustBe('the prompt of the tags closed after Escape and the editor back in the normal mode', [await promptOpen(frame), String(await frame.eval('(editor-mode)'))], [false, 'normal']);
+  mustBe('nothing written by a prompt of the tags left with Escape', (await fs.readFile(join(folder, 'daily.md'), 'utf-8')).split('\n')[0], DAILY[0]);
+  mustBe('the view as it was after the prompt of the tags', [(await firstLine(frame)).startsWith('Filter:'), await rowsOf(frame, folder)], [false, before]);
 
   // q closes the view
   await frame.keys('q');

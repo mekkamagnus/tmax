@@ -145,6 +145,7 @@ markdown-datatable-tags-offered-p
 markdown-datatable-tags-open-prompt
 markdown-datatable-tags-prompt
 markdown-datatable-tags-table
+markdown-datatable-tags-whole-p
 markdown-datatable-tags-word-of
 markdown-datatable-take-over
 markdown-datatable-take-pending

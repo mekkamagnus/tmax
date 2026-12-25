@@ -5448,11 +5448,17 @@ with the tags of the task as words, the state tag first, as
 state, which is a tag like the others.  @kbd{C-g} and @kbd{Escape}
 change nothing.
 
-While you type, the prompt completes over every tag the files the view
-scanned carry, the states first.  The last word of the prompt alone is
+The prompt completes over every tag the files the view scanned carry,
+the states first, and the list of the tags is under the input from the
+start, as for the filter: the prompt opens on the tags of the task and
+every tag is listed under them.  No row is under the cursor while the
+last word is a whole tag: @kbd{Tab} then adds the tag under the cursor
+as the next word, and Enter takes the words as typed.  While you type
+the last word, the list narrows.  The last word of the prompt alone is
 matched, fuzzy and case-insensitive; @kbd{Tab} puts the tag under the
-selection into the prompt, and Enter takes the tag under the selection,
-or the words as typed when no candidate is offered.  An empty prompt
+selection into the prompt in the place of that word, and Enter takes
+the tag under the selection, or the words as typed when no candidate
+is offered.  An empty prompt
 offers no candidate.  A word no file carries yet is a tag: a tag is
 made by writing it.  A @samp{#} typed before a word is dropped, a word
 given twice is written once, and the state tag stands first in the

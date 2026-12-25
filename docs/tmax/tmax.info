@@ -5062,15 +5062,20 @@ tags of the task as words, the state tag first, as ‘todo tmax’: there
 you add a tag, take one off, or change the state, which is a tag like
 the others.  ‘C-g’ and ‘Escape’ change nothing.
 
-   While you type, the prompt completes over every tag the files the
-view scanned carry, the states first.  The last word of the prompt alone
-is matched, fuzzy and case-insensitive; ‘Tab’ puts the tag under the
-selection into the prompt, and Enter takes the tag under the selection,
-or the words as typed when no candidate is offered.  An empty prompt
-offers no candidate.  A word no file carries yet is a tag: a tag is made
-by writing it.  A ‘#’ typed before a word is dropped, a word given twice
-is written once, and the state tag stands first in the heading whatever
-the order typed.
+   The prompt completes over every tag the files the view scanned carry,
+the states first, and the list of the tags is under the input from the
+start, as for the filter: the prompt opens on the tags of the task and
+every tag is listed under them.  No row is under the cursor while the
+last word is a whole tag: ‘Tab’ then adds the tag under the cursor as
+the next word, and Enter takes the words as typed.  While you type the
+last word, the list narrows.  The last word of the prompt alone is
+matched, fuzzy and case-insensitive; ‘Tab’ puts the tag under the
+selection into the prompt in the place of that word, and Enter takes the
+tag under the selection, or the words as typed when no candidate is
+offered.  An empty prompt offers no candidate.  A word no file carries
+yet is a tag: a tag is made by writing it.  A ‘#’ typed before a word is
+dropped, a word given twice is written once, and the state tag stands
+first in the heading whatever the order typed.
 
    Enter writes the tags to the line of the heading, and to that line
 alone: the indent, the marks and the text of the heading stay as they
@@ -6447,14 +6452,14 @@ Node: Markdown213051
 Node: The Markdown Datatable245016
 Node: The filter of the view252839
 Node: The edit of the tags256070
-Node: The marks of the view258985
-Node: The ADW View262952
-Node: Configuration269863
-Node: Plugin System277610
-Node: Frontends279810
-Node: Troubleshooting281884
-Node: Command Reference284353
-Node: Index290967
+Node: The marks of the view259363
+Node: The ADW View263330
+Node: Configuration270241
+Node: Plugin System277988
+Node: Frontends280188
+Node: Troubleshooting282262
+Node: Command Reference284731
+Node: Index291345
 
 End Tag Table
 
