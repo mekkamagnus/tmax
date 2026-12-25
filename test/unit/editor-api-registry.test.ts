@@ -108,7 +108,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #811 piece 3: 500 -> 503 — agent-reports (the reports the agents delivered through their hooks),
     // tmax-agent-hook-path (the place of the hook script: extracted from the binary in compiled mode) and, at
     // round 2, json-edit-file (a JSON file edited by structural edits).
-    expect(live.length).toBe(503);
+    // #839 p3 item 6: 503 -> 504 — list-around-position (the innermost list of a text around a position: the reader of what a
+    // macro call at the cursor becomes; it reads no buffer, so it is in the registry beside the primitives of the evaluation).
+    expect(live.length).toBe(504);
     expect(live).toEqual(expected);
   });
 

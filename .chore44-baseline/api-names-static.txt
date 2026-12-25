@@ -309,6 +309,7 @@ line-first-non-blank
 line-last-column
 line-next
 line-previous
+list-around-position
 load
 load-path-add
 load-path-list

@@ -45,7 +45,8 @@ import type { KeyMapping } from "../key-resolution.ts";
 import { getDocumentation, formatDocumentation, docstringOf } from "./documentation.ts";
 import type { ModuleRecord } from "../../tlisp/module-registry.ts";
 import { stringWidth } from "../../frontend/render/width.ts";
-import { definitionForm } from "../../tlisp/definition-form.ts";
+import { definitionForm, definingForm } from "../../tlisp/definition-form.ts";
+import { UNNAMED_STRING, type SourceRevision } from "../../tlisp/source-identity.ts";
 
 /** The most elements of a list or a hashmap that `formatValue` writes, and the most levels it goes down. */
 const FORMAT_VALUE_ELEMENTS = 50;
@@ -427,6 +428,114 @@ export function createDescribeOps(
     ];
     if (revision.identity.origin !== "string") entry.push(["path", createString(access.displayPath(revision.identity.location))]);
     return Either.right(createHashmap(entry));
+  });
+
+  // ── definition-location (NAME) → hashmap | nil ─────────────────────────
+  // Where NAME is defined, as a fact for the command that goes to a definition: what the two readers
+  // above each hold a part of, and a variable, which `help-definition-source` leaves out. nil when
+  // nothing is bound under NAME. Else `name` and `kind`: `function`, `macro`, `variable`, `primitive`
+  // or `ambiguous` (two loaded modules or more bind NAME and none exports it: `modules` and nothing
+  // else). A function of TypeScript has `origin` "typescript" and nothing else. A definition of
+  // T-Lisp has `origin` and `source` (where the editor holds the text: a path, `<embedded:…>`,
+  // `<string>`, or the name a text was evaluated under), `module` when a loaded module holds it, and
+  // `line` and `column` (1-based) where its form begins when a form was found: the form the function or
+  // macro value names (the definition that runs, as `help-definition-source` reads it), or for a
+  // variable the last `(defvar NAME …)` at the top level of the text that was loaded. A variable of
+  // the session and a variable whose text holds no such form have no line.
+  // The lookup is the one of the help: the nearest environment of the global chain that defines the
+  // name (the global one, or the one of the builtins above it), then what the resolver of a callable
+  // finds, then the ONE loaded module that defines the name without exporting it. Nothing is read
+  // from the disk.
+  api.set("definition-location", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const countValidation = validateArgsCount(args, 1, "definition-location");
+    if (Either.isLeft(countValidation)) return Either.left(countValidation.left);
+    const typeValidation = validateArgType(args[0]!, "string", 0, "definition-location");
+    if (Either.isLeft(typeValidation)) return Either.left(typeValidation.left);
+    const name = args[0]!.value as string;
+
+    /** The answer of a definition of T-Lisp from the place its form was found at, if one was. */
+    const located = (kind: string, revision: SourceRevision | undefined, line?: number, column?: number, module?: string): TLispValue => {
+      const entry: [string, TLispValue][] = [
+        ["name", createString(name)],
+        ["kind", createString(kind)],
+        ["origin", createString(revision?.identity.origin ?? "string")],
+        ["source", createString(revision?.identity.location ?? UNNAMED_STRING)],
+      ];
+      if (module !== undefined) entry.push(["module", createString(module)]);
+      if (line !== undefined && column !== undefined) entry.push(["line", createNumber(line + 1)], ["column", createNumber(column + 1)]);
+      return createHashmap(entry);
+    };
+    /** The place a function or a macro value keeps: its revision, and the line and column of the form around its name. */
+    const placeOf = (value: TLispFunction | TLispMacro): { revision?: SourceRevision; line?: number; column?: number } => {
+      const location = value.definitionLocation;
+      const revision = location?.source;
+      const form = revision && location ? definitionForm(revision, location.line, location.column) : undefined;
+      return { revision, line: form?.line, column: form?.column };
+    };
+    /** The text a module keeps: its own revision, or the one its function values keep (a file the editor
+     *  reads another way gives its record none). */
+    const textOf = (record: ModuleRecord | undefined): SourceRevision | undefined => {
+      if (record?.revision) return record.revision;
+      for (const one of record?.env.bindings.values() ?? []) {
+        const source = one.type === "function" ? (one as TLispFunction).definitionLocation?.source : undefined;
+        if (source !== undefined) return source;
+      }
+      return undefined;
+    };
+
+    // 1. the nearest environment of the global chain that defines the name
+    let owner: TLispEnvironment | undefined;
+    for (let env: TLispEnvironment | undefined = access.globalEnv; env !== undefined; env = env.parent) {
+      if (env.bindings.has(name)) {
+        owner = env;
+        break;
+      }
+    }
+    if (owner !== undefined) {
+      const value = owner.bindings.get(name)!;
+      // a function of TypeScript is a builtin: it has no body in T-Lisp
+      if (value.type === "function" && (value as TLispFunction).bodyEval === undefined) {
+        return Either.right(createHashmap([["name", createString(name)], ["kind", createString("primitive")], ["origin", createString("typescript")]]));
+      }
+      if (value.type === "function" || value.type === "macro") {
+        const place = placeOf(value as TLispFunction | TLispMacro);
+        return Either.right(located(value.type, place.revision, place.line, place.column));
+      }
+      // a variable of the session: a defvar keeps no place
+      return Either.right(located("variable", undefined));
+    }
+
+    // 2. what the resolver of a callable finds (a public name, the module that exports the name), then
+    //    the one loaded module that defines the name without exporting it
+    const modules = access.listModules();
+    const resolved = access.resolveCallable(name);
+    let record = resolved?.moduleName === undefined ? undefined : modules.find((one) => one.name === resolved.moduleName);
+    let value = resolved?.value;
+    if (value === undefined && !name.includes("/")) {
+      const defining = modules.filter((one) => one.env.bindings.has(name));
+      if (defining.length > 1) {
+        return Either.right(createHashmap([
+          ["name", createString(name)],
+          ["kind", createString("ambiguous")],
+          ["modules", createList(defining.map((one) => createString(one.name)))],
+        ]));
+      }
+      record = defining[0];
+      value = record?.env.bindings.get(name);
+    }
+    if (value === undefined) return Either.right(createNil());
+
+    if (value.type === "function" || value.type === "macro") {
+      const place = placeOf(value as TLispFunction | TLispMacro);
+      return Either.right(located(value.type, place.revision, place.line, place.column, record?.name));
+    }
+    // 3. a variable of a module: its last defvar in the text that was loaded. A module that keeps no
+    //    revision of its own (a file the editor reads another way) is the text its function values keep.
+    const text = textOf(record);
+    // a public name (`module/name`) is bound in its module under the name after the slash: the form writes that one
+    const bare = record !== undefined && name.startsWith(`${record.name}/`) ? name.slice(record.name.length + 1) : name;
+    const form = record && text ? definingForm(text, "defvar", bare) : undefined;
+    return Either.right(located("variable", text, form?.line, form?.column, record?.name));
   });
 
   // ── describe-mode-data (&optional mode) → hashmap ─────────────────────

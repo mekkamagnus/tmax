@@ -32,7 +32,9 @@
  */
 
 import { UNNAMED_STRING } from "../../tlisp/source-identity.ts";
+import { createSourceFile } from "../../tlisp/source.ts";
 import { TLispParser } from "../../tlisp/parser.ts";
+import { TLispTokenizer, type Token } from "../../tlisp/tokenizer.ts";
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
 import { createString, createNumber, createBoolean, createNil, createHashmap } from "../../tlisp/values.ts";
 import { valueToString } from "../../tlisp/values.ts";
@@ -86,6 +88,9 @@ export interface EvalPrimitiveDeps {
  * `create*Ops` factory convention so the coordinator registers it via the
  * declarative contribution registry (`src/editor/api/registry.ts`).
  */
+/** The tokens the parser reads as a list around the form that follows them: `'x` is `(quote x)` (as `definition-form.ts` reads them). */
+const READERS = ["'", "`", ",", ",@"];
+
 export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctionImpl> {
   const getCursorLine = (): number => runModel(deps.access, readModelField("cursorPosition")).line;
   const getCursorColumn = (): number => runModel(deps.access, readModelField("cursorPosition")).column;
@@ -133,6 +138,70 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
       ["end-line", createNumber(end.line)], ["end-column", createNumber(end.column)],
       // Preserve source coordinates without executing any preceding forms.
       ["source", createString("\n".repeat(start.line) + " ".repeat(start.column) + text)],
+    ]));
+  });
+
+  // (list-around-position TEXT LINE COLUMN) → hashmap
+  //   { ok t "text" <text> "start-line" <line> "start-column" <column> "end-line" <line> "end-column" <column> }
+  //   { ok nil "error" <why> }
+  //
+  // The innermost parenthesized list of TEXT around the 0-based LINE and COLUMN: a factual read of a text
+  // at a place, for the command that shows what a macro call becomes. The list is one whose opening
+  // parenthesis stands at or before the position and whose closing parenthesis at or after it: the
+  // cursor ON the opening parenthesis and the cursor right AFTER the closing one are inside. When a
+  // quote, a quasiquote, an unquote or a splicing stands right before the parenthesis, the list begins
+  // at that sign. Found in the tokens of TEXT as the tokenizer reads them (a parenthesis inside a string
+  // or inside a comment is not one). `error` is `no-list-around-position` (an atom alone is no list),
+  // `list-does-not-close` (a list opened before the position never closes) or the message of the
+  // tokenizer when it refuses TEXT. Reads no buffer and changes nothing.
+  api.set("list-around-position", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const count = validateArgsCount(args, 3, "list-around-position");
+    if (Either.isLeft(count)) return count;
+    for (const [at, type] of [[0, "string"], [1, "number"], [2, "number"]] as const) {
+      const valid = validateArgType(args[at]!, type, at, "list-around-position");
+      if (Either.isLeft(valid)) return valid;
+    }
+    const source = args[0]!.value as string;
+    const failure = (error: string): Either<AppError, TLispValue> => Either.right(createHashmap([
+      ["ok", createBoolean(false)], ["error", createString(error)],
+    ]));
+
+    // the offset of the position, on the lines of the text as the file of the source counts them
+    const file = createSourceFile("list-around-position", source);
+    const line = Math.min(args[1]!.value as number, file.lineOffsets.length - 1);
+    const offset = (file.lineOffsets[line] ?? 0) + (args[2]!.value as number);
+
+    const tokenized = new TLispTokenizer().tokenizeWithSpans(source, UNNAMED_STRING);
+    if (Either.isLeft(tokenized)) return failure(tokenized.left.message);
+    const tokens = tokenized.right;
+    const found = (token: Token | undefined, text: string): boolean => token?.text === text;
+
+    // the first list that CLOSES around the position is the innermost one: an inner list closes before the list around it
+    let answer: { open: number; close: number } | undefined;
+    const opened: number[] = [];
+    for (let i = 0; i < tokens.length && answer === undefined; i++) {
+      const token = tokens[i]!;
+      if (found(token, "(")) opened.push(i);
+      else if (found(token, ")") && opened.length > 0) {
+        const open = opened.pop()!;
+        if (tokens[open]!.span.start.offset <= offset && offset <= token.span.end.offset) answer = { open, close: i };
+      }
+    }
+    if (answer === undefined) {
+      // a list opened at or before the position that never closed
+      return failure(opened.some((open) => tokens[open]!.span.start.offset <= offset) ? "list-does-not-close" : "no-list-around-position");
+    }
+    // a quote right before the parenthesis is part of the form
+    const start = READERS.includes(tokens[answer.open - 1]?.text ?? "") ? answer.open - 1 : answer.open;
+    const from = tokens[start]!.span.start;
+    const to = tokens[answer.close]!.span.end;
+    return Either.right(createHashmap([
+      ["ok", createBoolean(true)],
+      ["text", createString(source.slice(from.offset, to.offset))],
+      ["start-line", createNumber(from.line)],
+      ["start-column", createNumber(from.column)],
+      ["end-line", createNumber(to.line)],
+      ["end-column", createNumber(to.column)],
     ]));
   });
 

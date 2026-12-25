@@ -86,3 +86,44 @@ export function definitionForm(revision: SourceRevision, line: number, column: n
   const start = tokens[open]!.span.start;
   return { text: revision.text.slice(start.offset, tokens[close]!.span.end.offset), line: start.line, column: start.column };
 }
+
+/**
+ * The last form of REVISION whose head is HEAD and whose second element is the symbol NAME, at the top
+ * level of the text or directly in the form `defmodule` that holds the body of a module: the form
+ * `(defvar NAME …)` that gives a variable its last value. A variable keeps no place of its own, as a
+ * function value does, so its form is looked for in the text that was loaded (the last of several:
+ * the one that runs).
+ *
+ * Found in the tokens of the revision, as {@link definitionForm} finds its form. A quoted list is data,
+ * not a definition.
+ *
+ * @param revision - The revision of the source
+ * @param head - The head of the form (`defvar`)
+ * @param name - The name the form defines
+ * @returns The form, or undefined when the tokenizer refuses the text or no such form is there
+ */
+export function definingForm(revision: SourceRevision, head: string, name: string): DefinitionForm | undefined {
+  const tokenized = new TLispTokenizer().tokenizeWithSpans(revision.text, revision.identity.module);
+  if (Either.isLeft(tokenized)) return undefined;
+  const tokens = tokenized.right;
+  let found: DefinitionForm | undefined;
+  const stack: number[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!;
+    if (is(token, "(")) {
+      stack.push(i);
+    } else if (is(token, ")") && stack.length > 0) {
+      const open = stack.pop()!;
+      const parent = stack[stack.length - 1];
+      // at the top level of the text, or directly in the defmodule that holds the body of the module
+      if (stack.length === 0 || is(tokens[parent! + 1], "defmodule")) {
+        if (opensQuote(tokens, open)) continue;
+        if (is(tokens[open + 1], head) && is(tokens[open + 2], name)) {
+          const start = tokens[open]!.span.start;
+          found = { text: revision.text.slice(start.offset, token.span.end.offset), line: start.line, column: start.column };
+        }
+      }
+    }
+  }
+  return found;
+}
