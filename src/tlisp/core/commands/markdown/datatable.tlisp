@@ -19,7 +19,9 @@
           markdown-datatable-edit-tags markdown-datatable-mark markdown-datatable-unmark
           markdown-datatable-parse-tags markdown-datatable-heading-line markdown-datatable-tags-table
           markdown-datatable-marks markdown-datatable-marked-tasks markdown-datatable-shared-tags
-          markdown-datatable-tags-accept markdown-datatable-confirm-accept)
+          markdown-datatable-tags-accept markdown-datatable-confirm-accept
+          markdown-datatable-refile markdown-datatable-refile-table markdown-datatable-parse-refile
+          markdown-datatable-refile-accept markdown-datatable-refile-annotation)
 
 ;; markdown/datatable.tlisp — the datatable of the headings that carry a state tag (RFC-063, sections 13 to 16; the
 ;; rename of the agenda of #826 and its piece 1, #851).
@@ -66,7 +68,7 @@
 ;; windows with the primitives that stand; nothing of TypeScript was added for the datatable.
 
 (major-mode-register "datatable" '() nil)
-(major-mode-doc "datatable" "The datatable of the Markdown files: one list of the headings that carry a state tag, sorted by state then by file, in the line format. j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, / asks a match string over the tags in the minibuffer and the view shows only the rows it keeps, the backslash clears the filter, t asks the tags of the task under the cursor in the minibuffer and Enter writes them to the line of its heading, x marks a task and X unmarks it (with tasks marked, t edits every marked task), g reads the files again, ? shows every key, q closes the view.")
+(major-mode-doc "datatable" "The datatable of the Markdown files: one list of the headings that carry a state tag, sorted by state then by file, in the line format. j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, / asks a match string over the tags in the minibuffer and the view shows only the rows it keeps, the backslash clears the filter, t asks the tags of the task under the cursor in the minibuffer and Enter writes them to the line of its heading, x marks a task and X unmarks it (with tasks marked, t edits every marked task), R asks for a destination in the minibuffer, a file of the set or a heading of one, and Enter moves the task under the cursor, with everything under it, to that file (with tasks marked, every marked task moves), g reads the files again, ? shows every key, q closes the view.")
 
 (defvar markdown-datatable-buffer-name "*Datatable*"
   "The buffer of the view.")
@@ -122,6 +124,14 @@
 
 (defvar markdown-datatable-tags-history-name "markdown-datatable-tags-history"
   "The history of the answers of the prompt of the tags that were written to a heading: the door of the prompt already has it (M-p and M-n walk it in a later prompt). An answer refused, or asked for and not confirmed, is taken off the history: it holds what was written alone.")
+
+;; The refile (RFC-063, 13.6, piece 2c; 16.4). The references to the design stand in comments: a docstring names no RFC
+;; and no issue.
+(defvar markdown-datatable-refile-history-name "markdown-datatable-refile-history"
+  "The history of the destinations the prompt of the refile moved a heading to: the door of the prompt already has it (M-p and M-n walk it in a later prompt). A destination refused is taken off the history: it holds what moved something alone.")
+
+(defvar markdown-datatable-refile-headings-read nil
+  "The headings of the file the prompt of the refile names after its two colons, read ONCE for a file while the prompt is open: (the path of the file, the names of its headings). nil from the opening of each prompt until a file is named.")
 
 ;; The line format (RFC-063, 13.5), in cells of the screen: an indent, the band of the state, a blank, the band of
 ;; the file with its colon, a blank, then the title; the tags end two cells before the last column.
@@ -836,10 +846,10 @@
     (markdown-datatable-prune-marks)
     (markdown-datatable-draw keep)))
 
-(defun markdown-datatable-draw (keep)
-  "Draw the view from the scan the view kept (markdown-datatable-scanned, with markdown-datatable-given): the buffer, its mode, its keymap, the rows and their faces. With KEEP, the cursor stays on the task it was on (by its file and its line); else it stands on the first row. No file is read here: this is the half of a build the keys of the view share, and the disk is read by markdown-datatable-render alone."
+(defun markdown-datatable-draw (keep &optional keep-task)
+  "Draw the view from the scan the view kept (markdown-datatable-scanned, with markdown-datatable-given): the buffer, its mode, its keymap, the rows and their faces. With KEEP-TASK, the cursor goes to the row of that task (by its file and its line) — the task a refile just moved, read again at its new place; else with KEEP, the cursor stays on the task it was on (by its file and its line); else it stands on the first row. No file is read here: this is the half of a build the keys of the view share, and the disk is read by markdown-datatable-render alone."
   (let* ((was-there (string= (buffer-current) markdown-datatable-buffer-name))
-         (task-before (if (and was-there keep) (markdown-datatable-task-under-cursor) nil))
+         (task-before (or keep-task (if (and was-there keep) (markdown-datatable-task-under-cursor) nil)))
          ;; the place of the row under the cursor in the list, for a task that is gone after the build
          (place-before (if (and was-there keep)
                          (markdown-datatable-index-of-line (cursor-line))
@@ -1162,6 +1172,7 @@
         (list "t" "the tags of the task under the cursor in the minibuffer; Enter writes them to the heading" "markdown-datatable-edit-tags")
         (list "x" "the task under the cursor marked" "markdown-datatable-mark")
         (list "X" "the task under the cursor unmarked" "markdown-datatable-unmark")
+        (list "R" "the task under the cursor, with everything under it, moved to a file of the set named in the minibuffer" "markdown-datatable-refile")
         (list "q" "close the view" "markdown-datatable-quit")
         (list "g" "read the files again" "markdown-datatable-refresh")
         (list "Home" "the first task" "markdown-datatable-first-row")
@@ -1450,10 +1461,10 @@
                                      "(editor/commands/markdown/datatable/markdown-datatable-not-a-key)")))
   t)
 
-;; The twenty-three keys, each bound under the name the editor gives it, to ONE command (the tests of the manual read
+;; The twenty-four keys, each bound under the name the editor gives it, to ONE command (the tests of the manual read
 ;; these lines: a search of `keymap-set-key` with a literal key).
 (defun markdown-datatable-ensure-keymap ()
-  "Attach the keymap of the view to the buffer of the view (idempotent): built once, with the twenty-three keys of the view, each under the name the editor gives it and to ONE command, and the take-over of every other key. The buffer of the view is current while the view is drawn: it is the one asked for the keys of the lookup."
+  "Attach the keymap of the view to the buffer of the view (idempotent): built once, with the twenty-four keys of the view, each under the name the editor gives it and to ONE command, and the take-over of every other key. The buffer of the view is current while the view is drawn: it is the one asked for the keys of the lookup."
   (let ((kmap (editor/keymaps/buffer-keymap markdown-datatable-buffer-name)))
     (if kmap
       t
@@ -1474,6 +1485,8 @@
   (editor/keymaps/keymap-set-key kmap "t" "(editor/commands/markdown/datatable/markdown-datatable-edit-tags)")
   (editor/keymaps/keymap-set-key kmap "x" "(editor/commands/markdown/datatable/markdown-datatable-mark)")
   (editor/keymaps/keymap-set-key kmap "X" "(editor/commands/markdown/datatable/markdown-datatable-unmark)")
+  ;; the key of the refile
+  (editor/keymaps/keymap-set-key kmap "R" "(editor/commands/markdown/datatable/markdown-datatable-refile)")
   (editor/keymaps/keymap-set-key kmap "q" "(editor/commands/markdown/datatable/markdown-datatable-quit)")
   (editor/keymaps/keymap-set-key kmap "g" "(editor/commands/markdown/datatable/markdown-datatable-refresh)")
   (editor/keymaps/keymap-set-key kmap "Home" "(editor/commands/markdown/datatable/markdown-datatable-first-row)")
@@ -1498,6 +1511,10 @@
 (completion-set-category-styles "markdown-datatable-filter" (list))
 ;; The category of the prompt of the tags takes no style either: its table matches the LAST word of the input.
 (completion-set-category-styles "markdown-datatable-tags" (list))
+;; The category of the prompt of the refile takes no style either: its table matches the file, or the heading after
+;; the two colons, itself. The rows of its files are annotated by the module (a file no buffer holds has no undo).
+(completion-set-category-styles "markdown-datatable-refile" (list))
+(marginalia-register-annotator "markdown-datatable-refile" "editor/commands/markdown/datatable/markdown-datatable-refile-annotation")
 
 ;; ── the marks and the edit of the tags (RFC-063, 13.6, piece 5; 16.1) ──
 ;; `t` opens the tags of a task in the minibuffer AS WORDS, the state first; Enter writes them to the line of the
@@ -2077,6 +2094,781 @@
             (markdown-datatable-write-written tasks words))
           (message "Nothing was written: the answer has no state tag"))
         t)
+      nil)))
+
+;; ── the refile (RFC-063, 13.6, piece 2c; 16.4) ──────────────────────────
+;; `R` asks for a DESTINATION in the minibuffer — a file of the folder set, or a file and a heading of it (`file ::
+;; heading`) — and Enter moves the heading under the cursor WITH ITS WHOLE SUBTREE: from its line to the line before the
+;; next heading outside every fenced block whose level is the same or a higher one. REFILE MOVES THE TEXT AND NOTHING
+;; ELSE: a file is not a tag. THE FILE IS THE TRUTH and THE VIEW NEVER SAVES A FILE (16.1): a file a buffer holds is
+;; changed in ITS BUFFER, which keeps its changes not saved; a file no buffer holds is written on the disk, and that
+;; write has no undo here. A destination at the end of a file no buffer holds is APPENDED: no other line is rewritten.
+;; Every heading of the rows is read AT THE MOVE and compared with the one the view scanned; everything is checked
+;; before the first write; the destination is written first and the sources after, so that a write that fails between
+;; the two leaves the text in both places and in none lost. IN A BUFFER the lines of a file and of its buffer are the
+;; same list: the final newline of a file is an empty last line of its buffer, and it is never taken; and the
+;; primitive that replaces a range takes NO empty range at the very end of a buffer (measured), so an edit that ends
+;; there takes the line before with it.
+
+;; ── the files of the set, and the headings of one ──
+
+(defun markdown-datatable-refile-files ()
+  "The files of the folder set for the prompt of the refile: (how the rows spell the file — its path from the folder of the set — and its path as the system names it), in the order of the folders and of their files; a spelling two files share stands twice. No file is read: the list is that of the scan the view kept."
+  (let ((out (list)))
+    (if markdown-datatable-scanned
+      (dolist (folder markdown-datatable-scanned)
+        (dolist (file (nth 3 folder))
+          (setq out (append out (list (list (markdown-datatable-relative file (car folder)) file)))))))
+    out))
+
+(defun markdown-datatable-refile-file-of (spelling)
+  "The file of the folder set spelled SPELLING, as the prompt of the refile offers its files: (\"ok\" its path), or (\"no\" why) when no file is so spelled and when two files are — the rows of the view spell them alike, and a move must not choose between them."
+  (let ((found (list)))
+    (dolist (one (markdown-datatable-refile-files))
+      (if (string= (car one) spelling)
+        (setq found (append found (list (car (cdr one)))))))
+    (cond
+      ((null found) (list "no" (concat "no file of the folder set is spelled \"" spelling "\"")))
+      ((> (length found) 1)
+       (list "no" (concat "two files of the folder set are spelled \"" spelling "\": " (string-join " and " found))))
+      (t (list "ok" (car found))))))
+
+(defun markdown-datatable-refile-spelled (file)
+  "FILE as the rows of the view spell it (how the prompt offered it); its path when the scan no longer holds it."
+  (let ((spelled nil))
+    (dolist (one (markdown-datatable-refile-files))
+      (if (and (null spelled) (string= (car (cdr one)) file))
+        (setq spelled (car one))))
+    (if spelled spelled file)))
+
+(defun markdown-datatable-text-in (name)
+  "The text of the buffer NAME, read with that buffer the current one only while it is read: the buffer of the view is current again when this ends, whatever happens."
+  (unwind-protect
+    (progn
+      (buffer-switch-silent name)
+      (buffer-text))
+    (buffer-switch-silent markdown-datatable-buffer-name)))
+
+(defun markdown-datatable-read-only-in (name)
+  "Whether the buffer NAME is read-only, read with that buffer the current one only while it is read."
+  (unwind-protect
+    (progn
+      (buffer-switch-silent name)
+      (buffer-read-only-p))
+    (buffer-switch-silent markdown-datatable-buffer-name)))
+
+(defun markdown-datatable-source-of (file)
+  "Where a change reads and writes FILE: (its text, the name of the buffer that holds it) or (its text, nil) when no buffer holds it and the disk is read; nil when the file cannot be read. A buffer is asked by the file it DENOTES (markdown-datatable-buffers-holding): the buffer holds the changes the view has not read, and it is what the editor has."
+  (let ((holding (markdown-datatable-buffers-holding (list file))))
+    (if (> (length holding) 0)
+      (list (markdown-datatable-text-in (car (car holding))) (car (car holding)))
+      (let ((text (read-file-content file)))
+        (if text (list text nil) nil)))))
+
+(defun markdown-datatable-refile-headings (file)
+  "The names of the headings of FILE for the prompt of the refile, each once, in the order of the file, as the scanner reads them outside every fenced block. Read ONCE for a file while the prompt is open (markdown-datatable-refile-headings): a file of many lines costs a scan, so none is scanned at each key; the file is read where its text is."
+  (if (and markdown-datatable-refile-headings-read (string= (car markdown-datatable-refile-headings-read) file))
+    (car (cdr markdown-datatable-refile-headings-read))
+    (let ((source (markdown-datatable-source-of file))
+          (names (list)))
+      (if source
+        (dolist (heading (markdown-datatable-scan-text (car source)))
+          (if (not (member (hashmap-get heading "name") names))
+            (setq names (append names (list (hashmap-get heading "name")))))))
+      (setq markdown-datatable-refile-headings-read (list file names))
+      names)))
+
+;; ── the answer, read ──
+
+(defun markdown-datatable-refile-parts (answer)
+  "The answer ANSWER of the prompt of the refile cut at its first two colons: (the file; the heading; whether two colons were found), the blanks around each not read."
+  (if (string-match "::" answer)
+    (let ((before (match-beginning 0))
+          (after (match-end 0)))
+      (list (string-trim (substring answer 0 before))
+            (string-trim (substring answer after))
+            t))
+    (list (string-trim answer) "" nil)))
+
+(defun markdown-datatable-refile-read (answer)
+  "The answer ANSWER of the prompt of the refile, read as far as no file is read for it: (\"ok\" the path of the file of the destination, the name of the heading under which the subtree lands, or nil) or (\"no\" why). An answer that is empty, a file that names no file of the set, a spelling that two files share and two colons with no name after them are refused with why naming the cause. Whether a heading of that name stands in the file is read at the move."
+  (let* ((parts (markdown-datatable-refile-parts answer))
+         (spelling (car parts))
+         (named (car (cdr parts)))
+         (file (markdown-datatable-refile-file-of spelling)))
+    (cond
+      ((string= spelling "") (list "no" "the answer is empty: name a file of the folder set"))
+      ((string= (car file) "no") file)
+      ((and (car (cdr (cdr parts))) (string= named ""))
+       (list "no" (concat "\"" spelling " ::\" names no heading after the two colons (erase them to refile to the end of the file)")))
+      (t (list "ok" (car (cdr file)) (if (car (cdr (cdr parts))) named nil))))))
+
+(defun markdown-datatable-refile-heading-in (headings name)
+  "The first of HEADINGS (as the scanner reads a text) whose name is NAME, or whose text without its tags is; nil when none is."
+  (if (null headings)
+    nil
+    (let ((heading (car headings)))
+      (if (or (string= (hashmap-get heading "name") name)
+              (string= (hashmap-get heading "text") name))
+        heading
+        (markdown-datatable-refile-heading-in (cdr headings) name)))))
+
+(defun markdown-datatable-parse-refile (answer)
+  "The answer ANSWER of the prompt of the refile, read: (\"ok\" the path of the file of the destination, the name of the heading under which the subtree lands, or nil) or (\"no\" why). An answer that is empty, a file that names no file of the set, a spelling that two files share, two colons with no name after them and a name no heading of the file has are refused with why naming the cause. The door a caller in code reads; the prompt reads markdown-datatable-refile-read, and the move reads the heading again where the subtree lands."
+  (let ((read (markdown-datatable-refile-read answer)))
+    (if (or (string= (car read) "no") (null (car (cdr (cdr read)))))
+      read
+      (let* ((file (car (cdr read)))
+             (source (markdown-datatable-source-of file)))
+        (if (and source
+                 (markdown-datatable-refile-heading-in (markdown-datatable-scan-text (car source)) (car (cdr (cdr read)))))
+          read
+          (list "no" (concat "no heading of " (car (markdown-datatable-refile-parts answer))
+                             " is named \"" (car (cdr (cdr read))) "\"")))))))
+
+;; ── the list under the input ──
+
+(defun markdown-datatable-refile-matched (parts)
+  "The part of an answer of the prompt of the refile that is matched against the candidates: the name after the two colons of PARTS (markdown-datatable-refile-parts), or the file when there are none."
+  (if (car (cdr (cdr parts)))
+    (car (cdr parts))
+    (car parts)))
+
+(defun markdown-datatable-refile-candidates (answer)
+  "The candidates of the prompt of the refile for ANSWER. Before any colon: the files of the folder set, each spelling once, in the order of the folders and of their files, whose spelling the answer matches, fuzzy and case-insensitive (both sides downcased, the matched part named by its spans); the value of a candidate is its spelling. After the first two colons: the headings of the file named before them, in the order of the file, whose name the part after the colons matches the same way; the value of a candidate is the file, the two colons and the name. While the part that is matched is empty (no file typed, or no name after the colons) every candidate is offered whole, with no part matched: the list is on the screen from the start and comes back whole when the part is erased. A file that names no file of the set offers none."
+  (let* ((parts (markdown-datatable-refile-parts answer))
+         (spelling (car parts))
+         (named (car (cdr parts)))
+         (low (string-downcase (markdown-datatable-refile-matched parts)))
+         ;; the list is whole while the part matched is empty
+         (whole (string= low ""))
+         (out (list)))
+    (if (car (cdr (cdr parts)))
+      (let ((file (markdown-datatable-refile-file-of spelling)))
+        (if (string= (car file) "ok")
+          (dolist (name (markdown-datatable-refile-headings (car (cdr file))))
+            (let ((spans (if whole (list) (string-flex-spans low (string-downcase name) t))))
+              (if (or whole (not (null spans)))
+                (setq out (cons (hashmap "value" (concat spelling " :: " name)
+                                         "display" name
+                                         "annotation" ""
+                                         "spans" spans
+                                         "annotation-spans" (list))
+                                out)))))
+          nil))
+      (let ((seen (list)))
+        (dolist (one (markdown-datatable-refile-files))
+          (if (not (member (car one) seen))
+            (progn
+              (setq seen (cons (car one) seen))
+              (let ((spans (if whole (list) (string-flex-spans low (string-downcase (car one)) t))))
+                (if (or whole (not (null spans)))
+                  (setq out (cons (hashmap "value" (car one)
+                                           "display" (car one)
+                                           "annotation" ""
+                                           "spans" spans
+                                           "annotation-spans" (list))
+                                  out)))))))))
+    (reverse out)))
+
+(defun markdown-datatable-refile-table (input action)
+  "The completion table of the prompt of the refile, asked by its name: the metadata names the category markdown-datatable-refile, whose list of styles is EMPTY — the table matches the file, or the heading named after the two colons, itself. The metadata opens the door of the list from the start, with two keys: `list-from-start` says that the prompt shows its list before anything is typed and cuts it to the room; `whole-list` says of the input asked whether the list it answers is the whole list (no file is being typed, or two colons were typed and no name after them), which has no row under the cursor."
+  (if (string= action "metadata")
+    (hashmap "category" "markdown-datatable-refile"
+             "list-from-start" t
+             "whole-list" (string= (markdown-datatable-refile-matched (markdown-datatable-refile-parts input)) ""))
+    (markdown-datatable-refile-candidates input)))
+
+(defun markdown-datatable-refile-annotation (candidate)
+  "The annotation of a row of the list of the files of the prompt of the refile: nothing for a file a buffer of the editor holds, whose change goes to that buffer; `not open: no undo` for a file no buffer holds, whose write goes to the disk. A row that names a heading carries nothing."
+  (let ((parts (markdown-datatable-refile-parts (hashmap-get candidate "value"))))
+    (if (car (cdr (cdr parts)))
+      ""
+      (let ((file (markdown-datatable-refile-file-of (car parts))))
+        (if (and (string= (car file) "ok")
+                 (> (length (markdown-datatable-buffers-holding (list (car (cdr file))))) 0))
+          ""
+          "not open: no undo")))))
+
+;; ── a subtree in the lines of a file ──
+
+(defun markdown-datatable-subtree (rest i fence level headings)
+  "The lines REST after a heading of level LEVEL, the first of them the line I: (the number of the first line after the subtree, the headings inside it as (their line, their level), in their order). The subtree ends at the next heading of the same or a higher level, outside every fenced block; a line of hashes inside a fence is no heading."
+  (if (null rest)
+    (list i (reverse headings))
+    (let* ((line (markdown-datatable-without-cr (car rest)))
+           (mark (markdown-datatable-mark-of line))
+           (opened (if (and mark (null fence)) (markdown-datatable-fence-opened line) nil))
+           (heading (if (and mark (string= mark "#") (null fence)) (markdown-datatable-heading-of-line line) nil)))
+      (cond
+        (fence
+         (markdown-datatable-subtree (cdr rest) (+ i 1)
+                                     (if (and mark (markdown-datatable-fence-closed-p line fence)) nil fence)
+                                     level headings))
+        (opened
+         (markdown-datatable-subtree (cdr rest) (+ i 1) opened level headings))
+        (heading
+         (if (<= (car heading) level)
+           (list i (reverse headings))
+           (markdown-datatable-subtree (cdr rest) (+ i 1) fence level (cons (list i (car heading)) headings))))
+        (t
+         (markdown-datatable-subtree (cdr rest) (+ i 1) fence level headings))))))
+
+(defun markdown-datatable-block (lines s)
+  "The subtree of the heading on the line S of LINES: (the number of the first line after it — that of the next heading of the same or a higher level, or the end of the lines — and the headings inside it as (their line, their level), in their order); nil when the line S is no heading. The walk begins at the heading, which is outside every fenced block: nothing before it is read."
+  (let ((heading (markdown-datatable-heading-of-line (markdown-datatable-without-cr (nth s lines)))))
+    (if heading
+      (markdown-datatable-subtree (cdr (list-slice lines s (length lines))) (+ s 1) nil (car heading) (list))
+      nil)))
+
+(defun markdown-datatable-blank-line-p (line)
+  "Whether LINE is blank: blanks alone, with or without a carriage return at its end."
+  (string= (string-trim (markdown-datatable-without-cr line)) ""))
+
+(defun markdown-datatable-trimmed-end (lines end from)
+  "END brought back over the blank lines of LINES that stand before it, never before FROM."
+  (if (and (> end from) (markdown-datatable-blank-line-p (nth (- end 1) lines)))
+    (markdown-datatable-trimmed-end lines (- end 1) from)
+    end))
+
+(defun markdown-datatable-blanks-before (lines from)
+  "How many blank lines of LINES stand in a row just before the line FROM."
+  (if (and (> from 0) (markdown-datatable-blank-line-p (nth (- from 1) lines)))
+    (+ 1 (markdown-datatable-blanks-before lines (- from 1)))
+    0))
+
+(defun markdown-datatable-lines-blank-p (lines from to)
+  "Whether every line of LINES from FROM up to TO is blank (none: so)."
+  (if (>= from to)
+    t
+    (and (markdown-datatable-blank-line-p (nth from lines))
+         (markdown-datatable-lines-blank-p lines (+ from 1) to))))
+
+(defun markdown-datatable-held-lines (lines)
+  "How many lines of text LINES holds: none of them ends with the empty line that is the final newline of a file, when it has one."
+  (let ((count (length lines)))
+    (- count (if (and (> count 0) (string= (nth (- count 1) lines) "")) 1 0))))
+
+(defun markdown-datatable-cut-of (lines s end)
+  "Where the cut of the subtree of the heading on the line S of LINES begins and ends, (from, to), `to` not counted, the subtree running up to the line END (the answer of markdown-datatable-block). The blank lines that stand before the heading go with it; the blank lines that stand after it stay, parting what stood before from what stands after; when nothing but blank lines stands after it, the cut runs to the end of what the file holds and the empty line that is the final newline of the file stays. The subtree itself lands without the blank lines that end it (markdown-datatable-trimmed-end)."
+  (let* ((count (length lines))
+         (kept (markdown-datatable-trimmed-end lines end s)))
+    (list (- s (markdown-datatable-blanks-before lines s))
+          (if (markdown-datatable-lines-blank-p lines kept count)
+            (markdown-datatable-held-lines lines)
+            kept))))
+
+;; ── which rows refile ──
+
+(defun markdown-datatable-files-of-tasks (tasks)
+  "The files of TASKS, each once, in the order of the tasks."
+  (let ((files (list)))
+    (dolist (task tasks)
+      (if (not (member (hashmap-get task "file") files))
+        (setq files (append files (list (hashmap-get task "file"))))))
+    files))
+
+(defun markdown-datatable-refile-lines-for (files held)
+  "HELD with the lines of each of FILES ((the file, its lines) …), a file that cannot be read left out; each file is read once, where its text is."
+  (if (null files)
+    held
+    (let ((source (markdown-datatable-source-of (car files))))
+      (markdown-datatable-refile-lines-for (cdr files)
+                                           (if source
+                                             (cons (list (car files) (string-split (car source) "\n")) held)
+                                             held)))))
+
+(defun markdown-datatable-held-of (file held)
+  "The lines HELD for FILE ((the file, its lines) …), or nil when none are."
+  (if (null held)
+    nil
+    (if (string= (car (car held)) file)
+      (car (cdr (car held)))
+      (markdown-datatable-held-of file (cdr held)))))
+
+(defun markdown-datatable-end-of (file line ends)
+  "The line after the subtree held in ENDS ((the file, the line of a heading, the line after its subtree) …) for the heading at LINE of FILE."
+  (if (null ends)
+    nil
+    (if (and (string= (car (car ends)) file) (= (car (cdr (car ends))) line))
+      (car (cdr (cdr (car ends))))
+      (markdown-datatable-end-of file line (cdr ends)))))
+
+(defun markdown-datatable-refile-inside-p (task tasks ends)
+  "Whether TASK stands UNDER another of TASKS: another has its file, a line before its own, and a subtree that runs past the line of TASK. ENDS holds (the file, the line of a heading, the line after its subtree) for each of TASKS."
+  (if (null tasks)
+    nil
+    (let* ((other (car tasks))
+           (end (markdown-datatable-end-of (hashmap-get other "file") (hashmap-get other "line") ends)))
+      (if (and (not (markdown-datatable-same-task-p task other))
+               (string= (hashmap-get task "file") (hashmap-get other "file"))
+               (< (hashmap-get other "line") (hashmap-get task "line"))
+               end
+               (< (hashmap-get task "line") end))
+        t
+        (markdown-datatable-refile-inside-p task (cdr tasks) ends)))))
+
+(defun markdown-datatable-refile-outside (tasks)
+  "TASKS (the rows marked, in the order they were marked) without the ones that stand UNDER another of them: a row marked under a marked row moves once, with the outer one, and is not taken on its own. The subtree of each is read where its file is, each file once (markdown-datatable-refile-lines-for); with one task or none, nothing is read."
+  (if (<= (length tasks) 1)
+    tasks
+    (let* ((held (markdown-datatable-refile-lines-for (markdown-datatable-files-of-tasks tasks) (list)))
+           (ends (list))
+           (out (list)))
+      (dolist (task tasks)
+        (let* ((lines (markdown-datatable-held-of (hashmap-get task "file") held))
+               ;; a file that cannot be read holds no lines: a heading that cannot be read as one has no subtree here,
+               ;; and its row is taken on its own
+               (block (if lines (markdown-datatable-block lines (hashmap-get task "line")) nil)))
+          (setq ends (cons (list (hashmap-get task "file")
+                                 (hashmap-get task "line")
+                                 (if block (car block) (+ (hashmap-get task "line") 1)))
+                           ends))))
+      (dolist (task tasks)
+        (if (not (markdown-datatable-refile-inside-p task tasks ends))
+          (setq out (append out (list task)))))
+      out)))
+
+;; ── the prompt ──
+
+(defun markdown-datatable-refile-prompt (rows marked inner)
+  "The first line of the prompt of the refile for ROWS: Refile: ; Refile N rows: when MARKED is t; then, in parentheses and parted by a semicolon, how many rows marked go under those of ROWS (INNER) and how many of the files of ROWS are not open in the editor — their move goes to the disk, where it has no undo."
+  (let ((said (append (if (> inner 0)
+                        (list (concat (markdown-datatable-count-text inner "row" "rows") " under "
+                                      (if (= (length rows) 1) "it" "them") " "
+                                      (if (= inner 1) "goes" "go") " along"))
+                        (list))
+                      (let ((closed (length (markdown-datatable-files-not-open rows))))
+                        (if (> closed 0)
+                          (list (concat (markdown-datatable-count-text closed "file" "files")
+                                        " not open in the editor: no undo"))
+                          (list))))))
+    (concat "Refile"
+            (if marked (concat " " (markdown-datatable-count-text (length rows) "row" "rows")) "")
+            (if (null said) "" (concat " (" (string-join "; " said) ")"))
+            ": ")))
+
+(defun markdown-datatable-refile-open-prompt (rows shown initial asked inner)
+  "Open the prompt of the refile for ROWS over the view: SHOWN on its first line with INITIAL as the input, the table by its name, no require-match, the history of the destinations and the accept of the module. A new prompt reads the headings of a file again (markdown-datatable-refile-headings). The opening is tied to its rows: its accept acts only for the dispatch of its own opening, and it keeps ASKED — the first line without a refusal — and INNER, how many rows marked go under those of ROWS, for what it says after the move."
+  (setq markdown-datatable-refile-headings-read nil)
+  (completing-read shown
+                   "markdown-datatable-refile-table"
+                   nil
+                   nil
+                   initial
+                   markdown-datatable-refile-history-name
+                   "markdown-datatable-refile-accept")
+  (setq markdown-datatable-pending (list (minibuffer-opening) asked inner rows))
+  t)
+
+(defun markdown-datatable-refile ()
+  "Ask for a destination in the minibuffer (R): a file of the folder set, or a file and a heading of it after two colons, with completion; the list of the files is under the input from the start. Enter moves the task under the cursor, with everything under it (its notes and its subtasks), to that file: at its end, or at the end of that heading, one level under it. With tasks marked every marked task moves, in the order they were marked, and the marks are cleared; a task marked under another goes along with it. A file a buffer holds is changed in its buffer, not saved; a file no buffer holds is written on the disk, where there is no undo: the prompt says how many files are not open. A file that changed since the view was built refuses the move. C-g and Escape change nothing."
+  (interactive)
+  (progn (markdown-datatable-drop-count)
+      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+        (message "Not in the datatable")
+        (let* ((marked (markdown-datatable-marked-tasks))
+               (taken (if (> (length marked) 0)
+                        marked
+                        (let ((task (markdown-datatable-task-under-cursor)))
+                          (if task (list task) (list)))))
+               (rows (markdown-datatable-refile-outside taken))
+               (inner (- (length marked) (length rows)))
+               (asked (markdown-datatable-refile-prompt rows (> (length marked) 0) inner)))
+          (if (= (length rows) 0)
+            (message "No task on this line")
+            (markdown-datatable-refile-open-prompt rows asked "" asked inner))))))
+
+;; ── what a move changes: read and checked, nothing written ──
+
+(defun markdown-datatable-refile-cut (file lines buffer tasks)
+  "The cut of each of TASKS in LINES, the lines of FILE (a buffer named BUFFER holding it, or nil): (\"ok\" (the cuts, by the line of their headings, each as (the task, the line of its heading, the line after its subtree, where the cut begins, where it ends, the headings inside as (their line, their level)))) or (\"no\" why). The heading of each task is read in LINES and compared with the one the view scanned: one that is not refuses the whole file before anything is written, and why names the file and the line, with what ends the refusal."
+  (let ((ordered (stable-sort (lambda (a b) (< (hashmap-get a "line") (hashmap-get b "line"))) tasks))
+        (cuts (list))
+        (why nil)
+        (remedy (if buffer
+                  "(the buffer holds changes the view has not read: save it, then g reads the files again)"
+                  "(the file changed since the view was built: g reads it again)")))
+    (while (and (null why) (> (length ordered) 0))
+      (let* ((task (car ordered))
+             (s (hashmap-get task "line"))
+             (block (markdown-datatable-block lines s)))
+        (if (and block (markdown-datatable-heading-there-p (nth s lines) (hashmap-get task "name")))
+          (let* ((cut (markdown-datatable-cut-of lines s (car block)))
+                 ;; a cut never begins inside the one before it
+                 (from (if (> (length cuts) 0) (max (car cut) (nth 4 (car cuts))) (car cut))))
+            (setq cuts (cons (list task s (car block) from (car (cdr cut)) (car (cdr block))) cuts))
+            (setq ordered (cdr ordered)))
+          (setq why (concat (markdown-datatable-refile-spelled file) ": the heading at line "
+                            (number-to-string (+ s 1)) " is not the one the view scanned " remedy)))))
+    (if why (list "no" why) (list "ok" (reverse cuts)))))
+
+(defun markdown-datatable-refile-source-of-row (row sources)
+  "The source among SOURCES that holds ROW (its file), or nil."
+  (if (null sources)
+    nil
+    (if (string= (hashmap-get (car sources) "file") (hashmap-get row "file"))
+      (car sources)
+      (markdown-datatable-refile-source-of-row row (cdr sources)))))
+
+(defun markdown-datatable-cut-of-row (row cuts)
+  "The cut among CUTS whose task is ROW, or nil."
+  (if (null cuts)
+    nil
+    (if (markdown-datatable-same-task-p row (nth 0 (car cuts)))
+      (car cuts)
+      (markdown-datatable-cut-of-row row (cdr cuts)))))
+
+(defun markdown-datatable-refile-sources (files rows)
+  "For each of FILES, what the refile of ROWS cuts there: (\"ok\" (one source by file — a hashmap: the file, the buffer that holds it or nil, its lines, its cuts, and the text of the file after the cut for the disk)) or (\"no\" why). A file that cannot be read, a buffer that is read-only and a heading that is not the one the view scanned refuse the whole refile."
+  (if (null files)
+    (list "ok" (list))
+    (let* ((file (car files))
+           (mine (filter (lambda (task) (string= (hashmap-get task "file") file)) rows))
+           (there (markdown-datatable-source-of file))
+           (buffer (if there (car (cdr there)) nil)))
+      (cond
+        ((null there) (list "no" (concat "the file " (markdown-datatable-refile-spelled file) " cannot be read")))
+        ((and buffer (markdown-datatable-read-only-in buffer))
+         (list "no" (concat (markdown-datatable-refile-spelled file) ": the buffer is read-only")))
+        (t
+         (let* ((lines (string-split (car there) "\n"))
+                (cut (markdown-datatable-refile-cut file lines buffer mine)))
+           (if (string= (car cut) "no")
+             cut
+             (let* ((cuts (car (cdr cut)))
+                    (rest (markdown-datatable-refile-sources (cdr files) rows)))
+               (if (string= (car rest) "no")
+                 rest
+                 (list "ok" (cons (hashmap "file" file
+                                           "buffer" buffer
+                                           "lines" lines
+                                           "cuts" cuts
+                                           "text" (string-join "\n" (markdown-datatable-without-cuts lines cuts 0)))
+                                  (car (cdr rest)))))))))))))
+
+(defun markdown-datatable-refile-under (text lines named spelled)
+  "Where a subtree lands under the heading NAMED in a file of LINES whose text is TEXT: (\"ok\" (the line it is inserted at, the level of that heading)) or (\"no\" why). The destination is the first heading of the file with that name, or with that text without its tags, outside every fenced block; the subtree lands at the end of the subtree of that heading."
+  (let ((heading (markdown-datatable-refile-heading-in (markdown-datatable-scan-text text) named)))
+    (if heading
+      ;; at the end of ITS subtree; when that runs to the end of the file, before the empty line that is the final newline
+      (list "ok" (min (car (markdown-datatable-block lines (hashmap-get heading "line")))
+                      (markdown-datatable-held-lines lines))
+            (hashmap-get heading "level"))
+      (list "no" (concat "no heading of " spelled " is named \"" named "\"")))))
+
+(defun markdown-datatable-at-level (line level)
+  "The heading LINE with LEVEL marks (one to six) in the place of its own: the indent, the blanks after the marks and all the rest as they were, a carriage return at its end kept; nil when LINE is no heading."
+  (let* ((cr (if (string-suffix-p markdown-datatable-carriage-return line) markdown-datatable-carriage-return ""))
+         (body (markdown-datatable-without-cr line)))
+    (if (string-match "^ {0,3}(#{1,6})" body)
+      (concat (substring body 0 (match-beginning 1))
+              (make-string level 35)
+              (substring body (match-end 1))
+              cr)
+      nil)))
+
+(defun markdown-datatable-landed (block places delta cr)
+  "The lines of a subtree, BLOCK, as they land in a file whose lines end with CR (an empty string when they end with a newline alone): the carriage returns of the block go and CR ends each line; every heading of the block — PLACES, as (its line counted from the first of the block, its level) — takes DELTA marks more, never under one and never past six. With nothing to change, BLOCK as it is."
+  (if (and (= delta 0)
+           (string= cr (if (string-suffix-p markdown-datatable-carriage-return (car block))
+                         markdown-datatable-carriage-return
+                         "")))
+    block
+    (let ((at 0)
+          (rest places))
+      (mapcar (lambda (line)
+                ;; the end of PLACES is asked with null: an empty list is truthy here
+                (let* ((level (if (and (not (null rest)) (= (car (car rest)) at)) (car (cdr (car rest))) nil)))
+                  (if level (setq rest (cdr rest)))
+                  (setq at (+ at 1))
+                  (concat (if level
+                            (markdown-datatable-at-level (markdown-datatable-without-cr line)
+                                                         (min 6 (max 1 (+ level delta))))
+                            (markdown-datatable-without-cr line))
+                          cr)))
+              block))))
+
+(defun markdown-datatable-refile-block-of (row sources level cr)
+  "The lines of the subtree of ROW as they land: read from its source among SOURCES at its cut, without the blank lines that end it, with the line ends CR of the destination, its headings shifted so that ROW lands one level under a destination heading of LEVEL (nil at the end of the file: nothing is shifted)."
+  (let* ((source (markdown-datatable-refile-source-of-row row sources))
+         (lines (hashmap-get source "lines"))
+         (cut (markdown-datatable-cut-of-row row (hashmap-get source "cuts")))
+         (s (nth 1 cut)))
+    (markdown-datatable-landed (list-slice lines s (markdown-datatable-trimmed-end lines (nth 2 cut) s))
+                               ;; the heading of the task itself is the first of the places, with those under it
+                               (cons (list 0 (hashmap-get row "level"))
+                                     (mapcar (lambda (place) (list (- (car place) s) (car (cdr place)))) (nth 5 cut)))
+                               (if level (+ 1 (- level (hashmap-get row "level"))) 0)
+                               cr)))
+
+(defun markdown-datatable-join-blocks (blocks cr)
+  "BLOCKS, each a list of lines, one after the other with one blank line — the line CR, as the lines of the destination end — between two."
+  (if (null blocks)
+    (list)
+    (if (null (cdr blocks))
+      (car blocks)
+      (append (car blocks) (list cr) (markdown-datatable-join-blocks (cdr blocks) cr)))))
+
+(defun markdown-datatable-refile-arrive (rows file buffer text place sources spelled named)
+  "What the destination of a refile takes: a hashmap — the file; the buffer that holds it, or nil; the lines inserted; the line they are inserted at (PLACE names it, and the level of the heading they land under, or nothing); the text of the file after the move, for the disk; what is appended when the move is an append (the end of the file, no buffer), else nil; the file as the rows spell it; the heading landed under, or nil; the line each block lands on, one by row, as (the file, the line)."
+  (let* ((lines (string-split text "\n"))
+         (count (length lines))
+         ;; PLACE is ("ok" the line of the insertion, the level of the heading landed under or nothing)
+         (at (nth 1 place))
+         (level (if (null (nth 2 place)) nil (nth 2 place)))
+         (cr (if (and (> count 0) (string-suffix-p markdown-datatable-carriage-return (car lines)))
+               markdown-datatable-carriage-return
+               ""))
+         (blocks (mapcar (lambda (row) (markdown-datatable-refile-block-of row sources level cr)) rows))
+         ;; a blank line parts the first block from the line before it, when there is one and it is not blank
+         (before (and (> at 0) (not (markdown-datatable-blank-line-p (nth (- at 1) lines)))))
+         ;; the blank lines that part the blocks from their neighbours are lines of the destination: they end as its
+         ;; lines do (a carriage return in a file written so)
+         (inserted (append (if before (list cr) (list))
+                           (markdown-datatable-join-blocks blocks cr)
+                           ;; and the last from the line after it
+                           (if (and (< at count) (not (markdown-datatable-blank-line-p (nth at lines))))
+                             (list cr)
+                             (list))))
+         (final (and (> count 0) (string= (nth (- count 1) lines) "")))
+         (landed-at (+ at (if before 1 0))))
+    (hashmap "file" file
+             "buffer" buffer
+             "inserted" inserted
+             "at" at
+             "text" (string-join "\n" (append (list-slice lines 0 at) inserted (list-slice lines at count)))
+             "appended" (if (and (null level) (null buffer))
+                          (if final
+                            (concat (string-join "\n" inserted) "\n")
+                            (concat "\n" (string-join "\n" inserted)))
+                          nil)
+             "spelled" spelled
+             "named" named
+             "landed" (let ((lines-at (list))
+                            (i 0))
+                        (dolist (block blocks)
+                          (setq lines-at (cons (list file (+ landed-at i)) lines-at))
+                          (setq i (+ i (length block) 1)))
+                        (reverse lines-at)))))
+
+(defun markdown-datatable-refile-plan (rows file named)
+  "Everything a refile of ROWS to the file FILE — under the heading NAMED, or at the end of the file when NAMED is nil — will change, read and checked, NOTHING written: (\"ok\" (the destination (markdown-datatable-refile-arrive), the sources (markdown-datatable-refile-sources))) or (\"no\" why). The destination being the file of a row, a file that cannot be read, a buffer that is read-only and a heading that is not the one the view scanned refuse the whole refile."
+  (let ((spelled (markdown-datatable-refile-spelled file))
+        (files (markdown-datatable-files-of-tasks rows)))
+    (cond
+      ((member file files)
+       (list "no" (concat "the destination is the file of the row (a heading is not filed into the file it stands in: "
+                          spelled ")")))
+      (t
+       (let ((there (markdown-datatable-source-of file)))
+         (if (null there)
+           (list "no" (concat "the file " spelled " cannot be read"))
+           (let* ((buffer (if there (car (cdr there)) nil))
+                  (lines (string-split (car there) "\n"))
+                  (place (if named
+                           (markdown-datatable-refile-under (car there) lines named spelled)
+                           (list "ok" (if (and (> (length lines) 0) (string= (nth (- (length lines) 1) lines) ""))
+                                        (- (length lines) 1)
+                                        (length lines))))))
+             (cond
+               ((string= (car place) "no") place)
+               ((and buffer (markdown-datatable-read-only-in buffer))
+                (list "no" (concat spelled ": the buffer is read-only")))
+               (t
+                (let ((sources (markdown-datatable-refile-sources files rows)))
+                  (if (string= (car sources) "no")
+                    sources
+                    (list "ok" (list (markdown-datatable-refile-arrive rows file buffer (car there) place (car (cdr sources)) spelled named)
+                                     (car (cdr sources)))))))))))))))
+
+;; ── the writes ──
+
+(defun markdown-datatable-buffer-splice (a b replacement)
+  "In the buffer that is current, the lines from A up to B (B not counted) are replaced by REPLACEMENT, by ONE call of the primitive. The empty line that ends a buffer whose file ends with a newline is that newline: it is never taken. The primitive takes no EMPTY range at the very end of a buffer (measured), so when the region ends where the text ends the line before it is replaced together with it, and an empty buffer takes what is inserted as it is."
+  (let* ((count (buffer-line-count))
+         ;; whether the last line of the buffer is the empty line of a final newline
+         (final (and (> count 1) (string= (buffer-line (- count 1)) "")))
+         (held (- count (if final 1 0)))
+         (text (string-join "\n" replacement)))
+    (cond
+      ((= held 0) (buffer-insert text))
+      ((= b held)
+       ;; the range ends at the END of the last line of text, never at the start of the empty line after it: a range
+       ;; that ends there takes that line with it, and the file would lose its final newline (measured)
+       (if (> a 0)
+         (buffer-replace-range (- a 1) 0
+                               (- held 1) (length (buffer-line (- held 1)))
+                               (concat (buffer-line (- a 1))
+                                       (if (null replacement) "" "\n")
+                                       text))
+         (buffer-replace-range 0 0 (- held 1) (length (buffer-line (- held 1))) text)))
+      (t
+       ;; the range runs from the start of a line to the start of another: it covers the newline that ends its last
+       ;; line, and the text that replaces it ends with one (nothing, when no line replaces it)
+       (buffer-replace-range a 0 b 0 (if (null replacement) text (concat text "\n")))))))
+
+(defun markdown-datatable-buffer-cut (cuts)
+  "In the buffer that is current, the lines of each cut of CUTS are taken out, the last first: the lines of the cuts before it keep their numbers."
+  (dolist (cut (reverse cuts))
+    (markdown-datatable-buffer-splice (nth 3 cut) (nth 4 cut) (list)))
+  t)
+
+(defun markdown-datatable-without-cuts (lines cuts from)
+  "LINES without the lines of each cut of CUTS (the cuts of markdown-datatable-refile-cut, in their order: where a cut begins is its fourth element and where it ends its fifth)."
+  (if (null cuts)
+    (list-slice lines from (length lines))
+    (append (list-slice lines from (nth 3 (car cuts)))
+            (markdown-datatable-without-cuts lines (cdr cuts) (nth 4 (car cuts))))))
+
+(defun markdown-datatable-edit-buffer (name edits description)
+  "In the buffer NAME, the edits EDITS — a function of no argument, run with that buffer the current one — are ONE step of the history of that buffer, named DESCRIPTION; a step that changes nothing is not recorded. The buffer of the view is the one current again when this ends, whatever happens."
+  (unwind-protect
+    (progn
+      (buffer-switch-silent name)
+      (unwind-protect
+        (progn
+          (undo-begin)
+          (funcall edits))
+        (undo-commit description)))
+    (buffer-switch-silent markdown-datatable-buffer-name)))
+
+(defun markdown-datatable-refile-write (plan)
+  "Carry out a plan of the refile (the answer of markdown-datatable-refile-plan): the DESTINATION first, then each source — a write that fails between the two leaves the text in both places and in none lost. In a buffer the change is one step of the history of that buffer; a destination at the end of a file no buffer holds is APPENDED and its other lines are not rewritten; any other file no buffer holds is written whole."
+  (let ((destination (car plan))
+        (sources (car (cdr plan))))
+    (let ((file (hashmap-get destination "file"))
+          (buffer (hashmap-get destination "buffer")))
+      (if buffer
+        (markdown-datatable-edit-buffer
+          buffer
+          (lambda () (markdown-datatable-buffer-splice (hashmap-get destination "at")
+                                                       (hashmap-get destination "at")
+                                                       (hashmap-get destination "inserted")))
+          (concat "a heading refiled to this file by the datatable"))
+        (if (hashmap-get destination "appended")
+          (append-file file (hashmap-get destination "appended"))
+          (write-file-content file (hashmap-get destination "text")))))
+    (dolist (source sources)
+      (if (hashmap-get source "buffer")
+        (markdown-datatable-edit-buffer
+          (hashmap-get source "buffer")
+          (lambda () (markdown-datatable-buffer-cut (hashmap-get source "cuts")))
+          (concat "a heading refiled from this file by the datatable"))
+        (write-file-content (hashmap-get source "file") (hashmap-get source "text"))))
+    t))
+
+;; ── the scan after the move, and what is said ──
+
+(defun markdown-datatable-root-of (file)
+  "The folder of the set that holds FILE, as the scan the view kept names it; FILE itself when no folder of the scan holds it."
+  (let ((root nil))
+    (dolist (folder markdown-datatable-scanned)
+      (if (and (null root) (member file (nth 3 folder)))
+        (setq root (car folder))))
+    (if root root file)))
+
+(defun markdown-datatable-refile-fresh (plan)
+  "The tasks of each file the plan of a refile changed, read again where the text of the file is now: ((the file, its folder, its tasks) …), the destination first."
+  (let ((files (append (list (hashmap-get (car plan) "file"))
+                      (mapcar (lambda (source) (hashmap-get source "file")) (car (cdr plan)))))
+        (fresh (list)))
+    (dolist (file files)
+      (let ((source (markdown-datatable-source-of file))
+            (root (markdown-datatable-root-of file)))
+        (if source
+          (setq fresh (cons (list file root (markdown-datatable-tasks-of-file root file (car source))) fresh)))))
+    (reverse fresh)))
+
+(defun markdown-datatable-fresh-of (file fresh)
+  "What FRESH ((the file, its folder, its tasks) …) holds for FILE, or nil when it holds nothing."
+  (if (null fresh)
+    nil
+    (if (string= (car (car fresh)) file)
+      (car fresh)
+      (markdown-datatable-fresh-of file (cdr fresh)))))
+
+(defun markdown-datatable-tasks-of-files (tasks files fresh)
+  "TASKS, the tasks of one folder, in the order of FILES: for a file among FRESH, the tasks read again; for any other, those it had in TASKS."
+  (if (null files)
+    (list)
+    (let ((again (markdown-datatable-fresh-of (car files) fresh)))
+      (let ((mine (list)))
+        ;; the tasks the file had are stepped over in TASKS whatever is put in their place; the end of TASKS is asked
+        ;; with null: an empty list is truthy here
+        (while (and (not (null tasks)) (string= (hashmap-get (car tasks) "file") (car files)))
+          (setq mine (cons (car tasks) mine))
+          (setq tasks (cdr tasks)))
+        (append (if again (car (cdr (cdr again))) (reverse mine))
+                (markdown-datatable-tasks-of-files tasks (cdr files) fresh))))))
+
+(defun markdown-datatable-scan-refiled (scanned fresh)
+  "SCANNED, the scan the view kept, after a refile: in each folder the tasks are those of markdown-datatable-tasks-of-files over its files; the folders, what could not be read and the files are as they were."
+  (mapcar (lambda (folder)
+            (list (car folder)
+                  (markdown-datatable-tasks-of-files (car (cdr folder)) (nth 3 folder) fresh)
+                  (nth 2 folder)
+                  (nth 3 folder)))
+          scanned))
+
+(defun markdown-datatable-refile-said (rows inner destination sources)
+  "What the status line says after a refile: how many headings went to which file, under which heading, how many rows marked went along, and in how many buffers not saved."
+  (let* ((unsaved (length (filter (lambda (one) (hashmap-get one "buffer")) (cons destination sources))))
+         (said (append (if (hashmap-get destination "named")
+                         (list (concat "under " (hashmap-get destination "named")))
+                         (list))
+                       (if (> inner 0)
+                         (list (concat (markdown-datatable-count-text inner "row" "rows") " under "
+                                       (if (= (length rows) 1) "it" "them") " went along"))
+                         (list))
+                       (if (> unsaved 0)
+                         (list (concat "in " (markdown-datatable-count-text unsaved "buffer" "buffers")
+                                       " not saved: save " (if (= unsaved 1) "it" "them")
+                                       ", then g reads the files again"))
+                         (list)))))
+    (concat "Refiled: " (markdown-datatable-count-text (length rows) "heading" "headings")
+            " to " (hashmap-get destination "spelled")
+            (if (null said) "" (concat " (" (string-join "; " said) ")")))))
+
+(defun markdown-datatable-refile-carry (rows inner plan)
+  "Carry out the plan of a refile of ROWS (markdown-datatable-refile-write); read the tasks of the files that changed again into the scan the view keeps; clear the marks (the question is answered); draw the view with the cursor on the row of the first task refiled; say what moved."
+  (let ((destination (car plan))
+        (sources (car (cdr plan)))
+        (before markdown-datatable-scanned))
+    (markdown-datatable-refile-write plan)
+    (setq markdown-datatable-scanned (markdown-datatable-scan-refiled before (markdown-datatable-refile-fresh plan)))
+    (setq markdown-datatable-marks (list))
+    (if (string= (buffer-current) markdown-datatable-buffer-name)
+      (markdown-datatable-draw t (markdown-datatable-task-in (markdown-datatable-scanned-tasks)
+                                                            (hashmap "file" (hashmap-get destination "file")
+                                                                     "line" (car (cdr (car (hashmap-get destination "landed")))))))
+      nil)
+    (message (markdown-datatable-refile-said rows inner destination sources))
+    t))
+
+;; ── the accept ──
+
+(defun markdown-datatable-refile-ready (value rows)
+  "What it takes to refile ROWS to the destination VALUE: (\"ok\" the plan (markdown-datatable-refile-plan)) or (\"no\" why). Everything is read here, and nothing is written."
+  (let ((read (markdown-datatable-refile-read value)))
+    (if (string= (car read) "no")
+      read
+      (markdown-datatable-refile-plan rows (car (cdr read)) (car (cdr (cdr read)))))))
+
+(defun markdown-datatable-refile-accept (value)
+  "One answer of the prompt of the refile, for the rows of its own opening (a call by hand moves nothing). An answer refused — one that names no file or no heading, whose destination is the file of a row, whose rows changed since the view was built — opens the prompt again with the answer as the input and why on its first line: nothing moves, the marks stay, and the answer leaves the history. Any other answer moves every row with its subtree and clears the marks."
+  (let ((pending (markdown-datatable-take-pending)))
+    (if pending
+      (let ((asked (nth 0 pending))
+            (inner (nth 1 pending))
+            (rows (nth 2 pending))
+            (ready nil))
+        (setq ready (markdown-datatable-refile-ready value rows))
+        (if (string= (car ready) "no")
+          (progn
+            (minibuffer-history-drop-last markdown-datatable-refile-history-name)
+            (markdown-datatable-refile-open-prompt rows (concat "Refused: " (car (cdr ready)) " — " asked) value asked inner))
+          (markdown-datatable-refile-carry rows inner (car (cdr ready)))))
       nil)))
 
 (provide "markdown-commands/datatable")

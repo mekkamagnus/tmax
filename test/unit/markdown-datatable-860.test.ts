@@ -214,16 +214,16 @@ afterAll(() => removeFixture(folder));
 // ── the keys (C-1) ──────────────────────────────────────────────────────────────────────────────────────────
 
 describe("#860: the keys t, x and X join the view (C-1)", () => {
-  test("the keymap of the view holds the twenty-three keys of its own, t, x and X among them, each a name a press gives and to ONE command of the module", async () => {
+  test("the keymap of the view holds the twenty-four keys of its own (the one of the refile since), t, x and X among them, each a name a press gives and to ONE command of the module", async () => {
     const ed = await editor();
     open(ed);
     const own = (js(ed, `(${M}/markdown-datatable-keys)`) as string[][]).map(([key]) => key!);
-    expect(own.length).toBe(23);
-    expect(new Set(own).size).toBe(23);
+    expect(own.length).toBe(24); // twenty-four since the refile
+    expect(new Set(own).size).toBe(24);
     for (const key of ["t", "x", "X"]) expect(own, key).toContain(key);
     const bound = js(ed, '(mapcar (lambda (entry) (nth 0 entry)) (keymap-bindings-local (editor/keymaps/buffer-keymap "*Datatable*")))') as string[];
     const ofTheView = bound.filter((key) => String((js(ed, `(key-binding-resolve ${lit(key)})`) as string[])[3]).startsWith("(editor/commands/markdown/datatable/markdown-datatable-") && !String((js(ed, `(key-binding-resolve ${lit(key)})`) as string[])[3]).includes("not-a-key"));
-    expect(ofTheView.length).toBe(23);
+    expect(ofTheView.length).toBe(24);
     for (const [key, command] of [["t", "edit-tags"], ["x", "mark"], ["X", "unmark"]] as const) {
       const answer = js(ed, `(key-binding-resolve ${lit(key)})`) as string[];
       expect(answer, key).not.toBe(null);
@@ -265,7 +265,7 @@ describe("#860: the keys t, x and X join the view (C-1)", () => {
     const page = lines(ed);
     expect(page[0]).toBe("The datatable: every key of the view");
     for (const key of ["t", "x", "X"]) expect(page.some((line) => line.startsWith(key.padEnd(13))), key).toBe(true);
-    expect(page.filter((line) => /^.{13}\S/.test(line)).length).toBe(23 + 3);
+    expect(page.filter((line) => /^.{13}\S/.test(line)).length).toBe(24 + 3); // twenty-four keys since the refile
     expect(page.some((line) => line.startsWith("t".padEnd(13)) && line.includes("Enter writes them to the heading"))).toBe(true);
     await ed.handleKey("q");
     const doc = js(ed, '(major-mode-description "datatable")') as string;
