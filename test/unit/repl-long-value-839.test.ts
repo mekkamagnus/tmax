@@ -543,21 +543,36 @@ describe("#839 piece 3, item 5 — a long value printed over several lines in th
     const start = manual.indexOf("@node The Buffer of the REPL");
     expect(start).toBeGreaterThanOrEqual(0); // the row proves its own setup: the section is there
     const section = manual.slice(start, manual.indexOf("@node ", start + 1));
-    for (const word of ["tlisp-repl-pretty-print", "tlisp-repl-pretty-print-toggle", "format-value"]) expect(section.includes(word)).toBe(true);
+    // each name as the manual marks it: the switch ALONE (the name of the command holds the name of the switch: a search for the one
+    // alone would be answered by the other), the command named as the command that turns it, the formatter named
+    expect([
+      section.includes("The switch is the variable @code{tlisp-repl-pretty-print}"),
+      section.includes("@kbd{M-x} @code{tlisp-repl-pretty-print-toggle} turns it off"),
+      section.includes("@code{format-value}"),
+    ]).toEqual([true, true, true]);
     const info = join(root, "docs/tmax/tmax.info");
     expect(existsSync(info)).toBe(true);
     const built = readFileSync(info, "utf8");
-    for (const word of ["tlisp-repl-pretty-print", "tlisp-repl-pretty-print-toggle", "format-value"]) expect({ word, built: built.includes(word) }).toEqual({ word, built: true });
+    expect([
+      built.includes("variable ‘tlisp-repl-pretty-print’"),
+      built.includes("‘tlisp-repl-pretty-print-toggle’ turns it off"),
+      built.includes("format-value"),
+    ]).toEqual([true, true, true]);
   }, 60_000);
 
-  test("C-13 the reference of the language says the third argument of editor-eval-tlisp, and its built file holds it", async () => {
+  test("C-13 the reference of the language names the third argument on the line of the signature of editor-eval-tlisp and says the key it adds; its built file holds the signature", async () => {
     const root = join(import.meta.dir, "..", "..");
     const reference = readFileSync(join(root, "docs/tmax/tlisp.texinfo"), "utf8");
     const start = reference.indexOf("@deffn Function editor-eval-tlisp");
     expect(start).toBeGreaterThanOrEqual(0); // the row proves its own setup: the entry is there
     const entry = reference.slice(start, reference.indexOf("@end deffn", start));
-    for (const word of ["with-value", "object"]) expect({ word, said: entry.includes(word) }).toEqual({ word, said: true });
+    expect([
+      reference.slice(start, reference.indexOf("\n", start)),
+      entry.includes("@code{object}"),
+      entry.includes("@var{with-value}"),
+    ]).toEqual(["@deffn Function editor-eval-tlisp form &optional filename with-value", true, true]);
     const built = readFileSync(join(root, "docs/tmax/tlisp.info"), "utf8");
-    expect({ reference: built.includes("with-value"), object: built.includes("object") }).toEqual({ reference: true, object: true });
+    expect(built).toContain("-- Function: editor-eval-tlisp form &optional filename with-value");
+    expect(built).toContain("(editor-eval-tlisp \"(+ 1 2)\" \"p5.tlisp\" t)");
   }, 60_000);
 });
