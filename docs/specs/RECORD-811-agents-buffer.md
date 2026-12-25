@@ -12,18 +12,18 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-6 | MAJOR | "when the table has answered, (terminal-facts-last) answers the facts built from it"; **C-8** "an agent that started is on the buffer". No row can go red if src/editor/api/agent-ops.ts:328 (last = answer) is deleted. The stub at test/unit/agent-buffer-811f.test.ts:104-108 answers the table a synchro fixed after round 1: the row sees the line (red-f1-m5.log, the mutant applied by hand) |
-| F-2 | 1 | C-8 | MAJOR | "Two chains are never armed." The row named for it (test/unit/agent-buffer-811f.test.ts:633-647) ends in expect(true).toBe(true), after two waits that pass as well with five chains. GRADE/811f/logs/walk-M7.log: with the test of the generation removed (src/tlisp/core/agents/buffer.tlisp:100), 21 pass fixed after round 1: the counting row (red-f2-gen.log, the mutant applied by hand) |
-| F-3 | 1 | none (the papers of the walk) | MINOR | GRADE/811f/walk-mrest.log says 15 KILLED; nine are killed by their rows. In every walk-M*.log the two C-4 rows (test :391, :422) are red before any mutant is seen. Under the walk's TMPDIR=/tmp/tw811f-XXXXXX the folder is 40 characters or fewer, nothing is abbreviated, and the rows expect .../<name>/ fixed after round 1: the mutants replaced and the walk under the trio of the suite |
-| F-4 | 1 | C-11 | MAJOR | "The suite compared by name with main; every NEW name run alone on the head and read." The record says the suite and the sweep are "none yet", and no log of the suite is under GRADE/811f/logs/. The file of rows whole has no plain green logged on the head. The last is readers-2.log at fe37a3ae with t the chain of the end runs on the head of the fixes (its numbers in the section of round 2) |
-| F-5 | 1 | C-8 | MINOR | "A tick does no work while a prompt is open." buffer.tlisp:121-125 asks for the read of the table before the guard of :126. With a prompt open and the table agent-read-ms old, a tick starts ps in its child and runs the form when it answers. The row (test :606-629) holds 300 ms after the opening, und fixed after round 1: the tick's own guard already blocks the ask; its row pins it |
-| F-6 | 1 | none (the Design and Q-3 (a) of the spec, the manual) | MINOR | Both say "n, p, g, Enter, k arm the timer again". Only agent-buffer-refresh, -next and -prev call agent-buffer-live (buffer.tlisp:286, 309, 315). agent-buffer-enter (:289) and agent-buffer-end (:360) arm nothing. After a k answered n on a buffer whose timer stopped (left by another key than q, come  fixed after round 1: Enter and k call agent-buffer-live (red on the head before: rows-15-red) |
-| F-7 | 1 | C-7 | MINOR | "one that did not is not [read again]"; **C-8** "at most ONE changed agent is read again". state.tlisp:462, 481: every call replaces the kept states with the agents of that call alone. (agent-of-terminal id), the re-read of k at buffer.tlisp:388, is a call with one fact. Every other agent then has n fixed after round 1: the kept states merged (red on the head before; red-f7-merge.log with the merge removed) |
-| F-8 | 1 | C-9 | MINOR | Met as written, at the median. Two lines remain. A budget of one frame in one second is a sum, and the reading of a sum is the mean. In c9-probe.log the mean of the 26 changed ticks at 8 agents is 17.1 ms (60 × is 1026 ms of 1000; 14.1 ms without the three of 33 to 44.5). The worst tick that changes fixed after round 1: the docstring corrected; the mean beside the median below |
-| F-9 | 1 | C-7 | MINOR | "a progress or a program that changed is read again". The rows (test :299-301) change a screen and a title only. The progress and the programs of the key (state.tlisp:440-443) have no row. The row that would see it: feed an OSC 9;4 alone, or change the given table so the terminal runs another progra fixed after round 1: the rows of the progress and of the programs (red-f9-progress.log with the progress dropped) |
-| F-10 | 1 | C-3 | MINOR | "a terminal that ended starts nothing and the status line says so". The row (test :362-372) ends a terminal that has no view. With its view still in the buffer list, agent-buffer-view-of (buffer.tlisp:147-151) answers it. Enter then shows the view of a terminal that ended, and nothing says so. The r fixed after round 1: a terminal that ended refused before its view (red on the head before) |
-| F-11 | 1 | C-10, the text of the manual | MINOR | The entry RET of the new section of docs/tmax/tmax.texinfo says "On the first line of the buffer nothing happens". The code (buffer.tlisp:304) and the reference say the status line says No agent on this line. In the same file, the two rows of C-10 (test :680-757) have no red on main: red-on-main-1.l fixed after round 1: the sentence of the item RET corrected; the row of C-10 holds it |
-| F-12 | 1 | none (a line of the record) | MINOR | round-1-red-on-main-1.log ends "WARNING: 1 process was not signalled by pid and may be alive". It is a process of the red on the copy of main, and no paper says it ended.  2. **One line by criterion**  C-1: MET C-2: MET fixed after round 1: the line under M-15 below |
+| F-1 | 1 | C-6, C-8 | MAJOR | C-6 "when the table has answered, `(terminal-facts-last)` answers the facts built from it"; C-8 "an agent that started is on the buffer" - The stub at `test/unit/agent-buffer-811f.test.ts:104-108` answers the table a synchronous read answered last. - In the C-8 row… | fixed after round 1: the row that sees the line keeping the table of the background read; red with the line removed by hand (red-f1-m5.log) |
+| F-2 | 1 | C-8 | MAJOR | C-8 "Two chains are never armed." The row named for it (`test/unit/agent-buffer-811f.test.ts:633-647`) ends in `expect(true).toBe(true)`, after two waits that pass as well with five chains - `GRADE/811f/logs/walk-M7.log`: with the test of the generation removed… | fixed after round 1: the row counts the looks of the screens; red with the test of the generation removed by hand (red-f2-gen.log) |
+| F-3 | 1 | none | MINOR | none (the papers of the walk) - In every `walk-M*.log` the two C-4 rows (test `:391`, `:422`) are red before any mutant is seen. Under the walk's `TMPDIR=/tmp/tw811f-XXXXXX` the folder is 40 characters or fewer, nothing is abbreviated, and the rows expect `.../<name>/alpha`.… | fixed after round 1: M1, M3 and M8 replaced; the walk under the trio of the suite and restore by copy; the file under a long temp folder (rows-18-longtmp-green) |
+| F-4 | 1 | C-11 | MAJOR | C-11 "The suite compared by name with main; every NEW name run alone on the head and read." - The record says the suite and the sweep are "none yet", and no log of the suite is under `GRADE/811f/logs/`. - The file of rows whole has no plain green logged on the head. The last… | fixed after round 1: the chain of the end (the section The chain of the end before round 2) |
+| F-5 | 1 | C-8 | MINOR | C-8 "A tick does no work while a prompt is open." `buffer.tlisp:121-125` asks for the read of the table before the guard of `:126` - With a prompt open and the table `agent-read-ms` old, a tick starts `ps` in its child and runs the form when it answers. - The row (`test… | refuted by measurement: the guard of the tick blocks the ask; the row pins the criterion (rows-r2-red-3.log) |
+| F-6 | 1 | none | MINOR | none (the Design and Q-3 (a) of the spec, the manual) - Only `agent-buffer-refresh`, `-next` and `-prev` call `agent-buffer-live` (`buffer.tlisp:286`, `309`, `315`). `agent-buffer-enter` (`:289`) and `agent-buffer-end` (`:360`) arm nothing. - After a `k` answered `n` on a… | fixed after round 1: Enter and k arm the timer; red on the head before (rows-15-red.log) |
+| F-7 | 1 | C-7, C-8 | MINOR | C-7 "one that did not is not [read again]"; C-8 "at most ONE changed agent is read again" - `(agent-of-terminal id)`, the re-read of `k` at `buffer.tlisp:388`, is a call with one fact. - Every other agent then has no kept state, and the look that follows (`:398`, or the next… | fixed after round 1: the kept states of the agents not in a call are kept; red on the head and with the merge removed by hand (red-f7-merge.log) |
+| F-8 | 1 | C-9 | MINOR | C-9 - A budget of one frame in one second is a sum, and the reading of a sum is the mean. In `c9-probe.log` the mean of the 26 changed ticks at 8 agents is 17.1 ms (60 × is 1026 ms of 1000; 14.1 ms without the three of 33 to 44.5). The worst tick that changes nothing at 8… | fixed after round 1: the docstring says the numbers under the lock; the mean beside the median in the record |
+| F-9 | 1 | C-7 | MINOR | C-7 "a progress or a program that changed is read again" - The row that would see it: feed an OSC 9;4 alone, or change the given table so the terminal runs another program. The count of patterns is more than 0. | fixed after round 1: the rows of a changed progress and of changed programs; red with the progress dropped by hand (red-f9-progress.log) |
+| F-10 | 1 | C-3 | MINOR | C-3 "a terminal that ended starts nothing and the status line says so" - With its view still in the buffer list, `agent-buffer-view-of` (`buffer.tlisp:147-151`) answers it. Enter then shows the view of a terminal that ended, and nothing says so. - The row that would see it:… | fixed after round 1: a terminal that ended is refused before its view; red on the head before (rows-15-red.log) |
+| F-11 | 1 | C-10 | MINOR | C-10, the text of the manual - In the same file, the two rows of C-10 (`test :680-757`) have no red on main: `red-on-main-1.log` holds 21 rows. Their first red (`rows-c10-1.log`, `-2`) is by their own pattern. | fixed after round 1: the item RET of the manual and the row of C-10; tmax.info rebuilt |
+| F-12 | 1 | none | MINOR | none (a line of the record) 2. **One line by criterion** - C-1: MET - C-2: MET - C-3: MET — finding 10 is MINOR - C-4: MET - C-5: MET - C-6: NOT MET — finding 1 (the code is right; no row can fail) - C-7: MET — findings 7, 9 are MINOR - C-8: NOT MET — findings 1, 2 (findings… | fixed after round 1: the record says the pid was read and is gone (under the cost outside the lock) |
 
 ## Measured before round 1
 
@@ -231,13 +231,51 @@ walk restores by COPY (never `checkout --`, the rule of the table of CLAUDE.md).
   ask; `rows-r2-red-3.log`). The row stays as the pin of the criterion. The reader of the code (the grader and the
   coach) read the ask of `agent-buffer-step` without the guard of its caller.
 
-### Round 2
+### The chain of the end before round 2 (F-4; on `af2ab91c`, one take 17:30:03 to 18:25:10)
+
+- **The full unit suite** (`GRADE/811f/landing/r2-chain-suite.log`; the load 15.36 38.51 49.23 at the start of the
+  take, 15 to 49 while it ran): 10498 pass, 35 fail, 10544 tests across 522 files. [2811.69s]. 
+- **The sweep** (`r2-chain-sweep.log`): 69 passed, 1 failed; the one failure is `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, at its step of the
+  launcher inside the repository — the failure known on main (RECORD-839-repl-long-value and RECORD-900 say so
+  of the sweeps of the last two landings).
+- **The three typechecks** under the lock: typecheck:src exit 0 at 18:23:46; typecheck:test exit 0 at 18:24:04; typecheck exit 0 at 18:24:35.
+- **The compare by name** with the baseline of `029398ec` (`r2-compare-029398ec.log`; the baseline
+  `tmax-lead-captures/baselines/029398ec894d75f2847d1bb8eccaf7ea4c9b3c24.json`, made from a run of the suite of
+  main under the lock with the bound of 3 h — `GRADE/811f/logs/baseline-suite-029398ec-first.log`: 10469 pass,
+  32 fail; the maker's own run is ended by the bound of 40 minutes of the runner and writes nothing):
+  **23 as on main, 12 new, 9 gone; 12 ran alone, 0 of them red, 10 named with the separator of the log made wide** (the alone runs on the tree of main).
+- **Each NEW name alone on the head** (`GRADE/811f/logs/round-2-new-alone.log`; the load 35 to 55 while it ran):
+  the eight files of the twelve names — `reconnect-tui.test.ts`: 11 pass, 8 fail; `hscroll-497-client.test.ts`: 21 pass, 3 fail; `completion-at-point-client-807.test.ts`: 13 pass, 0 fail; `agent-state-manifest-811b.test.ts`: 39 pass, 0 fail; `bench-harness.test.ts`: 8 pass, 0 fail; `interactive.test.ts`: 8 pass, 1 fail; `heavy-run.test.ts`: 52 pass, 0 fail; `agent-buffer-811f.test.ts`: 32 pass, 0 fail.
+- **Each red file alone on the tree of main, under the same load** (`round-2-new-alone-main.log`, the clone
+  `029398ec`): `reconnect-tui.test.ts`: 13 pass, 6 fail; `hscroll-497-client.test.ts`: 19 pass, 5 fail; `interactive.test.ts`: 9 pass, 0 fail.
+- **Read by name** (the twelve, by their file in the compare's log). **Seven are rows of the real client of other
+  pieces** — `reconnect-tui` (#301) 1, `hscroll-497-client` (#497) 4, `completion-at-point-client-807`
+  (#807) 2 — red under the load on the head and on the tree of main with other names of the same timed rows
+  (`reconnect-tui`: 8 fails alone on the head, 6 on the tree of main;
+  `hscroll-497-client`: 3 and 5; the file of #807 is green alone on the head): not of this
+  piece. **Three are rows of other pieces, green alone on both trees**: `agent-state-manifest-811b` (the C-6 of
+  piece 1b), `bench-harness` (CHORE-84) and `heavy-run` (#630).
+**Two ARE of this piece, and neither is the load:**
+  1. `C-1 … through the real client`: under the long temp folder of the suite the FOLDER of the row is cut at the
+     right edge of the screen and the name of the vault is not on it — the class of F-3, in the half through the
+     real client. Reproduced OUTSIDE the suite under a folder of 133 bytes (`rows-17-longtmp-red.log`: 31 pass, 1
+     fail), fixed by class (the row reads the folder as the screen shows it: a prefix of the folder of the vault,
+     whatever the length of the path), green under the same folder (`rows-18-longtmp-green.log`: 32 pass, 0 fail).
+  2. `interactive.test.ts`, "callable-command-details with interactive-only excludes stdlib + internal helpers":
+     the piece adds seven commands, 296 → 303, and the row keeps the interactive commands under 300 (its ceiling,
+     raised by #198 when the surface grew). Read on the head: Received 303. The ceiling is raised to 400 as #198
+     raised it (`round-2-interactive-green.log`: 9 pass, 0 fail); the guard of the row is "filtered << full".
+- **The lesson for the walk and every run alone** (#506 round 7, skipped by this tab until the suite said it): a
+  file that makes sockets runs once under a temp folder as long as the wrapper's before it is called green.
+  `GRADE/811f/one-here.ts` takes `LONG_TMP=1` now (133 bytes) and `ONE_TREE=<a checkout>`.
+
+## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-- **Full unit suite:** none yet.
-- **Sweep:** none yet.
-- **Mutations:** none yet.
-- **Typechecks:** none yet.
+- **Full unit suite:** once under the lock on `af2ab91c` (17:30:03 to 18:16:56): 10498 pass, 35 fail; compared by name with the baseline of `029398ec`: 23 as on main, 12 new, 9 gone; 12 ran alone, 0 of them red, 10 named with the separator of the log made wide. The two names of this piece are fixed (the section "The chain of the end before round 2"); the section of the landing holds the run on the head that lands.
+- **Sweep:** once under the lock (69 passed, 1 failed): `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, the failure known on main.
+- **Mutations:** the walk of 15 mutants on `e1282eae` (`GRADE/811f/walk-mrest.log`): 15 killed, none stood — read by the grader of round 1 (F-3): five were killed by a pair of rows red beside any mutant under the walk's short temp folder, two changed no behaviour, one broke its file; the list is corrected (M1, M3, M8) and the walk runs again on the head of the fixes (the section of the landing holds it).
+- **Typechecks:** clean on `af2ab91c` (`typecheck-r2-*.log`) and under the lock in the chain: typecheck:src exit 0 at 18:23:46; typecheck:test exit 0 at 18:24:04; typecheck exit 0 at 18:24:35.
 - **Landing:** none yet.

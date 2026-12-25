@@ -123,7 +123,9 @@ test('callable-command-details with interactive-only excludes stdlib + internal 
     // #198: ceiling bumped — the interactive command surface grew with the
     // fikra (SPC a *) and markdown feature landings; the GUARD is
     // filtered << full (the 1,164 stdlib explosion), not an exact count.
-    expect(filtered).toBeLessThan(300); // 207 today (#249: interactive-only; was 234 with the key-bound arm)
+    // The ceiling is raised when the interactive surface grows: 303 since #811 piece 5 (the seven commands of the
+    // buffer of the agents; 296 on main before it).
+    expect(filtered).toBeLessThan(400); // 303 today (#249: interactive-only; was 234 with the key-bound arm)
     // Stdlib and internal helpers are excluded.
     for (const name of ['car', 'cdr', 'string-join', 'mapcar', '+']) {
       expect(inFiltered(editor, name)).toBe(false);

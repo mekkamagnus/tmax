@@ -1026,7 +1026,13 @@ describe("#811 piece 5 — through the REAL client", () => {
         // C-2 through the real client: the header and the row (the program, its state, the view, the folder)
         const shown = rowsOf(frame);
         expect(shown.some((row) => /Agents: 1\b/.test(row)), name).toBe(true);
-        expect(shown.some((row) => /claude\s+\w+\s+\*terminal\*/.test(row) && row.includes("l811f-va")), name).toBe(true);
+        // the folder of the row: as the screen shows it, a PREFIX of the folder of the vault (the row is cut at the
+        // right edge of the screen: under a long temp folder the name of the vault is not on it)
+        const folder = realpathSync(vault!);
+        const rowOfTheAgent = shown.find((row) => /claude\s+\w+\s+\*terminal\*/.test(row)) ?? "";
+        const folderShown = rowOfTheAgent.slice(rowOfTheAgent.indexOf("*terminal*") + "*terminal*".length).trimStart();
+        expect([name, folder.startsWith(folderShown), folderShown.length], name).toEqual([name, true, folderShown.length]);
+        expect(folderShown.length, name).toBeGreaterThan(8);
         expect(await made.evalIn("(buffer-current)")).toContain("*Agents*");
         // q closes the buffer
         mark = client.mark();
