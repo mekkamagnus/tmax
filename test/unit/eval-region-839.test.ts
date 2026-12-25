@@ -1,10 +1,11 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEditorFixture, executeTlisp, minibufferRowText, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { privateHomePerRow } from "../helpers/private-home.ts";
 import { FileSystemImpl } from "../../src/core/filesystem.ts";
 import { Either } from "../../src/utils/task-either.ts";
+import { valueToString } from "../../src/tlisp/values.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 
 /**
@@ -52,7 +53,7 @@ interface Session {
   ev: (code: string) => unknown;
   /** The answer of a form, or `ERROR ` and its message. */
   answer: (code: string) => unknown;
-  /** Types KEYS one after the other. */
+  /** Types KEYS one after the other; a string of digits and one letter (`"3j"`) is typed character by character. */
   keys: (keys: string[]) => Promise<void>;
 }
 const n = (times: number, key: string): string[] => Array.from({ length: times }, () => key);
@@ -84,17 +85,17 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
   afterEach(async () => { for (const fixture of fixtures) await fixture.dispose(); home.leave(); });
 
   /** A new editor on the file PATH, written with CONTENT before it is opened: the major mode lisp, the cursor at (0, 0). The row proves its own setup. */
-  const onFile = async (path: string, content: string): Promise<Session> => {
+  const onFile = async (path: string, content: string, mode = "lisp"): Promise<Session> => {
     writeFileSync(path, content);
     const fixture = await createEditorFixture({ initialContent: "", bufferName: "start.txt", filesystem: new FileSystemImpl() });
     fixtures.push(fixture);
     const ed = fixture.editor;
     const ev = (code: string): unknown => plain(executeTlisp(ed, code));
     const answer = (code: string): unknown => { const r = ed.getInterpreter().execute(code); return Either.isLeft(r) ? `ERROR ${r.left.message}` : plain(r.right); };
-    const s: Session = { ed, ev, answer, keys: async (keys) => { for (const k of keys) await ed.handleKey(k); } };
+    const s: Session = { ed, ev, answer, keys: async (keys) => { for (const k of keys) { for (const one of /^\d*[a-zA-Z]$/.test(k) && k.length > 1 ? k.split("") : [k]) await ed.handleKey(one); } } };
     ev('(require-module "editor/commands/eval")');
     ev(`(find-file-open "${path}")`);
-    expect([ev("(buffer-filename)"), ev("(major-mode-get)"), ev("(cursor-line)"), ev("(cursor-column)")]).toEqual([path, "lisp", 0, 0]);
+    expect([ev("(buffer-filename)"), ev("(major-mode-get)"), ev("(cursor-line)"), ev("(cursor-column)")]).toEqual([path, mode, 0, 0]);
     return s;
   };
   const file = (name = "a.tlisp"): string => join(home.path(), name);
@@ -115,46 +116,50 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
     expect(said(s)).toEqual({ state: ["visual", file(), 3, 0, [3, 6, 3, 0, "char"]], status: "=> 2", last: "[info] => 2" });
   });
 
-  test("C-1 a selection of two lines: the first from its column to the end of the line, the last to its end column (a form on the first line beyond the selection is not read)", async () => {
+  test("C-1 a selection of two lines: the first from its column to the end of the line, the last to the end of that line (a form on the first line beyond the selection is not read)", async () => {
     const s = await onFile(file(), FILE);
-    await s.keys(["2j", ...n(9, "l"), "v", "j", ...n(6, "l")]);
-    expect(state(s)).toEqual(["visual", file(), 3, 6, [2, 9, 3, 6, "char"]]); // the row proves its own setup
+    await s.keys(["2j", ...n(9, "l"), "v", "j"]);
+    // in the visual state the cursor stands one column past the last character of a line: the text is read to the end of that line
+    expect(state(s)).toEqual(["visual", file(), 3, 7, [2, 9, 3, 7, "char"]]); // the row proves its own setup
     await s.keys(["Z"]);
     // (* 2 5) then (+ 1 1): the value of the last; the (+ 40 2) before the selection is not read
-    expect(said(s)).toEqual({ state: ["visual", file(), 3, 6, [2, 9, 3, 6, "char"]], status: "=> 2", last: "[info] => 2" });
+    expect(said(s)).toEqual({ state: ["visual", file(), 3, 7, [2, 9, 3, 7, "char"]], status: "=> 2", last: "[info] => 2" });
   });
 
-  test("C-1 a line-wise selection reads whole lines, forward and with the anchor below the cursor", async () => {
+  test("C-1 a line-wise selection reads whole lines", async () => {
     const s = await onFile(file(), FILE);
-    await s.keys(["2j", ...n(3, "l"), "V", "j"]);
-    expect(state(s)).toEqual(["visual", file(), 3, 0, [2, 3, 3, 0, "line"]]); // the row proves its own setup
+    await s.keys(["2j", "V", "j"]);
+    expect(state(s)).toEqual(["visual", file(), 3, 0, [2, 0, 3, 0, "line"]]); // the row proves its own setup
     await s.keys(["Z"]);
-    const first = said(s);
-    expect(first.status).toBe("=> 2");
-    expect(first.state).toEqual(["visual", file(), 3, 0, [2, 3, 3, 0, "line"]]);
-    await s.keys(["Escape", "j", "V", "k"]);
+    // the lines 3 and 4: (+ 40 2) (* 2 5), then (+ 1 1): the value of the last
+    expect(said(s)).toEqual({ state: ["visual", file(), 3, 0, [2, 0, 3, 0, "line"]], status: "=> 2", last: "[info] => 2" });
+  });
+
+  test("C-1 a line-wise selection with the anchor below the cursor reads the same whole lines", async () => {
+    const s = await onFile(file(), FILE);
+    await s.keys(["4j", "V", "k", "k"]);
     expect(state(s)).toEqual(["visual", file(), 2, 0, [4, 0, 2, 0, "line"]]); // the row proves its own setup: the anchor on the line below
     await s.keys(["Z"]);
-    // the lines 2 to 4: (+ 40 2) (* 2 5), (+ 1 1) and the defun; the value of the last is the name the defun defines
+    // the lines 3 to 5: (+ 40 2) (* 2 5), (+ 1 1) and the defun; the value of the last is the name the defun defines
     expect(said(s)).toEqual({ state: ["visual", file(), 2, 0, [4, 0, 2, 0, "line"]], status: "=> zz-region-fn-839", last: "[info] => zz-region-fn-839" });
   });
 
   test("C-1 a block-wise selection reads each line from the left edge to the right edge; a column past the end of a line is the end of that line", async () => {
     const s = await onFile(file(), ["11 22 33", "4444", "55 66 77", ""].join(NL));
-    await s.keys([CV, "j", "j", ...n(2, "l")]);
+    await s.keys([...n(3, "l"), CV, "j", "j", ...n(2, "l")]);
     expect(state(s)).toEqual(["visual", file(), 2, 5, [0, 3, 2, 5, "block"]]); // the row proves its own setup
     await s.keys(["Z"]);
     // 22 , then 4 (the line has four characters: columns 4 and 5 are past its end), then 66
     expect(said(s)).toEqual({ state: ["visual", file(), 2, 5, [0, 3, 2, 5, "block"]], status: "=> 66", last: "[info] => 66" });
   });
 
-  test("C-1 a line of a block shorter than its left edge gives an empty line", async () => {
-    const s = await onFile(file(), ["11 22 33", "4", "55 66 77", ""].join(NL));
-    await s.keys([CV, "j", "j", ...n(2, "l")]);
-    expect(state(s)).toEqual(["visual", file(), 2, 5, [0, 3, 2, 5, "block"]]); // the row proves its own setup
+  test("C-1 a line of a block that ends before its left edge gives an empty line: a closing parenthesis on that line is not read", async () => {
+    const s = await onFile(file(), ["11 22 33", ")", "55 66 77", ""].join(NL));
+    await s.keys([...n(3, "l"), CV, "j", "j", ...n(2, "l")]);
+    expect(state(s)).toEqual(["visual", file(), 2, 3, [0, 3, 2, 3, "block"]]); // the row proves its own setup: the cursor of the block stops after the shortest line
     await s.keys(["Z"]);
-    // the line of one character stands left of the column 3: nothing of it is in the block
-    expect(said(s)).toEqual({ state: ["visual", file(), 2, 5, [0, 3, 2, 5, "block"]], status: "=> 66", last: "[info] => 66" });
+    // the column 3 of the lines 1 and 3 (2, then 6); the line 2 ends before that column: nothing of it is in the block
+    expect(said(s)).toEqual({ state: ["visual", file(), 2, 3, [0, 3, 2, 3, "block"]], status: "=> 6", last: "[info] => 6" });
   });
 
   test("C-1 the text is read, never written: the buffer keeps its text, its flag of modification and the list of the buffers", async () => {
@@ -248,8 +253,9 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
 
   test("C-4 a form that fails: the forms before it ran, those after it did not, and the error says its place in the buffer", async () => {
     const s = await onFile(file(), FILE);
+    await s.keys(["1j", "V", "Z", "Escape"]); // the defvar of the buffer: the variable is defined
     // the lines 6 to 10: the value set to 5, read, (+ 1 1), the name that is not defined, the value set to 99
-    await s.keys(["5j", "V", "j", "j", "j", "j", "Z"]);
+    await s.keys(["4j", "V", "j", "j", "j", "j", "Z"]);
     expect(said(s)).toEqual({ state: ["visual", file(), 9, 0, [5, 0, 9, 0, "line"]], status: `eval-region: Undefined symbol: undefined-name-839 at ${file()}:9:4`, last: `[error] eval-region: Undefined symbol: undefined-name-839 at ${file()}:9:4` });
     expect(s.answer("zz-region-var-839")).toBe(5);
   });
@@ -296,7 +302,7 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
     expect([s.ev('(key-binding "SPC e r" "normal")'), s.ev('(key-binding "SPC e r" "visual")'), s.ev('(key-binding "SPC e r" "insert")'), s.ev('(key-binding "SPC e r")')]).toEqual([null, null, null, null]);
     const bindings = (s.ev("(key-bindings)") as unknown[]).filter((one) => JSON.stringify(one).includes("eval-region"));
     expect(bindings).toEqual([["Z", "(eval-region)", "visual"]]);
-    const markdown = await onFile(join(home.path(), "notes.md"), "# Title\n\n(+ 40 2)\n");
+    const markdown = await onFile(join(home.path(), "notes.md"), "# Title\n\n(+ 40 2)\n", "markdown");
     expect((markdown.ev("(key-bindings)") as unknown[]).filter((one) => JSON.stringify(one).includes("eval-region"))).toEqual([["Z", "(eval-region)", "visual"]]);
   });
 
@@ -332,14 +338,14 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(s.answer("(zz-from-load-839)")).toBe("ERROR Undefined symbol: zz-from-load-839"); // nothing is loaded before the answer
     });
 
-    test("C-7 a relative path typed is made absolute against the folder of the current buffer; the history of the prompt is its own, load-file-history", async () => {
+    test("C-7 a relative path typed is made absolute against the folder of the current buffer; the history of the prompt is its own, load-file-history, and holds the path", async () => {
       const loaded = put("loaded.tlisp", GOOD);
       const s = await inFolder("here.tlisp", FILE);
       s.ev("(load-file)");
       executeTlisp(s.ed, '(minibuffer-set-input "loaded.tlisp")');
       executeTlisp(s.ed, '(minibuffer-dispatch-key "Enter")');
       expect(s.answer("(zz-from-load-839)")).toBe(42);
-      expect(s.ev('(hashmap-get minibuffer-histories "load-file-history")')).toEqual(["loaded.tlisp"]); // the history of the prompt, as typed
+      expect(s.ev('(minibuffer-history-values "load-file-history")')).toEqual([loaded]); // the history of the prompt: the path as it stood in it
       expect(said(s)).toEqual({ state: ["normal", join(folder(), "here.tlisp"), 0, 0, null], status: `load-file: ${loaded} loaded`, last: `[info] load-file: ${loaded} loaded` });
     });
 
@@ -435,8 +441,9 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       const s = await inFolder("here.tlisp", FILE);
       expect(s.ev('(key-binding "SPC l f" "normal")')).toEqual(["(load-file)", "source", "normal"]);
       expect([s.ev('(key-binding "SPC e l" "normal")'), s.ev('(key-binding "SPC l L" "normal")')]).toEqual([null, null]);
-      expect((s.ev("(key-bindings)") as unknown[]).filter(([key]) => typeof key === "string" && key.startsWith("SPC l")))
-        .toEqual([["SPC l l", "(tlisp-repl-eval-at-point)", "normal"], ["SPC l r", "(reload-module-of-file)", "normal"], ["SPC l m", "(macroexpand-at-point)", "normal"], ["SPC l f", "(load-file)", "normal"]]);
+      expect((s.ev("(key-bindings)") as unknown[]).filter((one) => Array.isArray(one) && typeof one[0] === "string" && (one[0] as string).startsWith("SPC l")))
+        // the order of the table of the keys: the module of the evaluation is loaded before those of the other three
+        .toEqual([["SPC l f", "(load-file)", "normal"], ["SPC l l", "(tlisp-repl-eval-at-point)", "normal"], ["SPC l r", "(reload-module-of-file)", "normal"], ["SPC l m", "(macroexpand-at-point)", "normal"]]);
     });
 
     test("C-12 an error of load carries the file, the line and the column of the file it loaded", async () => {
@@ -483,5 +490,60 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(s.ev("(load-path-list)")).toEqual([core, folder()]);
       expect([s.answer('(load "plain")'), s.answer("(zz-from-load-839)")]).toEqual([null, 42]);
     });
+  });
+});
+
+describe("#839 piece 3, item 7 — the manual", () => {
+  const REPO = join(import.meta.dir, "../..");
+  const TMAX = join(REPO, "docs/tmax/tmax.texinfo");
+  const TLISP = join(REPO, "docs/tmax/tlisp.texinfo");
+  const home = privateHomePerRow("er839m-home-");
+  let fixtures: EditorFixture[];
+  beforeEach(() => { home.enter(); fixtures = []; });
+  afterEach(async () => { for (const fixture of fixtures) await fixture.dispose(); home.leave(); });
+
+  test("C-13 the manual of the editor says Z among the operations on a selection, SPC l f under the keys SPC l with what it says when nothing is loaded, and the place of the error of a file loaded at the prompt; the .info is built", () => {
+    const text = readFileSync(TMAX, "utf8");
+    const info = readFileSync(join(REPO, "docs/tmax/tmax.info"), "utf8");
+    const visual = text.slice(text.indexOf("@node Visual Mode"), text.indexOf("@node Command Mode"));
+    expect(visual.split("\n").includes("@item Z")).toBe(true); // the item is its own line: a longer name answers a bare search (lesson of item 5)
+    expect([visual.includes("@code{eval-region}"), visual.includes("=> 42"), visual.includes("eval-region: no form in the region")]).toEqual([true, true, true]);
+    const l = text.slice(text.indexOf("@subsubsection The Keys SPC l and SPC r"), text.indexOf("@item @kbd{SPC r d}"));
+    expect([l.includes("@item @kbd{SPC l f}"), l.includes("@code{load-file}"), l.includes("@samp{Load file: }"), l.includes("has changes that are not saved")]).toEqual([true, true, true, true]);
+    const repl = text.slice(text.indexOf("@node The Buffer of the REPL"), text.indexOf("@node Pages of Help"));
+    expect(repl.includes("A file loaded by @code{load} at the prompt")).toBe(true);
+    expect([info.includes("eval-region"), info.includes("load-file")]).toEqual([true, true]);
+  });
+
+  test("C-13 the reference describes eval-region, load-file and load, and the examples of their entries are checked: each line calls its name and gives what it says", async () => {
+    const text = readFileSync(TLISP, "utf8");
+    const info = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
+    const manual = readFileSync(TMAX, "utf8");
+    const entries: [string, string][] = [["@deffn Function load file", "load"], ["@deffn Command eval-region", "eval-region"], ["@deffn Command load-file", "load-file"]];
+    const fixture = await createEditorFixture({ initialContent: "", bufferName: "start.txt" });
+    fixtures.push(fixture);
+    const ed = fixture.editor;
+    executeTlisp(ed, '(require-module "editor/commands/eval")');
+    for (const [entry, name] of entries) {
+      expect([entry, text.includes(entry)]).toEqual([entry, true]);
+      if (name !== "load") {
+        expect([name, manual.includes(`@code{${name}}`), info.includes(` -- Command: ${name}`)]).toEqual([name, true, true]);
+      }
+      const at = text.indexOf(entry);
+      const start = text.indexOf("@example", at);
+      const end = text.indexOf("@end example", start);
+      const example = text.slice(start + "@example".length, end).split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
+      expect(example.length).toBeGreaterThan(0);
+      for (const line of example) {
+        const mark = line.indexOf("  ; => ");
+        expect([line, mark > 0]).toEqual([line, true]); // a line is a form and what it gives
+        const form = line.slice(0, mark).trim();
+        const expected = line.slice(mark + "  ; => ".length);
+        expect([line, form.includes(`(${name} `) || form === `(${name})`]).toEqual([line, true]); // every line calls the name of its entry
+        const result = ed.getInterpreter().execute(form);
+        const given = Either.isLeft(result) ? `error "${result.left.message}"` : valueToString(result.right); // the printer writes a string between its quotes
+        expect([line, given]).toEqual([line, expected]);
+      }
+    }
   });
 });

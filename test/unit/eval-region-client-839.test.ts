@@ -105,9 +105,9 @@ describe("#839 piece 3, item 7 — through the real client", () => {
   const where = async (): Promise<unknown> => evalIn("(list (editor-mode) (buffer-current) (cursor-line) (cursor-column) (visual-get-selection))");
   const status = async (): Promise<unknown> => evalIn("(editor-status)");
   const theRows = (): string[] => screenRows(tui!.frame());
-  /** Waits for the status line (the last row of the screen) to hold TEXT; answers the rows then. */
+  /** Waits for the message line (the row above the mode line, the last row of the screen) to hold TEXT; answers the rows then. */
   const waitStatus = async (text: string): Promise<string[]> => {
-    await tui!.waitForFrame((f) => screenRows(f).at(-1)?.includes(text) === true, `the status line with ${JSON.stringify(text)}`, tui!.mark(), 20_000);
+    await tui!.waitForFrame((f) => screenRows(f).at(-2)?.includes(text) === true, `the message line with ${JSON.stringify(text)}`, tui!.mark(), 20_000);
     await sleep(250);
     return theRows();
   };
@@ -121,7 +121,7 @@ describe("#839 piece 3, item 7 — through the real client", () => {
     expect(await where()).toEqual(["visual", path, 3, 6, [2, 0, 3, 6, "char"]]); // the row proves its own setup
     await type("Z", 700);
     const rows = await waitStatus("=> 2");
-    expect(rows.at(-1)).toContain("=> 2");
+    expect(rows.at(-2)).toContain("=> 2");
     expect(await status()).toBe("=> 2");
     expect(await where()).toEqual(["visual", path, 3, 6, [2, 0, 3, 6, "char"]]);
   }, 110_000);
@@ -141,17 +141,17 @@ describe("#839 piece 3, item 7 — through the real client", () => {
     const path = (await openFile("notes.md", NOTES, "markdown"))!;
     await type("2j");
     await type("v", 300);
-    await type("llllll", 300);
-    expect(await where()).toEqual(["visual", path, 2, 6, [2, 0, 2, 6, "char"]]); // the row proves its own setup
+    await type("lllllll", 350); // (+ 40 2) has eight columns
+    expect(await where()).toEqual(["visual", path, 2, 7, [2, 0, 2, 7, "char"]]); // the row proves its own setup
     await type("Z", 700);
     expect(await status()).toBe("=> 42");
-    expect(await where()).toEqual(["visual", path, 2, 6, [2, 0, 2, 6, "char"]]);
+    expect(await where()).toEqual(["visual", path, 2, 7, [2, 0, 2, 7, "char"]]);
   }, 110_000);
 
   test("C-11 (a) SPC l f in the normal state: the prompt is on the screen; a relative path and Enter load the file, no buffer of it is opened", async () => {
-    const loaded = join(vault!, "loaded.tlisp");
     await openFile("a.tlisp", FILE, "lisp");
-    expect(await evalIn('(editor-eval-tlisp "(zz-from-load-839)")')).toMatchObject({ ok: false }); // the row proves its own setup: nothing is loaded before
+    const loaded = join(vault!, "loaded.tlisp"); // a path typed is made absolute against the folder of the current buffer, as the buffer holds it
+    expect(await evalIn("(if (fboundp 'zz-from-load-839) 1 0)")).toBe(0); // the row proves its own setup: nothing is loaded before
     await type(" lf", 700);
     await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("Load file: ")), "the prompt of the file", tui!.mark(), 20_000);
     const buffersBefore = await evalIn("(buffer-list)");
@@ -164,9 +164,11 @@ describe("#839 piece 3, item 7 — through the real client", () => {
   }, 110_000);
 
   test("C-11 (b) in the buffer of the REPL, in the normal state, SPC l f asks for the file and loads it; (c) at the prompt, (load …) of a file that fails says the file, the line and the column", async () => {
-    const loaded = join(vault!, "loaded.tlisp");
     const bad = join(vault!, "bad.tlisp");
     await openFile("a.tlisp", FILE, "lisp");
+    // the folder of the buffer of the REPL is the folder of the process, as it really is
+    const loaded = realpathSync(join(vault!, "loaded.tlisp"));
+
     await type(" ez", 700); // SPC e z: the buffer of the REPL, at its prompt
     await tui!.waitForFrame((f) => f.text.includes("TLISP> "), "the prompt of the REPL", tui!.mark(), 20_000);
     await sleep(600);
