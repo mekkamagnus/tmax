@@ -14,7 +14,15 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| none | — | — | — | no round has run | — |
+| F-1 | 1 | C-8 | MAJOR | C-8 says "in the normal state and the insert state of `tlisp-repl-mode`"; the code binds the key in the insert state alone, and the rows and the manual pin the unbound normal state | fixed (round 1, by the amendment of C-8 below): the criterion is amended in a commit of its own — the reader of the keys of a mode (#470, row 3) refuses ANY table that holds a key bound in two states of the mode, so no table can document such a key; the key is bound where the prompt is typed at |
+| F-2 | 1 | C-9 | MAJOR | The row `C-9 (c)` pins the opposite of the criterion (the unbound key) — the same deviation as F-1, in the row of the real client | fixed (round 1): the row pins the unbound key again, under the amended C-9 (c) |
+| F-3 | 1 | C-1 | MAJOR | The branch of the ambiguous reads no export: a bare name two modules EXPORT is answered `ambiguous` with the two exporters, where the criterion says the modules are those that bind NAME WITHOUT exporting it (`resolveDefined` makes that filter, `editor.ts:2410`) | fixed (round 1): the filter `!one.exports.has(name)` is made; two rows pin the two cases (two exporters → nil, by its public name the module's own; one exports, one binds → the one that exports it) |
+| F-4 | 1 | C-12 | MAJOR | The rows of the piece were never SEEN red on the tree of main: no line of the record says it and no log of it existed; the first log of the rows is taken with the code already in the tree | fixed (round 1): M-15 names the two logs — the rows as first written (47 + 4 red) and as fixed (50 + 4 red) — each seen red on main `029398ec` in a copy of the tree, with the green rows named |
+| F-5 | 1 | C-10 | MINOR | The first example of `list-around-position` writes `"end-column" 16`; the code answers 14 (`"(push 1 lst)"` begins at column 2 and has 12 characters); no row ran the examples of the two entries (`tlisp-reference-469` runs the examples of `PIECE_2`, and `definition-location` is not in `createEditorAPI`, whose names that piece lists) | fixed (round 1): the example says 14; a row of the piece runs every checked line of BOTH entries against the editor (`find-definition-839`, C-10) |
+| F-6 | 1 | C-10 | MINOR | The reference gained the two primitives and not the three commands, where the criterion says it describes them (the reference has nine `@deffn Command`) | fixed (round 1): three `@deffn Command` entries in the reference; the row reads the five entries and the `.info` names each command once |
+| F-7 | 1 | C-7 | MINOR | Four notes are not the words the criterion quotes: "No list at the cursor: put the cursor in a macro call" (for `No form at the cursor: put the cursor in a list`), "…not on a form or a name" (for `…not on a form`), "SPC l m shows what…" (for `SPC l m expands the macro at the cursor of a T-Lisp buffer…`), "the head of the list" (for `the head of the form`); the rows pinned the words of the code | fixed (round 1): the four notes say the words of the criterion, and the rows pin them |
+| F-8 | 1 | none (the summary of the evidence) | MINOR | The list of the neighbours d held three names that are no file (`eval-defun-805`, `eval-region-435`, `occur-rows-common` — typed from memory), counted among the red of the list | corrected (round 1): the searches name no counterpart that did not run elsewhere; the list runs again with the twelve files that exist, 12 of 12 green (`p3i6-neighbours-d2.log`) |
+| F-9 | 1 | none (the summary of the evidence) | MINOR | `helpful-rich-help.test.ts` red by `help-source-location is nil for a TS primitive` counted among the red of the list, where the piece touches no line of `help-source-location` | corrected (round 1): the file runs in a copy of main `029398ec` and the SAME row is red there (`p3i6-rich-help-main-2.log`): a red of main |
 
 ## Measured before round 1
 
@@ -112,3 +120,30 @@ pieces of the form that was red, each alone: green), `p3i6-probe-a2-1.log` (12:3
   `emacs-lisp-macroexpand` (lines 252 to 262) reads the form after point, expands it one step and replaces it in
   the buffer, or says `Not a macro call, nothing to expand`. SLY (`sly.el`, lines 5123 to 5142): `sly-macroexpand-1`
   and `sly-macroexpand-all` ask the Lisp of the expansion and show it in a buffer of their own.
+
+- **M-15 — the rows SEEN red on the tree of main (F-4; made after round 1, before the fix was trusted).** The two files
+  of the rows run in a copy of main `029398ec` (`git archive` into `/tmp/l839m/m6`, `node_modules` linked, the two files
+  of rows copied in), through `one.ts` (`ONE_TREE=/tmp/l839m/m6`). First run (`p3i6-red-first-main-1.log`, 14:32):
+  47 + 4 red, 2 green — the two rows that pinned the unbound key in the normal state of the REPL (the deviation F-1).
+  Second run, with the rows as fixed (`p3i6-red-first-main-2.log`, 15:07): 50 + 4 red, 1 green — the row C-9 (c) of the
+  real client, which pins the unbound key under the amended C-9 (c) and is green on main because main binds the key
+  nowhere. Every red row is red by name (`C-1 …` to `C-10 …`): the primitives are not on main.
+- **M-16 — a red of main beside the piece (F-9).** `helpful-rich-help.test.ts` runs in the same copy of main
+  (`p3i6-rich-help-main-2.log`, 15:09): the same row red there (`help-source-location is nil for a TS primitive`), 9 pass,
+  1 fail. The piece touches no line of `help-source-location`.
+- **M-17 — the list of the neighbours d runs again with the files that exist (F-8).** Twelve files, 12 of 12 green
+  (`p3i6-neighbours-d2.log`, 15:09 to 15:14). The three names of the first run are on no branch; the searches name no
+  counterpart that did not run elsewhere in the evidence.
+- **M-18 — the word of the reader for a list that does not close (MEMBER-4).** C-7 quotes `no-list-around-position` and
+  its note; the reader's other word, `list-does-not-close`, is said as `The list at the cursor does not close` (the
+  command's variable `find-definition-unclosed`). The criterion's translation names the one case it names; the row
+  `C-7 …` pins the other word as it stands.
+
+## Round 1 — 2026-12-25
+
+- **Head:** `899ab566`, `test: #839 p3 item 6 — the marks of the client typed as the tests write them and the row of the buffer list compared as lists; the three typechecks exit 0 on this head`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 NOT MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 NOT MET; C-9 NOT MET; C-10 NOT MET; C-11 MET; C-12 NOT MET; C-13 MET; C-14 DEFERRED; C-15 DEFERRED. `GRADE: 6/10`. The answer: `GRADE/839/round-1/grade.md` (73 lines).
+- **Coach:** one line by finding, F-1 to F-9 with four members (the class of F-1 in the comment and the manual; the class of F-3 in the comment and the entry of the reference; the cursor on the sign the list begins at; the word of the reader for a list that does not close). Its whole answer: `GRADE/839/round-1/COACH.md`. It is read against the code before the fix: MEMBER-3's claim that column 4 of `(car '(1 2))` reads `no-list-around-position` was probed and is not so — the outer list holds the space — and its row is written for what the code answers (the probe `p3i6-fix1-probe-1.log`: column 4 the outer list, column 5 the quoted list).
+- **Classes:** (1) a binding of the piece in another state than the criterion says, with the rows and the manual pinned on the code (F-1, F-2, MEMBER-1) — resolved by amending the criterion, not the code; (2) a filter of the piece written looser than the criterion (F-3, MEMBER-2); (3) a measure of the record not made (F-4); (4) a text of the manual written by hand and never run (F-5, F-6); (5) the words of a note differ from the criterion's (F-7, MEMBER-4); (6) the summary of the evidence counts reds of main and names that are no file (F-8, F-9).
+- **Fix:** the criteria amended in a commit of its own (`8325da39`, `docs(specs): #839 p3 item 6 — the criteria C-8, C-9 (c) and C-10 amended at round 1…`); the code (`8dcc3a66`, `feat: #839 p3 item 6 — the fix of round 1: the ambiguous reads the export, and the list begins at the sign the cursor stands on` — the filter, the inside test, the four notes); the rows (`e8da6a9c`, `test: #839 p3 item 6 — the rows of the fix of round 1…`); the reference and the manual (`e181768e`, `docs: #839 p3 item 6 — the reference: the example corrected, the three commands described…`). A rebase renames the shas: the subjects stand beside them.
+- **Tokens (bytes / 4):** prompt 79,328 (19,832), spec 8,658, verdict 5,586, coach 46,819 (11,705).
