@@ -1,6 +1,6 @@
 # SPEC-839-repl-eval-region-load-file — evaluate a region, and load a file that is not open (#839, piece 3, item 7)
 
-Status: GRADED 7 at rounds 1 and 2 (glm-5.4[1m], 2026-12-26 at 03:02 and 05:16; round 1: one MAJOR on C-9 — the buffer of a file known by the spelling of its path — and three MINOR, fixed; round 2: one MAJOR on C-12 — the fix of round 1 widened the search of load where the criterion says it stays — and six MINOR; the second fix follows); the piece is BUILT; piece 3, ITEM 7 of the census of the REPL — built on the
+Status: GRADE 9 at round 3 (glm-5.4[1m], 2026-12-26 at 07:17; five MINOR, fixed at the bar; rounds 1 and 2 were 7: one MAJOR each, on C-9 and on C-12, both fixed) and the LANDING begun on 2026-12-26: the branch rebased onto main `f87d1ea52` (forty commits under the piece; ONE file of code in common, `src/editor/tlisp-api.ts`); the mutation walk, the baseline of that main and the chain of the end are queued under the lock; the head that lands, its hour and what ran are in the section of the landing of the record; piece 3, ITEM 7 of the census of the REPL — built on the piece 3, ITEM 7 of the census of the REPL — built on the
 decision of the user of 2026-12-23 (Q-C "One by one") and on the recommended options of Q-BA to Q-BJ below (none is decided
 by the user at the writing); the branch is `issue-839-p3i7`, from main `34904728`; **the issue STAYS OPEN**: the inspector
 and the tracer of the census follow
