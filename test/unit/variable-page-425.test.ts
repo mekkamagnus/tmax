@@ -243,11 +243,11 @@ describe("SPEC-425 V-4: format-value writes a value on one line, or broken where
     } finally { fixture.dispose(); }
   });
 
-  test("V-4 a width that is neither a number nor nil is an error; so is a call without a value or with two widths", async () => {
+  test("V-4 a width that is neither a number nor nil is an error; so is a call without a value or with two widths and two switches (four arguments are a call since the REPL of the editor prints a long value with them)", async () => {
     const fixture = await open();
     try {
       expect(ev(fixture.editor, "(format-value (list 1) 10)")).toBe("(1)"); // the same call with a width answers
-      for (const form of ['(format-value (list 1) "wide")', "(format-value)", "(format-value (list 1) 10 20)"]) {
+      for (const form of ['(format-value (list 1) "wide")', "(format-value)", "(format-value (list 1) 10 20 30 40)"]) {
         expect(String(ev(fixture.editor, form)).startsWith("ERROR")).toBe(true);
       }
     } finally { fixture.dispose(); }
