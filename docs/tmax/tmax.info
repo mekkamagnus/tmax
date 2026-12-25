@@ -3340,13 +3340,15 @@ folder of the editor.
      and the path, then ‘ loaded’.  When a form fails, the status line
      says the error and its place in the file, and the forms before it
      ran.  A file that is not there, a file that is not a text file and
-     a file whose buffer has changes that are not saved are refused, and
-     the status line says why.  The file is read from the disk: no
-     buffer is opened.  A file that declares a module is loaded as a
-     program; to load a module again from its file, ‘SPC l r’ in its
-     buffer or, for a file that is not open, ‘module-reload’ with the
-     path of the file as its second argument.  From the normal state of
-     the buffer of the REPL the key asks for the file too.
+     a file that a buffer holds with changes that are not saved are
+     refused, and the status line says why; a buffer is known by the
+     file its name denotes, whatever the spelling of its path.  The file
+     is read from the disk: no buffer is opened, and the forms of the
+     file run under the path of the file.  A file that declares a module
+     is loaded as a program; to load a module again from its file, ‘SPC
+     l r’ in its buffer or, for a file that is not open, ‘module-reload’
+     with the path of the file as its second argument.  From the normal
+     state of the buffer of the REPL the key asks for the file too.
 ‘SPC r d’
      Write a note of the day (‘capture-daily’): the buffer ‘*Capture*’
      opens in insert mode with a first line that names the note
@@ -6391,7 +6393,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 2010)
+* completion at point:                   Key Bindings.       (line 2012)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6400,7 +6402,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1978)
+* custom key bindings:                   Key Bindings.       (line 1980)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6495,7 +6497,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1978)
+* key-bind:                              Key Bindings.       (line 1980)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6555,8 +6557,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 2010)
-* prefix keys:                           Key Bindings.       (line 1998)
+* popup completion:                      Key Bindings.       (line 2012)
+* prefix keys:                           Key Bindings.       (line 2000)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6667,7 +6669,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1998)
+* which-key <2>:                         Key Bindings.       (line 2000)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6703,24 +6705,24 @@ Node: The Buffer of the REPL73536
 Node: Pages of Help82753
 Node: Minor Modes96562
 Node: Key Bindings97755
-Node: Operators and Text Objects209334
-Node: Search and Replace211656
-Node: Kill Ring213250
-Node: Buffer Management215021
-Node: Dired217881
-Node: Markdown224458
-Node: The Markdown Datatable256423
-Node: The filter of the view264520
-Node: The edit of the tags267751
-Node: The marks of the view271044
-Node: The refile272351
-Node: The ADW View277974
-Node: Configuration284885
-Node: Plugin System292632
-Node: Frontends294832
-Node: Troubleshooting296906
-Node: Command Reference299375
-Node: Index305989
+Node: Operators and Text Objects209493
+Node: Search and Replace211815
+Node: Kill Ring213409
+Node: Buffer Management215180
+Node: Dired218040
+Node: Markdown224617
+Node: The Markdown Datatable256582
+Node: The filter of the view264679
+Node: The edit of the tags267910
+Node: The marks of the view271203
+Node: The refile272510
+Node: The ADW View278133
+Node: Configuration285044
+Node: Plugin System292791
+Node: Frontends294991
+Node: Troubleshooting297065
+Node: Command Reference299534
+Node: Index306148
 
 End Tag Table
 

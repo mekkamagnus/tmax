@@ -9840,14 +9840,17 @@ buffer of no consequence.
      status line says ‘load-file:’ and the path, then ‘ loaded’.  When a
      form fails, the status line says the error and its place in the
      file, and the forms before it ran.  A file that is not there, a
-     file that is not a text file and a file whose buffer has changes
-     that are not saved are refused, and the status line says why.
-     Without PATH the file is asked for in the minibuffer (‘Load file:
-     ’), from the folder of the current buffer.  A relative PATH given
-     from code counts from the folder of the process.  A file that
-     declares a module is loaded as a program: to load a module again
-     from its file, ‘reload-module-of-file’ in its buffer or
-     ‘module-reload’.  The key ‘SPC l f’ runs it.
+     file that is not a text file and a file that a buffer holds with
+     changes that are not saved are refused, and the status line says
+     why.  A buffer is known by the file its name denotes, whatever the
+     spelling of its path (‘~/x.tlisp’ and the absolute path are one
+     file), and the forms of the file run under the path of the file: an
+     error names that path.  Without PATH the file is asked for in the
+     minibuffer (‘Load file: ’), from the folder of the current buffer.
+     A relative PATH given from code counts from the folder of the
+     process.  A file that declares a module is loaded as a program: to
+     load a module again from its file, ‘reload-module-of-file’ in its
+     buffer or ‘module-reload’.  The key ‘SPC l f’ runs it.
           (load-file "/dir/of-no-such-file/no-such.tlisp")   ; => "load-file: no such file /dir/of-no-such-file/no-such.tlisp"
 
  -- Command: macroexpand-at-point
@@ -11507,7 +11510,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  975)
+                                                             (line  978)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11599,13 +11602,13 @@ Node: Editor API --- Dired485283
 Node: Editor API --- Replace495993
 Node: Editor API --- Indent496813
 Node: Editor API --- Miscellaneous497438
-Node: Editor API --- AST577738
-Node: Editor API --- Clipboard581307
-Node: Editor API --- Terminal & Viewport582044
-Node: Editor API --- Browse URL588131
-Node: Editor API --- Confirmations592479
-Node: Testing Framework609747
-Node: Index611126
+Node: Editor API --- AST577982
+Node: Editor API --- Clipboard581551
+Node: Editor API --- Terminal & Viewport582288
+Node: Editor API --- Browse URL588375
+Node: Editor API --- Confirmations592723
+Node: Testing Framework609991
+Node: Index611370
 
 End Tag Table
 
