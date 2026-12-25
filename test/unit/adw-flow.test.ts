@@ -38,11 +38,13 @@ function namesUnder(folder: string): string {
 // what is under it after.
 const defaultAgentsBefore = namesUnder(join(ROOT, "agents"));
 
+// Two minutes: the end removes every private folder of the file (its worktrees), and under a load of 80 it took
+// more than the five seconds of a hook (2026-12-26), which failed the file with "(unnamed)".
 afterAll(() => {
   for (const folder of privateFolders) rmSync(folder, { recursive: true, force: true });
   const now = namesUnder(join(ROOT, "agents"));
   if (now !== defaultAgentsBefore) throw new Error(`LEAK: something was written under ${join(ROOT, "agents")}, the DEFAULT folder of the agents of this checkout:\n${now.replace(defaultAgentsBefore, "")}`);
-});
+}, 120_000);
 
 type Run = { code: number | null; out: string; err: string; all: string };
 type Box = { folder: string; src: string; agents: string; echo: string; answers: string; ws: string; run: string; wt: string; base: string };
@@ -370,7 +372,8 @@ describe("adw flow: workflows of typed steps in a worktree of their own", () => 
     expect([inside.code, inside.err, existsSync(join(s.folder, "inside.adw-cccccccc"))]).toEqual([2, expect.stringContaining("is not the root of a checkout"), false]);
   });
 
-  test("two runs of two workspaces work at once from one source: two worktrees, two branches, and the source as it was", async () => {
+  // Two minutes: two runs at once, each of three steps (a bound of five seconds ended it under a load on 2026-12-26).
+  test("two runs of two workspaces work at once from one source: two worktrees, two branches, and the source as it was", 120_000, async () => {
     const s = source();
     const before = git(s.src, ["status", "--porcelain"]);
     const runs = [
@@ -611,7 +614,8 @@ describe("adw flow, graded: the bounded loop of build, verify, review and correc
     // What `--retry` does there is "one correction after the final checks", at the end of this file (#797).
   });
 
-  test("a graded run is held to at least one criterion and has final checks; without --graded a run is not graded (the director's choice)", () => {
+  // Two minutes: five previews and a start (a bound of five seconds ended it under a load on 2026-12-26).
+  test("a graded run is held to at least one criterion and has final checks; without --graded a run is not graded (the director's choice)", 120_000, () => {
     const noCriterion = cmd(["flow", "preview", "--graded", "--recipe", "patch", "--input", "x", "--check-verify", "true", "--check-final", "true"]);
     expect([noCriterion.code, noCriterion.out]).toEqual([1, expect.stringContaining("not given: --criterion")]);
     const noFinal = cmd(["flow", "preview", "--graded", "--recipe", "patch", "--input", "x", "--check-verify", "true", "--criterion", "C1: one"]);
