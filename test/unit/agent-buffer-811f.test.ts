@@ -911,13 +911,17 @@ describe("#811 piece 5 — C-10: the manual of the editor and the reference", ()
     await piece.ed.handleKey("\x1b");
     feed(a, AT_REST);
     await waitFor(() => states(), (value) => value[0] === "idle", "the row kept up to date after k", 5_000);
-    // Enter: the view is shown; back in the buffer of the agents, the timer is still armed
+    // Enter has its own cell: the timer is STOPPED, and a changed screen does NOT reach the buffer (the tick is
+    // 1000 ms: a longer wait than a tick would see it if a chain were armed)
+    L("(editor/agents/buffer/agent-timer-stop)");
+    feed(a, AT_WORK);
+    await sleep(1400);
+    expect(states()).toEqual(["idle"]);
+    // Enter arms the timer again: the view is shown (the keys go to the terminal; the buffer shown stays, as the
+    // rows of C-3 pin it), and back in the buffer of the agents the changed screen is on the buffer
     await piece.ed.handleKey("Enter");
-    // Enter gives the keys to the terminal (the mode of the editor changes; the buffer shown stays, as the rows
-    // of C-3 pin it): what the row proves is that the timer was armed
     expect(L("(editor-mode)")).toBe("terminal");
     executeTlisp(piece.ed, '(buffer-switch-silent "*Agents*")');
-    feed(a, AT_WORK);
     await waitFor(() => states(), (value) => value[0] === "working", "the row kept up to date after Enter", 5_000);
   });
 
