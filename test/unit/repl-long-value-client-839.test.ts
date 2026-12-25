@@ -151,7 +151,7 @@ describe("#839 piece 3, item 5 — a long value printed over several lines in th
   /** What the value of LONG is on the screen of 100 columns: 93 cells of text after the marker, eighteen numbers of four digits on a line. */
   const BROKEN = [`=> (${nums(1000, 1017)}`, `    ${nums(1018, 1035)}`, `    ${nums(1036, 1039)})`]; // four cells in: the margin of the marker and the indentation of the value
 
-  test("C-12 a a list whose line has 204 cells is written over three rows of the screen, each element under the first character of the value; the new prompt is on the row after them, the cursor of the terminal at its end, the insert state", async () => {
+  test("C-12 a a list whose line has 204 cells is written over three rows of the screen, the elements under the first element of the list; the new prompt is on the row after them, the cursor of the terminal at its end, the insert state", async () => {
     await openRepl();
     expect(await evalIn("(window-text-width)")).toBe(96); // the row proves its own setup: 100 columns less the gutter
     await evaluate(LONG, 5);

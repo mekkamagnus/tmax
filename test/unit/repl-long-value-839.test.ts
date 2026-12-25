@@ -128,7 +128,7 @@ describe("#839 piece 3, item 5 — a long value printed over several lines in th
 
   // ── C-2: a list is filled ──────────────────────────────────────────────────────────────────────────────
 
-  test("C-2 a list that does not fit keeps its opening bracket and its first elements on the line of the marker; the elements after are written on lines begun under the first character of the value, as many on a line as the line holds", async () => {
+  test("C-2 a list that does not fit keeps its opening bracket and its first elements on the line of the marker; the elements after are written on lines begun under the first element of the list, four cells in, as many on a line as the line holds", async () => {
     const editor = await session();
     const printed = await evaluate(editor, `(list ${nums(1000, 1019)})`);
     expect(valueLines(printed)).toEqual([
@@ -229,7 +229,7 @@ describe("#839 piece 3, item 5 — a long value printed over several lines in th
     for (const one of valueLines(printed)) expect(one.split('"key-').length - 1).toBe(1);
   }, 60_000);
 
-  test("C-3 a value broken inside a pair is begun after its key and has its lines after under its first character", async () => {
+  test("C-3 a value broken inside a pair is begun after its key and has its lines after under its first element, one cell right of its first character", async () => {
     const editor = await session();
     const printed = await evaluate(editor, `(hashmap "name" "zz" "items" (list ${nums(1000, 1019)}))`);
     expect(valueLines(printed)).toEqual([
@@ -359,6 +359,18 @@ describe("#839 piece 3, item 5 — a long value printed over several lines in th
     const editor = await session();
     expect(answer(editor, `(setq ${VARIABLE} nil)`)).toEqual({ ERROR: `set!: variable '${VARIABLE}' is not defined` });
     expect(ev(editor, VARIABLE)).toBe(true); // and the value is as it was
+  }, 60_000);
+
+  test("C-6 an init file turns the switch by the command: an editor whose init file calls tlisp-repl-pretty-print-toggle has the switch off, and prints a long value on one line", async () => {
+    const filesystem = new MockFileSystem();
+    await filesystem.writeFile("/init.tlisp", "(editor/commands/tlisp-repl/tlisp-repl-pretty-print-toggle)\n");
+    const fixture = await createEditorFixture({ initialContent: "", filesystem, initFilePath: "/init.tlisp" });
+    fixtures.push(fixture);
+    const editor = fixture.editor;
+    executeTlisp(editor, "(tlisp-repl)");
+    expect(ev(editor, VARIABLE)).toBe(false); // the row proves its setup: the init file turned the switch
+    const form = `(list ${nums(1000, 1019)})`;
+    expect(valueLines(await evaluate(editor, form))).toEqual([oneLine(editor, form)]);
   }, 60_000);
 
   // ── C-7: the command ─────────────────────────────────────────────────────────────────────────────────────
@@ -493,6 +505,14 @@ describe("#839 piece 3, item 5 — a long value printed over several lines in th
     executeTlisp(editor, `(eval-expression-accept ${JSON.stringify(form)})`);
     expect(status(editor)).toBe(oneLine(editor, form));
     expect(status(editor).includes(NL)).toBe(false);
+  }, 60_000);
+
+  test("C-11 SPC e e in a buffer of T-Lisp echoes a long value on ONE line of the status line, as before: the marker and the string the door writes", async () => {
+    const editor = await session();
+    const form = `(list ${nums(100, 199)})`;
+    executeTlisp(editor, `(progn (buffer-create "zz.tlisp") (buffer-switch "zz.tlisp") (buffer-insert-at-position 0 0 ${JSON.stringify(form + NL)}) (major-mode-set "lisp") (cursor-move 0 ${form.length}) (editor-set-mode "normal"))`);
+    for (const k of ["SPC", "e", "e"]) await key(editor, k);
+    expect([status(editor), status(editor).includes(NL), cells(status(editor)) > WIDTH]).toEqual([oneLine(editor, form), false, true]); // the value is wider than the window and is on one line
   }, 60_000);
 
   test("C-11 SPC l l in a buffer of T-Lisp prints the form of the file in the REPL as the prompt prints it: broken when it does not fit; the buffer of the file keeps its text and its cursor", async () => {
