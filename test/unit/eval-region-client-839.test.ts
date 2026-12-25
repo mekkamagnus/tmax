@@ -113,17 +113,18 @@ describe("#839 piece 3, item 7 — through the real client", () => {
   };
   const type = async (keys: string, ms = 400): Promise<void> => { tui!.write(keys); await sleep(ms); };
 
-  test("C-6 (a) v j 6 l then Z in a buffer of T-Lisp: the status line says the value of the last form, the selection is the same, the editor stays in the visual state", async () => {
+  test("C-6 (a) v j j $ then Z in a buffer of T-Lisp: the status line says the value of the last form, the selection is the same three lines, the editor stays in the visual state", async () => {
     const path = (await openFile("a.tlisp", FILE, "lisp"))!;
     await type("2j");
-    await type("vj", 300);
-    await type("llllll", 300);
-    expect(await where()).toEqual(["visual", path, 3, 6, [2, 0, 3, 6, "char"]]); // the row proves its own setup
+    await type("v", 300);
+    await type("jj", 300);
+    await type("$", 300); // the third line to its end: the selection is three whole lines
+    expect(await where()).toEqual(["visual", path, 4, 6, [2, 0, 4, 6, "char"]]); // the row proves its own setup: three lines
     await type("Z", 700);
-    const rows = await waitStatus("=> 2");
-    expect(rows.at(-2)).toContain("=> 2");
-    expect(await status()).toBe("=> 2");
-    expect(await where()).toEqual(["visual", path, 3, 6, [2, 0, 3, 6, "char"]]);
+    const rows = await waitStatus("=> 4");
+    expect(rows.at(-2)).toContain("=> 4"); // (+ 40 2) (* 2 5), (+ 1 1), (+ 2 2): the value of the last
+    expect(await status()).toBe("=> 4");
+    expect(await where()).toEqual(["visual", path, 4, 6, [2, 0, 4, 6, "char"]]);
   }, 110_000);
 
   test("C-6 (b) V j then Z on a form that fails: the status line says the error and the place in the buffer", async () => {
@@ -137,7 +138,7 @@ describe("#839 piece 3, item 7 — through the real client", () => {
     expect(await where()).toEqual(["visual", path, 6, 0, [5, 0, 6, 0, "line"]]);
   }, 110_000);
 
-  test("C-6 (c) the same keys in a buffer of markdown whose selection holds a form: the value is said", async () => {
+  test("C-6 (c) in a buffer of markdown, 2j v then seven times l, and Z: the selection holds the one form of its line, and the value is said", async () => {
     const path = (await openFile("notes.md", NOTES, "markdown"))!;
     await type("2j");
     await type("v", 300);
@@ -183,15 +184,20 @@ describe("#839 piece 3, item 7 — through the real client", () => {
     await waitStatus("load-file: ");
     expect(await status()).toBe(`load-file: ${loaded} loaded`);
     expect([await evalIn("(zz-from-load-839)"), await evalIn("(buffer-list)"), await evalIn("(buffer-current)")]).toEqual([42, buffersBefore, REPL]);
-    // (c) at the prompt of the REPL: a file that fails on its second line
+    // the buffer of the REPL is SHOWN again: its prompt is on the screen and the prompt of the file is gone
+    // the frame is read as it stands (the screen was already drawn again when the status line came): no new frame may come
+    const shown = tui!.frame().text; // the prompt keeps its space in the text of the frame (the rows are trimmed)
+    expect([shown.includes("TLISP> "), shown.includes("Load file: ")]).toEqual([true, false]);
+    // (c) at the prompt of the REPL: a file that fails on its second line, asked by its name in the folder of the process
     await type("A", 700); // the prompt again, at its end
     expect(await evalIn("(editor-mode)")).toBe("insert"); // the row proves its own setup
-    await type(`(load "${bad}")`, 500);
+    await type(`(load "bad.tlisp")`, 500);
     await type("\r", 1200);
     await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("Undefined symbol")), "the error in the transcript", tui!.mark(), 20_000);
     // read at the END of the row: the reading switches the buffer that is current and puts it back
     const text = String(await evalIn(`(progn (buffer-switch "${REPL}") (buffer-text))`));
     const lines = text.split(NL);
-    expect(lines.slice(-4)).toEqual([`TLISP> (load "${bad}")`, "Error: Undefined symbol: undefined-name-839", `   at ${bad}:2:2`, "TLISP> "]);
+    // the place names the path of the file: its absolute path (the folder of the process is the vault, as it really is)
+    expect(lines.slice(-4)).toEqual([`TLISP> (load "bad.tlisp")`, "Error: Undefined symbol: undefined-name-839", `   at ${realpathSync(bad)}:2:2`, "TLISP> "]);
   }, 110_000);
 });

@@ -135,6 +135,15 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
     expect(said(s)).toEqual({ state: ["visual", file(), 0, 15, [1, 6, 0, 15, "char"]], status: "=> 2", last: "[info] => 2" });
   });
 
+  test("C-1 a block-wise selection made from its lower right corner: the anchor below and on the right of the cursor reads the same text", async () => {
+    const s = await onFile(file(), ["11 22 33", "44 55 66", "77 88 99", ""].join(NL));
+    await s.keys(["2j", ...n(5, "l"), CV, "k", "k", "h", "h"]);
+    expect(state(s)).toEqual(["visual", file(), 0, 3, [2, 5, 0, 3, "block"]]); // the row proves its own setup: the anchor at the lower right corner
+    await s.keys(["Z"]);
+    // the columns 3 to 5 of the three lines: 22, then 55, then 88
+    expect(said(s)).toEqual({ state: ["visual", file(), 0, 3, [2, 5, 0, 3, "block"]], status: "=> 88", last: "[info] => 88" });
+  });
+
   test("C-1 a line-wise selection reads whole lines", async () => {
     const s = await onFile(file(), FILE);
     await s.keys(["2j", "V", "j"]);
@@ -286,6 +295,17 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
     const s = await onFile(file(), FILE);
     await s.keys(["12j", ...n(8, "l"), "v", "l", "l", "Z"]);
     expect(said(s)).toEqual({ state: ["visual", file(), 12, 10, [12, 8, 12, 10, "char"]], status: `eval-region: Unterminated string literal starting at line 13, column 9 at ${file()}:13:9`, last: `[error] eval-region: Unterminated string literal starting at line 13, column 9 at ${file()}:13:9` });
+  });
+
+  test("C-4 in a buffer that has no file the error is said without its place, as eval-defun says it", async () => {
+    const fixture = await createEditorFixture({ initialContent: ["(+ 40 2)", "(undefined-name-839)", ""].join(NL), bufferName: "no-file-839.tlisp" });
+    fixtures.push(fixture);
+    const ed = fixture.editor;
+    const ev = (code: string): unknown => plain(executeTlisp(ed, code));
+    expect([ev("(buffer-filename)"), ev("(editor-mode)")]).toEqual([null, "normal"]); // the row proves its own setup: a buffer without a file
+    const s: Session = { ed, ev, answer: (): unknown => undefined, keys: async (keys) => { for (const k of keys) await ed.handleKey(k); } };
+    await s.keys(["j", "V", "Z"]);
+    expect(said(s)).toEqual({ state: ["visual", "no-file-839.tlisp", 1, 0, [1, 0, 1, 0, "line"]], status: "eval-region: Undefined symbol: undefined-name-839", last: "[error] eval-region: Undefined symbol: undefined-name-839" });
   });
 
   test("C-4 one line that names eval-region in *Messages* for one error, and the buffer keeps its text", async () => {
@@ -593,6 +613,29 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(status(s)).toBe(`load-file: Undefined symbol: undefined-name-839 at ${realpathSync(fnbad)}:2:2`);
       expect(s.ev('(definition-location "zz-fnbad-839")')).toMatchObject({ source: realpathSync(fnbad), line: 1, column: 1 });
       void fnbad;
+    });
+
+    test("C-8 a folder is no file: nothing is evaluated, and the line is the line of a file that is not there", async () => {
+      const s = await inFolder("here.tlisp", FILE);
+      expect(messages(s).filter((line) => line.includes("load-file"))).toEqual([]); // the row proves its own setup
+      s.ev(`(load-file "${folder()}")`);
+      expect(said(s)).toEqual({ state: ["normal", join(folder(), "here.tlisp"), 0, 0, null], status: `load-file: no such file ${folder()}`, last: `[warn] load-file: no such file ${folder()}` });
+      expect(messages(s).filter((line) => line.includes("load-file"))).toHaveLength(1);
+    });
+
+    test("C-12 ~ is not the home folder for load: a file that IS under the HOME of the row is not found by ~/…", async () => {
+      const inHome = join(home.path(), "in-home-839.tlisp");
+      writeFileSync(inHome, "(defun zz-in-home-839 () 9)\n");
+      const s = await inFolder("here.tlisp", FILE);
+      expect(s.ev(`(file-exists-p "${inHome}")`)).toBe(true); // the row proves its own setup: the file is there
+      expect(s.answer('(load "~/in-home-839.tlisp")')).toBe("ERROR load: file not found '~/in-home-839.tlisp'");
+      expect(s.answer("(zz-in-home-839)")).toBe("ERROR Undefined symbol: zz-in-home-839");
+    });
+
+    test("C-12 … and a file of a folder of the load path is found by its name: the module of the reload, under the folder of the core", async () => {
+      const s = await inFolder("here.tlisp", FILE);
+      expect(s.ev("(load-path-list)")).toEqual([join(process.cwd(), "src", "tlisp", "core")]); // the load path is the folder of the core alone
+      expect([s.answer('(load "reload")'), s.ev('(module-loaded? "editor/commands/reload")')]).toEqual([null, true]);
     });
 
     test("C-17 load-path-add adds its folder to the load path of the editor: the list names it once (a second call adds nothing), and load finds a file of that folder by its name", async () => {
