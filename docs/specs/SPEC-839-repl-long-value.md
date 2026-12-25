@@ -1,6 +1,7 @@
 # SPEC-839-repl-long-value — a long value printed over several lines in the REPL (#839, piece 3, item 5)
 
-Status: DRAFT before round 1 (2026-12-25) — built on the decision of the user of 2026-12-23 (Q-C "One by one") and on
+Status: BUILT on 2026-12-25 (the branch `issue-839-p3i5` from main `2dbfee8d`; round 1 not yet run when this line was
+written; the evidence of round 1 in the record) — built on the decision of the user of 2026-12-23 (Q-C "One by one") and on
 the recommended options of the six points the lead wrote at 07:57 on 2026-12-25 (`LISPENV839-ORDER.md`), read in the
 light of the census: the six are built as the lead wrote them (the word of the lead of 2026-12-25 in the pane of the tab, after the
 questions of 08:20: they stand unless the user answers otherwise), and the points the census adds to them (Q-AF, Q-AI, Q-AL, Q-AM) on the recommended
