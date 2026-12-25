@@ -144,6 +144,8 @@
   (require-module editor/commands/tlisp-repl)
   ;; #406: a changed module loaded again into the running editor (SPC l r).
   (require-module editor/commands/reload)
+  ;; #839 p3 item 6: going to the definition of a name (M-.) and what a macro call becomes (SPC l m).
+  (require-module editor/commands/find-definition)
 
 ;; normal.tlisp
 ;; Default key bindings for normal mode — single source of truth.

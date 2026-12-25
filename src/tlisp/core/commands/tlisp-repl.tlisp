@@ -3,7 +3,7 @@
           tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit tlisp-repl-clear
           tlisp-repl-history-search tlisp-repl-history-table tlisp-repl-history-accept
           tlisp-repl-history-file tlisp-repl-history-size tlisp-repl-set-history-file tlisp-repl-set-history-size
-          tlisp-repl-pretty-print tlisp-repl-pretty-print-toggle)
+          tlisp-repl-pretty-print tlisp-repl-pretty-print-toggle tlisp-repl-form-at-point)
 
 (defvar tlisp-repl--name "*tlisp-repl*")
 (defvar tlisp-repl--prompt "TLISP> ")
@@ -88,6 +88,38 @@
           (let ((last (tlisp-repl--form-last line line)))
             (tlisp-repl--entries (+ last 1) (cons (list line last) acc)))
           (tlisp-repl--entries (+ line 1) acc))))
+
+;; THE FORM AT THE CURSOR (#839 p3i6). What a command that reads a form in this buffer is given: the text of
+;; the input of the entry whose line holds the cursor, or the draft when the cursor is on it, and the place of
+;; the cursor in that text. The text is read by the entries of the transcript, never by a parenthesis counted
+;; over the buffer: a value the REPL printed can hold any sign. A line the REPL printed holds no form: nil there,
+;; as in another buffer. The command that asks is macroexpand-at-point (editor/commands/find-definition).
+(defun tlisp-repl--entry-holding (line entries)
+  "The entry among ENTRIES, each (first last), whose lines hold LINE; nil when none does."
+  (if (null entries)
+      nil
+      (if (and (>= line (nth 0 (car entries))) (<= line (nth 1 (car entries))))
+          (car entries)
+          (tlisp-repl--entry-holding line (cdr entries)))))
+
+(defun tlisp-repl-form-at-point ()
+  "Answer the input of the REPL that holds the cursor and the place of the cursor in it: (text line column), the line and the column counted in the text from zero. The draft when the cursor is on it, else the input of the entry of the transcript whose line holds the cursor; nil in another buffer and on a line the REPL printed."
+  (if (not (string= (buffer-current) tlisp-repl--name))
+      nil
+      (let ((line (cursor-line)) (column (cursor-column)) (fixed (buffer-fixed-lines)))
+        (if (>= line fixed)
+            (list (buffer-get-range fixed (length tlisp-repl--prompt) (tlisp-repl--last) (tlisp-repl--end))
+                  (- line fixed)
+                  (if (> column (length tlisp-repl--prompt)) (- column (length tlisp-repl--prompt)) 0))
+            (let ((entry (tlisp-repl--entry-holding line (tlisp-repl--entries 0 (list)))))
+              (if entry
+                  (list (buffer-get-range (nth 0 entry) (length tlisp-repl--prompt)
+                                          (nth 1 entry) (length (buffer-line (nth 1 entry))))
+                        (- line (nth 0 entry))
+                        (if (= line (nth 0 entry))
+                            (if (> column (length tlisp-repl--prompt)) (- column (length tlisp-repl--prompt)) 0)
+                            column))
+                  nil))))))
 
 ;; The lines of an error, FROM (in) to UPTO (not in), each with the face of an error.
 (defun tlisp-repl--paint-error (line upto)

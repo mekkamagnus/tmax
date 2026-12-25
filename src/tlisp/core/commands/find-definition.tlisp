@@ -1,0 +1,258 @@
+(defmodule editor/commands/find-definition
+  (export find-definition find-definition-other-window macroexpand-at-point)
+
+;; find-definition.tlisp — going to the definition of a name, and what a macro call becomes (#839, piece 3,
+;; item 6).
+;;
+;; GO TO THE DEFINITION (M-.). The name is the symbol under the cursor or the one that ends right before it,
+;; with the characters of a name as the tokenizer reads them (a slash and a question mark included: a name of
+;; several modules is one name). WHERE the name is defined is a fact the core answers
+;; (definition-location): the form that runs for a function and a macro, the last form that sets a variable,
+;; in the text that was loaded, never in the file as it is on the disk; a name made live in the session; a
+;; primitive of the core. The command decides what opens: the FILE of the definition, by the two calls the
+;; datatable makes when Enter opens a file (find-file-open, then jump-to-line), in the window that is current;
+;; the first line of the definition is the first line of the window, as s in the help does (a whole definition
+;; is read from its first line: jump-to-line alone leaves it near the last row). A name that has no file to
+;; open is named with the reason, and the cursor does not move.
+;;
+;; WHAT A MACRO BECOMES (SPC l m). The list around the cursor is read by the core (list-around-position): the
+;; innermost one, found in the tokens of the text, so a parenthesis in a string is not one. In the REPL the
+;; module of the REPL says which input holds the cursor (tlisp-repl-form-at-point): a value the REPL printed
+;; can hold any sign and is no input. expand-macro-call says whether the list is a macro call. One step is said
+;; on the status line (the door of the evaluation writes the value, on one line); the whole expansion, every
+;; step at the head, is in the buffer *Macroexpand*, of the major mode lisp, read-only, written by format-value
+;; for the width of the window. The key pressed again in that buffer, on a macro call inside the expansion,
+;; shows that one: a macro is read step by step.
+;;
+;; TypeScript changes in no handler: two primitives answer facts, and the commands are here.
+
+(require-module editor/commands/tlisp-repl)
+(require-module editor/commands/markdown/datatable)
+
+;; The characters of a name, as the tokenizer reads them (src/tlisp/tokenizer.ts): the same class the
+;; completion at point reads the symbol before the cursor with.
+(defun find-definition-name-at (line column)
+  "Answer the symbol at COLUMN of LINE or the one that ends right before it: the empty string when there is none."
+  (let* ((head (substring line 0 column))
+         (before (string-match-spans "[a-zA-Z0-9_+*/=<>!?&#:-]+$" head))
+         (after (string-match-spans "^[a-zA-Z0-9_+*/=<>!?&#:-]+" (substring line column))))
+    ;; a match that finds nothing answers the EMPTY list, which is truthy: it is asked with null
+    (concat (if (null before) "" (substring head (car (car before)) (nth 1 (car before))))
+            (if (null after) "" (substring line column (+ column (nth 1 (car after))))))))
+
+;; In the REPL the name is read in the input that holds the cursor (the module of the REPL says which): the
+;; prompt is no part of that text. The key is bound in the insert state of that buffer, where the cursor
+;; stands on the draft.
+(defun find-definition-name-at-point ()
+  "Answer the name at the cursor: the symbol under it or the one that ends right before it; the empty string when there is none."
+  (if (string= (major-mode-get) "tlisp-repl-mode")
+      (let ((at (tlisp-repl-form-at-point)))
+        (if at
+            (find-definition-name-at (nth (nth 1 at) (string-split (nth 0 at) "\n")) (nth 2 at))
+            ""))
+      (find-definition-name-at (buffer-line (cursor-line)) (cursor-column))))
+
+;; The notes of a name whose definition cannot be opened, by what definition-location answers.
+(defun find-definition-note (name where)
+  "Say on the status line why the definition of NAME cannot be opened: WHERE is what definition-location answers."
+  (let ((kind (hashmap-get where "kind"))
+        (origin (hashmap-get where "origin"))
+        (source (hashmap-get where "source")))
+    (editor-set-status
+      (cond
+        ((string= kind "ambiguous")
+         (concat name " is defined in " (number-to-string (length (hashmap-get where "modules")))
+                 " modules and exported by none: " (string-join ", " (hashmap-get where "modules"))))
+        ((string= kind "primitive")
+         (concat name " is a primitive of the core: no text of T-Lisp defines it"))
+        ((string= origin "embedded")
+         (concat name " is defined in "
+                 (if (hashmap-get where "module")
+                     (concat "the module " (hashmap-get where "module"))
+                     "the library of T-Lisp")
+                 ", embedded in this editor: no file holds it"))
+        ((string= origin "string")
+         (if (string= source "<string>")
+             (concat name " was defined in this session: no file holds it")
+             (concat name " is defined in " source ", which is not a file on the disk")))
+        ((null (hashmap-get where "line"))
+         (concat name " is a variable of the module " (hashmap-get where "module")
+                 ": no form of its file names it"))
+        (t (concat name " is defined in " source ", which is not a file on the disk"))))))
+
+;; Is the definition one a file can be opened for: a line was found, and the source is a file on the disk.
+(defun find-definition-file-p (where)
+  "Answer whether WHERE, what definition-location answers, is a definition a file can be opened for: a line was found and the source is a file on the disk."
+  (and (hashmap-get where "line") (file-exists-p (hashmap-get where "source")) t))
+
+(defun find-definition-to-other-window ()
+  "Make the window that is not the one that is current the current one, the cursor going there: with one window, the window is split on the right first, as Tab of the datatable does."
+  (if (= (window-count) 1)
+      (split-window-right)
+      t)
+  (window-next))
+
+;; The door of the datatable (markdown-datatable-open): a buffer that holds the file is shown as it is, under whatever spelling
+;; it was opened and with its changes not saved (a file is one buffer; the reader of the buffers is the one the datatable
+;; exports), and a file no buffer holds is opened by find-file-open. Alone, find-file-open knows a buffer that keeps a change
+;; only where there is a server (SPEC-504): in an editor without one it reads the disk over the buffer.
+(defun find-definition-open (path)
+  "Show the file of PATH in the window that is current: the buffer that holds it as it is, else the file opened."
+  ;; the reader of the datatable compares the file a buffer DENOTES with the paths it is given, as the system names them
+  (let ((holding (editor/commands/markdown/datatable/markdown-datatable-buffers-holding (list (file-canonical-path path)))))
+    (if (null holding)
+        (find-file-open path)
+        (buffer-switch (car (car holding))))
+    t))
+
+;; The door, and the top of the window.
+(defun find-definition-go (name other)
+  "Go to the definition of NAME: open its file on the line of the form that defines it, in the window that is current or, with OTHER, in the other window. When no file can be opened, say why on the status line and move nothing."
+  (let ((where (definition-location name)))
+    (if (null where)
+        (editor-set-status (concat "No definition of " name
+                                   " found: it is not a name of this session, nor of the "
+                                   (number-to-string (length (module-list))) " modules loaded"))
+        (if (find-definition-file-p where)
+            (let ((line (hashmap-get where "line")))
+              (if other (find-definition-to-other-window) t)
+              (find-definition-open (hashmap-get where "source"))
+              (jump-to-line line)
+              ;; the first line of the definition is the first line of the window: a whole definition is read
+              ;; from its first line (as s in the help does; jump-to-line alone leaves it near the last row)
+              (viewport-top-set (- line 1))
+              (editor-set-mode "normal")
+              t)
+            (find-definition-note name where)))))
+
+(defvar find-definition-no-name "No name at the cursor: put it on a name to go to its definition")
+
+(defun find-definition ()
+  "Go to the definition of the name at the cursor: the file that holds it is opened on the line that defines it, in the window that is current. The name is the symbol under the cursor or the one that ends right before it. A name that has no file to open is named with the reason on the status line, and so is a name that is defined nowhere: nothing moves then."
+  (interactive)
+  (let ((name (find-definition-name-at-point)))
+    (if (string= name "")
+        (editor-set-status find-definition-no-name)
+        (find-definition-go name nil))))
+
+(defun find-definition-other-window ()
+  "Go to the definition of the name at the cursor in the other window: with one window, the window is split on the right first. The file that holds the definition is opened on the line that defines it, and the cursor goes there. When no file can be opened, the status line says why and no window is split."
+  (interactive)
+  (let ((name (find-definition-name-at-point)))
+    (if (string= name "")
+        (editor-set-status find-definition-no-name)
+        (find-definition-go name t))))
+
+;; ── what a macro call becomes ─────────────────────────────────────────────
+
+(defvar find-definition-expansion-buffer "*Macroexpand*")
+;; Said when the cursor is on a line the REPL printed (the command runs there from the normal state).
+(defvar find-definition-printed "The cursor is on what the REPL printed, not on a form or a name")
+(defvar find-definition-not-lisp "SPC l m shows what the macro call at the cursor becomes in a buffer of T-Lisp: the major mode of this buffer is not lisp")
+(defvar find-definition-no-list "No list at the cursor: put the cursor in a macro call")
+(defvar find-definition-unclosed "The list at the cursor does not close")
+(defvar find-definition-not-macro "Not a macro call: the head of the list, ")
+(defvar find-definition-not-macro-tail ", is bound to no macro")
+(defvar find-definition-empty "Not a macro call: the list is empty")
+(defvar find-definition-special-form " is a special form of the language: the evaluator runs it, no macro expands it")
+(defvar find-definition-quoted "Not a macro call: the list is quoted, and a quoted list is data")
+
+(defun find-definition-write (text)
+  "Replace the content of the current buffer with TEXT. The buffer is read-only: it is made writable for the write and read-only again. A delete on an empty line is out of bounds, so an empty buffer is left alone."
+  (let ((last (- (buffer-line-count) 1)))
+    (unless (and (= last 0) (= (length (buffer-line 0)) 0))
+      (buffer-set-read-only nil)
+      (buffer-delete-range 0 0 last (length (buffer-line last))))
+    (buffer-set-read-only nil)
+    (buffer-insert-at-position 0 0 text)
+    (buffer-set-read-only t)))
+
+;; EXPANSION, the whole of what the macro call becomes, is put in the buffer *Macroexpand*, which is shown in
+;; the window that is current: read-only, in the major mode lisp, from its first line. The buffer is written
+;; again at each call.
+(defun find-definition-show (expansion)
+  "Put EXPANSION, the whole of what a macro call becomes, in the buffer *Macroexpand*, shown in the window that is current, from its first line: read-only, in the major mode lisp."
+  (unless (member find-definition-expansion-buffer (buffer-list))
+    (buffer-create find-definition-expansion-buffer))
+  (buffer-switch find-definition-expansion-buffer)
+  (find-definition-write (format-value expansion (window-text-width) t t))
+  (major-mode-set "lisp")
+  (cursor-move 0 0)
+  (viewport-top-set 0)
+  (editor-set-mode "normal"))
+
+;; FORM is the text of the list at the cursor, as list-around-position read it. It is quoted: the arguments
+;; of the macro are not to be evaluated here.
+(defun find-definition-expand (form)
+  "Show what the macro call at the cursor becomes: one step on the status line and the whole expansion in the buffer *Macroexpand*. A list that is no macro call is said so, and nothing is written."
+  (if (string= (substring form 0 1) "'")
+      (editor-set-status find-definition-quoted)
+      (let* ((quoted (concat "(quote " form ")"))
+             ;; the fact: expand-macro-call answers the expansion of one step, or nil for a list that is no macro call
+             (call (editor-eval-tlisp (concat "(expand-macro-call " quoted ")") nil t))
+             ;; the head of the list, as a symbol when it is one (a string that is empty when it is not)
+             (head-object (hashmap-get (editor-eval-tlisp (concat "(if (null " quoted ") nil (car " quoted "))") nil t) "object"))
+             (head (if (symbolp head-object) (symbol-name head-object) "")))
+        (cond
+          ;; the macro itself failed: said as eval-defun says a failure
+          ((not (hashmap-get call "ok"))
+           (let ((diag (hashmap-get call "diagnostic")))
+             (log-message "error"
+                          (concat "macroexpand-at-point: " (hashmap-get call "error")
+                                  (if (and diag (hashmap-get diag "file") (hashmap-get diag "line"))
+                                      (concat " at " (hashmap-get diag "file") ":"
+                                              (number-to-string (hashmap-get diag "line")) ":"
+                                              (number-to-string (hashmap-get diag "column")))
+                                    "")))))
+          ;; not a macro call: a special form, or a head bound to no macro
+          ((null (hashmap-get call "object"))
+           (if (string= head "")
+               ;; a head that is no symbol (a number, a list): the head as the door writes it; an empty list has no head.
+               ;; The door's `value` is a string ("false" is truthy): the fact is read in its `object`
+               (if (hashmap-get (editor-eval-tlisp (concat "(null " quoted ")") nil t) "object")
+                   (editor-set-status find-definition-empty)
+                   (editor-set-status (concat find-definition-not-macro
+                                              (hashmap-get (editor-eval-tlisp (concat "(car " quoted ")")) "value")
+                                              find-definition-not-macro-tail)))
+               (let ((data (describe-form-data head)))
+                 (if (and data (string= (hashmap-get data "kind") "special-form"))
+                     (editor-set-status (concat "Not a macro call: " head find-definition-special-form))
+                     (editor-set-status (concat find-definition-not-macro head find-definition-not-macro-tail))))))
+          ;; a macro call: the whole in the buffer, one step on the status line (said last: the buffer and the
+          ;; window are changed before it)
+          (t
+           (progn
+             (find-definition-show (hashmap-get (editor-eval-tlisp (concat "(macroexpand " quoted ")") nil t) "object"))
+             (message (hashmap-get (editor-eval-tlisp (concat "(macroexpand-1 " quoted ")")) "value"))))))))
+
+(defun macroexpand-at-point ()
+  "Show what the macro call at the cursor becomes: one step on the status line, the whole expansion in the buffer *Macroexpand*, which is read-only. The list around the cursor is read, in a buffer of T-Lisp and in the REPL (an input of the transcript or the draft). A list that is no macro call is said so, and nothing is written."
+  (interactive)
+  (let* ((repl (string= (major-mode-get) "tlisp-repl-mode"))
+         (lisp (string= (major-mode-get) "lisp"))
+         (text (if repl (tlisp-repl-form-at-point) (list (buffer-text) (cursor-line) (cursor-column)))))
+    (cond
+      ((not (or repl lisp)) (editor-set-status find-definition-not-lisp))
+      ((null text) (editor-set-status find-definition-printed))
+      (t
+       (let ((list (list-around-position (nth 0 text) (nth 1 text) (nth 2 text))))
+         (if (hashmap-get list "ok")
+             (find-definition-expand (hashmap-get list "text"))
+             (editor-set-status
+               (cond
+                 ((string= (hashmap-get list "error") "no-list-around-position") find-definition-no-list)
+                 ((string= (hashmap-get list "error") "list-does-not-close") find-definition-unclosed)
+                 (t (hashmap-get list "error"))))))))))
+
+;; ── the keys ──────────────────────────────────────────────────────────────
+;; M-. goes to the definition, as in Emacs: in the normal state of a buffer of lisp and of the interaction
+;; mode of *scratch*, and in the insert state of the REPL, where its prompt is typed at (as M-r, C-l and Tab:
+;; the keys of that buffer are bound in that state alone; a table of the manual tells the keys of one state).
+;; In the insert state of a buffer of lisp, and in the normal state of the REPL, the key stays bound to nothing.
+(key-bind "M-." "(find-definition)" "normal" "lisp")
+(key-bind "M-." "(find-definition)" "normal" "lisp-interaction")
+(key-bind "M-." "(find-definition)" "insert" "tlisp-repl-mode")
+;; What a macro becomes, under the keys of the Lisp of SPC l, beside the evaluation of the list at the cursor.
+(key-bind "SPC l m" "(macroexpand-at-point)" "normal")
+(provide "find-definition")
+)

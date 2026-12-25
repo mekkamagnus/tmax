@@ -10,6 +10,7 @@
           markdown-datatable-ordered markdown-datatable-row-lines markdown-datatable-fields-of markdown-datatable-first-lines
           markdown-datatable-keys markdown-datatable-rows markdown-datatable-row-of-line markdown-datatable-width
           markdown-datatable-next-row markdown-datatable-previous-row
+          markdown-datatable-buffers-holding
           markdown-datatable-display-other-window markdown-datatable-show
           markdown-datatable-first-row markdown-datatable-last-row
           markdown-datatable-half-page-down markdown-datatable-half-page-up
