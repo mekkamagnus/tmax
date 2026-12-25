@@ -1,6 +1,6 @@
 # SPEC-839-repl-eval-region-load-file — evaluate a region, and load a file that is not open (#839, piece 3, item 7)
 
-Status: NOT YET GRADED — the spec is written, the code is not; piece 3, ITEM 7 of the census of the REPL — built on the
+Status: GRADE 7 at round 1 (glm-5.4[1m], 2026-12-26 at 03:02; one MAJOR on C-9 — the buffer of a file known by the spelling of its path — and three MINOR; the fix follows); the piece is BUILT; piece 3, ITEM 7 of the census of the REPL — built on the
 decision of the user of 2026-12-23 (Q-C "One by one") and on the recommended options of Q-BA to Q-BJ below (none is decided
 by the user at the writing); the branch is `issue-839-p3i7`, from main `34904728`; **the issue STAYS OPEN**: the inspector
 and the tracer of the census follow
