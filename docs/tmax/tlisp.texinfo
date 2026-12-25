@@ -9018,7 +9018,13 @@ In the standalone runtime profile @code{load} is another function: it
 takes @var{file} as it is written (the name with @file{.tlisp} appended
 when no file has that name), evaluates each form in the global scope
 and gives @code{t}; the section Files of @ref{Standalone Runtime}
-says the rest.
+says the rest.  In the editor @code{load} answers @code{nil}; the file
+is evaluated under the path it was found at (the absolute path), so an
+error carries the file, the line and the column, and a function the
+file defines is defined at its file and its line.
+@example
+(load "/dir/of-no-such-file/no-such")   ; => error "load: file not found '/dir/of-no-such-file/no-such'"
+@end example
 @end deffn
 
 @deffn Function load-path-add directory
@@ -11192,6 +11198,41 @@ one window, the window is split on the right first.  When no file can be
 opened, the status line says why and no window is split.
 @example
 (find-definition-other-window)   ; two windows, the definition in the second
+@end example
+@end deffn
+
+@deffn Command eval-region
+Evaluate the selection of the visual state as T-Lisp, in a buffer of any
+major mode: the forms of the region run one after the other, as if from
+the file of the buffer, and the status line says the value of the last.
+The text of the region is what the selection shows: in a selection of
+characters from its first character to its last, on the lines between
+whole; in a selection of lines the whole lines; in a block on each line
+from the left edge to the right edge.  When a form fails, the status line
+says the error and its place in the buffer, and the forms before it ran.
+A region that holds no form says @samp{eval-region: no form in the
+region}.  The buffer, the selection and the cursor do not change.  The
+key @kbd{Z} runs it in the visual state (@pxref{Editor API --- Key Bindings}).
+@example
+(eval-region)   ; => "eval-region: no selection"
+@end example
+@end deffn
+
+@deffn Command load-file
+Load a file of T-Lisp into the editor without opening it: the forms of
+the file run one after the other, as if from the file, and the status
+line says @samp{load-file:} and the path, then @samp{ loaded}.  When a
+form fails, the status line says the error and its place in the file,
+and the forms before it ran.  A file that is not there, a file that is
+not a text file and a file whose buffer has changes that are not saved
+are refused, and the status line says why.  Without @var{path} the file
+is asked for in the minibuffer (@samp{Load file: }), from the folder of
+the current buffer.  A relative @var{path} given from code counts from
+the folder of the process.  A file that declares a module is loaded as a
+program: to load a module again from its file, @code{reload-module-of-file}
+in its buffer or @code{module-reload}.  The key @kbd{SPC l f} runs it.
+@example
+(load-file "/dir/of-no-such-file/no-such.tlisp")   ; => "load-file: no such file /dir/of-no-such-file/no-such.tlisp"
 @end example
 @end deffn
 

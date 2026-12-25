@@ -557,6 +557,16 @@ tmax supports three types of visual selection:
      Convert the selected text to lowercase.
 ‘U’
      Convert the selected text to uppercase.
+‘Z’
+     Evaluate the selected text as T-Lisp (‘eval-region’): the forms of
+     the selection run one after the other, as if from the file of the
+     buffer, and the status line says the value of the last (‘=> 42’).
+     When a form fails, the status line says the error and its place in
+     the buffer, and the forms before it ran.  A selection that holds no
+     form says ‘eval-region: no form in the region’.  The selection
+     stays and so does the visual state: a motion grows the selection
+     and the key evaluates it again.  The command works in a buffer of
+     any major mode.
 ‘Escape’
      Cancel the selection and return to normal mode.
 
@@ -918,7 +928,10 @@ every buffer, and one key of the Lisp buffers with them.  The mode has
 the colour and the indent of ‘lisp’.  The second of the two commands is
 reached in a buffer of any mode by ‘SPC e f’ and the first by ‘SPC e j’
 (*note Key Bindings::); a terminal sends no ‘C-M-x’ that reaches the
-editor today (measured), so ‘SPC e f’ is the key that gets through.
+editor today (measured), so ‘SPC e f’ is the key that gets through.  A
+selection of the buffer is evaluated by ‘Z’ in the visual state
+(‘eval-region’, *note Visual Mode::), and a file that is not open is
+loaded by ‘SPC l f’ (‘load-file’, *note Key Bindings::).
 
 ‘C-j’
      Evaluate the form that ends before the cursor and print its value
@@ -1594,7 +1607,11 @@ shows what a macro call of the transcript or of the draft becomes
      on it: the form goes on over several lines and is evaluated as one.
      On an empty prompt, a line is added; a line of comment alone is not
      a whole form: a line is added there too, and nothing is evaluated
-     until the form is closed (measured).
+     until the form is closed (measured).  A file loaded by ‘load’ at
+     the prompt says the place of its error the same way: a form of the
+     file that fails names the file, its line and its column (‘at
+     /dir/file.tlisp:2:2’), and a function the file defines is defined
+     at its file, where ‘M-.’ goes.
 ‘C-j’
      Add a line under the cursor (‘buffer-insert’), in a complete form
      too: a break of line is written where the cursor stands, so a line
@@ -3315,6 +3332,21 @@ folder of the editor.
      major mode is not ‘lisp’ the status line says so; the buffer of the
      REPL is read from the normal state, where the cursor can stand on
      an input of the transcript.
+‘SPC l f’
+     Load a file of T-Lisp into the editor without opening it
+     (‘load-file’): the minibuffer asks ‘Load file: ’, from the folder
+     of the current buffer.  The forms of the file run one after the
+     other, as if from the file, and the status line says ‘load-file: ’
+     and the path, then ‘ loaded’.  When a form fails, the status line
+     says the error and its place in the file, and the forms before it
+     ran.  A file that is not there, a file that is not a text file and
+     a file whose buffer has changes that are not saved are refused, and
+     the status line says why.  The file is read from the disk: no
+     buffer is opened.  A file that declares a module is loaded as a
+     program; to load a module again from its file, ‘SPC l r’ in its
+     buffer or, for a file that is not open, ‘module-reload’ with the
+     path of the file as its second argument.  From the normal state of
+     the buffer of the REPL the key asks for the file too.
 ‘SPC r d’
      Write a note of the day (‘capture-daily’): the buffer ‘*Capture*’
      opens in insert mode with a first line that names the note
@@ -6349,7 +6381,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 1985)
+* completion at point:                   Key Bindings.       (line 2000)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6358,7 +6390,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1953)
+* custom key bindings:                   Key Bindings.       (line 1968)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6453,7 +6485,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1953)
+* key-bind:                              Key Bindings.       (line 1968)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6513,8 +6545,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 1985)
-* prefix keys:                           Key Bindings.       (line 1973)
+* popup completion:                      Key Bindings.       (line 2000)
+* prefix keys:                           Key Bindings.       (line 1988)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6625,7 +6657,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1973)
+* which-key <2>:                         Key Bindings.       (line 1988)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6647,38 +6679,38 @@ Node: Normal Mode16958
 Node: Insert Mode17563
 Node: Characters18144
 Node: Visual Mode19663
-Node: Command Mode20521
-Node: M-x Mode22152
-Node: The View of a Terminal23109
-Node: The List of the Agents25539
-Node: The Buffer of the Agents28209
-Node: Major Modes31110
-Node: Built-in Major Modes32016
-Node: The Index of a Buffer39283
-Node: Mode Detection40279
-Node: Buffers of the Tools43185
-Node: The Buffer of the REPL72718
-Node: Pages of Help81650
-Node: Minor Modes95459
-Node: Key Bindings96652
-Node: Operators and Text Objects206617
-Node: Search and Replace208939
-Node: Kill Ring210533
-Node: Buffer Management212304
-Node: Dired215164
-Node: Markdown221741
-Node: The Markdown Datatable253706
-Node: The filter of the view261803
-Node: The edit of the tags265034
-Node: The marks of the view268327
-Node: The refile269634
-Node: The ADW View275257
-Node: Configuration282168
-Node: Plugin System289915
-Node: Frontends292115
-Node: Troubleshooting294189
-Node: Command Reference296658
-Node: Index303272
+Node: Command Mode21130
+Node: M-x Mode22761
+Node: The View of a Terminal23718
+Node: The List of the Agents26148
+Node: The Buffer of the Agents28818
+Node: Major Modes31719
+Node: Built-in Major Modes32625
+Node: The Index of a Buffer40101
+Node: Mode Detection41097
+Node: Buffers of the Tools44003
+Node: The Buffer of the REPL73536
+Node: Pages of Help82753
+Node: Minor Modes96562
+Node: Key Bindings97755
+Node: Operators and Text Objects208725
+Node: Search and Replace211047
+Node: Kill Ring212641
+Node: Buffer Management214412
+Node: Dired217272
+Node: Markdown223849
+Node: The Markdown Datatable255814
+Node: The filter of the view263911
+Node: The edit of the tags267142
+Node: The marks of the view270435
+Node: The refile271742
+Node: The ADW View277365
+Node: Configuration284276
+Node: Plugin System292023
+Node: Frontends294223
+Node: Troubleshooting296297
+Node: Command Reference298766
+Node: Index305380
 
 End Tag Table
 

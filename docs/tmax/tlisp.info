@@ -7881,6 +7881,11 @@ File: tlisp.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  
      FILE as it is written (the name with ‘.tlisp’ appended when no file
      has that name), evaluates each form in the global scope and gives
      ‘t’; the section Files of *note Standalone Runtime:: says the rest.
+     In the editor ‘load’ answers ‘nil’; the file is evaluated under the
+     path it was found at (the absolute path), so an error carries the
+     file, the line and the column, and a function the file defines is
+     defined at its file and its line.
+          (load "/dir/of-no-such-file/no-such")   ; => error "load: file not found '/dir/of-no-such-file/no-such'"
 
  -- Function: load-path-add directory
      Add DIRECTORY to the load path if it is not already present.
@@ -9814,6 +9819,37 @@ buffer of no consequence.
      split.
           (find-definition-other-window)   ; two windows, the definition in the second
 
+ -- Command: eval-region
+     Evaluate the selection of the visual state as T-Lisp, in a buffer
+     of any major mode: the forms of the region run one after the other,
+     as if from the file of the buffer, and the status line says the
+     value of the last.  The text of the region is what the selection
+     shows: in a selection of characters from its first character to its
+     last, on the lines between whole; in a selection of lines the whole
+     lines; in a block on each line from the left edge to the right
+     edge.  When a form fails, the status line says the error and its
+     place in the buffer, and the forms before it ran.  A region that
+     holds no form says ‘eval-region: no form in the region’.  The
+     buffer, the selection and the cursor do not change.  The key ‘Z’
+     runs it in the visual state (*note Editor API --- Key Bindings::).
+          (eval-region)   ; => "eval-region: no selection"
+
+ -- Command: load-file
+     Load a file of T-Lisp into the editor without opening it: the forms
+     of the file run one after the other, as if from the file, and the
+     status line says ‘load-file:’ and the path, then ‘ loaded’.  When a
+     form fails, the status line says the error and its place in the
+     file, and the forms before it ran.  A file that is not there, a
+     file that is not a text file and a file whose buffer has changes
+     that are not saved are refused, and the status line says why.
+     Without PATH the file is asked for in the minibuffer (‘Load file:
+     ’), from the folder of the current buffer.  A relative PATH given
+     from code counts from the folder of the process.  A file that
+     declares a module is loaded as a program: to load a module again
+     from its file, ‘reload-module-of-file’ in its buffer or
+     ‘module-reload’.  The key ‘SPC l f’ runs it.
+          (load-file "/dir/of-no-such-file/no-such.tlisp")   ; => "load-file: no such file /dir/of-no-such-file/no-such.tlisp"
+
  -- Command: macroexpand-at-point
      Show what the macro call at the cursor becomes: one step of its
      expansion on the status line, the whole expansion in the buffer
@@ -11471,7 +11507,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  944)
+                                                             (line  975)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11550,26 +11586,26 @@ Node: Editor API --- Key Bindings407578
 Node: Editor API --- Modules407944
 Node: Editor API --- Hooks414723
 Node: Editor API --- Loading415513
-Node: Editor API --- Syntax416734
-Node: Editor API --- Major Modes438030
-Node: Editor API --- Minor Modes455619
-Node: Editor API --- Plugins461730
-Node: Editor API --- Windows462699
-Node: Editor API --- Registers463494
-Node: Editor API --- LSP464293
-Node: Editor API --- Navigation466462
-Node: Editor API --- Count Prefix484453
-Node: Editor API --- Dired484906
-Node: Editor API --- Replace495616
-Node: Editor API --- Indent496436
-Node: Editor API --- Miscellaneous497061
-Node: Editor API --- AST575365
-Node: Editor API --- Clipboard578934
-Node: Editor API --- Terminal & Viewport579671
-Node: Editor API --- Browse URL585758
-Node: Editor API --- Confirmations590106
-Node: Testing Framework607374
-Node: Index608753
+Node: Editor API --- Syntax417111
+Node: Editor API --- Major Modes438407
+Node: Editor API --- Minor Modes455996
+Node: Editor API --- Plugins462107
+Node: Editor API --- Windows463076
+Node: Editor API --- Registers463871
+Node: Editor API --- LSP464670
+Node: Editor API --- Navigation466839
+Node: Editor API --- Count Prefix484830
+Node: Editor API --- Dired485283
+Node: Editor API --- Replace495993
+Node: Editor API --- Indent496813
+Node: Editor API --- Miscellaneous497438
+Node: Editor API --- AST577738
+Node: Editor API --- Clipboard581307
+Node: Editor API --- Terminal & Viewport582044
+Node: Editor API --- Browse URL588131
+Node: Editor API --- Confirmations592479
+Node: Testing Framework609747
+Node: Index611126
 
 End Tag Table
 
