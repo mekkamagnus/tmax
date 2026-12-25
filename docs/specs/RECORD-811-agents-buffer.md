@@ -369,6 +369,27 @@ at the first 9; the findings are fixed at the bar (`GRADE/811f/round-2/grade.md`
   ran before the rebase** (`e67aea5a`): the three files its mutants touch and the file of its rows are
   byte-identical on the head that lands (`git diff` empty over the four).
 
+### The third move of main, and the lighter set (2026-12-26, 06:00 to 07:12)
+
+- **Main moved a third time** (`git fetch` at 05:57: `349047285` → `b8fe829db`, twenty-one commits, the landing of
+  the engine that goes on by itself, SPEC-886). Its delta shares with the piece `docs/learnings.md` alone (both
+  landings appended their lessons: settled by union, both stand) — no file of code. **So the lighter set is the
+  tab's** (the decision of the lead of 2026-12-18 at 23:25, used for piece 1b of #811 on 2026-12-23), in place of a
+  third whole chain. The head: `2ca401cae`, sixteen commits over `b8fe829db`; the files of the piece are identical
+  before and after this rebase (`git diff` empty over them).
+- **The lighter set on `2ca401cae`:**
+  - the three typechecks clean (`logs/typecheck-lighter-*.log`);
+  - the nineteen readers and the file of rows alone (`logs/lighter-readers.log`): 20 files, 408 pass, 3 fail — the three red
+    are hooks that timed out in `agent-hooks-811d` (3 lines "a hook timed out") under a load of 116, no
+    assertion; **run again as the load fell to 8: 1 files, 40 pass, 0 fail** (`logs/lighter-hooks-again.log`);
+  - the file of rows under a temp folder of 133 bytes: 32 pass, 0 fail (`logs/lighter-rows-longtmp-2.log`; the same run
+    holds agent-hooks-811d with its three hooks that timed out again under the load — the run again above is its
+    clean one); the test
+    file of the delta (`adw-default-switch`) 31 pass and `interactive` 9 pass (`logs/lighter-rows-longtmp.log`);
+  - **the sweep once under the lock** on `2ca401cae` (2026-12-26 06:34:01; the take waited for the lock; the sweep ran
+    6m55s): 69 passed, 1 failed — `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, the failure known on main (`landing/l1-chain-sweep.log`).
+- The commits of the branch: the content check clean; no subject names the issue after a closing keyword.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
@@ -378,4 +399,4 @@ make is written `none`, with its reason in a clause.
 - **Sweep:** once under the lock in the last chain (69 passed, 1 failed): `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, the failure known on main (the records of #839 item 5 and #900 say so of their sweeps; it failed the same way in the chains r2, r3 and r4 of this piece).
 - **Mutations:** the fourth walk (`GRADE/811f/walk-w4.log`, on `e67aea5a`): 19 of 19 killed, each in a run of the whole file with the file at HEAD, by the runner that saves before it applies and proves its restore. The three files its mutants touch and the file of its rows are byte-identical on the head that lands. The three walks before it are told in the section "The three walks of the piece" (two prove nothing; the third 17 of 18).
 - **Typechecks:** clean on the merged tree (`logs/typecheck-landing-*.log`) and under the lock in the last chain: typecheck:src exit 0 at 05:35:47; typecheck:test exit 0 at 05:36:09; typecheck exit 0 at 05:36:47.
-- **Landing:** the head that lands is `e38e3401` and the commit of this Evidence after it, docs alone (the chain r4 ran on `e8cf2352`; one row of the file of tests was corrected after it, proven alone): `git fetch origin`, the content check of the commits, the subjects read against the closing keywords, the push `issue-811-f:main` without force, the state of #811 read OPEN after the push and after the comment. The commit, the sha of main and the hour are in the line the tab posts and in the follow-up of this record.
+- **Landing:** the head that lands is `2ca401cae` and the commit of this line after it, docs alone. The whole set ran on `e8cf2352` (the chain r4: the suite, the sweep, the typechecks, the compare by name); one row of the file of tests was corrected after it, proven alone and under a long temp folder; main moved a third time by a delta that shares no file of code with the piece, and the LIGHTER SET ran on the rebased head (the section "The third move of main, and the lighter set"): the typechecks, the readers and the files alone, the sweep once under the lock. `git fetch origin`, the content check of the commits, the subjects read against the closing keywords, the push `issue-811-f:main` without force, the state of #811 read OPEN after the push and after the comment. The sha of main and the hour are in the line the tab posts and in the follow-up of this record.
