@@ -2867,6 +2867,18 @@
             " to " (hashmap-get destination "spelled")
             (if (null said) "" (concat " (" (string-join "; " said) ")")))))
 
+(defun markdown-datatable-mark-still-there-p (key rows)
+  "Whether the mark KEY (the path of a file, the line of a heading) still names the row of ROWS that was marked there: the task the scan finds now at KEY carries the NAME of the task of ROWS at KEY. A row that moved makes room for another at its old line: its mark is gone."
+  (let ((was (markdown-datatable-task-in rows (hashmap "file" (car key) "line" (car (cdr key)))))
+        (now (markdown-datatable-task-in (markdown-datatable-scanned-tasks) (hashmap "file" (car key) "line" (car (cdr key))))))
+    (if (and was now)
+      (string= (hashmap-get was "name") (hashmap-get now "name"))
+      nil)))
+
+(defun markdown-datatable-marks-still-there (marks rows)
+  "The marks, among MARKS, whose row is still where it was marked (markdown-datatable-mark-still-there-p): kept after a write of the refile failed."
+  (filter (lambda (key) (markdown-datatable-mark-still-there-p key rows)) marks))
+
 (defun markdown-datatable-refile-carry (rows inner plan)
   "Carry out the plan of a refile of ROWS (markdown-datatable-refile-write); read the tasks of the files that changed again into the scan the view keeps; draw the view with the cursor on the row of the first task refiled; say what moved. A write that failed is said, with the file that did not take the text (the heading is in both files); the marks of the rows still at their lines in the files kept stay — the marks of a file the move wrote are gone with the move."
   (let* ((destination (car plan))
@@ -2875,12 +2887,7 @@
          (failed (markdown-datatable-refile-write plan)))
     (setq markdown-datatable-scanned (markdown-datatable-scan-refiled before (markdown-datatable-refile-fresh plan)))
     (setq markdown-datatable-marks
-          (if failed
-            (filter (lambda (key)
-                      (markdown-datatable-task-in (markdown-datatable-scanned-tasks)
-                                                  (hashmap "file" (car key) "line" (car (cdr key)))))
-                    markdown-datatable-marks)
-            (list)))
+          (if failed (markdown-datatable-marks-still-there markdown-datatable-marks rows) (list)))
     (if (string= (buffer-current) markdown-datatable-buffer-name)
       (markdown-datatable-draw t (markdown-datatable-task-in (markdown-datatable-scanned-tasks)
                                                             (hashmap "file" (hashmap-get destination "file")
