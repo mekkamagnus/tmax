@@ -1,16 +1,18 @@
 (defmodule editor/commands/eval
   (export eval-expression eval-last-sexp eval-buffer eval-defun eval-print-last-sexp
-          eval-expression-accept eval-last-sexp--echo eval-buffer--echo)
+          eval-expression-accept eval-last-sexp--echo eval-buffer--echo
+          eval-region load-file load-file-accept)
 
 ;; eval.tlisp --- M-: (eval-expression), SPC e e (eval-last-sexp),
-;;                SPC e b (eval-buffer).
+;;                SPC e b (eval-buffer), and (the loading of a file) SPC l f
+;;                (load-file). In the visual state, Z (eval-region).
 ;;
 ;; TypeScript provides the raw primitive `editor-eval-tlisp` (evaluate a
 ;; T-Lisp form string in the live interpreter, return { ok value error })
 ;; and `buffer-sexp-before-point` (factual backward paren scan). This module
 ;; owns the editor LOGIC: minibuffer flow, *Messages* echo, status line.
 
-;; ── Shared echo helper ────────────────────────────────────────────────
+;; ── Shared echo helpers ───────────────────────────────────────────────
 ;; Both eval-expression and eval-last-sexp echo a value-or-error result from
 ;; `editor-eval-tlisp`. Centralizing the formatting keeps the rendering rule
 ;; (success => "=> <value>", error => "Eval error: <msg>") identical across
@@ -27,6 +29,20 @@ PREFIX is a string tag prepended to the error log line (e.g. \"eval-last-sexp\")
       (progn
         (editor-set-status (concat "Eval error: " err))
         (log-message "error" (concat prefix ": " err))))))
+
+;; The line said for a form that failed: PREFIX, a colon, the error of RESULT (a hashmap of
+;; `editor-eval-tlisp`) and, when the evaluator located it, its place (the file, the line and the column).
+;; The functions that evaluate a form under the file of the buffer or under the file it loads say
+;; their failures through this one, so that the rule of the line is written once.
+(defun eval--failure-line (prefix result)
+  "The line said for a form that failed: PREFIX, a colon, the error of RESULT and, when the evaluator located it, the file, the line and the column."
+  (let ((diag (hashmap-get result "diagnostic")))
+    (concat prefix ": " (hashmap-get result "error")
+            (if (and diag (hashmap-get diag "file") (hashmap-get diag "line"))
+                (concat " at " (hashmap-get diag "file") ":"
+                        (number-to-string (hashmap-get diag "line")) ":"
+                        (number-to-string (hashmap-get diag "column")))
+              ""))))
 
 ;; ── M-: eval-expression ───────────────────────────────────────────────
 (defun eval-expression-accept (form)
@@ -105,14 +121,7 @@ same one M-: uses)."
         (if (hashmap-get result "ok")
           (eval--echo-result result "eval-defun")
           ;; ONE write of the status (round 4, F-18): log-message writes the status line, so a write before it is never seen
-          (let ((diag (hashmap-get result "diagnostic")))
-            (log-message "error"
-              (concat "eval-defun: " (hashmap-get result "error")
-                      (if (and diag (hashmap-get diag "file") (hashmap-get diag "line"))
-                          (concat " at " (hashmap-get diag "file") ":"
-                                  (number-to-string (hashmap-get diag "line")) ":"
-                                  (number-to-string (hashmap-get diag "column")))
-                        ""))))))
+          (log-message "error" (eval--failure-line "eval-defun" result))))
       (log-message "warn" (concat "eval-defun: " (hashmap-get form "error"))))))
 
 ;; ── #805: SPC e j eval-print-last-sexp (the C-j of the Emacs scratch) ─
@@ -128,6 +137,114 @@ same one M-: uses)."
           (log-message "error" (concat "eval-print-last-sexp: " (hashmap-get result "error")))))
       (log-message "warn" "eval-print-last-sexp: no sexp before point"))))
 
+;; ── #839 p3 item 7: Z eval-region (the eval-region of Emacs) ──────────
+;; A region is the selection of the visual state, and its handler reads ONE
+;; key: no sequence can be typed there. The key is one the core binds in no
+;; state (read in the source). The selection is evaluated where it stands: the
+;; source handed to the door of the evaluation is the text of the region with
+;; the lines of the buffer before it and blanks before each of its lines, so
+;; that the place of an error is the place in the buffer.
+(defun eval-region--source ()
+  "The selection of the visual state as a source: the text of the region, and the same text placed where it stands in the buffer (the lines before it, and blanks up to the column each of its lines begins at). The text and the placed text are a list of two strings. nil without a selection."
+  (let ((sel (visual-get-selection)))
+    (if sel
+        (let* ((sl (nth 0 sel)) (sc (nth 1 sel)) (el (nth 2 sel)) (ec (nth 3 sel)) (wise (nth 4 sel))
+               ;; the ends, whichever of the anchor and the cursor is above and on the left
+               (top (if (< sl el) sl el))
+               (bottom (if (< sl el) el sl))
+               (left (if (< sc ec) sc ec))
+               (right (if (< sc ec) ec sc))
+               (block (string= wise "block"))
+               (i top)
+               (lines (list)))
+          ;; one line by turn: the column each line begins at, and its text
+          (while (<= i bottom)
+            ;; in a block, and on the one line of a selection of characters, the reading runs from the column on the left
+            ;; to the one on the right, whichever end is the anchor; a line-wise selection reads whole lines
+            (let* ((one (and (string= wise "char") (= top bottom)))
+                   (from (cond ((or block one) left)
+                               ((string= wise "line") 0)
+                               ((= i top) (if (= sl top) sc ec))
+                               (t 0)))
+                   ;; a column past the end of a line is the end of that line; the end of a selection is inclusive
+                   (to (cond ((or block one) (+ right 1))
+                             ((string= wise "line") 9999)
+                             ((= i bottom) (+ (if (= el bottom) ec sc) 1))
+                             (t 9999)))
+                   ;; a line that ends before the column the reading begins at gives no text (a block over a short line)
+                   (text (if (>= from (length (buffer-line i))) ""
+                             (buffer-get-range i from i to))))
+              (set! lines (append lines (list (list from text))))
+              (set! i (+ i 1))))
+          (list (string-join "\n" (mapcar (lambda (line) (nth 1 line)) lines))
+                (concat (make-string top 10)
+                        (string-join "\n"
+                          (mapcar (lambda (line)
+                                    (concat (make-string (nth 0 line) 32) (nth 1 line)))
+                                  lines)))))
+        nil)))
+
+(defun eval-region ()
+  "Evaluate the selection of the visual state as T-Lisp, as if from the file of the buffer: the forms run one after the other, and the value of the last is said on the status line. When a form fails, the status line says the error and its place in the buffer, and the forms before it ran. A region that holds no form says so, and so does a call made with no selection. The buffer, the selection and the cursor do not change."
+  (interactive)
+  (let ((source (eval-region--source)))
+    (if source
+        (let ((result (editor-eval-tlisp (nth 1 source) (buffer-filename))))
+          (if (hashmap-get result "ok")
+              ;; asked after a successful evaluation: no form is unfinished then, and nil says that there is none
+              (if (tlisp-form-complete-p (nth 1 source))
+                  (eval--echo-result result "eval-region")
+                  (log-message "warn" "eval-region: no form in the region"))
+            (log-message "error" (eval--failure-line "eval-region" result))))
+      (log-message "warn" "eval-region: no selection"))))
+
+;; ── #839 p3 item 7: SPC l f load-file (the load-file of Emacs) ─────────
+;; A file that is not open, loaded from the disk as eval-buffer loads a
+;; buffer: the text of the file goes through the door of the evaluation under
+;; the path as its source name, so that an error says its place. No buffer is
+;; opened. A buffer of the file that keeps changes not saved is refused, as
+;; the reload of a module is: the buffer shows one text and the editor would
+;; run another.
+(defun load-file-do (path)
+  "Load the file PATH as load-file does, from the path as it is given."
+  (let ((unsaved (> (length (filter (lambda (buffer)
+                                      (and (hashmap-get buffer "filename")
+                                           (string= (hashmap-get buffer "filename") path)
+                                           (hashmap-get buffer "modified")))
+                                    (buffer-list-details)))
+                    0)))
+    (cond (unsaved
+           (log-message "warn" (concat "load-file: the buffer of " path
+                                       " has changes that are not saved: save it first, then load its file")))
+          ((not (file-exists-p path))
+           (log-message "warn" (concat "load-file: no such file " path)))
+          (t (let ((content (read-file-content path)))
+               (if content
+                   (let ((result (editor-eval-tlisp content path)))
+                     (if (hashmap-get result "ok")
+                         (log-message "info" (concat "load-file: " path " loaded"))
+                       (log-message "error" (eval--failure-line "load-file" result))))
+                 ;; read-file-content says nil of a file that is not text (a binary one)
+                 (log-message "warn" (concat "load-file: " path " is not a text file"))))))))
+
+(defun load-file-accept (path)
+  "Minibuffer accept handler of load-file: load PATH, which was typed, so a relative path is made absolute against the folder of the current buffer first."
+  (load-file-do (funcall "file-expand-path" path (funcall "buffer-default-directory"))))
+
+(defun load-file (&optional path)
+  "Load the file PATH into the editor from the disk, without opening it: the forms of the file run one after the other, as if from the file, and the status line says that it is loaded. When a form fails, the status line says the error and its place. A file that is not there, a file that is not a text file and a file whose buffer has changes that are not saved are refused, and the status line says why. Without PATH the file is asked for in the minibuffer, with the folder of the current buffer already in the prompt."
+  (interactive)
+  (if path
+    (load-file-do path)
+    (completing-read
+      "Load file: "
+      "file-completion-table"
+      nil
+      nil
+      (funcall "file-prompt-initial")
+      "load-file-history"
+      "load-file-accept")))
+
 ;; ── Bindings (SPEC-067 aware, #805) ───────────────────────────────────
 ;; C-x is vim-decrement (SPEC-067), so the Emacs C-x C-e convention is
 ;; unreachable. Use the SPC e leader prefix instead, consistent with the
@@ -141,6 +258,9 @@ same one M-: uses)."
 (key-bind "SPC e f" "(eval-defun)" "normal")
 (key-bind "SPC e j" "(eval-print-last-sexp)" "normal")
 (key-bind "SPC e E" "(eval-expression)" "normal")
+;; #839 p3 item 7: a region is evaluated where it is (the visual state); a file is loaded beside the Lisp keys.
+(key-bind "Z" "(eval-region)" "visual")
+(key-bind "SPC l f" "(load-file)" "normal")
 
 (provide "eval")
 )
