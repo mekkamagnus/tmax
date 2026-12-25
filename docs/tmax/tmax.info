@@ -759,7 +759,7 @@ read the agents at once, press ‘g’ or open the buffer again.
      its last line; ‘i’ there gives the keys to the program.  A terminal
      that has no view gets the keys at once.  A terminal that ended
      starts nothing, and the status line says so.  On the first line of
-     the buffer nothing happens.
+     the buffer the status line says ‘No agent on this line’.
 ‘k’
      End the agent of the row under the cursor (‘agent-buffer-end’),
      after one question that names it and its folder: it asks ‘End AGENT
@@ -6594,32 +6594,32 @@ Node: M-x Mode22152
 Node: The View of a Terminal23109
 Node: The List of the Agents25539
 Node: The Buffer of the Agents28209
-Node: Major Modes31077
-Node: Built-in Major Modes31983
-Node: The Index of a Buffer39250
-Node: Mode Detection40246
-Node: Buffers of the Tools43152
-Node: The Buffer of the REPL72685
-Node: Pages of Help81617
-Node: Minor Modes95426
-Node: Key Bindings96619
-Node: Operators and Text Objects206584
-Node: Search and Replace208906
-Node: Kill Ring210500
-Node: Buffer Management212271
-Node: Dired215131
-Node: Markdown221708
-Node: The Markdown Datatable253673
-Node: The filter of the view261496
-Node: The edit of the tags264727
-Node: The marks of the view268020
-Node: The ADW View271987
-Node: Configuration278898
-Node: Plugin System286645
-Node: Frontends288845
-Node: Troubleshooting290919
-Node: Command Reference293388
-Node: Index300002
+Node: Major Modes31110
+Node: Built-in Major Modes32016
+Node: The Index of a Buffer39283
+Node: Mode Detection40279
+Node: Buffers of the Tools43185
+Node: The Buffer of the REPL72718
+Node: Pages of Help81650
+Node: Minor Modes95459
+Node: Key Bindings96652
+Node: Operators and Text Objects206617
+Node: Search and Replace208939
+Node: Kill Ring210533
+Node: Buffer Management212304
+Node: Dired215164
+Node: Markdown221741
+Node: The Markdown Datatable253706
+Node: The filter of the view261529
+Node: The edit of the tags264760
+Node: The marks of the view268053
+Node: The ADW View272020
+Node: Configuration278931
+Node: Plugin System286678
+Node: Frontends288878
+Node: Troubleshooting290952
+Node: Command Reference293421
+Node: Index300035
 
 End Tag Table
 

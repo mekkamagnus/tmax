@@ -872,7 +872,7 @@ Show the view of the terminal of the row under the cursor
 on its last line; @kbd{i} there gives the keys to the program.  A
 terminal that has no view gets the keys at once.  A terminal that
 ended starts nothing, and the status line says so.  On the first line
-of the buffer nothing happens.
+of the buffer the status line says @code{No agent on this line}.
 @item k
 End the agent of the row under the cursor (@code{agent-buffer-end}),
 after one question that names it and its folder: it asks

@@ -12,7 +12,18 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | No round yet. | — |
+| F-1 | 1 | C-6 | MAJOR | "when the table has answered, (terminal-facts-last) answers the facts built from it"; **C-8** "an agent that started is on the buffer". No row can go red if src/editor/api/agent-ops.ts:328 (last = answer) is deleted. The stub at test/unit/agent-buffer-811f.test.ts:104-108 answers the table a synchro fixed after round 1: the row sees the line (red-f1-m5.log, the mutant applied by hand) |
+| F-2 | 1 | C-8 | MAJOR | "Two chains are never armed." The row named for it (test/unit/agent-buffer-811f.test.ts:633-647) ends in expect(true).toBe(true), after two waits that pass as well with five chains. GRADE/811f/logs/walk-M7.log: with the test of the generation removed (src/tlisp/core/agents/buffer.tlisp:100), 21 pass fixed after round 1: the counting row (red-f2-gen.log, the mutant applied by hand) |
+| F-3 | 1 | none (the papers of the walk) | MINOR | GRADE/811f/walk-mrest.log says 15 KILLED; nine are killed by their rows. In every walk-M*.log the two C-4 rows (test :391, :422) are red before any mutant is seen. Under the walk's TMPDIR=/tmp/tw811f-XXXXXX the folder is 40 characters or fewer, nothing is abbreviated, and the rows expect .../<name>/ fixed after round 1: the mutants replaced and the walk under the trio of the suite |
+| F-4 | 1 | C-11 | MAJOR | "The suite compared by name with main; every NEW name run alone on the head and read." The record says the suite and the sweep are "none yet", and no log of the suite is under GRADE/811f/logs/. The file of rows whole has no plain green logged on the head. The last is readers-2.log at fe37a3ae with t the chain of the end runs on the head of the fixes (its numbers in the section of round 2) |
+| F-5 | 1 | C-8 | MINOR | "A tick does no work while a prompt is open." buffer.tlisp:121-125 asks for the read of the table before the guard of :126. With a prompt open and the table agent-read-ms old, a tick starts ps in its child and runs the form when it answers. The row (test :606-629) holds 300 ms after the opening, und fixed after round 1: the tick's own guard already blocks the ask; its row pins it |
+| F-6 | 1 | none (the Design and Q-3 (a) of the spec, the manual) | MINOR | Both say "n, p, g, Enter, k arm the timer again". Only agent-buffer-refresh, -next and -prev call agent-buffer-live (buffer.tlisp:286, 309, 315). agent-buffer-enter (:289) and agent-buffer-end (:360) arm nothing. After a k answered n on a buffer whose timer stopped (left by another key than q, come  fixed after round 1: Enter and k call agent-buffer-live (red on the head before: rows-15-red) |
+| F-7 | 1 | C-7 | MINOR | "one that did not is not [read again]"; **C-8** "at most ONE changed agent is read again". state.tlisp:462, 481: every call replaces the kept states with the agents of that call alone. (agent-of-terminal id), the re-read of k at buffer.tlisp:388, is a call with one fact. Every other agent then has n fixed after round 1: the kept states merged (red on the head before; red-f7-merge.log with the merge removed) |
+| F-8 | 1 | C-9 | MINOR | Met as written, at the median. Two lines remain. A budget of one frame in one second is a sum, and the reading of a sum is the mean. In c9-probe.log the mean of the 26 changed ticks at 8 agents is 17.1 ms (60 × is 1026 ms of 1000; 14.1 ms without the three of 33 to 44.5). The worst tick that changes fixed after round 1: the docstring corrected; the mean beside the median below |
+| F-9 | 1 | C-7 | MINOR | "a progress or a program that changed is read again". The rows (test :299-301) change a screen and a title only. The progress and the programs of the key (state.tlisp:440-443) have no row. The row that would see it: feed an OSC 9;4 alone, or change the given table so the terminal runs another progra fixed after round 1: the rows of the progress and of the programs (red-f9-progress.log with the progress dropped) |
+| F-10 | 1 | C-3 | MINOR | "a terminal that ended starts nothing and the status line says so". The row (test :362-372) ends a terminal that has no view. With its view still in the buffer list, agent-buffer-view-of (buffer.tlisp:147-151) answers it. Enter then shows the view of a terminal that ended, and nothing says so. The r fixed after round 1: a terminal that ended refused before its view (red on the head before) |
+| F-11 | 1 | C-10, the text of the manual | MINOR | The entry RET of the new section of docs/tmax/tmax.texinfo says "On the first line of the buffer nothing happens". The code (buffer.tlisp:304) and the reference say the status line says No agent on this line. In the same file, the two rows of C-10 (test :680-757) have no red on main: red-on-main-1.l fixed after round 1: the sentence of the item RET corrected; the row of C-10 holds it |
+| F-12 | 1 | none (a line of the record) | MINOR | round-1-red-on-main-1.log ends "WARNING: 1 process was not signalled by pid and may be alive". It is a process of the red on the copy of main, and no paper says it ended.  2. **One line by criterion**  C-1: MET C-2: MET fixed after round 1: the line under M-15 below |
 
 ## Measured before round 1
 
@@ -145,15 +156,82 @@ The numbers are read from the log named beside them (`GRADE/811f/logs/`). The cl
   3.3 / 3.1 / 3.0 / 2.9 ms; the slowest first byte with the timer running adds −8 ms and
   +0.6 ms to the slowest with the timer stopped (both under one frame; 10 ticks in each run); the MARK proves the
   runs (STOPPED=false, RUNNING=true, STOPPED=false, RUNNING=true).
+  The MEAN of the 26 changed ticks at 8 agents is 17.1 ms (60 × is 1026 ms of 1000); without the three of 33 to
+  44.5 it is 14.1. The reading of the criterion stays the median: a budget of one frame in one second is a sum, and
+  a sum is read at its mean only when the load is flat — it was not (the outliers are named above).
   **The question this leaves**: the interval of the tick is the shortest whose WORST tick stays under the budget,
   and the worst is carried by outliers the load of the machine brings (a take of the lock does not take them away:
   the load was 5.4 to 7.1). At the median the tick is 10 to 14 ms at every count and 1000 ms holds the budget ten
   times over; at the max, 8 agents, no interval holds it but one long enough to be useless. The spec says what the
   criterion is read as; the interval stays 1000 ms.
+- **The process of the red on main (F-12)**: the log of the red on main ends with a warning that one process was
+  not signalled — pid 76905, the client of the run, started 13:08:56. It was read by its pid and its start time and
+  is GONE (read at 14:57; `ps -p 76905` answers nothing): the run ended it when its socket closed.
+- **The cell `alive` of the question of k (MEMBER-6)**: the cell names no refusal of its own — the facts name
+  programs to a terminal that is alive alone (`factsOfTable`, `agent-ops.ts:197`), so a record whose program is
+  there is alive there. It is kept as the belt of the criterion (the terminal must still run, ALIVE): a change of
+  the primitive could make it the cell that refuses, and the criterion and the reference say so.
 - **The cost of a tick outside the lock is no number of the record**: `rows-14.log` prints, with 1, 2, 4 and 8
   agents (median / max ms): 1: 16.1 / 17.2; 2: 2.5 / 12.3; 4: 3.8 / 21.1; 8: 9.3 / 24.2. C-9 is measured under the lock.
 
-## Evidence (written once, at the end)
+
+### Round 1 (grade 7 at 14:48, glm-5.4[1m], the prompt 60263 bytes of 14:39 on `e1282eae`)
+
+Twelve findings: four MAJOR (F-1, F-2, F-4 and the papers F-3), eight MINOR. C-6, C-8 and C-11 NOT MET; the rest
+MET with MINOR findings. The coach runs before any fix (its one line by finding is `GRADE/811f/round-1/COACH.md`).
+The fixes of the round, each row seen red first on the head before it:
+
+- **F-1 (MAJOR)**: the row that sees `last = answer` (`agent-ops.ts:328`) — `psAsync` answers a table that holds a
+  terminal NO synchronous read ever saw; `terminal-facts-last` then answers it and the row is on the buffer only
+  after the form ran. The mutant M5 is applied by hand for the red.
+- **F-2 (MAJOR)**: the row `C-8 two chains are never armed` proved nothing (`expect(true)`). New row: the looks of
+  `shell-get-lines` counted (the way `countPatterns` counts), the tick at 30 ms, `agent-tick` by hand four times
+  while a chain is armed, 300 ms counted: one chain about 10 looks, two about 20.
+- **F-3 (MINOR, the papers of the walk)**: the walk ran under a temp folder of about 20 bytes, where the question of
+  k is NOT abbreviated and the two rows of C-4 are red beside any mutant; `walk-one.sh` kills on any red. The walk
+  runs under the trio of the suite from now on (a folder of at most 60 bytes, as `one-here.ts` gives), and the two
+  mutants that were equivalent or broke the syntax are replaced (M1, M3, M8). The Evidence of the record is brought
+  to what stands.
+- **F-4 (MAJOR, C-11)**: the suite once and the sweep once under the lock, compared by name with the baseline of
+  `029398ec` — the chain of the end runs before round 2; a green of the 23 rows alone on the head is logged with it.
+- **F-5 (MINOR)**: a tick with a prompt open asked for the read of the table (the guard of the prompt guarded the
+  look, not the ask). The ask moves under the guard; the row (`agent-read-ms-set 200`, a prompt open, 600 ms,
+  `readsInBackground` 0) is red on the head before the fix.
+- **F-6 (MINOR)**: Enter and k arm the timer again, as the spec and the manual say; the row stops the timer, presses
+  k (answered Escape) and Enter, and waits for a changed screen to be on the buffer. Red first.
+- **F-7 (MINOR)**: a call with one fact kept the states of that call alone — the kept states of the other agents were
+  dropped, and the next look read all of them again. The kept states of the agents NOT in the call are kept; the row
+  (two agents whose screens did not change, one read by id, then `agents-of-facts` with ONE-CHANGED: no pattern
+  asked) is red on the head before the fix.
+- **F-8 (MINOR)**: the mean of the changed ticks at 8 agents (17.1 ms of `c9-probe.log`, 60 × = 1026 ms; 14.1
+  without the three of 33 to 44.5) is written in the record beside the median; the docstring of `agent-tick-ms` is
+  corrected to the numbers of the run under the lock (the median 10.1 to 13.9, the worst 16.7 to 44.5 — outliers of
+  the load). The interval is Q-1: it stays 1000 ms.
+- **F-9 (MINOR)**: the rows for a changed progress alone and for changed programs alone (the patterns counted) are
+  added.
+- **F-10 (MINOR)**: Enter on a row of a terminal that ended but has a view: the view is shown and nothing says so.
+  A terminal that ended starts nothing (its view too) and the status line says so; the row is red on the head first.
+- **F-11 (MINOR)**: the item RET of the section of the manual says "nothing happens" on the first line; the code and
+  the reference say the status line says `No agent on this line`. The manual is corrected.
+- **F-12 (MINOR)**: the log of the red on main ends with a warning of a process not signalled; the record says it.
+
+The red proofs of the new rows (each with its defect applied by hand, the file saved and COPIED back — never
+`checkout --` over uncommitted work; the logs `red-f1-m5.log`, `red-f2-gen.log`, `red-f9-progress.log`,
+`red-f7-merge.log`). The members of the coach (MEMBER-1 to MEMBER-7): MEMBER-1 its row (the real child read);
+MEMBER-2 its strengthening (the stand-in gone from the REAL table after y); MEMBER-3 its row (one tick, three
+reads of a screen, counted); MEMBER-4 the print of the row of C-9 (median, mean, max; the median named as the
+reading); MEMBER-5 the red on main with the new rows (the log of round 2); MEMBER-6 the note above; MEMBER-7 the
+walk restores by COPY (never `checkout --`, the rule of the table of CLAUDE.md).
+
+### The correction of round 1 (before round 2)
+
+- **F-5 is REFUTED by measurement**: the tick has its own guard (`buffer.tlisp:106`, the `minibuffer-active` of
+  `agent-tick`) and the ask never runs with a prompt open. Measured: the row written for it (`agent-tick-ms-set
+  200`, `agent-read-ms-set 200`, a prompt open, 600 ms) is GREEN on the head, twice (`rows-15-red.log` counted no
+  ask; `rows-r2-red-3.log`). The row stays as the pin of the criterion. The reader of the code (the grader and the
+  coach) read the ask of `agent-buffer-step` without the guard of its caller.
+
+### Round 2
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.

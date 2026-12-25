@@ -8,7 +8,7 @@ import { testSocketPath } from "../fixtures/server-test-helpers.ts";
 import type { Editor } from "../../src/editor/editor.ts";
 import type { TerminalManager } from "../../src/core/terminal-manager.ts";
 import { Either } from "../../src/utils/task-either.ts";
-import { createBoolean } from "../../src/tlisp/values.ts";
+import { createBoolean, createList, createString } from "../../src/tlisp/values.ts";
 import { agentDeps, type ProcessTableAnswer } from "../../src/editor/api/agent-ops.ts";
 import { TmaxServer } from "../../src/server/server.ts";
 import { RemoteEditor } from "../../src/editor/remote-editor.ts";
@@ -85,6 +85,8 @@ let lastTable: ProcessTableAnswer | undefined;
 let backgroundFails = false;
 /** How many times the rules asked a pattern, since the last zero. */
 let patterns = 0;
+/** How many times the rules asked for a screen, since the last zero. */
+let screens = 0;
 
 beforeAll(() => {
   shellWas = process.env.SHELL;
@@ -192,6 +194,25 @@ function countPatterns(): void {
     const flags = args.length === 3 ? (args[2]!.value as string) : "";
     return Either.right(createBoolean(new RegExp(args[0]!.value as string, `u${flags}`).test(args[1]!.value as string)));
   });
+}
+/** Count the reads of a screen the engine asks: shell-get-lines is replaced in the editor of this test by the same
+ * read with a counter (the lines as the terminal holds them, each without its trailing blanks). */
+function countScreens(): void {
+  piece.ed.getInterpreter().defineBuiltin("shell-get-lines", (args) => {
+    screens++;
+    const shown = managerOf(piece.ed).getVisibleLines(args[0]!.value as string);
+    return Either.right(createList(shown.map((line) => createString(line.replace(/[ \t]+$/, "")))));
+  });
+}
+/** Open the buffer with N agents at work whose table is given; their ids (the helper of the rows of the timer;
+ * hoisted to the level of the module: the rows of the round stand in the describe after it). */
+async function agentsAtWork(n: number): Promise<string[]> {
+  const ids: string[] = [];
+  for (let i = 0; i < n; i++) ids.push(await agentTerminal(i % 2 === 0 ? piece.alpha : piece.beta, AT_WORK));
+  tableOf(...ids.map((id) => [id, "claude"] as [string, string]));
+  L("(editor/agents/buffer/agent-timer-stop)");
+  await open();
+  return ids;
 }
 /** The agent on the row the cursor is on, read from the buffer: its program. */
 /** The agents without the time since the last output (a number that changes with the clock). */
@@ -309,6 +330,85 @@ describe("#811 piece 5 — C-6, C-7: the read in the background and the rules th
   });
 });
 
+  test("C-6 the table the read in the background answered is the one terminal-facts-last answers, even when it holds a terminal NO synchronous read ever saw: the row that sees the line that keeps it", { timeout: 60_000 }, async () => {
+    const a = await agentTerminal(piece.alpha, AT_REST);
+    const b = await terminalIn(piece.beta);
+    expect(a).toBeDefined();
+    // the read in the background brings a table OF ITS OWN: the second terminal runs the program named claude
+    // there, and no synchronous read ever saw it
+    const pidOfB = managerOf(piece.ed).get(b)!.pty.pid;
+    agentDeps.psAsync = async () => { readsInBackground++; return { status: 0, stdout: pidOfB + 1000 + " " + pidOfB + " claude\n", stderr: "" }; };
+    reads = 0;
+    L('(defvar probe-forms 0)');
+    expect(L('(terminal-facts-refresh "(setq probe-forms (+ probe-forms 1))")')).toBe(true);
+    await waitFor(() => L("probe-forms"), (n) => n === 1, "the form of the read run once");
+    // the facts of the table read last name the second terminal, and only it, as an agent
+    const agents = L("(editor/agents/state/agents-of-facts (terminal-facts-last))") as { id: string }[];
+    expect(agents.map((agent) => agent.id)).toEqual([b]);
+    expect((L("(terminal-facts-last)") as { programs: string[] }[]).some((fact) => fact.programs.includes("claude"))).toBe(true);
+    expect((L("(terminal-facts-last)") as unknown[]).length).toBe(2);
+    expect(reads).toBe(0);
+  });
+
+  test("C-6 the read in the background is the REAL child read when no stand-in is given: its form runs and the terminal is in the facts it brought", { timeout: 60_000 }, async () => {
+    const a = await terminalIn(piece.alpha);
+    run(a, join(piece.bin, "claude") + " 60");
+    // the program of the terminal is in the table before the read is asked: the read is not to race its spawn
+    await waitFor(() => L(`(hashmap-get (terminal-facts ${q(a)}) "programs")`), (programs) => Array.isArray(programs) && programs.includes("claude"), "claude in the family of the terminal", 15_000);
+    agentDeps.psAsync = psAsyncDefault;
+    reads = 0;
+    readsInBackground = 0;
+    L('(defvar probe-forms 0)');
+    expect(L('(terminal-facts-refresh "(setq probe-forms (+ probe-forms 1))")')).toBe(true);
+    await waitFor(() => L("probe-forms"), (n) => n === 1, "the form of the real read run", 15_000);
+    await waitFor(() => (L("(terminal-facts-last)") as { programs: string[] }[]).some((fact) => fact.programs.includes("claude")), (ok) => ok === true, "the terminal in the facts of the real read", 15_000);
+    expect(reads).toBe(0);
+  });
+
+  test("C-7 a progress alone that changed is read again, and programs alone that changed are: the screen kept", { timeout: 60_000 }, async () => {
+    countPatterns();
+    const a = await agentTerminal(piece.alpha, AT_WORK);
+    tableOf([a, "claude"]);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBeGreaterThan(0);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBe(0);
+    // the progress alone: an OSC 9;4 fed to the terminal, the screen kept
+    managerOf(piece.ed).get(a)!.feed("\x1b]9;4;build;4\x07");
+    await sleep(30);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBeGreaterThan(0);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBe(0);
+    // the programs alone: the table names another program, the screen kept
+    tableOf([a, "codex"]);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBeGreaterThan(0);
+  });
+
+  test("C-7 the agents not in a call keep their kept state: one agent read by id, the others are not read again by the look that follows", { timeout: 60_000 }, async () => {
+    countPatterns();
+    const a = await agentTerminal(piece.alpha, AT_WORK);
+    const b = await agentTerminal(piece.beta, AT_WORK);
+    tableOf([a, "claude"], [b, "claude"]);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBeGreaterThan(0);
+    // the re-read of k is a call with ONE fact, and nothing changed on its screen: the kept state answers it
+    patterns = 0;
+    L("(agent-of-terminal " + q(a) + ")");
+    expect(patterns).toBe(0);
+    // the look that follows: the kept state of the agent that was not in the call is still there (F-7)
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBe(0);
+  });
+
 describe("#811 piece 5 — C-2 to C-5: the buffer and its keys, in the editor of the process", () => {
   const cell = (text: string, width: number): string => text + " ".repeat(Math.max(2, width - text.length + 2));
 
@@ -399,9 +499,14 @@ describe("#811 piece 5 — C-2 to C-5: the buffer and its keys, in the editor of
       expect([L("(minibuffer-active)"), runs(), current(), L("(editor-mode)")], JSON.stringify(typed)).toEqual([false, true, "*Agents*", "normal"]);
       if (typed === "n") expect(status()).toContain("Not ended");
     }
+    const pidOfA = managerOf(piece.ed).get(a)!.pty.pid;
     await ask();
     await answer("y");
     await waitFor(() => runs(), (alive) => alive === false, "the terminal ended");
+    expect(L(`(agent-of-terminal ${q(a)})`)).toBeNull();
+    // the stand-in is gone from the REAL table of processes: the pid of the pty names no line
+    given = undefined;
+    await waitFor(() => String(agentDeps.ps()?.stdout ?? ""), (text) => !text.includes(" " + pidOfA + " "), "the stand-in gone from the real table", 10_000);
     expect(L(`(agent-of-terminal ${q(a)})`)).toBeNull();
     tick();
     await sleep(60);
@@ -530,16 +635,20 @@ describe("#811 piece 5 — C-2 to C-5: the buffer and its keys, in the editor of
   });
 });
 
-describe("#811 piece 5 — C-8, C-9: the timer", () => {
-  /** Open the buffer with N agents at work whose table is given; their ids. */
-  async function agentsAtWork(n: number): Promise<string[]> {
-    const ids: string[] = [];
-    for (let i = 0; i < n; i++) ids.push(await agentTerminal(i % 2 === 0 ? piece.alpha : piece.beta, AT_WORK));
-    tableOf(...ids.map((id) => [id, "claude"] as [string, string]));
-    L("(editor/agents/buffer/agent-timer-stop)");
+  test("C-3 a terminal that ended starts nothing even with its view in the buffer list: the status line says so and the buffer of the agents is shown", { timeout: 60_000 }, async () => {
+    const c = await agentTerminal(piece.beta, AT_WORK);
+    const view = viewOf(c, "*terminal*<7>");
+    tableOf([c, "claude"]);
     await open();
-    return ids;
-  }
+    await managerOf(piece.ed).kill(c);
+    opened.splice(opened.indexOf(c), 1);
+    await piece.ed.handleKey("Enter");
+    expect([current(), L("(editor-mode)")]).toEqual(["*Agents*", "normal"]);
+    expect(status()).toContain("No terminal is running");
+    expect(Array.isArray(L("(member " + q(view) + " (buffer-list))"))).toBe(true);
+  });
+
+describe("#811 piece 5 — C-8, C-9: the timer", () => {
   /** A line at the end of the buffer: it stays while no tick writes, and goes when one does. */
   const mark = (): void => { executeTlisp(piece.ed, '(progn (buffer-set-read-only nil) (buffer-append "MARK") (buffer-set-read-only t) (set-buffer-modified-p nil) nil)'); };
 
@@ -665,7 +774,8 @@ describe("#811 piece 5 — C-8, C-9: the timer", () => {
         times.push(performance.now() - at);
       }
       const sorted = [...times].sort((x, y) => x - y);
-      console.log(`C-9 ${n} agent(s) at work, a changed screen before each tick: the tick takes median ${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms (the shortest interval under the budget of a frame, 60 x the worst: ${Math.ceil((sorted.at(-1)! * 60) / 100) * 100} ms)`);
+      const mean = times.reduce((x, y) => x + y, 0) / times.length;
+      console.log(`C-9 ${n} agent(s) at work, a changed screen before each tick: the tick takes median ${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms, mean ${mean.toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms (the budget of a frame is read at the MEDIAN: 60 x the median = ${Math.ceil((sorted[Math.floor(sorted.length / 2)]! * 60) / 100) * 100} ms of ${Math.max(1000, Math.ceil((sorted[Math.floor(sorted.length / 2)]! * 60) / 100) * 100)} ms)`);
     }
     expect(true).toBe(true);
   });
@@ -722,6 +832,10 @@ describe("#811 piece 5 — C-10: the manual of the editor and the reference", ()
       const body = tableText.slice(at + written.length, end < 0 ? tableText.length : end);
       expect(body.includes(`(@code{${command}})`), `${key} names ${command}`).toBe(true);
     }
+    // the item RET says what the code does on the first line: the status line names it (F-11)
+    const retItem = section.slice(section.indexOf("@item @key{RET}"), section.indexOf("@item k"));
+    expect(retItem).toContain("@code{No agent on this line}");
+    expect(retItem).not.toContain("nothing happens");
     // the built manual: the node of the list has the buffer after it, and the buffer has the list before it
     expect(BUILT).toContain("Node: The List of the Agents,  Next: The Buffer of the Agents,  Prev: The View of a Terminal,  Up: Editing Modes");
     expect(BUILT).toContain("Node: The Buffer of the Agents,  Prev: The List of the Agents,  Up: Editing Modes");
@@ -748,6 +862,64 @@ describe("#811 piece 5 — C-10: the manual of the editor and the reference", ()
     }
   });
 });
+
+  test("C-8 two chains are never armed, counted: with the tick at 30 ms and agent-tick called by hand four times while a chain runs, the screens of 600 ms are read the number of ticks of ONE chain", { timeout: 90_000 }, async () => {
+    countScreens();
+    const a = (await agentsAtWork(1))[0]!;
+    L("(editor/agents/buffer/agent-tick-ms-set 30)");
+    await sleep(150);
+    screens = 0;
+    for (let i = 0; i < 4; i++) { L("(editor/agents/buffer/agent-tick)"); await sleep(10); }
+    await sleep(600);
+    console.log("C-8 the screens read in 600 ms with the tick at 30 ms and four ticks by hand: " + screens + " (one chain: about 24)");
+    expect(screens).toBeLessThan(40);
+    feed(a, AT_REST);
+    await waitFor(() => states(), (value) => value[0] === "idle", "the row kept up to date after the counting", 5_000);
+  });
+
+  test("C-8 one tick reads every screen ONCE: three agents, one tick by hand, three reads of a screen", { timeout: 90_000 }, async () => {
+    countScreens();
+    const ids = await agentsAtWork(3);
+    L("(editor/agents/buffer/agent-timer-stop)");
+    screens = 0;
+    tick();
+    expect(screens).toBe(ids.length);
+    expect(ids.length).toBe(3);
+  });
+
+  test("C-8 a tick does no work while a prompt is open: the table of processes is not asked for either", { timeout: 90_000 }, async () => {
+    L("(editor/agents/buffer/agent-tick-ms-set 200)");
+    L("(editor/agents/buffer/agent-read-ms-set 200)");
+    const a = (await agentsAtWork(1))[0]!;
+    expect(a).toBeDefined();
+    readsInBackground = 0;
+    L('(defun probe-accept (answer) nil)');
+    executeTlisp(piece.ed, '(read-from-minibuffer "Probe: " "" "probe-history" "probe-accept")');
+    await sleep(600);
+    expect(readsInBackground).toBe(0);
+    expect(states()).toEqual(["working"]);
+    await piece.ed.handleKey("\x1b");
+    await waitFor(() => readsInBackground, (n) => n >= 1, "the read asked for after the prompt", 5_000);
+  });
+
+  test("C-8 k and Enter arm the timer again: with the timer stopped, a question of k answered Escape and a view opened by Enter, a changed screen is on the buffer", { timeout: 90_000 }, async () => {
+    const a = (await agentsAtWork(1))[0]!;
+    L("(editor/agents/buffer/agent-timer-stop)");
+    // k, answered Escape: the timer is armed again
+    await piece.ed.handleKey("k");
+    await sleep(20);
+    await piece.ed.handleKey("\x1b");
+    feed(a, AT_REST);
+    await waitFor(() => states(), (value) => value[0] === "idle", "the row kept up to date after k", 5_000);
+    // Enter: the view is shown; back in the buffer of the agents, the timer is still armed
+    await piece.ed.handleKey("Enter");
+    // Enter gives the keys to the terminal (the mode of the editor changes; the buffer shown stays, as the rows
+    // of C-3 pin it): what the row proves is that the timer was armed
+    expect(L("(editor-mode)")).toBe("terminal");
+    executeTlisp(piece.ed, '(buffer-switch-silent "*Agents*")');
+    feed(a, AT_WORK);
+    await waitFor(() => states(), (value) => value[0] === "working", "the row kept up to date after Enter", 5_000);
+  });
 
 describe("#811 piece 5 — through the REAL client", () => {
   let server: TmaxServer | undefined;

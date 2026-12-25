@@ -459,7 +459,7 @@ screen are what they were when its rules answered last keeps that state; one tha
 rules. With ONE-CHANGED nil every agent that changed is read again in the call; with ONE-CHANGED at most ONE is —
 the first — and the others keep the state read last, and an agent with no state yet is always read.
 Usage: (agents-of-facts FACTS) or (agents-of-facts FACTS t)."
-  (let ((fresh (hashmap)) (old agent-states-kept) (out (list)) (again t))
+  (let ((fresh (hashmap)) (old agent-states-kept) (out (list)) (again t) (seen (list)))
     (dolist (fact facts)
       (if (hashmapp fact)
           (let ((manifest (agent-manifest-for (hashmap-get fact "programs"))))
@@ -471,6 +471,7 @@ Usage: (agents-of-facts FACTS) or (agents-of-facts FACTS t)."
                        (same (and kept (string= key (hashmap-get kept "key"))))
                        ;; an agent with no state yet is always read; then at most one that changed, the first
                        (read (or same (null kept) (not one-changed) again)))
+                  (setq seen (cons id seen))
                   (if (and (not same) one-changed kept again) (setq again nil) nil)
                   (let ((state (cond (same (hashmap-get kept "state"))
                                      (read (agent-state-now manifest fact lines))
@@ -478,6 +479,10 @@ Usage: (agents-of-facts FACTS) or (agents-of-facts FACTS t)."
                     ;; an agent not read again keeps the state read last WITH the key it was read from: its change waits for its own call
                     (keymap-mutable-set! fresh id (hashmap "key" (if read key (hashmap-get kept "key")) "state" state))
                     (setq out (cons (agent-fact-of fact state) out))))))))
+    ;; the agents not in this call keep their state with their key: a call with one fact (the re-read of k)
+    ;; drops the kept state of no other agent
+    (dolist (id (hashmap-keys old))
+      (if (member id seen) nil (keymap-mutable-set! fresh id (hashmap-get old id))))
     (setq agent-states-kept fresh)
     (reverse out)))
 
