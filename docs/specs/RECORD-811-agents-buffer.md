@@ -340,6 +340,35 @@ at the first 9; the findings are fixed at the bar (`GRADE/811f/round-2/grade.md`
   changed by rows of tests and by the primitive of F-14 since — the runs of the end are made again on the head
   that lands (the section of the landing).
 
+### The chain r3, the second move of main, the rebase (2026-12-26, before the last chain)
+
+- **The chain r3** (one take 00:18:20 to 01:16:18, on `c977500f` — the head with the fixes at the bar of round 2
+  and the subjects reworded; the suite under a load that rose near 100): the suite 10494 pass, 39 fail; the
+  sweep 69 passed, 1 failed (`tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, the failure known on main); the typechecks typecheck:src exit 0; typecheck:test exit 0; typecheck exit 0. **The compare by name**
+  with the baseline of `029398ec`: 24 as on main, 15 new, 9 gone; 16 ran alone, 1 of them red (the alone runs on the tree of main).
+- **The fifteen new names, each file alone on the head** (`GRADE/811f/logs/landing-new-alone.log`, the load 9 to 19):
+  eight files, 176 pass, 0 fail — rows of the real client of other pieces (`reconnect-tui`,
+  `hscroll-497-client`, `alt-chord-399`, `tlisp-reference-469`, `agent-list-811c`, `cn-cp-normal-453`,
+  `confirm-empty-answer`, `test-suite-contracts`), green alone on both trees: not of this piece. None of the
+  fifteen is a row of this piece.
+- **Main moved a second time** (`git fetch` at 01:20: `0aa3d1a6` → `349047285`, twenty commits, the landing of #839
+  p3 item 6). Its delta shares with the piece: `src/tlisp/core/bindings/normal.tlisp` (two lines of
+  `require-module`, one by each piece: a file of CODE), both manuals and their `.info`, six files of the
+  inventories (`command-docstrings-429`, `tlisp-repl-393`, `editor-api-registry`, `help-text-424`,
+  `special-forms-428`, `variable-page-425`) and the frozen list of the names of the API. **So the lighter set is
+  not the tab's** (the order of the lead: only when the delta shares no file of code): the WHOLE set runs once
+  more under the lock on the head that lands (the chain r4, in the Evidence).
+- **The rebase** onto `349047285`: conflicts in the six files of the inventories and the two built `.info`
+  (`tmax.info` again at the commit of the fixes of round 1). Settled by UNION: the constants of both pieces stay;
+  the counts are the sums — commands 299 + 7 = **306**, callables 1810 + 15 = **1825**, names of the API 504 + 2 =
+  **506**; the page of key-bind cuts the references of both new modules; both `.info` rebuilt from the merged
+  sources (`make` took the conflicted `tlisp.info` for newer than its source: built by hand) and equal to them.
+  `normal.tlisp` merged by itself with its two lines.
+- **The merged tree**: the three typechecks clean (`typecheck-landing-*.log`); the nineteen readers and the file of
+  rows alone: twenty files, 411 pass, 0 fail (`landing-readers.log`). **The fourth walk
+  ran before the rebase** (`e67aea5a`): the three files its mutants touch and the file of its rows are
+  byte-identical on the head that lands (`git diff` empty over the four).
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
