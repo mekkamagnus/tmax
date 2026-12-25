@@ -20,7 +20,10 @@ their round.
 | F-4 | 1 | C-17 | MINOR | "No key deletes from a file" stood in the manual before the piece, and `R` takes a subtree out of a file; the section says no word on the narrowing or on `Tab`; the row reads the absence of one sentence alone | fixed after round 1 |
 | F-5 | 1 | C-4 | MINOR | `markdown-datatable-text-in` and `-read-only-in` restore the buffer of the view, not the buffer that was current: a door called from another buffer leaves the view current | fixed after round 1 |
 | F-6 | 1 | none | MINOR | The docstring of `markdown-datatable-refile-headings` names itself for the cache; three lists are built with `append` in a loop (the files of the set are asked at each key and by every row shown) | fixed after round 1 |
-| F-7 | 1 | none | MINOR | M-6 says the green was made again at the head `5f72af32`, which is the commit of the code, not the head; the evidence of C-16 names a log that is not in the folder | fixed after round 1 |
+| F-7 | 1 | none | MINOR | M-6 says the green was made again at the head `5f72af32`, which is the commit of the code, not the head; the evidence of C-16 names a log that is not in the folder | fixed after round 2 |
+| F-8 | 2 | none (the typechecks) | MAJOR | The record said "the three typechecks exit 0" from bare exit codes read without their names: `r2-typecheck-test2.log` and `r2-typecheck-whole.log` end exit 2 (the type of the parse row was fixed the wrong way, `as unknown[]` on the expected array whose parameter is `string[]`) | fixed after round 2 |
+| F-9 | 2 | C-3 | MINOR | The cache of the headings held the last file alone: a file the input names twice (a.md ::, b.md ::, a.md ::) was scanned twice | fixed after round 2 |
+| F-10 | 2 | none | MINOR | M-6 still named `5f72af32` and the round-1 section said "M-6 now names the head" (false); the logs M-6 names were written over by later runs, and `s2-inventories.log` holds the red run while the spec names it as the green | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -187,3 +190,58 @@ editor, the count stays 1808) and green again after (`s2-inventories.log`, then
 the writes, not exported), 26 `defvar`, 24 keys, 12 commands; the callables of the editor **1808**
 (as at the round-1 head: the helper is not exported); every other count as M-4. The rows of the
 piece: 71 (60 + the 11 of the fix).
+
+- **M-6b — a correction to M-6 (the round-2 grader, finding 3):** the logs M-6 names were WRITTEN
+  OVER by the runs that followed the fix of round 1 (the same names took the green of the fix; the
+  round section of round 1 names those runs and their receipts). What M-6 measured was read on the
+  tree whose tracked files are those of `c8b9eec4` but for the record itself; the green of the fix
+  stands in the round-1 section's logs (`r2-*`), and the evidence of C-16 is
+  `r2-inventories-2.log`. A log of a later run takes a new name.
+
+## Round 2 — grade 8/10, the fix (2026-12-25)
+
+**The grader:** glm-5.4[1m], the head `5fa9161c`, from 15:56:10 to 16:03. The prompt: 62,961 bytes
+≈ **15,740 tokens**. **The answer:** `GRADE/862/round-2/grade.md` — three findings (F-8 to F-10:
+one MAJOR, two MINOR); F-1 to F-6 read closed, F-7 NOT closed; every criterion MET or DEFERRED, and
+8 "because the head does not pass the typecheck of the tests by the tab's own log".
+
+**The findings and the fix:**
+- F-8 (MAJOR, the class "a green written in the record without its log read, after a fix that did
+  not take" — THE TAB'S OWN): the type of the parse row was fixed the wrong way (`as unknown[]` at
+  the call, whose parameter is `string[]`), and the record said "the three typechecks exit 0" from a
+  reading of bare exit codes without their names: the receipts BY NAME say `r2-typecheck-src2.log`
+  exit 0 and `r2-typecheck-test2.log`, `r2-typecheck-whole.log` exit 2. Fixed: the row types its
+  own answer (`as unknown[]` on the ANSWER, not on the expected array); the three typechecks run
+  again and each receipt is read by name.
+- F-9 (MINOR, C-3): the cache of the headings held the last file alone; a file the input names twice
+  (a.md ::, b.md ::, a.md ::) was scanned twice. Fixed: the cache is ONE ENTRY BY FILE while the
+  prompt is open (`markdown-datatable-refile-headings-held` walks it); the row goes from one file to
+  another and back and counts one read by file. The first store of an entry is made alone (cons asks
+  a list for its second argument, and the cache begins nil from the opening of the prompt).
+- F-10 (MINOR, the papers): M-6 said the green was at `5f72af32` and the round-1 section said "M-6
+  now names the head" — FALSE, M-6 was never changed; and the logs M-6 names were written over by
+  the runs after the fix, and `s2-inventories.log` now holds the red run of the first inventory run
+  of the fix. Fixed: M-6b (a correction line) says which logs were written over and where each
+  measurement stands; the evidence of C-16 in the spec names `r2-inventories-2.log`; a log of a
+  later run takes a new name.
+
+**The green after the fix** (the head of this section's commit; the lock FREE; the logs under
+`GRADE/862/logs/`): the file of the piece 71 pass, 0 fail (`r3-fix-piece-3.log`); the runs on the
+way: the cache's first version held the cons onto nil (6 red, `r3-fix-piece-1.log`), then the row's
+own input clearing left the prefix (1 red, `r3-fix-piece-2.log`); the inventories and the typechecks
+run again at this head (their receipts read by name), with the playbook.
+
+**The green, as it was read (16:19 to 17:00):** the machine was under the baseline take of the tab
+work-713 (the lock `main-baseline 029398ec…` from 16:01, then `WHICH713: #811 piece 5: the suite of
+main 029398ec …` from 16:41; the load 117, then 52): the two halves of the datatable files and the
+ten files of the inventories were KILLED AT THE BOUND of four minutes in the first pass (the
+receipts of `s2-pieces-a.log`, `s2-pieces-b.log`, `s2-inventories.log`, exit 124), so the green was
+re-read FILE BY FILE and IN TWO HALVES of five — each run inside its bound even loaded: pieces-a
+187 pass, 0 fail (148.66 s, `s2-pieces-a.log`); pieces-b BY FILE — 860: 51 pass (`r3-b-860.log`),
+900: 31 pass (`r3-b-900.log`), the file of the piece 71 pass (`r3-b-862.log`, and `r3-fix-piece-3.log`
+71 pass, 0 fail before them); the inventories IN TWO HALVES — 99 pass (`r3-inv-a.log`) and 49 pass
+(`r3-inv-b.log`, 68.55 s) = 148 rows, 0 fail; the playbook through the client door of the harness
+1 passed (18.91 s, `s2-playbook.log`); the three typechecks **exit 0, each receipt read by name**
+(`r3-typecheck-src.log`, `r3-typecheck-test.log`, `r3-typecheck-whole.log`). The counts at the head
+of the fix: 220 `defun` (+1: `markdown-datatable-refile-headings-held`, not exported), the
+callables of the editor **1808** (unchanged), the rows of the piece 71.
