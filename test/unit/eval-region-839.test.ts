@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEditorFixture, executeTlisp, minibufferRowText, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { privateHomePerRow } from "../helpers/private-home.ts";
@@ -391,14 +391,14 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       const s = await inFolder("here.tlisp", FILE);
       s.ev(`(load-file "${bad}")`);
       expect(s.answer("zz-bad-839")).toBe(1);
-      expect(said(s)).toEqual({ state: ["normal", join(folder(), "here.tlisp"), 0, 0, null], status: `load-file: Undefined symbol: undefined-name-839 at ${bad}:2:2`, last: `[error] load-file: Undefined symbol: undefined-name-839 at ${bad}:2:2` });
+      expect(said(s)).toEqual({ state: ["normal", join(folder(), "here.tlisp"), 0, 0, null], status: `load-file: Undefined symbol: undefined-name-839 at ${realpathSync(bad)}:2:2`, last: `[error] load-file: Undefined symbol: undefined-name-839 at ${realpathSync(bad)}:2:2` }); // the path of the file, not the spelling of the folder of the row
     });
 
     test("C-8 a file that does not close", async () => {
       const syn = put("syn.tlisp", "(defvar zz-syn-839 1)\n(+ 1\n");
       const s = await inFolder("here.tlisp", FILE);
       s.ev(`(load-file "${syn}")`);
-      expect(said(s)).toEqual({ state: ["normal", join(folder(), "here.tlisp"), 0, 0, null], status: `load-file: Expected ')' to close list at ${syn}:2:1`, last: `[error] load-file: Expected ')' to close list at ${syn}:2:1` });
+      expect(said(s)).toEqual({ state: ["normal", join(folder(), "here.tlisp"), 0, 0, null], status: `load-file: Expected ')' to close list at ${realpathSync(syn)}:2:1`, last: `[error] load-file: Expected ')' to close list at ${realpathSync(syn)}:2:1` });
     });
 
     test("C-8 a file that is not there: nothing is evaluated, one line at the level warn", async () => {
@@ -500,6 +500,96 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       } finally { process.chdir(before); }
     });
 
+    test("C-9 the buffer under another spelling than the path: opened as ~/…, asked by its absolute path — nothing is read or evaluated", async () => {
+      const good = put("good.tlisp", GOOD);
+      const s = await inFolder("good.tlisp", GOOD);
+      s.ev('(set-buffer-filename "~/files/good.tlisp")');
+      // the row proves its own setup: the buffer holds the file under that spelling, and nothing of the file ran
+      expect([s.ev("(buffer-filename)"), s.answer("(zz-from-load-839)")]).toEqual(["~/files/good.tlisp", "ERROR Undefined symbol: zz-from-load-839"]);
+      s.ev('(buffer-insert "x")');
+      expect(modified(s)).toBe(true); // the row proves its own setup
+      writeFileSync(good, "(defun zz-from-load-839 () 43)\n");
+      s.ev(`(load-file "${good}")`);
+      expect(s.answer("(zz-from-load-839)")).toBe("ERROR Undefined symbol: zz-from-load-839"); // the file of the disk did not run
+      expect(said(s)).toEqual({ state: ["normal", good, 0, 1, null], status: UNSAVED(good), last: `[warn] ${UNSAVED(good)}` });
+    });
+
+    test("C-9 … asked as ~/… while the buffer holds the absolute path", async () => {
+      const good = put("good.tlisp", GOOD);
+      const s = await inFolder("good.tlisp", GOOD);
+      s.ev('(buffer-insert "x")');
+      expect(modified(s)).toBe(true); // the row proves its own setup
+      writeFileSync(good, "(defun zz-from-load-839 () 43)\n");
+      s.ev('(load-file "~/files/good.tlisp")'); // as the accept leaves a path typed with ~
+      expect(s.answer("(zz-from-load-839)")).toBe(42);
+      expect(said(s)).toEqual({ state: ["normal", good, 0, 1, null], status: UNSAVED("~/files/good.tlisp"), last: `[warn] ${UNSAVED("~/files/good.tlisp")}` });
+    });
+
+    test("C-9 … a relative path given from code, against the buffer of the absolute path", async () => {
+      const good = put("good.tlisp", GOOD);
+      const s = await inFolder("good.tlisp", GOOD);
+      s.ev('(buffer-insert "x")');
+      expect(modified(s)).toBe(true); // the row proves its own setup
+      writeFileSync(good, "(defun zz-from-load-839 () 43)\n");
+      const before = process.cwd();
+      process.chdir(home.path());
+      try { s.ev('(load-file "files/good.tlisp")'); } finally { process.chdir(before); }
+      expect(s.answer("(zz-from-load-839)")).toBe(42);
+      expect(said(s)).toEqual({ state: ["normal", good, 0, 1, null], status: UNSAVED("files/good.tlisp"), last: `[warn] ${UNSAVED("files/good.tlisp")}` });
+    });
+
+    test("C-9 … a path through a link, and the real path of the folder of the row (a link itself on this machine)", async () => {
+      const good = put("good.tlisp", GOOD);
+      const s = await inFolder("good.tlisp", GOOD);
+      s.ev('(buffer-insert "x")');
+      expect(modified(s)).toBe(true); // the row proves its own setup
+      writeFileSync(good, "(defun zz-from-load-839 () 43)\n");
+      symlinkSync(realpathSync(folder()), join(home.path(), "link"));
+      const byLink = join(home.path(), "link", "good.tlisp");
+      for (const asked of [byLink, realpathSync(good)]) {
+        s.ev(`(load-file "${asked}")`);
+        expect(s.answer("(zz-from-load-839)")).toBe(42);
+        expect(said(s)).toEqual({ state: ["normal", good, 0, 1, null], status: UNSAVED(asked), last: `[warn] ${UNSAVED(asked)}` });
+      }
+    });
+
+    test("C-17 the folder is known by what it denotes: given as its real path, with a trailing slash and as ~/files, it is in the load path once, and a file of it is found", async () => {
+      put("plain.tlisp", GOOD);
+      const s = await inFolder("here.tlisp", FILE);
+      const real = realpathSync(folder());
+      expect(s.answer('(load "plain")')).toBe("ERROR load: file not found 'plain'"); // the row proves its own setup
+      s.ev(`(load-path-add "${real}")`);
+      s.ev(`(load-path-add "${real}/")`);
+      s.ev('(load-path-add "~/files")');
+      expect(s.ev("(load-path-list)")).toEqual([join(process.cwd(), "src", "tlisp", "core"), real]);
+      expect([s.answer('(load "plain")'), s.answer("(zz-from-load-839)")]).toEqual([null, 42]);
+    });
+
+    test("C-17 … a folder added relative is kept by what it denotes: the file found through it is evaluated under its absolute path (C-12)", async () => {
+      put("bad.tlisp", BAD);
+      put("plain.tlisp", GOOD);
+      const s = await inFolder("here.tlisp", FILE);
+      const before = process.cwd();
+      process.chdir(home.path());
+      try { s.ev('(load-path-add "files")'); } finally { process.chdir(before); }
+      expect(s.ev("(load-path-list)")).toEqual([join(process.cwd(), "src", "tlisp", "core"), realpathSync(folder())]);
+      const result = s.ev(`(editor-eval-tlisp "(load \\"bad\\")")`) as Record<string, unknown>;
+      expect(result.diagnostic).toMatchObject({ file: join(realpathSync(folder()), "bad.tlisp"), line: 2, column: 2 });
+      expect([s.answer('(load "plain")'), s.answer("(zz-from-load-839)")]).toEqual([null, 42]);
+    });
+
+    test("C-7 a path typed as ~/… : the forms of the file run under the path of the file (the place of an error and the definition of a function name it)", async () => {
+      const fnbad = put("fnbad.tlisp", "(defun zz-fnbad-839 () 1)\n(undefined-name-839)\n");
+      const s = await inFolder("here.tlisp", FILE);
+      s.ev("(load-file)");
+      executeTlisp(s.ed, '(minibuffer-set-input "~/files/fnbad.tlisp")');
+      executeTlisp(s.ed, '(minibuffer-dispatch-key "Enter")');
+      expect(s.answer("(zz-fnbad-839)")).toBe(1); // the forms before ran
+      expect(status(s)).toBe(`load-file: Undefined symbol: undefined-name-839 at ${realpathSync(fnbad)}:2:2`);
+      expect(s.ev('(definition-location "zz-fnbad-839")')).toMatchObject({ source: realpathSync(fnbad), line: 1, column: 1 });
+      void fnbad;
+    });
+
     test("C-17 load-path-add adds its folder to the load path of the editor: the list names it once (a second call adds nothing), and load finds a file of that folder by its name", async () => {
       put("plain.tlisp", GOOD);
       const s = await inFolder("here.tlisp", FILE);
@@ -508,7 +598,7 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(s.answer('(load "plain")')).toBe("ERROR load: file not found 'plain'"); // and the file is not found before
       s.ev(`(load-path-add "${folder()}")`);
       s.ev(`(load-path-add "${folder()}")`);
-      expect(s.ev("(load-path-list)")).toEqual([core, folder()]);
+      expect(s.ev("(load-path-list)")).toEqual([core, realpathSync(folder())]); // the folder by what it denotes
       expect([s.answer('(load "plain")'), s.answer("(zz-from-load-839)")]).toEqual([null, 42]);
     });
   });
