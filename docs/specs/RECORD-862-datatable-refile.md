@@ -104,3 +104,19 @@ joins this section and names the round. A row is not changed.
   the module of the minibuffer 32 `defun`; 45 histories; two tables that answer the two keys of the
   door; four categories with a list of styles; four annotators of the marginalia; the frozen list
   `.chore44-baseline/markdown-fns.txt` holds 329 lines.
+- **M-6 — the rebase on main `029398ec`, and the green made again at the rebased head** (2026-12-25
+  from 13:56 to 14:06; the lock FREE at 13:56, `bun scripts/heavy-run.ts status`; the logs under
+  `GRADE/862/logs/`): main took #839 p3 item 5 (a long value printed over several lines in the
+  REPL) while the piece stood at `94d57e28`; the branch was rebased on it. The rebase holds three
+  files of counting rows — `command-docstrings-429` and `tlisp-repl-393` take the one command of
+  #839 p3 item 5 (297 commands, 1808 callables at the head; main `029398ec` holds 296 and 1803,
+  as `d5e203bf` held 295 and 1802) — and the manual `tmax.texinfo` with its `.info`, rebuilt by
+  `makeinfo` from the merged source (the same build proven first to reproduce the committed `.info`
+  of main byte for byte, from a copy of the source under its own name `tmax.texinfo`). No file of
+  CODE of the refile is touched by the rebase; the door of the minibuffer is untouched by the piece.
+  The green again at the head `5f72af32`: the counting files 48 pass and the file of the piece 60
+  pass (`s2-rebase-counts.log`); the seven files of the pieces 187 + 142 = 329 rows, 0 fail
+  (`s2-pieces-a.log`, `s2-pieces-b.log`); the ten files of the inventories 148 rows, 0 fail
+  (`s2-inventories.log`); the three typechecks exit 0 (`s2-rebase-counts.log`); the playbook
+  through the client door of the harness 1 passed in 5.28 s (`s2-playbook.log`; no daemon of the
+  harness left, read in the table of the processes at 14:06).
