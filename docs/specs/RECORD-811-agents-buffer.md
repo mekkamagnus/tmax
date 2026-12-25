@@ -130,6 +130,26 @@ The numbers are read from the log named beside them (`GRADE/811f/logs/`). The cl
   `d7df58aa`: `rows-14.log`, started 13:09:50: exit 0	21 pass	0 fail	67620 ms. The three typechecks are clean on it
   (`typecheck-14-typecheck:src.log`, `typecheck-14-typecheck:test.log`, `typecheck-14-typecheck.log`, exit 0).
   The branch on the origin is stale at `b3a8351a`: never a force after a rebase; the lead drops it.
+- **C-9 — the cost of a tick, under the lock** (the take 14:10:36 to 2026-12-25 14:11:33; the load 5.45 6.49 6.88 → 7.07 6.72 6.93;
+  `GRADE/811f/logs/c9-probe.log`, the probe `GRADE/811f/probe-cost-lock.test.ts`, rehearsed outside the lock first —
+  `c9-outside-1.log` to `c9-outside-14.log`; the probe asserts its own witness, the MARK of the rows of C-8):
+  **the editor of the process, the table of processes GIVEN, one changed screen before each tick** — median / p90 /
+  max ms: 1 agent: 10.8 / 14.8 / 23.4; 2 agents: 10.1 / 13.7 / 16.7; 4 agents: 11.8 / 24.1 / 32.9; 8 agents: 13.9 / 33.1 / 44.5. The MEDIAN tick with a changed screen is 10.1 to 13.9 ms whatever the number of
+  agents; the ticks that change nothing take 0.8 / 1 / 12.5 (1 agent) and 5.3 / 6.6 / 32.2 ms median / p90 / max (8).
+  The WORST tick is over the budget of one frame (16.7 ms) at 1, 4 and 8 agents (1: 23.4 MORE THAN, 2: 16.7 AT MOST, 4: 32.9 MORE THAN, 8: 44.5 MORE THAN) — the
+  outliers of the series are what carries it (8 agents: 13.4 13.5 14.4 42.9 …; the ticks of 42.9 and 44.5 sit among
+  ticks of 11 to 18). The verdict of the criterion, read as it is written (60 × the worst ≤ the interval): NOT met
+  at the interval of 1000 ms with the worst as max. **Through the real client, keys n/p in the buffer, four runs of
+  ten seconds (stopped, running, stopped, running; a stopped run sets the interval 600000 ms, so the tick a key arms
+  lands outside the run — the keys of the buffer arm the timer again, the design of Q-3)**: the first byte median
+  3.3 / 3.1 / 3.0 / 2.9 ms; the slowest first byte with the timer running adds −8 ms and
+  +0.6 ms to the slowest with the timer stopped (both under one frame; 10 ticks in each run); the MARK proves the
+  runs (STOPPED=false, RUNNING=true, STOPPED=false, RUNNING=true).
+  **The question this leaves**: the interval of the tick is the shortest whose WORST tick stays under the budget,
+  and the worst is carried by outliers the load of the machine brings (a take of the lock does not take them away:
+  the load was 5.4 to 7.1). At the median the tick is 10 to 14 ms at every count and 1000 ms holds the budget ten
+  times over; at the max, 8 agents, no interval holds it but one long enough to be useless. The spec says what the
+  criterion is read as; the interval stays 1000 ms.
 - **The cost of a tick outside the lock is no number of the record**: `rows-14.log` prints, with 1, 2, 4 and 8
   agents (median / max ms): 1: 16.1 / 17.2; 2: 2.5 / 12.3; 4: 3.8 / 21.1; 8: 9.3 / 24.2. C-9 is measured under the lock.
 
