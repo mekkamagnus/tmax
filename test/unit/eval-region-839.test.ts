@@ -521,7 +521,7 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(modified(s)).toBe(true); // the row proves its own setup
       writeFileSync(good, "(defun zz-from-load-839 () 43)\n");
       s.ev('(load-file "~/files/good.tlisp")'); // as the accept leaves a path typed with ~
-      expect(s.answer("(zz-from-load-839)")).toBe(42);
+      expect(s.answer("(zz-from-load-839)")).toBe("ERROR Undefined symbol: zz-from-load-839"); // the file of the disk did not run
       expect(said(s)).toEqual({ state: ["normal", good, 0, 1, null], status: UNSAVED("~/files/good.tlisp"), last: `[warn] ${UNSAVED("~/files/good.tlisp")}` });
     });
 
@@ -534,7 +534,7 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       const before = process.cwd();
       process.chdir(home.path());
       try { s.ev('(load-file "files/good.tlisp")'); } finally { process.chdir(before); }
-      expect(s.answer("(zz-from-load-839)")).toBe(42);
+      expect(s.answer("(zz-from-load-839)")).toBe("ERROR Undefined symbol: zz-from-load-839"); // the file of the disk did not run
       expect(said(s)).toEqual({ state: ["normal", good, 0, 1, null], status: UNSAVED("files/good.tlisp"), last: `[warn] ${UNSAVED("files/good.tlisp")}` });
     });
 
@@ -546,14 +546,18 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       writeFileSync(good, "(defun zz-from-load-839 () 43)\n");
       symlinkSync(realpathSync(folder()), join(home.path(), "link"));
       const byLink = join(home.path(), "link", "good.tlisp");
+      const saidLines: unknown[] = [];
       for (const asked of [byLink, realpathSync(good)]) {
         s.ev(`(load-file "${asked}")`);
-        expect(s.answer("(zz-from-load-839)")).toBe(42);
-        expect(said(s)).toEqual({ state: ["normal", good, 0, 1, null], status: UNSAVED(asked), last: `[warn] ${UNSAVED(asked)}` });
+        expect(s.answer("(zz-from-load-839)")).toBe("ERROR Undefined symbol: zz-from-load-839"); // the file of the disk did not run
+        // the reading of *Messages* switches the buffer that is current and puts it back: the status line and the line are read, not the cursor
+        const read = said(s);
+        saidLines.push([read.status, read.last]);
       }
+      expect(saidLines).toEqual([byLink, realpathSync(good)].map((asked) => [UNSAVED(asked), `[warn] ${UNSAVED(asked)}`]));
     });
 
-    test("C-17 the folder is known by what it denotes: given as its real path, with a trailing slash and as ~/files, it is in the load path once, and a file of it is found", async () => {
+    test("C-17 the folder is known by what it denotes: given as its real path, with a trailing slash, as ~/files and through a link, it is in the load path once, and a file of it is found", async () => {
       put("plain.tlisp", GOOD);
       const s = await inFolder("here.tlisp", FILE);
       const real = realpathSync(folder());
@@ -561,6 +565,7 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       s.ev(`(load-path-add "${real}")`);
       s.ev(`(load-path-add "${real}/")`);
       s.ev('(load-path-add "~/files")');
+      s.ev(`(load-path-add "${folder()}")`); // the folder of the row through the link of the temp folder (/var against /private/var on this machine)
       expect(s.ev("(load-path-list)")).toEqual([join(process.cwd(), "src", "tlisp", "core"), real]);
       expect([s.answer('(load "plain")'), s.answer("(zz-from-load-839)")]).toEqual([null, 42]);
     });
@@ -620,13 +625,15 @@ describe("#839 piece 3, item 7 — the manual", () => {
     expect(visual.split("\n").includes("@item Z")).toBe(true); // the item is its own line: a longer name answers a bare search (lesson of item 5)
     expect([visual.includes("@code{eval-region}"), visual.includes("=> 42"), visual.includes("eval-region: no form in the region")]).toEqual([true, true, true]);
     const l = text.slice(text.indexOf("@subsubsection The Keys SPC l and SPC r"), text.indexOf("@item @kbd{SPC r d}"));
-    expect([l.includes("@item @kbd{SPC l f}"), l.includes("@code{load-file}"), l.includes("@samp{Load file: }"), l.includes("has changes that are not saved")]).toEqual([true, true, true, true]);
+    expect([l.includes("@item @kbd{SPC l f}"), l.includes("@code{load-file}"), l.includes("@samp{Load file: }"), l.includes("with changes that are not saved")]).toEqual([true, true, true, true]);
     const repl = text.slice(text.indexOf("@node The Buffer of the REPL"), text.indexOf("@node Pages of Help"));
     expect(repl.includes("A file loaded by @code{load} at the prompt")).toBe(true);
     // the table of the keys of the visual state holds Z too (the reader of #470 reads that section)
     const bindings = text.slice(text.indexOf("@section Visual Mode Key Bindings"), text.indexOf("@subsection Movement in Visual Mode"));
     expect([bindings.includes("@item Z\nEvaluate the selected text as T-Lisp (@code{eval-region})"), bindings.includes("@code{eval-region}")]).toEqual([true, true]);
     expect([info.includes("eval-region"), info.includes("load-file")]).toEqual([true, true]);
+    // by what file a buffer is known (the coach of round 1, MEMBER-4): the item of the manual and the entry of the reference say it
+    expect([l.includes("a buffer is known by the file its name denotes"), readFileSync(TLISP, "utf8").includes("A buffer is known by the\nfile its name denotes")]).toEqual([true, true]);
   });
 
   test("C-13 the reference describes eval-region, load-file and load, and the examples of their entries are checked: each line calls its name and gives what it says", async () => {
