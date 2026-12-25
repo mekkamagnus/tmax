@@ -3699,6 +3699,16 @@ each key the two characters are two keys, one after the other.
      Convert selection to lowercase (‘vim-visual-lowercase’).
 ‘U’
      Convert selection to uppercase (‘vim-visual-uppercase’).
+‘Z’
+     Evaluate the selected text as T-Lisp (‘eval-region’): the forms of
+     the selection run one after the other, as if from the file of the
+     buffer, and the status line says the value of the last (‘=> 42’).
+     When a form fails, the status line says the error and its place in
+     the buffer, and the forms before it ran.  A selection that holds no
+     form says ‘eval-region: no form in the region’.  The selection
+     stays and so does the visual state: a motion grows the selection
+     and the key evaluates it again.  The command works in a buffer of
+     any major mode.
 ‘Escape’
      Cancel selection and return to normal mode (‘visual-exit’).
 
@@ -6381,7 +6391,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 2000)
+* completion at point:                   Key Bindings.       (line 2010)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6390,7 +6400,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1968)
+* custom key bindings:                   Key Bindings.       (line 1978)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6485,7 +6495,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1968)
+* key-bind:                              Key Bindings.       (line 1978)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6545,8 +6555,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 2000)
-* prefix keys:                           Key Bindings.       (line 1988)
+* popup completion:                      Key Bindings.       (line 2010)
+* prefix keys:                           Key Bindings.       (line 1998)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6657,7 +6667,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1988)
+* which-key <2>:                         Key Bindings.       (line 1998)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6693,24 +6703,24 @@ Node: The Buffer of the REPL73536
 Node: Pages of Help82753
 Node: Minor Modes96562
 Node: Key Bindings97755
-Node: Operators and Text Objects208725
-Node: Search and Replace211047
-Node: Kill Ring212641
-Node: Buffer Management214412
-Node: Dired217272
-Node: Markdown223849
-Node: The Markdown Datatable255814
-Node: The filter of the view263911
-Node: The edit of the tags267142
-Node: The marks of the view270435
-Node: The refile271742
-Node: The ADW View277365
-Node: Configuration284276
-Node: Plugin System292023
-Node: Frontends294223
-Node: Troubleshooting296297
-Node: Command Reference298766
-Node: Index305380
+Node: Operators and Text Objects209334
+Node: Search and Replace211656
+Node: Kill Ring213250
+Node: Buffer Management215021
+Node: Dired217881
+Node: Markdown224458
+Node: The Markdown Datatable256423
+Node: The filter of the view264520
+Node: The edit of the tags267751
+Node: The marks of the view271044
+Node: The refile272351
+Node: The ADW View277974
+Node: Configuration284885
+Node: Plugin System292632
+Node: Frontends294832
+Node: Troubleshooting296906
+Node: Command Reference299375
+Node: Index305989
 
 End Tag Table
 

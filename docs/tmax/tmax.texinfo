@@ -3971,6 +3971,15 @@ Yank (copy) the selected text (@code{vim-visual-yank-flash}).
 Convert selection to lowercase (@code{vim-visual-lowercase}).
 @item U
 Convert selection to uppercase (@code{vim-visual-uppercase}).
+@item Z
+Evaluate the selected text as T-Lisp (@code{eval-region}): the forms of
+the selection run one after the other, as if from the file of the buffer,
+and the status line says the value of the last (@samp{=> 42}).  When a
+form fails, the status line says the error and its place in the buffer,
+and the forms before it ran.  A selection that holds no form says
+@samp{eval-region: no form in the region}.  The selection stays and so
+does the visual state: a motion grows the selection and the key evaluates
+it again.  The command works in a buffer of any major mode.
 @item Escape
 Cancel selection and return to normal mode (@code{visual-exit}).
 @end table

@@ -533,6 +533,9 @@ describe("#839 piece 3, item 7 — the manual", () => {
     expect([l.includes("@item @kbd{SPC l f}"), l.includes("@code{load-file}"), l.includes("@samp{Load file: }"), l.includes("has changes that are not saved")]).toEqual([true, true, true, true]);
     const repl = text.slice(text.indexOf("@node The Buffer of the REPL"), text.indexOf("@node Pages of Help"));
     expect(repl.includes("A file loaded by @code{load} at the prompt")).toBe(true);
+    // the table of the keys of the visual state holds Z too (the reader of #470 reads that section)
+    const bindings = text.slice(text.indexOf("@section Visual Mode Key Bindings"), text.indexOf("@subsection Movement in Visual Mode"));
+    expect([bindings.includes("@item Z\nEvaluate the selected text as T-Lisp (@code{eval-region})"), bindings.includes("@code{eval-region}")]).toEqual([true, true]);
     expect([info.includes("eval-region"), info.includes("load-file")]).toEqual([true, true]);
   });
 
