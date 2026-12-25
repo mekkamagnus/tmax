@@ -9827,11 +9827,13 @@ buffer of no consequence.
      shows: in a selection of characters from its first character to its
      last, on the lines between whole; in a selection of lines the whole
      lines; in a block on each line from the left edge to the right
-     edge.  When a form fails, the status line says the error and its
-     place in the buffer, and the forms before it ran.  A region that
-     holds no form says ‘eval-region: no form in the region’.  The
-     buffer, the selection and the cursor do not change.  The key ‘Z’
-     runs it in the visual state (*note Editor API --- Key Bindings::).
+     edge.  When a form fails, the status line says the error and, in a
+     buffer that has a file, its place in the buffer (in a buffer
+     without one, as ‘*scratch*’, the error is said without its place),
+     and the forms before it ran.  A region that holds no form says
+     ‘eval-region: no form in the region’.  The buffer, the selection
+     and the cursor do not change.  The key ‘Z’ runs it in the visual
+     state (*note Editor API --- Key Bindings::).
           (eval-region)   ; => "eval-region: no selection"
 
  -- Command: load-file
@@ -9842,15 +9844,19 @@ buffer of no consequence.
      file, and the forms before it ran.  A file that is not there, a
      file that is not a text file and a file that a buffer holds with
      changes that are not saved are refused, and the status line says
-     why.  A buffer is known by the file its name denotes, whatever the
-     spelling of its path (‘~/x.tlisp’ and the absolute path are one
-     file), and the forms of the file run under the path of the file: an
-     error names that path.  Without PATH the file is asked for in the
-     minibuffer (‘Load file: ’), from the folder of the current buffer.
-     A relative PATH given from code counts from the folder of the
-     process.  A file that declares a module is loaded as a program: to
-     load a module again from its file, ‘reload-module-of-file’ in its
-     buffer or ‘module-reload’.  The key ‘SPC l f’ runs it.
+     why: ‘load-file: no such file /dir/x.tlisp’, ‘load-file:
+     /dir/x.tlisp is not a text file’, and ‘load-file: the buffer of
+     /dir/x.tlisp has changes that are not saved: save it first, then
+     load its file’.  A buffer is known by the file its name denotes,
+     whatever the spelling of its path (‘~/x.tlisp’ and the absolute
+     path are one file), and the forms of the file run under the path of
+     the file: an error names that path.  Without PATH the file is asked
+     for in the minibuffer (‘Load file: ’), from the folder of the
+     current buffer.  A relative PATH given from code counts from the
+     folder of the process.  A file that declares a module is loaded as
+     a program: to load a module again from its file,
+     ‘reload-module-of-file’ in its buffer or ‘module-reload’.  The key
+     ‘SPC l f’ runs it.
           (load-file "/dir/of-no-such-file/no-such.tlisp")   ; => "load-file: no such file /dir/of-no-such-file/no-such.tlisp"
 
  -- Command: macroexpand-at-point
@@ -11510,7 +11516,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  978)
+                                                             (line  984)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11602,13 +11608,13 @@ Node: Editor API --- Dired485283
 Node: Editor API --- Replace495993
 Node: Editor API --- Indent496813
 Node: Editor API --- Miscellaneous497438
-Node: Editor API --- AST577982
-Node: Editor API --- Clipboard581551
-Node: Editor API --- Terminal & Viewport582288
-Node: Editor API --- Browse URL588375
-Node: Editor API --- Confirmations592723
-Node: Testing Framework609991
-Node: Index611370
+Node: Editor API --- AST578335
+Node: Editor API --- Clipboard581904
+Node: Editor API --- Terminal & Viewport582641
+Node: Editor API --- Browse URL588728
+Node: Editor API --- Confirmations593076
+Node: Testing Framework610344
+Node: Index611723
 
 End Tag Table
 

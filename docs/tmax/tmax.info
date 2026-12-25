@@ -561,12 +561,13 @@ tmax supports three types of visual selection:
      Evaluate the selected text as T-Lisp (‘eval-region’): the forms of
      the selection run one after the other, as if from the file of the
      buffer, and the status line says the value of the last (‘=> 42’).
-     When a form fails, the status line says the error and its place in
-     the buffer, and the forms before it ran.  A selection that holds no
-     form says ‘eval-region: no form in the region’.  The selection
-     stays and so does the visual state: a motion grows the selection
-     and the key evaluates it again.  The command works in a buffer of
-     any major mode.
+     When a form fails, the status line says the error and, in a buffer
+     that has a file, its place in the buffer, and the forms before it
+     ran.  A selection that holds no form says ‘eval-region: no form in
+     the region’; a call with no selection says ‘eval-region: no
+     selection’.  The selection stays and so does the visual state: a
+     motion grows the selection and the key evaluates it again.  The
+     command works in a buffer of any major mode.
 ‘Escape’
      Cancel the selection and return to normal mode.
 
@@ -3341,7 +3342,10 @@ folder of the editor.
      says the error and its place in the file, and the forms before it
      ran.  A file that is not there, a file that is not a text file and
      a file that a buffer holds with changes that are not saved are
-     refused, and the status line says why; a buffer is known by the
+     refused, and the status line says why: ‘load-file: no such file
+     /dir/x.tlisp’, ‘load-file: /dir/x.tlisp is not a text file’, and
+     ‘load-file: the buffer of /dir/x.tlisp has changes that are not
+     saved: save it first, then load its file’; a buffer is known by the
      file its name denotes, whatever the spelling of its path.  The file
      is read from the disk: no buffer is opened, and the forms of the
      file run under the path of the file.  A file that declares a module
@@ -3705,12 +3709,13 @@ each key the two characters are two keys, one after the other.
      Evaluate the selected text as T-Lisp (‘eval-region’): the forms of
      the selection run one after the other, as if from the file of the
      buffer, and the status line says the value of the last (‘=> 42’).
-     When a form fails, the status line says the error and its place in
-     the buffer, and the forms before it ran.  A selection that holds no
-     form says ‘eval-region: no form in the region’.  The selection
-     stays and so does the visual state: a motion grows the selection
-     and the key evaluates it again.  The command works in a buffer of
-     any major mode.
+     When a form fails, the status line says the error and, in a buffer
+     that has a file, its place in the buffer, and the forms before it
+     ran.  A selection that holds no form says ‘eval-region: no form in
+     the region’; a call with no selection says ‘eval-region: no
+     selection’.  The selection stays and so does the visual state: a
+     motion grows the selection and the key evaluates it again.  The
+     command works in a buffer of any major mode.
 ‘Escape’
      Cancel selection and return to normal mode (‘visual-exit’).
 
@@ -6393,7 +6398,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 2012)
+* completion at point:                   Key Bindings.       (line 2016)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6402,7 +6407,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1980)
+* custom key bindings:                   Key Bindings.       (line 1984)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6497,7 +6502,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1980)
+* key-bind:                              Key Bindings.       (line 1984)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6557,8 +6562,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 2012)
-* prefix keys:                           Key Bindings.       (line 2000)
+* popup completion:                      Key Bindings.       (line 2016)
+* prefix keys:                           Key Bindings.       (line 2004)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6669,7 +6674,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 2000)
+* which-key <2>:                         Key Bindings.       (line 2004)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6691,38 +6696,38 @@ Node: Normal Mode16958
 Node: Insert Mode17563
 Node: Characters18144
 Node: Visual Mode19663
-Node: Command Mode21130
-Node: M-x Mode22761
-Node: The View of a Terminal23718
-Node: The List of the Agents26148
-Node: The Buffer of the Agents28818
-Node: Major Modes31719
-Node: Built-in Major Modes32625
-Node: The Index of a Buffer40101
-Node: Mode Detection41097
-Node: Buffers of the Tools44003
-Node: The Buffer of the REPL73536
-Node: Pages of Help82753
-Node: Minor Modes96562
-Node: Key Bindings97755
-Node: Operators and Text Objects209493
-Node: Search and Replace211815
-Node: Kill Ring213409
-Node: Buffer Management215180
-Node: Dired218040
-Node: Markdown224617
-Node: The Markdown Datatable256582
-Node: The filter of the view264679
-Node: The edit of the tags267910
-Node: The marks of the view271203
-Node: The refile272510
-Node: The ADW View278133
-Node: Configuration285044
-Node: Plugin System292791
-Node: Frontends294991
-Node: Troubleshooting297065
-Node: Command Reference299534
-Node: Index306148
+Node: Command Mode21228
+Node: M-x Mode22859
+Node: The View of a Terminal23816
+Node: The List of the Agents26246
+Node: The Buffer of the Agents28916
+Node: Major Modes31817
+Node: Built-in Major Modes32723
+Node: The Index of a Buffer40199
+Node: Mode Detection41195
+Node: Buffers of the Tools44101
+Node: The Buffer of the REPL73634
+Node: Pages of Help82851
+Node: Minor Modes96660
+Node: Key Bindings97853
+Node: Operators and Text Objects209913
+Node: Search and Replace212235
+Node: Kill Ring213829
+Node: Buffer Management215600
+Node: Dired218460
+Node: Markdown225037
+Node: The Markdown Datatable257002
+Node: The filter of the view265099
+Node: The edit of the tags268330
+Node: The marks of the view271623
+Node: The refile272930
+Node: The ADW View278553
+Node: Configuration285464
+Node: Plugin System293211
+Node: Frontends295411
+Node: Troubleshooting297485
+Node: Command Reference299954
+Node: Index306568
 
 End Tag Table
 
