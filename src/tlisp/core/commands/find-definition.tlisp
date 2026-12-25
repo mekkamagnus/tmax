@@ -41,8 +41,9 @@
             (if (null after) "" (substring line column (+ column (nth 1 (car after))))))))
 
 ;; In the REPL the name is read in the input that holds the cursor (the module of the REPL says which): the
-;; prompt is no part of that text. The key is bound in the insert state of that buffer, where the cursor
-;; stands on the draft.
+;; prompt is no part of that text. The key is bound in the insert state of that buffer, where its prompt is
+;; typed at (as M-r and C-l); the reader of the keys of a mode refuses a table whose key is bound in two
+;; states, so the manual holds the item there and says that the normal state binds it to nothing.
 (defun find-definition-name-at-point ()
   "Answer the name at the cursor: the symbol under it or the one that ends right before it; the empty string when there is none."
   (if (string= (major-mode-get) "tlisp-repl-mode")
@@ -147,11 +148,11 @@
 
 (defvar find-definition-expansion-buffer "*Macroexpand*")
 ;; Said when the cursor is on a line the REPL printed (the command runs there from the normal state).
-(defvar find-definition-printed "The cursor is on what the REPL printed, not on a form or a name")
-(defvar find-definition-not-lisp "SPC l m shows what the macro call at the cursor becomes in a buffer of T-Lisp: the major mode of this buffer is not lisp")
-(defvar find-definition-no-list "No list at the cursor: put the cursor in a macro call")
+(defvar find-definition-printed "The cursor is on what the REPL printed, not on a form")
+(defvar find-definition-not-lisp "SPC l m expands the macro at the cursor of a T-Lisp buffer: the major mode of this buffer is not lisp")
+(defvar find-definition-no-list "No form at the cursor: put the cursor in a list")
 (defvar find-definition-unclosed "The list at the cursor does not close")
-(defvar find-definition-not-macro "Not a macro call: the head of the list, ")
+(defvar find-definition-not-macro "Not a macro call: the head of the form, ")
 (defvar find-definition-not-macro-tail ", is bound to no macro")
 (defvar find-definition-empty "Not a macro call: the list is empty")
 (defvar find-definition-special-form " is a special form of the language: the evaluator runs it, no macro expands it")
@@ -246,9 +247,9 @@
 
 ;; ── the keys ──────────────────────────────────────────────────────────────
 ;; M-. goes to the definition, as in Emacs: in the normal state of a buffer of lisp and of the interaction
-;; mode of *scratch*, and in the insert state of the REPL, where its prompt is typed at (as M-r, C-l and Tab:
-;; the keys of that buffer are bound in that state alone; a table of the manual tells the keys of one state).
-;; In the insert state of a buffer of lisp, and in the normal state of the REPL, the key stays bound to nothing.
+;; mode of *scratch*, and in the insert state of the REPL, where its prompt is typed at (as M-r, C-l and
+;; Tab; the reader of the keys of a mode refuses a table whose key is bound in two states). In the insert
+;; state of a buffer of lisp, and in the normal state of the REPL, the key stays bound to nothing.
 (key-bind "M-." "(find-definition)" "normal" "lisp")
 (key-bind "M-." "(find-definition)" "normal" "lisp-interaction")
 (key-bind "M-." "(find-definition)" "insert" "tlisp-repl-mode")

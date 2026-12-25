@@ -184,7 +184,10 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
       if (found(token, "(")) opened.push(i);
       else if (found(token, ")") && opened.length > 0) {
         const open = opened.pop()!;
-        if (tokens[open]!.span.start.offset <= offset && offset <= token.span.end.offset) answer = { open, close: i };
+        // a quote right before the parenthesis is part of the form: the list begins at that sign, and the
+        // position is inside the list when it stands on or after that sign
+        const begins = READERS.includes(tokens[open - 1]?.text ?? "") ? open - 1 : open;
+        if (tokens[begins]!.span.start.offset <= offset && offset <= token.span.end.offset) answer = { open, close: i };
       }
     }
     if (answer === undefined) {

@@ -512,7 +512,10 @@ export function createDescribeOps(
     let record = resolved?.moduleName === undefined ? undefined : modules.find((one) => one.name === resolved.moduleName);
     let value = resolved?.value;
     if (value === undefined && !name.includes("/")) {
-      const defining = modules.filter((one) => one.env.bindings.has(name));
+      // the modules that bind NAME WITHOUT exporting it: a name a module exports is that module's, and one that
+      // two modules export is no name any form can call (the resolver answers ambiguous for it) — the criterion
+      // says `modules` names the definers that do not export it
+      const defining = modules.filter((one) => one.env.bindings.has(name) && !one.exports.has(name));
       if (defining.length > 1) {
         return Either.right(createHashmap([
           ["name", createString(name)],
