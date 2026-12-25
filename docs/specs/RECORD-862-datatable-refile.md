@@ -414,3 +414,101 @@ the typechecks. The compare by hand of the 45 names c3 logged: **23 AS ON MAIN**
 #301, #399, #497, #690, #807; the time budget of #840; and whole files that lost rows together (SPEC-032
 save-file, Server observability — the file BUG-16 names —, memoryPressure, test-suite contracts). They run
 alone on the branch and on a tree of main `34904728` (the run alone a6).
+
+## Evidence — the end, on the head that lands (`d2da09710`; 2026-12-26)
+
+Every line below is read from a log under `GRADE/862/landing/` (the takes under the lock, through
+`GRADE/862/kit/under-the-lock.sh`) or `GRADE/862/logs/` (the walk). The head that lands is the third line on
+main `34904728` (nineteen commits): its tree is the tree the walk w4 read, plus two lines of main in
+`test/unit/command-docstrings-429.test.ts` (the comment and the constant the first resolution dropped).
+
+- **C-21, the mutation run once — every mutant killed.** `w4-walk.log`: on `47f5b7b1e` (under the lock from
+  03:26:16 to 03:32:53; a disposable copy of HEAD; 0 tracked files changed): CONTROL GREEN (the file of the
+  piece alone: 72 pass, 0 fail); **12 of 12 killed**, no survivor. (The first walk, w1 on `24494005`, had
+  one survivor, R8 — fixed at the root; then w3 on `00de7e7c`: R8 killed; w4: the whole walk, every mutant.)
+  The mutants: `GRADE/862/kit/mutants-list.ts`, each found once in the module at the landing head
+  (`mutations.ts --check`).
+- **The sweep once.** `c4-sweep.log`: **70 passed, 1 failed** (494.77 s). The playbook of the piece,
+  `tmax-use/tests/datatable-862.tmax-use.ts`, PASSED (7.97 s). The one failure:
+  `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, at its step "when run inside the tmax repo the github
+  remote resolves" (`has-remote` not found in the eval result) — red on main alone too; the records of #851,
+  #852 and #900 name the same playbook at the same step.
+- **The full unit suite once.** `c4-suite.log`: **10,585 pass, 45 fail, 10 skip, 1 todo**, 10,641 rows
+  across 524 files, in 54m50s (under the lock from 06:07:18 to 07:02:09). **No row of the piece is red** (0
+  names of `#862`; 0 in the files of the datatable pieces); the two counting files the rebase resolved
+  (`command-docstrings-429`, `tlisp-repl-393`) loaded and passed in the suite. 7 timeouts (2 at 15 s, 2 at
+  30 s, 1 at 240 s, 2 at 300 s). The suites of the takes before it, read and not kept as the evidence: c2 on
+  `00de7e7c` (10,473 / 100, a loaded machine: 39 timeouts), c3 on `47f5b7b1e` (10,562 / 46 — the 46th the
+  counting file that did not load).
+- **The compare by name** (`c4-compare.log`, the baseline of main `ce3bf118`, the nearest in the captures):
+  **27 AS ON MAIN, 18 NEW, 5 GONE.** Of the 18 NEW: one is `callable-command-details with interactive-only
+  excludes stdlib + internal helpers` (the run alone a6: red on the BRANCH and on the TREE OF MAIN
+  `34904728` alike, an assertion — the row pins the commands under 300 and the primitive answers 300: a row
+  of main at its own bound, not in the baseline; to re-pin on main). The other 17 are the load class of the
+  suite (real-client rows of #208, #399, #469, #497, #805, #807, #839, SPEC-448, the contracts of the suite):
+  they run alone on the branch and on the tree of main (the run alone a7; its lines follow).
+- **The runs alone of the compares before** (on `00de7e7c`, a tree of main `029398ec`): a3 (the 14 names of
+  the compare of w1) and a4 (the 77 of the compare of c2) — `a3-alone.log`, `a4-alone.log`: every file green
+  alone on the branch except two timing files red ONCE on the branch and green on main (a3), then green on
+  the branch and red once on main (a4), then read a third time (a5): `hscroll-497-client` 24/0 on both
+  trees; `languages` red on both trees by a 5-second timeout only — no assertion failed on either tree in
+  three readings. `save-as-mode-detect` red on both trees (the BUG-77 row, AS ON MAIN in the compare).
+- **The runs alone of the third suite** (on `d2da09710`, the tree of main `34904728`): `a6-alone.log`, 26
+  runs — 13 files: **12 green on BOTH trees**; `interactive.test.ts` red on both (the row named above).
+- **The three typechecks.** `c4-typecheck-src.log`, `c4-typecheck-test.log`, `c4-typecheck-whole.log`: exit
+  0 each, read by name (07:02:16, 07:02:37, 07:03:12). Before them on the same tree: `l3-typecheck-*` and
+  `l4-typecheck-whole.log` exit 0.
+- **The lighter set at the rebased heads** (the tab's own runs, the private trio typed): the file of the
+  piece 72 pass (`l2-piece.log` on `00de7e7c`; `r4-piece-6.log` at the fix of R8); the ten files of the
+  inventories 99 + 49 pass under the lock (`l1-lighter.log`), 99 + 49 and 48 again after the third line
+  (`r4-inv-*.log`, `l3-counts.log`).
+- **The content check** at the landing: its line is written below with the push.
+- **The GONE 5** (`c4-compare.log`): rows red in the baseline of `ce3bf118` and green on the branch —
+  #201 (shell-mode end to end); one row of #301 (a daemon that never answers); one row of #807 (the first
+  popup closed by a key of the second); the guard row of BUG-16 (the suite of the daemon under 150 s); the
+  row of the killed holder of the lock. None in a file of the piece: rows that chance green in one run and
+  red in another; named for the record.
+
+**The run alone of the compare of c4** (`a7-alone.log`, under the lock from 07:10:08 to 07:28:38, on
+`d2da09710` and the tree of main `34904728`): **26 runs — 13 files, and EVERY ONE GREEN ON BOTH TREES**
+(`alt-chord-399` 40, `at-point-popup-client-807` 9, `completion-at-point-client-807` 13,
+`confirm-empty-answer` 14, `frame-terminal-size` 11, `hscroll-497-client` 24, `key-names-448` 14,
+`process-ops` 5, `repl-completion-client-839` 10, `repl-long-value-client-839` 4, `scratch-buffer-805` 8,
+`test-suite-contracts` 2, `tlisp-reference-469` 30 — the same count on each tree). So of the 18 NEW names
+of the compare, 17 were the load of the suite (green alone on the branch and on main), and the eighteenth
+is the row of main at its own bound (`interactive.test.ts`, red alone on both trees in a6). **No name red
+in the suite is the piece's.**
+
+**A row of main to re-pin — for the lead.** `test/unit/interactive.test.ts`, "callable-command-details with
+interactive-only excludes stdlib + internal helpers": the row pins the interactive commands under 300
+("207 today", #249); the primitive answers 300 on main `34904728` and 300 on the branch — the bound is
+met by neither tree. Not in the baseline of `ce3bf118`: it turned red on main between `ce3bf118` and
+`34904728`. The piece adds one command (`markdown-datatable-refile`) to a count that was already at the
+bound; the row wants a new bound and a word on main, not in this piece.
+
+### A correction to the lines above on the runs alone (2026-12-26 at 07:40) — THE TOOL OF THE RUNS ALONE WAS BROKEN
+
+**What was wrong.** `GRADE/862/kit/alone-in.sh` set the tree of main for the existence check and for the
+first line of the log, but ran the test command WITHOUT changing its working folder: the relative path
+`test/unit/<file>` resolved to the file of THE WORKTREE. **So every line "main …" of the runs alone a3, a4,
+a5, a6 and a7 is the BRANCH run a second time under the name of main.** Those lines prove the branch alone
+(together with the "branch" lines: two runs alone on the branch, both green for every name but one) and
+say NOTHING of main. The lines above that read them as "green on both trees" or "red on both trees" are
+withdrawn: a3, a4 (the 77 and the 14 names), a5, a6, a7.
+
+**What the fault hid.** The row "callable-command-details with interactive-only excludes stdlib + internal
+helpers" (`test/unit/interactive.test.ts`) was read as "red on both trees: a row of main at its own
+bound". Measured in a STARTED editor on each tree (the row's own way: `GRADE/862/probes/count-started.test.ts`
+in the worktree and in the tree of main `34904728`): **main answers 299 interactive commands, the branch
+300.** The row pins the count under 300. **So the row is RED BECAUSE OF THE PIECE**: its one command,
+`markdown-datatable-refile`, takes the count from one under the bound to the bound. The piece's row, not a
+row of main to re-pin. **Fixed in the piece** (`ec50c1a0e`): the ceiling moves by the one command the piece
+adds — 300 under 301 — as it moved at #198 when the surface of the commands grew with a feature landing;
+the file: 9 pass, 0 fail (`l5-interactive.log`). The paragraph "A row of main to re-pin — for the lead" is
+withdrawn with the rest.
+
+**The tool is fixed** (`alone-in.sh`: the command runs with the tree as its working folder, in a
+subshell). **The runs alone of the last compare are MADE AGAIN with the fixed tool** on the head that lands
+and on the tree of main `34904728`: every name red in the suite of c4 that is not in the baseline — the 17
+of a7's list and the row of the ceiling (now green on the branch by its fix) — each on the branch and on
+main; their lines follow under "The runs alone, made again".
