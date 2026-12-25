@@ -14,7 +14,15 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | (no round was run) | |
+| F-1 | 1 | C-12 | MINOR | C-12 (a) says "each element on its own row": the model of the first spec (one element by line), which the word of the lead replaced (M-17); the code and the rows fill the rows | fixed at the bar (round 1): C-12 (a) says rows filled under the first element (`0ef0d9ce`) |
+| F-2 | 1 | C-2, C-3 | MINOR | The spec, the manual, a comment of the module and three titles of rows say "three cells in" and "under the first character of the value": the lines after the first stand four cells in (three blanks and one of indentation), under the first ELEMENT; a value broken inside a pair has its lines after under its first element | fixed at the bar (round 1): the words in the spec (`0ef0d9ce`), in the manual and in the comment (`b280db0a`), in the titles (`45bfbf1a`); no code changed |
+| F-3 | 1 | C-13 | MINOR | "TWO rows … each in a commit of its own": only the row V-4 has one; the checked examples of the arity of the door are two and moved in the commit of the door | fixed at the bar (round 1): C-13 and Q-AL count the commits and the examples as git holds them (`0ef0d9ce`) |
+| F-4 | 1 | C-11 | MINOR | No row drives `SPC e e` | fixed at the bar (round 1): a row drives the key in a buffer of T-Lisp and proves its setup (`45bfbf1a`) |
+| F-5 | 1 | C-6 | MINOR | No row loads an init file that calls the command | fixed at the bar (round 1): a row gives the editor its init file (`45bfbf1a`) |
+| F-6 | 1 | C-13 | MINOR | `editor-api-registry` and `docstring-reader-448` are in no log of the item | fixed at the bar (round 1): both run, green (M-25), and in the lists of the evidence |
+| F-7 | 1 | none (the record) | MINOR | M-22 says "61 files in five lists": they are 63 | corrected (M-24) |
+| F-8 | 1 | none (the record) | MINOR | `p3i5-469-3.log` names `ecb55e29` while the tree held the entry of the manual changed; the three logs of the typecheck name no head | corrected (M-24): said as it was; the typechecks of the end name their head |
+| F-9 | 1 | none (the summary) | MINOR | The lists of the evidence ran on `ecb55e29`, one commit of the manual before the head of the round; the summary lists neither `p3i5-469-3.log` nor the eight files green when the lock was free | said (M-24) |
 
 ## Measured before round 1
 
@@ -203,7 +211,49 @@ written over, so each run has its own log under `GRADE/839/logs/`: `p3i5-probe-a
   by time), `files-439` (S-14b by time). None of the four reads a file of the piece. When the lock was free (10:38 to about
   10:50) the eight files red by time ran again on the branch, back to back: 8 of 8 exit 0 (`p3i5-time-red-branch-1.log`).
 - **M-23 — the typechecks before round 1 (`p3i5-typecheck-src-3.log`, `-test-3.log`, `-all-3.log`).** Run on `528eefbd`; the
-  head of round 1 differs from it by the record alone. (Their exits are read in the section of round 1.)
+  head of round 1 differs from it by the record alone. Exits 0, 0, 0 (read at 10:53). The logs name no head (F-8).
+- **M-24 — three corrections and one saying, after round 1.** (1) M-22: "61 files in five lists" is wrong: the lists hold 2, 3, 20,
+  20 and 18 files — 63 (F-7). (2) M-22: `p3i5-469-3.log` names `ecb55e29` because its run (10:32:57 to 10:37:47) was made on the
+  working tree with the entry of the reference changed and not yet committed (`528eefbd` at about 10:38): the tree was that commit's
+  (F-8). (3) M-23: the three typechecks were started after the push of `528eefbd` (10:50); their logs name no head, and the first log
+  that names its tree is `p3i5-typecheck-test-4.head` (the tree of the fixes of the bar, before their commit). (4) F-9: the five lists of
+  the evidence ran on `ecb55e29`; the head of round 1 (`65bea10f`) differs from it by the entry of the reference and its built file
+  (`528eefbd`) and by the record (`65bea10f`). The green of `tlisp-reference-469` on that entry is `p3i5-469-3.log` (30 pass); the
+  files red by time are green in `p3i5-time-red-branch-1.log` (8 of 8). The summary of the evidence carries the five lists only.
+- **M-25 — the files the round named and the rows of the bar (`p3i5-bar-1.log`, 11:07:54 to 11:08:42, on the tree of the fixes before
+  their commit).** `editor-api-registry` 12 pass and `docstring-reader-448` 10 pass: the frozen list of the API, the count of the
+  registry and the reader of the docstrings are green. The rows with the two added and the three titles changed: 47 and 4, green;
+  `variable-page-425` 32, `description-rules-447` 15. The two rows added at the bar pin what the piece keeps as it was, so they are
+  green on the tree of the round; each proves its setup (the value is wider than the window and the status line is one line; the switch
+  is read off after the init file). They are read under the mutants of the walk (the Evidence says which mutant turned each red).
+- **M-26 — the rebase (`p3i5-rebased-rows-1.log`, 11:11 to 11:16).** Main moved from `2dbfee8d` to `d5e203bf` (the landing of #900 and
+  of the default switch of the engine): 26 commits over 60 files, and TWO files in common with the piece — the manual of the editor and
+  its built `tmax.info` — and NO file of code. So the LIGHTER SET is this tab's without asking (the word of the lead of 13:24 on
+  2026-12-24, the order of 07:57). The rebase of the 15 commits stopped twice, on `tmax.info` (the built file): each time the file of
+  main was taken and BUILT from the merged source; the manual itself merged by itself (no marker). The sha of every commit changed. By
+  subject, the old sha and the new: the spec `ebded9c8` → `d3d23af9`; Q-AE on the model of pp `81e7c3ec` → `12578ce6`; the formatter
+  `21d54e96` → `1801719b`; the row V-4 `0ac2ef71` → `826745fb`; the door `093e9f93` → `387d2c62`; the module and the manual
+  `1e4b5287` → `c884b781`; the rows `eee57530` → `32c9443a`; the counting files `d8c24e6d` → `dff2860b`; C-11 and C-4 `a9017201` →
+  `8b086a6a`; the record of the build `ecb55e29` → `1acc1cd1`; the entry of the reference `528eefbd` → `0e4a744f`; the record of the
+  evidence `65bea10f` → `9663062c`; the two rows of the bar `0dd93c35` → `45bfbf1a`; the words of the spec `8f2b0548` → `0ef0d9ce`;
+  the manual and the comment `d9af6fba` → `b280db0a`. On the rebased head `b280db0a`: the rows 47 and 4, `variable-page-425` 32,
+  `tlisp-reference-469` 30, `command-docstrings-429` 23, `tlisp-repl-393` 25 — 6 of 6 exit 0.
+
+## Round 1 — 2026-12-25
+
+- **Head:** `65bea10f`, "docs(specs): #839 p3 item 5 — RECORD-839-repl-long-value: the evidence of round 1 read (M-22) and the typechecks
+  before round 1 (M-23)" (before the rebase: `9663062c` after it). **Grader:** glm-5.4[1m] (10:54:32 to 11:05:07).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET; C-13 MET;
+  C-14 DEFERRED; C-15 DEFERRED. `GRADE: 9/10`.
+- **Coach:** none (the bar at the first round: the loop asks no fix; the answer of the grader is `GRADE/839/round-1/grade.md`).
+- **Classes:** (1) the WORDS of a model that was replaced stayed in a criterion, in the manual, in a comment and in three titles (F-1, F-2):
+  the spec was changed at 08:27 on Q-AE, C-2 and C-3, and not where the first model was said in other words; (2) a sentence that counts
+  commits and examples was not read again against git and the manual after they changed (F-3); (3) two claims of criteria without a row
+  (F-4, F-5); (4) numbers and heads of the record and of the summary not read again from their logs after a late change (F-7 to F-9).
+- **Fix (at the bar, by the tab; the loop did not ask):** (1) the words: four cells in, under the first element (`0ef0d9ce`, `b280db0a`,
+  the titles in `45bfbf1a`); (2) C-13 and Q-AL as git holds them (`0ef0d9ce`); (3) two rows (`45bfbf1a`); the two files of the
+  inventories run and green (M-25); (4) M-24.
+- **Tokens (bytes / 4):** prompt 21805, spec 8066, verdict 1124, coach 0.
 
 ## Evidence (written once, at the end)
 
