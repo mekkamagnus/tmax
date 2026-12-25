@@ -3151,9 +3151,10 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(reservationOf(b, "patch.2")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
     expect(reservationOf(b, "review.1")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
     // The committed ledger says it too.
-    const withDeadline = lines(committed(b)).filter((l) => l.includes('"deadline-ms":3600000')); // what the reservation said, in the committed record
-    expect(lines(committed(b)).length).toBeGreaterThan(0);
-    expect(withDeadline.length).toBe(lines(committed(b)).length);
+    // The committed record says what the reservation said: three jobs of a model, each its reservation and its settlement.
+    const jobs = lines(committed(b)).filter((l) => l.includes('"kind":"delegate"'));
+    expect([jobs.length, jobs.every((l) => l.includes('"deadline-ms":3600000'))]).toEqual([6, true]);
+    canonical(committed(b));
     // A flag typed at the resume wins.
     const t = source();
     const { box: c } = startWith(t, [...PATCH, ...TWO_HOURS, "--deadline-ms", "3600000"], still);
@@ -3349,7 +3350,7 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     // Every role fails its first two tries and answers after; the review has no answer that stands after them.
     script(s, { build: ["", "", "version two\n"], verdict: ["", "", ""] });
     const { box: b, r } = startWith(s, GRADED, gradedEnv(s, { FAKE_MODEL_FAIL_FIRST: "2", FAKE_MODEL_FAIL_FIRST_BY_ROLE: '{"verdict":3}' }));
-    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (review-failed): the request `review.1.3` did not end well: it failed: the CLI said the job did not succeed (exit code 1); it was asked again 2 time(s) by the engine, and no try remains")]);
+    expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (review-failed): a request of the loop did not end well — the request `review.1.3` did not end well: it failed: the CLI said the job did not succeed (exit code 1); it was asked again 2 time(s) by the engine, and no try remains")]);
     expect(r.all).toContain("asked again by the engine in this run: 4: `patch.2` (the try before it failed; its job had a deadline of 20 min); `patch.3` (the try before it failed; its job had a deadline of 20 min); `review.1.2` (the try before it failed; its job had a deadline of 20 min); `review.1.3` (the try before it failed; its job had a deadline of 20 min)");
     expect(reserved(b)).toEqual(["patch.1", "patch.2", "patch.3", "verify.1", "review.1", "review.1.2", "review.1.3"]);
     expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "extended", "extended", "over"]);
