@@ -131,6 +131,18 @@ written over, so each run has its own log under `GRADE/839/logs/`: `p3i5-probe-a
   its own cursor): `evaluate` asks for the prompt first since run 8, and the rows stand on that run; run 2 sent a
   form of 48,891 characters in one line on the socket and got no answer in 30 s: since run 3 the list is built in
   the daemon. Probe C, run 1: an import was missing.
+- **M-16 — two rules of `pp` the build chooses (`p3i5-pp-emacs-3.log`, about 08:25).** Emacs 30.1, 40 columns,
+  the same way as M-7. A list inside that is broken begins a line of ITS OWN, also after an element that would
+  leave room on its line: `((one two)` then ` (a-long-name-here` on the next line, and that list fills its own lines
+  (`and-a-third-one-here more)`). A hash table is filled WORD by word, as pp writes it (the data of a form): in a
+  table of short pairs `"dd"` ends a line and `4` begins the next; with a value that is broken the key stands alone
+  on its line. A list whose head alone passes the width: the head on one line, the element after under it.
+- **M-17 — a correction of the spec of `ebded9c8` (the word of the lead, 2026-12-25 after 08:20).** The first spec
+  built Q-AE on the way of the page (one element by line) and said so to the lead as a POINT; the lead answered in
+  the pane of the tab that the six points of 07:57 stand unless the user answers otherwise. Q-AE is built since on
+  the model of `pp` (a line filled; a hashmap a pair by line), as the fourth argument of `format-value`: the
+  criteria C-2 and C-3 say it, and the criterion of the atoms is C-4 since (the rows after it moved by one number;
+  no round was run under the old numbers).
 
 ## Evidence (written once, at the end)
 
