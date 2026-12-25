@@ -663,14 +663,16 @@ describe("#839 piece 3, item 6 — the commands in an editor of the process", ()
     expect([s.ev("(buffer-current)"), gensyms(expansion(s))]).toEqual([MACROEXPAND, PUSH("zz")]);
   });
 
-  test("C-8 the keys: M-. in the normal state of lisp and of lisp-interaction and in the insert state of tlisp-repl-mode; SPC l m in the normal state; the keys under SPC l are three", async () => {
+  test("C-8 the keys: M-. in the normal state of lisp and of lisp-interaction and in the insert state of tlisp-repl-mode; SPC l m in the normal state; the keys under SPC l are four", async () => {
     const s = await session();
     // the key table holds the editor state of a binding, not the major mode it is bound in: that is read by the keys of the rows before
     const bound = (s.ev("(key-bindings)") as (string | undefined)[][])
       .filter(([name]) => name === "M-." || (name?.startsWith("SPC l ") ?? false))
       .map((row) => JSON.stringify(row.slice(0, 3)))
       .sort();
+    // #839 p3 item 7 adds SPC l f (load-file): the fourth key under SPC l
     expect(bound).toEqual([
+      ["SPC l f", "(load-file)", "normal"],
       ["SPC l l", "(tlisp-repl-eval-at-point)", "normal"], ["SPC l r", "(reload-module-of-file)", "normal"], ["SPC l m", "(macroexpand-at-point)", "normal"],
       ["M-.", "(find-definition)", "normal"], ["M-.", "(find-definition)", "normal"], ["M-.", "(find-definition)", "insert"],
     ].map((row) => JSON.stringify(row)).sort());
