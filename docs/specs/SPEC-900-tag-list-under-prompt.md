@@ -1,6 +1,6 @@
 # SPEC-900 — the datatable: the list of tags under the prompt of `/` from the start, and the door of the minibuffer that serves it (#900)
 
-Status: in grading, branch `issue-900`, from main `ce3bf118`.
+Status: grade 9 at round 1 (glm-5.4[1m]); `t` wired through the door at the rebase by the word of the lead (2026-12-25, 08:29); the chain of the end on `57333ee0` (its base `2dbfee8d`) and the lighter set on `ea4cf00d` (its base `c9dde429`), the head that lands less the spec and the record; landing on main on 2026-12-25.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-900-tag-list-under-prompt.md` beside this file. This file changes only when the
@@ -95,7 +95,7 @@ goes to round 1 and at the head that lands (the record).
 | The keys of the prompt the piece binds | 0 new; 6 read by the rows: `Down`, `Up`, `C-n`, `C-p`, `Tab`, `Enter` | `minibuffer-dispatch-key`, `src/tlisp/core/completion/minibuffer.tlisp` |
 | The commands that enter M-x from the module | 8 on main → 8 at the head | the `(interactive)` of the module; `COMMANDS_OF_852` in `test/unit/command-docstrings-429.test.ts` |
 | The rows of #852 the piece rewrites | two: the row of the candidates whose last term holds no letter (it pinned that they offer none; its title and its comment too), and one sentence of its row of the manual (the Enter of a narrowed list) | `git diff ce3bf118..HEAD -- test/unit/markdown-datatable-852.test.ts` |
-| The rows of the piece | 31 in `test/unit/markdown-datatable-900.test.ts` (23 at the head of round 1; the fix of the round added two and an assertion; the wiring of `t` added six; three are guards of what the piece keeps, green on main: the record, M-2), and one measure in the playbook `tmax-use/tests/datatable-900.tmax-use.ts`, which reads the list of `t` too | the log of the file under `GRADE/900/logs/` at the rebased head: 31 pass |
+| The rows of the piece | 31 in `test/unit/markdown-datatable-900.test.ts` (23 at the head of round 1; the fix of the round added two and an assertion; the wiring of `t` added six; four are guards of what the piece keeps and are green on a main without the door — the three of M-2 and the row of a prompt that requires a match, which always has a row under the cursor: 27 red of 31 on the tree of `c9dde429`, the record, the section of the chain on the rebased heads), and one measure in the playbook `tmax-use/tests/datatable-900.tmax-use.ts`, which reads the list of `t` too | the log of the file under `GRADE/900/logs/` at the rebased head: 31 pass |
 | The files of the change | eight beside the spec and the record at the rebased head: the two modules, the manual and its `.info`, the file of rows of the piece, the playbook, the file of the filter (two of its rows) and the frozen list of the markdown functions (one line). Nothing of `src/` that is TypeScript; no primitive; no command enters M-x | `git diff --name-status origin/main..HEAD` |
 
 ## Open (proposals, until the user decides)

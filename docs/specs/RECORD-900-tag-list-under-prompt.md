@@ -218,7 +218,9 @@ typechecks; the compare by name on the baseline of `ce3bf118` and the names red 
 #860, and NO new baseline.
 
 - **The rebase** (08:25): `git rebase origin/main` on `2dbfee8d`; the twelve commits of the piece replayed
-  (`693f77bc … 361b36cc` → `c6…` a new sha by commit: a rebase renames them). One conflict,
+  (`693f77bc … 361b36cc`): each has a new sha after the rebase — the shas named in the sections above are those
+  before it; on the rebased branch the record commit before the wiring is `5511644d`, the wiring `93048372`, its
+  spec `c6a60d73`, this record `57333ee0` (each renamed again by the second rebase, below). One conflict,
   `docs/tmax/tmax.info` (a built file): taken from main, then built again from the merged `tmax.texinfo`; a
   build of the final sources in a private folder is byte for byte the committed `.info` (`cmp`). The three
   sources merged by themselves. The old shas named in the sections above are those before the rebase.
@@ -244,3 +246,69 @@ typechecks; the compare by name on the baseline of `ce3bf118` and the names red 
   never whole on a whole tag; Tab replacing instead of adding; the table of `t` not opening the door; whole for
   every input; whole for an input that is empty; the whole list of a whole tag matched by the flex matcher);
   three mutants of the filter take a longer text, for the wiring copied theirs into the table of the tags.
+
+## The chain of the end on the rebased heads (2026-12-25, 09:35 to 10:53)
+
+- **The walk `w2` on `57333ee0`** (09:35 to 09:37 under the lock; 12 min 59 s): 26 mutants, 26 killed, 0
+  survived; the control green, each file of rows alone (the file of the piece 31 pass, the file of the filter 31
+  pass). The six mutants of the wiring are each killed by the rows of `t`.
+- **The sweep of `e2`**: 69 passed, 1 failed in 431 s — the known playbook, at its known step.
+- **The suite of `e2`**: 10,461 rows across 519 files, 10,422 pass, 28 fail, 10 skip, in 2,620 seconds
+  (43 min 41 s); ended by itself.
+- **The three typechecks of `e2`**: `typecheck:src`, `typecheck:test` and `typecheck` exit 0.
+- **The 28 red names, read by the two lists the lead named** (`GRADE/900/compare-names.ts` on `e2-suite.log`:
+  the baseline of main `ce3bf118`, and the 31 names red in the suite of the landing of #860, copied read-only
+  from its papers): 24 are in the baseline; none is in the list of #860 alone; **4 are in NEITHER**, and each of
+  their two files ran ALONE on the branch and on the tree of main `2dbfee8d` (the clone of main stood at that sha;
+  `logs/e2-neither-alone-branch.log`, `logs/e2-neither-alone-main.log`): `test/unit/hscroll-497-client.test.ts`
+  24 pass on both trees (its three names: `tab-zs`, `tab-rows`, `tab-ts4-gM` — rows of a real client with
+  budgets of time); `test/unit/run-bounded.test.ts` 35 pass and ONE row red on BOTH trees
+  ("endTreeOfPid signals neither a group nor a pid of a leader whose pid reads as another's …"): as on main,
+  alone. **No name is new by this measure.** The compare of the tool against the baseline alone said 24 as on
+  main, 4 new, 8 gone (`e2-compare.log`).
+- **Main moved a SECOND time** while `e2` ran: `origin/main` was `2dbfee8d` at 08:25 and is `c9dde429` at
+  10:30 (the landing of the default switch of the engine, SPEC-885). Its delta shares NO file with the piece —
+  `git diff --name-only 2dbfee8d origin/main` against `git diff --name-only origin/main HEAD` answers nothing:
+  it touches `adws/`, the wrapper of the unit suite (`scripts/run-unit-tests.ts`), `package.json`,
+  `CLAUDE.md`, eleven lines of `docs/learnings.md` and three test files of its own. By the order of the tab
+  that is the tab's, without asking: the piece was rebased a second time (fifteen commits replayed, no conflict;
+  the head `ea4cf00d`), and the LIGHTER SET stood in place of a third whole chain.
+- **The lighter set on `ea4cf00d`** (10:35 to 10:53; the logs `round-L-*`, `e2e-round-L-*`,
+  `typecheck-*-round-L.log`): 39 files ALONE through the runner, all green — the file of the piece (31 pass); the
+  four files of the datatable kept (#852 31, #851 49, #826 55, #840 52); the ten files of the completion; the
+  eleven inventories and readers of docstrings and the manual; the three test files the delta touched
+  (`adw-default-switch` 29, `adw-process-supervisor` 10, `adw-verify` 10), the file of #860 (51 pass) and
+  the nine files that read the documents the delta changed. The four playbooks of the datatable (#900, #852,
+  #851, #860) pass. The three typechecks exit 0. **The sweep `s2`** (under the lock, 10:46 to 10:53, 429 s):
+  69 passed, 1 failed — the known playbook at its known step. **The rows of the piece on the tree of the new
+  main `c9dde429`** (`logs/red-on-main-new-main.log`): 27 red of 31; the 4 green keep what main does with or
+  without the door: the three guards of M-2 and the row of a prompt that requires a match, which always has a
+  row under the cursor.
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines. Every number is read from its log by
+`GRADE/900/evidence-numbers.ts` and `GRADE/900/evidence-numbers-2.ts`; the tab copied their output.
+
+- **Full unit suite:** on `57333ee0` (the rebased head with the wiring of `t`, its base `2dbfee8d`): 10,461
+  rows, 10,422 pass, 28 fail, 10 skip. The 28 names: 24 in the baseline of main `ce3bf118`; 4 in neither of the
+  two lists, each file run alone on the branch and on the tree of main — three names green alone on both trees,
+  one red alone on both trees (as on main). **No new baseline was measured** (the lead, 08:29). On `ea4cf00d`
+  (the head that lands, less the spec and this record; its base `c9dde429`): `none` — the lighter set of 39
+  files alone, the typechecks and the sweep, by the order of the tab, for a delta of main that shares no file
+  with the piece. Logs: `GRADE/900/landing/e2-suite.log`, `e2-compare.log`, `GRADE/900/logs/round-L-*.log`.
+- **Sweep:** `e2` 69 passed, 1 failed; `s2` 69 passed, 1 failed: the known playbook
+  `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml` at its step "when run inside the tmax repo the github
+  remote resolves" (red on main alone too: the records of #851, #852 and #860 name it). The playbook of this
+  piece passed in each. Logs: `GRADE/900/landing/e2-sweep.log`, `s2-sweep.log`.
+- **Mutations:** 26 of 26 killed on `57333ee0` (`w2`); 20 of 20 on the head of round 1 (`w1`). Logs:
+  `GRADE/900/logs/mutations-w2/`, `mutations-w1/`.
+- **Typechecks:** src, test, whole: exit 0 on `57333ee0` (`e2`) and on `ea4cf00d` (the lighter set).
+- **The rows seen red** (C-12): 20 of 23 on main `ce3bf118` (M-2); the two rows of the fix of round 1 on the
+  module of the head of the round (2 of 25); the seven of the wiring on the rebased head before it (7 of 31); the
+  file of the piece on the tree of the new main `c9dde429` (27 of 31). Each time the green are guards of what
+  main does, named in the section that says the count.
+- **`t` through the door** (C-8): built in this piece at the rebase, by the word of the lead of 08:29; its six
+  rows, its mutants W1 to W6 and its step in the playbook are in the logs above.
+- **Landing:** the push of `issue-900:main` without force on 2026-12-25; grade 9 at round 1. The comment on
+  the issue closes it and names the head of main.
