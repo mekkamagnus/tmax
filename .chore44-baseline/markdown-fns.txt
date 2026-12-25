@@ -142,6 +142,7 @@ markdown-datatable-refile-files
 markdown-datatable-refile-fresh
 markdown-datatable-refile-heading-in
 markdown-datatable-refile-headings
+markdown-datatable-refile-headings-held
 markdown-datatable-refile-inside-p
 markdown-datatable-refile-lines-for
 markdown-datatable-refile-matched
