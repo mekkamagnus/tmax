@@ -206,6 +206,11 @@ only y ends an agent`); Escape ends nothing and says nothing. What
   second step works around. The view of the ADW kills its buffers after `bury-buffer-and-switch`
   (`src/tlisp/core/adw/view.tlisp`, `adw--leave`): whether it lands on the buffer it gives back when that buffer is
   not the next of the order was not read.
+- **A row red alone on the tree of main `349047285`, on the head of this piece as on a clone of main** (the last
+  chain; `GRADE/811f/logs/landing-r4-alone-head.log` and `-main.log`): in `test/unit/buffer-default-directory.test.ts`,
+  the row of #374 "the daily note from a buffer in another folder — the file created and the buffer opened are the
+  same" (47 pass, 1 fail in its file on both trees). It came with the landing of #839 p3 item 6 (it is not in the
+  baseline of `029398ec`): not of this piece; the lead files it.
 - pi reports itself: #888.
 
 ## Where the rest is
