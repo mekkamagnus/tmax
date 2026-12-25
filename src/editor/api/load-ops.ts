@@ -13,7 +13,7 @@ import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
 import { existsSync, readFileSync, realpathSync } from "fs";
-import { isAbsolute, join, resolve } from "path";
+import { isAbsolute, join, resolve, sep } from "path";
 import { expandHomePath } from "../../core/file-text.ts";
 import { runModel, readModelField, setModelField, type EditorModelAccess } from "./state-context.ts";
 import type { EditorModel } from "../functional/model.ts";
@@ -31,12 +31,13 @@ export function createRawLoadOps(
   /**
    * The path a candidate names, made absolute (a relative one counts from the folder of the process). A name is
    * read as it is written: `~` is not the home folder for `load`. The folder of the load path brings its own
-   * (`denotedFolder` keeps it expanded). An absolute path is kept as spelled (its `..` is the system's to read,
-   * not a lexical fold). Whatever branch finds the file, the path handed on is this one.
+   * (`denotedFolder` keeps it expanded). The path is kept as spelled: its `..` is the system's to read (a link
+   * is followed before `..`, as on main), never a lexical fold. Whatever branch finds the file, the path handed
+   * on is this one.
    * @param candidate - A path as the name and the folder of the load path spell it
    * @returns The path of the file
    */
-  const denoted = (candidate: string): string => (isAbsolute(candidate) ? candidate : resolve(candidate));
+  const denoted = (candidate: string): string => (isAbsolute(candidate) ? candidate : `${process.cwd()}${sep}${candidate}`);
 
   /**
    * The path a folder of the load path names: what it denotes (its real path when it is there), so that
