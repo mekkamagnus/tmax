@@ -373,3 +373,44 @@ trusted.
 **The whole end again, on `40a1daaa5`, under the lock:** the walk (w4) and the chain (c3: the sweep, the
 suite, the typechecks, the compare by name with `ce3bf118`) — their lines are written below when their logs
 stand.
+
+**The walk and the chain on the rebased head, and what they found.** The walk (`w4`, under the lock from
+03:26:16 to 03:32:53 on `47f5b7b1e`, a disposable copy of HEAD): **every mutant killed, 12 of 12; the control
+green (72 pass, 0 fail).** The chain (`c3`, under the lock from 03:32:54): the sweep **70 passed, 1 failed**
+(the piece's playbook `datatable-862.tmax-use.ts` PASSED; the one red is
+`tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml` at its step "when run inside the tmax repo the github
+remote resolves", red on main alone too — the records of #851, #852 and #900 name it); the suite **10,562
+pass, 46 fail, 2 errors** in 54 min (524 files; 8 timeouts); **typecheck:src exit 0, typecheck:test exit 2,
+typecheck exit 2**; and the compare by name REFUSED the log: "the summary says 46 fail, the log holds 45 fail
+lines: nothing is compared".
+
+**The typecheck and the 46th were ONE fault of the tab.** The first resolution of
+`test/unit/command-docstrings-429.test.ts` kept the USE of `COMMANDS_OF_839_P3I6` in the list of the commands
+and dropped the two lines of main that DEFINE it (the comment and the constant: the first lines of main's side
+of the hunk). Bun strips types, so nothing in the rows said it; the typecheck said `Cannot find name
+'COMMANDS_OF_839_P3I6'`; and in the suite that file THREW AT LOAD, so its rows never ran — the 46th "fail"
+was an unhandled error of that file (the other: an `ECONNRESET` between the rows of SPEC-032). **The per-commit
+proof of the line built again counted LINES and MARKERS; it did not ask whether each name the lists spread is
+defined.** A second proof was written (`GRADE/862/session2/proof-names.ts`): for every commit of the line,
+each `...COMMANDS_OF_*` and `...OF_*` the two lists spread has its `const` in the same file. Run on the second
+line it said: **sixteen commits, from the commit of the code to the record, use a name that is not defined**;
+only the commit of the spec (main's file) was right.
+
+**So the line was built a third time**, from the commit of the spec on `34904728`: the commit of the code was
+REBUILT (its eleven files from the second line, and the two lines of main restored before the list of the
+commands: the file then differs from the second line's by those two lines alone); the seventeen others were
+cherry-picked one by one from the second line, both proofs green after each. **The proofs of the third line:**
+18 of 18 commits — each name the lists spread is defined; 0 of 18 hold a broken counting file (the REPL test
+557 lines, no marker, one line from main's). **Its tree is IDENTICAL to the tree of `40a6b56f1`** (the second
+line plus the repair: `git diff --quiet` answers nothing), which differs from `47f5b7b1e` — the head the walk
+w4 read — by exactly one file and two lines: the comment and the constant of main. No file of code, no row of
+the piece, no other file differs. The head of the third line: `e40756fdd`.
+
+**What the two lines change in the readings.** The walk's verdict (12 of 12) was read on a tree that differs
+from this one by two lines of a test file of inventories: it holds for the module. The suite of c3 ran with
+the counting file broken (its rows unrun); the suite must be read once more on this head, with the sweep and
+the typechecks. The compare by hand of the 45 names c3 logged: **23 AS ON MAIN** (in the baseline of
+`ce3bf118`), **22 not in the baseline** — all in files the piece does not touch: real-client rows of #290,
+#301, #399, #497, #690, #807; the time budget of #840; and whole files that lost rows together (SPEC-032
+save-file, Server observability — the file BUG-16 names —, memoryPressure, test-suite contracts). They run
+alone on the branch and on a tree of main `34904728` (the run alone a6).
