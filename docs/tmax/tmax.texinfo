@@ -1752,6 +1752,30 @@ folder is yours to make; and
 the history in the memory of the session alone: nothing is read and
 nothing is written.
 
+A value too wide for the window is written over several lines.  A value
+whose line fits, @samp{=> } and the value together in the cells of the
+text of the window, is written as it always was.  When that line is
+wider, a list or a hashmap is written over several lines by
+@code{format-value}, the formatter of the page of a variable
+(@pxref{Pages of Help}), with its two switches on: the whole value is
+written, and the lines are filled.  The opening bracket and the first
+element stay on the line of the marker; the elements after fill the line
+under the first character of the value, and go on on the next line when
+the edge of the window comes; a list inside that fits stays on its line;
+a hashmap writes a pair by line.  A string, a symbol or a number is never
+broken, however long it is.  A form evaluated by @kbd{SPC l l} is written
+in the buffer of the REPL the same way.
+
+The switch is the variable @code{tlisp-repl-pretty-print}, on by
+default.  @kbd{M-x} @code{tlisp-repl-pretty-print-toggle} turns it off
+and on again, from any buffer, and the status line says which is on.  To
+have every value on one line in every session, put
+@code{(editor/commands/tlisp-repl/tlisp-repl-pretty-print-toggle)} in the
+init file (@pxref{Configuration}).  Only the buffer of the REPL prints
+so: @kbd{M-:} and @kbd{SPC e e} echo a long value on one line of the
+status line.  The lines of such a value are lines of the buffer like the
+others: @kbd{C-l} removes them, and a workspace saves them.
+
 @node Pages of Help
 @section The Modes of the Pages of Help
 @cindex help

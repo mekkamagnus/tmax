@@ -1596,6 +1596,30 @@ folder is yours to make; and
 history in the memory of the session alone: nothing is read and nothing
 is written.
 
+   A value too wide for the window is written over several lines.  A
+value whose line fits, ‘=> ’ and the value together in the cells of the
+text of the window, is written as it always was.  When that line is
+wider, a list or a hashmap is written over several lines by
+‘format-value’, the formatter of the page of a variable (*note Pages of
+Help::), with its two switches on: the whole value is written, and the
+lines are filled.  The opening bracket and the first element stay on the
+line of the marker; the elements after fill the line under the first
+character of the value, and go on on the next line when the edge of the
+window comes; a list inside that fits stays on its line; a hashmap
+writes a pair by line.  A string, a symbol or a number is never broken,
+however long it is.  A form evaluated by ‘SPC l l’ is written in the
+buffer of the REPL the same way.
+
+   The switch is the variable ‘tlisp-repl-pretty-print’, on by default.
+‘M-x’ ‘tlisp-repl-pretty-print-toggle’ turns it off and on again, from
+any buffer, and the status line says which is on.  To have every value
+on one line in every session, put
+‘(editor/commands/tlisp-repl/tlisp-repl-pretty-print-toggle)’ in the
+init file (*note Configuration::).  Only the buffer of the REPL prints
+so: ‘M-:’ and ‘SPC e e’ echo a long value on one line of the status
+line.  The lines of such a value are lines of the buffer like the
+others: ‘C-l’ removes them, and a workspace saves them.
+
 
 File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The Buffer of the REPL,  Up: Major Modes
 
@@ -6424,26 +6448,26 @@ Node: The Index of a Buffer35079
 Node: Mode Detection36075
 Node: Buffers of the Tools38981
 Node: The Buffer of the REPL68514
-Node: Pages of Help75429
-Node: Minor Modes89238
-Node: Key Bindings90431
-Node: Operators and Text Objects197927
-Node: Search and Replace200249
-Node: Kill Ring201843
-Node: Buffer Management203614
-Node: Dired206474
-Node: Markdown213051
-Node: The Markdown Datatable245016
-Node: The filter of the view252839
-Node: The edit of the tags255426
-Node: The marks of the view258341
-Node: The ADW View262308
-Node: Configuration269219
-Node: Plugin System276966
-Node: Frontends279166
-Node: Troubleshooting281240
-Node: Command Reference283709
-Node: Index290323
+Node: Pages of Help76916
+Node: Minor Modes90725
+Node: Key Bindings91918
+Node: Operators and Text Objects199414
+Node: Search and Replace201736
+Node: Kill Ring203330
+Node: Buffer Management205101
+Node: Dired207961
+Node: Markdown214538
+Node: The Markdown Datatable246503
+Node: The filter of the view254326
+Node: The edit of the tags256913
+Node: The marks of the view259828
+Node: The ADW View263795
+Node: Configuration270706
+Node: Plugin System278453
+Node: Frontends280653
+Node: Troubleshooting282727
+Node: Command Reference285196
+Node: Index291810
 
 End Tag Table
 
