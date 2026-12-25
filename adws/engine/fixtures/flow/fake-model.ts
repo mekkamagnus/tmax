@@ -106,7 +106,10 @@ const plain = process.env.FAKE_MODEL_RESEARCH_PLAIN === "1";
 
 const usage = { input_tokens: 100, cache_creation_input_tokens: 50, cache_read_input_tokens: 200, output_tokens: 300 };
 const base = { type: "result", duration_ms: 1234, duration_api_ms: 1000, num_turns: 3, session_id: "fake-flow-1" };
-const failed = failing || process.env.FAKE_MODEL_FAIL_WRITES === "1";
+// FAKE_MODEL_FAIL_WRITES_FIRST=<n>  the first n tries of each role WRITE what a build writes, then fail (a try that
+//                              left something behind, and the try after it answers: SPEC-886)
+const writesFirstFail = before < Number(process.env.FAKE_MODEL_FAIL_WRITES_FIRST ?? "0");
+const failed = failing || process.env.FAKE_MODEL_FAIL_WRITES === "1" || writesFirstFail;
 console.log(
   JSON.stringify({
     ...base,
@@ -124,4 +127,4 @@ console.log(
   }),
 );
 // A failing job that ends with another code than the one the stage reads from an answer of error (FAKE_MODEL_EXIT).
-if (failing && process.env.FAKE_MODEL_EXIT !== undefined) process.exit(Number(process.env.FAKE_MODEL_EXIT));
+if (failed && process.env.FAKE_MODEL_EXIT !== undefined) process.exit(Number(process.env.FAKE_MODEL_EXIT));

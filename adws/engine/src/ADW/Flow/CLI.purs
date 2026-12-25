@@ -1623,10 +1623,16 @@ blockCauseOf ctx r wt t s = do
     spent = "Its " <> show s.attempts <> " tries are spent: another try is a new run (`" <> fresh <> " …`). What each try left is in " <> wt.path
 
     onceMore n = "asks it again (attempt " <> show n <> " of " <> show attemptCap <> ")"
+
+    -- A class that STAYS at its first try, at its third: no try is left, and the way names no `--retry` (a way is
+    -- named only where it leads somewhere). Found by a row of #519 on 2026-12-26: "--retry asks it again (attempt 4 of 3)".
+    atCap = s.attempts >= attemptCap
   pure $ case kind, s.state of
     _, "denied" ->
       { detail: "The task controls refused it: `task status --id " <> ctx.workspace <> " --run " <> ctx.run <> "` says by which rule."
-      , way: "What ends it is on record (an extension, an approval, a reconciliation); then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+      , way:
+          if atCap then spent
+          else "What ends it is on record (an extension, an approval, a reconciliation); then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
       }
     Just (Model _ _), _
       | s.exitCode == 124 && s.attempts >= attemptCap ->
@@ -1643,7 +1649,9 @@ blockCauseOf ctx r wt t s = do
           }
       | elem s.exitCode [ 3, 126, 127 ] ->
           { detail: capitalize (endSaid s.exitCode) <> "."
-          , way: "The provider is not as the run expects it (its executable, its configuration, its model): see that first; then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+          , way:
+              if atCap then spent
+              else "The provider is not as the run expects it (its executable, its configuration, its model): see that first; then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
           }
       | s.attempts >= attemptCap ->
           { detail: "It did not end well at each of its tries; the last: " <> endSaid s.exitCode <> "."
@@ -1651,7 +1659,9 @@ blockCauseOf ctx r wt t s = do
           }
       | otherwise ->
           { detail: capitalize (endSaid s.exitCode) <> "."
-          , way: "Fix the cause, then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+          , way:
+          if atCap then spent
+          else "Fix the cause, then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
           }
     Just (Check _), _
       | s.attempts >= attemptCap ->
@@ -1668,7 +1678,9 @@ blockCauseOf ctx r wt t s = do
           }
     _, _ ->
       { detail: capitalize (endSaid s.exitCode) <> "."
-      , way: "Fix the cause, then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
+      , way:
+          if atCap then spent
+          else "Fix the cause, then `" <> resume <> "` " <> onceMore (s.attempts + 1) <> ". To begin from nothing: `" <> fresh <> " …`"
       }
   where
   kind = map (_.kind) (find (\x -> x.name == s.name) r.steps)
@@ -4661,7 +4673,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         log ("round " <> show l.round <> ": a job of a model, " <> stage <> ", role " <> roleName role)
         args <-
           if l.limit > 0 then do
-            log ("the limit of tokens in flight of this job: " <> show l.limit <> " (asked again: `" <> L.baseId l <> "`)")
+            log ("the limit of tokens in flight of this job: " <> show l.limit <> " (asked again: `" <> L.baseId l <> "` was ended by its limit)")
             pure ((argsOf flags fl wt' role file) { maxTokens = l.limit })
             else jobArgs ctx stage (askedWhy l) flags fl wt' role file
         Job.job ctx (loopRequest flags fl stage (askedWhy l) (L.requestId l) "delegate" title role) args false settled
