@@ -24,6 +24,13 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 | F-10 | 1 | C-3 | MINOR | C-3 "a terminal that ended starts nothing and the status line says so" - With its view still in the buffer list, `agent-buffer-view-of` (`buffer.tlisp:147-151`) answers it. Enter then shows the view of a terminal that ended, and nothing says so. - The row that would see it:… | fixed after round 1: a terminal that ended is refused before its view; red on the head before (rows-15-red.log) |
 | F-11 | 1 | C-10 | MINOR | C-10, the text of the manual - In the same file, the two rows of C-10 (`test :680-757`) have no red on main: `red-on-main-1.log` holds 21 rows. Their first red (`rows-c10-1.log`, `-2`) is by their own pattern. | fixed after round 1: the item RET of the manual and the row of C-10; tmax.info rebuilt |
 | F-12 | 1 | none | MINOR | none (a line of the record) 2. **One line by criterion** - C-1: MET - C-2: MET - C-3: MET — finding 10 is MINOR - C-4: MET - C-5: MET - C-6: NOT MET — finding 1 (the code is right; no row can fail) - C-7: MET — findings 7, 9 are MINOR - C-8: NOT MET — findings 1, 2 (findings… | fixed after round 1: the record says the pid was read and is gone (under the cost outside the lock) |
+| F-13 | 2 | none (the design) | MINOR | "Shown" is only (buffer-current): the tick goes on while *Agents* is current and no frame is attached; no primitive names the frames or the clients. | fixed after round 2: said under Out of this piece of the spec (the limit of the design), with the row the grader names as the one a primitive would make possible |
+| F-14 | 2 | C-6 | MINOR | A read in the background asked before a synchronous read and answered after it replaces the table the synchronous read kept. | fixed after round 2: the read in the background keeps its table only when no synchronous read answered since it was asked; the row red on the head before (rows-r2-red-f2.log) |
+| F-15 | 2 | C-7 | MINOR | The cell says a title alone, but the row changes the screen and the title together. | fixed after round 2: the cell of a title alone (an OSC 2, the screen kept); red with the title dropped from the key by hand (red-r2-title.log) |
+| F-16 | 2 | C-8 | MINOR | After the buffer stops to be shown no tick runs: proved by the MARK, not by a count. | fixed after round 2: the screens read are counted (ten ticks of 40 ms, none) |
+| F-17 | 2 | none (rows that assert nothing) | MINOR | The first row two chains ends in expect(true); the print of C-9 divides by max(1000, 60 x median). | fixed after round 2: the first row goes (the counted row stands); the print divides by the interval; the row of C-9 asserts its ticks were measured |
+| F-18 | 2 | C-4 | MINOR | n, yes and Enter on nothing set the status line; the spec says change nothing. | fixed after round 2: the spec agrees with the code and the reference |
+| F-19 | 2 | none (lines of the papers) | MINOR | 12 ran alone, 0 of them red (the run of C-1 alone was not made); the Status of the spec is stale. | fixed after round 2: the correction is a line of the record; the Status of the spec names the two rounds |
 
 ## Measured before round 1
 
@@ -296,6 +303,29 @@ walk restores by COPY (never `checkout --`, the rule of the table of CLAUDE.md).
   (`logs/walk-M17.log`; the row that stood: `logs/walk3-M17-stood.log`).
 - The seventeen other mutants were killed on `e4c8fa55`; the head changed by that one row of the file of tests
   since (no code changed). The walk runs whole on the head that lands (the section of the landing).
+
+### Round 2 (grade 9 at 21:38, glm-5.4[1m], the prompt 86711 bytes of 21:24 on `5733b97d`)
+
+The bar at the second round: every criterion MET, six findings MINOR and three lines of the papers. The loop stops
+at the first 9; the findings are fixed at the bar (`GRADE/811f/round-2/grade.md`):
+
+- **F-14 (a read in the background older than the last synchronous read)**: the row first, red on the head
+  (`logs/rows-r2-red-f2.log`); the primitive keeps a count of the synchronous reads answered and the read in the
+  background keeps its table only when none answered since it was asked; green after (`logs/rows-r2-green-f2.log`).
+- **F-15 (a title alone)**: the cell of an OSC 2 with the screen kept; the code was right; red with the title
+  dropped from the key by hand, the file copied back (`logs/red-r2-title.log`).
+- **F-16, F-17 (rows that prove little)**: the screens read are counted after the buffer stops to be shown; the
+  first row "two chains" (it ended in `expect(true)`) goes, the counted row stands; the print of C-9 divides by
+  the interval and its row asserts that its ticks were measured.
+- **F-13, F-18 (texts)**: the spec says under Out of this piece that a tick goes on while the buffer is current
+  and no client is attached (no primitive names the frames: a later piece), and C-4 agrees with the code and the
+  reference on what `n`, `yes` and Enter on nothing say.
+- **F-19, the correction of two lines of this record** (the section of the chain and the Evidence both quote the
+  compare: "12 ran alone, 0 of them red"): the compare's own log says of C-1 "the run alone was not made: the row
+  is not on the tree". Eleven ran alone on the tree of main, none red; the row of C-1 was red alone on the head
+  and its class is closed. The suite, the sweep and the typechecks of the chain are on `af2ab91c`; the head
+  changed by rows of tests and by the primitive of F-14 since — the runs of the end are made again on the head
+  that lands (the section of the landing).
 
 ## Evidence (written once, at the end)
 

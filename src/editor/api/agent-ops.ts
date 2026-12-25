@@ -242,6 +242,9 @@ export function createAgentOps(terminalManager: TerminalManager, host: AgentHost
   let last: ProcessTableAnswer | undefined;
   /** Whether a read in the background is on its way: one at a time. */
   let reading = false;
+  /** How many synchronous reads answered: a read in the background keeps its table only when no synchronous read
+   *  answered since it was asked (that one is the newer: finding 2 of round 2). */
+  let synchronousReads = 0;
 
   /**
    * terminal-facts — The facts of the terminals of the editor, one hashmap by terminal.
@@ -264,7 +267,10 @@ export function createAgentOps(terminalManager: TerminalManager, host: AgentHost
       id = args[0]!.value as string;
     }
     const answer = agentDeps.ps();
-    if (tableAnswered(answer)) last = answer;
+    if (tableAnswered(answer)) {
+      last = answer;
+      synchronousReads++;
+    }
     const facts = factsOfTable(terminalManager, answer);
     if (id === undefined) return Either.right(createList(facts.map(factValue)));
     const fact = facts.find((candidate) => candidate.id === id);
@@ -319,13 +325,14 @@ export function createAgentOps(terminalManager: TerminalManager, host: AgentHost
     if (Either.isLeft(checked)) return Either.left(checked.left);
     if (reading) return Either.right(createNil());
     reading = true;
+    const askedAfter = synchronousReads;
     const scope: EvaluationScope = currentScope() ?? { origin: "callback" };
     const expr = args[0]!.value as string;
     const reader = agentDeps.psAsync ?? (async () => undefined);
     reader().then(
       (answer) => {
         reading = false;
-        if (tableAnswered(answer)) last = answer;
+        if (tableAnswered(answer) && askedAfter === synchronousReads) last = answer;
         reportCallbackResult(host.reportCallbackError, host.evalTlisp ? runInScope(scope, () => host.evalTlisp!(expr)) : undefined);
       },
       (error: unknown) => {

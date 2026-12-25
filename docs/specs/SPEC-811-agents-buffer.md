@@ -6,7 +6,8 @@
   [SPEC-884-the-seventeen-rules-of-herdr.md](SPEC-884-the-seventeen-rules-of-herdr.md) (landed `fed3de1a`), whose
   reading this piece reuses. pi is [#888](https://github.com/mekkamagnus/tmax/issues/888).
 - **Status**: planned (2026-12-25, 11:05); measured before round 1 (RECORD-811-agents-buffer, M-1 to M-9); BUILT
-  (the same day; the first grading round has not run). Branch `issue-811-f`, from `origin/main` `c9dde429`, rebased
+  the same day; graded: round 1 **7** (14:48), round 2 **9** (21:38) — the bar; the six findings of round 2, all
+  MINOR, fixed at the bar (RECORD-811-agents-buffer). Branch `issue-811-f`, from `origin/main` `c9dde429`, rebased
   onto `029398ec` before the first round. What the building changed in this text is said in the record (M-10, M-11).
 - **The order of the lead** (WHICH713-ORDER.md, 2026-12-25 at 09:58): the measure of what is slow today first, then
   the spec; five open points with its recommended options — none decided by the user.
@@ -54,7 +55,8 @@ The list on `SPC x a` is as piece 2 built it.
   cursor on the header nothing happens.
 - **`k`** (`agent-buffer-end`): opens ONE question that names the agent and its folder — `End claude in
   <folder>? Type y: ` — with an EMPTY input. Only the answer `y` ends the terminal (`shell-kill`: its process and
-  every process it started); Enter on the empty input, Escape, `n`, `yes` and anything else change nothing. What
+  every process it started); Enter on the empty input, `n`, `yes` and anything else end nothing and say so on the status line (`Not ended:
+only y ends an agent`); Escape ends nothing and says nothing. What
   the question promised (the id of the terminal, the program, the folder) is kept in a record PRIVATE to the module
   and bound to the opening of its question by the number the minibuffer gives it: a handler called by hand, or
   after its question was cancelled or replaced, ends nothing. At `y` the table is read again and the terminal must
@@ -130,7 +132,7 @@ The list on `SPC x a` is as piece 2 built it.
 | C-1 | The key, measured BEFORE it is bound `(record)`: `A` was free under `SPC x` — in the sources, in the popup of the model and on the screen of the real client. After the binding: the popup after `SPC x` lists `A : agent-buffer`, and `SPC x A` opens the buffer through the real client at the cuts a keyboard makes (`SPC`, `x`, `A`; `SPC x` then `A`). | RECORD, M-6; `test/unit/agent-buffer-811f.test.ts` rows `C-1` |
 | C-2 | The buffer `*Agents*`: read-only, not modified, in the mode `agent-buffer-mode`; a header (the count, the keys; no time) and one row by agent in the order of the terminals — the program, the state, the name of the view of its terminal (`-` without a view), the folder; a terminal that runs a shell alone is no row. With no agent the buffer opens with the one line `No agent runs in a terminal.` Through the real client its rows are on the screen. The table of processes is read ONCE at the opening. | rows `C-2` |
 | C-3 | Enter: the view of the terminal of the row is shown, the normal state, the cursor on its last line, and `i` there gives the keys to the program; with no view (or a view whose buffer is gone) the keys go to the terminal; a terminal that ended starts nothing and the status line says so; on the header nothing happens and the buffer is as it was. | rows `C-3` |
-| C-4 | `k`: the question names the agent and its folder and opens with an empty input. `y` ends the terminal and every process it started (the stand-in is gone from the table of processes) and the row leaves. Enter on the empty input, Escape, `n` and `yes` end nothing and change nothing (the agent still runs, the buffer is still shown). The record of the question is bound to its opening: a handler called by hand ends nothing; a question cancelled and then answered by hand ends nothing; a question opened for one agent and replaced by the question for another ends the second alone. At `y` the terminal must still run, alive, the program the question named in the folder it named: an agent that ended, or a terminal that now runs another program, is refused and the status line says so. On the header `k` opens nothing. | rows `C-4` |
+| C-4 | `k`: the question names the agent and its folder and opens with an empty input. `y` ends the terminal and every process it started (the stand-in is gone from the table of processes) and the row leaves. Enter on the empty input, `n` and `yes` end nothing — the agent still runs, the buffer is still shown — and the status line says so; Escape ends nothing and says nothing. The record of the question is bound to its opening: a handler called by hand ends nothing; a question cancelled and then answered by hand ends nothing; a question opened for one agent and replaced by the question for another ends the second alone. At `y` the terminal must still run, alive, the program the question named in the folder it named: an agent that ended, or a terminal that now runs another program, is refused and the status line says so. On the header `k` opens nothing. | rows `C-4` |
 | C-5 | `g` reads everything again now: the table is read once, the rules run for what changed, the rows are those of now, and the cursor stays on the row of the same agent; the timer still runs. `q` kills the buffer, stops the timer (no tick runs after) and gives back the buffer that was shown when the buffer of the agents opened, its cursor where it was; opened again while it is shown, the first buffer is kept; when that buffer is gone `*scratch*` is shown. `n` and `p` move between the rows and stop at the first and the last. | rows `C-5` |
 | C-6 | The read in the background: `(terminal-facts-refresh FORM)` answers `t` and starts one read; a second call while the first is on its way answers `nil` and starts nothing; when the table answered, `(terminal-facts-last)` answers the facts built from it (title, progress, output and life as they are now) and FORM ran once; `nil` before any read; a read that fails leaves the table before it; the synchronous `terminal-facts` keeps its table as the last one. The editor is not stopped by the read: a form evaluated while the read is on its way is answered before the read ends. | rows `C-6` |
 | C-7 | The rules keep what did not change: `agents-of-facts` answers what `agent-of-terminal` answers for the same facts; a screen, a title, a progress or a program that changed is read again, one that did not is not (the rules are counted); with ONE-CHANGED at most one changed agent is read again by call and an agent with no state yet always is; `agent-manifests-set` forgets every kept state. | rows `C-7`; `test/unit/agent-state-manifest-811b.test.ts`, `agent-state-dropped-rules-884.test.ts` |
@@ -193,7 +195,9 @@ The list on `SPC x a` is as piece 2 built it.
 - **`ps -o … -p` with a pid that is gone is no way to read a family**: 3.0 to 7.1 s a call under a load of 60,
   nothing under the lock (M-2).
 - **The buffer shown in one frame while another frame works**: "shown" is the buffer current in the editor, that of
-  the frame that synced last (the same limit as the follow of the ADW view).
+  the frame that synced last (the same limit as the follow of the ADW view). The same holds while NO client is
+  attached: a tick goes on while the buffer is current and no frame shows it — no primitive of the editor names
+  the frames or the clients (finding 1 of round 2: said here, not changed).
 - **The primitives of a buffer killed** (measured on the head with the piece, an editor of the process and none of the
   modules of the piece loaded; `GRADE/811f/logs/probe-kill-3.log`): (1) the buffer shown is killed: the buffer shown
   next is the next of the order of recency and the CURSOR OF THE EDITOR stays on the line and the column it had — the

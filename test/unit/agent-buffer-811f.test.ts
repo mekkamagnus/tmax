@@ -389,6 +389,18 @@ describe("#811 piece 5 — C-6, C-7: the read in the background and the rules th
     patterns = 0;
     L("(agent-of-terminal)");
     expect(patterns).toBeGreaterThan(0);
+    // the title alone: an OSC 2 fed to the terminal, the screen kept
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBe(0);
+    managerOf(piece.ed).get(a)!.feed("\x1b]2;Another title of the terminal\x07");
+    await sleep(30);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBeGreaterThan(0);
+    patterns = 0;
+    L("(agent-of-terminal)");
+    expect(patterns).toBe(0);
   });
 
   test("C-7 the agents not in a call keep their kept state: one agent read by id, the others are not read again by the look that follows", { timeout: 60_000 }, async () => {
@@ -407,6 +419,21 @@ describe("#811 piece 5 — C-6, C-7: the read in the background and the rules th
     patterns = 0;
     L("(agent-of-terminal)");
     expect(patterns).toBe(0);
+  });
+
+  test("C-6 a read in the background asked BEFORE a synchronous read and answered AFTER it does not replace the table the synchronous read kept", { timeout: 60_000 }, async () => {
+    const a = await agentTerminal(piece.alpha, AT_REST);
+    const pid = managerOf(piece.ed).get(a)!.pty.pid;
+    const table = (program: string): ProcessTableAnswer => ({ status: 0, stdout: `${pid + 1000} ${pid} ${program}\n`, stderr: "" });
+    // the read in the background is held 300 ms and will answer claude
+    agentDeps.psAsync = async () => { await sleep(300); return table("claude"); };
+    expect(L('(terminal-facts-refresh "(+ 1 2)")')).toBe(true);
+    // meanwhile the synchronous read answers codex and keeps its table
+    given = () => table("codex");
+    expect(L(`(hashmap-get (terminal-facts ${q(a)}) "programs")`)).toEqual(["codex"]);
+    await sleep(450);
+    // the read in the background has answered: the table kept is still the one of the synchronous read, the newer
+    expect(L('(hashmap-get (car (terminal-facts-last)) "programs")')).toEqual(["codex"]);
   });
 
 describe("#811 piece 5 — C-2 to C-5: the buffer and its keys, in the editor of the process", () => {
@@ -711,7 +738,8 @@ describe("#811 piece 5 — C-8, C-9: the timer", () => {
     expect(reads).toBe(0);
   });
 
-  test("C-8 the timer runs by itself while the buffer is shown; it does no work while a prompt is open and goes on after it; after the buffer stops to be shown NO tick runs", { timeout: 90_000 }, async () => {
+  test("C-8 the timer runs by itself while the buffer is shown; it does no work while a prompt is open and goes on after it; after the buffer stops to be shown NO tick runs: the screens read are counted", { timeout: 90_000 }, async () => {
+    countScreens();
     L("(editor/agents/buffer/agent-tick-ms-set 40)");
     const file = current();
     const a = (await agentsAtWork(1))[0]!;
@@ -729,7 +757,10 @@ describe("#811 piece 5 — C-8, C-9: the timer", () => {
     await waitFor(() => states(), (value) => value[0] === "idle", "the row kept up to date after the prompt", 5_000);
     // the buffer stops to be shown: the chain ends
     executeTlisp(piece.ed, `(buffer-switch-silent ${q(file)})`);
+    // ten ticks of 40 ms pass: no screen is read (a tick would read the one agent's)
+    screens = 0;
     await sleep(400);
+    expect(screens).toBe(0);
     feed(a, AT_WORK);
     executeTlisp(piece.ed, '(buffer-switch-silent "*Agents*")');
     mark();
@@ -740,20 +771,9 @@ describe("#811 piece 5 — C-8, C-9: the timer", () => {
     await waitFor(() => states(), (value) => value[0] === "working", "the row kept up to date by the timer armed again", 5_000);
   });
 
-  test("C-8 two chains are never armed: a tick called by hand while the timer runs makes no second timer", { timeout: 60_000 }, async () => {
-    L("(editor/agents/buffer/agent-tick-ms-set 30)");
-    const a = (await agentsAtWork(1))[0]!;
-    await sleep(150);
-    // by hand, four times, while the chain of the timer is armed
-    for (let i = 0; i < 4; i++) { L("(editor/agents/buffer/agent-tick)"); await sleep(10); }
-    feed(a, AT_REST);
-    await waitFor(() => states(), (value) => value[0] === "idle", "the row kept up to date", 5_000);
-    feed(a, AT_WORK);
-    await waitFor(() => states(), (value) => value[0] === "working", "the row kept up to date again", 5_000);
-    expect(true).toBe(true);
-  });
 
   test("C-9 the cost of a tick, with 1, 2, 4 and 8 agents: the time of each tick is printed (the number of the record is read under the lock)", { timeout: 180_000 }, async () => {
+    let ticks = 0;
     for (const n of [1, 2, 4, 8]) {
       try { executeTlisp(piece.ed, "(editor/agents/buffer/agent-timer-stop)"); } catch { /* no editor yet */ }
       fixture?.dispose();
@@ -773,11 +793,15 @@ describe("#811 piece 5 — C-8, C-9: the timer", () => {
         L("(editor/agents/buffer/agent-tick)");
         times.push(performance.now() - at);
       }
+      ticks += times.length;
       const sorted = [...times].sort((x, y) => x - y);
       const mean = times.reduce((x, y) => x + y, 0) / times.length;
-      console.log(`C-9 ${n} agent(s) at work, a changed screen before each tick: the tick takes median ${sorted[Math.floor(sorted.length / 2)]!.toFixed(1)} ms, mean ${mean.toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms (the budget of a frame is read at the MEDIAN: 60 x the median = ${Math.ceil((sorted[Math.floor(sorted.length / 2)]! * 60) / 100) * 100} ms of ${Math.max(1000, Math.ceil((sorted[Math.floor(sorted.length / 2)]! * 60) / 100) * 100)} ms)`);
+      const median = sorted[Math.floor(sorted.length / 2)]!;
+      // the budget of one frame in a second, read at the median: 60 x the median against the interval of the tick (1000 ms)
+      console.log(`C-9 ${n} agent(s) at work, a changed screen before each tick: the tick takes median ${median.toFixed(1)} ms, mean ${mean.toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms (60 x the median = ${(median * 60).toFixed(0)} ms of the interval of 1000 ms: ${median * 60 <= 1000 ? "within" : "OVER"} the budget)`);
     }
-    expect(true).toBe(true);
+    // the ticks of the last count (eight agents) were measured; the number of the record is read under the lock
+    expect(ticks).toBeGreaterThan(0);
   });
 });
 
