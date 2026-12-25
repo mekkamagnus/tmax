@@ -514,7 +514,18 @@ describe("#862: the completion of the destination (C-3)", () => {
     expect(reads).toEqual([]); // the opening of the prompt reads no file when one row is to refile
     await type(ed, "note.md :: Work and more");
     expect(reads.filter((path) => path === inFolder("note.md")).length).toBe(1);
-    expect(reads).toEqual([inFolder("note.md")]); // and no other file
+    // the cache is one entry by file: a file the input names twice is read once
+    const clearInput = async (): Promise<void> => {
+      for (let i = 0; i < 40; i += 1) await ed.handleKey("Backspace");
+      expect(input(ed)).toBe(""); // the input is empty: the next naming begins from nothing
+    };
+    await clearInput();
+    await type(ed, "inbox.md :: Notes");
+    expect(reads.filter((path) => path === inFolder("inbox.md")).length).toBe(1);
+    await clearInput();
+    await type(ed, "note.md :: Done");
+    expect(reads.filter((path) => path === inFolder("note.md")).length).toBe(1); // read once, at its first naming; the second naming reads the cache
+    expect(reads).toEqual([inFolder("note.md"), inFolder("inbox.md")]); // no other file, and none of them twice
     await ed.handleKey("Escape");
     // a file a buffer holds is read in its buffer, with its changes not saved: nothing is read from the disk for it
     withBuffer(ed, "archive.md", '(progn (buffer-replace-range 0 0 0 0 "# Archive changed in the buffer\\n") nil)');
@@ -652,8 +663,8 @@ describe("#862: the answer, read (C-4)", () => {
     expect(other).not.toBe(VIEW_BUFFER); // the buffer of the file is current
     const read = (where: string): void => {
       executeTlisp(ed, `(progn (buffer-switch-silent ${lit(other)}) nil)`);
-      const answer = js(ed, `(${M}/markdown-datatable-parse-refile "archive.md")`) as string[];
-      expect(answer, where).toEqual(["ok", inFolder("archive.md"), null] as unknown[]);
+      const answer = js(ed, `(${M}/markdown-datatable-parse-refile "archive.md")`) as unknown[];
+      expect(answer, where).toEqual(["ok", inFolder("archive.md"), null]);
       expect(js(ed, "(buffer-current)") as string, where).toBe(other); // the buffer of the caller is current after
     };
     read("with the named file in a buffer"); // the file is read in its buffer
