@@ -2968,9 +2968,11 @@ the file that holds the definition is opened in the window that is
 current, the cursor on the line that defines the name, and that line is
 the first of the window.  The name is the symbol under the cursor or the
 one that ends right before it.  The key is bound in a buffer of the
-major mode @code{lisp}, in the buffer @samp{*scratch*} and in the buffer
-of the REPL (@pxref{Major Modes}, @pxref{The Buffer of the REPL}); in a
-buffer of another major mode it is bound to nothing.  A name that has no
+major mode @code{lisp}, in the buffer @samp{*scratch*} and, at the
+prompt, in the buffer of the REPL (@pxref{Major Modes},
+@pxref{The Buffer of the REPL}); in the insert state of a buffer of
+@code{lisp}, in the normal state of the REPL and in a buffer of another
+major mode it is bound to nothing.  A name that has no
 file to open (a primitive of the core, a macro embedded in the editor, a
 name defined in the session) and a name that is defined nowhere are named
 on the status line with the reason, and nothing moves.  The command is

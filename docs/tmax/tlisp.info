@@ -9626,7 +9626,7 @@ buffer of no consequence.
      function reads no buffer: ‘macroexpand-at-point’ gives it the
      buffer whole and the cursor, or an input of the REPL.
           (list-around-position "(a (b)\n  (push 1 lst))" 1 4)
-             ; => {"ok" t "text" "(push 1 lst)" "start-line" 1 "start-column" 2 "end-line" 1 "end-column" 16}
+             ; => {"ok" t "text" "(push 1 lst)" "start-line" 1 "start-column" 2 "end-line" 1 "end-column" 14}
           (list-around-position "(car '(1 2))" 0 9)
              ; => {"ok" t "text" "'(1 2)" "start-line" 0 "start-column" 5 "end-line" 0 "end-column" 11}
           (list-around-position "zz-atom" 0 3)   ; => {"ok" nil "error" "no-list-around-position"}
@@ -9652,6 +9652,37 @@ buffer of no consequence.
           (hashmap-get (definition-location "push") "kind")   ; => "macro"
           (definition-location "no-such-name")   ; => nil
           (definition-location 1)   ; => error "definition-location requires a string for argument at position 1"
+
+ -- Command: find-definition
+     Go to the definition of the name at the cursor: the file that holds
+     it is opened on the line that defines it, in the window that is
+     current, and that line is the first of the window.  The name is the
+     symbol under the cursor or the one that ends right before it.  A
+     name that has no file to open and a name that is defined nowhere
+     are named on the status line with the reason, and nothing moves.
+     The key ‘M-.’ runs it in a buffer of the major mode ‘lisp’, in
+     ‘*scratch*’ and, in both states, in the buffer of the REPL (*note
+     Editor API --- Key Bindings::).
+          (find-definition)   ; the buffer of the definition is shown, the cursor on its form
+
+ -- Command: find-definition-other-window
+     Go to the definition of the name at the cursor in the OTHER window:
+     with one window, the window is split on the right first.  When no
+     file can be opened, the status line says why and no window is
+     split.
+          (find-definition-other-window)   ; two windows, the definition in the second
+
+ -- Command: macroexpand-at-point
+     Show what the macro call at the cursor becomes: one step of its
+     expansion on the status line, the whole expansion in the buffer
+     ‘*Macroexpand*’, which is read-only and of the major mode ‘lisp’,
+     written again at each call.  The list around the cursor is read; in
+     the REPL, an input of the transcript or the draft.  A list that is
+     no macro call (a special form, a function) is said so, and nothing
+     is written.  The key ‘SPC l m’ runs it; the key pressed again in
+     ‘*Macroexpand*’, on a macro call inside the expansion, shows that
+     one.
+          (macroexpand-at-point)   ; the expansion is in *Macroexpand*, the step on the status line
 
  -- Function: tlisp-form-complete-p text
      Give ‘t’ when TEXT reads as one or more whole forms of T-Lisp, and
@@ -11298,7 +11329,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  912)
+                                                             (line  943)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11390,13 +11421,13 @@ Node: Editor API --- Dired476628
 Node: Editor API --- Replace487338
 Node: Editor API --- Indent488158
 Node: Editor API --- Miscellaneous488783
-Node: Editor API --- AST565204
-Node: Editor API --- Clipboard568773
-Node: Editor API --- Terminal & Viewport569510
-Node: Editor API --- Browse URL575597
-Node: Editor API --- Confirmations579945
-Node: Testing Framework597213
-Node: Index598592
+Node: Editor API --- AST567022
+Node: Editor API --- Clipboard570591
+Node: Editor API --- Terminal & Viewport571328
+Node: Editor API --- Browse URL577415
+Node: Editor API --- Confirmations581763
+Node: Testing Framework599031
+Node: Index600410
 
 End Tag Table
 

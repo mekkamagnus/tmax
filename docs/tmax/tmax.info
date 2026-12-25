@@ -2757,16 +2757,17 @@ keys work on the windows of the frame.
      current, the cursor on the line that defines the name, and that
      line is the first of the window.  The name is the symbol under the
      cursor or the one that ends right before it.  The key is bound in a
-     buffer of the major mode ‘lisp’, in the buffer ‘*scratch*’ and in
-     the buffer of the REPL (*note Major Modes::, *note The Buffer of
-     the REPL::); in a buffer of another major mode it is bound to
-     nothing.  A name that has no file to open (a primitive of the core,
-     a macro embedded in the editor, a name defined in the session) and
-     a name that is defined nowhere are named on the status line with
-     the reason, and nothing moves.  The command is reached from any
-     buffer by ‘M-x’ ‘find-definition’; ‘find-definition-other-window’
-     opens the definition in the other window, and splits the window
-     first when there is one.
+     buffer of the major mode ‘lisp’, in the buffer ‘*scratch*’ and, at
+     the prompt, in the buffer of the REPL (*note Major Modes::, *note
+     The Buffer of the REPL::); in the insert state of a buffer of
+     ‘lisp’, in the normal state of the REPL and in a buffer of another
+     major mode it is bound to nothing.  A name that has no file to open
+     (a primitive of the core, a macro embedded in the editor, a name
+     defined in the session) and a name that is defined nowhere are
+     named on the status line with the reason, and nothing moves.  The
+     command is reached from any buffer by ‘M-x’ ‘find-definition’;
+     ‘find-definition-other-window’ opens the definition in the other
+     window, and splits the window first when there is one.
 ‘M-c’
      Capitalize the rest of the word from the cursor
      (‘capitalize-word’): its first letter in upper case and its other
@@ -6223,7 +6224,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 1977)
+* completion at point:                   Key Bindings.       (line 1978)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6232,7 +6233,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1945)
+* custom key bindings:                   Key Bindings.       (line 1946)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6327,7 +6328,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1945)
+* key-bind:                              Key Bindings.       (line 1946)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6387,8 +6388,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 1977)
-* prefix keys:                           Key Bindings.       (line 1965)
+* popup completion:                      Key Bindings.       (line 1978)
+* prefix keys:                           Key Bindings.       (line 1966)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6498,7 +6499,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1965)
+* which-key <2>:                         Key Bindings.       (line 1966)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6533,23 +6534,23 @@ Node: The Buffer of the REPL69685
 Node: Pages of Help78617
 Node: Minor Modes92426
 Node: Key Bindings93619
-Node: Operators and Text Objects203075
-Node: Search and Replace205397
-Node: Kill Ring206991
-Node: Buffer Management208762
-Node: Dired211622
-Node: Markdown218199
-Node: The Markdown Datatable250164
-Node: The filter of the view257987
-Node: The edit of the tags261218
-Node: The marks of the view264511
-Node: The ADW View268478
-Node: Configuration275389
-Node: Plugin System283136
-Node: Frontends285336
-Node: Troubleshooting287410
-Node: Command Reference289879
-Node: Index296493
+Node: Operators and Text Objects203179
+Node: Search and Replace205501
+Node: Kill Ring207095
+Node: Buffer Management208866
+Node: Dired211726
+Node: Markdown218303
+Node: The Markdown Datatable250268
+Node: The filter of the view258091
+Node: The edit of the tags261322
+Node: The marks of the view264615
+Node: The ADW View268582
+Node: Configuration275493
+Node: Plugin System283240
+Node: Frontends285440
+Node: Troubleshooting287514
+Node: Command Reference289983
+Node: Index296597
 
 End Tag Table
 
