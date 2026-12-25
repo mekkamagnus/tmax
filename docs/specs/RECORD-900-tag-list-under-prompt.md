@@ -164,3 +164,47 @@ names no grader.
   for this table on main, which offered nothing for the empty input.
 - **Tokens (bytes / 4):** prompt 50,567 bytes (12,642; of it spec 5,087, summary 2,783, measured 2,543), verdict
   4,559 bytes (1,140, read from `grade.md`), coach 0.
+
+## After round 1 — the chain of the end on `6624d57a`, and the move of main (2026-12-25, 05:24 to 08:21)
+
+Every number of this section is read from its log by `GRADE/900/evidence-numbers.ts` (the tab copies its output
+here). The runs are under the lock of the machine, each by its own take (`GRADE/900/landing/`).
+
+- **The baseline of main `ce3bf118`** (`b1`): 10,379 rows across 517 files, 10,336 pass, 32 fail, 10 skip, in
+  2,577 seconds (42 min 57 s), under the limit of three hours. The first launcher of the tab asked for exit 0 and
+  wrote no baseline (the suite of main exits 1: it has failures); the baseline was written by hand from the log of
+  the take with `bun scripts/main-baseline.ts make --from-log` (`b1-suite.log`, cut from `b1-take.log` from its
+  line of the head): `tmax-lead-captures/baselines/ce3bf118….json`, `from: log`. The bound of 40 minutes that
+  `make` gives its own suite would have ended this one.
+- **The mutation walk `w1`** (`GRADE/900/logs/mutations-w1/`): 20 mutants, 20 killed, 0 survived; the control
+  green, each file of rows alone (the file of the piece 25 pass, the file of the filter 31 pass). 8 min 12 s.
+- **The full unit suite `e1`**: 10,404 rows across 518 files (the 10,379 of main and the 25 of the piece), 10,370
+  pass, 23 fail, 10 skip, in 2,050 seconds (34 min 11 s); ended by itself.
+- **The compare by name** (`e1-compare.log`, against the baseline of `ce3bf118`): 20 AS ON MAIN, 3 NEW, 12 GONE.
+  **The 3 NEW names** are rows of a real client with budgets of time, in two files the piece does not touch (the
+  piece changes the module of the minibuffer and the table of the filter): `#301 the real TUI client across a
+  socket outage > a daemon that refuses the re-attach with a protocol mismatch is PERMANENT at once …`
+  (`test/unit/reconnect-tui.test.ts`) and two rows `tab-g$` and `tab-g$-cut` of `#497 — the real client: the keys
+  of a row …` (`test/unit/hscroll-497-client.test.ts`). Each file ran ALONE on the branch and on the tree of main
+  (`logs/e2-new-alone-branch.log`, `logs/e2-new-alone-main.log`): 19 pass and 24 pass on both trees. The two names
+  of #497 stand red in seven earlier baselines of main (read by a search of the folder of the baselines); the name
+  of #301 in none. They are red only when their file runs in the whole suite. **The 12 GONE** names are red on main
+  and not on the branch.
+- **The three typechecks**: `typecheck:src` exit 0, `typecheck:test` exit 0, `typecheck` exit 0 (`e1-typecheck-*.log`:
+  the command alone, no line of an error).
+- **The sweep `s1`** (the sweep once, `bun run test:tmax-use`, 393 s): 68 passed, 1 failed. The one failure is the
+  known playbook `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, at its step "when run inside the tmax repo
+  the github remote resolves" — red on main alone too (the records of #851 and #852 name it). The playbook of this
+  piece passed in it. **The sweep did not run in `e1`**: the launcher of the tab kept it inside the block of the
+  walk, and the kind `end` ran the suite, the typechecks and the compare alone; the launcher was rewritten and the
+  sweep ran under its own take. The sweep leaves two files in the working folder of the repository when it runs
+  from it, `test-markdown-full.tex` and `daily/<the date>.md` (both made by `tmax-use/playbooks/markdown.yaml`),
+  removed here by their exact names; to file.
+- **Main moved under the piece**: `origin/main` was `ce3bf118` at 07:38 and is `2dbfee8d` at 08:21 (the landing of
+  #860, the edit of the tags; its head committed at 07:42:28 +0800). The delta of main and the piece share four
+  files: `src/tlisp/core/commands/markdown/datatable.tlisp` (a file of code), `docs/tmax/tmax.texinfo`,
+  `docs/tmax/tmax.info` and `test/unit/markdown-datatable-852.test.ts`. Read without touching the branch
+  (`git merge-tree --write-tree origin/main HEAD`): the three sources merge by themselves and
+  `docs/tmax/tmax.info` conflicts (a built file: it is built again from the merged sources). By the order of the
+  tab a delta that shares a file of code with the piece is the lead's: `TAGS900: WAITING FOR THE LEAD` was posted
+  at 08:2x. **The piece is NOT landed; its chain of the end stands on `6624d57a`, which is not on main's head.**
