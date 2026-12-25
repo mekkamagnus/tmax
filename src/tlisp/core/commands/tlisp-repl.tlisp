@@ -2,7 +2,8 @@
   (export tlisp-repl tlisp-repl-mode tlisp-repl-eval-at-point
           tlisp-repl-enter tlisp-repl-arrow tlisp-repl-recall tlisp-repl-resume tlisp-repl-quit tlisp-repl-clear
           tlisp-repl-history-search tlisp-repl-history-table tlisp-repl-history-accept
-          tlisp-repl-history-file tlisp-repl-history-size tlisp-repl-set-history-file tlisp-repl-set-history-size)
+          tlisp-repl-history-file tlisp-repl-history-size tlisp-repl-set-history-file tlisp-repl-set-history-size
+          tlisp-repl-pretty-print tlisp-repl-pretty-print-toggle)
 
 (defvar tlisp-repl--name "*tlisp-repl*")
 (defvar tlisp-repl--prompt "TLISP> ")
@@ -369,9 +370,54 @@
       (tlisp-repl-recall delta)
     (cursor-move (- (cursor-line) delta) (cursor-column))))
 
+;; A LONG VALUE (#839 p3i5). A value is written on one line, however long; the real client cuts that line at the edge
+;; of the window. When the line of a value, the marker and the value, is wider than the cells of the text of the window
+;; (window-text-width), a list or a hashmap is written over several lines by format-value, the formatter of the page of a
+;; variable, with its two switches on: the whole value, and lines filled (a list is filled, a hashmap is a pair by line).
+;; The cells left are those after the marker, and every line after the first is begun by as many blanks as the marker
+;; has cells: the elements stand under the first character of the value. An atom is never broken: it keeps the line the
+;; door of the evaluation writes. A value whose line fits is that line, character for character. The value itself is asked
+;; of the door by its third argument (object): the string the door writes cannot be read back into a value. The switch is
+;; a variable of this module, read from outside by its qualified name; an init file turns it by the command, as setq on a
+;; qualified name is an error. Only this buffer prints so: M-: and SPC e e echo one line on the status line, and the
+;; answer of tmax -e is one line.
+(defvar tlisp-repl-pretty-print t
+  "Whether the REPL writes a value too wide for the window over several lines: nil keeps every value on one line, however long.")
+(defvar tlisp-repl--pretty-on "The REPL prints a long value over several lines")
+(defvar tlisp-repl--pretty-off "The REPL prints a long value on one line")
+
+(defun tlisp-repl-pretty-print-toggle ()
+  "Toggle the writing of a long value over several lines in the REPL: off when it is on, and on when it is off. A long value is one whose line is wider than the window. The status line says which is on now. Run from any buffer: no buffer, no cursor and no mode changes."
+  (interactive)
+  (setq tlisp-repl-pretty-print (not tlisp-repl-pretty-print))
+  (editor-set-status (if tlisp-repl-pretty-print tlisp-repl--pretty-on tlisp-repl--pretty-off)))
+
+;; Is the line of VALUE, the marker and the value, wider than the cells of the text of the window?
+(defun tlisp-repl--wide-p (value)
+  (< (window-text-width) (+ (length "=> ") (string-display-width value))))
+
+(defun tlisp-repl--collection-p (object)
+  (or (listp object) (hashmapp object)))
+
+;; OBJECT over several lines: the first line as format-value writes it for the cells left after the marker, every
+;; line after begun by three blanks (the marker's width), under the first character of the value.
+(defun tlisp-repl--broken (object)
+  (let ((lines (string-split (format-value object (- (window-text-width) (length "=> ")) t t) "\n")))
+    (string-join "\n" (cons (car lines) (mapcar (lambda (line) (concat "   " line)) (cdr lines))))))
+
+;; What is printed for a value: the string of the door, or the value over several lines when the switch is on, its
+;; line is wider than the window, and it is a list or a hashmap (an atom is never broken).
+(defun tlisp-repl--value (result)
+  (let ((value (hashmap-get result "value")) (object (hashmap-get result "object")))
+    (if (and tlisp-repl-pretty-print
+             (tlisp-repl--collection-p object)
+             (tlisp-repl--wide-p value))
+        (tlisp-repl--broken object)
+        value)))
+
 (defun tlisp-repl--format (result)
   (if (hashmap-get result "ok")
-      (concat "=> " (hashmap-get result "value"))
+      (concat "=> " (tlisp-repl--value result))
     (let ((diag (hashmap-get result "diagnostic")))
       (concat "Error: " (hashmap-get result "error")
               (if (and diag (hashmap-get diag "file") (hashmap-get diag "line"))
@@ -419,7 +465,8 @@
     (if (tlisp-form-complete-p form)
         (progn
           (editor-set-mode "normal")
-          (tlisp-repl--print form (editor-eval-tlisp form) nil)
+          ;; the third argument asks the door for the value itself: a long value is written over several lines
+          (tlisp-repl--print form (editor-eval-tlisp form nil t) nil)
           (tlisp-repl-resume))
       (buffer-insert "\n"))))
 
@@ -442,7 +489,7 @@
         (if (hashmap-get form "ok")
             (progn
               (tlisp-repl--print (hashmap-get form "text")
-                (editor-eval-tlisp (hashmap-get form "source") (buffer-filename)) t)
+                (editor-eval-tlisp (hashmap-get form "source") (buffer-filename) t) t)
               (let ((name (buffer-id-name id)))
                 (when name
                   (buffer-switch name)
