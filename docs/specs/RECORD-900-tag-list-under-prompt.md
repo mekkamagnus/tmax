@@ -208,3 +208,39 @@ here). The runs are under the lock of the machine, each by its own take (`GRADE/
   `docs/tmax/tmax.info` conflicts (a built file: it is built again from the merged sources). By the order of the
   tab a delta that shares a file of code with the piece is the lead's: `TAGS900: WAITING FOR THE LEAD` was posted
   at 08:2x. **The piece is NOT landed; its chain of the end stands on `6624d57a`, which is not on main's head.**
+
+## After the wait for the lead — the rebase on `2dbfee8d` and the wiring of `t` (2026-12-25, 08:25 to 08:50)
+
+The lead answered the `WAITING FOR THE LEAD` of the tab at 08:29 (TAGS900-ORDER.md, the block of 08:29): way (a),
+the chain sized to what changed — the user's decision of 03:09 ("Same list for t"), the table of `t` wired through
+the door in this piece; the walk once (with mutants of the wiring), the suite once, the sweep once, the
+typechecks; the compare by name on the baseline of `ce3bf118` and the names red in the suite of the landing of
+#860, and NO new baseline.
+
+- **The rebase** (08:25): `git rebase origin/main` on `2dbfee8d`; the twelve commits of the piece replayed
+  (`693f77bc … 361b36cc` → `c6…` a new sha by commit: a rebase renames them). One conflict,
+  `docs/tmax/tmax.info` (a built file): taken from main, then built again from the merged `tmax.texinfo`; a
+  build of the final sources in a private folder is byte for byte the committed `.info` (`cmp`). The three
+  sources merged by themselves. The old shas named in the sections above are those before the rebase.
+- **The wiring of `t`** (commit `93048372`, `feat: the table of t goes through the door of the list from the
+  start (SPEC-900, C-8) …`; the spec: `c6a60d73`): `markdown-datatable-tags-whole-p` (the list is whole while
+  the last word is a whole tag the view knows, or is empty after a blank or a hash; an input that is empty
+  offers none, as SPEC-860 lands it); on the whole list every tag is offered with no part matched and the value
+  ADDS the tag as the next word; the metadata of the table answers `list-from-start` and `whole-list`. Six rows
+  in the describe of `t` (the table; the opening with every tag and no row, Enter writing nothing; Tab adding a
+  tag and Enter writing it; a word typed narrowing and Tab replacing; the blank; the room); the playbook reads
+  the list of `t`; the section of the manual says it, and the `.info` is built. `.chore44-baseline/markdown-fns.txt`
+  holds the one new name. The rows of #860 and #852 are untouched by the wiring: 51 pass and 31 pass
+  (`logs/rebased-4.log`), and its playbook passes (`e2e-rebased-playbook-860.log`).
+- **The rows of the wiring are SEEN red** on the module of the rebased head before it (`5511644d`;
+  `GRADE/900/logs/red-on-main-wiring.log` and its report: 24 green of 31; the six rows of `t` and the row of the
+  manual red). At the head after: 31 pass, with eleven files of the datatable and the inventories green
+  (`logs/rebased-4.log`: 12 of 12).
+- **A slip of the tab in the playbook, found by its own run**: a splice of the block of `t` without its newline
+  commented the press of `q` out of the last step; the step failed, the state of the editor was probed variant
+  by variant (`q` closes the view after every way of leaving a prompt), and the line was written again by hand.
+  The probe file is removed.
+- **The mutants**: 26 at the rebased head (the 20 of the head of round 1 and W1 to W6 of the wiring: the list
+  never whole on a whole tag; Tab replacing instead of adding; the table of `t` not opening the door; whole for
+  every input; whole for an input that is empty; the whole list of a whole tag matched by the flex matcher);
+  three mutants of the filter take a longer text, for the wiring copied theirs into the table of the tags.
