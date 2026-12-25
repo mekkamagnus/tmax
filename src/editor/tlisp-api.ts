@@ -934,9 +934,9 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         return createRawLoadOps(
           ctx.access,
-          (expr: string) => {
+          (expr: string, filename?: string) => {
             const fn = ctx.evalTlisp;
-            return fn ? fn(expr) : Either.right(createNil());
+            return fn ? fn(expr, filename) : Either.right(createNil());
           },
           async (_path: string) => false,
         );

@@ -13,12 +13,13 @@ import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
 import { existsSync, readFileSync } from "fs";
-import { isAbsolute, join } from "path";
-import { runModel, readModelField, type EditorModelAccess } from "./state-context.ts";
+import { isAbsolute, join, resolve } from "path";
+import { runModel, readModelField, setModelField, type EditorModelAccess } from "./state-context.ts";
+import type { EditorModel } from "../functional/model.ts";
 
 export function createRawLoadOps(
   access: EditorModelAccess,
-  evalTlisp: (expr: string) => Either<any, any>,
+  evalTlisp: (expr: string, filename?: string) => Either<any, any>,
   _loadFile: (path: string) => Promise<boolean>,
 ): Map<string, TLispFunctionImpl> {
   // CHORE-39 Phase 4: load-paths read flows through the State monad against
@@ -30,7 +31,8 @@ export function createRawLoadOps(
     const names = file.endsWith(".tlisp") ? [file] : [file, `${file}.tlisp`];
     for (const name of names) {
       if (isAbsolute(name) && existsSync(name)) return name;
-      if (existsSync(name)) return name;
+      // a name found as it was written counts from the folder of the process: the path handed on is the absolute one
+      if (existsSync(name)) return resolve(name);
       for (const dir of getLoadPaths()) {
         const direct = join(dir, name);
         if (existsSync(direct)) return direct;
@@ -57,7 +59,8 @@ export function createRawLoadOps(
 
     try {
       const content = readFileSync(resolved, "utf8");
-      const result = evalTlisp(content);
+      // under the path the file was found at: the diagnostic of an error names it, and so does the place of a definition
+      const result = evalTlisp(content, resolved);
       if (Either.isLeft(result)) {
         return Either.left(result.left);
       }
@@ -108,7 +111,9 @@ export function createRawLoadOps(
     const dir = dirArg.value as string;
     const paths = getLoadPaths();
     if (!paths.includes(dir)) {
+      // the list read is a copy: the model holds the load path, and it is what is written
       paths.push(dir);
+      runModel(access, setModelField<EditorModel, "loadPaths">("loadPaths", paths));
     }
 
     return Either.right(createNil());
