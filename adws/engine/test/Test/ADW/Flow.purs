@@ -15,7 +15,8 @@ import Data.String.Pattern (Pattern(..), Replacement(..))
 import Effect (Effect)
 import Effect.Exception (throwException, error)
 
-import ADW.Flow (Check, Flow, Recipe, StepKind(..), attemptCap, checkNames, decodeFlow, encodeFlow, flowOf, plan, promptText, recipes, recipeOf)
+import ADW.Flow (Check, Flow, Recipe, StepKind(..), attemptCap, checkNames, decodeFlow, encodeFlow, flowOf, keptJobFlags, keptJobOf, plan, promptText, recipes, recipeOf, withKeptJob)
+import ADW.Args (on, valueOf)
 import ADW.Flow.Loop (withLoop)
 import ADW.Route (Role(..))
 import ADW.Task.Ledger (Line, blank, foldLines, unknownCredits, unknownTokens)
@@ -129,11 +130,62 @@ cases =
               Left why -> throwException (error ("not read back: " <> why))
             expectTrue "not a record" (refused (decodeFlow "not json") "")
             expectTrue "another version"
-              (refused (decodeFlow (Str.replace (Pattern "\"v\": 1") (Replacement "\"v\": 2") (encodeFlow fl))) "version 2")
+              (refused (decodeFlow (Str.replace (Pattern "\"v\": 2") (Replacement "\"v\": 3") (encodeFlow fl))) "versions 1 and 2")
             expectTrue "a record whose route is not one the job knows"
               (refused (decodeFlow (Str.replace (Pattern "\"route\": \"glm-auto\"") (Replacement "\"route\": \"\"") (encodeFlow fl))) "--route is one of")
             expectTrue "a record without its executables"
               (refused (decodeFlow (Str.replace (Pattern "\"glm\": \"claude\"") (Replacement "\"glm\": \"\"") (encodeFlow fl))) "no executable")
+    , it "the flags of a job the run keeps (SPEC-886, #910): only those the start was GIVEN, among the list; a version 1 record keeps none; a version 2 record without `job` is refused" do
+        let
+          flags =
+            [ { k: "--deadline-ms", v: "3600000" }
+            , { k: "--route", v: "glm-auto" } -- the run's, not a job's
+            , { k: "--no-quota", v: "" }
+            , { k: "--calls", v: "40" } -- an allowance: the task keeps it
+            , { k: "--max-tokens", v: "900000" }
+            ]
+        expectEq "the given ones, in their order"
+          [ { k: "--deadline-ms", v: "3600000" }, { k: "--no-quota", v: "" }, { k: "--max-tokens", v: "900000" } ]
+          (keptJobOf flags)
+        expectEq "the twelve names a resume reads again" 12 (length keptJobFlags)
+        expectTrue "every name is read by a job of the engine" (all (\n -> elem n keptJobFlags) [ "--deadline-ms", "--quota-deadline-ms", "--max-tokens", "--quota-url", "--quota-settings", "--quota-limit", "--estimate-ms", "--estimate-tokens", "--final-estimate-ms", "--heavy-lock-dir", "--no-token-limit", "--no-quota" ])
+        case flowOf given of
+          Left why -> throwException (error ("refused: " <> why))
+          Right fl -> do
+            -- A record of version 1, as the runs before this piece were started: no `job` in it, version 1.
+            let
+              -- The line of `job` as the record prints it, with the comma of the line before.
+              jobLine = ",\n  \"job\": []"
+
+              v1 = Str.replace (Pattern jobLine) (Replacement "") (Str.replace (Pattern "\"v\": 2") (Replacement "\"v\": 1") (encodeFlow fl))
+            expectTrue "the record of version 1 has no `job`" (not (Str.contains (Pattern "\"job\"") v1))
+            case decodeFlow v1 of
+              Left why -> throwException (error ("a record of version 1 was refused: " <> why))
+              Right back -> expectEq "no flag of a job kept" [] back.job
+            -- The same record with flags kept: written as version 2 and read back.
+            let
+              kept = fl { job = keptJobOf flags }
+            expectTrue "the record prints the kept flags" (Str.contains (Pattern "\"v\": \"3600000\"") (encodeFlow kept))
+            case decodeFlow (encodeFlow kept) of
+              Left why -> throwException (error ("not read back: " <> why))
+              Right back -> expectEq "the same flow, with its flags of a job" kept back
+            -- Version 2 without `job`: a record that cannot be read refuses the flow whole.
+            expectTrue "version 2 without `job`" (refused (decodeFlow (Str.replace (Pattern jobLine) (Replacement "") (encodeFlow fl))) "field `job`")
+    , it "a resume reads the kept flags where its command line gives none; a flag of the command line wins; one given nowhere is the engine's default" do
+        case flowOf given of
+          Left why -> throwException (error ("refused: " <> why))
+          Right plain -> do
+            let
+              fl = plain { job = [ { k: "--deadline-ms", v: "3600000" }, { k: "--no-quota", v: "" } ] }
+
+              typed = [ { k: "--id", v: "0f0e0d0c" }, { k: "--deadline-ms", v: "1200000" } ]
+
+              merged = withKeptJob fl typed
+            expectEq "the kept deadline is not given twice" 1 (length (filter (\g -> g.k == "--deadline-ms") merged))
+            expectEq "the command line wins" "1200000" (valueOf "--deadline-ms" "" merged)
+            expectEq "the one it does not give is kept" true (on "--no-quota" merged)
+            expectEq "nothing typed: all kept" fl.job (withKeptJob fl [])
+            expectEq "a run started before the piece: nothing to keep" typed (withKeptJob plain typed)
     ]
   <> describe "the workflows: where a run stands"
     [ it "nothing done: every step is pending, and the first is the current one" do

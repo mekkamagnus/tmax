@@ -15,7 +15,7 @@ import Data.String (contains) as Str
 import Data.String.Common (joinWith)
 import Data.String.Pattern (Pattern(..))
 
-import ADW.Flow.Research (Research, firstPiece, oversized, parseResearch, toMeasure)
+import ADW.Flow.Research (Research, firstPiece, oversized, parseResearch, readResearch, toMeasure)
 import ADW.Flow.Research (researchText) as R
 import Test.Support (Case, describe, expectEq, expectTrue, it)
 
@@ -92,8 +92,8 @@ cases = describe "the structured part of the research (#561, #563)"
       expectTrue "prose only" (refused "Only prose, and no object." "no `{` of it")
       -- an object with no fence around it is read as one in a fence
       _ <- parsed ("## What is there\n\n" <> "{\"research\":{\"facts\":[],\"size\":" <> small <> ",\"blockers\":[]}}" <> "\n")
-      expectTrue "an object of another kind" (refused "{\"verdict\":{\"score\":9}}\n" "no `research`")
-      expectTrue "a field missing" (refused ("{\"research\":{\"size\":" <> small <> ",\"blockers\":[]}}\n") "`facts`")
+      expectTrue "an object of another kind" (refused "{\"verdict\":{\"score\":9}}\n" "no `facts` in `research` or beside it: the keys found inside `research`: none (there is no `research`); beside it: `verdict`")
+      expectTrue "a field missing" (refused ("{\"research\":{\"size\":" <> small <> ",\"blockers\":[]}}\n") "no `facts` in `research` or beside it: the keys found inside `research`: `size`, `blockers`; beside it: none")
       expectTrue "measured, nothing found" (refused (answer ("[" <> measured <> "," <> "{\"named\":\"x\",\"how\":\"\",\"measured\":true,\"found\":\" \"}" <> "]") small "[]") "is measured and says nothing")
       expectTrue "not measured, no how" (refused (answer ("[" <> "{\"named\":\"x\",\"how\":\" \",\"measured\":false,\"found\":\"\"}" <> "]") small "[]") "says not how to measure it")
       expectTrue "a negative size" (refused (answer "[]" "{\"files\":-1,\"lines\":80,\"pieces\":[]}" "[]") "is negative")
@@ -150,3 +150,58 @@ cases = describe "the structured part of the research (#561, #563)"
       expectTrue "prose after the object, without a fence" (refused ("## What is there\n\n" <> "{\"research\":{\"facts\":[],\"size\":" <> small <> ",\"blockers\":[]}}\n" <> "So that is the plan.\n") "does not end with a JSON object")
       expectTrue "a closing fence alone stands" (not (refused (answer "[]" small "[]") "does not end with a JSON object"))
   ]
+  <> describe "the structured part read BY WHAT THE ANSWER HOLDS (SPEC-886, #906)"
+    [ it "the answer of the first real run (research.1 of ce0355f1): `size` and `blockers` BESIDE `research`; it is read, and said which parts were" do
+        let
+          -- The shape of that answer, as `stages/research/attempt-001/private/answer.md` ends: the three keys the prompt
+          -- names, the last two one level up.
+          beside =
+            "## The step is done\n\nI read what the request names.\n\n```json\n{\"research\":{\"facts\":["
+              <> notMeasured
+              <> "]},\"size\":{\"files\":6,\"lines\":115,\"pieces\":["
+              <> piece "the keys of occur" [ "src/tlisp/core/commands/occur.tlisp" ]
+              <> "]},\"blockers\":[]}\n```\n"
+        case readResearch beside of
+          Left why -> throwException (error ("the answer was refused: " <> why))
+          Right read -> do
+            expectEq "the parts read beside `research`" [ "size", "blockers" ] read.beside
+            expectEq "the facts" [ "the real client sends one key and waits" ] (map (_.named) read.research.facts)
+            expectEq "the size" { files: 6, lines: 115, pieces: [ { name: "the keys of occur", files: [ "src/tlisp/core/commands/occur.tlisp" ] } ] } read.research.size
+            expectEq "no blocker" 0 (length read.research.blockers)
+            expectEq "its text to the step that writes names the piece" true (Str.contains (Pattern "THIS RUN DOES PIECE 1 OF 1") (R.researchText read.research))
+    , it "every part beside `research`, and none inside it: read the same as inside" do
+        let
+          inside = answer ("[" <> measured <> "]") small ("[" <> blocker <> "]")
+
+          allBeside = "```json\n{\"facts\":[" <> measured <> "],\"size\":" <> small <> ",\"blockers\":[" <> blocker <> "]}\n```\n"
+        fromInside <- parsed inside
+        case readResearch allBeside of
+          Left why -> throwException (error ("refused: " <> why))
+          Right read -> do
+            expectEq "the same research" fromInside read.research
+            expectEq "the three said" [ "facts", "size", "blockers" ] read.beside
+        case readResearch inside of
+          Left why -> throwException (error ("refused: " <> why))
+          Right read -> expectEq "nothing beside in the answer the prompt prints" [] read.beside
+    , it "a part the answer holds both inside and beside `research`: the one inside is read, and nothing is said beside" do
+        let
+          both = "{\"research\":{\"facts\":[" <> measured <> "],\"size\":" <> small <> ",\"blockers\":[]},\"size\":" <> big "[]" <> ",\"blockers\":[]}"
+        case readResearch both of
+          Left why -> throwException (error ("refused: " <> why))
+          Right read -> do
+            expectEq "the size inside" { files: 2, lines: 80, pieces: [] } read.research.size
+            expectEq "nothing beside" [] read.beside
+    , it "refused, naming the keys found at each level: a part that is nowhere; an object that holds none of the three; and a part that is not of its kind" do
+        expectTrue "no `blockers` anywhere"
+          ( refused ("{\"research\":{\"facts\":[],\"notes\":\"x\"},\"size\":" <> small <> "}")
+              "no `blockers` in `research` or beside it: the keys found inside `research`: `facts`, `notes`; beside it: `size`"
+          )
+        expectTrue "no `size` anywhere, no `research` at all"
+          (refused "{\"facts\":[],\"blockers\":[]}" "no `size` in `research` or beside it: the keys found inside `research`: none (there is no `research`); beside it: `facts`, `blockers`")
+        expectTrue "nothing of the three"
+          (refused "{\"summary\":\"read it\",\"plan\":[1]}" "no `facts` in `research` or beside it: the keys found inside `research`: none (there is no `research`); beside it: `summary`, `plan`")
+        expectTrue "a `size` beside that is not an object" (refused ("{\"research\":{\"facts\":[]},\"size\":6,\"blockers\":[]}") "`size` is not an object")
+        expectTrue "`research` there and not an object" (refused "{\"research\":\"read it\",\"facts\":[],\"size\":[],\"blockers\":[]}" "`research` is not an object")
+        expectTrue "what was found at each level, both named"
+          (refused ("{\"research\":{\"facts\":[]},\"size\":" <> small <> "}") "no `blockers` in `research` or beside it: the keys found inside `research`: `facts`; beside it: `size`")
+    ]

@@ -22,6 +22,9 @@ module ADW.Flow
   , Criterion
   , parseCriterion
   , Flow
+  , keptJobFlags
+  , keptJobOf
+  , withKeptJob
   , Framing
   , StepState
   , Plan
@@ -126,6 +129,7 @@ type Flow =
   , graded :: Boolean -- whether the run is graded: the bounded loop of build, verify, review and correct (ADW.Flow.Loop)
   , criteria :: Array Criterion -- what a graded run is held to; empty when it is not graded
   , docs :: Boolean -- whether the documentation of the change is made after the others (`--docs`)
+  , job :: Array { k :: String, v :: String } -- the flags of a JOB the run was given at its start (`keptJobFlags`): a resume gives them again where its own command line does not
   }
 
 -- What a prompt of a step needs to know of where the run works.
@@ -301,7 +305,41 @@ scopeOf given = do
     , graded: given.graded
     , criteria
     , docs: given.docs
+    , job: [] -- what the start was given is kept by the command that starts the run (`keptJobOf`)
     }
+-- The flags of a JOB and of its reservation that a resume reads again (SPEC-886, #910): the bounds the
+-- operator profile gives. A run keeps those it was started with (`flow.json`, `job`), and a resume that is
+-- typed on `flow` gives them to every job where its own command line does not. Until 2026-12-25 the
+-- first real run through the door gave its first job the hour of the profile and every job of the resume
+-- that followed the default of twenty minutes: the record of the run kept no bound, and the way out of a
+-- block names `flow resume`, which has no profile.
+keptJobFlags :: Array String
+keptJobFlags =
+  [ "--deadline-ms"
+  , "--quota-deadline-ms"
+  , "--max-tokens"
+  , "--quota-url"
+  , "--quota-settings"
+  , "--quota-limit"
+  , "--estimate-ms"
+  , "--estimate-tokens"
+  , "--final-estimate-ms"
+  , "--heavy-lock-dir"
+  , "--no-token-limit"
+  , "--no-quota"
+  ]
+
+-- Of the flags a start was given, the ones of a job: only a value GIVEN is kept, never a default (a
+-- default filled in here would be read as given: `--max-tokens 0` would silence the limit measured
+-- from the ledgers).
+keptJobOf :: Array { k :: String, v :: String } -> Array { k :: String, v :: String }
+keptJobOf = filter (\g -> elem g.k keptJobFlags)
+
+-- The flags of a resume as its jobs read them: those of its command line, then the kept ones it does
+-- not give (a flag of the caller wins).
+withKeptJob :: Flow -> Array { k :: String, v :: String } -> Array { k :: String, v :: String }
+withKeptJob fl flags = flags <> concatMap (\g -> if elem g.k (map (_.k) flags) then [] else [ g ]) fl.job
+
 -- Whether a recipe has the loop of a graded run (one it has when it is graded counts: `patch` has it
 -- only then; `planning`, `rfc` and `research` never have it).
 hasLoop :: Recipe -> Boolean
@@ -404,7 +442,7 @@ flowOf given = do
 encodeFlow :: Flow -> String
 encodeFlow fl = stringify
   ( enc
-      [ { k: "v", v: jInt 1 }
+      [ { k: "v", v: jInt 2 }
       , { k: "recipe", v: jStr fl.recipe }
       , { k: "request", v: jStr fl.request }
       , { k: "spec", v: jStr fl.spec }
@@ -418,6 +456,7 @@ encodeFlow fl = stringify
       , { k: "graded", v: jBool fl.graded }
       , { k: "docs", v: jBool fl.docs }
       , { k: "criteria", v: jArr (map (\c -> enc [ { k: "id", v: jStr c.id }, { k: "text", v: jStr c.text } ]) fl.criteria) }
+      , { k: "job", v: jArr (map (\g -> enc [ { k: "k", v: jStr g.k }, { k: "v", v: jStr g.v } ]) fl.job) }
       ]
   ) <> "\n"
 
@@ -426,7 +465,14 @@ decodeFlow :: String -> Either String Flow
 decodeFlow text = do
   o <- parse text >>= decObj "the flow of the run"
   v <- decInt "v" o
-  _ <- if v == 1 then Right unit else Left ("the flow of the run is of version " <> show v <> ": this runner reads version 1")
+  -- Version 1: a run started before 2026-12-25 (SPEC-886); it keeps no flag of a job, and a resume reads
+  -- its command line alone, as it always did.
+  _ <- if v == 1 || v == 2 then Right unit else Left ("the flow of the run is of version " <> show v <> ": this runner reads versions 1 and 2")
+  job <-
+    if v == 1 then Right []
+    else do
+      js <- note "field `job`: missing, or not an array" (lookup "job" o >>= toArray)
+      traverse (\j -> parse (compact j) >>= decObj "a flag of a job" >>= \g -> decStr "k" g >>= \k -> decStr "v" g >>= \x -> pure { k, v: x }) js
   recipe <- decStr "recipe" o
   request <- decStr "request" o
   spec <- decStr "spec" o
@@ -444,7 +490,8 @@ decodeFlow text = do
   -- Not in the record of a run started before 2026-12-20: none was given.
   criteriaJs <- note "field `criteria`: missing, or not an array" (lookup "criteria" o >>= toArray)
   criteriaTexts <- traverse criterionText criteriaJs
-  flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, docs, criteria: criteriaTexts }
+  (flowOf { recipe, request, spec, issues, checks, base, by, route, codex, glm, graded, docs, criteria: criteriaTexts })
+    >>= \fl -> Right fl { job = keptJobOf job }
   where
   criterionText j = do
     c <- parse (compact j) >>= decObj "a criterion"

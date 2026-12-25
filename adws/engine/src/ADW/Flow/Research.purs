@@ -5,7 +5,11 @@
 -- number (a bug of one primitive was sized at fourteen files); and a defect outside the issue that
 -- blocked it was written down and written past.
 --
--- The research ends its answer now with ONE JSON object under `research`, read strictly as a
+-- The research ends its answer now with ONE JSON object. Its three parts are under `research`:
+-- read BY WHAT THE ANSWER HOLDS since 2026-12-25 (SPEC-886, #906): each part is looked for inside
+-- `research`, then beside it. The first real run through the door was blocked by an answer whose
+-- `size` and `blockers` sat beside `research` ("no `size` in `research`": true, and useless). What was
+-- read beside it is said, and a refusal names the keys found at each level. The rest is read strictly as a
 -- verdict is:
 --   { "research": { "facts": [ { "named", "how", "measured", "found" } ],
 --                    "size": { "files", "lines", "pieces": [ { "name", "files" } ] },
@@ -18,10 +22,13 @@ module ADW.Flow.Research
   , Piece
   , Blocker
   , Research
+  , Read
   , sizeFiles
   , sizeLines
   , researchFormat
+  , readResearch
   , parseResearch
+  , endSaid
   , toMeasure
   , oversized
   , firstPiece
@@ -33,12 +40,12 @@ import Prelude
 import Data.Argonaut.Core (Json, toArray)
 import Data.Array ((:), drop, filter, foldl, length, uncons)
 import Data.Either (Either(..), either, note)
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), isJust, maybe)
 import Data.String (drop, indexOf, lastIndexOf, take) as Str
 import Data.String.Common (joinWith, split, trim)
 import Data.String.Pattern (Pattern(..))
 import Data.Traversable (traverse)
-import Foreign.Object (Object, lookup)
+import Foreign.Object (Object, keys, lookup, member)
 
 import ADW.Json (compact, decArrStr, decBool, decInt, decObj, decStr, parse)
 
@@ -142,19 +149,49 @@ objectAtEnd text = case opened of
     Just o -> Just o
     Nothing -> found
 
--- The structured part of the research, read strictly: a field that is missing or of another kind
--- refuses the answer; a fact that is measured says what it found, one that is not says how to
--- measure it; a piece over the bound has pieces (the run does the first); a blocker says what,
--- where, and the text of its issue.
-parseResearch :: String -> Either String Research
-parseResearch text = do
+-- What a reading of the structured end found: the research, and the parts that were found BESIDE
+-- `research` (empty when every part was inside it). Said to the record of the run.
+type Read =
+  { research :: Research
+  , beside :: Array String
+  }
+
+-- The names of the three parts of the structured end.
+parts :: Array String
+parts = [ "facts", "size", "blockers" ]
+
+-- The keys of an object as a list a person reads ("`a`, `b`"), or `none`. `research` itself is no part
+-- found beside `research`: it is left out.
+keysSaid :: Object Json -> String
+keysSaid o = case filter (_ /= "research") (keys o) of
+  [] -> "none"
+  ks -> joinWith ", " (map (\k -> "`" <> k <> "`") ks)
+
+-- The sentence that says what was found at each level: the keys inside `research` and beside it.
+endSaid :: Object Json -> Maybe (Object Json) -> String
+endSaid o inside =
+  "the keys found inside `research`: " <> maybe "none (there is no `research`)" keysSaid inside
+    <> "; beside it: "
+    <> keysSaid o
+
+-- The structured part of the research: read BY WHAT THE ANSWER HOLDS (SPEC-886). Each of its three
+-- parts (`facts`, `size`, `blockers`) is looked for inside `research`, then beside it; inside wins
+-- when the answer holds both. What is found beside it is said in `beside`. A part that is nowhere is
+-- refused with the keys that were found at each level; a field that is there and of another kind is
+-- refused as it names itself: a fact that is measured says what it found, one that is not says how to
+-- measure it; a piece over the bound has pieces (the run does the first); a blocker says what, where,
+-- and the text of its issue.
+readResearch :: String -> Either String Read
+readResearch text = do
   o <- objectAtEnd text
-  r <- note "no `research` in the object at the end of the answer" (lookup "research" o)
-    >>= \j -> parse (compact j) >>= decObj "`research` is not an object"
-  factsJs <- note "field `facts`: missing, or not an array" (lookup "facts" r >>= toArray)
+  inside <- case lookup "research" o of
+    Nothing -> Right Nothing
+    Just j -> Just <$> (parse (compact j) >>= decObj "`research` is not an object")
+  factsJ <- part "facts" o inside
+  factsJs <- note "field `facts`: missing, or not an array" (toArray factsJ)
   facts <- traverse oneFact factsJs
-  size <- note "no `size` in `research`" (lookup "size" r)
-    >>= \j -> parse (compact j) >>= decObj "`size` is not an object"
+  sizeJ <- part "size" o inside
+  size <- parse (compact sizeJ) >>= decObj "`size` is not an object"
   files <- decInt "files" size
   lineCount <- decInt "lines" size
   _ <-
@@ -162,7 +199,8 @@ parseResearch text = do
     else Left ("`size` is negative: " <> show files <> " file(s), " <> show lineCount <> " line(s)")
   piecesJs <- note "field `pieces` of `size`: missing, or not an array" (lookup "pieces" size >>= toArray)
   pieces <- traverse onePiece piecesJs
-  blockersJs <- note "field `blockers`: missing, or not an array" (lookup "blockers" r >>= toArray)
+  blockersJ <- part "blockers" o inside
+  blockersJs <- note "field `blockers`: missing, or not an array" (toArray blockersJ)
   blockers <- traverse oneBlocker blockersJs
   let
     research = { facts, size: { files, lines: lineCount, pieces }, blockers }
@@ -176,8 +214,24 @@ parseResearch text = do
         )
     else
       Right unit
-  pure research
+  pure
+    { research
+    , beside: filter (\n -> not (isJust (inIt n inside)) && member n o) parts
+    }
   where
+  -- A part of the structured end: inside `research`, else beside it; nowhere: refused with what was found.
+  part name o inside = partRaw name o inside >>= maybe (Left (missing name o inside)) Right
+
+  missing name o inside =
+    "no `" <> name <> "` in `research` or beside it: " <> endSaid o inside
+      <> ". The answer ends with one JSON object whose `research` holds `facts`, `size` and `blockers`"
+
+  partRaw name o inside = case inIt name inside of
+    Just j -> Right (Just j)
+    Nothing -> maybe (Left (missing name o inside)) (Right <<< Just) (lookup name o)
+
+  inIt name inside = inside >>= \r -> lookup name r
+
   oneFact j = do
     f <- parse (compact j) >>= decObj "a fact"
     named <- nonEmpty "named" f
@@ -211,6 +265,10 @@ parseResearch text = do
     s <- decStr k o
     _ <- if trim s /= "" then Right unit else Left ("field `" <> k <> "` is empty")
     pure s
+
+-- The structured part alone, as its readers had it before.
+parseResearch :: String -> Either String Research
+parseResearch text = _.research <$> readResearch text
 
 -- What the step that writes is told of the research (#561, #563): the facts to measure before it
 -- changes what stands on them, and the size of the piece: the piece this run does, with its
