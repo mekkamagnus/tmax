@@ -152,7 +152,22 @@ piece: the reading of the lead stands.)
 
 ### The sweep and the old runner
 
-(written when their takes end)
+Two takes of their own, after the deadlock, on `cd25ddc6` (the engine and its bundle are those of
+`aa83f74a`; since then only rows of two test files and documents changed):
+
+- **The sweep once** (`GRADE/886/tools/sweep-886.ts`: a take from 04:46 to 05:45 on 2026-12-26,
+  `bin/tmax-use test` through the runner, a private trio after the `--`; `landing/sweep-886.console`):
+  **69 passed, 1 failed** in 517 s. The one is `eval-47-tabs-viewport-misc`, its row "when run inside
+  the tmax repo the github remote resolves": the same playbook RECORD-885 names as "the known" at its
+  own landing (68 passed, 1 failed there). The piece changes no file of the editor: not of the piece.
+- **The old runner, the way back** (`GRADE/886/tools/old-runner-886.sh`, a take from 05:45 to
+  05:46: `logs/old-runner-886.out`): `test:adw:typescript` 486 pass, 0 fail across 17 files; the ten
+  others 182 pass, 0 fail.
+- **The two files whose rows changed after the first take**, alone under each Bun on `cd25ddc6`:
+  `adw-live.test.ts` 14 pass, 0 fail and `adw-open-status.test.ts` 3 pass, 0 fail, under Bun 1.4.5
+  and under Bun 1.3.9 (`logs/again-adw-live-{145,139}.log`, `logs/again-adw-open-status-{145,139}.log`).
+
+Main had not moved at 05:50 on 2026-12-26 (`origin/main` is `34904728`, the base of the branch).
 
 ## The slips of the tab
 
