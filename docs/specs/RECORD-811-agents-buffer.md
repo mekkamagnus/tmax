@@ -269,6 +269,34 @@ walk restores by COPY (never `checkout --`, the rule of the table of CLAUDE.md).
   file that makes sockets runs once under a temp folder as long as the wrapper's before it is called green.
   `GRADE/811f/one-here.ts` takes `LONG_TMP=1` now (133 bytes) and `ONE_TREE=<a checkout>`.
 
+### The three walks of the piece (before round 2)
+
+- **The first walk** (`GRADE/811f/walk-mrest.log`, on `e1282eae`, 14:23 to 14:39; the logs `logs/walk1-M*.log`):
+  fifteen mutants, "15 killed" — no proof: the rows ran under a short temp folder where the question of k is not
+  abbreviated and two rows of C-4 were red beside any mutant, and the runner killed on any red (the finding F-3
+  of round 1). Five were killed by that pair alone, two changed no behaviour, one broke its own file.
+- **The second walk** (`walk-w2-INVALID.log`, on `e4c8fa55`, 19:20 to 20:01; `logs/walk2-M*.log`): eighteen
+  mutants, "18 killed" — no proof either, and a slip of the tab: the runner rewritten for the third walk saved a
+  file AFTER it applied its mutant, so every restore put the mutant back and each mutant ran on top of the ones
+  before. The tree held the eighteen mutants at the end; the diff was read (mutants alone, the tree clean before
+  the walk) and the three files were put back at HEAD.
+- **The runner** (`GRADE/811f/walk-one.sh`) refuses a tree with a tracked change, SAVES before it applies, runs
+  the rows under the trio of the suite (the environment of the account inherited), puts the saved file back and
+  proves it (`git diff --quiet HEAD`); a run without its line "Ran N tests" is a fault, never a kill. Proven on
+  one mutant by hand before the third walk: M18, 31 pass, 1 fail, the file at HEAD (`logs/walk-M18-runner-proof-2.log`).
+- **The third walk** (`walk-w3.log`, on `e4c8fa55`, 20:13:57 to 21:09:14; `logs/walk-M*.log`): eighteen
+  mutants (M16 the merge of the kept states, M17 the keys that arm, M18 the guard of a terminal that ended, added
+  after round 1). **17 killed, 1 stood — M17** (Enter arms nothing): every line says `Ran 32 tests` and
+  `the file is at HEAD`.
+- **M17 stood because the row was wrong, not the code**: in "k and Enter arm the timer again" the arming of k
+  covered Enter's. Enter has its own cell now — the timer stopped after the cell of k, a changed screen shown NOT
+  to reach the buffer (a wait longer than a tick), then Enter (`b63b9185`). Red with M17 applied by hand
+  (`logs/red-f6-m17.log`), green on the code (`logs/rows-m17-row-green.log`), and **killed through the runner
+  alone on `b63b9185`**: Ran 32 tests across 1 file., 31 pass, 1 fail, the leader ran 4m15s, the file at HEAD
+  (`logs/walk-M17.log`; the row that stood: `logs/walk3-M17-stood.log`).
+- The seventeen other mutants were killed on `e4c8fa55`; the head changed by that one row of the file of tests
+  since (no code changed). The walk runs whole on the head that lands (the section of the landing).
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
@@ -276,6 +304,6 @@ make is written `none`, with its reason in a clause.
 
 - **Full unit suite:** once under the lock on `af2ab91c` (17:30:03 to 18:16:56): 10498 pass, 35 fail; compared by name with the baseline of `029398ec`: 23 as on main, 12 new, 9 gone; 12 ran alone, 0 of them red, 10 named with the separator of the log made wide. The two names of this piece are fixed (the section "The chain of the end before round 2"); the section of the landing holds the run on the head that lands.
 - **Sweep:** once under the lock (69 passed, 1 failed): `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, the failure known on main.
-- **Mutations:** the walk of 15 mutants on `e1282eae` (`GRADE/811f/walk-mrest.log`): 15 killed, none stood — read by the grader of round 1 (F-3): five were killed by a pair of rows red beside any mutant under the walk's short temp folder, two changed no behaviour, one broke its file; the list is corrected (M1, M3, M8) and the walk runs again on the head of the fixes (the section of the landing holds it).
+- **Mutations:** the third walk on `e4c8fa55` (`GRADE/811f/walk-w3.log`): 17 of 18 killed, M17 stood for a wrong row; the row corrected and M17 killed through the runner on `b63b9185` (31 pass, 1 fail). The two walks before prove nothing (the section "The three walks of the piece"). The walk whole on the head that lands: the section of the landing.
 - **Typechecks:** clean on `af2ab91c` (`typecheck-r2-*.log`) and under the lock in the chain: typecheck:src exit 0 at 18:23:46; typecheck:test exit 0 at 18:24:04; typecheck exit 0 at 18:24:35.
 - **Landing:** none yet.
