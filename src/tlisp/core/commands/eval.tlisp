@@ -204,23 +204,31 @@ same one M-: uses)."
 ;; the path as its source name, so that an error says its place. No buffer is
 ;; opened. A buffer of the file that keeps changes not saved is refused, as
 ;; the reload of a module is: the buffer shows one text and the editor would
-;; run another.
+;; run another. A buffer is known by the file its name DENOTES, never by the
+;; spelling of the path (file-canonical-path on both): ~, a relative path, ..
+;; and a link are read. The forms run under the path of the file too.
+(defun load-file--held-p (file)
+  "Whether one of the buffers holds the file FILE (its real path) with changes that are not saved."
+  (> (length (filter (lambda (buffer)
+                       (let ((held (if (stringp (hashmap-get buffer "filename"))
+                                       (file-canonical-path (hashmap-get buffer "filename"))
+                                     "")))
+                         (and (not (string= held "")) (string= held file) (hashmap-get buffer "modified"))))
+                     (buffer-list-details)))
+     0))
+
 (defun load-file-do (path)
   "Load the file PATH as load-file does, from the path as it is given."
-  (let ((unsaved (> (length (filter (lambda (buffer)
-                                      (and (hashmap-get buffer "filename")
-                                           (string= (hashmap-get buffer "filename") path)
-                                           (hashmap-get buffer "modified")))
-                                    (buffer-list-details)))
-                    0)))
-    (cond (unsaved
+  (let ((file (file-canonical-path path)))
+    (cond ((and (not (string= file "")) (load-file--held-p file))
            (log-message "warn" (concat "load-file: the buffer of " path
                                        " has changes that are not saved: save it first, then load its file")))
           ((not (file-exists-p path))
            (log-message "warn" (concat "load-file: no such file " path)))
+          ;; the forms run under the path of the file (what PATH denotes); the line of a failure names that path, the others PATH as given
           (t (let ((content (read-file-content path)))
                (if content
-                   (let ((result (editor-eval-tlisp content path)))
+                   (let ((result (editor-eval-tlisp content (if (string= file "") path file))))
                      (if (hashmap-get result "ok")
                          (log-message "info" (concat "load-file: " path " loaded"))
                        (log-message "error" (eval--failure-line "load-file" result))))
@@ -232,7 +240,7 @@ same one M-: uses)."
   (load-file-do (funcall "file-expand-path" path (funcall "buffer-default-directory"))))
 
 (defun load-file (&optional path)
-  "Load the file PATH into the editor from the disk, without opening it: the forms of the file run one after the other, as if from the file, and the status line says that it is loaded. When a form fails, the status line says the error and its place. A file that is not there, a file that is not a text file and a file whose buffer has changes that are not saved are refused, and the status line says why. Without PATH the file is asked for in the minibuffer, with the folder of the current buffer already in the prompt."
+  "Load the file PATH into the editor from the disk, without opening it: the forms of the file run one after the other, as if from the file, and the status line says that it is loaded. When a form fails, the status line says the error and its place. A file that is not there, a file that is not a text file and a file that a buffer holds with changes that are not saved are refused (a buffer is known by the file its name denotes, whatever the spelling of the path), and the status line says why. The forms run under the path of the file. Without PATH the file is asked for in the minibuffer, with the folder of the current buffer already in the prompt."
   (interactive)
   (if path
     (load-file-do path)
