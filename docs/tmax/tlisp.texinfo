@@ -11006,8 +11006,9 @@ and that line is the first of the window.  The name is the symbol under
 the cursor or the one that ends right before it.  A name that has no
 file to open and a name that is defined nowhere are named on the status
 line with the reason, and nothing moves.  The key @kbd{M-.} runs it in a
-buffer of the major mode @code{lisp}, in @samp{*scratch*} and, in both
-states, in the buffer of the REPL (@pxref{Editor API --- Key Bindings}).
+buffer of the major mode @code{lisp}, in @samp{*scratch*} and, at the
+prompt, in the buffer of the REPL; in the normal state of the REPL the key
+is bound to nothing (@pxref{Editor API --- Key Bindings}).
 @example
 (find-definition)   ; the buffer of the definition is shown, the cursor on its form
 @end example

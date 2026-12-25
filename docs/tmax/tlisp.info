@@ -9661,8 +9661,9 @@ buffer of no consequence.
      name that has no file to open and a name that is defined nowhere
      are named on the status line with the reason, and nothing moves.
      The key ‘M-.’ runs it in a buffer of the major mode ‘lisp’, in
-     ‘*scratch*’ and, in both states, in the buffer of the REPL (*note
-     Editor API --- Key Bindings::).
+     ‘*scratch*’ and, at the prompt, in the buffer of the REPL; in the
+     normal state of the REPL the key is bound to nothing (*note Editor
+     API --- Key Bindings::).
           (find-definition)   ; the buffer of the definition is shown, the cursor on its form
 
  -- Command: find-definition-other-window
@@ -11329,7 +11330,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  943)
+                                                             (line  944)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11421,13 +11422,13 @@ Node: Editor API --- Dired476628
 Node: Editor API --- Replace487338
 Node: Editor API --- Indent488158
 Node: Editor API --- Miscellaneous488783
-Node: Editor API --- AST567022
-Node: Editor API --- Clipboard570591
-Node: Editor API --- Terminal & Viewport571328
-Node: Editor API --- Browse URL577415
-Node: Editor API --- Confirmations581763
-Node: Testing Framework599031
-Node: Index600410
+Node: Editor API --- AST567087
+Node: Editor API --- Clipboard570656
+Node: Editor API --- Terminal & Viewport571393
+Node: Editor API --- Browse URL577480
+Node: Editor API --- Confirmations581828
+Node: Testing Framework599096
+Node: Index600475
 
 End Tag Table
 
