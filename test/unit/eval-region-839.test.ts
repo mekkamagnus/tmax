@@ -677,6 +677,19 @@ describe("#839 piece 3, item 7 — the manual", () => {
     expect([info.includes("eval-region"), info.includes("load-file")]).toEqual([true, true]);
     // by what file a buffer is known (the coach of round 1, MEMBER-4): the item of the manual and the entry of the reference say it
     expect([l.includes("a buffer is known by the file its name denotes"), readFileSync(TLISP, "utf8").includes("A buffer is known by the\nfile its name denotes")]).toEqual([true, true]);
+    // the lines quoted as they are said (round 2, F-8), in the item of the manual and in the entry of the reference
+    const reference = readFileSync(TLISP, "utf8");
+    const referenceInfo = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
+    for (const line of ["load-file: no such file /dir/x.tlisp", "load-file: /dir/x.tlisp is not a text file"]) {
+      expect([line, l.includes(`@samp{${line}}`), reference.includes(`@samp{${line}}`)]).toEqual([line, true, true]);
+    }
+    // the line of a buffer with changes not saved is folded over two lines in the sources, and the built files fill their own lines: what is read is the line whole, once the blanks are folded
+    const flat = (held: string): string => held.replace(/\s+/g, " ");
+    const unsavedLine = "load-file: the buffer of /dir/x.tlisp has changes that are not saved: save it first, then load its file";
+    expect([l.includes("saved: save it first, then load its file"), reference.includes("saved: save it first, then load its file"), flat(info).includes(unsavedLine), flat(referenceInfo).includes(unsavedLine)]).toEqual([true, true, true, true]);
+    // a call with no selection, and the condition of the place of an error: in a buffer that has a file (round 2, F-9)
+    expect([text.includes("@samp{eval-region: no selection}"), text.split("\n").filter((row) => row === "file, its place in the buffer,").length, reference.includes("in a buffer that has a file, its place in the buffer"), flat(info).includes("in a buffer that has a file, its place in the buffer")]).toEqual([true, 2, true, true]);
+
   });
 
   test("C-13 the reference describes eval-region, load-file and load, and the examples of their entries are checked: each line calls its name and gives what it says", async () => {
