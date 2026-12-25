@@ -322,3 +322,54 @@ tab: a nested binding list lost its closer, the depth by line said "balanced", t
 `normal.tlisp`: "Expected ')' to close list"; then "let binding must have exactly 2 elements"). The
 helper was rewritten as a predicate of one key and a filter. **At the head of the fix: the file of the
 piece 72 pass, 0 fail (`r4-piece-6.log`).**
+
+## The second rebase, on main `34904728` (2026-12-26, after the word of the lead at 00:26)
+
+**Why.** At 00:21 the tab posted `DT862: WAITING FOR THE LEAD`: the whole end had been read on `00de7e7c`
+(rebased on `0aa3d1a6`), and main moved to `34904728` (#839 p3 item 6, twenty commits) with a delta that
+SHARES files of code with the piece. The lead answered at 00:26 in `DT862-ORDER.md`: the tab goes on — the
+head the record cites is kept under a name, the rebase is made, the three are resolved as the first time, and
+THE WHOLE END IS READ AGAIN on the rebased head.
+
+**Kept:** `00de7e7c` is pushed under `issue-862-before-rebase-2026-12-26`. Everything the sections above
+cite stands on that head: the walk w1 and w3, the chain c2, the runs alone a3 and a4.
+
+**What main's delta touched in the files of the piece** (read, `git diff --stat 0aa3d1a6 34904728`): the
+module of the datatable — ONE line, an export added (`markdown-datatable-buffers-holding`, which the piece
+calls by its bare name inside the module: no row and no call of the piece needs the export); the manual
+`tmax.texinfo` (+80 lines: the section of #839 item 6) and its `.info`; the three counting tests. **The three
+new callables of main** (`find-definition`, `find-definition-other-window`, `macroexpand-at-point`: three
+commands and seven callables) are in no row of the piece — only the two counting tests count the callables.
+
+**The resolutions.**
+1. `test/unit/command-docstrings-429.test.ts`: the side of the piece, with the names of #839 p3 item 6 —
+   `COMMANDS_OF_839_P3I6` in the list of the commands and `OF_839_P3I6` in the list of all; S-3 names **300
+   commands** (292 + 3 + 1 + 3 + 1) and **1815 callables** (1792 + 10 + 1 + 7 + 5); S-4 reads 1815.
+2. `test/unit/tlisp-repl-393.test.ts`: ONE line — main's file whole, its count `1815`, and the sentence of
+   the piece after the sentence of #839 p3 item 5 (its five callables; its four helpers are defuns of the
+   module and no callables).
+3. `docs/tmax/tmax.info`: built again by `makeinfo` from the merged `tmax.texinfo`. The build was proven
+   first to reproduce the committed `.info` of main `34904728` byte for byte (from a copy of its source
+   under the name `tmax.texinfo`), and at the end the final `.info` was compared with a build of the final
+   source under its own name: equal.
+
+**A fault of the tab on the way, and its repair.** The first resolution of the REPL test was made by a
+script whose pattern ran past the hunk: it took the top of the file (436 lines) for the hunk's first side
+and wrote a file of 997 lines with a marker in it. The rebase went on (the tab did not read the file after
+the script's `grep` said 2), the damaged file was carried by three commits, and the repair was smuggled
+into the commit of the manual (−458 lines). A history so built cannot be read by a reviewer. So the line
+was BUILT AGAIN: the branch was reset to the commit of the spec; the seventeen commits were cherry-picked
+one by one onto `34904728` (the first and the next six apply clean); the commit of the rows of round 1 was
+made by hand (its two real files from the original, the REPL test's one line written from main's whole
+file); the manual's commit was made with the two files of the manual alone. **Proofs** (`GRADE/862/session2/`,
+the commands in the transcript of the tab): every one of the seventeen commits holds the two counting tests
+whole — 557 lines, no marker, one line from main's (the spec commit: main's file untouched); the final
+`.info` is the build of the final source; every file of the piece that is not in main's delta is
+byte-identical to the kept head `00de7e7c`. The head of the rebased line: `40a1daaa5`. A first proof of
+the tab reported all seventeen commits bad: its own read was broken (the shell read `$c:test` as a
+parameter); a check that says bad of everything is no check — it was tried on one commit before it was
+trusted.
+
+**The whole end again, on `40a1daaa5`, under the lock:** the walk (w4) and the chain (c3: the sweep, the
+suite, the typechecks, the compare by name with `ce3bf118`) — their lines are written below when their logs
+stand.
