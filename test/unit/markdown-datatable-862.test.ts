@@ -419,7 +419,7 @@ describe("#862: the prompt of the destination (C-2)", () => {
     await small.handleKey("Escape");
   });
 
-  test("C-g and Escape change nothing: no file, no buffer, no mark and no row of the view; the cursor is where it was", async () => {
+  test("C-g cancels and nothing changes: the rows, the marks, the cursor, the files and the buffer are read after; Escape cancels and the marks are read after", async () => {
     const ed = await editor();
     openFixture(ed);
     withBuffer(ed, "note.md");
@@ -634,7 +634,7 @@ describe("#862: the answer, read (C-4)", () => {
     expect(marksCount(ed)).toBe(2);
   });
 
-  test("a file of the rows that cannot be read refuses the whole refile and nothing moves", async () => {
+  test("a destination that cannot be read refuses the whole refile and nothing moves", async () => {
     const ed = await editor();
     openRaw(ed, { "inbox.md": `${text(INBOX)}\n`, "note.md": `${text(NOTE)}\n`, "gone.md": "## x #todo\n" });
     rmSync(inFolder("gone.md")); // a file the view scanned that is not there any more
@@ -642,6 +642,23 @@ describe("#862: the answer, read (C-4)", () => {
     expect(prompt(ed)).toBe("Refused: the file gone.md cannot be read — Refile (1 file not open in the editor: no undo): ");
     await ed.handleKey("Escape");
     expect(diskLines("inbox.md")).toEqual([...INBOX, ""]);
+  });
+
+  test("the parse called from a buffer that is not the view: the buffer that was current is current after, with the named file in a buffer and on the disk alone", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    executeTlisp(ed, `(progn (find-file-open ${lit(inFolder("archive.md"))}) (find-file-open ${lit(inFolder("note.md"))}) nil)`);
+    const other = js(ed, "(buffer-current)") as string; // the buffer of note.md, opened last: it survives the kill of the archive buffer
+    expect(other).not.toBe(VIEW_BUFFER); // the buffer of the file is current
+    const read = (where: string): void => {
+      executeTlisp(ed, `(progn (buffer-switch-silent ${lit(other)}) nil)`);
+      const answer = js(ed, `(${M}/markdown-datatable-parse-refile "archive.md")`) as string[];
+      expect(answer, where).toEqual(["ok", inFolder("archive.md"), null] as unknown[]);
+      expect(js(ed, "(buffer-current)") as string, where).toBe(other); // the buffer of the caller is current after
+    };
+    read("with the named file in a buffer"); // the file is read in its buffer
+    executeTlisp(ed, `(buffer-kill ${lit(inFolder("archive.md"))})`);
+    read("with the named file on the disk alone"); // the file is read from the disk
   });
 });
 
@@ -826,7 +843,29 @@ describe("#862: where the subtree lands (C-6, C-7)", () => {
     openRaw(ed, { "s.md": "## lf task #todo\na note\n", "d.md": "# D\r\n## W\r\n" });
     await refile(ed, "s.md", 0, "d.md");
     expect(diskLines("d.md")).toEqual(["# D\r", "## W\r", "\r", "## lf task #todo\r", "a note\r", ""]);
-    expect(diskLines("s.md")).toEqual([""]); // the source, written with carriage returns, is written back as it ended
+    expect(diskLines("s.md")).toEqual([""]); // the source was the subtree alone: written back empty, as it ended
+    openRaw(ed, { "s.md": "## cr task #todo\r\na note\r\n## stays #next\r\n", "d.md": "# D\n" });
+    await refile(ed, "s.md", 0, "d.md");
+    expect(diskLines("s.md")).toEqual(["## stays #next\r", ""]); // a line that stays keeps its carriage return
+  });
+
+  test("a source IN A BUFFER left with the subtree alone holds the text the disk would hold: one empty line, no text", async () => {
+    const ed = await editor();
+    openRaw(ed, { "s.md": "## alone #todo\nits note\n", "archive.md": "# Archive\nold text\n" });
+    withBuffer(ed, "s.md");
+    await refile(ed, "s.md", 0, "archive.md");
+    expect(bufferLines(ed, "s.md")).toEqual(["", ""]); // the buffer keeps the final newline the file ended with
+    expect(inBuffer(ed, "s.md", "(buffer-text)")).toBe("\n");
+    expect(diskLines("archive.md")).toEqual([...ARCHIVE, "", "## alone #todo", "its note", ""]);
+  });
+
+  test("a destination IN A BUFFER written with carriage returns: the subtree lands with the line ends of the destination, in the buffer too", async () => {
+    const ed = await editor();
+    openRaw(ed, { "s.md": "## lf task #todo\na note\n", "d.md": "# D\r\n## W\r\n" });
+    withBuffer(ed, "d.md");
+    await refile(ed, "s.md", 0, "d.md");
+    expect(bufferLines(ed, "d.md")).toEqual(["# D\r", "## W\r", "\r", "## lf task #todo\r", "a note\r", ""]); // every line of the subtree takes the carriage return of the destination
+    expect(diskLines("s.md")).toEqual([""]); // the source, in no buffer, is written on the disk
   });
 });
 
@@ -841,6 +880,19 @@ describe("#862: where the move goes (C-9)", () => {
     record(ed, "write-file-content", calls);
     await refile(ed, "inbox.md", 1, "archive.md");
     expect(calls).toEqual([`append-file:${inFolder("archive.md")}`, `write-file-content:${inFolder("inbox.md")}`]); // the destination first, the source after
+  });
+
+  test("the destination is an EMPTY file a buffer holds: the subtree lands in the buffer, not saved; the disk is still empty; one step of undo gives the empty buffer back", async () => {
+    const ed = await editor();
+    openRaw(ed, { ...Object.fromEntries(Object.keys(FILES).map((name) => [name, file(name)])), "empty.md": "" });
+    withBuffer(ed, "empty.md");
+    await refile(ed, "inbox.md", 1, "empty.md");
+    expect(bufferLines(ed, "empty.md")).toEqual([...INBOX.slice(1, 5)]); // the subtree, and no final newline: the empty file did not end with one, and still does not
+    expect(modified(ed, "empty.md")).toEqual([true]);
+    expect(diskLines("empty.md")).toEqual([""]); // the disk is not written
+    expect(inBuffer(ed, "empty.md", "(undo-history-count)")).toBe(1);
+    inBuffer(ed, "empty.md", "(undo)");
+    expect(bufferLines(ed, "empty.md")).toEqual([""]); // the buffer is empty again
   });
 
   test("a destination under a heading, in a file no buffer holds, is written whole; a source in a buffer is not written on the disk", async () => {
@@ -899,7 +951,7 @@ describe("#862: where the move goes (C-9)", () => {
     expect(cursor(ed)[0]).toBe(lineOfRow(ed, "note.md", 4));
   });
 
-  test("a source open with changes not saved asks nothing: the move is made in its buffer, as any edit is; nothing is saved", async () => {
+  test("a source open with changes not saved ABOVE the task: the heading is not where the view scanned it, and the refile is refused with the word for the buffer", async () => {
     const ed = await editor();
     openFixture(ed);
     // a line typed in the buffer of the source ABOVE the task: the task is at another line in the buffer than in the scan
@@ -1020,7 +1072,7 @@ describe("#862: the view after the move (C-11)", () => {
     expect(cursor(ed)).toEqual([lineOfRow(ed, "note.md", 4), 0]); // the heading moved: line 4 of note.md (one under Work, which is of level 2)
   });
 
-  test("into a buffer not saved: the first line names the buffer; the row is in the view, read from the buffer", async () => {
+  test("into a buffer not saved: the second line of the view names the buffer; the row is in the view, read from the buffer", async () => {
     const ed = await editor();
     openFixture(ed);
     withBuffer(ed, "archive.md");
@@ -1191,6 +1243,112 @@ describe("#862: nothing moves on a refusal; a failure loses nothing (C-13)", () 
     expect(calls).toEqual([`write-file-content:${inFolder("inbox.md")}`]); // asked for the source after the destination was appended
     expect(diskLines("archive.md")).toEqual([...ARCHIVE, "", ...BLOCK, ""]);
     expect(diskLines("inbox.md")).toEqual([...INBOX, ""]); // the source still holds the subtree
+    expect(status(ed)).toBe("Refiled: 1 heading to archive.md; inbox.md not written: the disk is full (the heading is in both files)");
+  });
+
+  test("the write into the destination's BUFFER fails: the word names the file that did not take the text, and nothing is lost", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    withBuffer(ed, "archive.md");
+    let edits = 0;
+    ed.getInterpreter().defineBuiltin("buffer-replace-range", (args: TLispValue[]) => {
+      edits += 1;
+      return Either.left(createValidationError("FormatError", "the buffer is gone"));
+    });
+    await refile(ed, "inbox.md", 1, "archive.md");
+    expect(status(ed)).toBe("Refiled: 1 heading to archive.md (in 1 buffer not saved: save it, then g reads the files again); archive.md not written: the buffer is gone (the heading is in both files)");
+    expect(bufferLines(ed, "archive.md")).toEqual([...ARCHIVE, ""]); // the buffer of the destination took nothing
+    expect(diskLines("inbox.md")).toEqual([...INBOX, ""]); // the sources are not begun
+  });
+
+  test("the append of the destination fails: the word names the file, and the sources are not begun", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    ed.getInterpreter().defineBuiltin("append-file", () => Either.left(createValidationError("FormatError", "the disk is full")));
+    await refile(ed, "inbox.md", 1, "archive.md");
+    expect(status(ed)).toBe("Refiled: 1 heading to archive.md; archive.md not written: the disk is full (the heading is in both files)");
+    expect(diskLines("archive.md")).toEqual([...ARCHIVE, ""]);
+    expect(diskLines("inbox.md")).toEqual([...INBOX, ""]);
+  });
+
+  test("the edit of a source's BUFFER fails after the destination took the block: the text is in both places, and the word says so", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    withBuffer(ed, "inbox.md");
+    let edits = 0;
+    ed.getInterpreter().defineBuiltin("buffer-replace-range", (args: TLispValue[]) => {
+      edits += 1;
+      return Either.left(createValidationError("FormatError", "the buffer is gone"));
+    });
+    await refile(ed, "inbox.md", 1, "archive.md");
+    expect(status(ed)).toBe("Refiled: 1 heading to archive.md (in 1 buffer not saved: save it, then g reads the files again); inbox.md not written: the buffer is gone (the heading is in both files)");
+    expect(bufferLines(ed, "inbox.md")).toEqual([...INBOX, ""]); // the source's buffer still holds the subtree
+    expect(diskLines("archive.md")).toEqual([...ARCHIVE, "", ...BLOCK, ""]); // the destination, on the disk, took the block before the failure
+  });
+
+  test("after a failed write the marks of the rows still at their lines stay; a second refile files them and the marks are cleared", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    goto(ed, "inbox.md", 5);
+    await ed.handleKey("x");
+    ed.getInterpreter().defineBuiltin("write-file-content", () => Either.left(createValidationError("FormatError", "the disk is full")));
+    await refile(ed, "inbox.md", 5, "archive.md");
+    expect(status(ed)).toBe("Refiled: 1 heading to archive.md; inbox.md not written: the disk is full (the heading is in both files)");
+    expect(marksCount(ed)).toBe(1); // the row is still at its line in the file that was not written
+    expect(rowsOf(ed).some(([f, l]) => f === "inbox.md" && l === 5)).toBe(true); // the view read the files again: the row stands, and its mark stands
+    ed.getInterpreter().defineBuiltin("write-file-content", (args: TLispValue[]) => Either.right(createNil()));
+    await refile(ed, "inbox.md", 5, "archive.md");
+    expect(diskLines("archive.md").filter((line) => line === INBOX[5]!).length).toBe(2); // the second refile files the row again: the text was in both files, and now the destination holds two copies
+    expect(marksCount(ed)).toBe(0); // the marks are cleared after a move
+  });
+
+  test("the order of the writes with the edit of a buffer: the destination's buffer first, the source's file after; no append and no insert on this move", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    withBuffer(ed, "archive.md");
+    const calls: string[] = [];
+    record(ed, "append-file", calls);
+    record(ed, "write-file-content", calls);
+    record(ed, "buffer-replace-range", calls, () => "buffer-replace-range");
+    record(ed, "buffer-insert", calls, () => "buffer-insert");
+    await refile(ed, "inbox.md", 1, "archive.md");
+    const firstBufferCall = calls.findIndex((name) => name.startsWith("buffer-"));
+    const sourceWrite = calls.indexOf(`write-file-content:${inFolder("inbox.md")}`);
+    expect(firstBufferCall).toBeGreaterThanOrEqual(0);
+    expect(sourceWrite).toBeGreaterThan(firstBufferCall); // the edit of the destination's buffer first, the source's file after
+  });
+
+  test("a refusal asks no primitive of a write: everything is checked before the first write", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    const calls: string[] = [];
+    record(ed, "append-file", calls);
+    record(ed, "write-file-content", calls);
+    record(ed, "buffer-replace-range", calls, () => "buffer-replace-range");
+    record(ed, "buffer-insert", calls, () => "buffer-insert");
+    await refile(ed, "inbox.md", 1, "note.md :: No such heading");
+    expect(prompt(ed)).toContain("Refused:");
+    await ed.handleKey("Escape");
+    await refile(ed, "inbox.md", 1, "inbox.md"); // the file of the row
+    expect(prompt(ed)).toContain("Refused:");
+    await ed.handleKey("Escape");
+    expect(calls).toEqual([]); // nothing was written on the way to either refusal
+  });
+
+  test("the file of a marked ROW that cannot be read refuses the whole refile: nothing moves, the marks stay, the answer is not kept", async () => {
+    const ed = await editor();
+    openFixture(ed);
+    goto(ed, "inbox.md", 1);
+    await ed.handleKey("x");
+    const { unlinkSync } = await import("node:fs");
+    unlinkSync(inFolder("inbox.md")); // a file of a row that is not there any more
+    await refile(ed, "note.md", 2, "archive.md");
+    expect(prompt(ed)).toBe("Refused: the file inbox.md cannot be read — Refile 1 row (1 file not open in the editor: no undo): ");
+    await ed.handleKey("Escape");
+    expect(diskLines("archive.md")).toEqual([...ARCHIVE, ""]);
+    expect(diskLines("note.md")).toEqual([...NOTE, ""]); // the files of the view are read from the disk: the refusal moved nothing
+    expect(marksCount(ed)).toBe(1);
+    expect(history(ed)).toEqual([]); // the answer was refused: not kept
   });
 
   test("a read-only buffer that holds the source, or the destination, refuses the whole refile; nothing moves", async () => {
@@ -1241,7 +1399,7 @@ describe("#862: the status line and the history (C-14, C-15)", () => {
 // ── the manual (C-17) ───────────────────────────────────────────────────────────────────────────────────────
 
 describe("#862: the manual (C-17)", () => {
-  test("the chapter of the datatable has the key R in its table of keys and a section on the refile; the built Info file holds both; no example names a path of a user's journal", () => {
+  test("the chapter of the datatable has a section on the refile whose phrases the row reads; the built Info file holds them; no example names a path of a user's journal", () => {
     const root = join(import.meta.dir, "../..");
     const source = readFileSync(join(root, "docs/tmax/tmax.texinfo"), "utf-8");
     const built = readFileSync(join(root, "docs/tmax/tmax.info"), "utf-8");
@@ -1261,10 +1419,13 @@ describe("#862: the manual (C-17)", () => {
       "carries @code{not open: no undo}",
       "one step of the undo history",
       "The file the task stands in is refused as a destination",
+      "A text typed narrows the list, fuzzy and without regard to",
+      "@kbd{Tab} puts the file, or the file and the heading, under the",
     ]) {
       expect(section, phrase).toContain(phrase);
     }
     // the words that said that no key moves a heading are gone or still true: the section says that the view edits and moves, and never deletes or saves
+    expect(source).toContain("Two keys change a file from the view"); // the sentence the refile made true
     expect(source).not.toContain("The view edits tags only");
     for (const word of ["The refile", "not open: no undo", "markdown-datatable-refile"]) expect(built).toContain(word);
     for (const file of ["src/tlisp/core/commands/markdown/datatable.tlisp", "docs/tmax/tmax.texinfo", "docs/tmax/tmax.info"]) {
