@@ -341,7 +341,9 @@ describe("the default switch (SPEC-885, RFC-056): every caller goes through the 
     const flow = JSON.parse(readFileSync(join(run.dir, "flow.json"), "utf8"));
     expect(flow.job).toEqual([{ k: "--quota-deadline-ms", v: "5000" }, { k: "--deadline-ms", v: "3600000" }]); // the quota deadline of COMMON, and the deadline of the profile
     expect(flow.checks.map((c: { name: string }) => c.name)).toEqual(["verify", "alone"]);
-    expect(existsSync(join(run.dir, "baseline.txt"))).toBe(true); // not graded, and it keeps the baseline of main
+    // Not graded, and it keeps the BASELINE OF MAIN (not the record of none given): its first line names the commit.
+    expect(readFileSync(join(run.dir, "baseline.txt"), "utf8")).toContain("# the baseline of main: " + b.base);
+    expect(first.all).toContain("the baseline of main: 0 failing name(s) are allowed by name (--baseline)");
     expect(first.all).toContain("asked again by the engine in this run: none");
     // The reservation of the first job of a model: the deadline of the profile, and what it reserves.
     const ledger = () => readdirSync(join(run.dir, "p2-task", "ledger")).sort().map((f) => JSON.parse(readFileSync(join(run.dir, "p2-task", "ledger", f), "utf8")));
