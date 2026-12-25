@@ -7888,7 +7888,12 @@ File: tlisp.info,  Node: Editor API --- Loading,  Next: Editor API --- Syntax,  
           (load "/dir/of-no-such-file/no-such")   ; => error "load: file not found '/dir/of-no-such-file/no-such'"
 
  -- Function: load-path-add directory
-     Add DIRECTORY to the load path if it is not already present.
+     Add DIRECTORY to the load path if it is not already present.  The
+     folder is known by what DIRECTORY denotes (its real path: ‘~’ is
+     the home folder, and a trailing slash, ‘..’ and a link are read),
+     so a folder given again under another spelling is listed once;
+     ‘load’ finds a file of it by the file's name.
+          (load-path-add "~/lib")   ; => nil
 
  -- Function: load-path-list
      Return the current load path list.
@@ -11595,26 +11600,26 @@ Node: Editor API --- Key Bindings407578
 Node: Editor API --- Modules407944
 Node: Editor API --- Hooks414723
 Node: Editor API --- Loading415513
-Node: Editor API --- Syntax417111
-Node: Editor API --- Major Modes438407
-Node: Editor API --- Minor Modes455996
-Node: Editor API --- Plugins462107
-Node: Editor API --- Windows463076
-Node: Editor API --- Registers463871
-Node: Editor API --- LSP464670
-Node: Editor API --- Navigation466839
-Node: Editor API --- Count Prefix484830
-Node: Editor API --- Dired485283
-Node: Editor API --- Replace495993
-Node: Editor API --- Indent496813
-Node: Editor API --- Miscellaneous497438
-Node: Editor API --- AST578335
-Node: Editor API --- Clipboard581904
-Node: Editor API --- Terminal & Viewport582641
-Node: Editor API --- Browse URL588728
-Node: Editor API --- Confirmations593076
-Node: Testing Framework610344
-Node: Index611723
+Node: Editor API --- Syntax417433
+Node: Editor API --- Major Modes438729
+Node: Editor API --- Minor Modes456318
+Node: Editor API --- Plugins462429
+Node: Editor API --- Windows463398
+Node: Editor API --- Registers464193
+Node: Editor API --- LSP464992
+Node: Editor API --- Navigation467161
+Node: Editor API --- Count Prefix485152
+Node: Editor API --- Dired485605
+Node: Editor API --- Replace496315
+Node: Editor API --- Indent497135
+Node: Editor API --- Miscellaneous497760
+Node: Editor API --- AST578657
+Node: Editor API --- Clipboard582226
+Node: Editor API --- Terminal & Viewport582963
+Node: Editor API --- Browse URL589050
+Node: Editor API --- Confirmations593398
+Node: Testing Framework610666
+Node: Index612045
 
 End Tag Table
 

@@ -9029,6 +9029,13 @@ file defines is defined at its file and its line.
 
 @deffn Function load-path-add directory
 Add @var{directory} to the load path if it is not already present.
+The folder is known by what @var{directory} denotes (its real path:
+@code{~} is the home folder, and a trailing slash, @code{..} and a link
+are read), so a folder given again under another spelling is listed once;
+@code{load} finds a file of it by the file's name.
+@example
+(load-path-add "~/lib")   ; => nil
+@end example
 @end deffn
 
 @deffn Function load-path-list
