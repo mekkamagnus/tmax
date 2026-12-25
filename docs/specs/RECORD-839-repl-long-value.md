@@ -255,9 +255,55 @@ written over, so each run has its own log under `GRADE/839/logs/`: `p3i5-probe-a
   inventories run and green (M-25); (4) M-24.
 - **Tokens (bytes / 4):** prompt 21805, spec 8066, verdict 1124, coach 0.
 
+- **M-27 — the mutation walk (`GRADE/839/landing/i5w1-walk.log`, under the lock from 11:17:28 to 11:32:37 on `b280db0a`; the logs of the
+  mutants under `GRADE/839/logs/mutations-i5w1/`).** The control green (each file of rows alone: 47, 4, 25, 23 pass). 29 of the 32 mutants
+  killed. Three SURVIVED, all three of the manuals and all three by the same fault of two rows: M1 and M2 (the manual of the editor without
+  the name of the switch, without the name of the command) and M4 (the third argument of the door spelled `with_object` on the line of its
+  signature). The rows searched the section and the entry for a bare name: the name of the switch is held by the name of the command, the
+  init file of the manual names the command, and the paragraph of the entry says `with-value` and `object` whatever the signature spells. The
+  two rows read since each name as the manual marks it — the switch as "the variable @code{…}" and alone between its quotes in the built file,
+  the command as the one that turns it, the signature on its own line and as the built file writes it (`45b6ef69`; the rows green,
+  `p3i5-rows-manual-1.log`; `typecheck:test` exit 0, `p3i5-typecheck-test-5.log`). Of the two rows added at the bar (M-25): the row of the init
+  file is red under V4 (the command changes nothing) and under P2 (the switch is not read); the row of `SPC e e` is red under no mutant of the
+  list: the path it pins (`eval.tlisp`) is the text of main, and its witness is its setup.
+- **M-28 — the final rows seen red on the tree of the NEW main (`p3i5-red-first-main-d5e-1.log`, 11:20 to 11:21).** A copy of `d5e203bf`
+  under `/tmp/l839m/m-d5e` with the two files of rows copied in: 38 of 47 red in the editor of the process and 4 of 4 through the real client —
+  42 of 51. By the reason: 5 × `Undefined symbol: tlisp-repl-pretty-print`, 2 × `format-value` refuses its switches, 1 × the door refuses its
+  third argument, the rest another value. The 9 green pin what the piece keeps as it was: the 8 of M-20 and the row of `SPC e e`.
+- **M-29 — the trial of the three mutants that survived (`GRADE/839/logs/mutations-t1/`, about 11:34, on `45b6ef69`; a trial, outside the
+  lock, by `MUT839I5_ONLY=control,M1,M2,M4`).** The control green; M1, M2 and M4 killed, each by one row: 3 of 3. So 32 of 32.
+- **M-30 — the lighter set (`GRADE/839/landing/i5l1-chain.log`, `i5l1-sweep.log`, `i5l1-typecheck-*.log`; under the lock from 11:32:38 to
+  11:40:48 on `4150c068`).** The sweep from 11:32:38 to 11:39:46: 69 passed, 1 failed — `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`,
+  the failure known on main (the sweep of item 4 ended on the same playbook: `i4l1-sweep.log`). The typechecks: `typecheck:src` exit 0 (0
+  errors), `typecheck:test` exit 0 (0 errors), `typecheck` exit 0 (0 errors). The head `4150c068` differs from `b280db0a`, where the walk ran,
+  by the record alone; the head of the landing differs from `4150c068` by the two rows of the manuals (`45b6ef69`: `typecheck:test` exit 0
+  after them, M-27) and by the record and the Status.
+- **M-31 — the files that can see both, alone and outside the lock (`GRADE/839/logs/p3i5-evidence-end.log`, 11:41:44 to 12:11:55 on
+  `45b6ef69`; its lists `p3i5-end-a.log` to `-f.log`).** 70 files in six lists, each at most twenty, from searches run as written
+  (`GRADE/839/make-evidence-end.ts`): the rows of the piece with its two counting files (5), the frozen inventories (6: `editor-api-registry`,
+  `chore44-baseline-inventory`, `docstring-reader-448`, `description-rules-447`, `special-forms-428`, `manual-mode-keys-470`), the test files
+  the delta of main touched (5), the files that name the module of the REPL or the two primitives (20), those that read a manual (20 and 14).
+  69 exit 0 at the first run. The seventieth, `check-content.test.ts`, was red by ONE row by time (the hook without bun on the PATH: 5 s; real
+  commits): green alone right after, 39 pass (`p3i5-end-check-content-2.log`, 12:13:00), with the lock free.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-(not yet)
+- **Full unit suite:** none — main moved under the piece (from `2dbfee8d` to `d5e203bf`: 26 commits) and the delta shares NO file of CODE
+  with the piece (two files: the manual of the editor and its built `tmax.info`), so the LIGHTER SET ran by the decision of the lead
+  (2026-12-24 at 12:54 and 13:24; the order of 07:57 on 2026-12-25): the sweep once, the three typechecks, and the files that can see both
+  alone (M-30, M-31).
+- **Sweep:** 69 passed, 1 failed (`eval-47-tabs-viewport-misc.yaml`: the failure known on main, the same in the sweep of item 4). Log:
+  `GRADE/839/landing/i5l1-sweep.log`.
+- **Mutations:** 32 of 32 killed (29 in the walk `i5w1`, 3 in the trial `t1` after the two rows of the manuals were written again). Logs:
+  `GRADE/839/logs/mutations-i5w1/`, `GRADE/839/logs/mutations-t1/`.
+- **Typechecks:** src, test, whole: exit 0 (0 errors each), under the lock on `4150c068`; test again exit 0 on the tree of `45b6ef69`.
+  Logs: `GRADE/839/landing/i5l1-typecheck-*.log`, `GRADE/839/logs/p3i5-typecheck-test-5.log`.
+- **The files that can see both:** 70, of which 69 exit 0 at the first run and the seventieth green alone right after (one row by time). Log:
+  `GRADE/839/logs/p3i5-evidence-end.log`, `p3i5-end-check-content-2.log`.
+- **The rows:** 51 (47 in the editor of the process, 4 through the real client); 42 seen red in a copy of the new main (M-28), 41 in a copy of
+  the old (M-20).
+- **Landing:** main is the head that carries the Status of the spec, grade 9 at round 1; the link of the comment on the issue is in the lines of the
+  tab (`LISPENV839: LANDED`).
