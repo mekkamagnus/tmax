@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEditorFixture, executeTlisp, minibufferRowText, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { privateHomePerRow } from "../helpers/private-home.ts";
@@ -124,6 +124,15 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
     await s.keys(["Z"]);
     // (* 2 5) then (+ 1 1): the value of the last; the (+ 40 2) before the selection is not read
     expect(said(s)).toEqual({ state: ["visual", file(), 3, 7, [2, 9, 3, 7, "char"]], status: "=> 2", last: "[info] => 2" });
+  });
+
+  test("C-1 a selection of two lines with the anchor BELOW the cursor: the line above from the column of the end that stands on it, the line below to the column of the anchor", async () => {
+    const s = await onFile(file(), ["(+ 9 9) (* 2 5)", "(+ 1 1) 77", ""].join(NL));
+    await s.keys(["j", ...n(6, "l"), "v", "k", ...n(9, "l")]);
+    expect(state(s)).toEqual(["visual", file(), 0, 15, [1, 6, 0, 15, "char"]]); // the row proves its own setup: the anchor on the line below, at the column 6
+    await s.keys(["Z"]);
+    // (* 2 5) on the line above (the (+ 9 9) before it is not read), then (+ 1 1) on the line below (the 77 after it is not read)
+    expect(said(s)).toEqual({ state: ["visual", file(), 0, 15, [1, 6, 0, 15, "char"]], status: "=> 2", last: "[info] => 2" });
   });
 
   test("C-1 a line-wise selection reads whole lines", async () => {
@@ -454,6 +463,18 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(result.error).toBe("Undefined symbol: undefined-name-839");
       expect(result.diagnostic).toMatchObject({ file: bad, line: 2, column: 2 });
       expect(s.answer("zz-bad-839")).toBe(1); // the forms before it ran
+    });
+
+    test("C-12 a relative name is made the absolute path of the file it names: the place of its error is that path", async () => {
+      put("bad.tlisp", BAD);
+      const s = await inFolder("here.tlisp", FILE);
+      const before = process.cwd();
+      process.chdir(folder());
+      try {
+        const result = s.ev(`(editor-eval-tlisp "(load \\"bad.tlisp\\")")`) as Record<string, unknown>;
+        expect(result.ok).toBe(false);
+        expect(result.diagnostic).toMatchObject({ file: join(realpathSync(folder()), "bad.tlisp"), line: 2, column: 2 });
+      } finally { process.chdir(before); }
     });
 
     test("C-12 a function of the file is defined at its file and its line: the fact says so, and find-definition opens the file there", async () => {
