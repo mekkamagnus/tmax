@@ -1389,10 +1389,6 @@ reportOf ctx a = do
 
 -- How long the job of an attempt had, as its reservation in the ledger says ("; its job had a deadline of 1 h");
 -- "" without one (a check; a record written before SPEC-886).
-deadlineSaidOf :: Ctx -> Attempt -> Effect String
-deadlineSaidOf _ a = pure (deadlineSaid a)
-
--- The same, pure.
 deadlineSaid :: Attempt -> String
 deadlineSaid a
   | a.deadlineMs > 0 = "; its job had a deadline of " <> Live.howLong (toNumber a.deadlineMs)
@@ -1409,13 +1405,6 @@ within open close text = case Str.indexOf (Pattern open) text of
       case Str.indexOf (Pattern close) rest of
         Nothing -> ""
         Just end -> Str.take end rest
-
--- One asking again of the ledger, in words: the request asked, how the try before ended, and the deadline
--- its job had.
-againOne :: Ctx -> Attempt -> Effect String
-againOne ctx a = do
-  deadline <- deadlineSaidOf ctx a
-  pure ("`" <> a.request <> "` (" <> againSaid a.why <> deadline <> ")")
 
 -- The askings again of the run that its LEDGER holds, in words, in the order of the ledger.
 againOfLedger :: Task -> Array String
@@ -1572,11 +1561,11 @@ standingOf ctx flags r fl wt t l d launch = do
     where
     step acc x = acc >>= \xs -> x >>= \v -> Right (xs <> [ v ])
 
-  one t s
+  one task s
     | s.state /= "failed" = pure (Right s)
     | otherwise = case map (_.kind) (find (\x -> x.name == s.name) r.steps) of
         Just (Check _) -> do
-          vE <- checkAgainOf ctx flags r fl wt t s launch
+          vE <- checkAgainOf ctx flags r fl wt task s launch
           case vE of
             Right (Just why)
               | why == verifiedAgain -> do
@@ -1684,7 +1673,7 @@ blockCauseOf ctx r wt t s = do
   where
   kind = map (_.kind) (find (\x -> x.name == s.name) r.steps)
 
-  triesOf t name = filter (\a -> Str.take (Str.length name + 1) a.request == name <> ".") t.attempts
+  triesOf task name = filter (\a -> Str.take (Str.length name + 1) a.request == name <> ".") task.attempts
 
 -- Why a step of a MODEL is asked again BY THE ENGINE, as the reservation of its next try keeps it: Nothing
 -- when the step is not one the engine asks again (a check, the documentation, a step the task controls
@@ -4191,18 +4180,36 @@ latestAsk t base = go 0 Nothing
 loopAgainSaid :: Task -> L.Loop -> Array String
 loopAgainSaid t l
   | l.again <= 0 = []
+  -- The limit of tokens in flight ended the asking before (#739): said as it always was.
+  | loopAtLimit t l =
+      [ "`" <> L.baseId l <> "` was ended by its limit of tokens in flight and is asked again (" <> show l.again <> " time" <> (if l.again == 1 then "" else "s")
+          <> " so far): the next asking is `"
+          <> L.requestId l
+          <> "`, bounded at "
+          <> show l.limit
+          <> " tokens"
+      ]
+  -- The engine asked it again because its try did not stand (SPEC-886).
   | otherwise =
       [ "`" <> L.baseId l <> "` is asked again (" <> show l.again <> " time" <> (if l.again == 1 then "" else "s")
-          <> " so far): the last asking ended as " <> lastEnded
+          <> " so far): the last asking ended as " <> loopLastEnded t l
           <> "; the next asking is `"
           <> L.requestId l
           <> "`"
           <> (if l.limit > 0 then ", bounded at " <> show l.limit <> " tokens" else "")
       ]
-  where
-  lastEnded = case latestAsk t (L.baseId l) of
-    Just a | a.state == "settled" -> endSaid a.exitCode
-    _ -> "not settled"
+
+-- Whether the limit of tokens in flight ended the last asking of the phase's job (#739).
+loopAtLimit :: Task -> L.Loop -> Boolean
+loopAtLimit t l = case latestAsk t (L.baseId l) of
+  Just a -> a.state == "settled" && a.exitCode == 125
+  Nothing -> false
+
+-- How the last asking of the phase's job ended ("" when it left none).
+loopLastEnded :: Task -> L.Loop -> String
+loopLastEnded t l = case latestAsk t (L.baseId l) of
+  Just a | a.state == "settled" -> endSaid a.exitCode
+  _ -> "not settled"
 
 -- The answer of a job, by its stage and its attempt ("" when it left none).
 answerAt :: Ctx -> String -> Int -> Effect String
@@ -4379,7 +4386,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
           pass
 
   -- Why a job of the loop is asked again (SPEC-886): the try before did not finish the work.
-  againLead ctx l
+  againLead l
     | l.again <= 0 = pure ""
     | otherwise = do
         tE <- readLedger ctx
@@ -4644,7 +4651,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
   launchJob l stage role title promptE wt' settled = orStopM promptE \body -> do
     -- A job the engine asked again is told FIRST how the try before ended (SPEC-886), and every job how long
     -- its try is.
-    lead <- againLead ctx l
+    lead <- againLead l
     let
       prompt = lead <> body <> timeTold ((argsOf flags fl wt' role "").deadlineMs)
     fileE <- writePrompt ctx stage l.round prompt
@@ -4654,7 +4661,7 @@ runLoop ctx flags r fl wt checkName after = orStopM (readLoop ctx) \l0 -> do
         log ("round " <> show l.round <> ": a job of a model, " <> stage <> ", role " <> roleName role)
         args <-
           if l.limit > 0 then do
-            log ("the limit of tokens in flight of this job: " <> show l.limit <> " (kept from the asking before of `" <> L.baseId l <> "`)")
+            log ("the limit of tokens in flight of this job: " <> show l.limit <> " (asked again: `" <> L.baseId l <> "`)")
             pure ((argsOf flags fl wt' role file) { maxTokens = l.limit })
             else jobArgs ctx stage (askedWhy l) flags fl wt' role file
         Job.job ctx (loopRequest flags fl stage (askedWhy l) (L.requestId l) "delegate" title role) args false settled
