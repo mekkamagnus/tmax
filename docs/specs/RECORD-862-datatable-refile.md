@@ -512,3 +512,32 @@ subshell). **The runs alone of the last compare are MADE AGAIN with the fixed to
 and on the tree of main `34904728`: every name red in the suite of c4 that is not in the baseline — the 17
 of a7's list and the row of the ceiling (now green on the branch by its fix) — each on the branch and on
 main; their lines follow under "The runs alone, made again".
+
+**The runs alone, made again with the fixed tool** (`a8-alone.log`, under the lock from 07:31:45 to 07:49:18,
+on `60cbc1011` and on the tree of main `34904728`; every name red in the suite of c4 that is not in the
+baseline, and the row of the ceiling): **28 runs — 14 files on two trees; 27 green on BOTH trees; one red.**
+- Green on both trees, the same count on each: `alt-chord-399` 40, `at-point-popup-client-807` 9,
+  `completion-at-point-client-807` 13, `confirm-empty-answer` 14, `frame-terminal-size` 11,
+  `key-names-448` 14, `process-ops` 5, `repl-completion-client-839` 10, `repl-long-value-client-839` 4,
+  `scratch-buffer-805` 8, `test-suite-contracts` 2, `tlisp-reference-469` 30. The 17 names of a7's list were
+  the load of the suite.
+- `interactive.test.ts`: **9 pass, 0 fail on the branch (its ceiling at 301, `ec50c1a0e`) and 9 pass, 0 fail on
+  main (main's own file, the bound 300, 299 commands).** The two trees hold different bounds and each run
+  passed with its own file: **the proof that the fixed tool runs in the tree it names.**
+- **The one red: `hscroll-497-client.test.ts` — the BRANCH 23 pass, 1 fail; main 24 pass, 0 fail, in the same
+  run.** The row: "#497 — the real client … > tab-rows (a tab: the whole row, as Neovim draws it …)". What it
+  received (`a8-alone-branch-hscroll-497-client.test.ts.log`): `no gutter of 4 cells on the row of the cursor;
+  the row: "--NORMAL--L1 C1 [text] (Indent Wiki WikiC Ln)"` — the helper read the STATUS LINE as the row of
+  the cursor: a frame the client drew before its first screen, a start-up race of the real client. Not a
+  wrong cell. Read before it is called chance: the piece changes ONE file of `src/` (the module of the
+  datatable) and adds no mode, no key outside its buffer-local keymap, no hook at load and no timer — nothing
+  a client's first frame carries; and the file is not the piece's. The readings of that file ALONE on the
+  branch, run by run (the "main" lines before a8 were the branch a second time — see the correction above;
+  the branch lines are readings of the branch): a3 23/1 (the row `tab-wrap-after-g$`: the same helper, a
+  wait that ended on the wrong frame), a4 24/0, a6 24/0, a7 24/0, a8 23/1 (`tab-rows`). **Red twice in
+  five readings alone on the branch**, each time a row of the real client's start. **In the full suite of c4
+  the FILE of #497 holds seven red rows: five AS ON MAIN** (in the baseline of `ce3bf118`: `tab-ts4-g$`,
+  `tab-ts4-zl`, `tab-ts4-zs`, `tab-zl`, `wrap-after-scroll`) **and two NEW** (`tab-g$-cut`,
+  `tab-ts4-gM`), which ran alone and are green on both trees (a7: the file 24/0; a8: the file 24/0 on main).
+  The row `tab-rows` itself is not among the red of c4. A second reading on both trees is made (a9; its
+  line follows).
