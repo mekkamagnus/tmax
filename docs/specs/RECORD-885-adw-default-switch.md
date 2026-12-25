@@ -40,14 +40,76 @@ Each line: what was measured, by what command, what was observed. The output of 
 
 ## The building
 
-Written as the piece is built: one line by part, the row that was red on the tree before and
-green after.
+Written as the piece was built (2026-12-25, 01:19 to 09:36). One line by part: the row that was red on the tree
+before, and what the rows found on the way. The logs are under `GRADE/s10/` of the tab (not committed); each
+number below is read from its log.
+
+| # | The part | Red on the tree before | What the rows found on the way |
+|---|---|---|---|
+| B-1 | **The door**: `adws/engine/src/ADW/Launch.purs` (PureScript), two host primitives (`runStatus`, `runInherit`), the dispatch, the bundle | `adw-gate: unknown command launch`, exit 2, on the bundle of `main` (`b0ee525d2a26`), read by hand at 01:57. `Test.ADW.Launch` did not compile: 13 cases. | Five defects before the first green run of the command. (a) The profile refused `--check-verify`: it was read against the bare names of the checks. (b) `withProfile` gave the flags the caller had already given and skipped the rest. (c) A dry run by hand showed every flag twice: the start put the words of the builder in front of the function that already returns them. (d) The profile's checks were given to a planning, which has none: `--plan` was refused by the engine. A check goes only to the recipe that has it (`flagsForRecipe`, 5 cases). (e) A planning was never told that its description was a file that is there: `--plan <a specification>` ran the planning on its path as if it were a description. |
+| B-2 | **Every caller through the door** (`test/unit/adw-default-switch.test.ts`, 29 rows) | On the tree before the callers were switched, 25 red and 5 green (`switch-run-1.log`, 02:02): the copy of the tree said that `adws/adw-launch.ts` was read by each caller. On the bundle of `main`, with every other part built, 23 red and 6 green (`red-first-2.log`, 02:33): the six that read no bundle. | An expectation on the words of the old launcher (it quotes each word and names the script it resolved); `flow.json` holds a check for each name a recipe can have, with an empty command for those not given; the folder of the baseline is said from the root of the checkout as the profile names it; a row that changed branch in its source lost the profile with the commit of the side branch. Under Bun 1.3.9 the row of tmux was red: the row started the door with the first `bun` of the PATH and asserted the Bun of the test process; the door names its own executable — the row was wrong, the door was right (fixed: a command is started with `process.execPath`). |
+| B-3 | **The check of a round** (`scripts/adw-verify.ts`; `test/unit/adw-verify.test.ts`, 10 rows) | 6 red on the first script (`verify-run-1.log`), 4 on the second, 1 on the third; 0 on the fourth (`verify-run-4.log`). | (a) The witness ran in the folder of the run, not in the detached worktree: it would have read the code of the fix and found no witness. (b) `Ran 1 test across 1 file` is singular, where the reader of the pilot asked for `tests`: a fix of one test had no witness. (c) A link a killed check left was never removed; and `.gitignore` named `node_modules/`, a folder only, so a link left behind was seen by git and would have entered a candidate. |
+| B-4 | **The lists and the wrapper** | `adws/engine/tests.txt` was not there (ENOENT); `test:adw` was every file `adw-*`. | A list read with its lines of comment gave 49 names: a list is read without the lines that begin with `#`. |
+| B-5 | **The switch at the door of the old runner** (`adws/adw-forward.ts`) | The old launcher ran the old orchestrator (`[dry-run] Orchestrator command` in its words); the seven scripts were not refused. | The refusal names a script by its name, where the row asked for its path. The typecheck: a `const` arrow that returns `never` does not narrow what follows it; a function declaration does. |
+| B-6 | **The texts** | `package.json` named `adws/adw-launch.ts`; the skills named the old launcher. | Two lines of the skills named the old launcher without the setting on the line. |
+| B-7 | **The typechecks** | 3 errors (`typecheck-1.log`): two in `adw-forward.ts`, one in a row. | 0 after (`typecheck-2.log`). The scripts that no test imports are typechecked through a temporary tsconfig (`GRADE/s10/tools/tsconfig.scripts.json`), exit 0. |
+| B-8 | **The two rebases** | The suite of the first chain ran on `e82df3dc` (on `ce3bf118`); then #860 landed (`2dbfee8d`: 28 commits, 14 files, none shared with the piece). | The branch was rebased again (`d72f715e`) and the whole rule ran on that head: a second suite and a second sweep. The files of the piece are byte for byte those of the first chain (`git diff e82df3dc d72f715e -- adws scripts package.json .gitignore test/unit/adw-*` is empty). |
+
+**Slips of the tab while it built (each said as it happened; none changed a file of the repository).**
+
+- Two scratch files straight in `/tmp` at about 01:30 (M-18): removed at once by their exact names.
+- **Two calls of mine reached the real tmux** (the block of 02:18 of `ADW056-HANDOFF.md`). At 02:02:49 three
+  rows of the new file (their stand-in was named `fake-tmux`, so it stood in for nothing): two sessions were
+  made, `tmax` and `dev`, each of which ran one flow with the stand-in of the model on a private source; no
+  model was called; and I killed both by name at 02:04:35, against the rule of 2026-12-17 ("kill nothing: the
+  decision is the lead's"). At 02:17:04 a tool run by hand (`GRADE/s10/tools/try-baseline.ts`) did the same with
+  no stand-in at all: it started a tmux server (pid 96409) in which the configuration of the user restored eight
+  sessions; I read what it held, wrote it in the handoff, told the lead, and killed nothing. The lead ended that
+  server at 02:55 and wrote: "ended by you against the rule; said, and not repeated … Nothing more is asked of
+  you on it." The stand-ins are now `tmux`, `claude` and `codex` under their own names in
+  `adws/engine/fixtures/launch/bin/`, first on the PATH of every command of the file. The lesson is in
+  `docs/learnings.md`.
+- In the same run of 02:02, a row that types an old entry script by hand started the old runner once in this
+  worktree (before the guard existed): its plan stage failed at once ("PROJECT_ROOT is already inside a git
+  worktree"), no model was called (the CLIs were stand-ins), and it wrote `agents/01MAMKGKJ9/` under `agents/`
+  of this worktree; the tripwire of the file said so, and the folder was removed at 02:05:16 by its exact literal path.
+- A log written under a wrong name by a command whose first part had failed (`adws/engine/.build`): removed by
+  its exact name. A `git cherry-pick` given a flag it does not take left the head detached on an older commit:
+  the branch was taken again, nothing was lost. Three headings written with a time ahead of the clock:
+  corrected to the time the clock gave.
 
 ## Evidence (written once, at the end)
 
-- **Full unit suite:** —
-- **Sweep:** —
-- **Typechecks:** —
-- **PureScript tests:** —
-- **The files of the engine under both Buns:** —
-- **Landing:** —
+- **Full unit suite:** on the head that lands, `d72f715e` (on main `2dbfee8d`), 10,430 tests across 518 files,
+  **28 fail**: **20 as on main** (the baseline of `ce3bf118`, the merge base before the last rebase: no baseline
+  of `2dbfee8d` is there, and none was made), **8 new**, 12 gone. The eight are in six files the piece does not
+  touch (`reconnect-tui`, `alt-chord-399`, `hscroll-497-client`, `completion-at-point-client-807`,
+  `key-names-448`, `apropos`); each file was then run ALONE on the branch and on a tree of main at `2dbfee8d`:
+  **116 rows green on the branch and 116 on main, none red on either** — rows of a whole run under a load (the
+  load averages read 24 and 40 at the end of the suite); three of them are rows the landing of #860 met the
+  same way (`RECORD-860`, "rows of load in the suite"). Before the last rebase, on `e82df3dc` (on `ce3bf118`):
+  10,379 tests across 517 files, 21 fail: 20 as on main, 1 new (`run-bounded`, a row of chance: green alone on
+  both trees), 12 gone. Log: `GRADE/056/trial-stop/suite-ps10b-landing-unit.log` and
+  `GRADE/s10/landing/alone-six.out`.
+- **Sweep:** on `d72f715e`, 68 passed, 1 failed: `eval-47-tabs-viewport-misc.yaml` ("when run inside the tmax
+  repo the github remote resolves") — the known failure. On `e82df3dc`: 67 passed, 1 failed (the same). Log:
+  `GRADE/056/trial-stop/suite-ps10b-landing-sweep.log`.
+- **Mutations:** `none`: the engine's own pieces go by their way of work (no grading round, no coach, no walk) —
+  the order of the tab, `ADW056-ORDER.md`.
+- **Typechecks:** `bun run typecheck` exit 0 three times (before the commits, under the take at 03:40, and on
+  `d72f715e` at 08:32); the scripts through the temporary tsconfig exit 0.
+- **PureScript tests:** 306 of 306 (293 on main and 13 of the door), twice (02:10 and under the take).
+- **The files of the engine under both Buns** (22, each alone, under the take, on `0795b461`): under Bun 1.4.5,
+  21 green and `adw-workspace` 15 pass 1 fail (its row of the date, red on main too); under Bun 1.3.9, 20
+  green, `adw-workspace` the same row, and `adw-default-switch` 28 pass 1 fail (the row of tmux, B-2). Alone
+  with the default limits: `adw-flow` 108 of 108 under each Bun, `adw-live` 14 of 14, `adw-verify` 10 of 10;
+  after the row was mended, `adw-default-switch` 29 of 29 under Bun 1.3.9 (twice) and under Bun 1.4.5.
+- **The tests of the old runner (the way back):** `bun run test:adw:typescript` 486 pass, 0 fail; the ten
+  others 182 pass, 0 fail.
+- **The test files of the delta of main** (#860: six files), each alone on `d72f715e`: 198 pass, 0 fail.
+- **Landing:** main `d72f715e` on 2026-12-25 at 09:36:44 (`2dbfee8d..d72f715e`, without force; the commit check
+  at exit 0 just before it). The comment on the issue: #507.
+- **Not made, with its reason:** a real run through the door — it waits for the lead (the user, 2026-12-25 at
+  00:55: "before you launch one, post `ADW: PILOT OF THE SWITCH`"). The sweep in the final checks of a run:
+  not in this piece (DECIDED by the user at 03:10: "Once, at landing"). The runs of the pilot through the door:
+  none; the three pilots ran by the tools of the tab.

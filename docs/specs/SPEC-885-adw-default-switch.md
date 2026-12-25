@@ -1,6 +1,6 @@
 # SPEC-885 — the default switch: every caller of the pipeline goes through the engine (RFC-056)
 
-Status: built on the branch `rfc-056-default-switch` (cut from `origin/main` `817aa0d6` on 2026-12-25), in its proofs; the evidence of the end is in the record
+Status: landed on main `d72f715e` on 2026-12-25 at 09:36 (no grading round: the way of work of the engine's own pieces); the evidence of the end is in the record
 
 The fixed part of step 10 of the order of the engine (`ADW056-ORDER.md`, not committed). The
 history and the measures are in the record file: `RECORD-885-adw-default-switch.md` beside this
@@ -216,6 +216,8 @@ are in the record, "Measured before round 1".
   user left open, RFC-056 section 7).
 - **The runner of a file that ends a file at 600 s with no word and does not check its root** (#890).
 - **The final checks of a run still run in the live worktree** (#895).
+- **Rows of a whole run under a load**, met at the landing in files the piece does not touch (each green alone on both trees): the eight names of the suite of `d72f715e` (RECORD-885, Evidence) and the row of `run-bounded` of the suite of `e82df3dc`.
+- **One hold not explained**: under Bun 1.3.9, at 06:03 on 2026-12-25, the planning of the row of tmux of `adw-default-switch.test.ts` ended HELD (exit 6) once in a run of the whole file; three runs after were green. The row carries the last words of the door since, so that a hold says its reason.
 - **The deadline of a job is typed**, not measured (#843); the estimate of a step stays 100,000
   tokens (#845).
 
