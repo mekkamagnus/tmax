@@ -726,3 +726,26 @@ The first real issue through the door of the engine stopped three times in an ho
 9. **A row that pins a rule is rewritten when the rule changes, on its own purpose.** Thirteen rows of `adw-flow.test.ts` pinned "a failed job blocks until `--retry`". The rows that need a run standing at its check give it a baseline (the failure is then one main has not, which the engine does not ask again); the rows that need a step that failed with a try left use a class that stays. A row keeps its purpose and changes its setup; none was deleted.
 
 **Rule:** a new behaviour is read on the rows that were there before it is trusted; a script that edits puts back in a `finally`; a mutant that leaves the build as it was is no mutant; and a machine under a heavy load tells nothing about a red.
+
+## A sweep never takes the lock from inside a take (2026-12-26, the tab `work-rfc056-adw-engine`, SPEC-886)
+
+My take of the lock of the machine ran a script of the landing which ran the sweep through the tool of the chains
+before it (`GRADE/056/trial-stop/suite-of-tree.ts`). That tool takes the lock ITSELF (`scripts/heavy-run.ts take`
+is the first thing it does): inside my take it waited, from 02:27 to 03:26, for the lock its own parent held. Four
+takes starved behind it, on three tabs. The lead saw it and wrote it in the order; I ended the nested take by its
+pid (its start time and its label read first), the sweep was said "failed (143)", and the sweep was queued as a
+take of its own.
+
+1. **A take is taken ONCE, at the top of a chain, and nothing under it takes the lock again.** Before a chain is
+   queued, every script it calls is read for `heavy-run.ts take`: the top alone may name it. A tool that takes the
+   lock itself (`suite-of-tree.ts`, `scripts/main-baseline.ts make`) is a chain of its own, never a step of one.
+2. **A waiting take inside a take is a deadlock, not a slow run.** `heavy-run status` shows the holder AND the
+   queue: when a queued take's worktree is the holder's and its time began under the holder, that is it. The
+   nested one is ended first (its pid, its start time read); the chain under the parent then says its step failed
+   and ends by itself; the parent releases. The run that was cut is queued again at the END of the queue.
+3. **A lock held for an hour with no progress is read, not waited for.** My chain ran from 01:19 and I did not
+   look at it between 01:03 and 03:28. A take that waits on something has a line in its output (`waiting behind …`);
+   the background command of a session is read while it runs, not only when it ends.
+
+**Rule:** `scripts/heavy-run.ts take` is typed by the command that IS the heavy run, once; what runs under it
+takes no lock; and a nested take is ended at once when it is seen.
