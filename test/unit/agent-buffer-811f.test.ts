@@ -1081,14 +1081,19 @@ describe("#811 piece 5 — through the REAL client", () => {
       const buffer = await made.openThrough();
       expect(rowsOf(buffer).some((row) => /claude\s+idle/.test(row))).toBe(true);
       client.write("n");
-      await sleep(300);
-      const before = client.frame().text.match(/L\d+ C\d+/)?.[0];
+      // the mode line is read on a WHOLE frame (the client redraws only the rows a change touched, and clears the
+      // screen before a whole frame: read while a redraw is in flight, the frame has no mode line yet — seen once
+      // in the full suite, under its load)
+      let mark = client.mark();
+      const afterN = await client.waitForFrame(() => true, "the frame after n", mark, 15_000);
+      const before = afterN.text.match(/L\d+ C\d+/)?.[0];
       expect(before).toBeTruthy();
       // the screen of a turn at work is fed to the terminal of the daemon (the daemon is this process)
+      mark = client.mark();
       managerOf((server as unknown as { editor: Editor }).editor).get(agent)!.feed(screenOf(AT_WORK));
       // the title of a turn at work: the row reads working on the screen of the client with no key pressed
-      await waitFor(async () => rowsOf(client.frame()).find((row) => /claude\s+/.test(row))?.trim() ?? "", (row) => /claude\s+working/.test(row), "the row working on the screen of the client", 15_000);
-      expect(client.frame().text.match(/L\d+ C\d+/)?.[0]).toBe(before);
+      const drawn = await client.waitForFrame((f) => /claude\s+working/.test(rowsOf(f).find((row) => /claude\s+/.test(row))?.trim() ?? ""), "the row working on the screen of the client", mark, 15_000);
+      expect(drawn.text.match(/L\d+ C\d+/)?.[0]).toBe(before);
     } finally {
       await evalIn('(editor/agents/buffer/agent-timer-stop)');
       await client.stop();
