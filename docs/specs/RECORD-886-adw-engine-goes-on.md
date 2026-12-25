@@ -34,14 +34,48 @@ by `GRADE/886/tools/measure.ts` (not committed; its output is `GRADE/886/measure
 3. **The retries.** Both were typed by a hand, and each cost a wait of the lead: 19:12 to 19:17,
    and 19:39:59 to 19:57:08 (seventeen minutes with the run idle).
 4. **Not the same defect as the reservation** (M-5): the estimate of a step is #845 and #843.
+   Corrected on the word of the lead at 20:25 ("the reservation is part of that record"): the TIME a
+   job of a model reserves is its deadline where no estimate is given (C-21, Q-5); the estimate in
+   tokens and the time a check reserves stay #845 and #843.
+
+### Told by the lead after the measure, and measured again
+
+| M | Measure | Found |
+|---|---|---|
+| M-11 | `fix.2`, the same job with sixty minutes typed on the resume (told at 20:25) | ended well by itself at 20:13:40: 991,759 ms, 5,688,716 tokens, exit code 0; its reservation: 1,200,000 ms and 100,000 tokens. |
+| M-12 | The third stop of the run (#911, told at 20:57): `verify.1` | `reserved as record 9 (1 call, 600000 ms, 1 tokens)`; 1512 s; exit code 1; `key-names-448`: one row past 30000 ms; "the tests of the fix did not end on the code before it (exit 137)". |
+| M-13 | What sent the 137 of the witness (`receipts/verify.1.log`, `scripts/adw-verify.ts`) | the bound of FIFTEEN MINUTES of the check itself: `run([…], Math.max(MINUTE, Math.min(deadline - Date.now(), 15 * MINUTE)))` and its timer `proc.kill(9)`. The witness began at 20:23:51 and the check ended at 20:38:53: fifteen minutes and two seconds. Nobody else sent it. |
+| M-14 | What the recipe `bugfix` had to judge a failure by | nothing: the door dropped `--check-alone` (a graded run alone) and wrote no baseline (a graded run alone). `ADW.Flow.extraChecks`, `ADW.Launch.baselineFor`. |
 
 ## The rounds
 
-(none yet)
+None: the piece has no grading round. The block of the lead of 20:04 says "A CODE piece: bar 9",
+and the order of this tab says, on the word of the user of 2026-12-12 (its line 34: "The lead does
+not change it"), that the pieces of the engine go with NO grading round, no coach, no subagent;
+focused tests, both Buns, the tests of PureScript, `bun run typecheck`; and a report in the pane.
+The word of the user stands, as it did for the engine's pieces before this one (RECORD-885). What
+stands for a round is under Evidence: every row red on the engine of main and green on the piece,
+and the mutants killed.
+
+A defect found while the piece is built is written here, as it was found:
+
+1. **The first review of every graded row was asked again.** On the built bundle the rows of
+   `adw-flow.test.ts` showed `review.1.2` asked again because `review.1` "crashed (exit code 0)":
+   `tryEndOf` gave every code a class, and 0 fell to `Crashed`. Fixed (`askedAgain 0` is false, and
+   the row "ended well: asked again by nobody" is in `Test.ADW.Flow`), before any of it reached a
+   run. Found by the rows that were there, not by a row of the piece.
+2. **A check named a deadline of twenty minutes** (`requestOf` gave the default to every kind of
+   step). Fixed: a check names none.
+3. **`flow status --json` printed a line of prose before its JSON** (the line of a check judged by
+   name). Fixed: that line is for a command that works in the run alone.
+4. **A first try that slept slept again at the second**: the stand-in slept before it wrote its line
+   of the echo, so its deadline ended it and the next try read no line before it. The stand-in, not
+   the engine: it sleeps after the echo now.
 
 ## Evidence of the end
 
-(none yet)
+(written at the end: the rows red on main and green on the piece, the mutants, both Buns, the
+typechecks, the landing)
 
 ## The slips of the tab
 
@@ -49,3 +83,13 @@ by `GRADE/886/tools/measure.ts` (not committed; its output is `GRADE/886/measure
   command through a variable of the shell (`rm -f /tmp/measure-886-tail.$$`). The file was its own
   and nothing else was touched (`ls` read: nothing left), and it is against the rule of the exact
   literal name (CLAUDE.md, the rule table). Not repeated.
+- 20:30: a stray `cat > GRADE_NEEDED` in a command of mine waited on its input for two minutes and
+  was stopped; the empty file was removed by its literal name.
+- 20:30 to 20:40: four scratch files were made straight under `/tmp` (`spec886-splice.ts`,
+  `spec886-research-block.purs`, and two more), each removed by its literal name in a command of
+  its own. The scratch of the piece lives under `GRADE/886/tools/` since.
+- 22:39: `head -n -1` (a flag of GNU) on this machine printed nothing, and the command after it
+  wrote a file of 19 lines over `test/unit/adw-flow.test.ts` (3,339 lines). Nothing was lost: the
+  file was read back from the commit `449ea05c` and the five edits not committed yet were applied
+  again from their file. **A text is never rewritten from the output of a command nobody read**: the
+  lesson of #829 (its point 6) again, in another shape.

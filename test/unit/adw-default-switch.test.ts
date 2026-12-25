@@ -330,26 +330,29 @@ describe("the default switch (SPEC-885, RFC-056): every caller goes through the 
     expect([refused.code, refused.all]).toEqual([2, expect.stringContaining("the recipe `research` has no check: --check-alone is refused there")]);
   });
 
-  t("SPEC-886: through the door a run KEEPS the flags of a job the profile gives, with its baseline and its row alone: a resume typed on the engine alone gives them again", () => {
+  t("SPEC-886: through the door a run KEEPS the flags of a job the profile gives, with its baseline and its row alone; a resume typed on the engine gives them again", () => {
     const b = source();
-    profile(b, { "--time-ms": "7200000", "--deadline-ms": "3600000", "--check-verify": "false", "--check-alone": "bun row.ts {file} {pattern}" }, { baseline: b.caps });
+    const still = { ADW_SWITCH_MARKER: MARKER, FAKE_MODEL_FAIL: "1", FAKE_MODEL_EXIT: "3" }; // the research names another model: a class that stays
+    profile(b, { "--time-ms": "7200000", "--deadline-ms": "3600000", "--check-alone": "bun row.ts {file} {pattern}" }, { baseline: b.caps });
     baseline(b, b.base, []);
-    const first = door(["--foreground", "--recipe", "bugfix", "fix the count", "--issue", "7", "--repo", b.src, "--agents-dir", b.agents, ...COMMON], { env: { ADW_SWITCH_MARKER: MARKER } });
-    expect([first.code, started(b)]).toEqual([1, true]); // its check fails, where nothing in the profile tells a row of load from one of logic: three tries, then it blocks
+    const first = door(["--foreground", "--recipe", "bugfix", "fix the count", "--issue", "7", "--repo", b.src, "--agents-dir", b.agents, ...COMMON], { env: still });
+    expect([first.code, started(b)]).toEqual([1, true]); // blocked at its first step, a class the engine does not ask again
     const run = workspaceOf(b);
     const flow = JSON.parse(readFileSync(join(run.dir, "flow.json"), "utf8"));
     expect(flow.job).toEqual([{ k: "--quota-deadline-ms", v: "5000" }, { k: "--deadline-ms", v: "3600000" }]); // the quota deadline of COMMON, and the deadline of the profile
     expect(flow.checks.map((c: { name: string }) => c.name)).toEqual(["verify", "alone"]);
     expect(existsSync(join(run.dir, "baseline.txt"))).toBe(true); // not graded, and it keeps the baseline of main
-    expect(first.all).toContain("asked again by the engine in this run: 2:");
+    expect(first.all).toContain("asked again by the engine in this run: none");
     // The reservation of the first job of a model: the deadline of the profile, and what it reserves.
-    const records = readdirSync(join(run.dir, "p2-task", "ledger")).sort().map((f) => JSON.parse(readFileSync(join(run.dir, "p2-task", "ledger", f), "utf8")));
-    expect(records.find((e) => e.kind === "reserved" && e.request === "research.1")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
-    // A resume typed on `flow` (the way a block names), with no flag of a job: the kept deadline reaches the job.
-    const again = cmd(["bun", BUNDLE, "flow", "resume", "--id", run.ws, "--run", run.run, "--agents-dir", b.agents, "--retry", ...COMMON], { env: { ADW_SWITCH_MARKER: MARKER } });
-    expect(again.code).toBe(1); // the check fails again: its tries were spent before
-    const all = readdirSync(join(run.dir, "p2-task", "ledger")).sort().map((f) => JSON.parse(readFileSync(join(run.dir, "p2-task", "ledger", f), "utf8")));
-    expect(all.filter((e) => e.kind === "reserved" && e.stage === "verify").every((e) => e.deadlineMs === 0)).toBe(true); // a check names no deadline
+    const ledger = () => readdirSync(join(run.dir, "p2-task", "ledger")).sort().map((f) => JSON.parse(readFileSync(join(run.dir, "p2-task", "ledger", f), "utf8")));
+    expect(ledger().find((e) => e.kind === "reserved" && e.request === "research.1")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
+    // A resume typed on `flow` (the way a block names), with no flag of a job: the kept deadline reaches every job after.
+    const again = cmd(["bun", BUNDLE, "flow", "resume", "--id", run.ws, "--run", run.run, "--agents-dir", b.agents, "--retry", ...COMMON], { env: { ADW_SWITCH_MARKER: MARKER, FAKE_MODEL_REPORTS: "glm-5.4" } });
+    expect(again.code).toBe(0); // DONE: the research again, the fix, the check, the review
+    const jobs = ledger().filter((e) => e.kind === "reserved" && e.rkind === "delegate");
+    expect(jobs.map((e) => e.request)).toEqual(["research.1", "research.2", "fix.1", "review.1"]);
+    expect(jobs.every((e) => e.deadlineMs === 3600000)).toBe(true);
+    expect(ledger().filter((e) => e.kind === "reserved" && e.rkind === "check").every((e) => e.deadlineMs === 0)).toBe(true); // a check names no deadline
   });
 
   t("no file of the TypeScript runner is read through the door: after every caller ran in the copy, no file had said so", () => {

@@ -3151,9 +3151,9 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(reservationOf(b, "patch.2")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
     expect(reservationOf(b, "review.1")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
     // The committed ledger says it too.
-    const settledLines = lines(committed(b)).filter((l) => l.includes('"result":"settled"'));
-    expect(settledLines.length).toBeGreaterThan(0);
-    for (const l of settledLines) expect(l).toContain('"deadline-ms":3600000'); // what the reservation said, in the committed record
+    const withDeadline = lines(committed(b)).filter((l) => l.includes('"deadline-ms":3600000')); // what the reservation said, in the committed record
+    expect(lines(committed(b)).length).toBeGreaterThan(0);
+    expect(withDeadline.length).toBe(lines(committed(b)).length);
     // A flag typed at the resume wins.
     const t = source();
     const { box: c } = startWith(t, [...PATCH, ...TWO_HOURS, "--deadline-ms", "3600000"], still);
@@ -3348,7 +3348,7 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     const s = source();
     // Every role fails its first two tries and answers after; the review has no answer that stands after them.
     script(s, { build: ["", "", "version two\n"], verdict: ["", "", ""] });
-    const { box: b, r } = startWith(s, GRADED, gradedEnv(s, { FAKE_MODEL_FAIL_FIRST: "2" }));
+    const { box: b, r } = startWith(s, GRADED, gradedEnv(s, { FAKE_MODEL_FAIL_FIRST: "2", FAKE_MODEL_FAIL_FIRST_BY_ROLE: '{"verdict":3}' }));
     expect([r.code, r.all]).toEqual([1, expect.stringContaining("is BLOCKED (review-failed): the request `review.1.3` did not end well: it failed: the CLI said the job did not succeed (exit code 1); it was asked again 2 time(s) by the engine, and no try remains")]);
     expect(r.all).toContain("asked again by the engine in this run: 4: `patch.2` (the try before it failed; its job had a deadline of 20 min); `patch.3` (the try before it failed; its job had a deadline of 20 min); `review.1.2` (the try before it failed; its job had a deadline of 20 min); `review.1.3` (the try before it failed; its job had a deadline of 20 min)");
     expect(reserved(b)).toEqual(["patch.1", "patch.2", "patch.3", "verify.1", "review.1", "review.1.2", "review.1.3"]);

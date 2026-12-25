@@ -45,8 +45,11 @@ const before = echo && existsSync(echo) ? readFileSync(echo, "utf8").split("\n")
 const answers: string[] = script[role] ?? [];
 const answer = answers[before] ?? "";
 
-// Whether this try fails: the script says every try does, or it is among the first tries of its role that do.
-const failing = process.env.FAKE_MODEL_FAIL === "1" || before < Number(process.env.FAKE_MODEL_FAIL_FIRST ?? "0");
+// Whether this try fails: the script says every try does, or it is among the first tries of its role that do
+// (FAKE_MODEL_FAIL_FIRST; FAKE_MODEL_FAIL_FIRST_BY_ROLE, a JSON object by role, says another number for a role:
+// the build answers after two tries and the review never does).
+const failFirstOf: Record<string, number> = JSON.parse(process.env.FAKE_MODEL_FAIL_FIRST_BY_ROLE ?? "{}");
+const failing = process.env.FAKE_MODEL_FAIL === "1" || before < Number(failFirstOf[role] ?? process.env.FAKE_MODEL_FAIL_FIRST ?? "0");
 
 // FAKE_MODEL_TOUCH=<file>      a review (a verdict or a coach) changes that file BEFORE it answers: a hand that edits the
 //                              checkout of the run while a review goes (the tests of the frozen checkout)
