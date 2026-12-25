@@ -71,11 +71,88 @@ A defect found while the piece is built is written here, as it was found:
 4. **A first try that slept slept again at the second**: the stand-in slept before it wrote its line
    of the echo, so its deadline ended it and the next try read no line before it. The stand-in, not
    the engine: it sleeps after the echo now.
+5. **At the third try of a class that stays, the block offered `--retry` "for an attempt 4 of 3"**
+   (`blockCauseOf`, a text of the piece). A row of #519 saw it when the whole file of the flow ran
+   on 2026-12-26 at 00:07. Fixed: the way says the tries are spent, and names no `--retry`.
+6. **A mutant that "survived" twice was no mutant.** It rewrote the first line of a function of two
+   lines (`needsBaseline`), and the line after made it true again. The script says now when a
+   mutant leaves the bundle as it was, and that mutant is defined on the whole of its function.
+7. **The script of the mutants died on a path it could not read** (`scripts/adw-verify.ts`) after
+   its last mutant was built: the bundle in the tree was the mutant's, and the commands after it
+   read it. Their outputs were void and ran again. The script puts every source back and builds
+   the bundle again in a `finally` now, and writes its summary whatever comes.
 
 ## Evidence of the end
 
-(written at the end: the rows red on main and green on the piece, the mutants, both Buns, the
-typechecks, the landing)
+### What the piece is
+
+The branch `engine-goes-on`, rebased on main `34904728` (the landing of #839 item 6) without a
+conflict. Its two commits of work in progress were squashed into the commit they belonged to, on a
+branch built by cherry-picks whose tree was compared equal with the old head (`git diff --stat`
+empty). Fourteen commits, then five of tests and documents: `490b0fff` (the spec and this record),
+`e92b21b2` (the flags of a job kept; a research read by what it holds), `299b9f45` (the witness of
+`adw-verify`), `07d02ed2` (the engine), `b8401fd9`, `e66bce83`, `1e2662ba`, `3ec1c00d`, `75f9654b`,
+`040be7c3`, `2f3327d1`, `8a29cd26`, `94c4562f`, `aa83f74a`, `1b454d87` (the learnings), `ba29e44b`
+(bounds of three rows), `a92753f7` (the rows of the live reporting and of the open status). A
+rebase renames a commit: the shas the blocks of the handoff name before the rebase are those of the
+old history, kept on the local branch `engine-goes-on-keep` until the lead drops it.
+
+### The rows
+
+| Proof | Result | Where |
+|---|---|---|
+| The rows of the spec on the engine of MAIN (`0aa3d1a6`, its bundle in place) | 18 of 18 red: 16 in `adw-flow.test.ts`, 2 in `adw-default-switch.test.ts`. Two are red by their last line alone (a class that stays; a run held: guards of what main already did). | `GRADE/886/red-on-main.out` |
+| The rows of the spec on the piece, Bun 1.3.9 | 16 pass, 0 fail; 2 pass, 0 fail | `final-flow-139.out`, `final-door-139.out` |
+| The same, Bun 1.4.5 | 16 pass, 0 fail; 2 pass, 0 fail | `final-flow-145.out`, `final-door-145.out` |
+| The whole `adw-flow.test.ts`, Bun 1.4.5, under the lock | 122 pass, 0 fail | `logs/engine-145-886/adw-flow.log` |
+| The whole `adw-flow.test.ts`, Bun 1.3.9, alone with the limits of its rows, under the lock | 122 pass, 0 fail | `logs/alone-1.3.9-adw-flow-886.log` |
+| The tests of PureScript | 315 of 315 | `logs/purs-under-lock-886.log` |
+| `adw-verify.test.ts` | 11 pass, 0 fail, under each Bun | `logs/engine-145-886/`, `logs/engine-139-886/` |
+| The mutants, twelve, on the rebased head | 12 killed; the bundle built again from the tree as it is; `git status` of the engine: nothing | `mutants.out`, `mutants/*.out` |
+| `bun run typecheck`; the scripts through a temporary tsconfig | exit 0; exit 0, on the rebased head and under the lock | `typecheck-1.out`, `typecheck-2.out`, `landing/typecheck-886.out` |
+
+### What was red under the take, and what each red was
+
+The take of the lock ran from 01:19:47 to 02:24:54 on 2026-12-26 (`ba29e44b`): the 22 files of
+`adws/engine/tests.txt`, each alone through the runner, under Bun 1.4.5 and under Bun 1.3.9
+(`logs/under-the-lock-886.out`). Red in it, and read one by one:
+
+| File | Red under | What it was | Since |
+|---|---|---|---|
+| `adw-live.test.ts` | both Buns, 2 rows | two rows of the rule before: a job its deadline ended is asked again twice now (the last record in the journal is that of the third try), and the JSON of the status gains `again` and `jobDeadline` | both rows say what the engine does now (`a92753f7`); the file alone: 14 pass, 0 fail (`logs/again-adw-live-139.log`) |
+| `adw-open-status.test.ts` | both Buns, 1 row | the line of an open step says how long the deadline of its job is, after its cost | the row says so (`a92753f7`); alone: 3 pass, 0 fail |
+| `adw-workspace.test.ts` | both Buns, 1 row | its date row: it expects a creation in December 10 to 19, and the clock is past it. Nobody's: it is red on main as it is (RECORD-885, "the two rows red that are nobody's") | nothing: alone under the piece it is red the same way, 15 pass, 1 fail (`logs/again-adw-workspace-139.log`) |
+| `adw-stream-recorded.test.ts` | Bun 1.3.9 alone, 1 row | the race of an open report that RECORD-885 names as nobody's | alone under each Bun: 11 pass, 0 fail (`logs/again-adw-stream-recorded-139.log`, `logs/again-adw-stream-recorded-145.log`) |
+| `adw-flow.test.ts` | Bun 1.3.9 through the runner, 2 rows | a hold `unknown-outcome` on `patch.1` ("its child is gone and wrote no receipt") in two rows, under a load of 11: the class of chance that the comment of `waitWith` names (2026-12-14) | alone under each Bun the file is whole: 122 pass; the two rows alone: 2 pass (`again-flow-two.out`) |
+
+The tests of the OLD runner were not run under that take: the wrapper of the suite refused Bun
+1.3.9 (`Bun >= 1.4.0 is required`), and the summary said `? pass ? fail`. The tool puts the Bun that
+runs it first on the PATH now; the old runner runs under a take of its own after the sweep.
+
+### The landing, by the lighter set
+
+The lead at 23:58 on 2026-12-25: the lighter set, only when the delta of main shares no file of
+code with the piece. Measured: `0aa3d1a6..34904728` is 22 names (8 of `test/unit`, `src/tlisp`, 2 of
+`src/editor/api`, the specs and the record of #839, four manuals, one inventory); none is under
+`adws/`, `scripts/adw-verify.ts`, a row of the piece, or a document the piece changes. On the head
+`ba29e44b`, under the take (`landing/summary-886.out`):
+
+- the typechecks: exit 0; the scripts: exit 0;
+- the 8 test files of the delta of main, each alone: every one exit 0 (23, 12, 52, 5, 28, 19, 25,
+  32 rows; none red);
+- the sweep once: NOT made under that take. The tool of the chains before this piece
+  (`GRADE/056/trial-stop/suite-of-tree.ts`) takes the lock itself, and inside a take it waited for
+  the lock its own parent held (the slip below). It was ended at 03:26:16 and is queued as a take of
+  its own (`landing/sweep-886.out`).
+
+(The summary of that take prints "shared with the piece" before six names: a line of the script
+compares the delta of main with every name the branch adds since the BASE of the piece, which, on a
+rebased head, is main's own delta. The names are the specs and the manuals of #839, not files of the
+piece: the reading of the lead stands.)
+
+### The sweep and the old runner
+
+(written when their takes end)
 
 ## The slips of the tab
 
@@ -93,3 +170,21 @@ typechecks, the landing)
   file was read back from the commit `449ea05c` and the five edits not committed yet were applied
   again from their file. **A text is never rewritten from the output of a command nobody read**: the
   lesson of #829 (its point 6) again, in another shape.
+- 23:08: the script of the mutants died on a path it could not read after its last mutant was built
+  into the bundle; the commands after it read that bundle (a green run under Bun 1.4.5 and the whole
+  files). Stopped; the bundle put back from its copy and compared (the hash, `git status`); the
+  outputs void; the script repaired (defect 7).
+- 23:38 to 01:19: the take of the lock was ENDED by me before it ran (it waited for a marker that a
+  chain with a red row had written), and queued again when the rows were green. Read first: its pid
+  (20548), its start time and its label. Nothing ran under it.
+- **02:27 to 03:26: I DEADLOCKED THE LOCK OF THE MACHINE for fifty-eight minutes.** My take (pid
+  33992, taken 01:19:47) ran `landing-886.sh`, which called `GRADE/056/trial-stop/suite-of-tree.ts`
+  for the sweep. That tool takes the lock ITSELF: its take (pid 46089, since 02:27:41) waited for the
+  lock its own parent held. Four takes starved behind it (the walk and the chain of DT862, the round
+  4 of #811). The lead saw it at 03:28 and wrote it in the order. **What I did:** read the status and
+  the start time of each process; `kill 46089` (03:26:08); `landing-886.sh` said "sweep: exit 143 …
+  NO SUMMARY LINE (the run is no proof)"; the chain and the take ended by themselves at 03:26:16; the
+  sweep was queued as a take of its OWN at the end of the queue (`GRADE/886/tools/sweep-886.ts`:
+  `heavy-run.ts take -- env HOME=… TMPDIR=… TMAX_SOCKET=… scripts/run-bounded.ts -- bin/tmax-use
+  test`). **A sweep never takes the lock from inside a take.** The tool of the chains before this
+  piece is not called under a take again; the lead files the fault of `heavy-run` as an issue.
