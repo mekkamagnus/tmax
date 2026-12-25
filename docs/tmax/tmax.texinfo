@@ -542,6 +542,7 @@ behavior.
 * M-x Mode::        Execute T-Lisp functions by name.
 * The View of a Terminal::  Normal mode on the screen of a running program.
 * The List of the Agents::  The agents that run in the terminals of the editor: SPC x a.
+* The Buffer of the Agents::  The agents drawn in a buffer of their own, kept up to date: SPC x A.
 @end menu
 
 @node Normal Mode
@@ -835,6 +836,64 @@ restarts (@code{agent-reports}, in the T-Lisp reference).  The entries of
 another integration (herdr's among them) are never touched: each hook
 writes to its own socket, and a hook of tmax writes nothing outside a
 terminal of tmax.
+
+@node The Buffer of the Agents
+@section The Buffer of the Agents
+@cindex agents, buffer of the
+@cindex buffer, of the agents
+
+@kbd{SPC x A} opens the buffer @code{*Agents*} (@code{agent-buffer}), a
+drawn list of the agents that run in the terminals of the editor: one
+row by agent --- its program, its state, the name of the view of its
+terminal and the folder that terminal was opened in ---, under a first
+line that says how many agents run and what the keys do.  The buffer is
+in the major mode @code{agent-buffer-mode}: it is read-only, and it
+carries a keymap of its own, so the keys below are keys of the listing
+and the key of the editor state that is spelled the same does not run
+there; every other key is the key of the normal state.  Open it with
+@kbd{SPC x A} or @kbd{M-x agent-buffer}.  With no agent the buffer holds
+one line, which says that no agent runs in a terminal.
+
+The agents are read once, when the buffer opens, as the list reads them
+(@pxref{The List of the Agents}).  While the buffer is shown its rows
+are kept up to date without stopping the editor: a timer looks at the
+screens of the agents every second by default, reads again by its rules
+one agent whose screen, title or progress changed, and writes the rows
+when a line would change; an agent that started is on the buffer and
+one that ended leaves it.  Nothing wakes while the buffer is not the
+buffer shown: @kbd{n}, @kbd{p}, @kbd{g}, @kbd{Enter} and @kbd{k} start
+the timer again.  To read the agents at once, press @kbd{g} or open
+the buffer again.
+
+@table @kbd
+@item @key{RET}
+Show the view of the terminal of the row under the cursor
+(@code{agent-buffer-enter}): the normal state on the view, the cursor
+on its last line; @kbd{i} there gives the keys to the program.  A
+terminal that has no view gets the keys at once.  A terminal that
+ended starts nothing, and the status line says so.  On the first line
+of the buffer nothing happens.
+@item k
+End the agent of the row under the cursor (@code{agent-buffer-end}),
+after one question that names it and its folder: it asks
+@samp{End @var{agent} in @var{folder}? Type y: }.  Only @kbd{y} ends
+the terminal and every process it started; any other answer, and
+@kbd{Escape}, end nothing.  On the first line of the buffer the status
+line says @code{No agent on this line}.
+@item g
+Read the agents again now (@code{agent-buffer-refresh}): the cursor
+stays on the row of the same agent.
+@item q
+Close the buffer (@code{agent-buffer-quit}) and stop its timer.  The
+buffer that was shown when it was opened is shown again, its cursor
+where it was.
+@item n
+Move to the next row (@code{agent-buffer-next}); on the last row the
+cursor stays.
+@item p
+Move to the previous row (@code{agent-buffer-prev}); on the first row
+the cursor stays.
+@end table
 
 @node Major Modes
 @chapter Major Modes
@@ -3368,6 +3427,13 @@ of the row under the cursor is shown behind the prompt.  @kbd{Enter}
 gives the keys to that terminal and @kbd{C-g} leaves the editor as it
 was.  With no agent the status line says @samp{No agent runs in a
 terminal}.
+@item @kbd{SPC x A}
+Open the buffer of the agents (@code{agent-buffer}, @ref{The Buffer of
+the Agents}): a drawn list of the agents that run in the terminals of
+the editor, one row by agent --- its program, its state, the view of
+its terminal and its folder ---, kept up to date while the buffer is
+shown.  @kbd{q} closes the buffer and gives back the buffer that was
+shown before.
 @item @kbd{SPC x b}
 Switch to another buffer (@code{switch-buffer}): the minibuffer asks
 @samp{Switch to buffer: } and completes the name.

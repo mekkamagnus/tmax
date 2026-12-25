@@ -699,7 +699,7 @@ describe("#811 piece 2 — the reference and the inventories", () => {
     expect(section).toMatch(/the one that wrote last first/);
     expect(section).toMatch(/The agents are read once, when the list opens/);
     expect(section).toMatch(/A terminal whose agent ended is no agent and is not in the list/);
-    for (const sentence of ["Node: The List of the Agents, Prev: The View of a Terminal", "Open the list of the agents that run in the terminals of the editor", "No agent runs in a terminal", "the agents are read once, when the list opens"]) {
+    for (const sentence of ["Node: The List of the Agents, Next: The Buffer of the Agents, Prev: The View of a Terminal", "Open the list of the agents that run in the terminals of the editor", "No agent runs in a terminal", "the agents are read once, when the list opens"]) {
       expect(built.toLowerCase().includes(sentence.toLowerCase()), sentence).toBe(true);
     }
   });

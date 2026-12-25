@@ -307,7 +307,7 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
           // reload, the last, and is cut the same way.
           const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
           expect({ name, lastReference: line?.split(", ").pop() }).toEqual({ name, lastReference: "editor/commands/find-definition" });
-          text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/commands\/find-definition(\n)/, "$1").replace(/, editor\/commands\/reload(\n)/, "$1"); // the last is cut first: a module is cut with the newline that follows it // #839 p3 item 6: the module of the piece references key-bind too: cut the same way
+          text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/agents\/buffer/g, "").replace(/, editor\/commands\/find-definition(\n)/, "$1").replace(/, editor\/commands\/reload(\n)/, "$1"); // the last is cut first: a module is cut with the newline that follows it // #839 p3 item 6: the module of the piece references key-bind too: cut the same way
         }
         if (FUNCTION_PAGES_OF_426.includes(name)) {
           // the docstring of help-follow has two sentences more since SPEC-445: they are cut exactly (help-pages-445.ts)

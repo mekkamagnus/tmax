@@ -456,6 +456,7 @@ behavior.
 * M-x Mode::        Execute T-Lisp functions by name.
 * The View of a Terminal::  Normal mode on the screen of a running program.
 * The List of the Agents::  The agents that run in the terminals of the editor: SPC x a.
+* The Buffer of the Agents::  The agents drawn in a buffer of their own, kept up to date: SPC x A.
 
 
 File: tmax.info,  Node: Normal Mode,  Next: Insert Mode,  Up: Editing Modes
@@ -681,7 +682,7 @@ has nothing kept above its screen: the view shows its live screen, and
 ‘k’ on the first line sends the scroll keys to the program.
 
 
-File: tmax.info,  Node: The List of the Agents,  Prev: The View of a Terminal,  Up: Editing Modes
+File: tmax.info,  Node: The List of the Agents,  Next: The Buffer of the Agents,  Prev: The View of a Terminal,  Up: Editing Modes
 
 5.8 The List of the Agents
 ==========================
@@ -723,6 +724,62 @@ restarts (‘agent-reports’, in the T-Lisp reference).  The entries of
 another integration (herdr's among them) are never touched: each hook
 writes to its own socket, and a hook of tmax writes nothing outside a
 terminal of tmax.
+
+
+File: tmax.info,  Node: The Buffer of the Agents,  Prev: The List of the Agents,  Up: Editing Modes
+
+5.9 The Buffer of the Agents
+============================
+
+‘SPC x A’ opens the buffer ‘*Agents*’ (‘agent-buffer’), a drawn list of
+the agents that run in the terminals of the editor: one row by agent --
+its program, its state, the name of the view of its terminal and the
+folder that terminal was opened in --, under a first line that says how
+many agents run and what the keys do.  The buffer is in the major mode
+‘agent-buffer-mode’: it is read-only, and it carries a keymap of its
+own, so the keys below are keys of the listing and the key of the editor
+state that is spelled the same does not run there; every other key is
+the key of the normal state.  Open it with ‘SPC x A’ or ‘M-x
+agent-buffer’.  With no agent the buffer holds one line, which says that
+no agent runs in a terminal.
+
+   The agents are read once, when the buffer opens, as the list reads
+them (*note The List of the Agents::).  While the buffer is shown its
+rows are kept up to date without stopping the editor: a timer looks at
+the screens of the agents every second by default, reads again by its
+rules one agent whose screen, title or progress changed, and writes the
+rows when a line would change; an agent that started is on the buffer
+and one that ended leaves it.  Nothing wakes while the buffer is not the
+buffer shown: ‘n’, ‘p’, ‘g’, ‘Enter’ and ‘k’ start the timer again.  To
+read the agents at once, press ‘g’ or open the buffer again.
+
+‘<RET>’
+     Show the view of the terminal of the row under the cursor
+     (‘agent-buffer-enter’): the normal state on the view, the cursor on
+     its last line; ‘i’ there gives the keys to the program.  A terminal
+     that has no view gets the keys at once.  A terminal that ended
+     starts nothing, and the status line says so.  On the first line of
+     the buffer nothing happens.
+‘k’
+     End the agent of the row under the cursor (‘agent-buffer-end’),
+     after one question that names it and its folder: it asks ‘End AGENT
+     in FOLDER? Type y: ’.  Only ‘y’ ends the terminal and every process
+     it started; any other answer, and ‘Escape’, end nothing.  On the
+     first line of the buffer the status line says ‘No agent on this
+     line’.
+‘g’
+     Read the agents again now (‘agent-buffer-refresh’): the cursor
+     stays on the row of the same agent.
+‘q’
+     Close the buffer (‘agent-buffer-quit’) and stop its timer.  The
+     buffer that was shown when it was opened is shown again, its cursor
+     where it was.
+‘n’
+     Move to the next row (‘agent-buffer-next’); on the last row the
+     cursor stays.
+‘p’
+     Move to the previous row (‘agent-buffer-prev’); on the first row
+     the cursor stays.
 
 
 File: tmax.info,  Node: Major Modes,  Next: Key Bindings,  Prev: Editing Modes,  Up: Top
@@ -3125,6 +3182,13 @@ is not started, the five that send a text start it first.
      ‘Enter’ gives the keys to that terminal and ‘C-g’ leaves the editor
      as it was.  With no agent the status line says ‘No agent runs in a
      terminal’.
+‘SPC x A’
+     Open the buffer of the agents (‘agent-buffer’, *note The Buffer of
+     the Agents::): a drawn list of the agents that run in the terminals
+     of the editor, one row by agent -- its program, its state, the view
+     of its terminal and its folder --, kept up to date while the buffer
+     is shown.  ‘q’ closes the buffer and gives back the buffer that was
+     shown before.
 ‘SPC x b’
      Switch to another buffer (‘switch-buffer’): the minibuffer asks
      ‘Switch to buffer: ’ and completes the name.  A count typed before
@@ -6177,6 +6241,8 @@ Index
 * ~/.config/tmax/tlpa/:                  Plugin System.      (line   29)
 * ADW view:                              The ADW View.       (line    6)
 * agent workflows, browsing:             The ADW View.       (line    6)
+* agents, buffer of the:                 The Buffer of the Agents.
+                                                             (line    6)
 * agents, list of the:                   The List of the Agents.
                                                              (line    6)
 * agents, report of their own:           The List of the Agents.
@@ -6202,6 +6268,8 @@ Index
 * buffer-local keymap:                   Buffers of the Tools.
                                                              (line    6)
 * buffer-switch:                         Buffer Management.  (line   25)
+* buffer, of the agents:                 The Buffer of the Agents.
+                                                             (line    6)
 * buffers:                               Buffer Management.  (line    6)
 * buffers of the tools:                  Buffers of the Tools.
                                                              (line    6)
@@ -6224,7 +6292,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 1978)
+* completion at point:                   Key Bindings.       (line 1985)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6233,7 +6301,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1946)
+* custom key bindings:                   Key Bindings.       (line 1953)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6328,7 +6396,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1946)
+* key-bind:                              Key Bindings.       (line 1953)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6388,8 +6456,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 1978)
-* prefix keys:                           Key Bindings.       (line 1966)
+* popup completion:                      Key Bindings.       (line 1985)
+* prefix keys:                           Key Bindings.       (line 1973)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6499,7 +6567,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1966)
+* which-key <2>:                         Key Bindings.       (line 1973)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6517,40 +6585,41 @@ Node: Installation7218
 Node: Daemon/Client Architecture9354
 Node: Basic Usage13205
 Node: Editing Modes16190
-Node: Normal Mode16859
-Node: Insert Mode17464
-Node: Characters18045
-Node: Visual Mode19564
-Node: Command Mode20422
-Node: M-x Mode22053
-Node: The View of a Terminal23010
-Node: The List of the Agents25440
-Node: Major Modes28077
-Node: Built-in Major Modes28983
-Node: The Index of a Buffer36250
-Node: Mode Detection37246
-Node: Buffers of the Tools40152
-Node: The Buffer of the REPL69685
-Node: Pages of Help78617
-Node: Minor Modes92426
-Node: Key Bindings93619
-Node: Operators and Text Objects203179
-Node: Search and Replace205501
-Node: Kill Ring207095
-Node: Buffer Management208866
-Node: Dired211726
-Node: Markdown218303
-Node: The Markdown Datatable250268
-Node: The filter of the view258091
-Node: The edit of the tags261322
-Node: The marks of the view264615
-Node: The ADW View268582
-Node: Configuration275493
-Node: Plugin System283240
-Node: Frontends285440
-Node: Troubleshooting287514
-Node: Command Reference289983
-Node: Index296597
+Node: Normal Mode16958
+Node: Insert Mode17563
+Node: Characters18144
+Node: Visual Mode19663
+Node: Command Mode20521
+Node: M-x Mode22152
+Node: The View of a Terminal23109
+Node: The List of the Agents25539
+Node: The Buffer of the Agents28209
+Node: Major Modes31077
+Node: Built-in Major Modes31983
+Node: The Index of a Buffer39250
+Node: Mode Detection40246
+Node: Buffers of the Tools43152
+Node: The Buffer of the REPL72685
+Node: Pages of Help81617
+Node: Minor Modes95426
+Node: Key Bindings96619
+Node: Operators and Text Objects206584
+Node: Search and Replace208906
+Node: Kill Ring210500
+Node: Buffer Management212271
+Node: Dired215131
+Node: Markdown221708
+Node: The Markdown Datatable253673
+Node: The filter of the view261496
+Node: The edit of the tags264727
+Node: The marks of the view268020
+Node: The ADW View271987
+Node: Configuration278898
+Node: Plugin System286645
+Node: Frontends288845
+Node: Troubleshooting290919
+Node: Command Reference293388
+Node: Index300002
 
 End Tag Table
 

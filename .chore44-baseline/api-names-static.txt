@@ -485,6 +485,8 @@ syntax-tokenize-line
 tab-width-get
 tab-width-set
 terminal-facts
+terminal-facts-last
+terminal-facts-refresh
 terminal-height-get
 terminal-view-behind-p
 terminal-view-current-terminal

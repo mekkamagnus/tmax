@@ -110,7 +110,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // round 2, json-edit-file (a JSON file edited by structural edits).
     // #839 p3 item 6: 503 -> 504 — list-around-position (the innermost list of a text around a position: the reader of what a
     // macro call at the cursor becomes; it reads no buffer, so it is in the registry beside the primitives of the evaluation).
-    expect(live.length).toBe(504);
+    // #811 piece 5: 504 -> 506 — terminal-facts-last (the facts built from the table of processes read last) and
+    // terminal-facts-refresh (the table read in a child process the editor does not wait for).
+    expect(live.length).toBe(506);
     expect(live).toEqual(expected);
   });
 

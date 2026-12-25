@@ -7073,6 +7073,23 @@ which also puts what it writes into a buffer.
      when it opens, never at a key.  The example names no terminal.
           (agent-of-terminal "term-no-such-one")                                     ; => nil
 
+ -- Function: agents-of-facts facts &optional one-changed
+     Give the agents of FACTS -- what ‘terminal-facts’ or
+     ‘terminal-facts-last’ answers --, in the order of the list, each as
+     ‘agent-of-terminal’ answers it; ‘agent-of-terminal’ is
+     ‘(agents-of-facts (terminal-facts))’.  The rules take 8 to 11
+     milliseconds by agent whose screen changed, so they run for an
+     agent only when what they read changed: an agent whose programs,
+     title, progress or screen are what they were when its rules
+     answered last keeps that state, and one that changed is read again.
+     With ONE-CHANGED ‘nil’ every agent that changed is read again in
+     the call; with ONE-CHANGED at most ONE is -- the first -- and the
+     others keep the state read last (an agent with no state yet is
+     always read): a timer reads one agent by tick and never holds the
+     editor for all of them.  The screen of every agent is read once.
+     ‘agent-manifests-set’ forgets every kept state.
+          (agents-of-facts (terminal-facts))                                        ; => ()
+
  -- Function: agent-state-of manifest title lines &optional progress
      Give the state of an agent by its MANIFEST, the TITLE of its
      terminal, the LINES of its screen -- its rows as the terminal holds
@@ -7135,8 +7152,35 @@ which also puts what it writes into a buffer.
      answers these facts alone and names no agent: the manifests and the
      engine are T-Lisp (‘agent-of-terminal’).  Without ID the answer is
      the list; with ID, the hashmap of that terminal, or ‘nil’.  One
-     read of the table of processes is made by a call.
+     read of the table of processes is made by a call, and that table is
+     kept as the one read last (‘terminal-facts-last’).
           (terminal-facts "term-no-such-one")                                        ; => nil
+
+ -- Function: terminal-facts-last
+     Give the facts of the terminals of the editor built from the table
+     of processes read LAST -- by ‘terminal-facts’ or by
+     ‘terminal-facts-refresh’ --: the same hashmaps as ‘terminal-facts’
+     (‘id’, ‘folder’, ‘alive’, ‘title’, ‘progress’, ‘output-ago’ and
+     ‘programs’), with the title, the progress, the time of the last
+     output and the life of each terminal as they are NOW. ‘nil’ before
+     any read answered.  No table of processes is read: the buffer of
+     the agents draws its rows from what this gives between two reads.
+          (terminal-facts-last)                                                    ; => nil
+
+ -- Function: terminal-facts-refresh form
+     Read the table of processes in a child process the editor does not
+     wait for.  When the table has answered it is the table read last
+     (what ‘terminal-facts-last’ gives) and FORM -- a string of T-Lisp
+     -- runs once, in the scope of the chain that asked for the read.  A
+     read that fails leaves the table read last as it was; FORM runs all
+     the same.  Gives ‘t’ when a read started, and ‘nil’ -- starting
+     nothing -- when a read is already on its way.  The editor is not
+     stopped by the read: a key pressed while it is on its way is
+     answered at once, where ‘terminal-facts’ stops the editor for the
+     time of its own read (more than a tenth of a second where it was
+     measured).  Ask for the table through here when nothing must wait
+     for it.
+          (terminal-facts-refresh "(+ 1 2)")                                       ; => t
 
  -- Command: agent-list
      Open the list of the agents that run in the terminals of the editor
@@ -7233,6 +7277,103 @@ which also puts what it writes into a buffer.
      name of the view of its terminal, or the empty text when that
      terminal has no view.
           (agent-list-annotation (hashmap "metadata" (hashmap "id" "term-no-such-one")))   ; => ""
+
+ -- Command: agent-buffer
+     Open the buffer of the agents (‘SPC x A’): one row by agent that
+     runs in the terminals of the editor -- its program, its state, the
+     name of the view of its terminal and the folder that terminal was
+     opened in --, kept up to date while the buffer is shown.  The
+     buffer is in the major mode ‘agent-buffer-mode’, read-only, with
+     keys of its own (‘Enter’, ‘k’, ‘g’, ‘q’, ‘n’ and ‘p’; _The Buffer
+     of the Agents_, in the manual of the editor).  The agents are read
+     once, when the buffer opens; then a timer keeps the rows up to date
+     without stopping the editor (‘agent-tick’).  With no agent the
+     buffer holds one line.
+
+ -- Command: agent-buffer-refresh
+     Read the agents again now (‘g’ in the buffer of the agents): the
+     table of processes once, the rules for what changed.  The rows are
+     those of now and the cursor stays on the row of the same agent (on
+     its line when that agent is gone).  The timer goes on.
+
+ -- Command: agent-buffer-enter
+     Show the view of the terminal of the row under the cursor (‘Enter’
+     in the buffer of the agents): the normal state on the view, the
+     cursor on its last line, and ‘i’ there gives the keys to the
+     program.  A terminal with no view (or whose view was killed) gets
+     the keys at once.  A terminal that ended starts nothing and the
+     status line says so.  On the first line of the buffer the status
+     line says ‘No agent on this line’.
+
+ -- Command: agent-buffer-end
+     Ask to end the agent of the row under the cursor (‘k’ in the buffer
+     of the agents): one question that names the agent and its folder --
+     ‘End claude in .../alpha? Type y: ’ -- opens with an EMPTY input.
+     Only the answer ‘y’ ends the terminal and every process it started
+     (‘agent-buffer-end-accept’); Enter on the empty input, ‘Escape’,
+     ‘n’ and ‘yes’ end nothing.  At ‘y’ the terminal must still run,
+     alive, the program the question named in the folder it named; if
+     not, nothing is ended and the status line says so.  On the first
+     line of the buffer the status line says ‘No agent on this line’.
+
+ -- Function: agent-buffer-end-accept answer
+     Answer the question of ‘agent-buffer-end’: with ANSWER ‘y’, end the
+     agent that question named -- and only while that question is the
+     one being answered, its record being bound to its opening; with
+     anything else end nothing and say so on the status line.  A call by
+     hand ends nothing.
+          (agent-buffer-end-accept "y")                                            ; => nil
+
+ -- Command: agent-buffer-quit
+     Close the buffer of the agents (‘q’), stop its timer, and show
+     again the buffer that was shown when it was opened, its cursor
+     where it was; when that buffer is gone, ‘*scratch*’ is shown.  With
+     no buffer of the agents (the command by hand) nothing changes.
+
+ -- Command: agent-buffer-next
+     Move to the next row of the buffer of the agents (‘n’); on the last
+     row the cursor stays.  The keys of the buffer start the timer again
+     when the buffer is shown and the timer was stopped.
+
+ -- Command: agent-buffer-prev
+     Move to the previous row of the buffer of the agents (‘p’); on the
+     first row the cursor stays.
+
+ -- Function: agent-tick &optional generation
+     Keep the rows of the buffer of the agents up to date, once: the
+     timer runs it while the buffer is shown.  Every screen is read
+     once, at most ONE agent whose screen, title, progress or programs
+     changed is read again by its rules, the table of processes is asked
+     for in the background (‘terminal-facts-refresh’) when the table
+     read last is older than the interval ‘agent-read-ms-set’ sets, and
+     the rows are written when a line would change.  A tick moves no
+     cursor and sets no status line.  With a prompt open the tick looks
+     at nothing and waits.  When the buffer is not the buffer shown the
+     chain of ticks ends: nothing wakes after.  GENERATION is the number
+     of the chain the tick belongs to: a tick of a chain that was
+     stopped, or not the one now, does nothing.
+          (agent-tick)                                                              ; => nil
+
+ -- Function: agent-timer-stop
+     Stop the timer of the buffer of the agents: the tick that was armed
+     does not run, and a tick of its chain that is on its way does
+     nothing.
+          (agent-timer-stop)                                                      ; => nil
+
+ -- Function: agent-tick-ms-set ms
+     Set how often the rows of the buffer of the agents are looked at
+     while it is shown: MS milliseconds (1000 by default).  Takes effect
+     at the next tick.  A tick takes at most one frame of the editor's
+     time in a second: the shorter the interval, the less a tick may
+     take.
+          (agent-tick-ms-set 1000)                                              ; => nil
+
+ -- Function: agent-read-ms-set ms
+     Set how often the table of processes is read in the background
+     while the buffer of the agents is shown: MS milliseconds (5000 by
+     default; a read takes about 0.12 s of the processor).  Takes effect
+     at the next look.
+          (agent-read-ms-set 5000)                                              ; => nil
 
  -- Function: terminal-view-preview id
      Show the view of the terminal ID behind an open prompt, as the
@@ -11404,31 +11545,31 @@ Node: Editor API --- Modes296813
 Node: Editor API --- Files298002
 Node: Editor API --- JSON315179
 Node: Editor API --- Processes322005
-Node: Editor API --- Folds388541
-Node: Editor API --- Key Bindings399300
-Node: Editor API --- Modules399666
-Node: Editor API --- Hooks406445
-Node: Editor API --- Loading407235
-Node: Editor API --- Syntax408456
-Node: Editor API --- Major Modes429752
-Node: Editor API --- Minor Modes447341
-Node: Editor API --- Plugins453452
-Node: Editor API --- Windows454421
-Node: Editor API --- Registers455216
-Node: Editor API --- LSP456015
-Node: Editor API --- Navigation458184
-Node: Editor API --- Count Prefix476175
-Node: Editor API --- Dired476628
-Node: Editor API --- Replace487338
-Node: Editor API --- Indent488158
-Node: Editor API --- Miscellaneous488783
-Node: Editor API --- AST567087
-Node: Editor API --- Clipboard570656
-Node: Editor API --- Terminal & Viewport571393
-Node: Editor API --- Browse URL577480
-Node: Editor API --- Confirmations581828
-Node: Testing Framework599096
-Node: Index600475
+Node: Editor API --- Folds396819
+Node: Editor API --- Key Bindings407578
+Node: Editor API --- Modules407944
+Node: Editor API --- Hooks414723
+Node: Editor API --- Loading415513
+Node: Editor API --- Syntax416734
+Node: Editor API --- Major Modes438030
+Node: Editor API --- Minor Modes455619
+Node: Editor API --- Plugins461730
+Node: Editor API --- Windows462699
+Node: Editor API --- Registers463494
+Node: Editor API --- LSP464293
+Node: Editor API --- Navigation466462
+Node: Editor API --- Count Prefix484453
+Node: Editor API --- Dired484906
+Node: Editor API --- Replace495616
+Node: Editor API --- Indent496436
+Node: Editor API --- Miscellaneous497061
+Node: Editor API --- AST575365
+Node: Editor API --- Clipboard578934
+Node: Editor API --- Terminal & Viewport579671
+Node: Editor API --- Browse URL585758
+Node: Editor API --- Confirmations590106
+Node: Testing Framework607374
+Node: Index608753
 
 End Tag Table
 

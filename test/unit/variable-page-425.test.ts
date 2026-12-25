@@ -731,7 +731,7 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
             // #811 piece 2: the module of the list of the agents references key-bind too (it binds SPC x a): it is cut the same way.
             // #839 p3 item 6: the module of the definitions references key-bind too (it binds M-. and SPC l m): it is named after the
             // reload, the last, and is cut the same way (as test/unit/help-text-424.test.ts does).
-            text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/commands\/find-definition(\n)/, "$1").replace(/, editor\/commands\/reload(\n)/, "$1"); // the last is cut first: a module is cut with the newline that follows it // #839 p3 item 6: the module of the piece references key-bind too: cut the same way
+            text = text.replace(/, editor\/commands\/scratch/g, "").replace(/, editor\/commands\/tlisp-repl/g, "").replace(/, editor\/completion\/at-point/g, "").replace(/, editor\/agents\/list/g, "").replace(/, editor\/agents\/buffer/g, "").replace(/, editor\/commands\/find-definition(\n)/, "$1").replace(/, editor\/commands\/reload(\n)/, "$1"); // the last is cut first: a module is cut with the newline that follows it // #839 p3 item 6: the module of the piece references key-bind too: cut the same way
           }
           // the docstring of help-follow has two sentences more since SPEC-445 (help-pages-445.ts cuts them exactly)
           const mine = withoutSourceSection(withoutBracketsOfTheSignature(label, text));

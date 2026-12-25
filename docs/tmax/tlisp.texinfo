@@ -8071,6 +8071,26 @@ never at a key.  The example names no terminal.
 @end example
 @end deffn
 
+@deffn Function agents-of-facts facts &optional one-changed
+Give the agents of @var{facts} --- what @code{terminal-facts} or
+@code{terminal-facts-last} answers ---, in the order of the list, each
+as @code{agent-of-terminal} answers it; @code{agent-of-terminal} is
+@code{(agents-of-facts (terminal-facts))}.  The rules take 8 to 11
+milliseconds by agent whose screen changed, so they run for an agent
+only when what they read changed: an agent whose programs, title,
+progress or screen are what they were when its rules answered last
+keeps that state, and one that changed is read again.  With
+@var{one-changed} @code{nil} every agent that changed is read again in
+the call; with @var{one-changed} at most ONE is --- the first --- and
+the others keep the state read last (an agent with no state yet is
+always read): a timer reads one agent by tick and never holds the
+editor for all of them.  The screen of every agent is read once.
+@code{agent-manifests-set} forgets every kept state.
+@example
+(agents-of-facts (terminal-facts))                                        ; => ()
+@end example
+@end deffn
+
 @deffn Function agent-state-of manifest title lines &optional progress
 Give the state of an agent by its @var{manifest}, the @var{title} of its
 terminal, the @var{lines} of its screen --- its rows as the terminal holds
@@ -8141,9 +8161,43 @@ could not be read).
 TypeScript answers these facts alone and names no agent: the manifests and
 the engine are T-Lisp (@code{agent-of-terminal}).  Without @var{id} the
 answer is the list; with @var{id}, the hashmap of that terminal, or
-@code{nil}.  One read of the table of processes is made by a call.
+@code{nil}.  One read of the table of processes is made by a call, and
+that table is kept as the one read last (@code{terminal-facts-last}).
 @example
 (terminal-facts "term-no-such-one")                                        ; => nil
+@end example
+@end deffn
+
+@deffn Function terminal-facts-last
+Give the facts of the terminals of the editor built from the table of
+processes read LAST --- by @code{terminal-facts} or by
+@code{terminal-facts-refresh} ---: the same hashmaps as
+@code{terminal-facts} (@code{id}, @code{folder}, @code{alive},
+@code{title}, @code{progress}, @code{output-ago} and @code{programs}),
+with the title, the progress, the time of the last output and the life
+of each terminal as they are NOW.  @code{nil} before any read answered.
+No table of processes is read: the buffer of the agents draws its rows
+from what this gives between two reads.
+@example
+(terminal-facts-last)                                                    ; => nil
+@end example
+@end deffn
+
+@deffn Function terminal-facts-refresh form
+Read the table of processes in a child process the editor does not wait
+for.  When the table has answered it is the table read last (what
+@code{terminal-facts-last} gives) and @var{form} --- a string of T-Lisp
+--- runs once, in the scope of the chain that asked for the read.  A
+read that fails leaves the table read last as it was; @var{form} runs
+all the same.  Gives @code{t} when a read started, and @code{nil} ---
+starting nothing --- when a read is already on its way.  The editor is
+not stopped by the read: a key pressed while it is on its way is
+answered at once, where @code{terminal-facts} stops the editor for the
+time of its own read (more than a tenth of a second where it was
+measured).  Ask for the table through here when nothing must wait for
+it.
+@example
+(terminal-facts-refresh "(+ 1 2)")                                       ; => t
 @end example
 @end deffn
 
@@ -8259,6 +8313,124 @@ name of the view of its terminal, or the empty text when that terminal has
 no view.
 @example
 (agent-list-annotation (hashmap "metadata" (hashmap "id" "term-no-such-one")))   ; => ""
+@end example
+@end deffn
+
+@deffn Command agent-buffer
+Open the buffer of the agents (@kbd{SPC x A}): one row by agent that
+runs in the terminals of the editor --- its program, its state, the
+name of the view of its terminal and the folder that terminal was
+opened in ---, kept up to date while the buffer is shown.  The buffer
+is in the major mode @code{agent-buffer-mode}, read-only, with keys of
+its own (@kbd{Enter}, @kbd{k}, @kbd{g}, @kbd{q}, @kbd{n} and @kbd{p};
+@emph{The Buffer of the Agents}, in the manual of the editor).  The
+agents are read once, when the buffer opens; then a timer keeps the
+rows up to date without stopping the editor (@code{agent-tick}).  With
+no agent the buffer holds one line.
+@end deffn
+
+@deffn Command agent-buffer-refresh
+Read the agents again now (@kbd{g} in the buffer of the agents): the
+table of processes once, the rules for what changed.  The rows are
+those of now and the cursor stays on the row of the same agent (on its
+line when that agent is gone).  The timer goes on.
+@end deffn
+
+@deffn Command agent-buffer-enter
+Show the view of the terminal of the row under the cursor (@kbd{Enter}
+in the buffer of the agents): the normal state on the view, the cursor
+on its last line, and @kbd{i} there gives the keys to the program.  A
+terminal with no view (or whose view was killed) gets the keys at once.
+A terminal that ended starts nothing and the status line says so.  On
+the first line of the buffer the status line says @samp{No agent on
+this line}.
+@end deffn
+
+@deffn Command agent-buffer-end
+Ask to end the agent of the row under the cursor (@kbd{k} in the buffer
+of the agents): one question that names the agent and its folder ---
+@samp{End claude in .../alpha? Type y: } --- opens with an EMPTY input.
+Only the answer @samp{y} ends the terminal and every process it started
+(@code{agent-buffer-end-accept}); Enter on the empty input,
+@kbd{Escape}, @samp{n} and @samp{yes} end nothing.  At @samp{y} the
+terminal must still run, alive, the program the question named in the
+folder it named; if not, nothing is ended and the status line says so.
+On the first line of the buffer the status line says @samp{No agent on
+this line}.
+@end deffn
+
+@deffn Function agent-buffer-end-accept answer
+Answer the question of @code{agent-buffer-end}: with @var{answer}
+@samp{y}, end the agent that question named --- and only while that
+question is the one being answered, its record being bound to its
+opening; with anything else end nothing and say so on the status line.
+A call by hand ends nothing.
+@example
+(agent-buffer-end-accept "y")                                            ; => nil
+@end example
+@end deffn
+
+@deffn Command agent-buffer-quit
+Close the buffer of the agents (@kbd{q}), stop its timer, and show
+again the buffer that was shown when it was opened, its cursor where it
+was; when that buffer is gone, @code{*scratch*} is shown.  With no
+buffer of the agents (the command by hand) nothing changes.
+@end deffn
+
+@deffn Command agent-buffer-next
+Move to the next row of the buffer of the agents (@kbd{n}); on the last
+row the cursor stays.  The keys of the buffer start the timer again
+when the buffer is shown and the timer was stopped.
+@end deffn
+
+@deffn Command agent-buffer-prev
+Move to the previous row of the buffer of the agents (@kbd{p}); on the
+first row the cursor stays.
+@end deffn
+
+@deffn Function agent-tick &optional generation
+Keep the rows of the buffer of the agents up to date, once: the timer
+runs it while the buffer is shown.  Every screen is read once, at most
+ONE agent whose screen, title, progress or programs changed is read
+again by its rules, the table of processes is asked for in the
+background (@code{terminal-facts-refresh}) when the table read last is
+older than the interval @code{agent-read-ms-set} sets, and the rows are
+written when a line would change.  A tick moves no cursor and sets no
+status line.  With a prompt open the tick looks at nothing and waits.
+When the buffer is not the buffer shown the chain of ticks ends:
+nothing wakes after.  @var{generation} is the number of the chain the
+tick belongs to: a tick of a chain that was stopped, or not the one
+now, does nothing.
+@example
+(agent-tick)                                                              ; => nil
+@end example
+@end deffn
+
+@deffn Function agent-timer-stop
+Stop the timer of the buffer of the agents: the tick that was armed
+does not run, and a tick of its chain that is on its way does nothing.
+@example
+(agent-timer-stop)                                                      ; => nil
+@end example
+@end deffn
+
+@deffn Function agent-tick-ms-set ms
+Set how often the rows of the buffer of the agents are looked at while
+it is shown: @var{ms} milliseconds (1000 by default).  Takes effect at
+the next tick.  A tick takes at most one frame of the editor's time in
+a second: the shorter the interval, the less a tick may take.
+@example
+(agent-tick-ms-set 1000)                                              ; => nil
+@end example
+@end deffn
+
+@deffn Function agent-read-ms-set ms
+Set how often the table of processes is read in the background while
+the buffer of the agents is shown: @var{ms} milliseconds (5000 by
+default; a read takes about 0.12 s of the processor).  Takes effect at
+the next look.
+@example
+(agent-read-ms-set 5000)                                              ; => nil
 @end example
 @end deffn
 

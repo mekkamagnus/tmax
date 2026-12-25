@@ -671,6 +671,84 @@ describe("#811 piece 5 — C-8, C-9: the timer", () => {
   });
 });
 
+describe("#811 piece 5 — C-10: the manual of the editor and the reference", () => {
+  const MANUAL = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8");
+  const BUILT = readFileSync(join(REPO, "docs/tmax/tmax.info"), "utf8");
+  const REFERENCE = readFileSync(join(REPO, "docs/tmax/tlisp.texinfo"), "utf8");
+  const REFERENCE_BUILT = readFileSync(join(REPO, "docs/tmax/tlisp.info"), "utf8");
+  /** The callables of the piece: its kind in the reference, and its line as the code spells it. */
+  const CALLABLES: [string, "Command" | "Function", string][] = [
+    ["agents-of-facts", "Function", "facts &optional one-changed"],
+    ["terminal-facts-last", "Function", ""],
+    ["terminal-facts-refresh", "Function", "form"],
+    ["agent-buffer", "Command", ""],
+    ["agent-buffer-refresh", "Command", ""],
+    ["agent-buffer-enter", "Command", ""],
+    ["agent-buffer-end", "Command", ""],
+    ["agent-buffer-end-accept", "Function", "answer"],
+    ["agent-buffer-quit", "Command", ""],
+    ["agent-buffer-next", "Command", ""],
+    ["agent-buffer-prev", "Command", ""],
+    ["agent-tick", "Function", "&optional generation"],
+    ["agent-timer-stop", "Function", ""],
+    ["agent-tick-ms-set", "Function", "ms"],
+    ["agent-read-ms-set", "Function", "ms"],
+  ];
+  const count = (text: string, needle: string): number => text.split(needle).length - 1;
+
+  test("C-10 the manual of the editor: the key is an item of the table of SPC x that names the command, the buffer has a node of its own after the list of the agents with the statement of its mode and ONE table holding its six keys as items, each naming the function of its key; the built manual says the same", () => {
+    // the key: one item in the table "The Keys SPC x", and it names the command of its binding
+    const table = MANUAL.slice(MANUAL.indexOf("@subsubsection The Keys SPC x"), MANUAL.indexOf("@subsubsection The Keys SPC p"));
+    expect(count(table, "@item @kbd{SPC x A}\n")).toBe(1);
+    const item = table.slice(table.indexOf("@item @kbd{SPC x A}"), table.indexOf("@item @kbd{SPC x b}"));
+    // the text of the manual is compared with its lines joined (a reference can be cut by a line of the source)
+    expect(item.replace(/\s+/g, " ")).toContain("(@code{agent-buffer}, @ref{The Buffer of the Agents})");
+    // the menu and the node, after the node of the list
+    expect(count(MANUAL, "* The Buffer of the Agents::")).toBe(1);
+    expect(count(MANUAL, "@node The Buffer of the Agents\n")).toBe(1);
+    expect(MANUAL).toContain("@section The Buffer of the Agents\n");
+    expect(MANUAL.indexOf("@node The List of the Agents")).toBeLessThan(MANUAL.indexOf("@node The Buffer of the Agents"));
+    // the section: the statement of the mode, then one table with the six keys of the keymap
+    const section = MANUAL.slice(MANUAL.indexOf("@node The Buffer of the Agents"), MANUAL.indexOf("@node Major Modes"));
+    expect(section).toContain("major mode @code{agent-buffer-mode}");
+    expect(count(section, "@table @kbd")).toBe(1);
+    const keys: [string, string, string][] = [["Enter", "@item @key{RET}", "agent-buffer-enter"], ["k", "@item k", "agent-buffer-end"], ["g", "@item g", "agent-buffer-refresh"], ["q", "@item q", "agent-buffer-quit"], ["n", "@item n", "agent-buffer-next"], ["p", "@item p", "agent-buffer-prev"]];
+    const tableText = section.slice(section.indexOf("@table @kbd"), section.indexOf("@end table"));
+    const items = tableText.split("\n").filter((line) => line.startsWith("@item"));
+    expect(items).toEqual(keys.map(([, written]) => written));
+    for (const [key, written, command] of keys) {
+      const at = tableText.indexOf(written);
+      const end = tableText.indexOf("@item", at + written.length);
+      const body = tableText.slice(at + written.length, end < 0 ? tableText.length : end);
+      expect(body.includes(`(@code{${command}})`), `${key} names ${command}`).toBe(true);
+    }
+    // the built manual: the node of the list has the buffer after it, and the buffer has the list before it
+    expect(BUILT).toContain("Node: The List of the Agents,  Next: The Buffer of the Agents,  Prev: The View of a Terminal,  Up: Editing Modes");
+    expect(BUILT).toContain("Node: The Buffer of the Agents,  Prev: The List of the Agents,  Up: Editing Modes");
+  });
+
+  test("C-10 the reference holds ONE entry by callable of the piece, of its kind and with its line as the code spells it; the built reference names each once", () => {
+    expect(CALLABLES).toHaveLength(15);
+    const code = ["state", "buffer"].map((file) => readFileSync(join(REPO, `src/tlisp/core/agents/${file}.tlisp`), "utf8")).join("\n");
+    const primitives = readFileSync(join(REPO, "src/editor/api/agent-ops.ts"), "utf8");
+    for (const [name, kind, line] of CALLABLES) {
+      const head = `@deffn ${kind} ${name}${line ? ` ${line}` : ""}`;
+      const inTheCode = count(code, `(defun ${name} (${line})\n`);
+      if (inTheCode === 0) {
+        // a primitive of TypeScript: its line is its one argument (a form that is a string)
+        expect([name, count(primitives, `validateArgsCount(args, ${line ? 1 : 0}, "${name}")`)]).toEqual([name, 1]);
+      } else {
+        // a command is interactive and a function is not
+        const defun = code.slice(code.indexOf(`(defun ${name} (`));
+        const body = defun.slice(defun.indexOf('"', defun.indexOf('"') + 1) + 1);
+        expect([name, /^\s*\(interactive\)/.test(body)]).toEqual([name, kind === "Command"]);
+      }
+      expect([name, count(REFERENCE, `${head}\n`)], head).toEqual([name, 1]);
+      expect([name, count(REFERENCE_BUILT, `\n -- ${kind}: ${name}${line ? ` ${line}` : ""}\n`)]).toEqual([name, 1]);
+    }
+  });
+});
+
 describe("#811 piece 5 — through the REAL client", () => {
   let server: TmaxServer | undefined;
   let home: string | undefined;

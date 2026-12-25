@@ -400,8 +400,9 @@ describe("#811 piece 1b — the manifests, one file of data by agent", () => {
       expect(run.stdout.toString()).toContain("22 manifests of herdr: 144 rules carried, 0 dropped; 1 manifest of tmax (codebuddy)");
       const inTree = join(REPO, "src/tlisp/core/agents");
       // the files of data of the tree: every file of the folder beside the engine (and beside the list of the
-      // agents, which is code too: piece 2 of #811; and beside the hooks, code too: piece 3 of #811)
-      const standing = readdirSync(inTree).filter((file) => file.endsWith(".tlisp") && !["state.tlisp", "list.tlisp", "hooks.tlisp"].includes(file)).sort();
+      // agents, which is code too: piece 2 of #811; beside the hooks, code too: piece 3 of #811; and beside the
+      // buffer of the agents, code too: piece 5 of #811)
+      const standing = readdirSync(inTree).filter((file) => file.endsWith(".tlisp") && !["state.tlisp", "list.tlisp", "hooks.tlisp", "buffer.tlisp"].includes(file)).sort();
       const written = readdirSync(out).filter((file) => file.endsWith(".tlisp")).sort();
       expect(written).toHaveLength(23);
       expect(written).toEqual(standing);
