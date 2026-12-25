@@ -3165,7 +3165,7 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     const u = source();
     const { box: d, r: plain } = startWith(u, PATCH);
     expect(plain.code).toBe(0);
-    expect(JSON.parse(text(join(runDir(d), "flow.json"))).job).toEqual([]);
+    expect(JSON.parse(text(join(runDir(d), "flow.json"))).job).toEqual([{ k: "--quota-deadline-ms", v: "5000" }]); // no deadline was given: none is kept
     expect(reservationOf(d, "patch.1")).toMatchObject({ deadlineMs: 1200000, timeMs: 1200000 });
     expect(deadlineLine(d)).toBe("the deadline of the jobs of this run: 20 min (the default of the engine: the run kept none, and none is given)");
   });
