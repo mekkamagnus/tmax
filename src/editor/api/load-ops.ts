@@ -29,16 +29,14 @@ export function createRawLoadOps(
   const api = new Map<string, TLispFunctionImpl>();
 
   /**
-   * The path a candidate names: `~` is the home folder, and a relative path is made absolute (it counts from
-   * the folder of the process). An absolute path is kept as spelled (its `..` is the system's to read, not
-   * a lexical fold). Whatever branch finds the file, the path handed on is this one.
+   * The path a candidate names, made absolute (a relative one counts from the folder of the process). A name is
+   * read as it is written: `~` is not the home folder for `load`. The folder of the load path brings its own
+   * (`denotedFolder` keeps it expanded). An absolute path is kept as spelled (its `..` is the system's to read,
+   * not a lexical fold). Whatever branch finds the file, the path handed on is this one.
    * @param candidate - A path as the name and the folder of the load path spell it
    * @returns The path of the file
    */
-  const denoted = (candidate: string): string => {
-    const expanded = expandHomePath(candidate);
-    return isAbsolute(expanded) ? expanded : resolve(expanded);
-  };
+  const denoted = (candidate: string): string => (isAbsolute(candidate) ? candidate : resolve(candidate));
 
   /**
    * The path a folder of the load path names: what it denotes (its real path when it is there), so that
