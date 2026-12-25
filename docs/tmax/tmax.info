@@ -5222,7 +5222,9 @@ on its own is replaced.  Rows that a filter keeps out of the view are
 written too.  The marks are cleared after the write, and kept when the
 prompt is left.
 
-   Nothing else is written from the view: no key deletes from a file,
+   Two keys change a file from the view: ‘t’ edits the tags of a
+heading, and ‘R’ takes a heading with what is under it out of one file
+into another (*note The refile::).  No other key deletes from a file,
 and no key saves one.  The file is the truth.
 
 
@@ -5238,11 +5240,13 @@ of the tags is under the prompt of the filter.  A file is chosen as the
 rows spell it.  A file, two colons and the name of a heading of it
 (‘notes.md :: Work’) files the task under that heading: the list under
 the input is then the list of the headings of that file, and a heading
-is named by its name or by its text without its tags.  Enter moves the
-heading _with everything under it_: its notes and its subtasks, up to
-the next heading of the same or a higher level.  The task keeps its
-tags.  It changes file, so it moves in the sort of the view, and the
-cursor follows it.
+is named by its name or by its text without its tags.  A text typed
+narrows the list, fuzzy and without regard to case.  ‘Tab’ puts the
+file, or the file and the heading, under the cursor into the input, and
+the prompt stays open.  Enter moves the heading _with everything under
+it_: its notes and its subtasks, up to the next heading of the same or a
+higher level.  The task keeps its tags.  It changes file, so it moves in
+the sort of the view, and the cursor follows it.
 
    At the end of the file the heading keeps its level.  Under a heading
 it becomes one level deeper than that heading, and the headings under it
@@ -6598,14 +6602,14 @@ Node: The Markdown Datatable250268
 Node: The filter of the view258365
 Node: The edit of the tags261596
 Node: The marks of the view264889
-Node: The refile266052
-Node: The ADW View271494
-Node: Configuration278405
-Node: Plugin System286152
-Node: Frontends288352
-Node: Troubleshooting290426
-Node: Command Reference292895
-Node: Index299509
+Node: The refile266196
+Node: The ADW View271819
+Node: Configuration278730
+Node: Plugin System286477
+Node: Frontends288677
+Node: Troubleshooting290751
+Node: Command Reference293220
+Node: Index299834
 
 End Tag Table
 
