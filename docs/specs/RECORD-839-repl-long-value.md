@@ -143,6 +143,53 @@ written over, so each run has its own log under `GRADE/839/logs/`: `p3i5-probe-a
   the model of `pp` (a line filled; a hashmap a pair by line), as the fourth argument of `format-value`: the
   criteria C-2 and C-3 say it, and the criterion of the atoms is C-4 since (the rows after it moved by one number;
   no round was run under the old numbers).
+- **M-18 — the build and its runs before round 1 (`p3i5-rows-1.log` to `-5.log`, `p3i5-client-1.log` to `-3.log`).** The
+  code was written in three places: `formatValue` with `whole` and `fill` (`src/editor/api/describe-ops.ts`), the third
+  argument of the door (`src/editor/api/eval-ops.ts`), the switch, the command and the print in the module of the REPL.
+  The file of rows in the editor of the process: 44 rows, red 13 at its first run (08:35:24), 2 at its second (08:37:10),
+  green at its third (08:37:43); every red was a fault of the ROW, read in its log: a parenthesis short in a form, the
+  helper of the fill that counted the marker twice on the first line, two expectations typed from an arithmetic that
+  took the width of a line for 5m−1 cells (it is 5m), a value that holds a newline (two lines by itself, as before the
+  piece), the pattern of a key, a list too short to be broken, `answer()` that answers an object, `[true, "abc"]`, five
+  fixed lines. No fault of the code was found there: the formatter wrote by its rule each time. One row was added for
+  a mutant (a string wider than the window that holds a quote is written as the door writes it): 45 rows, green (09:30:12).
+  The file of the real client: 4 rows, red 3 at its first run (09:23:23: four cells in on the screen, not three; the
+  screen trims the blanks of a row; two digits of the nineteenth number on the row of 96 cells), red 1 at its second
+  (09:24:05: the row of the input on the screen, and the cursor of the terminal one row lower than the row of the text),
+  green at its third (09:24:37). The typechecks: `typecheck:src` exit 0 (08:29), `typecheck:test` exit 2 at its first run
+  (two values possibly undefined in the new file of the real client; 08:51), then the three exit 0, 0, 0 (09:22 to 09:27:
+  `p3i5-typecheck-src-2.log`, `-test-2.log`, `-all-2.log`). The commits: `21d54e96` (the formatter and its switches),
+  `0ac2ef71` (the row V-4 of `variable-page-425`), `093e9f93` (the door), `1e4b5287` (the module and the manual of the
+  editor), `eee57530` (the rows), `d8c24e6d` (the two counting files), `a9017201` (C-11 and C-4 of the spec).
+- **M-19 — the files around, before the commits (`p3i5-neighbours-1.log`, twenty files; `p3i5-neighbours-2.log`, three).**
+  The first run, from about 08:40 under the suite of the engine (the lock was held by another tab): 14 of 20 files exit
+  0. Six red: three were the piece's own and were fixed — `tlisp-reference-469` ("no checked line is the one form of
+  its line": the entry of the door had no example that calls it with its three arguments), `command-docstrings-429`
+  (the list `COMMANDS` did not name the new command in its place) and `description-rules-447` (D5 R1: the docstring of
+  the command began with "Turn", which is not an act of the list; it begins with "Toggle" since). Three were red by
+  TIMEOUT at 5 s, rows that are not of the piece: `repl-colour-490` (C-2 the terminal client, C-4 the capture, C-4 the
+  terminal client), `definition-source-426` (D-8) and `fixed-lines-393` (one row by timeout, then the file did not end
+  before the limit of ten minutes: exit 124). The second run (after the three fixes, about 09:10 to 09:22):
+  `description-rules-447` green (15 pass); `command-docstrings-429` green but for two rows of S-6 by timeout (`tab-prev`,
+  `delete-other-windows`: neither of the piece); `tlisp-reference-469` did not end before the limit of ten minutes (exit
+  124: it had taken 438 s in the first run). The five files red by time are run again back to back, on the branch and on a
+  copy of main, when the lock is free (M-22).
+- **M-20 — the rows seen red on the tree of main (`p3i5-red-first-main-1.log`, 09:27:56 to 09:28:50;
+  `p3i5-red-first-main-2.log`, 09:29:47).** A copy of main `2dbfee8d` under `/tmp/l839m/m` (`git archive`, the two files of
+  rows copied in, `node_modules` linked), run with `ONE_TREE`. First: 35 of 45 red in the editor of the process and 4 of 4
+  through the real client; 10 green on main. Two of the ten claimed a broken value without proving it (the list of a
+  hundred written whole; the undo and the clear after a broken value): each proves its setup since. Final: 37 of 45 red
+  and 4 of 4; the 8 green on main pin what the piece keeps as it was — the width of the window, a value whose line fits
+  (compared with the string the door writes), an error, a hashmap that fits and an empty one, an atom wider than the
+  window, a string with a quote wider than the window, the door with one or two arguments (compared whole), `M-:` on one
+  line — and say so in their titles. By the reason of the error (`count-red-i5.ts`): 5 × `Undefined symbol:
+  tlisp-repl-pretty-print`, 2 × `format-value` refuses its switches, 1 × the door refuses its third argument, the rest
+  another value (the line of the door where the row expects several).
+- **M-21 — the list of mutants (`mutants-list-i5.ts`; `bun GRADE/839/mutations-i5.ts --check`: 32 mutants, every text found
+  once).** V1 to V7 the switch and the command; P1 to P10 the print (the marker counted, a collection alone, an atom
+  never handed to the formatter, the cells left, the two switches, the margin, the two calls of the door); F1 to F7 the
+  formatter; E1 to E4 the door; M1 to M4 the manuals. NOT in the list: a comment; the branch of `formatValue` that is the
+  code of main (its rows are those of `variable-page-425`).
 
 ## Evidence (written once, at the end)
 
