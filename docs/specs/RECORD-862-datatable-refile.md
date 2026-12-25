@@ -245,3 +245,27 @@ re-read FILE BY FILE and IN TWO HALVES of five — each run inside its bound eve
 (`r3-typecheck-src.log`, `r3-typecheck-test.log`, `r3-typecheck-whole.log`). The counts at the head
 of the fix: 220 `defun` (+1: `markdown-datatable-refile-headings-held`, not exported), the
 callables of the editor **1808** (unchanged), the rows of the piece 71.
+
+- **M-7 — the measures of C-19, made after round 3 at the bar** (2026-12-25 at 17:14 and 17:21–17:29;
+  the probes `GRADE/862/probes/c19-copy.test.ts` and `c19-cost.test.ts` through `scripts/run-bounded.ts`
+  with the private trio; the logs `c19a-9.log`, `c19b-5.log`, `c19b-6.log`).
+  1. **The file of the user, on a COPY** (the file read at `~/Documents/md-journal/tmax-task.md`,
+     copied to `~/.cache/tmax-tabs/work-862-refile/c19/`, the copy then copied into the private temp
+     folder of the run; the file of the user itself NEVER opened): the heading `### Refile a heading
+     to another file #doing` refiled to a file of the same folder set through the door the prompt
+     uses. Every line of the copy outside the cut is equal before and after, in its order (the
+     blanks above the heading go with it, the trailing blanks of the subtree stay — the cut's own
+     shape); the destination holds the subtree at its end with one blank line parting it. The status
+     line: `Refiled: 1 heading to refile-target.md`.
+  2. **The cost of the whole move on files of 5,000 lines** (a file of 5,000 lines and 451,390 bytes,
+     every tenth line a heading, as M-1's file; the move through the door the prompt uses — the Enter
+     of the accept carries the check, the writes, the scan of the two files again and the draw; three
+     calls by shape): **the destination appended 2.4 s, 11.6 s, 10.9 s; under a heading of the
+     destination 10.7 s, 11.6 s, 12.4 s; the destination written whole 10.7 s, 10.4 s, 9.9 s.** THE
+     LOCK: the take of the tab work-713 (`WHICH713: #811 piece 5 …`, bound three hours) stood over
+     the runs of 17:21–17:29, and its load was on the machine (117, then 52) — **a time read while
+     another tab holds the machine is an upper bound** (the rule the record of #691 already names).
+     The primitive costs beside are M-1's (the scanner 133 to 425 ms for 5,000 lines): the whole move
+     is dominated by the scans of the two files and the draw, and the load multiplied them. A free-
+     machine reading waits for a quiet window; the record of the landing names this line as the
+     measure of C-19 with its caveat.
