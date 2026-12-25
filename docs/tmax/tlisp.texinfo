@@ -10948,6 +10948,57 @@ is inserted with @code{buffer-insert}.
 @end example
 @end deffn
 
+@deffn Function list-around-position text line column
+Give the innermost parenthesized list of @var{text} around the position
+@var{line}, @var{column} (counted from zero): a hashmap with @code{ok}
+@code{t}, the @code{text} of the list, its @code{start-line},
+@code{start-column}, @code{end-line} and @code{end-column} (the column
+after the list).  The cursor on the opening parenthesis and the cursor
+right after the closing one are inside; the cursor before the opening
+one is not.  A quote, a quasiquote, an unquote or a splicing right
+before the parenthesis is part of the list.  The list is found in the
+tokens of the text as the tokenizer reads them: a parenthesis inside a
+string or a comment is not one.  With no list the hashmap has
+@code{ok} @code{nil} and the @code{error}: @samp{no-list-around-position}
+(an atom alone is no list), @samp{list-does-not-close}, or the message of
+the tokenizer.  The function reads no buffer: @code{macroexpand-at-point}
+gives it the buffer whole and the cursor, or an input of the REPL.
+@example
+(list-around-position "(a (b)\n  (push 1 lst))" 1 4)
+   ; => @{"ok" t "text" "(push 1 lst)" "start-line" 1 "start-column" 2 "end-line" 1 "end-column" 16@}
+(list-around-position "(car '(1 2))" 0 9)
+   ; => @{"ok" t "text" "'(1 2)" "start-line" 0 "start-column" 5 "end-line" 0 "end-column" 11@}
+(list-around-position "zz-atom" 0 3)   ; => @{"ok" nil "error" "no-list-around-position"@}
+(list-around-position "(progn (push 1 lst)" 0 1)   ; => @{"ok" nil "error" "list-does-not-close"@}
+(list-around-position "x" 0)           ; => error "list-around-position requires exactly 3 arguments"
+@end example
+@end deffn
+
+@deffn Function definition-location name
+Give where @var{name} is defined, or @code{nil} when nothing is bound
+under it: not the session, not a builtin, not a loaded module.  The
+answer is a hashmap with @code{name} and @code{kind}: @code{function},
+@code{macro}, @code{variable}, @code{primitive} or @code{ambiguous}
+(two loaded modules or more bind the name and none exports it:
+@code{modules} lists them).
+A function of the core has @code{origin} @code{typescript} and nothing
+else.  A definition of T-Lisp has @code{origin} (@code{core},
+@code{user}, @code{embedded} or @code{string}) and @code{source}, where
+the editor holds the text (a path, @samp{<embedded:...>},
+@samp{<string>}, or the name a text was evaluated under); @code{module}
+when a loaded module holds it; and @code{line} and @code{column}
+(counted from one) where its form begins, when a form was found: the
+form that runs for a function and a macro, the last @code{defvar} of
+the text that was loaded for a variable.  A variable of the session has
+no line.  Nothing is read from the disk.
+@example
+(definition-location "car")   ; => @{"name" "car" "kind" "primitive" "origin" "typescript"@}
+(hashmap-get (definition-location "push") "kind")   ; => "macro"
+(definition-location "no-such-name")   ; => nil
+(definition-location 1)   ; => error "definition-location requires a string for argument at position 1"
+@end example
+@end deffn
+
 @deffn Function tlisp-form-complete-p text
 Give @code{t} when @var{text} reads as one or more whole forms of T-Lisp, and
 @code{nil} when the text is empty, holds a comment alone, or ends in a form

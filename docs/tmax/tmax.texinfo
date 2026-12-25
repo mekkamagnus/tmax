@@ -903,10 +903,11 @@ ship without one).
 @cindex reindent buffer
 @cindex language modes, keys
 
-In a buffer of the major mode @code{go}, of the major mode @code{lisp},
-of the major mode @code{python} or of the major mode @code{typescript},
-one key is bound in addition to the keys of every buffer, in the normal
-state alone: in the visual state @kbd{=} after @kbd{g} says
+In a buffer of the major mode @code{go}, of the major mode
+@code{python} or of the major mode @code{typescript}, one key is bound in
+addition to the keys of every buffer, in the normal state alone
+(@code{lisp} has the same key: its keys have a table of their own under
+this one): in the visual state @kbd{=} after @kbd{g} says
 @samp{Unbound key: =} (measured in @code{typescript}).
 
 @table @kbd
@@ -932,6 +933,28 @@ In a buffer of @code{markdown} or of @code{fundamental} (measured) the
 key is bound to nothing: @kbd{g} @kbd{=} says @samp{Unbound key: g =}.
 @end table
 
+@subheading The Keys of the Lisp Mode
+@cindex lisp mode, keys
+@cindex go to the definition
+
+A buffer of the major mode @code{lisp} has two keys of its own, in the
+normal state, in addition to the keys of every buffer: the key of the
+reindent, as the three modes before, and the key that goes to the
+definition of a name.
+
+@table @kbd
+@item @kbd{g =}
+Indent every line of the buffer again by the rules of the mode
+(@code{reindent-buffer}): the indent of the lines of a nested form is
+taken off, as the key before does in @code{go}, @code{python} and
+@code{typescript}.
+@item @kbd{M-.}
+Go to the definition of the name at the cursor (@code{find-definition}):
+the file that holds the definition is opened in the window that is
+current, the cursor on the line that defines the name, and that line is
+the first of the window (@pxref{Key Bindings}).
+@end table
+
 @subheading The Interaction Mode of the Scratch Buffer
 @cindex scratch buffer
 @cindex lisp-interaction
@@ -951,7 +974,7 @@ message); a buffer that holds text keeps its mode.
 
 In a buffer of the major mode @code{lisp-interaction}, two keys of the
 Emacs scratch are bound in the normal state, in addition to the keys of
-every buffer.  The mode has the colour and the indent of @code{lisp}.  The
+every buffer, and one key of the Lisp buffers with them.  The mode has the colour and the indent of @code{lisp}.  The
 second of the two commands is reached in a buffer of any mode by
 @kbd{SPC e f} and the first by @kbd{SPC e j} (@pxref{Key Bindings}); a
 terminal sends no @kbd{C-M-x} that reaches the editor today (measured), so
@@ -971,6 +994,11 @@ is evaluated as if from the file of the buffer, and the result, or the
 error, is said on the status line; when no form is at the cursor, the
 status line names the fault.  The key that reaches this command from a
 terminal is the one named before this table.
+@item @kbd{M-.}
+Go to the definition of the name at the cursor (@code{find-definition}),
+as in a buffer of @code{lisp}: the file that holds the definition is
+opened in the window, the cursor on the line that defines the name
+(@pxref{Key Bindings}).
 @end table
 
 @node The Index of a Buffer
@@ -1635,7 +1663,10 @@ buffer with what it gave under it, and a new prompt follows: the value
 @kbd{SPC l l} in a buffer of T-Lisp evaluates the form under
 the cursor and prints it in this buffer too (@code{tlisp-repl-eval-at-point});
 in the REPL itself and in a buffer of another language that key does
-nothing and the status line says why (@ref{Key Bindings}).
+nothing and the status line says why (@ref{Key Bindings}).  From the
+normal state of this buffer, @kbd{SPC l m} shows what a macro call of
+the transcript or of the draft becomes (@code{macroexpand-at-point},
+@pxref{Key Bindings}).
 
 The keys in the normal state:
 
@@ -1678,6 +1709,12 @@ too, after a pause in the typing, and the names offered are those of the
 editor and those you define in the session (@emph{Completion at Point}).
 When no name is before the cursor the popup does not open and the status
 line says so.
+@item M-.
+Go to the definition of the name at the cursor (@code{find-definition}),
+in the draft: the file that holds the definition is opened in the
+window, in the normal state, the draft staying at the prompt; @kbd{SPC e z}
+shows the prompt again.  In the normal state of this buffer the key is
+bound to nothing (@pxref{Key Bindings}).
 @item Up
 @itemx M-p
 Put at the prompt the input before the one shown, from the history of
@@ -2925,6 +2962,21 @@ Python).  When the major mode has no comment syntax (for one
 key is bound in visual mode, for the selected lines.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
+@item M-.
+Go to the definition of the name at the cursor (@code{find-definition}):
+the file that holds the definition is opened in the window that is
+current, the cursor on the line that defines the name, and that line is
+the first of the window.  The name is the symbol under the cursor or the
+one that ends right before it.  The key is bound in a buffer of the
+major mode @code{lisp}, in the buffer @samp{*scratch*} and in the buffer
+of the REPL (@pxref{Major Modes}, @pxref{The Buffer of the REPL}); in a
+buffer of another major mode it is bound to nothing.  A name that has no
+file to open (a primitive of the core, a macro embedded in the editor, a
+name defined in the session) and a name that is defined nowhere are named
+on the status line with the reason, and nothing moves.  The command is
+reached from any buffer by @kbd{M-x} @code{find-definition};
+@code{find-definition-other-window} opens the definition in the other
+window, and splits the window first when there is one.
 @item M-c
 Capitalize the rest of the word from the cursor (@code{capitalize-word}):
 its first letter in upper case and its other letters in lower case.
@@ -3434,6 +3486,20 @@ are to be saved first; when the file cannot be read or fails,
 @samp{Reload of module the file failed}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
+@item @kbd{SPC l m}
+Show what the macro call at the cursor becomes
+(@code{macroexpand-at-point}): the list around the cursor is read, one
+step of its expansion is said on the status line, and the whole
+expansion is in the buffer @samp{*Macroexpand*}, which is read-only and
+is shown in the window.  The buffer of before is still there:
+@kbd{SPC x b} (@code{switch-buffer}) shows it again, and @kbd{SPC e z}
+goes to the prompt of the REPL.  The key pressed again in
+@samp{*Macroexpand*}, on a macro call inside the expansion, shows that
+one: a macro is read step by step.  A list that is no macro call (a
+special form, a function) is said so, and nothing is written.  In a
+buffer whose major mode is not @code{lisp} the status line says so; the
+buffer of the REPL is read from the normal state, where the cursor can
+stand on an input of the transcript.
 @item @kbd{SPC r d}
 Write a note of the day (@code{capture-daily}): the buffer
 @samp{*Capture*} opens in insert mode with a first line that names the

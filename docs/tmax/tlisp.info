@@ -9610,6 +9610,49 @@ buffer of no consequence.
           (buffer-insert " (+")
           (buffer-top-level-form-at-point)     ; => {"ok" nil "error" "Expected ')' to close list"}
 
+ -- Function: list-around-position text line column
+     Give the innermost parenthesized list of TEXT around the position
+     LINE, COLUMN (counted from zero): a hashmap with ‘ok’ ‘t’, the
+     ‘text’ of the list, its ‘start-line’, ‘start-column’, ‘end-line’
+     and ‘end-column’ (the column after the list).  The cursor on the
+     opening parenthesis and the cursor right after the closing one are
+     inside; the cursor before the opening one is not.  A quote, a
+     quasiquote, an unquote or a splicing right before the parenthesis
+     is part of the list.  The list is found in the tokens of the text
+     as the tokenizer reads them: a parenthesis inside a string or a
+     comment is not one.  With no list the hashmap has ‘ok’ ‘nil’ and
+     the ‘error’: ‘no-list-around-position’ (an atom alone is no list),
+     ‘list-does-not-close’, or the message of the tokenizer.  The
+     function reads no buffer: ‘macroexpand-at-point’ gives it the
+     buffer whole and the cursor, or an input of the REPL.
+          (list-around-position "(a (b)\n  (push 1 lst))" 1 4)
+             ; => {"ok" t "text" "(push 1 lst)" "start-line" 1 "start-column" 2 "end-line" 1 "end-column" 16}
+          (list-around-position "(car '(1 2))" 0 9)
+             ; => {"ok" t "text" "'(1 2)" "start-line" 0 "start-column" 5 "end-line" 0 "end-column" 11}
+          (list-around-position "zz-atom" 0 3)   ; => {"ok" nil "error" "no-list-around-position"}
+          (list-around-position "(progn (push 1 lst)" 0 1)   ; => {"ok" nil "error" "list-does-not-close"}
+          (list-around-position "x" 0)           ; => error "list-around-position requires exactly 3 arguments"
+
+ -- Function: definition-location name
+     Give where NAME is defined, or ‘nil’ when nothing is bound under
+     it: not the session, not a builtin, not a loaded module.  The
+     answer is a hashmap with ‘name’ and ‘kind’: ‘function’, ‘macro’,
+     ‘variable’, ‘primitive’ or ‘ambiguous’ (two loaded modules or more
+     bind the name and none exports it: ‘modules’ lists them).  A
+     function of the core has ‘origin’ ‘typescript’ and nothing else.  A
+     definition of T-Lisp has ‘origin’ (‘core’, ‘user’, ‘embedded’ or
+     ‘string’) and ‘source’, where the editor holds the text (a path,
+     ‘<embedded:...>’, ‘<string>’, or the name a text was evaluated
+     under); ‘module’ when a loaded module holds it; and ‘line’ and
+     ‘column’ (counted from one) where its form begins, when a form was
+     found: the form that runs for a function and a macro, the last
+     ‘defvar’ of the text that was loaded for a variable.  A variable of
+     the session has no line.  Nothing is read from the disk.
+          (definition-location "car")   ; => {"name" "car" "kind" "primitive" "origin" "typescript"}
+          (hashmap-get (definition-location "push") "kind")   ; => "macro"
+          (definition-location "no-such-name")   ; => nil
+          (definition-location 1)   ; => error "definition-location requires a string for argument at position 1"
+
  -- Function: tlisp-form-complete-p text
      Give ‘t’ when TEXT reads as one or more whole forms of T-Lisp, and
      ‘nil’ when the text is empty, holds a comment alone, or ends in a
@@ -11255,7 +11298,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  869)
+                                                             (line  912)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11347,13 +11390,13 @@ Node: Editor API --- Dired476628
 Node: Editor API --- Replace487338
 Node: Editor API --- Indent488158
 Node: Editor API --- Miscellaneous488783
-Node: Editor API --- AST562040
-Node: Editor API --- Clipboard565609
-Node: Editor API --- Terminal & Viewport566346
-Node: Editor API --- Browse URL572433
-Node: Editor API --- Confirmations576781
-Node: Testing Framework594049
-Node: Index595428
+Node: Editor API --- AST565204
+Node: Editor API --- Clipboard568773
+Node: Editor API --- Terminal & Viewport569510
+Node: Editor API --- Browse URL575597
+Node: Editor API --- Confirmations579945
+Node: Testing Framework597213
+Node: Index598592
 
 End Tag Table
 
