@@ -91,13 +91,33 @@ function mainCheckout(): string | null {
 const now = () => new Date().toTimeString().slice(0, 8);
 const say = (line: string) => console.log(`${now()} adw-verify: ${line}`);
 
-type Ran = { code: number | null; text: string; ms: number; ended: boolean };
+type Ran = { code: number | null; text: string; ms: number; ended: boolean; capped: boolean };
+
+/** A duration in minutes and seconds as a person reads it: `15 min 2 s`, `1 min 30 s`, `45 s`. */
+function howLong(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+}
+
+/** What a witness that did not end says (#911): WHAT ended it — the bound of this check when its own timer
+ * fired, a kill from elsewhere when it did not —, how long it ran, and how many rows had answered. Until
+ * 2026-12-25 it said "did not end (exit 137)" alone: in the first real run through the door the witness was
+ * ended at the bound of fifteen minutes of this check, and nothing said so. */
+export function notEndedSaid(r: { capped: boolean; ms: number }, w: Pick<Witness, "red" | "green">): string {
+  const byWhat = r.capped ? `THIS CHECK ended them at its bound (${howLong(r.ms)})` : `something else ended them by a kill (exit 137), after ${howLong(r.ms)}; this check did not`;
+  const answered = w.red.length === 0 && w.green === 0 ? "no row had answered" : `${w.red.length} row(s) were red and ${w.green} green when they stopped`;
+  return `the tests of the fix did not end on the code before it: ${byWhat}; ${answered}`;
+}
 
 /** A child whose output is kept whole and shown once, when it has ended. `show` false: the caller prints it. */
 async function run(cmd: string[], capMs: number, show = true, cwd = process.cwd()): Promise<Ran> {
   const t = Date.now();
   const proc = Bun.spawn(cmd, { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" });
-  const timer = setTimeout(() => proc.kill(9), capMs);
+  let capped = false;
+  const timer = setTimeout(() => {
+    capped = true;
+    proc.kill(9);
+  }, capMs);
   const read = async (stream: ReadableStream<Uint8Array>) => {
     let text = "";
     for await (const chunk of stream) {
@@ -111,7 +131,7 @@ async function run(cmd: string[], capMs: number, show = true, cwd = process.cwd(
   const code = await proc.exited;
   clearTimeout(timer);
   const ended = code !== null && code !== 137;
-  return { code, text: out + err, ms: Date.now() - t, ended };
+  return { code, text: out + err, ms: Date.now() - t, ended, capped };
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -216,13 +236,16 @@ async function main(argv: string[]): Promise<number> {
           writeFileSync(join(scratch, file), readFileSync(file));
         }
         say(`the red witness: ${fromFix.length} test file(s) of the fix on the code before it (${base.slice(0, 8)}), in a detached worktree`);
-        // In the detached worktree, not here: here the code is the fix's.
-        const r = await run(["bun", "test", ...fromFix, "--timeout", "120000"], Math.max(MINUTE, Math.min(deadline - Date.now(), 15 * MINUTE)), false, scratch);
+        // In the detached worktree, not here: here the code is the fix's. The witness has what remains of the
+        // half hour of the check: ONE bound, the check's own. (Until 2026-12-25 it had fifteen minutes at the
+        // most, apart: on a loaded machine the first real run through the door had its witness killed there,
+        // 15 minutes after it began, and the line said only "did not end (exit 137)", #911.)
+        const r = await run(["bun", "test", ...fromFix, "--timeout", "120000"], Math.max(MINUTE, deadline - Date.now()), false, scratch);
         const w = witnessOf(r.text, r.ended ? r.code : null);
         out.push(`--- the red witness: the test files of the fix (${fromFix.join(" ")}) on the code BEFORE the fix, ${base.slice(0, 8)}\n`);
         if (w.verdict === "not-ended") {
           bad++;
-          out.push(`(fail) adw-verify: the tests of the fix did not end on the code before it (exit ${r.code}): the red witness was not seen\n`);
+          out.push(`(fail) adw-verify: ${notEndedSaid(r, w)}: the red witness was not seen\n`);
         } else {
           out.push(`red-witness: on ${base.slice(0, 8)} ${w.red.length} row(s) are RED and ${w.green} are green (exit ${r.code}). A row red there and green here is the witness of the fix.\n`);
           for (const name of w.red.slice(0, 40)) out.push(`  red on the code before the fix: ${name}\n`);

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { canonicalSocketPath } from "../../src/core/socket-path.ts";
-import { failNamesOf, planOf, witnessOf } from "../../scripts/adw-verify.ts";
+import { failNamesOf, notEndedSaid, planOf, witnessOf } from "../../scripts/adw-verify.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const SCRIPT = join(ROOT, "scripts", "adw-verify.ts");
@@ -201,5 +201,20 @@ describe("adw-verify: the check of a round of a graded run", () => {
     expect(witnessOf("1 pass\nRan 1 tests across 1 file.", 0)).toEqual({ verdict: "none-red", red: [], green: 1 });
     expect(witnessOf("1 pass\n", null).verdict).toBe("not-ended");
     expect(witnessOf("1 pass\n", 137).verdict).toBe("not-ended");
+  });
+
+  test("a witness that did not end says WHAT ended it, how long it ran and how many rows had answered (#911)", () => {
+    const w = { verdict: "not-ended" as const, red: ["#448 a row"], green: 13 };
+    // Ended by the bound of this check: the timer of the check fired.
+    expect(notEndedSaid({ capped: true, ms: 15 * 60_000 + 2_000 }, w)).toBe(
+      "the tests of the fix did not end on the code before it: THIS CHECK ended them at its bound (15 min 2 s); 1 row(s) were red and 13 green when they stopped",
+    );
+    // A 137 this check did not send: said as not its own.
+    expect(notEndedSaid({ capped: false, ms: 90_000 }, w)).toBe(
+      "the tests of the fix did not end on the code before it: something else ended them by a kill (exit 137), after 1 min 30 s; this check did not; 1 row(s) were red and 13 green when they stopped",
+    );
+    expect(notEndedSaid({ capped: false, ms: 61_000 }, { verdict: "not-ended", red: [], green: 0 })).toBe(
+      "the tests of the fix did not end on the code before it: something else ended them by a kill (exit 137), after 1 min 1 s; this check did not; no row had answered",
+    );
   });
 });
