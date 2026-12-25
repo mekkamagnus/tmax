@@ -75,10 +75,10 @@ function isCollection(value: TLispValue): boolean {
 /** The parts a collection writes: the first fifty in order (its elements, or the keys and the values
  *  of a hashmap in the order it holds them), and how many it has in all. A hashmap with more than
  *  twenty-five pairs is not walked past its twenty-fifth pair: the count comes from its size. */
-function collectionParts(value: TLispValue): { open: string; close: string; parts: TLispValue[]; total: number } | null {
+function collectionParts(value: TLispValue, limit: number): { open: string; close: string; parts: TLispValue[]; total: number } | null {
   if (value.type === "list") {
     const items = value.value as TLispValue[];
-    return { open: "(", close: ")", parts: items.slice(0, FORMAT_VALUE_ELEMENTS), total: items.length };
+    return { open: "(", close: ")", parts: items.slice(0, limit), total: items.length };
   }
   if (value.type === "hashmap") {
     const map = value.value as Map<string, TLispValue>;
@@ -87,7 +87,7 @@ function collectionParts(value: TLispValue): { open: string; close: string; part
     for (const [key, item] of map) {
       parts.push(createString(key), item);
       // the limit is read AFTER a pair is kept and BEFORE the next is fetched
-      if (++pairs >= FORMAT_VALUE_ELEMENTS / 2) break;
+      if (++pairs >= limit / 2) break;
     }
     return { open: "{", close: "}", parts, total: map.size * 2 };
   }
@@ -103,28 +103,62 @@ function collectionParts(value: TLispValue): { open: string; close: string; part
  * level: a line is written when it ends before that edge, from the column it begins at. An empty
  * collection is always written: `()` and `{}` cannot be broken. The closing bracket of a broken
  * collection is on its last row when that row still ends before the edge, and else on a row of its own.
+ *
+ * Two switches change what a broken collection holds, and neither changes a collection that fits:
+ * WHOLE writes every element (else at most FORMAT_VALUE_ELEMENTS, then a part that says how many are
+ * left out); FILL fills the lines of a list (an element written on one line joins the line of the
+ * element before while that line ends before the edge; an element written on several lines begins a
+ * line of its own) and writes a hashmap a pair by line (the value of a pair begun after its key, and
+ * under itself on the lines after).
  */
-export function formatValue(value: TLispValue, width: number, indent = 0, depth = 0): string[] {
+export function formatValue(value: TLispValue, width: number, indent = 0, depth = 0, whole = false, fill = false): string[] {
   // a collection at the last level is written as ... , and is not opened
   if (depth >= FORMAT_VALUE_DEPTH && isCollection(value)) return ["..."];
-  const collection = collectionParts(value);
+  const collection = collectionParts(value, whole ? Infinity : FORMAT_VALUE_ELEMENTS);
   if (!collection) return [valueWord(value)];
   const parts = collection.parts;
   const leftOut = collection.total - parts.length;
   // a collection inside is written on one line too, as deep as the levels allow
-  const words = parts.map((part) => formatValue(part, 0, indent + 1, depth + 1).join(""));
+  const words = parts.map((part) => formatValue(part, 0, indent + 1, depth + 1, whole, fill).join(""));
   if (leftOut > 0) words.push("... " + leftOut + " more");
   const oneLine = collection.open + words.join(" ") + collection.close;
   if (parts.length === 0 || width === 0 || indent + stringWidth(oneLine) <= width) return [oneLine];
 
-  // broken: the blocks of the parts, each begun on its own line; the edge of a part is the same edge
-  const blocks = parts.map((part) => formatValue(part, width, indent + 1, depth + 1));
+  // broken: the blocks of the parts, the edge of a part is the same edge
+  const blocks = parts.map((part) => formatValue(part, width, indent + 1, depth + 1, whole, fill));
   if (leftOut > 0) blocks.push(["... " + leftOut + " more"]);
   const lines: string[] = [];
-  blocks.forEach((block, i) => {
-    const head = i === 0 ? collection.open : " ".repeat(indent + 1);
-    lines.push(head + block[0], ...block.slice(1));
-  });
+  if (fill) {
+    // FILL: a unit is an element of a list, or a pair of a hashmap (its key and the value as one block). The
+    // value of a pair is written from the column it has after its key, on the first line as on the others.
+    const pairs = value.type === "hashmap";
+    const units: string[][] = [];
+    for (let i = 0; i < blocks.length - (leftOut > 0 ? 1 : 0); i++) {
+      if (!pairs) { units.push(blocks[i]!); continue; }
+      const block = formatValue(parts[i + 1]!, width, indent + 1 + stringWidth(words[i]!) + 1, depth + 1, whole, fill);
+      units.push([words[i]! + " " + block[0], ...block.slice(1)]);
+      i += 1;
+    }
+    if (leftOut > 0) units.push(blocks[blocks.length - 1]!);
+    // a line of a hashmap never takes a second pair
+    let takes = !pairs;
+    units.forEach((unit, i) => {
+      const one = unit.length === 1;
+      if (i === 0) {
+        lines.push(collection.open + unit[0], ...unit.slice(1));
+      } else if (one && takes && (lines.length === 1 ? indent : 0) + stringWidth(lines[lines.length - 1]!) + 1 + stringWidth(unit[0]!) <= width) {
+        lines[lines.length - 1] = lines[lines.length - 1]! + " " + unit[0];
+      } else {
+        lines.push(" ".repeat(indent + 1) + unit[0], ...unit.slice(1));
+      }
+      takes = one && !pairs;
+    });
+  } else {
+    blocks.forEach((block, i) => {
+      const head = i === 0 ? collection.open : " ".repeat(indent + 1);
+      lines.push(head + block[0], ...block.slice(1));
+    });
+  }
   // the closing bracket goes on the last row when that row still ends before the edge; else it has
   // a row of its own, under the opening bracket (a word is never broken, a bracket never overflows)
   // a block of one row begins at the column of its indent, which the caller writes (a bracket or
@@ -555,16 +589,20 @@ export function createDescribeOps(
   // however long. A string keeps its quotes; a function is #<function NAME>.
   // At most 50 elements of a list or a hashmap are written, then the last line
   // says how many are left out; nesting is written to 20 levels.
+  // WHOLE (a third argument that is not nil) writes every element; FILL (a fourth that is not nil)
+  // fills the lines of a list and writes a hashmap a pair by line: the REPL prints a value with both
+  // (formatValue says the rules). The page of a variable calls the primitive with two arguments.
   api.set("format-value", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    if (args.length < 1 || args.length > 2) {
-      throw new Error("format-value takes a value and optionally a width in cells");
+    if (args.length < 1 || args.length > 4) {
+      throw new Error("format-value takes a value, optionally a width in cells, and optionally two switches: the whole value, and lines filled");
     }
     const widthArg = args[1];
     const width = widthArg === undefined || widthArg.type === "nil" ? 0 : widthArg.type === "number" ? (widthArg.value as number) : -1;
     if (width < 0) {
       throw new Error("format-value: the width must be a number of cells or nil");
     }
-    return Either.right(createString(formatValue(args[0]!, width).join("\n")));
+    const on = (arg: TLispValue | undefined): boolean => arg !== undefined && arg.type !== "nil" && !(arg.type === "boolean" && !arg.value);
+    return Either.right(createString(formatValue(args[0]!, width, 0, 0, on(args[2]), on(args[3])).join("\n")));
   });
 
   // ── describe-key-data (KEY &optional MODE) → hashmap | nil ────────────
