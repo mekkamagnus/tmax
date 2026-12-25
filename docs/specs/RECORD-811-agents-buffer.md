@@ -80,6 +80,59 @@ from the log named beside it. The clock is local, 2026-12-25.
   pattern rewrote every line of `GRADE/811f/one-lock.sh` into one broken line; the script was written again whole
   and is `sh -n` clean. An edit is made by a tool that matches the whole text, never by a pattern in a shell.
 
+## Read in the building, before round 1
+
+The numbers are read from the log named beside them (`GRADE/811f/logs/`). The clock is local, 2026-12-25.
+
+- **M-10 — the header names no time** (read in the sources): T-Lisp has one callable of the clock,
+  `editor-time-now` (`src/editor/tlisp-api.ts:244`: the clock of the system in milliseconds);
+  `rg -n 'format-time-string|current-time-string|format-time|time-string' src` answers nothing. The first text of
+  the spec promised "the time of the last read" in the header: there is nothing to write it with, and an hour of
+  another place would mislead. The spec is corrected: the header is the count and the keys.
+- **M-11 — three names of other modules, three red rows** (`probe-enter-1.log` to `-6.log`): `terminal-view-show`
+  is NOT exported by `editor/commands/shell` (its export list, `src/tlisp/core/commands/shell.tlisp:4`, names
+  `terminal-view-preview`), `shell-kill` is a primitive, and the prompt has `minibuffer-active` without `-p`. Enter
+  goes through the preview, as the list does (`src/tlisp/core/agents/list.tlisp:72`); the spec is corrected.
+- **M-12 — a state kept with what it was read from keeps its KEY too when it is not read again**: the first version
+  of `agents-of-facts` with ONE-CHANGED kept the new key with the old state, so at the call after the agent answered
+  "same" and was never read again. Found by the rows C-7 and C-8 (three agents, two changed: the second stayed
+  `working`). The spec says it in the design of C-7.
+- **M-13 — a tick called by hand while the timer runs armed a second chain**: the timer carries a number of
+  generation now, and a tick of another number does nothing. The row is `C-8 two chains are never armed`.
+- **M-14 — the red row of the real client (C-1), and what it taught** (12:57 to 13:06): `C-1 … through the real
+  client` failed with `the client of the test never took a key`. The handoff of the session before placed the failure
+  at the `takeKeys` after Escape: a number of a line read in the file WITHOUT its probes, while the file that ran
+  held seven lines of them. A probe that printed the state by the socket at each `takeKeys` of the row
+  (`probe-c1-4.log`, 12:59: `PROBE 3 BEFORE … line 1 col 0 … buffer …/note.txt`) named it: the client took every
+  key; the failing `takeKeys` is the one after `q`; back in the file the cursor is on LINE 2, the line of the row of
+  the agent, so `l` draws `L2 C2` where the helper looks for `L1 C2`.
+  **The cause is in the piece, not in the row**: `q` killed the buffer alone. Measured in an editor of the process
+  with none of the modules of the piece loaded (`probe-kill-3.log`, 13:05): (1) the buffer shown is killed: the
+  cursor of the editor stays on its line and its column, the buffer shown next is the next of the order of recency;
+  (2a) a buffer killed while ANOTHER is shown moves the editor to the next of its order too. Since the help pages
+  and the manual close, a surface gives back the buffer it was opened from, by its identity, its cursor where it
+  was (`bury-buffer-and-switch`, `src/tlisp/core/commands/buffers.tlisp:309`; `*Help*`, `*Info*`, `*Man*`, the
+  REPL and the view of the ADW go through it). The buffer of the agents did not: a user who opened it from line 40
+  of a file was shown line 2 of that file at `q`.
+  **Red first**: the row `C-5 q gives back the buffer …` in the editor of the process, seen red on the head before
+  the fix (`rows-11.log`, started 13:01:53: exit 1	19 pass	2 fail	85380 ms — the new row and C-1; the cursor of the file was 0
+  and 0 where the row asks 5 and 3). **The fix, in the module**: the id of the buffer before and its cursor are kept
+  at the opening; `q` goes through `bury-buffer-and-switch`, then kills the buffer, then shows the buffer given
+  back again when the kill moved the editor (fact 2a: `rows-12.log`, 13:03:48, red on its last cell for that
+  reason). Green alone: `rows-13.log`, started 13:05:59: exit 0	21 pass	0 fail	60552 ms.
+- **M-15 — main moved; rebase; red on main; green alone** (`git fetch origin` at 13:07): main went from
+  `c9dde429` to `029398ec` (the landings of #900 and of item 5 of #839). No file of CODE is shared with the piece;
+  the delta holds the manual (`tlisp.texinfo`, `tmax.texinfo` and their `.info`), two baselines and three of the
+  counting tests the piece will touch. The branch was rebased onto `029398ec` before they were written (the lesson
+  of #691: the runs of the end are made on the head that lands). **Red on main**: the file of rows whole on a
+  disposable copy of `029398ec` (`red-on-main-1.log`, the copy made 13:08:04; `red-on-main.txt`):
+  exit 1	0 pass	21 fail	72466 ms — the module and the two primitives are absent there. **Green alone on the rebased head**
+  `d7df58aa`: `rows-14.log`, started 13:09:50: exit 0	21 pass	0 fail	67620 ms. The three typechecks are clean on it
+  (`typecheck-14-typecheck:src.log`, `typecheck-14-typecheck:test.log`, `typecheck-14-typecheck.log`, exit 0).
+  The branch on the origin is stale at `b3a8351a`: never a force after a rebase; the lead drops it.
+- **The cost of a tick outside the lock is no number of the record**: `rows-14.log` prints, with 1, 2, 4 and 8
+  agents (median / max ms): 1: 16.1 / 17.2; 2: 2.5 / 12.3; 4: 3.8 / 21.1; 8: 9.3 / 24.2. C-9 is measured under the lock.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not

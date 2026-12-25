@@ -5,8 +5,9 @@
   [SPEC-811-the-agent-hooks.md](SPEC-811-the-agent-hooks.md) (landed `5b93fc59`) and
   [SPEC-884-the-seventeen-rules-of-herdr.md](SPEC-884-the-seventeen-rules-of-herdr.md) (landed `fed3de1a`), whose
   reading this piece reuses. pi is [#888](https://github.com/mekkamagnus/tmax/issues/888).
-- **Status**: planned (2026-12-25, 11:05); measured before round 1 (RECORD-811-agents-buffer, M-1 to M-9). Branch
-  `issue-811-f`, from `origin/main` `c9dde429`.
+- **Status**: planned (2026-12-25, 11:05); measured before round 1 (RECORD-811-agents-buffer, M-1 to M-9); BUILT
+  (the same day; the first grading round has not run). Branch `issue-811-f`, from `origin/main` `c9dde429`, rebased
+  onto `029398ec` before the first round. What the building changed in this text is said in the record (M-10, M-11).
 - **The order of the lead** (WHICH713-ORDER.md, 2026-12-25 at 09:58): the measure of what is slow today first, then
   the spec; five open points with its recommended options — none decided by the user.
 
@@ -39,13 +40,15 @@ The list on `SPC x a` is as piece 2 built it.
   "normal")`.
 - **A row** is one agent, in the order of the terminals (the order of `terminal-facts`: it does not change while the
   buffer is shown, so the rows do not move under the cursor): the program, the state, the name of the view of its
-  terminal (or `-` when it has none) and its folder, in columns. The first line is a header: how many agents, the
-  time of the last read of the table, and the keys. With no agent the buffer opens and its one line says
+  terminal (or `-` when it has none) and its folder, in columns. The first line is a header: how many agents and the
+  keys. It names no time: T-Lisp has no clock of the place (`editor-time-now` is the clock of the system in
+  milliseconds), and an hour on the buffer would mislead. With no agent the buffer opens and its one line says
   `No agent runs in a terminal.` The buffer is read-only, never marked modified, in the major mode
   `agent-buffer-mode`.
 - **The keys of the buffer** (its own keymap, the way of `*Stagehand*`): Enter, `k`, `g`, `q`, `n` (the next row),
   `p` (the previous row). Every other key is the key of the normal state.
-- **Enter** (`agent-buffer-enter`): the view of the terminal of the row (`terminal-view-show`: the normal state on
+- **Enter** (`agent-buffer-enter`): the view of the terminal of the row (`terminal-view-preview`, what the module of
+  the shell exports: the normal state on
   the view, its cursor on its last line; `i` there gives the keys back). A terminal whose view is gone or was never
   made gets the keys (`shell-resume`); a terminal that ended starts nothing and the status line says so. With the
   cursor on the header nothing happens.
@@ -59,7 +62,12 @@ The list on `SPC x a` is as piece 2 built it.
   line says so. After the end the table is read again in the background and the row leaves.
 - **`g`** (`agent-buffer-refresh`): reads everything again now (one synchronous read of the table, the rules for
   what changed), draws, and the cursor stays on the row of the same agent (on its line when that agent is gone).
-- **`q`** (`agent-buffer-quit`): stops the timer and kills the buffer.
+- **`q`** (`agent-buffer-quit`): stops the timer, gives back the buffer that was shown when the buffer of the agents
+  was opened — by its identity (`buffer-id`), its cursor where it was, the way `q` leaves `*Help*` and `*Info*`
+  (`bury-buffer-and-switch`) — and kills the buffer of the agents. A buffer killed leaves the cursor of the editor on
+  its line, and the buffer shown next is the next of the order of recency: without this, `q` from the row of an agent
+  shows the file on the line of that row (M-11). Opened again while the buffer is shown, the buffer of the first
+  opening is kept, with the cursor it had there; when that buffer is gone, `*scratch*` is shown.
 - **The read of the table in the background** (TypeScript, facts alone, `src/editor/api/agent-ops.ts`):
   `(terminal-facts-refresh FORM)` reads the table of processes in a child process and answers `t`; when the table
   has answered it is the table read last and FORM (a string) runs once, in the scope of the chain that asked. It
@@ -71,12 +79,16 @@ The list on `SPC x a` is as piece 2 built it.
   what it was read from — its programs, its title, its progress and the lines of its screen; while those are the
   same the kept state is answered and no rule runs. `(agents-of-facts FACTS &optional ONE-CHANGED)` answers the
   agents of facts given: with ONE-CHANGED nil every agent whose screen, title, progress or programs changed is read
-  again; with ONE-CHANGED at most ONE such agent is read again by its rules in the call (the first in the order of
-  the facts) and the others keep the state read last; an agent with no state yet is always read. `(agent-of-
+  again; with ONE-CHANGED at most ONE such agent is read again by its rules in the call (the first in the order of the
+  facts) and the others keep the state read last — WITH the key it was read from: kept with the new key, the old state
+  would answer "same" at every call after and the agent would never be read again; an agent with no state yet is
+  always read. `(agent-of-
   terminal)` is `(agents-of-facts (terminal-facts) nil)`: it answers what it answered before. `(agent-manifests-set)`
   forgets every kept state.
 - **The timer** (one chain of `run-after`, the primitive of #807): `agent-tick` runs every `agent-tick-ms` (1000)
-  while the buffer `*Agents*` is the buffer shown. A tick reads every screen once, has at most ONE changed agent
+  while the buffer `*Agents*` is the buffer shown. Every tick armed carries the number of its generation and runs only
+  with the number of now: a chain that is stopped leaves a tick that does nothing, and a chain armed again never makes
+  two (`agent-tick` called by hand while the timer runs arms no second timer). A tick reads every screen once, has at most ONE changed agent
   read again by its rules, and draws the rows when a line of the buffer would change (nothing is written when
   nothing changed: the cursor and the view of the frame stay). When the table read last is `agent-read-ms` (5000)
   old, the tick asks for a read in the background; when the table has answered, the rows are drawn again from it
@@ -88,8 +100,8 @@ The list on `SPC x a` is as piece 2 built it.
   holds. With the worst tick measured (C-8), `agent-tick-ms` is 1000. The read of the table is slower still: it
   costs the processor 0.12 s each time (M-3), so it is asked every 5000 ms, in the background.
 - **What a tick may change**: the text of the buffer, and nothing else. The frame of a client keeps its own cursor,
-  its viewport and its status line (M-5, M-8): a tick moves no cursor and sets no status line; the time of the
-  last read is in the header of the buffer.
+  its viewport and its status line (M-5, M-8): a tick moves no cursor and sets no status line, and the buffer names
+  no time.
 - **The list on `SPC x a`** changes nothing: its rows are read once, at its opening, as piece 2 built it (Q-2).
 - **The manual**: the entry of each new callable in `tlisp.texinfo`, the key in the table "The Keys SPC x" and the
   buffer in the section "The List of the Agents" of `tmax.texinfo`; both `.info` are rebuilt.
@@ -112,13 +124,13 @@ The list on `SPC x a` is as piece 2 built it.
 | ID | Criterion | Evidence |
 |---|---|---|
 | C-1 | The key, measured BEFORE it is bound `(record)`: `A` was free under `SPC x` — in the sources, in the popup of the model and on the screen of the real client. After the binding: the popup after `SPC x` lists `A : agent-buffer`, and `SPC x A` opens the buffer through the real client at the cuts a keyboard makes (`SPC`, `x`, `A`; `SPC x` then `A`). | RECORD, M-6; `test/unit/agent-buffer-811f.test.ts` rows `C-1` |
-| C-2 | The buffer `*Agents*`: read-only, not modified, in the mode `agent-buffer-mode`; a header (the count, the time of the read, the keys) and one row by agent in the order of the terminals — the program, the state, the name of the view of its terminal (`-` without a view), the folder; a terminal that runs a shell alone is no row. With no agent the buffer opens with the one line `No agent runs in a terminal.` Through the real client its rows are on the screen. The table of processes is read ONCE at the opening. | rows `C-2` |
+| C-2 | The buffer `*Agents*`: read-only, not modified, in the mode `agent-buffer-mode`; a header (the count, the keys; no time) and one row by agent in the order of the terminals — the program, the state, the name of the view of its terminal (`-` without a view), the folder; a terminal that runs a shell alone is no row. With no agent the buffer opens with the one line `No agent runs in a terminal.` Through the real client its rows are on the screen. The table of processes is read ONCE at the opening. | rows `C-2` |
 | C-3 | Enter: the view of the terminal of the row is shown, the normal state, the cursor on its last line, and `i` there gives the keys to the program; with no view (or a view whose buffer is gone) the keys go to the terminal; a terminal that ended starts nothing and the status line says so; on the header nothing happens and the buffer is as it was. | rows `C-3` |
 | C-4 | `k`: the question names the agent and its folder and opens with an empty input. `y` ends the terminal and every process it started (the stand-in is gone from the table of processes) and the row leaves. Enter on the empty input, Escape, `n` and `yes` end nothing and change nothing (the agent still runs, the buffer is still shown). The record of the question is bound to its opening: a handler called by hand ends nothing; a question cancelled and then answered by hand ends nothing; a question opened for one agent and replaced by the question for another ends the second alone. At `y` the terminal must still run, alive, the program the question named in the folder it named: an agent that ended, or a terminal that now runs another program, is refused and the status line says so. On the header `k` opens nothing. | rows `C-4` |
-| C-5 | `g` reads everything again now: the table is read once, the rules run for what changed, the rows are those of now, and the cursor stays on the row of the same agent; the timer still runs. `q` kills the buffer and stops the timer: no tick runs after. `n` and `p` move between the rows and stop at the first and the last. | rows `C-5` |
+| C-5 | `g` reads everything again now: the table is read once, the rules run for what changed, the rows are those of now, and the cursor stays on the row of the same agent; the timer still runs. `q` kills the buffer, stops the timer (no tick runs after) and gives back the buffer that was shown when the buffer of the agents opened, its cursor where it was; opened again while it is shown, the first buffer is kept; when that buffer is gone `*scratch*` is shown. `n` and `p` move between the rows and stop at the first and the last. | rows `C-5` |
 | C-6 | The read in the background: `(terminal-facts-refresh FORM)` answers `t` and starts one read; a second call while the first is on its way answers `nil` and starts nothing; when the table answered, `(terminal-facts-last)` answers the facts built from it (title, progress, output and life as they are now) and FORM ran once; `nil` before any read; a read that fails leaves the table before it; the synchronous `terminal-facts` keeps its table as the last one. The editor is not stopped by the read: a form evaluated while the read is on its way is answered before the read ends. | rows `C-6` |
 | C-7 | The rules keep what did not change: `agents-of-facts` answers what `agent-of-terminal` answers for the same facts; a screen, a title, a progress or a program that changed is read again, one that did not is not (the rules are counted); with ONE-CHANGED at most one changed agent is read again by call and an agent with no state yet always is; `agent-manifests-set` forgets every kept state. | rows `C-7`; `test/unit/agent-state-manifest-811b.test.ts`, `agent-state-dropped-rules-884.test.ts` |
-| C-8 | The timer: while the buffer is shown a tick runs every `agent-tick-ms`; a tick reads every screen once, has at most ONE changed agent read again, asks for a read of the table when the last is `agent-read-ms` old, and writes nothing when no line would change; a state that changed on a screen is on the buffer within (the changed agents + 1) ticks and the poll of a client; an agent that started is on the buffer and one that ended leaves it. After the buffer stops to be shown (or `q`) NO tick runs: the reads and the rules are counted after. A tick does no work while a prompt is open and goes on after it. Through the real client: a row that changed on a screen is on the screen of the client with no key pressed, and the cursor of the client stays where it was. | rows `C-8` |
+| C-8 | The timer: while the buffer is shown a tick runs every `agent-tick-ms`; a tick reads every screen once, has at most ONE changed agent read again, asks for a read of the table when the last is `agent-read-ms` old, and writes nothing when no line would change; a state that changed on a screen is on the buffer within (the changed agents + 1) ticks and the poll of a client; an agent that started is on the buffer and one that ended leaves it. After the buffer stops to be shown (or `q`) NO tick runs: the reads and the rules are counted after. Two chains are never armed. A tick does no work while a prompt is open and goes on after it. Through the real client: a row that changed on a screen is on the screen of the client with no key pressed, and the cursor of the client stays where it was. | rows `C-8` |
 | C-9 | The cost `(record)`: under the lock, with 1, 2, 4 and 8 agents at work: the WORST tick (the time of `agent-tick` as the daemon clocks it) takes at most one frame of the editor's time in one second — 60 × its worst time is at most `agent-tick-ms` (16.7 ms at 1000); a tick that changes nothing takes less than a frame (16.7 ms) alone. Through the real client, keys `n`/`p` in the buffer while the timer runs: their slowest first byte adds less than one frame (16.7 ms) to the slowest of the same keys with the timer stopped, over at least eight ticks. | RECORD; rows `C-9` |
 | C-10 | The four inventories (429, 393, 428, the pages of 424 and 425), the reference (469), the keys (448, 470), the rules of docstrings (447), the registry and the frozen lists tell the fifteen new callables and the key; both `.info` are built from their source. | the files named, each alone |
 | C-11 | The suite compared by name with main; every NEW name run alone on the head and read. | `(record)` |
@@ -147,8 +159,8 @@ The list on `SPC x a` is as piece 2 built it.
   changes nothing); (b) the word `yes`, as the destructive confirms of the files do (the decision of the user of
   HELP2, quoted in `file-ops.tlisp`). Recommended: (a) — the order of the lead names it. State: open — built on (a).
 - **Q-3 (asks)** The buffer is live while it is SHOWN. The user leaves it for another buffer and comes back: (a)
-  nothing wakes while it is not shown; on return its rows are those of the last tick, the header says when they
-  were read, and the first key of the buffer (`n`, `p`, `g`, Enter, `k`) arms the timer again — the way `*Stagehand*`
+  nothing wakes while it is not shown; on return its rows are those of the last tick (the header names no time:
+  M-10), and the first key of the buffer (`n`, `p`, `g`, Enter, `k`) arms the timer again — the way `*Stagehand*`
   keeps its status until `g`; (b) the way of the view of the ADW: the timer keeps looking while the buffer is open
   (one wake by tick, no read and no rule), so the buffer is live at once on return. The lead's recommended option
   says that nothing wakes while the buffer is not shown; no hook tells a module that its buffer is shown again
@@ -178,6 +190,14 @@ The list on `SPC x a` is as piece 2 built it.
   nothing under the lock (M-2).
 - **The buffer shown in one frame while another frame works**: "shown" is the buffer current in the editor, that of
   the frame that synced last (the same limit as the follow of the ADW view).
+- **The primitives of a buffer killed** (measured on the head with the piece, an editor of the process and none of the
+  modules of the piece loaded; `GRADE/811f/logs/probe-kill-3.log`): (1) the buffer shown is killed: the buffer shown
+  next is the next of the order of recency and the CURSOR OF THE EDITOR stays on the line and the column it had — the
+  file is shown on the line of the list that was closed; (2a) a buffer killed while ANOTHER is shown moves the editor
+  to the next of its order too. The first is what `q` of this piece works around (M-11); the second is what its
+  second step works around. The view of the ADW kills its buffers after `bury-buffer-and-switch`
+  (`src/tlisp/core/adw/view.tlisp`, `adw--leave`): whether it lands on the buffer it gives back when that buffer is
+  not the next of the order was not read.
 - pi reports itself: #888.
 
 ## Where the rest is
