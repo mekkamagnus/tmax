@@ -87,15 +87,21 @@ A defect found while the piece is built is written here, as it was found:
 ### What the piece is
 
 The branch `engine-goes-on`, rebased on main `34904728` (the landing of #839 item 6) without a
-conflict. Its two commits of work in progress were squashed into the commit they belonged to, on a
-branch built by cherry-picks whose tree was compared equal with the old head (`git diff --stat`
-empty). Fourteen commits, then five of tests and documents: `490b0fff` (the spec and this record),
-`e92b21b2` (the flags of a job kept; a research read by what it holds), `299b9f45` (the witness of
-`adw-verify`), `07d02ed2` (the engine), `b8401fd9`, `e66bce83`, `1e2662ba`, `3ec1c00d`, `75f9654b`,
-`040be7c3`, `2f3327d1`, `8a29cd26`, `94c4562f`, `aa83f74a`, `1b454d87` (the learnings), `ba29e44b`
-(bounds of three rows), `a92753f7` (the rows of the live reporting and of the open status). A
-rebase renames a commit: the shas the blocks of the handoff name before the rebase are those of the
-old history, kept on the local branch `engine-goes-on-keep` until the lead drops it.
+conflict. Its history was rebuilt twice on a branch of its own, by cherry-picks whose tree was
+compared equal with the head before (`git diff --stat` empty both times): once to squash its two
+commits of work in progress into the commit they belonged to, and once before the push, because two
+subjects began with `fix` and named an issue (`#739`, `#911`): GitHub closes an issue named so at
+the push to main, and #911 stays open for the lead. Nineteen commits, each with the trailer of
+attribution: `5a988422` (the spec and this record), `c430213c` (the flags of a job kept; a research
+read by what it holds), `ee71ab20` (the witness of `adw-verify`), `aa616187` (the engine),
+`2b6a7693`, `ab9a6a0b`, `336e386e`, `9c94f8cc`, `08f676b4`, `2453301d`, `b311c2ed`, `8eef3683`,
+`ab100194`, `1c3670dd`, `9c76e46b` (the learnings), `fa387602` (bounds of three rows), `c3b205f7`
+(the rows of the live reporting and of the open status), `a326e3ba`, `e7983bec` (the Evidence), then
+the commits of documents that follow. Every rebuild renames a commit: the shas the blocks of the
+handoff name are those of an earlier history; the first one stays on the local branch
+`engine-goes-on-keep` until the lead drops it. The engine and its bundle (the hash of the bundle
+`2523c242…`) are the same bytes from `aa616187` to the head: what the takes proved on `ba29e44b`
+and `cd25ddc6` is the engine that lands.
 
 ### The rows
 
