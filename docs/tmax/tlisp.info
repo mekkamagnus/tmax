@@ -9515,6 +9515,7 @@ buffer of no consequence.
           ;; one
           (let ((form "(+ 1 2)") (filename "p5.tlisp")) (editor-eval-tlisp form filename))  ; => {"ok" t "value" "3" "error" nil}
           (let ((form "(+ 1 2)") (filename "p5.tlisp") (with-value t)) (editor-eval-tlisp form filename with-value))  ; => {"ok" t "value" "3" "error" nil "object" 3}
+          (editor-eval-tlisp "(+ 1 2)" "p5.tlisp" t)  ; => {"ok" t "value" "3" "error" nil "object" 3}
           (editor-eval-tlisp "(+ 1 2)" "p5.tlisp")  ; => {"ok" t "value" "3" "error" nil}
           (editor-eval-tlisp "(+ 1 2)")        ; => {"ok" t "value" "3" "error" nil}
           (editor-eval-tlisp "(list 1 2)")     ; => {"ok" t "value" "(1 2)" "error" nil}
@@ -11254,7 +11255,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  868)
+                                                             (line  869)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11346,13 +11347,13 @@ Node: Editor API --- Dired476628
 Node: Editor API --- Replace487338
 Node: Editor API --- Indent488158
 Node: Editor API --- Miscellaneous488783
-Node: Editor API --- AST561937
-Node: Editor API --- Clipboard565506
-Node: Editor API --- Terminal & Viewport566243
-Node: Editor API --- Browse URL572330
-Node: Editor API --- Confirmations576678
-Node: Testing Framework593946
-Node: Index595325
+Node: Editor API --- AST562040
+Node: Editor API --- Clipboard565609
+Node: Editor API --- Terminal & Viewport566346
+Node: Editor API --- Browse URL572433
+Node: Editor API --- Confirmations576781
+Node: Testing Framework594049
+Node: Index595428
 
 End Tag Table
 

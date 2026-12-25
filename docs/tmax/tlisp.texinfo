@@ -10841,6 +10841,7 @@ error of the call.  In the examples the buffer holds the one line @code{one}.
 ;; one
 (let ((form "(+ 1 2)") (filename "p5.tlisp")) (editor-eval-tlisp form filename))  ; => @{"ok" t "value" "3" "error" nil@}
 (let ((form "(+ 1 2)") (filename "p5.tlisp") (with-value t)) (editor-eval-tlisp form filename with-value))  ; => @{"ok" t "value" "3" "error" nil "object" 3@}
+(editor-eval-tlisp "(+ 1 2)" "p5.tlisp" t)  ; => @{"ok" t "value" "3" "error" nil "object" 3@}
 (editor-eval-tlisp "(+ 1 2)" "p5.tlisp")  ; => @{"ok" t "value" "3" "error" nil@}
 (editor-eval-tlisp "(+ 1 2)")        ; => @{"ok" t "value" "3" "error" nil@}
 (editor-eval-tlisp "(list 1 2)")     ; => @{"ok" t "value" "(1 2)" "error" nil@}
