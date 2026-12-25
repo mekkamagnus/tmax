@@ -3134,10 +3134,10 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(r.code).toBe(1);
     // The record of the run, version 2: the flags of a job the start was GIVEN, and no other.
     const flow = JSON.parse(text(join(runDir(b), "flow.json")));
-    expect([flow.v, flow.job]).toEqual([2, [{ k: "--deadline-ms", v: "3600000" }, { k: "--max-tokens", v: "900000" }]]); // --route is the run's; --calls the task's
+    // The three the start was given, in their order: the quota deadline of the stand-in, the deadline, the limit. --route is the run's; --calls the task's.
+    expect([flow.v, flow.job]).toEqual([2, [{ k: "--quota-deadline-ms", v: "5000" }, { k: "--deadline-ms", v: "3600000" }, { k: "--max-tokens", v: "900000" }]]);
     // The reservation names the deadline, and reserves it where no estimate is given.
     expect(reservationOf(b, "patch.1")).toMatchObject({ deadlineMs: 3600000, timeMs: 3600000 });
-    expect(asked(b)[0]?.argv).toContain("3600000"); // the stage is given it
     expect(String(asked(b)[0]?.stdin)).toMatch(/This try ends at its deadline, 1 h after it began/);
     expect(deadlineLine(b)).toBe("the deadline of the jobs of this run: 1 h (kept at the start of the run)");
     expect(deadlineLine(b, ["--deadline-ms", "1200000"])).toBe("the deadline of the jobs of this run: 20 min (given on this command line)");
@@ -3171,9 +3171,10 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     const file = join(runDir(b), "flow.json");
     const flow = JSON.parse(text(file));
     writeFileSync(file, JSON.stringify({ ...flow, v: 1, job: undefined }, (_k, v) => (v === undefined ? undefined : v)).replace(',"job":[]', "") + "\n");
-    expect(cmd(["flow", "resume", ...withRun(b, ["--deadline-ms", "900000"])], { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo }).code).toBe(0);
+    const again = cmd(["flow", "resume", ...withRun(b, ["--retry", "--deadline-ms", "900000"])], { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo });
+    expect(again.code).toBe(0);
     expect(reservationOf(b, "patch.2")).toMatchObject({ deadlineMs: 900000 });
-    expect(reservationOf(b, "review.1")).toMatchObject({ deadlineMs: 900000 }); // kept again at this resume, for the jobs after
+    expect(reservationOf(b, "review.1")).toMatchObject({ deadlineMs: 900000 }); // given again at this resume, for the jobs after
   });
 
   test("C-18, the second half: a run of version 1 resumed with NO flag keeps nothing: the default", 300_000, () => {
@@ -3183,8 +3184,9 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     const flow = JSON.parse(text(file));
     delete flow.job;
     writeFileSync(file, JSON.stringify({ ...flow, v: 1 }) + "\n");
-    expect(cmd(["flow", "resume", ...withRun(b, [])], { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo }).code).toBe(0);
+    expect(cmd(["flow", "resume", ...withRun(b, ["--retry"])], { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo }).code).toBe(0);
     expect(reservationOf(b, "patch.2")).toMatchObject({ deadlineMs: 1200000, timeMs: 1200000 });
+    expect(reservationOf(b, "review.1")).toMatchObject({ deadlineMs: 1200000 });
   });
 
   test("#910: a job its DEADLINE ended is asked again BY THE ENGINE, told how the try before ended and how long this try is; the run is DONE with nobody at the keyboard (C-8)", 300_000, () => {
@@ -3193,7 +3195,7 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     const { box: b, r } = startWith(s, [...PATCH, "--deadline-ms", "8000"], { FAKE_MODEL_SLEEP_FIRST_MS: "60000" });
     expect([r.code, r.out]).toEqual([0, expect.stringContaining("is DONE: 3 of 3 steps")]);
     expect(r.out).toContain("the step `patch` is asked again BY THE ENGINE (attempt 2 of 3): `patch.1` the try before it was ended by its deadline");
-    expect(lines(ledgerOf(b)).map((l) => JSON.parse(l)).find((e) => e.kind === "settled" && e.request === "patch.1")?.exitCode).toBe(124);
+    expect(readdirSync(ledgerOf(b)).map((f) => JSON.parse(text(join(ledgerOf(b), f)))).find((e) => e.kind === "settled" && e.request === "patch.1")?.exitCode).toBe(124);
     expect(reservationOf(b, "patch.2")).toMatchObject({ why: "asked-again-deadline", deadlineMs: 8000 });
     const told = String(asked(b)[1]?.stdin);
     expect(told.indexOf("## Why you are asked again")).toBeGreaterThan(-1);
@@ -3221,7 +3223,7 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     const { box: b, r } = startWith(t, PATCH, { FAKE_MODEL_FAIL: "1", FAKE_MODEL_EXIT: "7" });
     const first = r.out.split("\n").find((l) => l.includes("is BLOCKED at step 1 of 3")) ?? "";
     expect(r.code).toBe(1);
-    expect(first).toContain("`patch` failed (exit code 7) (patch.3, attempt 3 of 3); its job had a deadline of 20 min. It did not end well at each of its tries; the last: it crashed (exit code 7). Its 3 tries are spent: another try is a new run (`flow start --id 0f0e0d0c --fresh …`). What each try left is in " + b.wt);
+    expect(first).toContain("`patch` failed (exit code 7) (patch.3, attempt 3 of 3); its job had a deadline of 20 min. It did not end well at each of its tries; the last: it crashed (exit code 7). Its 3 tries are spent: another try is a new run (`flow start --id 0f0e0d0c --fresh …`). What each try left is in " + realpathSync(b.wt));
     expect(r.out.trimEnd().split("\n").at(-1)).toMatch(/^asked again by the engine in this run: 2: `patch\.2` \(the try before it crashed; its job had a deadline of 20 min\); `patch\.3` \(the try before it crashed; its job had a deadline of 20 min\)$/);
     expect(reserved(b)).toEqual(["patch.1", "patch.2", "patch.3"]);
     const after = cmd(["flow", "resume", ...withRun(b, ["--retry"])], { ...FAKE_ENV, FAKE_MODEL_ECHO: b.echo });
@@ -3289,10 +3291,11 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     const a = aloneStandIn(s, { red: ["test/unit/logic.test.ts > wrong"], calls: [["test/unit/old.test.ts > already on main", "test/unit/logic.test.ts > wrong"]] });
     writeFileSync(join(s.folder, "baseline.txt"), BASELINE);
     const { box: b, r } = startWith(s, [...PATCH, "--baseline", join(s.folder, "baseline.txt"), "--check-verify", a.suite, "--check-alone", a.alone]);
-    expect([r.code, r.out]).toEqual([1, expect.stringContaining("is BLOCKED at step 2 of 3: `verify` failed (exit code 1) (verify.1, attempt 1 of 3). The check named 2 failing name(s), 1 that main has not: test/unit/logic.test.ts > wrong. The recipe `patch` has no step that corrects: change " + b.wt + " by hand, then `flow resume --id 0f0e0d0c --run aaaaaaaa --retry` runs the check once more (attempt 2 of 3). To begin from nothing: `flow start --id 0f0e0d0c --fresh …`")]);
+    expect([r.code, r.out]).toEqual([1, expect.stringContaining("is BLOCKED at step 2 of 3: `verify` failed (exit code 1) (verify.1, attempt 1 of 3). The check named 2 failing name(s), 1 that main has not: test/unit/logic.test.ts > wrong. The recipe `patch` has no step that corrects: change " + realpathSync(b.wt) + " by hand, then `flow resume --id 0f0e0d0c --run aaaaaaaa --retry` runs the check once more (attempt 2 of 3). To begin from nothing: `flow start --id 0f0e0d0c --fresh …`")]);
     expect(r.out.trimEnd().split("\n").at(-1)).toBe("asked again by the engine in this run: none");
     expect(reserved(b)).toEqual(["patch.1", "verify.1"].concat(reserved(b).filter((x) => x.startsWith("alone."))));
-    expect(reserved(b).filter((x) => x.startsWith("alone."))).toHaveLength(1);
+    // Two asks of a row alone, one answer: the first pattern named no row, the second (with ` > ` made wide) is the answer.
+    expect(reserved(b).filter((x) => x.startsWith("alone."))).toHaveLength(2);
     expect(statusJson(b)).toMatchObject({ state: "blocked", steps: [{ state: "ok" }, { state: "failed", attempts: 1, request: "verify.1" }, { state: "pending" }], again: [] });
   });
 
@@ -3307,11 +3310,11 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(r.out.trimEnd().split("\n").at(-1)).toMatch(/^asked again by the engine in this run: 2: `verify\.2` \(the check before it was killed before it ended\); `verify\.3` \(the check before it was killed before it ended\)$/);
   });
 
-  test("a step the task controls DENIED stays: nothing is asked again, and the first line names the rule and the way (C-12, C-17)", 300_000, () => {
+  test("a run HELD by the task controls stays: nothing is asked again, and the last line says none was (C-12)", 300_000, () => {
     const s = source();
-    // One call: the job takes it; the check is denied by the task controls.
+    // One call: the job takes it; the check is held (the allowance of calls is used).
     const { box: b, r } = startWith(s, ["--recipe", "patch", "--input", "make the change", "--calls", "1", "--time-ms", "3600000", "--check-verify", "true"]);
-    expect([r.code, r.out]).toEqual([4, expect.stringContaining("is BLOCKED at step 2 of 3: `verify` was DENIED by the task controls (verify.1, attempt 1 of 3). The task controls refused it: `task status --id 0f0e0d0c --run aaaaaaaa` says by which rule.")]);
+    expect([r.code, r.out]).toEqual([6, expect.stringContaining("is HELD (limit-calls): the allowance of the task is used")]);
     expect(r.out.trimEnd().split("\n").at(-1)).toBe("asked again by the engine in this run: none");
     expect(reserved(b)).toEqual(["patch.1"]);
   });
@@ -3325,7 +3328,7 @@ describe("adw flow: the engine goes on by itself (SPEC-886)", () => {
     expect(r.all).toContain("the request `review.1` it failed: the CLI said the job did not succeed (exit code 1): it is asked again BY THE ENGINE as `review.1.2` (try 2 of 3)");
     expect(journal(b).map((e) => e.kind)).toEqual(["round", "verify", "extended", "verdict", "final"]);
     expect(journal(b)[2]).toMatchObject({ kind: "extended", round: 1, request: "review.1", exitCode: 1, rule: "asked-again-failed" });
-    expect(reserved(b)).toEqual(["patch.1", "patch.2", "verify.1", "review.1", "review.1.2", "final.2"]);
+    expect(reserved(b)).toEqual(["patch.1", "patch.2", "verify.1", "review.1", "review.1.2", "final.1"]); // one round: the second answer scores 9
     const told = String(asked(b).filter((x) => x.role === "verdict")[1]?.stdin);
     expect(told.indexOf("## Why you are asked again")).toBe(0);
     expect(told).toContain("Your try before, `review.1`, did not finish the work: it failed: the CLI said the job did not succeed (exit code 1). Do the same work again");

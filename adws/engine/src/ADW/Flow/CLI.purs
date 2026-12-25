@@ -86,8 +86,17 @@ usage =
     <> "                       more, and opens a BLOCKED loop again IN PLACE: one round more on the candidate that is in the\n"
     <> "                       worktree (at most three times in a run). On a loop that FAILED its final checks, --retry\n"
     <> "                       RE-JUDGES FIRST: each failure that main has not is run alone (--check-alone); every one\n"
-    <> "                       green makes the loop VERIFIED, with no correction and no reopening spent\n"
-    <> "    status    [--id <workspace>] [--run <run>] [--json]   read only\n"
+    <> "                       green makes the loop VERIFIED, with no correction and no reopening spent. A resume keeps the\n"
+    <> "                       flags of a job the run was started with (its deadline, its limits) where its own command line gives none\n"
+    <> "    status    [--id <workspace>] [--run <run>] [--json]   read only: where the run stands, the deadline of its jobs,\n"
+    <> "                       every try the engine asked again by itself (SPEC-886)\n"
+    <> "  A step that did not end well is ASKED AGAIN BY THE ENGINE while a try of its three remains (SPEC-886): a job of a\n"
+    <> "                       model whose deadline ended it, that failed, whose answer could not be read, that crashed; a research\n"
+    <> "                       whose structured end does not stand; a check that was killed, or that failed where no baseline of main\n"
+    <> "                       tells a row of load from a row of logic. The next try is told what was wrong. What the engine does\n"
+    <> "                       not ask again stops the run, and the first line of the block says why and the way: a denial, a hold,\n"
+    <> "                       the limit of tokens in flight, another model, a check whose failure main has not, and every third try.\n"
+
     <> "    limits    [--agents-dir <folder> | --ledger-dir <folder>] [--json]   read only: what the jobs of a model used,\n"
     <> "                       by stage, in the committed ledgers, and the limit that comes from it (#555, #559)\n"
     <> "  --graded             the bounded loop of build, verify, review and correct (RFC-056 §3 and §4): needs\n"
@@ -100,7 +109,7 @@ usage =
     <> "  --check-prove \"<command>\"   (graded, optional) a command of the OPERATOR that proves what the step that writes\n"
     <> "                       produced, right after it ended well and BEFORE the first round. It fails: that step is tried\n"
     <> "                       again, told what the proof printed; it failed at every try and the run is BLOCKED (fix-unproven)\n"
-    <> "  --check-alone \"<command>\"   (graded, optional) the command of the OPERATOR that runs ONE row of a test alone,\n"
+    <> "  --check-alone \"<command>\"   (optional; every recipe that HAS a check, graded or not) the command of the OPERATOR that runs ONE row of a test alone,\n"
     <> "                       in the worktree of the run: `{file}`, `{name}` and `{pattern}` in it are replaced by the\n"
     <> "                       file of the row, its name, and the pattern that names it for the runner. A failure that\n"
     <> "                       the baseline of main has not is run alone before its check is judged (the rule of\n"
@@ -1493,7 +1502,7 @@ defaultDeadline = 1200000
 -- still ask again under --retry while a try remains).
 stepVerdictOf :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Task -> StepState -> Effect (Either String (Maybe String))
 stepVerdictOf ctx flags r fl wt t s = case map (_.kind) (find (\x -> x.name == s.name) r.steps) of
-  Just (Check _) -> checkAgainOf ctx flags r fl wt t s
+  Just (Check _) -> checkAgainOf ctx flags r fl wt t s true
   _ -> pure (Right (stepAgain r s))
 
 -- What a CHECK that failed is to the run (SPEC-886, #911): judged by name against the baseline of main as a
@@ -1505,8 +1514,9 @@ stepVerdictOf ctx flags r fl wt t s = case map (_.kind) (find (\x -> x.name == s
 --   `Nothing`: a failure that main has not, red alone or not one row: the run stops there;
 --   `Left why`: a command of the operator could not be given.
 -- The first real run through the door (2026-12-25) blocked on such a row with nothing to tell it by.
-checkAgainOf :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Task -> StepState -> Effect (Either String (Maybe String))
-checkAgainOf ctx flags _r fl wt _t s
+-- `launch` false: a row alone is not run (the status is read only); the judgement is read from the records there.
+checkAgainOf :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Task -> StepState -> Boolean -> Effect (Either String (Maybe String))
+checkAgainOf ctx flags _r fl wt _t s launch
   | s.state /= "failed" = pure (Right Nothing)
   | killed s.exitCode = pure (Right (Just killedAgain))
   | otherwise = do
@@ -1520,7 +1530,7 @@ checkAgainOf ctx flags _r fl wt _t s
             Just _ -> judged
             Nothing -> do
               fresh <- freshOf ctx s.request
-              if not fresh.withBaseline || length fresh.new == 0 then judged
+              if not fresh.withBaseline || length fresh.new == 0 || not launch then judged
                 else do
                   -- Each failure that main has not is run alone, once, on the tree of the worktree as it stands.
                   candidateE <- candidateOf wt.path (loopIndex ctx)
@@ -1543,8 +1553,8 @@ checkAgainOf ctx flags _r fl wt _t s
 
 -- Where the run stands, its CHECKS judged as a graded run judges them (SPEC-886): a check that failed and
 -- whose failures are all in the baseline of main, or green alone, stands as one that ended well. With
--- `launch` false nothing is run (the status is read only): the judgement is read from the records that are
--- there.
+-- `launch` false no row alone is run (the status is read only): the judgement is read from the records that
+-- are there.
 standingOf :: Ctx -> Flags -> Recipe -> Flow -> Worktree -> Task -> L.Loop -> D.Docs -> Boolean -> Effect (Either String Plan)
 standingOf ctx flags r fl wt t l d launch = do
   let
@@ -1563,19 +1573,22 @@ standingOf ctx flags r fl wt t l d launch = do
     step acc x = acc >>= \xs -> x >>= \v -> Right (xs <> [ v ])
 
   one t s
-    | s.state /= "failed" || not launch = pure (Right s)
+    | s.state /= "failed" = pure (Right s)
     | otherwise = case map (_.kind) (find (\x -> x.name == s.name) r.steps) of
         Just (Check _) -> do
-          vE <- checkAgainOf ctx flags r fl wt t s
+          vE <- checkAgainOf ctx flags r fl wt t s launch
           case vE of
             Right (Just why)
               | why == verifiedAgain -> do
-                  -- Said as the check of a loop is: what the receipt said, and what the names made of it.
-                  failures <- failuresSaid ctx s.request
-                  log
-                    ( "the check `" <> s.request <> "` failed (exit code " <> show s.exitCode <> "): " <> failures
-                        <> ": it stands as one that ended well, judged by name"
-                    )
+                  -- Said as the check of a loop is: what the receipt said, and what the names made of it. Not in
+                  -- the status, which prints its JSON and nothing else.
+                  if launch then do
+                    failures <- failuresSaid ctx s.request
+                    log
+                      ( "the check `" <> s.request <> "` failed (exit code " <> show s.exitCode <> "): " <> failures
+                          <> ": it stands as one that ended well, judged by name"
+                      )
+                  else pure unit
                   pure (Right (s { state = "ok" }))
             _ -> pure (case vE of
                 Left why' -> Left why'
@@ -1662,7 +1675,7 @@ blockCauseOf ctx r wt t s = do
           }
       | otherwise ->
           { detail: if freshSaid == "" then noBaseline else "The check named " <> freshSaid <> "."
-          , way: "The recipe `" <> r.name <> "` has no step that corrects: change " <> wt.path <> " by hand, then `" <> resume <> "` runs the check once more (" <> onceMore (s.attempts + 1) <> "). To begin from nothing: `" <> fresh <> " …`"
+          , way: "The recipe `" <> r.name <> "` has no step that corrects: change " <> wt.path <> " by hand, then `" <> resume <> "` runs the check once more (attempt " <> show (s.attempts + 1) <> " of " <> show attemptCap <> "). To begin from nothing: `" <> fresh <> " …`"
           }
     _, _ ->
       { detail: capitalize (endSaid s.exitCode) <> "."

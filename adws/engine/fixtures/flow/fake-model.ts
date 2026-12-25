@@ -47,9 +47,6 @@ const answer = answers[before] ?? "";
 
 // Whether this try fails: the script says every try does, or it is among the first tries of its role that do.
 const failing = process.env.FAKE_MODEL_FAIL === "1" || before < Number(process.env.FAKE_MODEL_FAIL_FIRST ?? "0");
-// The first try of a role sleeps: its deadline ends it where the job was given less than this.
-const sleepFirstMs = Number(process.env.FAKE_MODEL_SLEEP_FIRST_MS ?? "0");
-if (sleepFirstMs > 0 && before === 0) await Bun.sleep(sleepFirstMs);
 
 // FAKE_MODEL_TOUCH=<file>      a review (a verdict or a coach) changes that file BEFORE it answers: a hand that edits the
 //                              checkout of the run while a review goes (the tests of the frozen checkout)
@@ -80,6 +77,10 @@ if (review && process.env.FAKE_MODEL_HOSTILE === "1" && (!process.env.FAKE_MODEL
     // refused: said by nothing here; the tree of the checkout is what the test looks at
   }
 }
+// The first try of a role sleeps, AFTER it said it was asked: its deadline ends it where the job was given less
+// than this, and the try after it is the second of its role (it does not sleep again).
+const sleepFirstMs = Number(process.env.FAKE_MODEL_SLEEP_FIRST_MS ?? "0");
+if (sleepFirstMs > 0 && before === 0) await Bun.sleep(sleepFirstMs);
 if (!review && !failing) {
     // An entry of the script may name several files: `FILES {"<path>": "<content>", …}`.
   const made = answer || process.env.FAKE_MODEL_CONTENT || "made by the fake model\n";
