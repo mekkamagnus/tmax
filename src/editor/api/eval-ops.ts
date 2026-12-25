@@ -136,16 +136,16 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
     ]));
   });
 
-  // (editor-eval-tlisp form [filename]) → hashmap { ok value error [diagnostic] }
+  // (editor-eval-tlisp form [filename with-value]) → hashmap { ok value error [diagnostic] [object] }
   //
   // Evaluates FORM (a string) against the live interpreter. Always returns
   // Either.right (a hashmap); argument/runtime errors at the primitive layer
   // become Either.left. Eval errors are reported through the hashmap's "error"
   // field so the T-Lisp accept function can branch without try/catch.
   api.set("editor-eval-tlisp", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    if (args.length < 1 || args.length > 2) {
+    if (args.length < 1 || args.length > 3) {
       return Either.left(createValidationError("ConstraintViolation",
-        "editor-eval-tlisp requires a form and an optional filename", "args", args.length, "1-2 args"));
+        "editor-eval-tlisp requires a form, an optional filename and an optional switch for the value", "args", args.length, "1-3 args"));
     }
 
     const formArg = args[0]!;
@@ -212,13 +212,19 @@ export function createEvalOps(deps: EvalPrimitiveDeps): Map<string, TLispFunctio
     // Success: render the value with the same printer the CLI/REPL/daemon
     // path uses so hashmaps/lists are readable, not "[object Object]".
     const printed = valueToString(result.right);
-    return Either.right(
-      createHashmap([
-        ["ok", createBoolean(true)],
-        ["value", createString(printed)],
-        ["error", createNil()],
-      ]),
-    );
+    // WITH-VALUE (a third argument that is not nil) adds `object`: the value as the interpreter
+    // holds it, for a caller that writes it its own way (the REPL of the editor). It comes after
+    // the three keys every reader knows; a form that fails has no `object`.
+    const entries: [string, TLispValue][] = [
+      ["ok", createBoolean(true)],
+      ["value", createString(printed)],
+      ["error", createNil()],
+    ];
+    const withValue = args[2];
+    if (withValue !== undefined && withValue.type !== "nil" && !(withValue.type === "boolean" && !withValue.value)) {
+      entries.push(["object", result.right]);
+    }
+    return Either.right(createHashmap(entries));
   });
 
   // (buffer-sexp-before-point) → hashmap

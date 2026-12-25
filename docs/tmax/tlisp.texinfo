@@ -10817,7 +10817,7 @@ hashmap, read with @code{hashmap-get}; a line and a column of the buffer are
 counted from 0.  The examples that evaluate a form change the buffer shown
 as that form says, and define a name: type them in a buffer of no consequence.
 
-@deffn Function editor-eval-tlisp form &optional filename
+@deffn Function editor-eval-tlisp form &optional filename with-value
 Evaluate @var{form}, a string of T-Lisp, in the interpreter of the editor, as
 the daemon evaluates a form for @code{tmax -e}, and give a hashmap.  The
 evaluation changes the editor as any evaluation does: a form that inserts
@@ -10826,7 +10826,11 @@ text inserts it in the buffer shown.
 an error names it.  @code{nil} stands for no file.
 When the evaluation gives a value the hashmap has @code{ok} @code{t},
 @code{value} (the value as the printer of the REPL writes it) and
-@code{error} @code{nil}.  When the form fails it has @code{ok} @code{nil},
+@code{error} @code{nil}.  With a @var{with-value} that is not @code{nil} it
+has also @code{object}: the value as the interpreter holds it, for a caller
+that writes it its own way (the buffer of the REPL writes a long value over
+several lines).  A form that fails has no @code{object}.
+When the form fails the hashmap has @code{ok} @code{nil},
 @code{value} @code{nil}, @code{error} (the message) and @code{diagnostic}:
 @code{nil}, or a hashmap with the @code{code}, the @code{message}, the @code{file}
 (@code{nil} when none is named) and the @code{line} and the @code{column} (both
@@ -10836,6 +10840,7 @@ error of the call.  In the examples the buffer holds the one line @code{one}.
 ;; the buffer holds these lines:
 ;; one
 (let ((form "(+ 1 2)") (filename "p5.tlisp")) (editor-eval-tlisp form filename))  ; => @{"ok" t "value" "3" "error" nil@}
+(let ((form "(+ 1 2)") (filename "p5.tlisp") (with-value t)) (editor-eval-tlisp form filename with-value))  ; => @{"ok" t "value" "3" "error" nil "object" 3@}
 (editor-eval-tlisp "(+ 1 2)" "p5.tlisp")  ; => @{"ok" t "value" "3" "error" nil@}
 (editor-eval-tlisp "(+ 1 2)")        ; => @{"ok" t "value" "3" "error" nil@}
 (editor-eval-tlisp "(list 1 2)")     ; => @{"ok" t "value" "(1 2)" "error" nil@}
@@ -10844,8 +10849,11 @@ error of the call.  In the examples the buffer holds the one line @code{one}.
 (editor-eval-tlisp "(no-such-469)")  ; => @{"ok" nil "value" nil "error" "Undefined symbol: no-such-469" "diagnostic" @{"code" "TL1001" "message" "Undefined symbol: no-such-469" "file" nil "line" nil "column" nil@}@}
 (editor-eval-tlisp "(+ 1")           ; => @{"ok" nil "value" nil "error" "Expected ')' to close list" "diagnostic" @{"code" "TL0001" "message" "Expected ')' to close list" "file" nil "line" nil "column" nil@}@}
 (hashmap-get (editor-eval-tlisp "(no-such-469)" "p5.tlisp") "diagnostic")  ; => @{"code" "TL1001" "message" "Undefined symbol: no-such-469" "file" "p5.tlisp" "line" 1 "column" 2@}
-(editor-eval-tlisp)                  ; => error "editor-eval-tlisp requires a form and an optional filename"
-(editor-eval-tlisp "(" "p5.tlisp" "x")  ; => error "editor-eval-tlisp requires a form and an optional filename"
+(hashmap-get (editor-eval-tlisp "(+ 1 2)" nil t) "object")  ; => 3
+(hashmap-get (editor-eval-tlisp "(list 1 2)" nil t) "object")  ; => (1 2)
+(hashmap-get (editor-eval-tlisp "(no-such-469)" nil t) "object")  ; => nil
+(editor-eval-tlisp)                  ; => error "editor-eval-tlisp requires a form, an optional filename and an optional switch for the value"
+(editor-eval-tlisp "(" "p5.tlisp" t "x")  ; => error "editor-eval-tlisp requires a form, an optional filename and an optional switch for the value"
 (editor-eval-tlisp 1)                ; => error "editor-eval-tlisp requires a string for argument at position 1"
 (editor-eval-tlisp "(+ 1 2)" 1)      ; => error "editor-eval-tlisp requires a string for argument at position 2"
 @end example

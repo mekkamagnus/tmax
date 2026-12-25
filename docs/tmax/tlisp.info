@@ -9492,7 +9492,7 @@ the buffer are counted from 0.  The examples that evaluate a form change
 the buffer shown as that form says, and define a name: type them in a
 buffer of no consequence.
 
- -- Function: editor-eval-tlisp form &optional filename
+ -- Function: editor-eval-tlisp form &optional filename with-value
      Evaluate FORM, a string of T-Lisp, in the interpreter of the
      editor, as the daemon evaluates a form for ‘tmax -e’, and give a
      hashmap.  The evaluation changes the editor as any evaluation does:
@@ -9500,16 +9500,21 @@ buffer of no consequence.
      is the name of the file the form is read as: the diagnostic of an
      error names it.  ‘nil’ stands for no file.  When the evaluation
      gives a value the hashmap has ‘ok’ ‘t’, ‘value’ (the value as the
-     printer of the REPL writes it) and ‘error’ ‘nil’.  When the form
-     fails it has ‘ok’ ‘nil’, ‘value’ ‘nil’, ‘error’ (the message) and
-     ‘diagnostic’: ‘nil’, or a hashmap with the ‘code’, the ‘message’,
-     the ‘file’ (‘nil’ when none is named) and the ‘line’ and the
-     ‘column’ (both from 1; ‘nil’ without a file) of the failure.  A
-     form that fails is not an error of the call.  In the examples the
-     buffer holds the one line ‘one’.
+     printer of the REPL writes it) and ‘error’ ‘nil’.  With a
+     WITH-VALUE that is not ‘nil’ it has also ‘object’: the value as the
+     interpreter holds it, for a caller that writes it its own way (the
+     buffer of the REPL writes a long value over several lines).  A form
+     that fails has no ‘object’.  When the form fails the hashmap has
+     ‘ok’ ‘nil’, ‘value’ ‘nil’, ‘error’ (the message) and ‘diagnostic’:
+     ‘nil’, or a hashmap with the ‘code’, the ‘message’, the ‘file’
+     (‘nil’ when none is named) and the ‘line’ and the ‘column’ (both
+     from 1; ‘nil’ without a file) of the failure.  A form that fails is
+     not an error of the call.  In the examples the buffer holds the one
+     line ‘one’.
           ;; the buffer holds these lines:
           ;; one
           (let ((form "(+ 1 2)") (filename "p5.tlisp")) (editor-eval-tlisp form filename))  ; => {"ok" t "value" "3" "error" nil}
+          (let ((form "(+ 1 2)") (filename "p5.tlisp") (with-value t)) (editor-eval-tlisp form filename with-value))  ; => {"ok" t "value" "3" "error" nil "object" 3}
           (editor-eval-tlisp "(+ 1 2)" "p5.tlisp")  ; => {"ok" t "value" "3" "error" nil}
           (editor-eval-tlisp "(+ 1 2)")        ; => {"ok" t "value" "3" "error" nil}
           (editor-eval-tlisp "(list 1 2)")     ; => {"ok" t "value" "(1 2)" "error" nil}
@@ -9518,8 +9523,11 @@ buffer of no consequence.
           (editor-eval-tlisp "(no-such-469)")  ; => {"ok" nil "value" nil "error" "Undefined symbol: no-such-469" "diagnostic" {"code" "TL1001" "message" "Undefined symbol: no-such-469" "file" nil "line" nil "column" nil}}
           (editor-eval-tlisp "(+ 1")           ; => {"ok" nil "value" nil "error" "Expected ')' to close list" "diagnostic" {"code" "TL0001" "message" "Expected ')' to close list" "file" nil "line" nil "column" nil}}
           (hashmap-get (editor-eval-tlisp "(no-such-469)" "p5.tlisp") "diagnostic")  ; => {"code" "TL1001" "message" "Undefined symbol: no-such-469" "file" "p5.tlisp" "line" 1 "column" 2}
-          (editor-eval-tlisp)                  ; => error "editor-eval-tlisp requires a form and an optional filename"
-          (editor-eval-tlisp "(" "p5.tlisp" "x")  ; => error "editor-eval-tlisp requires a form and an optional filename"
+          (hashmap-get (editor-eval-tlisp "(+ 1 2)" nil t) "object")  ; => 3
+          (hashmap-get (editor-eval-tlisp "(list 1 2)" nil t) "object")  ; => (1 2)
+          (hashmap-get (editor-eval-tlisp "(no-such-469)" nil t) "object")  ; => nil
+          (editor-eval-tlisp)                  ; => error "editor-eval-tlisp requires a form, an optional filename and an optional switch for the value"
+          (editor-eval-tlisp "(" "p5.tlisp" t "x")  ; => error "editor-eval-tlisp requires a form, an optional filename and an optional switch for the value"
           (editor-eval-tlisp 1)                ; => error "editor-eval-tlisp requires a string for argument at position 1"
           (editor-eval-tlisp "(+ 1 2)" 1)      ; => error "editor-eval-tlisp requires a string for argument at position 2"
      What the form changes is seen by the next line; the text of the
@@ -11246,7 +11254,7 @@ Index
                                                              (line  563)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
-                                                             (line  860)
+                                                             (line  868)
 * special forms:                         Special Forms.      (line    6)
 * splitting:                             Editor API --- Windows.
                                                              (line    6)
@@ -11338,13 +11346,13 @@ Node: Editor API --- Dired476628
 Node: Editor API --- Replace487338
 Node: Editor API --- Indent488158
 Node: Editor API --- Miscellaneous488783
-Node: Editor API --- AST561163
-Node: Editor API --- Clipboard564732
-Node: Editor API --- Terminal & Viewport565469
-Node: Editor API --- Browse URL571556
-Node: Editor API --- Confirmations575904
-Node: Testing Framework593172
-Node: Index594551
+Node: Editor API --- AST561937
+Node: Editor API --- Clipboard565506
+Node: Editor API --- Terminal & Viewport566243
+Node: Editor API --- Browse URL572330
+Node: Editor API --- Confirmations576678
+Node: Testing Framework593946
+Node: Index595325
 
 End Tag Table
 
