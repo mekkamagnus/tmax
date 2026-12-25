@@ -57,7 +57,7 @@ const MOD_B = ["(defmodule mod839b", "  (defvar shared839 1)", "  (defun shared-
 const MOD_C = ["(defmodule mod839c", "  (defvar shared839 2)", "  (defun shared-fn839 () 2))", ""].join(NL);
 /** A variable set by a form that is not at the top level of its module: no form names it. */
 const MOD_E = ["(defmodule mod839e", "  (defvar top839e 1)", "  (when t (defvar deep839e 7)))", ""].join(NL);
-const MODS: [string, string][] = [["mod839a", MOD_A], ["mod839b", MOD_B], ["mod839c", MOD_C], ["mod839e", MOD_E], ["mod839x", ["(defmodule mod839x", "  (export twice839x)", "  (defvar twice839x 1))", ""].join(NL)], ["mod839y", ["(defmodule mod839y", "  (export twice839x)", "  (defvar twice839x 2))", ""].join(NL)], ["mod839z", ["(defmodule mod839z", "  (export once839z)", "  (defvar once839z 1))", ""].join(NL)], ["mod839w", ["(defmodule mod839w", "  (defvar once839z 9))", ""].join(NL)]];
+const MODS: [string, string][] = [["mod839a", MOD_A], ["mod839b", MOD_B], ["mod839c", MOD_C], ["mod839e", MOD_E], ["mod839x", ["(defmodule mod839x", "  (export twice839x)", "  (defvar twice839x 1))", ""].join(NL)], ["mod839y", ["(defmodule mod839y", "  (export twice839x)", "  (defvar twice839x 2))", ""].join(NL)], ["mod839z", ["(defmodule mod839z", "  (export once839z)", "  (defvar once839z 1))", ""].join(NL)], ["mod839w", ["(defmodule mod839w", "  (defvar once839z 9))", ""].join(NL)], ["mod839q", ["(defmodule mod839q", "  (export fn839q)", "  (defvar quoted839q 1 \"The real one.\")", "  '(defvar quoted839q 2)", "  (defun fn839q () quoted839q))", ""].join(NL)], ["mod839r", ["(defmodule mod839r", "  (defvar hidden839r 7))", ""].join(NL)]];
 /** A file a person is writing: its defun is evaluated from the buffer. */
 const LIVE = ["; a comment", "(defun zz-from-file-839 ()", "  41)", "(defvar zz-from-file-var-839 5)", "twice839a", ""].join(NL);
 const FOLLOW = "(defun help-follow (";
@@ -199,6 +199,19 @@ describe("#839 piece 3, item 6 — the fact and the reader", () => {
     executeTlisp(ed, "(defun fn839a () 99)");
     expect([ev("(fn839a)"), ev('(definition-location "fn839a")')]).toEqual([99, { name: "fn839a", kind: "function", origin: "string", source: "<string>", line: 1, column: 1 }]);
     expect(ev('(definition-location "mod839a/fn839a")')).toEqual({ name: "mod839a/fn839a", kind: "function", origin: "user", source: join(mods, "mod839a.tlisp"), module: "mod839a", line: 4, column: 3 });
+  });
+
+  test("C-1 a defvar inside a QUOTED list is data, not a definition: the form that sets the variable is the one that is not quoted, wherever the quoted one stands (here after it)", async () => {
+    const { ev, mods } = await editor();
+    const file = join(mods, "mod839q.tlisp");
+    // the quoted form stands AFTER the real one: a reader that takes the last defvar of the name, quoted or not, answers line 4
+    expect(ev('(definition-location "quoted839q")')).toEqual({ name: "quoted839q", kind: "variable", origin: "user", source: file, module: "mod839q", line: 3, column: 3 });
+    expect(ev("(mod839q/fn839q)")).toBe(1); // the value that runs is the one the form that is not quoted sets
+  });
+
+  test("C-1 a name of several modules that is no PUBLIC name (the module does not export it) answers nil: the module is not searched for a definer under a qualified name", async () => {
+    const { ev } = await editor();
+    expect(ev('(definition-location "mod839r/hidden839r")')).toBeNull();
   });
 
   test("C-1 a variable whose module holds no form that sets it at the top level: kind variable with the module and the source, and no line", async () => {

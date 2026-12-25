@@ -117,7 +117,8 @@ export function definingForm(revision: SourceRevision, head: string, name: strin
       const parent = stack[stack.length - 1];
       // at the top level of the text, or directly in the defmodule that holds the body of the module
       if (stack.length === 0 || is(tokens[parent! + 1], "defmodule")) {
-        if (opensQuote(tokens, open)) continue;
+        // a list that stands after a quote is data, not a definition (`'(defvar x 2)`): the sign is its own token
+        if (READERS.includes(tokens[open - 1]?.text ?? "")) continue;
         if (is(tokens[open + 1], head) && is(tokens[open + 2], name)) {
           const start = tokens[open]!.span.start;
           found = { text: revision.text.slice(start.offset, token.span.end.offset), line: start.line, column: start.column };
