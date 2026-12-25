@@ -2169,19 +2169,33 @@
       (let ((text (read-file-content file)))
         (if text (list text nil) nil)))))
 
+(defun markdown-datatable-refile-headings-held (file entries)
+  "The entry of ENTRIES that holds FILE, or nil: the cache of the headings is one entry by file, while the prompt is open."
+  (if (null entries)
+    nil
+    (if (string= (car (car entries)) file)
+      (car entries)
+      (markdown-datatable-refile-headings-held file (cdr entries)))))
+
 (defun markdown-datatable-refile-headings (file)
-  "The names of the headings of FILE for the prompt of the refile, each once, in the order of the file, as the scanner reads them outside every fenced block. Read ONCE for a file while the prompt is open (the variable markdown-datatable-refile-headings-read holds what was read): a file of many lines costs a scan, so none is scanned at each key; the file is read where its text is."
-  (if (and markdown-datatable-refile-headings-read (string= (car markdown-datatable-refile-headings-read) file))
-    (car (cdr markdown-datatable-refile-headings-read))
-    (let ((source (markdown-datatable-source-of file))
-          (names (list)))
-      (if source
-        (dolist (heading (markdown-datatable-scan-text (car source)))
-          (if (not (member (hashmap-get heading "name") names))
-            (setq names (cons (hashmap-get heading "name") names)))))
-      (setq names (reverse names))
-      (setq markdown-datatable-refile-headings-read (list file names))
-      names)))
+  "The names of the headings of FILE for the prompt of the refile, each once, in the order of the file, as the scanner reads them outside every fenced block. Read ONCE for a file while the prompt is open (the variable markdown-datatable-refile-headings-read holds what was read, one entry by file): a file of many lines costs a scan, so none is scanned at each key, and a file the input names twice is scanned once; the file is read where its text is."
+  (let ((held (markdown-datatable-refile-headings-held file markdown-datatable-refile-headings-read)))
+    (if held
+      (car (cdr held))
+      (let ((source (markdown-datatable-source-of file))
+            (names (list)))
+        (if source
+          (dolist (heading (markdown-datatable-scan-text (car source)))
+            (if (not (member (hashmap-get heading "name") names))
+              (setq names (cons (hashmap-get heading "name") names)))))
+        (setq names (reverse names))
+        ;; the cache begins nil from the opening of the prompt, and cons asks a list for its second
+        ;; argument: the first entry is stored alone
+        (setq markdown-datatable-refile-headings-read
+              (if markdown-datatable-refile-headings-read
+                (cons (list file names) markdown-datatable-refile-headings-read)
+                (list (list file names))))
+        names))))
 
 ;; ── the answer, read ──
 
