@@ -302,6 +302,19 @@ walk restores by COPY (never `checkout --`, the rule of the table of CLAUDE.md).
   alone on `b63b9185`**: Ran 32 tests across 1 file., 31 pass, 1 fail, the leader ran 4m15s, the file at HEAD
   (`logs/walk-M17.log`; the row that stood: `logs/walk3-M17-stood.log`).
 - The seventeen other mutants were killed on `e4c8fa55`; the head changed by that one row of the file of tests
+- **The fourth walk** (`GRADE/811f/walk-w4.log`, on `e67aea5a` — the head that lands, before the two subjects
+  were reworded and this line written; 22:14:04 to 22:49:26; the logs `logs/walk-M*.log`): nineteen mutants (M19
+  takes the guard of the read in the background, M5 follows its new line). **19 killed, none stood**; every
+  line says `Ran 32 tests across 1 file` and `the file is at HEAD`. The kill of each mutant is its own row; under
+  the load of that hour M1: 4 red (its rows C-7 and C-8, a wait of five seconds and a read that failed with
+  the real table beside them) and M2: 7 red (its row C-7, and waits that timed out beside it).
+- **A slip of the tab, told here**: the first log of the third walk (M1) was overwritten by the fourth walk's M1
+  before the logs of the third were renamed — a log is never written over. Its line stands in `walk-w3.log`
+  (30 pass, 2 fail, the file at HEAD); the others of the third walk are `logs/walk3-M*.log`.
+- **The subjects of the two commits that began `fix(agents): #811 piece 5` were reworded `repair(agents): #811
+  piece 5`** before the push (the issue must stay OPEN: a subject names it only after a keyword that closes
+  nothing). The tree did not change (`f872bff1`); the shas named in the sections above are those before the
+  rewording and the rebases.
   since (no code changed). The walk runs whole on the head that lands (the section of the landing).
 
 ### Round 2 (grade 9 at 21:38, glm-5.4[1m], the prompt 86711 bytes of 21:24 on `5733b97d`)
@@ -334,6 +347,6 @@ make is written `none`, with its reason in a clause.
 
 - **Full unit suite:** once under the lock on `af2ab91c` (17:30:03 to 18:16:56): 10498 pass, 35 fail; compared by name with the baseline of `029398ec`: 23 as on main, 12 new, 9 gone; 12 ran alone, 0 of them red, 10 named with the separator of the log made wide. The two names of this piece are fixed (the section "The chain of the end before round 2"); the section of the landing holds the run on the head that lands.
 - **Sweep:** once under the lock (69 passed, 1 failed): `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`, the failure known on main.
-- **Mutations:** the third walk on `e4c8fa55` (`GRADE/811f/walk-w3.log`): 17 of 18 killed, M17 stood for a wrong row; the row corrected and M17 killed through the runner on `b63b9185` (31 pass, 1 fail). The two walks before prove nothing (the section "The three walks of the piece"). The walk whole on the head that lands: the section of the landing.
+- **Mutations:** the fourth walk on the head that lands (`GRADE/811f/walk-w4.log`, on `e67aea5a`): 19 of 19 killed, each in a run of 32 rows with the file at HEAD. The three walks before it are told in the section "The three walks of the piece" (two prove nothing; the third 17 of 18 on `e4c8fa55`, M17 killed alone after its row was corrected).
 - **Typechecks:** clean on `af2ab91c` (`typecheck-r2-*.log`) and under the lock in the chain: typecheck:src exit 0 at 18:23:46; typecheck:test exit 0 at 18:24:04; typecheck exit 0 at 18:24:35.
 - **Landing:** none yet.
