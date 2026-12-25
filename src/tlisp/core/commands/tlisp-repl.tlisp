@@ -375,7 +375,7 @@
 ;; (window-text-width), a list or a hashmap is written over several lines by format-value, the formatter of the page of a
 ;; variable, with its two switches on: the whole value, and lines filled (a list is filled, a hashmap is a pair by line).
 ;; The cells left are those after the marker, and every line after the first is begun by as many blanks as the marker
-;; has cells: the elements stand under the first character of the value. An atom is never broken: it keeps the line the
+;; has cells, and one of indentation: the elements stand under the first element of the list. An atom is never broken: it keeps the line the
 ;; door of the evaluation writes. A value whose line fits is that line, character for character. The value itself is asked
 ;; of the door by its third argument (object): the string the door writes cannot be read back into a value. The switch is
 ;; a variable of this module, read from outside by its qualified name; an init file turns it by the command, as setq on a
@@ -400,7 +400,7 @@
   (or (listp object) (hashmapp object)))
 
 ;; OBJECT over several lines: the first line as format-value writes it for the cells left after the marker, every
-;; line after begun by three blanks (the marker's width), under the first character of the value.
+;; line after begun by three blanks (the marker's width), before the indentation of the value: under its first element.
 (defun tlisp-repl--broken (object)
   (let ((lines (string-split (format-value object (- (window-text-width) (length "=> ")) t t) "\n")))
     (string-join "\n" (cons (car lines) (mapcar (lambda (line) (concat "   " line)) (cdr lines))))))

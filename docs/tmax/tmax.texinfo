@@ -1759,8 +1759,8 @@ wider, a list or a hashmap is written over several lines by
 @code{format-value}, the formatter of the page of a variable
 (@pxref{Pages of Help}), with its two switches on: the whole value is
 written, and the lines are filled.  The opening bracket and the first
-element stay on the line of the marker; the elements after fill the line
-under the first character of the value, and go on on the next line when
+element stay on the line of the marker; the elements after fill the lines
+under the first element of the list, and go on on the next line when
 the edge of the window comes; a list inside that fits stays on its line;
 a hashmap writes a pair by line.  A string, a symbol or a number is never
 broken, however long it is.  A form evaluated by @kbd{SPC l l} is written

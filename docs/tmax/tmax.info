@@ -1603,8 +1603,8 @@ wider, a list or a hashmap is written over several lines by
 ‘format-value’, the formatter of the page of a variable (*note Pages of
 Help::), with its two switches on: the whole value is written, and the
 lines are filled.  The opening bracket and the first element stay on the
-line of the marker; the elements after fill the line under the first
-character of the value, and go on on the next line when the edge of the
+line of the marker; the elements after fill the lines under the first
+element of the list, and go on on the next line when the edge of the
 window comes; a list inside that fits stays on its line; a hashmap
 writes a pair by line.  A string, a symbol or a number is never broken,
 however long it is.  A form evaluated by ‘SPC l l’ is written in the
@@ -6464,26 +6464,26 @@ Node: The Index of a Buffer35079
 Node: Mode Detection36075
 Node: Buffers of the Tools38981
 Node: The Buffer of the REPL68514
-Node: Pages of Help76916
-Node: Minor Modes90725
-Node: Key Bindings91918
-Node: Operators and Text Objects199414
-Node: Search and Replace201736
-Node: Kill Ring203330
-Node: Buffer Management205101
-Node: Dired207961
-Node: Markdown214538
-Node: The Markdown Datatable246503
-Node: The filter of the view254326
-Node: The edit of the tags257557
-Node: The marks of the view260850
-Node: The ADW View264817
-Node: Configuration271728
-Node: Plugin System279475
-Node: Frontends281675
-Node: Troubleshooting283749
-Node: Command Reference286218
-Node: Index292832
+Node: Pages of Help76914
+Node: Minor Modes90723
+Node: Key Bindings91916
+Node: Operators and Text Objects199412
+Node: Search and Replace201734
+Node: Kill Ring203328
+Node: Buffer Management205099
+Node: Dired207959
+Node: Markdown214536
+Node: The Markdown Datatable246501
+Node: The filter of the view254324
+Node: The edit of the tags257555
+Node: The marks of the view260848
+Node: The ADW View264815
+Node: Configuration271726
+Node: Plugin System279473
+Node: Frontends281673
+Node: Troubleshooting283747
+Node: Command Reference286216
+Node: Index292830
 
 End Tag Table
 
