@@ -14,7 +14,13 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | | |
+| F-1 | 1 | C-9 | MAJOR | A refile into an EMPTY file that a buffer holds cannot land: `final` needs a count above 1, so the one empty line of that buffer (M-1b: `[1,""]`) gives `held` 1 and the code names the EMPTY range the primitive refuses; the branch that takes `buffer-insert` is never reached | fixed after round 1 |
+| F-2 | 1 | C-13 | MINOR | A primitive that fails after the first write throws through the carry: the scan, the marks and the word are never reached, so nobody is told the text is in both places; the failure row reads the two files alone, and the order row records the two disk primitives alone | fixed after round 1 |
+| F-3 | 1 | C-13, C-4 | MINOR | A row titled "a file of the rows" files the destination; the carriage-return row's last assertion proves nothing (its source is empty); the rows of a source left alone in a buffer, of the line ends of a kept line, and of a destination in a buffer written with carriage returns do not exist | fixed after round 1 |
+| F-4 | 1 | C-17 | MINOR | "No key deletes from a file" stood in the manual before the piece, and `R` takes a subtree out of a file; the section says no word on the narrowing or on `Tab`; the row reads the absence of one sentence alone | fixed after round 1 |
+| F-5 | 1 | C-4 | MINOR | `markdown-datatable-text-in` and `-read-only-in` restore the buffer of the view, not the buffer that was current: a door called from another buffer leaves the view current | fixed after round 1 |
+| F-6 | 1 | none | MINOR | The docstring of `markdown-datatable-refile-headings` names itself for the cache; three lists are built with `append` in a loop (the files of the set are asked at each key and by every row shown) | fixed after round 1 |
+| F-7 | 1 | none | MINOR | M-6 says the green was made again at the head `5f72af32`, which is the commit of the code, not the head; the evidence of C-16 names a log that is not in the folder | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -120,3 +126,64 @@ joins this section and names the round. A row is not changed.
   (`s2-inventories.log`); the three typechecks exit 0 (`s2-rebase-counts.log`); the playbook
   through the client door of the harness 1 passed in 5.28 s (`s2-playbook.log`; no daemon of the
   harness left, read in the table of the processes at 14:06).
+
+## Round 1 — grade 7/10, the coach, the fix (2026-12-25)
+
+**The grader:** glm-5.4[1m] (`GRADE/862/kit/round.sh grade 1`; the verifier of #900's kit), the head
+`c8b9eec4`, from 14:07:08 to 14:19:39. The prompt: 55,024 bytes ≈ **13,756 tokens** (bytes / 4) — the
+spec whole, the reading plan by slices of at most 150 lines, the summary of the live evidence, the
+measures of the record. **The answer:** `GRADE/862/round-1/grade.md` — seven findings (F-1 to F-7:
+one MAJOR, six MINOR), C-9 NOT MET, C-19 and C-21 DEFERRED.
+
+**The coach** ran before the fix (the rule of the loop), the same verifier, 14:20:28 to 14:29:50:
+one line by finding, with the class of each and the members the grader did not name
+(`GRADE/862/round-1/COACH.md`, its prompt 41,717 bytes ≈ 10,429 tokens).
+
+**The fix, by class** — `e84e7d11` (the module), `a59a7003` (the rows and the frozen list), `8871c7a2`
+(the manual and its `.info`):
+- F-1, the class "a buffer at its ends, counted from its line count instead of its text": `final` of
+  `markdown-datatable-buffer-splice` counts the last empty line whatever the count (the rule the disk
+  half already had), and the empty buffer takes `cursor-move 0 0` before `buffer-insert` — a switch
+  does not move the cursor of the buffer it enters, and the insert answers where the cursor of the
+  editor is. The row: a refile into an empty file a buffer holds, its flag not saved, the disk still
+  empty, one step of undo, `u` giving the empty buffer back.
+- F-2, the class "a failure of a primitive inside a door that owns state": a write comes back as a
+  value (`markdown-datatable-refile-tried`: nil, or the file and the why) and begins no write after a
+  failure; the carry reads the files of the plan again, keeps the marks of the rows still at their
+  lines, and says the file that did not take the text. Rows: the failure of each of the four writes
+  (the edit of the destination's buffer, the append, the edit of a source's buffer, the write of a
+  source), each reading the status line; the order row records the edit of a buffer; the marks row
+  and its second refile.
+- F-3, the classes "a title claims more than its assertions" and "a behaviour the rows do not cover":
+  five titles say what their rows assert; rows for the file of a marked row that cannot be read (the
+  marks stay, the answer is not kept), a refusal that asks no primitive of a write, a source in a
+  buffer left with the subtree alone (the buffer keeps the final newline the file ended with; the
+  disk is written empty), a kept line with its carriage return, a destination in a buffer written
+  with carriage returns (the lines of the subtree take the destination's line ends).
+- F-4: the manual says "Two keys change a file from the view" and the section of the refile says the
+  narrowing and `Tab`; the row reads each phrase; the `.info` built again by `makeinfo`.
+- F-5, the class "a helper that puts a fixed buffer back instead of the one it found": the three
+  helpers keep `(buffer-current)` and give it back; a row calls the parse from another buffer, with
+  the named file in a buffer and on the disk alone.
+- F-6: the docstring names the variable of the cache; `markdown-datatable-refile-files`,
+  `-file-of` and the names of `-headings` are built with `cons` and `reverse`. The cost of the
+  annotation at each key is NOT measured (the coach's sentence, taken as a line of the record).
+- F-7: M-6 now names the head the green was read at (its own line says of each log at which commit it
+  was taken); the evidence of C-16 in the spec names the log that holds the ten files green.
+
+**The green after the fix** (the head `8871c7a2`; the lock FREE throughout,
+`bun scripts/heavy-run.ts status`; the logs under `GRADE/862/logs/`): the file of the piece 71 pass,
+0 fail (`r2-fix-piece-9.log`, 29.67 s; the runs that read every red row on the way:
+`r2-fix-piece-1` to `-8`); the seven files of the pieces 187 + 153 = 340 rows, 0 fail
+(`s2-pieces-a.log`, `s2-pieces-b.log`); the ten files of the inventories 148 rows, 0 fail — the
+first run red 2 (the frozen list lacked the helper of the writes, and the count of the callables was
+raised by mistake: `markdown-datatable-refile-tried` is a defun of the module and NO callable of the
+editor, the count stays 1808) and green again after (`s2-inventories.log`, then
+`r2-inventories-2.log`); the playbook through the client door of the harness 1 passed in 6.05 s
+(`s2-playbook.log`); the three typechecks exit 0 (`r2-typecheck-src2.log`, `r2-typecheck-test2.log`,
+`r2-typecheck-whole.log`; the first src and test runs red on the type of one new row, fixed).
+
+**The census at the head `8871c7a2`:** 219 `defun` in the module of the datatable (+1: the helper of
+the writes, not exported), 26 `defvar`, 24 keys, 12 commands; the callables of the editor **1808**
+(as at the round-1 head: the helper is not exported); every other count as M-4. The rows of the
+piece: 71 (60 + the 11 of the fix).
