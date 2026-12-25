@@ -524,6 +524,9 @@ describe("#811 piece 5 — C-2 to C-5: the buffer and its keys, in the editor of
     executeTlisp(piece.ed, '(progn (buffer-kill "gone") (buffer-switch "*Agents*") (editor/agents/buffer/agent-timer-stop) nil)');
     await piece.ed.handleKey("q");
     expect([current(), L("(cursor-line)"), L('(member "*Agents*" (buffer-list))')]).toEqual(["*scratch*", 0, null]);
+    // q by hand where no buffer of the agents stands: nothing is opened and nothing changes; the timer answers nil
+    executeTlisp(piece.ed, `(buffer-switch ${q(file)})`);
+    expect([L("(editor/agents/buffer/agent-buffer-quit)"), current(), L("(editor/agents/buffer/agent-timer-stop)"), L("(editor/agents/buffer/agent-tick)"), L("(editor/agents/buffer/agent-tick-ms-set 1000)"), L("(editor/agents/buffer/agent-read-ms-set 5000)")]).toEqual([null, file, null, null, null, null]);
   });
 });
 
