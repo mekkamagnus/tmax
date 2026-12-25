@@ -12,8 +12,9 @@ import { createNil, createString, createList } from "../../tlisp/values.ts";
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
-import { existsSync, readFileSync } from "fs";
+import { existsSync, readFileSync, realpathSync } from "fs";
 import { isAbsolute, join, resolve } from "path";
+import { expandHomePath } from "../../core/file-text.ts";
 import { runModel, readModelField, setModelField, type EditorModelAccess } from "./state-context.ts";
 import type { EditorModel } from "../functional/model.ts";
 
@@ -27,19 +28,44 @@ export function createRawLoadOps(
   const getLoadPaths = (): string[] => [...(runModel(access, readModelField("loadPaths")) ?? [])];
   const api = new Map<string, TLispFunctionImpl>();
 
+  /**
+   * The path a candidate names: `~` is the home folder, and a relative path is made absolute (it counts from
+   * the folder of the process). An absolute path is kept as spelled (its `..` is the system's to read, not
+   * a lexical fold). Whatever branch finds the file, the path handed on is this one.
+   * @param candidate - A path as the name and the folder of the load path spell it
+   * @returns The path of the file
+   */
+  const denoted = (candidate: string): string => {
+    const expanded = expandHomePath(candidate);
+    return isAbsolute(expanded) ? expanded : resolve(expanded);
+  };
+
+  /**
+   * The path a folder of the load path names: what it denotes (its real path when it is there), so that
+   * a folder given twice under two spellings (a trailing slash, `..`, a link) is one in the list; `~` is
+   * the home folder.
+   * @param dir - A folder as given
+   * @returns The path of the folder
+   */
+  const denotedFolder = (dir: string): string => {
+    const absolute = resolve(expandHomePath(dir));
+    try {
+      return realpathSync.native(absolute);
+    } catch {
+      return absolute;
+    }
+  };
+
   const resolveCandidate = (file: string): string | undefined => {
     const names = file.endsWith(".tlisp") ? [file] : [file, `${file}.tlisp`];
     for (const name of names) {
-      if (isAbsolute(name) && existsSync(name)) return name;
-      // a name found as it was written counts from the folder of the process: the path handed on is the absolute one
-      if (existsSync(name)) return resolve(name);
+      const direct = denoted(name);
+      if (existsSync(direct)) return direct;
       for (const dir of getLoadPaths()) {
-        const direct = join(dir, name);
-        if (existsSync(direct)) return direct;
-        const mode = join(dir, "modes", name);
-        if (existsSync(mode)) return mode;
-        const command = join(dir, "commands", name);
-        if (existsSync(command)) return command;
+        for (const candidate of [join(dir, name), join(dir, "modes", name), join(dir, "commands", name)]) {
+          const path = denoted(candidate);
+          if (existsSync(path)) return path;
+        }
       }
     }
     return undefined;
@@ -109,10 +135,12 @@ export function createRawLoadOps(
     }
 
     const dir = dirArg.value as string;
+    // the folder by what it denotes: one given again under another spelling is already in the list
+    const named = denotedFolder(dir);
     const paths = getLoadPaths();
-    if (!paths.includes(dir)) {
+    if (!paths.includes(named)) {
       // the list read is a copy: the model holds the load path, and it is what is written
-      paths.push(dir);
+      paths.push(named);
       runModel(access, setModelField<EditorModel, "loadPaths">("loadPaths", paths));
     }
 
