@@ -24,6 +24,11 @@ their round.
 | F-8 | 2 | none (the typechecks) | MAJOR | The record said "the three typechecks exit 0" from bare exit codes read without their names: `r2-typecheck-test2.log` and `r2-typecheck-whole.log` end exit 2 (the type of the parse row was fixed the wrong way, `as unknown[]` on the expected array whose parameter is `string[]`) | fixed after round 2 |
 | F-9 | 2 | C-3 | MINOR | The cache of the headings held the last file alone: a file the input names twice (a.md ::, b.md ::, a.md ::) was scanned twice | fixed after round 2 |
 | F-10 | 2 | none | MINOR | M-6 still named `5f72af32` and the round-1 section said "M-6 now names the head" (false); the logs M-6 names were written over by later runs, and `s2-inventories.log` holds the red run while the spec names it as the green | fixed after round 2 |
+| F-11 | 3 | C-15 | MINOR | When the write of the DESTINATION fails nothing moves, and nothing takes the answer off the history: `M-p` offers a destination that moved nothing | open — MINOR at the bar (9): a line for a later piece |
+| F-12 | 3 | C-13, C-14 | MINOR | After a failed write of the destination the status line says "Refiled … (the heading is in both files)": both halves are false; the word is built from the plan, not from the writes | open — MINOR at the bar (9): a line for a later piece |
+| F-13 | 3 | C-8, C-9 | MINOR | A source left with the subtree alone is `""` on the disk and `"\n"` in a buffer; the title of its row claims one empty line, its value is two | open — MINOR at the bar (9): a line for a later piece |
+| F-14 | 3 | none | MINOR | The log names `s2-pieces-a`, `s2-pieces-b`, `s2-inventories`, `s2-playbook` were taken again by the runs of round 3; a log of a later run takes a new name | fixed after round 3 (the section of round 3 names where the green of each round stands) |
+| F-15 | 3 | none (C-20) | MINOR | M-2's "compare by name" matched nothing; the measure stands by the run itself (59 `(fail)`, 1 pass) | fixed after round 3 (the section of round 3 says it; the line of M-2 is not reworded) |
 
 ## Measured before round 1
 
@@ -269,3 +274,51 @@ callables of the editor **1808** (unchanged), the rows of the piece 71.
      is dominated by the scans of the two files and the draw, and the load multiplied them. A free-
      machine reading waits for a quiet window; the record of the landing names this line as the
      measure of C-19 with its caveat.
+
+## Round 3 — grade 9/10 at the bar (2026-12-25)
+
+**The grader:** glm-5.4[1m], the head `732d7252`, from 17:05:44 to about 17:17. The prompt: 63,939 bytes
+≈ **15,985 tokens**. **The answer:** `GRADE/862/round-3/grade.md` — F-1 to F-9 read closed, F-10 NOT
+closed (finding 4); five findings, all MINOR (F-11 to F-15); every criterion MET or DEFERRED. **GRADE:
+9/10 — the bar is met at the third round.** The loop stops at the first 9: the five findings stay in the
+table as lines to read at a later piece; none is fixed here.
+
+**The findings left open (MINOR):**
+- F-11 (C-15): when the write of the DESTINATION fails nothing moves and nothing takes the answer off
+  the history.
+- F-12 (C-13, C-14): after a failed write of the destination the word says "Refiled … (the heading is
+  in both files)" where both halves are false — the word is built from the plan, not from the writes.
+- F-13 (C-8, C-9): a source left with the subtree alone is `""` on the disk and `"\n"` in a buffer; the
+  title of its row claims what its value contradicts.
+- F-14 (the papers): the log names `s2-pieces-a`, `s2-pieces-b`, `s2-inventories`, `s2-playbook` were
+  taken again by the runs of round 3; the green of each round stands in its own logs — round 1 in
+  `r2-fix-piece-9`, `r2-inventories-2`, `r3-b-860`, `r3-b-900`, `r3-b-862`, `r3-inv-a`, `r3-inv-b`; the
+  first session's green (M-5, M-6) in `piece-run-20`, `m5-*`, `e2e-playbook-6`; `r2-fix-piece-5.log`
+  was never written (its run died before its log opened: `-4` then `-6`).
+- F-15 (C-20): M-2's "compare by name" matched nothing (the names in the run carry their describe's
+  prefix); the measure stands by the run itself: 59 lines `(fail)` and 1 pass in
+  `m2-red-on-main-tree-2.log`.
+
+**The mutation walk, ONCE at the bar** (`GRADE/862/kit/mutations.ts w1`, under the lock from 18:25:10
+to 18:30:48 after 55 minutes in the queue; the logs under `GRADE/862/logs/mutations-w1/`): CONTROL
+GREEN (the file of the piece alone: 71 pass, 0 fail); **11 of 12 mutants KILLED, 1 SURVIVED — R8.** The
+mutants are written from the criteria (`GRADE/862/kit/mutants-list.ts`): the empty answer (R1), a
+spelling that names no file (R2), the destination that is the file of a row (R3), the two halves of the
+fix of F-1 (R4, R5), a failure answered as a success (R6), the walk's guard (R7), the marks after a
+failure (R8), the cache of the headings (R9), the blanks above the heading (R10), the level under a
+heading (R11), the refused answer in the history (R12).
+
+**R8 SURVIVED — a real fault, not an equivalent mutant.** The filter that keeps "the marks of the rows
+still at their lines" after a failed write was a no-op: a mark was kept whenever SOME task stood at the
+marked (file, line) — and a row that moved makes room for another at its old line. No row had a mark
+not at its line, so nothing could refuse. **The fix:** a mark survives when the task the scan finds now
+at its key carries the NAME of the row that was marked there (`markdown-datatable-mark-still-there-p`,
+`markdown-datatable-marks-still-there`); the row: two marked rows in two files, the write of the first
+source stands, the second fails — the mark of the row that moved is gone, the other stays. **The way
+to it cost four runs of the file** (`r4-piece-1` to `r4-piece-6`): the row's own stub answered a
+standing write WITHOUT writing it; the sources are written in the order the rows were marked, not the
+order of the view; and the first shape of the helper did not LOAD (point 13 of the learnings of the
+tab: a nested binding list lost its closer, the depth by line said "balanced", the loader said no —
+`normal.tlisp`: "Expected ')' to close list"; then "let binding must have exactly 2 elements"). The
+helper was rewritten as a predicate of one key and a filter. **At the head of the fix: the file of the
+piece 72 pass, 0 fail (`r4-piece-6.log`).**
