@@ -2,8 +2,8 @@
 
 **Status:** PROPOSED on 2026-12-25 at 18:35. Proposed by the lead at the word of the user ("file it and /ask-user-question for the
 other decisions you need so that the issue and rfc are ready to go. I want the perfect mix of all of those options").
-**Tracking issue:** #903. **Decided by the user:** the eight points of the table below. **The lead's proposals (not decided):**
-§9 and §10, each with its recommended option.
+**Tracking issue:** #903. **Decided by the user:** the ten points of the table below. **The lead's proposals (not decided):**
+§9 (the order and the content of the pieces) and the four open points left in §10, each with its recommended option.
 
 Related: #329 (the primitive of file events), #413 and #692 (two bugs on the same code, folded in by the user's word),
 #624 and #504 (what a save does today when the file changed), #581 (a bug of `revert-buffer`), #855 (the task list
@@ -39,6 +39,8 @@ And **one rule** behind all three:
 | 2026-12-25 at 18:27 | **"Mode line and message (Recommended)"** | §2 and §7: how the user is told |
 | 2026-12-25 at 18:27 | **"Fold both in (Recommended)"** | #413 and #692 are fixed by this work; the content is compared when two times are equal (§4) |
 | 2026-12-25 at 18:27 | **"One watch for both (Recommended)"** | §8: the task list rebuilds through the same mechanism |
+| 2026-12-25 at about 18:54 | **"Fold it in (Recommended)"** (on #581: "reload this buffer" can open a second buffer for one file) | §9, piece 1: #581 is fixed where the reload is built |
+| 2026-12-25 at about 18:54 | **"1 for now but perhaps later it will use our diff mode functionality"** (on the difference of `d` at save) | §5: a diff in a read-only buffer `*Changes on disk*`; when tmax has a diff mode of its own, `d` opens it (a later piece) |
 
 ## 1. What stands today
 
@@ -129,7 +131,10 @@ A file written under its name by a program that renames (many editors) is follow
 ```
 
 - **`o`** writes the buffer; the buffer knows the time of the file; the mark goes.
-- **`d`** shows the difference (§9, an open point) and the question stands after it.
+- **`d`** shows the difference and the question stands after it. Decided by the user on 2026-12-25: **for now** a diff in a
+  buffer `*Changes on disk*` of its own, read-only — the lines the other program removed and the lines the user added —
+  with `q` back to the question; **later**, when tmax has a diff mode of its own, `d` opens that mode (the word of the
+  user: "1 for now but perhaps later it will use our diff mode functionality").
 - **`q`** writes nothing. `:wq` and `:x` do not quit.
 - **A script and the RPC** (`save-file`, the RPC `save-buffer`) get no question: they are refused, as today, and
   their answer names the reason; the caller decides (`:w!` is the way to write on purpose).
@@ -179,8 +184,9 @@ the events serve it when they land.
 ## 9. The pieces (each graded, each landing on its own)
 
 1. **The rule and the first layer**: `buffer-file-check`, the reload of a clean buffer (the cursor kept), the mark
-   and the messages, the question at save, `SPC x R`, #692, #413 (the content compared at a show and at a save),
-   #581, and the rows SEEN red on main before the piece.
+   and the messages, the question at save (with its difference, `d`: a diff in `*Changes on disk*`, read-only), `SPC x R`,
+   #692, #413 (the content compared at a show and at a save), **#581** (decided by the user at about 18:54: "Fold it
+   in"), and the rows SEEN red on main before the piece.
 2. **The timer**: the second layer, the variable and its setter; measured: the cost of a tick with 1, 4 and 12
    buffers shown, and that no tick wakes with no client.
 3. **The events of the system**: the primitive pair of #329, one watch by folder, the timer stepped aside per
@@ -190,12 +196,11 @@ the events serve it when they land.
 Each piece is measured in a real client: a file changed by another program while the buffer is shown, a buffer with
 changes, a file gone, two clients on one daemon.
 
-## 10. Open points (the lead's proposals; each with its recommended option; none is decided)
+## 10. Open points (the lead's proposals; each with its recommended option; none of O-3 to O-6 is decided)
 
-- **O-1. The difference of `d` at save.** Recommended: the difference between the file on disk and the buffer, as a
-  diff in a buffer `*Changes on disk*` of its own, read-only, with `q` back to the question.
-- **O-2. #581 in this work.** It was not asked of the user. Recommended: folded into piece 1, because the reload of
-  the first layer IS `revert-buffer`, and two buffers for one file would make the reload land twice.
+O-1 (the difference of `d` at save) and O-2 (#581 in this work) were DECIDED by the user at about 18:54 on 2026-12-25:
+see §5 and the first piece of §9. They are kept here as names the record of piece 1 may cite.
+
 - **O-3. The mark on a client of few columns.** Recommended: `changed` alone when the line of the client is narrower
   than the measure names, and the whole sentence in the message.
 - **O-4. A clean buffer is shown in two clients and reloaded in one.** The daemon holds one buffer: both see the new
