@@ -1,13 +1,15 @@
 # SPEC-839-repl-long-value — a long value printed over several lines in the REPL (#839, piece 3, item 5)
 
-Status: BUILT on 2026-12-25 (the branch `issue-839-p3i5` from main `2dbfee8d`; round 1 not yet run when this line was
-written; the evidence of round 1 in the record) — built on the decision of the user of 2026-12-23 (Q-C "One by one") and on
-the recommended options of the six points the lead wrote at 07:57 on 2026-12-25 (`LISPENV839-ORDER.md`), read in the
-light of the census: the six are built as the lead wrote them (the word of the lead of 2026-12-25 in the pane of the tab, after the
-questions of 08:20: they stand unless the user answers otherwise), and the points the census adds to them (Q-AF, Q-AI, Q-AL, Q-AM) on the recommended
-option of the tab; piece 3, ITEM 5 of the census of the REPL (after the completion at the
-prompt, main `1b334cfd`; the search of the history, main `d8a86b2c`; the history kept across sessions, main
-`1dccb184`; the clear, main `ce3bf118`); **the issue STAYS OPEN**: the items 6 and 7 of the census follow, one by one
+Status: GRADE 9 at round 1 (glm-5.4[1m], 2026-12-25 at 11:05; the six MINOR of the record on the code and the rows fixed at the bar,
+three lines of the record corrected or said) and LANDING on main on 2026-12-25: the commit that carries this line, pushed without force
+(its head and its hour are in the comment on the issue and in the lines of the tab: a time is read from the clock, never typed for a
+push to come); piece 3, ITEM 5 of the census of the REPL (after the completion at the prompt, main `1b334cfd`; the search of the history,
+main `d8a86b2c`; the history kept across sessions, main `1dccb184`; the clear, main `ce3bf118`) — built on the decision of the user of
+2026-12-23 (Q-C "One by one"), on the six points the lead wrote at 07:57 on 2026-12-25 (they stand by the word of the lead in the pane
+of the tab, unless the user answers otherwise) and on the recommended options of Q-AF, Q-AI, Q-AL and Q-AM below; the branch was rebased
+once before the landing (on main `d5e203bf`, whose delta shares no file of CODE with the piece) and the LIGHTER SET ran on the rebased
+head by the decision of the lead (the sweep once, the three typechecks, the files that can see both alone), and the mutation walk ran on
+the head after the rebase; **the issue STAYS OPEN**: the items 6 and 7 of the census follow, one by one
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-839-repl-long-value.md` beside this file. This file changes only when
