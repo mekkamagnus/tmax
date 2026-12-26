@@ -14,7 +14,14 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none yet: the table is filled after round 1) | | | | | |
+| F-1 | 1 | C-10 | MINOR | The two rules of the command (what a buffer of T-Lisp offers, what every other buffer offers) stood INSIDE the `@example` of its entry in the reference, with their first two lines written twice (`docs/tmax/tlisp.texinfo:4398-4408` at the head of the round) | fixed after round 1, closed round 1 (W-12) |
+| F-2 | 1 | C-10 | MINOR | The entry of `completion-at-point-table` lost the words "editor and the names defined in the session that are not callables" (`docs/tmax/tlisp.texinfo:4513-4515` at the head of the round) | fixed after round 1, closed round 1 (W-12) |
+| F-3 | 1 | C-8 (the text of its entry) | MINOR | The second example of `string-match-unique` said `("ba" "Bo")` for the flag `(< 1 2)`, which KEEPS the case: the editor answers `("ba")`. The case is folded by a comparison that does not hold | fixed after round 1, closed round 1 (W-13) |
+| F-4 | 1 | C-8 (a comment beside the primitive) | MINOR | The comment of the primitive said the case is folded "(the flag nil)"; `false` folds it and `nil` keeps it (`src/tlisp/stdlib.ts:703` at the head of the round) | fixed after round 1, closed round 1 |
+| F-5 | 1 | C-6 | MINOR | The comment of the row C-6 of `test/unit/completion-at-point-807.test.ts` said the character typed makes `alpha`; the line was `alphabet alpha` with the cursor at column 4, so it made `alphaa` and the word offered was `alphaabet`. The popup opened, and the row read nothing of what it offered | fixed after round 1, closed round 1 |
+| F-6 | 1 | none | MINOR | Four titles of the sections of `test/unit/word-completion-931.test.ts` numbered the criteria of the ORDER, not of the spec: (C-7) was C-6, (C-4) was C-7, (C-5) was C-8 and (C-6) was C-10 | fixed after round 1, closed round 1 |
+| F-7 | 1 | none (a line of the record, M-3) | MINOR | M-3 named each number of cost with the log AFTER the one that holds it | the correction is the line "M-3, corrected" below; nothing in the code |
+| F-8 | 1 | none (the census of the spec) | MINOR | The census said ONE helper stays in the module (`cap-lisp-buffer-p`); `cap-table-p` is new in the piece too and is not exported | fixed after round 1, closed round 1 (the commit `48663214d` of the census, `test(completion): two rows that pin a count …` is `d6812908b`; the census alone: `docs(specs): the census of the word completion says two helpers stay in the module`) |
 
 ## Measured before round 1
 
@@ -172,8 +179,70 @@ not heavy and no lock was taken.
     `GRADE/931/probes/read-inner.sh` before a take is typed (the inner script generated with the take line cut out,
     and every variable it names checked): the same fault was found in the launcher of the chain (`$CLONE`) before
     any take. The lessons are 10 to 13 of the section of this tab in `docs/learnings.md`.
+- **M-3, corrected (after round 1, finding F-7; M-3 above is not reworded):** the three numbers of cost are in
+  `unit-931-2.log` (13.2 ms), `unit-931-3.log` (12.4 ms) and `unit-931-4.log` (10.4 ms), read by `rg -n '#931
+  COST' GRADE/931/logs/unit-931-*.log`; the 49.6 ms is in `unit-931-5.log`. M-3 named each of the first three with
+  the log after the one that holds it.
 
-## Round 1 — (not run)
+## Round 1 — 2026-12-26: grade 9 (the bar: the loop stops at the first 9)
+
+- **Head:** `3979ea168`, `docs(specs): the record of the word completion — M-8: the neighbours on the head before
+  round 1, the two rows that pin a count, a fault of the tab; four lessons`. **Grader:** glm-5.4[1m] (headless, read
+  only; `GRADE/931/round-1/grade.log`: start 21:57:07, end 22:03:45, exit 0). The prompt is
+  `GRADE/931/round-1/prompt.txt` (46,353 bytes): the spec whole, the measures M-1 to M-8 of this record, and the
+  summary of the evidence `GRADE/931/round-1/SUMMARY.md` (27 files of rows, each alone; the Markdown boundaries
+  named as on main alone).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET (finding 5 MINOR); C-7 MET; C-8 MET; C-9 MET;
+  C-10 MET (findings 1 and 2 MINOR); C-11 MET (`red-on-main-1.log`: 21 of 23 rows red and 3 of 4, by the names of
+  M-5); C-12 at 9. `GRADE: 9/10`. The grader wrote: "All are MINOR: the code and the rows meet C-1 to C-11, and
+  what remains is text."
+- **Coach:** `none` (a round at the bar: the loop stops at the first 9).
+- **Classes:** prose of an entry put inside its example by an edit of the first session, two lines of it doubled
+  (F-1); a sentence of an entry cut in the middle (F-2); an example whose flag is read backwards (F-3, with the
+  comment of the primitive: F-4); a comment of a row that described another setup than the row's (F-5); the titles
+  of a file numbered after the order and not after the spec (F-6); a number named with the wrong log (F-7); a
+  census that counts one helper where there are two (F-8). Nothing in the logic of the code.
+- **Fix after round 1 (the tab), by class:**
+  - F-1 and F-2: the two rules are prose of the entry of the command again, before its `@example`, each line once;
+    the entry of the table says "every callable of the editor and the names defined in the session that are not
+    callables". The row that sees it is new, W-12 (`test/unit/word-completion-931.test.ts`).
+  - F-3 and F-4: the examples of `string-match-unique` are three — no flag; `(< 1 2)`, `("ba")`; `(< 2 1)`,
+    `("ba" "Bo")` — and the comment of the primitive says "the flag `false`; `nil` and no argument keep the case".
+    The row that sees it is new, W-13: each example line of the entry is read by the editor.
+  - F-5: the row C-6 of `completion-at-point-807.test.ts` sets its line to `alphabet alph` with the cursor at its
+    end, so the character typed makes `alpha`; the row reads the rows of the popup: `["alphabet"]`.
+  - F-6: the four titles say (C-6), (C-7), (C-8) and (C-10).
+  - F-7: the line "M-3, corrected" above. F-8: the census of the spec, in a commit of its own.
+  - `docs/tmax/tlisp.info` is built again from the edited source by `makeinfo --no-split` OUTSIDE the tree
+    (`/tmp/w931-mi-L3IxmA`), after the tool was proven to build the committed `.info` of the head from the
+    committed source, byte for byte (`PROVEN`, the compare of the two files).
+- **The rows after the fix, each file alone** (`GRADE/931/logs/`, under a load of 50 to 65: other tabs hold the
+  lock and run files of theirs): `word-completion-931.test.ts` **25 pass, 0 fail** (`after-r1-3.log`);
+  `completion-at-point-807.test.ts` 46 pass and `completion-key-905.test.ts` 18 pass (`after-r1-1.log`). The two
+  new rows SEEN RED on a disposable copy of the head of the round, the file of rows copied in
+  (`one-on-tree.ts`): W-12 by the prose inside the example and W-13 by the example that answers `("ba")`
+  (`red-r1-rows-3.log`, `red-r1-rows-4.log`: 23 pass, 2 fail on `3979ea168`).
+- **The commits of the fix:** `538d79ed4` (`fix(completion): after round 1 (grade 9): the eight findings of the
+  text, the comment and the rows fixed; two rows read the entry of the command and the examples of the primitive`)
+  and `48663214d` (the census of the spec, a commit of its own). The typechecks on the fixed tree:
+  `typecheck-src-4.log` and `typecheck-test-6.log`, exit 0.
+- **The readers of the reference after the fix, each file alone** (`after-r1b-1.log`, 22:21 to 22:27, under a load
+  of 65 to 95: the chain of `COMINT908` ran the full suite under the lock): `command-docstrings-429` 23 pass;
+  `word-completion-client-931` 4; `description-rules-447` 15; `stdlib` 21; `editor-api-registry` 12;
+  `chore44-baseline-inventory` 7; `tlisp-repl-393` 25; `vectors-reader-440` 25. **`completion-at-point-client-807`
+  was red by its two rows of TIME** (11 pass, 2 fail, in 124 s where it took 46 s green at 21:41): "the pause is the
+  delay" (expected under 1,600 ms, received 2,120) and "the budget: a key with the popup open adds less than 20 ms
+  … at 500 rows" (timed out at 44 s waiting for the popup). Nothing of that file changed in the fix; the rows are
+  red by their own bound under the load. They are read again alone and in the suite of the chain: the end, below.
+- **A fault of the tab, in the fix:** the two new rows as first written were red by their OWN fault (the entry of
+  the command is `@deffn Command`, not `@deffn Function`; a list of strings evaluated as a call): the first red
+  (`red-r1-rows-1.log`) proved nothing about the text. The rows were corrected and seen red again on the copy, by
+  the text; then green on the fixed tree. And a batch of nine files ran NOTHING for ten minutes: the names of its
+  two logs were taken by runs before it, and the runner refuses a log that is there (`after-r1-2.out`,
+  `after-r1-4.out`): a log is named for the run that is started, after a look at the names that are taken.
+- **Tokens (bytes / 4):** prompt 11588, spec 3293, summary 2517, verdict 1155, coach 0.
+
+## The end — (not run: the walk of the mutants, the chain, the landing)
 
 ## Evidence (written once, at the end)
 
