@@ -924,6 +924,7 @@ language-specific key bindings and commands.
 * Buffers of the Tools::   The modes of the buffers that open on no file.
 * The Buffer of the REPL::  The live prompt of T-Lisp.
 * The Prompt Buffer of a Program::  The buffer of Python or of Node: Enter sends, M-p recalls.
+* The GitHub Console::      The buffer of the command line tool gh: a line, Enter, the output under it.
 * Pages of Help::           The page of help, its source, helpgrep, Info, a man page.
 * Minor Modes::            Optional behaviors layered on a major mode.
 @end menu
@@ -1965,6 +1966,35 @@ writes goes above the input, whatever was typed on it.
 @kbd{ESC} goes to the normal state, as in any buffer; @kbd{G} then
 @kbd{A} come back to the end of the input line.
 
+@node The GitHub Console
+@section The GitHub Console
+@cindex gh
+@cindex GitHub console
+
+@kbd{M-x} @code{gh} opens a console over the command line tool
+@code{gh}: the buffer @code{*gh*}, a prompt buffer of a program
+(@ref{The Prompt Buffer of a Program}) in @code{comint-mode}, with the
+keys of that mode.  Type the rest of a command of @code{gh}
+(@code{issue list --assignee @@me}, @code{pr view 904}) and press
+@kbd{RET}: @code{gh} runs once with the words of the line as its
+arguments, and what it writes goes under the line.  A line is cut on
+blanks: no quote is read.
+
+@code{gh} runs in the folder of the file of the buffer that was current
+when you ran @kbd{M-x} @code{gh}, so it knows the repository; from a
+buffer with no file it runs in the folder of the editor.  A second
+@kbd{M-x} @code{gh} shows the console that is open.
+
+A command that ends with a code other than 0 writes the line
+@code{[exit N]} under what it wrote.  One command runs at a time: a line
+sent while one runs waits for it.  @kbd{C-c C-c} ends the command that
+runs, and the console stays.  When the buffer is closed while a command
+runs, the command is ended with the processes it started.  The lines you
+sent are recalled with @kbd{M-p} and @kbd{M-n} for the session only:
+nothing is saved.  @code{gh} finds its login as it does in a terminal:
+the editor does nothing for it.  When @code{gh} is not installed, the
+buffer says so.  No key is bound to the console.
+
 @node Pages of Help
 @section The Modes of the Pages of Help
 @cindex help
@@ -2264,7 +2294,8 @@ Separately, @code{terminal-mode} runs a full PTY-backed interactive shell
 project-wide file search/dired commands (@kbd{SPC p f}, @kbd{SPC p s},
 @kbd{SPC p d}).  The buffer of a program started with @code{run-python}
 or @code{run-node} has a mode of its own, @code{comint-mode}, told with
-its keys in @ref{The Prompt Buffer of a Program}.
+its keys in @ref{The Prompt Buffer of a Program}.  The GitHub console
+(@kbd{M-x} @code{gh}) is such a buffer too (@ref{The GitHub Console}).
 
 @c ============================================================
 @node Key Bindings

@@ -6679,22 +6679,27 @@ A comint buffer is an editor buffer behind which a program runs and
 stays running: a REPL, a build tool.  ‘comint-run’ starts the program;
 what it writes on its output and on its errors goes into the buffer, one
 line at a time; ‘comint-send’ writes to what the program reads.  The
-program is started with pipes, not with a terminal.  Some examples show
-a comint buffer with ‘buffer-switch’; the line ‘(buffer-switch "a.txt")’
-that ends them shows again the buffer they began with (in the editor of
-a reader, the buffer of their own file).  The examples leave the buffers
-‘*sh*’ and ‘*cat*’ in the editor: type them in an editor where those
-buffers are of no consequence.  A program that needs a terminal of its
-own is started by ‘shell’ (see the section Shells).  The names of the
-comint buffers are read with ‘comint-list’, and whether a buffer is one
-is read with ‘comint-buffer-p’.
+program is started with pipes, not with a terminal.  A console is a
+comint buffer whose program is run once by each input line
+(‘comint-console’); where an entry below says what holds for a console,
+it says it apart.  Some examples show a comint buffer with
+‘buffer-switch’; the line ‘(buffer-switch "a.txt")’ that ends them shows
+again the buffer they began with (in the editor of a reader, the buffer
+of their own file).  The examples leave the buffers ‘*sh*’ and ‘*cat*’
+in the editor: type them in an editor where those buffers are of no
+consequence.  A program that needs a terminal of its own is started by
+‘shell’ (see the section Shells).  The names of the comint buffers are
+read with ‘comint-list’, and whether a buffer is one is read with
+‘comint-buffer-p’.
 
  -- Function: comint-buffer-p name
      Give ‘t’ when a comint program was started for the buffer NAME,
      else ‘nil’.  The name stays that of a comint buffer after its
      program has ended and after ‘comint-kill’: the program is not
      forgotten.  A buffer that ‘comint-run’ made for a program it could
-     not start is not one.  NAME is a string; nothing else is accepted.
+     not start is not one.  A console is one while it is open; killed,
+     it is forgotten and is not one.  NAME is a string; nothing else is
+     accepted.
           (let ((name "*sh*")) (comint-buffer-p name))  ; => nil
           (comint-run "sh" (list "-c" "echo hi"))
           (comint-buffer-p "*sh*")                      ; => t
@@ -6707,8 +6712,9 @@ is read with ‘comint-buffer-p’.
  -- Function: comint-list
      Give the list of the names of the comint buffers, in the order in
      which their programs were started.  A name stays in the list after
-     its program has ended and after ‘comint-kill’.  The name reads no
-     argument: one given is not an error and changes nothing.
+     its program has ended and after ‘comint-kill’; a console leaves it
+     when it is killed.  The name reads no argument: one given is not an
+     error and changes nothing.
           (comint-list)                                 ; => ()
           (comint-list 1)                               ; => ()
           (comint-run "sh" (list "-c" "echo hi"))
@@ -6724,8 +6730,9 @@ is read with ‘comint-buffer-p’.
      where N is its exit code.  A program ended by a signal gives 128
      and the number of the signal: 143 after ‘SIGTERM’, 130 after
      ‘SIGINT’.  Give ‘nil’ when no comint program was started for NAME.
-     Between a ‘comint-kill’ and the moment the editor sees the end, the
-     state can be ‘"exited:null"’.
+     A console is ‘"running"’ while it is open, with a command running
+     or with none.  Between a ‘comint-kill’ and the moment the editor
+     sees the end, the state can be ‘"exited:null"’.
           (let ((name "*sh*")) (comint-process-status name))  ; => nil
           (comint-run "sh" (list "-c" "sleep 30"))
           (comint-process-status "*sh*")                ; => "running"
@@ -6783,7 +6790,9 @@ is read with ‘comint-buffer-p’.
      kept.  With NOT-AN-INPUT ‘t’ nothing is kept: the byte that
      ‘comint-eof’ sends is not an input.  The inputs kept are read with
      ‘comint-history-prev’ and ‘comint-history-next’.  What the program
-     writes back goes into its buffer when it writes it.
+     writes back goes into its buffer when it writes it.  To a console
+     the words of DATA are the arguments of one command, which runs
+     then, after the command before it if one runs.
           (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
           (comint-run "cat" (list))
           (comint-send "*cat*" "hello\n")               ; => nil
@@ -6826,6 +6835,8 @@ is read with ‘comint-buffer-p’.
      buffer gives ‘nil’ in the same way.  The name of the signal is not
      checked: one the system does not know gives ‘nil’ and sends
      nothing, and an empty string ends the program as ‘"SIGTERM"’ does.
+     To a console the signal goes to the command that runs in it and to
+     the programs it started, and the console stays.
           (let ((name "*sh*") (signal "SIGINT")) (comint-signal name signal))  ; => nil
           (comint-run "sh" (list "-c" "sleep 30"))
           (comint-signal "*sh*" "SIGINT")               ; => nil
@@ -6838,7 +6849,11 @@ is read with ‘comint-buffer-p’.
      End the program of the comint buffer NAME with ‘SIGTERM’, and give
      ‘nil’.  A program that has ended already, and a buffer that is not
      a comint buffer, give ‘nil’ in the same way.  The buffer is kept
-     and still is a comint buffer, as is read with ‘comint-buffer-p’.
+     and still is a comint buffer, as is read with ‘comint-buffer-p’.  A
+     console is ended another way: the command that runs in it and the
+     processes it started are ended, the lines that wait are not run,
+     the console is forgotten, and its buffer is no longer a comint
+     buffer; a console whose buffer is killed is ended so too.
           (let ((name "*sh*")) (comint-kill name))      ; => nil
           (comint-run "sh" (list "-c" "sleep 30"))
           (comint-kill "*sh*")                          ; => nil
@@ -6879,6 +6894,43 @@ is read with ‘comint-buffer-p’.
           (comint-kill "*hi*")
           (comint-kill "*cat*")
           (comint-kill "*sleepy*")
+          (buffer-switch "a.txt")
+
+ -- Function: comint-console program args buffer-name dir
+     Open a console of the program PROGRAM in the buffer BUFFER-NAME,
+     and give the name of that buffer as a string.  A console is a
+     comint buffer whose program is run once by each input line: nothing
+     is started until a line comes.  The buffer is made as ‘comint-run’
+     makes one, empty and in the major mode ‘comint-mode’, and is not
+     shown; a console or a program of the same buffer name is ended
+     first.  Each text given to ‘comint-send’ runs the program once, in
+     the folder DIR, with the arguments ARGS, a list of strings, and
+     then the words of the text as its arguments; one command runs at a
+     time, and a line given while one runs waits for it.  The program
+     reads nothing of the buffer.  What it writes on its output and on
+     its errors goes into the buffer in the order it wrote it.  A
+     command that ends with a code other than 0 puts the line ‘[exit N]’
+     under what it wrote; a program that is not found puts the words of
+     the shell and ‘[exit 127]’.  The commands of the core do not open a
+     console: ‘gh’ opens one over ‘gh’, from the folder of the buffer it
+     is run from.  ARGS with an element that is not a string, a
+     BUFFER-NAME that is not a string, a DIR that is not a string or is
+     not a folder, and a wrong number of arguments are errors: nothing
+     is started and no buffer is made.
+          (let ((program "echo") (args (list "said:")) (buffer-name "*console*") (dir (process-cwd))) (comint-console program args buffer-name dir))  ; => "*console*"
+          (comint-buffer-p "*console*")                 ; => t
+          (comint-process-status "*console*")           ; => "running"
+          (comint-list)                                 ; => ("*console*")
+          (comint-send "*console*" "hello\n")           ; => nil
+          (buffer-switch "*console*")
+          (comint-history-prev)                         ; => "hello"
+          (comint-console "echo" (list "said:") 5 (process-cwd))  ; => error "comint-console requires a string for argument at position 3"
+          (comint-console "echo" (list 1) "*console*" (process-cwd))  ; => error "comint-console requires a string for element 1 of its list"
+          (comint-console "echo" (list) "*console*" "no-such-folder")  ; => error "comint-console requires a folder for argument at position 4: no-such-folder is not a folder"
+          (comint-console "echo" (list) "*console*")    ; => error "comint-console requires 4 arguments: program, arguments, buffer, folder"
+          (comint-kill "*console*")
+          (comint-buffer-p "*console*")                 ; => nil
+          (comint-list)                                 ; => ()
           (buffer-switch "a.txt")
 
 25.5 Shells
@@ -11570,7 +11622,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  584)
+                                                             (line  636)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11591,7 +11643,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  584)
+                                                             (line  636)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11647,31 +11699,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds400275
-Node: Editor API --- Key Bindings411034
-Node: Editor API --- Modules411400
-Node: Editor API --- Hooks418179
-Node: Editor API --- Loading418969
-Node: Editor API --- Syntax420889
-Node: Editor API --- Major Modes442185
-Node: Editor API --- Minor Modes459774
-Node: Editor API --- Plugins465885
-Node: Editor API --- Windows466854
-Node: Editor API --- Registers467649
-Node: Editor API --- LSP468448
-Node: Editor API --- Navigation470617
-Node: Editor API --- Count Prefix488608
-Node: Editor API --- Dired489061
-Node: Editor API --- Replace499771
-Node: Editor API --- Indent500591
-Node: Editor API --- Miscellaneous501216
-Node: Editor API --- AST582113
-Node: Editor API --- Clipboard585682
-Node: Editor API --- Terminal & Viewport586419
-Node: Editor API --- Browse URL592506
-Node: Editor API --- Confirmations596854
-Node: Testing Framework614122
-Node: Index615501
+Node: Editor API --- Folds404007
+Node: Editor API --- Key Bindings414766
+Node: Editor API --- Modules415132
+Node: Editor API --- Hooks421911
+Node: Editor API --- Loading422701
+Node: Editor API --- Syntax424621
+Node: Editor API --- Major Modes445917
+Node: Editor API --- Minor Modes463506
+Node: Editor API --- Plugins469617
+Node: Editor API --- Windows470586
+Node: Editor API --- Registers471381
+Node: Editor API --- LSP472180
+Node: Editor API --- Navigation474349
+Node: Editor API --- Count Prefix492340
+Node: Editor API --- Dired492793
+Node: Editor API --- Replace503503
+Node: Editor API --- Indent504323
+Node: Editor API --- Miscellaneous504948
+Node: Editor API --- AST585845
+Node: Editor API --- Clipboard589414
+Node: Editor API --- Terminal & Viewport590151
+Node: Editor API --- Browse URL596238
+Node: Editor API --- Confirmations600586
+Node: Testing Framework617854
+Node: Index619233
 
 End Tag Table
 

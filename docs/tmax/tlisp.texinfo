@@ -7631,7 +7631,10 @@ A comint buffer is an editor buffer behind which a program runs and stays
 running: a REPL, a build tool.  @code{comint-run} starts the program; what it
 writes on its output and on its errors goes into the buffer, one line at a
 time; @code{comint-send} writes to what the program reads.  The program is
-started with pipes, not with a terminal.  Some examples show a comint buffer
+started with pipes, not with a terminal.  A console is a comint buffer whose
+program is run once by each input line (@code{comint-console}); where an
+entry below says what holds for a console, it says it apart.
+Some examples show a comint buffer
 with @code{buffer-switch}; the line @code{(buffer-switch "a.txt")} that ends
 them shows again the buffer they began with (in the editor of a reader, the
 buffer of their own file).  The examples leave the buffers @code{*sh*} and
@@ -7645,7 +7648,8 @@ read with @code{comint-buffer-p}.
 Give @code{t} when a comint program was started for the buffer @var{name},
 else @code{nil}.  The name stays that of a comint buffer after its program has
 ended and after @code{comint-kill}: the program is not forgotten.  A buffer
-that @code{comint-run} made for a program it could not start is not one.
+that @code{comint-run} made for a program it could not start is not one.  A
+console is one while it is open; killed, it is forgotten and is not one.
 @var{name} is a string; nothing else is accepted.
 @example
 (let ((name "*sh*")) (comint-buffer-p name))  ; => nil
@@ -7662,7 +7666,8 @@ that @code{comint-run} made for a program it could not start is not one.
 @deffn Function comint-list
 Give the list of the names of the comint buffers, in the order in which their
 programs were started.  A name stays in the list after its program has ended
-and after @code{comint-kill}.  The name reads no argument: one given is not an
+and after @code{comint-kill}; a console leaves it when it is killed.  The
+name reads no argument: one given is not an
 error and changes nothing.
 @example
 (comint-list)                                 ; => ()
@@ -7681,7 +7686,8 @@ Give the state of the program of the comint buffer @var{name}: the string
 @code{"running"} while it runs, and @code{"exited:N"} after it has ended,
 where @var{N} is its exit code.  A program ended by a signal gives 128 and the
 number of the signal: 143 after @code{SIGTERM}, 130 after @code{SIGINT}.  Give
-@code{nil} when no comint program was started for @var{name}.  Between a
+@code{nil} when no comint program was started for @var{name}.  A console is
+@code{"running"} while it is open, with a command running or with none.  Between a
 @code{comint-kill} and the moment the editor sees the end, the state can be
 @code{"exited:null"}.
 @example
@@ -7749,7 +7755,9 @@ buffer nothing is kept.  With @var{not-an-input} @code{t} nothing is kept:
 the byte that @code{comint-eof} sends is not an input.
 The inputs kept are read with @code{comint-history-prev} and
 @code{comint-history-next}.  What the program writes back goes into its
-buffer when it writes it.
+buffer when it writes it.  To a console the words of @var{data} are the
+arguments of one command, which runs then, after the command before it if
+one runs.
 @example
 (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
 (comint-run "cat" (list))
@@ -7798,7 +7806,9 @@ and give @code{nil}.  @var{signal} is a string with the name of the signal:
 program that still runs is signalled: a buffer that is not a comint buffer gives
 @code{nil} in the same way.  The name of the signal is not checked: one the
 system does not know gives @code{nil} and sends nothing, and an empty string
-ends the program as @code{"SIGTERM"} does.
+ends the program as @code{"SIGTERM"} does.  To a console the signal goes to
+the command that runs in it and to the programs it started, and the console
+stays.
 @example
 (let ((name "*sh*") (signal "SIGINT")) (comint-signal name signal))  ; => nil
 (comint-run "sh" (list "-c" "sleep 30"))
@@ -7814,7 +7824,11 @@ ends the program as @code{"SIGTERM"} does.
 End the program of the comint buffer @var{name} with @code{SIGTERM}, and give
 @code{nil}.  A program that has ended already, and a buffer that is not a
 comint buffer, give @code{nil} in the same way.  The buffer is kept and still is
-a comint buffer, as is read with @code{comint-buffer-p}.
+a comint buffer, as is read with @code{comint-buffer-p}.  A console is ended
+another way: the command that runs in it and the processes it started are
+ended, the lines that wait are not run, the console is forgotten, and its
+buffer is no longer a comint buffer; a console whose buffer is killed is ended
+so too.
 @example
 (let ((name "*sh*")) (comint-kill name))      ; => nil
 (comint-run "sh" (list "-c" "sleep 30"))
@@ -7859,6 +7873,47 @@ give the name of their buffer as the third argument, and show that buffer
 (comint-kill "*hi*")
 (comint-kill "*cat*")
 (comint-kill "*sleepy*")
+(buffer-switch "a.txt")
+@end example
+@end deffn
+
+@deffn Function comint-console program args buffer-name dir
+Open a console of the program @var{program} in the buffer
+@var{buffer-name}, and give the name of that buffer as a string.  A
+console is a comint buffer whose program is run once by each input line:
+nothing is started until a line comes.  The buffer is made as
+@code{comint-run} makes one, empty and in the major mode
+@code{comint-mode}, and is not shown; a console or a program of the same
+buffer name is ended first.  Each text given to @code{comint-send} runs
+the program once, in the folder @var{dir}, with the arguments
+@var{args}, a list of strings, and then the words of the text as its
+arguments; one command runs at a time, and a line given while one runs
+waits for it.  The program reads nothing of the buffer.  What it writes
+on its output and on its errors goes into the buffer in the order it
+wrote it.  A command that ends with a code other than 0 puts the line
+@code{[exit N]} under what it wrote; a program that is not found puts
+the words of the shell and @code{[exit 127]}.  The commands of the core
+do not open a console: @code{gh} opens one over @code{gh}, from the
+folder of the buffer it is run from.
+@var{args} with an element that is not a string, a @var{buffer-name} that
+is not a string, a @var{dir} that is not a string or is not a folder, and
+a wrong number of arguments are errors: nothing is started and no buffer
+is made.
+@example
+(let ((program "echo") (args (list "said:")) (buffer-name "*console*") (dir (process-cwd))) (comint-console program args buffer-name dir))  ; => "*console*"
+(comint-buffer-p "*console*")                 ; => t
+(comint-process-status "*console*")           ; => "running"
+(comint-list)                                 ; => ("*console*")
+(comint-send "*console*" "hello\n")           ; => nil
+(buffer-switch "*console*")
+(comint-history-prev)                         ; => "hello"
+(comint-console "echo" (list "said:") 5 (process-cwd))  ; => error "comint-console requires a string for argument at position 3"
+(comint-console "echo" (list 1) "*console*" (process-cwd))  ; => error "comint-console requires a string for element 1 of its list"
+(comint-console "echo" (list) "*console*" "no-such-folder")  ; => error "comint-console requires a folder for argument at position 4: no-such-folder is not a folder"
+(comint-console "echo" (list) "*console*")    ; => error "comint-console requires 4 arguments: program, arguments, buffer, folder"
+(comint-kill "*console*")
+(comint-buffer-p "*console*")                 ; => nil
+(comint-list)                                 ; => ()
 (buffer-switch "a.txt")
 @end example
 @end deffn

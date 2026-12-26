@@ -812,6 +812,7 @@ commands.
 * Buffers of the Tools::   The modes of the buffers that open on no file.
 * The Buffer of the REPL::  The live prompt of T-Lisp.
 * The Prompt Buffer of a Program::  The buffer of Python or of Node: Enter sends, M-p recalls.
+* The GitHub Console::      The buffer of the command line tool gh: a line, Enter, the output under it.
 * Pages of Help::           The page of help, its source, helpgrep, Info, a man page.
 * Minor Modes::            Optional behaviors layered on a major mode.
 
@@ -1729,7 +1730,7 @@ line.  The lines of such a value are lines of the buffer like the
 others: ‘C-l’ removes them, and a workspace saves them.
 
 
-File: tmax.info,  Node: The Prompt Buffer of a Program,  Next: Pages of Help,  Prev: The Buffer of the REPL,  Up: Major Modes
+File: tmax.info,  Node: The Prompt Buffer of a Program,  Next: The GitHub Console,  Prev: The Buffer of the REPL,  Up: Major Modes
 
 6.6 The Prompt Buffer of a Program
 ==================================
@@ -1797,9 +1798,38 @@ to the normal state, as in any buffer; ‘G’ then ‘A’ come back to the end
 of the input line.
 
 
-File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The Prompt Buffer of a Program,  Up: Major Modes
+File: tmax.info,  Node: The GitHub Console,  Next: Pages of Help,  Prev: The Prompt Buffer of a Program,  Up: Major Modes
 
-6.7 The Modes of the Pages of Help
+6.7 The GitHub Console
+======================
+
+‘M-x’ ‘gh’ opens a console over the command line tool ‘gh’: the buffer
+‘*gh*’, a prompt buffer of a program (*note The Prompt Buffer of a
+Program::) in ‘comint-mode’, with the keys of that mode.  Type the rest
+of a command of ‘gh’ (‘issue list --assignee @me’, ‘pr view 904’) and
+press ‘RET’: ‘gh’ runs once with the words of the line as its arguments,
+and what it writes goes under the line.  A line is cut on blanks: no
+quote is read.
+
+   ‘gh’ runs in the folder of the file of the buffer that was current
+when you ran ‘M-x’ ‘gh’, so it knows the repository; from a buffer with
+no file it runs in the folder of the editor.  A second ‘M-x’ ‘gh’ shows
+the console that is open.
+
+   A command that ends with a code other than 0 writes the line ‘[exit
+N]’ under what it wrote.  One command runs at a time: a line sent while
+one runs waits for it.  ‘C-c C-c’ ends the command that runs, and the
+console stays.  When the buffer is closed while a command runs, the
+command is ended with the processes it started.  The lines you sent are
+recalled with ‘M-p’ and ‘M-n’ for the session only: nothing is saved.
+‘gh’ finds its login as it does in a terminal: the editor does nothing
+for it.  When ‘gh’ is not installed, the buffer says so.  No key is
+bound to the console.
+
+
+File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The GitHub Console,  Up: Major Modes
+
+6.8 The Modes of the Pages of Help
 ==================================
 
 The commands of help write what they show in buffers that open on no
@@ -1810,7 +1840,7 @@ keys told here; every other key is the key of the normal state that it
 is in any buffer.  A command is named by its short name; in the code its
 name begins with the name of its module.
 
-6.7.1 The Page of Help
+6.8.1 The Page of Help
 ----------------------
 
 ‘SPC h f’ asks ‘Describe function: ’ and shows the page of a function in
@@ -1891,7 +1921,7 @@ of a mode or of a key is in the major mode ‘help’.
      page by ‘RET’ does not change that buffer: one ‘q’ leaves the help.
      The history of this visit is cleared.
 
-6.7.2 The Source of a Definition
+6.8.2 The Source of a Definition
 --------------------------------
 
 On the page of a function defined in T-Lisp, ‘s’ opens the text that was
@@ -1914,7 +1944,7 @@ name is taken.
      from the first line it was shown from, or ‘*scratch*’ when that
      page is gone; the status line is cleared (read in the code).
 
-6.7.3 The Results of Helpgrep
+6.8.3 The Results of Helpgrep
 -----------------------------
 
 ‘M-x’ ‘helpgrep’ asks ‘Helpgrep (regex): ’ for a regular expression and
@@ -1937,7 +1967,7 @@ normal state in any buffer: it begins the recording of a macro and
 leaves nothing.  A page of help opened from there, and ‘l’ pressed on
 it, shows the page of helpgrep again, with the keys of the page of help.
 
-6.7.4 The Reader of Info
+6.8.4 The Reader of Info
 ------------------------
 
 ‘M-x’ ‘info’ opens the manual of tmax in ‘*Info*’, at its node ‘Top’;
@@ -2009,7 +2039,7 @@ line says ‘info: no manual named 'NAME' (manuals: MANUALS)’; at the
 prompt of ‘d’ that name is not told apart, and the file of the manual so
 named is looked for (read in the code).
 
-6.7.5 The Page of a Man Page
+6.8.5 The Page of a Man Page
 ----------------------------
 
 ‘K’ opens the man page of the word under the cursor (‘man’), in any
@@ -2057,7 +2087,7 @@ section header.
 
 File: tmax.info,  Node: Minor Modes,  Prev: Pages of Help,  Up: Major Modes
 
-6.8 Minor Modes
+6.9 Minor Modes
 ===============
 
 Minor modes layer optional behavior on top of a major mode.  Notable
@@ -2078,7 +2108,8 @@ shipped minor modes:
 project-wide file search/dired commands (‘SPC p f’, ‘SPC p s’, ‘SPC p
 d’).  The buffer of a program started with ‘run-python’ or ‘run-node’
 has a mode of its own, ‘comint-mode’, told with its keys in *note The
-Prompt Buffer of a Program::.
+Prompt Buffer of a Program::.  The GitHub console (‘M-x’ ‘gh’) is such a
+buffer too (*note The GitHub Console::).
 
 
 File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: Major Modes,  Up: Top
@@ -6627,7 +6658,9 @@ Index
 * frontends:                             Introduction.       (line   36)
 * frontends <1>:                         Frontends.          (line    6)
 * gap buffer:                            Buffer Management.  (line   82)
+* gh:                                    The GitHub Console. (line    6)
 * git clone:                             Installation.       (line   21)
+* GitHub console:                        The GitHub Console. (line    6)
 * go to the definition:                  Built-in Major Modes.
                                                              (line   79)
 * grep:                                  Buffers of the Tools.
@@ -6874,34 +6907,35 @@ Node: The View of a Terminal23816
 Node: The List of the Agents26246
 Node: The Buffer of the Agents28916
 Node: Major Modes31817
-Node: Built-in Major Modes32818
-Node: The Index of a Buffer40294
-Node: Mode Detection41290
-Node: Buffers of the Tools44196
-Node: The Buffer of the REPL73729
-Node: The Prompt Buffer of a Program82963
-Node: Pages of Help86334
-Node: Minor Modes100151
-Node: Key Bindings101252
-Node: Operators and Text Objects215142
-Node: Search and Replace217464
-Node: Kill Ring219058
-Node: Buffer Management220829
-Node: Dired223689
-Node: Markdown230266
-Node: The Markdown Datatable262231
-Node: The filter of the view270439
-Node: The edit of the tags273670
-Node: The marks of the view277623
-Node: The refile279118
-Node: Saved views284761
-Node: The ADW View287175
-Node: Configuration294086
-Node: Plugin System301833
-Node: Frontends304033
-Node: Troubleshooting306107
-Node: Command Reference308576
-Node: Index315190
+Node: Built-in Major Modes32922
+Node: The Index of a Buffer40398
+Node: Mode Detection41394
+Node: Buffers of the Tools44300
+Node: The Buffer of the REPL73833
+Node: The Prompt Buffer of a Program83067
+Node: The GitHub Console86443
+Node: Pages of Help87963
+Node: Minor Modes101768
+Node: Key Bindings102961
+Node: Operators and Text Objects216851
+Node: Search and Replace219173
+Node: Kill Ring220767
+Node: Buffer Management222538
+Node: Dired225398
+Node: Markdown231975
+Node: The Markdown Datatable263940
+Node: The filter of the view272148
+Node: The edit of the tags275379
+Node: The marks of the view279332
+Node: The refile280827
+Node: Saved views286470
+Node: The ADW View288884
+Node: Configuration295795
+Node: Plugin System303542
+Node: Frontends305742
+Node: Troubleshooting307816
+Node: Command Reference310285
+Node: Index316899
 
 End Tag Table
 
