@@ -107,14 +107,21 @@ measure; every log is under `GRADE/912/logs/`.
 - **M-11 The load of the machine while these were measured.** The lock was held from 06:19 by the chain of the
   end of #869 (its suite), and the load went from 150 to 229. Under it, by `GRADE/912/one-here.ts` (the
   environment of the account inherited): the file with ten rows under a temp folder of 133 bytes: **7 pass,
-  3 fail — the three by TIME** (`round-1-long.log`, 06:50: `this test timed out after 5000ms`, the rows of
+  3 fail — the three by TIME** (`before-round-1-long-by-time.log`, 06:50: `this test timed out after 5000ms`, the rows of
   `H`, `L` and `M`, of the bar of the tabs and of the prompt, 5.6 to 12.1 s); `markdown-datatable-851`:
-  **47 pass, 2 fail** (`round-1-unit.log`: its row `Home and End … C-l`, red by the same bound of bun at
+  **47 pass, 2 fail** (`before-round-1-unit-by-time.log`: its row `Home and End … C-l`, red by the same bound of bun at
   5.2 s, and a row of the real path at a number). Run again by hand with a bound of ten minutes and a private
   trio under the same load: the file **11 pass, 0 fail** once its rows named a bound of two minutes each,
   and the three files of M-4 **13, 58 and 49 pass, 0 fail** (07:06, the load 149). A row red by its own bound
   under a load is no fault (docs/learnings.md). The file of #851 keeps the bound of bun for that row: it is
   not of this piece to move.
+- **M-12 The evidence of the live half of round 1, at `3b78009e7`** (the code of `90f80ffac`), by `one-here.ts`
+  under the load of M-11: the file of the piece, `wire-window-449`, `capture-size-411` and `markdown-datatable-851`,
+  each alone: **11, 13, 58 and 49 pass, 0 fail — 4 of 4 files exit 0** (`round-1-unit-2.log`, 07:09); the file of the
+  piece under a temp folder of 133 bytes: **11 pass, 0 fail** (`round-1-long-2.log`, 07:13). The sweep is queued
+  behind the lock of the chain of #869 (`GRADE/912/landing/s1-*`); the twenty nearest files of rows run alone
+  (`round-1-near.log`, its end written under the round that reads it). The other files of rows that read what the
+  piece touches are read by the full suite of the chain of the end (C-11).
 - **M-9 The neighbours — not yet run when round 1 began.** The files of rows that read the top of
   the viewport are 64 (`rg -l 'viewport-top-get\|viewportTop\|getVisibleViewportTop\|getWrappedViewportTop'
   test/unit --glob '*.test.ts'`): a list of more than twenty test files is heavy (rules/machine.md
