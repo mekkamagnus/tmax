@@ -62,7 +62,8 @@ of a key gives `C-j` to `Enter` unless a binding of the mode in the table holds 
   line replaces the input and the cursor goes to the input line, on its last character (at its start when it
   is empty); nothing is sent. With the cursor on the input, the input is sent, as `comint-send-input` does.
 - `comint-prev-input`, `comint-next-input`: the input before, the input after, from the history of the
-  buffer, replaces the input; the cursor is on the input line as after a copy. The input typed before the
+  buffer, replaces the input; the cursor is on the input line: at its end in the `insert` state, on its last
+  character in the `normal` state. The input typed before the
   first `M-p` is kept and comes back with `M-n` after the last input of the history. Before the first input
   and after that, nothing changes.
 - `comint-interrupt`: `SIGINT` to the program.
@@ -71,7 +72,8 @@ of a key gives `C-j` to `Enter` unless a binding of the mode in the table holds 
 **What the program writes** goes into its buffer above the input, one line by line, through
 `comint-output`, a function of the module that the primitive `comint-run` calls (`comint-run` also makes the
 buffer of a program through `comint-buffer-open`). The cursor follows when it is in the input: its column is
-the same and the number of its line grows by the lines inserted; a cursor on the transcript does not move. A
+the same and the number of its line grows by the lines inserted; a cursor on the transcript does not move. The window of a client follows the cursor as it
+is drawn: after an answer of sixty lines the input line is on the screen, the cursor on it. A
 line that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor. After each
 line the history of the undo of the buffer is forgotten.
 
@@ -145,8 +147,9 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
   (b) An empty line is sent to the program and nothing is written in the buffer nor in the history.
   Recommended by the lead: (a). **The tab recommends (b)**: measured on main, Python runs a block (a `for`,
   a `def`) only after an empty line reaches it, and `C-c C-c` ends the block with `KeyboardInterrupt`
-  without running it (`RECORD-908`, M-8); RFC-059 says the same in its section 3.3. State: open; built
-  on (a); (b) is one branch of `comint-send-input`.
+  without running it (`RECORD-908`, M-8); the same for a block written on one line (`RECORD-908`, M-12): with (a)
+  no compound statement of Python can run from the buffer. RFC-059 says the same in its section 3.3. State: open;
+  built on (a); (b) is one branch of `comint-send-input`.
 - **Q-5 (asks)** The end of file and the interrupt. `C-c C-c` interrupts (in the piece). `C-d` on an empty
   input line is not bound here: on a pipe the end of file is a byte, not an end of file (#523).
   Recommended: not bound. State: open; built so.

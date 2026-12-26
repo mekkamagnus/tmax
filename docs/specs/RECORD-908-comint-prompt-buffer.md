@@ -35,6 +35,7 @@ not read during the probes: at 13:53 its averages were 35, 31 and 28. Every numb
 | M-9 | the editor of a process: a line inserted at the first line of the input; the door of the keymaps; a binding that names a mode | The cursor in the input goes down one line, its column the same. `keymap-init`, `keymap-set-key` and `buffer-set-keymap` make `C-c` a prefix and `C-c C-c` a command of the buffer in the chain; in another buffer the same key resolves to nothing; a binding that names the mode in the `normal` state resolves to `("major" MODE "command" FORM)`. | `probe-inprocess-2.log` |
 | M-10 | the module as changed, through the real client, before the door `linesMoved` | After `M-x run-python` and the banner the mode line of the client reads `L1 C1`: the cursor of the frame stayed on line 0 while the editor of the process followed. A frame keeps its own cursor. | `p908-cl-1.log` |
 | M-11 | the mode line of the client in the buffer of Python | It writes the major mode without its suffix: `[comint]`. | `p908-cl-1.log` |
+| M-12 | Python on a pipe, by hand in a shell: `for i in range(3): print(i)` on one line, then `print(6*7)` | Python answers `>>> ... ` and does not run the block: a compound statement waits for a line with nothing on it, written on one line or on several; the input after it is taken for its continuation (`SyntaxError`). With `Enter` on an empty input sending nothing (Q-4, option a), no compound statement of Python runs from the buffer. | `m12-python-block-one-line.log` |
 
 Three facts of the editor of a key, read in the code: the handler of the `insert` state takes `Enter` before it
 asks any keymap, and gives it to a binding of the major mode in the table (`src/editor/handlers/insert-handler.ts`);
@@ -42,12 +43,15 @@ the handler of a key gives `C-j` to `Enter` unless a binding of the table holds 
 `handleKey`: measured on the first head of the module, where `C-j` sent the input, `probe-after-3.log`); the keymap
 of a buffer is asked by the chain in both states, before the table in the `insert` state.
 
-Two runs of this tab that prove nothing, kept under their names: `p908-red-on-main-2.log` (14:17) is named a red
-and ran the HEAD (a list in a variable that zsh does not split left the changed files in place; since then the swap
-is made by `GRADE/908/red-on-main.sh`, in bash, and `red-on-main.ts` refuses a log whose first lines show a changed
-file under `src/`), and `p908-red-on-main-3.log`, `-4.log`, `-5.log`, `-6.log`, `-7.log` are red runs of earlier states of
-the two files of rows. The red of the rows as they are committed is `p908-red-on-main-8.log`, with
-`p908-green-6.log` for the head (the run of 15:04).
+Three runs of this tab that prove nothing, kept under their names. `p908-red-on-main-2.log` (14:17) is named
+a red and ran the piece (a list in a variable that zsh does not split left the changed files in place).
+`p908-red-on-main-10.log` (16:02) is named a red and ran the piece too: its files were read from HEAD, which held
+the piece since the first commit, and not from the base of the branch. Since the second: the swap is made by
+`GRADE/908/red-on-main.sh`, in bash, from the base `352eaa04e`; it proves that the tree under `src/` is the base's
+(`git diff --quiet 352eaa04e -- src`) before a row runs; and `red-on-main.ts` refuses a log whose first lines do not
+show the five files changed against a HEAD that is not the base (both runs are refused by it). The runs
+`p908-red-on-main-3.log` to `-9.log` are red runs of earlier states of the two files of rows. The red of the rows as
+they stand before round 1 is `p908-red-on-main-11.log` (16:12 to 16:14), with `p908-green-8.log` for the head.
 
 Rows of other pieces red by their own bound under a load: the load of the machine was read by hand eight times
 between 13:53 and 14:14, from 35 to 175 (the chain of the end of COMP905 held the lock from 13:33). `t1-major-modes`, `t2-major-modes`,
@@ -62,11 +66,11 @@ The three typechecks on the head before the first commit: `before-commit-1-typec
 ## The rows seen red on main
 
 Made by `GRADE/908/red-on-main.ts` from two logs of `GRADE/908/one.ts`: the two files of rows run with the
-five files of code of the piece as main holds them (`p908-red-on-main-8.log`, head `352eaa04e`: `src/tlisp/core/commands/comint.tlisp`,
+five files of code of the piece as main holds them (`p908-red-on-main-11.log`, head `e8f33e0ff`: `src/tlisp/core/commands/comint.tlisp`,
 `src/editor/tlisp-api.ts`, `src/editor/editor.ts`, `src/editor/runtime/editor-api-context.ts`, `src/server/server.ts` read
-from the commit by `git show`, by `GRADE/908/red-on-main.sh`), and the same two files on the head (`p908-green-6.log`).
+from the commit by `git show`, by `GRADE/908/red-on-main.sh`), and the same two files on the head (`p908-green-8.log`).
 
-42 rows: 40 red on main and green on the head; 2 green on main by design (the rows of C-7 that
+43 rows: 41 red on main and green on the head; 2 green on main by design (the rows of C-7 that
 guard what must not change in a buffer of another mode); 0 not green on the head.
 
 | Row | What it received on main | On the head |
@@ -91,6 +95,7 @@ guard what must not change in a buffer of another mode); 0 not green on the head
 | `comint-prompt-908.test.ts` — C-5: C-c C-c in the insert state interrupts Python: KeyboardInterrupt is in the buffer and the program still runs | timed out waiting for the interrupt of Python: the buffer holds ["mport time; time.sleep(30)","Python 3.13.7 (v3.13.7:bcee1c32211, Aug 14 2025, 19:10:51) [Clang 16.0.0 (clang-1600.0.26.6)] on darwin","Type \"help\", \"copyright\", \"credits | pass |
 | `comint-prompt-908.test.ts` — C-5: C-c C-c in the normal state interrupts Python too | timed out waiting for the interrupt of Python: the buffer holds ["mport time; time.sleep(30)","Python 3.13.7 (v3.13.7:bcee1c32211, Aug 14 2025, 19:10:51) [Clang 16.0.0 (clang-1600.0.26.6)] on darwin","Type \"help\", \"copyright\", \"credits | pass |
 | `comint-prompt-908.test.ts` — C-5: a block of Python waits for an empty line, which Enter on an empty input does not send; C-c C-c ends the block without running it | timed out waiting for the interrupt of Python: the buffer holds ["Pyth in range(3):"," print(i)"," n 3.13.7 (v3.13.7:bcee1c32211, Aug 14 2025, 19:10:51) [Clang 16.0.0 (clang-1600.0.26.6)] on darwin","Type \"help\", \"copyright\", \"credits\ | pass |
+| `comint-prompt-908.test.ts` — C-11: a compound statement of Python waits for an empty line, written on one line too: Enter on the empty input line sends nothing, so nothing runs, and C-c C-c ends the block | expect(received).toEqual(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-6: Enter in the normal state on a line of the transcript copies it to the input line, the cursor on the input, and sends nothing | expect(received).toMatchObject(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-6: Enter in the normal state with the cursor on the input sends it | timed out waiting for the answer to the copied input: the buffer holds ["ab",""]; the process is "running"; the status line says "Unbound key: Enter"  | pass |
 | `comint-prompt-908.test.ts` — C-6: a copy replaces what the input line held | expect(received).toEqual(expected)  | pass |

@@ -1919,11 +1919,12 @@ it: its buffer stays empty.
 With Python the prompt @samp{>>> } does not reach the buffer before the
 first interrupt: the inputs you sent and the answers of Python stand
 alone, and the prompts held back arrive on one line with the first line
-of a traceback.  A block of Python (a @code{for}, a @code{def}) runs
-after a line with nothing on it reaches it; on an empty input line
-@kbd{RET} sends nothing, and @kbd{C-c C-c} ends the block without running
-it.  A block is written as one line, or on several lines with
-@kbd{C-j} and sent whole.
+of a traceback.  Python runs a compound statement (a @code{for}, a
+@code{def}, an @code{if}) only after a line with nothing on it reaches
+it, written on one line or on several; on an empty input line
+@kbd{RET} sends nothing, so such a block does not run from this buffer,
+and @kbd{C-c C-c} ends it with @samp{KeyboardInterrupt} without running
+it.
 
 The keys in the normal state:
 
