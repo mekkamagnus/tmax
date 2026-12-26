@@ -84,9 +84,14 @@ on the head), save the two rows of the reference that refused the entry of `comi
 ## The rows seen red on main
 
 Made by `GRADE/908/red-on-main.ts` from two logs of `GRADE/908/one.ts`: the two files of rows run with the
-six files of code of the piece as main holds them at the base `9f819d8b4` (`p908-red-on-main-13.log`, head `aea03d677`: `src/tlisp/core/commands/comint.tlisp`,
+six files of code of the piece as main holds them at the base `1652d5ebd` (`p908-red-on-main-14.log`, head `a002e8f0c`: `src/tlisp/core/commands/comint.tlisp`,
 `src/editor/api/comint-ops.ts`, `src/editor/tlisp-api.ts`, `src/editor/editor.ts`, `src/editor/runtime/editor-api-context.ts`, `src/server/server.ts` read
-from the commit by `git show`, by `GRADE/908/red-on-main.sh`), and the same two files on the head (`round-2-rows-3.log`).
+from the commit by `git show`, by `GRADE/908/red-on-main.sh`), and the same two files on the head (`p908-head-rows-4.log`).
+
+The table was made a second time before the landing, for the rows AS THEY LAND: the eight rows of the real client were
+rewritten after round 2 (they wait on what they read and carry bounds of 180 seconds: the commits `a43a8913e` and `a002e8f0c`),
+and their titles are those of the first table. The first table was made at the base `9f819d8b4` (`p908-red-on-main-13.log`,
+head `aea03d677`; green: `round-2-rows-3.log`) and read the same 50 rows: 48 red and 2 green by design.
 
 50 rows: 48 red on main and green on the head; 2 green on main by design (the rows of C-7 that
 guard what must not change in a buffer of another mode); 0 not green on the head.
