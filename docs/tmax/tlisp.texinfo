@@ -7892,7 +7892,9 @@ waits for it.  The program reads nothing of the buffer.  What it writes
 on its output and on its errors goes into the buffer in the order it
 wrote it.  A command that ends with a code other than 0 puts the line
 @code{[exit N]} under what it wrote; a program that is not found puts
-the words of the shell and @code{[exit 127]}.  The commands @code{run-node} and
+the words of the shell and @code{[exit 127]}.  A command that cannot be
+started because the folder of the console is gone puts a line that says so
+and @code{[exit 127]}, and the console goes on.  The commands @code{run-node} and
 @code{run-python} open no console: they start a program that stays running.
 @code{gh} opens a console over @code{gh}, from the folder of the buffer it is
 run from.

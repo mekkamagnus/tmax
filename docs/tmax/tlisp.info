@@ -6911,8 +6911,10 @@ read with ‘comint-list’, and whether a buffer is one is read with
      its errors goes into the buffer in the order it wrote it.  A
      command that ends with a code other than 0 puts the line ‘[exit N]’
      under what it wrote; a program that is not found puts the words of
-     the shell and ‘[exit 127]’.  The commands ‘run-node’ and
-     ‘run-python’ open no console: they start a program that stays
+     the shell and ‘[exit 127]’.  A command that cannot be started
+     because the folder of the console is gone puts a line that says so
+     and ‘[exit 127]’, and the console goes on.  The commands ‘run-node’
+     and ‘run-python’ open no console: they start a program that stays
      running.  ‘gh’ opens a console over ‘gh’, from the folder of the
      buffer it is run from.  A PROGRAM that is not a string, ARGS that
      are not a list or with an element that is not a string, a
@@ -11625,7 +11627,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  639)
+                                                             (line  641)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11646,7 +11648,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  639)
+                                                             (line  641)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11702,31 +11704,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds404282
-Node: Editor API --- Key Bindings415041
-Node: Editor API --- Modules415407
-Node: Editor API --- Hooks422186
-Node: Editor API --- Loading422976
-Node: Editor API --- Syntax424896
-Node: Editor API --- Major Modes446192
-Node: Editor API --- Minor Modes463781
-Node: Editor API --- Plugins469892
-Node: Editor API --- Windows470861
-Node: Editor API --- Registers471656
-Node: Editor API --- LSP472455
-Node: Editor API --- Navigation474624
-Node: Editor API --- Count Prefix492615
-Node: Editor API --- Dired493068
-Node: Editor API --- Replace503778
-Node: Editor API --- Indent504598
-Node: Editor API --- Miscellaneous505223
-Node: Editor API --- AST586120
-Node: Editor API --- Clipboard589689
-Node: Editor API --- Terminal & Viewport590426
-Node: Editor API --- Browse URL596513
-Node: Editor API --- Confirmations600861
-Node: Testing Framework618129
-Node: Index619508
+Node: Editor API --- Folds404440
+Node: Editor API --- Key Bindings415199
+Node: Editor API --- Modules415565
+Node: Editor API --- Hooks422344
+Node: Editor API --- Loading423134
+Node: Editor API --- Syntax425054
+Node: Editor API --- Major Modes446350
+Node: Editor API --- Minor Modes463939
+Node: Editor API --- Plugins470050
+Node: Editor API --- Windows471019
+Node: Editor API --- Registers471814
+Node: Editor API --- LSP472613
+Node: Editor API --- Navigation474782
+Node: Editor API --- Count Prefix492773
+Node: Editor API --- Dired493226
+Node: Editor API --- Replace503936
+Node: Editor API --- Indent504756
+Node: Editor API --- Miscellaneous505381
+Node: Editor API --- AST586278
+Node: Editor API --- Clipboard589847
+Node: Editor API --- Terminal & Viewport590584
+Node: Editor API --- Browse URL596671
+Node: Editor API --- Confirmations601019
+Node: Testing Framework618287
+Node: Index619666
 
 End Tag Table
 
