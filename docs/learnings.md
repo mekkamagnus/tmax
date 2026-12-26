@@ -807,3 +807,14 @@ The prompt of the tags of the datatable was built in one session. On the way, a 
 7. **The label of a step of a probe says what ITS keys do** (five presses of Down are the fifth row): the first measure of the head labelled two steps wrong; the record reads the second run.
 
 **Rule:** a text that must hold `$` is replaced by a tool that reads its text from a file; a reader of control bytes stands before every search; a row is read in what it RECEIVED before the code is touched, and what it received is counted from the keys it sent.
+
+## A mutant that keeps every closer is no mutant, and a runner counts it killed (2026-12-26, the tab work-907-tag-prompt, the end of #907)
+
+The walk of 38 mutants printed `every mutant killed (38 of 38)`. Three (`O3`, `C2`, `C4`) were replacements that kept every closing parenthesis of the original text and dropped an opener: the module did not parse, the editor answered `Failed to load required core binding … Unexpected closing parenthesis`, and its 37 red rows counted as a kill (`fail > 0`). Thirty-five kills were real; three proved nothing.
+
+1. **The file WITH its mutant is parsed before a walk.** The check of a list reads each text once in its file; that says nothing of what the replacement does to the parentheses. `--check` parses every mutated `.tlisp` file with the real parser now, and was seen red on the old three before it was trusted.
+2. **A kill is read in the log of its run.** One reader of a walk says of each run whether it ended whole (`Ran N tests`, no `timed out after`), whether a binding failed to load, and which rows are red (each a title of the file). A red run that is followed by `Failed to load` is a fault of the mutant, whatever its count.
+3. **The exit of a step is read from its own log.** A script that ends with `echo "# exit $?"` answers 0 whatever its command answered: the chain of the tab wrote `sweep exit 0` over a sweep of 71 passed, 1 failed.
+4. **A script written in the minute before a lock is taken is read against the API it imports.** `node:child_process` takes the file and its arguments apart where `Bun.spawnSync` takes one array; a take ran nothing and gave the lock back in 34 ms.
+
+**Rule:** before a walk every mutated file parses; after a walk a reader names whole, loaded and red by title; and a line that says a step passed is read from that step's own log.
