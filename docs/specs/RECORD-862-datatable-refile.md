@@ -594,3 +594,14 @@ exit 0 (`l6-typecheck-test.log`); `typecheck:src` and the whole typecheck: their
 suite, the typechecks, the compare by name with `ce3bf118`), the runs alone of its new names on the branch and
 on a fresh tree of main `f87d1ea5`, and the reading a9 of the hscroll file (queued before the rebase; it reads
 the branch as it stands when it starts): their lines follow.
+
+**The reading a9** (`a9-alone.log`, under the lock from 08:53:08 to 08:55:32; on `15addeda2` — the take was
+queued before the third rebase and read the branch as it stood — and on the tree of main `34904728`):
+`hscroll-497-client.test.ts` **24 pass, 0 fail on the branch and 24 pass, 0 fail on main.** The row red once
+alone on the branch in a8 (a start-up race of the real client) is green on both trees at its second reading.
+The file is not main's delta between `34904728` and `f87d1ea5`: the reading stands for the tree that lands.
+
+**The walk on the head that lands** (`w5-walk.log`, on `15addeda2`, under the lock from 08:58:28 to 09:05:16;
+a disposable copy of HEAD; 0 tracked files changed): **every mutant killed, 12 of 12; the control green (72
+pass, 0 fail).** The walk has now been read whole on three rebased heads (w1 with the survivor R8; w3, w4 and
+w5 with every mutant killed).
