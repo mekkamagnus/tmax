@@ -6775,7 +6775,7 @@ is read with ‘comint-buffer-p’.
 
      An input is kept as it stood, an empty one is an input, and a text
      given with ‘t’ as the third argument is not kept:
-          (comint-run "cat" (list))                     ; => "*cat*"
+          (comint-run "cat" (list))
           (comint-send "*cat*" "  spaced  \n")            ; => nil
           (comint-send "*cat*" " ")                       ; => nil
           (buffer-switch "*cat*")
@@ -11618,31 +11618,31 @@ Node: Editor API --- Modes296986
 Node: Editor API --- Files298175
 Node: Editor API --- JSON315352
 Node: Editor API --- Processes322178
-Node: Editor API --- Folds398326
-Node: Editor API --- Key Bindings409085
-Node: Editor API --- Modules409451
-Node: Editor API --- Hooks416230
-Node: Editor API --- Loading417020
-Node: Editor API --- Syntax418940
-Node: Editor API --- Major Modes440236
-Node: Editor API --- Minor Modes457825
-Node: Editor API --- Plugins463936
-Node: Editor API --- Windows464905
-Node: Editor API --- Registers465700
-Node: Editor API --- LSP466499
-Node: Editor API --- Navigation468668
-Node: Editor API --- Count Prefix486659
-Node: Editor API --- Dired487112
-Node: Editor API --- Replace497822
-Node: Editor API --- Indent498642
-Node: Editor API --- Miscellaneous499267
-Node: Editor API --- AST580164
-Node: Editor API --- Clipboard583733
-Node: Editor API --- Terminal & Viewport584470
-Node: Editor API --- Browse URL590557
-Node: Editor API --- Confirmations594905
-Node: Testing Framework612173
-Node: Index613552
+Node: Editor API --- Folds398293
+Node: Editor API --- Key Bindings409052
+Node: Editor API --- Modules409418
+Node: Editor API --- Hooks416197
+Node: Editor API --- Loading416987
+Node: Editor API --- Syntax418907
+Node: Editor API --- Major Modes440203
+Node: Editor API --- Minor Modes457792
+Node: Editor API --- Plugins463903
+Node: Editor API --- Windows464872
+Node: Editor API --- Registers465667
+Node: Editor API --- LSP466466
+Node: Editor API --- Navigation468635
+Node: Editor API --- Count Prefix486626
+Node: Editor API --- Dired487079
+Node: Editor API --- Replace497789
+Node: Editor API --- Indent498609
+Node: Editor API --- Miscellaneous499234
+Node: Editor API --- AST580131
+Node: Editor API --- Clipboard583700
+Node: Editor API --- Terminal & Viewport584437
+Node: Editor API --- Browse URL590524
+Node: Editor API --- Confirmations594872
+Node: Testing Framework612140
+Node: Index613519
 
 End Tag Table
 

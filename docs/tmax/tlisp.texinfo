@@ -7745,7 +7745,7 @@ The input is kept also after the program has ended:
 An input is kept as it stood, an empty one is an input, and a text given
 with @code{t} as the third argument is not kept:
 @example
-(comint-run "cat" (list))                     ; => "*cat*"
+(comint-run "cat" (list))
 (comint-send "*cat*" "  spaced  \n")            ; => nil
 (comint-send "*cat*" " ")                       ; => nil
 (buffer-switch "*cat*")
