@@ -12,7 +12,7 @@ import { runModel, readModelField, type EditorModelAccess } from "./state-contex
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { endProcessTree, realProcessTreeDeps } from "../../core/process-tree.ts";
 
 /** A console (#909): what its buffer runs. No program waits on the input; each input line runs the command once. */
@@ -149,18 +149,28 @@ export class ComintManager {
       // 1.4.5 has no stream shared by the two: measured). The shell reads no word of the line (they are its
       // parameters) and is replaced by the command at once: the pid is the command's. A program that is not on
       // the PATH gives the words of the shell and the code 127.
-      const proc = Bun.spawn(["/bin/sh", "-c", 'exec "$@" 2>&1', "sh", console.command, ...console.args, ...words], {
-        cwd: console.dir,
-        // the command reads nothing of what the editor typed: a question it asks gets no answer
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "ignore",
-        // the environment of the editor AS IT STANDS. Measured on Bun 1.4.5: a spawn given no environment reads
-        // the PATH of the start of the process.
-        env: process.env,
-        // the command leads a process group of its own: its interrupt and its end reach the programs it starts
-        detached: true,
-      });
+      let proc: ReturnType<typeof Bun.spawn>;
+      try {
+        proc = Bun.spawn(["/bin/sh", "-c", 'exec "$@" 2>&1', "sh", console.command, ...console.args, ...words], {
+          cwd: console.dir,
+          // the command reads nothing of what the editor typed: a question it asks gets no answer
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "ignore",
+          // the environment of the editor AS IT STANDS. Measured on Bun 1.4.5: a spawn given no environment reads
+          // the PATH of the start of the process.
+          env: process.env,
+          // the command leads a process group of its own: its interrupt and its end reach the programs it starts
+          detached: true,
+        });
+      } catch (error) {
+        // Bun throws when the command cannot be started. Its words name the program where the folder of the console
+        // is gone (measured: `posix_spawn '/bin/sh'`, ENOENT), so the folder is read first. What is wrong is said
+        // under the line with the code of 127, and the console goes on: a line after it is not lost. (Before: the
+        // throw refused the queue of the console, and it took no line again.)
+        if (open()) { console.output(existsSync(console.dir) ? String((error as Error).message) : `the folder of this console is not there any more: ${console.dir}`); console.exit(127); }
+        return;
+      }
       inst.proc = proc;
       await readLines(proc.stdout as ReadableStream<Uint8Array>, (line) => { if (open()) console.output(line); });
       // every line was given before the exit is said: the line of exit comes under the output
