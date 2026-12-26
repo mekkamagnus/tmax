@@ -611,6 +611,26 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     expect(state()).toMatchObject({ mode: "insert", line: 5, column: 0, fixed: 5 });
   });
 
+  test("C-9: the folder of the console is gone while it is open: a line then says what the system said with [exit 127], the console stays, and a line answers again when the folder is back", { timeout: 60_000 }, async () => {
+    const gone = join(repo!, "gone");
+    mkdirSync(gone);
+    writeFileSync(join(gone, "notes.txt"), "one\n");
+    openFile(join(gone, "notes.txt"));
+    open();
+    // the folder is removed by its READ name: it is under the private folder of the row, and nothing else is
+    expect(realpathSync(gone).startsWith(realpathSync(repo!) + "/")).toBe(true);
+    rmSync(realpathSync(gone), { recursive: true, force: true });
+    expect(existsSync(gone)).toBe(false);
+    await send("args here", 2);
+    expect(state().lines.slice(0, 3)).toEqual(["args here", `the folder of this console is not there any more: ${gone}`, "[exit 127]"]);
+    expect(state().process).toBe("running");
+    expect(evalTlisp("(comint-list)")).toEqual([NAME]);
+    mkdirSync(gone);
+    await send("args back", 1);
+    expect(state().lines.slice(-2)).toEqual(["arg:back", ""]);
+    expect(calls()).toEqual([["args", "back"]]);
+  });
+
   test("C-9: gh is not on the PATH: what the system said lands in the buffer with [exit 127], and the console stays", { timeout: 60_000 }, async () => {
     open();
     // a PATH without the stand-in and without the folder of the real gh: no gh is reached at all
@@ -725,7 +745,7 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     const child = numberAfter(state().lines[2], "child");
     expect(alive(own) && alive(child)).toBe(true);
     // SIGTERM, not the SIGINT of C-c C-c: a command a shell starts with an ampersand ignores SIGINT (POSIX), so
-    // the interrupt would end the command alone whatever the code does
+    // the interrupt would end nothing whatever the code does: such a command and its child ignore SIGINT (M-19)
     expect(evalTlisp(`(comint-signal "${NAME}" "SIGTERM")`)).toBeNull();
     await until((ls) => ls.includes("[exit 143]"), "the line of exit of the signalled command");
     const deadline = Date.now() + 10_000;
