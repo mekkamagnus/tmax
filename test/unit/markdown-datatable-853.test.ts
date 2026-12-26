@@ -721,6 +721,26 @@ describe("#853: a task in two blocks is two rows, and the keys act on the row un
     expect(namedByView(ed)).toEqual([...pairs(["daily.md:0", "note.md:2"]), ...pairs(["daily.md:0", "note.md:0", "daily.md:2"])]);
   });
 
+  test("on the header of a block or on the blank line between two blocks (where the cursor is put by code), j goes to the first row after and k to the last row before; over the rows, j goes to the first row", async () => {
+    const ed = await editor();
+    defineAll(ed);
+    openCode(ed, "both"); // line 2 and 6 are headers, 1 and 5 blank lines, 3 and 4 the rows of the first block, 7 to 9 those of the second
+    for (const line of [6, 5]) {
+      executeTlisp(ed, `(cursor-move ${line} 0)`);
+      await press(ed, "j");
+      expect(cursorLine(ed), `j from line ${line}`).toBe(7);
+      executeTlisp(ed, `(cursor-move ${line} 0)`);
+      await press(ed, "k");
+      expect(cursorLine(ed), `k from line ${line}`).toBe(4);
+    }
+    executeTlisp(ed, "(cursor-move 1 0)"); // over the rows
+    await press(ed, "j");
+    expect(cursorLine(ed)).toBe(3);
+    executeTlisp(ed, "(cursor-move 1 0)");
+    await press(ed, "k");
+    expect(cursorLine(ed)).toBe(1); // before the first row, the cursor stays
+  });
+
   test("x in the second block marks the task under the cursor: its star stands on each of its rows, the first line says how many, and the cursor stays in its block; X unmarks it", async () => {
     const ed = await editor();
     defineAll(ed);
@@ -1000,6 +1020,10 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     expect(cursorLine(ed)).toBe(2);
     await press(ed, "End");
     expect(cursorLine(ed)).toBe(8);
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 5);
+    await press(ed, "End");
+    expect(cursorLine(ed)).toBe(8); // the last row of the view shown: in gtd it stands on line 11
   });
 
   test("a key that changes the state or draws, pressed at once after a switch by code, works on the view the buffer SHOWS: x, X, t, the filter, its backslash, g and q follow the buffer themselves", async () => {
@@ -1017,6 +1041,16 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     executeTlisp(ed, `(cursor-move ${lineOfTask(ed, "note.md", 2)} 0)`); // as the view is drawn with its line of the marks
     await press(ed, "X");
     expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([]);
+    // X pressed at once after a switch by code unmarks in the view of the buffer shown
+    executeTlisp(ed, "(cursor-move 3 0)");
+    await press(ed, "x");
+    expect(shown(ed)[0]).toBe("Marked: 1 row"); // as drawn then: its task is on line 4
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 4);
+    await press(ed, "X");
+    await turnTo(ed, VIEW);
+    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([]);
+    expect(shown(ed)[0]).toBe(`Datatable: ${folder} (7 tasks)`);
     await turnTo(ed, GTD_VIEW);
     bare(ed, VIEW, 3);
     await press(ed, "t");
