@@ -944,7 +944,7 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     expect(cursorLine(ed)).toBe(8);
   });
 
-  test("a key that changes the state or draws, pressed at once after a switch by code, works on the view the buffer SHOWS: x, X, t, the filter, g and q follow the buffer themselves", async () => {
+  test("a key that changes the state or draws, pressed at once after a switch by code, works on the view the buffer SHOWS: x, X, t, the filter, its backslash, g and q follow the buffer themselves", async () => {
     const ed = await editor();
     defineAll(ed);
     openCode(ed); // line 3 is note.md:2, of the tags todo and learning
@@ -971,16 +971,21 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     await type(ed, "todo");
     await press(ed, "Enter");
     expect(shown(ed)[0]).toBe("Filter: todo (2 of 7 tasks)");
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 3);
     await press(ed, "\\");
+    expect(shown(ed)[0]).toBe(`Datatable: ${folder} (7 tasks)`); // the view of the buffer shown lost ITS filter
     await turnTo(ed, GTD_VIEW);
     bare(ed, VIEW, 3);
     await press(ed, "g");
     expect(shown(ed)[0]).toBe(`Datatable: ${folder} (7 tasks)`);
     expect(namedByView(ed)).toEqual(pairs(DEFAULT_ORDER));
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 3);
     await press(ed, "q");
     expect(buffers(ed)).not.toContain(VIEW);
     expect(buffer(ed)).toBe("*scratch*");
-    expect(buffers(ed)).toContain(GTD_VIEW); // the other view stays
+    expect(buffers(ed)).toContain(GTD_VIEW); // the other view stays, with its state
   });
 
   test("the filter of one view stands in that view alone", async () => {
