@@ -541,3 +541,56 @@ baseline, and the row of the ceiling): **28 runs — 14 files on two trees; 27 g
   `tab-ts4-gM`), which ran alone and are green on both trees (a7: the file 24/0; a8: the file 24/0 on main).
   The row `tab-rows` itself is not among the red of c4. A second reading on both trees is made (a9; its
   line follows).
+
+## The third rebase, on main `f87d1ea5` (2026-12-26)
+
+**Why.** While the second reading a9 waited for the lock, main moved again: forty commits to `f87d1ea5` (#811
+piece 5 and the engine went on). **Kept:** `2c67ab3df` (the head of the Evidence above) under
+`issue-862-before-rebase-2-2026-12-26`.
+
+**What the delta of main shares with the piece** (read, `git diff --name-only 34904728 f87d1ea5` against the
+files of the piece): the three counting tests (`command-docstrings-429`, `tlisp-repl-393`,
+`special-forms-428`), `test/unit/interactive.test.ts`, `docs/learnings.md`, the manual and its `.info`. No
+file of CODE of the piece (the module, the rows of the piece, the playbook) is touched by main.
+
+**`interactive.test.ts`: the piece's change DROPPED.** The piece had moved the ceiling of the interactive
+commands to under 301 (its one command took the count to the bound of 300). Main's #811 piece 5 moved the same
+line to under 400 (303 commands today), for the same reason. The piece's one command makes 304, under main's
+bound: the file is taken WHOLE as main's (0 lines of diff) and the piece's commit became empty — git dropped
+it. The row is main's now.
+
+**The resolutions — on MAIN's side this time** (the second rebase took the piece's side and dropped two lines
+of main; main's side as the base makes that impossible):
+1. `command-docstrings-429`: main's two lists with the piece's two spreads inserted before their close; S-3
+   names **307 commands** and **1830 callables** (main's 306 and 1825, the piece's one and five); S-4 reads
+   1830. The names-proof on the file: 62 names spread, none used and not defined; the file's diff from main is
+   the piece's two constants, its two spreads and the counts (13 lines).
+2. `tlisp-repl-393`: main's file (557 lines) with ONE line changed — its count 1830 and the piece's sentence
+   on its four helpers, main's chain of comments kept whole.
+3. `docs/learnings.md`: both sides kept — main's 61 lines of new sections, then the piece's section (79
+   sections: main's 78 and the piece's 1).
+4. `docs/tmax/tmax.info`: built again from the merged `tmax.texinfo`. **A proof that was missing before:** the
+   build of main's source did NOT reproduce main's committed `.info` — `makeinfo` SPLIT the file (an indirect
+   `.info` and two parts) because the manual grew past its threshold; the committed file is made with
+   `--no-split`. With `--no-split`, under its own name, the build reproduces main's committed `.info` byte for
+   byte (at the first code commit, at the manual's commit, and at the end: 0 lines differ after the name line).
+   The earlier proofs of this record ("byte for byte") held for a manual small enough not to split.
+
+**A fault of the tab on the way, and what it taught.** The first attempt resolved each conflict by a script
+and CHAINED the continue after it in one command. One script refused on its guard (it saw the next hunk's
+markers and wrote nothing) — and the chain went on: the commit of the rows of round 1 was made WITH THE
+CONFLICT MARKERS IN THE FILE. Seen at the next step; the rebase was ABORTED (the branch back at `2c67ab3df`,
+kept also on the remote) and made again **step by step: one resolution, one read of the file on disk, then
+the continue as its own command.** So the rule of the line: never a chain through a guard.
+
+**The proofs of the rebased line** (21 commits on `f87d1ea5`, head `a95eb08c1`): no marker in the three
+counting files at ANY commit; every commit defines each name its lists spread (the names-proof,
+`GRADE/862/session2/proof-names.ts`); no file of the piece differs from the kept head `2c67ab3df` except the
+files main's own delta touched (and `interactive.test.ts`, now main's); the final `.info` is the build of the
+final source. **The judges:** the three counting files 57 pass, 0 fail (`l6-counts.log`); `typecheck:test`
+exit 0 (`l6-typecheck-test.log`); `typecheck:src` and the whole typecheck: their receipts follow.
+
+**The whole end is read again on `a95eb08c1`** under the lock — the walk (w5), the chain (c5: the sweep, the
+suite, the typechecks, the compare by name with `ce3bf118`), the runs alone of its new names on the branch and
+on a fresh tree of main `f87d1ea5`, and the reading a9 of the hscroll file (queued before the rebase; it reads
+the branch as it stands when it starts): their lines follow.
