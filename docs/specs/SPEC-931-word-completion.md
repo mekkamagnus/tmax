@@ -1,6 +1,8 @@
 # SPEC-931 — outside Lisp, `C-/` completes with the words of the buffer (word completion) (#931)
 
-Status: in grading, branch `issue-931` (from main `1652d5ebd`)
+Status: graded **9 at round 1** (glm-5.4[1m], 2026-12-26 at 22:03; eight findings, all MINOR, fixed after the
+round); the branch `issue-931` (from main `1652d5ebd`) goes to main on 2026-12-27 — the head of the branch that
+holds this line is the head that lands (the record, "The end")
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-931-word-completion.md` beside this file. This file changes only when the goal, a
@@ -39,6 +41,13 @@ a long buffer is slow (the record, M-3).
   offers the words of the buffer by default.
 - 2026-12-26, about 17:24 (the word of the user, on #931; the comment of 17:25): **"That complete is
   abbrev right?"** — the model is the dynamic abbreviation of Emacs (`dabbrev`), not its abbrev.
+- 2026-12-27 at 01:19 (a dialog of the lead; the block "THE USER DECIDED" of `WORD931-ORDER.md`), on the open
+  points of this spec, each as built: **"Leave Enter as a newline (Recommended)"** — Q-1: with the popup open,
+  `Tab` takes the word and `Enter` does not (the record, M-1, measured the same on main); **"One row
+  (Recommended)"** — Q-2: two spellings of one word are one row, shown as written the first time; **"Every
+  language (Recommended)"** — Q-3: a letter of every script is a character of a word outside the buffers of
+  T-Lisp; **"Open on one letter (Recommended)"** — Q-5: with one character typed the popup opens, with the first
+  ten words and the count. Q-4 and Q-6 were not asked: they stay proposals on their recommended option.
 - 2026-12-22 (a decision quoted by the issue and by the module): the automatic popup after a pause arms
   in the buffers of T-Lisp alone; in prose the popup opens by `C-/` only.
 
@@ -75,26 +84,21 @@ of its own that says why.
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it was put to the user before round 1 (posted by the tab; the piece goes on on the recommended
-option).
+option). Q-1, Q-2, Q-3 and Q-5 are decided (2026-12-27, "Decisions of the user"); Q-4 and Q-6 stay
+proposals on their recommended option.
 
-- **Q-1 (asks)** `Enter` with the popup open in the insert state. Measured on main `1652d5ebd` (the
-  record, M-1): `Enter` puts a newline in the buffer and closes the popup; `Tab` is the key that takes
-  the word. (a) The row of the real client presses `Tab`; (b) `Enter` takes the word too outside the
-  buffers of T-Lisp — a key the popup does not have today. Recommended: (a); (b) belongs to the popup
-  itself, with the row of the REPL that evaluates on `Enter`. State: open.
-- **Q-2 (asks)** Two spellings of one word (`gamma`, `Gamma`): (a) one row, shown as written the first
-  time; (b) a row by spelling. Recommended: (a) — the match ignores the case, so a word is one row.
-  State: open.
-- **Q-3 (asks)** A letter of every script (`é`, `ö`, `å`, `中`) is a character of a word outside the
-  buffers of T-Lisp; (b) ASCII alone, as the rule of a name of T-Lisp reads it. Recommended: (a) — a
-  word like `däreifrån` is one word. State: open.
+- **Q-1, `Enter` with the popup open in the insert state** (the row of the real client presses `Tab`; C-9).
+  DECIDED 2026-12-27: "Leave Enter as a newline (Recommended)".
+- **Q-2, two spellings of one word** (C-2: `tma` offers `tMax` alone). DECIDED 2026-12-27: "One row
+  (Recommended)".
+- **Q-3, a letter of every script as a character of a word** (C-4: `smö` offers `smörgås`). DECIDED
+  2026-12-27: "Every language (Recommended)".
 - **Q-4 (asks)** A primitive of the interpreter for the distinct matches. (a) `string-match-unique`, as
   built; (b) a walk in T-Lisp with the primitives that were there. Measured (the record, M-3): the walk
   takes 186 ms on a buffer of 5,000 lines for one typed character, and seconds on a longer one;
   the primitive a few milliseconds. Recommended: (a). State: open.
-- **Q-5 (asks)** One character typed: (a) the popup opens with the first ten words and the count, as
-  for any input; (b) nothing opens before two characters. Recommended: (a) — it is what the order
-  asks in its row 7. State: open.
+- **Q-5, one character typed** (C-5: the first ten words and the count). DECIDED 2026-12-27: "Open on one
+  letter (Recommended)".
 - **Q-6 (asks)** Two lists: the buffers of T-Lisp (`cap-lisp-modes`, a fact of the editor) and the modes
   of the trigger (`completion-at-point-modes`, the user's). (a) As built; (b) one list, as on main.
   Recommended: (a) — with one list, adding `markdown` to the trigger would offer names of T-Lisp in
