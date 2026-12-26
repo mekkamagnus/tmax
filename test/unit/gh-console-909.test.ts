@@ -295,6 +295,7 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     openFile(join(repo!, "notes.txt"));
     open();
     expect(state().buffer).toBe(NAME);
+    expect(status()).toBe(`gh: commands run in ${repo}`);
     await send("cwd");
     expect(state().lines).toEqual(["cwd", realpathSync(repo!), ""]);
   });
@@ -407,6 +408,7 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     expect(state().buffer).toBe("test");
     open();
     expect(state()).toMatchObject({ buffer: NAME, majorMode: "comint-mode", mode: "insert", line: 2, column: 0, lines: ["args one", "arg:one", ""] });
+    expect(status()).toBe("gh: the console that is open");
     expect(evalTlisp("(comint-list)")).toEqual([NAME]);
     expect(calls()).toEqual([["args", "one"]]);
     await press("M-p");
@@ -582,6 +584,71 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     await type("args x");
     await press("Enter");
     expect(status()).toBe("Not a comint buffer");
+  });
+
+  test("C-7: a console whose buffer was renamed is not the console that is open: the next M-x gh ends its command, forgets it, and opens a new console", { timeout: 60_000 }, async () => {
+    open();
+    await send("tree", 2);
+    const own = numberAfter(state().lines[1], "pid");
+    const child = numberAfter(state().lines[2], "child");
+    expect(alive(own) && alive(child)).toBe(true);
+    // the buffer is renamed: the console keeps the name it was opened under, and no buffer has it any more
+    evalTlisp('(buffer-rename "*gh-renamed*")');
+    expect(evalTlisp("(buffer-name)")).toBe("*gh-renamed*");
+    expect(evalTlisp('(comint-buffer-p "*gh*")')).toBe(true);
+    expect(evalTlisp('(member "*gh*" (buffer-list))')).toBeNull();
+    open();
+    const deadline = Date.now() + 10_000;
+    while ((alive(own) || alive(child)) && Date.now() < deadline) await sleep(25);
+    expect(alive(own) && alive(child)).toBe(false);
+    expect(state()).toMatchObject({ buffer: NAME, mode: "insert", lines: [""] });
+    expect(evalTlisp("(comint-list)")).toEqual([NAME]);
+  });
+
+  test("C-9: a signal given with comint-signal reaches the command that runs AND the process it started (its group)", { timeout: 60_000 }, async () => {
+    open();
+    await send("tree", 2);
+    const own = numberAfter(state().lines[1], "pid");
+    const child = numberAfter(state().lines[2], "child");
+    expect(alive(own) && alive(child)).toBe(true);
+    // SIGTERM, not the SIGINT of C-c C-c: a command a shell starts with an ampersand ignores SIGINT (POSIX), so
+    // the interrupt would end the command alone whatever the code does
+    expect(evalTlisp(`(comint-signal "${NAME}" "SIGTERM")`)).toBeNull();
+    await until((ls) => ls.includes("[exit 143]"), "the line of exit of the signalled command");
+    const deadline = Date.now() + 10_000;
+    while ((alive(own) || alive(child)) && Date.now() < deadline) await sleep(25);
+    expect(alive(own)).toBe(false);
+    expect(alive(child)).toBe(false);
+  });
+
+  test("C-9: a state set from outside that KEEPS the console ends nothing: the command that runs goes on", { timeout: 60_000 }, async () => {
+    open();
+    await send("tree", 2);
+    const own = numberAfter(state().lines[1], "pid");
+    const child = numberAfter(state().lines[2], "child");
+    expect(alive(own) && alive(child)).toBe(true);
+    const stateBefore = editor.getState();
+    editor.setEditorState({ ...stateBefore, buffers: new Map(stateBefore.buffers) });
+    await sleep(400);
+    expect(alive(own) && alive(child)).toBe(true);
+    expect(evalTlisp(`(comint-process-status "${NAME}")`)).toBe("running");
+    expect(evalTlisp("(comint-list)")).toEqual([NAME]);
+  });
+
+  test("C-9: a workspace that HOLDS the console is applied: the command that runs goes on, and the console is still the one open", { timeout: 60_000 }, async () => {
+    evalTlisp('(buffer-switch "test")');
+    open();
+    await send("tree", 2);
+    const own = numberAfter(state().lines[1], "pid");
+    const child = numberAfter(state().lines[2], "child");
+    expect(alive(own) && alive(child)).toBe(true);
+    const saved = editor.exportWorkspace();
+    expect(saved.buffers.has(NAME)).toBe(true);
+    editor.applyWorkspace(saved);
+    await sleep(400);
+    expect(alive(own) && alive(child)).toBe(true);
+    expect(evalTlisp(`(comint-process-status "${NAME}")`)).toBe("running");
+    expect(evalTlisp(`(comint-buffer-p "${NAME}")`)).toBe(true);
   });
 
   // ── C-10: the primitive ─────────────────────────────────────────────────
