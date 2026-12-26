@@ -3687,12 +3687,13 @@ each key the two characters are two keys, one after the other.
      the line when the cursor is not on a word character; the cursor
      lands after the changed letters.  In insert mode a digit inserts
      the digit: no count can be typed before this key.
-‘M-/’
+‘C-/’
      Open the popup of the completion at the point for the symbol before
      the cursor (‘completion-at-point’, the section _Completion at
      Point_); when the popup is open, the key is the popup's own and
-     closes it.  In insert mode a digit inserts the digit: no count can
-     be typed before this key.
+     closes it.  Ctrl+_ and Ctrl+7 send the same byte as Ctrl+/, so they
+     are this key too.  In insert mode a digit inserts the digit: no
+     count can be typed before this key.
 
 7.3 Visual Mode Key Bindings
 ============================
@@ -4033,12 +4034,18 @@ keys the mode binds after it: in a Markdown buffer ‘,’ lists ‘b’
 While you type in insert mode, the editor can complete the symbol before
 the cursor against the names of the editor itself (its functions, its
 commands and the exports of its modules), in the popup at a point, drawn
-the way the which-key popup is: ‘M-/’ opens the popup for the symbol
-before the cursor (‘completion-at-point’), and pressing ‘M-/’ again
+the way the which-key popup is: ‘C-/’ opens the popup for the symbol
+before the cursor (‘completion-at-point’), and pressing ‘C-/’ again
 closes it.  ‘Tab’ puts the row selected into the buffer in the place of
 the symbol; ‘C-n’ and ‘C-p’ move the selection (the window of ten rows
 scrolls when the selection leaves it); any other key closes the popup
 before it runs.
+
+   A terminal sends one control byte for ‘C-/’, so the key needs no
+setting of the terminal.  Before it the popup was opened by ‘M-/’, which
+types a character instead on the keyboards of Apple (on an iPad in
+Blink, the division sign).  A line of the init file gives that key back:
+     (key-bind "M-/" "(completion-at-point)" "insert")
 
    The names that begin with the typed symbol come first, then the ones
 that hold it somewhere else; both groups are in alphabetical order.  The
@@ -6398,7 +6405,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 2016)
+* completion at point:                   Key Bindings.       (line 2017)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6407,7 +6414,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1984)
+* custom key bindings:                   Key Bindings.       (line 1985)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6502,7 +6509,7 @@ Index
                                                              (line   88)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1984)
+* key-bind:                              Key Bindings.       (line 1985)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6562,8 +6569,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 2016)
-* prefix keys:                           Key Bindings.       (line 2004)
+* popup completion:                      Key Bindings.       (line 2017)
+* prefix keys:                           Key Bindings.       (line 2005)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6674,7 +6681,7 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 2004)
+* which-key <2>:                         Key Bindings.       (line 2005)
 * wiki links:                            Markdown.           (line  215)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
@@ -6710,24 +6717,24 @@ Node: The Buffer of the REPL73634
 Node: Pages of Help82851
 Node: Minor Modes96660
 Node: Key Bindings97853
-Node: Operators and Text Objects209913
-Node: Search and Replace212235
-Node: Kill Ring213829
-Node: Buffer Management215600
-Node: Dired218460
-Node: Markdown225037
-Node: The Markdown Datatable257002
-Node: The filter of the view265099
-Node: The edit of the tags268330
-Node: The marks of the view271623
-Node: The refile272930
-Node: The ADW View278553
-Node: Configuration285464
-Node: Plugin System293211
-Node: Frontends295411
-Node: Troubleshooting297485
-Node: Command Reference299954
-Node: Index306568
+Node: Operators and Text Objects210338
+Node: Search and Replace212660
+Node: Kill Ring214254
+Node: Buffer Management216025
+Node: Dired218885
+Node: Markdown225462
+Node: The Markdown Datatable257427
+Node: The filter of the view265524
+Node: The edit of the tags268755
+Node: The marks of the view272048
+Node: The refile273355
+Node: The ADW View278978
+Node: Configuration285889
+Node: Plugin System293636
+Node: Frontends295836
+Node: Troubleshooting297910
+Node: Command Reference300379
+Node: Index306993
 
 End Tag Table
 

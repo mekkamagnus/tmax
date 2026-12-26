@@ -4373,10 +4373,11 @@ cursor (the manual of the editor, the section @emph{Completion at Point}): the
 sources are asked for the symbol, the hits are ordered (the names that
 begin with the symbol first, then the others, alphabetical in each
 group), and the first ten rows are shown, each with the first line of
-the documentation of its function.  The key @kbd{M-/} in the insert
-state is bound to it.  It says so on the status line when there is no
+the documentation of its function.  The key @kbd{C-/} in the insert
+state is bound to it (Ctrl+_ and Ctrl+7 send the same byte: they are
+this key).  It says so on the status line when there is no
 symbol before the cursor, when no source answers, and when nothing
-matches.
+matches.  An init file gives the key @kbd{M-/} back with @code{(key-bind "M-/" "(completion-at-point)" "insert")}.
 @example
 (completion-at-point)   ; => the popup opens at the point, or a message on the status line
 @end example

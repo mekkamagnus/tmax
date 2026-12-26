@@ -3960,11 +3960,12 @@ the line when the cursor is not on a word character; the cursor lands
 after the changed letters.
 In insert mode a digit inserts the digit: no count can be typed before
 this key.
-@item M-/
+@item C-/
 Open the popup of the completion at the point for the symbol before the
 cursor (@code{completion-at-point}, the section @emph{Completion at Point}); when the
-popup is open, the key is the popup's own and closes it.  In insert mode
-a digit inserts the digit: no count can be typed before this key.
+popup is open, the key is the popup's own and closes it.  Ctrl+_ and
+Ctrl+7 send the same byte as Ctrl+/, so they are this key too.  In insert
+mode a digit inserts the digit: no count can be typed before this key.
 @end table
 
 @section Visual Mode Key Bindings
@@ -4333,12 +4334,21 @@ too, with the keys the mode binds after it: in a Markdown buffer
 While you type in insert mode, the editor can complete the symbol before
 the cursor against the names of the editor itself (its functions, its
 commands and the exports of its modules), in the popup at a point, drawn
-the way the which-key popup is: @kbd{M-/} opens the popup for the
+the way the which-key popup is: @kbd{C-/} opens the popup for the
 symbol before the cursor (@code{completion-at-point}), and pressing
-@kbd{M-/} again closes it.  @kbd{Tab} puts the row selected into the
+@kbd{C-/} again closes it.  @kbd{Tab} puts the row selected into the
 buffer in the place of the symbol; @kbd{C-n} and @kbd{C-p} move the
 selection (the window of ten rows scrolls when the selection leaves it);
 any other key closes the popup before it runs.
+
+A terminal sends one control byte for @kbd{C-/}, so the key needs no
+setting of the terminal.  Before it the popup was opened by @kbd{M-/},
+which types a character instead on the keyboards of Apple (on an iPad
+in Blink, the division sign).  A line of the init file gives that key
+back:
+@example
+(key-bind "M-/" "(completion-at-point)" "insert")
+@end example
 
 The names that begin with the typed symbol come first, then the ones
 that hold it somewhere else; both groups are in alphabetical order.  The

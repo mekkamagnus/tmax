@@ -3766,9 +3766,11 @@ clear it.
      (the names that begin with the symbol first, then the others,
      alphabetical in each group), and the first ten rows are shown, each
      with the first line of the documentation of its function.  The key
-     ‘M-/’ in the insert state is bound to it.  It says so on the status
-     line when there is no symbol before the cursor, when no source
-     answers, and when nothing matches.
+     ‘C-/’ in the insert state is bound to it (Ctrl+_ and Ctrl+7 send
+     the same byte: they are this key).  It says so on the status line
+     when there is no symbol before the cursor, when no source answers,
+     and when nothing matches.  An init file gives the key ‘M-/’ back
+     with ‘(key-bind "M-/" "(completion-at-point)" "insert")’.
           (completion-at-point)   ; => the popup opens at the point, or a message on the status line
 
  -- Function: completion-at-point-hide
@@ -11584,42 +11586,42 @@ Node: Module System127638
 Node: Editor API --- Buffer129092
 Node: Editor API --- Cursor162021
 Node: Editor API --- Text Editing167433
-Node: Editor API --- Strings and Arrays206249
-Node: Editor API --- Search214454
-Node: Editor API --- Regular Expressions222971
-Node: Editor API --- Visual234384
-Node: Editor API --- Text Objects238082
-Node: Editor API --- Kill Ring281158
-Node: Editor API --- Undo/Redo282015
-Node: Editor API --- Modes296813
-Node: Editor API --- Files298002
-Node: Editor API --- JSON315179
-Node: Editor API --- Processes322005
-Node: Editor API --- Folds396819
-Node: Editor API --- Key Bindings407578
-Node: Editor API --- Modules407944
-Node: Editor API --- Hooks414723
-Node: Editor API --- Loading415513
-Node: Editor API --- Syntax417433
-Node: Editor API --- Major Modes438729
-Node: Editor API --- Minor Modes456318
-Node: Editor API --- Plugins462429
-Node: Editor API --- Windows463398
-Node: Editor API --- Registers464193
-Node: Editor API --- LSP464992
-Node: Editor API --- Navigation467161
-Node: Editor API --- Count Prefix485152
-Node: Editor API --- Dired485605
-Node: Editor API --- Replace496315
-Node: Editor API --- Indent497135
-Node: Editor API --- Miscellaneous497760
-Node: Editor API --- AST578657
-Node: Editor API --- Clipboard582226
-Node: Editor API --- Terminal & Viewport582963
-Node: Editor API --- Browse URL589050
-Node: Editor API --- Confirmations593398
-Node: Testing Framework610666
-Node: Index612045
+Node: Editor API --- Strings and Arrays206422
+Node: Editor API --- Search214627
+Node: Editor API --- Regular Expressions223144
+Node: Editor API --- Visual234557
+Node: Editor API --- Text Objects238255
+Node: Editor API --- Kill Ring281331
+Node: Editor API --- Undo/Redo282188
+Node: Editor API --- Modes296986
+Node: Editor API --- Files298175
+Node: Editor API --- JSON315352
+Node: Editor API --- Processes322178
+Node: Editor API --- Folds396992
+Node: Editor API --- Key Bindings407751
+Node: Editor API --- Modules408117
+Node: Editor API --- Hooks414896
+Node: Editor API --- Loading415686
+Node: Editor API --- Syntax417606
+Node: Editor API --- Major Modes438902
+Node: Editor API --- Minor Modes456491
+Node: Editor API --- Plugins462602
+Node: Editor API --- Windows463571
+Node: Editor API --- Registers464366
+Node: Editor API --- LSP465165
+Node: Editor API --- Navigation467334
+Node: Editor API --- Count Prefix485325
+Node: Editor API --- Dired485778
+Node: Editor API --- Replace496488
+Node: Editor API --- Indent497308
+Node: Editor API --- Miscellaneous497933
+Node: Editor API --- AST578830
+Node: Editor API --- Clipboard582399
+Node: Editor API --- Terminal & Viewport583136
+Node: Editor API --- Browse URL589223
+Node: Editor API --- Confirmations593571
+Node: Testing Framework610839
+Node: Index612218
 
 End Tag Table
 
