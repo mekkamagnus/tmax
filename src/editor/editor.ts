@@ -83,7 +83,7 @@ import {
   applyGlobalMinorModes,
   normalizeExtension,
 } from "./mode-state.ts";
-import { getWrappedViewportTop, wrapModesActive } from "../frontend/render/buffer-lines.ts";
+import { foldsDrawnOf, getWrappedViewportTop, wrapModesActive } from "../frontend/render/buffer-lines.ts";
 import { edgeMarksOn, focusedPaneHeight, focusedPaneWidth, leftAfterKey } from "../frontend/render/horizontal-scroll.ts";
 import { atPointPopupOnScreen } from "../frontend/render/at-point-popup.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
@@ -2964,11 +2964,15 @@ export class Editor {
     if (left !== held) this.applyUpdate({ type: "SetViewportLeft", left });
     // #912: the rows of the pane of the focused window, as the renderer draws it. The rule reads the buffer shown
     // as a frame carries it: the minor modes of the buffer (the model holds none: read from the model alone, a
-    // buffer that wraps was read as one that does not) and the view of a terminal, when the buffer shown is one
-    // (its lines are drawn in rows). The wrapped rule answers the logical clamp when nothing wraps.
+    // buffer that wraps was read as one that does not), the view of a terminal, when the buffer shown is one
+    // (its lines are drawn in rows), and the folds the focused pane draws — those of the frame in one window,
+    // none in a split, where every line of a pane takes its rows (`foldsDrawnOf`: counted with the folds of the
+    // model in a split, the top held was above the top the pane drew from). The wrapped rule answers the logical
+    // clamp when nothing wraps.
     const paneHeight = focusedPaneHeight(this.model, size);
     const view = this.terminalViewShown() ? this.terminalViewFor(this.model.currentBuffer, this.model.viewportTop) : undefined;
-    const top = getWrappedViewportTop({ ...modelToEditorState(this.model), activeMinorModes: modes, terminalView: view }, paneHeight, paneWidth);
+    const base = modelToEditorState(this.model);
+    const top = getWrappedViewportTop({ ...base, activeMinorModes: modes, terminalView: view, foldRanges: foldsDrawnOf(base) }, paneHeight, paneWidth);
     if (top !== this.model.viewportTop) this.applyUpdate({ type: "SetViewportTop", top });
   }
 

@@ -14,7 +14,7 @@
  * reads its screen.
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -121,7 +121,8 @@ describe("#912: k does not scroll the page under the cursor", () => {
       // under its gutter): the lines 16 to 20 are twenty rows and the lines 15 to 20 are twenty-four
       await press(ed, "2", "0", "j");
       expect(place(ed)).toEqual({ cursor: 20, top: 16 });
-      // the frame as a client draws it: the first row of the left pane is the first row of the line 17
+      // the frame as a client draws it: the first row of the left pane is the first row of the line 16 (the gutter
+      // numbers the lines from 1: it shows "17")
       expect(frame(ed)[0]).toMatch(/^17 │w+/);
       for (let n = 19; n >= 16; n--) {
         await press(ed, "k");
@@ -130,6 +131,69 @@ describe("#912: k does not scroll the page under the cursor", () => {
       // the cursor is on the first row: one more k moves the view to its line
       await press(ed, "k");
       expect(place(ed)).toEqual({ cursor: 15, top: 15 });
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("with a fold under wrap: the rule reads the folds the focused pane draws — those of the frame in one window, none in a split", { timeout: 120_000 }, async () => {
+    const fixture = await createEditorFixture({ initialContent: lines(60, () => "w".repeat(120)) });
+    try {
+      const ed = fixture.editor;
+      executeTlisp(ed, "(require-module editor/modes/visual-line)");
+      executeTlisp(ed, "(visual-line-mode 1)");
+      executeTlisp(ed, "(fold-close 5 10)");
+      expect([...(ed.getState().foldRanges ?? new Map()).entries()]).toEqual([[5, 10]]); // the witness: the lines 6 to 10 are in a fold
+      // one window: the renderer draws the fold — its heading is one row and the five lines under it none. Five lines
+      // of two rows (the rows 0 to 9), the heading of the fold (the row 10), then the lines 12
+      // and 13 of the buffer (index 11 and 12) on two rows each: fifteen rows, and the view has not moved
+      await press(ed, "1", "2", "j");
+      expect(place(ed)).toEqual({ cursor: 12, top: 0 });
+      expect(frame(ed)[8]).toMatch(/^ ?5 │w/);
+      expect(frame(ed)[10]).toContain("[5 lines]");
+      expect(frame(ed)[11]).toMatch(/^12 │w/);
+      expect(frame(ed)[12]).toMatch(/^ {2,3}~ w/);
+      expect(frame(ed)[13]).toMatch(/^13 │w/);
+      expect(frame(ed)[14]).toMatch(/^ {2,3}~ w/);
+      // a split stacked: the renderer of a pane is given no fold and every line takes its two rows there. The top is
+      // held before the first key in the pane: the top 8 leaves eight lines (sixteen rows) above the line of the cursor
+      // for its eleven rows. The gutter of the pane numbers the lines from 1: its first row shows "9"
+      executeTlisp(ed, '(split-window "horizontal")');
+      expect(ed.getState().windows?.length).toBe(2); // the witness
+      const firstRow = (): string => (frame(ed)[0] ?? "").slice(0, 5);
+      await press(ed, "k");
+      expect({ ...place(ed), firstRow: firstRow() }).toEqual({ cursor: 11, top: 8, firstRow: " 9 │w" });
+      await press(ed, "j");
+      expect({ ...place(ed), firstRow: firstRow() }).toEqual({ cursor: 12, top: 8, firstRow: " 9 │w" });
+      for (let n = 11; n >= 8; n--) {
+        await press(ed, "k");
+        expect({ ...place(ed), firstRow: firstRow() }, `k to the line ${n}`).toEqual({ cursor: n, top: 8, firstRow: " 9 │w" });
+      }
+      // the cursor (the line 8) is on the first row of the pane: one more k moves the view to its line
+      await press(ed, "k");
+      expect({ ...place(ed), firstRow: firstRow() }).toEqual({ cursor: 7, top: 7, firstRow: " 8 │w" });
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("written only on a change: keys that leave the window where it is apply no top", { timeout: 120_000 }, async () => {
+    const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
+    try {
+      const ed = fixture.editor;
+      await press(ed, "3", "0", "j");
+      expect(place(ed)).toEqual({ cursor: 30, top: 8 });
+      // every message the editor applies from now on, by its type
+      const applied = spyOn(ed, "applyUpdate");
+      try {
+        await press(ed, "k", "k", "l", "h");
+        const types = applied.mock.calls.map(([message]) => message.type);
+        expect(types).toContain("SetLastCommand"); // the witness: the keys were read (the cursor itself is written by the primitive, not here)
+        expect(types).not.toContain("SetViewportTop");
+      } finally {
+        applied.mockRestore();
+      }
+      expect(place(ed)).toEqual({ cursor: 28, top: 8 });
     } finally {
       fixture.dispose();
     }
@@ -195,7 +259,8 @@ describe("#912: k does not scroll the page under the cursor", () => {
     try {
       const ed = fixture.editor;
       await press(ed, "3", "0", "j");
-      // the window is the lines 8 to 30: H its first row, L its last, M the row between them
+      // the window is the lines 8 to 30: H its first row, L its last, M the row between them. (A frame of one
+      // window, without the bar of the tabs and without a prompt: L and M count the rows of the whole terminal)
       const at = (): unknown => ({ ...place(ed), drawn: drawnTop(ed) });
       await press(ed, "H");
       expect(at()).toEqual({ cursor: 8, top: 8, drawn: 8 });
