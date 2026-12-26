@@ -78,9 +78,9 @@ describe("#905 — the name of the byte and the binding, in an editor of the pro
   const handlerName = (raw: string): string => (editor as unknown as { normalizeKey: (key: string) => string }).normalizeKey(raw);
   const pressName = (key: string): unknown => ev(editor, `(key-press-name-p ${lit(key)})`);
   const binding = (key: string, state: string): unknown => ev(editor, `(key-binding ${q(key)} ${q(state)})`);
-  /** The editor in the insert state on the line 0, right after the word `buffer-lin`; the status line cleared. */
+  /** The editor in the insert state, in a buffer of lisp (the names of T-Lisp are what the popup offers there), on the line 0, right after the word `buffer-lin`; the status line cleared. */
   const atTheWord = (): void => {
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 0 11) (editor-set-status "") (completion-at-point-trigger-set nil) (editor-set-mode "insert"))');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 0 11) (editor-set-status "") (completion-at-point-trigger-set nil) (editor-set-mode "insert"))');
   };
   const popup = (): unknown => editor.getState().atPointPopup;
   const keysOf = (): [string, string][] => (editor.getState().atPointPopup?.keys ?? []) as [string, string][];
@@ -284,7 +284,8 @@ describe("#905 — the key through the real client", () => {
    *  the file is on the screen. The trigger is off for the whole row: only the KEY opens the popup. */
   async function open(file: string): Promise<void> {
     // the three files of the rows are on the disk before the client starts (a file that is not there opens a question)
-    for (const name of [file, "key.md", "key.txt"]) writeFileSync(join(vault!, name), "(buffer-lin 0)\n");
+    // the files of Markdown and of text hold a WORD that completes the one the cursor stands on: outside T-Lisp the popup offers the words of the buffer
+    for (const name of [file, "key.md", "key.txt"]) writeFileSync(join(vault!, name), name === "key.tlisp" ? "(buffer-lin 0)\n" : "(buffer-lin 0)\nlinx\n");
     const sockPath = (server as unknown as { socketPath: string }).socketPath;
     const observer = new RemoteEditor(sockPath);
     await observer.start();

@@ -55,6 +55,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   // ── the contract (C-1) ──────────────────────────────────────────────────────────────────────────────────
   test("C-1 the default sources answer the table of the callables: (start end table), the list of the three", () => {
+    executeTlisp(editor, '(major-mode-set "lisp")'); // a buffer of T-Lisp: there the default sources answer the callables (outside T-Lisp, the first answers the words)
     const answer = ev(editor, '(completion-at-point-run-sources (completion-at-point-functions) 1 13 "buffer-lin")') as [number, number, unknown[]];
     expect(answer.length).toBe(3);
     expect(answer[0]).toBe(1);
@@ -120,7 +121,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   // ── the prefix (C-2) ────────────────────────────────────────────────────────────────────────────────────
   test("C-2 the prefix: a word at its end, punctuation before it, the slash of a module path, the other characters of a symbol, and no symbol", () => {
-    executeTlisp(editor, '(buffer-replace-range 0 0 0 99 "(cap-row (editor/completion/at-point) a+b*c<1>?!:x#y&z-wd)")');
+    executeTlisp(editor, '(progn (major-mode-set "lisp") (buffer-replace-range 0 0 0 99 "(cap-row (editor/completion/at-point) a+b*c<1>?!:x#y&z-wd)") nil)'); // a buffer of T-Lisp: the rule of a name
     const onLine = (col: number): unknown => {
       executeTlisp(editor, `(cursor-move 0 ${col})`);
       return ev(editor, "(completion-at-point-prefix)");
@@ -180,7 +181,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   test("C-3 the popup shows the first ten rows with the documentation as the annotation, and the count says what does not fit", async () => {
     executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(buffer 0)")');
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
     executeTlisp(editor, "(completion-at-point)");
     const shown = popup() as { rows: { text: string; annotation?: string }[]; count?: string; column: number; line: number };
     expect(shown.rows.length).toBe(10);
@@ -195,7 +196,7 @@ describe("#807 piece 2 — the completion at point", () => {
   });
 
   test("C-3 no count when every hit is shown", async () => {
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 3 20) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 3 20) (editor-set-status "") (editor-set-mode "insert"))');
     executeTlisp(editor, "(completion-at-point)"); // the word `set-buffer-filename` alone matches few
     const shown = popup() as { rows: { text: string }[]; count?: string } | null;
     expect(shown).toBeTruthy();
@@ -210,7 +211,7 @@ describe("#807 piece 2 — the completion at point", () => {
       try {
         executeTlisp(editor, "(completion-at-point-hide)"); // a popup of the sub-case before is closed: C-/ below OPENS
         executeTlisp(editor, `(buffer-replace-range 1 0 1 99 "${word} zz")`);
-        executeTlisp(editor, `(progn (editor-set-mode "normal") (cursor-move 1 ${word.length}) (editor-set-status "") (editor-set-mode "insert"))`);
+        executeTlisp(editor, `(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 ${word.length}) (editor-set-status "") (editor-set-mode "insert"))`);
         await editor.handleKey("\x1f");
         const shown = popup() as { rows: { text: string }[] } | null;
         expect(shown?.rows.map((row) => row.text), `${word}`).toEqual(expectRows);
@@ -231,7 +232,7 @@ describe("#807 piece 2 — the completion at point", () => {
     try {
       executeTlisp(editor, "(completion-at-point-hide)"); // a popup of the sub-case before is closed
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "! zz")');
-      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 1) (editor-set-status "") (editor-set-mode "insert"))');
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 1) (editor-set-status "") (editor-set-mode "insert"))');
       await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string }[]; count?: string } | null;
       expect(shown, "the word ! shows the names that hold it").toBeTruthy();
@@ -253,7 +254,7 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, `(completion-at-point-sources-set (list "${sourceName}"))`);
     try {
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "buffer zz")');
-      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 6) (editor-set-status "") (editor-set-mode "insert"))');
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 6) (editor-set-status "") (editor-set-mode "insert"))');
       await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string }[] };
       expect(shown.rows.map((row) => row.text)).toEqual(["buffer-y", "Buffer-x", "xbuffer"]);
@@ -270,7 +271,7 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, '(completion-at-point-sources-set (list "cap-row-source-lines"))');
     try {
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(zz-lines-word 0)")');
-      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 14) (editor-set-status "") (editor-set-mode "insert"))');
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 14) (editor-set-status "") (editor-set-mode "insert"))');
       await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string; annotation?: string }[] };
       expect(shown.rows.map((row) => row.text)).toEqual(["zz-lines-word"]);
@@ -306,7 +307,7 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, '(completion-at-point-sources-set (list "cap-row-source"))');
     try {
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(zz-the-display 0)")');
-      executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 15) (editor-set-status "") (editor-set-mode "insert"))'); // right after the word (it is 14 characters)
+      executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 15) (editor-set-status "") (editor-set-mode "insert"))'); // right after the word (it is 14 characters)
       await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string; annotation?: string }[] };
       expect(shown.rows.map((row) => row.text)).toEqual(["zz-the-display"]); // the row shows the display…
@@ -332,7 +333,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   test("C-4 C-n moves the selection and scrolls the window; the last row stops it; C-p goes back and the first row stops it", async () => {
     executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(buffer 0)")');
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
     executeTlisp(editor, "(completion-at-point)");
     const total = ev(editor, '(length (completion-at-point-hits "buffer"))') as number;
     const hits = ev(editor, "(completion-at-point-hits \"buffer\")") as string[];
@@ -361,7 +362,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   test("C-4 a popup opened again begins at its first row and its first window, whatever the popup before selected", async () => {
     executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(buffer 0)")');
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
+    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "lisp") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
     await editor.handleKey("\x1f");
     for (let i = 0; i < 12; i++) await editor.handleKey("C-n"); // the window has moved
     expect((popup() as { current: number }).current).toBeGreaterThan(0);
@@ -623,8 +624,10 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(ev(editor, '(completion-at-point-modes-set (list "markdown"))')).toBeFalsy(); // nil, as the reference says
     expect(ev(editor, "(completion-at-point-modes)")).toEqual(["markdown"]);
     executeTlisp(editor, "(completion-at-point-delay-set 40)");
-    executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "markdown") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
-    await editor.handleKey("e");
+    // in a buffer of markdown the popup offers the WORDS of the buffer: the line reads `alphabet alpha`, and the
+    // character typed makes `alpha`, which `alphabet` begins with
+    executeTlisp(editor, '(progn (buffer-replace-range 1 0 1 99 "alphabet alpha") (editor-set-mode "normal") (major-mode-set "markdown") (cursor-move 1 4) (editor-set-status "") (editor-set-mode "insert"))');
+    await editor.handleKey("a");
     await sleep(400);
     expect(popup()).toBeTruthy(); // markdown is the only mode of the list now
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
@@ -779,7 +782,7 @@ describe("#807 piece 2 — the completion at point", () => {
   test("C-9 the examples of the reference answer what the code answers", () => {
     expect(ev(editor, "(completion-at-point-delay)")).toBe(200);
     expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction", "tlisp-repl-mode"]); // #839 p3: the mode of the REPL joins the default (2026-12-23)
-    expect(ev(editor, "(completion-at-point-functions)")).toEqual(["cap-source-callables"]);
+    expect(ev(editor, "(completion-at-point-functions)")).toEqual(["cap-source-words", "cap-source-callables"]); // the source of the words since the word completion
     expect(ev(editor, '(completion-at-point-hits "buffer-line")')).toEqual(["buffer-line", "buffer-line-count", "buffer-line-matches", "buffer-lines"]);
     expect(ev(editor, "(completion-at-point-delay-set 200)")).toBeFalsy();
     expect(ev(editor, "(completion-at-point-trigger-set t)")).toBeFalsy();
