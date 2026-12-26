@@ -166,6 +166,7 @@ the run went on); the check reads the tracked changes into a variable first sinc
 | M31 again | `?` | ? to ? on 2026-12-26 | 0 mutants: 1 killed; none stood | `walk-m31.log`, `logs/walk-M*.log` (61 logs) |
 | w2 | `92f1afe74` | 18:27:19 to 18:36:56 on 2026-12-26 | 29 mutants: 7 killed; none stood; 22 fault(s) | `walk-w2.log`, `logs/walk-M*.log` (61 logs) |
 | w3 | `aea03d677` | 18:37:48 to 19:04:51 on 2026-12-26 | 22 mutants: 22 killed; none stood | `walk-w3.log`, `logs/walk-M*.log` (61 logs) |
+| w5 | `a1b15a449` | 23:49:47 to 00:10:08 on 2026-12-26 and 2026-12-27 | 7 mutants: 7 killed; none stood | `walk-w5.log`, `logs/walk-M*-w5.log` (7 logs) |
 
 Correction (after round 2, finding 1): the row `M31 again` above holds `?` for its head and its time, which the log of that walk does not write: the head was `75f946db7` and the time 16:16:08 to 16:16:38 (`walk-m31.log`, `logs/walk-M31-again.log`).
 
@@ -184,7 +185,15 @@ Correction (after round 2, finding 1): the row `M31 again` above holds `?` for i
   twenty-two because the tree held a tracked change (the correction of the entry of `comint-send` in the reference,
   written while it ran), and w3 walked those twenty-two. The mutants of `src/editor/tlisp-api.ts` and
   `src/server/server.ts` (M28 to M32) were not changed by the fix and keep the result of w1.
-- Every mutant of the list is killed in one of the walks.
+- After w4 two commits changed the file of rows of the real client (`a43a8913e`: a prompt of M-x without a row
+  decides nothing; `a002e8f0c`: the row of two clients reads the start of the command typed), so the seven mutants whose
+  rows are that file (M8, M15, M28 to M32) were walked AGAIN on the head that lands: w5, each killed by red rows in a
+  run that ended whole (`Ran 8 tests`). The other mutants — those of the module and of `comint-ops.ts` whose
+  rows are the file of the editor — keep the result of w2 and w3: no file under `src/` changed from `b50bfac8d` to the
+  head (`git diff --quiet`), and that file of rows is unchanged since `92f1afe74`.
+  A first w5 was VOID: its ids were given without `M`, no mutant was found, and its log was removed.
+- Every mutant of the list is killed in one of the walks, and on the head that lands for every mutant whose file of
+  rows changed after its walk.
 
 ## The rebase on main `9f819d8b4` (16:39 to 16:43 on 2026-12-26)
 
