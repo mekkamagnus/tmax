@@ -56,13 +56,14 @@ of a key gives `C-j` to `Enter` unless a binding of the mode in the table holds 
 - `comint-send-input`: the input is sent to the program with one end of line. It becomes lines of the
   transcript, a new empty input line opens under it, and the cursor is at its start. The editor stays in the
   state it was in. An empty input sends nothing: the buffer and the history are as they were. When the
-  program has exited nothing is sent and the status line says so. The history of the undo of the buffer is
+  program has exited nothing is sent and the status line says so, on an empty input too. The history of the undo of the buffer is
   forgotten: what was sent never comes back with `u`.
 - `comint-copy-input` (`Enter`, `normal` state): with the cursor on a line of the transcript, the text of that
   line replaces the input and the cursor goes to the input line, on its last character (at its start when it
   is empty); nothing is sent. With the cursor on the input, the input is sent, as `comint-send-input` does.
 - `comint-prev-input`, `comint-next-input`: the input before, the input after, from the history of the
-  buffer, replaces the input; the cursor is on the input line: at its end in the `insert` state, on its last
+  buffer, replaces the input; the history keeps an input as it was sent, without the line break that ends it
+  and with its blanks, and an empty input is an input; the cursor is on the input line: at its end in the `insert` state, on its last
   character in the `normal` state. The input typed before the
   first `M-p` is kept and comes back with `M-n` after the last input of the history. Before the first input
   and after that, nothing changes.
@@ -94,15 +95,15 @@ empty line of a new buffer, and follows the banner of the program to the input l
 | C-1 | Every buffer `comint-run` makes is in the major mode `comint-mode`: the mode is registered, has its description, and `M-x comint-mode` puts the current buffer in it. The four keys of the keymap `comint` (`Enter`, `M-p`, `M-n`, `C-c C-c`) and the two bindings of the table (`Enter`, `C-j`) exist for `comint-mode` alone | `test/unit/comint-prompt-908.test.ts`, the rows `C-1 …` |
 | C-2 | `Enter` in the `insert` state sends the input to the program and the program's answer is under it | the same file, the rows `C-2 …`; `test/unit/comint-prompt-client-908.test.ts` |
 | C-3 | The cursor is on the input line when the buffer opens, and stays there after a line arrives: at its end after what was typed; never at line 0 unless the input is the first line | the same files, the rows `C-3 …` and `C-8 …` |
-| C-4 | `M-p` and `M-n` recall the inputs before and after, in both states; the input typed before the first `M-p` comes back after the last | the same file, the rows `C-4 …` |
+| C-4 | `M-p` and `M-n` recall the inputs before and after, in both states; an input is recalled as it was sent, its blanks kept, and an empty input is an input; the input typed before the first `M-p` comes back after the last | the same file, the rows `C-4 …` |
 | C-5 | `C-c C-c` interrupts the program (`KeyboardInterrupt` from Python), in both states | the same files, the rows `C-5 …` |
 | C-6 | `Enter` in the `normal` state copies a line of the transcript to the input line and sends nothing; on the input it sends | the same files, the rows `C-6 …` |
 | C-7 | A buffer of another mode is as before: `Enter` and `C-j` in the `insert` state insert a newline; `M-p`, `M-n` and `C-c C-c` are bound there to nothing they were not bound to on main | `test/unit/comint-prompt-908.test.ts`, the rows `C-7 …` |
 | C-8 | Through the real client in a pseudo-terminal: `M-x run-python`, `1+1`, `Enter`, and `2` is on the screen under the input, the cursor on the next input line | `test/unit/comint-prompt-client-908.test.ts`, the rows `C-8 …` |
 | C-9 | A line the program writes goes above the input: text typed before it arrives stays on the input line, before the cursor; a change of a line of the transcript is refused; a line that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor | `test/unit/comint-prompt-908.test.ts`, the rows `C-9 …` |
 | C-10 | `C-j` adds a line to the input, and `Enter` sends the input whole, its breaks included | the same file, the rows `C-10 …` |
-| C-11 | An empty input sends nothing; when the program has exited, `Enter` sends nothing and the status line says so | the same file, the rows `C-11 …` |
-| C-12 | The manual has the section of the mode, its six keys are items of its tables, and every reader of the keys and of the modes passes | `test/unit/manual-mode-keys-470.test.ts`, `test/unit/manual-keys-470.test.ts` |
+| C-11 | An empty input sends nothing; when the program has exited, `Enter` sends nothing and the status line says so, on an empty input too | the same file, the rows `C-11 …` |
+| C-12 | The manual has the section of the mode, its six keys are items of its tables, and every reader of the keys and of the modes passes; the entries of the reference of T-Lisp for `comint-send` and `comint-history-prev` say what the code does (AMENDED after round 1: the piece changes these two primitives), and their examples give what they say | `test/unit/manual-mode-keys-470.test.ts`, `test/unit/manual-keys-470.test.ts`, `test/unit/tlisp-reference-469.test.ts` |
 | C-13 | Every new row is seen red on main `352eaa04e` before the change, save the two rows that guard what must not change, and green on the head of the first round `(record)` | the table of the record |
 | C-14 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
 | C-15 | The landing holds the checks the order names and their evidence is read `(record)` | the Evidence of the record |
@@ -120,6 +121,8 @@ Every member is found by a search of the code on main `352eaa04e`.
 | The calls of the primitive `comint-run` under `src` | 2, both in `comint-run-program` | `rg -n 'comint-run' src` |
 | The commands of the module exported on main | 7: `run-node`, `run-python`, `comint-send-input`, `comint-interrupt`, `comint-eof`, `comint-prev-input`, `comint-next-input` | `(export …)` of `comint.tlisp` on main |
 | The commands of the module exported after the piece | 11: the seven, and `comint-mode`, `comint-copy-input`, `comint-buffer-open`, `comint-output` | the same |
+| The files of code of the piece | 6 (since round 1): `src/tlisp/core/commands/comint.tlisp`, `src/editor/api/comint-ops.ts`, `src/editor/tlisp-api.ts`, `src/editor/editor.ts`, `src/editor/runtime/editor-api-context.ts`, `src/server/server.ts` | `git diff --name-only <the base>..HEAD -- src` |
+| The primitives of comint the piece changes | 3, since round 1: `comint-send` (a third argument; the history keeps the input as it stood), `comint-history-prev` and `comint-history-next` (an empty input is given back as an input) | `git diff <the base>..HEAD -- src/editor/api/comint-ops.ts` |
 | The keys bound under `comint-mode` on main | 0 | `rg -n 'key-bind .*comint' src` answers nothing |
 | The keys bound under `comint-mode` after the piece | 6 (the table above) | the same, and `keymap-set-key` in `comint.tlisp` |
 | The keymaps initialised under `src` after the piece | one more, `comint`, classed under `comint-mode` | `KEYMAPS_OF_A_SECTION` of `test/unit/manual-mode-keys-470.test.ts` |
@@ -187,7 +190,7 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
 - `run-node` without a file: Node on a pipe is not a REPL and its buffer stays empty (#523).
 - The prompt of Python is held back until its interrupt (#525).
 - Two files with the same name in two folders share one buffer (#528); #623, #651, #524.
-- `comint-eof`: on a pipe `\x04` is a byte of the input, not an end of file; no key is bound to it (#523).
+- `comint-eof`: on a pipe `\x04` is a byte of the input, not an end of file; no key is bound to it (#523). Since round 1 its byte is not kept in the history of the inputs.
 - The GitHub console over `gh`, the first consumer of this layer (#909).
 - The rest of RFC-059: the starter table, a pseudo-terminal by program, a prompt that joins the input
   line, the rule of the echo, a transcript a person edits, the keys that send a block from a file.
