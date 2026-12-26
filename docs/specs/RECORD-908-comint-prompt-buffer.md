@@ -21,6 +21,9 @@ their round.
 | F-3 | 1 | C-9 | MINOR | **C-9 (code) — MINOR — `comint.tlisp:132-138`.** The comment says the rule of the fixed lines refuses text at the start of the first line of the input. That is not the rule (`src/core/buffer.ts:422-425` allows it), and `comint-put-input` inserts at that very place (`comint.tlisp:121`), with lines fixed, in the green rows of C-4. So the two-way form is not needed: `(buffer-insert-at-position first 0 text)` gives the s | fixed after round 1 |
 | F-4 | 1 | C-3 | MINOR | **C-3 — "at its end after what was typed" — MINOR (a row missing) — `test/unit/comint-prompt-client-908.test.ts:178-208`.** Through the real client no row has a draft on the input line when a line arrives. The three rows of the client read the cursor at column 0 (`col: 5`). A change at `src/server/server.ts:1297` that puts the cursor of a frame at column 0 would stand. The row that would see it: send `import time; ti | fixed after round 1 |
 | F-5 | 1 | none | MINOR | **none — MINOR — `comint.tlisp:235`, `:241`.** `comint-interrupt` and `comint-eof` write the literal `"Not a comint buffer"` beside `comint-not-comint` (`comint.tlisp:157`), which `comint-send-input`, `comint-copy-input`, `comint-prev-input` and `comint-next-input` use. No row sees it. | fixed after round 1 |
+| F-6 | 2 | none | MINOR | none — MINOR — a line of the record — `docs/specs/RECORD-908-comint-prompt-buffer.md:158`.** The row "M31 again" of the table of the walks still holds its placeholders: the head is `?` and the time is "? to ?". Its own log `GRADE/908/walk-m31.log` gives 16:16:08 to 16:16:38; the head is not written in that log. No row sees it. | fixed after round 2 |
+| F-7 | 2 | none | MINOR | none — MINOR — a line of the spec and a comment — `docs/specs/SPEC-908-comint-prompt-buffer.md:129` and `test/unit/command-docstrings-429.test.ts:174`.** The census says "1834 callables and 308 commands, with the four names of the piece", and the comment above `OF_908` says "the 1834 … the 308". The reader at the head says another number: the name of its row S-3 says "the 310 commands … the 1837 callables" and passes | fixed after round 2 |
+| F-8 | 2 | none | MINOR | none — MINOR — a line of the spec — `docs/specs/SPEC-908-comint-prompt-buffer.md:107`.** C-13 says "seen red on main `352eaa04e`". The table it points to was made against `9f819d8b4`: the prompt's header says so, and `GRADE/908/red-on-main.sh:16-17` reads the base from the merge base after the rebase. I read `p908-red-on-main-13.log`: at head `aea03d677` it shows 40 fail and 2 pass in the editor of the process and 8  | fixed after round 2 |
 
 ## Measured before round 1
 
@@ -159,6 +162,8 @@ the run went on); the check reads the tracked changes into a variable first sinc
 | w2 | `92f1afe74` | 18:27:19 to 18:36:56 on 2026-12-26 | 29 mutants: 7 killed; none stood; 22 fault(s) | `walk-w2.log`, `logs/walk-M*.log` (61 logs) |
 | w3 | `aea03d677` | 18:37:48 to 19:04:51 on 2026-12-26 | 22 mutants: 22 killed; none stood | `walk-w3.log`, `logs/walk-M*.log` (61 logs) |
 
+Correction (after round 2, finding 1): the row `M31 again` above holds `?` for its head and its time, which the log of that walk does not write: the head was `75f946db7` and the time 16:16:08 to 16:16:38 (`walk-m31.log`, `logs/walk-M31-again.log`).
+
 - **M16 stood in w1 because it was an EQUIVALENT mutant**: the primitive `comint-run` adds the line break to each
   piece of what the program writes, the last one without a break of its own included (`src/editor/api/comint-ops.ts`),
   so the branch of `comint-output` that added one was never taken (`probe-m16.test.ts`: the buffer holds the same
@@ -248,3 +253,57 @@ key). The branch was rebased on `origin/main` `9f819d8b4`; its seven commits wer
   5. `comint-interrupt` and `comint-eof` say `comint-not-comint`; `comint-send-line` names `comint-last-line`
      (`9d6595845`): the row of a buffer that has no program reads the status line for the six commands.
 - **Tokens (bytes / 4):** prompt 12366, spec 4717, verdict 1104, coach 1661 (`0` when there is none).
+
+## The second rebase, on main `1652d5ebd` (19:33 to 19:41 on 2026-12-26)
+
+Between round 2 and the landing main had moved by 16 commits from `9f819d8b4` (the prompt of the tags of the datatable landed,
+with its record). The branch was rebased on `origin/main` `1652d5ebd`; its fifteen commits were renamed:
+
+| Before | After | The subject begins |
+|---|---|---|
+| `f25a0ad60` | `797f9ee9a` | feat(comint): a buffer of comint is a prompt buffer |
+| `003c2ae86` | `35a1c5ea9` | test(comint): the rows of the prompt buffer of a program |
+| `512087802` | `4529ee26d` | docs(specs): SPEC-908 and RECORD-908 |
+| `e074ee4c1` | `9143b7e98` | refactor(comint): comint-output takes the line as the primitive gives it |
+| `79edae8c3` | `330e490aa` | test(comint): the rows of the real client press Enter when the name is on the screen |
+| `18798385f` | `9d9acd107` | docs(tmax): the section of comint-mode says what Python does of a compound statement |
+| `a391347c7` | `3410dbbb2` | docs(specs): RECORD-908 — the walks of the mutants |
+| `ec72e201d` | `9f0254ab2` | docs(tmax): the built Info file of the manual |
+| `2fdb513e2` | `ee96d44eb` | docs(specs): SPEC-908 — after round 1 |
+| `9d6595845` | `d3a411ec6` | feat(comint): the history keeps an input as it was sent |
+| `92f1afe74` | `c0896d3a7` | test(comint): the rows of the history as it was sent |
+| `aea03d677` | `c83b89fb8` | docs(tmax): the entry of comint-send in the reference (the form of its line) |
+| `765612fa5` | `90337a085` | docs(tmax): the entry of comint-send in the reference (a line that sets up) |
+| `7d210b845` | `08638bb5b` | docs(specs): SPEC-908 — Status: round 1 |
+| `b5c379723` | `8b47b2335` | docs(specs): RECORD-908 — round 1 |
+
+- The same three files were in conflict. The two that count the callables were resolved on the side of main (309
+  commands, 1834 callables) with the four names of the piece added after those of #907 (310 and 1838) by
+  `GRADE/908/resolve-rebase-2.ts`; its first writing cut the comment of main in the middle of a sentence, and the line
+  was made again from the line of main read by `git show`. `docs/tmax/tmax.info` was built again at the commit that
+  builds it, from the merged source: the build is the same as a build made under its own name in a private folder.
+- The delta of main from `9f819d8b4` shares no file of code with the piece (`markdown/datatable.tlisp` and
+  `completion/vertico.tlisp`); the chain of the end had not run before this rebase, so it runs whole on the head that
+  lands. From the first main (`352eaa04e`) the delta shares two files of code with the piece (#905).
+- The content check over the commits of the rebase: exit 0.
+
+## Round 2 — 2026-12-26 at 19:36
+
+- **Head:** `b5c379723` (the same commit is `8b47b2335` after the second rebase), `docs(specs): RECORD-908 — round 1 (grade 8 at 16:29, glm-5.4[1m])`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1: MET; C-2: MET; C-3: MET; C-4: MET; C-5: MET; C-6: MET; C-7: MET; C-8: MET; C-9: MET; C-10: MET; C-11: MET; C-12: MET; C-13: MET (record: 50 rows in the table, 42 in the editor of the process and 8 through the client; 48 red on main, 2 green by design; all 50 green on the head in `round-2-rows-2.log` and `round-2-rows-3.log`); C-14: MET (`round-2-typechecks-3.out`: `typecheck:src`, `typecheck:test` and `typecheck` exit 0 at 19:23 to 19:24, after the last commit that touches `src` or `test`, `92f1afe74` at 18:13); C-15: (record) `GRADE: 9/10`.
+- **Coach:** none. Its whole answer is `GRADE/908/round-2/COACH.md` (no coach ran in this round).
+- **Classes:** lines of the papers, none against a criterion.
+  1. A row of a table with placeholders: the maker of the walks read a head and a time that the log of that walk does
+     not hold (finding 1).
+  2. A census counted once, and not again after a rebase: the spec and the comment of the reader kept the counts of
+     the first main (finding 2).
+  3. The words of a criterion that name the main of its first table (finding 3).
+- **Fix:** by class.
+  1. A line of correction under the table of the walks: the head and the time of the walk of M31.
+  2. The census of the spec and the comment above the names of the piece count at the base (310 commands, 1838
+     callables): the commit `4544dee44` for the spec, and the commit of the rows as the second rebase renamed it for the
+     comment.
+  3. C-13 is amended: the rows were seen red with the files of code of main as the base of the branch holds them (the
+     commit `4544dee44`).
+  No round followed: the loop stops at its first 9, and what the round named is MINOR.
+- **Tokens (bytes / 4):** prompt 17360, spec 4826, verdict 1005, coach 0 (`0` when there is none).
