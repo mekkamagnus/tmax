@@ -250,6 +250,18 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(state()).toMatchObject({ mode: "normal", line: 0, column: 1, lines: ["ne", "[ne]", "late", ""] });
   });
 
+  test("C-3: in the normal state a cursor on the input follows too: the same text, the same column", { timeout: 60_000 }, async () => {
+    start("late.sh");
+    await send("ne");
+    await type("dra");
+    await press("Escape");
+    // the cursor in the middle of the draft, in the normal state
+    evalTlisp("(progn (cursor-move 2 1) t)");
+    expect(state()).toMatchObject({ mode: "normal", line: 2, column: 1 });
+    await until((ls) => ls.includes("late"), "the late line of the program");
+    expect(state()).toMatchObject({ mode: "normal", line: 3, column: 1, lines: ["ne", "[ne]", "late", "dra"] });
+  });
+
   // ── C-9: what the program writes ─────────────────────────────────────────
   test("C-9: a line that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor", { timeout: 60_000 }, async () => {
     // the program answers a line sent by the primitive, then writes a second line later
@@ -336,6 +348,72 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(state().lines.slice(-1)).toEqual(["one"]);
     await press("M-n"); // after the last: the input typed before, w
     expect(state().lines.slice(-1)).toEqual(["w"]);
+  });
+
+  test("C-4: an input is recalled as it was sent, its blanks kept: `  ab` comes back as `  ab`", { timeout: 60_000 }, async () => {
+    start("echo.sh");
+    await send("  ab");
+    await type("zz");
+    await press("M-p");
+    expect(state()).toMatchObject({ mode: "insert", line: 2, column: 4, lines: ["  ab", "[  ab]", "  ab"] });
+  });
+
+  test("C-4: an input of one blank is recalled as that blank: it is an input", { timeout: 60_000 }, async () => {
+    start("echo.sh");
+    await send(" ");
+    expect(state().lines).toEqual([" ", "[ ]", ""]);
+    await press("M-p");
+    expect(state()).toMatchObject({ line: 2, column: 1, lines: [" ", "[ ]", " "] });
+    await press("M-p");
+    expect(state().lines.slice(-1)).toEqual([" "]);
+    await press("M-n"); // after the last: the input typed before, nothing
+    expect(state().lines.slice(-1)).toEqual([""]);
+  });
+
+  test("C-4: the byte comint-eof sends is not an input of the history: M-p after it gives the input before", { timeout: 60_000 }, async () => {
+    start("echo.sh");
+    await send("one");
+    evalTlisp("(comint-eof)");
+    await press("M-p");
+    expect(state().lines.slice(-1)).toEqual(["one"]);
+    await press("M-p");
+    expect(state().lines.slice(-1)).toEqual(["one"]);
+  });
+
+  test("C-4: an empty input of the history is an input: it is recalled as an empty input line, and the input typed before comes back after it", { timeout: 60_000 }, async () => {
+    // a program that answers nothing: the empty line given by the primitive writes nothing in the buffer
+    evalTlisp(`(comint-run "sleep" (list "30") "${NAME}")`);
+    show();
+    await type("one");
+    await press("Enter");
+    expect(state()).toMatchObject({ line: 1, column: 0, fixed: 1, lines: ["one", ""] });
+    await type("dra");
+    // an empty line given to the program by the primitive: it is kept as an input
+    evalTlisp(`(comint-send "${NAME}" "\\n")`);
+    await press("M-p");
+    expect(state()).toMatchObject({ line: 1, column: 0, lines: ["one", ""] });
+    await press("M-p");
+    expect(state().lines.slice(-1)).toEqual(["one"]);
+    await press("M-n");
+    expect(state().lines.slice(-1)).toEqual([""]);
+    await press("M-n"); // after the last: the draft
+    expect(state().lines.slice(-1)).toEqual(["dra"]);
+  });
+
+  test("C-4: the primitive keeps an input as it was given without the line break that ends it, keeps nothing of a text sent with t, and takes two or three arguments", { timeout: 60_000 }, () => {
+    start("echo.sh");
+    const prev = (): unknown => evalTlisp("(comint-history-prev)");
+    const next = (): unknown => evalTlisp("(comint-history-next)");
+    evalTlisp(`(comint-send "${NAME}" "  spaced  \\n")`);
+    evalTlisp(`(comint-send "${NAME}" " ")`);
+    evalTlisp(`(comint-send "${NAME}" "" t)`);
+    evalTlisp(`(comint-send "${NAME}" "")`);
+    expect([prev(), prev(), prev(), prev()]).toEqual(["", " ", "  spaced  ", "  spaced  "]);
+    expect([next(), next(), next(), next()]).toEqual([" ", "", null, null]);
+    expect(String(either(`(comint-send "${NAME}")`).left?.message)).toBe("comint-send requires 2 or 3 arguments: optional not-an-input");
+    expect(String(either(`(comint-send "${NAME}" "x" "/")`).left?.message)).toBe("comint-send requires t or nil for argument at position 3");
+    expect(evalTlisp(`(comint-send "${NAME}" "x" nil)`)).toBeNull();
+    expect(prev()).toBe("x");
   });
 
   // ── C-5: the interrupt ───────────────────────────────────────────────────
@@ -466,6 +544,18 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     await press("Enter");
     expect(status()).toBe("Not a comint buffer");
     expect(state().lines).toEqual(["first", "second", "third", ""]);
+    // the other keys of the mode say the same, by the one text of the module: the recall and the interrupt
+    for (const state_ of ["insert", "normal"]) {
+      evalTlisp(`(editor-set-mode "${state_}")`);
+      await press("M-p");
+      expect(status()).toBe("Not a comint buffer");
+      await press("M-n");
+      expect(status()).toBe("Not a comint buffer");
+      await press("C-c");
+      await press("C-c");
+      expect(status()).toBe("Not a comint buffer");
+    }
+    expect(state().lines).toEqual(["first", "second", "third", ""]);
   });
 
   // ── C-9: what the program writes ─────────────────────────────────────────
@@ -559,6 +649,14 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     await press("Enter");
     expect(state().lines).toEqual(["tail", "ab"]);
     expect(status()).toBe("The program of this buffer has exited: nothing was sent");
+    // on an empty input line the state of the program is said too: nothing is sent
+    await press("Backspace");
+    await press("Backspace");
+    expect(state().lines).toEqual(["tail", ""]);
+    await press("Enter");
+    expect(state().lines).toEqual(["tail", ""]);
+    expect(status()).toBe("The program of this buffer has exited: nothing was sent");
+    await type("ab");
     // with the cursor on the transcript: nothing is sent, the status line says so, and the cursor is on the input
     evalTlisp("(progn (cursor-move 0 0) t)");
     await press("Enter");
