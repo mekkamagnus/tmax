@@ -29,15 +29,15 @@ export function createRawLoadOps(
   const api = new Map<string, TLispFunctionImpl>();
 
   /**
-   * The path a candidate names, made absolute (a relative one counts from the folder of the process). A name is
-   * read as it is written: `~` is not the home folder for `load`. The folder of the load path brings its own
-   * (`denotedFolder` keeps it expanded). The path is kept as spelled: its `..` is the system's to read (a link
-   * is followed before `..`, as on main), never a lexical fold. Whatever branch finds the file, the path handed
-   * on is this one.
-   * @param candidate - A path as the name and the folder of the load path spell it
+   * The path a NAME as written names, made absolute (a relative one counts from the folder of the process). A
+   * name is read as it is written: `~` is not the home folder for `load`. The path is kept as spelled: its `..`
+   * is the system's to read (a link is followed before `..`, as on main), never a lexical fold. A file found
+   * through a folder of the load path is handed on as that folder spells it: every folder of the load path is
+   * absolute (the folder of the core, or a folder `denotedFolder` kept).
+   * @param name - A name as `load` was given it
    * @returns The path of the file
    */
-  const denoted = (candidate: string): string => (isAbsolute(candidate) ? candidate : `${process.cwd()}${sep}${candidate}`);
+  const denoted = (name: string): string => (isAbsolute(name) ? name : `${process.cwd()}${sep}${name}`);
 
   /**
    * The path a folder of the load path names: what it denotes (its real path when it is there), so that
@@ -62,8 +62,7 @@ export function createRawLoadOps(
       if (existsSync(direct)) return direct;
       for (const dir of getLoadPaths()) {
         for (const candidate of [join(dir, name), join(dir, "modes", name), join(dir, "commands", name)]) {
-          const path = denoted(candidate);
-          if (existsSync(path)) return path;
+          if (existsSync(candidate)) return candidate;
         }
       }
     }

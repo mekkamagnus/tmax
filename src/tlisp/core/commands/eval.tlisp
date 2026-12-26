@@ -145,7 +145,7 @@ same one M-: uses)."
 ;; the lines of the buffer before it and blanks before each of its lines, so
 ;; that the place of an error is the place in the buffer.
 (defun eval-region--source ()
-  "The selection of the visual state as a source: the text of the region, and the same text placed where it stands in the buffer (the lines before it, and blanks up to the column each of its lines begins at). The text and the placed text are a list of two strings. nil without a selection."
+  "The selection of the visual state placed where it stands in the buffer, as one text: the lines of the buffer before it, and blanks up to the column each of its lines begins at. nil without a selection."
   (let ((sel (visual-get-selection)))
     (if sel
         (let* ((sl (nth 0 sel)) (sc (nth 1 sel)) (el (nth 2 sel)) (ec (nth 3 sel)) (wise (nth 4 sel))
@@ -157,7 +157,7 @@ same one M-: uses)."
                (block (string= wise "block"))
                (i top)
                (lines (list)))
-          ;; one line by turn: the column each line begins at, and its text
+          ;; one line by turn: the blanks before it and its text
           (while (<= i bottom)
             ;; in a block, and on the one line of a selection of characters, the reading runs from the column on the left
             ;; to the one on the right, whichever end is the anchor; a line-wise selection reads whole lines
@@ -171,17 +171,11 @@ same one M-: uses)."
                              ((string= wise "line") 9999)
                              ((= i bottom) (+ (if (= el bottom) ec sc) 1))
                              (t 9999)))
-                   ;; a line that ends before the column the reading begins at gives no text (a block over a short line)
-                   (text (if (>= from (length (buffer-line i))) ""
-                             (buffer-get-range i from i to))))
-              (set! lines (append lines (list (list from text))))
+                   ;; a line that ends before the column the reading begins at gives no text: the reader says so of a range past the end of a line
+                   (text (buffer-get-range i from i to)))
+              (set! lines (append lines (list (concat (make-string from 32) text))))
               (set! i (+ i 1))))
-          (list (string-join "\n" (mapcar (lambda (line) (nth 1 line)) lines))
-                (concat (make-string top 10)
-                        (string-join "\n"
-                          (mapcar (lambda (line)
-                                    (concat (make-string (nth 0 line) 32) (nth 1 line)))
-                                  lines)))))
+          (concat (make-string top 10) (string-join "\n" lines)))
         nil)))
 
 (defun eval-region ()
@@ -189,10 +183,10 @@ same one M-: uses)."
   (interactive)
   (let ((source (eval-region--source)))
     (if source
-        (let ((result (editor-eval-tlisp (nth 1 source) (buffer-filename))))
+        (let ((result (editor-eval-tlisp source (buffer-filename))))
           (if (hashmap-get result "ok")
               ;; asked after a successful evaluation: no form is unfinished then, and nil says that there is none
-              (if (tlisp-form-complete-p (nth 1 source))
+              (if (tlisp-form-complete-p source)
                   (eval--echo-result result "eval-region")
                   (log-message "warn" "eval-region: no form in the region"))
             (log-message "error" (eval--failure-line "eval-region" result))))
