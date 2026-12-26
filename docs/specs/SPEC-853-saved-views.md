@@ -1,6 +1,6 @@
 # SPEC-853 — the datatable, piece 3: saved views with blocks (a view defined in the init file is a list of blocks; `M-x markdown-datatable` asks the view and opens it in its own buffer) (#853)
 
-Status: built — in grading (branch `issue-853`, built from main `9f819d8b4` and rebased on `6dc3a200c` — a commit of docs, no file of the piece; round 1 not yet run)
+Status: built — in grading (branch `issue-853`, built from main `9f819d8b4`, rebased on `6dc3a200c` and then on `1652d5ebd` — the landing of the prompt of the tags, which shares the module of the datatable and four files of tests; round 1 at 8: twelve findings and three members fixed or answered in the spec; round 2 to come)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-853-saved-views.md` beside this file. This file changes only when the goal, a
