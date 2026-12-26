@@ -239,8 +239,50 @@ text taken for a list of lines; an insert into a buffer read-only) and prove not
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-- **Full unit suite:** (to come)
-- **Sweep:** (to come)
-- **Mutations:** (to come)
-- **Typechecks:** (to come)
-- **Landing:** (to come)
+The runs of the end were made on 2026-12-26 and 27, on `3bfa978ef` (the head of the chain; the commits after it
+change the spec and its record alone). Their logs are under `GRADE/853/` (not committed). Each number here is read from its log.
+
+- **Full unit suite:** ONCE, under the lock (the chain `c2`, taken 23:15:58 on 2026-12-26; the suite from 23:15:58 to
+  00:12:08; the load of the machine 8 at its start and 45 at its fifth minute). `GRADE/853/landing/c2-chain-suite.log`: 10,842 rows
+  across 530 files — 10,797 pass, 10 skip, 1 todo, **34 fail**; 56 min 9 s; its own last line `# exit 1`. **Compared by name**
+  with the baseline of `f87d1ea52`, the nearest ancestor of main that has one under `tmax-lead-captures/baselines/`
+  (`c2-compare-f87d1ea5.log`, run by hand at 00:21 after the take, since the script under it stopped before it): **24 AS ON MAIN,
+  10 NEW by name, 8 GONE.** The ten NEW are in seven files, none of the piece: `completion-at-point-client-807` (1),
+  `completion-key-905` (1), `confirm-empty-answer` (1), `definition-source-426-real` (1), `hscroll-497-client` (4),
+  `key-names-448` (1), `repl-completion-client-839` (1) — rows of the real client and of time. **Each of the seven files ran
+  alone, on the branch (`logs/c2-new-on-branch.log`) and on a clone of main `1652d5ebd` (`logs/c2-new-on-main.log`), at a load
+  under 11: all seven exit 0 on BOTH** (13, 18, 14, 2, 24, 14 and 10 pass on the branch; 13, 18, 14, 2, 24, 14 and 10 on main). So
+  no name is the piece's: the ten were red by their time in the suite, under its load. The tool of the baseline did not run
+  them alone itself: its tree must stand at the sha of the baseline, and the clone stands at the head of main. The 24 AS ON MAIN
+  stand in `confirmation-mediate` (8), `hscroll-497-client` (3), `tlisp-reference-469` (2), `special-forms-428-real` (2),
+  `markdown-module-boundaries` (2: red on main too, SPEC-852), and one each in `test-core-bindings-split`,
+  `server-test-exit-regression`, `save-as-mode-detect`, `read-only-operators`, `helpful-rich-help`,
+  `editor-fixture-isolation` and `agent-state-manifest-811b`.
+- **Sweep:** ONCE, under the same take (00:12:08 to 00:19:10). `GRADE/853/landing/c2-chain-sweep.log`: **72 passed, 1 failed**;
+  7 min 2 s; its own last line `# exit 1`. The failure is `eval-47-tabs-viewport-misc.yaml`, the step "when run inside the
+  tmax repo the github remote resolves": **#344, open since 2026-11-24**, red in a linked worktree (the record of #907, "The end",
+  has the control: the same step 1 passed in a plain clone whose origin is the GitHub URL). Not the piece's: `git diff
+  --name-only 1652d5ebd..3bfa978ef -- src` names two modules of T-Lisp alone.
+- **Mutations:** the walk was made BEFORE the round that grades it, not after a 9 (finding 1 of rounds 1 and 2: C-18
+  cannot wait for a 9 that needs it). The list holds **60 mutants** (`GRADE/853/mutants-list.ts`; `--check` before
+  each walk: every find found as the list holds it, every mutated file parsed by the real parser, no parenthesis dropped). **The
+  walk `w1`** (ONE take, 21:35:14 to 22:02:37 on 2026-12-26, on `f6398275f`; the load 76 at its start, 9 at its end;
+  `logs/walk-w1-run.txt`, one log by mutant `logs/walk-w1-<id>.log`): the control 46 pass; **56 KILLED, 4 STOOD** (K2, K3, K10,
+  K12), no run ended by a bound, none that did not end whole, the tree clean after it. Each kill was read with `read-walk.ts w1`:
+  a row RED BY WHAT IT RECEIVED, never a row ended by the bound of five seconds of bun. The four stood for want of rows (j and k on
+  a header or a blank line where the cursor is put by code; End and X pressed at once after a switch of buffer by code): the rows
+  are `3bfa978ef`, and between the two heads no file of `src` changed. **The walk `w2`** (ONE take, 23:14:04 to 23:15:58, on
+  `3bfa978ef`): the control 47 pass; **the four KILLED**, each by one row (`read-walk.ts w2`). **So each of the 60 mutants was
+  killed by a row red on what it received.** A proof of the walker by hand before the walks, outside the lock and under a load of
+  66 to 273, had D6 with 16 rows red and every one ended by the bound: no kill (`logs/walk-proof1-D6.log`); the reader tells the
+  two apart since.
+- **Typechecks:** the three, `typecheck:src`, `typecheck:test`, `typecheck`: **exit 0** at `3bfa978ef` — run by hand at 00:20
+  to 00:21 on 2026-12-27, AFTER the take: the script under the take stopped at its line of the typechecks (`BUN: unbound
+  variable`: a variable escaped once too many in the script written the hour before; the lesson of #907 on a script written in
+  the minute before a lock). `GRADE/853/landing/c2-chain-typecheck-src.log`, `c2-chain-typecheck-test.log`,
+  `c2-chain-typecheck.log`, the exits in `c2-typechecks-by-hand.txt`. And again at the head of this record: the line under.
+- **The chain `c1`, CUT:** it began at 22:02:38 on `f6398275f`, queued behind the walk before the walk was read, two minutes
+  after four mutants stood; the tab ended it (its shell, then the runner of its suite, by pid after their start times were read;
+  the lock was given back at 22:05:01). It proves nothing; its logs stay under `GRADE/853/landing/c1-*`. Two servers of tmax that
+  its suite had started were ended by pid, their private folder and their sockets read first.
+- **Landing:** (the content check, the push and the head of main: written at the landing)
