@@ -6755,7 +6755,7 @@ is read with ‘comint-buffer-p’.
      ‘comint-eof’ sends is not an input.  The inputs kept are read with
      ‘comint-history-prev’ and ‘comint-history-next’.  What the program
      writes back goes into its buffer when it writes it.
-          (let ((name "*cat*") (data "hello\n")) (comint-send name data))  ; => nil
+          (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
           (comint-run "cat" (list))
           (comint-send "*cat*" "hello\n")               ; => nil
           (comint-send "no-such-buffer" "hello\n")      ; => nil
@@ -6775,15 +6775,15 @@ is read with ‘comint-buffer-p’.
 
      An input is kept as it stood, an empty one is an input, and a text
      given with ‘t’ as the third argument is not kept:
-          (comint-run "cat" (list))
-          (comint-send "*cat*" "  spaced  \n")
-          (comint-send "*cat*" " ")
+          (comint-run "cat" (list))                     ; => "*cat*"
+          (comint-send "*cat*" "  spaced  \n")            ; => nil
+          (comint-send "*cat*" " ")                       ; => nil
           (buffer-switch "*cat*")
           (comint-history-prev)            ; => " "
           (comint-history-prev)            ; => "  spaced  "
-          (comint-send "*cat*" "" t)
+          (comint-send "*cat*" "" t)                      ; => nil
           (comint-history-prev)            ; => "  spaced  "
-          (comint-send "*cat*" "")
+          (comint-send "*cat*" "")                       ; => nil
           (comint-history-prev)            ; => ""
           (comint-history-prev)            ; => " "
           (comint-kill "*cat*")
@@ -11618,31 +11618,31 @@ Node: Editor API --- Modes296986
 Node: Editor API --- Files298175
 Node: Editor API --- JSON315352
 Node: Editor API --- Processes322178
-Node: Editor API --- Folds398149
-Node: Editor API --- Key Bindings408908
-Node: Editor API --- Modules409274
-Node: Editor API --- Hooks416053
-Node: Editor API --- Loading416843
-Node: Editor API --- Syntax418763
-Node: Editor API --- Major Modes440059
-Node: Editor API --- Minor Modes457648
-Node: Editor API --- Plugins463759
-Node: Editor API --- Windows464728
-Node: Editor API --- Registers465523
-Node: Editor API --- LSP466322
-Node: Editor API --- Navigation468491
-Node: Editor API --- Count Prefix486482
-Node: Editor API --- Dired486935
-Node: Editor API --- Replace497645
-Node: Editor API --- Indent498465
-Node: Editor API --- Miscellaneous499090
-Node: Editor API --- AST579987
-Node: Editor API --- Clipboard583556
-Node: Editor API --- Terminal & Viewport584293
-Node: Editor API --- Browse URL590380
-Node: Editor API --- Confirmations594728
-Node: Testing Framework611996
-Node: Index613375
+Node: Editor API --- Folds398326
+Node: Editor API --- Key Bindings409085
+Node: Editor API --- Modules409451
+Node: Editor API --- Hooks416230
+Node: Editor API --- Loading417020
+Node: Editor API --- Syntax418940
+Node: Editor API --- Major Modes440236
+Node: Editor API --- Minor Modes457825
+Node: Editor API --- Plugins463936
+Node: Editor API --- Windows464905
+Node: Editor API --- Registers465700
+Node: Editor API --- LSP466499
+Node: Editor API --- Navigation468668
+Node: Editor API --- Count Prefix486659
+Node: Editor API --- Dired487112
+Node: Editor API --- Replace497822
+Node: Editor API --- Indent498642
+Node: Editor API --- Miscellaneous499267
+Node: Editor API --- AST580164
+Node: Editor API --- Clipboard583733
+Node: Editor API --- Terminal & Viewport584470
+Node: Editor API --- Browse URL590557
+Node: Editor API --- Confirmations594905
+Node: Testing Framework612173
+Node: Index613552
 
 End Tag Table
 

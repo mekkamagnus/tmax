@@ -7721,7 +7721,7 @@ The inputs kept are read with @code{comint-history-prev} and
 @code{comint-history-next}.  What the program writes back goes into its
 buffer when it writes it.
 @example
-(let ((name "*cat*") (data "hello\n")) (comint-send name data))  ; => nil
+(let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
 (comint-run "cat" (list))
 (comint-send "*cat*" "hello\n")               ; => nil
 (comint-send "no-such-buffer" "hello\n")      ; => nil
@@ -7745,15 +7745,15 @@ The input is kept also after the program has ended:
 An input is kept as it stood, an empty one is an input, and a text given
 with @code{t} as the third argument is not kept:
 @example
-(comint-run "cat" (list))
-(comint-send "*cat*" "  spaced  \n")
-(comint-send "*cat*" " ")
+(comint-run "cat" (list))                     ; => "*cat*"
+(comint-send "*cat*" "  spaced  \n")            ; => nil
+(comint-send "*cat*" " ")                       ; => nil
 (buffer-switch "*cat*")
 (comint-history-prev)            ; => " "
 (comint-history-prev)            ; => "  spaced  "
-(comint-send "*cat*" "" t)
+(comint-send "*cat*" "" t)                      ; => nil
 (comint-history-prev)            ; => "  spaced  "
-(comint-send "*cat*" "")
+(comint-send "*cat*" "")                       ; => nil
 (comint-history-prev)            ; => ""
 (comint-history-prev)            ; => " "
 (comint-kill "*cat*")
