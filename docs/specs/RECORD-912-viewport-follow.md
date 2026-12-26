@@ -44,10 +44,16 @@ measure; every log is under `GRADE/912/logs/`.
   the wrap, of the split and of the task list. Corrected: the numbers of the plain buffer (the top
   8, the lines 8 to 30; `24j` to the cursor 31 and the top 9); a frame read in the row of the split
   (its first eleven rows are the lines 3 to 13), so that the row is not read by its own helper
-  alone. Added: a switch of window and back (the fourth row of the issue); `H`, `L` and `M` on the
-  window the keys left; the bar of the tabs; a prompt of `:`; the view of a terminal, where a line
-  takes three rows; the real client in a pseudo-terminal. Ten rows in all. The file:
-  `ffd53c500` (with the code) and `cb8b99542` (the three last).
+  alone. Added: a switch of window and back (the fourth row of the issue);
+  `H`, `L` and `M` on the window the keys left; the bar of the tabs; a prompt of `:`; the view of a terminal,
+  where a line takes three rows; the real client in a pseudo-terminal. Then, before round 1, reading what a
+  walk of the mutants would leave standing: a row under wrap side by side (the COLUMNS of the pane), and four
+  parts in rows there: the lower pane of a split focused (its eleven rows in the frame); a cursor moved by a
+  command, then `H`; the prompt of M-x; a bound of two minutes by row (M-11). Eleven rows in all. The file:
+  `ffd53c500` (with the code), `cb8b99542` (three rows) and `3b78009e7` (the row and the parts).
+  A fault of the row of the switch of window, found there: it made a buffer beside the buffer of the rows
+  and put a text "in it" — into the buffer of the rows, by `buffer-insert` (the buffer made was never the one
+  shown). The row makes no buffer now and says so by its witness.
 - **M-4 The three files of rows of other pieces.** `wire-window-449.test.ts`: its pins moved to the
   top the editor holds (after `40j` the top 18 on the terminal of 23 rows; after `G` 277; under
   wrap the wrapped top) and its header says since when; kept as the engine wrote it.
@@ -59,17 +65,20 @@ measure; every log is under `GRADE/912/logs/`.
   changes a behaviour its piece pinned: each pinned the stale top. At the head `cb8b99542`, each
   alone through `scripts/run-bounded.ts` with a private socket, temp folder and home:
   **13 pass, 58 pass and 49 pass, 0 fail** (`head-wire-window-449.log`, 06:44;
-  `head-capture-size-411.log`, 06:45; `head-markdown-datatable-851.log`, 06:47).
-- **M-5 RED ON MAIN, by name.** The file of the piece (10 rows) run alone on a disposable copy of
-  main `9ef7ce59f` (by `git archive`; the file copied in; the copy's `editor.ts` holds neither name
-  of the piece: `GRADE/912/logs/red-on-main-2.log`, 06:32): **0 pass, 10 fail — every row red.**
-  By what each received: the rows of the plain buffer, of the wrap, of the split and of the switch of
+  `head-capture-size-411.log`, 06:45; `head-markdown-datatable-851.log`, 06:47); the same three at `3b78009e7`
+  (`head2-wire-window-449.log`, `head2-capture-size-411.log`, `head2-markdown-datatable-851.log`, 07:06).
+- **M-5 RED ON MAIN, by name.** The file of the piece (11 rows, as it stands at `3b78009e7`) run alone on a
+  disposable copy of main `9ef7ce59f` (by `git archive`; the file copied in; the copy's `editor.ts` holds
+  neither name of the piece: `GRADE/912/logs/red-on-main-3.log`, 07:01): **0 pass, 11 fail — every row red**,
+  each at its first assertion on the top the editor holds; the row under wrap side by side at the top 0 where
+  it asks 16. With ten rows the same (`red-on-main-2.log`, 06:32: **0 pass, 10 fail**), and with seven
+  (`red-on-main-9ef7ce59f.log`, 06:17: 0 pass, 7 fail). What the ten rows received, read in the second log:
+  the rows of the plain buffer, of the wrap, of the split and of the switch of
   window: the top 0 where the row asks 8, 10, 2 and 2; the bar of the tabs: 0 where it asks 9; the
   prompt: 0 where 8; the view of a terminal: 18 where 33; the task list: `Expected: 67, Received:
   0`; `H`, `L` and `M`: the cursor 0 after `H` (the line 1 of the buffer: the top held at 0); the
   row of the real client at its first `k`: `Expected: "line 14", Received: "line 13"` — the page
   moved under the cursor.
-  A first run of the file with seven rows gave the same: 0 pass, 7 fail (`red-on-main-9ef7ce59f.log`).
 - **M-6 The measure through a real client** (`GRADE/912/probe/measure.test.ts`: a daemon of the
   process on a socket of its own, the real client in a pseudo-terminal of 80 by 24, the keys
   written to its terminal; each line of the script names the tree it ran in and whether the code of
@@ -89,21 +98,32 @@ measure; every log is under `GRADE/912/logs/`.
   still holds the top 0 and its first line 1. A frame keeps its own cursor and its own top
   (`syncEditorToFrame` writes the top of the editor into the frame whose key ran). A top by client
   is out of this piece.
-- **M-8 The file of the piece on the branch, at the head `cb8b99542`.** Alone: **10 pass, 0 fail**
-  (`rows-branch-10.log`, 06:31, 28 s). Under a temp folder of 84 bytes, as long as the one of the
-  wrapper of the unit suite: **10 pass, 0 fail** (`head-rows-longtmp.log`, 06:48, 25 s). The three
-  typechecks at the content of the head: `typecheck:src`, `typecheck:test`, `typecheck` — **exit 0
-  each**.
+- **M-8 The file of the piece on the branch, at the head `3b78009e7`.** Alone: **11 pass, 0 fail**
+  (`rows-branch-12.log`, 06:59, 28 s; the load 151). With ten rows at `cb8b99542`: alone **10 pass, 0 fail**
+  (`rows-branch-10.log`, 06:31) and under a temp folder of 84 bytes, as long as the one of the wrapper of the
+  unit suite, **10 pass, 0 fail** (`head-rows-longtmp.log`, 06:48). The three typechecks at the content of
+  each head: `typecheck:src`, `typecheck:test`, `typecheck` — **exit 0 each** (`typecheck-2-*.log` at
+  `cb8b99542`; `typecheck-4-test.log` at `3b78009e7`).
+- **M-11 The load of the machine while these were measured.** The lock was held from 06:19 by the chain of the
+  end of #869 (its suite), and the load went from 150 to 229. Under it, by `GRADE/912/one-here.ts` (the
+  environment of the account inherited): the file with ten rows under a temp folder of 133 bytes: **7 pass,
+  3 fail — the three by TIME** (`round-1-long.log`, 06:50: `this test timed out after 5000ms`, the rows of
+  `H`, `L` and `M`, of the bar of the tabs and of the prompt, 5.6 to 12.1 s); `markdown-datatable-851`:
+  **47 pass, 2 fail** (`round-1-unit.log`: its row `Home and End … C-l`, red by the same bound of bun at
+  5.2 s, and a row of the real path at a number). Run again by hand with a bound of ten minutes and a private
+  trio under the same load: the file **11 pass, 0 fail** once its rows named a bound of two minutes each,
+  and the three files of M-4 **13, 58 and 49 pass, 0 fail** (07:06, the load 149). A row red by its own bound
+  under a load is no fault (docs/learnings.md). The file of #851 keeps the bound of bun for that row: it is
+  not of this piece to move.
 - **M-9 The neighbours — not yet run when round 1 began.** The files of rows that read the top of
   the viewport are 64 (`rg -l 'viewport-top-get\|viewportTop\|getVisibleViewportTop\|getWrappedViewportTop'
   test/unit --glob '*.test.ts'`): a list of more than twenty test files is heavy (rules/machine.md
   1) and goes through one take of the lock. Their runs and what they said are written under the
   round that follows them.
-- **M-10 The diff of the piece against main `9ef7ce59f`** (`git diff --stat 9ef7ce59f..cb8b99542`):
-  six files (`git diff --numstat`): `src/editor/editor.ts` (+23 −4),
-  `src/frontend/render/horizontal-scroll.ts` (+22), `test/unit/viewport-follow-912.test.ts` (new,
-  420 lines), and the three files of rows of M-4: `wire-window-449.test.ts` (+15 −10),
-  `capture-size-411.test.ts` (+9 −6), `markdown-datatable-851.test.ts` (+8 −3). No file of T-Lisp.
+- **M-10 The diff of the piece against main `9ef7ce59f`** (`git diff --numstat 9ef7ce59f..cb8b99542`):
+  six files — `src/editor/editor.ts` (+23 −4), `src/frontend/render/horizontal-scroll.ts` (+22),
+  `test/unit/viewport-follow-912.test.ts` (new), and the three files of rows of M-4: `wire-window-449.test.ts`
+  (+15 −10), `capture-size-411.test.ts` (+9 −6), `markdown-datatable-851.test.ts` (+8 −3). No file of T-Lisp.
 
 ## Evidence (written once, at the end)
 
