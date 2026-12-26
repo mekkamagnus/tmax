@@ -242,15 +242,102 @@ not heavy and no lock was taken.
   `after-r1-4.out`): a log is named for the run that is started, after a look at the names that are taken.
 - **Tokens (bytes / 4):** prompt 11588, spec 3293, summary 2517, verdict 1155, coach 0.
 
-## The end — (not run: the walk of the mutants, the chain, the landing)
+## The end — 2026-12-27 (the walk of the mutants, the chain, the runs alone, the landing)
+
+Every log is under `GRADE/931/` (not committed). Each number is read from its log.
+
+- **The heads.** The walk and the chain ran on `0fab8f152`, the head after round 1 and its fixes. Two commits came
+  after them and before the runs alone: `8813bd87b` (`test(help): two rows of the pages move with the word
+  completion …`) and `8ea6bf064` (the decisions of the user in the spec). Neither touches the code, a manual or a
+  row of the piece: the walk is not made again (its files of rows and its files of mutants are as they were), and
+  the two rows that moved are read alone below.
+- **The walker was proven first** (`logs/mutations-trial-1/`, 2026-12-26 at 21:59, a disposable copy of
+  `3979ea168`): the control green in its four files (23, 4, 46 and 18 rows); the mutant `A1` killed by three rows.
+- **The walk `w1`** (under one take, 00:19:11 to 00:51:45; `landing/w1-walk.log`, `logs/mutations-w1/`): the
+  control green in the four files (25, 4, 46 and 18 rows); **every mutant killed, 33 of 33**. The list is
+  `GRADE/931/mutants-list.ts`: A 1 to A 5 (the match of the words), B 1 to B 5 (the buffers of T-Lisp), C 1 to C 4
+  (the sources and the tables), D 1 to D 5 (the word before the cursor), S 1 to S 8 (the primitive), T 1 to T 6
+  (the texts; T 4 to T 6 were added after round 1, for the rows W-12 and W-13). **The logs were read again by
+  `GRADE/931/read-walk.ts w1`, independently of what the runner said:** 106 runs (4 of the control, 102 of the
+  mutants), none not whole, none not loaded, no timeout, and every red name the title of a row of one of the four
+  files; each mutant has a run that ended whole, in an editor whose bindings loaded, with a red row. The fewest
+  rows that kill a mutant is 1 (A 4, D 3, D 4, D 5, S 1, S 2, S 5, S 6, T 1, T 2, T 4, T 5, T 6); the most is 31
+  (B 1). The disposable copy is gone after the walk; the worktree was never dirtied.
+- **The chain `c1`** (under one take, 00:51:45 to 01:50:25; `landing/c1-chain.log`; the load was under 10 when it
+  began). Each step is read from ITS OWN log:
+  - **The sweep** (`landing/c1-sweep.log`, 00:51:45 to 00:58:52): **71 passed, 1 failed** (425.74 s); its last
+    line is `# exit 1`.
+  - **The full unit suite** (`landing/c1-suite.log`, 00:58:52 to 01:48:43): **10,780 pass, 33 fail, 10 skip, 1
+    todo; 10,824 rows across 531 files in 2,990 s**; its last line is `# exit 1`.
+  - **The typechecks** (01:48:43 to 01:49:47): `landing/c1-typecheck-typecheck:src.log`,
+    `-typecheck:test.log` and `-typecheck.log`, each `typecheck … exit 0` in the log of the chain.
+  - **The compare by name** (`landing/c1-compare.log`): the baseline of main `f87d1ea52`, the nearest ancestor of
+    `1652d5ebd` that has one; the tree of the runs alone a REAL clone at that sha, its head printed in the log of
+    the chain (`the tree of the compare: …/l931m/m; its HEAD f87d1ea527b41308d1aaeabcb21b3cd6828b6eea`). **20 AS ON
+    MAIN, 13 NEW, 13 GONE**; 14 names ran alone on the tree of main: 1 red there too (the daily note of #374: AS ON
+    MAIN, ALONE), 12 green there, and 2 could not be matched by their pattern on that tree.
+- **The sweep's one failure is #344** (open since 2026-11-24): `eval-47-tabs-viewport-misc.yaml`, the step `when
+  run inside the tmax repo the github remote resolves`. `browse-git-github-remote` reads the `config` of the folder
+  a linked worktree's `.git` names, which is not there. The same step failed in the sweep of #907 (71 passed, 1
+  failed) and in those of the tab of #811, and #907 landed with it; this piece touches nothing of that function. The
+  playbook alone in this worktree and alone in a plain clone of main `1652d5ebd` whose origin is the GitHub URL:
+  (written when the run `a2` has ended).
+- **The 13 GONE** are names red in the baseline of `f87d1ea52` and green in the suite of the branch (rows of the
+  real client, of the REPL and of the hscroll among them): a baseline is a measure under its own load, not a gate.
+- **The 33 red of the suite, by name:**
+  - **20 AS ON MAIN:** 19 in the baseline of `f87d1ea52` (among them the two rows of the boundaries of the modules
+    of Markdown) and the daily note of #374, red alone on the tree of main too.
+  - **2 are the piece's own, and they are moved** (`8813bd87b`): `SPEC-428 S-7 and S-8 … S-8 the page of
+    apropos-documentation for `form` is the record of main and fourteen rows` and `… S-8 of the 47 pages of the
+    record of main …`, both in `test/unit/special-forms-428.test.ts`. Red in the suite (the first by `same: false`
+    at its line 750: the page has one row more than the record, `[cap-source-words]`, whose docstring says "the
+    list form of the dynamic abbreviation"; the second at its line 884: the page of `helpgrep-run defun` holds one
+    line of the manual more, the paragraph of the names offered being wrapped again); red alone on the branch
+    (`logs/alone-c1-1.log`: 17 pass, 2 fail); green alone on the tree of main (the compare: exit 0, twice). The
+    first row is in the map of the rows of #851 with the first line of its docstring read from the module by
+    `GRADE/931/probes/fix-428.ts`; the second line is read apart in the chain of the replaces, as those of #805 and
+    of #839. **After the move the file is green alone: 19 pass, 0 fail** (`logs/fix-428-3.log`); the typecheck of
+    the tests after it: `typecheck-test-7.log`, exit 0.
+  - **11 are rows of the real client or of time.** Nine were GREEN ALONE ON THE TREE OF MAIN under the lock (the
+    compare): `#301 … the banner is drawn over a minibuffer with a candidate list`; `#426 … THE PROOF (M10) …` and
+    `#426 … on the page of a function of TypeScript …`; `#497 … tab-ts4-zl …` and `#497 … wrap-after-scroll …`;
+    `#807 piece 2 … the pause is the delay`; `#839 piece 3, item 5 … C-12 c the workspace holds the lines of the
+    value …`; `#840 … the budget > on the synthetic buffer the recolour of the edited line …`; `RemoteEditor
+    socket-drop fail-fast … on socket close, isConnected -> false …`. Two the compare could not match by its
+    pattern on that tree, so their run alone was not made there: `#208 … a filter that throws … (attempt 2)` and
+    `#807 piece 2 … the session: a stale C-/ closes the popup of its own frame …` (a row of the file that is this
+    piece's neighbour). On the branch, under the lock: (written when the run `a2` has ended); the two that were not
+    matched, alone on a copy of main `1652d5ebd`: (the same run).
+- **A fault of the tab, found by the chain.** `special-forms-428.test.ts` was in the list of forty of the handoff
+  and among the twenty-two the tab set aside (M-8) as naming the popup at a point alone or the word otherwise. Two
+  of its rows count what this piece adds. The tab had cut the list by a word the files name; a list of neighbours
+  is cut by what the rows READ, and a row that counts pages, rows of documentation or matches of a word in the
+  manuals reads every piece that adds a name or wraps a paragraph. The full suite under the lock found what the cut
+  had hidden; the lesson 12 of `docs/learnings.md` says less than this, and the end of this piece says it here.
+- **Without the lock, under a load of 100, the same nine files "alone" say nothing** (`logs/alone-c1-1.log`,
+  01:53 to 02:07: the chain of `COMINT908` held the lock and ran its suite): red by OTHER rows than in the suite
+  (the real client of #301: 7 red there, 1 in the suite; the hscroll of #497: 3 there, 2). A row of time is red by
+  its own bound under a load, whichever the code; the runs alone that count are made under the lock (`a2`: it was
+  first queued as `a1` at 02:09 and its waiter was stopped by its pid at 02:11, before it took the lock, to add the
+  two files on a copy of main; `landing/a1-alone.log` ends `take exit 143`).
 
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
 make is written `none`, with its reason in a clause.
 
-- **Full unit suite:** (not run yet).
-- **Sweep:** (not run yet).
-- **Mutations:** (not run yet).
-- **Typechecks:** (run again on the head of a round).
-- **Landing:** (not yet).
+- **Full unit suite:** once under the lock, on `0fab8f152` (2026-12-27, 00:58:52 to 01:48:43;
+  `GRADE/931/landing/c1-suite.log`): 10,780 pass, 33 fail, 10 skip, 1 todo, 10,824 rows across 531 files in
+  2,990 s. The 33 by name: 20 AS ON MAIN; 2 the piece's own rows, moved by `8813bd87b` and green alone after; 11
+  rows of the real client or of time, nine of them green alone on the tree of main (the compare), and (written when
+  the run `a2` has ended). Read in "The end".
+- **Sweep:** once under the lock, on `0fab8f152` (00:51:45 to 00:58:52; `landing/c1-sweep.log`): 71 passed, 1
+  failed. The failure is #344, red from any linked worktree; the playbook alone in a plain clone of main: (written
+  when the run `a1` has ended).
+- **Mutations:** **33 of 33 killed by rows** on `0fab8f152` (`logs/mutations-w1/`, 00:19:11 to 00:51:45; read
+  again by `read-walk.ts`): every kill is a red row in a run that ended whole, with the bindings loaded and no
+  timeout; the fewest rows that kill a mutant is 1, the most 31.
+- **Typechecks:** on the head of round 1 (`typecheck-src-3`, `-test-3`, `-whole-4`), after its fixes
+  (`typecheck-src-4`, `-test-6`), after the two rows that moved (`typecheck-test-7`), and under the chain on
+  `0fab8f152` (the three, 01:48:43 to 01:49:47): exit 0 each.
+- **Landing:** (written at the landing).
