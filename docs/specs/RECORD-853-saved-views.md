@@ -14,7 +14,18 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-18 | MAJOR | Every line under Evidence reads "(to come)": the walk of the mutants, the full unit suite and the sweep are not run; the three typechecks ran with no exit code written | open: the runs of the end, at 9 |
+| F-2 | 1 | C-3 | MINOR | The guard of the code `t` asked `fboundp` alone: a builtin passed (`tcar:View: `) and a number threw the error of `fboundp`; neither named the command and the table | fixed after round 1 |
+| F-3 | 1 | C-6 | MINOR | A filter standing on a view none of whose blocks selects a task kept the line of the view, which C-6 did not say; no row pressed the case | fixed after round 1 |
+| F-4 | 1 | C-8 | MINOR | No row pressed Tab or Space on a row of the second block, nor did the playbook | fixed after round 1 |
+| F-5 | 1 | C-10 | MINOR | Three of the four ways back of the rule of the cursor had no row | fixed after round 1 |
+| F-6 | 1 | C-11 | MINOR | The row of the buffer with no state behind it pressed no `j` and no `k` before `g` | fixed after round 1 |
+| F-7 | 1 | C-5 | MINOR | The face `help-heading` of a header was read in the editor of the process alone: the playbook stripped every colour of the screen | fixed after round 1 |
+| F-8 | 1 | C-14 | MINOR | The manual said "a view of one block draws no header" twice and never said the rule of Q-10 (the blocks counted are those the view defines) | fixed after round 1 |
+| F-9 | 1 | C-4; Q-14 | MINOR | The count of the title line is the count of the scan, not of the rows of the view: a view whose block selects nothing says `(7 tasks)` | answered in the spec (Q-14): the count of the scan |
+| F-10 | 1 | C-13 | MINOR | The census of the spec said 15 functions in the module of M-x at the head; it holds 17 then, 18 after the fix | fixed after round 1 |
+| F-11 | 1 | C-17 | MINOR | M-14 says every row is red on main and stops there: by their first errors 32 of the 38 are red at the setup, where the views of the fixture are defined, and their body is never reached | fixed after round 1 (M-24) |
+| F-12 | 1 | C-1 | MINOR | A run with a hyphen in the match string of a block is one tag only while the scan knows it: the meaning of a block can change with what the files hold | answered in the spec (Q-18) |
 
 ## Measured before round 1
 
@@ -159,9 +170,47 @@ text taken for a list of lines; an insert into a buffer read-only) and prove not
 - **M-23 A correction of M-22.** M-22 says that the rebase was made "at 18:40": the hour was written before the clock
   was read. The clock read 18:28 after the push of the rebased branch: the rebase was made at about 18:26.
 
-## Round 1
+- **M-24 A correction of M-14 (finding 11 of round 1).** M-14 says that the 38 rows of the file are red on main `9f819d8b4`; it does
+  not say WHERE each is red. Read again in `GRADE/853/red-on-main.txt`, by the first error of each row: 28 are red at the setup that
+  defines the views of the fixture (`markdown-datatable-define-view "gtd" "GTD"`), 4 at another setup that defines a view (rows 16,
+  17, 19, 22): 32 of the 38 never reach their body on main. Six are red in their body: 2 (`markdown-datatable-view-of`), 8 (the parse of
+  the code `t`), 10 (the message that names the table), 14 (`markdown-datatable-buffer-name-of`), 21 (the default view asked by its
+  name) and 38 (the section of the manual). THE GUARD is row 20, red at the setup by design (M-14 says so). So the red on main proves
+  that every row needs what the piece adds; for 32 rows it proves no more, and what they pin is read by the walk of the mutants at the
+  end (each mutant killed by the rows that see its behaviour).
+- **M-25 The second rebase.** On 2026-12-26 at 19:29 the branch was rebased on `origin/main` `1652d5ebd`: main had moved by the landing of
+  #907 (the prompt of the tags, sixteen commits), whose delta SHARES files of code with the piece: `datatable.tlisp`, the frozen
+  inventory, the manual and its `.info`, `command-docstrings-429`, `tlisp-repl-393`, the rows and the playbooks of #860 and #900. So the
+  lighter set is NOT the tab's: the whole chain runs on the rebased head. Four files conflicted in the commit of the code: the export of
+  the module (both lists kept: the annotator of #907, the five names of the piece), the two inventories (the callables 1834 on main, 1840
+  at the head; the row S-4 of `command-docstrings-429` counts the 1840) and `tmax.info` (the file of main taken and built again from the
+  merged source by `makeinfo --no-split`). The frozen inventory holds 423 names (395 on the new main, 418 at the first head). The commits
+  renamed: `fb1827bfa` → `660f267b0`, `c06725df3` → `017034490`, `a2106fa1e` → `cfcfb47be`, `533541b9f` → `3141cb66b`,
+  `0943031b7` → `3839a6bf2`, `56824e8a4` → `280943c2a`. The playbook of #907 opened the view with ONE Enter: on the rebased tree it is
+  red (`GRADE/853/logs/e2e-r2-907-red.log`: "expected the view") and green with the Enter of the prompt of the view (`e2e-r2-907.log`); the
+  unit file of #907 opens the view by a call in code and asks nothing: 38 pass (`rebase2-907.log`), as the file of the piece (38 pass).
 
-(not yet)
+## Round 1 — 2026-12-26
+
+- **Head:** `56824e8a4` (before the second rebase; since M-25: `280943c2a`). **Grader:** glm-5.4[1m] (headless, read only; `GRADE/853/round-1/grade.log`: start 19:07:09, end 19:18:06, exit 0).
+- **The evidence of the live half, on that head** (`GRADE/853/logs/round-1-*.log`, one take of the lock 18:57:59 to 19:05:22, the load of the machine 6 to 13): the three typechecks exit 0 (`round-1-typecheck-src.log`, `-test.log`, `round-1-typecheck.log`, run by hand at 18:56); 21 unit files, each alone through `scripts/run-bounded.ts`: every one exit 0 (`round-1-unit.log`: the file of the piece 38 pass, then 826 55, 851 49, 852 31, 860 51, 862 72, 900 31, tags-840 52; `round-1-papers.log`: 23, 25, 7, 12, 32, 15, 19, 17, 9, 28, 6, 6, 3); the file of the piece once under a temp folder of 133 bytes: 38 pass (`round-1-long-853.log`); the seven playbooks, each 1 passed (`round-1-e2e-853.log`, `-826`, `-851`, `-852`, `-860`, `-862`, `-900`). `GRADE/853/round-1/SUMMARY.md` is read from those logs by `summarize.ts 1`.
+- **Verdict:** C-1 to C-17 MET (eleven with a finding MINOR); C-18 NOT MET — its runs are not made. `GRADE: 8/10`.
+- **Coach:** glm-5.4[1m] (`GRADE/853/round-1/coach.log`: start 19:18:19, end 19:27:30): twelve lines by finding and three MEMBER (C-11: `R`, `Tab` and `Space` in the buffer without a state; C-2: the selection of the prompt at its start; C-4: no numbers of lines).
+- **Classes:** a guard that asks less than the criterion says (F-2: the code); a criterion that says less than the code does, on a case no row presses (F-3); keys and ways of a rule a criterion names with no row (F-4, F-5, F-6, MEMBER-1, MEMBER-2, MEMBER-3); a measure read where the criterion does not put it (F-7); a sentence of the manual said twice and a rule not said (F-8); papers not read again at the head (F-10, F-11); points for the user asked again (F-9, F-12).
+- **Fix after round 1 (the tab), on the tree rebased by M-25:**
+  - F-2: `interactive-spec-table-bound-p` asks three things of the text before the colon: it reads as ONE symbol (`symbolp`, and `symbol-name` gives the text back), a function is bound under it, and a module of the editor exports it (`interactive-spec-table-exported-p`, over `module-list`). The refusal says "names a completion table that no module exports". A builtin, a function the init file alone defines and a number are the error at the call now, naming the command and the table: the row was RED before the fix (`GRADE/853/logs/r1-fix-1.log`: `car requires exactly 1 argument`). Q-19 says so. The commit `48df076a5`.
+  - F-3: the sentence of C-6 (`52e481a1e`); the row pins the lines of the view `waiting` under the filter `doing` (`Filter: doing (0 of 0 tasks)`).
+  - F-4: a row presses Space then Tab on `note.md:0` in the second block of `both`: the other window holds that file on its heading; after Space the cursor is on the first line of the same task, as the view is drawn in the narrower window; after Tab the buffer current is the file. A first draft of the row went BACK to the view and read line 8: the turn redraws the view at the width of its half window and the rows wrap (`GRADE/853/logs/probe-tab-853b.log`); the row reads the line of the task by its rows, not a number.
+  - F-5: a row presses `t` three times in `both`: the task keeps one block (the cursor on its one row: 6), leaves the view from the second row of the list (the cursor on the row at the same place: 6), leaves it from the last row (the cursor on the first row: 3). Two expectations of mine were wrong before the right ones (`r1-fix-2.log`, `r1-fix-3.log`, `r1-fix-4.log`): the place of the cursor was counted from 1, not from 2; the last row was `daily.md:2`. The code was right each time.
+  - F-6 and MEMBER-1: the row of the buffer without a state presses `j` and `k` on line 0 and on the stale header, then `R`, `Tab` and Space: the cursor does not move, no prompt opens, no window is split, the status is `No task on this line`, and the files of the folder are compared before and after.
+  - F-7: the playbook keeps a capture with its colours (`datatable-853-gtd-colours.json`) and reads that the lines of the view which carry bold are its three headers, in their order (`9c53dff78`).
+  - F-8: the manual says the rule of the header once, and that the rule counts the blocks the view defines; the row of the manual reads the phrase; the `.info` built again (`d829f3430`).
+  - F-9 and F-12: answered under Open, Q-14 (the count in the title line) and Q-18 (`e2f505b9d`); Q-19 is added with them.
+  - F-10: the census of the spec (`692dc3577`): 18 functions at the head.
+  - F-11: the line M-24.
+  - MEMBER-2 and MEMBER-3: the selection of the prompt of the view is -1 at its start and 0 (`tasks`) after the arrow down; `line-numbers` is not among the minor modes active in `*Datatable: gtd*`.
+  - **The file of the piece holds 41 rows; green at `48df076a5` with the manual** (`GRADE/853/logs/r1-fix-5.log`: 41 pass, then `r1-fix-manual2.log`: 41 pass). The playbook of the piece with its capture: 1 passed (`e2e-r1-fix-853c.log`). The three typechecks after the fix: exit 0 (`r1-fix-typecheck-src.log`, `r1-fix-typecheck-test2.log`, `r1-fix-typecheck-whole.log`).
+- **Tokens (bytes / 4):** prompt 16075, spec 6821, verdict 1920, coach 2861 (its prompt 9920).
 
 ## Evidence (written once, at the end)
 
