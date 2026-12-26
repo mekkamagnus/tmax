@@ -435,7 +435,8 @@ describe("#907: the row none clears every tag (C-3); the answer, read (C-8)", ()
     for (const text of ["n", "no", "non", "none", "todo n", "todo ne", "todo on"]) {
       expect(tRows(ed, text).at(-1)?.display, text).toBe(NONE);
     }
-    for (const text of ["todo ta", "todo a", "todo x", "todo r", "NONE", "None"]) {
+    // the row is offered for the word AS TYPED, case-sensitive, as its row spells it: another case is no match
+    for (const text of ["todo ta", "todo a", "todo x", "todo r", "NONE", "None", "Non", "NON", "nonE", "todo Non", "nOn"]) {
       expect(tRows(ed, text).map((one) => one.display), text).not.toContain(NONE);
     }
     // the table alone writes no annotation: the annotator of its category answers it through the session
@@ -590,7 +591,7 @@ describe("#907: the row none clears every tag (C-3); the answer, read (C-8)", ()
   });
 
   test("none is read as its row spells it: NONE and None typed are TAGS as any new word, and the list under them holds no row none; non spells part of the row (it is offered), and taken with the cursor on no row it is a tag too", async () => {
-    for (const word of ["NONE", "None"]) {
+    for (const word of ["NONE", "None", "Non", "NON", "nonE"]) {
       // a fresh fixture by word: once NONE is written, the completion of a later prompt offers it for None
       writeFixture();
       const ed = await editor();
@@ -754,6 +755,23 @@ describe("#907: Tab toggles; a tag already in the input is marked chosen (C-4)",
     await times(ed, "Down", 6);
     await ed.handleKey("Tab");
     expect(input(ed)).toBe("todo");
+  });
+
+  test("a hash typed before a word that is not the last does not count: the word is chosen, and Tab takes it out with its hash", async () => {
+    const ed = await editor();
+    open(ed);
+    await ask(ed);
+    await clear(ed);
+    await type(ed, "todo #NEXT tmax");
+    expect(annotated(ed).filter(([, mark]) => mark === "chosen")).toEqual([["todo", "chosen"], ["next", "chosen"], ["tmax", "chosen"]]);
+    await times(ed, "Down", 2); // next is the second row
+    await ed.handleKey("Tab");
+    expect(input(ed)).toBe("todo tmax");
+    expect(annotated(ed).filter(([, mark]) => mark === "chosen")).toEqual([["todo", "chosen"], ["tmax", "chosen"]]);
+    // a hash alone before the last word is no word: the last word alone is chosen
+    await clear(ed);
+    await type(ed, "# tmax");
+    expect(annotated(ed).filter(([, mark]) => mark === "chosen")).toEqual([["tmax", "chosen"]]);
   });
 
   test("Enter does NOT take a tag out: with a chosen tag under the cursor it writes the tags the heading already has; Tab then Enter writes the words without the tag taken out", async () => {
@@ -934,6 +952,17 @@ describe("#907: the door of the minibuffer reads the insert of a candidate (C-6)
     // the table gives the key to a toggling candidate alone
     expect(tRows(ed, "todo tmax").filter((one) => one.keys.includes("insert")).map((one) => one.display)).toEqual(["todo", "tmax"]);
     expect(tRows(ed, "todo tmax").filter((one) => !one.keys.includes("insert")).every((one) => one.insert === null)).toBe(true);
+  });
+
+  test("the command keeps its docstring on the new rule: it names the whole list under an empty input, the mark chosen, Tab that toggles, the last row none, and Enter on an empty input that writes nothing", async () => {
+    const ed = await editor();
+    open(ed);
+    // the page of the function is a hashmap; its field `docstring` holds the docstring
+    const doc = String(js(ed, '(hashmap-get (describe-function-data "markdown-datatable-edit-tags") "docstring")'));
+    expect(doc).not.toBe("null");
+    for (const words of ["the whole list is under an empty input", "marked chosen", "Tab toggles the tag under the cursor", "the last row, none, clears every tag", "Enter on an empty input writes nothing"]) {
+      expect(doc, words).toContain(words);
+    }
   });
 });
 
