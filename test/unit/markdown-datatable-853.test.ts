@@ -924,7 +924,8 @@ describe("#853: the manual (C-14)", () => {
       "@code{*Datatable: gtd*}",
       "the header of the block and, in parentheses, how many rows it draws",
       "A block that selects no task is not drawn",
-      "a view of one block draws no header",
+      "A view of one block draws no header",
+      "The rule counts the blocks the view defines, not those that draw a row",
       "the filter applies inside every block",
       "Several views can be open at once",
     ]) {
