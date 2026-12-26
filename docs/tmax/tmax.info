@@ -811,6 +811,7 @@ commands.
 * Mode Detection::         How tmax chooses a mode automatically.
 * Buffers of the Tools::   The modes of the buffers that open on no file.
 * The Buffer of the REPL::  The live prompt of T-Lisp.
+* The Prompt Buffer of a Program::  The buffer of Python or of Node: Enter sends, M-p recalls.
 * Pages of Help::           The page of help, its source, helpgrep, Info, a man page.
 * Minor Modes::            Optional behaviors layered on a major mode.
 
@@ -1565,7 +1566,7 @@ not the one the list showed any more, the list is read again and the
 status line says ‘Stagehand: stash list changed — reselect’.
 
 
-File: tmax.info,  Node: The Buffer of the REPL,  Next: Pages of Help,  Prev: Buffers of the Tools,  Up: Major Modes
+File: tmax.info,  Node: The Buffer of the REPL,  Next: The Prompt Buffer of a Program,  Prev: Buffers of the Tools,  Up: Major Modes
 
 6.5 The Buffer of the REPL
 ==========================
@@ -1728,9 +1729,77 @@ line.  The lines of such a value are lines of the buffer like the
 others: ‘C-l’ removes them, and a workspace saves them.
 
 
-File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The Buffer of the REPL,  Up: Major Modes
+File: tmax.info,  Node: The Prompt Buffer of a Program,  Next: Pages of Help,  Prev: The Buffer of the REPL,  Up: Major Modes
 
-6.6 The Modes of the Pages of Help
+6.6 The Prompt Buffer of a Program
+==================================
+
+‘M-x’ ‘run-python’ starts Python and shows its buffer, ‘*python-repl*’;
+‘M-x’ ‘run-node’ starts Node.js and shows its buffer, ‘*node-repl*’.  A
+buffer of a program is in the major mode ‘comint-mode’.  The editor is
+then in the insert state, the cursor on the input line: the last line of
+the buffer, empty when the buffer opens.  What you type goes on the
+input line, and ‘RET’ sends it to the program.  What the program writes
+goes into the buffer above the input line, and the cursor stays on the
+input line, after what you typed.  The lines above the input are the
+transcript: what the program wrote and the inputs you sent.  A line of
+the transcript keeps its text: a command that would change one is
+refused, and the status line gives the reason.  What was sent never
+comes back with ‘u’.  ‘M-x’ ‘comint-mode’ puts the buffer that is
+current in this mode.
+
+   Node.js started with no file is not a REPL on the pipe the editor
+gives it: its buffer stays empty.
+
+   With Python the prompt ‘>>> ’ does not reach the buffer before the
+first interrupt: the inputs you sent and the answers of Python stand
+alone, and the prompts held back arrive on one line with the first line
+of a traceback.  Python runs a compound statement (a ‘for’, a ‘def’, an
+‘if’) only after a line with nothing on it reaches it, written on one
+line or on several; on an empty input line ‘RET’ sends nothing, so such
+a block does not run from this buffer, and ‘C-c C-c’ ends it with
+‘KeyboardInterrupt’ without running it.
+
+   The keys in the normal state:
+
+‘RET’
+     With the cursor on a line of the transcript, put a copy of that
+     line at the input line, the cursor on the input
+     (‘comint-copy-input’): nothing is sent.  With the cursor on the
+     input, the input is sent.
+‘M-p’
+     Put at the input line the input before the one shown, from the
+     history of the inputs of the buffer (‘comint-prev-input’), and go
+     to the input line.  Before the first input nothing changes.
+‘M-n’
+     Put at the input line the input after the one shown, from the same
+     history (‘comint-next-input’); after the last input, the input
+     typed before the first ‘M-p’ comes back, then nothing changes.
+‘C-c C-c’
+     Interrupt the program (‘comint-interrupt’): with Python,
+     ‘KeyboardInterrupt’ is written in the buffer and the program goes
+     on.
+
+   The keys in the ‘insert’ state:
+
+‘RET’
+     Send the input to the program (‘comint-send-input’): the input
+     becomes a line of the transcript, the answer of the program is
+     written under it, and a new empty input line opens with the cursor
+     at its start.  An empty input sends nothing.  When the program has
+     exited nothing is sent and the status line says so.
+‘C-j’
+     Add a line to the input (‘buffer-insert’).  A line the program
+     writes goes above the input, whatever was typed on it.
+
+   ‘M-p’, ‘M-n’ and ‘C-c C-c’ act in the insert state too.  ‘ESC’ goes
+to the normal state, as in any buffer; ‘G’ then ‘A’ come back to the end
+of the input line.
+
+
+File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The Prompt Buffer of a Program,  Up: Major Modes
+
+6.7 The Modes of the Pages of Help
 ==================================
 
 The commands of help write what they show in buffers that open on no
@@ -1741,7 +1810,7 @@ keys told here; every other key is the key of the normal state that it
 is in any buffer.  A command is named by its short name; in the code its
 name begins with the name of its module.
 
-6.6.1 The Page of Help
+6.7.1 The Page of Help
 ----------------------
 
 ‘SPC h f’ asks ‘Describe function: ’ and shows the page of a function in
@@ -1822,7 +1891,7 @@ of a mode or of a key is in the major mode ‘help’.
      page by ‘RET’ does not change that buffer: one ‘q’ leaves the help.
      The history of this visit is cleared.
 
-6.6.2 The Source of a Definition
+6.7.2 The Source of a Definition
 --------------------------------
 
 On the page of a function defined in T-Lisp, ‘s’ opens the text that was
@@ -1845,7 +1914,7 @@ name is taken.
      from the first line it was shown from, or ‘*scratch*’ when that
      page is gone; the status line is cleared (read in the code).
 
-6.6.3 The Results of Helpgrep
+6.7.3 The Results of Helpgrep
 -----------------------------
 
 ‘M-x’ ‘helpgrep’ asks ‘Helpgrep (regex): ’ for a regular expression and
@@ -1868,7 +1937,7 @@ normal state in any buffer: it begins the recording of a macro and
 leaves nothing.  A page of help opened from there, and ‘l’ pressed on
 it, shows the page of helpgrep again, with the keys of the page of help.
 
-6.6.4 The Reader of Info
+6.7.4 The Reader of Info
 ------------------------
 
 ‘M-x’ ‘info’ opens the manual of tmax in ‘*Info*’, at its node ‘Top’;
@@ -1940,7 +2009,7 @@ line says ‘info: no manual named 'NAME' (manuals: MANUALS)’; at the
 prompt of ‘d’ that name is not told apart, and the file of the manual so
 named is looked for (read in the code).
 
-6.6.5 The Page of a Man Page
+6.7.5 The Page of a Man Page
 ----------------------------
 
 ‘K’ opens the man page of the word under the cursor (‘man’), in any
@@ -1988,7 +2057,7 @@ section header.
 
 File: tmax.info,  Node: Minor Modes,  Prev: Pages of Help,  Up: Major Modes
 
-6.7 Minor Modes
+6.8 Minor Modes
 ===============
 
 Minor modes layer optional behavior on top of a major mode.  Notable
@@ -2003,16 +2072,13 @@ shipped minor modes:
      expands it into a multi-line template with ‘$1’/‘{1:default}’
      fill-in fields and a ‘$0’ final position.  Templates are plain-text
      files under ‘~/.config/tmax/snippets/<mode>/’.
-‘comint-mode’
-     A generalized command interpreter for running REPLs and build tools
-     (‘run-node’, ‘run-python’, ...) in an editor buffer, with an
-     input/edit region at the bottom, accumulating output above, and
-     ‘M-p’/ ‘M-n’ history.
 
    Separately, ‘terminal-mode’ runs a full PTY-backed interactive shell
 (‘(shell)’), and ‘project-mode’ adds project-root detection and
 project-wide file search/dired commands (‘SPC p f’, ‘SPC p s’, ‘SPC p
-d’).
+d’).  The buffer of a program started with ‘run-python’ or ‘run-node’
+has a mode of its own, ‘comint-mode’, told with its keys in *note The
+Prompt Buffer of a Program::.
 
 
 File: tmax.info,  Node: Key Bindings,  Next: Operators and Text Objects,  Prev: Major Modes,  Up: Top
@@ -6416,7 +6482,10 @@ Index
                                                              (line   54)
 * clipboard:                             Kill Ring.          (line    6)
 * code blocks, markdown:                 Markdown.           (line  395)
-* comint-mode:                           Minor Modes.        (line   19)
+* comint:                                The Prompt Buffer of a Program.
+                                                             (line    6)
+* comint-mode:                           The Prompt Buffer of a Program.
+                                                             (line    6)
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
@@ -6591,6 +6660,8 @@ Index
 * progn:                                 Configuration.      (line  257)
 * protocol:                              Daemon/Client Architecture.
                                                              (line   88)
+* Python REPL:                           The Prompt Buffer of a Program.
+                                                             (line    6)
 * q:                                     Configuration.      (line  105)
 * quasiquote:                            Configuration.      (line  265)
 * query-replace:                         Search and Replace. (line   27)
@@ -6609,6 +6680,10 @@ Index
 * replace:                               Search and Replace. (line    6)
 * replace <1>:                           Search and Replace. (line   27)
 * replace-yes:                           Search and Replace. (line   27)
+* run-node:                              The Prompt Buffer of a Program.
+                                                             (line    6)
+* run-python:                            The Prompt Buffer of a Program.
+                                                             (line    6)
 * save-as mode detection:                Mode Detection.     (line   38)
 * saving:                                Basic Usage.        (line   29)
 * scratch buffer:                        Built-in Major Modes.
@@ -6724,32 +6799,33 @@ Node: The View of a Terminal23816
 Node: The List of the Agents26246
 Node: The Buffer of the Agents28916
 Node: Major Modes31817
-Node: Built-in Major Modes32723
-Node: The Index of a Buffer40199
-Node: Mode Detection41195
-Node: Buffers of the Tools44101
-Node: The Buffer of the REPL73634
-Node: Pages of Help82851
-Node: Minor Modes96660
-Node: Key Bindings97853
-Node: Operators and Text Objects210338
-Node: Search and Replace212660
-Node: Kill Ring214254
-Node: Buffer Management216025
-Node: Dired218885
-Node: Markdown225462
-Node: The Markdown Datatable257427
-Node: The filter of the view265524
-Node: The edit of the tags268755
-Node: The marks of the view272708
-Node: The refile274203
-Node: The ADW View279826
-Node: Configuration286737
-Node: Plugin System294484
-Node: Frontends296684
-Node: Troubleshooting298758
-Node: Command Reference301227
-Node: Index307841
+Node: Built-in Major Modes32818
+Node: The Index of a Buffer40294
+Node: Mode Detection41290
+Node: Buffers of the Tools44196
+Node: The Buffer of the REPL73729
+Node: The Prompt Buffer of a Program82963
+Node: Pages of Help86334
+Node: Minor Modes100151
+Node: Key Bindings101252
+Node: Operators and Text Objects213737
+Node: Search and Replace216059
+Node: Kill Ring217653
+Node: Buffer Management219424
+Node: Dired222284
+Node: Markdown228861
+Node: The Markdown Datatable260826
+Node: The filter of the view268923
+Node: The edit of the tags272154
+Node: The marks of the view276107
+Node: The refile277602
+Node: The ADW View283225
+Node: Configuration290136
+Node: Plugin System297883
+Node: Frontends300083
+Node: Troubleshooting302157
+Node: Command Reference304626
+Node: Index311240
 
 End Tag Table
 
