@@ -618,7 +618,9 @@ describe("#907: the row none clears every tag (C-3); the answer, read (C-8)", ()
     await ed.handleKey("Enter");
     expect(promptOpen(ed)).toBe(false);
     expect(disk("daily.md").split("\n")[0]).toBe("## fix the parser crash #todo #non");
-  });
+    // six editors of the process are built here (one by word): the bound of five seconds by default was reached
+    // under a load of 21 (the lighter set after the rebase, GRADE/907/logs/lighter-a-1.log); not a retry: a bound
+  }, 90_000);
 
   test("a heading that carries none among its tags in its file: the scan reads none as a tag there, the prompt opens with none among its words and the whole list under them (the tag none marked chosen, the row none last); Enter is refused: the heading is not changed", async () => {
     const ed = await editor();
