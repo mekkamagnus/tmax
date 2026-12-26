@@ -186,6 +186,8 @@ const retag = async (ed: Editor, tags: string): Promise<void> => {
 };
 /** The line of the first row of the task (its file, the line of its heading) in the view as it is drawn now. */
 const lineOfTask = (ed: Editor, file: string, line: number): number => rowsOf(ed).find(([, , task]) => task.file === join(folder, file) && task.line === line)![0];
+/** The first lines of the rows of the task (its file, the line of its heading) in the view as it is drawn now: two when two blocks select it. */
+const linesOfTask = (ed: Editor, file: string, line: number): number[] => rowsOf(ed).filter(([, , task]) => task.file === join(folder, file) && task.line === line).map(([first]) => first);
 /** The buffers the windows show, from the first window to the last. */
 const windowsShow = (ed: Editor): string[] => js(ed, "(mapcar (lambda (w) (nth 2 w)) (window-list))") as string[];
 /** The names the candidates of the prompt of the view answer for an input, through the table by its name. */
@@ -283,6 +285,8 @@ describe("#853: markdown-datatable-define-view keeps a view by its name (C-1)", 
     refused(`"gtd" "GTD" '(("Next" "next" "more"))`, ["block 1 of the list"], "a block of three strings");
     refused(`"gtd" "GTD" '(("Next" 7))`, ["block 1 of the list"], "a block whose match string is not a string");
     refused(`"gtd" "GTD" '(("  " "next"))`, ["block 1 of the list"], "a header that is blank");
+    refused(`"gtd" "GTD" '(("Two\\nlines" "next"))`, ["block 1 of the list", "header that is not one line"], "a header of two lines");
+    refused(`"gtd" "GTD" '((7 "next"))`, ["block 1 of the list", "header that is not a string"], "a header that is not a string");
     refused(`"gtd" "GTD" '(("Next" "todo") ("Waiting" "|"))`, ["block 2 of the list", '"Waiting"', 'the mark "|" at 0'], "a match string the grammar refuses: the header named, and why");
     expect(js(ed, `(${M}/markdown-datatable-view-names)`)).toEqual(before);
     expect(js(ed, `(${M}/markdown-datatable-view-of "gtd")`)).toEqual({ name: "gtd", title: "GTD", blocks: GTD });
@@ -803,6 +807,41 @@ describe("#853: a task in two blocks is two rows, and the keys act on the row un
     expect(cursorLine(ed)).toBe(3);
   });
 
+  test("a task that two blocks select, the cursor on its SECOND row: after the filter, after g under the filter and after R the cursor is on a row of the second block", async () => {
+    const ed = await editor();
+    defineAll(ed);
+    openCode(ed, "both");
+    await press(ed, "j", "j"); // daily.md:0 in the second block
+    expect(cursorLine(ed)).toBe(7);
+    // the filter keeps the task in both blocks
+    await press(ed, "/");
+    await type(ed, "tmax");
+    await press(ed, "Enter");
+    expect(shown(ed)).toEqual([`Filter: tmax (4 of 5 tasks)`, `Both: ${folder} (7 tasks)`, "", "Todo (1)", ROW["daily.md:0"], "", "Tmax (3)", ROW["daily.md:0"], ROW["note.md:0"], ROW["daily.md:2"]]);
+    expect(linesOfTask(ed, "daily.md", 0)).toEqual([4, 7]);
+    expect(cursorLine(ed)).toBe(7); // its second row
+    // g reads the files again and the filter stands: the cursor is on its second row still
+    writeFileSync(join(folder, "note.md"), `${[NOTE[0], "## a new task #next #tmax", ...NOTE.slice(1)].join("\n")}\n`, "utf-8");
+    await press(ed, "g");
+    expect(shown(ed).slice(0, 4)).toEqual([`Filter: tmax (5 of 6 tasks)`, `Both: ${folder} (8 tasks)`, "", "Todo (1)"]);
+    expect(linesOfTask(ed, "daily.md", 0)).toEqual([4, 7]);
+    expect(cursorLine(ed)).toBe(7);
+    await press(ed, "q");
+    // R moves the task to another file: it is drawn in both blocks still, and the cursor is on its row of the SECOND block
+    openCode(ed, "both");
+    await press(ed, "j", "j");
+    expect(cursorLine(ed)).toBe(7);
+    await press(ed, "R");
+    await type(ed, "note.md");
+    await press(ed, "Enter");
+    expect(status(ed)).toContain("Refiled: 1 heading to note.md");
+    expect(fileLines("daily.md")).toEqual(DAILY.slice(1));
+    expect(fileLines("note.md")).toEqual([NOTE[0]!, "## a new task #next #tmax", ...NOTE.slice(1), "", DAILY[0]!]); // the task g found is there still
+    // the task moved is drawn in both blocks (its tags are todo and tmax): its rows are the second of Todo and the first of Tmax
+    expect(placed(ed)).toEqual([[3, "note.md:3"], [4, "note.md:5"], [7, "note.md:5"], [8, "note.md:0"], [9, "note.md:1"], [10, "daily.md:1"]]);
+    expect(cursorLine(ed)).toBe(7);
+  });
+
   test("after g the cursor stays on its task in its block", async () => {
     const ed = await editor();
     defineAll(ed);
@@ -834,12 +873,18 @@ describe("#853: the filter applies inside every block (C-9)", () => {
     expect(cursorLine(ed)).toBe(4); // the same task, under the filter
     await press(ed, "\\");
     expect(shown(ed)).toEqual(viewLines("Both", [["Todo", KEPT.todo!], ["Tmax", KEPT.tmax!]], true));
-    expect(cursorLine(ed)).toBe(8); // and back in its block
-    // a filter that keeps a row in each block: each header with its count
+    expect(cursorLine(ed)).toBe(8); // and back in its block    // a filter that keeps a row in each block: each header with its count
     await press(ed, "/");
     await type(ed, "tmax");
     await press(ed, "Enter");
     expect(shown(ed)).toEqual([`Filter: tmax (4 of 5 tasks)`, `Both: ${folder} (7 tasks)`, "", "Todo (1)", ROW["daily.md:0"], "", "Tmax (3)", ROW["daily.md:0"], ROW["note.md:0"], ROW["daily.md:2"]]);
+    // a block that keeps tasks and is left with NO row by the filter: not drawn, while the other draws
+    await press(ed, "\\"); // the prompt of the filter opens with the filter standing: clear it first
+    await press(ed, "/");
+    await type(ed, "completed");
+    await press(ed, "Enter");
+    expect(shown(ed)).toEqual([`Filter: completed (1 of 5 tasks)`, `Both: ${folder} (7 tasks)`, "", "Tmax (1)", ROW["daily.md:2"]]);
+    expect(namedByView(ed)).toEqual(pairs(["daily.md:2"]));
   });
 
   test("g reads the files again and re-applies the filter inside the blocks; q clears the filter with its view", async () => {
@@ -917,6 +962,19 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     executeTlisp(c, "(window-next)");
     expect(cursorText(c)).toBe(NOTE[2]!);
   }, 90_000); // three editors: the bound of five seconds of bun is for one
+
+  test("the space bar on the SECOND row of a task that two blocks select: the other window holds its file, and the cursor is on its second row as the half window draws them", async () => {
+    const ed = await editor();
+    defineAll(ed);
+    openCode(ed, "both");
+    await press(ed, "j", "j"); // daily.md:0 in the second block
+    expect(cursorLine(ed)).toBe(7);
+    await press(ed, " ");
+    expect(windowsShow(ed)).toEqual([BOTH_VIEW, join(folder, "daily.md")]);
+    expect(namedByView(ed).length).toBe(5);
+    expect(linesOfTask(ed, "daily.md", 0).length).toBe(2); // its two rows, as the half window draws them
+    expect(cursorLine(ed)).toBe(linesOfTask(ed, "daily.md", 0)[1]!); // the second
+  });
 
   test("a key that moves, pressed at once after a switch by code, moves among the rows the buffer SHOWS: j, k, Home and End follow the buffer themselves", async () => {
     const ed = await editor();
