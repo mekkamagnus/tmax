@@ -100,6 +100,8 @@ test('SPEC-900: / opens the input box with the list of tags under it from the st
   await frame.keys(';');
   await frame.keys('markdown-datatable');
   await frame.keys('<Enter>');
+  // the command asks which view to open: Enter on the empty prompt opens the default view
+  await frame.keys('<Enter>');
   mustBe('the view open', await frame.bufferName(), '*Datatable*');
   const before = await rowsOf(frame, folder);
   mustBe('the setup: the seven rows of the fixture', before, ['daily.md:0', 'note.md:2', 'daily.md:1', 'note.md:0', 'daily.md:3', 'daily.md:2', 'note.md:1']);

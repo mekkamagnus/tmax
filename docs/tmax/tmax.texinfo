@@ -5445,7 +5445,9 @@ the headings of the Markdown files of a set of folders that carry a
 @dfn{state tag}: one list, one heading a row, every task a row of the
 list.  A heading is a task for the datatable when one of the state tags
 is among its tags.  Open it with @kbd{M-x} and the name
-@code{markdown-datatable}: no key is bound to it.  The buffer is in the
+@code{markdown-datatable}: no key is bound to it.  The command then
+asks which view to open (@pxref{Saved views}); Enter opens the default
+view.  The buffer is in the
 major mode @code{datatable} and carries a keymap of its own: the keys
 below are the keys of the datatable, and they take over the buffer.
 Every other key of the normal state answers that it is no key of the
@@ -5868,6 +5870,57 @@ No other line is read.
 The dates under a headline (@samp{Due:}, @samp{Sch:}, @samp{Closed:}),
 a view that follows the changes of the files, and a change of state
 made from the view are not read yet.
+
+@c ============================================================
+@node Saved views
+@section Saved views
+@cindex datatable, saved views
+@cindex saved view
+@cindex blocks, of a view
+
+A @dfn{view} is a list of @dfn{blocks}, and a block is a header and a
+match string (@pxref{The filter of the view}).  The default view,
+@code{tasks}, is a view of one block: every task of the datatable.  You
+define views of your own in the init file (@pxref{Configuration}) with
+@code{markdown-datatable-define-view}: the name of the view, its title,
+and its blocks.  A block is a list of two strings, the header and the
+match string.  For example:
+
+@example
+(markdown-datatable-define-view "gtd" "GTD"
+  '(("To Refile" "todo")
+    ("Next" "next")
+    ("Waiting For" "waiting")))
+@end example
+
+@kbd{M-x} @code{markdown-datatable} then asks which view to open: the
+list of the views is under the input from the start, the default view
+first, and a name typed narrows it.  Enter on an empty input opens the
+default view in @code{*Datatable*}, as before.  A view of your own
+opens in a buffer of its own, named after it: @code{*Datatable: gtd*}.
+The view @code{tasks} can be defined again in the init file: your
+definition takes the place of the default one.
+
+@cindex header, of a block
+In a view of two or more blocks, every block that draws a row has one
+line over its rows: the header of the block and, in parentheses, how
+many rows it draws, as @samp{To Refile (12)}.  A blank line parts a
+block from the block after it.  A block that selects no task is not
+drawn: neither its header nor a blank line stands for it.  In a view of
+one block no header is drawn: a view of one block draws no header, and
+its rows stand as the rows of the default view.  A task that two blocks
+select is drawn in each, and every key of the datatable acts on the row
+under the cursor in every block: @kbd{j} and @kbd{k} move from row to
+row and step over a header.
+
+When a filter stands (@pxref{The filter of the view}), the filter
+applies inside every block: each block that keeps a row keeps its
+header, with the count of the rows it keeps.
+
+Several views can be open at once.  Each buffer of a view keeps its own
+rows, its own filter and its own marks: the keys act on the view that
+is in the window, and @kbd{q} closes that view alone.  A name that is
+no view opens nothing; the message names the views that are defined.
 
 @c ============================================================
 @node The ADW View

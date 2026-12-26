@@ -172,6 +172,13 @@ const OF_862 = [...COMMANDS_OF_862, "markdown-datatable-refile-table", "markdown
  *  exported name, the annotator of its category, which the prompt calls by name. Its helpers are not exported; no
  *  command enters M-x. */
 const OF_907 = ["markdown-datatable-tags-annotation"];
+/** The saved views (the datatable, piece 3): no command enters M-x — markdown-datatable, a command already, declares
+ *  the spec that asks the view; markdown-datatable-define-view is a function of the init file, as the setters are. The
+ *  doors a caller in code reads: the definition of a view, the view by its name, the names, the table of the prompt,
+ *  the buffer of a name; and, for the code t of the spec of M-x, the parse of a spec, which the module of M-x exports
+ *  now. The exported variables of the module are no callables. */
+const OF_853 = ["markdown-datatable-define-view", "markdown-datatable-view-of", "markdown-datatable-view-names", "markdown-datatable-view-table",
+  "markdown-datatable-buffer-name-of", "interactive-spec-parse"];
 const OF_851 = [...COMMANDS_OF_851, "markdown-tag-face-of",
   "markdown-datatable-states", "markdown-datatable-ordered", "markdown-datatable-row-lines", "markdown-datatable-fields-of",
   "markdown-datatable-first-lines", "markdown-datatable-keys", "markdown-datatable-row-of-line",
@@ -303,7 +310,7 @@ const OF_839_P3I7 = ["eval-region", "load-file", "load-file-accept"];
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
-const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_839_P3I2, ...OF_839_P3I3, ...OF_839_P3I4, ...OF_839_P3I5, ...OF_839_P3I6, ...OF_839_P3I7, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_811C, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840, ...OF_499, ...OF_851, ...OF_852B, ...OF_860, ...OF_811D, ...OF_811F, ...OF_862, ...OF_907].sort();
+const ALL = [...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_839_P3I2, ...OF_839_P3I3, ...OF_839_P3I4, ...OF_839_P3I5, ...OF_839_P3I6, ...OF_839_P3I7, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_811C, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840, ...OF_499, ...OF_851, ...OF_852B, ...OF_860, ...OF_811D, ...OF_811F, ...OF_862, ...OF_907, ...OF_853].sort();
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
 const evalRaw = (ed: Editor, form: string): unknown => {
@@ -406,7 +413,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1834 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {    fixture = await createEditorFixture({ initialContent: "" });
+  test("S-4 for each of the 1840 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {    fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
     const wrong: string[] = [];

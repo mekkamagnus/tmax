@@ -63,6 +63,8 @@ test('#860: t asks the tags of the row with completion; Enter writes the one lin
     await frame.keys(';');
     await frame.keys('markdown-datatable');
     await frame.keys('<Enter>');
+    // the command asks which view to open: Enter on the empty prompt opens the default view
+    await frame.keys('<Enter>');
     if ((await frame.bufferName()) !== '*Datatable*') throw new Error(`expected the view, got ${JSON.stringify(await frame.bufferName())}`);
   };
   const promptOf = async (): Promise<{ open: boolean; prompt: string; input: string }> => ({
