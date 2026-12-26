@@ -113,6 +113,10 @@ the lead's (the order of the tab); the piece is built on each recommended option
 - In the insert state, `Enter` at the first column of a line leaves the cursor on the line BELOW
   the new empty line, in `*Occur*` and in a plain buffer alike (the record, M-2); the row of C-4
   compares the two buffers and pins neither.
+- A row of `test/unit/mode-page-445.test.ts` stands at its own bound of 5 s: `C6` of the key `p`
+  takes 4.7 s to 5.0 s under the lock on main and on the head alike, and ends by its bound now on
+  one tree, now on the other (the record, M-10). The piece changes one other row of that file (C5)
+  and touches neither. For the lead: a bound, or a lighter row.
 
 ## Where the rest is
 
