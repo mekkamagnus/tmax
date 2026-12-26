@@ -1007,7 +1007,8 @@ describe("#826: the view (*Datatable*)", () => {
     expect(lines(ed)[0]?.startsWith("Datatable: daily (")).toBe(true);
     // the line M-x shows (the docstring of the command) and the comment of the file say where the datatable reads
     // until the user sets its folders
-    expect(source).toMatch(/\(defun markdown-datatable \(\)\n  "[^"\n]*markdown-journal-dir/);
+    // the command takes the name of a view, and none opens the default view (the saved views)
+    expect(source).toMatch(/\(defun markdown-datatable \(&optional name\)\n  "[^"\n]*markdown-journal-dir/);
     expect(source.slice(0, source.indexOf("(defvar "))).toContain("markdown-journal-dir");
     // asked OUTSIDE the view: inside it every key is the datatable's (the take-over, #851)
     executeTlisp(ed, '(switch-to-buffer "*scratch*")');

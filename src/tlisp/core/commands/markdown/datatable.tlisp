@@ -1165,7 +1165,13 @@
 (defun markdown-datatable-render (keep)
   "Build the view from the disk and draw it in the buffer of the view. With KEEP, the cursor stays on the task it was on (by its file and its line); else it stands on the first row. The scan is read here, once, and KEPT (markdown-datatable-scanned, with the folders given): the keys of the filter draw from it, so that the filter applies to the rows the view already holds and no key reads a file — `g` is the key that reads again."
   (let ((given (markdown-datatable-folders-of))
-        (states (markdown-datatable-states)))
+        (states (markdown-datatable-states))
+        ;; the view is read again at each build: the default view follows the state tags in force, and a view the init
+        ;; file defined again is the new one
+        (again (if markdown-datatable-current
+                 (markdown-datatable-view-of (hashmap-get markdown-datatable-current "name"))
+                 nil)))
+    (if again (setq markdown-datatable-current again))
     (setq markdown-datatable-given given)
     (setq markdown-datatable-scanned (markdown-datatable-read-folders given))
     ;; a task gone from the files is unmarked

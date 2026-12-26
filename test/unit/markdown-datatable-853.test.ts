@@ -565,6 +565,11 @@ describe("#853: the default view is the view tasks of one block, drawn as before
     openCode(ed);
     expect(namedByView(ed)).toEqual(pairs(["daily.md:3", "daily.md:0", "note.md:2"]));
     expect(shown(ed).slice(0, 3)).toEqual([`Datatable: ${folder} (3 tasks)`, "", ROW["daily.md:3"]]);
+    // and while the view stays open: the list changes, g builds again, the rows are theirs
+    executeTlisp(ed, `(${M}/markdown-datatable-state-tags-set (list "next"))`);
+    await press(ed, "g");
+    expect(namedByView(ed)).toEqual(pairs(["daily.md:1", "note.md:0"]));
+    expect(shown(ed)[0]).toBe(`Datatable: ${folder} (2 tasks)`);
     await press(ed, "q");
     executeTlisp(ed, `(${M}/markdown-datatable-state-tags-set (list "todo" "next" "doing" "completed" "cancelled"))`);
   });
