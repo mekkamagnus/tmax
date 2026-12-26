@@ -145,9 +145,10 @@ keystroke."
             (- selected (hashmap-get session "max-visible"))))))))
 
 (defun vertico-insert ()
-  "Insert the selected candidate without accepting it."
+  "Insert the selected candidate without accepting it: what the candidate says Tab puts (its `insert`), else its value — a table may make Tab do other than put the value in (the prompt of the tags of the datatable takes a tag already in the input OUT on Tab). A candidate that carries no insert, or nil under it, gives its value."
   (let ((candidate (vertico-selected-candidate)))
     (if candidate
-      (minibuffer-set-input (hashmap-get candidate "value"))
+      (minibuffer-set-input (or (hashmap-get candidate "insert")
+                                (hashmap-get candidate "value")))
       nil)))
 )

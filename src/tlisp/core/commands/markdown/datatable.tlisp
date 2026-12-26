@@ -22,7 +22,8 @@
           markdown-datatable-marks markdown-datatable-marked-tasks markdown-datatable-shared-tags
           markdown-datatable-tags-accept markdown-datatable-confirm-accept
           markdown-datatable-refile markdown-datatable-refile-table markdown-datatable-parse-refile
-          markdown-datatable-refile-accept markdown-datatable-refile-annotation)
+          markdown-datatable-refile-accept markdown-datatable-refile-annotation
+          markdown-datatable-tags-annotation)
 
 ;; markdown/datatable.tlisp — the datatable of the headings that carry a state tag (RFC-063, sections 13 to 16; the
 ;; rename of the agenda of #826 and its piece 1, #851).
@@ -1512,6 +1513,10 @@
 (completion-set-category-styles "markdown-datatable-filter" (list))
 ;; The category of the prompt of the tags takes no style either: its table matches the LAST word of the input.
 (completion-set-category-styles "markdown-datatable-tags" (list))
+;; The rows of the prompt of the tags carry a mark of their own (chosen, remove every tag). An annotation written by
+;; a table is overwritten for a category that has no annotator (marginalia-annotate-candidate): the annotator of the
+;; category answers the mark the table left on its candidate (measured: the candidate keeps the keys the table gave it).
+(marginalia-register-annotator "markdown-datatable-tags" "editor/commands/markdown/datatable/markdown-datatable-tags-annotation")
 ;; The category of the prompt of the refile takes no style either: its table matches the file, or the heading after
 ;; the two colons, itself. The rows of its files are annotated by the module (a file no buffer holds has no undo).
 (completion-set-category-styles "markdown-datatable-refile" (list))
@@ -1662,8 +1667,9 @@
 ;; ── the answer, read ──
 
 (defun markdown-datatable-parse-tags (answer)
-  "The answer ANSWER of the prompt of the tags, read: (\"ok\" (the words)) or (\"no\" why), why naming the word refused. Blanks part the words and one hash before a word is dropped; every word is a name a tag can spell (the word rule of the scanner: letters, digits, a hyphen or an underscore), else the answer is refused; a word given twice is written once, where it was typed first; the state stands FIRST: the first of the state tags among the words, then the others in the order typed."
+  "The answer ANSWER of the prompt of the tags, read: (\"ok\" (the words)) or (\"no\" why), why naming the word refused. Blanks part the words and one hash before a word is dropped; every word is a name a tag can spell (the word rule of the scanner: letters, digits, a hyphen or an underscore), else the answer is refused; a word given twice is written once, where it was typed first; the state stands FIRST: the first of the state tags among the words, then the others in the order typed. The word none, as its row spells it, is no tag: alone it is the answer that leaves the heading no tag (\"ok\" with no word), and with other words it is refused, for it stands alone."
   (let ((words (list))
+        (none nil)
         (why nil)
         (parts (string-split (string-replace answer (make-string 1 9) " ") " ")))
     (while (and (null why) (> (length parts) 0))
@@ -1672,16 +1678,20 @@
         (setq parts (cdr parts))
         (if (not (string= part ""))
           (cond
+            ;; the word that clears every tag is read apart: with other words it is refused below
+            ((string= word "none") (setq none t))
             ((not (markdown-datatable-tag-names-p (list word)))
              (setq why (concat "the word \"" part
                                "\" is no name a tag can spell (letters, digits, a hyphen or an underscore)")))
             ((not (member word words)) (setq words (append words (list word))))))))
-    (if why
-      (list "no" why)
-      (let ((state (markdown-datatable-state-of words)))
-        (if state
-          (list "ok" (cons state (markdown-datatable-without words state)))
-          (list "ok" words))))))
+    (cond
+      (why (list "no" why))
+      ((and none (> (length words) 0)) (list "no" "the word \"none\" clears every tag: it stands alone"))
+      (none (list "ok" (list)))
+      (t (let ((state (markdown-datatable-state-of words)))
+           (if state
+             (list "ok" (cons state (markdown-datatable-without words state)))
+             (list "ok" words)))))))
 
 ;; ── the line written ──
 
@@ -1952,22 +1962,65 @@
     (list (substring input 0 start) (substring input start))))
 
 (defun markdown-datatable-tags-offered-p (word before)
-  "Whether the prompt of the tags offers candidates for a last word WORD with BEFORE the input before it: for a word that is not empty, always; for an empty word (the run of the name characters at the end of the input is nothing) when the input ends with a blank or with a hash — never for an input that is empty (Enter takes the empty answer as typed), nor after any other character, which no tag can spell: Enter then takes the input as typed."
+  "Whether the prompt of the tags offers candidates for a last word WORD with BEFORE the input before it: for a word that is not empty, always; for an empty word (the run of the name characters at the end of the input is nothing) when the input is EMPTY (the whole list is under the prompt, as at its opening: Enter then cancels and writes nothing), or ends with a blank or with a hash; never after any other character, which no tag can spell: Enter then takes the input as typed."
   (if (string= word "")
-    (and (> (length before) 0)
-         (let ((after (substring before (- (length before) 1) (length before))))
-           (or (string= after " ") (string= after (make-string 1 9)) (string= after "#"))))
+    (or (= (length before) 0)
+        (let ((after (substring before (- (length before) 1) (length before))))
+          (or (string= after " ") (string= after (make-string 1 9)) (string= after "#"))))
     t))
 
 (defun markdown-datatable-tags-whole-p (word before)
-  "Whether the list of the prompt of the tags is WHOLE for a last word WORD with BEFORE the input before it: while the word is a whole tag the view knows (the words typed so far are whole tags: the list is under the input from the opening of the prompt, and it comes back whole after each tag taken), and while the word is empty after a blank or after a hash. Then every tag is offered with no part matched, no row is under the cursor (Enter takes the answer as typed) and Tab ADDS the tag as the next word. An input that is empty offers none (markdown-datatable-tags-offered-p): its answer is asked before anything is written."
+  "Whether the list of the prompt of the tags is WHOLE for a last word WORD with BEFORE the input before it: while the word is a whole tag the view knows (the words typed so far are whole tags: the list is under the input from the opening of the prompt, and it comes back whole after each tag taken), and while the word is empty (the input is empty, or ends with a blank or a hash). Then every tag is offered with no part matched, no row is under the cursor, and Tab ADDS the tag under the cursor as the next word — or TAKES OUT a tag already among the words. Enter with no row under the cursor takes the words as typed; an empty input cancels (markdown-datatable-tags-accept)."
   (if (string= word "")
     (markdown-datatable-tags-offered-p word before)
     ;; member answers the tail of the list: the door reads t or nil
     (if (member word (markdown-datatable-filter-known-tags)) t nil)))
 
+(defun markdown-datatable-tags-word-names-p (part tag)
+  "Whether PART of the input of the prompt of the tags, as blanks part it, is a whole word that spells TAG: one hash typed before it is dropped, and the case does not count. A part that is no word (nothing between two blanks, or a hash alone) names no tag."
+  (let ((word (if (string-prefix-p "#" part) (substring part 1) part)))
+    (and (> (length word) 0)
+         (string= (string-downcase word) (string-downcase tag)))))
+
+(defun markdown-datatable-tags-chosen-p (tag before word)
+  "Whether TAG already stands among the words of the input of the prompt of the tags, with BEFORE the input before its last word and WORD that last word: the last word names the tag, or one of the words before it does (markdown-datatable-tags-word-names-p). Such a tag is marked in the list, and Tab takes it out."
+  (or (markdown-datatable-tags-word-names-p word tag)
+      (let ((parts (string-split (string-replace before (make-string 1 9) " ") " ")))
+        (while (and (> (length parts) 0)
+                    (not (markdown-datatable-tags-word-names-p (car parts) tag)))
+          (setq parts (cdr parts)))
+        (> (length parts) 0))))
+
+(defun markdown-datatable-tags-without (before word tag)
+  "The input of the prompt of the tags without the whole word TAG, with BEFORE the input before its last word and WORD that last word: every word before the last that spells the tag (whatever its case, one hash before it dropped) is taken out, and so is the last word when it is the tag; a last word that is another word stays, with the hash typed before it. The words kept are joined by one blank. What Tab puts when the tag is already among the words (markdown-datatable-tags-chosen-p)."
+  (let* ((parts (string-split (string-replace before (make-string 1 9) " ") " "))
+         (kept (filter (lambda (part)
+                         (and (> (length part) 0)
+                              (not (string= part "#"))
+                              (not (markdown-datatable-tags-word-names-p part tag))))
+                       parts)))
+    (concat (string-join " " kept)
+            (if (markdown-datatable-tags-word-names-p word tag)
+              ""
+              (concat (if (> (length kept) 0) " " "")
+                      (if (string-suffix-p "#" before) "#" "")
+                      word)))))
+
+(defun markdown-datatable-tags-none-row ()
+  "The row of the list of the prompt of the tags that clears every tag, always the LAST: shown as none, with remove every tag beside it. Its value is the word alone, so Tab and Enter both make it the whole input; the answer then asks once and writes no tag."
+  (hashmap "value" "none"
+           "display" "none"
+           "annotation" ""
+           "spans" (list)
+           "annotation-spans" (list)
+           "mark" "remove every tag"))
+
+(defun markdown-datatable-tags-annotation (candidate)
+  "The annotation of a row of the list of the prompt of the tags: the mark the table left on its candidate — chosen, beside a tag that already stands among the words of the input; remove every tag, beside the row none — and nothing beside any other row."
+  (or (hashmap-get candidate "mark") ""))
+
 (defun markdown-datatable-tags-candidates (input)
-  "The candidates of the prompt of the tags for INPUT: every tag the view knows (the states first, in the order of the list; then the scope tags of the scan, in the order of first appearance) whose name the LAST word of the input matches, fuzzy and case-insensitive (the flex matcher of the editor, both sides downcased). The value of a candidate is the input with its last word replaced by the tag. While the last word is a whole tag the view knows, or is empty after a blank or a hash, the list is the WHOLE list (markdown-datatable-tags-whole-p): each tag is offered with no part matched, and the value of a candidate ADDS the tag as the next word. An input that is EMPTY offers none, so that Enter takes the empty answer as typed; after any other character none is offered (markdown-datatable-tags-offered-p)."
+  "The candidates of the prompt of the tags for INPUT: every tag the view knows (the states first, in the order of the list; then the scope tags of the scan, in the order of first appearance) whose name the LAST word of the input matches, fuzzy and case-insensitive (the flex matcher of the editor, both sides downcased). The value of a candidate is the input with its last word replaced by the tag. While the last word is a whole tag the view knows, or is empty (the input is empty, or ends with a blank or a hash), the list is the WHOLE list (markdown-datatable-tags-whole-p): each tag is offered with no part matched, and the value of a candidate ADDS the tag as the next word — on an input that is empty, the value is the tag alone. A tag that already stands among the words of the input (markdown-datatable-tags-chosen-p) carries the mark chosen and what Tab puts: the input without that tag (markdown-datatable-tags-without). The list ends with the row that clears every tag (markdown-datatable-tags-none-row): always on the whole list, and on a narrowed list while the word being typed spells part of none as the row spells it. After a character no tag can spell, and before one other than a blank or a hash, nothing is offered (markdown-datatable-tags-offered-p)."
   (let* ((parts (markdown-datatable-tags-word-of input))
          (before (car parts))
          (word (car (cdr parts)))
@@ -1975,27 +2028,37 @@
          (whole (markdown-datatable-tags-whole-p word before))
          (out (list)))
     (if (markdown-datatable-tags-offered-p word before)
-      (dolist (tag (markdown-datatable-filter-known-tags))
-        ;; an empty list is null here: on the whole list every tag is taken, and the spans are none
-        (let ((spans (if whole
-                       (list)
-                       (string-flex-spans low (string-downcase tag) t))))
-          (if (or whole (not (null spans)))
-            (setq out (cons (hashmap "value" (if whole
-                                               (if (string= word "")
-                                                 (concat before tag)
-                                                 (concat input " " tag))
-                                               (concat before tag))
-                                     "display" tag
-                                     "annotation" ""
-                                     "spans" spans
-                                     "annotation-spans" (list))
-                            out))))))
+      (progn
+        (dolist (tag (markdown-datatable-filter-known-tags))
+          ;; an empty list is null here: on the whole list every tag is taken, and the spans are none
+          (let ((spans (if whole
+                           (list)
+                           (string-flex-spans low (string-downcase tag) t))))
+            (if (or whole (not (null spans)))
+              (let ((row (hashmap "value" (if whole
+                                             (if (string= word "")
+                                               (concat before tag)
+                                               (concat input " " tag))
+                                             (concat before tag))
+                                  "display" tag
+                                  "annotation" ""
+                                  "spans" spans
+                                  "annotation-spans" (list))))
+                (setq out (cons (if (markdown-datatable-tags-chosen-p tag before word)
+                                  (hashmap-set (hashmap-set row "mark" "chosen")
+                                               "insert" (markdown-datatable-tags-without before word tag))
+                                  row)
+                                out))))))
+        ;; the row none is the last: on the whole list, and on a narrowed list when the word being typed spells part of it
+        (if (or whole
+                (and (> (length word) 0)
+                     (not (null (string-flex-spans word "none" t)))))
+          (setq out (cons (markdown-datatable-tags-none-row) out)))))
     (reverse out)))
 
 
 (defun markdown-datatable-tags-table (input action)
-  "The completion table of the prompt of the tags, asked by its name: the metadata names the category markdown-datatable-tags, whose list of styles is EMPTY — the table matches the LAST word of the input itself, for the words before it are the tags already typed and are not completed. The metadata opens the door of the list from the start, with two keys: `list-from-start` says that the prompt shows its list before anything is typed and cuts it to the room; `whole-list` says of the input asked whether its list is the whole list (markdown-datatable-tags-whole-p), which has no row under the cursor."
+  "The completion table of the prompt of the tags, asked by its name: the metadata names the category markdown-datatable-tags, whose list of styles is EMPTY — the table matches the LAST word of the input itself, for the words before it are the tags already typed and are not completed. The metadata opens the door of the list from the start, with two keys: `list-from-start` says that the prompt shows its list before anything is typed and cuts it to the room; `whole-list` says of the input asked whether its list is the whole list (markdown-datatable-tags-whole-p), which has no row under the cursor. The category has an annotator of the module (markdown-datatable-tags-annotation): the mark the table leaves on a candidate is shown beside its row."
   (if (string= action "metadata")
     (let ((parts (markdown-datatable-tags-word-of input)))
       (hashmap "category" "markdown-datatable-tags"
@@ -2019,7 +2082,7 @@
   t)
 
 (defun markdown-datatable-edit-tags ()
-  "Ask the tags of the task under the cursor in the minibuffer (t): the prompt starts with its tags as words, the state first, and completes over every tag the view scanned, the states first; Enter writes the tags to the line of the heading — through the buffer that holds the file, else on the disk — and the row shows them where it stands. With tasks marked the prompt is for every marked task: it starts with the tags they share, and Enter writes that set to each. C-g and Escape change nothing."
+  "Ask the tags of the task under the cursor in the minibuffer (t): the prompt starts with its tags as words, the state first, and completes over every tag the view scanned, the states first; the whole list is under an empty input, a tag already among the words is marked chosen, Tab toggles the tag under the cursor, and the last row, none, clears every tag. Enter writes the tags to the line of the heading — through the buffer that holds the file, else on the disk — and the row shows them where it stands; Enter on an empty input writes nothing. With tasks marked the prompt is for every marked task: it starts with the tags they share, and Enter writes that set to each. C-g and Escape change nothing."
   (interactive)
   (progn (markdown-datatable-drop-count)
       (if (not (string= (buffer-current) markdown-datatable-buffer-name))
@@ -2048,7 +2111,7 @@
       nil)))
 
 (defun markdown-datatable-tags-accept (value)
-  "One answer of the prompt of the tags, for the tasks of its own opening (a call by hand writes nothing). An answer with a word no tag can spell is refused with the word named: nothing is written, and the prompt opens again with the answer. An answer with no state tag asks once before anything is written (markdown-datatable-confirm-ask). Any other answer is written to every task of the opening."
+  "One answer of the prompt of the tags, for the tasks of its own opening (a call by hand writes nothing). An answer that is EMPTY, or blanks alone, CANCELS: the heading keeps its tags, nothing is kept in the history, and the status line says so. An answer with a word no tag can spell is refused with the word named: nothing is written, and the prompt opens again with the answer. An answer with no state tag — scope tags alone, or none, the word that clears every tag — asks once before anything is written (markdown-datatable-confirm-ask). Any other answer is written to every task of the opening."
   (let ((pending (markdown-datatable-take-pending)))
     (if pending
       (let* ((asked (nth 0 pending))
@@ -2056,6 +2119,11 @@
              (parsed (markdown-datatable-parse-tags value))
              (words (car (cdr parsed))))
         (cond
+          ;; the empty answer cancels: the door added it to the history before this one read it
+          ((string= (string-trim value) "")
+           (progn
+             (minibuffer-history-drop-last markdown-datatable-tags-history-name)
+             (message "Nothing was written: the answer is empty")))
           ((string= (car parsed) "no")
            (progn
              (minibuffer-history-drop-last markdown-datatable-tags-history-name)
