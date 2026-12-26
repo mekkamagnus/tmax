@@ -1,0 +1,129 @@
+# RECORD-931 — the record of the run of the word completion: outside Lisp, `C-/` completes with the words of the buffer (#931)
+
+The history of the rounds of `SPEC-931-word-completion.md`. A section is added after each round, and
+a line by finding in the table; nothing that is written is reworded, but for the Status of a finding,
+which each round brings up to date. A correction is a new line that says what it corrects. This
+file is never read whole in a round: a round reads the spec, the section of the round before, and
+the table of findings. Rule: `rules/specs.md`.
+
+## Findings
+
+One line by finding. A finding that is fixed stays here with the round that closed it. The Status
+names rounds, never a sha: the commits of a fix are named, by sha and subject, in the section of
+their round.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| (none yet: the table is filled after round 1) | | | | | |
+
+## Measured before round 1
+
+What was measured to write the spec, on main `1652d5ebd` (2026-12-26 from 19:31). One line by measure:
+what was measured, by what command, what was observed. The probes are under `GRADE/931/probes/` and
+their logs under `GRADE/931/logs/` (not committed); every run went through `scripts/run-bounded.ts`
+by `GRADE/931/one-here.ts`, with a private HOME, TMPDIR and socket (`/tmp/w931-pp7VTY`, made at
+19:33; its names are in `.private-folders-of-931.txt`). The lock of the machine was free at 19:31:45
+and held by `COMINT908` (taken 19:45:52) while the rows and their neighbours ran after; one file is
+not heavy and no lock was taken.
+
+- **M-1 — `Enter` with the popup open, on main, in the insert state** (`GRADE/931/probes/probe-raw.test.ts`,
+  its lines `R8` to `R10`, 19:37). A buffer of lisp, `(buffer-lin 0)`, the cursor after `buffer-lin`, the
+  byte `0x1F`: the popup opens with `buffer-line`, `buffer-line-count`,
+  `buffer-line-matches` and the keys `C-n`, `C-p`, `Tab`, `C-/`. `Enter`: the popup closes, the line is
+  cut in two (`(buffer-lin` and `0)`; 4 lines in the buffer), the state stays `insert`. **`Tab` is the key
+  that takes the word; `Enter` puts a newline.** The order of the tab named `Enter` in its row 8: Open,
+  Q-1.
+- **M-2 — what a buffer of Markdown is offered on main** (the same probe, `R8`). A buffer whose major
+  mode is `markdown`, `alpha beta alphabet length` on one line and `alph` on the next, the cursor after
+  `alph`: `C-/` opens NO popup, and the status line says `Completion at point: nothing matches alph`
+  (no name of T-Lisp begins with `alph`; the prefix is `(0 "alph" 4)`: the rule of a name and the rule
+  of a word read the same here). For `et` the second group of the order would offer every name that
+  holds `et`.
+- **M-3 — the cost of a walk of T-Lisp over the matches** (`GRADE/931/probes/probe-speed.test.ts`, `S4`;
+  `probe-speed2.test.ts`, `T3`). A buffer of N lines of 17 words, the input searched natively by
+  `string-match-spans` with a lookbehind and the class of the letters of every script:
+  - recursion by `cdr`, 5,000 lines and the input `the` (20,000 matches): **811.7 ms**; the input `t`
+    (25,000 matches): **3,810 ms**; 20,000 lines and `the` (100,000 matches): **9,814 ms**. A list is an
+    array to the interpreter: the walk is slower than linear.
+  - `mapcar` with a closure that keeps the words seen, 5,000 lines: `the` 72 ms, `t` **186 ms**; 20,000
+    lines: `t` 753 ms.
+  - the same answers by the builtin `string-match-unique` (the primitive of the piece): 5,000 lines
+    and `t`, for the whole source, the least of five: **13.2 ms** (`unit-931-3.log`), **12.4 ms**
+    (`unit-931-4.log`) and **10.4 ms** (`unit-931-5.log`) in the runs where the row replaced the first
+    line alone, and 49.6 ms in the run after, where the row replaces the whole buffer by the 5,000 lines
+    (the log of that run of the file names which). No builtin deduped a list before it (`seq-uniq`, `delete-dups` and
+    `remove-duplicates` are not bound; read by `fboundp`).
+- **M-4 — facts of the dialect read on the way** (the probes `probe-nil.test.ts`, `probe-arity.test.ts`,
+  `probe-raw.test.ts`, `probe-car.test.ts`; written in `docs/learnings.md`):
+  1. In `string-match-spans` the third argument is read as given when its type is `boolean`: `nil` (of
+     the type `nil`) and an argument not given (`undefined`) keep the case; `false`, or a comparison
+     that does not hold, folds it. `(string-match-spans "tma[A-Za-z0-9_]+" "tMax tmax TMAX" nil)` gives
+     one span, `[5 9]`.
+  2. A pattern of T-Lisp in a file of a module takes four backslashes for one: the module of the piece
+     loads with `[\\\\p{L}0-9_]` and its class finds `ö` and `å` (the rows W-4); in a string of
+     TypeScript that holds T-Lisp, eight.
+  3. `string-match-spans` builds its pattern with the flags `gu` and takes a class of the letters of every script and a lookbehind;
+     `string-match-spans-all` builds it with `g` alone: the same pattern answers `(ok nil …)` there
+     (`R14`: `[]`).
+  4. `(buffer-replace-range 0 0 0 99 text)` replaces the first line alone when other lines follow.
+- **M-5 — the new rows on the tree of main** (`GRADE/931/logs/red-on-main-1.log`, 20:37). The tree of
+  the run: `/tmp/w931-main-AFlcJi`, a copy made by `git archive 1652d5ebd` at 20:31 with `node_modules`
+  linked and the two files of rows copied in (33 paths of the copy in the log; none of the worktree).
+  `test/unit/word-completion-931.test.ts`: **21 of the 23 rows red**; `test/unit/word-completion-client-931.test.ts`:
+  **3 of the 4 rows red**. The three green on main are the rows that guard what must not change: W-8
+  "in a buffer of each mode of T-Lisp the table is the one of the callables", W-9 "a source of names
+  that is set alone still offers its names in a buffer of prose" and, through the real client, "in a
+  file of Markdown a new word offers nothing" (the status line says the same on main). The red by
+  name:
+  - W-1 (four rows), W-2, W-3 (two), W-4 (two), W-5, W-6, W-7;
+  - W-8 "the functions answer the two sources", "the source of the words answers nil…", "the list of the
+    modes of the trigger is the user's…", "the table of the callables stays… after a buffer of prose";
+  - W-9 "a source may match its candidates itself"; W-10 (three rows: the primitive is not bound on
+    main: `Undefined symbol: string-match-unique`); W-11;
+  - through the real client: "alph typed, C-/, C-n and Tab put the word alphabet", "in a file of text
+    the popup offers the WORDS of the file", "in the same daemon a file of T-Lisp offers the callables
+    after the file of Markdown was completed".
+- **M-6 — the rows of the pieces before that move with this one.** `test/unit/completion-at-point-807.test.ts`:
+  nine setups of its rows put the cursor on a symbol in the buffer of the fixture, whose major mode is
+  `fundamental` (a buffer of prose since this piece), and read the names of T-Lisp: they say
+  `(major-mode-set "lisp")` now (what they guard), and the row "the list is settable: set to markdown
+  alone, the popup fires in markdown" gives its buffer of markdown a word to complete (`alphabet
+  alpha`, the character `a` typed after `alph`); the example of `completion-at-point-functions` in C-9
+  answers the two sources. `test/unit/completion-key-905.test.ts`: `atTheWord` says `lisp`; the row of
+  the real client that opens the popup in a buffer of each major mode gives the files of Markdown and of
+  text a word (`linx`) that completes `lin`, the word the cursor stands on outside T-Lisp.
+  `test/unit/command-docstrings-429.test.ts`: `OF_931` names `cap-source-words` and
+  `string-match-unique`. The other rows that pin a count or a name are read in the run of the
+  neighbours (below, M-7).
+
+- **M-7 — the new rows and their neighbours on the tree of the worktree** (`GRADE/931/logs/`, 20:14 to
+  20:53, under the suite of `COMINT908`, which held the lock from 19:45). Green, each file alone, through
+  `GRADE/931/one-here.ts`: `word-completion-931.test.ts` **23 pass, 0 fail** (`neighbours-2.log`, the line
+  `COST` of that run in the log); `word-completion-client-931.test.ts` **4 pass, 0 fail`;
+  `completion-at-point-807.test.ts` **46 pass, 0 fail** (`unit-807-3.log`; in `neighbours-2.log` one row was
+  red, C-1 "the default sources answer the table of the callables", run in the buffer of the fixture: it says
+  `lisp` now, the tenth setup of M-6); `completion-key-905.test.ts` **18 pass, 0 fail`;
+  `command-docstrings-429.test.ts` **23 pass, 0 fail** (in `neighbours-1.log` its two rows were red: the file
+  was read before `OF_931` was written, and the title of S-4 said 1834; it says 1836, read by the row:
+  received 1836). In `neighbours-1.log` (before the last edits of the rows): `description-rules-447.test.ts`
+  15 pass, `chore44-baseline-inventory.test.ts` 7 pass, `editor-api-registry.test.ts` 12 pass,
+  `stdlib.test.ts` 21 pass — four files that read the sources and the docstrings, which did not change after;
+  `tlisp-reference-469.test.ts` **27 pass, 3 fail in 1,564 s**: the count of the names of the standalone
+  (172, read by the row: received 173 — it says 173 now), one row that TIMED OUT at 300 s under the load
+  ("the line of an entry agrees with its named form…") and the row of the checked lines, which names a
+  `make-process` example that did not end. **The last two were not run again and not read on the tree of
+  main: they are nobody's until they are.** The other files of the suite that name the completion at point
+  are not run on the head yet (the handoff of the tab names them).
+
+## Round 1 — (not run)
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
+make is written `none`, with its reason in a clause.
+
+- **Full unit suite:** (not run yet).
+- **Sweep:** (not run yet).
+- **Mutations:** (not run yet).
+- **Typechecks:** (run again on the head of a round).
+- **Landing:** (not yet).
