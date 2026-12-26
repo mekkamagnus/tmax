@@ -23,7 +23,9 @@
           markdown-datatable-tags-accept markdown-datatable-confirm-accept
           markdown-datatable-refile markdown-datatable-refile-table markdown-datatable-parse-refile
           markdown-datatable-refile-accept markdown-datatable-refile-annotation
-          markdown-datatable-tags-annotation)
+          markdown-datatable-tags-annotation
+          markdown-datatable-define-view markdown-datatable-view-of markdown-datatable-view-names
+          markdown-datatable-view-table markdown-datatable-buffer-name-of)
 
 ;; markdown/datatable.tlisp — the datatable of the headings that carry a state tag (RFC-063, sections 13 to 16; the
 ;; rename of the agenda of #826 and its piece 1, #851).
@@ -65,6 +67,15 @@
 ;; the scanner of the buffer reads it (`src/editor/api/markdown-headings.ts`); a row of
 ;; `test/unit/markdown-datatable-826.test.ts` holds the two to the same headings. The module that colours the tags
 ;; of a buffer (markdown/tags) reads the word rule of a tag here (markdown-datatable-spans-of): reuse, not a copy.
+;;
+;; A VIEW is a list of BLOCKS, and a block is a header and a match string — the match string of the filter
+;; (markdown-datatable-make-matcher: the one matcher, never a copy). The views of the user are defined in the init
+;; file and kept by their names (markdown-datatable-define-view); the default view, tasks, is built by the module from
+;; the state tags in force (RFC-063, 13.4 part 2; 15). Every view is drawn by one function (markdown-datatable-view):
+;; with two or more blocks every block that draws a row has its header and its count, with one block no header is
+;; drawn, and a block that draws no row is not drawn. EACH BUFFER OF A VIEW KEEPS ITS OWN STATE (the scan, the rows,
+;; the filter, the marks): several views are open at once, and the state the module keeps follows the buffer that is
+;; current (markdown-datatable-follow, the first door every command of a key of the view passes).
 ;;
 ;; T-Lisp owns the logic. TypeScript answers the questions of the file system, of the width of a string and of the
 ;; windows with the primitives that stand; nothing of TypeScript was added for the datatable.
@@ -109,6 +120,23 @@
 
 (defvar markdown-datatable-given nil
   "The folders, as they were given, of the scan the view was last built from (markdown-datatable-given and markdown-datatable-scanned are kept together by each build that reads the disk). nil until the first build of the view.")
+
+;; The views (RFC-063, 13.4 part 2; 15). The references to the design stand in comments: a docstring names no RFC
+;; and no issue.
+(defvar markdown-datatable-default-name "tasks"
+  "The name of the default view: the view markdown-datatable opens when no view is named.")
+
+(defvar markdown-datatable-views (list)
+  "The views defined from the init file (markdown-datatable-define-view), each as a hashmap under the keys name, title and blocks — a block is (its header, its match string) — in the order they were defined. A view defined again under its name takes the place of the first. The default view is built by the module (markdown-datatable-view-of) and is not in this list until the init file defines a view under its name.")
+
+(defvar markdown-datatable-current nil
+  "The view whose state the module keeps (the hashmap of a view: its name, its title, its blocks), or nil when no view is open. It changes with markdown-datatable-shown: the state of the module is that of ONE view at a time.")
+
+(defvar markdown-datatable-shown nil
+  "The buffer of the view whose state the module keeps: the buffer of the default view, or the buffer of another view; nil when no view is open. The keys of the view and its prompts act in that buffer alone (markdown-datatable-in-view-p).")
+
+(defvar markdown-datatable-kept (list)
+  "The state of each view whose buffer is there and which is not the one the module keeps, one entry by buffer: (the name of its buffer, its view, its scan, the folders of that scan, its filter, its rows, the map of its lines, its width, its marks, the buffer to go back to). The state of a view goes here when another view takes the module (markdown-datatable-keep) and comes back when its buffer is current again (markdown-datatable-recall).")
 
 (defvar markdown-datatable-closing-marks (concat "(^|" (make-string 1 92) "s+)#+[ \t]*$")
   "The search for the marks that close a heading (`Title ###`), the pattern of the scanner of the buffer: blanks of any kind before the marks, then spaces or tabs. A backslash is made here without a literal (the reader of T-Lisp takes the backslashes of a literal out).")
@@ -206,6 +234,135 @@
         (setq ok nil)
         (progn (setq seen (cons (car items) seen)) (setq items (cdr items)))))
     ok))
+
+;; ── the views ───────────────────────────────────────────────────────────
+
+(defun markdown-datatable-one-line-p (text)
+  "Whether TEXT is a string of one line with a character that is not a blank on it."
+  (and (stringp text)
+       (not (null (string-match "^[^\n\r]*[^\n\r \t][^\n\r]*$" text)))))
+
+(defun markdown-datatable-said (value)
+  "VALUE as a refusal names it: a string in quotes, a number, nil, or that it is of another kind."
+  (cond
+    ((stringp value) (concat "\"" value "\""))
+    ((numberp value) (number-to-string value))
+    ((null value) "nil")
+    (t "a value of another kind")))
+
+(defun markdown-datatable-block-refusal (block at)
+  "Why the block AT of the list a view is given (counted from one) is no block, or nil when it is one: a list of two strings, its header a line that is not blank and its match string one the grammar of the filter takes (markdown-datatable-parse-matcher)."
+  (if (not (and (listp block) (= (length block) 2)))
+    (concat "block " (number-to-string at) " of the list is not a list of two strings, its header and its match string")
+    (if (not (stringp (nth 0 block)))
+      (concat "block " (number-to-string at) " of the list holds a header that is not a string")
+      (if (not (markdown-datatable-one-line-p (nth 0 block)))
+        (concat "block " (number-to-string at) " of the list holds a header that is not one line with a word on it")
+        (if (not (stringp (nth 1 block)))
+          (concat "block " (number-to-string at) " of the list, \"" (nth 0 block) "\", holds a match string that is not a string")
+          (let ((parsed (markdown-datatable-parse-matcher (nth 1 block))))
+            (if (string= (car parsed) "ok")
+              nil
+              (concat "block " (number-to-string at) " of the list, \"" (nth 0 block) "\": " (car (cdr parsed))))))))))
+
+(defun markdown-datatable-blocks-refusal (blocks at)
+  "Why BLOCKS are not the blocks of a view, or nil when they are: the first block, from AT, that markdown-datatable-block-refusal refuses."
+  (if (null blocks)
+    nil
+    (let ((why (markdown-datatable-block-refusal (car blocks) at)))
+      (if why
+        why
+        (markdown-datatable-blocks-refusal (cdr blocks) (+ at 1))))))
+
+(defun markdown-datatable-view-refusal (name title blocks)
+  "Why the arguments NAME, TITLE and BLOCKS of markdown-datatable-define-view are not a view, or nil when they are one."
+  (cond
+    ((not (and (stringp name) (markdown-datatable-tag-names-p (list name))))
+     (if (and (stringp name) (string= name ""))
+       "no name is given"
+       (concat "the name " (markdown-datatable-said name) " is no word a tag can spell (letters, digits, a hyphen or an underscore)")))
+    ((not (stringp title)) (concat "the title " (markdown-datatable-said title) " is not a string"))
+    ((not (markdown-datatable-one-line-p title)) "the title is not one line with a word on it")
+    ((not (listp blocks)) "no block is given: the blocks are no list")
+    ((null blocks) "no block is given: a view has at least one block")
+    (t (markdown-datatable-blocks-refusal blocks 1))))
+
+(defun markdown-datatable-define-view (name title blocks)
+  "Define the view NAME, shown with the TITLE, as its BLOCKS: a list with at least one block, each a list of two strings, its header and its match string — a match string as the filter of the view takes it (a tag, -tag, a|b). A view of two or more blocks draws the header and the count of every block that draws a row; a view of one block draws no header. A view defined again under its name takes the place of the first. A name that is no word a tag can spell, a title that is not one line, no block, a block of another shape and a match string the grammar refuses are refused, the part named, and the views that stood stay."
+  (let ((why (markdown-datatable-view-refusal name title blocks)))
+    (if why
+      (error (concat "markdown-datatable-define-view: " why
+                     " — it wants a name a tag can spell, a title and a list of blocks (\"the header\" \"the match string\")"))
+      (let ((view (hashmap "name" name
+                           "title" title
+                           "blocks" (mapcar (lambda (block) (list (nth 0 block) (nth 1 block))) blocks))))
+        (setq markdown-datatable-views
+              (if (markdown-datatable-view-in name markdown-datatable-views)
+                (mapcar (lambda (one) (if (string= (hashmap-get one "name") name) view one)) markdown-datatable-views)
+                (append markdown-datatable-views (list view))))
+        t))))
+
+(defun markdown-datatable-view-in (name views)
+  "The view among VIEWS whose name is NAME, or nil."
+  (if (null views)
+    nil
+    (if (string= (hashmap-get (car views) "name") name)
+      (car views)
+      (markdown-datatable-view-in name (cdr views)))))
+
+(defun markdown-datatable-default-view ()
+  "The default view: the view tasks, of one block whose match string is every state tag in force, parted by the mark of the groups — so its block selects every task of the scan, and follows the state tags as the scan does. Built at each call. With no state tag the view has no block."
+  (let ((states (markdown-datatable-states)))
+    ;; the end of the list of the states is asked with null: an empty list is truthy
+    (hashmap "name" markdown-datatable-default-name
+             "title" nil
+             "blocks" (if (null states) (list) (list (list "Tasks" (string-join "|" states)))))))
+
+(defun markdown-datatable-view-of (name)
+  "The view named NAME: the view the init file defined under that name, else the default view when NAME is the name of the default view, else nil."
+  (if (not (stringp name))
+    nil
+    (or (markdown-datatable-view-in name markdown-datatable-views)
+        (if (string= name markdown-datatable-default-name) (markdown-datatable-default-view) nil))))
+
+(defun markdown-datatable-view-names ()
+  "The names of every view the prompt of the view offers: the default view first, then the views of the init file, in the order they were defined."
+  (cons markdown-datatable-default-name
+        (mapcar (lambda (view) (hashmap-get view "name"))
+                ;; a view of the init file named like the default view IS the default view: it is named first alone
+                (filter (lambda (view) (not (string= (hashmap-get view "name") markdown-datatable-default-name)))
+                        markdown-datatable-views))))
+
+(defun markdown-datatable-buffer-name-of (name)
+  "The buffer of the view NAME: the buffer of the default view for the default view, else *Datatable: NAME*."
+  (if (string= name markdown-datatable-default-name)
+    markdown-datatable-buffer-name
+    (concat "*Datatable: " name "*")))
+
+(defun markdown-datatable-view-of-buffer (buffer)
+  "The name of the view whose buffer is BUFFER: the name of the default view for the buffer of the default view, the name between *Datatable: and the last star for the buffer of another view; nil when BUFFER is the buffer of no view."
+  (cond
+    ((string= buffer markdown-datatable-buffer-name) markdown-datatable-default-name)
+    ((and (string-prefix-p "*Datatable: " buffer)
+          (string-suffix-p "*" buffer)
+          ;; the name stands between the twelve characters of the prefix and the last star
+          (> (length buffer) 13))
+     (let ((name (substring buffer 12 (- (length buffer) 1))))
+       (if (markdown-datatable-tag-names-p (list name)) name nil)))
+    (t nil)))
+
+(defun markdown-datatable-view-candidates ()
+  "The candidates of the prompt of the view: every view, the default first, then those of the init file in the order they were defined; the value and the display of a candidate are the name of the view."
+  (mapcar (lambda (name) (hashmap "value" name "display" name "annotation" ""))
+          (markdown-datatable-view-names)))
+
+(defun markdown-datatable-view-table (input action)
+  "The completion table of the prompt of the view, asked by its name: the metadata names the category markdown-datatable-view, which takes the styles of the editor, and opens the door of the list from the start, with two keys: `list-from-start` says that the prompt shows its list before anything is typed and cuts it to the room; `whole-list` says of the input asked whether its list is the whole list (the input is empty), which has no row under the cursor: Enter then takes the input as typed, and the empty input opens the default view."
+  (if (string= action "metadata")
+    (hashmap "category" "markdown-datatable-view"
+             "list-from-start" t
+             "whole-list" (string= input ""))
+    (markdown-datatable-view-candidates)))
 
 ;; ── a heading and its tags ──────────────────────────────────────────────
 
@@ -686,8 +843,8 @@
 
 ;; ── the lines of the view ───────────────────────────────────────────────
 
-(defun markdown-datatable-first-lines (scanned given unsaved states filter-line marked-line)
-  "The lines over the rows: the line of the marks (when tasks are marked: the first line of the view says how many), the line of the filter standing (when one stands: the first line of the view names it, with the count of what it keeps), the title of the view, the line of what is not saved (when a scanned file has a buffer with changes not saved) and a blank line. GIVEN is the list the scan was given, folder by folder with SCANNED: each is named as it was given. STATES names the list of the state tags, for the line that says there is no task."
+(defun markdown-datatable-first-lines (scanned given unsaved states title filter-line marked-line)
+  "The lines over the rows: the line of the marks (when tasks are marked: the first line of the view says how many), the line of the filter standing (when one stands: the first line of the view names it, with the count of what it keeps), the title of the view, the line of what is not saved (when a scanned file has a buffer with changes not saved) and a blank line. GIVEN is the list the scan was given, folder by folder with SCANNED: each is named as it was given. STATES names the list of the state tags, for the line that says there is no task. TITLE opens the title line: the title of the view, or Datatable when the view has none."
   (let* ((folders (list))
          (i 0)
          ;; the lines are drawn from the last built to the first (markdown-datatable-view reverses them): the
@@ -716,7 +873,7 @@
       (setq lines (append lines
                           (list (concat "Not saved, so not in the datatable (the view reads the disk): "
                                         (string-join ", " unsaved))))))
-    (setq lines (append lines (list (concat "Datatable: " (string-join ", " (reverse folders))))))
+    (setq lines (append lines (list (concat title ": " (string-join ", " (reverse folders))))))
     ;; the filter stands over the rows: it is named on the first line of the view; the marks over it
     (if filter-line (setq lines (append lines (list filter-line))))
     (if marked-line (setq lines (append lines (list marked-line))))
@@ -734,37 +891,96 @@
         (setq at (+ at (length of-row)))))
     (list (apply 'append (reverse lines)) (reverse rows))))
 
-(defun markdown-datatable-view (scanned given states)
-  "The view of SCANNED, the answer of markdown-datatable-read-folders for the folders GIVEN, with STATES the state tags in force: (its lines, its rows, the ranges with a face of its first lines). With a filter standing (markdown-datatable-filter), the rows are those of the scan its matcher keeps — the filter is a predicate over the rows already in memory, and no file is read for it — and the first line of the view names the filter, with what it keeps of what the scan found."
+(defun markdown-datatable-block-kept (block all)
+  "The tasks of ALL that BLOCK keeps: those its match string keeps (markdown-datatable-make-matcher, the matcher of the filter of the view), in the order of the view."
+  (markdown-datatable-ordered (filter (markdown-datatable-make-matcher (nth 1 block)) all)))
+
+(defun markdown-datatable-blocks-kept (view all matcher)
+  "The blocks of the view VIEW that keep a task of ALL, in the order of the view: each as (its header, the rows it draws, how many tasks it keeps). A block whose match string keeps no task is not among them. MATCHER is the predicate of the filter of the view standing, or nil: that filter is applied inside every block, and the rows a block draws may then be none while it keeps tasks."
+  (let ((kept-blocks (list)))
+    (dolist (block (hashmap-get view "blocks"))
+      (let* ((kept (markdown-datatable-block-kept block all))
+             (rows (if matcher (filter matcher kept) kept)))
+        (if (> (length kept) 0)
+          (setq kept-blocks (append kept-blocks (list (list (nth 0 block) rows (length kept))))))))
+    kept-blocks))
+
+(defun markdown-datatable-count-kept (blocks)
+  "How many tasks the blocks BLOCKS (markdown-datatable-blocks-kept) keep: the rows the view draws with no filter of its own."
+  (let ((count 0))
+    (dolist (block blocks)
+      (setq count (+ count (nth 2 block))))
+    count))
+
+(defun markdown-datatable-body (blocks headers first)
+  "The lines of the blocks BLOCKS (markdown-datatable-blocks-kept) from the line FIRST, as (the lines, the rows, the ranges with a face of the headers). A block that draws no row — under the filter of the view — is not drawn at all. With HEADERS — a view of two or more blocks — every block drawn has one line over its rows: its header and, in parentheses, how many rows it draws, in the face of a heading of the help; and one blank line parts a block drawn from the block drawn after it. With one block in the view the rows stand alone, as the default view draws them. The rows are those of markdown-datatable-task-lines."
+  (let ((lines (list))
+        (rows (list))
+        (faces (list))
+        (at first)
+        ;; the blocks that draw a row, in their order
+        (drawn (filter (lambda (block) (> (length (nth 1 block)) 0)) blocks)))
+    (while (> (length drawn) 0)
+      (let ((block (car drawn)))
+        (if headers
+          (let ((header (concat (nth 0 block) " (" (number-to-string (length (nth 1 block))) ")")))
+            (setq lines (append lines (list header)))
+            (setq faces (append faces (list (list at (list (list 0 (length header) "help-heading"))))))
+            (setq at (+ at 1))))
+        (let ((of-rows (markdown-datatable-task-lines (nth 1 block) at)))
+          (setq lines (append lines (car of-rows)))
+          (setq rows (append rows (car (cdr of-rows))))
+          (setq at (+ at (length (car of-rows)))))
+        ;; the blank line parts this block from the one after it: none stands after the last
+        (if (and headers (> (length (cdr drawn)) 0))
+          (progn
+            (setq lines (append lines (list "")))
+            (setq at (+ at 1))))
+        (setq drawn (cdr drawn))))
+    (list lines rows faces)))
+
+(defun markdown-datatable-view (scanned given states view)
+  "The view VIEW of SCANNED, the answer of markdown-datatable-read-folders for the folders GIVEN, with STATES the state tags in force: (its lines, its rows, the ranges with a face of its lines). The rows are those its blocks keep, block after block in the order of the view; with a filter standing (markdown-datatable-filter), the rows are those of each block the filter keeps — the filter is a predicate over the rows already in memory, and no file is read for it — and the first line of the view names the filter, with what it keeps of what the view draws with no filter."
   (let* ((all (markdown-datatable-tasks-of scanned))
          ;; the matcher is built from the string the prompt validated; the filter is a predicate over the rows
          (matcher (if markdown-datatable-filter
                     (markdown-datatable-make-matcher markdown-datatable-filter)
                     nil))
-         (tasks (if matcher (filter matcher all) all))
+         (blocks (markdown-datatable-blocks-kept view all matcher))
+         (tasks (let ((out (list)))
+                  (dolist (block blocks)
+                    (setq out (append out (nth 1 block))))
+                  out))
          (filter-line (if markdown-datatable-filter
                         (concat "Filter: " markdown-datatable-filter
                                 " (" (number-to-string (length tasks))
-                                " of " (number-to-string (length all)) " tasks)")
+                                " of " (number-to-string (markdown-datatable-count-kept blocks)) " tasks)")
                         nil))
          (unsaved (markdown-datatable-unsaved-among (markdown-datatable-scanned-files scanned)))
          (marked-line (markdown-datatable-marked-line tasks))
-         (over (markdown-datatable-first-lines scanned given unsaved states filter-line marked-line))
+         (title (hashmap-get view "title"))
+         (over (markdown-datatable-first-lines scanned given unsaved states
+                                                (if title title "Datatable") filter-line marked-line))
          ;; the first row stands on the line after the last of the lines over the rows
-         (task-lines (markdown-datatable-task-lines (markdown-datatable-ordered tasks) (length over)))
+         (body (markdown-datatable-body blocks (> (length (hashmap-get view "blocks")) 1) (length over)))
          ;; the lines over the rows are made from the last to the first: the blank, then the title
-         (lines (append (reverse over) (car task-lines)))
-         (rows (car (cdr task-lines)))
+         (lines (append (reverse over) (car body)))
+         (rows (car (cdr body)))
          (faces (list)))
     (if (= (length tasks) 0)
       (setq lines (append lines
-                          (list (if (> (length all) 0)
-                                  "No task matches the filter."
-                                  (concat "No task: no heading of these files carries a state tag ("
-                                          (string-join " " states) ")."))))))
+                          (list (cond
+                                  ((= (length all) 0)
+                                   (concat "No task: no heading of these files carries a state tag ("
+                                           (string-join " " states) ")."))
+                                  ;; the filter stands over tasks the blocks keep and keeps none of their rows
+                                  (matcher (if (> (length blocks) 0)
+                                             "No task matches the filter."
+                                             "No task in this view: none of its blocks selects a task."))
+                                  (t "No task in this view: none of its blocks selects a task."))))))
     (dolist (row rows)
       (setq faces (cons (list (car row) (markdown-datatable-row-faces (nth 2 row))) faces)))
-    (list lines rows (reverse faces))))
+    (list lines rows (append (reverse faces) (car (cdr (cdr body)))))))
 
 ;; ── the rows of the keys ────────────────────────────────────────────────
 
@@ -791,14 +1007,120 @@
 
 ;; ── the buffer ──────────────────────────────────────────────────────────
 
-(defun markdown-datatable-ensure-buffer ()
-  "Make the buffer of the view when it is not there, and show it. The buffer that was current is kept: q shows it again."
-  (if (not (string= (buffer-current) markdown-datatable-buffer-name))
-    (progn
-      (setq markdown-datatable-return-buffer (buffer-current))
-      (if (not (member markdown-datatable-buffer-name (buffer-list)))
-        (buffer-create markdown-datatable-buffer-name))
-      (buffer-switch markdown-datatable-buffer-name)))
+;; EACH BUFFER OF A VIEW KEEPS ITS OWN STATE. The module keeps the state of ONE view at a time, in its variables
+;; (the scan, the rows, the map of the lines, the filter, the marks…): that of the view whose buffer is
+;; markdown-datatable-shown. When another buffer of a view becomes the buffer current, the state of the module goes
+;; under the buffer of the view shown (markdown-datatable-keep) and the state kept for the buffer current takes its
+;; place (markdown-datatable-recall). So the map of the lines the keys read is always the map of the rows that are
+;; on the screen: a key can never act on a task the user does not see.
+
+(defun markdown-datatable-in-view-p ()
+  "Whether the buffer current is the buffer of the view whose state the module keeps (markdown-datatable-shown): the one buffer in which the keys of the view and its prompts act."
+  (and markdown-datatable-shown
+       (string= (buffer-current) markdown-datatable-shown)))
+
+(defun markdown-datatable-shown-is (name)
+  "Whether NAME is the buffer of the view whose state the module keeps."
+  (and markdown-datatable-shown
+       (string= name markdown-datatable-shown)))
+
+(defun markdown-datatable-kept-of (name kept)
+  "The entry of KEPT (markdown-datatable-kept) that holds the buffer NAME, or nil."
+  (if (null kept)
+    nil
+    (if (string= (car (car kept)) name)
+      (car kept)
+      (markdown-datatable-kept-of name (cdr kept)))))
+
+(defun markdown-datatable-without-kept (name kept)
+  "KEPT without the entry that holds the buffer NAME."
+  (filter (lambda (entry) (not (string= (car entry) name))) kept))
+
+(defun markdown-datatable-keep ()
+  "The state the module keeps goes under the buffer of the view shown, in markdown-datatable-kept, where it stays until that buffer is current again (markdown-datatable-recall); when the buffer of that view is gone — closed by another way than q — its state goes with it. The answer that waited for a question goes too: no question is open when the buffer shown changes."
+  (if (and markdown-datatable-shown (member markdown-datatable-shown (buffer-list)))
+    (setq markdown-datatable-kept
+      (cons (list markdown-datatable-shown
+                  markdown-datatable-current
+                  markdown-datatable-scanned
+                  markdown-datatable-given
+                  markdown-datatable-filter
+                  markdown-datatable-rows
+                  markdown-datatable-lines
+                  markdown-datatable-width
+                  markdown-datatable-marks
+                  markdown-datatable-return-buffer)
+            (markdown-datatable-without-kept markdown-datatable-shown markdown-datatable-kept))))
+  (setq markdown-datatable-pending nil)
+  (setq markdown-datatable-shown nil)
+  t)
+
+(defun markdown-datatable-fresh (name view)
+  "The state of the buffer NAME begins: the view VIEW (nil when no view is so named any more: the buffer then is of a view with no block, and g draws no row in it), no scan, no filter, no row, no mark and no buffer to go back to."
+  (setq markdown-datatable-current (if view view (hashmap "name" name "title" nil "blocks" (list))))
+  (setq markdown-datatable-scanned nil)
+  (setq markdown-datatable-given nil)
+  (setq markdown-datatable-filter nil)
+  (setq markdown-datatable-rows (list))
+  (setq markdown-datatable-lines (hashmap))
+  (setq markdown-datatable-width 80)
+  (setq markdown-datatable-marks (list))
+  (setq markdown-datatable-return-buffer nil)
+  t)
+
+(defun markdown-datatable-recall (name view)
+  "The state of the module becomes that of the buffer NAME, the buffer of the view VIEW: the state kept for that buffer (markdown-datatable-keep) takes the place of the module's again; with none kept — a buffer a saved workspace brought back — the view begins with no state (markdown-datatable-fresh), and g builds it. NAME is the buffer shown."
+  (let ((entry (markdown-datatable-kept-of name markdown-datatable-kept)))
+    (if entry
+      (progn
+        (setq markdown-datatable-kept (markdown-datatable-without-kept name markdown-datatable-kept))
+        (setq markdown-datatable-current (nth 1 entry))
+        (setq markdown-datatable-scanned (nth 2 entry))
+        (setq markdown-datatable-given (nth 3 entry))
+        (setq markdown-datatable-filter (nth 4 entry))
+        (setq markdown-datatable-rows (nth 5 entry))
+        (setq markdown-datatable-lines (nth 6 entry))
+        (setq markdown-datatable-width (nth 7 entry))
+        (setq markdown-datatable-marks (nth 8 entry))
+        (setq markdown-datatable-return-buffer (nth 9 entry)))
+      (markdown-datatable-fresh name view)))
+  ;; the headings of a file read for a prompt of the refile, and the answer that waited for a question, belong to the opening of a prompt
+  (setq markdown-datatable-refile-headings-read nil)
+  (setq markdown-datatable-pending nil)
+  (setq markdown-datatable-shown name)
+  t)
+
+(defun markdown-datatable-follow ()
+  "The state the module keeps follows the buffer that is current: when the buffer current is the buffer of a view (markdown-datatable-view-of-buffer) and not the one whose view the module keeps, the state of the module goes under its buffer (markdown-datatable-keep) and the state kept for the buffer current takes its place (markdown-datatable-recall). The first door every command of a key of the view passes (markdown-datatable-enter)."
+  (let ((here (buffer-current))
+        (name nil))
+    (setq name (if (markdown-datatable-shown-is here) nil (markdown-datatable-view-of-buffer here)))
+    (if name
+      (progn
+        (markdown-datatable-keep)
+        (markdown-datatable-recall here (markdown-datatable-view-of name)))
+      nil))
+  t)
+
+(defun markdown-datatable-enter ()
+  "What every command of a key of the view begins with: the state of the module follows the buffer current (markdown-datatable-follow), then the count a digit fed is dropped (markdown-datatable-drop-count)."
+  (markdown-datatable-follow)
+  (markdown-datatable-drop-count))
+
+(defun markdown-datatable-take (name view)
+  "The buffer NAME of the view VIEW is made when it is not there and becomes the buffer current, and the state of the module becomes that of that view: with another view shown, its state goes under its buffer first (markdown-datatable-keep), then the state kept for NAME takes its place, or the view begins (markdown-datatable-recall). With the view of NAME already the one the module keeps, nothing moves. The buffer that was current is kept, and q shows it again."
+  (if (markdown-datatable-shown-is name)
+    nil
+    (markdown-datatable-keep))
+  (let ((from (buffer-current)))
+    (if (not (member name (buffer-list)))
+      (buffer-create name))
+    (buffer-switch name)
+    (if (markdown-datatable-shown-is name)
+      nil
+      (markdown-datatable-recall name view))
+    (if (not (string= from name))
+      (setq markdown-datatable-return-buffer from)))
   t)
 
 (defun markdown-datatable-clear-buffer ()
@@ -818,25 +1140,27 @@
     (car (nth 0 markdown-datatable-rows))
     0))
 
-(defun markdown-datatable-place-after (task place)
-  "Where the cursor stands after a build that kept a task: the first line of the row whose task is TASK (the same file and the same line), else of the row at the place PLACE in the list, else of the first row."
-  (let ((kept (markdown-datatable-row-of-task task 0)))
-    (if kept
-      kept
-      (let ((same (nth place markdown-datatable-rows)))
-        (if same
-          (car same)
-          (markdown-datatable-top-line))))))
+(defun markdown-datatable-rank-of-line (line)
+  "The rank, counted from 0, of the row the cursor is on among the rows of the view that hold the same task: 0 for a task the view draws once; a task that two blocks select is drawn by two rows, and the rank tells them apart."
+  (let ((at (markdown-datatable-index-of-line line))
+        (task (markdown-datatable-task-under-cursor))
+        (rank 0)
+        (i 0))
+    (while (< i at)
+      (if (and task (markdown-datatable-same-task-p (nth 2 (nth i markdown-datatable-rows)) task))
+        (setq rank (+ rank 1)))
+      (setq i (+ i 1)))
+    rank))
 
-(defun markdown-datatable-row-of-task (task i)
-  "The first line of the row at I or after whose task is TASK (a task: the same file and the same line), or nil."
-  (let ((row (nth i markdown-datatable-rows)))
-    (if (null row)
-      nil
-      (if (and (string= (hashmap-get (nth 2 row) "file") (hashmap-get task "file"))
-               (= (hashmap-get (nth 2 row) "line") (hashmap-get task "line")))
-        (car row)
-        (markdown-datatable-row-of-task task (+ i 1))))))
+(defun markdown-datatable-place-after (task place rank)
+  "Where the cursor stands after a build that kept a task: the first line of the row at RANK among the rows of TASK (a task: the same file and the same line), so that a task drawn in two blocks stays in the block the cursor is in; else of the first row of TASK, when it left that block; else of the row at the place PLACE in the list, when it left the view; else of the first row."
+  (let* ((mine (filter (lambda (row) (markdown-datatable-same-task-p (nth 2 row) task)) markdown-datatable-rows))
+         ;; the end of a list is asked with null: an empty list is truthy
+         (same (let ((at-rank (nth rank mine))) (if at-rank at-rank (nth 0 mine))))
+         (at-place (nth place markdown-datatable-rows)))
+    (if same
+      (car same)
+      (if at-place (car at-place) (markdown-datatable-top-line)))))
 
 (defun markdown-datatable-render (keep)
   "Build the view from the disk and draw it in the buffer of the view. With KEEP, the cursor stays on the task it was on (by its file and its line); else it stands on the first row. The scan is read here, once, and KEPT (markdown-datatable-scanned, with the folders given): the keys of the filter draw from it, so that the filter applies to the rows the view already holds and no key reads a file — `g` is the key that reads again."
@@ -849,23 +1173,25 @@
     (markdown-datatable-draw keep)))
 
 (defun markdown-datatable-draw (keep &optional keep-task)
-  "Draw the view from the scan the view kept (markdown-datatable-scanned, with markdown-datatable-given): the buffer, its mode, its keymap, the rows and their faces. With KEEP-TASK, the cursor goes to the row of that task (by its file and its line) — the task a refile just moved, read again at its new place; else with KEEP, the cursor stays on the task it was on (by its file and its line); else it stands on the first row. No file is read here: this is the half of a build the keys of the view share, and the disk is read by markdown-datatable-render alone."
-  (let* ((was-there (string= (buffer-current) markdown-datatable-buffer-name))
+  "Draw the view in the buffer shown (markdown-datatable-shown), from the scan the view kept (markdown-datatable-scanned, with markdown-datatable-given) and the view the buffer is of (markdown-datatable-current): the mode of the buffer, its keymap, the rows and their faces. The buffer of the view is the buffer current when this runs (markdown-datatable-take, markdown-datatable-follow). With KEEP-TASK, the cursor goes to the row of that task (by its file and its line) — the task a refile just moved, read again at its new place; else with KEEP, the cursor stays on the task it was on, in the block it was in (markdown-datatable-place-after); else it stands on the first row. No file is read here: this is the half of a build the keys of the view share, and the disk is read by markdown-datatable-render alone."
+  (let* ((was-there (markdown-datatable-in-view-p))
          (task-before (or keep-task (if (and was-there keep) (markdown-datatable-task-under-cursor) nil)))
-         ;; the place of the row under the cursor in the list, for a task that is gone after the build
+         ;; the place and the rank of the row under the cursor, for a task whose rows moved after the build
          (place-before (if (and was-there keep)
                          (markdown-datatable-index-of-line (cursor-line))
                          0))
+         (rank-before (if (and was-there keep)
+                        (markdown-datatable-rank-of-line (cursor-line))
+                        0))
          ;; read here, once by draw: the first line names the same folders the scan was given
          (states (markdown-datatable-states)))
-    (markdown-datatable-ensure-buffer)
     (major-mode-set "datatable")
     (editor-set-mode "normal")
     ;; the numbers of the lines of a view are numbers of nothing: the buffer shows none, and its text has the width
     ;; of the window
     (minor-mode-set "line-numbers" nil)
     (setq markdown-datatable-width (window-text-width))
-    (let ((view (markdown-datatable-view markdown-datatable-scanned markdown-datatable-given states)))
+    (let ((view (markdown-datatable-view markdown-datatable-scanned markdown-datatable-given states markdown-datatable-current)))
       (buffer-set-read-only nil)
       (buffer-face-clear)
       (markdown-datatable-clear-buffer)
@@ -878,7 +1204,7 @@
       (setq markdown-datatable-rows (car (cdr view)))
       (setq markdown-datatable-lines (markdown-datatable-line-map markdown-datatable-rows (hashmap)))
       (cursor-move (if task-before
-                     (markdown-datatable-place-after task-before place-before)
+                     (markdown-datatable-place-after task-before place-before rank-before)
                      (markdown-datatable-top-line))
                    0)
       ;; a message draws over the last row of the view: the view says nothing when it opens
@@ -901,10 +1227,23 @@
       (setq i (+ i 1)))
     map))
 
-(defun markdown-datatable ()
-  "Show the datatable: one list of the headings of the folders that carry a state tag, sorted by state then by file, in the buffer *Datatable*, each row in the line format with its title wrapped. The files are read from the disk. Until the folders are set, the datatable follows the journal of the editor (markdown-journal-dir). Its keys take over the buffer: j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, ? shows every key, q closes the view. The folders are set with markdown-datatable-folders-set and the state tags with markdown-datatable-state-tags-set."
-  (interactive)
-  (markdown-datatable-render nil))
+(defun markdown-datatable-open-view (name)
+  "Open the view NAME in its buffer: nil, or the empty string, opens the default view (the view tasks, in the buffer *Datatable*); another name opens the view the init file defined under it (markdown-datatable-define-view), in the buffer *Datatable: name*. A view that is open already keeps its filter and its marks. A name no view has is refused: the status line says so and names the views defined, and nothing opens."
+  (let ((view (markdown-datatable-view-of (if (and (stringp name) (not (string= name ""))) name markdown-datatable-default-name))))
+    (if view
+      (progn
+        (markdown-datatable-take (markdown-datatable-buffer-name-of (hashmap-get view "name")) view)
+        (markdown-datatable-render nil)
+        t)
+      (progn
+        (message (concat "No view named \"" name "\": the views defined are "
+                         (string-join ", " (markdown-datatable-view-names))))
+        nil))))
+
+(defun markdown-datatable (&optional name)
+  "Show a view of the datatable. The command asks which view to open, in the minibuffer, with completion over the views defined (the default view first); Enter with nothing typed opens the default view: one list of the headings of the folders that carry a state tag, sorted by state then by file, each row in the line format with its title wrapped. The view tasks is a view of one block; a view defined in the init file with markdown-datatable-define-view is a list of blocks, each with its header and its count when the view has two or more, and opens in its own buffer, *Datatable: name*. The files are read from the disk. Until the folders are set, the datatable follows the journal of the editor (markdown-journal-dir). Its keys take over the buffer: j and k move by task, Enter opens the file of the task under the cursor on its heading, Tab shows it in the other window, ? shows every key, q closes the view. The folders are set with markdown-datatable-folders-set and the state tags with markdown-datatable-state-tags-set."
+  (interactive "tmarkdown-datatable-view-table:View: ")
+  (markdown-datatable-open-view name))
 
 (defun markdown-agenda ()
   "Open the datatable, the default view: markdown-agenda is the name the datatable had before its rename, kept for one release of grace for the configs that still call it. Open the view with markdown-datatable."
@@ -915,15 +1254,15 @@
   "Toggle the ellipsis of the datatable. Off (the default), the titles wrap under the title column; on, every title is on one line, cut with an ellipsis. When the datatable is the buffer shown, it is drawn again at once with the new setting; the setting holds for the session."
   (interactive)
   (setq markdown-datatable-ellipsis (null markdown-datatable-ellipsis))
-  (if (string= (buffer-current) markdown-datatable-buffer-name)
+  (if (markdown-datatable-in-view-p)
     (markdown-datatable-render t)
     t))
 
 (defun markdown-datatable-refresh ()
   "Read the files of the datatable again (g): the view is built from the disk as it is now and the cursor stays on its task."
   (interactive)
-  (progn (markdown-datatable-drop-count)
-      (if (string= (buffer-current) markdown-datatable-buffer-name)
+  (progn (markdown-datatable-enter)
+      (if (markdown-datatable-in-view-p)
       (markdown-datatable-render t)
       (message "Not in the datatable"))))
 
@@ -940,15 +1279,15 @@
     t))
 
 (defun markdown-datatable-drop-count ()
-  "Drop the count a digit fed before a key of the view (the handler reads a digit before it asks the levels): every command a key of the view runs begins here, so the count leaks into no buffer the user goes to after the view."
+  "Drop the count a digit fed before a key of the view (the handler reads a digit before it asks the levels): every command a key of the view runs drops it, through the door they begin with (markdown-datatable-enter), so the count leaks into no buffer the user goes to after the view."
   (editor/commands/vim-counts/vim-count-reset)
   t)
 
 (defun markdown-datatable-jump ()
   "Open the file of the task under the cursor on its heading, in the same window (Enter). On a line that is no task, nothing is opened. The buffer of the view stays, with its mode, for when the user comes back to it."
   (interactive)
-  (progn (markdown-datatable-drop-count)
-      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+  (progn (markdown-datatable-enter)
+      (if (not (markdown-datatable-in-view-p))
       (message "Not in the datatable")
       (let ((task (markdown-datatable-task-under-cursor)))
         (if task
@@ -976,9 +1315,9 @@
 
 (defun markdown-datatable-display-other-window ()
   "Show the file of the task under the cursor on its heading in the OTHER window and go to it (Tab): the list stays open in its window, with its mode. With one window, the window is split on the right."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (let ((task (markdown-datatable-task-under-cursor)))
-      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+      (if (not (markdown-datatable-in-view-p))
         (message "Not in the datatable")
         (if (not task)
           (message "No task on this line")
@@ -988,9 +1327,9 @@
 
 (defun markdown-datatable-show ()
   "Show the file of the task under the cursor on its heading in the OTHER window, without going there (the space bar): the cursor stays in the list, so j and k glance at each task in turn."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (let ((task (markdown-datatable-task-under-cursor)))
-      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+      (if (not (markdown-datatable-in-view-p))
         (message "Not in the datatable")
         (if (not task)
           (message "No task on this line")
@@ -1003,10 +1342,10 @@
               t)))))))
 
 (defun markdown-datatable-quit ()
-  "Close the datatable (q): its buffer is gone, and the window shows the buffer the user was in when the view opened."
+  "Close the view of the buffer current (q): its buffer is gone, with its state, and the window shows the buffer the user was in when the view opened. A view open in another buffer stays, with its state."
   (interactive)
-  (progn (markdown-datatable-drop-count)
-      (if (string= (buffer-current) markdown-datatable-buffer-name)
+  (progn (markdown-datatable-enter)
+      (if (markdown-datatable-in-view-p)
       (let ((back markdown-datatable-return-buffer))
         (setq markdown-datatable-rows (list))
         (setq markdown-datatable-lines (hashmap))
@@ -1015,7 +1354,10 @@
         (setq markdown-datatable-given nil)
         (setq markdown-datatable-marks (list))
         (setq markdown-datatable-pending nil)
-        (buffer-kill markdown-datatable-buffer-name)
+        (setq markdown-datatable-current nil)
+        (buffer-kill markdown-datatable-shown)
+        ;; no view keeps the state of the module now: the buffers of the other views keep theirs
+        (setq markdown-datatable-shown nil)
         ;; the buffer the user came from, when it is still there
         (if (and back (member back (buffer-list)))
           (buffer-switch back)
@@ -1025,19 +1367,20 @@
 ;; ── the rows under the keys ─────────────────────────────────────────────
 
 (defun markdown-datatable-next-row ()
-  "The row after the task under the cursor, on its first line (j). Over the rows, the first row; after the last, the cursor stays."
-  (progn (markdown-datatable-drop-count)
+  "The row after the task under the cursor, on its first line (j). Over the rows, the first row; on a line that is no row and no task — the header of a block, a blank line between two blocks — the first row after it; after the last, the cursor stays."
+  (progn (markdown-datatable-enter)
       (let ((here (markdown-datatable-row-of-line (cursor-line))))
       (cond
         ;; over the rows: the first row
         ((< (cursor-line) (markdown-datatable-top-line)) (markdown-datatable-goto-row 0))
         ;; a task: the row after, when there is one
         (here (markdown-datatable-goto-row (+ (markdown-datatable-index-of-line (cursor-line)) 1)))
-        (t nil)))))
+        ;; a line between two rows that is no row: the header of a block; the first row after it
+        (t (markdown-datatable-row-from (cursor-line) 0))))))
 
 (defun markdown-datatable-previous-row ()
-  "The row before the task under the cursor, on its first line (k). On a line of the wrap of a task, the first line of that task; after the last row, the last row; before the first, the cursor stays."
-  (progn (markdown-datatable-drop-count)
+  "The row before the task under the cursor, on its first line (k). On a line of the wrap of a task, the first line of that task; on a line that is no row — the header of a block, a blank line between two blocks, a line after the last row — the last row before it; before the first, the cursor stays."
+  (progn (markdown-datatable-enter)
       (let* ((line (cursor-line))
            (row (markdown-datatable-row-of-line line)))
       (cond
@@ -1046,19 +1389,17 @@
           (if (> line (car row))
             (markdown-datatable-goto-row (markdown-datatable-index-of-line line))
             (markdown-datatable-goto-row (max 0 (- (markdown-datatable-index-of-line line) 1)))))
-        ;; no task on the line: before the first row, or after the last
-        ((> line (markdown-datatable-top-line))
-          (markdown-datatable-goto-row (- (length markdown-datatable-rows) 1)))
-        (t nil)))))
+        ;; no task on the line: the last row before it, when there is one
+        (t (markdown-datatable-row-until line (- (length markdown-datatable-rows) 1)))))))
 
 (defun markdown-datatable-first-row ()
   "The cursor on the first task, on its first line (Home)."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (markdown-datatable-goto-row 0)))
 
 (defun markdown-datatable-last-row ()
   "The cursor on the last task, on its first line (End, G)."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (markdown-datatable-goto-row (- (length markdown-datatable-rows) 1))))
 
 (defun markdown-datatable-snap (direction)
@@ -1094,17 +1435,17 @@
 
 (defun markdown-datatable-half-page-down ()
   "Half a page down (C-d); the cursor ends on the first line of a task when one is on the page."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (progn (half-page-down) (markdown-datatable-snap 1))))
 
 (defun markdown-datatable-half-page-up ()
   "Half a page up (C-u); the cursor ends on the first line of a task when one is on the page."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (progn (half-page-up) (markdown-datatable-snap -1))))
 
 (defun markdown-datatable-page-right ()
   "A page to the right, the width of the text of the window (C-f): for a row wider than the window."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
     (viewport-left-set (min (markdown-datatable-room)
                             (+ (viewport-left-get) (window-text-width))))))
 
@@ -1114,12 +1455,12 @@
 
 (defun markdown-datatable-page-left ()
   "A page to the left, the width of the text of the window (C-b), never left of the first column."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (viewport-left-set (max 0 (- (viewport-left-get) (window-text-width))))))
 
 (defun markdown-datatable-first-column ()
   "The first column of the rows in the window (H). The primitive moves the cursor into the text the window shows: the cursor is put back on the first column after it, where the keys of the view leave it."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
     (viewport-left-set 0)
     (cursor-move (cursor-line) 0)
     t))
@@ -1138,17 +1479,17 @@
 
 (defun markdown-datatable-last-column ()
   "The last columns of the widest row in the window (L): the widest line ends on the last column of the window."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (viewport-left-set (markdown-datatable-room))))
 
 (defun markdown-datatable-recentre ()
   "The row under the cursor in the middle of the window (C-l)."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (editor/commands/motions/scroll-cursor-center)))
 
 (defun markdown-datatable-help ()
   "The help of the view (?): a page of the help with one line by key of the datatable. q on the page returns to the view."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (editor/commands/describe/describe-to-help "The datatable: every key of the view"
                                                 (markdown-datatable-help-text (markdown-datatable-keys) (list)))))
 
@@ -1191,7 +1532,7 @@
 
 (defun markdown-datatable-not-a-key ()
   "Say that the key pressed is no key of the datatable: the take-over of the view (markdown-datatable-take-over) binds to this command every key the lookup would hold in the view and the view does not bind itself. Nothing else changes; the count a digit fed is dropped, so it leaks into no buffer."
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
     (message "Not a key of the datatable: ? shows its keys")
     t))
 
@@ -1404,8 +1745,8 @@
 (defun markdown-datatable-filter-ask ()
   "Ask the match string of the filter (/): the minibuffer opens over the view with the list of the tags under the input from the start, the states first, and completes the last term of the string against them; the arrows move in the list and Tab puts the tag under the cursor into the string. Enter applies the filter to the rows the view already holds (no file is read); an empty string clears the filter; a string the grammar refuses is refused with the part named and the prompt opens again. M-p and M-n walk the strings accepted before."
   (interactive)
-  (progn (markdown-datatable-drop-count)
-      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+  (progn (markdown-datatable-enter)
+      (if (not (markdown-datatable-in-view-p))
         (message "Not in the datatable")
         (markdown-datatable-filter-open-prompt "Match: "
                                                (if markdown-datatable-filter markdown-datatable-filter "")))))
@@ -1417,7 +1758,7 @@
       (progn
         (minibuffer-history-drop-last markdown-datatable-filter-history-name)
         (setq markdown-datatable-filter nil)
-        (if (string= (buffer-current) markdown-datatable-buffer-name)
+        (if (markdown-datatable-in-view-p)
           (markdown-datatable-draw t)
           t))
       (let ((parsed (markdown-datatable-parse-matcher trimmed)))
@@ -1434,9 +1775,9 @@
 (defun markdown-datatable-filter-clear ()
   "Clear the filter of the datatable (the backslash key): the filter stands no more and the view is drawn again FROM MEMORY — from the scan it kept, with every row; no file is read (the key that reads again is `g`). With no filter standing, the view is drawn as it was. When the datatable is not the buffer shown, the filter is cleared and nothing is drawn."
   (interactive)
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (setq markdown-datatable-filter nil)
-      (if (string= (buffer-current) markdown-datatable-buffer-name)
+      (if (markdown-datatable-in-view-p)
         (markdown-datatable-draw t)
         t)))
 
@@ -1467,7 +1808,7 @@
 ;; these lines: a search of `keymap-set-key` with a literal key).
 (defun markdown-datatable-ensure-keymap ()
   "Attach the keymap of the view to the buffer of the view (idempotent): built once, with the twenty-four keys of the view, each under the name the editor gives it and to ONE command, and the take-over of every other key. The buffer of the view is current while the view is drawn: it is the one asked for the keys of the lookup."
-  (let ((kmap (editor/keymaps/buffer-keymap markdown-datatable-buffer-name)))
+  (let ((kmap (editor/keymaps/buffer-keymap markdown-datatable-shown)))
     (if kmap
       t
       (progn
@@ -1503,7 +1844,7 @@
   (editor/keymaps/keymap-set-key kmap "C-l" "(editor/commands/markdown/datatable/markdown-datatable-recentre)")
   (editor/keymaps/keymap-set-key kmap "?" "(editor/commands/markdown/datatable/markdown-datatable-help)")
         (markdown-datatable-take-over kmap)
-        (editor/keymaps/buffer-set-keymap markdown-datatable-buffer-name kmap)
+        (editor/keymaps/buffer-set-keymap markdown-datatable-shown kmap)
         t))))
 
 ;; The category of the prompt of the filter takes NO style of the editor: its table matches the LAST term of the
@@ -1582,7 +1923,7 @@
 
 (defun markdown-datatable-toggle-mark (mark)
   "Mark the task under the cursor when MARK is t and unmark it when MARK is nil: the view is drawn again from the scan it kept, the cursor on its task. A task already as MARK asks leaves the marks as they are, and the status line says so."
-  (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+  (if (not (markdown-datatable-in-view-p))
     (message "Not in the datatable")
     (let* ((task (markdown-datatable-task-under-cursor))
            (marked (if task (markdown-datatable-marked-p task) nil)))
@@ -1613,13 +1954,13 @@
 (defun markdown-datatable-mark ()
   "Mark the task under the cursor (x): a star stands in the first cell of its row, and the first line of the view says how many tasks are marked. With tasks marked, t asks the tags of every marked task at once. Nothing is written to any file."
   (interactive)
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (markdown-datatable-toggle-mark t)))
 
 (defun markdown-datatable-unmark ()
   "Clear the mark of the task under the cursor (X): its star goes, and the first line of the view counts the tasks still marked."
   (interactive)
-  (progn (markdown-datatable-drop-count)
+  (progn (markdown-datatable-enter)
       (markdown-datatable-toggle-mark nil)))
 
 (defun markdown-datatable-marked-line (tasks)
@@ -1827,7 +2168,7 @@
                                        (markdown-datatable-count-text (length changed) "row" "rows")
                                        " from the datatable"))))
               (list "written" (length changed) (markdown-datatable-written (car (cdr made)))))))))
-    (buffer-switch-silent markdown-datatable-buffer-name)))
+    (buffer-switch-silent markdown-datatable-shown)))
 
 ;; ── the scan after the write ──
 
@@ -1936,7 +2277,7 @@
           (mapcar (lambda (task) (markdown-datatable-mark-key task))
                   (filter (lambda (task) (null (markdown-datatable-task-in answered task)))
                           (markdown-datatable-marked-tasks))))
-        (if (string= (buffer-current) markdown-datatable-buffer-name)
+        (if (markdown-datatable-in-view-p)
           (markdown-datatable-draw t)
           nil)))
     (message (markdown-datatable-write-said changed in-buffers refused (length tasks)))
@@ -2084,8 +2425,8 @@
 (defun markdown-datatable-edit-tags ()
   "Ask the tags of the task under the cursor in the minibuffer (t): the prompt starts with its tags as words, the state first, and completes over every tag the view scanned, the states first; the whole list is under an empty input, a tag already among the words is marked chosen, Tab toggles the tag under the cursor, and the last row, none, clears every tag. Enter writes the tags to the line of the heading — through the buffer that holds the file, else on the disk — and the row shows them where it stands; Enter on an empty input writes nothing. With tasks marked the prompt is for every marked task: it starts with the tags they share, and Enter writes that set to each. C-g and Escape change nothing."
   (interactive)
-  (progn (markdown-datatable-drop-count)
-      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+  (progn (markdown-datatable-enter)
+      (if (not (markdown-datatable-in-view-p))
         (message "Not in the datatable")
         (let* ((marked (markdown-datatable-marked-tasks))
                (tasks (if (> (length marked) 0)
@@ -2551,8 +2892,8 @@
 (defun markdown-datatable-refile ()
   "Ask for a destination in the minibuffer (R): a file of the folder set, or a file and a heading of it after two colons, with completion; the list of the files is under the input from the start. Enter moves the task under the cursor, with everything under it (its notes and its subtasks), to that file: at its end, or at the end of that heading, one level under it. With tasks marked every marked task moves, in the order they were marked, and the marks are cleared; a task marked under another goes along with it. A file a buffer holds is changed in its buffer, not saved; a file no buffer holds is written on the disk, where there is no undo: the prompt says how many files are not open. A file that changed since the view was built refuses the move. C-g and Escape change nothing."
   (interactive)
-  (progn (markdown-datatable-drop-count)
-      (if (not (string= (buffer-current) markdown-datatable-buffer-name))
+  (progn (markdown-datatable-enter)
+      (if (not (markdown-datatable-in-view-p))
         (message "Not in the datatable")
         (let* ((marked (markdown-datatable-marked-tasks))
                (taken (if (> (length marked) 0)
@@ -2957,7 +3298,7 @@
     (setq markdown-datatable-scanned (markdown-datatable-scan-refiled before (markdown-datatable-refile-fresh plan)))
     (setq markdown-datatable-marks
           (if failed (markdown-datatable-marks-still-there markdown-datatable-marks rows) (list)))
-    (if (string= (buffer-current) markdown-datatable-buffer-name)
+    (if (markdown-datatable-in-view-p)
       (markdown-datatable-draw t (markdown-datatable-task-in (markdown-datatable-scanned-tasks)
                                                             (hashmap "file" (hashmap-get destination "file")
                                                                      "line" (car (cdr (car (hashmap-get destination "landed")))))))

@@ -1,5 +1,5 @@
 (defmodule editor/commands/execute-extended-command
-  (export command-detail-candidate command-detail-interactive-p command-completion-refresh command-completion-table execute-extended-command-accept execute-extended-command execute-extended-command-maybe clear-leader-indicator interactive-spec-accept)
+  (export command-detail-candidate command-detail-interactive-p command-completion-refresh command-completion-table execute-extended-command-accept execute-extended-command execute-extended-command-maybe clear-leader-indicator interactive-spec-accept interactive-spec-parse)
 
 ;; execute-extended-command.tlisp --- M-x through generic completion
 
@@ -77,7 +77,7 @@ command does not run."
 ;; per-item queue of save-some-buffers is the model, ADR-0168). Only the last answer invokes.
 
 (defvar interactive-spec-queue nil
-  "The codes still to ask of the spec being read: a list of (code prompt).")
+  "The codes still to ask of the spec being read: a list of (code prompt), or of (code prompt table) for the code t.")
 
 (defvar interactive-spec-command nil
   "The name of the command the spec being read belongs to.")
@@ -85,11 +85,27 @@ command does not run."
 (defvar interactive-spec-args nil
   "The values collected so far, in the order of the prompts.")
 
+(defun interactive-spec-table-bound-p (table)
+  "Whether TABLE, the name a code t of a spec gives, is bound as a function in the editor: a builtin, or an export whose name is unique. The door of the minibuffer asks a completion table by the same name."
+  (fboundp (read-from-string table)))
+
+(defun interactive-spec-table-refusal (name text)
+  "Why the text TEXT that follows the code t in the spec of NAME names no completion table, or nil when it names one: the name of the table stands before the first colon of TEXT, and a module exports a function under it. A text with no colon names none."
+  (if (string-match ":" text)
+    (let ((table (substring text 0 (match-beginning 0))))
+      (if (and (> (length table) 0) (interactive-spec-table-bound-p table))
+        nil
+        (concat "M-x " name ": the code \"t\" names a completion table that is not bound: \"" table "\"")))
+    (concat "M-x " name ": the code \"t\" wants the name of a completion table and a colon before its prompt (t<the table>:<the prompt>)")))
+
 (defun interactive-spec-parse (name spec)
-  "Parse the spec string that NAME declares: a list of (code prompt) pairs.
-Each entry of the string is one code letter followed by the prompt text up to a newline or the
-end of the string; the newline is consumed. A code tmax cannot ask is an error at the call,
-naming the command and the code (tmax asks s, n, f, b)."
+  "Parse the spec string that NAME declares: a list of entries.
+Each entry of the string is one code letter followed by the text of the entry up to a newline or
+the end of the string; the newline is consumed. The codes s, n, f and b give (code prompt). The
+code t asks with completion over a table the command's module names: its text is the name of the
+table, a colon and the prompt, and it gives (code prompt table). A code tmax cannot ask is an
+error at the call, naming the command and the code (tmax asks s, n, f, b, t); a code t that names
+no table is the error at the call too, naming the command and the table."
   (let ((out (list)) (i 0) (len (length spec)))
     (while (< i len)
       (let ((code (substring spec i (+ i 1))))
@@ -97,11 +113,23 @@ naming the command and the code (tmax asks s, n, f, b)."
         (let ((prompt-start i))
           (while (and (< i len) (not (string= (substring spec i (+ i 1)) "\n")))
             (setq i (+ i 1)))
-          (let ((prompt (substring spec prompt-start i)))
+          (let ((text (substring spec prompt-start i)))
             (setq i (+ i 1))
-            (if (member code (list "s" "n" "f" "b"))
-              (setq out (append out (list (list code prompt))))
-              (error (concat "M-x " name ": the interactive code \"" code "\" is one tmax cannot ask (tmax asks s, n, f, b)")))))))
+            (cond
+              ((member code (list "s" "n" "f" "b"))
+               (setq out (append out (list (list code text)))))
+              ((string= code "t")
+               ;; the table stands before the first colon of the text; the prompt follows it
+               (let* ((found (string-match ":" text))
+                      (colon (if found (match-beginning 0) nil))
+                      (table (if colon (substring text 0 colon) "")))
+                 (if (or (null colon)
+                         (= colon 0)
+                         (not (interactive-spec-table-bound-p table)))
+                   (error (interactive-spec-table-refusal name text))
+                   (setq out (append out (list (list code (substring text (+ colon 1)) table)))))))
+              (t
+              (error (concat "M-x " name ": the interactive code \"" code "\" is one tmax cannot ask (tmax asks s, n, f, b, t)"))))))))
     out))
 
 (defun interactive-spec-number-p (s)
@@ -124,7 +152,7 @@ naming the command and the code (tmax asks s, n, f, b)."
   (eval (read-from-string s)))
 
 (defun interactive-spec-open-prompt ()
-  "Open the prompt of the first code still in the queue."
+  "Open the prompt of the first code still in the queue: a string, a number, a file, a buffer, or — the code t — a completion over the table the spec names."
   (let ((entry (car interactive-spec-queue)))
     (let ((code (car entry)) (prompt (car (cdr entry))))
       (cond
@@ -133,6 +161,8 @@ naming the command and the code (tmax asks s, n, f, b)."
         ;; given the name of a file that does not exist yet (round 1 of the piece, F-1)
         ((string= code "f") (completing-read prompt "file-completion-table" nil nil "" "interactive-spec-history" "interactive-spec-accept"))
         ((string= code "b") (completing-read prompt "buffer-completion-table" nil t "" "interactive-spec-history" "interactive-spec-accept"))
+        ;; a completion table the command's module names (the third element of its entry): any name is taken, as the prompt of a file takes any name — the command reads an answer that names none of its rows
+        ((string= code "t") (completing-read prompt (nth 2 entry) nil nil "" "interactive-spec-history" "interactive-spec-accept"))
         (t (read-from-minibuffer prompt "" "interactive-spec-history" "interactive-spec-accept"))))))
 
 (defun interactive-spec-next ()

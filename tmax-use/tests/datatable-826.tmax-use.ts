@@ -31,6 +31,8 @@ test('#826: M-x markdown-datatable opens the datatable; Enter jumps to the headi
   await frame.keys(';');
   await frame.keys('markdown-datatable');
   await frame.keys('<Enter>');
+  // the command asks which view to open: Enter on the empty prompt opens the default view
+  await frame.keys('<Enter>');
 
   const shown = await frame.bufferName();
   if (shown !== '*Datatable*') throw new Error(`expected the buffer *Datatable* after M-x markdown-datatable, got ${JSON.stringify(shown)}`);

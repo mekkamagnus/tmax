@@ -55,6 +55,8 @@ test('#852: / asks the match string of the datatable with completion; Enter filt
   await frame.keys(';');
   await frame.keys('markdown-datatable');
   await frame.keys('<Enter>');
+  // the command asks which view to open: Enter on the empty prompt opens the default view
+  await frame.keys('<Enter>');
   if ((await frame.bufferName()) !== '*Datatable*') throw new Error(`expected the view, got ${JSON.stringify(await frame.bufferName())}`);
   const before = await rowsOf(frame, folder);
   if (before.length !== 5) throw new Error(`the setup proves its view: 5 rows, got ${JSON.stringify(before)}`);

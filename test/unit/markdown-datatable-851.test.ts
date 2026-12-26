@@ -1291,7 +1291,12 @@ describe("#851 THE REAL PATH: the terminal client in a pseudo-terminal, at 100 c
     await sleep(400);
     const mark = client!.mark();
     client!.write("\r");
-    return client!.waitForFrame((f) => f.text.includes("[datatable]"), what, mark);
+    // the command asks which view to open (the datatable of the saved views): the frame shows its prompt, and Enter
+    // on the empty prompt opens the default view
+    await client!.waitForFrame((f) => f.text.includes("View: "), "the prompt of the view", mark);
+    const markOfTheAnswer = client!.mark();
+    client!.write("\r");
+    return client!.waitForFrame((f) => f.text.includes("[datatable]"), what, markOfTheAnswer);
   };
   /** Presses KEY (the bytes of the terminal) and answers the screen once the client drew what was looked for. */
   const press = async (key: string, what: string, shown: (frame: ScreenFrame) => boolean = () => true): Promise<ScreenFrame> => {
