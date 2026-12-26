@@ -14,6 +14,14 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-5, C-6 | MAJOR | The rule that holds the top reads every fold of the model, while in a split the renderer of a pane is given no fold: with a fold between the top and the cursor the top held is above the top the pane draws from, and each k moves the page again (measured before the fix: held 2, the pane drawn from 8) | fixed after round 1 |
+| F-2 | 1 | C-7, C-10 | MAJOR | The green of the files of rows that read viewport-top-get is in no run at the head: M-9 said they were not run when round 1 began | fixed after round 1 |
+| F-3 | 1 | C-7 | MINOR | L goes one row under the window with the bar of the tabs (terminal-height-get answers the whole terminal): a cause in T-Lisp, not named under Out of this piece | answered in the spec after round 1 (a point under Out of this piece; C-7 narrowed) — to judge |
+| F-4 | 1 | none | MINOR | M-12 names round-1-near.log, which was not there when the grader read (the run was alive) | a line of the record: corrected after round 1 (M-14) — to judge |
+| F-5 | 1 | C-5 | MINOR | The comment of the row under wrap side by side says the first row is the line 17: the gutter numbers the lines from 1; the top held is 16 | fixed after round 1 |
+| F-6 | 1 (a member, by the coach) | C-7 | MINOR | In a split L and M count the rows of the whole terminal too (L to the line 24, M to 14 in a pane of eleven rows): the class of F-3 | answered in the spec after round 1 (the same point under Out of this piece) — to judge |
+| F-7 | 1 (a member, by the coach) | C-7, C-10 | MAJOR | Six files of rows that read what the piece writes are in no list of neighbours (at-point-popup-807, at-point-popup-client-807, completion-at-point-807, completion-key-905, word-completion-931, render-wrap-highlight): the class of F-2 | fixed after round 1 |
+| F-8 | 1 (a member, by the coach) | C-1, C-11 | MINOR | No mutant touches the guard written only on a change | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -122,6 +130,27 @@ measure; every log is under `GRADE/912/logs/`.
   behind the lock of the chain of #869 (`GRADE/912/landing/s1-*`); the twenty nearest files of rows run alone
   (`round-1-near.log`, its end written under the round that reads it). The other files of rows that read what the
   piece touches are read by the full suite of the chain of the end (C-11).
+- **M-13 The twenty nearest files of rows, each alone** (the list `GRADE/912/near.txt`: the files whose rows read
+  the top, its rule, the panes and the renderer of rows; by `one-here.ts round-1-near`, on `90f80ffac`, its log ended
+  07:28 — after the grader of round 1 had read): **19 of 20 files exit 0**; by file: `vim-scroll-cursor` 4,
+  `vim-window-jumps` 4, `hscroll-497-panes` 8, `hscroll-497-render` 186, `window-viewport` 7, `viewport-scroll-wrap`
+  20, `help-scroll-449` 25, `serialize-wrap-window` 2, `frame-terminal-size` 11, `render-split-window` 13,
+  `view-of-next-buffer-420` 21, `workspace-serialization` 13, `repaint-decision` 9, `terminal-view-681` 21,
+  `terminal-view-tui-681` 1, `visual-line-mode` 23, `window-hygiene` 6, `scrolled-row-block-cursor` 24,
+  `status-line` 5 — 0 fail each. The twentieth, `vim-dispatch`: **17 pass, 7 fail, every row by TIME** (its own bounds
+  of 5 and 20 seconds; a row took 72 s; the load of the machine 178 to 299 while the file ran). Run alone again at
+  once, on the branch and on the copy of main `9ef7ce59f`, under the same load: **24 pass, 0 fail on both**
+  (`round-1-vim-dispatch-branch.log`, `round-1-vim-dispatch-main.log`, 07:30). So no row of the twenty is the piece's.
+- **M-14 A correction of M-12**, which says the twenty files "run alone (`round-1-near.log`, its end written under the
+  round that reads it)": the run was alive when the grader of round 1 read the record and its log was not there; it
+  ended at 07:28 and is read in M-13. The same corrects **M-9**, which says the neighbours were not run when round 1
+  began: true when it was written; the twenty nearest ran from 07:13 (M-13), and the other files of the list
+  (`neighbours.txt`, 79 with the four of the piece) are read by the full suite of the chain of the end (C-11).
+- **M-15 The sweep did not run before round 1.** One take was queued at 07:11:57 behind the chain of the end of #869
+  (`GRADE/912/sweep-only.sh s1`); the fix of round 1 had to change tracked files, so the take that waited was ended
+  by its pid (54667: its label, its start time and its tree read first) at 07:28:47: `SIGTERM ended this run; it left
+  the queue` (`GRADE/912/landing/s1-sweep-only.log`); `s1-sweep.log` holds the status of the lock alone. The sweep
+  runs under the chain of the end, and once before round 2 when the lock is free.
 - **M-9 The neighbours — not yet run when round 1 began.** The files of rows that read the top of
   the viewport are 64 (`rg -l 'viewport-top-get\|viewportTop\|getVisibleViewportTop\|getWrappedViewportTop'
   test/unit --glob '*.test.ts'`): a list of more than twenty test files is heavy (rules/machine.md
@@ -131,6 +160,23 @@ measure; every log is under `GRADE/912/logs/`.
   six files — `src/editor/editor.ts` (+23 −4), `src/frontend/render/horizontal-scroll.ts` (+22),
   `test/unit/viewport-follow-912.test.ts` (new), and the three files of rows of M-4: `wire-window-449.test.ts`
   (+15 −10), `capture-size-411.test.ts` (+9 −6), `markdown-datatable-851.test.ts` (+8 −3). No file of T-Lisp.
+
+## Round 1 — 2026-12-27
+
+- **Head:** `fd954a86f`, "docs(specs): the record before round 1 — the evidence of the live half at the head (M-12), and the two logs red by time named for what they are". **Grader:** glm-5.4[1m] (a separate headless read-only session, `GRADE/912/verifier-glm.sh`).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 NOT MET (finding 1); C-6 NOT MET (finding 1); C-7 NOT MET (finding 2; findings 3 and 5 minor); C-8 MET; C-9 MET; C-10 MET; C-11 judged at the end. `GRADE: 7/10` (`GRADE/912/round-1/grade.md`, 07:13 to 07:22; the load of the machine 115 to 150).
+- **Coach:** glm-5.4[1m], read-only (`GRADE/912/round-1/COACH.md`, 07:23 to 07:27). One line by finding, and three members the grader had not reported:
+  - F-1 (C-5, C-6, MAJOR): the follow holds a top counted by a rule the pane of that frame does not draw from
+  - F-2 (C-7, C-10, MAJOR): a green the criterion names, with no run at the head
+  - F-3 (C-7, MINOR): a criterion written wider than the piece: a fault of T-Lisp that the Goal keeps out ("nothing of T-Lisp changes")
+  - F-4 (C-7, MINOR): a line of the record that names an evidence that is not there
+  - F-5 (C-5, MINOR): a sentence of a row read another way than its numbers
+  - MEMBER-1 (C-7, MINOR): the class of F-3, in a split: `L` and `M` count the rows of the whole terminal
+  - MEMBER-2 (C-7, C-10, MAJOR): the class of F-2: rows that read what the piece writes, in no list of neighbours
+  - MEMBER-3 (C-1, C-11, MINOR): a word of a criterion without a mutant (the grader's line under C-11, not numbered)
+- **Classes:** (1) a top counted by a rule the pane of that frame does not draw from (F-1); (2) a green the criterion names with no run at the head (F-2, F-7); (3) a criterion written wider than the piece — a fault of T-Lisp (F-3, F-6); (4) a sentence of a record or of a row that names or says another thing than its numbers (F-4, F-5); (5) a word of a criterion without a mutant (F-8).
+- **Fix:** by class. (1) `followTheCursor` hands the rule `foldsDrawnOf`: the folds of the frame in one window, none in a split; the row with a fold under wrap, in one window and in a split (the first row of the pane read in the frame). (2) The twenty nearest files ran alone (M-13); the six of F-7 (`GRADE/912/more.txt`) and the twenty run again under the evidence of round 2 (`round-2-near.log`, `round-2-more.log`). (3) The spec: one point under "Out of this piece" for `L` and `M` with the bar and in a split, and C-7 narrowed to a frame of one window without the bar and without a prompt (a commit of its own). (4) M-14 corrects M-12; the comment of the row says that the gutter numbers the lines from 1; the row of `H`, `L` and `M` says what frame it reads. (5) `mutants-list.ts`: T11 (the top applied at every key) and T12 (every fold of the model); each killed by hand under a clean tree before the walk (`read-walk.ts r1hand`: 2 of 2 killed, the file at HEAD after each). The code and the rows: `347eaa836`, "fix(editor): the rule that holds the top reads the folds the focused pane draws; two rows: a fold under wrap, and the top written only on a change". The file of the piece at that head: **13 pass, 0 fail** (`rows-branch-r2-5.log`, 07:33); the thirteen rows red on the copy of main `9ef7ce59f`: **0 pass, 13 fail** (`red-on-main-4.log`, 07:34: the row of the fold at the top 0 and the first row of the pane "8 │" for "9 │" — the page moved; the row of the guard at the top 0 where it asks 8).
+- **Tokens (bytes / 4):** prompt 9312, spec 3453, verdict 1726, coach 1487 (its prompt 6237).
 
 ## Evidence (written once, at the end)
 
