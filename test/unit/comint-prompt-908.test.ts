@@ -126,9 +126,7 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(String(evalTlisp('(major-mode-description "comint-mode")')).length).toBeGreaterThan(20);
   });
 
-  test("C-1: run-python and run-node put their buffer in the major mode comint-mode", { timeout: 60_000 }, () => {
-    const node = Bun.which("node");
-    if (!node) return;
+  test.skipIf(!Bun.which("node"))("C-1: run-python and run-node put their buffer in the major mode comint-mode", { timeout: 60_000 }, () => {
     evalTlisp("(run-node)");
     expect(state().majorMode).toBe("comint-mode");
     expect(state().buffer).toBe("*node-repl*");
@@ -375,6 +373,20 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     await sleep(500);
     // nothing of the block ran: Python waits for a line with nothing on it
     expect((evalTlisp("(buffer-lines)") as string[]).filter((l) => ["0", "1", "2"].includes(l))).toHaveLength(0);
+    await press("C-c");
+    await press("C-c");
+    const lines = await until((ls) => ls.includes("KeyboardInterrupt"), "the interrupt of Python");
+    expect(lines.filter((l) => ["0", "1", "2"].includes(l))).toHaveLength(0);
+  });
+
+  test.skipIf(!PYTHON)("C-11: a compound statement of Python waits for an empty line, written on one line too: Enter on the empty input line sends nothing, so nothing runs, and C-c C-c ends the block", { timeout: 60_000 }, async () => {
+    evalTlisp("(run-python)");
+    await until((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
+    await send("for i in range(3): print(i)");
+    await press("Enter");
+    await sleep(700);
+    // Python has the block and waits for a line with nothing on it: Enter on the empty input sent none
+    expect(state().lines.slice(2)).toEqual(["for i in range(3): print(i)", ""]);
     await press("C-c");
     await press("C-c");
     const lines = await until((ls) => ls.includes("KeyboardInterrupt"), "the interrupt of Python");

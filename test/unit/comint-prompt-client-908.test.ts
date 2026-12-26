@@ -114,7 +114,8 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     tui.write(" ;");
     await tui.waitForFrame((f) => /--M-X--/.test(f.text), "the prompt of M-x", tui.mark(), 15_000);
     tui.write("run-python");
-    await sleep(200);
+    // Enter is pressed when the screen holds the name typed at the prompt, not after a fixed pause
+    await tui.waitForFrame((f) => /M-x\s+run-python/.test(f.text), "the name typed at the prompt of M-x", tui.mark(), 15_000);
     tui.write("\r");
     await waitForBuffer((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
     // the mode line writes the major mode without its suffix: [comint]
@@ -208,12 +209,13 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
   test("C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other", { timeout: 60_000 }, async () => {
     // the file the second client shows
     const file = join(home!, "other-908.txt");
-    writeFileSync(file, "one\ntwo\nthree\n");
+    writeFileSync(file, "one\ntwo\nthree\nfour\nfive\nsix\n");
     await openPython();
     const a = tui!;
     // a second client of the same daemon starts from what the editor shows, in the state of the editor too (a new
     // frame takes the state of the editor): it goes to the normal state by Escape, opens another file by its keys,
-    // and puts its cursor on the second line
+    // and puts its cursor on its fifth line — under the line of the buffer of the program that the lines go in from,
+    // so that a door that forgot the buffer would move it
     const b = other = startTuiInPty(sockPath(), home!, COLS, ROWS);
     await b.waitForFrame((f) => /--\S+--/.test(f.text), "the second client up", b.mark(), 40_000);
     await sleep(700);
@@ -224,8 +226,8 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     b.write("\r");
     await b.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("three") && f.text.includes("other-908.txt"), "the second client on its file", b.mark(), 20_000);
     await sleep(300);
-    b.write("j");
-    await b.waitForFrame((f) => f.text.includes("L2 C1"), "the cursor of the second client on line 2", b.mark(), 15_000);
+    b.write("jjjj");
+    await b.waitForFrame((f) => f.text.includes("L5 C1"), "the cursor of the second client on line 5", b.mark(), 15_000);
     const cursorOfB = b.cursor();
     // the program answers three seconds later; the window that shows the buffer of the program has its cursor on the input line
     a.write("import time; time.sleep(3); print(40+2)");
