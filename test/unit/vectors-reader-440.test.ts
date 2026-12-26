@@ -808,8 +808,9 @@ describe("SPEC-440 — the vectors of the standalone runtime", () => {
     expect(value(interpreter, '(apropos "aref")')).toEqual(["aref"]);
     expect(value(interpreter, '(apropos "aset")')).toEqual(["aset"]);
     expect(value(interpreter, '(apropos "file-exists")')).toEqual(["file-exists-p", "file-exists?"]);
-    // 172 since #811 piece 1b: regexp-test is a builtin of the stdlib, so the standalone binds it (the row received 172)
-    expect(value(interpreter, '(length (apropos ""))')).toBe(172);
+    // 172 since #811 piece 1b: regexp-test is a builtin of the stdlib, so the standalone binds it (the row received 172);
+    // 173 since #931: string-match-unique is a builtin of the stdlib too (the row received 173 on 2026-12-26)
+    expect(value(interpreter, '(length (apropos ""))')).toBe(173);
     expect(value(interpreter, '(length (apropos "regexp-test"))'), "the name #811 piece 1b binds in the standalone").toBe(1);
     const phrases: [string, string[]][] = [
       ["make-vector", ["Give a new list of N elements, with VAL in each of them: the same value every time, not a copy.", "A vector is a list in T-Lisp.", "N is a finite number, rounded down to an integer; a count of zero or less gives the empty list.", "A count too large for an array of the engine gives its error, `Array length must be a positive integer of safe magnitude.`", "It takes exactly two arguments", "`make-vector requires exactly 2 arguments`", "`make-vector n must be a number`", "`make-vector n must be a finite number`", "Available in the standalone runtime profile."]],
