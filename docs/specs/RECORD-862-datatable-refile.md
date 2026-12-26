@@ -625,3 +625,18 @@ alone, which no test reads):
   none in a file of the piece.
 - **The three typechecks**: `c5-typecheck-src.log`, `c5-typecheck-test.log`, `c5-typecheck-whole.log` — exit
   0 each, read by name (10:05:43, 10:06:02, 10:06:33).
+
+**The run alone of the compare of c5** (`a10-alone.log`, under the lock until 12:02:51, on `325753528` and on
+a FRESH tree of main `f87d1ea5`; the fixed tool, each run in its own tree): **14 runs — 7 files on two trees.**
+- Green on BOTH trees, the same count on each: `alt-chord-399` 40, `at-point-popup-client-807` 9,
+  `completion-at-point-client-807` 13, `confirm-empty-answer` 14, `hscroll-497-client` 24,
+  `repl-history-file-client-839` 3. So nine of the ten NEW names were the load of the suite: green alone on
+  the branch and on main.
+- `languages.test.ts`: **36 pass, 1 fail on the BRANCH and 36 pass, 1 fail on MAIN — the same row on both:**
+  "SPEC-423 F2-3 … > F2-3 the terminal client", and on both a TIMEOUT (6023 ms and 5360 ms against its bound
+  of 5 s). Red alone on the tree of main too, the same way: **AS ON MAIN.** (The same row was read four times
+  before: red once on each tree in turn, by the same bound.)
+
+**So of every name red in the suite on the head that lands, not one is the piece's**: 24 are in the baseline
+of `ce3bf118`, nine are green alone on both trees, and the tenth is a row of main that times out alone on
+main too.
