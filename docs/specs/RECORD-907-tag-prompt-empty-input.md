@@ -280,6 +280,33 @@ taken 13:33:47) when the first probe ran; one file is not heavy and no lock was 
   - F-3: the census of the spec names the body of `vertico-insert` as what gives its count, and the wider search with what it answers (five lines on main, six at the head). The commit `86fa372c6`.
   - Two rows the tab had named for the walk of the end were added in the same change, each red on a copy of main (`logs/red-on-main-after-round-1.log`): the docstring of the command on its new rule (C-6: no row read it), and a hash typed before a word that is not the last (C-4: a member no row held). The file holds 38 rows; `logs/piece-10.log`: 38 pass.
 - **Tokens (bytes / 4):** prompt 17880, spec 7336, verdict 926, coach 0.
+- **The rebase after round 1** (2026-12-26 at 15:37; main had moved twelve commits, the landing of the completion
+  key): on origin/main `9f819d8b4`. The commits of the branch were renamed; by their subjects: the spec and its
+  record `a286b735c` → `e6e457a05`; the change `4eee9fe70` → `39ac6982e`; the rows `386224e53` → `07b0c13b2`; the
+  manual `bce7b67d6` → `4bd35180f`; the words not quoted `6384a629d` → `da8fc9695`; the lesson `e9eda6a21` →
+  `474dbf71e`; the spec at the head before round 1 `73cd076a2` → `e83a5ba96`; the rows after round 1 `97f4b73d3` →
+  `2094816f8`; C-3 and the census `86fa372c6` → `a2d119598`; the record of round 1 `a0243b557` → `d5fd84ed9`. The
+  two commits of the manual conflicted in `docs/tmax/tmax.info` alone (the source merged by itself): the file of main
+  was taken and built again from the merged source by `makeinfo --no-split`, after the tool was proven to build the
+  committed `.info` of main from its own source. The delta of main shares no file of code with the piece, so the
+  LIGHTER SET is the tab's.
+- **The lighter set on the rebased head** (each file alone; the load of the machine 15 to 25 all along, the lock
+  held by other tabs): `logs/lighter-a-1.log` (17 files: 15 exit 0) and `logs/lighter-b-1.log` (19 files exit 0);
+  `markdown-datatable-907.test.ts` and `markdown-datatable-900.test.ts` were red in the first log by the default
+  bound of five seconds alone — a row that builds six editors (five words in another case, then `non`), and in the
+  file of #900 its first three rows; both files green alone in `logs/lighter-a-2.log` (38 pass, 31 pass). The row of
+  six editors takes a bound of ninety seconds (`8c883b531`, `test(datatable): the row of the word none in another
+  case builds six editors: a bound of ninety seconds`; not a retry). The playbooks `logs/e2e-lighter-playbook-907.log`,
+  `-860.log`, `-900.log`: 1 passed each; the typechecks `logs/lighter-typecheck-src.log`, `-test.log`, `-whole.log`:
+  exit 0. The head `8c883b531` is pushed under the own name (the stale remote branch deleted with a lease and pushed
+  again). The branch was pushed at `73cd076a2` before round 1.
+- **The trial of the walker of mutants** (2026-12-26 at about 15:55, under one take of the lock:
+  `logs/mutations-trial-1/`): the runner proven on the control and ONE mutant (`D1`, the door that ignores the
+  insert): killed by eight rows; the control of the file of the piece green (38 pass, 55 s); the file of #900 red by
+  one row at the default bound of five seconds (`the room is read again at each change of the input: the terminal
+  grew short while the prompt was open`, 5,560 ms under a load of 20) — a row of that piece, to file. So the walk
+  reads the file of the piece alone: its control is green, and no timeout there can read as a kill. The list holds
+  38 mutants (`GRADE/907/mutants-list.ts`; `--check`: every text found once in its file).
 
 ## Evidence (written once, at the end)
 
