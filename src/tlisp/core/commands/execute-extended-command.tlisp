@@ -85,9 +85,21 @@ command does not run."
 (defvar interactive-spec-args nil
   "The values collected so far, in the order of the prompts.")
 
+(defun interactive-spec-table-exported-p (table modules)
+  "Whether a module of MODULES (the list module-list answers) exports a function under the name TABLE."
+  (if (null modules)
+    nil
+    (if (member table (module-exports (car modules)))
+      t
+      (interactive-spec-table-exported-p table (cdr modules)))))
+
 (defun interactive-spec-table-bound-p (table)
-  "Whether TABLE, the name a code t of a spec gives, is bound as a function in the editor: a builtin, or an export whose name is unique. The door of the minibuffer asks a completion table by the same name."
-  (fboundp (read-from-string table)))
+  "Whether TABLE, the name a code t of a spec gives, is a completion table: the whole text is the name of a function, and a module of the editor exports it under that name. A builtin is no table, nor is a function that the session alone binds: their error would come from the door of the minibuffer when the prompt opens, and would name neither the command nor the table. A text that is no name of a function (a number, a list, a name followed by more) is refused here and throws nothing."
+  (let ((symbol (read-from-string table)))
+    (and (symbolp symbol)
+         (string= (symbol-name symbol) table)
+         (fboundp symbol)
+         (interactive-spec-table-exported-p table (module-list)))))
 
 (defun interactive-spec-table-refusal (name text)
   "Why the text TEXT that follows the code t in the spec of NAME names no completion table, or nil when it names one: the name of the table stands before the first colon of TEXT, and a module exports a function under it. A text with no colon names none."
@@ -95,7 +107,7 @@ command does not run."
     (let ((table (substring text 0 (match-beginning 0))))
       (if (and (> (length table) 0) (interactive-spec-table-bound-p table))
         nil
-        (concat "M-x " name ": the code \"t\" names a completion table that is not bound: \"" table "\"")))
+        (concat "M-x " name ": the code \"t\" names a completion table that no module exports: \"" table "\"")))
     (concat "M-x " name ": the code \"t\" wants the name of a completion table and a colon before its prompt (t<the table>:<the prompt>)")))
 
 (defun interactive-spec-parse (name spec)

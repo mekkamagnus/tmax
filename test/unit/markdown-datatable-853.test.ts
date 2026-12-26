@@ -78,6 +78,7 @@ const BOTH_BLOCKS: [string, RowKey[]][] = [["Todo", KEPT.todo!], ["Tmax", KEPT.t
 const VIEW = "*Datatable*";
 const GTD_VIEW = "*Datatable: gtd*";
 const INBOX_VIEW = "*Datatable: inbox*";
+const BOTH_VIEW = "*Datatable: both*";
 const M = "editor/commands/markdown/datatable";
 const MX = "editor/commands/execute-extended-command/execute-extended-command";
 const SPEC = "editor/commands/execute-extended-command/interactive-spec-parse";
@@ -176,6 +177,17 @@ const mx = async (ed: Editor, command: string, answers: string[] = []): Promise<
     await press(ed, "Enter");
   }
 };
+/** Types TAGS in the prompt of the tags in the place of its words (every character taken off by Backspace), then Enter. */
+const retag = async (ed: Editor, tags: string): Promise<void> => {
+  const count = input(ed).length; // read once: the input grows shorter at every Backspace
+  for (let i = 0; i < count; i++) await ed.handleKey("Backspace");
+  await type(ed, tags);
+  await press(ed, "Enter");
+};
+/** The line of the first row of the task (its file, the line of its heading) in the view as it is drawn now. */
+const lineOfTask = (ed: Editor, file: string, line: number): number => rowsOf(ed).find(([, , task]) => task.file === join(folder, file) && task.line === line)![0];
+/** The buffers the windows show, from the first window to the last. */
+const windowsShow = (ed: Editor): string[] => js(ed, "(mapcar (lambda (w) (nth 2 w)) (window-list))") as string[];
 /** The names the candidates of the prompt of the view answer for an input, through the table by its name. */
 const offered = (ed: Editor, text: string): unknown[] =>
   js(ed, `(mapcar (lambda (c) (hashmap-get c "value")) (editor/completion/completion-all-completions ${lit(text)} "markdown-datatable-view-table" nil))`) as unknown[];
@@ -286,12 +298,18 @@ describe("#853: M-x markdown-datatable asks the view, with completion (C-2)", ()
     expect(buffer(ed)).toBe("*scratch*");
     expect(js(ed, '(hashmap-get (minibuffer-state-get) "table")')).toBe("markdown-datatable-view-table");
     expect(offered(ed, "")).toEqual(["tasks", "gtd", "inbox", "both"]);
+    // no row is under the cursor: the list stands under an empty input, and the cursor is on no row (-1); the arrow down takes the first
+    expect(js(ed, '(hashmap-get (minibuffer-state-get) "selection")')).toBe(-1);
     expect(offered(ed, "gt")).toEqual(["gtd"]); // a name typed narrows the list, by the styles of the editor
     expect(offered(ed, "in")).toEqual(["inbox"]);
     expect(offered(ed, "zz")).toEqual([]);
     const metadata = (text: string): Record<string, unknown> => js(ed, `(${M}/markdown-datatable-view-table ${lit(text)} "metadata")`) as Record<string, unknown>;
     expect(metadata("")).toEqual({ category: "markdown-datatable-view", "list-from-start": true, "whole-list": true });
     expect(metadata("gt")?.["whole-list"]).toBe(false);
+    await press(ed, "Down");
+    expect(input(ed)).toBe("");
+    expect(js(ed, '(hashmap-get (minibuffer-state-get) "selection")')).toBe(0);
+    expect(js(ed, '(hashmap-get (nth 0 (hashmap-get (minibuffer-state-get) "matches")) "value")')).toBe("tasks");
   });
 
   test("Enter on the empty prompt opens the default view in *Datatable*: M-x markdown-datatable alone opens the default view", async () => {
@@ -390,6 +408,20 @@ describe("#853: the code t of the interactive spec asks a completion table the c
     // both commands are defined BEFORE the first M-x: the list of the commands of M-x is made once, at its first call
     executeTlisp(ed, '(defun mx-853-none (name) "A command of the rows." (interactive "tmx-853-no-such-table:View: ") (setq mx-853-got name))');
     executeTlisp(ed, '(defun mx-853-colon (name) "A command of the rows." (interactive "tno-colon-here") (setq mx-853-got name))');
+    // a table NO MODULE exports, though a function is bound under the name: a builtin, and a table defined at the top level
+    executeTlisp(ed, '(defun mx-853-builtin (name) "A command of the rows." (interactive "tcar:View: ") (setq mx-853-got name))');
+    executeTlisp(ed, '(defun mx-853-own-table (input action) "A table of the rows: exported by no module." (list))');
+    executeTlisp(ed, '(defun mx-853-own (name) "A command of the rows." (interactive "tmx-853-own-table:View: ") (setq mx-853-got name))');
+    // a text that is no name of a function: a number, which fboundp refuses by an error of its own
+    executeTlisp(ed, '(defun mx-853-number (name) "A command of the rows." (interactive "t123:View: ") (setq mx-853-got name))');
+    for (const [command, table] of [["mx-853-builtin", "car"], ["mx-853-own", "mx-853-own-table"], ["mx-853-number", "123"]]) {
+      await mx(ed, command!);
+      expect(js(ed, "mx-853-got")).toBe(null);
+      expect(status(ed), command).toContain(command!);
+      expect(status(ed), command).toContain(`"${table}"`); // the table named, in quotes
+      expect(promptOpen(ed), command).toBe(false);
+      expect(editorState(ed), command).toBe("normal");
+    }
     await mx(ed, "mx-853-none");
     expect(js(ed, "mx-853-got")).toBe(null);
     expect(status(ed)).toContain("mx-853-none");
@@ -413,6 +445,7 @@ describe("#853: a saved view opens in its own buffer (C-4)", () => {
     expect(buffer(ed)).toBe(GTD_VIEW);
     expect(mode(ed)).toBe("datatable");
     expect(js(ed, "(buffer-read-only-p)")).toBe(true);
+    expect(js(ed, "(minor-mode-list-active)")).not.toContain("line-numbers"); // no numbers of lines in a view
     // the keymap of this buffer is the keymap of the view: its twenty-four keys are bound in it, each to its command
     const bound = (name: string): string[] => js(ed, `(mapcar (lambda (entry) (nth 1 entry)) (keymap-bindings-local (editor/keymaps/buffer-keymap ${lit(name)})))`) as string[];
     // the take-over binds every other key to the command that says it is no key: the keys of the view are the rest
@@ -537,6 +570,17 @@ describe("#853: the header of a block with its count; a block that selects nothi
     openCode(ed, "gtd");
     expect(shown(ed)).toEqual([`GTD: ${noTaskFolder()} (0 tasks)`, "", `No task: no heading of these files carries a state tag (${STATES}).`]);
   });
+
+  test("a filter on a view none of whose blocks selects a task keeps the line of the view: the first line counts the rows of the view (none), and the view says that none of its blocks selects a task", async () => {
+    const ed = await editor();
+    define(ed, "waiting", "Waiting", [["Waiting", "waiting"]]);
+    openCode(ed, "waiting");
+    await press(ed, "/");
+    await type(ed, "doing");
+    await press(ed, "Enter");
+    expect(shown(ed)).toEqual([`Filter: doing (0 of 0 tasks)`, `Waiting: ${folder} (7 tasks)`, "", "No task in this view: none of its blocks selects a task."]);
+    expect(cursorLine(ed)).toBe(0);
+  });
 });
 
 // ── the default view is the view tasks (C-7) ─────────────────────────────────────────────────────────────
@@ -641,6 +685,33 @@ describe("#853: a task in two blocks is two rows, and the keys act on the row un
     expect(firstLines(ed)).toEqual(rows);
   });
 
+  test("Tab and Space on a row of the second block show the file of ITS task in the other window: Tab goes there and the view keeps its rows; Space keeps the cursor on its row", async () => {
+    const ed = await editor();
+    defineAll(ed);
+    openCode(ed, "both");
+    await press(ed, "j", "j", "j"); // note.md:0 in the second block
+    expect(cursorLine(ed)).toBe(8);
+    expect(js(ed, "(window-count)")).toBe(1);
+    // the space bar: the file of ITS task in the other window, and the cursor on that task in the view
+    await press(ed, " ");
+    expect(buffer(ed)).toBe(BOTH_VIEW);
+    expect(js(ed, "(window-current)")).toBe(0);
+    expect(windowsShow(ed)).toEqual([BOTH_VIEW, join(folder, "note.md")]);
+    expect(cursorLine(ed)).toBe(lineOfTask(ed, "note.md", 0)); // as the view is drawn now, in the narrower window
+    executeTlisp(ed, "(window-next)");
+    expect(buffer(ed)).toBe(join(folder, "note.md"));
+    expect(cursorText(ed)).toBe(NOTE[0]!);
+    executeTlisp(ed, "(window-prev)");
+    expect(buffer(ed)).toBe(BOTH_VIEW);
+    // Tab: the same file in the other window, and the cursor of the editor goes there; the view keeps its rows
+    await press(ed, "j", "k"); // the first line of the same row
+    expect(cursorLine(ed)).toBe(lineOfTask(ed, "note.md", 0));
+    await press(ed, "Tab");
+    expect(buffer(ed)).toBe(join(folder, "note.md"));
+    expect(cursorText(ed)).toBe(NOTE[0]!);
+    expect(namedByView(ed)).toEqual([...pairs(["daily.md:0", "note.md:2"]), ...pairs(["daily.md:0", "note.md:0", "daily.md:2"])]);
+  });
+
   test("x in the second block marks the task under the cursor: its star stands on each of its rows, the first line says how many, and the cursor stays in its block; X unmarks it", async () => {
     const ed = await editor();
     defineAll(ed);
@@ -693,6 +764,38 @@ describe("#853: a task in two blocks is two rows, and the keys act on the row un
     expect(namedByView(ed)).toEqual(pairs(["daily.md:0", "note.md:2", "daily.md:0", "note.md:0", "note.md:4"]));
     expect(placed(ed)).toEqual([[3, "daily.md:0"], [4, "note.md:2"], [7, "daily.md:0"], [8, "note.md:0"], [9, "note.md:4"]]);
     expect(cursorLine(ed)).toBe(9);
+  });
+
+  test("after t the cursor finds its task again by the three ways back of the rule: its one row when it left a block; the row at the same place in the list when it left the view; else the first row", async () => {
+    const ed = await editor();
+    defineAll(ed);
+    openCode(ed, "both");
+    await press(ed, "j", "j"); // daily.md:0 in the SECOND block: its second row
+    expect(cursorLine(ed)).toBe(7);
+    // the task takes a state that the first block does not keep: it is drawn once now, and the cursor is on its one row
+    await press(ed, "t");
+    await retag(ed, "next tmax");
+    expect(status(ed)).toContain("Tags written to 1 heading");
+    expect(fileLines("daily.md")[0]).toBe("## fix the parser crash #next #tmax");
+    expect(placed(ed)).toEqual([[3, "note.md:2"], [6, "daily.md:0"], [7, "note.md:0"], [8, "daily.md:2"]]);
+    expect(cursorLine(ed)).toBe(6);
+    // the task leaves the view (no block keeps next with errand): the cursor is on the row that stands at the same place in the list
+    await press(ed, "t");
+    await retag(ed, "next errand");
+    expect(status(ed)).toContain("Tags written to 1 heading");
+    expect(fileLines("daily.md")[0]).toBe("## fix the parser crash #next #errand");
+    expect(placed(ed)).toEqual([[3, "note.md:2"], [6, "note.md:0"], [7, "daily.md:2"]]);
+    expect(cursorLine(ed)).toBe(6); // the second row of the list, where its row stood
+    // the task of the LAST row leaves the view: no row stands at its place; the cursor is on the first row
+    await press(ed, "End");
+    expect(cursorLine(ed)).toBe(7);
+    await press(ed, "t");
+    await retag(ed, "next errand");
+    expect(status(ed)).toContain("Tags written to 1 heading");
+    expect(fileLines("daily.md")).toEqual(["## fix the parser crash #next #errand", DAILY[1]!, "## write the RFC #next #errand", DAILY[3]!]);
+    expect(fileLines("note.md")).toEqual(NOTE); // the task of the row before it is not touched
+    expect(placed(ed)).toEqual([[3, "note.md:2"], [6, "note.md:0"]]);
+    expect(cursorLine(ed)).toBe(3);
   });
 
   test("after g the cursor stays on its task in its block", async () => {
@@ -854,9 +957,30 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     executeTlisp(ed, `(buffer-switch ${lit(GTD_VIEW)})`);
     executeTlisp(ed, "(buffer-set-read-only nil)");
     executeTlisp(ed, "(buffer-insert \"GTD: stale\\n\\nTo Refile (2)\\n  TODO      daily.md:       fix the parser crash\\n\")");
+    const filesBefore = ["daily.md", "note.md"].map(fileLines);
+    executeTlisp(ed, "(cursor-move 0 0)");
+    // j and k move nothing: there is no row to go to, on the first line and on the stale header
+    expect(cursorLine(ed)).toBe(0);
+    await press(ed, "j");
+    expect(cursorLine(ed)).toBe(0);
+    executeTlisp(ed, "(cursor-move 2 0)"); // the stale header of a block
+    await press(ed, "j");
+    expect(cursorLine(ed)).toBe(2);
+    await press(ed, "k");
+    expect(cursorLine(ed)).toBe(2);
+    executeTlisp(ed, "(cursor-move 0 0)");
     await press(ed, "Enter");
     expect(status(ed)).toBe("No task on this line");
     expect(buffer(ed)).toBe(GTD_VIEW);
+    expect(buffers(ed).filter((name) => name.endsWith(".md"))).toEqual([]);
+    for (const key of ["R", "Tab", " "]) {
+      await press(ed, key);
+      expect(status(ed), JSON.stringify(key)).toBe("No task on this line");
+      expect(promptOpen(ed), JSON.stringify(key)).toBe(false);
+      expect(js(ed, "(window-count)"), JSON.stringify(key)).toBe(1);
+      expect(buffer(ed), JSON.stringify(key)).toBe(GTD_VIEW);
+    }
+    expect(["daily.md", "note.md"].map(fileLines)).toEqual(filesBefore); // nothing was written
     expect(buffers(ed).filter((name) => name.endsWith(".md"))).toEqual([]);
     await press(ed, "t");
     expect(promptOpen(ed)).toBe(false);
