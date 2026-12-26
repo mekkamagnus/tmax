@@ -14,6 +14,10 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
+| F-1 | 1 | C-2 | MINOR | The row that searches the sources is narrower than the words of its criterion: it saw a binding at the head of a line alone, and read the files of T-Lisp and of TypeScript alone, not the pages of Markdown under `src` (`test/unit/completion-key-905.test.ts:112-117` at the head of the round) | fixed after round 1 |
+| F-2 | 1 | C-4 | MINOR | The name the tokenizer hands to tmux (`C-/`) is pinned by the tokenizer's own answer alone: no row sends it through a real tmux, so the headed half is not measured (`tmax-use/src/keys.ts:220`) | answered in the spec after round 1 |
+| F-3 | 1 | none | MINOR | M-8 says that the three mutants M12, M13 and M14 are killed by the row that changed after the walks; the row of C-2 that searches the sources kills them, and it did not change | fixed after round 1 (the correction below) |
+| F-4 | 1 | C-8 | MINOR | M-3 says "the final rows" of a run made before the commit `20899e22a` re-worded one row: the final form of that row was not seen red on main | fixed after round 1 (the correction below) |
 
 ## Measured before round 1
 
@@ -206,6 +210,59 @@ the test's own process and the real terminal client in a pseudo-terminal. The lo
     files green alone — `special-forms-428-real` 2 pass (12.8 s), `alt-chord-399` 40 pass, `at-point-popup-client-807`
     9 pass. The same three were green alone at 08:00 and 08:07 (`logs/green-3.log`, `logs/green-4.log`). Their red
     was the red of a bound under a load; no source of the piece is read by them but the one line of the name.
+- **The correction of M-8 (after round 1; F-3).** M-8 says "the three mutants that row alone helps to kill (M12, M13,
+  M14)". That is wrong: each of the three is killed by the row of C-2 that searches the sources (`walk-w1.log`: 2
+  fail for each), and that row did not change between the walks and the commit `20899e22a`. The re-walk was not
+  needed for that reason. It was made all the same, with the two mutants of the class of F-1 (M-10).
+- **The correction of M-3 (after round 1; F-4).** The run `logs/red-on-main-2.log` was made with the rows as they
+  stood at 08:13; the commit `20899e22a` re-worded one row after it, and the commit `86b98dc8c` another. So the
+  sentence "the final rows" is true of the rows of that hour only. `logs/red-on-main-3.log` (10:16; the load average
+  30) runs `test/unit/completion-key-905.test.ts` alone, with the rows as they stand at `86b98dc8c`, on a disposable
+  copy of main `f87d1ea52`: 2 pass, 16 fail — the same sixteen by name, the two rows re-worded among them (the search
+  of the sources; the comments of the tests); the names are in `GRADE/905/red-on-main-3.txt`. The other seven files
+  of rows did not change after `red-on-main-2`.
+- **M-10 — the fix of F-1, and the walks on the head that lands** (the head `86b98dc8c`):
+  - The row of C-2 reads now any quoted `"M-/"`, `"C-_"` or `"C-7"` wherever it stands on a line of a file under
+    `src/tlisp`, whatever the form that would bind it, and every file under `src` for `M-/`, whatever its suffix; it
+    proves that its search sees the three kinds of file it claims. Green: `logs/bar-1-key.log` (the file 18 pass),
+    `typecheck:test` exit 0 (`logs/typecheck-2-typecheck:test.log`).
+  - Two mutants stand for the class: M15 (`C-_` bound mid-line, inside a `progn`) and M16 (a page of Markdown under
+    `src` that names `M-/`). `logs/old-row-stands.txt` (`GRADE/905/old-row-stands.ts a931654aa`) proves that both
+    STAND under the searches of the old row (0 binding and 0 name found for each) and are seen by the new (1 and 1).
+  - `walk-w4.log` (10:18:36 to 10:57:45, the load average 30 at the start), sixteen mutants, the limit of a run 8
+    minutes: **thirteen killed** — M4 (31 tests, 21 pass, 10 fail), M5 (53, 51, 2), M6 (18, 17, 1), M7 (18, 17, 1),
+    M8 (70, 55, 15), M9 (18, 16, 2), M10 (18, 17, 1), M11 (18, 16, 2), M12 (18, 16, 2), M13 (18, 16, 2), M14 (18, 17,
+    1), M15 (18, 17, 1), M16 (18, 17, 1). M1, M2 and M3 were not judged: ended by the limit (exit 124) under the load
+    — `logs/walk4-ended-by-the-limit-M1.log`, `-M2.log`, `-M3.log`.
+  - `walk-w5.log` (10:58:03 to 11:18:09): **M1 killed** (`Ran 78 tests across 3 files`, 59 pass, 19 fail). M2 and M3
+    ended by the limit again, under the full unit suite of another tab (`logs/walk5-ended-by-the-limit-M2.log`,
+    `-M3.log`).
+  - `walk-w6.log` (11:19:02 to 11:43:08), M2 and M3 with the limit of the run at 25 minutes (`WALK_LIMIT`, a setting of
+    the kit, not the bound of a test; the load average 30 at the start of M2 and 70 at the end of M3): **M2 killed**
+    (`Ran 77 tests across 3 files`, 22 pass, 55 fail), **M3 killed** (77 tests, 26 pass, 51 fail). Under that load
+    rows that pass at a quiet machine time out, which adds to the red; a kill asks a run that ended whole, and each
+    did.
+  - So sixteen of sixteen killed on `86b98dc8c`. No file a mutant touches and no file of rows changed after the walks.
+
+## The rounds
+
+### Round 1 — 2026-12-26
+
+- **Head:** `a931654aa`, "docs(specs): RECORD-905 — the three walks (14 of 14 killed) and the evidence of round 1;
+  SPEC-905 — the Goal says where TypeScript changes". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 NOT YET (the runs of the
+  end). `GRADE: 9/10` (10:05:29 to 10:10:53; `GRADE/905/round-1/grade.md`). The loop stops at the first 9: there is
+  no round 2. The four findings are MINOR; they were fixed at the bar.
+- **Coach:** `none` (a round at the bar has no coach).
+- **Classes:** the words of a row narrower than the words of its criterion (F-1); a measure named by a criterion and
+  not made (F-2); two lines of the record read against their own logs (F-3, F-4).
+- **Fix:** F-1 — the row reads the whole class and the criterion says what it reads; two mutants stand for the class
+    (M-10): the commits `8d3e609ed` ("docs(specs): SPEC-905 — C-2 says what the search of the sources reads, and the
+  headed name for tmux is said not measured") and `86b98dc8c` ("test: the search of the sources reads a quoted name
+  anywhere on its line, and every file under src (the bar of round 1)"). F-2 — nothing in the code: the order of the
+  tab forbids a command of tmux by hand, so the headed half is said not measured under "Out of this piece" of the
+  spec (`8d3e609ed`), for the lead. F-3 and F-4 — the two corrections above, and the run `red-on-main-3`.
+- **Tokens (bytes / 4):** prompt 14369, spec 3936, verdict 1091, coach 0.
 
 ## Evidence (written once, at the end)
 
