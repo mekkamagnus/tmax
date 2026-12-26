@@ -5498,12 +5498,13 @@ default one.
 line over its rows: the header of the block and, in parentheses, how
 many rows it draws, as ‘To Refile (12)’.  A blank line parts a block
 from the block after it.  A block that selects no task is not drawn:
-neither its header nor a blank line stands for it.  In a view of one
-block no header is drawn: a view of one block draws no header, and its
-rows stand as the rows of the default view.  A task that two blocks
-select is drawn in each, and every key of the datatable acts on the row
-under the cursor in every block: ‘j’ and ‘k’ move from row to row and
-step over a header.
+neither its header nor a blank line stands for it.  The rule counts the
+blocks the view defines, not those that draw a row: in a view of three
+blocks where two select nothing, the third keeps its header.  A view of
+one block draws no header, and its rows stand as the rows of the default
+view.  A task that two blocks select is drawn in each, and every key of
+the datatable acts on the row under the cursor in every block: ‘j’ and
+‘k’ move from row to row and step over a header.
 
    When a filter stands (*note The filter of the view::), the filter
 applies inside every block: each block that keeps a row keeps its
@@ -6798,13 +6799,13 @@ Node: The edit of the tags268866
 Node: The marks of the view272819
 Node: The refile274314
 Node: Saved views279957
-Node: The ADW View282261
-Node: Configuration289172
-Node: Plugin System296919
-Node: Frontends299119
-Node: Troubleshooting301193
-Node: Command Reference303662
-Node: Index310276
+Node: The ADW View282371
+Node: Configuration289282
+Node: Plugin System297029
+Node: Frontends299229
+Node: Troubleshooting301303
+Node: Command Reference303772
+Node: Index310386
 
 End Tag Table
 
