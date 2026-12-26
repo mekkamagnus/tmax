@@ -53,8 +53,10 @@ const place = (ed: Editor): { cursor: number; top: number } => {
 /** A frame as a client of 80 by 24 draws it, its rows as text. */
 const frame = (ed: Editor): string[] => captureFrame(ed.getState(), COLS, ROWS).map(plainText);
 
+// Each row names its bound: bun's is five seconds, and a row of many keys went past it under a load of 229 — red by
+// time and not by what it received. Two minutes is what the rows of the real path of the other pieces take.
 describe("#912: k does not scroll the page under the cursor", () => {
-  test("in a plain buffer: after j pushed the view down, k walks the cursor up the rows and the view stays", async () => {
+  test("in a plain buffer: after j pushed the view down, k walks the cursor up the rows and the view stays", { timeout: 120_000 }, async () => {
     const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
     try {
       const ed = fixture.editor;
@@ -78,7 +80,7 @@ describe("#912: k does not scroll the page under the cursor", () => {
     }
   });
 
-  test("under wrap, where a line takes two rows: the top as drawn is kept, the page does not jump when k comes", async () => {
+  test("under wrap, where a line takes two rows: the top as drawn is kept, the page does not jump when k comes", { timeout: 120_000 }, async () => {
     // sixty walls of 120 characters: two rows each in the 80 columns of the terminal
     const fixture = await createEditorFixture({ initialContent: lines(60, () => "w".repeat(120)) });
     try {
@@ -106,7 +108,34 @@ describe("#912: k does not scroll the page under the cursor", () => {
     }
   });
 
-  test("in a split: the rows of the pane of the focused window are the window, and k keeps it", async () => {
+  test("under wrap, side by side: the rows of a line are counted in the columns of the pane of the focused window", { timeout: 120_000 }, async () => {
+    const fixture = await createEditorFixture({ initialContent: lines(60, () => "w".repeat(120)) });
+    try {
+      const ed = fixture.editor;
+      executeTlisp(ed, "(require-module editor/modes/visual-line)");
+      executeTlisp(ed, "(visual-line-mode 1)");
+      executeTlisp(ed, '(split-window "vertical")');
+      expect(ed.getState().windows?.length).toBe(2); // the witness: two panes side by side
+      expect(ed.getModel().currentWindowIndex).toBe(0); // the witness: the left pane has the focus
+      // in the thirty-nine columns of the left pane a line of 120 characters takes four rows (thirty-five of text
+      // under its gutter): the lines 16 to 20 are twenty rows and the lines 15 to 20 are twenty-four
+      await press(ed, "2", "0", "j");
+      expect(place(ed)).toEqual({ cursor: 20, top: 16 });
+      // the frame as a client draws it: the first row of the left pane is the first row of the line 17
+      expect(frame(ed)[0]).toMatch(/^17 │w+/);
+      for (let n = 19; n >= 16; n--) {
+        await press(ed, "k");
+        expect(place(ed), `k to the line ${n}`).toEqual({ cursor: n, top: 16 });
+      }
+      // the cursor is on the first row: one more k moves the view to its line
+      await press(ed, "k");
+      expect(place(ed)).toEqual({ cursor: 15, top: 15 });
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("in a split: the rows of the pane of the focused window are the window, and k keeps it", { timeout: 120_000 }, async () => {
     const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
     try {
       const ed = fixture.editor;
@@ -130,19 +159,26 @@ describe("#912: k does not scroll the page under the cursor", () => {
     }
   });
 
-  test("a switch of window and back keeps the first visible row the keys left", async () => {
+  test("a switch of window and back keeps the first visible row the keys left", { timeout: 120_000 }, async () => {
     const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`), bufferName: "long" });
     try {
       const ed = fixture.editor;
-      executeTlisp(ed, '(progn (buffer-create "short") (buffer-insert "a\\nb\\nc") t)');
-      executeTlisp(ed, '(switch-to-buffer "long")');
+      // both panes show the buffer of the rows: the second is made by the split
       executeTlisp(ed, '(split-window "horizontal")');
+      expect(ed.getState().windows?.map((window) => window.bufferName)).toEqual(["long", "long"]); // the witness
       const inPane = (): unknown => ({ ...place(ed), drawn: getVisibleViewportTop(ed.getState(), 11) });
       await press(ed, "1", "2", "j");
       const left = inPane();
       expect(left).toEqual({ cursor: 12, top: 2, drawn: 2 });
       await press(ed, "C-w", "w");
       expect(ed.getModel().currentWindowIndex).toBe(1); // the witness: the other pane has the focus
+      // in the lower pane the window is ITS eleven rows too: twelve j put the cursor on its last row
+      await press(ed, "1", "2", "j");
+      expect({ ...place(ed), drawn: getVisibleViewportTop(ed.getState(), 11) }).toEqual({ cursor: 12, top: 2, drawn: 2 });
+      // the frame: the row of the separator, then the eleven rows of the lower pane, the lines 3 to 13
+      const lower = frame(ed);
+      expect(lower.slice(12, 23).map((row) => /\bline (\d+)\b/.exec(row)?.[1])).toEqual(Array.from({ length: 11 }, (_, n) => String(n + 2)));
+      expect(place(ed).top).toBe(2);
       await press(ed, "C-w", "w");
       expect(ed.getModel().currentWindowIndex).toBe(0); // the witness: the first pane has the focus again
       expect(inPane()).toEqual(left);
@@ -154,7 +190,7 @@ describe("#912: k does not scroll the page under the cursor", () => {
     }
   });
 
-  test("H, L and M go to the rows of the window the keys left, and the view does not move", async () => {
+  test("H, L and M go to the rows of the window the keys left, and the view does not move", { timeout: 120_000 }, async () => {
     const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
     try {
       const ed = fixture.editor;
@@ -169,12 +205,18 @@ describe("#912: k does not scroll the page under the cursor", () => {
       expect(at()).toEqual({ cursor: 20, top: 8, drawn: 8 });
       await press(ed, "H");
       expect(at()).toEqual({ cursor: 8, top: 8, drawn: 8 });
+      // a cursor moved by a command (not by a key) sits outside the window until a key comes: the follow before the
+      // key holds the top of the window that follows the cursor, and the key reads that one
+      executeTlisp(ed, "(cursor-move 60 0)");
+      expect(place(ed).top).toBe(8);
+      await press(ed, "H");
+      expect(at()).toEqual({ cursor: 38, top: 38, drawn: 38 });
     } finally {
       fixture.dispose();
     }
   });
 
-  test("the bar of the tabs takes a row: the window is the twenty-two rows under it", async () => {
+  test("the bar of the tabs takes a row: the window is the twenty-two rows under it", { timeout: 120_000 }, async () => {
     const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
     try {
       const ed = fixture.editor;
@@ -196,7 +238,7 @@ describe("#912: k does not scroll the page under the cursor", () => {
     }
   });
 
-  test("a prompt of `:` takes a row: the window is the smaller one while the prompt is open, and it stays after", async () => {
+  test("a prompt of `:` takes a row: the window is the smaller one while the prompt is open, and it stays after", { timeout: 120_000 }, async () => {
     const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
     try {
       const ed = fixture.editor;
@@ -215,6 +257,17 @@ describe("#912: k does not scroll the page under the cursor", () => {
       await press(ed, "\x1b");
       expect(ed.getState().mode).toBe("normal"); // the witness
       expect({ ...place(ed), drawn: drawnTop(ed) }).toEqual({ cursor: 30, top: 9, drawn: 9 });
+      // the prompt of M-x takes a row too: with the cursor on the last of the twenty-three rows, it moves the view by a
+      // line. (The frame of M-x shows the list of its candidates under the prompt: its buffer area is smaller still, and
+      // begins at the top held or below it: not read here.)
+      await press(ed, "j");
+      expect(place(ed)).toEqual({ cursor: 31, top: 9 });
+      await press(ed, " ", ";");
+      expect(ed.getState().mode).toBe("mx"); // the witness
+      expect(place(ed)).toEqual({ cursor: 31, top: 10 });
+      await press(ed, "\x1b");
+      expect(ed.getState().mode).toBe("normal"); // the witness
+      expect(place(ed)).toEqual({ cursor: 31, top: 10 });
     } finally {
       fixture.dispose();
     }
@@ -318,7 +371,7 @@ describe("#912: in the task list, where a task takes several rows", () => {
   });
   afterAll(() => removeFixture(folder));
 
-  test("after End put the last task on the last row, k goes to the task above and the view does not move", async () => {
+  test("after End put the last task on the last row, k goes to the task above and the view does not move", { timeout: 120_000 }, async () => {
     // thirty tasks whose title takes three lines in the row format of the view (a word wider than its room is cut)
     const file = join(folder, "tasks.md");
     writeFileSync(file, `${Array.from({ length: 30 }, (_, n) => `## task number ${n} of thirty ${"w".repeat(60)} end #todo`).join("\n")}\n`, "utf-8");
