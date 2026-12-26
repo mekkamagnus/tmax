@@ -168,7 +168,27 @@ from the commit by `git show`, and `src/tlisp/core/commands/gh.tlisp`, new in th
   - `MEMBER-3 \| C-10 \| MINOR \| src/editor/api/comint-ops.ts:127 \| CLASS: a guard of the piece with no mutant and no row \| STATE: open: `this.kill(bufferName)` at the head of `openConsole` (the reference says "a console or a program of the same buffer name is ended first", docs/tmax/tlisp.texinfo:7858) has no mutant among M1 to M46 and no row: the row of the renamed console (gh-console-909.test.ts:601) ends the old console in `gh-forget-gone` before the primitive is called \| DOOR: `openConsole`, src/editor/api/comint-ops.ts:127 \| ROW: a console `*c909-x*` on the word `tree`, its two pids read; `(comint-console "<the stand-in>" (list) "*c909-x*" "<repo>")` again: both pids are dead after it, `(comint-list)` is `("*c909-x*")` alone, and a line sent then answers once; red on main`
   - `MEMBER-4 \| C-7 \| MINOR \| test/unit/gh-console-909.test.ts:427 \| CLASS: a row whose title claims more than its body reads \| STATE: open: the row is titled "the history is kept for the session only: … no file it did not hold before" and reads the private HOME alone (435); a history written under the folder of the editor or under the temp folder of the run would not be seen, and the row runs with the autosave off \| DOOR: the block `// ── C-7` of the file (the history is the manager's: src/editor/api/comint-ops.ts, `history: []` of the instance) \| ROW: the same row reads the files under `process.cwd()` and under `tmpdir()` before and after the lines are sent and recalled, beside those of the HOME: a row of guard, green by design on main, named in C-13`
 - **Classes:** the classes of the findings not met.
-  1. A clause of a criterion with no row in the ## Round 2 — 2026-12-27 (the verdict at 07:00:39)
+  1. A clause of a criterion with no row in the (F-1, MEMBER-1).
+  2. A count of the census that the search it names does not give (F-2).
+  3. A measure that names a log by a name that is not the name of its file (F-3).
+  4. The reference and the manual say other or less than the code does (F-4).
+  5. A row whose title claims a setup its body does not make, or more than its body reads (F-5, MEMBER-4).
+  6. A guard of the piece with no mutant and no row (F-6, MEMBER-2, MEMBER-3).
+  The coach added 4 members (MEMBER-1 to MEMBER-4); each was fixed with its class.
+- **Fix:** by class.
+  1. The rows (`a671424fe`): the row of the refusals gives a folder that is not there and a file where a folder is asked
+     (F-1); a row of guard reads that no binding names `gh` (MEMBER-1).
+  2. The census (`a246b783b`): the line gives what its search answers, run on the base and on the head: 12 and 15.
+  3. The log names: a line of correction under the table of the measures (the commit of this section).
+  4. The reference and the manual (`233f1bc04`): the commands named, the errors complete, the limit of `C-c C-c` said.
+  5. The titles and the body of the rows (`a671424fe`): the two guards of C-8 say the buffer they run in, one guard more
+     runs in a buffer opened from a file, and the history is read under the folder of the editor and the temp folder.
+  6. The guards (`a671424fe` and the generator of the mutants): three rows for the two `open()` of a line, for a last text
+     with no end of line and for a console opened again under its name; the mutants M47 to M50 are on the list.
+  The criteria C-1, C-5, C-8, C-9, C-10 and C-13 say what these rows measure (`a246b783b`).
+- **Tokens (bytes / 4):** prompt 16235, spec 5047, verdict 979, coach 2089.
+
+## Round 2 — 2026-12-27 (the verdict at 07:00:39)
 
 - **Head:** `64eaa43fc`, `docs(specs): RECORD-909 — M-21: what the runs of round 2 showed, and one reader ended by its bound under a load`. **Grader:** glm-5.4[1m].
 - **Verdict:** C-1: MET; C-2: MET; C-3: MET; C-4: MET; C-5: MET; C-6: MET; C-7: MET; C-8: MET; C-9: MET; C-10: MET; C-11: MET; C-12: MET — finding 1 (MINOR); C-13: MET (record) — 48 rows in the table and in the logs: 44 red on main, 4 green by design, all green on the head; C-14: MET — the three logs hold their command and no error; C-15: (record); C-16: MET; GRADE: 9/10. Its whole answer is `GRADE/909/round-2/grade.md`.
@@ -194,25 +214,7 @@ from the commit by `git show`, and `src/tlisp/core/commands/gh.tlisp`, new in th
   load of 115 to 236: M-21). It passes at a load below 50 before the Evidence (C-15), or the Evidence says it did not.
 - **Tokens (bytes / 4):** prompt 20845, spec 5241, verdict 1005, coach 0.
 
-file the criterion names (F-1, MEMBER-1).
-  2. A count of the census that the search it names does not give (F-2).
-  3. A measure that names a log by a name that is not the name of its file (F-3).
-  4. The reference and the manual say other or less than the code does (F-4).
-  5. A row whose title claims a setup its body does not make, or more than its body reads (F-5, MEMBER-4).
-  6. A guard of the piece with no mutant and no row (F-6, MEMBER-2, MEMBER-3).
-  The coach added 4 members (MEMBER-1 to MEMBER-4); each was fixed with its class.
-- **Fix:** by class.
-  1. The rows (`a671424fe`): the row of the refusals gives a folder that is not there and a file where a folder is asked
-     (F-1); a row of guard reads that no binding names `gh` (MEMBER-1).
-  2. The census (`a246b783b`): the line gives what its search answers, run on the base and on the head: 12 and 15.
-  3. The log names: a line of correction under the table of the measures (the commit of this section).
-  4. The reference and the manual (`233f1bc04`): the commands named, the errors complete, the limit of `C-c C-c` said.
-  5. The titles and the body of the rows (`a671424fe`): the two guards of C-8 say the buffer they run in, one guard more
-     runs in a buffer opened from a file, and the history is read under the folder of the editor and the temp folder.
-  6. The guards (`a671424fe` and the generator of the mutants): three rows for the two `open()` of a line, for a last text
-     with no end of line and for a console opened again under its name; the mutants M47 to M50 are on the list.
-  The criteria C-1, C-5, C-8, C-9, C-10 and C-13 say what these rows measure (`a246b783b`).
-- **Tokens (bytes / 4):** prompt 16235, spec 5047, verdict 979, coach 2089.
+file the criterion names
 
 ## Evidence (written once, at the end)
 
