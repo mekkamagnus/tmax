@@ -227,17 +227,37 @@ export function createComintOps(
   });
 
   api.set("comint-send", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    const vc = validateArgsCount(args, 2, "comint-send");
-    if (Either.isLeft(vc)) return Either.left(vc.left);
+    // The third argument, when it is `t`, says the text is not an input (the byte `comint-eof` sends): the
+    // history of the buffer keeps nothing of it.
+    if (args.length < 2 || args.length > 3) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'comint-send requires 2 or 3 arguments: optional not-an-input',
+        'args',
+        args.length,
+        '2 or 3 arguments'
+      ));
+    }
     const bnV = validateArgType(args[0], "string", 0, "comint-send");
     if (Either.isLeft(bnV)) return Either.left(bnV.left);
     const dataV = validateArgType(args[1], "string", 1, "comint-send");
     if (Either.isLeft(dataV)) return Either.left(dataV.left);
+    if (args.length === 3 && args[2]!.type !== "boolean" && args[2]!.type !== "nil") {
+      return Either.left(createValidationError(
+        'TypeError',
+        'comint-send requires t or nil for argument at position 3',
+        'arg3',
+        args[2]!.value,
+        't or nil'
+      ));
+    }
 
     const bufferName = args[0]!.value as string;
     const data = args[1]!.value as string;
     manager.send(bufferName, data);
-    manager.pushHistory(bufferName, data.trim());
+    // The history keeps the input as it stood: without the line break that ends it, its blanks kept.
+    const notAnInput = args.length === 3 && args[2]!.type === "boolean" && args[2]!.value === true;
+    if (!notAnInput) manager.pushHistory(bufferName, data.endsWith("\n") ? data.slice(0, -1) : data);
     return Either.right(createNil());
   });
 
@@ -279,16 +299,17 @@ export function createComintOps(
     return Either.right(createBoolean(manager.isComint(args[0]!.value as string)));
   });
 
+  // An input of the history is given back as it was kept, an empty one too: only `null` (no input there) is nil.
   api.set("comint-history-prev", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const bn = getBufferName();
     const entry = manager.historyPrev(bn);
-    return Either.right(entry ? createString(entry) : createNil());
+    return Either.right(entry === null ? createNil() : createString(entry));
   });
 
   api.set("comint-history-next", (args: TLispValue[]): Either<AppError, TLispValue> => {
     const bn = getBufferName();
     const entry = manager.historyNext(bn);
-    return Either.right(entry ? createString(entry) : createNil());
+    return Either.right(entry === null ? createNil() : createString(entry));
   });
 
   api.set("comint-list", (_args: TLispValue[]): Either<AppError, TLispValue> => {

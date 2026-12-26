@@ -129,13 +129,10 @@
   (let ((first (buffer-fixed-lines))
         (added (- (length (string-split text "\n")) 1))
         (line (cursor-line)) (column (cursor-column)))
-    ;; The rule of the fixed lines refuses text at the start of the first line of the input
-    ;; when lines are fixed; at the end of the line above it only a line break can go in, and
-    ;; lines follow it: so the line is added there, after the break.
-    (if (= first 0)
-        (buffer-insert-at-position 0 0 text)
-        (buffer-insert-at-position (- first 1) (length (buffer-line (- first 1)))
-                                   (concat "\n" (substring text 0 (- (length text) 1)))))
+    ;; The line goes in at the start of the first line of the input: that place is free even when
+    ;; lines are fixed (the rule of the fixed lines refuses a change up to the END of the text of
+    ;; the last fixed line, and the start of the line under it is one character past it).
+    (buffer-insert-at-position first 0 text)
     (buffer-set-fixed-lines (+ first added))
     ;; the insert puts the cursor at the end of the text it wrote: it goes back to where it was
     (cursor-move (+ line (if (>= line first) added 0)) column)
@@ -167,7 +164,7 @@
         (if (string= state "insert") (editor-set-mode "normal"))
         (comint-send (buffer-name) (concat input "\n"))
         (buffer-insert-at-position (comint-last-line) (length (buffer-line (comint-last-line))) "\n")
-        (buffer-set-fixed-lines (- (buffer-line-count) 1))
+        (buffer-set-fixed-lines (comint-last-line))
         (comint-draft-forget)
         (undo-history-forget))
       (progn
@@ -179,11 +176,12 @@
   (if (not (comint-buffer-p (buffer-name)))
       (message comint-not-comint)
       (let ((input (comint-input-text)))
-        (if (string= input "")
-            (comint-cursor-at-input)
-            (if (string= (comint-process-status (buffer-name)) "running")
-                (comint-send-line input)
-                (progn (comint-cursor-at-input) (editor-set-status comint-program-exited)))))))
+        ;; the state of the program is read first: Enter says so on an empty input too
+        (if (not (string= (comint-process-status (buffer-name)) "running"))
+            (progn (comint-cursor-at-input) (editor-set-status comint-program-exited))
+            (if (string= input "")
+                (comint-cursor-at-input)
+                (comint-send-line input))))))
 
 (defun comint-copy-input ()
   "In the normal state of a buffer of comint: with the cursor on a line of the transcript, put a copy of that line at the input line, the cursor on the input, and send nothing; with the cursor on the input, send the input."
@@ -232,13 +230,14 @@
   "Send SIGINT to the comint process."
   (if (comint-buffer-p (buffer-name))
       (comint-signal (buffer-name) "SIGINT")
-      (message "Not a comint buffer")))
+      (message comint-not-comint)))
 
 (defun comint-eof ()
   "Send EOF (C-d) to the comint process."
   (if (comint-buffer-p (buffer-name))
-      (comint-send (buffer-name) "\x04")
-      (message "Not a comint buffer")))
+      ;; the third argument t: the byte is not an input, and the history keeps nothing of it
+      (comint-send (buffer-name) "\x04" t)
+      (message comint-not-comint)))
 
 (major-mode-register "comint-mode" '() nil)
 (major-mode-doc "comint-mode" "The prompt buffer of a program (run-python, run-node): Enter sends the input line to the program, M-p and M-n recall the inputs before and after, C-c C-c interrupts the program, and Enter in the normal state copies a line of the transcript to the input line. The lines the program writes go above the input line, and the cursor stays on the input.")

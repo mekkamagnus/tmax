@@ -6708,8 +6708,10 @@ is read with ‘comint-buffer-p’.
      Give the last input that ‘comint-send’ gave to the comint buffer
      shown, as a string, and with each call the input before it; give
      ‘nil’ when there is none.  Each call goes one input further back
-     and stays at the first.  The inputs are kept by comint buffer,
-     trimmed of the blanks at their ends; a buffer that is not a comint
+     and stays at the first.  The inputs are kept by comint buffer, as
+     they were given to ‘comint-send’ and without the line break that
+     ends them; an empty input is an input, and only a buffer that has
+     no input before answers ‘nil’.  A buffer that is not a comint
      buffer has none.  The name reads no argument, and it does not
      change the editor.
           (comint-history-prev)                         ; => nil
@@ -6740,22 +6742,25 @@ is read with ‘comint-buffer-p’.
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
 
- -- Function: comint-send name data
+ -- Function: comint-send name data &optional not-an-input
      Write DATA to what the program of the comint buffer NAME reads, and
      give ‘nil’.  Only a program that still runs is written to: one that
      has ended, a buffer that is not a comint buffer, and a buffer whose
      name is misspelled give ‘nil’ in the same way, and nothing is
-     written.  What is given is kept as an input of that buffer, trimmed
-     of the blanks at its ends, whether or not it was written: it is
-     kept also for a program that has ended; for a buffer that never was
-     a comint buffer nothing is kept.  The inputs kept are read with
+     written.  What is given is kept as an input of that buffer as it
+     stood, without the line break that ends it and with its blanks,
+     whether or not it was written: it is kept also for a program that
+     has ended; for a buffer that never was a comint buffer nothing is
+     kept.  With NOT-AN-INPUT ‘t’ nothing is kept: the byte that
+     ‘comint-eof’ sends is not an input.  The inputs kept are read with
      ‘comint-history-prev’ and ‘comint-history-next’.  What the program
      writes back goes into its buffer when it writes it.
           (let ((name "*cat*") (data "hello\n")) (comint-send name data))  ; => nil
           (comint-run "cat" (list))
           (comint-send "*cat*" "hello\n")               ; => nil
           (comint-send "no-such-buffer" "hello\n")      ; => nil
-          (comint-send "*cat*")                         ; => error "comint-send requires exactly 2 arguments"
+          (comint-send "*cat*")                         ; => error "comint-send requires 2 or 3 arguments: optional not-an-input"
+          (comint-send "*cat*" "hello\n" 1)            ; => error "comint-send requires t or nil for argument at position 3"
           (comint-send "*cat*" 1)                       ; => error "comint-send requires a string for argument at position 2"
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
@@ -6766,6 +6771,22 @@ is read with ‘comint-buffer-p’.
           (comint-send "*sh*" "after the end\n")    ; => nil
           (buffer-switch "*sh*")
           (comint-history-prev)            ; => "after the end"
+          (buffer-switch "a.txt")
+
+     An input is kept as it stood, an empty one is an input, and a text
+     given with ‘t’ as the third argument is not kept:
+          (comint-run "cat" (list))
+          (comint-send "*cat*" "  spaced  \n")
+          (comint-send "*cat*" " ")
+          (buffer-switch "*cat*")
+          (comint-history-prev)            ; => " "
+          (comint-history-prev)            ; => "  spaced  "
+          (comint-send "*cat*" "" t)
+          (comint-history-prev)            ; => "  spaced  "
+          (comint-send "*cat*" "")
+          (comint-history-prev)            ; => ""
+          (comint-history-prev)            ; => " "
+          (comint-kill "*cat*")
           (buffer-switch "a.txt")
 
  -- Function: comint-signal name signal
@@ -11520,7 +11541,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  563)
+                                                             (line  584)
 * signaling an error:                    Standard Library.   (line  653)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11541,7 +11562,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  563)
+                                                             (line  584)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11597,31 +11618,31 @@ Node: Editor API --- Modes296986
 Node: Editor API --- Files298175
 Node: Editor API --- JSON315352
 Node: Editor API --- Processes322178
-Node: Editor API --- Folds396992
-Node: Editor API --- Key Bindings407751
-Node: Editor API --- Modules408117
-Node: Editor API --- Hooks414896
-Node: Editor API --- Loading415686
-Node: Editor API --- Syntax417606
-Node: Editor API --- Major Modes438902
-Node: Editor API --- Minor Modes456491
-Node: Editor API --- Plugins462602
-Node: Editor API --- Windows463571
-Node: Editor API --- Registers464366
-Node: Editor API --- LSP465165
-Node: Editor API --- Navigation467334
-Node: Editor API --- Count Prefix485325
-Node: Editor API --- Dired485778
-Node: Editor API --- Replace496488
-Node: Editor API --- Indent497308
-Node: Editor API --- Miscellaneous497933
-Node: Editor API --- AST578830
-Node: Editor API --- Clipboard582399
-Node: Editor API --- Terminal & Viewport583136
-Node: Editor API --- Browse URL589223
-Node: Editor API --- Confirmations593571
-Node: Testing Framework610839
-Node: Index612218
+Node: Editor API --- Folds398149
+Node: Editor API --- Key Bindings408908
+Node: Editor API --- Modules409274
+Node: Editor API --- Hooks416053
+Node: Editor API --- Loading416843
+Node: Editor API --- Syntax418763
+Node: Editor API --- Major Modes440059
+Node: Editor API --- Minor Modes457648
+Node: Editor API --- Plugins463759
+Node: Editor API --- Windows464728
+Node: Editor API --- Registers465523
+Node: Editor API --- LSP466322
+Node: Editor API --- Navigation468491
+Node: Editor API --- Count Prefix486482
+Node: Editor API --- Dired486935
+Node: Editor API --- Replace497645
+Node: Editor API --- Indent498465
+Node: Editor API --- Miscellaneous499090
+Node: Editor API --- AST579987
+Node: Editor API --- Clipboard583556
+Node: Editor API --- Terminal & Viewport584293
+Node: Editor API --- Browse URL590380
+Node: Editor API --- Confirmations594728
+Node: Testing Framework611996
+Node: Index613375
 
 End Tag Table
 
