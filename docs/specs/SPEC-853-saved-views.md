@@ -37,6 +37,13 @@ state. The logic is T-Lisp; nothing of TypeScript is added.
 - From the pieces before, still holding: 2026-12-25 at 00:55 "Into the open buffer (Recommended)";
   2026-12-25 at 03:09 "Write hidden rows too (Recommended)" (dialogs, said of the edit of the tags,
   SPEC-860; the keys of this piece write as the refile and the edit of the tags write).
+- 2026-12-27 at 01:19 (a dialog of the lead; the block "THE USER DECIDED" of the order of the tab):
+  "Ask which view (Recommended)" — the command `M-x markdown-datatable` asks which view to open: one command, and
+  one Enter more for the default view (Q-11); "Several at once (Recommended)" — several views are open at once, each in
+  its own buffer with its own state (Q-15); "Marks belong to one view (Recommended)" — a mark made in one view does not
+  act on the rows of another (Q-16); "Hide the empty block (Recommended)" — a block that selects nothing is not drawn:
+  no header, no empty line (Q-3). All as built: nothing changes in the code. The other points under Open were not asked
+  again: they stand as built, on the recommended option.
 
 ## Criteria
 
@@ -103,95 +110,30 @@ that lands (the record).
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1. The piece goes on at once on the recommended option
 (the rule of the user, 2026-12-17: "Recommended options at once"). Q-1 to Q-8 are the open points
-of the order of the tab; Q-9 to Q-17 are points of this tab; Q-18 to Q-20 were put by the
-grader and the coach of round 1.
+of the order of the tab; Q-9 to Q-17 are points of this tab; Q-18 and Q-19 were put by the
+grader and the coach of round 1. **Since 2026-12-27 at 01:19 no point is open**: four were decided by the
+user (their lines `DECIDED` send to "Decisions of the user"); the others stand as built, on the recommended option, and
+were not asked again.
 
-- **Q-1** Where a view is defined: in the init file of the user, by
-  `markdown-datatable-define-view`; nothing is stored by the editor on its own. Recommended as the
-  issue says. State: open; built so — C-1.
-- **Q-2** The keys inside a block: the keys of the mode work on the row under the cursor in every
-  block (`Enter`, `Tab`, `Space`, `x`, `t`, `R`, `g`); a header is not a row (the cursor never
-  stands on it); `j` and `k` skip the headers. Recommended as the order says. State: open; built
-  so — C-8.
-- **Q-3 (asks)** A block that selects nothing: (a) not drawn; (b) its header drawn with `(0)`.
-  Recommended (a), the word of the design (section 15), as org does. Built on (a) — C-6.
-- **Q-4** A heading that two blocks select: drawn in each; the keys act on the task under the
-  cursor; the line → task map of each block is its own. Recommended as the order says. State:
-  open; built so — C-8.
-- **Q-5** The header of a block: its title and its count (`To Refile (12)`), in the face of a
-  heading of the manual (`help-heading`); measured on the screen. Recommended as the order says.
-  State: open; built so — C-5.
-- **Q-6 (asks)** The filter `/` in a view of several blocks: (a) it filters inside every block
-  (each block keeps its header and shows its filtered count) and `\` clears it; (b) it replaces
-  the blocks by one list. Recommended (a). Built on (a) — C-9.
-- **Q-7** The buffer name: `*Datatable*` stays for the default view (the keys and the tests name
-  it), a saved view opens `*Datatable: <name>*`. Recommended as the order says. State: open;
-  built so — C-4, C-7.
-- **Q-8** The name of the command of the definition: `markdown-datatable-define-view`;
-  `agenda-define-view` is not bound. Recommended as the issue says. State: open; built so — C-1.
-- **Q-9 (asks)** The form of a block in the init file. The issue and the RFC write a dotted pair
-  `("To Refile" . "todo")`; THE READER OF T-LISP TAKES NO DOTTED PAIR (the record, M-2: `Unexpected
-  character '.'`), so the form of the issue cannot be read. (a) a block is a list of two strings,
-  `("To Refile" "todo")`; (b) the reader learns the dotted pair (a piece of the interpreter).
-  Recommended (a): it is read today. Built on (a) — C-1.
-- **Q-10 (asks)** What "one block → no header" counts. (a) the blocks DEFINED: a view of three
-  blocks where two select nothing draws one block WITH its header, so that the screen says which
-  block its rows are; (b) the blocks DRAWN: that view draws no header. Recommended (a): under (b)
-  the user would not know which block the rows belong to, and the header would come and go with the
-  filter. Built on (a) — C-5.
-- **Q-11 (asks)** How M-x learns the name. (a) `markdown-datatable` declares the interactive spec:
-  after Enter on the command a prompt `View: ` opens with the list of the views; Enter on the
-  empty prompt opens the default view — ONE ENTER MORE than today for the default view, and the
-  six playbooks of the pieces before gain one key; (b) `markdown-datatable` opens the default view
-  with no prompt, as today, and a second command asks the view. Recommended (a): the command of
-  section 14.2 with its argument, asked as a command of Emacs asks it, and the order of the tab
-  names the interactive spec. Built on (a) — C-2.
-- **Q-12 (asks)** A name that is no view: (a) refused with a message that names the views defined;
-  nothing opens; (b) the default view opens. Recommended (a): a name that opens another view than
-  the one asked for misleads. Built on (a) — C-12.
-- **Q-13 (asks)** The default view `tasks`. (a) the module builds it at each build from the state
-  tags in force, so it follows `markdown-datatable-state-tags-set` as the view does today; a view
-  named `tasks` that the init file defines takes its place; (b) a view fixed at the load of the
-  module. Recommended (a): under (b) a user with states of their own would find the default view
-  empty. Built on (a) — C-7.
-- **Q-14 (asks)** The title of a view (the second argument). (a) it is the title line of its view,
-  in the place of `Datatable`: `GTD: <the folders> (44 tasks)`; the default view has none and
-  keeps `Datatable: `; (b) it is never drawn. Recommended (a): an argument that is kept and never
-  shown would be a dead one. Built on (a) — C-4.
-  - **The count in the title line (round 1).** The count after the folders is the count of the SCAN
-    of the folder, as the default view names it (`(7 tasks)`), not the count of the rows the view
-    draws: a view `waiting` whose block selects nothing says `(7 tasks)` over `No task in this
-    view`. (a) the count of the scan; (b) the count of the rows of the view. Recommended (a): the
-    line says what the folder holds, as it does in the default view, and it stays the same from one
-    view to the next. Built on (a).
-- **Q-15 (asks)** Several views open at once. (a) each buffer of a view keeps its own state — its
-  scan, its rows, its line → task map, its filter, its marks — and the keys act on the view of the
-  buffer that is current; (b) opening a view closes the view that was open. Recommended (a): two
-  views in two windows are possible, and a view keeps its filter and its marks when the user comes
-  back to it; under (b) a map of rows that is not that of the buffer shown could act on a task the
-  user does not see, which (a) makes impossible. Built on (a) — C-11.
-- **Q-16 (asks)** The marks across views. (a) a mark is a mark of the view it was made in; (b) a
-  marked task is marked in every view. Recommended (a): the marks of a list are those of that
-  buffer, as in dired; the decision "Write hidden rows too" holds inside a view. Built on (a) —
-  C-11.
-- **Q-17 (asks)** Completion in the prompt of the view. (a) the spec of M-x takes a fifth code,
-  `t`, a prompt with completion over a table the command's module names; (b) the code `s`, a
-  string typed with no list. Recommended (a): the order asks for completion over the views; the
-  four codes are unchanged. Built on (a) — C-3.
-- **Q-18 (asks)** A run with a hyphen in the match string of a block (`todo-tmax`). The grammar of
-  the filter (C-1: the match string of a block is one the filter takes) reads such a run as ONE tag
-  while no tag the scan knows spells it; once a heading carries `#todo-tmax` as one tag, the same
-  string is that tag. So the meaning of a block of the init file can change with what the files
-  hold: `todo-tmax` is `todo` and not `tmax` until then. (a) as the grammar stands, one for the
-  filter and for the blocks; a block whose meaning must not move is written `todo -tmax`; (b) in
-  the definition of a view a run with a hyphen is always the two terms. Recommended (a): two
-  grammars for one string would be the harder thing to explain. Built on (a) — C-1.
-- **Q-19 (asks)** A table the code `t` accepts. (a) a function a module exports under the name the
-  spec gives: a builtin (`car`) and a function the init file alone defines are refused at the
-  call, the message naming the command and the table (C-3); (b) any function bound under the name.
-  Recommended (a): the four codes before name tables of modules, and under (b) the error of a
-  builtin came from the door of the minibuffer and named neither the command nor the table (round
-  1). Built on (a) — C-3.
+- **Q-1** Where a view is defined. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-1.
+- **Q-2** The keys inside a block. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-8.
+- **Q-3** A block that selects nothing. DECIDED 2026-12-27: "Hide the empty block (Recommended)" — built so — C-6.
+- **Q-4** A heading that two blocks select. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-8.
+- **Q-5** The header of a block. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-5.
+- **Q-6** The filter `/` in a view of several blocks. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-9.
+- **Q-7** The buffer name. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-4, C-7.
+- **Q-8** The name of the command of the definition. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-1.
+- **Q-9** The form of a block in the init file. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-1.
+- **Q-10** What "one block → no header" counts. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-5.
+- **Q-11** How M-x learns the name. DECIDED 2026-12-27: "Ask which view (Recommended)" — built so — C-2.
+- **Q-12** A name that is no view. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-12.
+- **Q-13** The default view `tasks`. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-7.
+- **Q-14** The title of a view (the second argument). STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-4.
+- **Q-15** Several views open at once. DECIDED 2026-12-27: "Several at once (Recommended)" — built so — C-11.
+- **Q-16** The marks across views. DECIDED 2026-12-27: "Marks belong to one view (Recommended)" — built so — C-11.
+- **Q-17** Completion in the prompt of the view. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-3.
+- **Q-18** A run with a hyphen in the match string of a block (`todo-tmax`). STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-1.
+- **Q-19** A table the code `t` accepts. STANDS AS BUILT 2026-12-27, on the recommended option (not asked again: "Decisions of the user") — C-3.
 
 ## Out of this piece
 
