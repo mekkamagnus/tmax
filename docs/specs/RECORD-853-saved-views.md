@@ -156,6 +156,9 @@ text taken for a list of lines; an insert into a buffer read-only) and prove not
   The commits renamed: `aeed2a118` → `fb1827bfa`, `69e779a5c` → `c06725df3`, `f2d39b1ee` → `a2106fa1e`,
   `c66ffe547` → `533541b9f`. The red on main (M-14) was read on `9f819d8b4`: the code of main did not change.
 
+- **M-23 A correction of M-22.** M-22 says that the rebase was made "at 18:40": the hour was written before the clock
+  was read. The clock read 18:28 after the push of the rebased branch: the rebase was made at about 18:26.
+
 ## Round 1
 
 (not yet)
