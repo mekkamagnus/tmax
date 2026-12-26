@@ -1,6 +1,6 @@
 (defmodule editor/commands/comint
   (export run-node run-python comint-mode comint-send-input comint-copy-input comint-interrupt comint-eof
-          comint-prev-input comint-next-input comint-buffer-open comint-output)
+          comint-prev-input comint-next-input comint-buffer-open comint-output comint-at-input)
 
 ;; comint.tlisp — Command-interpreter commands (#165, SPEC-099)
 ;; Comint buffers are normal editor buffers with a running subprocess.
@@ -107,7 +107,7 @@
     (cursor-move (comint-last-line) (if (and (= (editor-mode) "normal") (> end 0)) (- end 1) end))))
 
 ;; The editor is in the insert state, the cursor at the end of the input line. (run-python,
-;; run-node call this after the buffer is shown.)
+;; run-node and the console of gh (#909) call this after the buffer is shown.)
 (defun comint-at-input ()
   (editor-set-mode "insert")
   (cursor-move (comint-last-line) (length (buffer-line (comint-last-line)))))

@@ -361,6 +361,8 @@ export class Editor {
   private clientLaunchDir: string | undefined;
   /** #908: set by the daemon: the cursors of its frames follow lines written above them (none in an editor of a process). */
   private linesMovedFollow: ((bufferName: string, fromLine: number, lines: number) => void) | undefined;
+  /** #909: those told when a buffer of this editor leaves it (`onBufferKilled`). */
+  private readonly bufferKilledListeners: ((name: string) => void)[] = [];
   private lspClient: LSPClient;  // LSP client for language server integration (US-3.1.1)
   keymapSync: KeymapSync;  // Bridge layer for T-Lisp keymap integration (US-0.4.1)
   private currentInitFile: string = '';  // Path to current init file (SPEC-025)
@@ -733,6 +735,7 @@ export class Editor {
       getBufferModified: () => editor.getCurrentBufferModified(),
       setBufferModified: (modified: boolean) => editor.setCurrentBufferModified(modified),
       killBuffer: (name: string) => editor.killBuffer(name),
+      onBufferKilled: (listener: (name: string) => void) => editor.onBufferKilled(listener),
       renameBuffer: (newName: string) => editor.renameBuffer(newName),
       buryBuffer: (name: string) => editor.buryBuffer(name),
       // SPEC-105 (#172): persist filename in bufferMetadata so the T-Lisp
@@ -3178,12 +3181,15 @@ export class Editor {
       this.bufferRecency,
       this.logging.log.render('messages', { fullDate: true }),
     );
+    // #909: a buffer the workspace does not hold leaves the editor here: it is told like a killed one
+    const gone = [...this.buffers.keys()].filter((name) => !reconciled.buffers.has(name));
     this.buffers.clear();
     for (const [name, buf] of reconciled.buffers) this.buffers.set(name, buf);
     this.bufferMetadata.clear();
     for (const [name, meta] of reconciled.bufferMetadata) this.bufferMetadata.set(name, meta);
     this.bufferModeStates = reconciled.bufferModeStates;
     this.bufferRecency = reconciled.nextRecency;
+    this.tellBuffersKilled(gone);
 
     const bufferName = workspace.currentBufferName ?? '*scratch*';
     const buffer = this.buffers.get(bufferName) ?? this.buffers.get('*scratch*') ?? TextBufferImpl.create('');
@@ -4028,6 +4034,8 @@ export class Editor {
       this.updateBufferMetadata(currentBufferName, { filename: newState.currentFilename });
     }
     if (newState.buffers && newState.buffers !== this.buffers) {
+      // #909: a buffer the new state does not hold leaves the editor here: it is told like a killed one
+      const gone = [...this.buffers.keys()].filter((name) => !newState.buffers!.has(name));
       // #452: a name whose buffer is then another object has another buffer: the undo history of that
       // name, and the edit begun in the buffer that had it, die with the old one.
       for (const [name, buffer] of this.buffers) {
@@ -4037,6 +4045,7 @@ export class Editor {
       for (const [name, buffer] of newState.buffers.entries()) {
         this.buffers.set(name, buffer as TextBufferImpl);
       }
+      this.tellBuffersKilled(gone);
     }
     // Sync-back bridge: model.buffers must reference the shared this.buffers
     // map so this.buffers mutations stay visible to the model. SetBuffers would
@@ -4291,6 +4300,23 @@ export class Editor {
   }
 
   /**
+   * #909: LISTENER is told, with its name, of every buffer of this editor that leaves it: killed here, removed
+   * by a state set from outside (`setEditorState`), or left out by a workspace that is applied
+   * (`applyWorkspace`). A program of the editor that belongs to a buffer (a console of comint) ends with it.
+   * Telling twice changes nothing to those told.
+   */
+  onBufferKilled(listener: (name: string) => void): void {
+    this.bufferKilledListeners.push(listener);
+  }
+
+  /** #909: the buffers of NAMES left this editor by one of its doors: those told are told, each name once. */
+  private tellBuffersKilled(names: Iterable<string>): void {
+    for (const name of names) {
+      for (const listener of this.bufferKilledListeners) listener(name);
+    }
+  }
+
+  /**
    * SPEC-071: Editor-owned buffer-kill callback threaded into the
    * `buffer-kill` T-Lisp primitive via {@link EditorAPIContext.killBuffer}.
    * Mirrors the kill-buffer RPC case at src/server/rpc/handlers/editing.ts:
@@ -4317,6 +4343,7 @@ export class Editor {
     forgetBufferHistory(this.model.session.undoRedo, name);
     this.buffers.delete(name);
     this.bufferMetadata.delete(name);
+    this.tellBuffersKilled([name]);
 
     // Pick a recency-correct survivor: the most-recently-used OTHER buffer.
     // Prefer non-special buffers; fall back to *scratch*. If only special

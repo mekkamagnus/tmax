@@ -12,6 +12,20 @@ import { runModel, readModelField, type EditorModelAccess } from "./state-contex
 import { Either } from "../../utils/task-either.ts";
 import { validateArgsCount, validateArgType } from "../../utils/validation.ts";
 import { createValidationError, AppError } from "../../error/types.ts";
+import { statSync } from "node:fs";
+import { endProcessTree, realProcessTreeDeps } from "../../core/process-tree.ts";
+
+/** A console (#909): what its buffer runs. No program waits on the input; each input line runs the command once. */
+interface Console {
+  command: string;
+  args: string[];
+  dir: string;
+  /** The commands run one at a time: a line given while one runs waits here. */
+  queue: Promise<void>;
+  /** A line the command wrote, and the code it ended with, said to the editor. */
+  output: (line: string) => void;
+  exit: (code: number) => void;
+}
 
 /** A managed comint process instance. */
 interface ComintInstance {
@@ -21,7 +35,33 @@ interface ComintInstance {
   exitCode: number | null;
   history: string[];
   historyIndex: number;
+  /** Set for a console (#909): a buffer of comint whose program is run once by input line. */
+  console?: Console;
 }
+
+/**
+ * Read a stream of a program to its end and give each of its lines to ONLINE as it ends; a last text
+ * without an end of line is given as it is. Resolves when the stream is closed.
+ */
+const readLines = async (stream: ReadableStream<Uint8Array> | null, onLine: (line: string) => void): Promise<void> => {
+  if (!stream) return;
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop() ?? "";
+      for (const line of lines) {
+        onLine(line);
+      }
+    }
+    if (buf) onLine(buf);
+  } catch { /* stream closed */ }
+};
 
 /** Manages comint process instances. One per comint buffer. */
 export class ComintManager {
@@ -56,27 +96,8 @@ export class ComintManager {
     };
 
     // Read stdout + stderr → onOutput callback (per line)
-    const decoder = new TextDecoder();
-    const readStream = async (stream: ReadableStream<Uint8Array> | null) => {
-      if (!stream) return;
-      const reader = stream.getReader();
-      let buf = "";
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          const lines = buf.split("\n");
-          buf = lines.pop() ?? "";
-          for (const line of lines) {
-            onOutput(bufferName, line);
-          }
-        }
-        if (buf) onOutput(bufferName, buf);
-      } catch { /* stream closed */ }
-    };
-    readStream(proc.stdout as ReadableStream<Uint8Array>);
-    readStream(proc.stderr as ReadableStream<Uint8Array>);
+    void readLines(proc.stdout as ReadableStream<Uint8Array>, (line) => onOutput(bufferName, line));
+    void readLines(proc.stderr as ReadableStream<Uint8Array>, (line) => onOutput(bufferName, line));
 
     // Track exit
     (async () => {
@@ -90,36 +111,123 @@ export class ComintManager {
     return bufferName;
   }
 
-  /** Send data to the process stdin. */
+  /**
+   * #909: open a console of COMMAND in the buffer NAME. Each input line runs COMMAND once, with ARGS and then the
+   * words of the line as its arguments, in the folder DIR. Nothing is started until a line comes. OUTPUT is given
+   * each line the command writes (its two streams as one); EXIT is given the code each command ended with.
+   */
+  openConsole(
+    command: string,
+    args: string[],
+    dir: string,
+    bufferName: string,
+    output: (line: string) => void,
+    exit: (code: number) => void,
+  ): void {
+    this.kill(bufferName);
+    this.instances.set(bufferName, {
+      bufferName,
+      proc: null,
+      alive: true,
+      exitCode: null,
+      history: [],
+      historyIndex: -1,
+      console: { command, args, dir, queue: Promise.resolve(), output, exit },
+    });
+  }
+
+  /** #909: one line of the console INST runs its command once, after the command before it has ended. */
+  private runLine(inst: ComintInstance, words: string[]): void {
+    const console = inst.console;
+    if (console === undefined) return;
+    // Said while the console is this instance: a console that was closed is told nothing more.
+    const open = (): boolean => this.instances.get(inst.bufferName) === inst;
+    console.queue = console.queue.then(async () => {
+      // the console was closed while the line waited: nothing runs
+      if (!open()) return;
+      // The command is started through `exec` of /bin/sh with its error output on the stream of its output (Bun
+      // 1.4.5 has no stream shared by the two: measured). The shell reads no word of the line (they are its
+      // parameters) and is replaced by the command at once: the pid is the command's. A program that is not on
+      // the PATH gives the words of the shell and the code 127.
+      const proc = Bun.spawn(["/bin/sh", "-c", 'exec "$@" 2>&1', "sh", console.command, ...console.args, ...words], {
+        cwd: console.dir,
+        // the command reads nothing of what the editor typed: a question it asks gets no answer
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "ignore",
+        // the environment of the editor AS IT STANDS. Measured on Bun 1.4.5: a spawn given no environment reads
+        // the PATH of the start of the process.
+        env: process.env,
+        // the command leads a process group of its own: its interrupt and its end reach the programs it starts
+        detached: true,
+      });
+      inst.proc = proc;
+      await readLines(proc.stdout as ReadableStream<Uint8Array>, (line) => { if (open()) console.output(line); });
+      // every line was given before the exit is said: the line of exit comes under the output
+      const code = await proc.exited;
+      inst.proc = null;
+      if (open()) console.exit(code);
+    });
+  }
+
+  /** Send data to the process stdin. To a console (#909): the words of the data are the arguments of one command. */
   send(bufferName: string, data: string): void {
     const inst = this.instances.get(bufferName);
+    if (inst?.console) {
+      this.runLine(inst, data.split(/\s+/).filter((word) => word !== ""));
+      return;
+    }
     if (inst?.alive && inst.proc?.stdin && typeof inst.proc.stdin === "object") {
       (inst.proc.stdin as any).write(data);
     }
   }
 
-  /** Send SIGINT to the process. */
+  /**
+   * Send a signal to the process. To a console (#909) it goes to the group of the command, which leads one: the
+   * programs it started are signalled with it. Else it goes to the process alone.
+   */
   sendSignal(bufferName: string, signal: string): void {
     const inst = this.instances.get(bufferName);
     if (inst?.alive && inst.proc) {
+      if (inst.console) {
+        try { process.kill(-inst.proc.pid, signal as NodeJS.Signals); return; } catch { /* the command ended meanwhile: nothing is signalled */ }
+      }
       try { inst.proc.kill(signal as any); } catch { /* already exited */ }
     }
   }
 
-  /** Kill the process. */
+  /**
+   * Kill the process. A console (#909) is ended and forgotten: the command that runs in it and the processes it
+   * started are ended as a tree (#498), and the lines that waited are not run.
+   */
   kill(bufferName: string): void {
     const inst = this.instances.get(bufferName);
-    if (inst?.alive && inst.proc) {
+    if (!inst) return;
+    if (inst.console) {
+      this.instances.delete(bufferName);
+      const pid = inst.proc?.pid;
+      if (pid !== undefined) void endProcessTree(pid, realProcessTreeDeps);
+      return;
+    }
+    if (inst.alive && inst.proc) {
       try { inst.proc.kill("SIGTERM"); } catch { /* already exited */ }
       inst.alive = false;
     }
   }
 
-  /** Get process status: "running", "exited:N", or nil. */
+  /**
+   * #909: the buffer NAME left the editor. A console is ended with its buffer, as by `kill`. A program that waits
+   * on the input of its buffer is left as it is (#623, #651).
+   */
+  bufferKilled(bufferName: string): void {
+    if (this.instances.get(bufferName)?.console) this.kill(bufferName);
+  }
+
+  /** Get process status: "running", "exited:N", or nil. A console is running while its buffer is. */
   status(bufferName: string): string | null {
     const inst = this.instances.get(bufferName);
     if (!inst) return null;
-    if (inst.alive) return "running";
+    if (inst.console || inst.alive) return "running";
     return `exited:${inst.exitCode}`;
   }
 
@@ -174,6 +282,7 @@ export function createComintOps(
   createBuffer: (name: string) => void,
   appendToBuffer: (name: string, text: string) => void,
   getBufferName: () => string,
+  onExit: (bufferName: string, code: number) => void,
 ): Map<string, TLispFunctionImpl> {
   const api = new Map<string, TLispFunctionImpl>();
 
@@ -225,6 +334,68 @@ export function createComintOps(
 
     return Either.right(createString(bufferName));
   });
+
+  api.set("comint-console", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    // #909: PROGRAM, ARGS, BUFFER and DIR. Every argument is read before anything is made: a refusal starts
+    // nothing and makes no buffer.
+    if (args.length !== 4) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        'comint-console requires 4 arguments: program, arguments, buffer, folder',
+        'args',
+        args.length,
+        '4 arguments'
+      ));
+    }
+    const programV = validateArgType(args[0], "string", 0, "comint-console");
+    if (Either.isLeft(programV)) return Either.left(programV.left);
+    const argListV = validateArgType(args[1], "list", 1, "comint-console");
+    if (Either.isLeft(argListV)) return Either.left(argListV.left);
+    const bufferV = validateArgType(args[2], "string", 2, "comint-console");
+    if (Either.isLeft(bufferV)) return Either.left(bufferV.left);
+    const dirV = validateArgType(args[3], "string", 3, "comint-console");
+    if (Either.isLeft(dirV)) return Either.left(dirV.left);
+    const given = args[1]!.value as TLispValue[];
+    for (let index = 0; index < given.length; index++) {
+      if (given[index]!.type !== "string") {
+        return Either.left(createValidationError(
+          'TypeError',
+          `comint-console requires a string for element ${index + 1} of its list`,
+          'arg2',
+          given[index]!.value,
+          'string'
+        ));
+      }
+    }
+    // the command is started in DIR: what is not a folder cannot hold a command
+    const dir = args[3]!.value as string;
+    const isFolder = (() => { try { return statSync(dir).isDirectory(); } catch { return false; } })();
+    if (!isFolder) {
+      return Either.left(createValidationError(
+        'ConstraintViolation',
+        `comint-console requires a folder for argument at position 4: ${dir} is not a folder`,
+        'arg4',
+        dir,
+        'a folder'
+      ));
+    }
+
+    const bufferName = args[2]!.value as string;
+    // Create the buffer
+    createBuffer(bufferName);
+
+    manager.openConsole(
+      args[0]!.value as string,
+      given.map(v => v.value as string),
+      dir,
+      bufferName,
+      (line) => appendToBuffer(bufferName, line + "\n"),
+      (code) => onExit(bufferName, code),
+    );
+
+    return Either.right(createString(bufferName));
+  });
+
 
   api.set("comint-send", (args: TLispValue[]): Either<AppError, TLispValue> => {
     // The third argument, when it is `t`, says the text is not an input (the byte `comint-eof` sends): the

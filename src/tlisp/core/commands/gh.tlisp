@@ -1,0 +1,43 @@
+(defmodule editor/commands/gh
+  (export gh)
+
+;; gh.tlisp — the GitHub console (#909, SPEC-909)
+;; A console over the program `gh', on comint: the user types the rest of a command of gh and presses Enter; gh
+;; runs once with the words of the line as its arguments, and what it writes lands under the line. The buffer is a
+;; buffer of comint (#908): Enter sends the input line, M-p and M-n recall the lines, C-c C-c ends the command that
+;; runs. No key is bound to the command: M-x gh alone in phase 1.
+;;
+;; The folder is that of the buffer that is current when the command runs (buffer-default-directory: the folder of
+;; its file, so gh knows the repository; the folder of the editor for a buffer with no file). It is read ONCE, at
+;; the opening: a second M-x gh shows the console that is open, where it was opened from.
+
+(defvar gh-buffer-name "*gh*")
+
+;; The console is shown in the insert state, the cursor on its input line.
+(defun gh-show ()
+  (buffer-switch gh-buffer-name)
+  (funcall "comint-at-input"))
+
+;; A console whose buffer is gone by a door that forgets no program (a buffer renamed) is ended and forgotten, with
+;; the command that runs in it.
+(defun gh-forget-gone ()
+  (if (and (comint-buffer-p gh-buffer-name) (not (member gh-buffer-name (buffer-list))))
+      (comint-kill gh-buffer-name)
+      nil))
+
+(defun gh ()
+  "Open the GitHub console over gh: type the rest of a command of gh (issue list --assignee @me), press Enter, and gh runs with the words of the line as its arguments in the folder of the buffer the console was opened from; its output lands under the line. A second call shows the console that is open."
+  (interactive)
+  (gh-forget-gone)
+  (if (comint-buffer-p gh-buffer-name)
+      (progn
+        (gh-show)
+        (message "gh: the console that is open"))
+      (let ((dir (funcall "buffer-default-directory")))
+        ;; the folder is read BEFORE the console is made: a refusal of the primitive leaves no buffer behind
+        (comint-console "gh" (list) gh-buffer-name dir)
+        (gh-show)
+        (message (concat "gh: commands run in " dir)))))
+
+(provide "gh")
+)

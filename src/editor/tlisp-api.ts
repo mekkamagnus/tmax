@@ -2591,8 +2591,28 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
       name: "comint",
       factory: (ctx: EditorAPIContext): Map<string, TLispFunctionImpl> => {
         const cm = (ctx as any)._comintManager ??= new ComintManager();
+        // #909: a console ends with its buffer: when a buffer of this editor is killed or removed, the manager
+        // is told (a second telling of one buffer changes nothing).
+        ctx.onBufferKilled?.((name: string) => cm.bufferKilled(name));
         // #500: every name and every text goes into the form as the literal of a T-Lisp string.
         const literal = tlispStringLiteral;
+        // appendToBuffer: the line goes into the buffer of the program through the module
+        // of comint, above its input line. What the buffer is and where a line goes in it
+        // is the module's; this only hands the text over.
+        // RFC-043, Phase 1, item 9: the output of a process is a callback.
+        // An error T-Lisp did not handle goes through the one door.
+        const appendToBuffer = (name: string, text: string): void => {
+          const answer = ctx.evalTlisp?.(
+            `(editor/commands/comint/comint-output "${literal(name)}" "${literal(text)}")`,
+          );
+          reportCallbackResult(ctx.reportCallbackError, answer);
+          // #908: the module answers where the lines went, (the first line of the input, the lines
+          // added): the cursor of the editor followed in the module; the cursors of the frames of
+          // the daemon follow here, since a frame keeps its own cursor.
+          const moved = answer !== undefined && !Either.isLeft(answer) ? answer.right : undefined;
+          const facts = moved !== undefined && moved.type === "list" && Array.isArray(moved.value) ? moved.value : undefined;
+          if (facts !== undefined && facts.length === 2) ctx.linesMoved?.(name, Number(facts[0]!.value), Number(facts[1]!.value));
+        };
         return createComintOps(
           ctx.access,
           cm,
@@ -2601,28 +2621,17 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
             // major mode with its keymap (editor/commands/comint, loaded with the bindings).
             ctx.evalTlisp?.(`(editor/commands/comint/comint-buffer-open "${literal(name)}")`);
           },
-          (name: string, text: string) => {
-            // appendToBuffer: the line goes into the buffer of the program through the module
-            // of comint, above its input line. What the buffer is and where a line goes in it
-            // is the module's; this only hands the text over.
-            // RFC-043, Phase 1, item 9: the output of a process is a callback.
-            // An error T-Lisp did not handle goes through the one door.
-            const answer = ctx.evalTlisp?.(
-              `(editor/commands/comint/comint-output "${literal(name)}" "${literal(text)}")`,
-            );
-            reportCallbackResult(ctx.reportCallbackError, answer);
-            // #908: the module answers where the lines went, (the first line of the input, the lines
-            // added): the cursor of the editor followed in the module; the cursors of the frames of
-            // the daemon follow here, since a frame keeps its own cursor.
-            const moved = answer !== undefined && !Either.isLeft(answer) ? answer.right : undefined;
-            const facts = moved !== undefined && moved.type === "list" && Array.isArray(moved.value) ? moved.value : undefined;
-            if (facts !== undefined && facts.length === 2) ctx.linesMoved?.(name, Number(facts[0]!.value), Number(facts[1]!.value));
-          },
+          appendToBuffer,
           () => {
             // Get current buffer name via T-Lisp (the interpreter knows)
             const r = ctx.evalTlisp?.("(buffer-name)");
             if (r && (r as any)._tag === "Right") return (r as any).right.value as string;
             return "*scratch*";
+          },
+          (name: string, code: number) => {
+            // #909: a command of a console ended with a code that is not 0: one line of exit goes under its
+            // output, the way a line of the program goes. The text is written here alone; the manager says the code.
+            if (code !== 0) appendToBuffer(name, `[exit ${code}]\n`);
           },
         );
       },

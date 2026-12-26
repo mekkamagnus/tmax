@@ -175,6 +175,8 @@ export interface EditorAPIContext {
    * site; when absent the primitives fall back to a local-only path.
    */
   killBuffer?: (name: string) => string | null;
+  /** #909: LISTENER is told, with its name, of every buffer of this editor that is killed or removed (a program of the editor ends with its buffer). */
+  onBufferKilled?: (listener: (name: string) => void) => void;
   renameBuffer?: (newName: string) => string | null;
   buryBuffer?: (name: string) => string | null;
   /**
