@@ -44,9 +44,17 @@ was run by none of them. Every number below is read again from its log.
 | M-17 | the readers the piece moves, on the tree of the piece, 04:22:56 to 04:29:30 | `command-docstrings-429`: 23 pass; `chore44-baseline-inventory`: 7 pass; `window-hygiene`: 6 pass; `tlisp-reference-469`: 30 pass (312 s); `gh-console-909`: 32 pass. | `p909-readers-d.log` |
 | M-18 | two readers red on the branch, run ALONE on a disposable copy of main `f3f3c5e84` (`GRADE/909/one-on-tree.ts`: its log names the tree and the head) | `test-core-bindings-split`: 4 pass, 1 fail on main too (the key `h`: `(cursor-move-visible -1)` where the row expects a form of `cursor-move`); `markdown-module-boundaries`: 3 pass, 2 fail on main too. Both are main's. | `p909-main-red-check-1.log`, `p909-readers-a.log` |
 | M-19 | `C-c C-c` on a command that started a process with an ampersand (the word `tree` of the stand-in) | The signal reached the group and ended nothing: after 15 s the buffer held its three lines and the command was `running`. A command a shell starts with `&` ignores `SIGINT` and `SIGQUIT` (POSIX: a shell without job control gives them to its asynchronous commands); the shell waits on. The row of the group gives `SIGTERM` with `comint-signal`. | `p909-green-6.log` |
+| M-20 | the rows and the readers of the piece on the head `6852d32e9` (the runs of round 1), 05:02:49 to 05:25:15 | The rows: `gh-console-909` 37 pass (80.8 s), `gh-console-client-909` 5 pass (18.5 s). `round-1-readers-a.log`: 19 files of 19 exit 0. `round-1-readers-b.log`: 18 of 19: `buffer-default-directory` has 47 pass and 1 fail (the row of the daily note of #374), red ALONE on a disposable copy of main `f3f3c5e84` too (47 pass, 1 fail: the same row): main's. The three typechecks: exit 0 (05:24:12, 05:24:34 and 05:25:15). | `round-1-rows.log`, `round-1-readers-a.log`, `round-1-readers-b.log`, `round-1-main-red-check-1.log`, `round-1-typecheck-src.log`, `round-1-typecheck-test.log`, `round-1-typecheck-typecheck.log` |
 
 Correction: M-13 says "the head that lands"; it measured the first head on which every row was green (the tree before
 its commit), not the head that lands. The rows of the head before round 1 are M-16.
+
+An incident of the tab at 05:24 (said the same hour): the wrapper shell of the runs of round 1 was ended by its pid
+by a `kill` typed for a WAITER. Two processes carried the words `DONE-ROUND1-RUNS` on their command line with one start
+(05:02:49: the wrapper of the runs); the start time was read and compared with nothing. The command under the wrapper
+went on and ended whole: the batch of nineteen files printed its line `END RED: 18 of 19` at 05:24:03 and the three
+typechecks theirs at 05:24:12, 05:24:34 and 05:25:15; nothing was cut, and no run was made again. Since: a waiter is
+ended by the pid the tab read when it STARTED the waiter, never by a pid found by the words of a command line.
 
 Runs of this tab that prove nothing, kept under their names. `p909-red-on-main-1.log` and
 `p909-red-on-main-client-1.log` (03:44) are named reds and ran no row: the first file did not parse (a regular
