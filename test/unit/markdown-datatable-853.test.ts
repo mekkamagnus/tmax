@@ -423,7 +423,10 @@ describe("#853: the code t of the interactive spec asks a completion table the c
     executeTlisp(ed, '(defun mx-853-own (name) "A command of the rows." (interactive "tmx-853-own-table:View: ") (setq mx-853-got name))');
     // a text that is no name of a function: a number, which fboundp refuses by an error of its own
     executeTlisp(ed, '(defun mx-853-number (name) "A command of the rows." (interactive "t123:View: ") (setq mx-853-got name))');
-    for (const [command, table] of [["mx-853-builtin", "car"], ["mx-853-own", "mx-853-own-table"], ["mx-853-number", "123"]]) {
+    // a text the READER refuses (a form not whole, a string not closed): its error is not thrown in the place of the refusal
+    executeTlisp(ed, '(defun mx-853-form (name) "A command of the rows." (interactive "t(:View: ") (setq mx-853-got name))');
+    executeTlisp(ed, `(defun mx-853-string (name) "A command of the rows." (interactive ${lit('t":View: ')}) (setq mx-853-got name))`); // its literal is made by lit: a quote inside a string of T-Lisp is escaped
+    for (const [command, table] of [["mx-853-builtin", "car"], ["mx-853-own", "mx-853-own-table"], ["mx-853-number", "123"], ["mx-853-form", "("], ["mx-853-string", "\""]]) {
       await mx(ed, command!);
       expect(js(ed, "mx-853-got")).toBe(null);
       expect(status(ed), command).toContain(command!);

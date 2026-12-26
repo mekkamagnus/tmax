@@ -94,12 +94,14 @@ command does not run."
       (interactive-spec-table-exported-p table (cdr modules)))))
 
 (defun interactive-spec-table-bound-p (table)
-  "Whether TABLE, the name a code t of a spec gives, is a completion table: the whole text is the name of a function, and a module of the editor exports it under that name. A builtin is no table, nor is a function that the session alone binds: their error would come from the door of the minibuffer when the prompt opens, and would name neither the command nor the table. A text that is no name of a function (a number, a list, a name followed by more) is refused here and throws nothing."
-  (let ((symbol (read-from-string table)))
-    (and (symbolp symbol)
-         (string= (symbol-name symbol) table)
-         (fboundp symbol)
-         (interactive-spec-table-exported-p table (module-list)))))
+  "Whether TABLE, the name a code t of a spec gives, is a completion table: the whole text is the name of a function, and a module of the editor exports it under that name. A builtin is no table, nor is a function that the session alone binds: their error would come from the door of the minibuffer when the prompt opens, and would name neither the command nor the table. A text that is no name of a function (a number, a list, a name followed by more) is refused here and throws nothing; nor is the error of the reader thrown for a text it cannot read (a form not whole, a string not closed): the text is refused the same way, and the call names the command and the table."
+  (condition-case nil
+    (let ((symbol (read-from-string table)))
+      (and (symbolp symbol)
+           (string= (symbol-name symbol) table)
+           (fboundp symbol)
+           (interactive-spec-table-exported-p table (module-list))))
+    (error () nil)))
 
 (defun interactive-spec-table-refusal (name text)
   "Why the text TEXT that follows the code t in the spec of NAME names no completion table, or nil when it names one: the name of the table stands before the first colon of TEXT, and a module exports a function under it. A text with no colon names none."
