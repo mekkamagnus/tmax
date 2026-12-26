@@ -14,10 +14,10 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | C-9 | MAJOR | The suite and the sweep are not made: no comparison by name with the baseline, no row alone on both trees for a new name (the runs of the end are made at 9) | fixed after round 1 (the chain c1, under "Evidence"); to close at round 2 |
-| F-2 | 1 | C-9 | MINOR | The three typechecks were vouched for on a tree older than the thirteenth row | fixed after round 1 (M-14: exit 0 three times on the head of the fix); to close at round 2 |
-| F-3 | 1 | C-7 | MINOR | The item of `SPC s o` says that in "a buffer of no major mode that binds the Enter key" the status line says `Unbound key: Enter`: the opposite of what the code does | fixed after round 1 (`b15f1b47d`); to close at round 2 |
-| F-4 | 1 | none | MINOR | The census says 10 files where its command names 12 | fixed after round 1 (the row says 12: the change and its two papers); to close at round 2 |
+| F-1 | 1 | C-9 | MAJOR | The suite and the sweep are not made: no comparison by name with the baseline, no row alone on both trees for a new name (the runs of the end are made at 9) | fixed after round 1 ((the chain c1, under "Evidence")) — to judge at round 2 |
+| F-2 | 1 | C-9 | MINOR | The three typechecks were vouched for on a tree older than the thirteenth row | fixed after round 1 ((M-14: exit 0 three times on the head of the fix)) — to judge at round 2 |
+| F-3 | 1 | C-7 | MINOR | The item of `SPC s o` says that in "a buffer of no major mode that binds the Enter key" the status line says `Unbound key: Enter`: the opposite of what the code does | fixed after round 1 ((`b15f1b47d`)) — to judge at round 2 |
+| F-4 | 1 | none | MINOR | The census says 10 files where its command names 12 | fixed after round 1 ((the row says 12: the change and its two papers)) — to judge at round 2 |
 
 ## Measured before round 1
 
