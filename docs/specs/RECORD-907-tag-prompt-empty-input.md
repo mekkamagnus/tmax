@@ -138,6 +138,129 @@ taken 13:33:47) when the first probe ran; one file is not heavy and no lock was 
   wrong runs are kept (`measure-main.log` to `measure-main-6.log`, `probe-backspace.log` to `-4`): a
   log is never written over.
 
+- **M-7 — the head in a REAL client** (2026-12-26 at about 15:02; `GRADE/907/probes/measure-head.test.ts`;
+  the log `GRADE/907/logs/measure-head-2.log`; the screens `measure-head-a.txt`,
+  `measure-head-a-short.txt`, `measure-head-b.txt` under the same folder). A daemon of the probe on a
+  socket of its own under a private HOME, the client in a pseudo-terminal; each step read once the
+  screen stopped changing; the code that of `4eee9fe70`. Observed:
+  1. (a) The fixture of the rows, on a terminal of 100 x 30. At `t`: the line of the prompt on the
+     row 19, `9/9` at its right end; the rows 20 to 28: `todo`, two blanks, `chosen` (the run
+     `  chosen` carries the code `2`, a dim face); `next`, `doing`, `completed`, `cancelled` with no
+     code; `tmax  chosen`; `errand`; `learning`; `none`, two blanks, `remove every tag` (dim). **So
+     the mark stands two blanks after the tag, in a dim face (SGR 2); nothing else on the row
+     changes.** After nine Backspace: the same nine rows, no `chosen`, no row marked, `9/9`. `Down`:
+     the row `todo` carries the background `48;5;21` (the blue of a selected row). `Tab`: the input
+     `todo`, its row `chosen`. `Down` four times: `cancelled` under the cursor; `Tab`: the input
+     `todo cancelled`, the row `cancelled  chosen`. One Backspace: `todo cancelle`, ONE row under the
+     prompt (`1/9`), its matched part in bold and underlined (`1`, `4`) over the blue. Nine more: the
+     input empty, the whole list back.
+  2. (a, the row `none`) `Down` nine times from no row: the ninth row (`none`) under the cursor, its
+     annotation dim over the blue. `Tab`: the prompt has moved to the row 27 (one row under it), the
+     input `none`, `1/9`, the row `none  remove every tag` under the cursor. Enter: the question (its
+     line is not found by the printer of the probe, which looks for a line that begins with its
+     words; the screens of the copy of the file of the user hold it, step 5). `y`, Enter: the status
+     line `Tags written to 1 heading`; the first line of `daily.md` is `## fix the parser crash`.
+  3. (s) The same fixture on a terminal of 80 x 12: the line of the prompt on the row 1, nine rows
+     under it (the eight tags and the row `none`, the ninth), the status line on the row 11; the
+     input emptied: the same nine rows with no mark.
+  4. (b) **The copy of the file of the user** (the copy of 14:06, copied again into the folder of the
+     probe; 15,626 characters, 330 lines), the datatable on its folder with the five states the file
+     carries set by the probe (`todo next doing parked landed`), on a terminal of 120 x 40. 76
+     tasks. **The view knows FIVE tags: the five states** (its tasks carry no scope tag), so the
+     list holds six rows with the row `none` last. At `t` on the first task of the view: the input
+     `todo`, `6/6`, the rows `todo  chosen`, `next`, `doing`, `parked`, `landed`, `none  remove
+     every tag` (the rows 33 to 38), the most rows shown 10. After the four characters of the input
+     are deleted: the same six rows, no `chosen`, the selection `-1`. Enter: the prompt closes; **the
+     copy is byte for byte what it was**; the status `Nothing was written: the answer is empty`.
+  5. (b) `t`, the four characters deleted, `non` typed: ONE row under the prompt, `none  remove every
+     tag`, under the cursor (`1/6`). `Tab`: the input `none`. Enter: **the question on the row 38**:
+     `No state tag: the heading is no task any more and leaves the view. y writes it; anything else
+     changes nothing:  No match` (the message of the empty table at its right end). `y`: the `y`
+     stands in the input. Enter: `Tags written to 1 heading`. **The copy after: 331 lines before and
+     after; ONE line differs** — the line 22 of the file (its index 21), `### A GitHub console over
+     gh #todo` before, `### A GitHub console over gh` after; every other line equal. So C-13 holds.
+  6. A line of the daemon at the stop of each client: `Client … error: read ECONNRESET` (the client
+     is ended by the probe; nothing else was printed).
+- **M-8 — the rows SEEN RED on the source of main** (2026-12-26 from 14:58 to 15:05; disposable
+  copies of `ebe5516d5` made by `git archive` with the files of the worktree copied in, by
+  `GRADE/907/on-main.ts`; the environment of the account with a private HOME, TMPDIR and socket; the
+  lock of the machine was free from 15:05, read by `heavy-run.ts status`):
+  1. `test/unit/markdown-datatable-907.test.ts` on the copy of main (`logs/red-on-main-piece-1.log`):
+     **36 rows, 34 red, 2 green.** The two green are the two guards of what the piece keeps, read
+     alone by their names (`logs/red-on-main-guards.log`: 2 pass): `anything else changes nothing: an
+     empty confirm, a word that is not y, Escape, C-g` (on main the word `none` alone opens the
+     question too, since it is no state tag) and `the table of the filter answers as before`. Every
+     other row is red on what it asserts: the whole list under an empty input (0 candidate on main),
+     the row `none`, the mark `chosen`, the `insert`, Enter on an empty input (the question opens on
+     main), the manual.
+  2. The playbook `tmax-use/tests/datatable-907.tmax-use.ts` on the copy of main
+     (`logs/red-on-main-playbook-907.log`): red at its first list — `expected every tag under the
+     input, todo and tmax marked chosen and the row none last; no row under the cursor`.
+  3. The two files of rows rewritten, copied into a copy of main
+     (`logs/red-on-main-rewritten.log`): `markdown-datatable-860.test.ts` 47 pass, 4 red — the
+     candidates after a blank, the EMPTY input, Tab and Enter (its list for `ne`), the answer `none`
+     that asks once; its two other rows rewritten (the ways out of the question; the question bound
+     to its opening) are green there: guards. `markdown-datatable-900.test.ts` 24 pass, 7 red — the
+     two keys of the table of `t`, the opening with every tag, Tab that adds, a word typed that
+     narrows, the blank, the room, and the row of the manual.
+  4. The two playbooks rewritten on copies of main: `datatable-860` red (`expected the empty answer
+     closes the prompt and asks nothing, got {"open":true,"prompt":"No state tag: …`, `logs/
+     red-on-main-playbook-860.log`); `datatable-900` red (`expected every tag under the input of t
+     before a key, the two among the words marked chosen and the row none last`,
+     `logs/red-on-main-playbook-900.log`).
+- **M-9 — the rows GREEN at the head, each file alone** (`GRADE/907/one-here.ts`; the head `6384a629d`
+  for the last four lines, the code being that of `4eee9fe70` from its commit): `markdown-datatable-
+  907.test.ts` 36 pass (`logs/piece-7.log`, again in `head-b-1.log` and `head-c-1.log`);
+  `markdown-datatable-860.test.ts` 51 pass and `markdown-datatable-900.test.ts` 31 pass
+  (`logs/piece-4.log`, `head-c-1.log`); the files of the completion, 14 files exit 0
+  (`logs/head-a-1.log`: minibuffer-input 7, minibuffer-exact-selection-and-annotate-memo 10,
+  minibuffer-renderer 3, vertico-bulk-rows 4, vertico-marginalia-tlisp 1, tlisp-completion-framework
+  2, tlisp-completion-runtime 2, mx-completion-cache 4, buffer-completion 4, file-completion 7,
+  fikra-skills 16, render-minibuffer-wide 27, completion-at-point-807 46, markdown-tags-840 52);
+  the datatable and the manual (`logs/head-b-1.log`, `head-c-1.log`): 826 55, 851 49, 852 31, 862
+  72, manual-keys-470 6, manual-mode-keys-470 6, major-mode-docs 3, markdown-commands 33,
+  buffer-index-691 31, repl-completion-839 18; the inventories and the readers of docstrings
+  (`logs/piece-6.log`): editor-api-registry 12, chore44-baseline-inventory 7, command-docstrings-429
+  23, tlisp-repl-393 25, and (`logs/piece-5.log`) variable-page-425 32, description-rules-447 15,
+  special-forms-428 19. The playbooks at the head (`GRADE/907/e2e.ts`): `datatable-907` 1 passed
+  (`logs/e2e-playbook-2.log`; the first run, `e2e-playbook-1.log`, was red on a list of the probe:
+  `ROWS.slice(2)` named the second and the third rows where the first and the third had left),
+  `datatable-860` 1 passed (`logs/e2e-playbook-860-head.log`), `datatable-900` 1 passed
+  (`logs/e2e-playbook-900-head.log`). The three typechecks exit 0 at 14:56 (`logs/typecheck-src-1.log`,
+  `typecheck-test-1.log`, `typecheck-1.log`), BEFORE the last two commits: they run again at the head
+  before round 1 (the section of the round names the logs).
+- **M-10 — the census at the head before round 1** (the searches of the spec, run as written): the
+  functions of the module 227 (222 on main); its variables 26; the functions of vertico 12; the
+  calls of `marginalia-register-annotator` 7 (9 lines with the export and the definition; 6 and 8 on
+  main); the tables that answer `list-from-start` 3; the keys of the view 24; the `(interactive)` of
+  the module 12; the frozen list of the markdown functions 395 lines (390 on main; read again from
+  the sources by `GRADE/907/regenerate-markdown-fns.ts` with the search of the test of CHORE-44: five
+  names added, none taken); the callables of the editor 1834 (1833 on main); the rows 36 in the file
+  of the piece, 51 in the file of #860 and 31 in the file of #900; `git diff --name-status
+  ebe5516d5..HEAD` names twelve files beside the spec and the record, none of TypeScript under
+  `src/`; `git diff --stat ebe5516d5..HEAD -- src/tlisp/core/completion/vertico.tlisp`: 3 lines
+  added, 2 taken. One search of the spec was too wide and is corrected in the spec: `rg -n '"insert"'
+  src/tlisp` answers 42 lines, most of them the name of the mode `insert`; the search that names the
+  key of a candidate is `rg -n 'candidate "insert"|"insert" \(' src/tlisp` (two lines: the door and
+  the table).
+- **M-11 — what the building got wrong first; each was read in what the row RECEIVED before anything
+  was changed.** (1) Lists of the flex matcher written by hand: `to` was said to match two tags and
+  matches one; `n` was said to match four and matches five in another order. A row of this piece
+  pins what it can derive (a prefix, a whole word) and leaves to the matcher of the editor what is
+  its own rule. (2) `[...].concat([a, b])` adds the two elements: the row of the list of annotations
+  was written with a pair in it. (3) The door puts the cursor on the row whose VALUE is the input:
+  after a Tab that puts the value of a row, the next count of arrows starts there. (4) Enter takes
+  the row under the cursor: `todo none` typed reaches the accept as `none` (the row is offered for
+  the word), so the refusal is for an answer as typed with no row under the cursor — C-3 says so
+  since. (5) Once `#NONE` is written the completion offers it for `None` typed later: the row takes
+  a fresh fixture by word. (6) A message quoted in the section of a mode of the manual must be
+  printed by the code (`manual-mode-keys-470`, its row 6): the words beside the row `none` are an
+  annotation, and stand in the manual without quotes (the commit `6384a629d`). (7) A scope tag alone
+  asks (`#tmax` typed alone opens the question): the row answers `y`. (8) The label of a step of a
+  probe says what ITS keys do: `Down` four times is the fifth row; the first run of the measure of
+  the head (`measure-head-1.log`) labelled two steps wrong, and the second run is the one the record
+  reads.
+
 ## Round 1 — <date>
 
 (not yet)
