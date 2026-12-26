@@ -334,6 +334,52 @@ Every log is under `GRADE/931/` (not committed). Each number is read from its lo
   its own bound under a load, whichever the code; the runs alone that count are made under the lock (`a2`: it was
   first queued as `a1` at 02:09 and its waiter was stopped by its pid at 02:11, before it took the lock, to add the
   two files on a copy of main; `landing/a1-alone.log` ends `take exit 143`).
+- **The rebase before the landing** (2026-12-27 at 04:05). Main had moved by the landing of #908: `1652d5ebd` →
+  `f3f3c5e84`, twenty-five commits. **The delta of main and the piece share NO file of code** (nothing under
+  `src/`): they share the two manuals (their sources and their built `.info`) and two files of rows that pin counts
+  of names (`command-docstrings-429.test.ts`, `tlisp-repl-393.test.ts`). So the LIGHTER SET is the tab's (the
+  order; the measure of the lead of 2026-12-23 for #811 piece 1b). The branch was rebased on origin/main
+  `f3f3c5e84`: fifteen commits, renamed; by their subjects, the old name → the new:
+  - `8d516e02b` → `bb628b319` (the spec and the record before round 1); `162f1f9fa` → `cbd200992` (the code);
+    `3ec37a099` → `265710d19` (the rows); `34069fcd8` → `e3bf6dbdc` (the manual);
+  - `d6812908b` → `f04b9f4ea` (the two counts); `3979ea168` → `760ab2df1` (M-8, the lessons); `538d79ed4` →
+    `b0230299e` (the fix after round 1); `48663214d` → `11d3738ce` (the census); `4c23dc278` → `57f8abf38` (the
+    record of round 1); `0fab8f152` → `ac44537ba` (the Status of F-8);
+  - `8813bd87b` → `8743655ec` (the two rows of the pages); `8ea6bf064` → `cdf365d24` (the decisions in the spec);
+    `159d46c31` → `5a4237208` (the end, the Evidence); `700f2db84` → `1d5eb3e74` (the Evidence names `a2`);
+    `b74fb9053` → `538ab2cf4` (the runs alone).
+  The runs of the end above were made under the OLD names, on `0fab8f152` (= `ac44537ba` after the rebase).
+  **Four stops, each resolved by a script proven on a copy of the conflicted file before it touched the file of
+  the rebase, and no marker left in any tracked file after** (`git grep`):
+  1. at the commit of the rows: `command-docstrings-429.test.ts`, three blocks — the names of #908 beside those of
+     this piece; the one list that spreads both; the count in the title of S-4, which both sides moved from 1834
+     (#908 by four, this piece by two): **1840** (`probes/resolve-conflict.ts`). The proof on the copy refused two
+     rules of its first version: a prefix copied from the wrong place, and a count rule that changed the 4 of
+     `S-4`.
+  2. at the commit of the manual: the two built `.info` (their sources merged by themselves). Those of main were
+     taken and both were BUILT AGAIN from the merged sources by `makeinfo --no-split` outside the tree
+     (`/tmp/w931-mi-L3IxmA/rebase-4/`), after the tool was proven on the two committed pairs of main, byte for byte.
+  3. at the commit of the two counts: `tlisp-repl-393.test.ts`, the row of the callables — 1840; the clause of
+     this piece at the head of the comment, read from the commit replayed (271 characters), the two lines of #908
+     after it; the tail of the comment the same text on the two sides, checked (`probes/resolve-393.ts`). The proof
+     on the copy refused a first version whose clause ran 4,332 characters.
+  4. at the commit of the fix after round 1: `tlisp.info` built again.
+  The typechecks on the rebased head: `rebased-typecheck-src-1.log`, `-test-1.log`, `-whole-1.log`, exit 0.
+- **The lighter set `l1`** (under one take, 04:09:46 to 04:31:35, on `538ab2cf4`, the head that lands before the
+  commit of this record; the load 7 to 18; `landing/l1-lighter.log.part`, `logs/l1-b1.log` to `l1-b4.log`):
+  **33 files of rows, each ALONE: 32 green.** The seven files of test the delta of main touched
+  (`comint-prompt-908` 42, `comint-prompt-client-908` 8, `help-text-424` 28, `manual-mode-keys-470` 6,
+  `variable-page-425` 32, and the two counts: `command-docstrings-429` 23 and `tlisp-repl-393` 25 — **the two
+  counts merged to 1840 are what the editor answers**); the files that read what the piece changes
+  (`word-completion-931` 25, `word-completion-client-931` 4, `completion-at-point-807` 46,
+  `completion-at-point-client-807` 13 — its two rows of time green under the lock —, `completion-key-905` 18,
+  `vectors-reader-440` 25, `tlisp-reference-469` 30 in 343 s, `special-forms-428` 19, `find-definition-839` 52,
+  the five files of the REPL 18, 10, 28, 25, 29 and 47, `at-point-popup-807` 37, `at-point-popup-client-807` 9,
+  `description-rules-447` 15, `editor-api-registry` 12, `stdlib` 21, `chore44-baseline-inventory` 7,
+  `describe-help-rendering` 5, `help-page-languages` 16, `interactive` 9, `scratch-buffer-805` 8). **The one red
+  is `markdown-module-boundaries`**, by its two rows AC11.1 and AC11.2: AS ON MAIN (M-8). **The sweep, once: 71
+  passed, 1 failed** (460.36 s, `# exit 1`): the step of #344, as in the chain. **The typechecks: exit 0**, the
+  three (04:30:30 to 04:31:35).
 
 ## Evidence (written once, at the end)
 
@@ -357,4 +403,14 @@ make is written `none`, with its reason in a clause.
 - **Typechecks:** on the head of round 1 (`typecheck-src-3`, `-test-3`, `-whole-4`), after its fixes
   (`typecheck-src-4`, `-test-6`), after the two rows that moved (`typecheck-test-7`), and under the chain on
   `0fab8f152` (the three, 01:48:43 to 01:49:47): exit 0 each.
-- **Landing:** (written at the landing).
+- **The rebase and the lighter set:** main moved (`1652d5ebd` → `f3f3c5e84`, the landing of #908); the delta shares
+  no file of code with the piece; on the rebased head `538ab2cf4`, under the lock: 33 files of rows each alone, 32
+  green and `markdown-module-boundaries` as on main; the sweep 71 passed, 1 failed (#344); the typechecks exit 0.
+  The walk is not made again: its files of rows and of mutants are as they were, and the code of the piece is the
+  same on both sides of the rebase (`git diff 0fab8f152 538ab2cf4 -- src/tlisp/core/completion/at-point.tlisp
+  src/tlisp/stdlib.ts` is empty). Read in "The end".
+- **Landing:** 2026-12-27. The branch `issue-931` is pushed under its own name (the stale remote branch deleted
+  with a lease and pushed again after the rebase); `bun scripts/git-hooks/check-content.ts --from origin/main --to
+  HEAD` at exit 0 JUST BEFORE the push, after the commit of this record (its output is kept in the papers,
+  `GRADE/931/landing/check-content-2.log`); the push of `issue-931:main` WITHOUT force; then ONE comment on #931
+  that closes it. The head that lands is the head of the branch that holds this line.
