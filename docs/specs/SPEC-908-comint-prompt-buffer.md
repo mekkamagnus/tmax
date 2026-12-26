@@ -1,6 +1,11 @@
 # SPEC-908 — A buffer of comint is a prompt buffer: its major mode, Enter sends, the cursor follows the output (#908)
 
-Status: in grading, branch `issue-908` (from main `352eaa04e` at its start on 2026-12-26; rebased on main `9f819d8b4` at 16:40 the same day); round 1: grade 8 at 16:29, its findings fixed
+Status: at 9 (grade 9 at round 2, glm-5.4[1m], 2026-12-26 at 19:29; round 1: grade 8 at 16:29, its findings fixed) — landing: the
+branch `issue-908`, rebased twice, the last time on main `1652d5ebd`, its head the commit of the Evidence; the walks of the
+mutants (34 of 34 killed by rows, the seven whose rows are the file of the real client again on the head that lands), the
+three chains of the end (no row of the piece red in the suite of the third) and the Evidence are in the record, under "The
+chains of the end" and "Evidence". The commit of the Evidence closes #650 by its subject; #908 is closed at the landing by
+one comment and the close command. The points under Open stay proposals.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-908-comint-prompt-buffer.md` beside this file. This file changes only when the goal, a

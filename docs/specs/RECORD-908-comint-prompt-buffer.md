@@ -321,3 +321,86 @@ with its record). The branch was rebased on `origin/main` `1652d5ebd`; its fifte
      commit `4544dee44`).
   No round followed: the loop stops at its first 9, and what the round named is MINOR.
 - **Tokens (bytes / 4):** prompt 17360, spec 4826, verdict 1005, coach 0 (`0` when there is none).
+
+## The chains of the end (19:45 on 2026-12-26 to 02:50:22 on 2026-12-27)
+
+Three chains under the lock of the machine (`GRADE/908/heavy-chain.sh`: the full unit suite once, the sweep once, the
+three typechecks, the compare by name with the baseline of main `f87d1ea52`, the nearest head of main below the piece that has
+one), each on the head of its hour; between the first and the second, one take of files alone. The logs are under
+`GRADE/908/landing/` (not committed).
+
+| Chain | Head | Under the lock | Suite | Sweep | Typechecks | Compare by name |
+|---|---|---|---|---|---|---|
+| c1 | `b50bfac8d` | 19:45:52 to 20:59:14 | 10778 pass, 56 fail, 10 skip (10845 tests across 531 files, 65 min) | 71 passed, 1 failed (434 s) | exit 0 (20:58:18 to 20:59:13) | 24 as on main, 32 new, 8 gone |
+| c2 | `ab6c6131a` | 22:07:44 to 23:14:04 | 10798 pass, 36 fail, 10 skip (10845 tests across 531 files, 58 min) | 71 passed, 1 failed (417 s) | exit 0 (23:13:08 to 23:14:02) | 22 as on main, 14 new, 10 gone |
+| c3 | `207066404` | 01:50:25 to 02:50:22 | 10800 pass, 34 fail, 10 skip (10845 tests across 531 files, 52 min) | 71 passed, 1 failed (414 s) | exit 0 (02:49:27 to 02:50:21) | 21 as on main, 13 new, 11 gone |
+
+- **The sweep, each time:** eval-47-tabs-viewport-misc.yaml — `when run inside the tmax repo the github remote resolves`, the failure known on main (#344: the records of #839 item 5, #900, #811 piece 5, #862, #905 and #907 say so of their sweeps).
+- **c1, read.** Of its 56 failures, three were rows of the piece: the rows of the real client that type at the prompt of
+  M-x never saw the name under the load of the suite (175); green alone. FIXED in `7b1835e43` (the name is written once
+  and the prompt is read until it holds it). The other 29 files ran ALONE on the branch under one take (21:08 to 21:35 on
+  `7b1835e43`; `logs/landing-c1-alone-a.log`, `-b.log`): 21 green, 8 red. The 8 ran alone on a disposable copy of main
+  `1652d5ebd` (`logs/landing-c1-alone-main.log`): 6 red on main too (`confirmation-mediate`, `markdown-module-boundaries`,
+  `test-core-bindings-split`, `editor-fixture-isolation`, `save-as-mode-detect`, `helpful-rich-help`) and 2 GREEN on main
+  and red on the branch — the piece's: `variable-page-425` (V-8) and `help-text-424`. The page of `describe-function
+  key-bind` names the module of comint among the references of `key-bind` (the module binds Enter and C-j in the insert
+  state of its major mode). FIXED in `ab6c6131a`: the two readers cut that name as they cut the six modules before it;
+  green alone (32 and 28 rows).
+- **The rows of the real client after c1.** `a43a8913e`: a prompt of M-x with no row on the screen answers null and the row
+  decides nothing on null (it refuses a text that is not a prefix of the name, and a prompt unchanged for sixty seconds);
+  the rows and their hooks carry 180 seconds. Green alone twice (`logs/p908-r1-fix-cl-21.log`, `-22.log`).
+- **c2, read.** Its 36 failures are in 19 files: 16 ran alone on the branch in the take (ten green; six red
+  alone on main `1652d5ebd` too), the file of the piece, and `agent-list-811c` and `scratch-buffer-805`, run alone after
+  c3 (green on the branch and on main: `logs/landing-c3-alone-b.log`, `logs/landing-c3-alone-main-b.log`). Of its 14 new
+  names, 13 are green ALONE on the branch (rows of the real client of other pieces, red by the load of the suite) and one
+  is a row of the piece: C-9 with two clients. The screen of the client holds the first hundred cells of
+  the command line; under the private folder of the whole suite the path of the file is longer, so the name of the file
+  was never on the screen and the row waited for it to its bound. SEEN red alone under a folder as long
+  (`logs/p908-longtmp-1.log`: 7 pass, 1 fail), then the row reads the start of what was typed (`a002e8f0c`): green
+  alone under the long folder (`p908-longtmp-2.log`) and under the short one (`-3.log`, `-4.log`; 8 pass each); the
+  three waits of that file shorter than sixty seconds are at sixty.
+- **c3, read (the head that lands).** 10,800 pass, 34 fail, 10 skip; **the 50 rows of the piece ran and none is red** (the
+  file of the real client: 8 rows, 8 pass, in the suite of the whole tree). Its 34 failures are in 21 files: 15 ran alone on the branch in the take (nine green; six red
+  alone on main too), and 6 ran alone after c3. `major-mode-key-precedence`, `which-key-major-prefix-713`,
+  `completion-key-905` and `test-suite-contracts` are GREEN alone on the branch (138, 14, 18 and 2 rows:
+  `logs/landing-c3-alone.log`, `logs/landing-c3-alone-b.log`); `buffer-default-directory` and `languages` are red alone
+  on the branch and RED ALONE ON MAIN `1652d5ebd` too (`logs/landing-c3-alone-main.log`: the row of the daily note of
+  #374, and the rows of the ranges of a language of SPEC-423) — main's. Of its 13 new names, 8 are in the files of the
+  take and 5 in those six files: none is the piece's.
+- **The table of the rows seen red on main was made again** with the rows as they land (`79fbb11db`), and the seven
+  mutants whose rows are the file of the real client walked again (w5).
+- **Main did not move** from `1652d5ebd` between the second rebase and the landing (read before each chain): no third
+  rebase, and the lighter set was not used. A loaded run of the rows of the real client was made once (twelve copies of
+  the file at once under the take, on `7b1835e43`: 0 of 12 green under a load of 140) and NOT again on the head: `none`.
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written `none`,
+with its reason in a clause. The logs are under `GRADE/908/` (not committed); the section above tells each chain.
+
+- **The rows SEEN red on main:** the section "The rows seen red on main" — 50 rows as they land (42 in the editor of the
+  process, 8 through the real client): 48 red with the files of code of main `1652d5ebd` as the base of the branch holds
+  them (`logs/p908-red-on-main-14.log`, head `a002e8f0c`), 2 green by design (the guards of C-7); all 50 green on the
+  head (`comint-prompt-908.test.ts`: exit 0 42 pass 0 fail 104096 ms; `comint-prompt-client-908.test.ts`: exit 0 8 pass 0 fail 88877 ms; `logs/p908-head-rows-4.log`).
+- **Full unit suite:** three times under the lock, each on the head of its hour — c1 on `b50bfac8d`: 10778 pass, 56 fail, 10 skip (10845 tests across 531 files, 65 min); c2 on
+  `ab6c6131a`: 10798 pass, 36 fail, 10 skip (10845 tests across 531 files, 58 min); c3 on `207066404`, the head that lands (the chain was started on `a002e8f0c` and took the lock three commits of docs later; the files of code and of rows are the same):
+  10800 pass, 34 fail, 10 skip (10845 tests across 531 files, 52 min). **No row of the piece is red in c3:** no line of its log names a row of the piece as `(fail)`, `(skip)` or
+  `(todo)`; its 50 rows stand in two files (42 and 8), none skipped, todo or only. Compared by name with the baseline of main
+  `f87d1ea52`: c1 24 as on main, 32 new, 8 gone; c2 22 as on main, 14 new, 10 gone; c3 21 as on main, 13 new, 11 gone. The baseline is older than four landings (#862, #839
+  item 7, #905, #907), so a name that is new is not thereby the piece's: every file with a failure in c2 or in c3
+  ran ALONE on the branch, and every file red alone on the branch ran on a disposable copy of main `1652d5ebd` too (red
+  there as well: main's); the two that were green there were the piece's, and are fixed (`ab6c6131a`).
+- **Sweep:** three times under the lock, each once: c1 71 passed, 1 failed (434 s); c2 71 passed, 1 failed (417 s); c3 71 passed, 1 failed (414 s). The failure each time
+  is `eval-47-tabs-viewport-misc.yaml`, the one known on main (#344), read above.
+- **Mutations:** 34 of 34 killed BY ROWS. w1 (30 of 32 on `e8f33e0ff`; M16 an equivalent mutant, gone with its dead
+  branch; M31 stood on a weak row), M31 again on a row made stronger (killed), w2 (7 on `92f1afe74`), w3 (22 on
+  `aea03d677`), w4 (M28 to M32 on `b50bfac8d`), w5 (M8, M15, M28 to M32 again on `a1b15a449`,
+  whose files of code and of rows are those of the landing, after two commits changed the file of rows of the real client). Every kill is a red row in a run that
+  ended whole. No file of code of the piece changed after w3; the file of rows of the editor is unchanged since
+  `92f1afe74`.
+- **Typechecks:** typecheck:src exit 0; typecheck:test exit 0; typecheck exit 0 — under the lock in each chain (c1
+  20:58:18 to 20:59:13; c2 23:13:08 to 23:14:02; c3 02:49:27 to 02:50:21).
+- **The rows of the real client under a load of their own:** `none` on the head — twelve copies at once were run once, on
+  `7b1835e43` (0 of 12 green); the measure that counts is the suite of c3, where the 8 rows pass under the load of the
+  whole tree.
+- **Landing:** (written after the push, with the comment and the close.)
