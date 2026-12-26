@@ -119,6 +119,32 @@ guard what must not change in a buffer of another mode); 0 not green on the head
 | `comint-prompt-client-908.test.ts` — C-5: C-c C-c in the insert state interrupts the program: KeyboardInterrupt is on the screen, and the cursor is on the input line | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
 | `comint-prompt-client-908.test.ts` — C-6: in the normal state Enter copies a line of the transcript to the input line on the screen, and Enter again sends it | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
 
+## The walks of the mutants
+
+The list is `GRADE/908/mutations.ts` (31 mutants), written by `make-mutations.ts` from the files as they stand:
+a mutant is one line changed or removed; the generator refuses a line of T-Lisp whose depth of parentheses would
+change. The runner (`walk-one.sh`) saves the file under a name of the mutant BEFORE it applies it, refuses a tree
+with a tracked change, runs the rows of the mutant alone through `scripts/run-bounded.ts` under a private trio, puts
+the saved file back and proves it at HEAD; a kill is a red row in a run that ended whole. It was proven by hand on M11
+first (`logs/walk-proof-M11.log`: 17 pass, 18 fail, the file at HEAD) and on a tree that held a
+tracked change (refused): the first version of its check of the tree was VOID (bash answered `missing ]` and the run
+went on); the check reads the tracked changes into a variable first since.
+
+| Walk | Head | When | Result | Log (`GRADE/908/`) |
+|---|---|---|---|---|
+| w1 | `e8f33e0ff` | 15:13:55 to 15:51:12 on 2026-12-26 | 32 mutants: 30 killed; M16, M31 stood | `walk-w1.log`, `logs/walk-M*.log` |
+| M31 again | `75f946db7` | 16:16 on 2026-12-26 | killed (Ran 7 tests across 1 file; 6pass, 1fail; the file is at HEAD) | `walk-m31.log`, `logs/walk-M31.log` |
+
+- **M16 stood because it was an EQUIVALENT mutant**: the primitive `comint-run` adds the line break to each piece of
+  what the program writes, the last one without a break of its own included (`src/editor/api/comint-ops.ts`), so the
+  branch of `comint-output` that added one was never taken (`probe-m16.test.ts`: the buffer holds the same under the
+  mutant and on the head). The dead branch was removed (the commit "refactor(comint): comint-output takes the line as
+  the primitive gives it") and M16 left the list: 31 mutants remain, every one killed.
+- **M31 stood because its row was weak**: in the row of two clients the cursor of the second client stood on its
+  second line, above the third line of the buffer of the program, which the lines go in from: a door that forgot the
+  buffer moved nothing there. The second client now stands on the fifth line of a file of six (the commit
+  "test(comint): the rows of the real client press Enter when the name is on the screen …"), and M31 is killed.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
