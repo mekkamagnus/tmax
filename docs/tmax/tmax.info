@@ -5298,8 +5298,8 @@ by writing it.  A ‘#’ typed before a word is dropped, a word given twice
 is written once, and the state tag stands first in the heading whatever
 the order typed.
 
-   The list ends with one more row, ‘none’, which says ‘remove every
-tag’ beside it.  Taken like a tag, it clears every tag of the task;
+   The list ends with one more row, ‘none’; the words remove every tag
+stand beside it.  Taken like a tag, it clears every tag of the task;
 ‘none’ with other words is refused.
 
    Enter writes the tags to the line of the heading, and to that line
@@ -6741,15 +6741,15 @@ Node: Markdown225462
 Node: The Markdown Datatable257427
 Node: The filter of the view265524
 Node: The edit of the tags268755
-Node: The marks of the view272709
-Node: The refile274204
-Node: The ADW View279827
-Node: Configuration286738
-Node: Plugin System294485
-Node: Frontends296685
-Node: Troubleshooting298759
-Node: Command Reference301228
-Node: Index307842
+Node: The marks of the view272708
+Node: The refile274203
+Node: The ADW View279826
+Node: Configuration286737
+Node: Plugin System294484
+Node: Frontends296684
+Node: Troubleshooting298758
+Node: Command Reference301227
+Node: Index307841
 
 End Tag Table
 

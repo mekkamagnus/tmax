@@ -5693,8 +5693,8 @@ by writing it.  A @samp{#} typed before a word is dropped, a word given
 twice is written once, and the state tag stands first in the heading
 whatever the order typed.
 
-The list ends with one more row, @samp{none}, which says
-@samp{remove every tag} beside it.  Taken like a tag, it clears every
+The list ends with one more row, @samp{none}; the words
+remove every tag stand beside it.  Taken like a tag, it clears every
 tag of the task; @samp{none} with other words is refused.
 
 Enter writes the tags to the line of the heading, and to that line
