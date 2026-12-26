@@ -66,6 +66,28 @@ export function focusedPaneWidth(view: PaneView, size: { width: number; height: 
   return computeLayout([...windows], size.width, size.height, view.windowLayout)[view.currentWindowIndex ?? 0]?.width ?? size.width;
 }
 
+/** What `focusedPaneHeight` reads more than the panes: the mode (a prompt of `:` or of M-x takes a row) and the
+ *  tabs (their bar takes one). */
+export interface PaneRowsView extends PaneView {
+  readonly mode?: string;
+  readonly tabs?: readonly unknown[];
+}
+
+/** The rows of the pane of the FOCUSED window (#912), as the renderer lays the panes out: with one window the buffer
+ *  area of a renderer — the rows of the terminal less its status line, the line of the prompt of `:` or of M-x and
+ *  the bar of the tabs (`captureFrame`, the client and Steep count them the same way) — and with a split the cell of
+ *  the focused window in that area. The lines a minibuffer takes and the row a spinner reserves are not taken
+ *  out here: they make the area of a frame SMALLER, and a smaller area begins at that top or below it, never
+ *  above (after a key the cursor is inside the window this counts). */
+export function focusedPaneHeight(view: PaneRowsView, size: { width: number; height: number }): number {
+  const tabBarHeight = (view.tabs?.length ?? 0) > 1 ? 1 : 0;
+  const promptHeight = view.mode === "command" || view.mode === "mx" ? 1 : 0;
+  const area = Math.max(1, size.height - 1 - promptHeight - tabBarHeight);
+  const windows = view.windows;
+  if (!windows || windows.length <= 1) return area;
+  return computeLayout([...windows], size.width, area, view.windowLayout)[view.currentWindowIndex ?? 0]?.height ?? area;
+}
+
 /** One character of a text and the cell it starts at. The text has no tab (#503: a tab reaches this module
  *  as the blanks of a display text, or the rule below is asked for it by `cursorCellOf`). */
 interface Unit { from: number; text: string; cell: number; width: number }

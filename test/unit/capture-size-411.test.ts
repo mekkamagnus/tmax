@@ -763,21 +763,24 @@ describe("SPEC-411 piece 1: --size WIDTHxHEIGHT for a capture", () => {
     expect(cells(tall[49]!)).toContain("NORMAL");
   });
 
-  test("P1-6 (d): when the stored top is 0 (a frame scrolled by j presses only), the renderer places the window where the cursor is visible, as with no client", async () => {
-    // The top starts at 0 (the zz of the test before set it to 18): j presses never move it.
+  test("P1-6 (d): a frame scrolled by j presses only (the top was 0 before the keys): the renderer places the window where the cursor is visible, as with no client", async () => {
+    // The top starts at 0 (the zz of the test before set it to 18).
     await sendRpc(sock, "eval", { code: '(progn (cursor-move 0 0) (viewport-top-set 0) (message ""))' });
     const frame = await sendRpc(sock, "connect-frame", { clientType: "tui", clientName: "capture-size-411-frame-j" });
     const frameId: string = frame.frameId;
     await sendRpc(sock, "client-event", { frameId, event: "resize", terminalSize: { width: 80, height: 24 } });
     await sendRpc(sock, "render-state", { frameId });
     for (let i = 0; i < 30; i++) await sendRpc(sock, "keypress", { frameId, key: "j" });
-    // The frame's stored top is 0: the renderer places the 24-row window where the cursor (line 31) is visible.
-    expect(await sendRpc(sock, "eval", { frameId, code: "(viewport-top-get)" })).toBe(0);
+    // #912: after a key the frame holds the top the renderer draws from: the cursor (line 31) is on the last of the
+    // 23 rows of the buffer area of a frame of 24 rows
+    expect(await sendRpc(sock, "eval", { frameId, code: "(viewport-top-get)" })).toBe(8);
     const small = lines(tmax(["--capture", "--size", "80x24"]).stdout);
     const tall = lines(tmax(["--capture", "--size", "80x50"]).stdout);
     expect(showsLineFromStart(small[0]!, 9)).toBe(true);
-    expect(showsLineFromStart(tall[0]!, 1)).toBe(true);
-    expect(showsLineFromStart(tall[48]!, 49)).toBe(true);
+    // #912: a taller capture begins where the frame began (its first row is the line 9 now, not the line 1) and
+    // shows more rows below
+    expect(showsLineFromStart(tall[0]!, 9)).toBe(true);
+    expect(showsLineFromStart(tall[48]!, 57)).toBe(true);
   });
 
   // ── P1-7: the server door ───────────────────────────────────────────────

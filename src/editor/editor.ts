@@ -83,8 +83,8 @@ import {
   applyGlobalMinorModes,
   normalizeExtension,
 } from "./mode-state.ts";
-import { wrapModesActive } from "../frontend/render/buffer-lines.ts";
-import { edgeMarksOn, focusedPaneWidth, leftAfterKey } from "../frontend/render/horizontal-scroll.ts";
+import { getWrappedViewportTop, wrapModesActive } from "../frontend/render/buffer-lines.ts";
+import { edgeMarksOn, focusedPaneHeight, focusedPaneWidth, leftAfterKey } from "../frontend/render/horizontal-scroll.ts";
 import { atPointPopupOnScreen } from "../frontend/render/at-point-popup.ts";
 import { cloneJsonValue, deserializeTlispValue, serializeTlispValue } from "../tlisp/serialization.ts";
 import { createModuleLoader, createModuleReloader } from "../tlisp/module-loader.ts";
@@ -2944,13 +2944,32 @@ export class Editor {
    */
   /** #497: the side-to-side view keeps the cursor in the text it shows, so that the column the editor holds is
    *  the column every renderer draws from (THE calculation, `leftAfterKey`; a scroll asked by a key has moved the
-   *  cursor already, in `viewport-left-set`). Asked before a key and after it. Written only on a change. */
+   *  cursor already, in `viewport-left-set`). Asked before a key and after it. Written only on a change.
+   *
+   *  #912: the top to bottom is the same. A key that moves the cursor wrote no top: the top the editor held stayed
+   *  behind, and every renderer found its own from the cursor. So after `j` pushed the view down, each `k` found
+   *  the cursor below the window the editor held and moved the page under it, the cursor staying on the last row.
+   *  The top a renderer draws from (`getWrappedViewportTop`: the logical clamp, and where a line takes several
+   *  rows — under wrap, on the view of a terminal — the top as drawn, so that such a line keeps the view still) is
+   *  held after the key. Then `k` finds the cursor inside the window: the cursor walks up through the rows and the
+   *  view moves at the first row only. */
   private followTheCursor(): void {
     const held = this.model.viewportLeft ?? 0;
     const modes = this.getCurrentModeState().activeMinorModes;
+    const size = this.terminal.getSize();
+    const wraps = wrapModesActive(modes);
     // measured in the columns of the pane of the focused window, as the renderer draws it (#497)
-    const left = leftAfterKey(this.model, wrapModesActive(modes), modes, focusedPaneWidth(this.model, this.terminal.getSize()));
+    const paneWidth = focusedPaneWidth(this.model, size);
+    const left = leftAfterKey(this.model, wraps, modes, paneWidth);
     if (left !== held) this.applyUpdate({ type: "SetViewportLeft", left });
+    // #912: the rows of the pane of the focused window, as the renderer draws it. The rule reads the buffer shown
+    // as a frame carries it: the minor modes of the buffer (the model holds none: read from the model alone, a
+    // buffer that wraps was read as one that does not) and the view of a terminal, when the buffer shown is one
+    // (its lines are drawn in rows). The wrapped rule answers the logical clamp when nothing wraps.
+    const paneHeight = focusedPaneHeight(this.model, size);
+    const view = this.terminalViewShown() ? this.terminalViewFor(this.model.currentBuffer, this.model.viewportTop) : undefined;
+    const top = getWrappedViewportTop({ ...modelToEditorState(this.model), activeMinorModes: modes, terminalView: view }, paneHeight, paneWidth);
+    if (top !== this.model.viewportTop) this.applyUpdate({ type: "SetViewportTop", top });
   }
 
   async handleKey(key: string): Promise<void> {

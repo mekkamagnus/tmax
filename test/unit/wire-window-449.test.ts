@@ -9,8 +9,9 @@
  *
  * What is read: the frame a client draws from the wire (`jsonToEditorState` then `captureFrame`, the renderer the
  * TUI client mirrors) against the frame the capture draws from the whole state. The two are the same frame, row
- * for row, for the text. The states are built as the editor leaves them (the top it keeps at 0 after a command
- * moved the cursor) and as a buffer switch leaves them (the cursor inside the window it keeps).
+ * for row, for the text. The states are built as the editor left them before #912 (the top it keeps at 0 after a command
+ * moved the cursor; since #912 a KEY makes it hold the top a renderer draws from, the rows at the end of the file)
+ * and as a buffer switch leaves them (the cursor inside the window it keeps).
  *
  * Every row of the buffer area of a client is read, its last row too: the row the client writes a message on is
  * the last row of the window on the wire (#449, O-1). And the rows past the end of a short buffer are the filler
@@ -239,18 +240,19 @@ describe("#449 (M5): on a real editor, the frame a client draws after keys that 
   test("40j in a plain buffer of 300 lines: the frame of a client is the frame of the capture, and it holds the lines around the cursor", async () => {
     const ed = await createStartedEditor(Array.from({ length: 300 }, (_, n) => `line ${n} of the buffer`).join("\n"));
     for (const key of ["4", "0", "j"]) await ed.handleKey(key);
-    expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop }).toEqual({ cursor: 40, topTheEditorKeeps: 0 });
+    // #912: after a key the editor holds the top a renderer draws from: 23 rows on the terminal of the fixture (80 by 24), the cursor on the last of them
+    expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop }).toEqual({ cursor: 40, topTheEditorKeeps: 18 });
     const { wire, client, capture } = frames(ed.getState(), 100, 30);
-    expect({ wrong: differing(client, capture), top: wire.viewportTop }).toEqual({ wrong: [], top: 12 });
-    // the buffer area of a client of 30 rows has 29 rows, the lines 12 to 40; the row of its message is the last
+    expect({ wrong: differing(client, capture), top: wire.viewportTop }).toEqual({ wrong: [], top: 18 });
+    // the buffer area of a client of 30 rows has 29 rows, the lines 18 to 46; the row of its message is the last
     const all = frameOf(ed, 100, 30);
-    expect({ first: all[0], aboveTheMessageRow: all[27], onTheMessageRow: all[28], has11: all.includes("line 11 of the buffer"), has41: all.includes("line 41 of the buffer") })
-      .toEqual({ first: "line 12 of the buffer", aboveTheMessageRow: "line 39 of the buffer", onTheMessageRow: "line 40 of the buffer", has11: false, has41: false });
+    expect({ first: all[0], aboveTheMessageRow: all[27], onTheMessageRow: all[28], has17: all.includes("line 17 of the buffer"), has47: all.includes("line 47 of the buffer") })
+      .toEqual({ first: "line 18 of the buffer", aboveTheMessageRow: "line 45 of the buffer", onTheMessageRow: "line 46 of the buffer", has17: false, has47: false });
     await ed.handleKey("G");
-    expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop }).toEqual({ cursor: 299, topTheEditorKeeps: 0 });
+    expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop }).toEqual({ cursor: 299, topTheEditorKeeps: 277 });
     const end = frames(ed.getState(), 100, 30);
     expect({ wrong: differing(end.client, end.capture), top: end.wire.viewportTop, last: frameOf(ed, 100, 30).includes("line 299 of the buffer") })
-      .toEqual({ wrong: [], top: 271, last: true });
+      .toEqual({ wrong: [], top: 277, last: true });
   });
 
   test("G on the page of a mode (it wraps): the last rows of the page are on the screen of a client, and its frame is the frame of the capture", async () => {
@@ -263,7 +265,10 @@ describe("#449 (M5): on a real editor, the frame a client draws after keys that 
     expect(last).toMatch(/^Keys of other major modes: \d+\s+\(v shows them\)$/);
     expect(wordWrapActive(ed.getState())).toBe(true);
     await ed.handleKey("G");
-    expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop }).toEqual({ cursor: count - 1, topTheEditorKeeps: 0 });
+    // #912: the top the editor keeps is the top a renderer of its own terminal (80 by 24: 23 rows) draws from under wrap
+    expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop })
+      .toEqual({ cursor: count - 1, topTheEditorKeeps: getWrappedViewportTop(ed.getState(), 23, 80) });
+    expect(ed.getState().viewportTop).toBeGreaterThan(0);
     const { wire, client, capture } = frames(ed.getState(), 100, 30);
     expect({ wrong: differing(client, capture), top: wire.viewportTop, rows: wire.visibleLines.length <= 6 * 28 + 3 }).toEqual({ wrong: [], top: expect.any(Number), rows: true });
     // the last row of the page and the row above it are on the screen; a row of the page that wraps is found by

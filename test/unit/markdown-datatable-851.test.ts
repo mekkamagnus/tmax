@@ -35,6 +35,8 @@ import { join } from "node:path";
 import type { Editor } from "../../src/editor/editor.ts";
 import type { TerminalIO } from "../../src/core/types.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
+import { getVisibleViewportTop } from "../../src/core/viewport.ts";
+import { getWrappedViewportTop, wordWrapActive } from "../../src/frontend/render/buffer-lines.ts";
 import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
 import { MockTerminal } from "../mocks/terminal.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
@@ -1020,12 +1022,15 @@ describe("#851: the keys of the scroll (C-14)", () => {
     const tallEd = await editor(WIDTH, 12);
     open(tallEd, inFolder("tall"));
     await tallEd.handleKey("End");
-    // the viewport of an editor of the process follows at a render, which the fixture does not run: the top is 0 here
-    expect(js(tallEd, "(viewport-top-get)")).toBe(0);
+    // #912: after a key the editor holds the top a renderer draws from (eleven rows on a terminal of twelve), not 0
+    const tallState = tallEd.getState();
+    const atTheEnd = wordWrapActive(tallState) ? getWrappedViewportTop(tallState, 11, WIDTH) : getVisibleViewportTop(tallState, 11);
+    expect(atTheEnd).toBeGreaterThan(0); // the witness: the view followed to the last task
+    expect(js(tallEd, "(viewport-top-get)")).toBe(atTheEnd);
     await tallEd.handleKey("C-l");
     const recentred = js(tallEd, "(viewport-top-get)") as number;
     expect(recentred).toBe(Math.max(0, cursor(tallEd) - 6)); // twelve rows: the middle
-    expect(recentred).toBeGreaterThan(0); // the recentre was seen: the top went from 0 to the middle
+    expect(recentred).not.toBe(atTheEnd); // the recentre was seen: the top is no longer the one End left
   });
 
   test("C-d and C-u move the cursor by half a page and leave it on the first line of a task", async () => {
