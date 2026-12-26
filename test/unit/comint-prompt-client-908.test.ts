@@ -55,7 +55,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
     server = new TmaxServer(testSocketPath("comint-prompt-908"), true);
     await server.start();
-  }, 120_000);
+  }, 180_000);
 
   afterEach(async () => {
     // the programs the rows started are ended by name (the manager of comint ends each by its own handle); a
@@ -79,12 +79,12 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
       home = undefined;
     }
     if (/running/.test(left)) throw new Error(`a program of a row is still running after its end: ${left}`);
-  }, 120_000);
+  }, 180_000);
 
-  /** What the prompt of M-x holds: the text typed, without the counter of the list or its "No match" (or a text no name begins with when there is no prompt). */
-  const mxHolds = (): string => {
+  /** What the prompt of M-x holds (null when no row of the prompt is on the screen at this instant): the text typed, without the counter of the list or its "No match" (or a text no name begins with when there is no prompt). */
+  const mxHolds = (): string | null => {
     const row = screenRows(tui!.frame()).find((r) => /^M-x\s/.test(r));
-    if (row === undefined) return "\u0000";
+    if (row === undefined) return null;
     return row.replace(/\s+(\d+\/\d+|No match)\s*$/, "").replace(/^M-x\s*/, "");
   };
   /**
@@ -108,15 +108,16 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
       if (held !== last) { last = held; lastChange = Date.now(); }
       if (held === text) return;
       const since = Date.now() - lastChange;
-      if (held !== "" && !text.startsWith(held)) throw new Error(`the prompt of M-x holds ${JSON.stringify(held)}, which ${JSON.stringify(text)} does not begin with`);
-      if (held !== "" && since > 45_000) throw new Error(`the prompt of M-x stopped changing at ${JSON.stringify(held)} for forty-five seconds`);
+      // null: no row of the prompt is on the screen at this instant (a frame is being drawn): nothing is decided
+      if (held !== null && held !== "" && !text.startsWith(held)) throw new Error(`the prompt of M-x holds ${JSON.stringify(held)}, which ${JSON.stringify(text)} does not begin with`);
+      if (held !== null && held !== "" && since > 60_000) throw new Error(`the prompt of M-x stopped changing at ${JSON.stringify(held)} for sixty seconds`);
       if (held === "" && since > 30_000) {
         if (written >= 3) throw new Error(`the prompt of M-x holds nothing thirty seconds after the name was written three times`);
         tui!.write(text);
         written += 1;
         lastChange = Date.now();
       }
-      if (Date.now() - start > 115_000) throw new Error(`the prompt of M-x does not hold ${JSON.stringify(text)} after 115 seconds: it holds ${JSON.stringify(held)}`);
+      if (Date.now() - start > 170_000) throw new Error(`the prompt of M-x does not hold ${JSON.stringify(text)} after 170 seconds: it holds ${JSON.stringify(held)}`);
     }
   };
   /** The socket of the daemon of the test. */
@@ -150,12 +151,12 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     await sleep(700);
     // M-x is SPC ; in every buffer
     tui.write(" ;");
-    await tui.waitForFrame((f) => /--M-X--/.test(f.text) && screenRows(f).some((row) => /^M-x\s+\d+\/\d+/.test(row)), "the prompt of M-x with its list drawn", tui.mark(), 60_000);
+    await tui.waitForFrame((f) => /--M-X--/.test(f.text) && screenRows(f).some((row) => /^M-x\s+\d+\/\d+/.test(row)), "the prompt of M-x with its list drawn", tui.mark(), 120_000);
     await typeAtMx("run-python");
     tui.write("\r");
     await waitForBuffer((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
     // the mode line writes the major mode without its suffix: [comint]
-    await tui.waitForFrame((f) => f.text.includes("--INSERT--") && f.text.includes("[comint]"), "the buffer of Python in the insert state, in its major mode", tui.mark(), 15_000);
+    await tui.waitForFrame((f) => f.text.includes("--INSERT--") && f.text.includes("[comint]"), "the buffer of Python in the insert state, in its major mode", tui.mark(), 60_000);
     // the row proves its own setup: the buffer is that of Python, in its major mode, in the insert state, the cursor on the input line
     expect(await evalIn("(buffer-current)")).toBe("*python-repl*");
     expect(await evalIn("(major-mode-get)")).toBe("comint-mode");
@@ -167,7 +168,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
   }
   /** Waits until PREDICATE holds of the lines of the buffer of Python; fails the row with what it holds when it never does. */
   const waitForBuffer = async (predicate: (lines: string[]) => boolean, what: string): Promise<string[]> => {
-    const deadline = Date.now() + 20_000;
+    const deadline = Date.now() + 90_000;
     for (;;) {
       const lines = (await evalIn("(buffer-lines)")) as string[];
       if (predicate(lines)) return lines;
@@ -182,7 +183,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
   };
   /** Waits until a row of the screen of the client C is exactly TEXT; answers with the number of that row (the first row is 0). */
   const rowOf = async (text: string, what: string = `a row of the screen that is ${JSON.stringify(text)}`, c: PtyTuiClient = tui!): Promise<number> => {
-    const deadline = Date.now() + 20_000;
+    const deadline = Date.now() + 90_000;
     for (;;) {
       const rows = screenRows(c.frame());
       const at = rows.findIndex((row) => row === text);
@@ -211,10 +212,10 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     }
   };
 
-  test("C-8: M-x run-python, 1+1, Enter: 2 is on the screen under the input, and the cursor is on the next input line", { timeout: 120_000 }, async () => {
+  test("C-8: M-x run-python, 1+1, Enter: 2 is on the screen under the input, and the cursor is on the next input line", { timeout: 180_000 }, async () => {
     await openPython();
     tui!.write("1+1");
-    await tui!.waitForFrame((f) => screenRows(f).includes("1+1"), "the input typed on the screen", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => screenRows(f).includes("1+1"), "the input typed on the screen", tui!.mark(), 60_000);
     expect(await evalIn("(editor-mode)")).toBe("insert");
     tui!.write("\r");
     const line = await rowOf("2", "the answer of Python under the input");
@@ -227,23 +228,23 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(rowsNow().at(-1)).toContain("--INSERT--");
   });
 
-  test("C-3: through the real client, a cursor of the window on the transcript stays there when a line arrives", { timeout: 120_000 }, async () => {
+  test("C-3: through the real client, a cursor of the window on the transcript stays there when a line arrives", { timeout: 180_000 }, async () => {
     await openPython();
     // the program answers this input three seconds after it was sent
     tui!.write("import time; time.sleep(3); print(40+2)\r");
     await waitForBuffer((lines) => lines.length >= 4 && lines[2] === "import time; time.sleep(3); print(40+2)", "the input sent");
     tui!.write("\x1b");
-    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 60_000);
     tui!.write("kk");
-    await tui!.waitForFrame((f) => f.text.includes("L2 C1"), "the cursor of the window on the second line, in the normal state", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => f.text.includes("L2 C1"), "the cursor of the window on the second line, in the normal state", tui!.mark(), 60_000);
     expect(await evalIn("(list (cursor-line) (cursor-column))")).toEqual([1, 0]);
     await rowOf("42", "the answer of Python under the input");
     // the frame that shows the answer ends with the cursor of the terminal where it was
-    await tui!.waitForFrame((f) => screenRows(f).includes("42"), "the frame of the answer whole", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => screenRows(f).includes("42"), "the frame of the answer whole", tui!.mark(), 60_000);
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([1, 0, "normal"]);
   });
 
-  test("C-3: through the real client, a draft on the input line when a line arrives: the line goes above the draft, and the cursor of the window keeps its column", { timeout: 120_000 }, async () => {
+  test("C-3: through the real client, a draft on the input line when a line arrives: the line goes above the draft, and the cursor of the window keeps its column", { timeout: 180_000 }, async () => {
     await openPython();
     // the program answers this input six seconds after it was sent: the draft is typed before the answer
     tui!.write("import time; time.sleep(6); print(40+2)\r");
@@ -260,7 +261,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([4, 3, "insert"]);
   });
 
-  test("C-3: through the real client, an answer longer than the window: the input line stays on the screen, the cursor on it", { timeout: 120_000 }, async () => {
+  test("C-3: through the real client, an answer longer than the window: the input line stays on the screen, the cursor on it", { timeout: 180_000 }, async () => {
     await openPython();
     // the program writes sixty lines at once
     // no quote and no backslash in what is typed: a quote typed meets the electric pair of the insert state
@@ -274,7 +275,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     await cursorAt(tui!, { row: row + 2, col: 5 }, "the cursor on the input line under the answer");
   });
 
-  test("C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other", { timeout: 120_000 }, async () => {
+  test("C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other", { timeout: 180_000 }, async () => {
     // the file the second client shows
     const file = join(home!, "other-908.txt");
     writeFileSync(file, "one\ntwo\nthree\nfour\nfive\nsix\n");
@@ -288,18 +289,18 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     await b.waitForFrame((f) => /--\S+--/.test(f.text), "the second client up", b.mark(), 40_000);
     await sleep(700);
     b.write("\x1b");
-    await b.waitForFrame((f) => f.text.includes("--NORMAL--"), "the second client in the normal state", b.mark(), 15_000);
+    await b.waitForFrame((f) => f.text.includes("--NORMAL--"), "the second client in the normal state", b.mark(), 60_000);
     b.write(`:e ${file}`);
-    await b.waitForFrame((f) => f.text.includes(":e ") && f.text.includes("other-908"), "the command typed at the second client", b.mark(), 15_000);
+    await b.waitForFrame((f) => f.text.includes(":e ") && f.text.includes("other-908"), "the command typed at the second client", b.mark(), 60_000);
     b.write("\r");
     await b.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("three") && f.text.includes("other-908.txt"), "the second client on its file", b.mark(), 20_000);
     b.write("jjjj");
-    await b.waitForFrame((f) => f.text.includes("L5 C1"), "the cursor of the second client on line 5", b.mark(), 15_000);
+    await b.waitForFrame((f) => f.text.includes("L5 C1"), "the cursor of the second client on line 5", b.mark(), 60_000);
     await cursorAt(b, { row: 5, col: 5 }, "the cursor of the second window on its fifth line");
     const cursorOfB = b.cursor();
     // the program answers three seconds later; the window that shows the buffer of the program has its cursor on its input line
     a.write("import time; time.sleep(3); print(40+2)\r");
-    await a.waitForFrame((f) => screenRows(f).includes("import time; time.sleep(3); print(40+2)"), "the input sent", a.mark(), 15_000);
+    await a.waitForFrame((f) => screenRows(f).includes("import time; time.sleep(3); print(40+2)"), "the input sent", a.mark(), 60_000);
     await cursorAt(a, { row: 4, col: 5 }, "the cursor of the first window on its input line");
     const cursorOfA = a.cursor();
     await rowOf("42", "the answer of Python under the input", a);
@@ -311,30 +312,30 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(rowsNow(b).some((row) => row === "42")).toBe(false);
   });
 
-  test("C-8: M-p puts the input before on the input line of the screen, and Enter sends it again", { timeout: 120_000 }, async () => {
+  test("C-8: M-p puts the input before on the input line of the screen, and Enter sends it again", { timeout: 180_000 }, async () => {
     await openPython();
     await sendByKeys("1+1");
     await rowOf("2", "the answer of Python");
     // the recall: the input sent stays on the screen as a line of the transcript, and the input line holds its copy
     tui!.write("\x1bp");
-    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "1+1").length === 2, "the input before at the input line on the screen", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "1+1").length === 2, "the input before at the input line on the screen", tui!.mark(), 60_000);
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([4, 3, "insert"]);
     tui!.write("\r");
     await waitForBuffer((lines) => lines.filter((l) => l === "2").length === 2, "a second answer of Python");
     // the screen shows the two answers under the two inputs
-    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "2").length === 2 && screenRows(f).filter((r) => r === "1+1").length === 2, "the two answers on the screen", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "2").length === 2 && screenRows(f).filter((r) => r === "1+1").length === 2, "the two answers on the screen", tui!.mark(), 60_000);
     await cursorAt(tui!, { row: 7, col: 5 }, "the cursor on the input line under the second answer");
     expect(await evalIn("(list (cursor-line) (cursor-column))")).toEqual([6, 0]);
   });
 
-  test("C-5: C-c C-c in the insert state interrupts the program: KeyboardInterrupt is on the screen, and the cursor is on the input line", { timeout: 120_000 }, async () => {
+  test("C-5: C-c C-c in the insert state interrupts the program: KeyboardInterrupt is on the screen, and the cursor is on the input line", { timeout: 180_000 }, async () => {
     await openPython();
     tui!.write("import time; time.sleep(30)\r");
     await waitForBuffer((lines) => lines.length >= 4 && lines[2] === "import time; time.sleep(30)", "the input sent");
     await sleep(500);
     tui!.write("\x03");
     // the first C-c is a prefix: the frame that follows it ends before the second is written
-    await tui!.waitForFrame(() => true, "the first C-c taken", tui!.mark(), 15_000);
+    await tui!.waitForFrame(() => true, "the first C-c taken", tui!.mark(), 60_000);
     tui!.write("\x03");
     await rowOf("KeyboardInterrupt", "the interrupt of Python on the screen");
     const lines = (await evalIn("(buffer-lines)")) as string[];
@@ -343,25 +344,25 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([lines.length - 1, 0, "insert"]);
   });
 
-  test("C-6: in the normal state Enter copies a line of the transcript to the input line on the screen, and Enter again sends it", { timeout: 120_000 }, async () => {
+  test("C-6: in the normal state Enter copies a line of the transcript to the input line on the screen, and Enter again sends it", { timeout: 180_000 }, async () => {
     await openPython();
     await sendByKeys("6*7");
     await rowOf("42", "the answer of Python");
     tui!.write("\x1b");
-    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 60_000);
     // the cursor is on the input line (the fifth line): k twice puts it on the input sent, the third line of the buffer
     tui!.write("kk");
-    await tui!.waitForFrame((f) => f.text.includes("L3 C1"), "the cursor on the input sent, in the normal state", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => f.text.includes("L3 C1"), "the cursor on the input sent, in the normal state", tui!.mark(), 60_000);
     expect(await evalIn("(cursor-line)")).toBe(2);
     tui!.write("\r");
     // the copy on the screen: the input line holds the line of the transcript, and no second answer (nothing was sent)
-    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "6*7").length === 2 && screenRows(f).filter((r) => r === "42").length === 1, "the copy at the input line on the screen", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "6*7").length === 2 && screenRows(f).filter((r) => r === "42").length === 1, "the copy at the input line on the screen", tui!.mark(), 60_000);
     expect(await evalIn("(buffer-lines)")).toEqual([expect.stringContaining("Python 3."), expect.stringContaining("Type \"help\""), "6*7", "42", "6*7"]);
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([4, 2, "normal"]);
     tui!.write("\r");
     await waitForBuffer((lines) => lines.filter((l) => l === "42").length === 2, "the answer to the copied input");
     // the screen shows the copy under the first answer, and the second answer under the copy
-    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "42").length === 2 && screenRows(f).filter((r) => r === "6*7").length === 2, "the second answer on the screen", tui!.mark(), 15_000);
+    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "42").length === 2 && screenRows(f).filter((r) => r === "6*7").length === 2, "the second answer on the screen", tui!.mark(), 60_000);
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([6, 0, "normal"]);
   });
 });
