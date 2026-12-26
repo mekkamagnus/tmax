@@ -103,7 +103,8 @@ that lands (the record).
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
 text: it is put to the user before round 1. The piece goes on at once on the recommended option
 (the rule of the user, 2026-12-17: "Recommended options at once"). Q-1 to Q-8 are the open points
-of the order of the tab; Q-9 to Q-17 are points of this tab.
+of the order of the tab; Q-9 to Q-17 are points of this tab; Q-18 to Q-20 were put by the
+grader and the coach of round 1.
 
 - **Q-1** Where a view is defined: in the init file of the user, by
   `markdown-datatable-define-view`; nothing is stored by the editor on its own. Recommended as the
@@ -157,6 +158,12 @@ of the order of the tab; Q-9 to Q-17 are points of this tab.
   in the place of `Datatable`: `GTD: <the folders> (44 tasks)`; the default view has none and
   keeps `Datatable: `; (b) it is never drawn. Recommended (a): an argument that is kept and never
   shown would be a dead one. Built on (a) — C-4.
+  - **The count in the title line (round 1).** The count after the folders is the count of the SCAN
+    of the folder, as the default view names it (`(7 tasks)`), not the count of the rows the view
+    draws: a view `waiting` whose block selects nothing says `(7 tasks)` over `No task in this
+    view`. (a) the count of the scan; (b) the count of the rows of the view. Recommended (a): the
+    line says what the folder holds, as it does in the default view, and it stays the same from one
+    view to the next. Built on (a).
 - **Q-15 (asks)** Several views open at once. (a) each buffer of a view keeps its own state — its
   scan, its rows, its line → task map, its filter, its marks — and the keys act on the view of the
   buffer that is current; (b) opening a view closes the view that was open. Recommended (a): two
@@ -171,6 +178,20 @@ of the order of the tab; Q-9 to Q-17 are points of this tab.
   `t`, a prompt with completion over a table the command's module names; (b) the code `s`, a
   string typed with no list. Recommended (a): the order asks for completion over the views; the
   four codes are unchanged. Built on (a) — C-3.
+- **Q-18 (asks)** A run with a hyphen in the match string of a block (`todo-tmax`). The grammar of
+  the filter (C-1: the match string of a block is one the filter takes) reads such a run as ONE tag
+  while no tag the scan knows spells it; once a heading carries `#todo-tmax` as one tag, the same
+  string is that tag. So the meaning of a block of the init file can change with what the files
+  hold: `todo-tmax` is `todo` and not `tmax` until then. (a) as the grammar stands, one for the
+  filter and for the blocks; a block whose meaning must not move is written `todo -tmax`; (b) in
+  the definition of a view a run with a hyphen is always the two terms. Recommended (a): two
+  grammars for one string would be the harder thing to explain. Built on (a) — C-1.
+- **Q-19 (asks)** A table the code `t` accepts. (a) a function a module exports under the name the
+  spec gives: a builtin (`car`) and a function the init file alone defines are refused at the
+  call, the message naming the command and the table (C-3); (b) any function bound under the name.
+  Recommended (a): the four codes before name tables of modules, and under (b) the error of a
+  builtin came from the door of the minibuffer and named neither the command nor the table (round
+  1). Built on (a) — C-3.
 
 ## Out of this piece
 
