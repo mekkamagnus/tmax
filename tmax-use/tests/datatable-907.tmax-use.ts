@@ -103,6 +103,8 @@ test('SPEC-907: t shows the whole list under an empty input; Tab toggles a tag m
     await frame.keys(';');
     await frame.keys('markdown-datatable');
     await frame.keys('<Enter>');
+    // the command asks which view to open: Enter on the empty prompt opens the default view
+    await frame.keys('<Enter>');
     if ((await frame.bufferName()) !== '*Datatable*') throw new Error(`expected the view, got ${JSON.stringify(await frame.bufferName())}`);
   };
   const backspaces = async (count: number): Promise<void> => { for (let i = 0; i < count; i += 1) await frame.keys('<Backspace>'); };
