@@ -1,6 +1,6 @@
 # SPEC-908 — A buffer of comint is a prompt buffer: its major mode, Enter sends, the cursor follows the output (#908)
 
-Status: in grading, branch `issue-908` (from main `352eaa04e`, 2026-12-26)
+Status: in grading, branch `issue-908` (from main `352eaa04e` at its start on 2026-12-26; rebased on main `9f819d8b4` at 16:40 the same day); round 1: grade 8 at 16:29, its findings fixed
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-908-comint-prompt-buffer.md` beside this file. This file changes only when the goal, a
