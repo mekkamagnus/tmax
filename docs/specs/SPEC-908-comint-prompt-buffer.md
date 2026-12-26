@@ -1,11 +1,11 @@
 # SPEC-908 — A buffer of comint is a prompt buffer: its major mode, Enter sends, the cursor follows the output (#908)
 
-Status: at 9 (grade 9 at round 2, glm-5.4[1m], 2026-12-26 at 19:29; round 1: grade 8 at 16:29, its findings fixed) — landing: the
-branch `issue-908`, rebased twice, the last time on main `1652d5ebd`, its head the commit of the Evidence; the walks of the
-mutants (34 of 34 killed by rows, the seven whose rows are the file of the real client again on the head that lands), the
-three chains of the end (no row of the piece red in the suite of the third) and the Evidence are in the record, under "The
-chains of the end" and "Evidence". The commit of the Evidence closes #650 by its subject; #908 is closed at the landing by
-one comment and the close command. The points under Open stay proposals.
+Status: landed on main `bc7e918e6` on 2026-12-27 at 03:14 (the code at `d3a411ec6`, the last rows at `a002e8f0c`, the
+Evidence at `bc7e918e6`), grade 9 at round 2 (glm-5.4[1m], 2026-12-26 at 19:29; round 1: grade 8 at 16:29, its findings
+fixed); the branch `issue-908` rebased twice before the landing, the last time on main `1652d5ebd`. **#908 CLOSED** at 03:15 by one comment and the close
+command (https://github.com/mekkamagnus/tmax/issues/908#issuecomment-8101129754); **#650 CLOSED** at 03:14 by the subject of the
+commit of the Evidence. The walks of the mutants (34 of 34 killed by rows), the three chains of the end and the Evidence
+are in the record, under "The chains of the end" and "Evidence". The points under Open stay proposals.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-908-comint-prompt-buffer.md` beside this file. This file changes only when the goal, a

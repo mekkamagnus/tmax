@@ -403,4 +403,13 @@ with its reason in a clause. The logs are under `GRADE/908/` (not committed); th
 - **The rows of the real client under a load of their own:** `none` on the head — twelve copies at once were run once, on
   `7b1835e43` (0 of 12 green); the measure that counts is the suite of c3, where the 8 rows pass under the load of the
   whole tree.
-- **Landing:** (written after the push, with the comment and the close.)
+- **Landing:** **Landed on main `bc7e918e6` on 2026-12-27 at 03:14:29**: the push `issue-908:main` without force,
+  a fast-forward over `1652d5ebd`; the content check of the commits of the branch at exit 0 just before the push
+  (`GRADE/908/logs/landing-check-content.log`, 03:13:59); no subject names #908 after a closing keyword; the subject of
+  the commit of the Evidence, `bc7e918e6`, says "(closes #650)" and no other commit names #650: **#650 CLOSED at 03:14:27**
+  by that subject. The remote branch was at `b50bfac8d`, an ancestor of the head: pushed under its name as a fast-forward,
+  with no lease needed. **#908 OPEN after the push; CLOSED after the comment and the close command**: one comment (03:14:56,
+  https://github.com/mekkamagnus/tmax/issues/908#issuecomment-8101129754: what changed, the checks of the end, the questions
+  that stay open and what is out of the piece), then `gh issue close 908` (the state read after each: `OPEN`, then
+  `CLOSED`, `COMPLETED`, closed at 2026-12-26T19:15:14Z). The binary of the user is not rebuilt by the tab and the tab is
+  not closed by the tab: the lead's.
