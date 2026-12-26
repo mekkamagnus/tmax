@@ -14,7 +14,13 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| none | | | | No finding before round 1. | |
+| ID | Round | Criterion | Severity | The finding | Status |
+|---|---|---|---|---|---|
+| F-1 | 1 | C-4 | MAJOR | **C-4 — "M-p and M-n recall the inputs before and after" — MAJOR — `src/editor/api/comint-ops.ts:240`, `:285`, `:291` (reached from `src/tlisp/core/commands/comint.tlisp:212` and `:226`).** The recall does not give back the input that was sent, in two cases: - **Spaces around an input are lost.** `comint-send` puts `data.trim()` in the history. The input ` print(i)` is recalled as `print(i)`. For Python that is an in | fixed after round 1 |
+| F-2 | 1 | C-11 | MINOR | **C-11 — "when the program has exited, `Enter` sends nothing and the status line says so" — MINOR — `comint.tlisp:182-186`.** The empty input is looked at before the state of the program. Enter on an empty input line of a program that exited sends nothing and says nothing. The row that would see it: `tail.sh`, wait for `exited:0`, press Enter on the empty input: the status line says `The program of this buffer has ex | fixed after round 1 |
+| F-3 | 1 | C-9 | MINOR | **C-9 (code) — MINOR — `comint.tlisp:132-138`.** The comment says the rule of the fixed lines refuses text at the start of the first line of the input. That is not the rule (`src/core/buffer.ts:422-425` allows it), and `comint-put-input` inserts at that very place (`comint.tlisp:121`), with lines fixed, in the green rows of C-4. So the two-way form is not needed: `(buffer-insert-at-position first 0 text)` gives the s | fixed after round 1 |
+| F-4 | 1 | C-3 | MINOR | **C-3 — "at its end after what was typed" — MINOR (a row missing) — `test/unit/comint-prompt-client-908.test.ts:178-208`.** Through the real client no row has a draft on the input line when a line arrives. The three rows of the client read the cursor at column 0 (`col: 5`). A change at `src/server/server.ts:1297` that puts the cursor of a frame at column 0 would stand. The row that would see it: send `import time; ti | fixed after round 1 |
+| F-5 | 1 | none | MINOR | **none — MINOR — `comint.tlisp:235`, `:241`.** `comint-interrupt` and `comint-eof` write the literal `"Not a comint buffer"` beside `comint-not-comint` (`comint.tlisp:157`), which `comint-send-input`, `comint-copy-input`, `comint-prev-input` and `comint-next-input` use. No row sees it. | fixed after round 1 |
 
 ## Measured before round 1
 
@@ -63,14 +69,23 @@ below 20, all were green (`p908-readers-d.log`: 9 files; `p908-reference-469.log
 The three typechecks on the head before the first commit: `before-commit-1-typecheck.log`,
 `before-commit-1-typecheck:src.log`, `before-commit-1-typecheck:test.log`, exit 0 each.
 
+A second time, from 17:00 to 18:15, the load was 79 to 350 (the chain of DT907 held the lock): in
+`p908-r2-rows-under-load.log` seven files of sixteen were red (the hooks of `run-commands-500` timed out;
+`t1` to `t3-major-modes` and `server-frame-sync` by their bound of five seconds; two rows of the real client; three rows
+of the docstrings, one a finding and two by time), and
+in `p908-r2-reference-under-load.log` four rows of the reference were ended by their bound of five minutes. Run at a
+load below 50, all were green (`round-2-rows-2.log`: sixteen files; `round-2-rows-3.log`: the two files of the piece
+on the head), save the two rows of the reference that refused the entry of `comint-send`
+(`p908-r2-reference-before-its-fix.log`: a finding of the reference, fixed as told under Round 1).
+
 ## The rows seen red on main
 
 Made by `GRADE/908/red-on-main.ts` from two logs of `GRADE/908/one.ts`: the two files of rows run with the
-five files of code of the piece as main holds them (`p908-red-on-main-11.log`, head `e8f33e0ff`: `src/tlisp/core/commands/comint.tlisp`,
-`src/editor/tlisp-api.ts`, `src/editor/editor.ts`, `src/editor/runtime/editor-api-context.ts`, `src/server/server.ts` read
-from the commit by `git show`, by `GRADE/908/red-on-main.sh`), and the same two files on the head (`p908-green-8.log`).
+six files of code of the piece as main holds them at the base `9f819d8b4` (`p908-red-on-main-13.log`, head `aea03d677`: `src/tlisp/core/commands/comint.tlisp`,
+`src/editor/api/comint-ops.ts`, `src/editor/tlisp-api.ts`, `src/editor/editor.ts`, `src/editor/runtime/editor-api-context.ts`, `src/server/server.ts` read
+from the commit by `git show`, by `GRADE/908/red-on-main.sh`), and the same two files on the head (`round-2-rows-3.log`).
 
-43 rows: 41 red on main and green on the head; 2 green on main by design (the rows of C-7 that
+50 rows: 48 red on main and green on the head; 2 green on main by design (the rows of C-7 that
 guard what must not change in a buffer of another mode); 0 not green on the head.
 
 | Row | What it received on main | On the head |
@@ -88,10 +103,16 @@ guard what must not change in a buffer of another mode); 0 not green on the head
 | `comint-prompt-908.test.ts` — C-3: the cursor is on the input line when the buffer opens, and follows the lines the program writes | expect(received).toMatchObject(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-3: a line that arrives after an answer leaves the cursor on the input line, after what was typed | expect(received).toMatchObject(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-3: a cursor on the transcript does not move when a line arrives | timed out waiting for the late line of the program: the buffer holds ["ne",""]; the process is "running"; the status line says "Welcome to tmax"  | pass |
+| `comint-prompt-908.test.ts` — C-3: in the normal state a cursor on the input follows too: the same text, the same column | expect(received).toMatchObject(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-9: a line that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor | expect(received).toMatchObject(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-4: M-p puts the input before at the input line and M-n the input after, in the insert state; the input typed before the first M-p comes back after the last; before any input was sent they change nothing | expect(received).toMatchObject(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-4: in the normal state M-p and M-n recall too, and the cursor is on the last character of the input | expect(received).toMatchObject(expected)  | pass |
 | `comint-prompt-908.test.ts` — C-4: an input recalled and sent is the newest input of the history: the next M-p gives it | expect(received).toEqual(expected)  | pass |
+| `comint-prompt-908.test.ts` — C-4: an input is recalled as it was sent, its blanks kept: `  ab` comes back as `  ab` | expect(received).toMatchObject(expected)  | pass |
+| `comint-prompt-908.test.ts` — C-4: an input of one blank is recalled as that blank: it is an input | expect(received).toEqual(expected)  | pass |
+| `comint-prompt-908.test.ts` — C-4: the byte comint-eof sends is not an input of the history: M-p after it gives the input before | expect(received).toEqual(expected)  | pass |
+| `comint-prompt-908.test.ts` — C-4: an empty input of the history is an input: it is recalled as an empty input line, and the input typed before comes back after it | expect(received).toMatchObject(expected)  | pass |
+| `comint-prompt-908.test.ts` — C-4: the primitive keeps an input as it was given without the line break that ends it, keeps nothing of a text sent with t, and takes two or three arguments | T-Lisp failed: (comint-send "*c908*" "" t): ValidationError/ConstraintViolation: comint-send requires exactly 2 arguments  | pass |
 | `comint-prompt-908.test.ts` — C-5: C-c C-c in the insert state interrupts Python: KeyboardInterrupt is in the buffer and the program still runs | timed out waiting for the interrupt of Python: the buffer holds ["mport time; time.sleep(30)","Python 3.13.7 (v3.13.7:bcee1c32211, Aug 14 2025, 19:10:51) [Clang 16.0.0 (clang-1600.0.26.6)] on darwin","Type \"help\", \"copyright\", \"credits | pass |
 | `comint-prompt-908.test.ts` — C-5: C-c C-c in the normal state interrupts Python too | timed out waiting for the interrupt of Python: the buffer holds ["mport time; time.sleep(30)","Python 3.13.7 (v3.13.7:bcee1c32211, Aug 14 2025, 19:10:51) [Clang 16.0.0 (clang-1600.0.26.6)] on darwin","Type \"help\", \"copyright\", \"credits | pass |
 | `comint-prompt-908.test.ts` — C-5: a block of Python waits for an empty line, which Enter on an empty input does not send; C-c C-c ends the block without running it | timed out waiting for the interrupt of Python: the buffer holds ["Pyth in range(3):"," print(i)"," n 3.13.7 (v3.13.7:bcee1c32211, Aug 14 2025, 19:10:51) [Clang 16.0.0 (clang-1600.0.26.6)] on darwin","Type \"help\", \"copyright\", \"credits\ | pass |
@@ -113,6 +134,7 @@ guard what must not change in a buffer of another mode); 0 not green on the head
 | `comint-prompt-908.test.ts` — the undo never takes back a line of the transcript: after a send, u in the normal state changes nothing | expect(received).toEqual(expected)  | pass |
 | `comint-prompt-client-908.test.ts` — C-8: M-x run-python, 1+1, Enter: 2 is on the screen under the input, and the cursor is on the next input line | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
 | `comint-prompt-client-908.test.ts` — C-3: through the real client, a cursor of the window on the transcript stays there when a line arrives | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
+| `comint-prompt-client-908.test.ts` — C-3: through the real client, a draft on the input line when a line arrives: the line goes above the draft, and the cursor of the window keeps its column | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
 | `comint-prompt-client-908.test.ts` — C-3: through the real client, an answer longer than the window: the input line stays on the screen, the cursor on it | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
 | `comint-prompt-client-908.test.ts` — C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
 | `comint-prompt-client-908.test.ts` — C-8: M-p puts the input before on the input line of the screen, and Enter sends it again | timed out waiting for the buffer of Python in the insert state, in its major mode; the screen when the wait ended:  | pass |
@@ -121,37 +143,108 @@ guard what must not change in a buffer of another mode); 0 not green on the head
 
 ## The walks of the mutants
 
-The list is `GRADE/908/mutations.ts` (31 mutants), written by `make-mutations.ts` from the files as they stand:
-a mutant is one line changed or removed; the generator refuses a line of T-Lisp whose depth of parentheses would
-change. The runner (`walk-one.sh`) saves the file under a name of the mutant BEFORE it applies it, refuses a tree
-with a tracked change, runs the rows of the mutant alone through `scripts/run-bounded.ts` under a private trio, puts
-the saved file back and proves it at HEAD; a kill is a red row in a run that ended whole. It was proven by hand on M11
-first (`logs/walk-proof-M11.log`: 17 pass, 18 fail, the file at HEAD) and on a tree that held a
-tracked change (refused): the first version of its check of the tree was VOID (bash answered `missing ]` and the run
-went on); the check reads the tracked changes into a variable first since.
+The list is `GRADE/908/mutations.ts` (34 mutants), written by `make-mutations.ts` from the files as they
+stand: a mutant is one line changed or removed; the generator refuses a line of T-Lisp whose depth of parentheses
+would change. The runner (`walk-one.sh`) saves the file under a name of the mutant BEFORE it applies it, refuses a
+tree with a tracked change, runs the rows of the mutant alone through `scripts/run-bounded.ts` under a private trio,
+puts the saved file back and proves it at HEAD; a kill is a red row in a run that ended whole. It was proven by hand
+on M11 first (`logs/walk-proof-M11.log`: 17 pass, 18 fail, the file at HEAD) and on a tree that
+held a tracked change (refused): the first version of its check of the tree was VOID (bash answered `missing ]` and
+the run went on); the check reads the tracked changes into a variable first since.
 
 | Walk | Head | When | Result | Log (`GRADE/908/`) |
 |---|---|---|---|---|
-| w1 | `e8f33e0ff` | 15:13:55 to 15:51:12 on 2026-12-26 | 32 mutants: 30 killed; M16, M31 stood | `walk-w1.log`, `logs/walk-M*.log` |
-| M31 again | `75f946db7` | 16:16 on 2026-12-26 | killed (Ran 7 tests across 1 file; 6pass, 1fail; the file is at HEAD) | `walk-m31.log`, `logs/walk-M31.log` |
+| w1 | `e8f33e0ff` | 15:13:55 to 15:51:12 on 2026-12-26 | 32 mutants: 30 killed; M16, M31 stood | `walk-w1.log`, `logs/walk-M*.log` (61 logs) |
+| M31 again | `?` | ? to ? on 2026-12-26 | 0 mutants: 1 killed; none stood | `walk-m31.log`, `logs/walk-M*.log` (61 logs) |
+| w2 | `92f1afe74` | 18:27:19 to 18:36:56 on 2026-12-26 | 29 mutants: 7 killed; none stood; 22 fault(s) | `walk-w2.log`, `logs/walk-M*.log` (61 logs) |
+| w3 | `aea03d677` | 18:37:48 to 19:04:51 on 2026-12-26 | 22 mutants: 22 killed; none stood | `walk-w3.log`, `logs/walk-M*.log` (61 logs) |
 
-- **M16 stood because it was an EQUIVALENT mutant**: the primitive `comint-run` adds the line break to each piece of
-  what the program writes, the last one without a break of its own included (`src/editor/api/comint-ops.ts`), so the
-  branch of `comint-output` that added one was never taken (`probe-m16.test.ts`: the buffer holds the same under the
-  mutant and on the head). The dead branch was removed (the commit "refactor(comint): comint-output takes the line as
-  the primitive gives it") and M16 left the list: 31 mutants remain, every one killed.
-- **M31 stood because its row was weak**: in the row of two clients the cursor of the second client stood on its
+- **M16 stood in w1 because it was an EQUIVALENT mutant**: the primitive `comint-run` adds the line break to each
+  piece of what the program writes, the last one without a break of its own included (`src/editor/api/comint-ops.ts`),
+  so the branch of `comint-output` that added one was never taken (`probe-m16.test.ts`: the buffer holds the same
+  under the mutant and on the head). The dead branch was removed (the commit "refactor(comint): comint-output takes
+  the line as the primitive gives it") and M16 left the list.
+- **M31 stood in w1 because its row was weak**: in the row of two clients the cursor of the second client stood on its
   second line, above the third line of the buffer of the program, which the lines go in from: a door that forgot the
-  buffer moved nothing there. The second client now stands on the fifth line of a file of six (the commit
-  "test(comint): the rows of the real client press Enter when the name is on the screen …"), and M31 is killed.
+  buffer moved nothing there. The second client now stands on the fifth line of a file of six (the commit "test(comint):
+  the rows of the real client press Enter when the name is on the screen …"), and M31 was killed in its own walk.
+- **The list after the fix of round 1**: 34 mutants; four name lines that the fix changed (M10, M17, M18,
+  M19) and three were added for the doors of the primitive (M33 to M35). The mutants of the two files of code that the
+  fix changed (the module and `comint-ops.ts`) were walked again: seven in w2 (M1 to M7), then w2 REFUSED its other
+  twenty-two because the tree held a tracked change (the correction of the entry of `comint-send` in the reference,
+  written while it ran), and w3 walked those twenty-two. The mutants of `src/editor/tlisp-api.ts` and
+  `src/server/server.ts` (M28 to M32) were not changed by the fix and keep the result of w1.
+- Every mutant of the list is killed in one of the walks.
 
-## Evidence (written once, at the end)
+## The rebase on main `9f819d8b4` (16:39 to 16:43 on 2026-12-26)
 
-The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+Between round 1 and its fix main had moved by 62 commits from `352eaa04e` (the item 7 of #839 and #905, the completion
+key). The branch was rebased on `origin/main` `9f819d8b4`; its seven commits were renamed:
 
-- **Full unit suite:** (to come)
-- **Sweep:** (to come)
-- **Mutations:** (to come)
-- **Typechecks:** (to come)
-- **Landing:** (to come)
+| Before | After | The subject begins |
+|---|---|---|
+| `4fbacd35d` | `f25a0ad60` | feat(comint): a buffer of comint is a prompt buffer |
+| `20ff3767d` | `003c2ae86` | test(comint): the rows of the prompt buffer of a program |
+| `e8f33e0ff` | `512087802` | docs(specs): SPEC-908 and RECORD-908 |
+| `c25920fa4` | `e074ee4c1` | refactor(comint): comint-output takes the line as the primitive gives it |
+| `a9a9c701b` | `79edae8c3` | test(comint): the rows of the real client press Enter when the name is on the screen |
+| `75f946db7` | `18798385f` | docs(tmax): the section of comint-mode says what Python does of a compound statement |
+| `7ee3dd599` | `a391347c7` | docs(specs): RECORD-908 — the walks of the mutants |
+
+- Three files were in conflict. `test/unit/command-docstrings-429.test.ts` and `test/unit/tlisp-repl-393.test.ts` count the
+  callables: the side of main was kept (309 commands, 1833 callables) and the four names of the piece added on it (310
+  and 1837) by `GRADE/908/resolve-rebase-1.ts`; its first version kept the two sides of each hunk, and a count of the
+  names the file defines refuses that since. It added the four names to the callables and MISSED the commands (the
+  line of the commands goes on with a comment on main, and its search stopped at the end of the line): the test of the
+  docstrings showed it at the first run after the rebase (S-3 received `comint-mode`, expected none), and the command
+  was added in the commit of the rows of round 1.
+- `docs/tmax/tmax.info` was taken from main in the two commits that carry the manual, and built again from the merged
+  source in a commit of its own (`ec72e201d`): `make` had answered that it was up to date (the file was newer than its
+  source), so it was built with `make -B`. The build is the same, byte for byte, as a build made under its own name in a
+  private folder.
+- Two files of code were merged without a conflict with the change of #905 (`src/editor/editor.ts`,
+  `src/editor/tlisp-api.ts`): the delta of main shares a file of code with the piece, so the landing runs the whole
+  chain and the lighter set is the lead's to allow.
+- The content check over the commits of the rebase (`scripts/git-hooks/check-content.ts --from origin/main --to HEAD`):
+  exit 0. A `git rebase --continue` runs no hook, so this is the check of those commits.
+
+## Round 1 — 2026-12-26 (the verdict at 16:29, the coach at 16:36)
+
+- **Head:** `7ee3dd599` (the same commit is `a391347c7` after the rebase), `docs(specs): RECORD-908 — the walks of the mutants: w1 (30 of 32 killed; M16 equivalent, its dead branch gone; M31 killed again with its row strengthened)`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1: MET; C-2: MET; C-3: MET — finding 4 is MINOR; C-4: NOT MET — finding 1; C-5: MET; C-6: MET; C-7: MET; C-8: MET; C-9: MET — finding 3 is MINOR; C-10: MET; C-11: MET — finding 2 is MINOR; C-12: MET; C-13: MET (record: 43 rows in the table, 41 red on main, 2 green by design, the same 36 and 7 that pass on the head); C-14: MET (the logs `before-round-1-typecheck.log`, `-typecheck:src.log`, `-typecheck:test.log`, exit 0 each at 16:05 to 16:08; no file of TypeScript changed after the first commit); C-15: (record) `GRADE: 8/10`.
+- **Coach:** `F-1 \| C-4 \| MAJOR \| src/editor/api/comint-ops.ts:240, :285, :291 \| CLASS: the history of the inputs does not hold the inputs as they were sent \| STATE: open — `comint-send` keeps `data.trim()`, so an input sent with spaces around it is recalled without them (`  ab` comes back as `ab`); an input of spaces only is sent (it is not empty for `comint-input-text`), kept as `""` and handed back as none, because `entry ? createString(entry) : createNil()` takes the empty string for no entry, so `M-p` changes nothing; what the primitive is given ends with the line break (`comint.tlisp:168` hands `input\n`), so "as it was given" would put the break in the history too \| DOOR: the history of the manager behind `comint-send`, `comint-history-prev` and `comint-history-next` (`pushHistory`, `historyPrev`, `historyNext`): it keeps the input line as it stood, without its break, and it tells an empty input from no input \| ROW: test/unit/comint-prompt-908.test.ts, C-4, with echo.sh — put `  ab` at the input line, Enter, wait for `[  ab]`, `M-p`: the input line is `  ab` (on the head: `ab`); put one space, Enter, wait for `[ ]`, `M-p`: the input line is that space (on the head: it stays empty)`
+  - `F-2 \| C-11 \| MINOR \| src/tlisp/core/commands/comint.tlisp:182-186 \| CLASS: a check placed before the one that speaks: an empty input ends `Enter` before the state of the program is read \| STATE: open — `(string= input "")` is asked at :182 before `comint-process-status` at :184, so `Enter` on an empty input of a program that exited puts the cursor on the input and the status line says nothing \| DOOR: `comint-send-input` (comint.tlisp:177-186) \| ROW: test/unit/comint-prompt-908.test.ts, C-11: tail.sh, wait for `exited:0`, press `Enter` on the empty input: the status line is `The program of this buffer has exited: nothing was sent` and the cursor is on the input line (on the head: the status line stays as it was)`
+  - `F-3 \| C-9 \| MINOR \| src/tlisp/core/commands/comint.tlisp:132-138 \| CLASS: a comment that states a rule the code does not have, and a two-way form kept by it \| STATE: open — the comment says the rule of the fixed lines refuses text at the start of the first input line; buffer.ts:419-425 refuses an offset before the END of the last fixed line, and the start of line `first` is one byte past it; `comint-put-input` (:121) inserts at that place with lines fixed in the green rows of C-4; the branch of `(= first 0)` (:135-136) gives the same lines as the other (:137-138) \| DOOR: `comint-transcript-add` (comint.tlisp:128-144) \| ROW: no row is red on the head (a comment, and a form that gives the same lines); the rows that hold the door after the change are C-3 (a line that arrives after an answer) and C-10 (a line that arrives goes above an input of several lines), both in test/unit/comint-prompt-908.test.ts`
+  - `F-4 \| C-3 \| MINOR \| test/unit/comint-prompt-client-908.test.ts:178-245 \| CLASS: a row missing: the follow of the cursor of a frame is read at column 0 alone \| STATE: open — through the real client no row has a draft on the input line when a line arrives: the rows read `col: 5` (:174, :207) or the column of a cursor that stands at column 0 (:240), so `column: 0` written at src/server/server.ts:1297 would stand \| DOOR: the rows C-3 of test/unit/comint-prompt-client-908.test.ts \| ROW: after `run-python`, send `import time; time.sleep(3); print(40+2)`, type `dra`, wait for `42`: the cursor of the terminal is one row lower than before the line, at the same column (the first column + 3), and the input line reads `dra` — green on the head, red for a door that puts the column at 0`
+  - `F-5 \| none \| MINOR \| src/tlisp/core/commands/comint.tlisp:235, :241 \| CLASS: a text written in two places beside its name \| STATE: open — `comint-interrupt` and `comint-eof` write the literal `"Not a comint buffer"` beside `comint-not-comint` (:157), which the four other commands use \| DOOR: `comint-interrupt` and `comint-eof` (comint.tlisp:231-241) \| ROW: no row is red on the head (the literal and the name hold one text today); the row that pins the name: with `comint-not-comint` bound to another text, `M-x comint-interrupt` in a buffer of the mode with no program says that text on the status line (on the head: `Not a comint buffer`)`
+  - `MEMBER-1 \| C-4 \| MINOR \| src/tlisp/core/commands/comint.tlisp:240 \| CLASS: the history of the inputs does not hold the inputs as they were sent (the class of F-1) \| STATE: open — `comint-eof` sends `"\x04"` through `comint-send`, which puts that byte in the history; `M-p` after it writes `\x04` at the input line; the fix of F-1 must not keep it as an input \| DOOR: with F-1 — the history takes the input line alone, and `comint-eof` (comint.tlisp:237-241) puts nothing in it \| ROW: test/unit/comint-prompt-908.test.ts, C-4, echo.sh: send `one`, `(comint-eof)`, `M-p`: the input line is `one` (on the head: it holds the byte `\x04`)`
+  - `MEMBER-2 \| C-3 \| MINOR \| src/tlisp/core/commands/comint.tlisp:141 \| CLASS: the follow of the cursor is read in one position alone (the class of F-4) \| STATE: open — `comint-transcript-add` moves the cursor in both states when it is on the input; every row of a cursor on the input when a line arrives is in the insert state (rows C-3 and C-10), and the one row in the normal state has the cursor on the transcript, so a door that moved the cursor in the insert state alone would stand \| DOOR: the rows C-3 of test/unit/comint-prompt-908.test.ts \| ROW: late.sh, send `ne`, type `dra`, `Escape`, `(cursor-move 2 1)`, wait for `late`: the cursor is at line 3, column 1, the state normal, the lines `ne`, `[ne]`, `late`, `dra` — green on the head, red for a door that leaves the cursor or moves it to the end of the line`
+  - `MEMBER-3 \| none \| MINOR \| src/tlisp/core/commands/comint.tlisp:170 \| CLASS: a value written beside its name (the class of F-5) \| STATE: open — `(buffer-set-fixed-lines (- (buffer-line-count) 1))` writes by hand what `comint-last-line` (:98) names, in the form that calls that name twice on the line above \| DOOR: `comint-send-line` (comint.tlisp:162-175) \| ROW: no row is red on the head (the two give one number); the rows C-2 and C-10 of test/unit/comint-prompt-908.test.ts read `fixed` and hold the count after the change`. Its whole answer is `GRADE/908/round-1/COACH.md`.
+- **Classes:** the classes of the findings not met.
+  1. The history of the inputs does not hold the inputs as they were sent (F-1, MEMBER-1).
+  2. A check placed before the one that speaks (F-2).
+  3. A comment that states a rule the code does not have, and a form kept by it (F-3).
+  4. A row missing: the follow of the cursor read at column 0 alone, and in the insert state alone (F-4, MEMBER-2).
+  5. A text and a value written beside their names (F-5, MEMBER-3).
+  The coach added three members (MEMBER-1 to MEMBER-3); each was fixed with its class.
+- **Fix:** by class.
+  1. The history (`9d6595845`, with the rows): `comint-send` keeps in the history the input without the line break that
+     ends it, its blanks kept; a third argument `t` says the text is not an input (the byte of `comint-eof`), and
+     nothing is kept; `comint-history-prev` and `comint-history-next` give an empty input back as an input (only no
+     entry is nil). The entries of `comint-send` and `comint-history-prev` in the reference of T-Lisp say so, with
+     examples (`9d6595845`; `docs/tmax/tlisp.info` built again). Five rows in the editor of the process and one
+     through the primitive. The row of the reference for that entry refused it three times at its runs alone (no
+     checked line was the form of its line with three words; the calls of `comint-send` of the new block were not
+     checked lines; a checked line called `comint-run`): corrected in `aea03d677` and `765612fa5`, and the row is
+     green alone (`round-2-reference-4.log`: 30 rows in 4 minutes 46 seconds at a load below 15).
+  2. `comint-send-input` reads the state of the program first (`9d6595845`): a row of the program that exited, on an empty
+     input.
+  3. `comint-transcript-add` writes the line at the start of the first line of the input in one form, and its comment
+     says the rule (`9d6595845`).
+  4. The rows (`92f1afe74`): a draft on the input line when a line arrives, through the real client (the column kept); the
+     cursor on the input in the normal state when a line arrives. The rows of the real client wait on what they read
+     (the row of the screen, the place of the cursor of the terminal, the list of M-x), no more on fixed pauses: under
+     a load of 79 to 105 two of them had read the screen between two frames.
+  5. `comint-interrupt` and `comint-eof` say `comint-not-comint`; `comint-send-line` names `comint-last-line`
+     (`9d6595845`): the row of a buffer that has no program reads the status line for the six commands.
+- **Tokens (bytes / 4):** prompt 12366, spec 4717, verdict 1104, coach 1661 (`0` when there is none).
