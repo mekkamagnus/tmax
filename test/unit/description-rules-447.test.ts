@@ -337,7 +337,8 @@ describe("#447: R3 — no line says where a command is bound, or that M-x finds 
     ["bury-buffer", "M-x", "M-x"], ["kill-buffer", "M-x", "M-x"], ["rename-buffer", "M-x", "M-x"], ["save-some-buffers", "M-x", "M-x"],
     ["capitalize-word", ["M-c"], "page"], ["downcase-word", ["M-l"], "page"], ["upcase-word", ["M-u"], "page"], ["transpose-chars", ["C-t"], "page"],
     ["next-buffer", ["SPC x n"], "page"], ["previous-buffer", ["SPC x p"], "page"], ["rename-buffer-interactive", ["SPC x r"], "page"],
-    ["occur-prompt", ["SPC s o"], "page"], ["occur-jump", ["Enter"], "page"],
+    // #869: Enter is a key of the keymap of *Occur* since the fix (the state held it under RET, a name no press gives): the page does not show it, the description says it
+    ["occur-prompt", ["SPC s o"], "page"], ["occur-jump", ["Enter"], "description"],
     ["tlisp-repl-arrow", ["Up", "Down"], "page"], ["tlisp-repl-enter", ["Enter"], "page"], ["tlisp-repl-eval-at-point", ["SPC l l"], "page"],
     ["tlisp-repl-quit", ["q"], "page"], ["tlisp-repl-recall", ["M-p", "M-n"], "page"], ["tlisp-repl-resume", ["A", "o"], "page"],
     ["reload-module-of-file", ["SPC l r"], "page"], // landed on main with #406 after the rules: corrected at the rebase (2026-12-14)
@@ -401,7 +402,8 @@ describe("#447: R6 — one spelling of a key inside a description, the one of th
       { name: "macro-dispatch-record", changes: [["q<Esc> still quits", "q then Escape still quits"]], where: { kind: "none", why: "the second and the third key of a sequence that begins with q; no level binds the sequence" } },
       { name: "markdown-tab", changes: [["TAB in markdown-mode", "Tab in markdown-mode"]], where: { kind: "mode", mode: "markdown", modules: ["editor/modes/markdown", "editor/commands/markdown"], keys: ["Tab"] } },
       { name: "markdown-visibility-cycle", changes: [["TAB cycle", "Tab cycle"]], where: { kind: "none", why: "markdown-tab calls it when the cursor is not in a table" } },
-      { name: "occur", changes: [["Press RET on a match", "Press Enter on a match"]], where: { kind: "page", of: "occur-jump", keys: ["Enter"] } },
+      // #869: the key Enter of occur-jump is bound by the keymap of *Occur* (occur-ensure-keymap), which the page does not show
+      { name: "occur", changes: [["Press RET on a match", "Press Enter on a match"]], where: { kind: "keymap", of: "occur-ensure-keymap", keys: ["Enter"], command: "(editor/commands/occur/occur-jump)" } },
       { name: "stagehand-log-show", changes: [["RET — show the commit", "Enter — show the commit"]], where: { kind: "keymap", of: "stagehand-log-ensure-keymap", keys: ["Enter"], command: "(stagehand/log/stagehand-log-show)" } },
       { name: "stagehand-status-fold-toggle", changes: [["TAB at a header", "Tab at a header"]], where: { kind: "keymap", of: "stagehand-ensure-keymap", keys: ["Tab"], command: "(stagehand/status/stagehand-status-fold-toggle)" } },
       { name: "stagehand-status-open-file", changes: [["RET on a file row", "Enter on a file row"], ["redirect RET.", "redirect Enter."]], where: { kind: "keymap", of: "stagehand-ensure-keymap", keys: ["Enter"], command: "(stagehand/status/stagehand-status-open-file)" } },

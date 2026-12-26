@@ -9,8 +9,11 @@ description: |
       each prefixed with its 1-indexed source line number.
     - The *Occur* header reports the match count, source buffer, and pattern.
     - The status line reports the match count on completion.
-    - RET (occur-jump) on a match line returns to the source buffer with the
+    - (occur-jump) on a match line returns to the source buffer with the
       cursor on the matching line.
+    - The key Enter, pressed as a terminal gives it, on a match line does the
+      same: it is a key of the keymap of *Occur* alone. In the source buffer
+      Enter is bound to nothing and the cursor does not move.
     - A second (occur) with a different pattern refreshes the SAME *Occur*
       buffer in place (no duplicate *Occur* buffers in buffer-list).
     - A no-match pattern yields a "0 matches" header and a
@@ -106,7 +109,7 @@ steps:
     expect:
       status_message: "3 matches"
 
-  # -- RET (occur-jump) returns to source buffer at the matching line --
+  # -- occur-jump returns to source buffer at the matching line --
   - name: rebuild occur and land on first match line
     eval: '(occur "TARGET")'
     expect:
@@ -124,6 +127,37 @@ steps:
     eval: '(buffer-line (cursor-line))'
     expect:
       result_contains: "TARGET first match line"
+
+  # -- the key Enter on a match line, pressed as a terminal gives it: a key of the keymap of *Occur* alone --
+  - name: make the listing again, the cursor on its first match line
+    eval: '(occur "TARGET")'
+    expect:
+      buffer_contains: "TARGET first match line"
+
+  - name: press Enter on the first match line of the listing
+    keys: "<Enter>"
+
+  - name: Enter returned to the source buffer, on its first line
+    eval: '(buffer-current)'
+    expect:
+      result_contains: "occur"
+      cursor_line: 0
+
+  - name: Enter landed the cursor on the first matching source line
+    eval: '(buffer-line (cursor-line))'
+    expect:
+      result_contains: "TARGET first match line"
+
+  - name: in the source buffer Enter is bound to nothing
+    keys: "<Enter>"
+    expect:
+      status_message: "Unbound key: Enter"
+
+  - name: after that press the cursor is still on the first matching source line
+    eval: '(buffer-line (cursor-line))'
+    expect:
+      result_contains: "TARGET first match line"
+      cursor_line: 0
 
   # -- second (occur) with a different pattern refreshes the same buffer --
   - name: run occur with a different pattern (filler)

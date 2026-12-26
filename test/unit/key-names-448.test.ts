@@ -373,15 +373,19 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       const at = lines.indexOf("— Key bindings —");
       return at < 0 ? "" : lines.slice(at + 1).find((line) => line.trim() !== "") ?? "";
     };
-    expect(bindings("occur-jump")).toBe("Enter");
+    // the keys the page of a function names under its title, as an array (none when the title names none)
+    const pageKeys = (name: string): string[] => (/— Key bindings —\n([^\n]*)/.exec(str(ed, `(${D}/help-function-text "${name}")`))?.[1] ?? "").split(", ").filter((key) => key !== "");
     expect(bindings("tab-next")).toBe("g t");
     expect(bindings("tab-prev")).toBe("g T");
     expect(bindings("markdown-tab")).toBe("Tab");
     expect(bindings("help-follow")).toBe("Enter");
     expect(bindings("help-next-ref")).toBe("Tab");
-    for (const name of ["occur-jump", "tab-next", "tab-prev", "markdown-tab", "help-follow", "help-next-ref", "describe-mode", "shell-start"]) {
+    for (const name of ["tab-next", "tab-prev", "markdown-tab", "help-follow", "help-next-ref", "describe-mode", "shell-start"]) {
       for (const key of bindings(name).split(", ")) expect(nameOf(ed, key), `${name}: ${key}`).toBe(key);
     }
+    // #869: Enter is a key of the keymap of *Occur* (occur-ensure-keymap), which the page of a function does not
+    // show: the row the state held under RET, a name no press gives, is gone, so the page names no key for occur-jump
+    expect(pageKeys("occur-jump")).toEqual([]);
     // a command bound under two spellings of one key has that key once (no command of the sources is: one is made)
     executeTlisp(ed, '(progn (defun t448-twice () "Bound twice." (interactive) nil) (key-bind "RET" "(t448-twice)" "normal") (key-bind "Enter" "(t448-twice)" "normal") t)');
     expect(bindings("t448-twice")).toBe("Enter");
@@ -418,14 +422,16 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
     const entry = (name: string): Record<string, unknown> => (ev(ed, `(car (filter (lambda (d) (string= (hashmap-get d "name") "${name}")) (callable-command-details)))`) as Record<string, unknown>);
     expect(entry("tab-next")["bindings"]).toEqual(["g t"]);
     expect(entry("tab-prev")["bindings"]).toEqual(["g T"]);
-    expect(entry("occur-jump")["bindings"]).toEqual(["Enter"]);
+    // #869: the key of occur-jump is a key of the keymap of *Occur*, which this list does not read: no key is named
+    expect(entry("occur-jump")["bindings"]).toEqual([]);
     expect(entry("markdown-tab")["bindings"]).toEqual(["Tab"]);
     expect(entry("shell-start")["bindings"]).toEqual(["SPC !"]);
     // the line the list writes: the first binding in brackets, then the first line of the docstring
     const annotation = (name: string): string => String(ev(ed, `(let ((c (car (marginalia-annotate-builtin-candidates "command" (list (hashmap "value" "${name}" "metadata" (car (filter (lambda (d) (string= (hashmap-get d "name") "${name}")) (callable-command-details))))) 0)))) (hashmap-get c "annotation"))`));
     expect(annotation("tab-next")).toBe("  [g t] Switch to the tab after the current one; after the last tab, the first. Does nothing when the editor has no tab.");
-    expect(annotation("occur-jump")).toMatch(/^ {2}\[Enter\] Jump from/);
-    for (const name of ["tab-next", "tab-prev", "occur-jump", "markdown-tab"]) {
+    // a command with no key the list knows: the first line of the docstring alone
+    expect(annotation("occur-jump")).toMatch(/^ {2}Jump from/);
+    for (const name of ["tab-next", "tab-prev", "markdown-tab"]) {
       for (const key of (entry(name)["bindings"] as string[])) expect(nameOf(ed, key), `${name}: ${key}`).toBe(key);
     }
     // a command bound under two spellings of one key has that key once (no command of the sources is: one is made)

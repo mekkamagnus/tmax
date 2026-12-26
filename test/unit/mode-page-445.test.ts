@@ -774,6 +774,9 @@ describe("SPEC-445 M1 and D2: a row", () => {
   test("C5 one row for the key Enter though two levels hold it (RET in the state, Enter in the help mode): the row is spelled as the handler names it", async () => {
     // since #448 the page spells each key as the key handler names it: RET is Enter, and one key is on one row
     const help = await open("help");
+    // the witness: the state holds the second spelling. No source of the core binds RET in the state since #869 (the
+    // row of occur, the last one, is gone: Enter is a key of the keymap of *Occur*), so the row is made here
+    executeTlisp(help, '(progn (defun t445-ret () "A row of the state under the second spelling of Enter, made for the witness of a test." nil) (key-bind "RET" "(t445-ret)" "normal") t)');
     expect(heldKeys(help).filter((key) => key === "RET").length).toBe(1); // the witness: the state holds the second spelling
     const keys = thePage(help).rows.map((row) => row.key);
     expect(keys.includes("RET")).toBe(false);

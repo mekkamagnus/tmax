@@ -96,7 +96,8 @@ const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
   "stagehand-status": ["stagehand-status"],
 };
 
-/** The keymaps of the buffers of no major mode (the buffers of fikra, of capture, of the source block of markdown): their keys are told with their features. */
+/** The keymaps of the buffers of no major mode (the buffers of fikra, of capture, of the source block of markdown, of the
+ *  listing of occur): their keys are told with their features. */
 const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
   "capture",
   "fikra-capture",
@@ -105,6 +106,7 @@ const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
   "fikra-plan",
   "fikra-threads",
   "fikra-worktree-review",
+  "occur",
   "src-edit",
 ];
 

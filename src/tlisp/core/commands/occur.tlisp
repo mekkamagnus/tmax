@@ -4,8 +4,10 @@
 ;; occur.tlisp --- listing buffer of all pattern matches (SPEC-082)
 ;;
 ;; `occur` is the classic Emacs command: given a pattern, gather every line
-;; containing it into a dedicated `*Occur*` listing buffer where pressing RET
-;; on any entry jumps back to that line in the source buffer.
+;; containing it into a dedicated `*Occur*` listing buffer where pressing Enter
+;; on any entry jumps back to that line in the source buffer. Enter is a key of
+;; the keymap of that buffer alone (occur-ensure-keymap), as in the buffers of
+;; grep and dired.
 ;;
 ;; This is the editor-LOGIC layer (per src/editor/CLAUDE.md). It composes only
 ;; existing primitives:
@@ -100,6 +102,7 @@ buffer in place. An empty PATTERN reuses the last search pattern."
           (progn
             (buffer-create occur-name)
             (buffer-switch occur-name)))
+        (occur-ensure-keymap)
         (occur--clear-buffer)
         ;; Record source for occur-jump.
         (occur-set-source occur-name source)
@@ -127,6 +130,7 @@ buffer in place. An empty PATTERN reuses the last search pattern."
 
 (defun occur-jump ()
   "Jump from a `*Occur*` match line back to its source line.
+In the `*Occur*` buffer the key Enter runs it.
 Reads the 1-indexed `<digits>:` prefix on the current `*Occur*` line,
 switches to the recorded source buffer, and moves the cursor to that
 line via `jump-to-line`. No-ops (without error) when not in the
@@ -186,12 +190,23 @@ Pre-seeds the minibuffer with the last search pattern."
   "Completion table for occur pattern entry. Free-form input, no candidates."
   nil)
 
-;; --- bindings (SPEC-067: NO C-x chords) -------------------------------------
+;; --- keys (SPEC-067: NO C-x chords) -----------------------------------------
 ;;
-;; RET is bound in the GLOBAL normal keymap but is guarded by occur-jump's
-;; own (buffer-current == *Occur*) check, so it is a no-op everywhere else and
-;; the existing RET behaviour in other buffers is preserved.
-(key-bind "RET" "(occur-jump)" "normal")
+;; Enter is a key of the keymap of `*Occur*` alone: no table of the states
+;; holds it. A row of the table of the core once spelled it RET, a name no
+;; press gives (the key handler names the key Enter), so no press reached it.
+(defun occur-ensure-keymap ()
+  "Attach to the `*Occur*` buffer its keymap when it has none, with the key
+Enter for `occur-jump`. Does nothing when the buffer has its keymap, so
+`occur` calls it each time it shows the listing."
+  (let ((kmap (editor/keymaps/buffer-keymap (occur-buffer-name))))
+    (if (not kmap)
+      (progn
+        (setq kmap (editor/keymaps/keymap-init "occur"))
+        (editor/keymaps/keymap-set-key kmap "Enter" "(editor/commands/occur/occur-jump)")
+        (editor/keymaps/buffer-set-keymap (occur-buffer-name) kmap))))
+  t)
+
 ;; SPC s o launches the occur prompt.
 (key-bind "SPC s o" "(occur-prompt)" "normal")
 

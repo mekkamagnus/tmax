@@ -150,9 +150,9 @@ describe("#206 buffer-local keymaps — lookup chain", () => {
     const editor = await createStartedEditor("");
     // fikra modules load with core bindings; the old bug bound RET/C-g in
     // the GLOBAL normal map. With #206 they are buffer-local to *Fikra*.
-    // RET has a PRE-EXISTING mode binding (occur-jump) — the fix removes
-    // fikra's OVERRIDE of it, not occur itself. C-g had no mode binding, so
-    // chat's removal leaves it unbound.
+    // RET had a mode binding (occur-jump, under a name no press gives); that
+    // row is gone since #869 (the key Enter is one of the keymap of *Occur*
+    // alone). C-g had no mode binding, so chat's removal leaves it unbound.
     const ret = executeTlisp(editor, '(keymap-ref (current-keymap) "RET")');
     expect(String(ret.value)).not.toContain("fikra");
     const cg = executeTlisp(editor, '(keymap-ref (current-keymap) "C-g")');

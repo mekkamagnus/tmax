@@ -2513,23 +2513,6 @@ past the columns that the display of a wiki link hides
 (@code{cursor-step-column}, @code{cursor-skip-hidden}).  At the end of
 the line nothing moves.  A count typed before it is not used and is not cleared:
 it stays for the key that follows.
-@item RET
-On this head no press reaches this binding (@code{occur-jump}): the
-binding is spelled @kbd{RET} and the key handler names the Enter key
-@kbd{Enter}, so in a buffer of no major mode that binds the Enter key,
-@samp{*Occur*} included, it only says @samp{Unbound key: Enter} on the
-status line.  The command,
-run by name (@kbd{SPC ;} @code{occur-jump}), goes back from a line of
-@samp{*Occur*} to the buffer where the search was made, to the line of
-the match shown on the current line; on a line without its number, or
-when no source buffer was recorded, a message says so, and in any
-other buffer it does nothing.  The Enter key is bound in five major
-modes, and there it runs the command of the mode instead:
-@code{help-follow} in @code{help}, @code{helpgrep-jump} in
-@code{helpgrep}, @code{info-follow} in @code{info}, @code{man-follow}
-in @code{man} and @code{adw-enter} in @code{adw}.  A count typed
-before it is not used and is not cleared: it stays for the key that
-follows; in a buffer of one of these modes it is discarded.
 @item Up
 Move the cursor one line up (@code{cursor-move}), to the same column or
 to the end of the line when that line is shorter; on the first line
@@ -3264,6 +3247,21 @@ On this head the key ends in an error and asks for nothing: the status
 line says @samp{[TL4001] marginalia-annotate-builtin-candidates requires
 a category string, a candidate list, and a level number}, each time the
 key is pressed.
+The lines are listed in the buffer @samp{*Occur*}, each with its number
+in the file before it.  In that buffer the key @kbd{Enter} goes back to
+the buffer where the search was made, to the line of the match on the
+current line (@code{occur-jump}); on a line without its number, or when
+no source buffer was recorded, a message says so, and in any other buffer
+it does nothing.  It is a key of that buffer alone, in the normal state
+alone: in the insert state of the listing @kbd{Enter} makes a new line,
+as in any buffer, and in a buffer of no major mode that binds the Enter
+key the status line says @samp{Unbound key: Enter}.  The first line of
+the listing names the buffer where the search was made, the pattern and
+the count of the matches.  Asking again with another pattern or the same
+one replaces the listing in the same buffer; an empty pattern searches
+again for the last search pattern.  The cursor stands on the first
+match.  When no line matches, the status line says that the pattern was
+not found.  The prompt comes with the last search pattern in it.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC v}

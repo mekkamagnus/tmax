@@ -2317,22 +2317,6 @@ before the command to repeat it:
      (‘cursor-step-column’, ‘cursor-skip-hidden’).  At the end of the
      line nothing moves.  A count typed before it is not used and is not
      cleared: it stays for the key that follows.
-‘RET’
-     On this head no press reaches this binding (‘occur-jump’): the
-     binding is spelled ‘RET’ and the key handler names the Enter key
-     ‘Enter’, so in a buffer of no major mode that binds the Enter key,
-     ‘*Occur*’ included, it only says ‘Unbound key: Enter’ on the status
-     line.  The command, run by name (‘SPC ;’ ‘occur-jump’), goes back
-     from a line of ‘*Occur*’ to the buffer where the search was made,
-     to the line of the match shown on the current line; on a line
-     without its number, or when no source buffer was recorded, a
-     message says so, and in any other buffer it does nothing.  The
-     Enter key is bound in five major modes, and there it runs the
-     command of the mode instead: ‘help-follow’ in ‘help’,
-     ‘helpgrep-jump’ in ‘helpgrep’, ‘info-follow’ in ‘info’,
-     ‘man-follow’ in ‘man’ and ‘adw-enter’ in ‘adw’.  A count typed
-     before it is not used and is not cleared: it stays for the key that
-     follows; in a buffer of one of these modes it is discarded.
 ‘Up’
      Move the cursor one line up (‘cursor-move’), to the same column or
      to the end of the line when that line is shorter; on the first line
@@ -3041,8 +3025,24 @@ the mode switching at the beginning of this section.
      for nothing: the status line says ‘[TL4001]
      marginalia-annotate-builtin-candidates requires a category string,
      a candidate list, and a level number’, each time the key is
-     pressed.  A count typed before it is not used and is not cleared:
-     it stays for the key that follows.
+     pressed.  The lines are listed in the buffer ‘*Occur*’, each with
+     its number in the file before it.  In that buffer the key ‘Enter’
+     goes back to the buffer where the search was made, to the line of
+     the match on the current line (‘occur-jump’); on a line without its
+     number, or when no source buffer was recorded, a message says so,
+     and in any other buffer it does nothing.  It is a key of that
+     buffer alone, in the normal state alone: in the insert state of the
+     listing ‘Enter’ makes a new line, as in any buffer, and in a buffer
+     of no major mode that binds the Enter key the status line says
+     ‘Unbound key: Enter’.  The first line of the listing names the
+     buffer where the search was made, the pattern and the count of the
+     matches.  Asking again with another pattern or the same one
+     replaces the listing in the same buffer; an empty pattern searches
+     again for the last search pattern.  The cursor stands on the first
+     match.  When no line matches, the status line says that the pattern
+     was not found.  The prompt comes with the last search pattern in
+     it.  A count typed before it is not used and is not cleared: it
+     stays for the key that follows.
 ‘SPC v’
      Turn the wrap of long lines on and off for the display
      (‘visual-line-mode’): a long line is cut at the edge of the window,
@@ -6883,25 +6883,25 @@ Node: The Prompt Buffer of a Program82963
 Node: Pages of Help86334
 Node: Minor Modes100151
 Node: Key Bindings101252
-Node: Operators and Text Objects215075
-Node: Search and Replace217397
-Node: Kill Ring218991
-Node: Buffer Management220762
-Node: Dired223622
-Node: Markdown230199
-Node: The Markdown Datatable262164
-Node: The filter of the view270372
-Node: The edit of the tags273603
-Node: The marks of the view277556
-Node: The refile279051
-Node: Saved views284694
-Node: The ADW View287108
-Node: Configuration294019
-Node: Plugin System301766
-Node: Frontends303966
-Node: Troubleshooting306040
-Node: Command Reference308509
-Node: Index315123
+Node: Operators and Text Objects215119
+Node: Search and Replace217441
+Node: Kill Ring219035
+Node: Buffer Management220806
+Node: Dired223666
+Node: Markdown230243
+Node: The Markdown Datatable262208
+Node: The filter of the view270416
+Node: The edit of the tags273647
+Node: The marks of the view277600
+Node: The refile279095
+Node: Saved views284738
+Node: The ADW View287152
+Node: Configuration294063
+Node: Plugin System301810
+Node: Frontends304010
+Node: Troubleshooting306084
+Node: Command Reference308553
+Node: Index315167
 
 End Tag Table
 
