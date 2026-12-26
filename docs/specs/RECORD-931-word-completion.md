@@ -115,6 +115,64 @@ not heavy and no lock was taken.
   main: they are nobody's until they are.** The other files of the suite that name the completion at point
   are not run on the head yet (the handoff of the tab names them).
 
+- **M-8 — the neighbours on the head before round 1; two rows that pin a count move with the piece; a fault of the
+  tab** (`GRADE/931/logs/near-1.log`, `near-2.log`, `near-3.log`, `near-5.log`, `near-6.log`, `near-7.log`,
+  `red-393-main-1.log`; 2026-12-26 from 21:40, the second session of the tab; each file ALONE by
+  `GRADE/931/one-here.ts`, no lock taken).
+  - The list of the handoff (`rg -l 'completion-at-point|at-point' test/unit`) names 40 files
+    (`GRADE/931/landing/n1-files.log`): 15 name the completion at point itself, 3 are inventories, and 22 name the
+    popup at a point alone (a module the piece does not touch) or match the word otherwise. The fifteen and the
+    inventories that read the sources and the docstrings ran first: twenty files, which is not a heavy run
+    (rules/machine.md).
+  - Green, each alone (`near-1.log`, `near-2.log`): `command-docstrings-429` 23 pass; `completion-at-point-807` 46;
+    `completion-at-point-client-807` 13; `completion-key-905` 18; `find-definition-839` 52; `repl-clear-839` 28;
+    `repl-completion-839` 18; `repl-completion-client-839` 10; `repl-history-839` 25; `repl-history-file-839` 29;
+    `repl-long-value-839` 47; `word-completion-931` 23; `word-completion-client-931` 4; `description-rules-447` 15;
+    `editor-api-registry` 12; `stdlib` 21; `chore44-baseline-inventory` 7. `completion-at-point-807` is green with
+    all its 46 rows now: its row C-1 "the default sources answer the table of the callables", red in
+    `neighbours-2.log` (M-7), says `lisp` in its setup on the head.
+  - **`tlisp-repl-393.test.ts` was RED on the head** (`near-2.log`: 24 pass, 1 fail; again in `near-4.log` before the
+    fix): its row pins the count of the callables, 1834; the head answers 1836. Green on a copy of main
+    `1652d5ebd` (`red-393-main-1.log`). It is a row that moves with the piece, as M-6 says of its twin in
+    `command-docstrings-429`: it says 1836 now and its comment names the two names of the piece; 25 pass
+    (`near-5.log`).
+  - **`vectors-reader-440.test.ts` was RED on the head** (`near-6.log`: 24 pass, 1 fail): its row S-24 pins the
+    count of the names the standalone binds, 172; the head answers 173, since `string-match-unique` is a builtin
+    of the stdlib. The file is NOT in the list of the handoff; it was found by `rg -n '\b172\b|\b1834\b' test`.
+    It says 173 now and its comment says why (`near-7.log`).
+  - **A correction of M-7** ("The other files of the suite that name the completion at point are not run on the head
+    yet"): a file is a neighbour by what its rows READ. The files that read a frozen list of the names or count the
+    callables ran too (`near-7.log`, and `near-8.log` for the one that was red there): `vectors-reader-440` 25
+    pass; `at-point-popup-807` 37; `at-point-popup-client-807` 9; `markdown-datatable-851` 49;
+    `agent-state-manifest-811b` 39 pass alone (`near-8.log`; in the batch, 38 pass and 1 fail by its own bound:
+    below); `interactive` 9; `scratch-buffer-805` 8. The other files of the suite are read by the full unit suite of
+    the chain at 9.
+  - `markdown-module-boundaries.test.ts`: RED on the head (`near-1.log`: 3 pass, 2 fail: AC11.1 and AC11.2, the
+    modules `datatable`, `src` and `tags` of Markdown), red by the same two names on a copy of main `1652d5ebd`
+    (`red-393-main-1.log`) and both in the baseline of main `f87d1ea52`: **AS ON MAIN**. The piece touches no
+    module of Markdown.
+  - `tlisp-reference-469.test.ts`, alone on the head (`near-3.log`): **30 pass, 0 fail in 438 s**. Its two rows that
+    were red under the load of the suite of another tab (M-7: "the line of an entry agrees with its named form",
+    which TIMED OUT at 300 s, and the row of the checked lines) are green alone: they were red by their own bound
+    under a load, not by the piece. **The count of the names of the standalone is moved in the two files that hold
+    it**: here (173, by the first session) and in `vectors-reader-440` (below).
+  - `agent-state-manifest-811b.test.ts`, in `near-7.log`: 38 pass, 1 fail — its row "agent-of-terminal > C-5, C-6
+    the program is the identity: a terminal whose family runs claude answers {id, agent, status, label, folder,
+    alive, title, output-ago}…" timed out at its own bound (16 s) "waiting for the prompt of the shell". The name is
+    NOT in the baseline of main `f87d1ea52` and the piece touches nothing of the agents. By the order it runs alone
+    on both trees before it is called new (`near-8.log` on the head, `red-811b-main-1.log` on a copy of main
+    `1652d5ebd`): **green alone on both trees — 39 pass, 0 fail on the head in 88 s (`near-8.log`) and 39 pass,
+    0 fail on the copy of main in 85 s (`red-811b-main-1.log`).** The row was red by its own bound under the load
+    of the runs of other tabs (DT853 and COMINT908 ran files of theirs at the same minutes); it is not new.
+  - **The fault of the tab.** The first run of the neighbours was a take of the lock for the 40 files (`n1`, in the
+    queue at 21:29:41, first of it). The inner script its launcher wrote named `$NAME`, which nothing sets there:
+    `set -u` stopped it at its first line under the lock, taken at 21:35:13 and given back after 82 ms; nothing ran
+    (`GRADE/931/landing/n1-neighbours.log`), and the place in the queue was lost (the walk and the chain of `DT853`,
+    arrived after, went ahead). The launcher is corrected, and every launcher of the kit is read by
+    `GRADE/931/probes/read-inner.sh` before a take is typed (the inner script generated with the take line cut out,
+    and every variable it names checked): the same fault was found in the launcher of the chain (`$CLONE`) before
+    any take. The lessons are 10 to 13 of the section of this tab in `docs/learnings.md`.
+
 ## Round 1 — (not run)
 
 ## Evidence (written once, at the end)
