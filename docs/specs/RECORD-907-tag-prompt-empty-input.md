@@ -308,13 +308,87 @@ taken 13:33:47) when the first probe ran; one file is not heavy and no lock was 
   reads the file of the piece alone: its control is green, and no timeout there can read as a kill. The list holds
   38 mutants (`GRADE/907/mutants-list.ts`; `--check`: every text found once in its file).
 
+## The end — 2026-12-26 (the walk, the chain, the second rebase)
+
+A fresh session of the tab took the piece on at 16:26 (`origin/main` had not moved: `9f819d8b4`). The runs below
+are on `3c14a50da`, the head the handoff left; every log is under `GRADE/907/` (not committed). Each number here is
+read from its log.
+
+- **The launcher `GRADE/907/start-detached-x.ts`** was named by the handoff and was not on the disk: the fresh
+  session wrote it at 16:30 (the kinds `walk`, `chain`, then `alone` and `lighter`).
+- **The walk `w1`** (16:27:45 to 16:42:59, under one take; `logs/mutations-w1/`): the control green (38 pass, 24 s);
+  the runner wrote `every mutant killed (38 of 38)`. **That line was wrong for three.** A reader written after the
+  walk (`GRADE/907/read-walk.ts <label>`: is each run whole, did the editor load, which rows are red) found 39 runs
+  whole, no timeout, each red name a title of the file, and 35 mutants killed by rows — and `O3`, `C2`, `C4` NO
+  mutants: their replacement kept every closer of the original and dropped an opener, the module did not parse, the
+  core bindings did not load (`Unexpected closing parenthesis`), and their 37 red rows said nothing. The three were
+  rewritten with their parentheses kept and the same change (`GRADE/907/mutants-list.ts`); `mutations.ts --check`
+  now reads each mutated `.tlisp` file with the real parser (seen red on the old three, green on the new list).
+- **The walk `w2`** (16:48:02 to 16:49:31, under one take; `logs/mutations-w2/`): the control green; `O3` killed by
+  12 rows, `C2` by 11, `C4` by 3. The walk changed no code and no row.
+- **The chain `e1`** (one take, 16:50:06 to 18:29:34): the sweep, the full unit suite (a bound of 3 hours), the three
+  typechecks, the compare by name. The load of the machine was 200 to 380 while the suite ran. The line `sweep exit 0`
+  of the log of the chain is the exit of the `echo` that ends `sweep-in.sh`: the exit of the sweep is the last line
+  of its own log, `# exit 1` (71 passed, 1 failed).
+- **The sweep's one failure is #344** (open since 2026-11-24): `eval-47-tabs-viewport-misc.yaml`, the step `when run
+  inside the tmax repo the github remote resolves`. `browse-git-github-remote` reads the `config` of the folder a
+  linked worktree's `.git` names, which is not there (it is in the common folder). The playbook alone on the branch,
+  in this worktree: the same step red, 0 passed, 1 failed (`logs/e1-solo-eval47-branch.log`). Alone in a PLAIN clone
+  at main `6dc3a200c`, its origin at the GitHub URL: 1 passed (`logs/e1-solo-eval47-main.log`). The file of the
+  primitive is the same on main and on the branch. Not the piece's.
+- **The names NEW by name after the suite: 50, in 22 files.** A list of more than twenty test files is a heavy run,
+  so they ran under one take: **`a2`** (18:31:29 to 18:51:56; `logs/a2-1.log`, `logs/a2-2.log`), each file ALONE on
+  the branch, in the environment of the account. 21 files green; `save-as-mode-detect.test.ts` 4 pass, 1 fail. **The
+  take `a1`** (18:31:02) ran nothing: `alone-in.ts`, written in the minute before, gave one array to the `spawnSync` of
+  `node:child_process`, which takes the file and its arguments apart; it refused in 34 ms and the lock was given back
+  (`landing/a1-alone.log`).
+- **A correction: the one red row of that file is not a new name.** The tab first read it as one. The row is
+  `Editor.saveFile(<file>.md) re-detects markdown-mode — the :w <file> path (BUG-77)`, and the compare lists it AS
+  ON MAIN (it is in the baseline of `f87d1ea52`). Measured alone with its file: red on the baseline
+  (`logs/e1-baseline-save-as-1.log`), on the main of today `9f819d8b4` (`logs/e1-main-today-save-as-1.log`) and on
+  the branch a second time (`logs/e1-branch-save-as-2.log`), each 4 pass, 1 fail; by its name alone on the branch
+  too (`logs/e1-branch-save-as-name-alone-1.log`). The three NEW names of that file pass in each of those runs.
+- **The two names of #905** could not run alone on the tree of the baseline (the rows are younger than it): their
+  file alone on the main of today `9f819d8b4`, 18 pass (`logs/e1-main-today-905-1.log`).
+- **The second rebase** (2026-12-26 at 18:56; main had gained one commit, `6dc3a200c`, RFC-065: two files under
+  `docs/rfcs/`, none shared with the piece): on origin/main `6dc3a200c`. The commits of the branch were renamed
+  again; by their subjects: the spec and its record `e6e457a05` → `193e5cfce`; the change `39ac6982e` →
+  `2904a44ca`; the rows `07b0c13b2` → `1226d3ac4`; the manual `4bd35180f` → `cc950c408`; the words not quoted
+  `da8fc9695` → `e3cf6c565`; the lesson `474dbf71e` → `855d3515b`; the spec at the head before round 1 `e83a5ba96`
+  → `935423c64`; the rows after round 1 `2094816f8` → `4879c340c`; C-3 and the census `a2d119598` → `70e80de22`;
+  the record of round 1 `d5fd84ed9` → `0b7019a7e`; the bound of ninety seconds `8c883b531` → `1ff3bbe13`; the record
+  of the first rebase `3c14a50da` → `8973e1fb6`. The tree of `8973e1fb6` differs from `3c14a50da` by those two files
+  alone. The delta shares no file of code with the piece: the LIGHTER SET is the tab's.
+- **The lighter set on the rebased head `8973e1fb6`** (`landing/l1-lighter.log`, 18:58:14 to 19:07:30; the load 7
+  to 21; no lock: each call holds at most twenty files): the same 36 files as before, each alone — 17 of 17 and 19 of
+  19 exit 0, 784 pass, 0 fail (`logs/l1-a-1.log`, `logs/l1-b-1.log`; the file of the piece 38 pass, the file of #860
+  51 pass, the file of #900 31 pass); the three files of measures `datatable-907`, `-860`, `-900`: 1 passed each
+  (`logs/e2e-l1-playbook-*.log`); the three typechecks exit 0.
+- The branch was pushed under its own name at 19:09 (the remote branch, stale after the rebase, deleted with a lease
+  and pushed again).
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+make is written `none`, with its reason in a clause. The logs are under `GRADE/907/` (not committed);
+the section "The end" above tells each run.
 
-- **Full unit suite:** (not yet)
-- **Sweep:** (not yet)
-- **Mutations:** (not yet)
-- **Typechecks:** (not yet)
-- **Landing:** (not yet)
+- **The rows SEEN red on main:** M-8 and its logs (`logs/red-on-main-piece-1.log`, `-rewritten.log`, `-guards.log`,
+  `-playbook-907.log`, `-playbook-860.log`, `-playbook-900.log`); the two rows added after round 1, each red on a
+  copy of main (`logs/red-on-main-after-round-1.log`).
+- **Full unit suite:** once under the lock, on `3c14a50da` (16:57:39 to 18:19:50; `landing/e1-suite.log`): 10,795
+  tests across 529 files, 10,707 pass, 77 fail, under a load of 200 to 380. Compared by name with the baseline of main
+  `f87d1ea52` (`landing/e1-compare.log`): 27 as on main, 50 new, 5 gone. Of the 50 new names, 48 ran alone by name on
+  the tree of the baseline: green; 2 are younger than that tree. The 22 files of the 50 names ran alone on the branch
+  (`a2`): 21 green; the last is red by one row that is AS ON MAIN (in the baseline), and its three new names pass.
+  The file of #905 alone on the main of today: 18 pass. **No row of the piece is red.** A whole suite was NOT run on
+  the rebased head `8973e1fb6`: the lighter set stands in its place, the delta of main being two files of docs.
+- **Sweep:** once under the lock, on `3c14a50da` (16:50:06 to 16:57:39; `landing/e1-sweep.log`): 71 passed, 1
+  failed (452.53 s). The failure is the one known on main (#344), red from any linked worktree: read in "The end".
+- **Mutations:** 38 of 38 killed BY ROWS on `3c14a50da` — 35 in `w1`, 3 in `w2` after the three that were no mutant
+  were rewritten. Every kill is a red row in a run that ended whole (`Ran 38 tests`), with the module loaded and no
+  timeout; the fewest rows that kill a mutant is 1 (A1, C3, C7, C9, M1 to M6), the most 22 (O4). No file where a
+  mutant or its rows sits changed after `w2`.
+- **Typechecks:** typecheck:src exit 0; typecheck:test exit 0; typecheck exit 0 — under the lock on `3c14a50da`
+  (18:19:50 to 18:21:47) and again on the rebased head `8973e1fb6` (19:06:31 to 19:07:30).
+- **Landing:** written after the push, in the commit of the landing.

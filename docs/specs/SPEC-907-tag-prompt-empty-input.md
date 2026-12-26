@@ -1,6 +1,9 @@
 # SPEC-907 — the datatable: the prompt of the tags — an empty input shows the whole list again; Enter on an empty input cancels; the row `none`; Tab toggles (#907)
 
-Status: grade 9 at round 1 (glm-5.4[1m]) on `73cd076a2`; its three findings (MINOR, text alone) fixed after the round; the chain of the end (the walk of the mutants, the full unit suite and the sweep under the lock, the three typechecks, the compare by name) runs on the head that lands; landing on main
+Status: at 9 (grade 9 at round 1, glm-5.4[1m], 2026-12-26 at 15:20; the three findings MINOR, text alone, fixed after
+the round) — landing: the branch `issue-907`, rebased on main `6dc3a200c`, its head `8973e1fb6`; the walk of the
+mutants (38 of 38 killed by rows), the chain of the end, the second rebase and the lighter set are in the record,
+under "The end" and "Evidence". The piece closes #907 at its landing; its points under Open stay proposals.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-907-tag-prompt-empty-input.md` beside this file. This file changes only when the
@@ -163,6 +166,11 @@ this tab's.
   as any write there; the question of C-3 stands before it.
 - A key that goes to the last row of a list in the minibuffer (`End`): on a long list the row
   `none` is reached by typing (`non`), Q-5. To file.
+- A row of the file of #900 red at the default bound of five seconds under a load of 20 (`the room
+  is read again at each change of the input: the terminal grew short while the prompt was open`;
+  the record, the trial of the walker). To file.
+- The sweep run from a linked worktree is red at one step, on main as on the branch: #344 (open),
+  `browse-git-github-remote` reads a `config` that a linked worktree does not have.
 - The view of a prompt is ONE for the daemon, cut to the room of the frame whose key was handled
   last (SPEC-900, its "Out of this piece").
 
