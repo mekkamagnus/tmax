@@ -388,6 +388,19 @@ describe("#839 piece 3, item 7 — evaluate a region", () => {
       expect(status(s)).toBe("load-file: plain.tlisp loaded"); // the path as the command received it
     });
 
+    test("C-7 a relative path is made absolute against the folder of the current buffer, in the prompt and in a direct call of the accept: a file that is there is found, and the line of a file that is not there names the absolute path", async () => {
+      const loaded = put("loaded.tlisp", GOOD);
+      const s = await inFolder("here.tlisp", FILE);
+      // at the prompt: a bare relative name of a file that is not there matches no candidate; the line names the path against the folder of the buffer
+      s.ev("(load-file)");
+      executeTlisp(s.ed, '(minibuffer-set-input "no-such-839.tlisp")');
+      executeTlisp(s.ed, '(minibuffer-dispatch-key "Enter")');
+      expect(status(s)).toBe(`load-file: no such file ${join(folder(), "no-such-839.tlisp")}`);
+      // the accept, called with a bare relative name from a buffer whose folder is not the folder of the process
+      s.ev('(load-file-accept "loaded.tlisp")');
+      expect([s.answer("(zz-from-load-839)"), status(s)]).toEqual([42, `load-file: ${loaded} loaded`]);
+    });
+
     test("C-8 the file is read from the disk and its forms run in order; no buffer is opened, the buffer and the cursor do not move; one line is said", async () => {
       const good = put("good.tlisp", GOOD);
       const s = await inFolder("here.tlisp", FILE);
@@ -714,7 +727,7 @@ describe("#839 piece 3, item 7 — the manual", () => {
     const ed = fixture.editor;
     executeTlisp(ed, '(require-module "editor/commands/eval")');
     for (const [entry, name] of entries) {
-      expect([entry, text.includes(entry)]).toEqual([entry, true]);
+      expect([entry, text.split("\n").includes(entry)]).toEqual([entry, true]); // the entry is its own line: a longer name does not answer it
       // the two commands are in the manual of the editor and named by the built reference as commands; the two functions of the load path are not commands
       if (name === "eval-region" || name === "load-file") {
         expect([name, manual.includes(`@code{${name}}`), info.includes(` -- Command: ${name}`)]).toEqual([name, true, true]);
