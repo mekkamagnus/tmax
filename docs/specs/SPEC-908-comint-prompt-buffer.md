@@ -104,7 +104,7 @@ empty line of a new buffer, and follows the banner of the program to the input l
 | C-10 | `C-j` adds a line to the input, and `Enter` sends the input whole, its breaks included | the same file, the rows `C-10 …` |
 | C-11 | An empty input sends nothing; when the program has exited, `Enter` sends nothing and the status line says so, on an empty input too | the same file, the rows `C-11 …` |
 | C-12 | The manual has the section of the mode, its six keys are items of its tables, and every reader of the keys and of the modes passes; the entries of the reference of T-Lisp for `comint-send` and `comint-history-prev` say what the code does (AMENDED after round 1: the piece changes these two primitives), and their examples give what they say | `test/unit/manual-mode-keys-470.test.ts`, `test/unit/manual-keys-470.test.ts`, `test/unit/tlisp-reference-469.test.ts` |
-| C-13 | Every new row is seen red on main `352eaa04e` before the change, save the two rows that guard what must not change, and green on the head of the first round `(record)` | the table of the record |
+| C-13 | Every new row is seen red before the change with the files of code of main as the base of the branch holds them (`352eaa04e` before the first rebase, `9f819d8b4` after it: AMENDED after round 2, finding 3), save the two rows that guard what must not change, and green on the head of each round `(record)` | the table of the record |
 | C-14 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
 | C-15 | The landing holds the checks the order names and their evidence is read `(record)` | the Evidence of the record |
 
@@ -126,7 +126,7 @@ Every member is found by a search of the code on main `352eaa04e`.
 | The keys bound under `comint-mode` on main | 0 | `rg -n 'key-bind .*comint' src` answers nothing |
 | The keys bound under `comint-mode` after the piece | 6 (the table above) | the same, and `keymap-set-key` in `comint.tlisp` |
 | The keymaps initialised under `src` after the piece | one more, `comint`, classed under `comint-mode` | `KEYMAPS_OF_A_SECTION` of `test/unit/manual-mode-keys-470.test.ts` |
-| The callables of the editor, and its commands | 1834 callables and 308 commands, with the four names of the piece | `test/unit/command-docstrings-429.test.ts` |
+| The callables of the editor, and its commands | 310 commands and 1838 callables at the base `1652d5ebd`: the 309 and 1834 that main holds, and the four names of the piece (corrected after round 2, finding 2: 308 and 1834 when the census was counted on `352eaa04e`) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` |
 | The tests that name a command of comint on main | 4 files: `comint-mode.test.ts`, `run-commands-500.test.ts`, `debugger-sites.test.ts` (one check), `tlisp-reference-469.test.ts` | `rg -ln comint test` |
 | The files that list the callables of the editor | `test/fixtures/help-429/callables-of-main.json` | `rg -ln callables-of-main test` |
 
