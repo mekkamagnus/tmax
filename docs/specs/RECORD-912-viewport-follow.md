@@ -151,6 +151,18 @@ measure; every log is under `GRADE/912/logs/`.
   by its pid (54667: its label, its start time and its tree read first) at 07:28:47: `SIGTERM ended this run; it left
   the queue` (`GRADE/912/landing/s1-sweep-only.log`); `s1-sweep.log` holds the status of the lock alone. The sweep
   runs under the chain of the end, and once before round 2 when the lock is free.
+- **M-16 The evidence of the live half of round 2, at `c04664c35`** (the code of `347eaa836`), by `one-here.ts`
+  (07:35 to 07:43; the load 150 falling to 14): the file of the piece **13 pass, 0 fail**; `wire-window-449` 13;
+  `markdown-datatable-851` 49; `capture-size-411` **57 pass, 1 fail** — its row `tmax --capture-html --size
+  1000x500 gives a page of 500 divisions` (`Expected: 500, Received: 367`), a row of SPEC-411 that is not of this
+  piece: the file alone again, on the branch three times (**58 pass, 0 fail** each) and on the copy of main three times
+  (**57 pass, 1 fail** by the same row once, then 58 and 58): a row red by chance on both trees
+  (`round-2-capture-size-*.log`, 07:43 to 07:46). The file of the piece under a temp folder of 133 bytes: **13 pass,
+  0 fail** (`round-2-long.log`). The six files of F-7, each alone: **37, 9, 46, 18, 23 and 25 pass, 0 fail**
+  (`round-2-more.log`). The twenty nearest, each alone: **20 of 20 files exit 0** (`round-2-near.log`; `vim-dispatch`
+  24 pass). The thirteen rows red on the copy of main `9ef7ce59f`: **0 pass, 13 fail** (`round-2-red-on-main.log`).
+  The measure through a real client made again at the head (`round-2-measure-on-branch.log`, 07:46): the same lines
+  as M-6 on the branch. The sweep is queued again behind the chain of the end of #869 (`s2`).
 - **M-9 The neighbours — not yet run when round 1 began.** The files of rows that read the top of
   the viewport are 64 (`rg -l 'viewport-top-get\|viewportTop\|getVisibleViewportTop\|getWrappedViewportTop'
   test/unit --glob '*.test.ts'`): a list of more than twenty test files is heavy (rules/machine.md
