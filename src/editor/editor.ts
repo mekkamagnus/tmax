@@ -2913,6 +2913,7 @@ export class Editor {
       case "\x1b": return "Escape";
       case "\x1c": return "C-\\"; // #164: Ctrl-backslash — terminal-mode escape hatch
       case "\x1d": return "C-]";
+      case "\x1f": return "C-/"; // #905: Ctrl-/ (Ctrl+_ and Ctrl+7 send the same byte) — the name Emacs gives it
       case "\x7f": return "Backspace";
       case "\r": return "Enter";
       case "\n": return "Enter";

@@ -215,6 +215,10 @@ function parseSpecial(name: string, offset: number, full: string): Either<TmaxUs
   if (name === 'C-i') {
     return Either.right({ source, headless: '\t', tmuxName: 'Tab', offset });
   }
+  // 2b. C-/ : one control byte, 0x1f (the table of the letters below takes a letter alone).
+  if (name === 'C-/') {
+    return Either.right({ source, headless: '\x1f', tmuxName: 'C-/', offset });
+  }
 
   // 3. Plain named specials.
   if (name in HEADLESS_NAMED) {

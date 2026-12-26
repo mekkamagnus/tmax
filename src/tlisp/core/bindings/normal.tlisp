@@ -61,7 +61,7 @@
 
   (require-module editor/completion)
   (require-module editor/completion/orderless)
-  ;; #807 piece 2: the completion at point (the key M-/ in the insert state, and the trigger)
+  ;; #807 piece 2: the completion at point (the key C-/ in the insert state, and the trigger)
   (require-module editor/completion/at-point)
   ;; #811 piece 1b: the agents in the terminals (agent-of-terminal is T-Lisp now: the manifests and the engine)
   (require-module editor/agents/state)

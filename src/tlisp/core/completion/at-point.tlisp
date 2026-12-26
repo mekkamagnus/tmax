@@ -13,7 +13,7 @@
 ;; callables of the editor and of the names of the session (below), cached by the generation of the
 ;; registry and by those names, the hits are ordered (the names that begin with
 ;; the word first, then the others, alphabetical in each group), and the popup names its own keys
-;; (C-n, C-p, Tab and M-/, each with the form of its session — the frames of a daemon share one
+;; (C-n, C-p, Tab and C-/, each with the form of its session — the frames of a daemon share one
 ;; interpreter, so the state is kept for the last popup opened alone). The trigger opens the popup when
 ;; the typing rests (`completion-at-point-maybe-trigger` arms a pause with `run-after`; the handler of
 ;; the insert state offers it after an inserted character). Nothing here decides where the popup goes.
@@ -174,7 +174,7 @@
   (list (list "C-n" (concat "(completion-at-point-next " (number-to-string cap-live) ")"))
         (list "C-p" (concat "(completion-at-point-prev " (number-to-string cap-live) ")"))
         (list "Tab" (concat "(completion-at-point-accept " (number-to-string cap-live) ")"))
-        (list "M-/" (concat "(cap-hide " (number-to-string cap-live) ")"))))
+        (list "C-/" (concat "(cap-hide " (number-to-string cap-live) ")"))))
 
 (defun cap-draw ()
   "Draw the popup of the live session again: the window of the rows, the row selected WITHIN the window, the keys, and the count when more match than are shown."
@@ -239,7 +239,7 @@
     (progn (popup-at-point-hide) nil)))
 
 (defun cap-hide (session)
-  "Close the popup of the session SESSION (the key M-/ of the popup): the state is forgotten when it is the live one, and kept when it is not."
+  "Close the popup of the session SESSION (the key C-/ of the popup): the state is forgotten when it is the live one, and kept when it is not."
   (progn
     (popup-at-point-hide)
     (if (= session cap-live) (cap-clear))
@@ -322,7 +322,8 @@
                 (progn (set! cap-armed nil) nil)
                 (progn (cap-show (nth 0 won) (nth 1 won) hits) nil)))))))))
 
-;; The key, measured in a real client before it was bound (the census of the piece, M-1: `M-/` is bound
-;; to nothing in the insert state, in a buffer of every major mode probed).
-(key-bind "M-/" "(completion-at-point)" "insert")
+;; The key is `C-/`: a terminal sends ONE control byte for it (0x1F), so it needs no setting of the terminal.
+;; The byte was measured in a real client before it was bound (bound to nothing in a buffer of every major mode
+;; probed); an init file binds another key to the command with key-bind.
+(key-bind "C-/" "(completion-at-point)" "insert")
 )

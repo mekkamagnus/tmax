@@ -312,6 +312,7 @@ export function parseKeySequence(sequence: string): string[] {
           'TAB': '\t',
           'BS': '\x7f',
           'DEL': '\x7f',
+          'C-/': '\x1f',
         };
         // #134: support <C-letter> and <M-letter> notation (align with tmax-use keys.ts)
         let resolved = keyMap[keyName];
@@ -347,6 +348,7 @@ export function parseSingleKey(key: string): string {
     'TAB': '\t',
     'BS': '\x7f',
     'DEL': '\x7f',
+    'C-/': '\x1f',
   };
   return keyMap[bracketed] ?? key;
 }
