@@ -1988,7 +1988,8 @@ buffer with no file it runs in the folder of the editor.  A second
 A command that ends with a code other than 0 writes the line
 @code{[exit N]} under what it wrote.  One command runs at a time: a line
 sent while one runs waits for it.  @kbd{C-c C-c} ends the command that
-runs, and the console stays.  When the buffer is closed while a command
+runs, and the console stays; what that command left running in the
+background is not ended by it (closing the console ends it).  When the buffer is closed while a command
 runs, the command is ended with the processes it started.  The lines you
 sent are recalled with @kbd{M-p} and @kbd{M-n} for the session only:
 nothing is saved.  @code{gh} finds its login as it does in a terminal:

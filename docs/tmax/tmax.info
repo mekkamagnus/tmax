@@ -1819,12 +1819,13 @@ the console that is open.
    A command that ends with a code other than 0 writes the line ‘[exit
 N]’ under what it wrote.  One command runs at a time: a line sent while
 one runs waits for it.  ‘C-c C-c’ ends the command that runs, and the
-console stays.  When the buffer is closed while a command runs, the
-command is ended with the processes it started.  The lines you sent are
-recalled with ‘M-p’ and ‘M-n’ for the session only: nothing is saved.
-‘gh’ finds its login as it does in a terminal: the editor does nothing
-for it.  When ‘gh’ is not installed, the buffer says so.  No key is
-bound to the console.
+console stays; what that command left running in the background is not
+ended by it (closing the console ends it).  When the buffer is closed
+while a command runs, the command is ended with the processes it
+started.  The lines you sent are recalled with ‘M-p’ and ‘M-n’ for the
+session only: nothing is saved.  ‘gh’ finds its login as it does in a
+terminal: the editor does nothing for it.  When ‘gh’ is not installed,
+the buffer says so.  No key is bound to the console.
 
 
 File: tmax.info,  Node: Pages of Help,  Next: Minor Modes,  Prev: The GitHub Console,  Up: Major Modes
@@ -6914,28 +6915,28 @@ Node: Buffers of the Tools44300
 Node: The Buffer of the REPL73833
 Node: The Prompt Buffer of a Program83067
 Node: The GitHub Console86443
-Node: Pages of Help87963
-Node: Minor Modes101768
-Node: Key Bindings102961
-Node: Operators and Text Objects216851
-Node: Search and Replace219173
-Node: Kill Ring220767
-Node: Buffer Management222538
-Node: Dired225398
-Node: Markdown231975
-Node: The Markdown Datatable263940
-Node: The filter of the view272148
-Node: The edit of the tags275379
-Node: The marks of the view279332
-Node: The refile280827
-Node: Saved views286470
-Node: The ADW View288884
-Node: Configuration295795
-Node: Plugin System303542
-Node: Frontends305742
-Node: Troubleshooting307816
-Node: Command Reference310285
-Node: Index316899
+Node: Pages of Help88063
+Node: Minor Modes101868
+Node: Key Bindings103061
+Node: Operators and Text Objects216951
+Node: Search and Replace219273
+Node: Kill Ring220867
+Node: Buffer Management222638
+Node: Dired225498
+Node: Markdown232075
+Node: The Markdown Datatable264040
+Node: The filter of the view272248
+Node: The edit of the tags275479
+Node: The marks of the view279432
+Node: The refile280927
+Node: Saved views286570
+Node: The ADW View288984
+Node: Configuration295895
+Node: Plugin System303642
+Node: Frontends305842
+Node: Troubleshooting307916
+Node: Command Reference310385
+Node: Index316999
 
 End Tag Table
 

@@ -6911,9 +6911,11 @@ read with ‘comint-list’, and whether a buffer is one is read with
      its errors goes into the buffer in the order it wrote it.  A
      command that ends with a code other than 0 puts the line ‘[exit N]’
      under what it wrote; a program that is not found puts the words of
-     the shell and ‘[exit 127]’.  The commands of the core do not open a
-     console: ‘gh’ opens one over ‘gh’, from the folder of the buffer it
-     is run from.  ARGS with an element that is not a string, a
+     the shell and ‘[exit 127]’.  The commands ‘run-node’ and
+     ‘run-python’ open no console: they start a program that stays
+     running.  ‘gh’ opens a console over ‘gh’, from the folder of the
+     buffer it is run from.  A PROGRAM that is not a string, ARGS that
+     are not a list or with an element that is not a string, a
      BUFFER-NAME that is not a string, a DIR that is not a string or is
      not a folder, and a wrong number of arguments are errors: nothing
      is started and no buffer is made.
@@ -6924,6 +6926,7 @@ read with ‘comint-list’, and whether a buffer is one is read with
           (comint-send "*console*" "hello\n")           ; => nil
           (buffer-switch "*console*")
           (comint-history-prev)                         ; => "hello"
+          (comint-console 5 (list "said:") "*console*" (process-cwd))  ; => error "comint-console requires a string for argument at position 1"
           (comint-console "echo" (list "said:") 5 (process-cwd))  ; => error "comint-console requires a string for argument at position 3"
           (comint-console "echo" (list 1) "*console*" (process-cwd))  ; => error "comint-console requires a string for element 1 of its list"
           (comint-console "echo" (list) "*console*" "no-such-folder")  ; => error "comint-console requires a folder for argument at position 4: no-such-folder is not a folder"
@@ -11622,7 +11625,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  636)
+                                                             (line  639)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11643,7 +11646,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  636)
+                                                             (line  639)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11699,31 +11702,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds404007
-Node: Editor API --- Key Bindings414766
-Node: Editor API --- Modules415132
-Node: Editor API --- Hooks421911
-Node: Editor API --- Loading422701
-Node: Editor API --- Syntax424621
-Node: Editor API --- Major Modes445917
-Node: Editor API --- Minor Modes463506
-Node: Editor API --- Plugins469617
-Node: Editor API --- Windows470586
-Node: Editor API --- Registers471381
-Node: Editor API --- LSP472180
-Node: Editor API --- Navigation474349
-Node: Editor API --- Count Prefix492340
-Node: Editor API --- Dired492793
-Node: Editor API --- Replace503503
-Node: Editor API --- Indent504323
-Node: Editor API --- Miscellaneous504948
-Node: Editor API --- AST585845
-Node: Editor API --- Clipboard589414
-Node: Editor API --- Terminal & Viewport590151
-Node: Editor API --- Browse URL596238
-Node: Editor API --- Confirmations600586
-Node: Testing Framework617854
-Node: Index619233
+Node: Editor API --- Folds404282
+Node: Editor API --- Key Bindings415041
+Node: Editor API --- Modules415407
+Node: Editor API --- Hooks422186
+Node: Editor API --- Loading422976
+Node: Editor API --- Syntax424896
+Node: Editor API --- Major Modes446192
+Node: Editor API --- Minor Modes463781
+Node: Editor API --- Plugins469892
+Node: Editor API --- Windows470861
+Node: Editor API --- Registers471656
+Node: Editor API --- LSP472455
+Node: Editor API --- Navigation474624
+Node: Editor API --- Count Prefix492615
+Node: Editor API --- Dired493068
+Node: Editor API --- Replace503778
+Node: Editor API --- Indent504598
+Node: Editor API --- Miscellaneous505223
+Node: Editor API --- AST586120
+Node: Editor API --- Clipboard589689
+Node: Editor API --- Terminal & Viewport590426
+Node: Editor API --- Browse URL596513
+Node: Editor API --- Confirmations600861
+Node: Testing Framework618129
+Node: Index619508
 
 End Tag Table
 

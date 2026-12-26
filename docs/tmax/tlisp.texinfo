@@ -7892,10 +7892,12 @@ waits for it.  The program reads nothing of the buffer.  What it writes
 on its output and on its errors goes into the buffer in the order it
 wrote it.  A command that ends with a code other than 0 puts the line
 @code{[exit N]} under what it wrote; a program that is not found puts
-the words of the shell and @code{[exit 127]}.  The commands of the core
-do not open a console: @code{gh} opens one over @code{gh}, from the
-folder of the buffer it is run from.
-@var{args} with an element that is not a string, a @var{buffer-name} that
+the words of the shell and @code{[exit 127]}.  The commands @code{run-node} and
+@code{run-python} open no console: they start a program that stays running.
+@code{gh} opens a console over @code{gh}, from the folder of the buffer it is
+run from.
+A @var{program} that is not a string, @var{args} that are not a list or with
+an element that is not a string, a @var{buffer-name} that
 is not a string, a @var{dir} that is not a string or is not a folder, and
 a wrong number of arguments are errors: nothing is started and no buffer
 is made.
@@ -7907,6 +7909,7 @@ is made.
 (comint-send "*console*" "hello\n")           ; => nil
 (buffer-switch "*console*")
 (comint-history-prev)                         ; => "hello"
+(comint-console 5 (list "said:") "*console*" (process-cwd))  ; => error "comint-console requires a string for argument at position 1"
 (comint-console "echo" (list "said:") 5 (process-cwd))  ; => error "comint-console requires a string for argument at position 3"
 (comint-console "echo" (list 1) "*console*" (process-cwd))  ; => error "comint-console requires a string for element 1 of its list"
 (comint-console "echo" (list) "*console*" "no-such-folder")  ; => error "comint-console requires a folder for argument at position 4: no-such-folder is not a folder"
