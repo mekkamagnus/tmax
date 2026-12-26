@@ -154,6 +154,72 @@ describe("#912: k does not scroll the page under the cursor", () => {
     }
   });
 
+  test("H, L and M go to the rows of the window the keys left, and the view does not move", async () => {
+    const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
+    try {
+      const ed = fixture.editor;
+      await press(ed, "3", "0", "j");
+      // the window is the lines 8 to 30: H its first row, L its last, M the row between them
+      const at = (): unknown => ({ ...place(ed), drawn: drawnTop(ed) });
+      await press(ed, "H");
+      expect(at()).toEqual({ cursor: 8, top: 8, drawn: 8 });
+      await press(ed, "L");
+      expect(at()).toEqual({ cursor: 30, top: 8, drawn: 8 });
+      await press(ed, "M");
+      expect(at()).toEqual({ cursor: 20, top: 8, drawn: 8 });
+      await press(ed, "H");
+      expect(at()).toEqual({ cursor: 8, top: 8, drawn: 8 });
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("the bar of the tabs takes a row: the window is the twenty-two rows under it", async () => {
+    const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
+    try {
+      const ed = fixture.editor;
+      // the editor of the test opens with no tab: two are made, and the buffer of the rows is shown again
+      executeTlisp(ed, '(progn (tab-new "one-912") (tab-new "two-912") (switch-to-buffer "test"))');
+      expect(ed.getState().tabs?.length).toBe(2); // the witness: the bar is drawn
+      expect(place(ed).cursor).toBe(0); // the witness: the buffer of the rows is the one shown
+      await press(ed, "3", "0", "j");
+      // the cursor (the line 30) is on the last row of the 22 rows of the buffer area: the view followed to the line 9
+      expect({ ...place(ed), drawn: drawnTop(ed) }).toEqual({ cursor: 30, top: 9, drawn: 9 });
+      // the frame as a client draws it: its first row is the bar, the next twenty-two hold the lines 9 to 30
+      const drawn = frame(ed);
+      expect(drawn.slice(1, 23).map((row) => /\bline (\d+)\b/.exec(row)?.[1])).toEqual(Array.from({ length: 22 }, (_, n) => String(n + 9)));
+      expect(drawn[23]).toMatch(/NORMAL/);
+      await press(ed, "k");
+      expect({ ...place(ed), drawn: drawnTop(ed) }).toEqual({ cursor: 29, top: 9, drawn: 9 });
+    } finally {
+      fixture.dispose();
+    }
+  });
+
+  test("a prompt of `:` takes a row: the window is the smaller one while the prompt is open, and it stays after", async () => {
+    const fixture = await createEditorFixture({ initialContent: lines(300, (n) => `line ${n}`) });
+    try {
+      const ed = fixture.editor;
+      await press(ed, "3", "0", "j");
+      expect({ ...place(ed), drawn: drawnTop(ed) }).toEqual({ cursor: 30, top: 8, drawn: 8 });
+      // `:` opens its prompt: a row of the buffer area is taken from the window, and the cursor is on the last row of the 22 left
+      await press(ed, ":");
+      expect(ed.getState().mode).toBe("command"); // the witness
+      expect(place(ed).top).toBe(9);
+      // the frame: twenty-two rows of the buffer, the line of the prompt, the line of the mode
+      const drawn = frame(ed);
+      expect(drawn.slice(0, 22).map((row) => /\bline (\d+)\b/.exec(row)?.[1])).toEqual(Array.from({ length: 22 }, (_, n) => String(n + 9)));
+      expect(drawn[22]).toContain(":");
+      expect(drawn[23]).toMatch(/COMMAND/);
+      // the prompt closes: the window has its twenty-three rows again, and the view stays where it went
+      await press(ed, "\x1b");
+      expect(ed.getState().mode).toBe("normal"); // the witness
+      expect({ ...place(ed), drawn: drawnTop(ed) }).toEqual({ cursor: 30, top: 9, drawn: 9 });
+    } finally {
+      fixture.dispose();
+    }
+  });
+
   describe("in the view of a terminal, where a line takes several rows", () => {
     let shellWas: string | undefined;
 
