@@ -1,0 +1,305 @@
+import { describe, test, expect, beforeEach, afterEach } from "bun:test";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { restoreClientEnv, startTuiInPty, type ScreenFrame } from "../helpers/tui-client-pty.ts";
+import { testSocketPath } from "../fixtures/server-test-helpers.ts";
+import { TmaxServer } from "../../src/server/server.ts";
+import { RemoteEditor } from "../../src/editor/remote-editor.ts";
+
+/**
+ * @file comint-prompt-client-908.test.ts
+ * @description #908 — a buffer of comint used from the keyboard, through the REAL client: the daemon of the test's own
+ * process on a private socket, the real terminal client in a pseudo-terminal, a private HOME made BEFORE the editor.
+ * `M-x run-python` is typed at the prompt of M-x, the input is typed, `Enter` is pressed, and the answer of Python is read
+ * from the SCREEN. The rows of the editor of the process are in `comint-prompt-908.test.ts`.
+ *
+ * NOTHING is set by an eval: every step is a key written to the terminal of the client. The eval reads the daemon (the
+ * lines of the buffer, the cursor, the state) to name what the screen shows.
+ */
+
+const COLS = 100, ROWS = 30;
+const PYTHON = Bun.which("python3");
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const screenRows = (frame: ScreenFrame): string[] => frame.text.split("\n").map((row) => row.replace(/\x1b\[[0-9;]*m/g, "").replace(/^\s*\d+\s*│/, "").trimEnd());
+/** The private folders this file makes under the temp folder of the run, by the prefix of their names. */
+const PRIVATE_HOME = "c908-client-home-";
+/**
+ * Removes a private folder this file made — after READING its operand (docs/learnings.md: a removal never runs
+ * on a path that was computed). The operand must be a folder under the temp folder of the run whose name begins
+ * with PREFIX and goes on after it; anything else is kept and said, never removed.
+ */
+function removePrivate(path: string | undefined, prefix: string): void {
+  if (path === undefined) return;
+  const real = realpathSync(path);
+  const expected = join(realpathSync(tmpdir()), prefix);
+  if (!real.startsWith(expected) || real.length <= expected.length) throw new Error(`kept: not a private folder of this file: ${path}`);
+  rmSync(real, { recursive: true, force: true });
+}
+
+describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through the real client", () => {
+  let server: TmaxServer | undefined;
+  let home: string | undefined;
+  let previousCwd: string | undefined;
+  const envBefore = { HOME: process.env.HOME, autosave: process.env.TMAX_WORKSPACE_AUTOSAVE_MS, shell: process.env.SHELL };
+  let tui: ReturnType<typeof startTuiInPty> | undefined;
+  /** The second client of the row of two clients, stopped with the first. */
+  let other: ReturnType<typeof startTuiInPty> | undefined;
+  let evalIn: (code: string) => Promise<unknown> = async () => "";
+
+  beforeEach(async () => {
+    home = mkdtempSync(join(tmpdir(), PRIVATE_HOME));
+    previousCwd = process.cwd();
+    process.env.HOME = home;
+    process.env.SHELL = "/bin/sh";
+    process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
+    server = new TmaxServer(testSocketPath("comint-prompt-908"), true);
+    await server.start();
+  }, 60_000);
+
+  afterEach(async () => {
+    // the programs the rows started are ended by name (the manager of comint ends each by its own handle); a
+    // program still running after that is said and fails the hook
+    const running = async (): Promise<string> => JSON.stringify(await evalIn('(mapcar (lambda (n) (list n (comint-process-status n))) (comint-list))').catch((e) => `REFUSED: ${e}`));
+    const started = await evalIn('(comint-list)').catch(() => []);
+    for (const name of (Array.isArray(started) ? started : []) as string[]) await evalIn(`(comint-kill "${name}")`).catch(() => undefined);
+    await tui?.stop(); tui = undefined;
+    await other?.stop(); other = undefined;
+    const deadline = Date.now() + 5_000;
+    let left = await running();
+    while (/running/.test(left) && Date.now() < deadline) { await sleep(50); left = await running(); }
+    try {
+      await (server as unknown as { shutdown?: () => Promise<void> } | undefined)?.shutdown?.();
+      server = undefined;
+      if (previousCwd) process.chdir(previousCwd);
+    } finally {
+      restoreClientEnv(envBefore.HOME, envBefore.autosave);
+      if (envBefore.shell === undefined) delete process.env.SHELL; else process.env.SHELL = envBefore.shell;
+      removePrivate(home, PRIVATE_HOME);
+      home = undefined;
+    }
+    if (/running/.test(left)) throw new Error(`a program of a row is still running after its end: ${left}`);
+  }, 60_000);
+
+  /** The socket of the daemon of the test. */
+  const sockPath = (): string => (server as unknown as { socketPath: string }).socketPath;
+  /** The client is up and takes keys; `M-x run-python` is typed at the prompt of M-x and Enter opens the REPL of Python. The setup proves itself. */
+  async function openPython(): Promise<void> {
+    const observer = new RemoteEditor(sockPath());
+    await observer.start();
+    const send = (m: string, p: Record<string, unknown>): Promise<unknown> => (observer as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest(m, p);
+    /** What the eval of the daemon answers, as plain values: a list is a plain array on the wire, a hashmap a plain object. */
+    const plain = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(plain);
+      if (value instanceof Map) return Object.fromEntries([...value.entries()].map(([k, x]) => [k, plain(x)]));
+      const v = value as { type?: string; value?: unknown } | null;
+      if (!v || typeof v !== "object") return value;
+      if (v.type === "list" && Array.isArray(v.value)) return v.value.map(plain);
+      if (v.type === "hashmap" && v.value instanceof Map) return Object.fromEntries([...v.value.entries()].map(([k, x]) => [k, plain(x)]));
+      return v.value;
+    };
+    evalIn = async (code: string): Promise<unknown> => plain(await send("eval", { code }));
+    // the daemon loads the bindings of the editor after it answers its first frames (SPEC-427): a key typed before
+    // they are there is no command. The row proves its setup before it types.
+    const bound = async (): Promise<unknown> => evalIn('(if (describe-function-data "editor-handle-space") t nil)');
+    const ready = Date.now() + 90_000;
+    while ((await bound()) !== true && Date.now() < ready) await sleep(100);
+    expect(await bound()).toBe(true);
+    tui = startTuiInPty(sockPath(), home!, COLS, ROWS);
+    await tui.waitForFrame((f) => f.text.includes("--NORMAL--"), "the client up", tui.mark(), 40_000);
+    // the client attaches its key listener after its first frame: a pause ends before the first key (the witness
+    // keys of the helper move on line 1, which here holds a comment of *scratch*, and need the bindings too)
+    await sleep(700);
+    // M-x is SPC ; in every buffer
+    tui.write(" ;");
+    await tui.waitForFrame((f) => /--M-X--/.test(f.text), "the prompt of M-x", tui.mark(), 15_000);
+    tui.write("run-python");
+    await sleep(200);
+    tui.write("\r");
+    await waitForBuffer((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
+    // the mode line writes the major mode without its suffix: [comint]
+    await tui.waitForFrame((f) => f.text.includes("--INSERT--") && f.text.includes("[comint]"), "the buffer of Python in the insert state, in its major mode", tui.mark(), 15_000);
+    // the row proves its own setup: the buffer is that of Python, in its major mode, in the insert state, the cursor on the input line
+    expect(await evalIn("(buffer-current)")).toBe("*python-repl*");
+    expect(await evalIn("(major-mode-get)")).toBe("comint-mode");
+    expect(await evalIn("(editor-mode)")).toBe("insert");
+    await waitForBuffer((lines) => lines.length >= 3, "three lines: the banner and the input line");
+    const cursor = (await evalIn("(list (cursor-line) (cursor-column))")) as number[];
+    expect(cursor[0]).toBe(((await evalIn("(buffer-line-count)")) as number) - 1);
+    expect(cursor[1]).toBe(0);
+  }
+  /** Waits until PREDICATE holds of the lines of the buffer of Python; fails the row with what it holds when it never does. */
+  const waitForBuffer = async (predicate: (lines: string[]) => boolean, what: string): Promise<string[]> => {
+    const deadline = Date.now() + 20_000;
+    for (;;) {
+      const lines = (await evalIn("(buffer-lines)")) as string[];
+      if (predicate(lines)) return lines;
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}: the buffer holds ${JSON.stringify(lines)}; the status line says ${JSON.stringify(await evalIn("(editor-status)"))}`);
+      await sleep(30);
+    }
+  };
+  /** Types INPUT at the input line and presses Enter; answers with the lines of the buffer once the program wrote what answers it. */
+  const sendByKeys = async (input: string): Promise<string[]> => {
+    tui!.write(input);
+    await sleep(200);
+    tui!.write("\r");
+    return waitForBuffer((lines) => lines.length >= 4 && lines[lines.length - 1] === "", "the input sent and an input line under it");
+  };
+  /** Waits until a row of the screen is exactly TEXT; answers with the number of that row (the first row is 0). */
+  const rowOf = async (text: string, what: string = `a row of the screen that is ${JSON.stringify(text)}`): Promise<number> => {
+    const deadline = Date.now() + 20_000;
+    for (;;) {
+      const rows = screenRows(tui!.frame());
+      const at = rows.findIndex((row) => row === text);
+      if (at >= 0) return at;
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}: no row of the screen is ${JSON.stringify(text)}; the screen:\n${rows.filter((r) => r).join("\n")}`);
+      await sleep(30);
+    }
+  };
+  const rowsNow = (): string[] => screenRows(tui!.frame());
+
+  test("C-8: M-x run-python, 1+1, Enter: 2 is on the screen under the input, and the cursor is on the next input line", { timeout: 60_000 }, async () => {
+    await openPython();
+    tui!.write("1+1");
+    await tui!.waitForFrame((f) => screenRows(f).includes("1+1"), "the input typed on the screen", tui!.mark(), 15_000);
+    expect(await evalIn("(editor-mode)")).toBe("insert");
+    tui!.write("\r");
+    const line = await rowOf("2", "the answer of Python under the input");
+    const answer = await rowOf("1+1", "the input sent, a line of the transcript");
+    expect(line).toBe(answer + 1);
+    expect((await evalIn("(buffer-lines)"))).toEqual([expect.stringContaining("Python 3."), expect.stringContaining("Type \"help\""), "1+1", "2", ""]);
+    // the cursor is on the next input line: the row under the answer, at its first column; the editor is in the insert state
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([4, 0, "insert"]);
+    expect(tui!.cursor()).toEqual({ row: line + 2, col: 5 });
+    expect(rowsNow().at(-1)).toContain("--INSERT--");
+  });
+
+  test("C-3: through the real client, a cursor of the window on the transcript stays there when a line arrives", { timeout: 60_000 }, async () => {
+    await openPython();
+    // the program answers this input three seconds after it was sent
+    tui!.write("import time; time.sleep(3); print(40+2)");
+    await sleep(300);
+    tui!.write("\r");
+    await waitForBuffer((lines) => lines.length >= 4 && lines[2] === "import time; time.sleep(3); print(40+2)", "the input sent");
+    tui!.write("\x1b");
+    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 15_000);
+    tui!.write("kk");
+    await sleep(300);
+    expect(await evalIn("(list (cursor-line) (cursor-column))")).toEqual([1, 0]);
+    await rowOf("42", "the answer of Python under the input");
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([1, 0, "normal"]);
+  });
+
+  test("C-3: through the real client, an answer longer than the window: the input line stays on the screen, the cursor on it", { timeout: 60_000 }, async () => {
+    await openPython();
+    // the program writes sixty lines at once
+    // no quote and no backslash in what is typed: a quote typed meets the electric pair of the insert state
+    tui!.write("print(*range(60), sep=chr(10))");
+    await sleep(300);
+    tui!.write("\r");
+    const lines = await waitForBuffer((ls) => ls.length >= 64 && ls[62] === "59" && ls[63] === "", "the sixty lines of the answer and the input line under them");
+    expect(lines.slice(3, 63)).toEqual(Array.from({ length: 60 }, (_, i) => String(i)));
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([63, 0, "insert"]);
+    // the screen shows the end of the answer, and the cursor of the terminal is on the row of the input line
+    const row = await rowOf("59", "the last line of the answer on the screen");
+    expect(rowsNow().slice(0, row + 1).filter((r) => r === "").length).toBe(0);
+    expect(tui!.cursor()).toEqual({ row: row + 2, col: 5 });
+  });
+  test("C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other", { timeout: 60_000 }, async () => {
+    // the file the second client shows
+    const file = join(home!, "other-908.txt");
+    writeFileSync(file, "one\ntwo\nthree\n");
+    await openPython();
+    const a = tui!;
+    // a second client of the same daemon starts from what the editor shows, in the state of the editor too (a new
+    // frame takes the state of the editor): it goes to the normal state by Escape, opens another file by its keys,
+    // and puts its cursor on the second line
+    const b = other = startTuiInPty(sockPath(), home!, COLS, ROWS);
+    await b.waitForFrame((f) => /--\S+--/.test(f.text), "the second client up", b.mark(), 40_000);
+    await sleep(700);
+    b.write("\x1b");
+    await b.waitForFrame((f) => f.text.includes("--NORMAL--"), "the second client in the normal state", b.mark(), 15_000);
+    b.write(`:e ${file}`);
+    await sleep(300);
+    b.write("\r");
+    await b.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("three") && f.text.includes("other-908.txt"), "the second client on its file", b.mark(), 20_000);
+    await sleep(300);
+    b.write("j");
+    await b.waitForFrame((f) => f.text.includes("L2 C1"), "the cursor of the second client on line 2", b.mark(), 15_000);
+    const cursorOfB = b.cursor();
+    // the program answers three seconds later; the window that shows the buffer of the program has its cursor on the input line
+    a.write("import time; time.sleep(3); print(40+2)");
+    await sleep(300);
+    a.write("\r");
+    await a.waitForFrame((f) => screenRows(f).includes("import time; time.sleep(3); print(40+2)") && /L\d+ C1/.test(screenRows(f).at(-1) ?? ""), "the input sent, the cursor on the new input line", a.mark(), 15_000);
+    const cursorOfA = a.cursor();
+    await rowOf("42", "the answer of Python under the input");
+    // the line went in above the input: the cursor of that window is one row lower, the same column
+    expect(a.cursor()).toEqual({ row: cursorOfA.row + 1, col: cursorOfA.col });
+    // the other window is where it was
+    expect(b.cursor()).toEqual(cursorOfB);
+    expect(screenRows(b.frame()).at(-1)).toContain("other-908.txt");
+    expect(screenRows(b.frame()).some((row) => row === "42")).toBe(false);
+  });
+
+  test("C-8: M-p puts the input before on the input line of the screen, and Enter sends it again", { timeout: 60_000 }, async () => {
+    await openPython();
+    await sendByKeys("1+1");
+    await rowOf("2", "the answer of Python");
+    // the recall: the last row of the text of the screen holds the input before
+    tui!.write("\x1bp");
+    await tui!.waitForFrame(() => true, "M-p taken", tui!.mark(), 15_000);
+    await rowOf("2");
+    // the input sent stays on the screen as a line of the transcript, and the last row of the text holds the copy
+    expect(rowsNow().filter((r) => r === "1+1")).toHaveLength(2);
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([4, 3, "insert"]);
+    tui!.write("\r");
+    await waitForBuffer((lines) => lines.filter((l) => l === "2").length === 2, "a second answer of Python");
+    // the screen shows the two answers under the two inputs
+    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "2").length === 2 && screenRows(f).filter((r) => r === "1+1").length === 2, "the two answers on the screen", tui!.mark(), 15_000);
+    expect(await evalIn("(list (cursor-line) (cursor-column))")).toEqual([6, 0]);
+  });
+
+  test("C-5: C-c C-c in the insert state interrupts the program: KeyboardInterrupt is on the screen, and the cursor is on the input line", { timeout: 60_000 }, async () => {
+    await openPython();
+    tui!.write("import time; time.sleep(30)");
+    await sleep(300);
+    tui!.write("\r");
+    await waitForBuffer((lines) => lines.length >= 4 && lines[2] === "import time; time.sleep(30)", "the input sent");
+    await sleep(500);
+    tui!.write("\x03");
+    await sleep(150);
+    tui!.write("\x03");
+    await rowOf("KeyboardInterrupt", "the interrupt of Python on the screen");
+    const lines = (await evalIn("(buffer-lines)")) as string[];
+    expect(lines.filter((l) => l === "KeyboardInterrupt")).toHaveLength(1);
+    expect(await evalIn("(comint-process-status (buffer-current))")).toBe("running");
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([lines.length - 1, 0, "insert"]);
+  });
+
+  test("C-6: in the normal state Enter copies a line of the transcript to the input line on the screen, and Enter again sends it", { timeout: 60_000 }, async () => {
+    await openPython();
+    await sendByKeys("6*7");
+    await rowOf("42", "the answer of Python");
+    tui!.write("\x1b");
+    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 15_000);
+    await sleep(200);
+    // the cursor is on the input line (the fifth line): k twice puts it on the input sent, the third line of the buffer
+    tui!.write("kk");
+    await sleep(300);
+    expect(await evalIn("(cursor-line)")).toBe(2);
+    tui!.write("\r");
+    await sleep(300);
+    // the copy: the input line holds the line of the transcript, nothing was sent (no second 42), the cursor is on the input
+    expect(await evalIn("(buffer-lines)")).toEqual([expect.stringContaining("Python 3."), expect.stringContaining("Type \"help\""), "6*7", "42", "6*7"]);
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([4, 2, "normal"]);
+    expect(rowsNow().filter((r) => r === "6*7")).toHaveLength(2);
+    expect(rowsNow().filter((r) => r === "42")).toHaveLength(1);
+    tui!.write("\r");
+    await waitForBuffer((lines) => lines.filter((l) => l === "42").length === 2, "the answer to the copied input");
+    // the screen shows the copy under the first answer, and the second answer under the copy
+    await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "42").length === 2 && screenRows(f).filter((r) => r === "6*7").length === 2, "the second answer on the screen", tui!.mark(), 15_000);
+    expect(rowsNow().filter((r) => r === "42")).toHaveLength(2);
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([6, 0, "normal"]);
+  });
+});
