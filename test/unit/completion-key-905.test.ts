@@ -109,12 +109,16 @@ describe("#905 — the name of the byte and the binding, in an editor of the pro
     for (const state of ["insert", "normal", "visual", "command", "mx"]) expect(binding("M-/", state), state).toBe(null);
   });
 
-  test("C-2 no file under src/tlisp binds M-/, C-_ or C-7 and no file under src names M-/ : the search gives no line", () => {
+  test("C-2 no file under src/tlisp names the key M-/, C-_ or C-7 between quotes, wherever it stands on its line and whatever the form that binds it, and no file under src, whatever its suffix, names M-/ : the search gives no line", () => {
     const tlisp = filesUnder("src/tlisp", ".tlisp");
     expect(tlisp.length).toBeGreaterThan(100);
-    const bindings = tlisp.flatMap((file) => read(file).split("\n").flatMap((line, i) => (/^\s*\(key-bind "(M-\/|C-_|C-7)"/.test(line) ? [`${file}:${i + 1}`] : [])));
-    expect(bindings).toEqual([]);
-    expect(linesHolding("M-/", filesUnder("src", ".tlisp").concat(filesUnder("src", ".ts")))).toEqual([]);
+    const every = filesUnder("src", "");
+    // the search reads the kinds of file it claims: sources of T-Lisp, of TypeScript, and the pages of Markdown
+    expect([".tlisp", ".ts", ".md"].every((suffix) => every.some((file) => file.endsWith(suffix)))).toBe(true);
+    expect(every.length).toBeGreaterThan(tlisp.length);
+    const quoted = /"(M-\/|C-_|C-7)"/;
+    expect(tlisp.flatMap((file) => read(file).split("\n").flatMap((line, i) => (quoted.test(line) ? [`${file}:${i + 1}`] : [])))).toEqual([]);
+    expect(linesHolding("M-/", every)).toEqual([]);
   });
 
   test("C-2 in the insert state, on a word, the byte 0x1F opens the popup whose keys are C-n, C-p, Tab and C-/ with the form of the session; the byte again closes it", async () => {
