@@ -1,6 +1,6 @@
 # SPEC-862 — the datatable, piece 2c: refile (`R` moves a heading with its whole subtree to a file of the folder set, chosen in the minibuffer; marked rows together) (the issue of the refile)
 
-Status: planned; branch `issue-862`, from main `d5e203bf`
+Status: done — grade 9 at round 3 (2026-12-25, glm-5.4[1m]); landing on main on 2026-12-26; branch `issue-862`, built from main `d5e203bf` and rebased three times, the last on `f87d1ea5` (the record, the sections of the rebases)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-862-datatable-refile.md` beside this file. This file changes only when the

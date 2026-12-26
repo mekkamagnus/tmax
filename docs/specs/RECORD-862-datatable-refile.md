@@ -640,3 +640,17 @@ a FRESH tree of main `f87d1ea5`; the fixed tool, each run in its own tree): **14
 **So of every name red in the suite on the head that lands, not one is the piece's**: 24 are in the baseline
 of `ce3bf118`, nine are green alone on both trees, and the tenth is a row of main that times out alone on
 main too.
+
+**A correction to the title of this section.** It names `d2da09710` as "the head that lands". Two rebases
+came after it was written. **The head that lands is the third rebased line on main `f87d1ea5`: the code,
+the rows and the playbook of the piece are those of `2c67ab3df` (kept on the remote under
+`issue-862-before-rebase-2-2026-12-26`), and the record commits made since change that document alone.**
+The Evidence that stands for the landing is: the walk w5 (12 of 12), the chain c5 (the sweep, the suite,
+the typechecks, the compare) and the run alone a10 — each on the rebased line, each read by its log above.
+The suites of the earlier heads (c2, c3, c4) stay as history.
+
+**The landing** (2026-12-26): main had not moved since the third rebase (`origin/main` is `f87d1ea5`, an
+ancestor of the head — no rebase, no lighter set); the Status line of the spec says done; the content check
+ran at exit 0 just before the push (its line follows); the push is `issue-862:main` without force; the
+issue is closed by ONE comment that names what landed and the three points to file. The binary is not
+rebuilt and the tab is not closed: the lead does both.
