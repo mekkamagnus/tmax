@@ -295,14 +295,51 @@ describe("#905 — the key through the real client", () => {
     await evalIn("(completion-at-point-trigger-set nil)");
     tui = startTuiInPty(sockPath, home!, COLS, ROWS);
     await tui.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(buffer-lin 0)"), "the file on the screen", tui.mark(), 40_000);
-    await tui.takeKeys();
+    // The client attaches its key listener AFTER it draws its first frame: a key written in the milliseconds
+    // between is dropped. `l` moves the cursor one cell right and is read on the mode line (`L1 C2`), as the
+    // helper's takeKeys does; the cursor needs not come back by a key here (every row moves it through the
+    // socket). The helper's wait for the return was the one red of this file in the full suite of the landing:
+    // a setup wait of ten seconds under the load of the suite.
+    let took = false;
+    for (let attempt = 0; attempt < 20 && !took; attempt++) {
+      const mark = tui.mark();
+      tui.write("l");
+      took = await tui.waitForFrame((f) => f.text.includes("L1 C2"), "the cursor one cell right", mark, 1_500).then(() => true, () => false);
+    }
+    if (!took) throw new Error("the client of the test never took a key");
     frameId = [...(server as unknown as { frames: Map<string, { id: string }> }).frames.values()].at(-1)!.id;
   }
   const firstLine = async (): Promise<string> => String(await evalIn("(buffer-line 0)"));
-  /** The editor in the frame of the client: the STATE asked, on the first line at the end of the word; the status line cleared. */
+  /** The name of a state on the mode line of the client. */
+  const MODE_LINE_OF: Record<string, string> = { normal: "--NORMAL--", insert: "--INSERT--", visual: "--VISUAL--", command: "--COMMAND--", mx: "--M-X--" };
+  /** Polls until PREDICATE holds; throws past MS with WHAT (a wait on a state read, never a fixed sleep: a fixed
+   *  sleep is red in a full suite under a load and green alone). */
+  const until = async (predicate: () => boolean | Promise<boolean>, what: string, ms: number): Promise<void> => {
+    const start = Date.now();
+    while (!(await predicate())) {
+      if (Date.now() - start > ms) throw new Error(`timed out waiting for ${what}`);
+      await sleep(25);
+    }
+  };
+  /** The editor in the frame of the client: the STATE asked, on the first line at the end of the word; the status
+   *  line cleared. It returns when the client's screen shows the mode line of the state (the frame of the client
+   *  holds the state a key will be read in). */
   const inState = async (state: string): Promise<void> => {
     await evalIn2(frameId, `(progn (editor-set-mode "normal") (cursor-move 0 11) (editor-set-status "") (editor-set-mode ${q(state)}))`);
-    await sleep(250);
+    await until(() => tui!.frame().text.includes(MODE_LINE_OF[state]!), `the mode line of the ${state} state on the client's screen`, 20_000);
+  };
+  /** Writes BYTES to the client and returns when the client took them (it writes a frame after each key it takes). */
+  const press = async (bytes: string): Promise<void> => {
+    const mark = tui!.mark();
+    tui!.write(bytes);
+    await until(() => tui!.outputSince(mark).length > 0, "the client's frame after the key", 20_000);
+    await sleep(150);
+  };
+  const status = async (): Promise<string> => String(await evalIn("(editor-status)"));
+  /** Waits until the status line says something (a state that reports an unbound key). */
+  const saidSomething = (): Promise<string> => {
+    let read = "";
+    return until(async () => (read = await status()) !== "", "a word on the status line", 20_000).then(() => read);
   };
 
   test("C-3 in the insert state the byte 0x1F opens the popup on the word before the cursor with its first row selected, and the byte again closes it", { timeout: 90_000 }, async () => {
@@ -341,13 +378,12 @@ describe("#905 — the key through the real client", () => {
   test("C-3 ESC then / delivered as ONE key in the insert state opens no popup, changes no character of the line and says Unbound key: M-/ on the status line", { timeout: 90_000 }, async () => {
     await open("key.tlisp");
     await inState("insert");
-    tui!.write("\x1b/");
-    await sleep(700);
+    await press("\x1b/");
+    expect(await saidSomething()).toBe("Unbound key: M-/");
     expect(popupRows(tui!.frame())).toEqual([]);
     expect(await evalIn("(popup-at-point-open-p)")).toBe(null);
     expect(await firstLine()).toBe("(buffer-lin 0)");
     expect(await evalIn("(editor-mode)")).toBe("insert");
-    expect(await evalIn("(editor-status)")).toBe("Unbound key: M-/");
   });
 
   test("C-6 the byte 0x1F in the normal, visual, command and mx states leaves the first line as it was and the state as it was, and names itself where the state reports an unbound key: Unbound key: C-/ in the normal state, Unbound key in visual mode: C-/ in the visual state, Unbound key in command mode: C-/ in the command state; the mx state says nothing", { timeout: 120_000 }, async () => {
@@ -355,9 +391,9 @@ describe("#905 — the key through the real client", () => {
     const said: Record<string, string> = {};
     for (const state of ["normal", "visual", "command", "mx"]) {
       await inState(state);
-      tui!.write("\x1f");
-      await sleep(500);
-      said[state] = String(await evalIn("(editor-status)"));
+      await press("\x1f");
+      // the mx state says nothing on the status line for the byte: its word is read once the client took the key
+      said[state] = state === "mx" ? await status() : await saidSomething();
       expect(await evalIn("(editor-mode)"), state).toBe(state);
       expect(await firstLine(), state).toBe("(buffer-lin 0)");
       expect(await evalIn("(popup-at-point-open-p)"), state).toBe(null);
