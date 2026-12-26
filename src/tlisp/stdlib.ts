@@ -698,6 +698,39 @@ export function registerStdlibFunctions(interpreter: TLispInterpreter): void {
     return spansToValue(regexpSpansOf(args[0].value as string, args[1].value as string, caseSensitive));
   }));
 
+  // string-match-unique — the TEXT of each distinct match of a global pattern, in the order of the
+  // first one. The pattern is written for the Unicode mode of the RegExp of JavaScript. Two matches
+  // that differ only in case are one when the match ignores the case (the flag nil), and the text is
+  // that of the first. A pattern that does not parse is the error of the builtin: nothing here reads
+  // a pattern typed by a user, so there is no literal fallback (unlike `string-match-spans`).
+  // Why a builtin: a run of T-Lisp over every match of a long buffer costs about 10 microseconds a
+  // step (measured: 25,000 matches, 186 ms), and the source of the words of a buffer walks them on
+  // a key press.
+  interpreter.defineBuiltin("string-match-unique", raw((args: TLispValue[]) => {
+    if (args.length < 2 || args.length > 3 || args[0]?.type !== "string" || args[1]?.type !== "string") {
+      throw new Error("string-match-unique requires pattern, string, and optional case-sensitive flag");
+    }
+    const caseSensitive = args[2]?.type === "boolean" ? args[2].value as boolean : true;
+    const text = args[1].value as string;
+    let regexp: RegExp;
+    try {
+      regexp = new RegExp(args[0].value as string, caseSensitive ? "gu" : "giu");
+    } catch (error) {
+      throw new Error(`string-match-unique: the pattern does not parse: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const seen = new Set<string>();
+    const texts: TLispValue[] = [];
+    for (const match of text.matchAll(regexp)) {
+      const found = match[0];
+      if (found === undefined) continue;
+      const key = caseSensitive ? found : found.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      texts.push(createString(found));
+    }
+    return createList(texts);
+  }));
+
   interpreter.defineBuiltin("literal-match-spans", raw((args: TLispValue[]) => {
     if (args.length < 2 || args.length > 3 || args[0]?.type !== "string" || args[1]?.type !== "string") {
       throw new Error("literal-match-spans requires needle, string, and optional case-sensitive flag");
