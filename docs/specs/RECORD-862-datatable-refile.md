@@ -661,3 +661,10 @@ raw NUL byte (`GRADE/862/landing/content-check.log`, empty: the check says nothi
 subject of the line closes an issue by keyword and none names the issue: the issue is closed by the ONE
 comment of the landing. The check ran once more at exit 0 on the commit that carries this line, just before
 the push.
+
+**A correction to the line of the landing: how the issue was closed.** The line above says the issue "is
+closed by ONE comment". The comment was posted (its first line carries "Closes #862", by the author of the
+issue) and the issue stayed OPEN: a comment does not close an issue here — the landing of #900 was the same
+(its `closed` event carries no commit). After the comment, the issue was closed by the close command with
+the reason completed, at 04:08:45 UTC on 2026-12-26; the state was read right after each act (OPEN after the
+comment; CLOSED, completed, after the close). The issue holds ONE comment.
