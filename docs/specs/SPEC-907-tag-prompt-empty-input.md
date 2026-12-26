@@ -1,6 +1,6 @@
 # SPEC-907 — the datatable: the prompt of the tags — an empty input shows the whole list again; Enter on an empty input cancels; the row `none`; Tab toggles (#907)
 
-Status: in grading, branch `issue-907` (from main `ebe5516d5`); the change built, its rows seen red on main, the head before round 1 `6384a629d`
+Status: grade 9 at round 1 (glm-5.4[1m]) on `73cd076a2`; its three findings (MINOR, text alone) fixed after the round; the chain of the end (the walk of the mutants, the full unit suite and the sweep under the lock, the three typechecks, the compare by name) runs on the head that lands; landing on main
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-907-tag-prompt-empty-input.md` beside this file. This file changes only when the

@@ -14,7 +14,9 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-3; Q-4 | MINOR | C-3 said the row `none` is offered on a narrowed list while the word "matches `none` (fuzzy, as a tag)"; the code matches the word as typed, case-sensitive: `non` offers the row and `Non`, `NON`, `nonE` do not. The rows pinned two other cases alone (`NONE`, `None`) | fixed after round 1, closed round 1 |
+| F-2 | 1 | none (the record) | MINOR | M-7 counts the copy of the file of the user 330 lines in its step 4 and 331 in its step 5: two counts (the newlines; the elements of the split), neither wrong, and the record did not say so | fixed after round 1, closed round 1 |
+| F-3 | 1 | none (the spec) | MINOR | The census row "The keys of a candidate the door reads" named `rg -n 'hashmap-get candidate' src/tlisp/core/completion/vertico.tlisp` as the source of its count 1 → 2; that search answers five lines on main and six at the head (every key read in the file): the count is of the keys `vertico-insert` reads | fixed after round 1, closed round 1 |
 
 ## Measured before round 1
 
@@ -261,9 +263,23 @@ taken 13:33:47) when the first probe ran; one file is not heavy and no lock was 
   the head (`measure-head-1.log`) labelled two steps wrong, and the second run is the one the record
   reads.
 
-## Round 1 — <date>
+- **M-12 — a correction of M-7, its steps 4 and 5 (round 1, F-2).** The copy of the file of the user is counted
+  two ways there: 330 LINES in step 4 (the newlines of the copy: `split("\n").length - 1`) and 331 in step 5 (the
+  elements of the split by the newline, the last of them empty). Both counts are true, before the write and after
+  it: the copy gained no line. The log prints both (`measure-head-b.txt`, its lines (b0) and (b9)).
 
-(not yet)
+## Round 1 — 2026-12-26
+
+- **Head:** `73cd076a2`, `docs(specs): the datatable — the spec of the prompt of the tags brought up to date at the head before round 1, and the measures of the record`. **Grader:** glm-5.4[1m] (headless, read only; `GRADE/907/round-1/grade.log`: start 15:20:04, end 15:24:53, exit 0; the prompt is the first of this piece: 635 lines).
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET — finding 1 MINOR; C-4 MET; C-5 MET; C-6 MET; C-7 MET; C-8 MET; C-9 MET; C-10 MET; C-11 MET; C-12 MET (record, M-8); C-13 MET (record, M-7); C-14 at 9. `GRADE: 9/10`. The grader wrote: "Nothing else was found against the code or the rows".
+- **Coach:** `none` (a round at the bar: the loop stops at the first 9).
+- **Classes:** the text of a criterion that said more than the code does (F-1); a count of a paper read two ways (F-2); a search named in a census for a count it does not give (F-3). Nothing in the code.
+- **Fix after round 1 (the tab):**
+  - F-1: C-3 says the row is offered "while the word being typed spells part of `none` as the word is typed (the row is no tag: the case counts)", and that a word in another case is a tag as typed. The rows follow: the row of the lists of the table takes `Non`, `NON`, `nonE`, `nOn` and `todo Non` among the words that offer no row; the row of the tags in another case takes `Non`, `NON` and `nonE`. The commits `97f4b73d3` (the rows) and `86fa372c6` (the criterion).
+  - F-2: the correction is the line M-12 above (a new line; M-7 is not reworded).
+  - F-3: the census of the spec names the body of `vertico-insert` as what gives its count, and the wider search with what it answers (five lines on main, six at the head). The commit `86fa372c6`.
+  - Two rows the tab had named for the walk of the end were added in the same change, each red on a copy of main (`logs/red-on-main-after-round-1.log`): the docstring of the command on its new rule (C-6: no row read it), and a hash typed before a word that is not the last (C-4: a member no row held). The file holds 38 rows; `logs/piece-10.log`: 38 pass.
+- **Tokens (bytes / 4):** prompt 17880, spec 7336, verdict 926, coach 0.
 
 ## Evidence (written once, at the end)
 
