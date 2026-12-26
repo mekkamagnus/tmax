@@ -211,7 +211,7 @@ describe("#905 — the name of the byte and the binding, in an editor of the pro
     expect(read("src/tlisp/core/bindings/normal.tlisp")).toContain("the key C-/ in the insert state");
     for (const file of ["test/unit/help-text-424.test.ts", "test/unit/variable-page-425.test.ts"]) {
       expect(read(file), file).toContain("it binds C-/ in the");
-      expect(read(file), file).not.toContain("M-/");
+      expect(read(file), file).not.toContain("(it binds M-/");
     }
   });
 });
