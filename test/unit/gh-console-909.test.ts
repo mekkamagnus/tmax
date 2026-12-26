@@ -51,6 +51,7 @@ case "\${1:-}" in
   long) i=1; while [ "$i" -le "$2" ]; do printf 'line %s\\n' "$i"; i=$((i + 1)); done ;;
   sleep) printf 'pid %s\\n' "$$"; sleep "$2"; printf 'slept\\n' ;;
   tree) sleep 60 & printf 'pid %s\\nchild %s\\n' "$$" "$!"; wait ;;
+  ask) read -r answer; printf 'answered:[%s]\\n' "$answer" ;;
   *) for a in "$@"; do printf 'arg:%s\\n' "$a"; done ;;
 esac
 `;
@@ -264,6 +265,11 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     await until((ls) => ls.includes('arg:"a'), "the output of gh under the line");
     expect(state().lines).toEqual(['pr  view "a b"', "arg:pr", "arg:view", 'arg:"a', 'arg:b"', ""]);
     expect(calls()).toEqual([["pr", "view", '"a', 'b"']]);
+    // blanks at the start of a line are not a word
+    evalTlisp('(progn (buffer-insert "  args lead") t)');
+    await press("Enter");
+    await until((ls) => ls.includes("arg:lead"), "the answer to the line with blanks at its start");
+    expect(calls()).toEqual([["pr", "view", '"a', 'b"'], ["args", "lead"]]);
   });
 
   test("C-2: a second line runs after the first, and its output is under its own line", { timeout: 60_000 }, async () => {
@@ -536,6 +542,12 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     await until((ls) => ls.includes("[exit 130]"), "the line of exit of the interrupted command");
     // the line of exit went in above the input: the cursor followed it down
     expect(state()).toMatchObject({ mode: "normal", process: "running", line: 3, column: 0 });
+  });
+
+  test("C-9: a command that asks a question reads nothing of the editor: it gets no answer and ends at once", { timeout: 60_000 }, async () => {
+    open();
+    await send("ask name?", 1);
+    expect(state().lines).toEqual(["ask name?", "answered:[]", ""]);
   });
 
   test("C-9: a line given while a command runs waits for it: the commands run one after the other, in the order of their lines", { timeout: 60_000 }, async () => {
