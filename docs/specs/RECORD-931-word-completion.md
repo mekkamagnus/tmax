@@ -21,7 +21,7 @@ their round.
 | F-5 | 1 | C-6 | MINOR | The comment of the row C-6 of `test/unit/completion-at-point-807.test.ts` said the character typed makes `alpha`; the line was `alphabet alpha` with the cursor at column 4, so it made `alphaa` and the word offered was `alphaabet`. The popup opened, and the row read nothing of what it offered | fixed after round 1, closed round 1 |
 | F-6 | 1 | none | MINOR | Four titles of the sections of `test/unit/word-completion-931.test.ts` numbered the criteria of the ORDER, not of the spec: (C-7) was C-6, (C-4) was C-7, (C-5) was C-8 and (C-6) was C-10 | fixed after round 1, closed round 1 |
 | F-7 | 1 | none (a line of the record, M-3) | MINOR | M-3 named each number of cost with the log AFTER the one that holds it | the correction is the line "M-3, corrected" below; nothing in the code |
-| F-8 | 1 | none (the census of the spec) | MINOR | The census said ONE helper stays in the module (`cap-lisp-buffer-p`); `cap-table-p` is new in the piece too and is not exported | fixed after round 1, closed round 1 (the commit `48663214d` of the census, `test(completion): two rows that pin a count …` is `d6812908b`; the census alone: `docs(specs): the census of the word completion says two helpers stay in the module`) |
+| F-8 | 1 | none (the census of the spec) | MINOR | The census said ONE helper stays in the module (`cap-lisp-buffer-p`); `cap-table-p` is new in the piece too and is not exported | fixed after round 1, closed round 1 (the commit `48663214d` of the census alone: `docs(specs): the census of the word completion says two helpers stay in the module`) |
 
 ## Measured before round 1
 
