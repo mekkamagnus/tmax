@@ -1,3 +1,5 @@
+# #909 — +onBufferKilled (who is told when a buffer of the editor is killed or removed: a console of comint ends with its buffer)
+# and +tellBuffersKilled (the private door the three doors by which a buffer leaves call: it is on the prototype).
 # Refrozen 107->109 (issue #298): +getClientLaunchDir/+setClientLaunchDir — the
 # #681 — the view of a terminal: + terminalViewFor, terminalViewShown, refreshTerminalView (the view of a terminal is live); the methods of the pieces before that were not in this file are written here as the editor has them.
 # client's launch directory (connect-frame handshake) feeds fikra's
@@ -97,6 +99,7 @@ migrateModeState
 minibufferViewFromTlisp
 normalizeKey
 notifyStateChange
+onBufferKilled
 onStateChange
 openFile
 openOrCreateFile
@@ -124,6 +127,7 @@ start
 stop
 switchBufferSilent
 switchWindow
+tellBuffersKilled
 terminalViewFor
 terminalViewShown
 tlispInterpreter

@@ -1,3 +1,4 @@
+# #909 — the GitHub console over gh: 506 -> 507 — comint-console (a console: a buffer of comint whose program is run once by each input line).
 # #811 piece 3 — the hook by which the agents report themselves: 500 -> 503 — agent-reports (the reports the
 # agents delivered through their hooks: one hashmap by terminal) and tmax-agent-hook-path (the place of the
 # hook script: extracted from the binary in compiled mode) and, at round 2, json-edit-file (a JSON file edited by
@@ -155,6 +156,7 @@ column-after-chars
 column-at-display-column
 column-before-chars
 comint-buffer-p
+comint-console
 comint-history-next
 comint-history-prev
 comint-kill
