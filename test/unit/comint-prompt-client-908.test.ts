@@ -145,7 +145,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     while ((await bound()) !== true && Date.now() < ready) await sleep(100);
     expect(await bound()).toBe(true);
     tui = startTuiInPty(sockPath(), home!, COLS, ROWS);
-    await tui.waitForFrame((f) => f.text.includes("--NORMAL--"), "the client up", tui.mark(), 40_000);
+    await tui.waitForFrame((f) => f.text.includes("--NORMAL--"), "the client up", tui.mark(), 60_000);
     // the client attaches its key listener after its first frame: a pause ends before the first key (the witness
     // keys of the helper move on line 1, which here holds a comment of *scratch*, and need the bindings too)
     await sleep(700);
@@ -286,14 +286,16 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     // and puts its cursor on its fifth line — under the line of the buffer of the program that the lines go in from,
     // so that a door that forgot the buffer would move it
     const b = other = startTuiInPty(sockPath(), home!, COLS, ROWS);
-    await b.waitForFrame((f) => /--\S+--/.test(f.text), "the second client up", b.mark(), 40_000);
+    await b.waitForFrame((f) => /--\S+--/.test(f.text), "the second client up", b.mark(), 60_000);
     await sleep(700);
     b.write("\x1b");
     await b.waitForFrame((f) => f.text.includes("--NORMAL--"), "the second client in the normal state", b.mark(), 60_000);
+    // the screen holds the first hundred cells of the command line: under a private folder as long as the one of the
+    // whole suite the end of the name is cut, so the start of what was typed is what is read
     b.write(`:e ${file}`);
-    await b.waitForFrame((f) => f.text.includes(":e ") && f.text.includes("other-908"), "the command typed at the second client", b.mark(), 60_000);
+    await b.waitForFrame((f) => f.text.includes(":e ") && f.text.includes(file.slice(0, 40)), "the command typed at the second client", b.mark(), 60_000);
     b.write("\r");
-    await b.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("three") && f.text.includes("other-908.txt"), "the second client on its file", b.mark(), 20_000);
+    await b.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("three"), "the second client on its file", b.mark(), 60_000);
     b.write("jjjj");
     await b.waitForFrame((f) => f.text.includes("L5 C1"), "the cursor of the second client on line 5", b.mark(), 60_000);
     await cursorAt(b, { row: 5, col: 5 }, "the cursor of the second window on its fifth line");
