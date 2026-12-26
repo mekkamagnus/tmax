@@ -143,15 +143,14 @@
     ;; what the caller is told: where the lines went, so that a cursor kept elsewhere follows
     (list first added)))
 
-;; A line the program of the buffer NAME wrote goes above the input of its buffer. The last
-;; text a program writes can have no line break (a prompt): it ends there, so it is a line of
-;; its own. Answers (the first line of the input before the line went in, the lines added): the
-;; lines of the buffer from that line on went down by the lines added. (The primitive comint-run
-;; gives each line to this.)
+;; A line the program of the buffer NAME wrote goes above the input of its buffer. TEXT ends with
+;; a line break: the primitive comint-run gives each piece of what the program writes so, the last
+;; one without a break of its own included (a prompt that never ends a line). Answers (the first
+;; line of the input before the line went in, the lines added): the lines of the buffer from that
+;; line on went down by the lines added.
 (defun comint-output (name text)
-  "Put TEXT, a line the program of the buffer NAME wrote, into its buffer above the input line. Answer (the first line of the input before, the lines added): the lines of the buffer from that line on went down by the lines added."
-  (let ((whole (if (string-suffix-p "\n" text) text (concat text "\n"))))
-    (comint-in-buffer name (lambda () (comint-transcript-add whole)))))
+  "Put TEXT, a line the program of the buffer NAME wrote that ends with a line break, into its buffer above the input line. Answer (the first line of the input before, the lines added): the lines of the buffer from that line on went down by the lines added."
+  (comint-in-buffer name (lambda () (comint-transcript-add text))))
 
 ;; THE KEYS.
 
