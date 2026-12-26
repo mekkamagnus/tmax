@@ -649,6 +649,8 @@ describe("#900: measured in a real client — the list under the input before a 
     await client.takeKeys();
     await press(" ;", "M-x", (f) => /--M-X--/.test(f.text));
     await press("markdown-datatable", "the name of the view typed at M-x", (f) => /markdown-datatable/.test(f.text));
+    // the command asks which view to open (the saved views): the frame shows its prompt, and Enter with nothing typed opens the default view
+    await press("\r", "the prompt of the view", (f) => /^View: /m.test(f.text));
     await press("\r", "the view open", (f) => /\*Datatable\*/.test(f.text) && !/--M-X--/.test(f.text));
     return press("/", "the prompt of the filter", (f) => /^Match: /m.test(f.text));
   };
