@@ -52,6 +52,8 @@ case "\${1:-}" in
   sleep) printf 'pid %s\\n' "$$"; sleep "$2"; printf 'slept\\n' ;;
   tree) sleep 60 & printf 'pid %s\\nchild %s\\n' "$$" "$!"; wait ;;
   ask) read -r answer; printf 'answered:[%s]\\n' "$answer" ;;
+  late) trap '' HUP; printf 'first\\n'; sleep 0.5; printf 'late\\n'; exit 3 ;;
+  tailx) printf 'line\\n'; printf 'tail'; exit 3 ;;
   *) for a in "$@"; do printf 'arg:%s\\n' "$a"; done ;;
 esac
 `;
@@ -65,11 +67,12 @@ function removePrivate(path: string | undefined, prefix: string): void {
   rmSync(real, { recursive: true, force: true });
 }
 
-/** Every file under PATH, by its path relative to it. */
-function filesUnder(path: string, relative = ""): string[] {
+/** Every file under PATH, by its path relative to it; a folder whose name is in SKIP is not entered. */
+function filesUnder(path: string, relative = "", skip: readonly string[] = []): string[] {
   return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
     const name = relative === "" ? entry.name : `${relative}/${entry.name}`;
-    return entry.isDirectory() ? filesUnder(join(path, entry.name), name) : [name];
+    if (entry.isDirectory()) return skip.includes(entry.name) ? [] : filesUnder(join(path, entry.name), name, skip);
+    return [name];
   });
 }
 
@@ -231,6 +234,26 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     expect((evalTlisp("(buffer-list)") as string[]).filter((name) => name === NAME)).toHaveLength(1);
     // nothing ran: the stand-in received no call
     expect(calls()).toEqual([]);
+  });
+
+  test("C-1: no key is bound to gh: no binding of the table of the keys names it, no key of the keymap of comint, and no module of the core binds a key to it (a row that guards what must not change)", { timeout: 60_000 }, () => {
+    const table = evalTlisp("(key-bindings)") as string[][];
+    // the row proves its setup: the table holds bindings, among them one of the mode of comint, so a binding of gh would be seen
+    expect(table.length).toBeGreaterThan(100);
+    expect(table.some((row) => row[1] === "(comint-send-input)")).toBe(true);
+    expect(table.filter((row) => /\(gh\)/.test(row[1]!))).toEqual([]);
+    // the keymap of comint: its four keys, resolved in a buffer that has it, name the commands of comint
+    const shown = evalTlisp("(buffer-name)");
+    evalTlisp("(comint-mode)");
+    const forms = ["Enter", "M-p", "M-n", "C-c C-c"].map((key) => JSON.stringify(evalTlisp(`(key-binding-resolve "${key}")`)));
+    expect(forms.filter((form) => form.includes("(comint-"))).toHaveLength(4);
+    evalTlisp(`(buffer-switch "${shown}")`);
+    // the modules of the core: no line binds a key to gh, in a keymap or in the table
+    const core = join(import.meta.dir, "../../src/tlisp/core");
+    const lines = filesUnder(core).filter((name) => name.endsWith(".tlisp")).flatMap((name) => readFileSync(join(core, name), "utf8").split("\n"));
+    const bindings = lines.filter((line) => /keymap-set-key|\(key-bind /.test(line));
+    expect(bindings.length).toBeGreaterThan(100);
+    expect(bindings.filter((line) => /\(gh\)/.test(line))).toEqual([]);
   });
 
   test("C-1: gh is a command of the editor: it has its page, and the status line says where its commands run", { timeout: 60_000 }, () => {
@@ -424,29 +447,55 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     expect(calls()).toEqual([["args", "one"], ["args", "two"]]);
   });
 
-  test("C-7: the history is kept for the session only: after lines were sent and recalled, the private HOME holds no file it did not hold before", { timeout: 60_000 }, async () => {
+  test("C-7: the history is kept for the session only: after lines were sent and recalled, the private HOME and the folder of the editor hold no file they did not hold, and no file of a history is born under the temp folder", { timeout: 60_000 }, async () => {
     const before = filesUnder(home!).sort();
     expect(before).toContain("bin/gh");
+    // the folder of the editor (the worktree: its two heavy folders are not entered) and the names under the temp
+    // folder of the run, where other runs make folders of their own: only a name that says a history is refused
+    const editorFiles = (): string[] => filesUnder(process.cwd(), "", ["node_modules", ".git"]).sort();
+    const editorBefore = editorFiles();
+    expect(editorBefore.length).toBeGreaterThan(50);
+    const tempBefore = new Set(readdirSync(tmpdir()));
     open();
     await send("issue list");
     await press("M-p");
     await press("M-n");
     await sleep(300);
     expect(filesUnder(home!).sort()).toEqual([...before, "calls.log"].sort());
+    expect(editorFiles()).toEqual(editorBefore);
+    const born = readdirSync(tmpdir()).filter((name) => !tempBefore.has(name));
+    expect(born.filter((name) => /history|comint|gh/i.test(name))).toEqual([]);
   });
 
   // ── C-8: a buffer of another mode is as before ──────────────────────────
-  test("C-8: in a buffer of a file Enter in the insert state is a newline, as before", { timeout: 60_000 }, async () => {
+  test("C-8: in a buffer with no file Enter in the insert state is a newline, as before", { timeout: 60_000 }, async () => {
     evalTlisp('(progn (editor-set-mode "insert") (cursor-move 1 6) t)');
     await press("Enter");
     expect(state()).toMatchObject({ buffer: "test", mode: "insert", line: 2, column: 0, lines: ["first", "second", "", "third", ""] });
   });
 
-  test("C-8: in a buffer of a file M-p and M-n are bound to nothing, as before", { timeout: 60_000 }, async () => {
+  test("C-8: in a buffer with no file M-p and M-n are bound to nothing, as before", { timeout: 60_000 }, async () => {
     await press("M-p");
     expect(status()).toBe("Unbound key: M-p");
     await press("M-n");
     expect(status()).toBe("Unbound key: M-n");
+  });
+
+  test("C-8: in a buffer opened from a file, in the major mode of its file, Enter in the insert state is a newline and M-p and M-n are bound to nothing, as before", { timeout: 60_000 }, async () => {
+    openFile(join(repo!, "notes.txt"));
+    const opened = state();
+    // the row proves its setup: the buffer has a file, a major mode that is not the one of comint, and two lines
+    expect(opened.majorMode).not.toBe("comint-mode");
+    expect(opened.majorMode.length).toBeGreaterThan(0);
+    expect(opened.lines).toEqual(["one", ""]);
+    evalTlisp('(progn (editor-set-mode "insert") (cursor-move 0 4) t)');
+    await press("Enter");
+    expect(state()).toMatchObject({ buffer: opened.buffer, majorMode: opened.majorMode, mode: "insert", line: 1, column: 0, lines: ["one", "", ""] });
+    // in the insert state an unbound key is said so (the row of C-7 of #908 reads the same words)
+    await press("M-p");
+    expect(status()).toBe("Unbound key in insert mode: M-p");
+    await press("M-n");
+    expect(status()).toBe("Unbound key in insert mode: M-n");
   });
 
   // ── C-9: a command that runs: its end, its order ────────────────────────
@@ -578,6 +627,58 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     expect(calls()).toEqual([["args", "back"]]);
   });
 
+  test("C-9: a line and an exit that come after comint-kill land nowhere: the buffer, which stays, gains no line and no line of exit", { timeout: 60_000 }, async () => {
+    open();
+    await send("late", 1);
+    expect(state().lines).toEqual(["late", "first", ""]);
+    // the row proves its setup: the command is running and will write a line and end with 3 half a second after its first
+    expect(state().process).toBe("running");
+    evalTlisp(`(comint-kill "${NAME}")`);
+    await sleep(2500);
+    expect(state().lines).toEqual(["late", "first", ""]);
+    expect(evalTlisp("(comint-list)")).toEqual([]);
+  });
+
+  test("C-9: the same, and a second M-x gh before the end: the new console holds its input line alone", { timeout: 60_000 }, async () => {
+    open();
+    await send("late", 1);
+    evalTlisp(`(comint-kill "${NAME}")`);
+    open();
+    expect(state().lines).toEqual([""]);
+    await sleep(2500);
+    expect(state().lines).toEqual([""]);
+    expect(evalTlisp("(comint-list)")).toEqual([NAME]);
+  });
+
+  test("C-5: a last text with no end of line is a line of its own under the lines before it, and the line of exit follows it", { timeout: 60_000 }, async () => {
+    open();
+    await send("tailx", 3);
+    expect(state().lines).toEqual(["tailx", "line", "tail", "[exit 3]", ""]);
+  });
+
+  test("C-10: a console opened again under the name of one whose command runs ends that command and the process it started, and a line then answers once", { timeout: 60_000 }, async () => {
+    const standIn = join(home!, "bin", "gh");
+    evalTlisp(`(comint-console "${standIn}" (list) "*c909-x*" "${repo}")`);
+    evalTlisp('(comint-send "*c909-x*" "tree\\n")');
+    const deadline = Date.now() + 15_000;
+    while (hiddenLinesOf("*c909-x*").length < 3 && Date.now() < deadline) await sleep(25);
+    const held = hiddenLinesOf("*c909-x*");
+    const own = numberAfter(held[0], "pid");
+    const child = numberAfter(held[1], "child");
+    expect(alive(own) && alive(child)).toBe(true);
+    evalTlisp(`(comint-console "${standIn}" (list) "*c909-x*" "${repo}")`);
+    const ended = Date.now() + 10_000;
+    while ((alive(own) || alive(child)) && Date.now() < ended) await sleep(25);
+    expect(alive(own) && alive(child)).toBe(false);
+    expect(evalTlisp("(comint-list)")).toEqual(["*c909-x*"]);
+    evalTlisp('(comint-send "*c909-x*" "args once\\n")');
+    const answered = Date.now() + 15_000;
+    while (!hiddenLinesOf("*c909-x*").includes("arg:once") && Date.now() < answered) await sleep(25);
+    await sleep(300);
+    expect(hiddenLinesOf("*c909-x*").filter((line) => line === "arg:once")).toHaveLength(1);
+    expect(calls()).toEqual([["tree"], ["args", "once"]]);
+  });
+
   test("C-9: comint-kill ends the command that runs, the lines that waited, and forgets the console; Enter in its buffer then sends nothing", { timeout: 60_000 }, async () => {
     open();
     await send("tree", 2);
@@ -664,7 +765,7 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
   });
 
   // ── C-10: the primitive ─────────────────────────────────────────────────
-  test("C-10: the primitive comint-console takes a program, a list of strings, a buffer and a folder: a wrong count or a wrong type is refused, and nothing is started and no buffer is made", { timeout: 60_000 }, () => {
+  test("C-10: the primitive comint-console takes a program, a list of strings, a buffer and a folder: a wrong count, a wrong type or a folder that is not there is refused, and nothing is started and no buffer is made", { timeout: 60_000 }, () => {
     const dir = `"${repo}"`;
     const before = evalTlisp("(buffer-list)");
     const refused = (code: string): string => String(either(code).left?.message);
@@ -676,6 +777,9 @@ describe("#909 — a GitHub console over gh: M-x gh opens *gh* on comint; Enter 
     expect(refused(`(comint-console "gh" (list 1) "${NAME}" ${dir})`)).toBe("comint-console requires a string for element 1 of its list");
     expect(refused(`(comint-console "gh" (list) 5 ${dir})`)).toBe("comint-console requires a string for argument at position 3");
     expect(refused(`(comint-console "gh" (list) "${NAME}" 5)`)).toBe("comint-console requires a string for argument at position 4");
+    // a folder that is not there, and a file where a folder is asked: refused before anything is made
+    expect(refused(`(comint-console "gh" (list) "${NAME}" "${join(repo!, "no-such-folder")}")`)).toBe(`comint-console requires a folder for argument at position 4: ${join(repo!, "no-such-folder")} is not a folder`);
+    expect(refused(`(comint-console "gh" (list) "${NAME}" "${join(repo!, "notes.txt")}")`)).toBe(`comint-console requires a folder for argument at position 4: ${join(repo!, "notes.txt")} is not a folder`);
     expect(evalTlisp("(buffer-list)")).toEqual(before);
     expect(evalTlisp("(comint-list)")).toEqual([]);
     expect(calls()).toEqual([]);
