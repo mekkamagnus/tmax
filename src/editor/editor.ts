@@ -359,6 +359,8 @@ export class Editor {
   // pattern. Read by T-Lisp via the `client-launch-dir` primitive for
   // client-context root resolution (fikra threads).
   private clientLaunchDir: string | undefined;
+  /** #908: set by the daemon: the cursors of its frames follow lines written above them (none in an editor of a process). */
+  private linesMovedFollow: ((bufferName: string, fromLine: number, lines: number) => void) | undefined;
   private lspClient: LSPClient;  // LSP client for language server integration (US-3.1.1)
   keymapSync: KeymapSync;  // Bridge layer for T-Lisp keymap integration (US-0.4.1)
   private currentInitFile: string = '';  // Path to current init file (SPEC-025)
@@ -696,6 +698,7 @@ export class Editor {
       // #298: the connected client's launch dir — same transient-runtime-
       // state rationale as spacePressed (read via `client-launch-dir`).
       getClientLaunchDir: () => editor.getClientLaunchDir(),
+      linesMoved: (...args) => editor.linesMovedFollow?.(...args),
       get operations() {
         return {
           saveFile: (filename?: string) => editor.saveFile(filename),
@@ -3625,6 +3628,11 @@ export class Editor {
   /** #298: record the connecting client's launch directory. */
   setClientLaunchDir(dir: string | undefined): void {
     this.clientLaunchDir = dir;
+  }
+
+  /** #908: the daemon gives the function its frames follow with (`EditorAPIContext.linesMoved`); an editor of a process has none. */
+  setLinesMovedFollow(follow: ((bufferName: string, fromLine: number, lines: number) => void) | undefined): void {
+    this.linesMovedFollow = follow;
   }
 
   /**

@@ -2597,20 +2597,26 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           ctx.access,
           cm,
           (name: string) => {
-            // createBuffer: create a buffer with the given name via T-Lisp
-            ctx.evalTlisp?.(`(buffer-create "${literal(name)}")`);
+            // createBuffer: the buffer is made by the module of comint, which puts it in its
+            // major mode with its keymap (editor/commands/comint, loaded with the bindings).
+            ctx.evalTlisp?.(`(editor/commands/comint/comint-buffer-open "${literal(name)}")`);
           },
           (name: string, text: string) => {
-            // appendToBuffer: switch to the buffer, append the text at its
-            // end, switch back. `buffer-append` adds to the current buffer.
-            // (The form used `goto-char` and `buffer-end`, which do not exist:
-            // every line of output failed, and nothing showed it.)
-            const escaped = literal(text);
+            // appendToBuffer: the line goes into the buffer of the program through the module
+            // of comint, above its input line. What the buffer is and where a line goes in it
+            // is the module's; this only hands the text over.
             // RFC-043, Phase 1, item 9: the output of a process is a callback.
             // An error T-Lisp did not handle goes through the one door.
-            reportCallbackResult(ctx.reportCallbackError, ctx.evalTlisp?.(
-              `(let ((cb (buffer-name))) (buffer-switch "${literal(name)}") (buffer-append "${escaped}") (if (not (string= cb "${literal(name)}")) (buffer-switch cb)))`,
-            ));
+            const answer = ctx.evalTlisp?.(
+              `(editor/commands/comint/comint-output "${literal(name)}" "${literal(text)}")`,
+            );
+            reportCallbackResult(ctx.reportCallbackError, answer);
+            // #908: the module answers where the lines went, (the first line of the input, the lines
+            // added): the cursor of the editor followed in the module; the cursors of the frames of
+            // the daemon follow here, since a frame keeps its own cursor.
+            const moved = answer !== undefined && !Either.isLeft(answer) ? answer.right : undefined;
+            const facts = moved !== undefined && moved.type === "list" && Array.isArray(moved.value) ? moved.value : undefined;
+            if (facts !== undefined && facts.length === 2) ctx.linesMoved?.(name, Number(facts[0]!.value), Number(facts[1]!.value));
           },
           () => {
             // Get current buffer name via T-Lisp (the interpreter knows)

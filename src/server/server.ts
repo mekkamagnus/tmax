@@ -364,11 +364,15 @@ export class TmaxServer {
     if (editor) {
       // Embedded mode: reuse an existing Editor instance
       this.editor = editor;
+      this.editor.setLinesMovedFollow((name, from, lines) => this.framesFollowLines(name, from, lines));
     } else {
       // Daemon mode: create a fresh Editor instance
       const terminal = new TerminalIOImpl(true); // dev mode for server
       const filesystem = new FileSystemImpl();
       this.editor = new Editor(terminal, filesystem);
+      // #908: a frame keeps its own cursor, and a line a program writes into its buffer (a callback) moves no
+      // frame's cursor by itself: the frames follow through this door.
+      this.editor.setLinesMovedFollow((name, from, lines) => this.framesFollowLines(name, from, lines));
 
       // #807 piece 2: a popup that was set in the model with NO KEY IN FLIGHT (the completion trigger's
       // pause, a timer) reaches no frame by itself — `frameToEditorState` reads `frame.atPointPopup`,
@@ -1277,6 +1281,21 @@ export class TmaxServer {
     frame.cursorFocus = state.cursorFocus ?? 'buffer';
     frame.lastActivity = new Date();
     this.markFrameSync(frame.id, 'editor-to-frame');
+  }
+
+  /**
+   * #908: LINES lines were written into the buffer NAME above its line FROM, so every line of that buffer
+   * from FROM on went down by LINES. A frame is the keeper of its own cursor: each frame that shows that
+   * buffer with its cursor on one of the lines that went down moves its cursor with them (the same line of
+   * text, the same column); the view follows the cursor as it draws. A frame that shows another buffer, or
+   * whose cursor is on a line above FROM, is not touched.
+   */
+  private framesFollowLines(name: string, from: number, lines: number): void {
+    if (!Number.isInteger(lines) || lines <= 0 || !Number.isInteger(from) || from < 0) return;
+    for (const frame of this.frames.values()) {
+      if (frame.currentBufferName !== name || frame.cursorPosition.line < from) continue;
+      frame.cursorPosition = { line: frame.cursorPosition.line + lines, column: frame.cursorPosition.column };
+    }
   }
 
   /**

@@ -131,6 +131,13 @@ export interface EditorAPIContext {
    * `client-launch-dir` primitive for client-context root resolution.
    */
   getClientLaunchDir?: () => string | undefined;
+  /**
+   * #908: LINES lines were written into the buffer BUFFER-NAME above its line FROM-LINE, so every line from
+   * FROM-LINE on went down by LINES. A cursor that is in that buffer on one of those lines goes down with
+   * them, its column the same. The daemon moves the cursors of its frames (a frame keeps its own cursor, and
+   * a change made by a callback reaches no frame by itself); an editor with no frame answers nothing.
+   */
+  linesMoved?: (bufferName: string, fromLine: number, lines: number) => void;
 
   // Typed runtime service callbacks (formerly underscored escape hatches) -----
   /** Evaluate a T-Lisp expression against the editor's interpreter. */

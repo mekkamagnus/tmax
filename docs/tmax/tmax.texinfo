@@ -923,6 +923,7 @@ language-specific key bindings and commands.
 * Mode Detection::         How tmax chooses a mode automatically.
 * Buffers of the Tools::   The modes of the buffers that open on no file.
 * The Buffer of the REPL::  The live prompt of T-Lisp.
+* The Prompt Buffer of a Program::  The buffer of Python or of Node: Enter sends, M-p recalls.
 * Pages of Help::           The page of help, its source, helpgrep, Info, a man page.
 * Minor Modes::            Optional behaviors layered on a major mode.
 @end menu
@@ -1890,6 +1891,79 @@ so: @kbd{M-:} and @kbd{SPC e e} echo a long value on one line of the
 status line.  The lines of such a value are lines of the buffer like the
 others: @kbd{C-l} removes them, and a workspace saves them.
 
+@node The Prompt Buffer of a Program
+@section The Prompt Buffer of a Program
+@cindex comint
+@cindex comint-mode
+@cindex Python REPL
+@cindex run-python
+@cindex run-node
+
+@kbd{M-x} @code{run-python} starts Python and shows its buffer,
+@code{*python-repl*}; @kbd{M-x} @code{run-node} starts Node.js and shows
+its buffer, @code{*node-repl*}.  A buffer of a program is in the major
+mode @code{comint-mode}.  The editor is then in the insert state, the
+cursor on the input line: the last line of the buffer, empty when the
+buffer opens.  What you type goes on the input line, and @kbd{RET} sends
+it to the program.  What the program writes goes into the buffer above
+the input line, and the cursor stays on the input line, after what you
+typed.  The lines above the input are the transcript: what the program
+wrote and the inputs you sent.  A line of the transcript keeps its text:
+a command that would change one is refused, and the status line gives
+the reason.  What was sent never comes back with @kbd{u}.  @kbd{M-x}
+@code{comint-mode} puts the buffer that is current in this mode.
+
+Node.js started with no file is not a REPL on the pipe the editor gives
+it: its buffer stays empty.
+
+With Python the prompt @samp{>>> } does not reach the buffer before the
+first interrupt: the inputs you sent and the answers of Python stand
+alone, and the prompts held back arrive on one line with the first line
+of a traceback.  A block of Python (a @code{for}, a @code{def}) runs
+after a line with nothing on it reaches it; on an empty input line
+@kbd{RET} sends nothing, and @kbd{C-c C-c} ends the block without running
+it.  A block is written as one line, or on several lines with
+@kbd{C-j} and sent whole.
+
+The keys in the normal state:
+
+@table @kbd
+@item RET
+With the cursor on a line of the transcript, put a copy of that line at
+the input line, the cursor on the input (@code{comint-copy-input}):
+nothing is sent.  With the cursor on the input, the input is sent.
+@item M-p
+Put at the input line the input before the one shown, from the history
+of the inputs of the buffer (@code{comint-prev-input}), and go to the
+input line.  Before the first input nothing changes.
+@item M-n
+Put at the input line the input after the one shown, from the same
+history (@code{comint-next-input}); after the last input, the input
+typed before the first @kbd{M-p} comes back, then nothing changes.
+@item @kbd{C-c C-c}
+Interrupt the program (@code{comint-interrupt}): with Python,
+@samp{KeyboardInterrupt} is written in the buffer and the program goes
+on.
+@end table
+
+The keys in the @code{insert} state:
+
+@table @kbd
+@item RET
+Send the input to the program (@code{comint-send-input}): the input
+becomes a line of the transcript, the answer of the program is written
+under it, and a new empty input line opens with the cursor at its start.
+An empty input sends nothing.  When the program has exited nothing is
+sent and the status line says so.
+@item C-j
+Add a line to the input (@code{buffer-insert}).  A line the program
+writes goes above the input, whatever was typed on it.
+@end table
+
+@kbd{M-p}, @kbd{M-n} and @kbd{C-c C-c} act in the insert state too.
+@kbd{ESC} goes to the normal state, as in any buffer; @kbd{G} then
+@kbd{A} come back to the end of the input line.
+
 @node Pages of Help
 @section The Modes of the Pages of Help
 @cindex help
@@ -2182,18 +2256,14 @@ Yasnippet-style template expansion: type a trigger and @kbd{Tab} expands it into
 a multi-line template with @code{$1}/@code{@{1:default@}} fill-in fields and a
 @code{$0} final position.  Templates are plain-text files under
 @file{~/.config/tmax/snippets/<mode>/}.
-@item comint-mode
-@cindex comint-mode
-A generalized command interpreter for running REPLs and build tools
-(@code{run-node}, @code{run-python}, @dots{}) in an editor buffer, with an
-input/edit region at the bottom, accumulating output above, and @kbd{M-p}/
-@kbd{M-n} history.
 @end table
 
 Separately, @code{terminal-mode} runs a full PTY-backed interactive shell
 (@code{(shell)}), and @code{project-mode} adds project-root detection and
 project-wide file search/dired commands (@kbd{SPC p f}, @kbd{SPC p s},
-@kbd{SPC p d}).
+@kbd{SPC p d}).  The buffer of a program started with @code{run-python}
+or @code{run-node} has a mode of its own, @code{comint-mode}, told with
+its keys in @ref{The Prompt Buffer of a Program}.
 
 @c ============================================================
 @node Key Bindings

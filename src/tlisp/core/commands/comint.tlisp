@@ -1,10 +1,22 @@
 (defmodule editor/commands/comint
-  (export run-node run-python comint-send-input comint-interrupt comint-eof
-          comint-prev-input comint-next-input)
+  (export run-node run-python comint-mode comint-send-input comint-copy-input comint-interrupt comint-eof
+          comint-prev-input comint-next-input comint-buffer-open comint-output)
 
 ;; comint.tlisp — Command-interpreter commands (#165, SPEC-099)
 ;; Comint buffers are normal editor buffers with a running subprocess.
 ;; Output accumulates; input is typed at the bottom; RET sends to stdin.
+;;
+;; A buffer of comint is a prompt buffer (#908), in the major mode comint-mode. Its lines up to
+;; `buffer-fixed-lines` are the transcript: what the program wrote and the inputs sent, and a
+;; change of them is refused. The lines from there to the last are the input. The keys of the
+;; mode are bound in the keymap `comint' of the buffer (the two states), save Enter in the
+;; insert state, which the handler of that state takes before it asks any keymap and gives to
+;; a binding of the major mode in the table of the editor.
+;;
+;; The primitive comint-run makes the buffer of a program through comint-buffer-open, and
+;; gives each line the program writes to comint-output.
+
+(defvar comint-keymap nil)
 
 ;; #500: the two commands share this. With FILE the program runs the file in a
 ;; comint buffer named after it (`*LABEL:NAME*`, the name of the file without its
@@ -14,6 +26,7 @@
 ;; from the home folder: the program itself would not read `~`. Without FILE the
 ;; program starts with REPL-ARGS in the buffer REPL-BUFFER.
 ;; A file that is not on the disk is refused: a mistyped path starts nothing.
+;; The buffer opens in the insert state, the cursor on its input line.
 (defun comint-run-program (label program repl-args repl-buffer file)
   (if file
     (let ((path (file-realpath file)))
@@ -24,9 +37,11 @@
         (let ((buf (concat "*" label ":" (last (string-split path "/")) "*")))
           (comint-run program (list path) buf)
           (buffer-switch buf)
+          (comint-at-input)
           (message (concat label ": " buf)))))
     (let ((buf (comint-run program repl-args repl-buffer)))
       (buffer-switch buf)
+      (comint-at-input)
       (message (concat label ": " buf)))))
 
 (defun run-node (&optional file)
@@ -39,46 +54,202 @@
   (interactive)
   (comint-run-program "python" "python3" (list "-i") "*python-repl*" file))
 
-(defun comint-send-input ()
-  "Send the current line to the comint process."
-  (let ((line (buffer-line (cursor-line))))
-    (if (comint-buffer-p (buffer-name))
+;; THE MODE. The keymap of every buffer of comint is made once and attached to each by its name.
+
+;; The keymap of the buffers of comint, made at its first use.
+(defun comint-ensure-keymap ()
+  (if comint-keymap
+      nil
       (progn
-        (comint-send (buffer-name) (concat line "\n"))
-        (insert-newline))
-      (message "Not a comint buffer"))))
+        (setq comint-keymap (editor/keymaps/keymap-init "comint"))
+        (editor/keymaps/keymap-set-key comint-keymap "Enter" "(comint-copy-input)")
+        (editor/keymaps/keymap-set-key comint-keymap "M-p" "(comint-prev-input)")
+        (editor/keymaps/keymap-set-key comint-keymap "M-n" "(comint-next-input)")
+        (editor/keymaps/keymap-set-key comint-keymap "C-c C-c" "(comint-interrupt)"))))
+
+(defun comint-mode ()
+  "Switch the buffer that is current to the major mode comint-mode, with the keys of a buffer of comint."
+  (interactive)
+  (comint-ensure-keymap)
+  (editor/keymaps/buffer-set-keymap (buffer-name) comint-keymap)
+  (major-mode-set "comint-mode"))
+
+;; Runs THUNK with the buffer NAME the current one. The buffer that was shown is shown again
+;; when it ends, whatever happens, its cursor and its view where they were.
+(defun comint-in-buffer (name thunk)
+  (if (string= (buffer-name) name)
+      (funcall thunk)
+      (let ((shown (buffer-name)) (line (cursor-line)) (column (cursor-column))
+            (top (viewport-top-get)) (left (viewport-left-get)))
+        (unwind-protect
+          (progn (buffer-switch-silent name) (funcall thunk))
+          (progn (buffer-switch-silent shown) (cursor-move line column)
+                 (viewport-top-set top) (viewport-left-set left))))))
+
+;; The buffer NAME is made for a program of comint: empty, in the major mode comint-mode. The
+;; buffer that was shown stays the one shown. (The primitive comint-run calls this.)
+(defun comint-buffer-open (name)
+  "Make the buffer NAME for a program of comint: empty, in the major mode comint-mode. The buffer shown stays the one shown."
+  (buffer-create name)
+  (comint-in-buffer name comint-mode))
+
+;; THE BUFFER. The last line of the buffer, and the first line of the input: the count of the
+;; fixed lines of the buffer, since the lines above the input are the transcript.
+(defun comint-last-line () (- (buffer-line-count) 1))
+
+(defun comint-input-text ()
+  (buffer-get-range (buffer-fixed-lines) 0 (comint-last-line) (length (buffer-line (comint-last-line)))))
+
+;; The cursor goes to the input line: at its end in the insert state, on its last character in
+;; the normal state (at its start when it is empty).
+(defun comint-cursor-at-input ()
+  (let ((end (length (buffer-line (comint-last-line)))))
+    (cursor-move (comint-last-line) (if (and (= (editor-mode) "normal") (> end 0)) (- end 1) end))))
+
+;; The editor is in the insert state, the cursor at the end of the input line. (run-python,
+;; run-node call this after the buffer is shown.)
+(defun comint-at-input ()
+  (editor-set-mode "insert")
+  (cursor-move (comint-last-line) (length (buffer-line (comint-last-line)))))
+
+;; The input is replaced by TEXT. The cursor goes to the input line.
+(defun comint-put-input (text)
+  (if (not (string= (comint-input-text) ""))
+      (buffer-delete-range (buffer-fixed-lines) 0 (comint-last-line) (length (buffer-line (comint-last-line)))))
+  (if (string= text "")
+      nil
+      (buffer-insert-at-position (buffer-fixed-lines) 0 text))
+  (comint-cursor-at-input))
+
+;; TEXT, a whole line (it ends with a line break), goes into the buffer that is current above
+;; its input, and becomes a line of the transcript. The cursor follows when it is in the input:
+;; its column is the same and its line goes down by the lines added; on the transcript it stays.
+;; What the program wrote never comes back with u: the history of the undo begins anew.
+(defun comint-transcript-add (text)
+  (let ((first (buffer-fixed-lines))
+        (added (- (length (string-split text "\n")) 1))
+        (line (cursor-line)) (column (cursor-column)))
+    ;; The rule of the fixed lines refuses text at the start of the first line of the input
+    ;; when lines are fixed; at the end of the line above it only a line break can go in, and
+    ;; lines follow it: so the line is added there, after the break.
+    (if (= first 0)
+        (buffer-insert-at-position 0 0 text)
+        (buffer-insert-at-position (- first 1) (length (buffer-line (- first 1)))
+                                   (concat "\n" (substring text 0 (- (length text) 1)))))
+    (buffer-set-fixed-lines (+ first added))
+    ;; the insert puts the cursor at the end of the text it wrote: it goes back to where it was
+    (cursor-move (+ line (if (>= line first) added 0)) column)
+    (undo-history-forget)
+    ;; what the caller is told: where the lines went, so that a cursor kept elsewhere follows
+    (list first added)))
+
+;; A line the program of the buffer NAME wrote goes above the input of its buffer. The last
+;; text a program writes can have no line break (a prompt): it ends there, so it is a line of
+;; its own. Answers (the first line of the input before the line went in, the lines added): the
+;; lines of the buffer from that line on went down by the lines added. (The primitive comint-run
+;; gives each line to this.)
+(defun comint-output (name text)
+  "Put TEXT, a line the program of the buffer NAME wrote, into its buffer above the input line. Answer (the first line of the input before, the lines added): the lines of the buffer from that line on went down by the lines added."
+  (let ((whole (if (string-suffix-p "\n" text) text (concat text "\n"))))
+    (comint-in-buffer name (lambda () (comint-transcript-add whole)))))
+
+;; THE KEYS.
+
+(defvar comint-not-comint "Not a comint buffer")
+(defvar comint-program-exited "The program of this buffer has exited: nothing was sent")
+
+;; INPUT is sent with a line break. It becomes a line of the transcript, an empty input line
+;; opens under it with the cursor at its start, and the editor is in the state it was in.
+(defun comint-send-line (input)
+  (let ((state (editor-mode)))
+    (unwind-protect
+      (progn
+        ;; the visit of the typing ends before the input is a line of the transcript
+        (if (string= state "insert") (editor-set-mode "normal"))
+        (comint-send (buffer-name) (concat input "\n"))
+        (buffer-insert-at-position (comint-last-line) (length (buffer-line (comint-last-line))) "\n")
+        (buffer-set-fixed-lines (- (buffer-line-count) 1))
+        (comint-draft-forget)
+        (undo-history-forget))
+      (progn
+        (if (string= state "insert") (editor-set-mode "insert"))
+        (cursor-move (comint-last-line) 0)))))
+
+(defun comint-send-input ()
+  "Send the input line of this buffer to its program with a line break: the input becomes a line of the transcript, an empty input line opens under it, and the cursor is at its start. An empty input sends nothing. When the program has exited nothing is sent and the status line says so."
+  (if (not (comint-buffer-p (buffer-name)))
+      (message comint-not-comint)
+      (let ((input (comint-input-text)))
+        (if (string= input "")
+            (comint-cursor-at-input)
+            (if (string= (comint-process-status (buffer-name)) "running")
+                (comint-send-line input)
+                (progn (comint-cursor-at-input) (editor-set-status comint-program-exited)))))))
+
+(defun comint-copy-input ()
+  "In the normal state of a buffer of comint: with the cursor on a line of the transcript, put a copy of that line at the input line, the cursor on the input, and send nothing; with the cursor on the input, send the input."
+  (if (not (comint-buffer-p (buffer-name)))
+      (message comint-not-comint)
+      (if (< (cursor-line) (buffer-fixed-lines))
+          (comint-put-input (buffer-line (cursor-line)))
+          (comint-send-input))))
+
+;; THE HISTORY. The input typed before the first M-p is kept here by the name of the buffer,
+;; and comes back with M-n after the last input of the history.
+(defvar comint-drafts (hashmap))
+
+(defun comint-draft-keep (text)
+  (keymap-mutable-set! comint-drafts (buffer-name) (list text)))
+
+(defun comint-draft-forget ()
+  (keymap-mutable-set! comint-drafts (buffer-name) nil))
+
+;; M-p: the input before the one at the input replaces it. The input that was there is kept
+;; when none was kept yet. Before the first input of the history nothing changes.
+(defun comint-prev-input ()
+  "Put at the input line the input before the one shown, from the history of this buffer, and go to the input line. The input typed before is kept and comes back with M-n after the last one."
+  (if (not (comint-buffer-p (buffer-name)))
+      (message comint-not-comint)
+      (let ((typed (comint-input-text)) (prev (comint-history-prev)))
+        (if prev
+            (progn
+              (if (hashmap-get comint-drafts (buffer-name)) nil (comint-draft-keep typed))
+              (comint-put-input prev))))))
+
+;; M-n: the input after the one at the input replaces it; after the last input of the history
+;; the input typed before the first M-p comes back. When no input is kept nothing changes.
+(defun comint-next-input ()
+  "Put at the input line the input after the one shown, from the history of this buffer; after the last input, the input typed before the first M-p. Go to the input line."
+  (if (not (comint-buffer-p (buffer-name)))
+      (message comint-not-comint)
+      (let ((kept (hashmap-get comint-drafts (buffer-name))))
+        (if kept
+            (let ((next (comint-history-next)))
+              (if next
+                  (comint-put-input next)
+                  (progn (comint-put-input (car kept)) (comint-draft-forget))))))))
 
 (defun comint-interrupt ()
   "Send SIGINT to the comint process."
   (if (comint-buffer-p (buffer-name))
-    (comint-signal (buffer-name) "SIGINT")
-    (message "Not a comint buffer")))
+      (comint-signal (buffer-name) "SIGINT")
+      (message "Not a comint buffer")))
 
 (defun comint-eof ()
   "Send EOF (C-d) to the comint process."
   (if (comint-buffer-p (buffer-name))
-    (comint-send (buffer-name) "\x04")
-    (message "Not a comint buffer")))
+      (comint-send (buffer-name) "\x04")
+      (message "Not a comint buffer")))
 
-(defun comint-prev-input ()
-  "Cycle to previous input (M-p)."
-  (let ((prev (comint-history-prev)))
-    (if prev
-      (progn
-        (cursor-move (cursor-line) 0)
-        (buffer-delete-range (cursor-line) 0 (cursor-line) (vim-line-length (cursor-line)))
-        (buffer-insert prev))
-      nil)))
-
-(defun comint-next-input ()
-  "Cycle to next input (M-n)."
-  (let ((next (comint-history-next)))
-    (if next
-      (progn
-        (cursor-move (cursor-line) 0)
-        (buffer-delete-range (cursor-line) 0 (cursor-line) (vim-line-length (cursor-line)))
-        (buffer-insert next))
-      nil)))
+(major-mode-register "comint-mode" '() nil)
+(major-mode-doc "comint-mode" "The prompt buffer of a program (run-python, run-node): Enter sends the input line to the program, M-p and M-n recall the inputs before and after, C-c C-c interrupts the program, and Enter in the normal state copies a line of the transcript to the input line. The lines the program writes go above the input line, and the cursor stays on the input.")
+;; Enter in the insert state sends: the handler of that state takes Enter before it asks any
+;; keymap, and gives it to a binding of the major mode in the table. In the normal state the
+;; keymap of the buffer binds Enter (comint-copy-input).
+(key-bind "Enter" "(comint-send-input)" "insert" "comint-mode")
+;; C-j adds a line to the input. With no binding of the mode in the table, the handler of a
+;; key gives C-j to Enter, which sends here (the way of tlisp-repl-mode).
+(key-bind "C-j" "(buffer-insert \"\\n\")" "insert" "comint-mode")
 
 (provide "comint")
 )

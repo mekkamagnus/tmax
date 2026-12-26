@@ -84,6 +84,7 @@ const MANUAL_LINES = readFileSync(join(REPO, "docs/tmax/tmax.texinfo"), "utf8").
 const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
   "agent-buffer-mode": ["agent-buffer"],
   backtrace: ["backtrace"],
+  "comint-mode": ["comint"],
   datatable: ["datatable"],
   dired: ["dired", "dired-delete-plan"],
   grep: ["grep-results"],

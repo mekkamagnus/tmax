@@ -8,6 +8,7 @@
 # Refrozen 110->111 (SPEC-420, issue #420): +viewToOrigin — another buffer comes
 # into the focused window: its view starts at its first line and column (the
 # scroll of the buffer shown before is not carried into it).
+# #908 (the prompt buffer of a program): +setLinesMovedFollow — the daemon gives the editor the function its frames follow with (a line a program writes above the cursor of a frame moves it).
 activateMajorModeForFile
 activeTerminalId
 adoptScratchIfEmpty
@@ -117,6 +118,7 @@ setCurrentBufferModified
 setCurrentMajorMode
 setEchoOnly
 setEditorState
+setLinesMovedFollow
 shellTerminals
 start
 stop
