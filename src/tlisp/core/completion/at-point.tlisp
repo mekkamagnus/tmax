@@ -5,13 +5,16 @@
           completion-at-point-table-reset completion-at-point-delay completion-at-point-delay-set
           completion-at-point-trigger-set completion-at-point-modes completion-at-point-modes-set
           completion-at-point-next completion-at-point-prev
-          completion-at-point-accept cap-source-callables cap-timer-fire cap-candidate-of cap-hide)
+          completion-at-point-accept cap-source-callables cap-source-words cap-timer-fire cap-candidate-of cap-hide)
 
 ;; at-point.tlisp --- #807 piece 2: the completion at point, in the popup at a point of the buffer (the
 ;; popup itself is piece 1: `popup-at-point-show`). T-Lisp decides WHAT the completion offers: the
-;; sources are pluggable (`completion-at-point-sources-set`), the default source is the table of the
-;; callables of the editor and of the names of the session (below), cached by the generation of the
-;; registry and by those names, the hits are ordered (the names that begin with
+;; sources are pluggable (`completion-at-point-sources-set`), and there are two. Outside the buffers of
+;; T-Lisp (a file of Markdown, a note, a file of text) the source of the words (`cap-source-words`, #931)
+;; answers: the words already written in the buffer that begin with the one being typed, the case
+;; ignored, each once in the order of the buffer. In a buffer of T-Lisp the source of the callables
+;; answers, alone: the table of the callables of the editor and of the names of the session (below),
+;; cached by the generation of the registry and by those names, the hits are ordered (the names that begin with
 ;; the word first, then the others, alphabetical in each group), and the popup names its own keys
 ;; (C-n, C-p, Tab and C-/, each with the form of its session — the frames of a daemon share one
 ;; interpreter, so the state is kept for the last popup opened alone). The trigger opens the popup when
@@ -34,14 +37,25 @@
 (defvar cap-delay 200)
 ;; Whether the trigger arms at all.
 (defvar cap-trigger t)
+;; The buffers of T-Lisp, by their major mode: a file of T-Lisp, `*scratch*` and the prompt of the REPL.
+;; There the symbol before the cursor is read as the reader reads a name of T-Lisp and the completion
+;; offers the callables and the names of the session; in every other buffer the symbol is a word of
+;; prose and the completion offers the words of the buffer (`cap-source-words`). This list is a fact of
+;; the editor; the list of the modes of the trigger (`cap-modes`) is the user's and starts as this one.
+(defvar cap-lisp-modes (list "lisp" "lisp-interaction" "tlisp-repl-mode"))
+;; The characters of a word of prose, between the brackets of a pattern: letters of every script, digits
+;; and `_`. A hyphen, a point, a slash and the marks of Markdown split a word.
+(defvar cap-word-chars "\\\\p{L}0-9_")
 ;; The major modes the trigger arms in (the decision of the user of 2026-12-22, answer 3: a settable list,
 ;; default lisp and lisp-interaction — the popup does not fire in a journal or Markdown buffer unless the
 ;; mode is added to the list; and the decision of 2026-12-23 on the census of the REPL, "Popup in the
 ;; REPL": the mode of the REPL joins the default). One defun sets it: completion-at-point-modes-set.
-(defvar cap-modes (list "lisp" "lisp-interaction" "tlisp-repl-mode"))
+(defvar cap-modes cap-lisp-modes)
 ;; The sources of the contract: the names of the functions each answering (start end table) or nil;
-;; the first that answers wins.
-(defvar cap-sources (list "cap-source-callables"))
+;; the first that answers wins. The source of the words answers nil in a buffer of T-Lisp, so there the
+;; source of the callables is asked; in every other buffer the source of the words answers, with an
+;; empty table when no word of the buffer completes the one being typed.
+(defvar cap-sources (list "cap-source-words" "cap-source-callables"))
 
 ;; ── the state of the live popup (kept for the last popup opened alone) ─────────────────────────────
 (defvar cap-live -1)
@@ -84,20 +98,26 @@
 
 ;; ── the contract: the sources ───────────────────────────────────────────────────────────────────────
 (defun completion-at-point-functions ()
-  "Answer the sources of the completion at point: a list of the names of the functions, each asked with the start, the end and the text of the symbol and answering (start end table) or nil; the first that answers wins."
+  "Answer the sources of the completion at point: a list of the names of the functions, each asked with the start, the end and the text of the symbol and answering (start end table) or nil; the first that answers wins. As built the list names the source of the words of the buffer and the source of the callables."
   cap-sources)
 
 (defun completion-at-point-sources-set (sources)
   "Set the SOURCES of the completion at point: a list of the names of the functions, each asked with the start, the end and the text of the symbol and answering (start end table) or nil; the first that answers wins.  Gives nil."
   (progn (set! cap-sources sources) nil))
 
+(defun cap-table-p (table)
+  "Say whether TABLE is a table of the contract: a list of candidates, which the command matches with the symbol; or a hashmap whose `candidates` are the rows in the order of the popup, a table the source matched itself."
+  (if (listp table)
+      t
+      (and (hashmapp table) (listp (hashmap-get table "candidates")))))
+
 (defun cap-answer-p (answer)
-  "Say whether ANSWER is a (start end table) of the contract: a list of three, two numbers and a list."
+  "Say whether ANSWER is a (start end table) of the contract: a list of three, two numbers and a table (see `cap-table-p`)."
   (and (listp answer)
        (= (length answer) 3)
        (numberp (nth 0 answer))
        (numberp (nth 1 answer))
-       (listp (nth 2 answer))))
+       (cap-table-p (nth 2 answer))))
 
 (defun completion-at-point-run-sources (sources start end text)
   "Ask the SOURCES in their order with the START, the END and the TEXT of the symbol, and answer the (start end table) of the first that answers one, or nil when none does."
@@ -112,12 +132,32 @@
   "Answer the table of the completion at point for the symbol: (start end table)."
   (list start end (completion-at-point-table)))
 
+;; ── the words of a buffer of prose ─────────────────────────────────────────────────────────────────
+(defun cap-lisp-buffer-p ()
+  "Say whether the buffer is one of T-Lisp: its major mode is in `cap-lisp-modes`."
+  (member (major-mode-get) cap-lisp-modes))
+
+(defun cap-source-words (start end text)
+  "Answer the words of the buffer that complete TEXT, as the list form of the dynamic abbreviation of Emacs does: the words that BEGIN with TEXT, the case ignored, and are longer than it, each once in the order of the buffer from its first line down, shown as it is written the first time (two spellings of one word are one row). The answer is (start end table), a table the source matched itself, empty when no word completes TEXT. Answers nil in a buffer of T-Lisp, where the source of the callables answers instead."
+  (if (cap-lisp-buffer-p)
+      nil
+      (list start end
+            (hashmap "candidates"
+                     (mapcar (lambda (word) (hashmap "value" word "display" word))
+                             (string-match-unique
+                               (concat "(?<![" cap-word-chars "])" (regexp-quote text) "[" cap-word-chars "]+")
+                               (buffer-text)
+                               false))))))
+
 ;; ── the symbol before the cursor ────────────────────────────────────────────────────────────────────
 (defun completion-at-point-prefix ()
-  "Answer the symbol before the cursor: (start-column prefix end-column); the prefix is empty and the start is the cursor when no character of a symbol is before it. The characters of a symbol are those of a name of T-Lisp, as the reader of the tokenizer reads them."
+  "Answer the symbol before the cursor: (start-column prefix end-column); the prefix is empty and the start is the cursor when no character of a symbol is before it. The characters of a symbol are those of a name of T-Lisp, as the reader of the tokenizer reads them, in a buffer of T-Lisp; in every other buffer they are those of a word of prose: letters, digits and `_`, so that after `well-mea` the prefix is `mea` and after `#todo` it is `todo`."
   (let ((end (cursor-column)))
     (let ((head (substring (buffer-line (cursor-line)) 0 end)))
-      (let ((spans (string-match-spans "[a-zA-Z0-9_+*/=<>!?&#:-]*$" head t)))
+      (let ((spans (string-match-spans (if (cap-lisp-buffer-p)
+                                           "[a-zA-Z0-9_+*/=<>!?&#:-]*$"
+                                           (concat "[" cap-word-chars "]*$"))
+                                       head t)))
         (if (null spans)
           (list end "" end)
           (let ((start (car (car spans))))
@@ -133,9 +173,11 @@
   (filter (lambda (hit) (string-prefix-p input (hashmap-get hit "display"))) hits))
 
 (defun cap-hits-of (input table)
-  "Answer the candidates of TABLE that match INPUT: the ones that begin with INPUT, as text and case-sensitively, first; then the others, the word matched as literal text anywhere in the display (a word that begins with !, &, = or any other character is text, never the syntax of a component). The order of the table is kept in both groups."
-  (append (cap-begins input (orderless-filter-candidates (concat "^" input) table))
-          (cap-not-begins input (orderless-filter-candidates (concat "=" input) table))))
+  "Answer the candidates of TABLE that match INPUT: the ones that begin with INPUT, as text and case-sensitively, first; then the others, the word matched as literal text anywhere in the display (a word that begins with !, &, = or any other character is text, never the syntax of a component). The order of the table is kept in both groups. A table that is a hashmap was matched by its source: its `candidates` are the rows, in their order."
+  (if (hashmapp table)
+      (hashmap-get table "candidates")
+      (append (cap-begins input (orderless-filter-candidates (concat "^" input) table))
+              (cap-not-begins input (orderless-filter-candidates (concat "=" input) table)))))
 
 (defun completion-at-point-hits (input)
   "Answer the NAMES of the candidates that match INPUT, in the order of the popup (the first group, then the second, alphabetical in each)."
