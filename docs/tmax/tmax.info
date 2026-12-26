@@ -3032,17 +3032,17 @@ the mode switching at the beginning of this section.
      number, or when no source buffer was recorded, a message says so,
      and in any other buffer it does nothing.  It is a key of that
      buffer alone, in the normal state alone: in the insert state of the
-     listing ‘Enter’ makes a new line, as in any buffer, and in a buffer
-     of no major mode that binds the Enter key the status line says
-     ‘Unbound key: Enter’.  The first line of the listing names the
-     buffer where the search was made, the pattern and the count of the
-     matches.  Asking again with another pattern or the same one
-     replaces the listing in the same buffer; an empty pattern searches
-     again for the last search pattern.  The cursor stands on the first
-     match.  When no line matches, the status line says that the pattern
-     was not found.  The prompt comes with the last search pattern in
-     it.  A count typed before it is not used and is not cleared: it
-     stays for the key that follows.
+     listing ‘Enter’ makes a new line, as in any buffer; in any other
+     buffer where neither a keymap nor a major mode binds the Enter key,
+     the status line says ‘Unbound key: Enter’.  The first line of the
+     listing names the buffer where the search was made, the pattern and
+     the count of the matches.  Asking again with another pattern or the
+     same one replaces the listing in the same buffer; an empty pattern
+     searches again for the last search pattern.  The cursor stands on
+     the first match.  When no line matches, the status line says that
+     the pattern was not found.  The prompt comes with the last search
+     pattern in it.  A count typed before it is not used and is not
+     cleared: it stays for the key that follows.
 ‘SPC v’
      Turn the wrap of long lines on and off for the display
      (‘visual-line-mode’): a long line is cut at the edge of the window,
@@ -6883,25 +6883,25 @@ Node: The Prompt Buffer of a Program82963
 Node: Pages of Help86334
 Node: Minor Modes100151
 Node: Key Bindings101252
-Node: Operators and Text Objects215119
-Node: Search and Replace217441
-Node: Kill Ring219035
-Node: Buffer Management220806
-Node: Dired223666
-Node: Markdown230243
-Node: The Markdown Datatable262208
-Node: The filter of the view270416
-Node: The edit of the tags273647
-Node: The marks of the view277600
-Node: The refile279095
-Node: Saved views284738
-Node: The ADW View287152
-Node: Configuration294063
-Node: Plugin System301810
-Node: Frontends304010
-Node: Troubleshooting306084
-Node: Command Reference308553
-Node: Index315167
+Node: Operators and Text Objects215142
+Node: Search and Replace217464
+Node: Kill Ring219058
+Node: Buffer Management220829
+Node: Dired223689
+Node: Markdown230266
+Node: The Markdown Datatable262231
+Node: The filter of the view270439
+Node: The edit of the tags273670
+Node: The marks of the view277623
+Node: The refile279118
+Node: Saved views284761
+Node: The ADW View287175
+Node: Configuration294086
+Node: Plugin System301833
+Node: Frontends304033
+Node: Troubleshooting306107
+Node: Command Reference308576
+Node: Index315190
 
 End Tag Table
 

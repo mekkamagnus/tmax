@@ -137,16 +137,18 @@ steps:
   - name: press Enter on the first match line of the listing
     keys: "<Enter>"
 
+  # the listing has no file: the name of the file of the buffer tells that the listing was left
   - name: Enter returned to the source buffer, on its first line
-    eval: '(buffer-current)'
+    eval: '(buffer-filename)'
     expect:
-      result_contains: "occur"
+      result_contains: "eval-33-occur.txt"
       cursor_line: 0
 
+  # the whole line, as the file holds it: the listing shows it with its number before it
   - name: Enter landed the cursor on the first matching source line
-    eval: '(buffer-line (cursor-line))'
+    eval: '(buffer-get-line (cursor-line))'
     expect:
-      result_contains: "TARGET first match line"
+      line_text: "TARGET first match line"
 
   - name: in the source buffer Enter is bound to nothing
     keys: "<Enter>"
@@ -154,9 +156,9 @@ steps:
       status_message: "Unbound key: Enter"
 
   - name: after that press the cursor is still on the first matching source line
-    eval: '(buffer-line (cursor-line))'
+    eval: '(buffer-get-line (cursor-line))'
     expect:
-      result_contains: "TARGET first match line"
+      line_text: "TARGET first match line"
       cursor_line: 0
 
   # -- second (occur) with a different pattern refreshes the same buffer --

@@ -9,9 +9,10 @@
  * alone (`occur-ensure-keymap` in src/tlisp/core/commands/occur.tlisp), as in the buffers of
  * grep and dired: it is bound in the normal state alone, and in no other buffer.
  *
- * Eleven of the thirteen rows were seen RED on main `47bc8fb1a`, where the fix is not (the record of
- * the spec names them). The two rows of the other states of the editor (the insert state, the
- * visual state) are green there too: they guard what must not change.
+ * Eleven of the fifteen rows were seen RED on main `47bc8fb1a`, where the fix is not (the record of
+ * the spec names them). Four rows are green there too: the guards of the other states of the editor
+ * (the insert state, the visual state), and two that pin what the manual says of a key of a keymap
+ * (another buffer's keymap is asked for its own buffer; a listing with no source buffer recorded).
  */
 
 import { describe, expect, test } from "bun:test";
@@ -172,5 +173,22 @@ describe("#869: Enter in the occur list", () => {
     expect(ev(ed, '(editor/keymaps/key-binding-resolve "x")')).toEqual(["buffer", "occur", "command", added]);
     await ed.handleKey("x");
     expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-status)")]).toEqual(["*Occur*", "the key x of the listing"]);
+  });
+
+  test("in ANOTHER buffer of no major mode whose keymap binds Enter, the key runs the binding of THAT buffer: each keymap is asked for its own buffer", async () => {
+    const { ed } = await listed();
+    const ofTheOther = '(editor-set-status "the Enter of the other buffer")';
+    executeTlisp(ed, `(progn (buffer-create "t869-other") (buffer-switch "t869-other") (editor/keymaps/buffer-set-keymap "t869-other" (editor/keymaps/keymap-init "t869-other")) (editor/keymaps/keymap-set-key (editor/keymaps/buffer-keymap "t869-other") "Enter" ${JSON.stringify(ofTheOther)}) t)`);
+    expect(ev(ed, '(editor/keymaps/key-binding-resolve "Enter")')).toEqual(["buffer", "t869-other", "command", ofTheOther]); // the witness: the key is bound in the other buffer
+    await ed.handleKey("\r");
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-status)")]).toEqual(["t869-other", "the Enter of the other buffer"]);
+  });
+
+  test("when no source buffer is recorded for the listing, Enter says so and the listing is not left", async () => {
+    const { ed } = await listed();
+    executeTlisp(ed, '(occur-set-source "*Occur*" "")'); // the record of the source, as when none was written
+    expect(ev(ed, "(occur-source-get)")).toBe(null); // the witness: no source buffer is recorded
+    await ed.handleKey("\r");
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(cursor-line)"), ev(ed, "(editor-status)")]).toEqual(["*Occur*", 1, "occur-jump: no source buffer recorded"]);
   });
 });
