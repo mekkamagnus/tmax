@@ -410,4 +410,12 @@ make is written `none`, with its reason in a clause. The logs are under `GRADE/9
   whole, with the file of the mutant at HEAD again.
 - **Typechecks:** on the rebased head `bf5fe49b8` (14:37 to 14:38): typecheck:src exit 0; typecheck:test exit 0;
   typecheck exit 0. Clean too under the lock in c1 and in c2.
-- **Landing:** written after the push, in the commit of the landing.
+- **Landing:** `186b71620` is the head that landed. **Landed on main `186b71620` on 2026-12-26 at 15:24:55**: the push
+  `issue-905:main` without force, a fast-forward over `ebe5516d5`; the content check of the commits at exit 0 just
+  before the push (`logs/check-content-2.log`, 15:24:39); no subject names the issue after a closing keyword. The
+  remote branch, stale after the rebase, was deleted with a lease (at `6446ae67853de79dbea93642212da7d09c12e561`) and pushed
+  again by its own name before the landing. **#905 OPEN after the push; CLOSED after the comment and the close
+  command**: one comment (15:25:27, https://github.com/mekkamagnus/tmax/issues/905#issuecomment-8087569438: what
+  changed, what asks the user — to press `C-/` on the iPad and to reopen the issue if a character arrives —, the
+  open points and what is out of the piece), then `gh issue close 905` (15:25:42; the state read after each:
+  `CLOSED 2026-12-26T07:25:41Z`). The binary of the user is not rebuilt by the tab and the tab is not closed by the tab: the lead's.

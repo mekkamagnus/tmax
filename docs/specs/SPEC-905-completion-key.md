@@ -1,8 +1,11 @@
 # SPEC-905 — the completion key: `C-/` replaces `M-/` in the insert state (#905)
 
-Status: at 9 (grade 9 at round 1, glm-5.4[1m], 2026-12-26 at 10:10; the four findings MINOR, fixed at the bar) —
-landing: the branch `issue-905`, rebased on main `ebe5516d5`, its head `bf5fe49b8`; the chains, the walks and the
-lighter set are in the record, under "Evidence". The piece closes #905 at its landing.
+Status: landed on main `186b71620` on 2026-12-26 at 15:24 (the code at `b2e6656b6`, the last rows at `bf5fe49b8`, the Evidence at
+`186b71620`), grade 9 at round 1 (glm-5.4[1m], 10:10; the four findings MINOR, fixed at the bar); the
+branch `issue-905` rebased on main `ebe5516d5` before the landing. **#905 CLOSED** at 15:25 by one comment and the
+close command (https://github.com/mekkamagnus/tmax/issues/905#issuecomment-8087569438); the user presses `C-/` on
+the iPad after the lead rebuilds the binary and reopens the issue if a character arrives. The chains, the walks and
+the lighter set are in the record, under "Evidence".
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-905-completion-key.md` beside this file. This file changes only when the goal, a
