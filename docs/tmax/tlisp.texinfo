@@ -1512,6 +1512,23 @@ error.
 Return match spans for regular-expression @var{pattern}.
 @end deffn
 
+@deffn Function string-match-unique pattern str @r{[}case-sensitive@r{]}
+Answer the text of each distinct match of the global regular-expression
+@var{pattern} against @var{str}, in the order of the first: a match
+found again is not answered again.  When the case is folded (the flag is
+false: a comparison that does not hold answers it), two matches that
+differ only in case are one, with the text of the first.  The pattern is
+written for the Unicode mode of JavaScript, and a pattern that does not
+parse is an error (nothing is read literally here, unlike
+@code{string-match-spans}).  The source of the words of the completion at
+point is written with it: a walk of T-Lisp over every match of a long
+buffer is slow, and this reads them in one pass.
+@example
+(string-match-unique "b[a-z]+" "ba bo ba")   ; => ("ba" "bo")
+(string-match-unique "b[a-z]+" "ba Bo ba" (< 1 2))   ; => ("ba" "Bo")
+@end example
+@end deffn
+
 @deffn Function string-match-spans-all pattern str
 Return @emph{all} match spans (with capture groups) for a global regular-expression @var{pattern} against @var{str}, as a pure query that does not mutate editor match state.  Returns @code{(ok t matches)} on success, or @code{(ok nil error details)} for an invalid regex.
 @end deffn
@@ -4379,6 +4396,15 @@ this key).  It says so on the status line when there is no
 symbol before the cursor, when no source answers, and when nothing
 matches.  An init file gives the key @kbd{M-/} back with @code{(key-bind "M-/" "(completion-at-point)" "insert")}.
 @example
+In a buffer of T-Lisp (a file of T-Lisp, @code{*scratch*} and the prompt of the
+In a buffer of T-Lisp (a file of T-Lisp, @code{*scratch*} and the prompt of the
+REPL) those names are what the popup offers.  In every other buffer --- a file
+REPL) those names are what the popup offers.  In every other buffer --- a file
+of Markdown, a note, a file of text --- the symbol is a word of prose, and the
+popup offers the words that are already written in the buffer and begin with
+the word, the case ignored, each once in the order of the buffer (the dynamic
+abbreviation of Emacs; @code{cap-source-words} is the source there).
+
 (completion-at-point)   ; => the popup opens at the point, or a message on the status line
 @end example
 @end deffn
@@ -4430,11 +4456,14 @@ closes the popup and puts nothing in a buffer.
 @end deffn
 
 @deffn Function completion-at-point-prefix
-Answer the symbol before the cursor: a list of the start column, the
-text and the end column (the columns from 0).  The characters of a
-symbol are those of a name of T-Lisp, as the reader of the tokenizer
-reads them.  When no character of a symbol is before the cursor, the
-text is empty and the start and the end are the column of the cursor.
+Answer the word before the cursor: a list of the start column, the
+text and the end column (the columns from 0).  In a buffer of T-Lisp the
+characters of a word are those of a name of T-Lisp, as the reader of the
+tokenizer reads them; in every other buffer they are those of a word of
+prose: letters, digits and @code{_} (after @code{well-mea} the text is
+@code{mea}, after @code{#todo} it is @code{todo}).  When no character of
+a word is before the cursor, the text is empty and the start and the end
+are the column of the cursor.
 @example
 (completion-at-point-prefix)   ; => (1 "buffer-line" 12), for a cursor after the word
 @end example
@@ -4442,12 +4471,14 @@ text is empty and the start and the end are the column of the cursor.
 
 @deffn Function completion-at-point-functions
 Answer the sources of the completion at point: a list of the names of
-the functions that are asked for the symbol, in their order.  Each
-source is asked with the start, the end and the text of the symbol and
-answers a list of the three (@var{start} @var{end} @var{table}), or
-@code{nil}; the first that answers wins.
+the functions that are asked for the word, in their order.  Each source
+is asked with the start, the end and the text of the word and answers a
+list of the three (@var{start} @var{end} @var{table}), or @code{nil};
+the first that answers wins.  As built the list names the source of the
+words of the buffer and the source of the callables: the first answers
+nothing in a buffer of T-Lisp, where the second answers the names.
 @example
-(completion-at-point-functions)   ; => ("cap-source-callables")
+(completion-at-point-functions)   ; => ("cap-source-words" "cap-source-callables")
 @end example
 @end deffn
 
@@ -4479,8 +4510,8 @@ ones that hold it somewhere else, alphabetical in each group.
 @end deffn
 
 @deffn Function completion-at-point-table
-Answer the candidates of the completion at point: every callable of the
-editor and the names defined in the session that are not callables
+Answer the candidates of the source of the callables of the completion
+at point, the names a buffer of T-Lisp offers: every callable of the
 (@code{session-defined-names}), each once, in one alphabetical order.
 The table is built once by the generation of the registry and by the
 names of the session, and read warm after that: a name defined by an

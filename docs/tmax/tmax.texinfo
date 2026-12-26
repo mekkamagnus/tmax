@@ -4331,15 +4331,15 @@ too, with the keys the mode binds after it: in a Markdown buffer
 
 @cindex completion at point
 @cindex popup completion
-While you type in insert mode, the editor can complete the symbol before
-the cursor against the names of the editor itself (its functions, its
-commands and the exports of its modules), in the popup at a point, drawn
-the way the which-key popup is: @kbd{C-/} opens the popup for the
-symbol before the cursor (@code{completion-at-point}), and pressing
-@kbd{C-/} again closes it.  @kbd{Tab} puts the row selected into the
-buffer in the place of the symbol; @kbd{C-n} and @kbd{C-p} move the
-selection (the window of ten rows scrolls when the selection leaves it);
-any other key closes the popup before it runs.
+@cindex word completion
+While you type in insert mode, the editor can complete the word before
+the cursor in the popup at a point, drawn the way the which-key popup
+is: @kbd{C-/} opens the popup for the symbol before the cursor
+(@code{completion-at-point}), and pressing @kbd{C-/} again closes it.
+@kbd{Tab} puts the row selected into the buffer in the place of the
+word; @kbd{C-n} and @kbd{C-p} move the selection (the window of ten rows
+scrolls when the selection leaves it); any other key closes the popup
+before it runs.
 
 A terminal sends one control byte for @kbd{C-/}, so the key needs no
 setting of the terminal.  Before it the popup was opened by @kbd{M-/},
@@ -4350,10 +4350,25 @@ back:
 (key-bind "M-/" "(completion-at-point)" "insert")
 @end example
 
-The names that begin with the typed symbol come first, then the ones
-that hold it somewhere else; both groups are in alphabetical order.  The
-second column of a row is the first line of the documentation of the
-function, and a last row says how many rows do not fit.
+What the popup offers depends on the buffer.  In a buffer of T-Lisp ---
+a file of T-Lisp, @code{*scratch*} and the prompt of the REPL --- it
+offers the names of the editor itself.  The names that begin with the
+typed symbol come first, then the ones that hold it somewhere else; both
+groups are in alphabetical order.  The second column of a row is the
+first line of the documentation of the function, and a last row says how
+many rows do not fit.
+
+In every other buffer --- a file of Markdown, a note, a file of text ---
+the popup offers the words that are already written in the buffer, as
+the list form of the dynamic abbreviation of Emacs does: the words that
+begin with the one being typed, whatever their case, and are longer than
+it, each once in the order of the buffer from its first line down, shown
+as it is written the first time.  A word is a run of letters, digits and
+@code{_}; a hyphen, a point, a slash and the marks of Markdown end a
+word.  A word that holds the typed one in its middle is not offered, a
+word that is nowhere else in the buffer offers nothing, and the status
+line says so.  The other buffers of the session are not read.  So
+@kbd{tma} offers @kbd{tMax} in a buffer that holds @kbd{tMax}.
 
 The popup opens by itself too: after a character is inserted, a short
 pause (200 milliseconds, as corfu does it; @code{completion-at-point-delay-set}
@@ -4368,23 +4383,31 @@ default @code{lisp}, @code{lisp-interaction} and @code{tlisp-repl-mode}:
 a buffer of T-Lisp and the prompt of the REPL;
 @code{completion-at-point-modes-set} sets it).
 
-The names offered are the names of the editor itself --- its functions,
-its commands and the exports of its modules --- AND the names you define
-in the session: a @code{defvar} or a @code{defmacro} typed at the prompt
-of the REPL, run by @code{eval-buffer} or @code{eval-defun}, or by your
-init file, is offered as soon as it is defined, with no command to
-refresh anything (@code{session-defined-names} answers them).  A name
-defined again shows its new documentation.
+The names offered in a buffer of T-Lisp are the names of the editor
+itself --- its functions, its commands and the exports of its modules ---
+AND the names you define in the session: a @code{defvar} or a
+@code{defmacro} typed at the prompt of the REPL, run by
+@code{eval-buffer} or @code{eval-defun}, or by your init file, is
+offered as soon as it is defined, with no command to refresh anything
+(@code{session-defined-names} answers them).  A name defined again shows
+its new documentation.
 
-The sources of the names are pluggable: @code{completion-at-point-functions}
-answers the list of the functions that are asked for the symbol (the
-first that answers wins), and @code{completion-at-point-sources-set} sets
-it.  Each source is asked with the start, the end and the text of the
-symbol and answers a list of the three: the start, the end and the table
-of the candidates, or nothing.  The default source is the table of
+The sources are pluggable: @code{completion-at-point-functions} answers
+the list of the functions that are asked for the word (the first that
+answers wins), and @code{completion-at-point-sources-set} sets it.  Each
+source is asked with the start, the end and the text of the word and
+answers a list of the three: the start, the end and the table, or
+nothing.  As built the list names two.  @code{cap-source-words} answers
+nothing in a buffer of T-Lisp and the words of the buffer in every other
+one.  @code{cap-source-callables} answers the table of
 @code{completion-at-point-table}: the callables of the editor and the
 names of the session, in one alphabetical order, cached by the generation
-of the registry and by the names of the session.
+of the registry and by the names of the session.  A table that is a list
+holds candidates, and the command matches them with the word; a table
+that is a hashmap with the key @code{candidates} was matched by its
+source, and the command shows its candidates in their order (the source
+of the words is written with @code{string-match-unique}, which reads the
+distinct matches of a pattern in one pass).
 
 @c ============================================================
 @node Operators and Text Objects
