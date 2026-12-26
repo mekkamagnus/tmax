@@ -391,4 +391,12 @@ the section "The end" above tells each run.
   mutant or its rows sits changed after `w2`.
 - **Typechecks:** typecheck:src exit 0; typecheck:test exit 0; typecheck exit 0 — under the lock on `3c14a50da`
   (18:19:50 to 18:21:47) and again on the rebased head `8973e1fb6` (19:06:31 to 19:07:30).
-- **Landing:** written after the push, in the commit of the landing.
+- **Landing:** **Landed on main `496bc6f4b` on 2026-12-26 at 19:12:13**: the push `issue-907:main` without force,
+  a fast-forward over `6dc3a200c`; the content check of the commits of the branch at exit 0 just before the push
+  (`landing/check-content-1.log`, 19:11:44); no subject names the issue after a closing keyword. The remote branch,
+  stale after the rebase, was deleted with a lease (at `3c14a50da`) and pushed again by its own name before the
+  landing. **#907 OPEN after the push; CLOSED after the comment and the close command**: one comment (19:12:38,
+  https://github.com/mekkamagnus/tmax/issues/907#issuecomment-8091569029: what changed, the checks of the end, the
+  questions that stay open and what is out of the piece), then `gh issue close 907` (the state read after each:
+  `CLOSED`, closed at 2026-12-26T11:12:46Z). The binary of the user is not rebuilt by the tab and the tab is not
+  closed by the tab: the lead's.

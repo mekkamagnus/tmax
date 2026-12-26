@@ -1,9 +1,10 @@
 # SPEC-907 — the datatable: the prompt of the tags — an empty input shows the whole list again; Enter on an empty input cancels; the row `none`; Tab toggles (#907)
 
-Status: at 9 (grade 9 at round 1, glm-5.4[1m], 2026-12-26 at 15:20; the three findings MINOR, text alone, fixed after
-the round) — landing: the branch `issue-907`, rebased on main `6dc3a200c`, its head `8973e1fb6`; the walk of the
-mutants (38 of 38 killed by rows), the chain of the end, the second rebase and the lighter set are in the record,
-under "The end" and "Evidence". The piece closes #907 at its landing; its points under Open stay proposals.
+Status: landed on main `496bc6f4b` on 2026-12-26 at 19:12 (the code at `2904a44ca`, the last rows at `1ff3bbe13`, the
+Evidence at `496bc6f4b`), grade 9 at round 1 (glm-5.4[1m], 15:20; the three findings MINOR, text alone, fixed after
+the round); the branch `issue-907` rebased on main `6dc3a200c` before the landing. **#907 CLOSED** at 19:12 by one
+comment and the close command (https://github.com/mekkamagnus/tmax/issues/907#issuecomment-8091569029). The points
+under Open (Q-1 to Q-10) stay proposals: none is decided by the user.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-907-tag-prompt-empty-input.md` beside this file. This file changes only when the
