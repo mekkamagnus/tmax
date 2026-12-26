@@ -24,7 +24,7 @@ their round.
 | F-8 | 1 | C-14 | MINOR | The manual said "a view of one block draws no header" twice and never said the rule of Q-10 (the blocks counted are those the view defines) | fixed after round 1 |
 | F-9 | 1 | C-4; Q-14 | MINOR | The count of the title line is the count of the scan, not of the rows of the view: a view whose block selects nothing says `(7 tasks)` | answered in the spec (Q-14): the count of the scan |
 | F-10 | 1 | C-13 | MINOR | The census of the spec said 15 functions in the module of M-x at the head; it holds 17 then, 18 after the fix | fixed after round 1 |
-| F-11 | 1 | C-17 | MINOR | M-14 says every row is red on main and stops there: by their first errors 32 of the 38 are red at the setup, where the views of the fixture are defined, and their body is never reached | fixed after round 1 (M-24) |
+| F-11 | 1 | C-17 | MINOR | M-14 says every row is red on main and stops there: by their first errors 32 of the 38 are red at the setup, where the views of the fixture are defined, and their body is never reached (the correction is M-24) | fixed after round 1 |
 | F-12 | 1 | C-1 | MINOR | A run with a hyphen in the match string of a block is one tag only while the scan knows it: the meaning of a block can change with what the files hold | answered in the spec (Q-18) |
 
 ## Measured before round 1
