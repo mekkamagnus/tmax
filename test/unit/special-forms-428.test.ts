@@ -741,6 +741,8 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
         // #839 p3 item 7: the two commands of the piece, whose docstring holds the word too
         ["[eval-region]", "  Evaluate the selection of the visual state as T-Lisp, as if from the file of the buffer: the forms run one after the other, and the value of the last is said on the status line. When a form fails, the status line says the error and, in a buffer that has a file, its place in the buffer, and the forms before it ran. A region that holds no form says so, and so does a call made with no selection. The buffer, the selection and the cursor do not change."],
         ["[load-file]", "  Load the file PATH into the editor from the disk, without opening it: the forms of the file run one after the other, as if from the file, and the status line says that it is loaded. When a form fails, the status line says the error and its place. A file that is not there, a file that is not a text file and a file that a buffer holds with changes that are not saved are refused (a buffer is known by the file its name denotes, whatever the spelling of the path), and the status line says why. The forms run under the path of the file. Without PATH the file is asked for in the minibuffer, with the folder of the current buffer already in the prompt."],
+        // #931 (the word completion outside the buffers of T-Lisp): the source of the words, whose docstring holds the word too (in "the list form")
+        ["[cap-source-words]", "  Answer the words of the buffer that complete TEXT, as the list form of the dynamic abbreviation of Emacs does: the words that BEGIN with TEXT, the case ignored, and are longer than it, each once in the order of the buffer from its first line down, shown as it is written the first time (two spellings of one word are one row). The answer is (start end table), a table the source matched itself, empty when no word completes TEXT. Answers nil in a buffer of T-Lisp, where the source of the callables answers instead."],
       ]);
       for (const [name, doc] of rows851) {
         const at = docPage.findIndex((l) => isRowOf(l, name));
@@ -880,7 +882,9 @@ describe("SPEC-428 S-7 and S-8: a program reads the page; the other pages do not
       const theThreeOf839p3 = (t: string): string => t
         .replace("tmax.texinfo: of the REPL, run by @code{eval-buffer} or @code{eval-defun}, or by your\n", "")
         .replace("tlisp.texinfo: environment: what an evaluation bound there --- a @code{defun}, a\n", "")
-        .replace(/\ntlisp\.texinfo: @code\{eval-buffer\} or @code\{eval-defun\}, or by the init file\.  A builtin/, ""); // the last line of the page now: the newline BEFORE it goes with it
+        .replace(/\ntlisp\.texinfo: @code\{eval-buffer\} or @code\{eval-defun\}, or by the init file\.  A builtin/, "")
+        .replace("tmax.texinfo: @code{eval-buffer} or @code{eval-defun}, or by your init file, is\n", ""); // the last line of the page now: the newline BEFORE it goes with it
+        // #931: the paragraph of the names offered in a buffer of T-Lisp was wrapped again: one line more holds the word
       expect(theThreeOf839p3(theThreeOf805(withoutLineNumbers(liveDefun)))).toBe(withoutLineNumbers(recordDefun).replace("Helpgrep: defun  (14 matches)", "Helpgrep: defun  (22 matches)"));
     } finally { fixture.dispose(); }
   });
